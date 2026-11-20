@@ -17,6 +17,7 @@ import roidle.nucleo.Evento
 import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
 import roidle.nucleo.TablaDeTamanos
+import roidle.nucleo.VersionDelCliente
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -63,7 +64,7 @@ class ServicioCaza : Service() {
         h.execute {
             try {
                 val tabla = TablaDeTamanos.delRecurso()
-                val s = Sesion(r, tabla) { e -> alEvento(e) }
+                val s = Sesion(r, tabla, refrescarConfig = { leerConfig(r) }) { e -> alEvento(e) }
                 sesion = s
                 val config = leerConfig(r)
                 val cuenta = Credenciales.leer(this)
@@ -87,14 +88,32 @@ class ServicioCaza : Service() {
         }
     }
 
-    /** La dirección del puente se lee del juego cada vez; si no se puede, queda la conocida. */
-    private fun leerConfig(r: RedOkHttp): ConfigServidor = try {
-        val leido = ConfigDelJuego.leer(r.texto(ConfigDelJuego.URL))
-        leido.avisos.forEach { Registro.anotar(it) }
-        leido.config
-    } catch (e: Exception) {
-        Registro.anotar("No pude leer Config.local.js del juego (${e.message}); uso la dirección conocida.")
-        ConfigServidor()
+    /**
+     * La dirección del puente y la versión del cliente se leen del juego cada vez: cambian con sus
+     * actualizaciones. Si no se pueden leer, queda lo conocido y se avisa.
+     */
+    private fun leerConfig(r: RedOkHttp): ConfigServidor {
+        val base = try {
+            val leido = ConfigDelJuego.leer(r.texto(ConfigDelJuego.URL))
+            leido.avisos.forEach { Registro.anotar(it) }
+            leido.config
+        } catch (e: Exception) {
+            Registro.anotar("No pude leer Config.local.js del juego (${e.message}); uso la dirección conocida.")
+            ConfigServidor()
+        }
+        val version = try {
+            VersionDelCliente.leer(r.texto(VersionDelCliente.URL))
+                ?: run { Registro.anotar("versao-do-cliente.json no trae la versión."); null }
+        } catch (e: Exception) {
+            Registro.anotar("No pude leer la versión del juego (${e.message}).")
+            null
+        }
+        if (version == null) {
+            Registro.anotar("Sin la versión del juego, el servidor probablemente rechace la entrada (código 5).")
+            return base
+        }
+        Registro.anotar("Versión del juego: $version.")
+        return base.copy(version = version)
     }
 
     private fun alEvento(e: Evento) {

@@ -165,6 +165,25 @@ class SesionTest {
     }
 
     @Test
+    fun `con versión vieja vuelve a leer la del juego y reintenta con la nueva`() {
+        var lecturas = 0
+        val s = Sesion(red, tabla, refrescarConfig = { lecturas++; ConfigServidor(version = 2611200305) }) { eventos += it }
+        s.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(version = 55), reloj)
+        s.alAbrir(red.ultima)
+        assertEquals(55L, Lector(red.ultimoEnviado(), 2).u32())
+        s.alRecibir(red.ultima, ServidorFalso.rechazo(5))
+        assertEquals(Paso.ESPERANDO, s.paso)
+        assertTrue(lineas().contains("la versión del cliente no coincide (código 5). Mandé la versión 55; vuelvo a leer la del juego."))
+        repeat(5) { reloj += 1000; s.tic(reloj) }
+        assertEquals(1, lecturas)
+        assertTrue(lineas().contains("El juego cambió: versión 55 → 2611200305"))
+        s.alAbrir(red.ultima)
+        val login = Lector(red.ultimoEnviado())
+        assertEquals(Id.CA_LOGIN, login.u16())
+        assertEquals(2611200305L, login.u32())
+    }
+
+    @Test
     fun `la fila avisa el lugar y manda su latido`() {
         sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
         sesion.alAbrir(red.ultima)

@@ -188,7 +188,11 @@ Cliente: roBrowser (JS + WebGL). Servidor: rAthena con paquetes propios.
   Se leen de `https://play.roclassicidle.com.br/Config.local.js` al arrancar, no se fijan en el APK.
 
 **Flujo**
-1. Login: `CA_LOGIN` (0x0064): ID(24), Passwd(24, texto plano), Version, clienttype. Fila propia
+1. Login: `CA_LOGIN` (0x0064): ID(24), Passwd(24, texto plano), Version, clienttype. **Version no es
+   el 55 de la config:** es el sello de la compilación del cliente, que cambia con cada actualización
+   (`2.0.0-20261120030535` → `2611200305`); con otro, el servidor rechaza con código 5 (visto el
+   20-nov). Se lee de `https://play.roclassicidle.com.br/versao-do-cliente.json` (campo `login`) antes
+   de cada entrada. Fila propia
    (`CA_RAGIDLE_VOLTAR_A_FILA`, `CA_RAGIDLE_SAIR_DA_FILA`). Latido: `CA_CONNECT_INFO_CHANGED`.
 2. Char: `CH_ENTER` (AID, AuthCode, userLevel, Sex, clientType) → `CH_CHARLIST_REQ` →
    `CH_SELECT_CHAR` (CharNum). Latido: `CZ_PING` con AID. Puede pedir PIN (`CH_PINCODE_*`).

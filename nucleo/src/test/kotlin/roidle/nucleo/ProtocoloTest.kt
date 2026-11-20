@@ -190,6 +190,21 @@ class ProtocoloTest {
     }
 
     @Test
+    fun `la versión del cliente sale de versao-do-cliente json`() {
+        // Tal como lo publicaba el juego el 20-nov-2026.
+        val json = """{"versao":"2.0.0-20261120030535","login":2611200305,"casca":"casca-5f5654f7ed4f335b"}"""
+        assertEquals(2611200305L, VersionDelCliente.leer(json))
+    }
+
+    @Test
+    fun `sin login, la versión se saca del sello como versaoDoCarimbo`() {
+        assertEquals(2611200305L, VersionDelCliente.desdeSello("2.0.0-20261120030535"))
+        assertEquals(2611200305L, VersionDelCliente.leer("""{"versao":"2.0.0-20261120030535"}"""))
+        assertEquals(null, VersionDelCliente.leer("""{"casca":"x"}"""))
+        assertEquals(null, VersionDelCliente.desdeSello("2.0.0"))
+    }
+
+    @Test
     fun `Config local js sin datos deja los conocidos y avisa`() {
         val r = ConfigDelJuego.leer("window.ROConfigLocal = {};")
         assertEquals(ConfigServidor(), r.config)

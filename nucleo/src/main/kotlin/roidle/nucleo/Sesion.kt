@@ -54,6 +54,11 @@ interface Red {
 class Sesion(
     private val red: Red,
     private val tabla: TablaDeTamanos,
+    /**
+     * Vuelve a leer la dirección y la versión del juego antes de cada reintento: el juego se actualiza
+     * y el servidor rechaza la versión vieja (código 5). Null = usar siempre la primera.
+     */
+    private val refrescarConfig: (() -> ConfigServidor)? = null,
     private val alEvento: (Evento) -> Unit,
 ) {
     var paso: Paso = Paso.DETENIDO
@@ -210,7 +215,11 @@ class Sesion(
             }
             Id.AC_REFUSE_LOGIN, Id.AC_REFUSE_LOGIN3 -> {
                 val codigo = Leer.loginRechazado(p)
-                falla("El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).", reintentar = codigo == 3 || codigo == 7)
+                val extra = if (codigo == 5) " Mandé la versión ${config.version}; vuelvo a leer la del juego." else ""
+                falla(
+                    "El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).$extra",
+                    reintentar = codigo == 3 || codigo == 5 || codigo == 7,
+                )
             }
             Id.AC_RAGIDLE_FILA_DE_ENTRADA -> {
                 val f = Leer.fila(p)
@@ -351,6 +360,11 @@ class Sesion(
         estadoPin = null
         listaDesde = 0
         seleccionEnviada = false
+        if (intentos > 0) refrescarConfig?.let { refrescar ->
+            val nueva = refrescar()
+            if (nueva != config) linea("El juego cambió: versión ${config.version} → ${nueva.version}, puente ${nueva.proxy}.")
+            config = nueva
+        }
         cambiarPaso(Paso.CUENTA)
         abrir(config.direccion, config.puerto)
     }
