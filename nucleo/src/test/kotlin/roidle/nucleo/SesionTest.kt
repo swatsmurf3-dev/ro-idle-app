@@ -1,0 +1,234 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SesionTest {
+    private val tabla = TablaDeTamanos.delRecurso()
+    private val red = RedFalsa()
+    private val eventos = ArrayList<Evento>()
+    private val sesion = Sesion(red, tabla) { eventos += it }
+    private var reloj = 1_000_000L
+
+    private val aid = 2000001L
+    private val gid = 150001L
+
+    private fun pasar(ms: Long) {
+        val fin = reloj + ms
+        while (reloj < fin) {
+            reloj += 1000
+            sesion.tic(reloj)
+        }
+    }
+
+    private fun llega(vararg paquetes: ByteArray) = sesion.alRecibir(red.ultima, paquetes.fold(ByteArray(0)) { a, b -> a + b })
+
+    private fun lineas() = eventos.filterIsInstance<Evento.Linea>().joinToString("\n") { it.texto }
+
+    /** Lleva la sesión hasta el mapa, como lo haría el servidor. */
+    private fun entrarHastaElMapa(personaje: String = "") {
+        sesion.iniciar(Cuenta("angel_M", "secreta", personaje), ConfigServidor(), reloj)
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:6900", red.abiertas.last())
+        sesion.alAbrir(red.ultima)
+        assertEquals(listOf(Id.CA_LOGIN), red.idsEnviados())
+
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:6121", red.abiertas.last())
+        assertEquals(Paso.PERSONAJES, sesion.paso)
+        sesion.alAbrir(red.ultima)
+        assertEquals(listOf(Id.CH_ENTER), red.idsEnviados())
+
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.cabeceraDePersonajes(), ServidorFalso.paginas(1))
+        assertEquals(listOf(Id.CH_ENTER, Id.CH_CHARLIST_REQ), red.idsEnviados())
+        llega(
+            ServidorFalso.listaDePersonajes(
+                ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera"),
+                ServidorFalso.bloquePersonaje(150002, 1, "Herrero", 55, 10, "pay_fild07"),
+            ),
+            ServidorFalso.estadoDelPin(0, aid),
+        )
+        val seleccion = red.ultimoEnviado()
+        assertEquals(Id.CH_SELECT_CHAR, Lector(seleccion).u16())
+
+        llega(ServidorFalso.mapaAsignado(gid, "prontera", "127.0.0.1", 5121))
+        assertEquals(Paso.MAPA, sesion.paso)
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:5121", red.abiertas.last())
+        sesion.alAbrir(red.ultima)
+        val enter = Lector(red.ultimoEnviado())
+        assertEquals(Id.CZ_ENTER2, enter.u16())
+        assertEquals(aid, enter.u32())
+        assertEquals(gid, enter.u32())
+        assertEquals(99L, enter.u32())
+
+        llega(ServidorFalso.entradaAceptada3())
+        assertEquals(Paso.CAZANDO, sesion.paso)
+    }
+
+    @Test
+    fun `entra hasta el mapa, avisa que cargó y pide bot y catálogo`() {
+        entrarHastaElMapa()
+        assertEquals(listOf(Id.CZ_ENTER2, Id.CZ_NOTIFY_ACTORINIT, Id.CZ_RAGIDLE_BOT_ACAO, Id.CZ_RAGIDLE_PEDIR_CATALOGO), red.idsEnviados())
+        val ficha = eventos.filterIsInstance<Evento.Ficha>().single()
+        assertEquals("Angelito", ficha.personaje.nombre)
+        assertEquals("prontera", ficha.mapa)
+        assertTrue(lineas().contains("Entrando con Angelito (ranura 0)."))
+    }
+
+    @Test
+    fun `elige el personaje por nombre o por ranura`() {
+        entrarHastaElMapa(personaje = "herrero")
+        assertTrue(lineas().contains("Entrando con Herrero (ranura 1)."))
+    }
+
+    @Test
+    fun `un personaje que no existe detiene la sesión con la lista`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", "Nadie"), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")), ServidorFalso.estadoDelPin(0, aid))
+        assertEquals(Paso.DETENIDO, sesion.paso)
+        val motivo = eventos.filterIsInstance<Evento.Detenida>().single().motivo
+        assertEquals("No encontré el personaje «Nadie». Hay: Angelito (ranura 0).", motivo)
+    }
+
+    @Test
+    fun `en el mapa manda el latido cada 10 s y contesta el ping del servidor`() {
+        entrarHastaElMapa()
+        val antes = red.idsEnviados().size
+        pasar(1000)
+        assertEquals(Id.CZ_REQUEST_TIME2, red.idsEnviados().last()) // el primero sale enseguida
+        llega(ServidorFalso.pingLive())
+        assertEquals(Id.CZ_PING_LIVE, red.idsEnviados().last())
+        llega(ServidorFalso.abate(gid, 1002)) // el servidor sigue mandando
+        pasar(30_000)
+        val latidos = red.idsEnviados().drop(antes).count { it == Id.CZ_REQUEST_TIME2 }
+        assertEquals(4, latidos) // 1 + uno cada 10 s
+    }
+
+    @Test
+    fun `cuenta los abates propios y muestra los JSON tal como llegan`() {
+        entrarHastaElMapa()
+        llega(
+            ServidorFalso.abate(gid, 1002),
+            ServidorFalso.abate(999, 1002), // de otro jugador
+            ServidorFalso.abate(gid, 1063),
+            ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"ligado":true}"""),
+            ServidorFalso.parametro(11, 12),
+        )
+        assertEquals(listOf(1, 2), eventos.filterIsInstance<Evento.Abate>().map { it.total })
+        assertEquals(Evento.Json("Config del bot", """{"v":1,"ligado":true}"""), eventos.filterIsInstance<Evento.Json>().single())
+        assertEquals(Evento.Parametro("Nivel base", 12), eventos.filterIsInstance<Evento.Parametro>().single())
+    }
+
+    @Test
+    fun `sin noticias del servidor en 35 s se reconecta con espera`() {
+        entrarHastaElMapa()
+        pasar(36_000)
+        assertEquals(Paso.ESPERANDO, sesion.paso)
+        assertTrue(lineas().contains("El servidor de mapa lleva 35 s sin mandar nada."))
+        assertTrue(lineas().contains("Reintento en 5 s (intento 1)."))
+        val abiertasAntes = red.abiertas.size
+        pasar(5_000)
+        assertEquals(Paso.CUENTA, sesion.paso)
+        assertEquals(abiertasAntes + 1, red.abiertas.size)
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:6900", red.abiertas.last())
+    }
+
+    @Test
+    fun `las esperas crecen y nunca son cero`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        val esperas = ArrayList<String>()
+        repeat(6) {
+            sesion.alCerrar(red.ultima, 1006, "")
+            esperas += lineas().lines().last()
+            pasar(Sesion.ESPERAS.last())
+        }
+        assertEquals(
+            listOf("5 s", "15 s", "30 s", "1 min", "2 min", "2 min").mapIndexed { i, t -> "Reintento en $t (intento ${i + 1})." },
+            esperas,
+        )
+        assertTrue(Sesion.ESPERAS.all { it > 0 })
+    }
+
+    @Test
+    fun `contraseña incorrecta se detiene y no reintenta`() {
+        sesion.iniciar(Cuenta("angel_M", "mala", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.rechazo(1))
+        assertEquals(Paso.DETENIDO, sesion.paso)
+        assertEquals(
+            "El servidor rechazó la cuenta: contraseña incorrecta (código 1).",
+            eventos.filterIsInstance<Evento.Detenida>().single().motivo,
+        )
+    }
+
+    @Test
+    fun `la fila avisa el lugar y manda su latido`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.fila(37, 120, 300))
+        assertEquals(Paso.FILA, sesion.paso)
+        assertTrue(lineas().contains("Fila de entrada: lugar 37 de 120, unos 5 min."))
+        pasar(10_000)
+        assertEquals(Id.CZ_REQUEST_TIME2, red.idsEnviados().last())
+        // y cuando le toca, el servidor acepta la cuenta como siempre
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        assertEquals(Paso.PERSONAJES, sesion.paso)
+    }
+
+    @Test
+    fun `si la cuenta pide PIN se detiene y lo dice`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")), ServidorFalso.estadoDelPin(1, aid))
+        assertEquals(Paso.DETENIDO, sesion.paso)
+        assertTrue(eventos.filterIsInstance<Evento.Detenida>().single().motivo.startsWith("La cuenta pide el PIN de personaje (estado 1)."))
+    }
+
+    @Test
+    fun `si entran a la cuenta desde otro lado, se detiene sin pelear la sesión`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.expulsion(2))
+        assertEquals(Paso.DETENIDO, sesion.paso)
+        assertEquals(
+            "El servidor cerró la sesión: alguien entró con esta cuenta desde otro lugar (código 2).",
+            eventos.filterIsInstance<Evento.Detenida>().single().motivo,
+        )
+    }
+
+    @Test
+    fun `sin estado de PIN elige a los 3 s de tener la lista`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")))
+        pasar(2_000)
+        assertTrue(Id.CH_SELECT_CHAR !in red.idsEnviados())
+        pasar(2_000)
+        assertEquals(1, red.idsEnviados().count { it == Id.CH_SELECT_CHAR })
+    }
+
+    @Test
+    fun `lo que llega de una conexión vieja se ignora`() {
+        entrarHastaElMapa()
+        val vieja = red.ultima - 1
+        sesion.alCerrar(vieja, 1000, "")
+        sesion.alRecibir(vieja, ServidorFalso.expulsion(2))
+        assertEquals(Paso.CAZANDO, sesion.paso)
+    }
+
+    @Test
+    fun `detener cierra la conexión y avisa`() {
+        entrarHastaElMapa()
+        val c = red.ultima
+        sesion.detener()
+        assertTrue(c in red.cerradas)
+        assertEquals(Paso.DETENIDO, sesion.paso)
+        assertEquals("Detenida por ti.", eventos.filterIsInstance<Evento.Detenida>().single().motivo)
+    }
+}

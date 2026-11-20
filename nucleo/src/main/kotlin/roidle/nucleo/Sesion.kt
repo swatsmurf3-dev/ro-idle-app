@@ -1,0 +1,458 @@
+package roidle.nucleo
+
+/** Dónde está el juego. Se lee de `Config.local.js` al arrancar (ver [ConfigDelJuego]). */
+data class ConfigServidor(
+    val proxy: String = "wss://ws.roclassicidle.com.br",
+    val direccion: String = "127.0.0.1",
+    val puerto: Int = 6900,
+    val version: Long = 55,
+    val clientType: Int = 12,
+    val packetver: Int = TablaDeTamanos.PACKETVER,
+) {
+    /** Como `Socket$1` del cliente: el puente recibe el destino en la ruta. */
+    fun url(ip: String, puerto: Int): String = proxy.trimEnd('/') + "/" + ip + ":" + puerto
+}
+
+data class Cuenta(val usuario: String, val contrasena: String, val personaje: String)
+
+enum class Paso(val texto: String) {
+    DETENIDO("Detenido"),
+    CUENTA("Entrando a la cuenta"),
+    FILA("En la fila de entrada"),
+    PERSONAJES("Eligiendo personaje"),
+    MAPA("Entrando al mapa"),
+    CAZANDO("Conectado en el mapa"),
+    ESPERANDO("Esperando para reintentar"),
+}
+
+/** Lo que la sesión le cuenta a la app. */
+sealed class Evento {
+    data class Linea(val texto: String) : Evento()
+    data class CambioDePaso(val paso: Paso) : Evento()
+    data class Ficha(val personaje: Personaje, val mapa: String) : Evento()
+    data class Parametro(val nombre: String, val valor: Long) : Evento()
+    data class Abate(val mobId: Long, val total: Int) : Evento()
+    /** Un JSON del juego tal como llegó: config del bot, catálogo, reporte offline… */
+    data class Json(val tipo: String, val texto: String) : Evento()
+    /** Se detuvo y no va a reintentar sola. */
+    data class Detenida(val motivo: String) : Evento()
+}
+
+/** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
+interface Red {
+    fun abrir(url: String): Int
+    fun enviar(conexion: Int, datos: ByteArray)
+    fun cerrar(conexion: Int)
+}
+
+/**
+ * Entra al juego y se queda en el mapa con el latido, como el cliente del navegador.
+ *
+ * No tiene hilos ni relojes propios: la plataforma le pasa lo que llega ([alAbrir], [alRecibir],
+ * [alCerrar]) y la llama cada segundo con [tic]. Todo se llama desde un solo hilo.
+ */
+class Sesion(
+    private val red: Red,
+    private val tabla: TablaDeTamanos,
+    private val alEvento: (Evento) -> Unit,
+) {
+    var paso: Paso = Paso.DETENIDO
+        private set
+
+    private var config = ConfigServidor()
+    private var cuenta: Cuenta? = null
+
+    private val fragmentador = Fragmentador(tabla)
+    private var conexion = -1
+    private var conectada = false
+
+    // Datos que pasan de un servidor al otro
+    private var login: LoginAceptado? = null
+    private var personajes: List<Personaje> = emptyList()
+    private var elegido: Personaje? = null
+    private var paginasPedidas = false
+    private var estadoPin: Int? = null
+    private var listaDesde = 0L
+    private var gid = 0L
+    private var mapa = ""
+    private var seleccionEnviada = false
+
+    // Relojes
+    private var ahora = 0L
+    private var ultimoLatido = 0L
+    private var ultimoRecibido = 0L
+    private var entradaAlMapa = 0L
+    private var reintentarEn = 0L
+    private var intentos = 0
+    private var cazandoDesde = 0L
+
+    // Cuentas del mapa
+    private var abates = 0
+    private var requestId = 1
+
+    fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
+        ahora = ahoraMs
+        this.cuenta = cuenta
+        this.config = config
+        intentos = 0
+        abates = 0
+        if (config.packetver != TablaDeTamanos.PACKETVER) {
+            linea("Ojo: el juego usa packetver ${config.packetver} y la app trae la tabla de ${TablaDeTamanos.PACKETVER}. Puede fallar al leer.")
+        }
+        entrarALaCuenta()
+    }
+
+    fun detener(motivo: String = "Detenida por ti.") {
+        cerrarConexion()
+        cambiarPaso(Paso.DETENIDO)
+        alEvento(Evento.Detenida(motivo))
+    }
+
+    // ── Avisos de la red ─────────────────────────────────────────────────────────────────────────
+
+    fun alAbrir(id: Int) {
+        if (id != conexion) return
+        conectada = true
+        ultimoRecibido = ahora
+        ultimoLatido = ahora
+        val l = login
+        val c = cuenta ?: return
+        when (paso) {
+            Paso.CUENTA -> {
+                linea("Conectado al servidor de cuentas. Mandando usuario y contraseña.")
+                enviar(Armar.caLogin(c.usuario, c.contrasena, config.version, config.clientType))
+            }
+            Paso.PERSONAJES -> {
+                if (l == null) return falla("Llegué al servidor de personajes sin datos de la cuenta.", reintentar = true)
+                linea("Conectado al servidor de personajes.")
+                fragmentador.esperarCrudo(4) // el servidor manda primero el AID, sin cabecera
+                enviar(Armar.chEnter(l.aid, l.authCode, l.userLevel, config.clientType, l.sexo))
+            }
+            Paso.MAPA -> {
+                if (l == null) return falla("Llegué al servidor de mapa sin datos de la cuenta.", reintentar = true)
+                linea("Conectado al servidor de mapa. Entrando con el personaje.")
+                entradaAlMapa = ahora
+                enviar(Armar.czEnter2(l.aid, gid, l.authCode, ahora, l.sexo))
+            }
+            else -> Unit
+        }
+    }
+
+    fun alRecibir(id: Int, datos: ByteArray) {
+        if (id != conexion) return
+        ultimoRecibido = ahora
+        for (f in fragmentador.alimentar(datos)) {
+            try {
+                when (f) {
+                    is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
+                    is Fragmento.Desconocido -> linea("Llegó un paquete que la tabla no conoce (${hex(f.id)}, ${f.largo} bytes); lo salté.")
+                    is Fragmento.Paquete -> procesar(f)
+                }
+            } catch (e: FaltanBytes) {
+                linea("No pude leer el paquete ${(f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"}: ${e.message}")
+            }
+            if (id != conexion) return // el paquete cambió de servidor: lo que sigue era del anterior
+        }
+    }
+
+    fun alCerrar(id: Int, codigo: Int, razon: String) {
+        if (id != conexion) return
+        conectada = false
+        val detalle = "código $codigo" + if (razon.isNotBlank()) " · $razon" else ""
+        when (paso) {
+            Paso.DETENIDO, Paso.ESPERANDO -> Unit
+            else -> falla("Se cerró la conexión (paso: ${paso.texto.lowercase()} · $detalle).", reintentar = true)
+        }
+    }
+
+    /** La plataforma la llama cada segundo. */
+    fun tic(ahoraMs: Long) {
+        ahora = ahoraMs
+        when (paso) {
+            Paso.ESPERANDO -> if (ahora >= reintentarEn) entrarALaCuenta()
+            Paso.CUENTA, Paso.FILA -> latido(10_000) {
+                if (paso == Paso.FILA) Armar.czRequestTime2(ahora) else Armar.caConnectInfoChanged(cuenta?.usuario ?: "")
+            }
+            Paso.PERSONAJES -> {
+                latido(10_000) { Armar.czPing(login?.aid ?: 0) }
+                // Si el servidor no manda el estado del PIN, se elige igual a los 3 s de tener la lista.
+                if (!seleccionEnviada && personajes.isNotEmpty() && estadoPin == null && ahora - listaDesde > 3_000) elegirPersonaje()
+            }
+            Paso.MAPA -> if (conectada && ahora - entradaAlMapa > 30_000) {
+                falla("El servidor de mapa no contestó la entrada en 30 s.", reintentar = true)
+            }
+            Paso.CAZANDO -> {
+                if (ahora - ultimoRecibido > 35_000) {
+                    // Como la «vigia de silêncio» del cliente: conexión callada = muerta.
+                    falla("El servidor de mapa lleva 35 s sin mandar nada.", reintentar = true)
+                    return
+                }
+                latido(10_000) { Armar.czRequestTime2(ahora - entradaAlMapa) }
+                if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
+            }
+            Paso.DETENIDO -> Unit
+        }
+    }
+
+    // ── Paquetes ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun procesar(p: Fragmento.Paquete) {
+        when (p.id) {
+            // Cuenta
+            Id.AC_ACCEPT_LOGIN3, Id.AC_ACCEPT_LOGIN -> {
+                val l = if (p.id == Id.AC_ACCEPT_LOGIN3) Leer.loginAceptado3(p) else Leer.loginAceptado(p)
+                login = l
+                val s = l.servidores.firstOrNull()
+                    ?: return falla("La cuenta entró pero el servidor no mandó ningún servidor de personajes.", reintentar = true)
+                linea("Cuenta aceptada (AID ${l.aid}). Servidor de personajes: ${s.nombre} (${s.usuarios} en línea).")
+                cambiarPaso(Paso.PERSONAJES)
+                abrir(s.ip, s.puerto)
+            }
+            Id.AC_REFUSE_LOGIN, Id.AC_REFUSE_LOGIN3 -> {
+                val codigo = Leer.loginRechazado(p)
+                falla("El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).", reintentar = codigo == 3 || codigo == 7)
+            }
+            Id.AC_RAGIDLE_FILA_DE_ENTRADA -> {
+                val f = Leer.fila(p)
+                if (paso != Paso.FILA) cambiarPaso(Paso.FILA)
+                linea("Fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}.")
+            }
+            Id.AC_RAGIDLE_FICHA_DA_FILA -> linea("La fila dio una ficha para no perder el lugar.")
+
+            // Personajes
+            Id.HC_ACCEPT_ENTER_NEO_UNION_HEADER -> linea("El servidor de personajes aceptó la entrada.")
+            Id.HC_ACCEPT_ENTER_NEO_UNION -> recibirPersonajes(Leer.personajesNeoUnion(p))
+            Id.HC_CHARLIST_NOTIFY -> {
+                val paginas = Leer.paginasDePersonajes(p)
+                if (!paginasPedidas) {
+                    paginasPedidas = true
+                    repeat(maxOf(paginas, 1)) { enviar(Armar.chCharlistReq()) }
+                }
+            }
+            Id.HC_ACCEPT_ENTER_NEO_UNION_LIST -> recibirPersonajes(Leer.personajesLista(p))
+            Id.HC_SECOND_PASSWD_LOGIN -> {
+                val estado = Leer.estadoDelPin(p)
+                estadoPin = estado
+                if (estado == 0 || estado == 7) {
+                    if (personajes.isNotEmpty()) elegirPersonaje()
+                } else {
+                    falla("La cuenta pide el PIN de personaje (estado $estado). La versión 1 todavía no sabe escribirlo: quita el PIN en el juego o avísame.", reintentar = false)
+                }
+            }
+            Id.HC_REFUSE_ENTER -> {
+                val c = Leer.codigo(p)
+                falla("El servidor de personajes rechazó la entrada (código $c).", reintentar = true)
+            }
+            Id.HC_REFUSE_SELECTCHAR -> {
+                val c = Leer.codigo(p)
+                falla("El servidor no dejó entrar con ese personaje (código $c).", reintentar = false)
+            }
+            Id.HC_NOTIFY_ZONESVR2 -> {
+                val m = Leer.mapaAsignado(p)
+                gid = m.gid
+                mapa = m.mapa
+                linea("Personaje listo. Va al mapa ${m.mapa}.")
+                elegido?.let { alEvento(Evento.Ficha(it, m.mapa)) }
+                cambiarPaso(Paso.MAPA)
+                abrir(m.ip, m.puerto)
+            }
+
+            // Mapa
+            Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
+                linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
+                enviar(Armar.czNotifyActorInit())
+                cambiarPaso(Paso.CAZANDO)
+                cazandoDesde = ahora
+                ultimoLatido = 0 // el primer latido sale en el siguiente tic, como el del cliente (1,5 s)
+                enviar(Armar.czBotPedir(requestId++))
+                enviar(Armar.czPedirCatalogo())
+                linea("Pedí la config del bot y el catálogo de mapas (solo lectura).")
+            }
+            Id.ZC_REFUSE_ENTER -> {
+                val c = Leer.codigo(p)
+                falla("El servidor de mapa rechazó la entrada (código $c).", reintentar = true)
+            }
+            Id.SC_NOTIFY_BAN -> {
+                val c = Leer.codigo(p)
+                falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 1 || c == 4)
+            }
+            Id.ZC_NPCACK_MAPMOVE -> {
+                val m = Leer.cambioDeMapa(p)
+                mapa = m.mapa
+                linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
+                enviar(Armar.czNotifyActorInit())
+            }
+            Id.ZC_NPCACK_SERVERMOVE -> {
+                val m = Leer.cambioDeMapa(p)
+                mapa = m.mapa
+                linea("Cambio de mapa a otro servidor: ${m.mapa}.")
+                cambiarPaso(Paso.MAPA)
+                abrir(m.ip ?: config.direccion, m.puerto ?: config.puerto)
+            }
+            Id.ZC_PING_LIVE -> enviar(Armar.czPingLive())
+            Id.ZC_PAR_CHANGE, Id.ZC_LONGPAR_CHANGE, Id.ZC_LONGLONGPAR_CHANGE -> {
+                val par = Leer.parametro(p)
+                Textos.parametro(par.id)?.let { alEvento(Evento.Parametro(it, par.valor)) }
+            }
+            Id.ZC_RAGIDLE_ABATE -> {
+                val a = Leer.abate(p)
+                if (a.gid == gid) {
+                    abates++
+                    alEvento(Evento.Abate(a.mobId, abates))
+                }
+            }
+            Id.ZC_RAGIDLE_BOT -> json("Config del bot", p)
+            Id.ZC_RAGIDLE_CATALOGO -> json("Catálogo de mapas", p)
+            Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
+            Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
+            Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
+            else -> Unit // los demás no hacen falta para cazar
+        }
+    }
+
+    private fun json(tipo: String, p: Fragmento.Paquete) {
+        val texto = Leer.json(p)
+        linea("Llegó: $tipo (${texto.length} caracteres).")
+        alEvento(Evento.Json(tipo, texto))
+    }
+
+    private fun recibirPersonajes(lista: List<Personaje>) {
+        if (lista.isEmpty()) return
+        personajes = personajes + lista
+        if (listaDesde == 0L) listaDesde = ahora
+        linea("Personajes: " + personajes.joinToString(" · ") { "${it.nombre} (ranura ${it.ranura}, nivel ${it.nivelBase})" })
+        if (estadoPin == 0 || estadoPin == 7) elegirPersonaje()
+    }
+
+    private fun elegirPersonaje() {
+        if (seleccionEnviada) return
+        val pedido = cuenta?.personaje?.trim().orEmpty()
+        val p = when {
+            pedido.isEmpty() -> personajes.minByOrNull { it.ranura }
+            pedido.toIntOrNull() != null -> personajes.firstOrNull { it.ranura == pedido.toInt() }
+            else -> personajes.firstOrNull { it.nombre.equals(pedido, ignoreCase = true) }
+        } ?: return falla(
+            "No encontré el personaje «$pedido». Hay: " + personajes.joinToString(", ") { "${it.nombre} (ranura ${it.ranura})" } + ".",
+            reintentar = false,
+        )
+        elegido = p
+        seleccionEnviada = true
+        linea("Entrando con ${p.nombre} (ranura ${p.ranura}).")
+        enviar(Armar.chSelectChar(p.ranura))
+    }
+
+    // ── Conexión y estados ───────────────────────────────────────────────────────────────────────
+
+    private fun entrarALaCuenta() {
+        login = null
+        personajes = emptyList()
+        elegido = null
+        paginasPedidas = false
+        estadoPin = null
+        listaDesde = 0
+        seleccionEnviada = false
+        cambiarPaso(Paso.CUENTA)
+        abrir(config.direccion, config.puerto)
+    }
+
+    private fun abrir(ip: String, puerto: Int) {
+        cerrarConexion()
+        fragmentador.reiniciar()
+        val url = config.url(ip, puerto)
+        conexion = red.abrir(url)
+    }
+
+    private fun cerrarConexion() {
+        if (conexion >= 0) {
+            val c = conexion
+            conexion = -1
+            conectada = false
+            red.cerrar(c)
+        }
+    }
+
+    private fun enviar(datos: ByteArray) {
+        if (conexion >= 0 && conectada) red.enviar(conexion, datos)
+    }
+
+    private inline fun latido(cadaMs: Long, armar: () -> ByteArray) {
+        if (!conectada || ahora - ultimoLatido < cadaMs) return
+        ultimoLatido = ahora
+        enviar(armar())
+    }
+
+    private fun falla(motivo: String, reintentar: Boolean) {
+        cerrarConexion()
+        linea(motivo)
+        if (!reintentar) {
+            cambiarPaso(Paso.DETENIDO)
+            alEvento(Evento.Detenida(motivo))
+            return
+        }
+        val espera = ESPERAS[minOf(intentos, ESPERAS.lastIndex)]
+        intentos++
+        reintentarEn = ahora + espera
+        linea("Reintento en ${Textos.duracion(espera / 1000)} (intento $intentos).")
+        cambiarPaso(Paso.ESPERANDO)
+    }
+
+    private fun cambiarPaso(nuevo: Paso) {
+        if (paso == nuevo) return
+        paso = nuevo
+        alEvento(Evento.CambioDePaso(nuevo))
+    }
+
+    private fun linea(texto: String) = alEvento(Evento.Linea(texto))
+
+    companion object {
+        /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
+        val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
+    }
+}
+
+/** Textos para el gestor de lo que manda el servidor. */
+object Textos {
+    fun loginRechazado(c: Int): String = when (c) {
+        0 -> "ese usuario no existe"
+        1 -> "contraseña incorrecta"
+        2 -> "la cuenta venció"
+        3 -> "el servidor no aceptó la conexión"
+        4 -> "la cuenta está bloqueada"
+        5 -> "la versión del cliente no coincide"
+        6 -> "la cuenta está suspendida por un tiempo"
+        7 -> "el servidor está lleno"
+        8 -> "la cuenta llegó a su límite de conexiones"
+        9 -> "la cuenta fue bloqueada por la administración"
+        else -> "motivo sin descripción"
+    }
+
+    fun expulsion(c: Int): String = when (c) {
+        1 -> "el servidor se apagó"
+        2 -> "alguien entró con esta cuenta desde otro lugar"
+        3 -> "el servidor detectó un problema de tiempo"
+        4 -> "el servidor está saturado"
+        8 -> "la cuenta ya estaba conectada"
+        15 -> "un administrador te desconectó"
+        else -> "motivo sin descripción"
+    }
+
+    /** Los parámetros de personaje que se muestran (ids de rAthena). */
+    fun parametro(id: Int): String? = when (id) {
+        1 -> "EXP base"
+        2 -> "EXP de clase"
+        5 -> "HP"
+        6 -> "HP máximo"
+        11 -> "Nivel base"
+        20 -> "Zeny"
+        24 -> "Peso"
+        25 -> "Peso máximo"
+        55 -> "Nivel de clase"
+        else -> null
+    }
+
+    fun duracion(segundos: Long): String = when {
+        segundos < 60 -> "$segundos s"
+        segundos < 3600 -> "${segundos / 60} min"
+        else -> "${segundos / 3600} h ${(segundos % 3600) / 60} min"
+    }
+}

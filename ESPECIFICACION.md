@@ -76,6 +76,25 @@ Con la config que ya tiene el servidor como base, cambia solo lo que la decisió
 Se manda con el verbo `aplicar` del bot (anexo A). Antes de la primera vez que la app escriba algo,
 se guarda la config que había, para poder **volver a ella** con un toque.
 
+**La ventana «Configuração do Bot» del juego** (capturas de Angel, 20-nov), que es lo que la app
+tiene que llenar:
+
+| Sección | Qué tiene |
+|---|---|
+| Auto Caça | Interruptor ON/OFF, «Você está em» (mapa actual), «Perfil atual» |
+| Caçada | Mapas y monstruos |
+| Ataque | «Como atacar»: solo ataque básico · habilidades y ataque básico · solo habilidades. Hasta 5 habilidades de ataque en rotación (1, 2, 3…), cada una con nivel y si está activa; salta la que está en recarga. «Flechas Elementais Automáticas» (VIP). |
+| Suporte | Buffs y curas en orden; cada una con nivel y en quién («Em mim» / «No grupo»); la cura usa un umbral de HP |
+| Sobrevivência | Pociones y HP/SP |
+| Consumíveis | Pociones, bonos y Asa de Mosca |
+| Coleta | Qué recoge |
+| Grupo | Postura y cooperación |
+| Perfis | Guardar y cargar |
+| Avançado | Lo que el bot está haciendo |
+
+El botón «Salvar» manda la config entera (`aplicar`); «Status em tempo real» muestra el objetivo
+actual y la flecha equipada. En el HUD, los botones «Caçar» (elegir mapa) y «Cidade».
+
 ### 3.4 Viajar y cazar
 Viaja al mapa (con canal), avisa «ya cargué» al servidor, enciende el bot y queda conectada con su
 latido. Notificación fija: «Cazando en Payon 07 · 1 h 12 min · 403 abates».

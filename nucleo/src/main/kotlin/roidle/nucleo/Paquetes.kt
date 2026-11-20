@@ -1,0 +1,305 @@
+package roidle.nucleo
+
+/**
+ * Los paquetes que usa la app, tal como los arma y los lee el cliente del juego (roBrowser, packetver
+ * 20211103). Cada id y cada tamaño se sacaron de `Online.js` el 20-nov-2026.
+ */
+object Id {
+    // Cliente → servidor de cuentas
+    const val CA_LOGIN = 0x0064
+    const val CA_CONNECT_INFO_CHANGED = 0x0200
+    const val CA_RAGIDLE_VOLTAR_A_FILA = 4117
+    const val CA_RAGIDLE_SAIR_DA_FILA = 4118
+
+    // Servidor de cuentas → cliente
+    const val AC_ACCEPT_LOGIN = 0x0069
+    const val AC_REFUSE_LOGIN = 0x006a
+    const val AC_ACCEPT_LOGIN3 = 0x0ac4
+    const val AC_REFUSE_LOGIN3 = 0x09a5
+    const val AC_RAGIDLE_FILA_DE_ENTRADA = 4114
+    const val AC_RAGIDLE_FICHA_DA_FILA = 4119
+
+    // Cliente → servidor de personajes
+    const val CH_ENTER = 0x0065
+    const val CH_SELECT_CHAR = 0x0066
+    const val CH_CHARLIST_REQ = 0x09a1
+    const val CZ_PING = 0x0187
+
+    // Servidor de personajes → cliente
+    const val HC_ACCEPT_ENTER_NEO_UNION = 0x006b
+    const val HC_REFUSE_ENTER = 0x006c
+    const val HC_ACCEPT_ENTER_NEO_UNION_HEADER = 0x082d
+    const val HC_ACCEPT_ENTER_NEO_UNION_LIST = 0x099d
+    const val HC_CHARLIST_NOTIFY = 0x09a0
+    const val HC_SECOND_PASSWD_LOGIN = 0x08b9
+    const val HC_NOTIFY_ZONESVR2 = 0x0ac5
+    const val HC_REFUSE_SELECTCHAR = 0x02ca
+
+    // Cliente → servidor de mapa
+    const val CZ_ENTER2 = 0x0436
+    const val CZ_NOTIFY_ACTORINIT = 0x007d
+    const val CZ_REQUEST_TIME2 = 0x0360
+    const val CZ_PING_LIVE = 0x0b1c
+    const val CZ_RAGIDLE_BOT_ACAO = 4016
+    const val CZ_RAGIDLE_PEDIR_CATALOGO = 4080
+
+    // Servidor de mapa → cliente
+    const val ZC_ACCEPT_ENTER = 0x0073
+    const val ZC_REFUSE_ENTER = 0x0074
+    const val ZC_ACCEPT_ENTER2 = 0x02eb
+    const val ZC_ACCEPT_ENTER3 = 0x0a18
+    const val ZC_NOTIFY_TIME = 0x007f
+    const val SC_NOTIFY_BAN = 0x0081
+    const val ZC_NPCACK_MAPMOVE = 0x0091
+    const val ZC_NPCACK_SERVERMOVE = 0x0092
+    const val ZC_PAR_CHANGE = 0x00b0
+    const val ZC_LONGPAR_CHANGE = 0x00b1
+    const val ZC_LONGLONGPAR_CHANGE = 0x0acb
+    const val ZC_PING_LIVE = 0x0b1d
+    const val ZC_RAGIDLE_ABATE = 4015
+    const val ZC_RAGIDLE_BOT = 4017
+    const val ZC_RAGIDLE_CATALOGO = 4081
+    const val ZC_RAGIDLE_CONFIG = 4084
+    const val ZC_RAGIDLE_RELATORIO_OFFLINE = 4092
+    const val ZC_RAGIDLE_REINICIO = 4008
+}
+
+/** Lo que se le manda al servidor. Los tamaños son los del cliente; [Escritor.bytes] lo comprueba. */
+object Armar {
+    fun caLogin(usuario: String, contrasena: String, version: Long, clientType: Int): ByteArray =
+        Escritor(55).u16(Id.CA_LOGIN).u32(version).cadena(usuario, 24).cadena(contrasena, 24).u8(clientType).bytes()
+
+    fun caConnectInfoChanged(usuario: String): ByteArray =
+        Escritor(26).u16(Id.CA_CONNECT_INFO_CHANGED).cadena(usuario, 24).bytes()
+
+    fun chEnter(aid: Long, authCode: Long, userLevel: Long, clientType: Int, sexo: Int): ByteArray =
+        Escritor(17).u16(Id.CH_ENTER).u32(aid).u32(authCode).u32(userLevel).u16(clientType).u8(sexo).bytes()
+
+    fun chCharlistReq(): ByteArray = Escritor(2).u16(Id.CH_CHARLIST_REQ).bytes()
+
+    fun chSelectChar(ranura: Int): ByteArray = Escritor(3).u16(Id.CH_SELECT_CHAR).u8(ranura).bytes()
+
+    fun czPing(aid: Long): ByteArray = Escritor(6).u16(Id.CZ_PING).u32(aid).bytes()
+
+    /** packetver >= 20210630: lleva 4 bytes más antes del sexo (23 en total). */
+    fun czEnter2(aid: Long, gid: Long, authCode: Long, horaCliente: Long, sexo: Int): ByteArray =
+        Escritor(23).u16(Id.CZ_ENTER2).u32(aid).u32(gid).u32(authCode).u32(horaCliente).u32(0).u8(sexo).bytes()
+
+    fun czNotifyActorInit(): ByteArray = Escritor(2).u16(Id.CZ_NOTIFY_ACTORINIT).bytes()
+
+    fun czRequestTime2(horaCliente: Long): ByteArray =
+        Escritor(6).u16(Id.CZ_REQUEST_TIME2).u32(horaCliente).bytes()
+
+    fun czPingLive(): ByteArray = Escritor(2).u16(Id.CZ_PING_LIVE).bytes()
+
+    /** Los paquetes propios del juego: [id][largo][JSON en UTF-8]. */
+    fun json(id: Int, json: String): ByteArray {
+        val cuerpo = json.toByteArray(TEXTO)
+        return Escritor(4 + cuerpo.size).u16(id).u16(4 + cuerpo.size).crudo(cuerpo).bytes()
+    }
+
+    fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
+
+    /** Pide el estado del bot (solo lectura): el verbo `pedir` del menú del bot. */
+    fun czBotPedir(requestId: Int): ByteArray =
+        json(Id.CZ_RAGIDLE_BOT_ACAO, """{"v":1,"requestId":$requestId,"verbo":"pedir"}""")
+}
+
+data class ServidorDePersonajes(val ip: String, val puerto: Int, val nombre: String, val usuarios: Int)
+
+data class LoginAceptado(
+    val authCode: Long,
+    val aid: Long,
+    val userLevel: Long,
+    val sexo: Int,
+    val servidores: List<ServidorDePersonajes>,
+)
+
+data class Personaje(
+    val gid: Long,
+    val ranura: Int,
+    val nombre: String,
+    val clase: Int,
+    val nivelBase: Int,
+    val nivelClase: Int,
+    val zeny: Int,
+    val ultimoMapa: String,
+    val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int,
+)
+
+data class MapaAsignado(val gid: Long, val mapa: String, val ip: String, val puerto: Int)
+
+/** Lo que se lee de lo que manda el servidor. */
+object Leer {
+    /** AC_ACCEPT_LOGIN3 (0x0ac4), packetver >= 20170315: trae token web y servidores de 160 bytes. */
+    fun loginAceptado3(p: Fragmento.Paquete): LoginAceptado {
+        val r = p.lector(variable = true)
+        val authCode = r.u32()
+        val aid = r.u32()
+        val userLevel = r.u32()
+        r.saltar(4) // lastLoginIP
+        r.saltar(26) // lastLoginTime
+        val sexo = r.u8()
+        r.saltar(17) // webAuthToken
+        val servidores = ArrayList<ServidorDePersonajes>()
+        while (r.restante >= 160) {
+            val ip = r.u32()
+            val puerto = r.u16()
+            val nombre = r.cadena(20)
+            val usuarios = r.u16()
+            r.saltar(2 + 2) // state, property
+            val direccion = r.cadena(128)
+            servidores += if (direccion.contains(':')) {
+                val (host, port) = direccion.split(':', limit = 2)
+                ServidorDePersonajes(host, port.toIntOrNull() ?: puerto, nombre, usuarios)
+            } else {
+                ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios)
+            }
+        }
+        return LoginAceptado(authCode, aid, userLevel, sexo, servidores)
+    }
+
+    /** AC_ACCEPT_LOGIN (0x0069), por si el servidor manda el viejo: servidores de 32 bytes. */
+    fun loginAceptado(p: Fragmento.Paquete): LoginAceptado {
+        val r = p.lector(variable = true)
+        val authCode = r.u32()
+        val aid = r.u32()
+        val userLevel = r.u32()
+        r.saltar(4 + 26)
+        val sexo = r.u8()
+        val servidores = ArrayList<ServidorDePersonajes>()
+        while (r.restante >= 32) {
+            val ip = r.u32()
+            val puerto = r.u16()
+            val nombre = r.cadena(20)
+            val usuarios = r.u16()
+            r.saltar(4)
+            servidores += ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios)
+        }
+        return LoginAceptado(authCode, aid, userLevel, sexo, servidores)
+    }
+
+    /** AC_REFUSE_LOGIN (0x006a, 23 bytes) y AC_REFUSE_LOGIN3 (0x09a5, 7 bytes): el código va primero. */
+    fun loginRechazado(p: Fragmento.Paquete): Int = p.lector(variable = false).u8()
+
+    data class Fila(val posicion: Long, val total: Long, val estimadoSeg: Long)
+
+    fun fila(p: Fragmento.Paquete): Fila {
+        val r = p.lector(variable = false)
+        return Fila(r.u32(), r.u32(), r.u32())
+    }
+
+    fun fichaDeFila(p: Fragmento.Paquete): String = p.lector(variable = false).cadena(32)
+
+    /** HC_CHARLIST_NOTIFY (0x09a0, 6 bytes): cuántas páginas de personajes hay que pedir. */
+    fun paginasDePersonajes(p: Fragmento.Paquete): Int = p.lector(variable = false).i32()
+
+    /** Tamaño del bloque de cada personaje para packetver 20211103 (`calculateBlockSize` del cliente). */
+    const val BLOQUE_PERSONAJE = 175
+
+    /**
+     * Bloques de personaje (`parseCharList` del cliente con bloque de 175). [r] ya está parado en el
+     * primer bloque.
+     */
+    fun personajes(r: Lector): List<Personaje> {
+        val lista = ArrayList<Personaje>()
+        if (r.restante <= 0) return lista
+        if (r.restante % BLOQUE_PERSONAJE != 0) {
+            throw FaltanBytes("la lista de personajes mide ${r.restante} bytes y no es múltiplo de $BLOQUE_PERSONAJE")
+        }
+        while (r.restante >= BLOQUE_PERSONAJE) {
+            val gid = r.u32()
+            r.saltar(8) // exp (64 bits)
+            val zeny = r.i32()
+            r.saltar(8) // jobexp (64 bits)
+            val nivelClase = r.i32()
+            r.saltar(4 * 5) // bodyState, healthState, effectState, virtue, honor
+            r.saltar(2) // jobpoint
+            r.saltar(8 + 8) // hp, maxhp (64 bits cada uno)
+            r.saltar(8 + 8) // sp, maxsp
+            r.saltar(2) // speed
+            val clase = r.u16()
+            r.saltar(2 + 2 + 2) // head, body, weapon
+            val nivelBase = r.u16()
+            r.saltar(2 * 7) // sppoint, accessory, shield, accessory2, accessory3, headpalette, bodypalette
+            val nombre = r.cadena(24)
+            val str = r.u8(); val agi = r.u8(); val vit = r.u8(); val int = r.u8(); val dex = r.u8(); val luk = r.u8()
+            val ranura = r.u8()
+            r.saltar(1) // haircolor
+            r.saltar(2) // bIsChangedCharName
+            val ultimoMapa = r.cadena(16)
+            r.saltar(4 * 4) // DeleteDate, Robe, SlotAddon, RenameAddon
+            r.saltar(1) // sex
+            lista += Personaje(gid, ranura, nombre, clase, nivelBase, nivelClase, zeny, ultimoMapa, str, agi, vit, int, dex, luk)
+        }
+        return lista
+    }
+
+    /** HC_ACCEPT_ENTER_NEO_UNION (0x006b): 3 de ranuras + 20 de facturación, luego personajes. */
+    fun personajesNeoUnion(p: Fragmento.Paquete): List<Personaje> {
+        val r = p.lector(variable = true)
+        r.saltar(3 + 1 + 4 + 4 + 4 + 7)
+        return personajes(r)
+    }
+
+    /** HC_ACCEPT_ENTER_NEO_UNION_LIST (0x099d): solo personajes. */
+    fun personajesLista(p: Fragmento.Paquete): List<Personaje> = personajes(p.lector(variable = true))
+
+    /** HC_SECOND_PASSWD_LOGIN (0x08b9): estado del PIN de personaje. 0 y 7 = no hace falta. */
+    fun estadoDelPin(p: Fragmento.Paquete): Int {
+        val r = p.lector(variable = false)
+        r.saltar(4 + 4)
+        return r.u16()
+    }
+
+    /** HC_NOTIFY_ZONESVR2 (0x0ac5, 156 bytes): a qué servidor de mapa ir. */
+    fun mapaAsignado(p: Fragmento.Paquete): MapaAsignado {
+        val r = p.lector(variable = false)
+        val gid = r.u32()
+        val mapa = r.cadena(16)
+        val ip = r.u32()
+        val puerto = r.u16()
+        val direccion = r.cadena(128)
+        if (direccion.contains(':')) {
+            val (host, port) = direccion.split(':', limit = 2)
+            return MapaAsignado(gid, mapa, host, port.toIntOrNull() ?: puerto)
+        }
+        return MapaAsignado(gid, mapa, ipDesdeEntero(ip), puerto)
+    }
+
+    fun codigo(p: Fragmento.Paquete): Int = p.lector(variable = false).u8()
+
+    data class CambioDeMapa(val mapa: String, val x: Int, val y: Int, val ip: String?, val puerto: Int?)
+
+    fun cambioDeMapa(p: Fragmento.Paquete): CambioDeMapa {
+        val r = p.lector(variable = false)
+        val mapa = r.cadena(16)
+        val x = r.u16()
+        val y = r.u16()
+        return if (p.id == Id.ZC_NPCACK_SERVERMOVE) {
+            val ip = r.u32()
+            val puerto = r.u16()
+            CambioDeMapa(mapa, x, y, ipDesdeEntero(ip), puerto)
+        } else {
+            CambioDeMapa(mapa, x, y, null, null)
+        }
+    }
+
+    data class Parametro(val id: Int, val valor: Long)
+
+    fun parametro(p: Fragmento.Paquete): Parametro {
+        val r = p.lector(variable = false)
+        val id = r.u16()
+        val valor = if (p.id == Id.ZC_LONGLONGPAR_CHANGE) r.i64() else r.i32().toLong()
+        return Parametro(id, valor)
+    }
+
+    data class Abate(val gid: Long, val mobId: Long)
+
+    fun abate(p: Fragmento.Paquete): Abate {
+        val r = p.lector(variable = false)
+        return Abate(r.u32(), r.u32())
+    }
+
+    fun json(p: Fragmento.Paquete): String = p.lector(variable = true).resto()
+}
