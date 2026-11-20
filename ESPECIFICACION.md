@@ -1,0 +1,192 @@
+# RO Idle App · Especificación
+
+> Estado: **borrador para revisar**. Nada de código hasta que esto quede cerrado.
+> Juego: RO Classic Idle (`play.roclassicidle.com.br`), servidor que abrió de cero el 20-nov-2026.
+
+---
+
+## 1. Qué es
+
+Una app Android que juega RO Classic Idle **sin el navegador abierto**.
+
+Tú eliges **qué buscas** (un ítem, una carta, subir de nivel o zeny) y **qué build sigue tu personaje**.
+La app deduce el mejor mapa, configura el bot del juego, viaja y se queda cazando con la pantalla
+apagada.
+
+Por qué funciona: el bot del juego **corre en el servidor** mientras la conexión siga viva («O
+personagem segue caçando em segundo plano de qualquer jeito»). El navegador del celular se detiene
+porque Android le corta la conexión en segundo plano, no porque el bot viva en él. La app mantiene esa
+conexión y habla con el servidor como lo hace el juego (ver anexo A).
+
+**Riesgo aceptado por el dueño:** los Términos de Uso (sección 4) prohíben «programas de terceiros,
+bots, macros ou qualquer ferramenta que automatize o jogo além do que ele já oferece». La cuenta se
+puede perder. Por eso se recomienda una **cuenta de prueba** para las primeras versiones.
+
+---
+
+## 2. Lo que hace el jugador
+
+1. **Una sola vez:** escribe usuario y contraseña del juego y elige el personaje.
+2. **Elige el objetivo:**
+   - **Ítem o carta:** lo escribe y elige de la lista (sale de la base de 1,897 ítems de la wiki).
+   - **Subir de nivel.**
+   - **Zeny.**
+3. **Elige la build** de su clase, de las que trae la wiki. La app propone la que coincide con sus
+   atributos actuales.
+4. Toca **«Cazar»** y guarda el teléfono.
+
+Nada más. No hay ajustes ni menús de opciones: si algo hubiera que configurarlo, la app lo decide.
+
+---
+
+## 3. Lo que hace la app
+
+### 3.1 Leer al personaje
+Al entrar, el servidor manda clase, nivel base y de clase, atributos, equipo, peso, inventario y
+zeny. La app arma con eso la ficha del personaje.
+
+### 3.2 Elegir el mapa
+1. **Mapas abiertos:** los que su nivel ya libera (regla del juego: el tercio de monstruos comunes de
+   mayor nivel; el catálogo del servidor dice cuál abre en qué nivel).
+2. **Candidatos según el objetivo:**
+   - **Ítem o carta:** mapas con algún monstruo que lo suelte.
+   - **Subir:** todos los abiertos.
+   - **Zeny:** todos los abiertos.
+3. **Rendimiento por hora** de cada candidato, simulado con el **motor de combate del juego** (el que
+   trae el volcado de la wiki) con los atributos y el equipo reales del personaje: abates por hora,
+   daño recibido y pociones gastadas.
+4. **Puntaje:**
+   - Ítem: probabilidad de que caiga en una hora (abates por hora × probabilidad de drop de cada
+     monstruo que lo suelta, según su proporción en el mapa).
+   - Subir: EXP base por hora, aplicando el recorte del juego por nivel (100% hasta el 10, 50% del
+     11 al 30, 20% del 31 en adelante).
+   - Zeny: valor de venta al NPC por hora de todo lo que cae, menos el costo de las pociones.
+5. **Descarta** los mapas donde la simulación dice que muere o se acaba las pociones antes de una
+   hora.
+6. Muestra el elegido con su razón en una línea, por ejemplo: «Campo de Payon 07 · 38% de que caiga
+   en 1 h · 410 abates/h».
+
+### 3.3 Configurar el bot
+Con la config que ya tiene el servidor como base, cambia solo lo que la decisión pide:
+- **Atacar:** los monstruos del mapa que la simulación aguanta. En «ítem», primero los que lo sueltan.
+- **Recoger:** el objetivo, más lo que se vende bien al NPC; deja lo que pesa mucho y vale poco.
+- **Poción:** el % de HP mínimo que la simulación da como seguro.
+- **Skills:** las de la build que funcionan en combate, en el orden de la build.
+
+Se manda con el verbo `aplicar` del bot (anexo A). Antes de la primera vez que la app escriba algo,
+se guarda la config que había, para poder **volver a ella** con un toque.
+
+### 3.4 Viajar y cazar
+Viaja al mapa (con canal), avisa «ya cargué» al servidor, enciende el bot y queda conectada con su
+latido. Notificación fija: «Cazando en Payon 07 · 1 h 12 min · 403 abates».
+
+### 3.5 Seguir la build
+Al subir de nivel reparte los puntos de atributo y de skill según la fase de la build (órdenes
+`DISTRIBUIR` y `APRENDER` del juego).
+
+### 3.6 Avisar
+Notificación cuando: cae el objetivo · muere · llega al 70% de peso (deja de regenerar) · se
+desconecta y no vuelve. Cada aviso dice qué pasó y con qué dato: «Desconectado: el servidor cerró la
+conexión (paso: mapa · código 3)».
+
+### 3.7 Reconectar
+Si se cae la conexión, reintenta con espera creciente. Si alguien entra a la cuenta desde el
+navegador, el servidor saca a la app: la app **no** pelea la sesión; avisa y se detiene.
+
+---
+
+## 4. Pantallas
+
+1. **Cuenta:** usuario, contraseña, personaje. Se ve solo la primera vez.
+2. **Principal:** ficha del personaje (clase, nivel, mapa actual) · objetivo · build · botón
+   **Cazar** / **Detener** · el mapa elegido con su razón.
+3. **Bitácora:** cada paso con hora, con un botón **Copiar** para mandarla cuando algo falla.
+
+---
+
+## 5. De dónde salen los datos
+
+| Dato | Fuente |
+|---|---|
+| Ítems, monstruos, drops, mapas, builds, motor de combate | Volcado de la wiki oficial en `github.com/Luscaswolf/Ragnarokwiki` (`data/ro-wiki-dump.json`, `data/ro-wiki-motor.json`, `app/builds-all.js`), reducido por un script a un JSON compacto dentro del APK |
+| Qué mapas existen y cuáles tienes abiertos | Catálogo de caza que manda el servidor (manda sobre la wiki si no coinciden) |
+| Personaje, inventario y config del bot | El servidor, en vivo |
+
+Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
+
+---
+
+## 6. Técnica
+
+- **Kotlin nativo**, sin Capacitor. `minSdk 26`, `targetSdk 34`, Java 17.
+- La conexión vive en un **servicio en primer plano** con notificación fija, para que Android no la
+  corte con la pantalla apagada. La app pide que la excluyan del ahorro de batería.
+- La contraseña se guarda **cifrada en el teléfono** y solo viaja al servidor del juego.
+- **Compilación:** GitHub Actions con cada push a `main` → APK en Releases. Todo sale del teléfono.
+- **La lógica pura** (protocolo, puntaje de mapas, armado de la config) lleva pruebas JUnit que corren
+  en el CI; si divergen, el build falla.
+
+---
+
+## 7. Versiones
+
+| Versión | Qué hace | Se da por buena cuando… |
+|---|---|---|
+| **1 · Conectar y leer** | Entra al juego, pasa la fila, elige personaje, llega al mapa y se queda conectada. Muestra la ficha del personaje, el catálogo de mapas y la config del bot **tal como llegan**. No cambia nada. | Con la pantalla apagada 1 hora, la bitácora muestra abates llegando del servidor. |
+| **2 · Controlar** | Viajar a un mapa, encender/apagar el bot, aplicar una config armada por la app y volver a la anterior. | El bot caza en el mapa que eligió la app con la config de la app. |
+| **3 · El cerebro** | Objetivo + build → mapa → config → viaje, en un botón. Sigue la build. Avisos. | Con un objetivo de ítem, la app elige un mapa donde cae y se queda cazando sola. |
+
+---
+
+## 8. Fuera de alcance
+
+MVP, comercio, Market, Bazar, compras con RO Cash, chat, grupos y cualquier cosa que compita con
+otros jugadores. Tampoco nada para esconderse de la moderación del juego.
+
+---
+
+## 9. Preguntas que responde la versión 1
+
+1. ¿Qué campos tiene la config del bot y cómo se llaman?
+2. ¿El catálogo de caza trae drops o solo monstruos y niveles?
+3. ¿La cuenta pide PIN de personaje?
+4. ¿Cómo se comporta la fila de entrada?
+5. ¿Qué pasa si la app y el navegador entran a la vez?
+6. ¿El servidor acepta un cliente que no es roBrowser? (Si no, todo el plan cambia.)
+
+---
+
+## Anexo A · Protocolo (leído del cliente el 20-nov-2026)
+
+Cliente: roBrowser (JS + WebGL). Servidor: rAthena con paquetes propios.
+
+**Conexión**
+- WebSocket al puente `wss://ws.roclassicidle.com.br`, destino pedido `127.0.0.1:6900` (lo resuelve
+  el puente). Paquetes RO binarios, little-endian.
+- packetver `20211103` · version `55` · clienttype (langtype) `12` · renewal `true` · sin packetKeys.
+- HTTP: `https://api.roclassicidle.com.br`. Assets: `https://assets.roclassicidle.com.br/`.
+- Todo va por Cloudflare Tunnel desde la máquina del dueño del juego: las direcciones pueden cambiar.
+  Se leen de `https://play.roclassicidle.com.br/Config.local.js` al arrancar, no se fijan en el APK.
+
+**Flujo**
+1. Login: `CA_LOGIN` (0x0064): ID(24), Passwd(24, texto plano), Version, clienttype. Fila propia
+   (`CA_RAGIDLE_VOLTAR_A_FILA`, `CA_RAGIDLE_SAIR_DA_FILA`). Latido: `CA_CONNECT_INFO_CHANGED`.
+2. Char: `CH_ENTER` (AID, AuthCode, userLevel, Sex, clientType) → `CH_CHARLIST_REQ` →
+   `CH_SELECT_CHAR` (CharNum). Latido: `CZ_PING` con AID. Puede pedir PIN (`CH_PINCODE_*`).
+3. Mapa: `CZ_ENTER2` (AID, GID, AuthCode, clientTime, Sex). Al cargar: `CZ_NOTIFY_ACTORINIT`.
+   Latido: `CZ_REQUEST_TIME2` y `CZ_HBT`; a `PING_LIVE` se responde `CZ_PING_LIVE`. El cliente vigila
+   el silencio de la conexión: el servidor espera tráfico.
+
+**Paquetes propios** — marco `[id u16][len u16][JSON utf-8]` salvo los de tamaño fijo.
+- Bot: `CZ_RAGIDLE_BOT_ACAO` / `ZC_RAGIDLE_BOT`. JSON `{v:1, requestId, verbo, …}`; verbos `pedir`,
+  `ligar`, `desligar`, `aplicar {baseRevision, config}`, `perfil-salvar`, `perfil-aplicar`,
+  `retomar-municao`, `menu`. La config vive en el servidor con número de revisión.
+- Caza: `CZ_RAGIDLE_CACA_ACAO` (4058) con `{acao: "cacar", mobId}`, `{acao: "catalogo"}`,
+  `{acao: "alternar-favorito", mapa}`; `CZ_RAGIDLE_PEDIR_CATALOGO` → `ZC_RAGIDLE_CATALOGO` (4081);
+  `CZ_RAGIDLE_PEDIR_MONSTROS` (mapName) → `ZC_RAGIDLE_MONSTROS` (4064).
+- Viajar: `CZ_RAGIDLE_VIAJAR` (4082, 18 bytes): mapName(16) con el canal incluido.
+- Abate: `ZC_RAGIDLE_ABATE` (10 bytes): GID u32, mobId u32.
+- Sueño: `CZ_RAGIDLE_SONO_ACAO` `{acao: "iniciar" | "acordar"}`. Dormir: sin luchar ni morir, 70% de
+  la EXP, sin loot, hasta 4 h (8 h VIP).
+- Otros: `ZC_RAGIDLE_RELATORIO_OFFLINE` (4092), `ZC_RAGIDLE_CONFIG` (4084), `ZC_RAGIDLE_ADMINS`
+  (4048), `CZ_RAGIDLE_DISTRIBUIR`, `CZ_RAGIDLE_APRENDER`.
