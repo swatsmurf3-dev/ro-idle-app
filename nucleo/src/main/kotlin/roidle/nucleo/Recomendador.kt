@@ -14,6 +14,18 @@ class DatosDelJuego(
     val traductor: Traductor? = null,
     val habilidadesWiki: Map<Int, HabilidadWiki> = emptyMap(),
 ) {
+    /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
+    fun mejorProbabilidad(id: Int): Double? = probabilidades[id]
+
+    private val probabilidades: Map<Int, Double> by lazy {
+        val m = HashMap<Int, Double>()
+        monstruos.values.forEach { mo -> mo.drops.forEach { (item, ch) -> val p = ch / 10000.0; if (p > (m[item] ?: 0.0)) m[item] = p } }
+        m
+    }
+
+    /** Ids de equipo y cartas que recomienda alguna build. */
+    val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } }.toSet() }
+
     /** Una habilidad de ataque a [nivel]: con los números de la wiki; si no está, la tabla fija. */
     fun habilidad(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? =
         habilidadesWiki[id]?.en(nivel)?.copy(nombre = nombre.ifBlank { habilidadesWiki[id]!!.nombre }) ?: TablaHabilidades.de(id, nivel, nombre, clave)

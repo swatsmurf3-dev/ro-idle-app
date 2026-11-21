@@ -309,16 +309,42 @@ class MainActivity : Activity() {
             val bp = k.panel(gap = 6)
             val l = k.fila(); k.poner(l, k.rotulo("BOTÍN DE LA SESIÓN"), peso = 1f); k.poner(l, k.rotulo("PRECIO AL NPC"), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(bp, l)
-            botin.take(12).forEach { x ->
+            val etiquetados = botin.map { it to etiquetasBotin(it.itemId) }.sortedByDescending { (_, e) -> e.size }
+            val especiales = etiquetados.count { it.second.isNotEmpty() }
+            if (especiales > 0) k.poner(bp, k.rotulo("$especiales ESPECIALES: CARTAS, EQUIPO DE BUILDS O RAROS", Hud.AMBAR, 10f))
+            etiquetados.take(14).forEach { (x, etiquetas) ->
+                val c = k.columna(2)
                 val f = k.fila()
-                k.poner(f, k.texto("${x.nombre} ×${x.cantidad}", Hud.TINTA, 13.5f), peso = 1f)
+                val especial = etiquetas.isNotEmpty()
+                k.poner(f, k.texto("${x.nombre} ×${x.cantidad}", etiquetas.firstOrNull()?.second ?: Hud.TINTA, 13.5f, if (especial) Hud.titulo() else Hud.medio()), peso = 1f)
                 k.poner(f, k.texto(if (x.precio > 0) "${miles(x.total)} z" else "—", if (x.precio > 0) Hud.TINTA else Hud.APAGADO, 13f, Hud.mono()), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(bp, f)
+                k.poner(c, f)
+                if (especial) k.poner(c, k.rotulo(etiquetas.joinToString(" · ") { it.first }, etiquetas.first().second, 9.5f))
+                if (especial) { c.setPadding(k.dp(8), k.dp(6), k.dp(8), k.dp(6)); c.background = Recorte(Hud.FONDO, etiquetas.first().second, 0f, false, false, k.dpf(1f)) }
+                k.poner(bp, c)
             }
-            if (botin.size > 12) k.poner(bp, k.rotulo("Y ${botin.size - 12} MÁS"))
+            if (botin.size > 14) k.poner(bp, k.rotulo("Y ${botin.size - 14} MÁS"))
             k.poner(col, bp)
         }
         k.poner(col, k.botonLinea("Desconectar", Hud.LINEA, Hud.TENUE, 44) { conectar() })
+    }
+
+    /** Qué tiene de especial un objeto del botín: carta, de tu build, de alguna build, equipo, raro. El primero da el color. */
+    private fun etiquetasBotin(id: Int): List<Pair<String, Int>> {
+        val d = Registro.datos
+        val o = d.objeto(id)
+        val l = ArrayList<Pair<String, Int>>()
+        val esCarta = id in 4001..4999 || o?.tipo?.contains("Carta", true) == true
+        if (esCarta) l += "CARTA" to Hud.AMBAR
+        val tuBuild = Preferencias.build(this)?.let { b -> d.builds.firstOrNull { it.id == b } }
+        when {
+            tuBuild != null && (tuBuild.equipo.any { id in it.objetos } || tuBuild.cartas.any { it.id == id }) -> l += "DE TU BUILD" to Hud.CIAN
+            id in d.objetosDeBuilds -> l += "EN UNA BUILD" to Hud.CIAN
+        }
+        if (!esCarta && o?.equipo != null) l += (if (o.equipo!!.grupo == "Weapon") "ARMA" else "EQUIPO") to Hud.AZUL
+        val p = d.mejorProbabilidad(id)
+        if (!esCarta && p != null && p < 0.01) l += "RARO ${if (p < 0.001) "%.2f".format(p * 100) else "%.1f".format(p * 100)}%" to Hud.AMBAR
+        return l
     }
 
     private fun leerCampos(): Cuenta? {

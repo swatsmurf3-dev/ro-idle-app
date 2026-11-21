@@ -163,3 +163,15 @@ class CartasTest {
         assertTrue(porHora > 0)
     }
 }
+
+class BotinEspecialTest {
+    private val datos = DatosDelJuego.delRecurso()
+
+    @Test
+    fun `sabe qué tan raro es un objeto y si sale en alguna build`() {
+        assertEquals(0.65, datos.mejorProbabilidad(705)!!, 0.2) // Trébol: común
+        assertTrue(datos.mejorProbabilidad(2262)!! < 0.01) // Nariz de Payaso: rara
+        assertTrue(1116 in datos.objetosDeBuilds && 4133 in datos.objetosDeBuilds)
+        assertTrue(909 !in datos.objetosDeBuilds)
+    }
+}
