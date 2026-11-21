@@ -134,3 +134,120 @@ object LectorDeMisiones {
         }
     }
 }
+
+/**
+ * El «canal nuevo» de misiones (ZC_RAGIDLE_MISSOES_V2, 4111), como `aplicarMensagemDoFioNovo` del
+ * cliente: `{v:1, tipo:"estado", rev, parte, partes, cartoes:[…], execucao}` en partes, luego
+ * `{tipo:"delta", de, rev, cartoes, tirar, progresso:{id:[n,…]}, execucao}`. Cada tarjeta tiene la
+ * misma forma que una misión del canal viejo. También guarda el tablero (`tipo:"quadro"`).
+ * Se pide con CZ 4105 `{v:1}` y las acciones van en CZ 4110 `{v:1, acao, id}` (aceitar, receber, abandonar).
+ */
+class EstadoMisionesV2 {
+    data class Resultado(val cambio: Boolean, val pedirDeNuevo: Boolean)
+
+    var listo = false
+        private set
+    private var rev = 0
+    private val tarjetas = LinkedHashMap<String, JSONObject>()
+    private var execucao: JSONObject? = null
+    private var quadro: JSONObject? = null
+    private var armando: LinkedHashMap<String, JSONObject>? = null
+    private var armandoRev = -1; private var armandoPartes = 0; private var esperando = 0
+
+    fun reiniciar() { listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null }
+
+    fun tiene(id: String) = tarjetas.containsKey(id)
+
+    fun aplicar(texto: String): Resultado {
+        val j = try { JSONObject(texto) } catch (e: Exception) { return Resultado(false, false) }
+        if (j.optInt("v") != 1) return Resultado(false, false)
+        when (j.optString("tipo")) {
+            "estado" -> {
+                val parte = j.optInt("parte", 1); val partes = j.optInt("partes", 1); val r = j.optInt("rev", 0)
+                if (parte == 1) { armando = LinkedHashMap(); armandoRev = r; armandoPartes = partes; esperando = 1 }
+                val a = armando
+                if (a == null || armandoRev != r || armandoPartes != partes || esperando != parte) { armando = null; return Resultado(false, true) }
+                j.optJSONArray("cartoes")?.let { c -> for (i in 0 until c.length()) c.optJSONObject(i)?.takeIf { valida(it) }?.let { a[it.getString("id")] = it } }
+                esperando++
+                if (parte < partes) return Resultado(false, false)
+                tarjetas.clear(); tarjetas.putAll(a); armando = null
+                rev = r; j.optJSONObject("execucao")?.let { execucao = it }
+                listo = true
+                return Resultado(true, false)
+            }
+            "delta" -> {
+                if (!listo || j.optInt("de", -1) != rev) return Resultado(false, true)
+                j.optJSONArray("cartoes")?.let { c -> for (i in 0 until c.length()) c.optJSONObject(i)?.takeIf { valida(it) }?.let { tarjetas[it.getString("id")] = it } }
+                j.optJSONArray("tirar")?.let { t -> for (i in 0 until t.length()) tarjetas.remove(t.optString(i)) }
+                j.optJSONObject("progresso")?.let { p ->
+                    p.keys().forEach { id ->
+                        val t = tarjetas[id] ?: return@forEach
+                        val n = p.optJSONArray(id) ?: return@forEach
+                        val obj = t.optJSONArray("objetivos") ?: return@forEach
+                        for (i in 0 until minOf(n.length(), obj.length())) if (!n.isNull(i)) obj.optJSONObject(i)?.put("progresso", n.optLong(i))
+                    }
+                }
+                if (j.has("rev")) rev = j.optInt("rev", rev)
+                j.optJSONObject("execucao")?.let { execucao = it }
+                return Resultado(true, false)
+            }
+            "quadro" -> { if (j.optJSONArray("missoes") == null) return Resultado(false, false); quadro = j; return Resultado(true, false) }
+            "quadro-delta" -> {
+                val q = quadro ?: return Resultado(false, false)
+                val mq = q.optJSONArray("missoes") ?: return Resultado(false, false)
+                val d = j.optJSONArray("missoes") ?: return Resultado(false, false)
+                val atual = HashMap<Long, Long>()
+                for (i in 0 until d.length()) d.optJSONObject(i)?.let { if (it.has("id") && it.has("atual")) atual[it.optLong("id")] = it.optLong("atual") }
+                var cambio = false
+                for (i in 0 until mq.length()) mq.optJSONObject(i)?.let { m -> atual[m.optLong("id")]?.let { if (m.optLong("atual") != it) { m.put("atual", it); cambio = true } } }
+                return Resultado(cambio, false)
+            }
+        }
+        return Resultado(false, false)
+    }
+
+    private fun valida(o: JSONObject) = o.optString("id").isNotEmpty() && o.optJSONArray("objetivos") != null
+
+    /** Todo junto con la forma del canal viejo, para leerlo con [LectorDeMisiones]. */
+    fun comoLista(): String {
+        val aceitas = execucao?.optJSONArray("aceitas")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
+        val lista = JSONArray()
+        tarjetas.values.forEach { t ->
+            val c = JSONObject(t.toString())
+            val est = c.optString("estado")
+            if (!c.has("aceita")) c.put("aceita", c.optString("id") in aceitas || est == "em-andamento" || est == "pronta")
+            if (!c.has("pronta")) c.put("pronta", est == "pronta")
+            lista.put(c)
+        }
+        quadro?.optJSONArray("missoes")?.let { mq ->
+            for (i in 0 until mq.length()) {
+                val m = mq.optJSONObject(i) ?: continue
+                lista.put(delTablero(m))
+            }
+        }
+        return JSONObject().put("v", 1).put("missoes", lista).put("execucao", execucao ?: JSONObject()).toString()
+    }
+
+    /** Una misión del tablero (formato poco visto): lo que traiga, con sus objetivos o su atual/alvo. */
+    private fun delTablero(m: JSONObject): JSONObject {
+        val est = m.optString("estado")
+        val c = JSONObject()
+        c.put("id", "quadro:" + m.opt("id"))
+        c.put("tipo", "tablero")
+        c.put("titulo", listOf("titulo", "nome", "rotulo", "descricao").firstNotNullOfOrNull { k -> m.optString(k).takeIf { it.isNotBlank() } } ?: "Tablero ${m.opt("id")}")
+        c.put("descricao", m.optString("descricao"))
+        c.put("estado", if (est == "em-curso") "em-andamento" else est)
+        c.put("aceita", est == "em-curso" || est == "pronta")
+        c.put("pronta", est == "pronta")
+        c.put("executavel", false)
+        val obj = m.optJSONArray("objetivos") ?: JSONArray().put(JSONObject()
+            .put("id", m.optString("objetivo", "tablero"))
+            .put("descricao", m.optString("descricao", c.optString("titulo")))
+            .put("progresso", m.optLong("atual"))
+            .put("alvo", m.optLong("alvo", m.optLong("total", m.optLong("quantidade"))))
+            .put("mapa", m.opt("mapa") ?: JSONObject.NULL))
+        c.put("objetivos", obj)
+        m.optJSONArray("recompensas")?.let { c.put("recompensas", it) }
+        return c
+    }
+}

@@ -45,6 +45,8 @@ object Id {
     const val CZ_RAGIDLE_VIAJAR = 4082
     const val CZ_RAGIDLE_PEDIR_MISSOES = 4076
     const val CZ_RAGIDLE_MISSAO_ACAO = 4075
+    const val CZ_RAGIDLE_MISSOES_V2_PEDIR = 4105
+    const val CZ_RAGIDLE_MISSOES_V2_ACAO = 4110
     const val CZ_STATUS_CHANGE = 0x00bb
     const val CZ_UPGRADE_SKILLLEVEL = 0x0112
 
@@ -138,6 +140,13 @@ object Armar {
     fun czSubirHabilidad(id: Int): ByteArray = Escritor(4).u16(Id.CZ_UPGRADE_SKILLLEVEL).u16(id).bytes()
 
     fun czPedirMisiones(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_MISSOES).bytes()
+
+    /** Canal nuevo de misiones: pide el estado completo. */
+    fun czPedirMisionesV2(): ByteArray = json(Id.CZ_RAGIDLE_MISSOES_V2_PEDIR, """{"v":1}""")
+
+    /** Canal nuevo: aceitar, receber, abandonar. */
+    fun czMisionV2(acao: String, id: String): ByteArray =
+        json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", acao).put("id", id).toString())
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
 

@@ -466,6 +466,19 @@ class SesionTest {
     }
 
     @Test
+    fun `lee las misiones del canal nuevo y manda ahí sus acciones`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_MISSOES, """{"v":1,"fioNovo":1,"missoes":[]}"""))
+        assertEquals(Id.CZ_RAGIDLE_MISSOES_V2_PEDIR, red.idsEnviados().last())
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_MISSOES_V2, """{"v":1,"tipo":"estado","rev":1,"cartoes":[{"id":"caca","titulo":"Caça","estado":"pronta","objetivos":[]}]}"""))
+        val l = LectorDeMisiones.leer(eventos.filterIsInstance<Evento.Misiones>().last { !it.nuevas }.texto)!!
+        assertEquals("Listas para entregar", l.misiones.single().grupo)
+        sesion.mision("finalizar", "caca")
+        val acc = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_MISSOES_V2_ACAO }
+        assertEquals("receber", org.json.JSONObject(Lector(acc, 4).resto()).getString("acao"))
+    }
+
+    @Test
     fun `una acción de misión se manda y vuelve a pedir la lista`() {
         entrarHastaElMapa()
         sesion.mision("finalizar", "geleia")

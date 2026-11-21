@@ -74,6 +74,37 @@ class MisionesTest {
     }
 }
 
+class MisionesV2Test {
+    private val parte1 = """{"v":1,"tipo":"estado","rev":7,"parte":1,"partes":2,"cartoes":[
+      {"id":"caca-deserto","titulo":"Caça no Deserto","estado":"em-andamento","objetivos":[
+        {"id":"matar-1009","descricao":"Caçar 10 Condor","progresso":0,"alvo":10,"mapa":"moc_fild07"},
+        {"id":"matar-1166","descricao":"Caçar 10 Baby Desert Wolf","progresso":3,"alvo":10,"mapa":"moc_fild07"}]}]}"""
+    private val parte2 = """{"v":1,"tipo":"estado","rev":7,"parte":2,"partes":2,"cartoes":[
+      {"id":"nova","titulo":"Nova","estado":"disponivel","objetivos":[]}],"execucao":{"maximo":3,"aceitas":["caca-deserto"]}}"""
+
+    @Test
+    fun `arma el estado en partes y aplica el progreso`() {
+        val e = EstadoMisionesV2()
+        assertFalse(e.aplicar(parte1).cambio); assertFalse(e.listo)
+        assertTrue(e.aplicar(parte2).cambio); assertTrue(e.listo)
+        var l = LectorDeMisiones.leer(e.comoLista())!!.misiones.associateBy { it.id }
+        assertEquals("En curso", l.getValue("caca-deserto").grupo)
+        assertEquals("3/10", l.getValue("caca-deserto").objetivos[1].progreso())
+        assertEquals("moc_fild07", l.getValue("caca-deserto").destino!!.mapa)
+        assertTrue(l.getValue("nova").sePuedeAceptar)
+        assertTrue(e.aplicar("""{"v":1,"tipo":"delta","de":7,"rev":8,"progresso":{"caca-deserto":[2,5]}}""").cambio)
+        l = LectorDeMisiones.leer(e.comoLista())!!.misiones.associateBy { it.id }
+        assertEquals("5/10", l.getValue("caca-deserto").objetivos[1].progreso())
+        // un delta de otra revisión pide el estado de nuevo
+        assertTrue(e.aplicar("""{"v":1,"tipo":"delta","de":3,"rev":4}""").pedirDeNuevo)
+    }
+
+    @Test
+    fun `una parte fuera de orden pide el estado de nuevo`() {
+        assertTrue(EstadoMisionesV2().aplicar(parte2).pedirDeNuevo)
+    }
+}
+
 class BuildTest {
     private val datos = DatosDelJuego.delRecurso()
     private val tyr = datos.builds.first { it.id == "cavaleiro-tyr" }

@@ -126,6 +126,11 @@ class Sesion(
     private var atributos: Atributos? = null
     /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
     val mochila = Mochila()
+    /** El canal nuevo de misiones (4111). */
+    private val misionesV2 = EstadoMisionesV2()
+    private var v2Pedido = false
+    private var v2Probado = false
+    private var v2Anotado = false
     private var puntosAtributo = 0
     private var puntosHabilidad = 0
     private var nivelBase = 0
@@ -333,6 +338,7 @@ class Sesion(
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
+                misionesV2.reiniciar(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
@@ -452,8 +458,22 @@ class Sesion(
                 mochila.refinado(i, nivel)
                 avisarMochila()
             }
-            Id.ZC_RAGIDLE_MISSOES -> alEvento(Evento.Misiones(Leer.json(p), nuevas = false))
-            Id.ZC_RAGIDLE_MISSOES_V2 -> alEvento(Evento.Misiones(Leer.json(p), nuevas = true))
+            Id.ZC_RAGIDLE_MISSOES -> {
+                val t = Leer.json(p)
+                // El servidor anuncia el canal nuevo (fioNovo) en el viejo; ahí vienen todas las misiones.
+                if (!v2Pedido && (t.contains("\"fioNovo\":1") || !v2Probado)) { v2Probado = true; v2Pedido = t.contains("\"fioNovo\":1"); enviar(Armar.czPedirMisionesV2()) }
+                if (!misionesV2.listo) alEvento(Evento.Misiones(t, nuevas = false))
+            }
+            Id.ZC_RAGIDLE_MISSOES_V2 -> {
+                val t = Leer.json(p)
+                val r = misionesV2.aplicar(t)
+                if (r.pedirDeNuevo) enviar(Armar.czPedirMisionesV2())
+                if (r.cambio) {
+                    if (!v2Anotado) { v2Anotado = true; linea("Misiones: el servidor usa el canal nuevo; las leo de ahí.") }
+                    alEvento(Evento.Misiones(misionesV2.comoLista(), nuevas = false))
+                }
+                alEvento(Evento.Misiones(t, nuevas = true))
+            }
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
             Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
             Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
@@ -528,7 +548,10 @@ class Sesion(
     fun mision(acao: String, id: String) {
         if (paso != Paso.CAZANDO) return
         linea("Misión: ${Textos.accionDeMision(acao)} «$id».")
-        enviar(Armar.czMision(acao, id))
+        if (misionesV2.listo && misionesV2.tiene(id)) {
+            val nueva = when (acao) { "iniciar" -> "aceitar"; "finalizar" -> "receber"; else -> acao }
+            enviar(Armar.czMisionV2(nueva, id))
+        } else enviar(Armar.czMision(acao, id))
         pedirMisiones()
     }
 
@@ -585,6 +608,7 @@ class Sesion(
         if (paso != Paso.CAZANDO) return
         ultimoPedidoDeMisiones = ahora
         enviar(Armar.czPedirMisiones())
+        if (misionesV2.listo) enviar(Armar.czPedirMisionesV2())
     }
 
     fun pedirEstadoDelBot() { if (paso == Paso.CAZANDO) pedirBot("pedir") }
