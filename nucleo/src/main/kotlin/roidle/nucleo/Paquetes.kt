@@ -147,8 +147,8 @@ object Armar {
     fun czPedirMisionesV2(): ByteArray = json(Id.CZ_RAGIDLE_MISSOES_V2_PEDIR, """{"v":1}""")
 
     /** Canal nuevo: aceitar, receber, abandonar. */
-    fun czMisionV2(acao: String, id: String): ByteArray =
-        json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", acao).put("id", id).toString())
+    fun czMisionV2(acao: String, id: String, arma: Int? = null): ByteArray =
+        json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", acao).put("id", id).apply { arma?.let { put("arma", it) } }.toString())
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
 

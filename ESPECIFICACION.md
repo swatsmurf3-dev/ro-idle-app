@@ -256,7 +256,9 @@ acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
 | `quadro` / `quadro-delta` | el **tablero**: misiones `oferecida` (acao aceitar) → `em-curso` (atual/total, mapa) → `pronta`; id «quadro-N»; se aceptan con `aceitar` y se entregan con `receber`; las de entregar traen `itens` [{id, quantidade, tem}] |
 | `historia` / `historia-delta` | la **Historia**: capítulos y pasos `{tipo: cena|missao|cacar|obter, estado: atual|a-seguir|feito, acao: ver-cena|aceitar|receber, atual, total, mapa, cena:{id, vista}}` |
 | `cena` | diálogos de una escena `{id, npc, falas, escolha?:{pergunta, opcoes}}`; se pide con `historia-cena {cena}` y se cierra con `historia-cena-vista {cena, opcao?}` |
-| `eden` / `eden-delta` | el Eden (cursos por grado), `marco` (provas de classe), `album`, `recompensa` |
+| `eden` / `eden-delta` | el **Eden** (equipamiento): `graus` 1–4 con `cursos` {id, nome, estado: disponivel/em-andamento/pronta/concluida/bloqueada, objetivos [{id, descricao, mob, mapa, progresso, alvo}], acao {aceitar/receber}, armas [{item, nome}], premio}; aceptar/recibir con el id del curso; si hay varias armas, `receber` lleva `arma` (la elige el jugador); delta {curso, passos [{id, progresso}]} |
+| `especiais` (en partes) / `especiais-delta` | **Jornada de Midgard** (`jornada.cartoes`, empieza al cazar un objetivo), **misiones de arma** (`armas`) y **Taekwon** (`taekwon`, acciones por el canal viejo) |
+| `marco`, `album`, `recompensa`, `falas` | pruebas de clase, memorias, aviso de premio y diálogos |
 
 **Estilo.** «aventura» (completo) o «itens» (solo objetos): con «itens» la Historia queda en pausa
 (motivo `pausada`). Se cambia con `{acao: estilo, estilo}`.

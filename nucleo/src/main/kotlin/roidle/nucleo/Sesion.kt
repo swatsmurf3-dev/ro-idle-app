@@ -621,10 +621,11 @@ class Sesion(
     }
 
     /** Una acción del canal nuevo (aceitar, receber, abandonar, ir) sobre una misión o un paso de la historia. */
-    fun misionV2(acao: String, id: String) {
+    fun misionV2(acao: String, id: String, arma: Int? = null) {
         if (paso != Paso.CAZANDO) return
-        linea("Historia/misión: $acao «$id».")
-        enviar(Armar.czMisionV2(acao, id))
+        linea("Misión (canal nuevo): $acao «$id»" + (arma?.let { " con el arma $it" } ?: "") + ".")
+        enviar(Armar.czMisionV2(acao, id, arma))
+        enviar(Armar.czPedirMisionesV2())
     }
 
     /** Pide los diálogos de una escena de la historia. */

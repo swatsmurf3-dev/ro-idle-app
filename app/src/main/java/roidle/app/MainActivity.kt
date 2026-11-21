@@ -847,7 +847,10 @@ class MainActivity : Activity() {
             total > 0 -> k.poner(f, k.texto("$hecho/$total", if (m.aceptada) Hud.CIAN else Hud.TENUE, 14f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         k.poner(p, f)
-        if (m.tipo == "tablero") k.poner(p, k.rotulo("TABLERO DE MISIONES", Hud.AMBAR, 10f))
+        when (m.tipo) {
+            "tablero" -> "TABLERO DE MISIONES"; "eden" -> "EDEN · EQUIPAMIENTO"; "jornada" -> "JORNADA DE MIDGARD"
+            "arma" -> "MISIÓN DE ARMA"; "taekwon" -> "MISIÓN TAEKWON"; else -> null
+        }?.let { k.poner(p, k.rotulo(it + (m.descripcion.takeIf { d -> m.tipo == "eden" && d.isNotBlank() }?.let { d -> " · ${d.uppercase()}" } ?: ""), Hud.AMBAR, 10f)) }
         if (bloqueada) { m.descripcion.takeIf { it.isNotBlank() }?.let { k.poner(p, k.texto(it, Hud.TENUE, 12.5f).apply { maxLines = 3 }) } }
         m.objetivos.forEach { o ->
             val c = k.columna(3)
@@ -874,6 +877,12 @@ class MainActivity : Activity() {
 
         val destino = m.destino
         when {
+            m.lista && m.armas.size > 1 -> {
+                k.poner(p, k.texto("Elige el arma de recompensa:", Hud.AMBAR, 14f, Hud.titulo()))
+                m.armas.forEach { (item, nombreArma) ->
+                    k.poner(p, k.botonLinea(nombreArma, Hud.AMBAR, Hud.TINTA, 46) { orden("Recibir") { it.misionV2("receber", m.id, item) }; aviso("Recibes: $nombreArma") })
+                }
+            }
             m.lista -> k.poner(p, k.boton("Entregar" + (m.recompensas.firstOrNull()?.let { " · $it" } ?: ""), Hud.AMBAR, Hud.AMBAR_OSCURO) { orden("Entregar") { it.mision("finalizar", m.id) } })
             m.aceptada -> {
                 val acc = k.fila(6)

@@ -16,6 +16,8 @@ sealed class PasoPiloto {
     data class CerrarEscena(val cena: String) : PasoPiloto()
     /** La escena pregunta algo: lo elige el jugador. */
     data class Elegir(val escena: Escena) : PasoPiloto()
+    /** Para entregar hay que elegir el arma de la recompensa: la elige el jugador. */
+    data class ElegirArma(val mision: String, val armas: List<Pair<Int, String>>) : PasoPiloto()
     object Listo : PasoPiloto()
 }
 
@@ -84,7 +86,7 @@ class PilotoDeMisiones {
     }
 
     private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto {
-        if (m.lista) return PasoPiloto.Entregar(m.id)
+        if (m.lista) return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id)
         if (!m.aceptada) {
             return when {
                 m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía.")

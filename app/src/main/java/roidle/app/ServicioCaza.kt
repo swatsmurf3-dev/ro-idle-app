@@ -173,6 +173,10 @@ class ServicioCaza : Service() {
                 "Historia: abriendo la escena."
             }
             is roidle.nucleo.PasoPiloto.CerrarEscena -> { una("ce:${paso.cena}", 20_000) { s.verEscena(paso.cena, null) }; "Historia: escuchando la escena." }
+            is roidle.nucleo.PasoPiloto.ElegirArma -> {
+                if (avisoNpc != "a:" + paso.mision) { avisoNpc = "a:" + paso.mision; avisar(AVISO_MISION, "Elige tu arma de recompensa", "«${nombre(paso.mision)}» está lista: elige el arma en Misiones.") }
+                "«${nombre(paso.mision)}» lista: elige el arma de recompensa abajo."
+            }
             is roidle.nucleo.PasoPiloto.Elegir -> {
                 if (avisoNpc != "e:" + paso.escena.id) { avisoNpc = "e:" + paso.escena.id; avisar(AVISO_MISION, "La historia te pregunta algo", (paso.escena.pregunta ?: "Elige una opción") + " — elígelo en Misiones.") }
                 "Historia: ${paso.escena.pregunta ?: "elige una opción"} (elígelo abajo)."

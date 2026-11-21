@@ -277,3 +277,46 @@ class TableroTest {
         assertEquals("prt_fild04", c.mapa); assertEquals(940, c.itemId); assertEquals(listOf(1002), c.ignorar)
     }
 }
+
+class EdenYEspecialesTest {
+    private val cat = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[{"mapa":"pay_fild04","rotulo":"Payon 04","nivelQueAbre":1,"nivelMedio":15,
+        "monstros":[{"mobId":1031,"nome":"Poporing","drops":[]},{"mobId":1002,"nome":"Poring","drops":[]}]}]}""")))
+
+    private fun v2(): EstadoMisionesV2 = EstadoMisionesV2().also { it.aplicar("""{"v":1,"tipo":"estado","rev":1,"cartoes":[]}""") }
+
+    @Test
+    fun `los cursos del Eden se aceptan, cazan su monstruo y piden elegir el arma`() {
+        val e = v2()
+        e.aplicar("""{"v":1,"tipo":"eden","nivel":20,"vagas":{"usadas":0,"max":1},"graus":[{"grau":1,"estado":"disponivel","cursos":[
+            {"id":"eden-1-a","nome":"Armas do Eden I","estado":"disponivel","acao":{"acao":"aceitar"},
+             "objetivos":[{"id":"o1","descricao":"Caçar 30 Poporing","mob":1031,"mapa":"pay_fild04","progresso":0,"alvo":30}],
+             "armas":[{"item":13400,"nome":"Espada do Eden"},{"item":1306,"nome":"Lança do Eden"}],"premio":{"titulo":"Arma do Eden"}}]}]}""")
+        var m = LectorDeMisiones.leer(e.comoLista())!!.misiones.single()
+        assertEquals("eden", m.origen); assertTrue(m.sePuedeAceptar); assertTrue(e.tiene("eden-1-a")); assertEquals(2, m.armas.size)
+        val p = PilotoDeMisiones(); p.agregar("eden-1-a")
+        assertEquals(PasoPiloto.Aceptar("eden-1-a"), p.decidir(LectorDeMisiones.leer(e.comoLista())!!, cat, null))
+        e.aplicar("""{"v":1,"tipo":"eden","graus":[{"grau":1,"cursos":[{"id":"eden-1-a","nome":"Armas do Eden I","estado":"em-andamento",
+             "objetivos":[{"id":"o1","descricao":"Caçar 30 Poporing","mob":1031,"mapa":"pay_fild04","progresso":4,"alvo":30}],"armas":[{"item":13400,"nome":"Espada do Eden"},{"item":1306,"nome":"Lança do Eden"}]}]}]}""")
+        e.aplicar("""{"v":1,"tipo":"eden-delta","curso":"eden-1-a","passos":[{"id":"o1","progresso":12}]}""")
+        val l = LectorDeMisiones.leer(e.comoLista())!!
+        assertEquals("12/30", l.misiones.single().objetivos[0].progreso())
+        val c = p.decidir(l, cat, null) as PasoPiloto.Cazar
+        assertEquals(listOf(1002), c.ignorar) // solo Poporing
+        e.aplicar("""{"v":1,"tipo":"eden","graus":[{"grau":1,"cursos":[{"id":"eden-1-a","nome":"Armas do Eden I","estado":"pronta","acao":{"acao":"receber"},
+             "objetivos":[],"armas":[{"item":13400,"nome":"Espada do Eden"},{"item":1306,"nome":"Lança do Eden"}]}]}]}""")
+        assertTrue(p.decidir(LectorDeMisiones.leer(e.comoLista())!!, cat, null) is PasoPiloto.ElegirArma)
+    }
+
+    @Test
+    fun `la Jornada y las misiones de arma entran como misiones`() {
+        val e = v2()
+        e.aplicar("""{"v":1,"tipo":"especiais","completo":true,"jornada":{"cartoes":[{"id":"jornada-poring","origem":"jornada","titulo":"Jornada: Poring","estado":"em-andamento",
+            "objetivos":[{"id":"matar-1002","descricao":"Caçar 50 Poring","progresso":5,"alvo":50,"mapa":"pay_fild04"}]}],"concluidas":0,"total":100},
+            "armas":[{"id":"arma-espada","origem":"arma","titulo":"Espada Lendária","estado":"disponivel","objetivos":[]}],"taekwon":null}""")
+        val l = LectorDeMisiones.leer(e.comoLista())!!.misiones.associateBy { it.id }
+        assertEquals("jornada", l.getValue("jornada-poring").origen); assertEquals("En curso", l.getValue("jornada-poring").grupo)
+        assertEquals("arma", l.getValue("arma-espada").origen)
+        e.aplicar("""{"v":1,"tipo":"especiais-delta","jornada":[{"id":"jornada-poring","atual":9}]}""")
+        assertEquals("9/50", LectorDeMisiones.leer(e.comoLista())!!.misiones.first { it.id == "jornada-poring" }.objetivos[0].progreso())
+    }
+}

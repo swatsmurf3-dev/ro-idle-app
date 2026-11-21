@@ -19,11 +19,13 @@ data class Objetivo(
     val mapa: String?,
     val mapaNombre: String?,
     val itemId: Int?,
+    /** El monstruo cuando viene aparte del id (objetivos del Eden: `mob`). */
+    val mob: Int? = null,
 ) {
     val completo: Boolean get() = actual != null && total != null && total > 0 && actual >= total
     fun progreso(): String = if (actual != null && total != null) "$actual/$total" else ""
     /** «matar-1002» → 1002: el monstruo que hay que derrotar. */
-    val monstruo: Int? get() = Regex("""^matar-(\d+)$""").find(id)?.groupValues?.get(1)?.toIntOrNull()
+    val monstruo: Int? get() = mob ?: Regex("""^matar-(\d+)$""").find(id)?.groupValues?.get(1)?.toIntOrNull()
 }
 
 data class Mision(
@@ -41,7 +43,11 @@ data class Mision(
     val npc: String?,
     val objetivos: List<Objetivo>,
     val recompensas: List<String>,
+    /** Al recibir, una de estas armas (id de objeto, nombre) a elegir (misiones del Eden y de arma). */
+    val armas: List<Pair<Int, String>> = emptyList(),
 ) {
+    /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
+    val origen: String get() = tipo
     val grupo: String get() = when {
         aceptada && lista -> "Listas para entregar"
         aceptada -> "En curso"
@@ -92,6 +98,7 @@ object LectorDeMisiones {
                     total = n(x, "alvo"),
                     mapa = s(x, "mapa"),
                     mapaNombre = s(x, "mapaRotulo"),
+                    mob = n(x, "mob")?.toInt()?.takeIf { it > 0 },
                     itemId = n(x, "itemId")?.toInt() ?: Regex("""^coletar-(\d+)$""").find(x.optString("id"))?.groupValues?.get(1)?.toIntOrNull(),
                 )
             }
@@ -116,6 +123,7 @@ object LectorDeMisiones {
             npc = s(o, "npc"),
             objetivos = objetivos,
             recompensas = recompensas,
+            armas = (o.optJSONArray("armas") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optInt("item") > 0 }.map { it.optInt("item") to it.optString("nome", "Arma ${it.optInt("item")}") } },
         )
     }
 
@@ -159,6 +167,16 @@ class EstadoMisionesV2 {
     private val tarjetas = LinkedHashMap<String, JSONObject>()
     private var execucao: JSONObject? = null
     private var quadro: JSONObject? = null
+    private var edenJson: JSONObject? = null
+    /** Especiales: Jornada de Midgard (por id), misiones de arma y la de Taekwon. */
+    private val jornada = LinkedHashMap<String, JSONObject>()
+    private var armasEsp = JSONArray()
+    private var taekwon: JSONObject? = null
+    private var especialesArmando: ArrayList<JSONObject>? = null
+    private var especialesPartes = 0; private var especialesEsperando = 0; private var especialesCompleto = false
+    private var especialesQuitar = JSONArray()
+    /** Ids que van por el canal nuevo además de las tarjetas: cursos del Eden, Jornada y armas. */
+    private val idsV2 = HashSet<String>()
     private var historiaJson: JSONObject? = null
     private var cenaJson: JSONObject? = null
 
@@ -168,10 +186,13 @@ class EstadoMisionesV2 {
     private var armando: LinkedHashMap<String, JSONObject>? = null
     private var armandoRev = -1; private var armandoPartes = 0; private var esperando = 0
 
-    fun reiniciar() { listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null; historiaJson = null; cenaJson = null }
+    fun reiniciar() {
+        listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null; historiaJson = null; cenaJson = null
+        edenJson = null; jornada.clear(); armasEsp = JSONArray(); taekwon = null; especialesArmando = null; idsV2.clear()
+    }
 
     /** Si [id] es del canal nuevo (tarjeta o misión del tablero «quadro-N»): sus acciones van por CZ 4110. */
-    fun tiene(id: String) = tarjetas.containsKey(id) || id.startsWith("quadro-")
+    fun tiene(id: String) = tarjetas.containsKey(id) || id.startsWith("quadro-") || id in idsV2
 
     /** Rechazos del servidor (`tipo:"recusa"`, {id, motivo}) que aún no se mostraron. */
     val rechazos = ArrayList<Pair<String, String>>()
@@ -224,6 +245,43 @@ class EstadoMisionesV2 {
                 return Resultado(cambio, false)
             }
             "cena" -> { if (j.optString("id").isBlank() || j.optJSONArray("falas") == null) return Resultado(false, false); cenaJson = j; return Resultado(true, false) }
+            "eden" -> { if (j.optJSONArray("graus") == null) return Resultado(false, false); edenJson = j; return Resultado(true, false) }
+            "eden-delta" -> {
+                val curso = j.optString("curso"); val pasos = j.optJSONArray("passos") ?: return Resultado(false, false)
+                val prog = HashMap<String, Long>(); for (i in 0 until pasos.length()) pasos.optJSONObject(i)?.let { prog[it.optString("id")] = it.optLong("progresso") }
+                var cambio = false
+                val graus = edenJson?.optJSONArray("graus") ?: return Resultado(false, false)
+                for (g in 0 until graus.length()) { val cs = graus.optJSONObject(g)?.optJSONArray("cursos") ?: continue
+                    for (c in 0 until cs.length()) { val cu = cs.optJSONObject(c) ?: continue; if (cu.optString("id") != curso) continue
+                        val ob = cu.optJSONArray("objetivos") ?: continue
+                        for (o in 0 until ob.length()) ob.optJSONObject(o)?.let { x -> prog[x.optString("id")]?.let { v -> if (x.optLong("progresso") != v) { x.put("progresso", v); cambio = true } } } } }
+                return Resultado(cambio, false)
+            }
+            "especiais" -> {
+                val jo = j.optJSONObject("jornada") ?: return Resultado(false, false)
+                val parte = j.optInt("parte", 1); val partes = j.optInt("partes", 1)
+                if (parte == 1) { especialesArmando = ArrayList(); especialesPartes = partes; especialesEsperando = 1; especialesCompleto = j.optBoolean("completo"); especialesQuitar = jo.optJSONArray("removidas") ?: JSONArray() }
+                val arm = especialesArmando
+                if (arm == null || especialesPartes != partes || especialesEsperando != parte) { especialesArmando = null; return Resultado(false, true) }
+                jo.optJSONArray("cartoes")?.let { c -> for (i in 0 until c.length()) c.optJSONObject(i)?.takeIf { it.optString("id").isNotBlank() }?.let { arm += it } }
+                especialesEsperando++
+                if (parte < partes) return Resultado(false, false)
+                if (especialesCompleto) jornada.clear()
+                for (i in 0 until especialesQuitar.length()) jornada.remove(especialesQuitar.optString(i))
+                arm.forEach { jornada[it.optString("id")] = it }
+                especialesArmando = null
+                armasEsp = j.optJSONArray("armas") ?: JSONArray()
+                taekwon = j.optJSONObject("taekwon")
+                return Resultado(true, false)
+            }
+            "especiais-delta" -> {
+                val d = j.optJSONArray("jornada") ?: return Resultado(false, false)
+                var cambio = false
+                for (i in 0 until d.length()) { val x = d.optJSONObject(i) ?: continue
+                    val o = jornada[x.optString("id")]?.optJSONArray("objetivos")?.optJSONObject(0) ?: continue
+                    if (o.optLong("progresso") != x.optLong("atual")) { o.put("progresso", x.optLong("atual")); cambio = true } }
+                return Resultado(cambio, false)
+            }
             "recusa" -> { rechazos += j.optString("id") to j.optString("motivo"); return Resultado(true, false) }
             "quadro" -> { if (j.optJSONArray("missoes") == null) return Resultado(false, false); quadro = j; return Resultado(true, false) }
             "quadro-delta" -> {
@@ -253,6 +311,18 @@ class EstadoMisionesV2 {
             if (!c.has("pronta")) c.put("pronta", est == "pronta")
             lista.put(c)
         }
+        // Eden: cada curso, como misión (aceptar/recibir por el canal nuevo, id del curso).
+        edenJson?.optJSONArray("graus")?.let { gs ->
+            for (g in 0 until gs.length()) {
+                val gr = gs.optJSONObject(g) ?: continue
+                val cs = gr.optJSONArray("cursos") ?: continue
+                for (c in 0 until cs.length()) cs.optJSONObject(c)?.let { lista.put(delEden(it, gr.optInt("grau"))) }
+            }
+        }
+        // Especiales: Jornada de Midgard y misiones de arma (canal nuevo); Taekwon va por el viejo.
+        jornada.values.forEach { lista.put(especial(it, "jornada", true)) }
+        for (i in 0 until armasEsp.length()) armasEsp.optJSONObject(i)?.let { lista.put(especial(it, "arma", true)) }
+        taekwon?.let { lista.put(especial(it, "taekwon", false)) }
         quadro?.optJSONArray("missoes")?.let { mq ->
             for (i in 0 until mq.length()) {
                 val m = mq.optJSONObject(i) ?: continue
@@ -260,6 +330,41 @@ class EstadoMisionesV2 {
             }
         }
         return JSONObject().put("v", 1).put("missoes", lista).put("execucao", execucao ?: JSONObject()).toString()
+    }
+
+    /**
+     * Un curso del Eden: `{id, nome, faixa, sugerido, estado: disponivel|em-andamento|pronta|concluida|
+     * bloqueada, objetivos:[{id, descricao, onde, mob, mapa, mapaRotulo, semMapa, progresso, alvo}],
+     * acao:{acao: aceitar|receber}, armas:[{item, nome}], premio:{titulo, pecas, extra}, recusa}`.
+     */
+    private fun delEden(cu: JSONObject, grado: Int): JSONObject {
+        val id = cu.optString("id"); idsV2 += id
+        val est = cu.optString("estado")
+        val acao = cu.optJSONObject("acao")?.optString("acao")
+        val c = JSONObject().put("id", id).put("tipo", "eden")
+            .put("titulo", cu.optString("nome", id)).put("descricao", listOfNotNull(cu.optString("faixa").ifBlank { null }, "Eden · conjunto $grado").joinToString(" · "))
+            .put("estado", when (est) { "em-andamento", "pronta" -> "em-andamento"; "bloqueada" -> "bloqueada"; else -> est })
+            .put("aceita", est == "em-andamento" || est == "pronta").put("pronta", est == "pronta")
+            .put("executavel", est != "disponivel" || acao == "aceitar").put("repetivel", false)
+        cu.optString("recusa").takeIf { it.isNotBlank() }?.let { c.put("npc", it) }
+        c.put("objetivos", cu.optJSONArray("objetivos") ?: JSONArray())
+        val rec = JSONArray()
+        cu.optJSONObject("premio")?.let { p -> listOfNotNull(p.optString("titulo").ifBlank { null }, p.optString("extra").ifBlank { null }).forEach { rec.put(JSONObject().put("rotulo", it)) } }
+        c.put("recompensas", rec)
+        cu.optJSONArray("armas")?.let { c.put("armas", it) }
+        return c
+    }
+
+    /** Una tarjeta de los especiales: ya trae forma de misión; se marca su origen. */
+    private fun especial(o: JSONObject, origen: String, canalNuevo: Boolean): JSONObject {
+        val c = JSONObject(o.toString())
+        if (canalNuevo) idsV2 += c.optString("id")
+        c.put("tipo", origen)
+        val est = c.optString("estado")
+        if (!c.has("aceita")) c.put("aceita", est == "em-andamento" || est == "pronta")
+        if (!c.has("pronta")) c.put("pronta", est == "pronta")
+        if (!c.has("objetivos")) c.put("objetivos", JSONArray())
+        return c
     }
 
     /**
