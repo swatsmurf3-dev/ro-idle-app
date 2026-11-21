@@ -86,4 +86,12 @@ class EquipoTest {
         assertNull(r.aviso)
         assertTrue(ConseguirMaterial.buscar(985, 1, cat, d.let { DatosDelJuego(it.mapas, it.objetos.take(1), refino = it.refino) }).opciones.isEmpty())
     }
+
+    @Test
+    fun `el zeny de un mapa sale de vender sus drops y dice cuáles dejan más`() {
+        val l = datos.ventaPorMapa("prt_fild08")
+        assertTrue(l.isNotEmpty())
+        assertTrue(l.zipWithNext().all { (a, b) -> a.second >= b.second })
+        assertTrue(l.all { it.first.ventaNpc > 0 })
+    }
 }

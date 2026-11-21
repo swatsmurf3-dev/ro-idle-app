@@ -24,6 +24,17 @@ class DatosDelJuego(
     private val porId: Map<Int, Objeto> by lazy { objetos.associateBy { it.id } }
     fun objeto(id: Int): Objeto? = porId[id]
 
+    /** Lo que deja cada objeto vendido al NPC en [mapa], por cada 100 monstruos, de más a menos. */
+    fun ventaPorMapa(mapa: String): List<Pair<Objeto, Double>> = porMapa[mapa].orEmpty()
+
+    private val porMapa: Map<String, List<Pair<Objeto, Double>>> by lazy {
+        val m = HashMap<String, ArrayList<Pair<Objeto, Double>>>()
+        objetos.filter { it.ventaNpc > 0 }.forEach { o ->
+            o.dondeCae.filter { !it.legendario && it.por100 > 0 }.forEach { m.getOrPut(it.mapa) { ArrayList() } += o to it.por100 * o.ventaNpc }
+        }
+        m.mapValues { (_, l) -> l.sortedByDescending { it.second } }
+    }
+
     fun buscar(texto: String, max: Int = 12): List<Objeto> {
         val t = sinAcentos(texto).trim()
         if (t.length < 2) return emptyList()
@@ -130,8 +141,9 @@ object Recomendador {
                 Sugerencia(
                     mapa = m.id, nombre = m.nombre,
                     puntaje = base * castigo(m.nivelMedio, nivel) * castigoPorGente(gente),
-                    valor = if (meta == Meta.EXP) "${fmt(expReal)} EXP por monstruo" else "${fmt(info.zenyPor100.toDouble())} z por 100 monstruos",
-                    detalle = "Monstruos Nv ${m.nivelMin}–${m.nivelMax} · HP prom. $hp · recibes el $tasa% de su EXP",
+                    valor = if (meta == Meta.EXP) "${fmt(expReal)} EXP por monstruo" else "≈ ${fmt(info.zenyPor100.toDouble())} z por 100 monstruos (vendiendo el botín al NPC)",
+                    detalle = "Monstruos Nv ${m.nivelMin}–${m.nivelMax} · HP prom. $hp · " + if (meta == Meta.EXP) "recibes el $tasa% de su EXP"
+                        else "más deja: " + datos.ventaPorMapa(m.id).take(3).joinToString(", ") { (o, z) -> "${o.nombre} ${fmt(z)} z" }.ifEmpty { "—" },
                     dificultad = dificultad(m.nivelMedio, nivel), jugadores = gente,
                 )
             }

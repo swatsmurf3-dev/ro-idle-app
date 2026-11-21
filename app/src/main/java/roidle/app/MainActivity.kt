@@ -297,7 +297,7 @@ class MainActivity : Activity() {
                 mostrar(Pestana.ESTADO)
             }, alto(48))
         }
-        col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Al tocar el botón, el bot ignora a los monstruos que no sueltan el objeto (los pone en «monstruos a evitar») y se enciende al llegar. Para volver a cazar todo, usa EXP o Zeny, o cambia la lista en «Bot»." else "Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
+        col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Al tocar el botón, el bot ignora a los monstruos que no sueltan el objeto (los pone en «monstruos a evitar») y se enciende al llegar. Para volver a cazar todo, usa EXP o Zeny, o cambia la lista en «Bot»." else (if (meta == Recomendador.Meta.ZENY) "En este servidor los monstruos no sueltan zeny (la wiki marca «Zeny direto 0–0» en todos): el zeny sale de vender lo que sueltan al NPC, y eso es lo que suma cada mapa, con la probabilidad de cada objeto. Los legendarios no cuentan. " else "") + "Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
     }
 
     // ── Equipo ──────────────────────────────────────────────────────────────────────────────────
