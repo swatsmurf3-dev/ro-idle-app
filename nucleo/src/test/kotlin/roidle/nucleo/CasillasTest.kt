@@ -132,4 +132,33 @@ class CasillasTest {
         val b = byteArrayOf('M'.code.toByte(), 'i'.code.toByte(), 0xED.toByte(), 0)
         assertEquals("Mi\u00ed", Lector(byteArrayOf(0, 0) + b, 2).restoNombre())
     }
+
+    @Test
+    fun `si la tienda no vende la poción planeada, compra la mejor que sí vende y dice por qué no compra`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(503 to 200))
+        val nombres = mapOf(501 to "Poción Roja", 502 to "Poción Naranja", 503 to "Poción Amarilla")
+        val m = MandadoDeTienda(tienda, { false }, listOf(503 to 40), 5000, null, null,
+            elegirHp = { real -> CompraDePociones.hp(real, 1500, 30, 0.0, 0.0) { nombres[it] ?: "?" } },
+            nombreDe = { nombres[it] ?: "objeto $it" })
+        val manos = ManosFalsas(conPared)
+        manos.zeny = 100_000; manos.posicion = 29 to 12
+        manos.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77)
+        m.alListaDeVenta(manos, emptyList())
+        m.alElegirTrato(manos, 77)
+        m.alListaDeCompra(manos, listOf(501 to 15, 502 to 50))
+        val compra = manos.enviados.last()
+        assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(compra).u16())
+        assertEquals(502, Lector(compra, 6).u32().toInt()) // la Naranja: cura el 10 % de 1500 HP
+        assertTrue(manos.lineas.any { "no vende Poción Amarilla" in it }, manos.lineas.joinToString("\n"))
+        // sin nada que se pueda comprar: dice qué vende la tienda
+        val m2 = MandadoDeTienda(tienda, { false }, listOf(505 to 10), 5000, null, null, nombreDe = { nombres[it] ?: "objeto $it" })
+        val manos2 = ManosFalsas(conPared); manos2.posicion = 29 to 12; manos2.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos2.ahora = 1000; m2.tic(manos2); manos2.ahora += 1000; m2.tic(manos2)
+        m2.alElegirTrato(manos2, 77); m2.alListaDeVenta(manos2, emptyList()); m2.alElegirTrato(manos2, 77)
+        m2.alListaDeCompra(manos2, listOf(501 to 15))
+        assertTrue(manos2.lineas.any { "objeto 505: la tienda no la vende" in it }, manos2.lineas.joinToString("\n"))
+        assertTrue(manos2.lineas.any { "La tienda vende: Poción Roja 15 z" in it })
+    }
 }

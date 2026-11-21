@@ -139,6 +139,9 @@ class MandadoDeTienda(
     /** Peso (como lo cuenta el servidor, ×10) de cada objeto, y cuánto peso se puede cargar antes de vender. */
     private val pesoDe: (Int) -> Int = { 0 },
     private val pesoLibre: Long = Long.MAX_VALUE,
+    /** Vuelve a elegir la poción de HP con lo que la tienda vende de verdad (su lista y sus precios). */
+    private val elegirHp: ((Tienda) -> CompraDePociones.Compra?)? = null,
+    private val nombreDe: (Int) -> String = { "objeto $it" },
 ) {
     private var pesoVendido = 0L
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, VOLVER, LISTO, FALLO }
@@ -303,20 +306,44 @@ class MandadoDeTienda(
         precios = lista.toMap()
         var presupuesto = minOf(topeDeGasto, m.zeny + vendidoZ)
         var peso = if (pesoLibre == Long.MAX_VALUE) Long.MAX_VALUE else pesoLibre + pesoVendido
+        // La poción de HP se elige otra vez con la lista real: la de la wiki puede no estar o costar otra cosa.
+        val deseado = comprar.map { (item, quiero) ->
+            if (item in Pociones.CURA && elegirHp != null) {
+                val real = elegirHp.invoke(tienda.copy(items = precios))
+                if (real != null && real.id != item) {
+                    m.linea("Tienda: ${if (item in precios) "con los precios de la tienda conviene" else "esta tienda no vende ${nombreDe(item)}; compro"} ${nombreDe(real.id)} (${precios[real.id]} z).")
+                    real.id to real.cantidad
+                } else item to quiero
+            } else item to quiero
+        }
         val compra = ArrayList<Pair<Int, Int>>()
-        for ((item, quiero) in comprar) {
-            val precio = precios[item] ?: continue
-            if (precio <= 0) continue
+        val porQueNo = ArrayList<String>()
+        for ((item, quiero) in deseado) {
+            val precio = precios[item]
+            if (precio == null || precio <= 0) { porQueNo += "${nombreDe(item)}: la tienda no la vende"; continue }
             val tengo = m.mochila().cantidad(item)
             val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso / it).toInt() } ?: Int.MAX_VALUE
-            val cant = minOf(quiero - tengo, (presupuesto / precio).toInt(), porPeso)
-            if (cant <= 0) continue
+            val porZeny = (presupuesto / precio).toInt()
+            val cant = minOf(quiero - tengo, porZeny, porPeso)
+            if (cant <= 0) {
+                porQueNo += "${nombreDe(item)}: " + when {
+                    quiero - tengo <= 0 -> "ya tienes $tengo (querías $quiero)"
+                    porZeny <= 0 -> "no alcanza el zeny (quedan ${"%,d".format(presupuesto)} z del tope, cuesta $precio z)"
+                    else -> "no cabe en la mochila (peso libre ${maxOf(0L, peso) / 10}, pesa ${pesoDe(item) / 10.0} c/u)"
+                }
+                continue
+            }
+            if (cant < quiero - tengo) porQueNo += "${nombreDe(item)}: solo $cant de ${quiero - tengo} (" + (if (cant == porZeny) "zeny" else "peso") + ")"
             compra += item to cant; presupuesto -= cant.toLong() * precio
             if (peso != Long.MAX_VALUE) peso -= cant.toLong() * pesoDe(item)
         }
-        if (compra.isEmpty()) { m.linea("Tienda: no compro nada (ya tienes suficiente o no alcanza el zeny)."); pasar(m, Fase.VOLVER); return }
+        if (porQueNo.isNotEmpty()) m.linea("Tienda: " + porQueNo.joinToString(" · ") + ".")
+        if (compra.isEmpty()) {
+            m.linea("Tienda: no compro nada. La tienda vende: " + precios.entries.take(12).joinToString(", ") { "${nombreDe(it.key)} ${it.value} z" } + ".")
+            pasar(m, Fase.VOLVER); return
+        }
         comprado = compra.sumOf { it.second }
-        m.linea("Tienda: compro " + compra.joinToString(", ") { "${it.second} × objeto ${it.first} (${precios[it.first]} z)" } + ".")
+        m.linea("Tienda: compro " + compra.joinToString(", ") { "${it.second} × ${nombreDe(it.first)} (${precios[it.first]} z)" } + ".")
         zenyAlPedir = m.zeny; desde = m.ahora
         m.enviar(TiendaPaquetes.comprar(compra))
     }

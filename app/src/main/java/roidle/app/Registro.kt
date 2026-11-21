@@ -215,21 +215,25 @@ object Registro {
         var c = config
         compras.forEach { cp ->
             val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
-            c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, listOf(cp.id) + (act - cp.id), um) }
+            // Si en la tienda se cambia por otra poción, el bot también debe usarla: van todas las que vende la tienda, la elegida primero.
+            val mismas = tienda.items.keys.filter { if (cual == "pocoesSp") it in roidle.nucleo.Pociones.SP else it in roidle.nucleo.Pociones.CURA }
+            c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, (listOf(cp.id) + act + mismas).distinct(), um) }
         }
         val zeny = parametro("Zeny") ?: 0
         val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
         val mapa = mapaActual.ifBlank { null }?.takeIf { it != tienda.mapa }
         return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), mapa, c,
-            { id -> datos.objeto(id)?.peso ?: 0 }, libre)
+            { id -> datos.objeto(id)?.peso ?: 0 }, libre,
+            elegirHp = { real -> comprasDePociones(real).firstOrNull { it.id in roidle.nucleo.Pociones.CURA } },
+            nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" })
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */
     fun pocionesQuedan(): Pair<Int, Int> {
         val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
-        val id = hp.firstOrNull { it < 9_000_000 } ?: 501
-        return id to mochila.filter { it.itemId == id }.sumOf { it.cantidad }
+        val ids = hp.filter { it < 9_000_000 }.ifEmpty { listOf(501) }
+        return ids.first() to mochila.filter { it.itemId in ids }.sumOf { it.cantidad }
     }
 
     /** La poción de HP que usa el bot (la primera de su config que se conozca). */
