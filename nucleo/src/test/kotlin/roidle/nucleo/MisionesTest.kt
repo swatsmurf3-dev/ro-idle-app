@@ -204,4 +204,38 @@ class PilotoTest {
         assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null))
         assertEquals(listOf("geleia"), p.cola)
     }
+
+    private val historiaJson = """{"v":1,"tipo":"historia","capitulos":[{"numero":1}],"vaga":{},"atual":{"numero":1,"titulo":"O Chamado","passos":[
+        {"numero":1,"id":"c1","tipo":"cena","titulo":"Fale com o Guia","estado":"atual","acao":"ver-cena","cena":{"id":"cena-1","vista":false}},
+        {"numero":2,"id":"m1","tipo":"cacar","titulo":"Caçar Porings","estado":"a-seguir","mapa":"prt_fild08","atual":0,"total":10}]}}"""
+
+    @Test
+    fun `la historia abre la escena, la cierra si no pregunta y espera si pregunta`() {
+        val v2 = EstadoMisionesV2()
+        v2.aplicar("""{"v":1,"tipo":"estado","rev":1,"cartoes":[]}""")
+        assertTrue(v2.aplicar(historiaJson).cambio)
+        val h = assertNotNull(v2.historia())
+        assertEquals("c1", h.actual!!.id)
+        val p = PilotoDeMisiones(); p.agregar(PilotoDeMisiones.HISTORIA)
+        val l = LectorDeMisiones.leer(v2.comoLista())!!
+        assertEquals(PasoPiloto.PedirEscena("cena-1"), p.decidir(l, cat, null, h, v2.escena()))
+        v2.aplicar("""{"v":1,"tipo":"cena","id":"cena-1","npc":{"nome":"Guia"},"falas":[{"texto":"Olá"}]}""")
+        assertEquals(PasoPiloto.CerrarEscena("cena-1"), p.decidir(l, cat, null, h, v2.escena()))
+        v2.aplicar("""{"v":1,"tipo":"cena","id":"cena-1","npc":{"nome":"Guia"},"falas":[{"texto":"Escolha"}],"escolha":{"pergunta":"Qual caminho?","opcoes":[{"id":"a","rotulo":"Floresta"},{"id":"b","rotulo":"Deserto"}]}}""")
+        val e = p.decidir(l, cat, null, h, v2.escena()) as PasoPiloto.Elegir
+        assertEquals(listOf("Floresta", "Deserto"), e.escena.opciones.map { it.second })
+    }
+
+    @Test
+    fun `un paso de cazar de la historia va a su mapa y uno de aceptar se acepta`() {
+        val cazar = LectorDeHistoria.historia(JSONObject(historiaJson.replace("\"estado\":\"atual\",\"acao\":\"ver-cena\"", "\"estado\":\"feito\"").replace("\"estado\":\"a-seguir\"", "\"estado\":\"atual\"")))!!
+        val p = PilotoDeMisiones(); p.agregar(PilotoDeMisiones.HISTORIA)
+        val l = LectorDeMisiones.leer("""{"v":1,"missoes":[]}""")!!
+        val c = p.decidir(l, cat, null, cazar, null) as PasoPiloto.Cazar
+        assertEquals("prt_fild08", c.mapa)
+        val aceptar = LectorDeHistoria.historia(JSONObject(historiaJson.replace("\"acao\":\"ver-cena\"", "\"acao\":\"aceitar\"").replace("\"tipo\":\"cena\"", "\"tipo\":\"missao\"")))!!
+        assertEquals("aceitar", (p.decidir(l, cat, null, aceptar, null) as PasoPiloto.AccionHistoria).acao)
+        val fin = LectorDeHistoria.historia(JSONObject(historiaJson.replace("\"atual\",", "\"feito\",").replace("\"a-seguir\"", "\"feito\"")))!!
+        assertEquals(PasoPiloto.Listo, p.decidir(l, cat, null, fin, null))
+    }
 }

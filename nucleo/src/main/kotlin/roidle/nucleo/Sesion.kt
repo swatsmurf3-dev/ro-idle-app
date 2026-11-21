@@ -46,6 +46,8 @@ sealed class Evento {
     data class Recogido(val itemId: Int, val cantidad: Int) : Evento()
     /** La mochila cambió: [objetos] es una copia (lo puesto y lo que lleva). */
     data class Mochila(val objetos: List<EnMochila>) : Evento()
+    /** La Historia del juego y la escena abierta (canal nuevo de misiones). */
+    data class Historia(val historia: roidle.nucleo.Historia?, val escena: Escena?) : Evento()
     /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
     data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
     /** El mapa en el que está el personaje cambió. */
@@ -480,6 +482,7 @@ class Sesion(
                 if (r.cambio) {
                     if (!v2Anotado) { v2Anotado = true; linea("Misiones: el servidor usa el canal nuevo; las leo de ahí.") }
                     alEvento(Evento.Misiones(misionesV2.comoLista(), nuevas = false))
+                    alEvento(Evento.Historia(misionesV2.historia(), misionesV2.escena()))
                 }
                 alEvento(Evento.Misiones(t, nuevas = true))
             }
@@ -590,6 +593,31 @@ class Sesion(
             enviar(Armar.czMisionV2(nueva, id))
         } else enviar(Armar.czMision(acao, id))
         pedirMisiones()
+    }
+
+    /** Una acción del canal nuevo (aceitar, receber, abandonar, ir) sobre una misión o un paso de la historia. */
+    fun misionV2(acao: String, id: String) {
+        if (paso != Paso.CAZANDO) return
+        linea("Historia/misión: $acao «$id».")
+        enviar(Armar.czMisionV2(acao, id))
+    }
+
+    /** Pide los diálogos de una escena de la historia. */
+    fun pedirEscena(cena: String) {
+        if (paso != Paso.CAZANDO) return
+        linea("Historia: abro la escena «$cena».")
+        enviar(Armar.json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", "historia-cena").put("cena", cena).toString()))
+    }
+
+    /** Da por vista una escena (con la opción elegida, si la pedía). */
+    fun verEscena(cena: String, opcion: String?) {
+        if (paso != Paso.CAZANDO) return
+        linea("Historia: termino la escena «$cena»" + (opcion?.let { " eligiendo «$it»" } ?: "") + ".")
+        val j = org.json.JSONObject().put("v", 1).put("acao", "historia-cena-vista").put("cena", cena)
+        opcion?.let { j.put("opcao", it) }
+        enviar(Armar.json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, j.toString()))
+        misionesV2.olvidarEscena()
+        enviar(Armar.czPedirMisionesV2())
     }
 
     /** Sigue [b] con los puntos libres (null = dejar de seguir). */

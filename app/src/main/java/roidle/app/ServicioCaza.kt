@@ -137,6 +137,7 @@ class ServicioCaza : Service() {
             is Evento.Parametro -> vigilarParametros()
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.MapaActual -> sesion?.let { pilotear(it) }
+            is Evento.Historia -> sesion?.let { pilotear(it) }
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
         }
@@ -160,7 +161,14 @@ class ServicioCaza : Service() {
             if (clave != ultimaAccion || ahora - ultimaAccionEn > espera) { ultimaAccion = clave; ultimaAccionEn = ahora; f() }
         }
         val nombre = { id: String -> lista.misiones.firstOrNull { it.id == id }?.nombre ?: id }
-        val texto = when (val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual)) {
+        val texto = when (val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena)) {
+            is roidle.nucleo.PasoPiloto.AccionHistoria -> { una("h:${paso.acao}:${paso.id}", 20_000) { s.misionV2(paso.acao, paso.id) }; "Historia: ${if (paso.acao == "aceitar") "acepto" else "recibo"} «${paso.titulo}»." }
+            is roidle.nucleo.PasoPiloto.PedirEscena -> { una("pe:${paso.cena}", 20_000) { s.pedirEscena(paso.cena) }; "Historia: abriendo la escena." }
+            is roidle.nucleo.PasoPiloto.CerrarEscena -> { una("ce:${paso.cena}", 20_000) { s.verEscena(paso.cena, null) }; "Historia: escuchando la escena." }
+            is roidle.nucleo.PasoPiloto.Elegir -> {
+                if (avisoNpc != "e:" + paso.escena.id) { avisoNpc = "e:" + paso.escena.id; avisar(AVISO_MISION, "La historia te pregunta algo", (paso.escena.pregunta ?: "Elige una opción") + " — elígelo en Misiones.") }
+                "Historia: ${paso.escena.pregunta ?: "elige una opción"} (elígelo abajo)."
+            }
             is roidle.nucleo.PasoPiloto.Aceptar -> { una("a:${paso.mision}", 20_000) { s.mision("iniciar", paso.mision) }; "Aceptando «${nombre(paso.mision)}»." }
             is roidle.nucleo.PasoPiloto.Entregar -> { una("e:${paso.mision}", 20_000) { s.mision("finalizar", paso.mision) }; "Entregando «${nombre(paso.mision)}»." }
             is roidle.nucleo.PasoPiloto.Cazar -> {

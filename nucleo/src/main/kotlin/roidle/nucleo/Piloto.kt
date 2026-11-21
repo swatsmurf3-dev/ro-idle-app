@@ -9,6 +9,13 @@ sealed class PasoPiloto {
     data class Esperar(val texto: String) : PasoPiloto()
     /** Se termina hablando con un NPC dentro del juego: la app no habla con NPCs. */
     data class Npc(val mision: String, val texto: String) : PasoPiloto()
+    /** Paso de la historia que se resuelve con una acción del canal nuevo (aceitar, receber). */
+    data class AccionHistoria(val acao: String, val id: String, val titulo: String) : PasoPiloto()
+    data class PedirEscena(val cena: String) : PasoPiloto()
+    /** Escena sin pregunta: solo diálogos; se da por vista. */
+    data class CerrarEscena(val cena: String) : PasoPiloto()
+    /** La escena pregunta algo: lo elige el jugador. */
+    data class Elegir(val escena: Escena) : PasoPiloto()
     object Listo : PasoPiloto()
 }
 
@@ -19,6 +26,8 @@ sealed class PasoPiloto {
  * pasa la lista de misiones y el mapa, y ejecuta lo que devuelve [decidir].
  */
 class PilotoDeMisiones {
+    companion object { const val HISTORIA = "historia" }
+
     val cola = ArrayList<String>()
     var pausado = false
 
@@ -31,10 +40,15 @@ class PilotoDeMisiones {
     val activo: Boolean get() = cola.isNotEmpty() && !pausado
     val actual: String? get() = cola.firstOrNull()
 
-    fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto {
+    fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null): PasoPiloto {
         if (pausado) return PasoPiloto.Esperar("En pausa.")
         while (cola.isNotEmpty()) {
             val id = cola.first()
+            if (id == HISTORIA) {
+                val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual)
+                if (r == null) { cola.removeAt(0); continue }
+                return r
+            }
             val m = lista.misiones.firstOrNull { it.id == id }
             if (m == null) { cola.removeAt(0); tocadas -= id; continue }
             val terminada = m.estado == "concluida" && !m.aceptada && !m.lista
@@ -42,6 +56,31 @@ class PilotoDeMisiones {
             return decidirUna(m, lista, catalogo, mapaActual)
         }
         return PasoPiloto.Listo
+    }
+
+    /** El paso actual de la historia; null si ya no hay (se quita de la cola). */
+    private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto? {
+        h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
+        val p = h.actual ?: return null
+        p.recusa?.let { return PasoPiloto.Esperar("Historia: $it") }
+        val cena = p.cenaId
+        if (cena != null && (p.tipo == "cena" || p.acao == "ver-cena")) {
+            if (esc != null && esc.id == cena) {
+                return when {
+                    esc.vista -> PasoPiloto.Esperar("Historia: escena vista, esperando el siguiente paso.")
+                    esc.pideEleccion -> PasoPiloto.Elegir(esc)
+                    else -> PasoPiloto.CerrarEscena(esc.id)
+                }
+            }
+            return if (!p.cenaVista) PasoPiloto.PedirEscena(cena) else PasoPiloto.Esperar("Historia: «${p.titulo}».")
+        }
+        if (p.acao == "aceitar" || p.acao == "receber") return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
+        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual) }
+        if (p.mapa != null) {
+            val obj = Objetivo(p.id, p.titulo, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
+            return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), emptyList(), null)
+        }
+        return PasoPiloto.Esperar("Historia: «${p.titulo}».")
     }
 
     private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto {

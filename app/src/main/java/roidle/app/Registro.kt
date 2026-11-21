@@ -50,6 +50,9 @@ object Registro {
     /** El piloto de misiones: las que eligió el jugador y qué está haciendo ahora. */
     val piloto = roidle.nucleo.PilotoDeMisiones()
     @Volatile var pilotoTexto: String = ""
+    /** La Historia del juego y la escena abierta, ya traducidas. */
+    @Volatile var historia: roidle.nucleo.Historia? = null
+    @Volatile var escena: roidle.nucleo.Escena? = null
     /** Lo que lleva el personaje (puesto y en la mochila), según el servidor. */
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     val botin = roidle.nucleo.Botin()
@@ -181,6 +184,10 @@ object Registro {
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Mochila -> mochila = e.objetos
+            is Evento.Historia -> {
+                historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }) }) }
+                escena = e.escena?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) }, pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
+            }
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto

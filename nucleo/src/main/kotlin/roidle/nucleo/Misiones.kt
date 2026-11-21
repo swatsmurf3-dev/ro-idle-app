@@ -151,10 +151,16 @@ class EstadoMisionesV2 {
     private val tarjetas = LinkedHashMap<String, JSONObject>()
     private var execucao: JSONObject? = null
     private var quadro: JSONObject? = null
+    private var historiaJson: JSONObject? = null
+    private var cenaJson: JSONObject? = null
+
+    fun historia(): Historia? = LectorDeHistoria.historia(historiaJson)
+    fun escena(): Escena? = LectorDeHistoria.escena(cenaJson)
+    fun olvidarEscena() { cenaJson = null }
     private var armando: LinkedHashMap<String, JSONObject>? = null
     private var armandoRev = -1; private var armandoPartes = 0; private var esperando = 0
 
-    fun reiniciar() { listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null }
+    fun reiniciar() { listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null; historiaJson = null; cenaJson = null }
 
     fun tiene(id: String) = tarjetas.containsKey(id)
 
@@ -191,6 +197,21 @@ class EstadoMisionesV2 {
                 j.optJSONObject("execucao")?.let { execucao = it }
                 return Resultado(true, false)
             }
+            "historia" -> { if (j.optJSONArray("capitulos") == null) return Resultado(false, false); historiaJson = j; return Resultado(true, false) }
+            "historia-delta" -> {
+                val passos = historiaJson?.optJSONObject("atual")?.optJSONArray("passos") ?: return Resultado(false, false)
+                val d = j.optJSONArray("passos") ?: return Resultado(false, false)
+                var cambio = false
+                for (i in 0 until d.length()) {
+                    val x = d.optJSONObject(i) ?: continue
+                    for (k in 0 until passos.length()) {
+                        val p = passos.optJSONObject(k) ?: continue
+                        if (p.optString("id") == x.optString("id") && p.optString("estado") == "atual" && x.has("atual") && p.optInt("atual") != x.optInt("atual")) { p.put("atual", x.optInt("atual")); cambio = true }
+                    }
+                }
+                return Resultado(cambio, false)
+            }
+            "cena" -> { if (j.optString("id").isBlank() || j.optJSONArray("falas") == null) return Resultado(false, false); cenaJson = j; return Resultado(true, false) }
             "quadro" -> { if (j.optJSONArray("missoes") == null) return Resultado(false, false); quadro = j; return Resultado(true, false) }
             "quadro-delta" -> {
                 val q = quadro ?: return Resultado(false, false)
@@ -249,5 +270,64 @@ class EstadoMisionesV2 {
         c.put("objetivos", obj)
         m.optJSONArray("recompensas")?.let { c.put("recompensas", it) }
         return c
+    }
+}
+
+/**
+ * La Historia del juego (canal nuevo, `tipo:"historia"`): capítulos con pasos. Cada paso
+ * `{numero, id, tipo: cena|missao|cacar|obter, titulo, estado: atual|a-seguir|feito, acao: ver-cena|
+ * aceitar|receber|null, atual, total, mapa, mapaRotulo, cena:{id, vista}, recusa}`. Una escena
+ * (`tipo:"cena"`) son diálogos del servidor: se piden con `historia-cena` y se cierran con
+ * `historia-cena-vista`; si trae `escolha` (una pregunta con opciones) la elige el jugador.
+ */
+data class PasoHistoria(
+    val id: String, val numero: Int, val tipo: String, val titulo: String, val estado: String, val acao: String?,
+    val actual: Int?, val total: Int?, val mapa: String?, val mapaNombre: String?, val cenaId: String?, val cenaVista: Boolean, val recusa: String?,
+) {
+    val esActual: Boolean get() = estado == "atual"
+}
+
+data class Historia(val capitulo: String, val pasos: List<PasoHistoria>) {
+    val actual: PasoHistoria? get() = pasos.firstOrNull { it.esActual }
+}
+
+data class Escena(
+    val id: String, val npc: String, val falas: List<String>, val pregunta: String?, val opciones: List<Pair<String, String>>, val elegida: String?, val vista: Boolean,
+) {
+    val pideEleccion: Boolean get() = opciones.isNotEmpty() && elegida == null
+}
+
+object LectorDeHistoria {
+    private fun s(o: JSONObject, k: String): String? = o.optString(k).takeIf { !o.isNull(k) && it.isNotBlank() }
+
+    fun historia(o: JSONObject?): Historia? {
+        o ?: return null
+        val atual = o.optJSONObject("atual") ?: return null
+        val a = atual.optJSONArray("passos") ?: return null
+        val pasos = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { p ->
+            val cena = p.optJSONObject("cena")
+            PasoHistoria(
+                id = p.optString("id"), numero = p.optInt("numero"), tipo = p.optString("tipo"),
+                titulo = s(p, "titulo") ?: s(p, "rotulo") ?: p.optString("id"), estado = p.optString("estado"),
+                acao = s(p, "acao"), actual = if (p.has("atual") && !p.isNull("atual")) p.optInt("atual") else null,
+                total = if (p.has("total") && !p.isNull("total")) p.optInt("total") else null,
+                mapa = s(p, "mapa"), mapaNombre = s(p, "mapaRotulo"), cenaId = cena?.let { s(it, "id") }, cenaVista = cena?.optBoolean("vista") == true,
+                recusa = s(p, "recusa"),
+            )
+        }
+        val titulo = s(atual, "titulo") ?: atual.optInt("numero").takeIf { it > 0 }?.let { "Capítulo $it" } ?: "Historia"
+        return Historia(titulo, pasos)
+    }
+
+    fun escena(o: JSONObject?): Escena? {
+        o ?: return null
+        val id = s(o, "id") ?: return null
+        val falas = o.optJSONArray("falas")?.let { a ->
+            (0 until a.length()).map { i -> a.optJSONObject(i)?.let { f -> s(f, "texto") ?: s(f, "fala") ?: f.toString() } ?: a.optString(i) }
+        } ?: emptyList()
+        val npc = o.optJSONObject("npc")?.let { s(it, "nome") ?: s(it, "titulo") } ?: s(o, "npc") ?: ""
+        val esc = o.optJSONObject("escolha")
+        val opciones = esc?.optJSONArray("opcoes")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("id") to (s(it, "rotulo") ?: it.optString("id")) } } ?: emptyList()
+        return Escena(id, npc, falas, esc?.let { s(it, "pergunta") }, opciones, esc?.let { s(it, "feita") }, o.optBoolean("vista"))
     }
 }

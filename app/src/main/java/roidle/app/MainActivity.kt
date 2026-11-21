@@ -741,12 +741,48 @@ class MainActivity : Activity() {
             "DISPONIBLES" to lista.filter { it.grupo == "Disponibles" || it.grupo == "Bloqueadas" }.sortedBy { if (it.grupo == "Bloqueadas") 1 else 0 },
             "HECHAS" to lista.filter { it.grupo == "Terminadas" },
         )
+        panelHistoria(col)
         panelPiloto(col, datos)
         k.poner(col, k.segmentos(grupos.map { "${it.first} ${it.second.size}" }, grupoMisiones) { grupoMisiones = it; mostrar(Pestana.MISIONES) })
         val del = grupos[grupoMisiones].second
         if (del.isEmpty()) { vacio(col, when (grupoMisiones) { 0 -> "No tienes misiones en curso. Mira las disponibles."; 1 -> "No hay misiones disponibles ahora."; else -> "Aún no terminas misiones." }); return }
         del.take(if (grupoMisiones == 2) 15 else 60).forEach { m -> tarjetaMision(col, m, datos) }
     }
+
+    /** La Historia del juego: el paso actual, «Hacer la historia» y la pregunta de la escena si la hay. */
+    private fun panelHistoria(col: LinearLayout) {
+        val h = Registro.historia ?: return
+        val pasoH = h.actual
+        val p = k.panel(Hud.AMBAR, gap = 8)
+        val cab = k.fila()
+        k.poner(cab, k.rotulo("HISTORIA · ${h.capitulo}"), peso = 1f)
+        k.poner(cab, k.rotulo("${h.pasos.count { it.estado == "feito" }}/${h.pasos.size} PASOS", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, cab)
+        if (pasoH == null) { k.poner(p, k.texto("Capítulo terminado. Espera el siguiente.", Hud.TENUE, 13f)); k.poner(col, p); return }
+        val l = k.fila()
+        k.poner(l, k.texto(pasoH.titulo, Hud.TINTA, 16.5f, Hud.titulo()), peso = 1f)
+        if (pasoH.total != null && pasoH.total!! > 0) k.poner(l, k.texto("${pasoH.actual ?: 0}/${pasoH.total}", Hud.AMBAR, 14f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, l)
+        k.poner(p, k.rotulo(when (pasoH.tipo) { "cena" -> "ESCENA: DIÁLOGO CON UN NPC"; "cacar" -> "CAZAR" + (pasoH.mapaNombre?.let { " · $it" } ?: ""); "obter" -> "CONSEGUIR"; "missao" -> "MISIÓN"; else -> pasoH.tipo.uppercase() }, Hud.TENUE, 10f))
+        pasoH.recusa?.let { k.poner(p, k.texto(it, Hud.ROJO_SUAVE, 12.5f)) }
+        val esc = Registro.escena
+        if (esc != null && esc.id == pasoH.cenaId && !esc.vista) {
+            if (esc.npc.isNotBlank()) k.poner(p, k.rotulo(esc.npc, Hud.AMBAR, 10.5f))
+            esc.falas.takeLast(2).forEach { k.poner(p, k.texto("«$it»", Hud.TINTA, 13f)) }
+            if (esc.pideEleccion) {
+                k.poner(p, k.texto(esc.pregunta ?: "Elige:", Hud.AMBAR, 14f, Hud.titulo()))
+                esc.opciones.forEach { (id, rotulo) ->
+                    k.poner(p, k.botonLinea(rotulo, Hud.AMBAR, Hud.TINTA, 46) { orden("Elegir") { it.verEscena(esc.id, id) }; aviso("Elegiste: $rotulo") })
+                }
+            }
+        }
+        val enCola = PilotoDeMisionesId in Registro.piloto.cola
+        if (enCola) k.poner(p, k.rotulo("EL PILOTO HACE LA HISTORIA: ESCENAS, PASOS Y CACERÍAS", Hud.CIAN, 10.5f))
+        else k.poner(p, k.boton("Hacer la historia", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { hacer(PilotoDeMisionesId) })
+        k.poner(col, p)
+    }
+
+    private val PilotoDeMisionesId = roidle.nucleo.PilotoDeMisiones.HISTORIA
 
     /** El piloto: qué misión está haciendo, en qué paso va y las que siguen. */
     private fun panelPiloto(col: LinearLayout, datos: roidle.nucleo.ListaDeMisiones) {
@@ -761,7 +797,7 @@ class MainActivity : Activity() {
         k.poner(cab, k.rotulo(if (piloto.pausado) "EN PAUSA" else "EN MARCHA", if (piloto.pausado) Hud.AMBAR else Hud.CIAN), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
         val actual = piloto.actual?.let { id -> datos.misiones.firstOrNull { it.id == id } }
-        k.poner(p, k.texto(actual?.nombre ?: piloto.actual ?: "", Hud.TINTA, 20f, Hud.titulo()))
+        k.poner(p, k.texto(actual?.nombre ?: if (piloto.actual == PilotoDeMisionesId) "Historia · ${Registro.historia?.capitulo ?: ""}" else piloto.actual ?: "", Hud.TINTA, 20f, Hud.titulo()))
         if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.texto(Registro.pilotoTexto, Hud.CIAN, 13f, Hud.mono()))
         actual?.let { m ->
             val total = m.objetivos.mapNotNull { it.total }.sum()
@@ -771,7 +807,7 @@ class MainActivity : Activity() {
                 k.poner(p, l); k.poner(p, k.barra(hecho.toFloat() / total, Hud.CIAN, 6))
             }
         }
-        val siguen = piloto.cola.drop(1).map { id -> datos.misiones.firstOrNull { it.id == id }?.nombre ?: id }
+        val siguen = piloto.cola.drop(1).map { id -> if (id == PilotoDeMisionesId) "Historia" else datos.misiones.firstOrNull { it.id == id }?.nombre ?: id }
         if (siguen.isNotEmpty()) k.poner(p, k.rotulo("SIGUEN: " + siguen.joinToString(" · "), Hud.TENUE, 10f))
         val acc = k.fila(6)
         k.poner(acc, k.botonLinea(if (piloto.pausado) "Reanudar" else "Pausar", Hud.CIAN, Hud.CIAN, 44) {
