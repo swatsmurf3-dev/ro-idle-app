@@ -239,3 +239,41 @@ class PilotoTest {
         assertEquals(PasoPiloto.Listo, p.decidir(l, cat, null, fin, null))
     }
 }
+
+class TableroTest {
+    private val cat = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[{"mapa":"mjolnir_06","rotulo":"Mjolnir 06","nivelQueAbre":1,"nivelMedio":20,
+        "monstros":[{"mobId":1004,"nome":"Hornet","drops":[]},{"mobId":1054,"nome":"Argiope","drops":[1042]}]},
+        {"mapa":"prt_fild04","rotulo":"Campo 04","nivelQueAbre":1,"nivelMedio":10,"monstros":[{"mobId":1052,"nome":"Rocker","drops":[940]},{"mobId":1002,"nome":"Poring","drops":[909]}]}]}""")))
+
+    @Test
+    fun `las del tablero se pueden aceptar, se cazan en su mapa y se entregan`() {
+        val v2 = EstadoMisionesV2()
+        v2.aplicar("""{"v":1,"tipo":"estado","rev":1,"cartoes":[]}""")
+        v2.aplicar("""{"v":1,"tipo":"quadro","vagas":{},"missoes":[{"id":7,"titulo":"Hornet Hunting","estado":"oferecida","acao":{"acao":"aceitar"},"onde":{"mapa":"mjolnir_06","rotulo":"Mjolnir 06"},"exp":"300 EXP"}]}""")
+        var m = LectorDeMisiones.leer(v2.comoLista())!!.misiones.single()
+        assertEquals("quadro-7", m.id); assertTrue(m.sePuedeAceptar); assertTrue(v2.tiene("quadro-7"))
+        v2.aplicar("""{"v":1,"tipo":"quadro","vagas":{},"missoes":[{"id":7,"titulo":"Hornet Hunting","estado":"em-curso","atual":3,"total":10,"mapa":"mjolnir_06"}]}""")
+        val l = LectorDeMisiones.leer(v2.comoLista())!!
+        m = l.misiones.single(); assertTrue(m.aceptada)
+        val p = PilotoDeMisiones(); p.agregar("quadro-7")
+        val c = p.decidir(l, cat, null) as PasoPiloto.Cazar
+        assertEquals("mjolnir_06", c.mapa); assertEquals(listOf(1054), c.ignorar) // solo Hornet, por el título
+        v2.aplicar("""{"v":1,"tipo":"quadro","vagas":{},"missoes":[{"id":7,"titulo":"Hornet Hunting","estado":"pronta","atual":10,"total":10}]}""")
+        assertEquals(PasoPiloto.Entregar("quadro-7"), p.decidir(LectorDeMisiones.leer(v2.comoLista())!!, cat, null))
+    }
+
+    @Test
+    fun `cazar un monstruo nombrado en el texto ataca solo a ese`() {
+        val (a, i) = LectorDeMisiones.aQuienAtacar(Objetivo("p1", "Cazar 20 Rocker", 0, 20, "prt_fild04", null, null), cat)
+        assertEquals(listOf("Rocker"), a.map { it.nombre }); assertEquals(listOf("Poring"), i.map { it.nombre })
+    }
+
+    @Test
+    fun `entregar un objeto sin mapa busca dónde cae`() {
+        val l = LectorDeMisiones.leer("""{"v":1,"missoes":[{"id":"x","titulo":"Patas","estado":"em-andamento","aceita":true,"executavel":true,
+            "objetivos":[{"id":"coletar-940","descricao":"Juntar 10 Pata de Saltamontes","progresso":0,"alvo":10,"itemId":940}],"recompensas":[]}]}""")!!
+        val p = PilotoDeMisiones(); p.agregar("x")
+        val c = p.decidir(l, cat, null) as PasoPiloto.Cazar
+        assertEquals("prt_fild04", c.mapa); assertEquals(940, c.itemId); assertEquals(listOf(1002), c.ignorar)
+    }
+}

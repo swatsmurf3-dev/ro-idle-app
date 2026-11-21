@@ -502,6 +502,8 @@ class Sesion(
                 val t = Leer.json(p)
                 val r = misionesV2.aplicar(t)
                 if (r.pedirDeNuevo) enviar(Armar.czPedirMisionesV2())
+                misionesV2.rechazos.forEach { (id, motivo) -> linea("El servidor rechazó la acción sobre «$id»: ${Textos.rechazo(motivo)}.") }
+                misionesV2.rechazos.clear()
                 if (r.cambio) {
                     if (!v2Anotado) { v2Anotado = true; linea("Misiones: el servidor usa el canal nuevo; las leo de ahí.") }
                     alEvento(Evento.Misiones(misionesV2.comoLista(), nuevas = false))
@@ -908,6 +910,16 @@ object Textos {
         52 -> "Crítico"
         53 -> "ASPD"
         else -> null
+    }
+
+    /** Motivos de rechazo de las misiones (los textos del juego). */
+    fun rechazo(motivo: String): String = when (motivo) {
+        "nivel" -> "todavía no tienes el nivel (nivel)"
+        "vaga", "limiteAceitas" -> "no hay espacio libre en esa sección; entrega o abandona otra (vaga)"
+        "anterior" -> "primero termina el paso anterior (anterior)"
+        "pausada" -> "la Historia está en pausa porque tus misiones están en estilo «Solo objetos» (pausada)"
+        "recarga" -> "aún no se puede repetir (recarga)"
+        else -> motivo.ifBlank { "sin motivo" }
     }
 
     fun accionDeMision(acao: String): String = when (acao) {

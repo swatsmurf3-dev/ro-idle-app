@@ -847,6 +847,7 @@ class MainActivity : Activity() {
             total > 0 -> k.poner(f, k.texto("$hecho/$total", if (m.aceptada) Hud.CIAN else Hud.TENUE, 14f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         k.poner(p, f)
+        if (m.tipo == "tablero") k.poner(p, k.rotulo("TABLERO DE MISIONES", Hud.AMBAR, 10f))
         if (bloqueada) { m.descripcion.takeIf { it.isNotBlank() }?.let { k.poner(p, k.texto(it, Hud.TENUE, 12.5f).apply { maxLines = 3 }) } }
         m.objetivos.forEach { o ->
             val c = k.columna(3)

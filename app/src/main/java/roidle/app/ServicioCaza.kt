@@ -147,6 +147,7 @@ class ServicioCaza : Service() {
     private var ultimaAccion = ""
     private var ultimaAccionEn = 0L
     private var avisoNpc = ""
+    private val intentosEscena = HashMap<String, Int>()
     private var pilotoEstabaActivo = false
 
     /** Hace lo que decide el piloto (en el hilo de la sesión), sin repetir la misma orden seguido. */
@@ -163,7 +164,14 @@ class ServicioCaza : Service() {
         val nombre = { id: String -> lista.misiones.firstOrNull { it.id == id }?.nombre ?: id }
         val texto = when (val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena)) {
             is roidle.nucleo.PasoPiloto.AccionHistoria -> { una("h:${paso.acao}:${paso.id}", 20_000) { s.misionV2(paso.acao, paso.id) }; "Historia: ${if (paso.acao == "aceitar") "acepto" else "recibo"} «${paso.titulo}»." }
-            is roidle.nucleo.PasoPiloto.PedirEscena -> { una("pe:${paso.cena}", 20_000) { s.pedirEscena(paso.cena) }; "Historia: abriendo la escena." }
+            is roidle.nucleo.PasoPiloto.PedirEscena -> {
+                // El servidor a veces no manda los diálogos: tras dos intentos, se da por vista directamente.
+                una("pe:${paso.cena}", 20_000) {
+                    val n = (intentosEscena[paso.cena] ?: 0) + 1; intentosEscena[paso.cena] = n
+                    if (n <= 2) s.pedirEscena(paso.cena) else s.verEscena(paso.cena, null)
+                }
+                "Historia: abriendo la escena."
+            }
             is roidle.nucleo.PasoPiloto.CerrarEscena -> { una("ce:${paso.cena}", 20_000) { s.verEscena(paso.cena, null) }; "Historia: escuchando la escena." }
             is roidle.nucleo.PasoPiloto.Elegir -> {
                 if (avisoNpc != "e:" + paso.escena.id) { avisoNpc = "e:" + paso.escena.id; avisar(AVISO_MISION, "La historia te pregunta algo", (paso.escena.pregunta ?: "Elige una opción") + " — elígelo en Misiones.") }

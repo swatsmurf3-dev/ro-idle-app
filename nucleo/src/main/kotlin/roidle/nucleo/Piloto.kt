@@ -101,6 +101,15 @@ class PilotoDeMisiones {
             val (_, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
             return PasoPiloto.Cazar(m.id, obj, obj.mapa!!.substringBefore('@'), ignorar.map { it.id }, obj.itemId)
         }
+        // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta.
+        m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->
+            val item = o.itemId!!
+            val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } }?.minByOrNull { it.nivelMedio }
+            if (mapa != null) {
+                val ignorar = mapa.monstruos.filter { item !in it.drops }.map { it.id }
+                return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)
+            }
+        }
         val sinMapa = m.objetivos.firstOrNull { !it.completo }
         return if (sinMapa != null) PasoPiloto.Npc(m.id, "Falta «${sinMapa.texto}» en «${m.nombre}»: eso no es cazar; hazlo dentro del juego.")
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")

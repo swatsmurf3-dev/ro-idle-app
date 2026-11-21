@@ -241,3 +241,30 @@ Cliente: roBrowser (JS + WebGL). Servidor: rAthena con paquetes propios.
   la EXP, sin loot, hasta 4 h (8 h VIP).
 - Otros: `ZC_RAGIDLE_RELATORIO_OFFLINE` (4092), `ZC_RAGIDLE_CONFIG` (4084), `ZC_RAGIDLE_ADMINS`
   (4048), `CZ_RAGIDLE_DISTRIBUIR`, `CZ_RAGIDLE_APRENDER`.
+
+## Cómo funcionan las misiones (leído del cliente del juego, 21-nov-2026)
+
+**Dos canales.** El viejo (ZC 4077, acciones CZ 4075 `{acao: iniciar|finalizar|abandonar, id}`) y el
+nuevo («fio novo»): el viejo trae `fioNovo:1`; el cliente se declara con CZ 4105 `{v:1}` (más
+`missoesDoCliente:{estilo, rastreadas}` la primera vez) y desde ahí todo llega por ZC 4111 y las
+acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
+
+| tipo | qué es |
+|---|---|
+| `estado` (en partes) / `delta` | las tarjetas: misiones con la misma forma del canal viejo; `execucao` {maximo, aceitas, vagas{historia, quadro, degrau}} |
+| `recusa` | {id, motivo}: el servidor rechazó una acción (nivel, vaga, anterior, pausada…) |
+| `quadro` / `quadro-delta` | el **tablero**: misiones `oferecida` (acao aceitar) → `em-curso` (atual/total, mapa) → `pronta`; id «quadro-N»; se aceptan con `aceitar` y se entregan con `receber`; las de entregar traen `itens` [{id, quantidade, tem}] |
+| `historia` / `historia-delta` | la **Historia**: capítulos y pasos `{tipo: cena|missao|cacar|obter, estado: atual|a-seguir|feito, acao: ver-cena|aceitar|receber, atual, total, mapa, cena:{id, vista}}` |
+| `cena` | diálogos de una escena `{id, npc, falas, escolha?:{pergunta, opcoes}}`; se pide con `historia-cena {cena}` y se cierra con `historia-cena-vista {cena, opcao?}` |
+| `eden` / `eden-delta` | el Eden (cursos por grado), `marco` (provas de classe), `album`, `recompensa` |
+
+**Estilo.** «aventura» (completo) o «itens» (solo objetos): con «itens» la Historia queda en pausa
+(motivo `pausada`). Se cambia con `{acao: estilo, estilo}`.
+
+**Entregar objetos** (`coletar-N`): el servidor descuenta los objetos al entregar con el botón; no hay
+NPC. **Hablar con un NPC** en la Historia son escenas por mensajes, no diálogos de NPC. Solo el cambio
+de clase y la segunda profesión (`executavel:false`) se hacen dentro del juego.
+
+**El piloto** (Piloto.kt): acepta, va al mapa del objetivo (o al mapa del catálogo donde cae el objeto),
+ataca solo al monstruo del objetivo (`matar-N`, el que suelta el objeto, o el nombrado en el texto:
+«Cazar 20 Rocker», «Hornet Hunting»), entrega, abre y cierra escenas, y pide al jugador las elecciones.
