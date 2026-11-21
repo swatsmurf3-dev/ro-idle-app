@@ -126,6 +126,8 @@ class Sesion(
     private var atributos: Atributos? = null
     /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
     val mochila = Mochila()
+    /** Cada cuánto pide las misiones (más seguido mientras el piloto hace una). */
+    var intervaloMisiones = 120_000L
     /** El canal nuevo de misiones (4111). */
     private val misionesV2 = EstadoMisionesV2()
     private var v2Pedido = false
@@ -254,7 +256,7 @@ class Sesion(
                 latido(10_000) { Armar.czRequestTime2(ahora - entradaAlMapa) }
                 // El estado completo (con los abates de la sesión) cada minuto.
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
-                if (ahora - ultimoPedidoDeMisiones > 120_000) pedirMisiones()
+                if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 avanzarBuild()
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0

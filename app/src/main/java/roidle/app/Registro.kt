@@ -47,6 +47,9 @@ object Registro {
     @Volatile var clase: Int? = null
     /** El objeto que se está buscando (Cazar o misión): avisa cuando cae. */
     @Volatile var objetoBuscado: Int? = null
+    /** El piloto de misiones: las que eligió el jugador y qué está haciendo ahora. */
+    val piloto = roidle.nucleo.PilotoDeMisiones()
+    @Volatile var pilotoTexto: String = ""
     /** Lo que lleva el personaje (puesto y en la mochila), según el servidor. */
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     val botin = roidle.nucleo.Botin()
@@ -264,6 +267,8 @@ object Registro {
         if (misionesCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones (lo que manda el servidor) ──"); appendLine(misionesCrudo.take(6000)) }
         if (misionesNuevasCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones v2 ──"); appendLine(misionesNuevasCrudo.take(3000)) }
     }
+
+    fun avisarPantalla() = avisar()
 
     private fun avisar() {
         if (avisoPendiente) return

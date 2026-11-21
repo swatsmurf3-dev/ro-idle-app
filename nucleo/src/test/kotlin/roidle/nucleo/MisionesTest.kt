@@ -163,3 +163,45 @@ class BuildTest {
         assertEquals(4, h.size); assertEquals(0x0112, Lector(h).u16())
     }
 }
+
+class PilotoTest {
+    private val cat = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[{"mapa":"prt_fild08","rotulo":"Campo","regiao":"Prontera","nivelQueAbre":1,"nivelMedio":2,"nivelMinimo":1,"nivelMaximo":3,
+        "monstros":[{"mobId":1002,"nome":"Poring","drops":[909]},{"mobId":1063,"nome":"Lunático","drops":[705]},{"mobId":1113,"nome":"Drops","drops":[909]}],"expMedia":[3,2]}]}""")))
+
+    private fun lista(estado: String, aceita: Boolean, pronta: Boolean, progreso: Int, extra: String = "") = LectorDeMisiones.leer("""{"v":1,"missoes":[
+        {"id":"geleia","titulo":"Jellopy","estado":"$estado","executavel":true,"aceita":$aceita,"pronta":$pronta,"repetivel":false,
+         "objetivos":[{"id":"matar-1063","descricao":"Cazar 5 Lunático","progresso":$progreso,"alvo":5,"mapa":"prt_fild08"},
+                      {"id":"coletar-909","descricao":"Juntar 8 Jellopy","progresso":0,"alvo":8,"mapa":"prt_fild08","itemId":909}],"recompensas":[]}
+        $extra],"execucao":{"maximo":3,"aceitas":[]}}""")!!
+
+    @Test
+    fun `acepta, caza objetivo por objetivo y entrega`() {
+        val p = PilotoDeMisiones(); p.agregar("geleia")
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, "prontera"))
+        val c1 = p.decidir(lista("em-andamento", true, false, 2), cat, "prontera") as PasoPiloto.Cazar
+        assertEquals("prt_fild08", c1.mapa); assertEquals(listOf(1002, 1113), c1.ignorar) // solo Lunático
+        val c2 = p.decidir(lista("em-andamento", true, false, 5), cat, "prt_fild08") as PasoPiloto.Cazar
+        assertEquals(909, c2.itemId); assertEquals(listOf(1063), c2.ignorar) // los que sueltan Jellopy
+        assertEquals(PasoPiloto.Entregar("geleia"), p.decidir(lista("em-andamento", true, true, 5), cat, "prt_fild08"))
+        assertEquals(PasoPiloto.Listo, p.decidir(lista("concluida", false, false, 5), cat, "prt_fild08"))
+        assertTrue(p.cola.isEmpty())
+    }
+
+    @Test
+    fun `las de NPC, sin vaga o bloqueadas avisan en vez de actuar`() {
+        val p = PilotoDeMisiones(); p.agregar("clase")
+        val npc = lista("disponivel", false, false, 0, """,{"id":"clase","titulo":"Cambio de Clase","estado":"disponivel","executavel":false,"aceita":false,"pronta":false,"objetivos":[{"id":"escolher-classe","descricao":"Habla con un maestro","progresso":0,"alvo":1}],"recompensas":[]}""")
+        assertTrue(p.decidir(npc, cat, null) is PasoPiloto.Npc)
+        p.pausado = true
+        assertTrue(p.decidir(npc, cat, null) is PasoPiloto.Esperar)
+        p.pausado = false; p.limpiar()
+        assertEquals(PasoPiloto.Listo, p.decidir(npc, cat, null))
+    }
+
+    @Test
+    fun `una misión que ya no existe se salta`() {
+        val p = PilotoDeMisiones(); p.agregar("no-existe"); p.agregar("geleia")
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null))
+        assertEquals(listOf("geleia"), p.cola)
+    }
+}

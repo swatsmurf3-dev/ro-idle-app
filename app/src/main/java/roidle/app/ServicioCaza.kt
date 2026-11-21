@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import roidle.nucleo.ConfigDelJuego
 import roidle.nucleo.ConfigServidor
+import roidle.nucleo.EditarConfig
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
@@ -134,9 +135,57 @@ class ServicioCaza : Service() {
                 avisar(AVISO_OBJETO, "¡Cayó $nombre!", "Lo recogió el bot en ${Registro.mapaActual}. Llevas ${Registro.lineasBotin().firstOrNull { l -> l.itemId == it }?.cantidad ?: e.cantidad}.")
             }
             is Evento.Parametro -> vigilarParametros()
+            is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
+            is Evento.MapaActual -> sesion?.let { pilotear(it) }
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
         }
+    }
+
+    // ── Piloto de misiones ──────────────────────────────────────────────────────────────────────
+    private var ultimaAccion = ""
+    private var ultimaAccionEn = 0L
+    private var avisoNpc = ""
+    private var pilotoEstabaActivo = false
+
+    /** Hace lo que decide el piloto (en el hilo de la sesión), sin repetir la misma orden seguido. */
+    private fun pilotear(s: Sesion) {
+        val p = Registro.piloto
+        s.intervaloMisiones = if (p.activo) 30_000L else 120_000L
+        if (Registro.paso != Paso.CAZANDO) return
+        val lista = Registro.misiones ?: return
+        if (p.cola.isEmpty() && !pilotoEstabaActivo) { Registro.pilotoTexto = ""; return }
+        val ahora = System.currentTimeMillis()
+        fun una(clave: String, espera: Long, f: () -> Unit) {
+            if (clave != ultimaAccion || ahora - ultimaAccionEn > espera) { ultimaAccion = clave; ultimaAccionEn = ahora; f() }
+        }
+        val nombre = { id: String -> lista.misiones.firstOrNull { it.id == id }?.nombre ?: id }
+        val texto = when (val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual)) {
+            is roidle.nucleo.PasoPiloto.Aceptar -> { una("a:${paso.mision}", 20_000) { s.mision("iniciar", paso.mision) }; "Aceptando «${nombre(paso.mision)}»." }
+            is roidle.nucleo.PasoPiloto.Entregar -> { una("e:${paso.mision}", 20_000) { s.mision("finalizar", paso.mision) }; "Entregando «${nombre(paso.mision)}»." }
+            is roidle.nucleo.PasoPiloto.Cazar -> {
+                val ahi = Registro.mapaActual == paso.mapa
+                una("c:${paso.mision}:${paso.objetivo.id}:${paso.mapa}", if (ahi) Long.MAX_VALUE else 90_000) {
+                    Registro.objetoBuscado = paso.itemId
+                    val config = Registro.config?.let { EditarConfig.evitar(it, paso.ignorar) }
+                    Registro.anotar("Misión «${nombre(paso.mision)}»: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}.")
+                    s.viajarYCazar(paso.mapa, config)
+                }
+                "${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: paso.mapa}"
+            }
+            is roidle.nucleo.PasoPiloto.Npc -> {
+                if (avisoNpc != paso.mision) { avisoNpc = paso.mision; avisar(AVISO_MISION, "Misión: falta algo dentro del juego", paso.texto) }
+                paso.texto
+            }
+            is roidle.nucleo.PasoPiloto.Esperar -> paso.texto
+            roidle.nucleo.PasoPiloto.Listo -> {
+                if (pilotoEstabaActivo) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó todas las misiones que elegiste. El bot sigue cazando donde está.")
+                ""
+            }
+        }
+        pilotoEstabaActivo = p.cola.isNotEmpty()
+        Registro.pilotoTexto = texto
+        Registro.avisarPantalla()
     }
 
     private fun textoDeNotificacion(): String {
@@ -270,6 +319,9 @@ class ServicioCaza : Service() {
         @Volatile private var instancia: ServicioCaza? = null
 
         /** Desde la pantalla: una orden a la sesión, si hay una conectada. Devuelve false si no hay. */
+        /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
+        fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
+
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false
             s.ejecutar(accion)
@@ -283,6 +335,7 @@ class ServicioCaza : Service() {
         private const val AVISO_MUERTE = 11
         private const val AVISO_PESO = 12
         private const val AVISO_SIN_OBJETIVO = 13
+        private const val AVISO_MISION = 14
         private const val NOTIFICACION = 1
     }
 }

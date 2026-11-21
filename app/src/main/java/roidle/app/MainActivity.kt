@@ -262,6 +262,7 @@ class MainActivity : Activity() {
         if (resto.isNotEmpty()) { sb.append("\n"); val i = sb.length; sb.append(resto); sb.setSpan(ForegroundColorSpan(Hud.CIAN), i, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         k.poner(p, k.texto(sb, Hud.TINTA, 26f, Hud.titulo()))
         val mapa = listOfNotNull(Registro.mapaActual.ifBlank { null }, b?.mapaNombre).distinct().joinToString(" · ")
+        if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.rotulo("MISIÓN · ${Registro.pilotoTexto}", Hud.CIAN, 11f))
         if (mapa.isNotEmpty()) {
             val gente = Registro.catalogo?.jugadores?.get(Registro.mapaActual)
             k.poner(p, k.rotulo(mapa + (gente?.let { " · $it JUGADORES" } ?: ""), Hud.TENUE, 11.5f))
@@ -740,10 +741,54 @@ class MainActivity : Activity() {
             "DISPONIBLES" to lista.filter { it.grupo == "Disponibles" || it.grupo == "Bloqueadas" }.sortedBy { if (it.grupo == "Bloqueadas") 1 else 0 },
             "HECHAS" to lista.filter { it.grupo == "Terminadas" },
         )
+        panelPiloto(col, datos)
         k.poner(col, k.segmentos(grupos.map { "${it.first} ${it.second.size}" }, grupoMisiones) { grupoMisiones = it; mostrar(Pestana.MISIONES) })
         val del = grupos[grupoMisiones].second
         if (del.isEmpty()) { vacio(col, when (grupoMisiones) { 0 -> "No tienes misiones en curso. Mira las disponibles."; 1 -> "No hay misiones disponibles ahora."; else -> "Aún no terminas misiones." }); return }
         del.take(if (grupoMisiones == 2) 15 else 60).forEach { m -> tarjetaMision(col, m, datos) }
+    }
+
+    /** El piloto: qué misión está haciendo, en qué paso va y las que siguen. */
+    private fun panelPiloto(col: LinearLayout, datos: roidle.nucleo.ListaDeMisiones) {
+        val piloto = Registro.piloto
+        if (piloto.cola.isEmpty()) {
+            k.poner(col, k.rotulo("TOCA «HACER» EN UNA O VARIAS MISIONES: LA APP LAS ACEPTA, CAZA CADA OBJETIVO Y LAS ENTREGA SOLA", Hud.APAGADO, 10f))
+            return
+        }
+        val p = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
+        val cab = k.fila()
+        k.poner(cab, k.rotulo("PILOTO DE MISIONES"), peso = 1f)
+        k.poner(cab, k.rotulo(if (piloto.pausado) "EN PAUSA" else "EN MARCHA", if (piloto.pausado) Hud.AMBAR else Hud.CIAN), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, cab)
+        val actual = piloto.actual?.let { id -> datos.misiones.firstOrNull { it.id == id } }
+        k.poner(p, k.texto(actual?.nombre ?: piloto.actual ?: "", Hud.TINTA, 20f, Hud.titulo()))
+        if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.texto(Registro.pilotoTexto, Hud.CIAN, 13f, Hud.mono()))
+        actual?.let { m ->
+            val total = m.objetivos.mapNotNull { it.total }.sum()
+            val hecho = m.objetivos.mapNotNull { o -> o.actual?.let { minOf(it, o.total ?: it) } }.sum()
+            if (total > 0) {
+                val l = k.fila(); k.poner(l, k.rotulo("PROGRESO"), peso = 1f); k.poner(l, k.rotulo("$hecho/$total", Hud.TINTA), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(p, l); k.poner(p, k.barra(hecho.toFloat() / total, Hud.CIAN, 6))
+            }
+        }
+        val siguen = piloto.cola.drop(1).map { id -> datos.misiones.firstOrNull { it.id == id }?.nombre ?: id }
+        if (siguen.isNotEmpty()) k.poner(p, k.rotulo("SIGUEN: " + siguen.joinToString(" · "), Hud.TENUE, 10f))
+        val acc = k.fila(6)
+        k.poner(acc, k.botonLinea(if (piloto.pausado) "Reanudar" else "Pausar", Hud.CIAN, Hud.CIAN, 44) {
+            piloto.pausado = !piloto.pausado; ServicioCaza.pilotear(); mostrar(Pestana.MISIONES)
+        }, peso = 1f)
+        k.poner(acc, k.botonLinea("Detener", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE, 44) {
+            piloto.limpiar(); Registro.pilotoTexto = ""; ServicioCaza.pilotear(); mostrar(Pestana.MISIONES)
+        }, peso = 1f)
+        k.poner(p, acc)
+        k.poner(col, p)
+    }
+
+    private fun hacer(id: String) {
+        Registro.piloto.agregar(id)
+        Registro.piloto.pausado = false
+        if (!ServicioCaza.pilotear()) aviso("Conéctate primero: el piloto trabaja mientras la app está conectada.")
+        mostrar(Pestana.MISIONES)
     }
 
     private fun tarjetaMision(col: LinearLayout, m: roidle.nucleo.Mision, datos: roidle.nucleo.ListaDeMisiones) {
@@ -771,6 +816,18 @@ class MainActivity : Activity() {
             k.poner(p, c)
         }
         if (m.recompensas.isNotEmpty()) k.poner(p, k.rotulo("RECOMPENSA: " + m.recompensas.joinToString(" · "), Hud.TENUE, 10f))
+
+        // El piloto: «Hacer» la deja en sus manos (aceptar, cazar cada objetivo y entregar).
+        val enCola = Registro.piloto.cola.indexOf(m.id)
+        val sePuedeHacer = !bloqueada && (m.lista || m.aceptada || m.sePuedeAceptar || (!m.ejecutable && m.estado == "disponivel"))
+        if (enCola >= 0) {
+            val l = k.fila(6)
+            k.poner(l, k.rotulo(if (enCola == 0) "EL PILOTO LA ESTÁ HACIENDO" else "EN LA COLA DEL PILOTO · #${enCola + 1}", Hud.CIAN, 10.5f), peso = 1f)
+            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitar(m.id); ServicioCaza.pilotear(); mostrar(Pestana.MISIONES) }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, l)
+        } else if (sePuedeHacer) {
+            k.poner(p, k.boton("Hacer: aceptar, cazar y entregar sola", alto = 46) { hacer(m.id) })
+        }
 
         val destino = m.destino
         when {
