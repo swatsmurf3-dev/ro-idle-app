@@ -442,6 +442,16 @@ class SesionTest {
     }
 
     @Test
+    fun `sin ZC_STATUS ni nivel del servidor, la build parte de la ficha del personaje`() {
+        entrarHastaElMapa() // Angelito: nivel 12, atributos 9/8/7/6/5/4 en la lista de personajes
+        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        sesion.seguirBuild(tyr)
+        llega(ServidorFalso.parametro(9, 40)) // solo llegan los puntos libres
+        pasar(1_000)
+        assertTrue(Id.CZ_STATUS_CHANGE in red.idsEnviados())
+    }
+
+    @Test
     fun `una habilidad que el servidor no sube se salta`() {
         entrarHastaElMapa()
         val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }

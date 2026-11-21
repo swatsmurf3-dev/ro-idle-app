@@ -148,7 +148,8 @@ object Registro {
         }
         val n = parametros["Nivel base"]
         if (n != null) partes += "Nivel $n" + (nivelInicial?.let { if (n > it) " (+${n - it})" else "" } ?: "")
-        parametros["Nivel de clase"]?.let { partes += "clase $it" }
+        parametros["Nivel de clase"]?.let { partes += "Nv clase $it" }
+        if (puntosAtributo > 0 || puntosHabilidad > 0) partes += "libres: $puntosAtributo atrib. · $puntosHabilidad hab."
         abatesSesion?.let { partes += "$it abates" }
         val z = parametros["Zeny"]
         if (z != null) partes += "%,d z".format(z) + (zenyInicial?.let { if (z != it) " (%+,d)".format(z - it) else "" } ?: "")

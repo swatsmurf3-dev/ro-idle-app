@@ -319,7 +319,12 @@ class Sesion(
                 gid = m.gid
                 mapa = m.mapa
                 linea("Personaje listo. Va al mapa ${m.mapa}.")
-                elegido?.let { alEvento(Evento.Ficha(it, m.mapa)) }
+                elegido?.let {
+                    alEvento(Evento.Ficha(it, m.mapa))
+                    // El servidor no siempre manda ZC_STATUS ni el nivel (PAR 11) al entrar: parte de la ficha.
+                    if (nivelBase == 0) nivelBase = it.nivelBase
+                    if (atributos == null) atributos = Atributos(it.str, it.agi, it.vit, it.int, it.dex, it.luk)
+                }
                 cambiarPaso(Paso.MAPA)
                 abrir(m.ip, m.puerto, conservarAnterior = true)
             }
@@ -539,6 +544,11 @@ class Sesion(
     private fun avisarPuntos() = alEvento(Evento.Puntos(atributos, puntosAtributo, puntosHabilidad))
 
     /** Un paso de la build por vez: espera la confirmación del servidor antes del siguiente. */
+    private var ultimoAvisoBuild = ""
+
+    /** Una sola vez por motivo, para no llenar la bitácora. */
+    private fun avisoBuild(t: String) { if (t != ultimoAvisoBuild) { ultimoAvisoBuild = t; linea(t) } }
+
     private fun avanzarBuild() {
         val b = build ?: return
         if (ahora < esperarBuildHasta) return
@@ -549,12 +559,18 @@ class Sesion(
             habPedida = null
         }
         val atr = atributos
-        if (atr != null && puntosAtributo > 0) {
-            val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo)
-            if (i != null) {
-                enviar(Armar.czSubirAtributo(i))
-                esperarBuildHasta = ahora + 4_000
-                return
+        if (puntosAtributo > 0) {
+            if (atr == null) {
+                avisoBuild("Build: tengo $puntosAtributo puntos de atributo pero el servidor no mandó tus atributos; espero.")
+            } else {
+                val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo)
+                if (i != null) {
+                    enviar(Armar.czSubirAtributo(i))
+                    esperarBuildHasta = ahora + 4_000
+                    return
+                }
+                val fase = b.fase(nivelBase.coerceAtLeast(1))
+                avisoBuild("Build: guardo $puntosAtributo puntos de atributo: ya llegaste a lo que pide la fase Nv ${fase?.desde}–${fase?.hasta} (o el siguiente cuesta más).")
             }
         }
         if (puntosHabilidad > 0) {
