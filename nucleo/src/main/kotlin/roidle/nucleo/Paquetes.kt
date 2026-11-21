@@ -60,6 +60,8 @@ object Id {
     const val ZC_LONGPAR_CHANGE = 0x00b1
     const val ZC_LONGLONGPAR_CHANGE = 0x0acb
     const val ZC_PING_LIVE = 0x0b1d
+    const val ZC_ITEM_PICKUP_ACK7 = 0x0a37
+    const val ZC_ITEM_PICKUP_ACK8 = 0x0b41
     const val ZC_RAGIDLE_ABATE = 4015
     const val ZC_RAGIDLE_BOT = 4017
     const val ZC_RAGIDLE_CATALOGO = 4081
@@ -317,6 +319,23 @@ object Leer {
         val id = r.u16()
         val valor = if (p.id == Id.ZC_LONGLONGPAR_CHANGE) r.i64() else r.i32().toLong()
         return Parametro(id, valor)
+    }
+
+    data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int)
+
+    /**
+     * ZC_ITEM_PICKUP_ACK7 (0x0a37) y ACK8 (0x0b41): «recogiste X». El 7 lleva un byte de refino
+     * antes de las cartas; el 8 no. Resultado 0 = se guardó en la mochila.
+     */
+    fun recogido(p: Fragmento.Paquete): Recogido {
+        val r = p.lector(variable = false)
+        r.saltar(2) // índice en la mochila
+        val cantidad = r.u16()
+        val item = r.u32().toInt()
+        r.saltar(2) // identificado, dañado
+        if (p.id == Id.ZC_ITEM_PICKUP_ACK7) r.saltar(1) // refino
+        r.saltar(16 + 4 + 1) // cartas, ubicación, tipo
+        return Recogido(item, cantidad, r.u8())
     }
 
     data class Abate(val gid: Long, val mobId: Long)

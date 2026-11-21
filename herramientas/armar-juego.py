@@ -7,7 +7,7 @@ Uso:
 El volcado sale de github.com/Luscaswolf/Ragnarokwiki (data/ro-wiki-dump.json). Guarda:
   · mapas: nombre en español, HP promedio de sus monstruos comunes y zeny por cada 100 monstruos
     (botín vendido al NPC), por id de mapa del juego (prt_fild08…).
-  · objetos: id, nombre en español y portugués, tipo y los mapas donde más cae, con cuántas veces
+  · objetos: id, nombre en español y portugués, tipo, precio de venta al NPC y los mapas donde más cae, con cuántas veces
     cae por cada 100 monstruos derrotados ahí (según cuántos hay de cada uno). Las cartas
     («drop lendário») no tienen probabilidad publicada: van con -1 y la parte del mapa que la lleva.
 """
@@ -101,7 +101,7 @@ for e in E:
         continue
     lista = sorted(fuentes.get(e["id"], []), key=lambda r: (-r[1], -r[2]))[:10]
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
-                    traducir(str((e.get("filters") or {}).get("tipo", ""))), lista])
+                    traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0)])
 
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
 destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos},

@@ -7,9 +7,12 @@ import org.json.JSONObject
 class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>) {
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?)
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean)
-    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>) {
+    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
     }
+
+    private val porId: Map<Int, Objeto> by lazy { objetos.associateBy { it.id } }
+    fun objeto(id: Int): Objeto? = porId[id]
 
     fun buscar(texto: String, max: Int = 12): List<Objeto> {
         val t = sinAcentos(texto).trim()
@@ -44,7 +47,7 @@ class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>)
                 val donde = o.optJSONArray(4)?.let { d ->
                     (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1) } }
                 } ?: emptyList()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde)
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0))
             }
             return DatosDelJuego(mapas, objs)
         }

@@ -40,6 +40,7 @@ object Registro {
     @Volatile var abatesSesion: Int? = null
     @Volatile var catalogo: Catalogo? = null
     @Volatile var misiones: List<roidle.nucleo.Mision>? = null
+    val botin = roidle.nucleo.Botin()
     @Volatile var misionesCrudo: String = ""
     @Volatile var misionesNuevasCrudo: String = ""
     /** Sube cada vez que llega una config nueva: la pestaña Bot se rearma solo entonces. */
@@ -91,6 +92,7 @@ object Registro {
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             is Evento.MapaActual -> mapaActual = e.mapa
             is Evento.CatalogoListo -> catalogo = e.catalogo
+            is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
                 else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = it; misionesCrudo = e.texto }
@@ -119,6 +121,7 @@ object Registro {
         nivelInicial = null; zenyInicial = null
         conectadoDesde = 0; abatesSesion = null
         motivoDeParada = ""; bot = null; mapaActual = ""
+        botin.vaciar()
     }
 
     @Synchronized fun parametro(n: String): Long? = parametros[n]
@@ -143,6 +146,16 @@ object Registro {
         return partes.joinToString(" · ")
     }
 
+    /** «23 objetos · ≈ 1,250 z (Jellopy ×15, …)» */
+    @Synchronized
+    fun resumenBotin(max: Int): String {
+        val l = botin.lineas(datos)
+        return "${botin.objetos} objetos · ≈ %,d z al NPC".format(botin.zeny(datos)) +
+            if (l.isEmpty()) "" else " (" + l.take(max).joinToString(", ") { "${it.nombre} ×${it.cantidad}" } + (if (l.size > max) ", …" else "") + ")"
+    }
+
+    @Synchronized fun lineasBotin(): List<roidle.nucleo.Botin.Linea> = botin.lineas(datos)
+
     @Synchronized fun bitacora(ultimas: Int): String = lineas.toList().takeLast(ultimas).joinToString("\n")
 
     /** Para pegar en el chat: corto (sin el catálogo ni los avisos repetidos del bot). */
@@ -154,6 +167,7 @@ object Registro {
         appendLine(resumenSesion())
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         catalogo?.let { appendLine("Catálogo: ${it.mapas.size} mapas") }
+        if (!botin.vacio) appendLine("Botín: " + resumenBotin(8))
         appendLine()
         appendLine("── Bitácora ──")
         lineas.toList().takeLast(150).forEach { appendLine(it) }

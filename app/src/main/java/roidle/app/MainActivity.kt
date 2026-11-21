@@ -170,9 +170,29 @@ class MainActivity : Activity() {
 
         val r = Registro.resumenSesion()
         if (r.isNotEmpty()) { val t = tarjeta(col); t.addView(texto("Esta sesión", tinta2, 12f)); t.addView(texto(r, tinta, 15f)) }
+        armarBotin(col)
         if (Registro.ficha.isNotEmpty()) { val t = tarjeta(col); t.addView(texto(Registro.ficha, tinta, 14f)) }
 
         col.addView(texto("La app mantiene la conexión con la pantalla apagada. El bot del juego caza en el servidor mientras esté conectada. Para elegir mapa usa «Cazar»; para cambiar pociones, skills o qué recoger, «Bot».", tinta2, 13f).apply { setPadding(0, dp(14), 0, 0) })
+    }
+
+    /** Lo recogido en la sesión, con su valor vendido al NPC. */
+    private fun armarBotin(col: LinearLayout) {
+        val lineas = Registro.lineasBotin()
+        if (lineas.isEmpty()) return
+        val t = tarjeta(col)
+        val total = lineas.sumOf { it.total }
+        t.addView(texto("Botín de la sesión", tinta2, 12f))
+        t.addView(texto("≈ %,d z".format(total), ambar, 22f, true))
+        t.addView(texto("${lineas.sumOf { it.cantidad }} objetos recogidos · precio de venta al NPC", tinta2, 12f))
+        lineas.take(25).forEach { l ->
+            val f = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }
+            f.addView(texto("${l.nombre} ×${l.cantidad}", tinta, 14f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            f.addView(texto(if (l.precio > 0) "%,d z".format(l.total) else "sin precio", if (l.precio > 0) tinta else tinta2, 14f))
+            t.addView(f)
+        }
+        if (lineas.size > 25) t.addView(texto("y ${lineas.size - 25} objetos más", tinta2, 12f))
+        t.addView(texto("No incluye lo que el bot usa (pociones) ni la venta con Superfaturar.", tinta2, 11f))
     }
 
     private fun leerCampos(): Cuenta? {

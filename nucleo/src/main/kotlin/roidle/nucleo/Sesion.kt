@@ -40,6 +40,8 @@ sealed class Evento {
     data class Bot(val estado: EstadoBot) : Evento()
     /** El catálogo de caza completo (cuando llegaron todas sus partes). */
     data class CatalogoListo(val catalogo: Catalogo) : Evento()
+    /** El personaje recogió un objeto (el bot o a mano). */
+    data class Recogido(val itemId: Int, val cantidad: Int) : Evento()
     /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
     data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
     /** El mapa en el que está el personaje cambió. */
@@ -358,6 +360,10 @@ class Sesion(
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
                 alEvento(Evento.CatalogoListo(it))
+            }
+            Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
+                val r = Leer.recogido(p)
+                if (r.resultado == 0 && r.cantidad > 0) alEvento(Evento.Recogido(r.itemId, r.cantidad))
             }
             Id.ZC_RAGIDLE_MISSOES -> alEvento(Evento.Misiones(Leer.json(p), nuevas = false))
             Id.ZC_RAGIDLE_MISSOES_V2 -> alEvento(Evento.Misiones(Leer.json(p), nuevas = true))
