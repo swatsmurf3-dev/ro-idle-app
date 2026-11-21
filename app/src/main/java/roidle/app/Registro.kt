@@ -71,6 +71,27 @@ object Registro {
     @Volatile var alCalibrar: ((Double) -> Unit)? = null
     /** Lo último medido de verdad, para «Estado». */
     @Volatile var ritmoReal: String = ""
+    /** Abates por hora medidos (con el bot encendido en el mismo mapa) y lo que el cálculo esperaba. */
+    @Volatile var abatesHoraReal: Double? = null
+    @Volatile var abatesHoraCalculado: Double? = null
+
+    /** La simulación del mapa donde está ahora, con la config del bot. */
+    fun rendimientoActual(): roidle.nucleo.Rendimiento? {
+        val mapa = mapaActual.ifBlank { return null }
+        val yo = luchador() ?: return null
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion)
+    }
+
+    /** Nombre de la clase en español (los ids del juego). */
+    fun claseNombre(): String? = clase?.let { CLASES_ES[it] ?: roidle.nucleo.SeguirBuild.CLASES[it] }
+
+    private val CLASES_ES = mapOf(
+        0 to "Aprendiz", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Mercader", 6 to "Ladrón",
+        7 to "Caballero", 8 to "Sacerdote", 9 to "Hechicero", 10 to "Herrero", 11 to "Cazador", 12 to "Asesino",
+        14 to "Cruzado", 15 to "Monje", 16 to "Sabio", 17 to "Pícaro", 18 to "Alquimista", 19 to "Bardo", 20 to "Bailarina",
+        23 to "Superaprendiz", 24 to "Pistolero", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Gladiador Estelar", 4049 to "Vinculador de Almas",
+    )
     private var medidaMapa: String? = null
     private var medidaAbates = 0
     private var medidaDesde = 0L
@@ -97,13 +118,15 @@ object Registro {
         val mapa = mapaActual
         val ahora = System.currentTimeMillis()
         if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
-        if (medidaMapa != mapa || ab < medidaAbates) { medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; return }
+        if (medidaMapa != mapa || ab < medidaAbates) { abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; return }
         val abates = ab - medidaAbates
         val seg = (ahora - medidaDesde) / 1000.0
         if (seg < 300 || abates < 15) return
         val real = seg / abates
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion) }
+        abatesHoraReal = 3600 / real
+        abatesHoraCalculado = r?.abatesHora
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
             (r?.let { " (el cálculo decía ${"%,.0f".format(it.abatesHora)})" } ?: "")
         if (r != null) {

@@ -832,6 +832,8 @@ object Textos {
         2 -> "EXP de clase"
         5 -> "HP"
         6 -> "HP máximo"
+        7 -> "SP"
+        8 -> "SP máximo"
         11 -> "Nivel base"
         20 -> "Zeny"
         24 -> "Peso"
