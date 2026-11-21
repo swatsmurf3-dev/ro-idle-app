@@ -142,6 +142,33 @@ class Sesion(
     private var atributos: Atributos? = null
     /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
     val mochila = Mochila()
+    /** Lo visible en el mapa (NPC sobre todo) y dónde está el personaje: para ir a una tienda. */
+    private val entidades = HashMap<Long, Entidad>()
+    private var posicion: Pair<Int, Int>? = null
+    private var zeny = 0L
+    private var mandado: MandadoDeTienda? = null
+    val enMandado: Boolean get() = mandado?.terminado == false
+
+    private val manos = object : ManosDelMandado {
+        override val ahora: Long get() = this@Sesion.ahora
+        override val mapaActual: String get() = mapaSinExtension()
+        override val posicion: Pair<Int, Int>? get() = this@Sesion.posicion
+        override val zeny: Long get() = this@Sesion.zeny
+        override fun entidades(): Collection<Entidad> = entidades.values
+        override fun mochila(): Mochila = mochila
+        override fun enviar(b: ByteArray) = this@Sesion.enviar(b)
+        override fun viajar(mapa: String) { linea("Viajo a $mapa."); this@Sesion.enviar(Armar.czViajar(mapa)) }
+        override fun apagarBot() = this@Sesion.apagarBot()
+        override fun volverACazar(mapa: String, config: org.json.JSONObject?) = viajarYCazar(mapa, config)
+        override fun linea(t: String) = this@Sesion.linea(t)
+    }
+
+    /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
+    fun irDeCompras(m: MandadoDeTienda) {
+        if (paso != Paso.CAZANDO || enMandado) return
+        mandado = m
+        m.tic(manos)
+    }
     /** Cada cuánto pide las misiones (más seguido mientras el piloto hace una). */
     var intervaloMisiones = 120_000L
     /** El canal nuevo de misiones (4111). */
@@ -277,6 +304,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 avanzarBuild()
+                mandado?.takeIf { !it.terminado }?.tic(manos)
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
                     ultimoPedidoDeCatalogo = ahora
@@ -366,6 +394,8 @@ class Sesion(
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
+                entidades.clear()
+                try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.reiniciar(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
@@ -389,6 +419,7 @@ class Sesion(
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)
                 mapa = m.mapa
+                entidades.clear(); posicion = m.x to m.y
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
                 enviar(Armar.czNotifyActorInit())
                 alEvento(Evento.MapaActual(mapaSinExtension()))
@@ -411,6 +442,7 @@ class Sesion(
                     9 -> { puntosAtributo = par.valor.toInt(); avisarPuntos() }
                     12 -> { puntosHabilidad = par.valor.toInt(); avisarPuntos() }
                     11 -> nivelBase = par.valor.toInt()
+                    20 -> zeny = par.valor
                 }
             }
             Id.ZC_STATUS -> {
@@ -456,6 +488,21 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
+            TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it }
+            TiendaPaquetes.ZC_NOTIFY_VANISH -> entidades.remove(p.lector(variable = false).u32())
+            TiendaPaquetes.ZC_NOTIFY_PLAYERMOVE -> {
+                val d = TiendaPaquetes.destino(p)
+                val dist = posicion?.let { maxOf(kotlin.math.abs(it.first - d.first), kotlin.math.abs(it.second - d.second)) } ?: 10
+                posicion = d
+                mandado?.alCaminar(manos, dist)
+            }
+            TiendaPaquetes.ZC_STOPMOVE -> p.lector(variable = false).let { r -> if (r.u32() == login?.aid) posicion = r.u16() to r.u16() }
+            TiendaPaquetes.ZC_SELECT_DEALTYPE -> mandado?.alElegirTrato(manos, p.lector(variable = false).u32())
+            TiendaPaquetes.ZC_PC_SELL_ITEMLIST -> mandado?.alListaDeVenta(manos, TiendaPaquetes.listaDeVenta(p))
+            TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra(p))
+            TiendaPaquetes.ZC_PC_SELL_RESULT -> mandado?.alVender(manos, p.lector(variable = false).u8())
+            TiendaPaquetes.ZC_PC_PURCHASE_RESULT -> mandado?.alComprar(manos, p.lector(variable = false).u8())
+            TiendaPaquetes.ZC_SAY_DIALOG, TiendaPaquetes.ZC_MENU_LIST -> mandado?.alDialogo(manos)
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size

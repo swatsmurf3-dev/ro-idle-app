@@ -284,10 +284,23 @@ combate = {
     "stages": [[x["ateONivel"], x["taxa"]] for x in dump["tools"].get("expStages", [])],
 }
 
+# Tiendas de NPC con mapa, posición y precios (para el mandado de comprar y vender).
+tiendas_npc = []
+for e in E:
+    if e["type"] != "economy" or (e.get("filters") or {}).get("tipo") != "Loja":
+        continue
+    f = dict((a, b) for a, b in e.get("facts") or [])
+    mapa = next((r["id"][4:] for r in e.get("relations") or [] if r["id"].startswith("map-")), None)
+    pos = re.findall(r"\d+", str(f.get("Posição", "")))
+    if not mapa or len(pos) < 2:
+        continue
+    items = [[item_num(r[0]["id"]), numero(r[1]) or 0] for t in e.get("tables") or [] for r in t.get("rows", []) if isinstance(r[0], dict)]
+    tiendas_npc.append({"id": e["id"], "nombre": traducir(e["title"]), "npc": f.get("NPC", ""), "mapa": mapa, "x": int(pos[0]), "y": int(pos[1]), "items": items})
+
 import traductor as _t  # noqa: E402
 traduccion = {"frases": _t.FRASES, "palabras": {**_t.PALABRAS}, "glosario": _t.GLOSARIO, "finales": _t.FINALES}
 
 destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino,
-                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades},
+                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades, "tiendas": tiendas_npc},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

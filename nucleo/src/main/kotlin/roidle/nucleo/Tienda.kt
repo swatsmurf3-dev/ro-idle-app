@@ -1,0 +1,285 @@
+package roidle.nucleo
+
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Una tienda de NPC de la wiki: dónde está y qué vende (precio base). */
+data class Tienda(val id: String, val nombre: String, val npc: String, val mapa: String, val x: Int, val y: Int, val items: Map<Int, Int>) {
+    companion object {
+        fun leer(o: JSONObject): Tienda {
+            val its = o.optJSONArray("items")
+            val m = LinkedHashMap<Int, Int>()
+            if (its != null) for (i in 0 until its.length()) its.optJSONArray(i)?.let { m[it.getInt(0)] = it.optInt(1) }
+            return Tienda(o.optString("id"), o.optString("nombre"), o.optString("npc"), o.optString("mapa"), o.optInt("x"), o.optInt("y"), m)
+        }
+    }
+}
+
+/** Algo visible en el mapa (NPC, jugador, monstruo) según ZC_NOTIFY_STANDENTRY11 / NEWENTRY11. */
+data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int, val y: Int)
+
+/** Paquetes de la tienda, el caminar y lo visible en el mapa (formatos del cliente del juego, packetver 20211103). */
+object TiendaPaquetes {
+    const val ZC_NOTIFY_STANDENTRY11 = 0x09ff
+    const val ZC_NOTIFY_NEWENTRY11 = 0x09fe
+    const val ZC_NOTIFY_VANISH = 0x0080
+    const val ZC_NOTIFY_PLAYERMOVE = 0x0087
+    const val ZC_STOPMOVE = 0x0088
+    const val ZC_SELECT_DEALTYPE = 0x00c4
+    const val ZC_PC_PURCHASE_ITEMLIST = 0x00c6
+    const val ZC_PC_SELL_ITEMLIST = 0x00c7
+    const val ZC_PC_PURCHASE_RESULT = 0x00ca
+    const val ZC_PC_SELL_RESULT = 0x00cb
+    const val ZC_SAY_DIALOG = 0x00b4
+    const val ZC_MENU_LIST = 0x00b7
+    const val CZ_REQUEST_MOVE2 = 0x035f
+    const val CZ_CONTACTNPC = 0x0090
+    const val CZ_ACK_SELECT_DEALTYPE = 0x00c5
+    const val CZ_PC_PURCHASE_ITEMLIST = 0x00c8
+    const val CZ_PC_SELL_ITEMLIST = 0x00c9
+    const val CZ_CLOSE_DIALOG = 0x0146
+
+    /** Posición empaquetada en 3 bytes (x 10 bits, y 10 bits, dirección 4). */
+    fun leerPos(r: Lector): Pair<Int, Int> {
+        val b0 = r.u8(); val b1 = r.u8(); val b2 = r.u8()
+        return ((b0 shl 2) or (b1 shr 6)) to (((b1 and 0x3f) shl 4) or (b2 shr 4))
+    }
+
+    fun escribirPos(e: Escritor, x: Int, y: Int): Escritor = e.u8((x shr 2) and 0xff).u8(((x % 4) shl 6 or (y shr 4)) and 0xff).u8(((y % 16) shl 4) and 0xff)
+
+    /** STANDENTRY11 (108 con nombre) y NEWENTRY11 (sin el byte `state`). */
+    fun entidad(p: Fragmento.Paquete): Entidad {
+        val r = p.lector(variable = true)
+        val tipo = r.u8(); val gid = r.u32()
+        r.saltar(4 + 2 + 2 + 2 + 4 + 2 + 2 + 4 + 4 + 2 * 7 + 4 + 2 + 2 + 4 + 1 + 1)
+        val (x, y) = leerPos(r)
+        r.saltar(2 + (if (p.id == ZC_NOTIFY_STANDENTRY11) 1 else 0) + 2 + 2 + 4 + 4 + 1 + 2)
+        return Entidad(gid, tipo, r.resto().substringBefore('#').trim(), x, y)
+    }
+
+    /** ZC_NOTIFY_PLAYERMOVE: a dónde camina el personaje (destino). */
+    fun destino(p: Fragmento.Paquete): Pair<Int, Int> {
+        val r = p.lector(variable = false)
+        r.saltar(4)
+        val b = IntArray(6) { r.u8() }
+        // pos2: x0 = b0<<2|b1>>6, y0 = (b1&63)<<4|b2>>4, x1 = (b3&252)>>2|(b2&15)<<6, y1 = (b3&3)<<8|b4
+        val xd = ((b[3] and 0xfc) shr 2) or ((b[2] and 0x0f) shl 6)
+        val yd = ((b[3] and 3) shl 8) or b[4]
+        return xd to yd
+    }
+
+    fun mover(x: Int, y: Int): ByteArray = escribirPos(Escritor(5).u16(CZ_REQUEST_MOVE2), x, y).bytes()
+    fun hablar(gid: Long): ByteArray = Escritor(7).u16(CZ_CONTACTNPC).u32(gid).u8(1).bytes()
+    fun elegirTrato(gid: Long, vender: Boolean): ByteArray = Escritor(7).u16(CZ_ACK_SELECT_DEALTYPE).u32(gid).u8(if (vender) 1 else 0).bytes()
+    fun cerrarDialogo(gid: Long): ByteArray = Escritor(6).u16(CZ_CLOSE_DIALOG).u32(gid).bytes()
+
+    fun comprar(lista: List<Pair<Int, Int>>): ByteArray {
+        val e = Escritor(4 + 6 * lista.size).u16(CZ_PC_PURCHASE_ITEMLIST).u16(4 + 6 * lista.size)
+        lista.forEach { (item, cant) -> e.u16(cant).u32(item.toLong()) }
+        return e.bytes()
+    }
+
+    fun vender(lista: List<Pair<Int, Int>>): ByteArray {
+        val e = Escritor(4 + 4 * lista.size).u16(CZ_PC_SELL_ITEMLIST).u16(4 + 4 * lista.size)
+        lista.forEach { (indice, cant) -> e.u16(indice).u16(cant) }
+        return e.bytes()
+    }
+
+    /** ZC_PC_SELL_ITEMLIST: (índice en la mochila, precio). */
+    fun listaDeVenta(p: Fragmento.Paquete): List<Pair<Int, Int>> {
+        val r = p.lector(variable = true)
+        val l = ArrayList<Pair<Int, Int>>()
+        while (r.restante >= 10) { val i = r.u16(); val precio = r.i32(); r.saltar(4); l += i to precio }
+        return l
+    }
+
+    /** ZC_PC_PURCHASE_ITEMLIST: (objeto, precio con descuento). */
+    fun listaDeCompra(p: Fragmento.Paquete): List<Pair<Int, Int>> {
+        val r = p.lector(variable = true)
+        val l = ArrayList<Pair<Int, Int>>()
+        while (r.restante >= 13) { r.saltar(4); val desc = r.i32(); r.saltar(1); l += r.u32().toInt() to desc }
+        return l
+    }
+}
+
+/** Lo que el mandado necesita de la sesión. */
+interface ManosDelMandado {
+    val ahora: Long
+    val mapaActual: String
+    val posicion: Pair<Int, Int>?
+    val zeny: Long
+    fun entidades(): Collection<Entidad>
+    fun mochila(): Mochila
+    fun enviar(b: ByteArray)
+    fun viajar(mapa: String)
+    fun apagarBot()
+    fun volverACazar(mapa: String, config: JSONObject?)
+    fun linea(t: String)
+}
+
+/**
+ * Va a una tienda de NPC, vende lo que [venderEsto] acepte y compra [comprar] (objeto, cantidad
+ * deseada), con un tope de gasto, y vuelve a cazar a [volverA]. Como un jugador: viaja a la
+ * ciudad, camina hasta estar cerca del NPC, le habla, elige vender y luego comprar.
+ */
+class MandadoDeTienda(
+    val tienda: Tienda,
+    private val venderEsto: (EnMochila) -> Boolean,
+    private val comprar: List<Pair<Int, Int>>,
+    private val topeDeGasto: Long,
+    private val volverA: String?,
+    private val configAlVolver: JSONObject?,
+) {
+    enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, VOLVER, LISTO, FALLO }
+
+    var fase = Fase.VIAJAR
+        private set
+    var vendidoZ = 0L
+        private set
+    var comprado = 0
+        private set
+    private var desde = 0L
+    private var esperaHasta = 0L
+    private var viajePedido = 0L
+    private var npc: Long = 0
+    private var intentosPaso = 0
+    private var ultimoPaso = 0L
+    private var llegaEn = 0L
+    private var precios: Map<Int, Int> = emptyMap()
+    private var resumen = ArrayList<String>()
+
+    val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FALLO
+
+    private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0 }
+
+    private fun fallar(m: ManosDelMandado, motivo: String) {
+        m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
+        fase = Fase.FALLO
+        volverA?.let { m.volverACazar(it, configAlVolver) }
+    }
+
+    fun tic(m: ManosDelMandado) {
+        if (desde == 0L) { desde = m.ahora; m.linea("Tienda: voy a ${tienda.nombre} (${tienda.mapa} ${tienda.x},${tienda.y}) a vender y comprar."); m.apagarBot() }
+        if (m.ahora - desde > 90_000 && fase != Fase.VOLVER && !terminado) { fallar(m, "se tardó demasiado en ${fase.name.lowercase()}"); return }
+        when (fase) {
+            Fase.VIAJAR -> {
+                if (m.mapaActual == tienda.mapa) { pasar(m, Fase.CAMINAR); return }
+                if (m.ahora - viajePedido > 20_000) { viajePedido = m.ahora; m.viajar(tienda.mapa) }
+            }
+            Fase.CAMINAR -> caminar(m)
+            Fase.HABLAR_VENDER, Fase.HABLAR_COMPRAR -> if (m.ahora - desde > 6_000) fallar(m, "el NPC no abrió la tienda")
+            Fase.VENDER, Fase.COMPRAR -> if (m.ahora - desde > 8_000) fallar(m, "la tienda no contestó")
+            Fase.VOLVER -> {
+                m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
+                volverA?.let { m.volverACazar(it, configAlVolver) }
+                fase = Fase.LISTO
+            }
+            Fase.LISTO, Fase.FALLO -> Unit
+        }
+    }
+
+    private fun distancia(a: Pair<Int, Int>, x: Int, y: Int) = max(abs(a.first - x), abs(a.second - y))
+
+    private fun caminar(m: ManosDelMandado) {
+        val pos = m.posicion ?: return
+        if (distancia(pos, tienda.x, tienda.y) <= 7) {
+            val n = m.entidades().filter { distancia(it.x to it.y, tienda.x, tienda.y) <= 4 }
+                .minByOrNull { (if (nombreParecido(it.nombre)) 0 else 100) + distancia(it.x to it.y, tienda.x, tienda.y) }
+            if (n == null) { if (m.ahora - desde > 8_000) fallar(m, "no veo al NPC ${tienda.npc} cerca de ${tienda.x},${tienda.y}"); return }
+            npc = n.gid
+            m.linea("Tienda: hablo con ${n.nombre.ifBlank { tienda.npc }}.")
+            m.enviar(TiendaPaquetes.hablar(npc))
+            pasar(m, Fase.HABLAR_VENDER)
+            return
+        }
+        if (m.ahora < llegaEn) return
+        if (m.ahora - ultimoPaso < 2_500) return
+        // Un tramo de hasta 12 casillas hacia el NPC; si el anterior no avanzó, se desvía a un lado.
+        intentosPaso++
+        if (intentosPaso > 12) { fallar(m, "no encontré camino hasta el NPC"); return }
+        val dx = tienda.x - pos.first; val dy = tienda.y - pos.second
+        val d = sqrt((dx * dx + dy * dy).toDouble()).coerceAtLeast(1.0)
+        val tramo = minOf(12.0, d - 3)
+        var tx = pos.first + (dx / d * tramo).roundToInt(); var ty = pos.second + (dy / d * tramo).roundToInt()
+        if (intentosPaso % 3 == 0) { tx += (-dy / d * 6).roundToInt(); ty += (dx / d * 6).roundToInt() }
+        ultimoPaso = m.ahora
+        m.enviar(TiendaPaquetes.mover(tx, ty))
+    }
+
+    private fun nombreParecido(n: String): Boolean {
+        val a = sinAcentos(n); val b = sinAcentos(tienda.npc)
+        return a.isNotBlank() && b.isNotBlank() && (a.contains(b) || b.contains(a) || a.split(" ").any { it.length > 3 && b.contains(it) })
+    }
+
+    /** El servidor confirmó que el personaje camina: se espera a que llegue. */
+    fun alCaminar(m: ManosDelMandado, distanciaCasillas: Int) { llegaEn = m.ahora + distanciaCasillas * 160L + 400; intentosPaso = 0 }
+
+    fun alElegirTrato(m: ManosDelMandado, gid: Long) {
+        if (gid != npc) return
+        when (fase) {
+            Fase.HABLAR_VENDER -> { m.enviar(TiendaPaquetes.elegirTrato(npc, vender = true)); pasar(m, Fase.VENDER) }
+            Fase.HABLAR_COMPRAR -> { m.enviar(TiendaPaquetes.elegirTrato(npc, vender = false)); pasar(m, Fase.COMPRAR) }
+            else -> Unit
+        }
+    }
+
+    fun alListaDeVenta(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
+        if (fase != Fase.VENDER) return
+        val mo = m.mochila()
+        val venta = lista.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && venderEsto(it) }?.let { Triple(i, it.cantidad, precio) } }
+        if (venta.isEmpty()) { m.linea("Tienda: nada que vender."); siguienteCompra(m); return }
+        vendidoZ = venta.sumOf { it.second.toLong() * it.third }
+        m.linea("Tienda: vendo ${venta.size} tipos de objeto por ≈ ${"%,d".format(vendidoZ)} z.")
+        m.enviar(TiendaPaquetes.vender(venta.map { it.first to it.second }))
+    }
+
+    fun alVender(m: ManosDelMandado, resultado: Int) {
+        if (fase != Fase.VENDER) return
+        if (resultado == 0) resumen += "vendí por ≈ ${"%,d".format(vendidoZ)} z" else m.linea("Tienda: la venta no se hizo (código $resultado).")
+        siguienteCompra(m)
+    }
+
+    private fun siguienteCompra(m: ManosDelMandado) {
+        if (comprar.none { it.second > 0 }) { pasar(m, Fase.VOLVER); return }
+        m.enviar(TiendaPaquetes.hablar(npc))
+        pasar(m, Fase.HABLAR_COMPRAR)
+    }
+
+    fun alListaDeCompra(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
+        if (fase != Fase.COMPRAR) return
+        precios = lista.toMap()
+        var presupuesto = minOf(topeDeGasto, m.zeny + vendidoZ)
+        val compra = ArrayList<Pair<Int, Int>>()
+        for ((item, quiero) in comprar) {
+            val precio = precios[item] ?: continue
+            if (precio <= 0) continue
+            val tengo = m.mochila().cantidad(item)
+            val cant = minOf(quiero - tengo, (presupuesto / precio).toInt())
+            if (cant <= 0) continue
+            compra += item to cant; presupuesto -= cant.toLong() * precio
+        }
+        if (compra.isEmpty()) { m.linea("Tienda: no compro nada (ya tienes suficiente o no alcanza el zeny)."); pasar(m, Fase.VOLVER); return }
+        comprado = compra.sumOf { it.second }
+        m.linea("Tienda: compro " + compra.joinToString(", ") { "${it.second} × objeto ${it.first} (${precios[it.first]} z)" } + ".")
+        m.enviar(TiendaPaquetes.comprar(compra))
+    }
+
+    fun alComprar(m: ManosDelMandado, resultado: Int) {
+        if (fase != Fase.COMPRAR) return
+        when (resultado) {
+            0 -> resumen += "compré $comprado"
+            1 -> m.linea("Tienda: no alcanzó el zeny para la compra.")
+            2 -> m.linea("Tienda: la compra pesaba demasiado.")
+            else -> m.linea("Tienda: la compra no se hizo (código $resultado).")
+        }
+        pasar(m, Fase.VOLVER)
+    }
+
+    /** El NPC abrió un diálogo en vez de la tienda: no se maneja, se cierra y se vuelve. */
+    fun alDialogo(m: ManosDelMandado) {
+        if (fase == Fase.HABLAR_VENDER || fase == Fase.HABLAR_COMPRAR) { m.enviar(TiendaPaquetes.cerrarDialogo(npc)); fallar(m, "el NPC abrió un diálogo en lugar de la tienda") }
+    }
+}

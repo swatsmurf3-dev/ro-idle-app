@@ -1,0 +1,77 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class TiendaTest {
+    private val tienda = Tienda("shop-11", "Maestro de los Consumibles", "Mestre dos Consumíveis", "prontera", 156, 195, mapOf(501 to 15))
+
+    private fun entidad(gid: Long, nombre: String, x: Int, y: Int): ByteArray {
+        val e = Escritor(104).u8(6).u32(gid).u32(0)
+        repeat(59 - 9) { e.u8(0) }
+        TiendaPaquetes.escribirPos(e, x, y)
+        e.u8(0).u8(0).u8(0).u16(0).u16(0).u32(0).u32(0).u8(0).u16(0).cadena(nombre, 24)
+        return ServidorFalso.variable(TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, e.bytes())
+    }
+
+    @Test
+    fun `lee posición y nombre de un NPC del mapa`() {
+        val f = Fragmentador(TablaDeTamanos.delRecurso()).alimentar(entidad(110, "Mestre dos Consumíveis", 156, 195)).single() as Fragmento.Paquete
+        val e = TiendaPaquetes.entidad(f)
+        assertEquals(Entidad(110, 6, "Mestre dos Consumíveis", 156, 195), e)
+        val r = Lector(TiendaPaquetes.mover(150, 190), 2)
+        assertEquals(150 to 190, TiendaPaquetes.leerPos(r))
+    }
+
+    @Test
+    fun `viaja, camina, vende lo permitido, compra pociones y vuelve a cazar`() {
+        val red = RedFalsa(); val ev = ArrayList<Evento>(); var reloj = 1_000_000L
+        val s = Sesion(red, TablaDeTamanos.delRecurso()) { ev += it }
+        fun llega(vararg b: ByteArray) = s.alRecibir(red.ultima, b.fold(ByteArray(0)) { a, x -> a + x })
+        fun pasar(ms: Long) { val fin = reloj + ms; while (reloj < fin) { reloj += 1000; s.tic(reloj) } }
+        // entrar al mapa de caza
+        s.iniciar(Cuenta("a", "b", ""), ConfigServidor(), reloj); s.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(2000001, 99, 1, "127.0.0.1", 6121)); s.alAbrir(red.ultima)
+        llega(Escritor(4).u32(2000001).bytes(), ServidorFalso.cabeceraDePersonajes(), ServidorFalso.paginas(1))
+        llega(ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(150001, 0, "Spacing", 25, 1, "pay_fild04")), ServidorFalso.estadoDelPin(0, 2000001))
+        llega(ServidorFalso.mapaAsignado(150001, "pay_fild04.gat", "127.0.0.1", 5121)); s.alAbrir(red.ultima)
+        llega(ServidorFalso.entradaAceptada3(), ServidorFalso.parametro(20, 1000))
+        llega(EquipoTest.normal(5, 909, 30), EquipoTest.normal(6, 4006, 1), EquipoTest.normal(7, 501, 2))
+
+        val m = MandadoDeTienda(tienda, venderEsto = { it.itemId == 909 }, comprar = listOf(501 to 40), topeDeGasto = 500, volverA = "pay_fild04", configAlVolver = null)
+        s.irDeCompras(m)
+        assertTrue(s.enMandado)
+        val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertEquals("prontera", Lector(viaje, 2).cadena(16))
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 180), entidad(110, "Mestre dos Consumíveis", 156, 195))
+        pasar(3000)
+        val mov = red.enviados.map { it.second }.last { Lector(it).u16() == TiendaPaquetes.CZ_REQUEST_MOVE2 }
+        val destino = TiendaPaquetes.leerPos(Lector(mov, 2))
+        assertTrue(destino.second > 180) // hacia el NPC
+        // el servidor confirma el paso y lo deja al lado del NPC
+        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_STOPMOVE, Escritor(8).u32(2000001).u16(155).u16(191).bytes()))
+        pasar(1000)
+        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(red.ultimoEnviado()).u16())
+        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_SELECT_DEALTYPE, Escritor(4).u32(110).bytes()))
+        assertEquals(1, Lector(red.ultimoEnviado(), 6).u8()) // vender
+        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_SELL_ITEMLIST, Escritor(30).u16(5).u32(3).u32(3).u16(6).u32(10).u32(10).u16(7).u32(7).u32(7).bytes()))
+        val venta = red.ultimoEnviado()
+        assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, Lector(venta).u16()); assertEquals(8, venta.size) // solo el Jellopy
+        assertEquals(5, Lector(venta, 4).u16()); assertEquals(30, Lector(venta, 6).u16())
+        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_SELL_RESULT, Escritor(1).u8(0).bytes()))
+        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(red.ultimoEnviado()).u16())
+        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_SELECT_DEALTYPE, Escritor(4).u32(110).bytes()))
+        assertEquals(0, Lector(red.ultimoEnviado(), 6).u8()) // comprar
+        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST, Escritor(13).u32(15).u32(15).u8(0).u32(501).bytes()))
+        val compra = red.ultimoEnviado()
+        assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(compra).u16())
+        assertEquals(33, Lector(compra, 4).u16()) // 500 z de tope / 15 = 33 (quiere 38)
+        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_PURCHASE_RESULT, Escritor(1).u8(0).bytes()))
+        pasar(1000)
+        assertTrue(!s.enMandado)
+        val vuelta = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_PEDIR_MONSTROS || Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertTrue(Lector(vuelta, 2).cadena(16).startsWith("pay_fild04"))
+        assertTrue(ev.filterIsInstance<Evento.Linea>().any { it.texto.startsWith("Tienda: listo") })
+    }
+}

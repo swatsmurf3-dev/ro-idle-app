@@ -13,6 +13,7 @@ class DatosDelJuego(
     val combate: TablasDeCombate? = null,
     val traductor: Traductor? = null,
     val habilidadesWiki: Map<Int, HabilidadWiki> = emptyMap(),
+    val tiendas: List<Tienda> = emptyList(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades[id]
@@ -98,7 +99,8 @@ class DatosDelJuego(
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
-            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs)
+            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
+                j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList())
         }
     }
 }

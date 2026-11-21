@@ -121,8 +121,30 @@ class ServicioCaza : Service() {
         return base.copy(version = version)
     }
 
+    private var ultimaTienda = 0L
+
+    /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
+    private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
+        if (Registro.paso != Paso.CAZANDO || s.enMandado) return
+        val ahora = System.currentTimeMillis()
+        if (!aMano) {
+            if (Registro.bot?.ligado != true || ahora - ultimaTienda < 600_000) return
+            val peso = Registro.parametro("Peso"); val max = Registro.parametro("Peso máximo")
+            val lleno = peso != null && max != null && max > 0 && peso * 100 / max >= 70
+            val (_, quedan) = Registro.pocionesQuedan()
+            val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
+            val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty()
+            if (!lleno && !pocas) return
+            Registro.anotar(if (lleno) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else "Quedan $quedan pociones: voy a reponer.")
+        }
+        val plan = Registro.planDeTienda() ?: run { Registro.anotar("No encontré una tienda para las pociones."); return }
+        ultimaTienda = ahora
+        s.irDeCompras(plan)
+    }
+
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
+        sesion?.let { s -> Registro.tiendaEnCurso = s.enMandado; if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s) }
         when (e) {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())
@@ -154,7 +176,7 @@ class ServicioCaza : Service() {
     private fun pilotear(s: Sesion) {
         val p = Registro.piloto
         s.intervaloMisiones = if (p.activo) 30_000L else 120_000L
-        if (Registro.paso != Paso.CAZANDO) return
+        if (Registro.paso != Paso.CAZANDO || s.enMandado) return
         val lista = Registro.misiones ?: return
         if (p.cola.isEmpty() && !pilotoEstabaActivo) { Registro.pilotoTexto = ""; return }
         val ahora = System.currentTimeMillis()
@@ -343,6 +365,9 @@ class ServicioCaza : Service() {
         @Volatile private var instancia: ServicioCaza? = null
 
         /** Desde la pantalla: una orden a la sesión, si hay una conectada. Devuelve false si no hay. */
+        /** Desde la pantalla: ir ya a vender y comprar. */
+        fun irDeCompras(): Boolean = orden { s -> instancia?.revisarTienda(s, aMano = true) }
+
         /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
         fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
 

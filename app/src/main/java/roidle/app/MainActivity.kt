@@ -302,6 +302,19 @@ class MainActivity : Activity() {
                 else k.boton("Encender bot", alto = 52) { orden("Encender") { it.encenderBot() } }, peso = 1f)
             k.poner(acc, k.botonLinea("Cambiar mapa", alto = 52) { mostrar(Pestana.CAZAR) }, peso = 1f)
             k.poner(col, acc)
+            val (pocion, quedan) = Registro.pocionesQuedan()
+            val vendibles = Registro.mochila.filter { Registro.sePuedeVender(it) }
+            val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
+            val tp = k.panel(gap = 6)
+            val lt = k.fila(); k.poner(lt, k.rotulo("TIENDA · SOLO AL 70 % DE PESO O CON POCAS POCIONES"), peso = 1f)
+            if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo("EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(tp, lt)
+            k.poner(tp, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
+            k.poner(tp, k.rotulo("NUNCA VENDE CARTAS, EQUIPO, LO DE BUILDS, LO RARO, POCIONES NI LO QUE PIDEN TUS MISIONES", Hud.APAGADO, 9.5f))
+            if (!Registro.tiendaEnCurso) k.poner(tp, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
+                if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else aviso("Voy a la tienda; lo ves en el Registro.")
+            })
+            k.poner(col, tp)
         }
 
         // Botín detallado

@@ -139,6 +139,50 @@ object Registro {
         return c
     }
 
+    /** Si hay un mandado de tienda en curso (lo pone el servicio). */
+    @Volatile var tiendaEnCurso = false
+
+    /** La tienda para vender y comprar pociones: la de la plaza de Prontera (al aire libre) que vende la poción. */
+    fun tiendaDePociones(id: Int): roidle.nucleo.Tienda? =
+        datos.tiendas.filter { id in it.items && !it.mapa.contains("_in") && !it.mapa.contains("church") }.minByOrNull { if (it.mapa == "prontera") 0 else 1 }
+            ?: datos.tiendas.firstOrNull { id in it.items }
+
+    /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean {
+        val id = o.itemId
+        if (o.equipado || id >= 9_000_000 || id in 4001..4999) return false
+        val obj = datos.objeto(id) ?: return false
+        if (obj.equipo != null || id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
+        val tipo = sinAcentos(obj.tipo)
+        if (listOf("carta", "cura", "usavel", "usable", "consum", "municao", "municion", "flecha").any { it in tipo }) return false
+        if ((datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
+        val pocionesBot = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first + roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp").first } ?: emptyList()
+        if (id in pocionesBot) return false
+        if (misiones?.misiones?.any { m -> (m.aceptada || m.sePuedeAceptar) && m.objetivos.any { it.itemId == id && !it.completo } } == true) return false
+        return true
+    }
+
+    private fun sinAcentos(s: String) = roidle.nucleo.sinAcentos(s)
+
+    /** El mandado: vender lo que se puede, reponer pociones de HP y volver al mapa donde caza. */
+    fun planDeTienda(): roidle.nucleo.MandadoDeTienda? {
+        val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val pocion = hp.firstOrNull { p -> p < 9_000_000 && datos.tiendas.any { p in it.items } } ?: 501
+        val tienda = tiendaDePociones(pocion) ?: return null
+        val porHora = rendimientoActual()?.pocionesHora ?: 0.0
+        val quiero = (porHora * 1.5).toInt().coerceIn(30, 300)
+        val zeny = parametro("Zeny") ?: 0
+        val mapa = mapaActual.ifBlank { null }?.takeIf { it != tienda.mapa }
+        return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, listOf(pocion to quiero), maxOf(500L, zeny / 2), mapa, config)
+    }
+
+    /** La poción que el mandado repone y cuántas quedan en la mochila. */
+    fun pocionesQuedan(): Pair<Int, Int> {
+        val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val id = hp.firstOrNull { it < 9_000_000 } ?: 501
+        return id to mochila.filter { it.itemId == id }.sumOf { it.cantidad }
+    }
+
     /** La poción de HP que usa el bot (la primera de su config que se conozca). */
     fun pocion(): roidle.nucleo.Pocion =
         roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
