@@ -45,6 +45,7 @@ object Id {
     const val CZ_RAGIDLE_VIAJAR = 4082
     const val CZ_RAGIDLE_PEDIR_MISSOES = 4076
     const val CZ_RAGIDLE_MISSAO_ACAO = 4075
+    const val CZ_RAGIDLE_PEDIR_MONSTROS = 4065
     const val CZ_RAGIDLE_MISSOES_V2_PEDIR = 4105
     const val CZ_RAGIDLE_MISSOES_V2_ACAO = 4110
     const val CZ_STATUS_CHANGE = 0x00bb
@@ -83,6 +84,7 @@ object Id {
     const val ZC_REQ_TAKEOFF_EQUIP_ACK2 = 0x08d1
     const val ZC_ACK_ITEMREFINING = 0x0188
     const val ZC_RAGIDLE_ABATE = 4015
+    const val ZC_RAGIDLE_MONSTROS = 4064
     const val ZC_RAGIDLE_BOT = 4017
     const val ZC_RAGIDLE_CATALOGO = 4081
     const val ZC_RAGIDLE_MISSOES = 4077
@@ -158,6 +160,9 @@ object Armar {
     }
 
     /** CZ_RAGIDLE_VIAJAR (18 bytes): el mapa, con «@cN» si se quiere un canal. */
+    /** Pide los canales de [mapa] y cuánta gente hay en cada uno (como el minimapa: «mapa@c»). */
+    fun czPedirCanales(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_PEDIR_MONSTROS).cadena("$mapa@c", 16).bytes()
+
     fun czViajar(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_VIAJAR).cadena(mapa, 16).bytes()
 
     /** Pide el estado del bot (solo lectura): el verbo `pedir` del menú del bot. */
@@ -463,3 +468,25 @@ object Leer {
         }
     }
 }
+
+/**
+ * Los canales de un mapa (ZC_RAGIDLE_MONSTROS con `canaisDe`): `{v:3, canaisDe, canais:[{n, jogadores,
+ * lotado, grupoEntra}]}`. Elige el que tenga menos gente entre los que no están llenos.
+ */
+object Canales {
+    data class Canal(val n: Int, val jugadores: Int, val lleno: Boolean)
+
+    fun leer(texto: String): Pair<String, List<Canal>>? {
+        val j = try { org.json.JSONObject(texto) } catch (e: Exception) { return null }
+        val de = j.optString("canaisDe").takeIf { it.isNotBlank() } ?: return null
+        val a = j.optJSONArray("canais") ?: return null
+        val l = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { c ->
+            val n = c.optInt("n", 0).takeIf { it in 1..99 } ?: return@mapNotNull null
+            Canal(n, c.optInt("jogadores", 0), c.optBoolean("lotado") && !c.optBoolean("grupoEntra"))
+        }
+        return de to l
+    }
+
+    fun elegir(canales: List<Canal>): Canal? = canales.filter { !it.lleno }.minWithOrNull(compareBy({ it.jugadores }, { it.n }))
+}
+

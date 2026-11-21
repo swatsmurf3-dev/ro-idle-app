@@ -256,6 +256,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > 120_000) pedirMisiones()
                 avanzarBuild()
+                canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
@@ -422,6 +423,7 @@ class Sesion(
                 }
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
+            Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
@@ -540,8 +542,36 @@ class Sesion(
         if (paso != Paso.CAZANDO) return
         cazarAlLlegar = mapa.substringBefore('@')
         configAlLlegar = config
-        linea("Viajo a $mapa y al llegar " + (if (config != null) "guardo la config y " else "") + "enciendo el bot.")
-        if (mapaSinExtension() == cazarAlLlegar) llegue() else enviar(Armar.czViajar(mapa))
+        if (mapaSinExtension() == cazarAlLlegar) {
+            linea("Ya estoy en $mapa: " + (if (config != null) "guardo la config y " else "") + "enciendo el bot.")
+            llegue(); return
+        }
+        if ('@' in mapa) { viajarYa(mapa); return }
+        // Primero pregunta cuánta gente hay en cada canal; si no contesta en 4 s, viaja sin elegir.
+        canalPedido = mapa; canalPedidoEn = ahora
+        enviar(Armar.czPedirCanales(mapa))
+    }
+
+    private var canalPedido: String? = null
+    private var canalPedidoEn = 0L
+
+    private fun viajarYa(destino: String) {
+        canalPedido = null
+        linea("Viajo a $destino y al llegar " + (if (configAlLlegar != null) "guardo la config y " else "") + "enciendo el bot.")
+        enviar(Armar.czViajar(destino))
+    }
+
+    private fun recibirCanales(texto: String) {
+        val pedido = canalPedido ?: return
+        val (de, lista) = Canales.leer(texto) ?: return
+        if (de.substringBefore('@') != pedido) return
+        val c = Canales.elegir(lista)
+        if (c == null || lista.size < 2) {
+            if (lista.isNotEmpty() && c == null) linea("Todos los canales de $pedido están llenos; voy sin elegir.")
+            viajarYa(pedido); return
+        }
+        linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } + ". Elijo el ${c.n}.")
+        viajarYa("$pedido@c${c.n}")
     }
 
     /** Una acción de misión (iniciar, finalizar, abandonar) y luego vuelve a pedir la lista. */

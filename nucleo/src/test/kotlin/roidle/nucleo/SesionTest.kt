@@ -365,6 +365,27 @@ class SesionTest {
     }
 
     @Test
+    fun `antes de viajar elige el canal con menos gente que no esté lleno`() {
+        entrarHastaElMapa()
+        sesion.viajarYCazar("prt_fild01")
+        val pedido = red.ultimoEnviado()
+        assertEquals(Id.CZ_RAGIDLE_PEDIR_MONSTROS, Lector(pedido).u16()); assertEquals("prt_fild01@c", Lector(pedido, 2).cadena(16))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_MONSTROS, """{"v":3,"canaisDe":"prt_fild01","canais":[{"n":1,"jogadores":40},{"n":2,"jogadores":3,"lotado":true},{"n":3,"jogadores":12}]}"""))
+        val viaje = red.ultimoEnviado()
+        assertEquals(Id.CZ_RAGIDLE_VIAJAR, Lector(viaje).u16()); assertEquals("prt_fild01@c3", Lector(viaje, 2).cadena(16))
+        assertTrue(lineas().contains("Elijo el 3."))
+    }
+
+    @Test
+    fun `si no dice los canales, viaja igual`() {
+        entrarHastaElMapa()
+        sesion.viajarYCazar("prt_fild01")
+        pasar(5_000)
+        val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertEquals("prt_fild01", Lector(viaje, 2).cadena(16))
+    }
+
+    @Test
     fun `desconectar avisa al servidor que sale`() {
         entrarHastaElMapa()
         val c = red.ultima
