@@ -117,7 +117,7 @@ class CasillasTest {
         manos.ahora += 1000; m.tic(manos)
         assertEquals(MandadoDeTienda.Fase.VENDER, m.fase) // aún sin cambio de zeny
         manos.zeny += 90; manos.ahora += 1000; m.tic(manos)
-        assertEquals(MandadoDeTienda.Fase.HABLAR_COMPRAR, m.fase)
+        assertEquals(MandadoDeTienda.Fase.COMPRAR, m.fase)
         m.alElegirTrato(manos, 77)
         m.alListaDeCompra(manos, listOf(501 to 15))
         assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(manos.enviados.last()).u16())
@@ -160,5 +160,22 @@ class CasillasTest {
         m2.alListaDeCompra(manos2, listOf(501 to 15))
         assertTrue(manos2.lineas.any { "objeto 505: la tienda no la vende" in it }, manos2.lineas.joinToString("\n"))
         assertTrue(manos2.lineas.any { "La tienda vende: Poción Roja 15 z" in it })
+    }
+
+    @Test
+    fun `si al pasar a comprar no llega la lista, le habla otra vez al NPC`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, null, null)
+        val manos = ManosFalsas(conPared); manos.posicion = 29 to 12; manos.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77); m.alListaDeVenta(manos, emptyList())
+        assertEquals(MandadoDeTienda.Fase.COMPRAR, m.fase)
+        repeat(5) { manos.ahora += 1000; m.tic(manos) }
+        assertEquals(MandadoDeTienda.Fase.HABLAR_COMPRAR, m.fase)
+        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(manos.enviados.last()).u16())
+        m.alElegirTrato(manos, 77)
+        assertEquals(MandadoDeTienda.Fase.COMPRAR, m.fase)
+        repeat(10) { manos.ahora += 1000; m.tic(manos) }
+        assertTrue(manos.lineas.any { "no mandó su lista de compra" in it }, manos.lineas.joinToString("\n"))
     }
 }

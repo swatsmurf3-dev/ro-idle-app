@@ -31,6 +31,8 @@ object TiendaPaquetes {
     const val ZC_SELECT_DEALTYPE = 0x00c4
     const val ZC_PC_PURCHASE_ITEMLIST = 0x00c6
     const val ZC_PC_SELL_ITEMLIST = 0x00c7
+    /** La lista de compra nueva (ITID, precio, con descuento, tipo, vista, ubicación: 19 bytes). */
+    const val ZC_PC_PURCHASE_ITEMLIST2 = 0x0b77
     const val ZC_PC_PURCHASE_RESULT = 0x00ca
     const val ZC_PC_SELL_RESULT = 0x00cb
     const val ZC_SAY_DIALOG = 0x00b4
@@ -93,6 +95,14 @@ object TiendaPaquetes {
         val r = p.lector(variable = true)
         val l = ArrayList<Pair<Int, Int>>()
         while (r.restante >= 10) { val i = r.u16(); val precio = r.i32(); r.saltar(4); l += i to precio }
+        return l
+    }
+
+    /** ZC_PC_PURCHASE_ITEMLIST2: (objeto, precio con descuento). */
+    fun listaDeCompra2(p: Fragmento.Paquete): List<Pair<Int, Int>> {
+        val r = p.lector(variable = true)
+        val l = ArrayList<Pair<Int, Int>>()
+        while (r.restante >= 19) { val id = r.u32().toInt(); r.saltar(4); val desc = r.i32(); r.saltar(1 + 2 + 4); l += id to desc }
         return l
     }
 
@@ -191,8 +201,16 @@ class MandadoDeTienda(
                 when {
                     z != null && fase == Fase.VENDER && m.zeny > z -> { m.linea("Tienda: la venta se hizo (el zeny subió ${"%,d".format(m.zeny - z)} z)."); alVender(m, 0) }
                     z != null && fase == Fase.COMPRAR && m.zeny < z -> { m.linea("Tienda: la compra se hizo (el zeny bajó ${"%,d".format(z - m.zeny)} z)."); alComprar(m, 0) }
+                    z == null && fase == Fase.COMPRAR && cambioDirecto && !rehablado && m.ahora - desde > 4_000 -> {
+                        // No llegó la lista con el cambio directo: se cierra y se le habla otra vez.
+                        rehablado = true; cambioDirecto = false
+                        m.linea("Tienda: la lista de compra no llegó; le hablo otra vez al NPC.")
+                        m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+                        m.enviar(TiendaPaquetes.hablar(npc))
+                        pasar(m, Fase.HABLAR_COMPRAR)
+                    }
                     m.ahora - desde > 8_000 -> if (z != null && fase == Fase.VENDER) { m.linea("Tienda: la venta no contestó y el zeny no cambió; sigo con la compra."); siguienteCompra(m) }
-                        else fallar(m, if (z == null) "la tienda no mandó su lista" else "la compra no contestó y el zeny no cambió")
+                        else fallar(m, if (z == null) "la tienda no mandó su lista de ${if (fase == Fase.VENDER) "venta" else "compra"}" else "la compra no contestó y el zeny no cambió")
                 }
             }
             Fase.VOLVER -> {
@@ -295,11 +313,19 @@ class MandadoDeTienda(
         siguienteCompra(m)
     }
 
+    /** true si se pasó de vender a comprar sin volver a hablarle (como el cliente: «el otro lado» de la tienda). */
+    private var cambioDirecto = false
+    private var rehablado = false
+
     private fun siguienteCompra(m: ManosDelMandado) {
         if (comprar.none { it.second > 0 }) { pasar(m, Fase.VOLVER); return }
-        m.enviar(TiendaPaquetes.hablar(npc))
-        pasar(m, Fase.HABLAR_COMPRAR)
+        m.enviar(TiendaPaquetes.elegirTrato(npc, vender = false))
+        pasar(m, Fase.COMPRAR)
+        cambioDirecto = true
     }
+
+    /** Mientras se habla con la tienda: paquetes que la app no conoce, para saber qué contestó el servidor. */
+    val enTienda: Boolean get() = fase == Fase.HABLAR_VENDER || fase == Fase.VENDER || fase == Fase.HABLAR_COMPRAR || fase == Fase.COMPRAR
 
     fun alListaDeCompra(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
         if (fase != Fase.COMPRAR) return

@@ -60,10 +60,11 @@ class TiendaTest {
         assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, Lector(venta).u16()); assertEquals(8, venta.size) // solo el Jellopy
         assertEquals(5, Lector(venta, 4).u16()); assertEquals(30, Lector(venta, 6).u16())
         llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_SELL_RESULT, Escritor(1).u8(0).bytes()))
-        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(red.ultimoEnviado()).u16())
-        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_SELECT_DEALTYPE, Escritor(4).u32(110).bytes()))
+        // como el cliente: pasa a comprar en la misma tienda, sin volver a hablarle
+        assertEquals(TiendaPaquetes.CZ_ACK_SELECT_DEALTYPE, Lector(red.ultimoEnviado()).u16())
         assertEquals(0, Lector(red.ultimoEnviado(), 6).u8()) // comprar
-        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST, Escritor(13).u32(15).u32(15).u8(0).u32(501).bytes()))
+        // la lista nueva (0x0b77, 19 bytes por objeto)
+        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST2, Escritor(19).u32(501).u32(15).u32(15).u8(0).u16(0).u32(0).bytes()))
         val compra = red.ultimoEnviado()
         assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(compra).u16())
         assertEquals(33, Lector(compra, 4).u16()) // 500 z de tope / 15 = 33 (quiere 38)

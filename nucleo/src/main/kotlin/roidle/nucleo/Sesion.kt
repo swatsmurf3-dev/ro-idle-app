@@ -147,6 +147,7 @@ class Sesion(
     private var posicion: Pair<Int, Int>? = null
     private var zeny = 0L
     private var mandado: MandadoDeTienda? = null
+    private val rarosEnTienda = HashSet<Int>()
     val enMandado: Boolean get() = mandado?.terminado == false
 
     private val manos = object : ManosDelMandado {
@@ -505,6 +506,7 @@ class Sesion(
             TiendaPaquetes.ZC_SELECT_DEALTYPE -> mandado?.alElegirTrato(manos, p.lector(variable = false).u32())
             TiendaPaquetes.ZC_PC_SELL_ITEMLIST -> mandado?.alListaDeVenta(manos, TiendaPaquetes.listaDeVenta(p))
             TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra(p))
+            TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST2 -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra2(p))
             TiendaPaquetes.ZC_PC_SELL_RESULT -> mandado?.alVender(manos, p.lector(variable = false).u8())
             TiendaPaquetes.ZC_PC_PURCHASE_RESULT -> mandado?.alComprar(manos, p.lector(variable = false).u8())
             TiendaPaquetes.ZC_SAY_DIALOG, TiendaPaquetes.ZC_MENU_LIST -> mandado?.alDialogo(manos)
@@ -566,7 +568,7 @@ class Sesion(
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
             Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
             Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
-            else -> Unit // los demás no hacen falta para cazar
+            else -> if (mandado?.enTienda == true && rarosEnTienda.add(p.id)) linea("Tienda: el servidor mandó 0x%04x (%d bytes), que la app no maneja.".format(p.id, p.datos.size)) // los demás no hacen falta para cazar
         }
     }
 
