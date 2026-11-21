@@ -143,7 +143,10 @@ object Registro {
     data class ReglasDeVenta(
         val guardarCartas: Boolean = true,
         val guardarRaros: Boolean = true,
+        /** Materiales de mejora de equipo (Eden, forja, refino). */
         val guardarRefino: Boolean = true,
+        /** Lo que pide cualquier misión, aunque no la tengas aceptada. */
+        val guardarParaMisiones: Boolean = false,
         val guardarValiosos: Boolean = true,
         val venderEquipoSinBuild: Boolean = false,
     )
@@ -174,7 +177,8 @@ object Registro {
         if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
         if (obj.equipo != null && !r.venderEquipoSinBuild) return false
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
-        if (r.guardarRefino && id in MATERIALES_REFINO) return false
+        if (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora)) return false
+        if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         val pocionesBot = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first + roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp").first } ?: emptyList()

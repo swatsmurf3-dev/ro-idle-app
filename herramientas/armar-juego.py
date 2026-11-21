@@ -297,10 +297,33 @@ for e in E:
     items = [[item_num(r[0]["id"]), numero(r[1]) or 0] for t in e.get("tables") or [] for r in t.get("rows", []) if isinstance(r[0], dict)]
     tiendas_npc.append({"id": e["id"], "nombre": traducir(e["title"]), "npc": f.get("NPC", ""), "mapa": mapa, "x": int(pos[0]), "y": int(pos[1]), "items": items})
 
+# Materiales de mejora de equipo: lo que piden juntar las misiones del Uniforme del Eden (set-*) y de
+# sombreros (cap-*), más forja del herrero y refino. La app no los vende si el jugador lo pide.
+mejora = set([998, 999, 1000, 1002, 1003, 994, 995, 996, 997, 1010, 1011, 984, 985, 756, 757, 1001])
+for e in E:
+    if e["type"] != "quests" or not re.match(r"mission-(set|cap)-", e["id"]):
+        continue
+    for t in e.get("tables") or []:
+        if t.get("title") != "Objetivos":
+            continue
+        for r in t.get("rows", []):
+            if r and isinstance(r[0], dict) and r[0].get("id", "").startswith("item-"):
+                mejora.add(item_num(r[0]["id"]))
+materiales_mejora = sorted(mejora)
+# Lo que pide juntar cualquier misión de la wiki (pruebas de clase, habilidades, Eden…).
+para_misiones = set()
+for e in E:
+    if e["type"] != "quests":
+        continue
+    for t in e.get("tables") or []:
+        for r in t.get("rows", []):
+            if r and isinstance(r[0], dict) and r[0].get("id", "").startswith("item-") and "Coleta" in [str(x) for x in r]:
+                para_misiones.add(item_num(r[0]["id"]))
+
 import traductor as _t  # noqa: E402
 traduccion = {"frases": _t.FRASES, "palabras": {**_t.PALABRAS}, "glosario": _t.GLOSARIO, "finales": _t.FINALES}
 
 destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino,
-                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades, "tiendas": tiendas_npc},
+                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades, "tiendas": tiendas_npc, "materialesMejora": materiales_mejora, "paraMisiones": sorted(para_misiones)},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

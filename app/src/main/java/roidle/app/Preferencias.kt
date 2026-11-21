@@ -22,11 +22,11 @@ object Preferencias {
     fun reglasDeVenta(c: Context): Registro.ReglasDeVenta {
         val p = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
         return Registro.ReglasDeVenta(p.getBoolean("nv_cartas", true), p.getBoolean("nv_raros", true), p.getBoolean("nv_refino", true),
-            p.getBoolean("nv_valiosos", true), p.getBoolean("v_equipo", false))
+            p.getBoolean("nv_misiones", false), p.getBoolean("nv_valiosos", true), p.getBoolean("v_equipo", false))
     }
 
     fun guardarReglasDeVenta(c: Context, r: Registro.ReglasDeVenta) {
         c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("nv_cartas", r.guardarCartas).putBoolean("nv_raros", r.guardarRaros)
-            .putBoolean("nv_refino", r.guardarRefino).putBoolean("nv_valiosos", r.guardarValiosos).putBoolean("v_equipo", r.venderEquipoSinBuild).apply()
+            .putBoolean("nv_refino", r.guardarRefino).putBoolean("nv_misiones", r.guardarParaMisiones).putBoolean("nv_valiosos", r.guardarValiosos).putBoolean("v_equipo", r.venderEquipoSinBuild).apply()
     }
 }

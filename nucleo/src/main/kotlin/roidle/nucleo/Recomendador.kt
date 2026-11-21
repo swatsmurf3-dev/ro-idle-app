@@ -14,6 +14,10 @@ class DatosDelJuego(
     val traductor: Traductor? = null,
     val habilidadesWiki: Map<Int, HabilidadWiki> = emptyMap(),
     val tiendas: List<Tienda> = emptyList(),
+    /** Materiales para mejorar equipo: Uniforme del Eden, forja del herrero y refino. */
+    val materialesMejora: Set<Int> = emptySet(),
+    /** Lo que pide juntar alguna misión de la wiki (pruebas, habilidades, Eden). */
+    val paraMisiones: Set<Int> = emptySet(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades[id]
@@ -100,7 +104,9 @@ class DatosDelJuego(
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
-                j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList())
+                j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
+                j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+                j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
         }
     }
 }

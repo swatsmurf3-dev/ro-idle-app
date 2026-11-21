@@ -317,7 +317,8 @@ class MainActivity : Activity() {
             k.poner(tp, k.envolver(listOf(
                 Triple("Cartas", rv.guardarCartas) { cambiar(rv.copy(guardarCartas = !rv.guardarCartas)) },
                 Triple("Raros (<1 %)", rv.guardarRaros) { cambiar(rv.copy(guardarRaros = !rv.guardarRaros)) },
-                Triple("Refino: Oridecon, Elunium…", rv.guardarRefino) { cambiar(rv.copy(guardarRefino = !rv.guardarRefino)) },
+                Triple("Mejora de equipo: Eden, forja, refino", rv.guardarRefino) { cambiar(rv.copy(guardarRefino = !rv.guardarRefino)) },
+                Triple("Lo que piden misiones", rv.guardarParaMisiones) { cambiar(rv.copy(guardarParaMisiones = !rv.guardarParaMisiones)) },
                 Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
                 Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
             ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
