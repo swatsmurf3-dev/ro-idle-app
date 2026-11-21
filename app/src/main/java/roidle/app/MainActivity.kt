@@ -75,7 +75,7 @@ class MainActivity : Activity() {
     private var objetoElegido: Int? = null
     private var textoObjeto = ""
     private var firmaCazarPintada = ""
-    private fun firmaCazar() = "${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}"
+    private fun firmaCazar() = "${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}"
 
     // Equipo
     private var piezaElegida: Int? = null
@@ -172,6 +172,7 @@ class MainActivity : Activity() {
             tarjeta.addView(texto(b?.frase() ?: "Leyendo el bot…", if (b?.ligado == true) ambar else tinta2, 22f, true))
             val mapa = listOfNotNull(b?.mapaNombre, Registro.mapaActual.ifBlank { null }).distinct().joinToString(" · ")
             if (mapa.isNotEmpty()) tarjeta.addView(texto(mapa, tinta2, 14f))
+            Registro.ritmoReal.takeIf { it.isNotBlank() }?.let { tarjeta.addView(texto(it, tinta2, 13f)) }
             val fila = fila(tarjeta)
             fila.addView(boton("Encender bot", turquesa, Color.parseColor("#06201E")) { orden("Encender") { it.encenderBot() } }, peso())
             fila.addView(boton("Apagar bot", panel, tinta) { orden("Apagar") { it.apagarBot() } }, peso())
@@ -265,8 +266,18 @@ class MainActivity : Activity() {
             col.addView(texto("El catálogo de mapas lo manda el servidor al conectar. Conéctate en «Estado».", tinta2, 14f).apply { setPadding(0, dp(16), 0, 0) })
             return
         }
+        val yo = Registro.luchador()
+        val pocion = Registro.pocion()
+        if (yo != null) {
+            val t = tarjeta(col, linea)
+            t.addView(texto("Tus números (${if (yo.fuente == "servidor") "del servidor" else "estimados con tus atributos y equipo"})", ambar, 14f, true))
+            t.addView(texto("ATK ${yo.atkStatus} + ${yo.atkArma + yo.atkRefino} · HIT ${yo.hit} · ASPD ${yo.aspd} (${"%.2f".format(yo.intervaloSeg)} s por golpe) · Crítico ${"%.0f".format(yo.criticoPct)}%", tinta, 13f))
+            t.addView(texto("DEF ${yo.defEquipo} + ${yo.defVit} · FLEE ${yo.flee} · HP ${yo.hpMax} · Arma: ${yo.armaTipo} · Poción: ${pocion.nombre}", tinta, 13f))
+            t.addView(texto("Con esto simulo cada pelea: cuántos golpes necesitas, cuánto daño recibes y cuánto rinde cada mapa por hora." +
+                if (Registro.calibracion != 1.0) " Ajustado con tu caza real (×${"%.2f".format(Registro.calibracion)} en el tiempo entre abates)." else " Se ajusta solo con lo que mida cazando.", tinta2, 12f))
+        } else col.addView(texto("Aún no tengo tus números de combate (atributos, HP): mientras, ordeno por nivel.", tinta2, 13f))
         if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
-        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10)
+        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion)
         if (lista.isEmpty()) {
             col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos.", coral, 14f).apply { setPadding(0, dp(16), 0, 0) })
             return
@@ -275,7 +286,16 @@ class MainActivity : Activity() {
             val t = tarjeta(col, if (i == 0) ambar else linea)
             t.addView(texto("${i + 1}. ${s.nombre}", tinta, 17f, true))
             t.addView(texto(s.valor, ambar, 15f, true))
-            t.addView(texto("${s.detalle} · ${s.dificultad} · ${s.jugadores} jugadores ahora", tinta2, 13f))
+            val r = s.rendimiento
+            if (r == null) t.addView(texto("${s.detalle} · ${s.dificultad} · ${s.jugadores} jugadores ahora", tinta2, 13f))
+            else {
+                t.addView(texto(s.detalle + " · ${s.jugadores} jugadores ahora", tinta2, 13f))
+                t.addView(texto("Riesgo: ${s.dificultad}", when (r.riesgo) { roidle.nucleo.Riesgo.SEGURO -> turquesa; roidle.nucleo.Riesgo.POCIONES -> tinta; else -> coral }, 13f, true))
+                r.peleas.sortedByDescending { it.segundos }.take(3).forEach { p ->
+                    t.addView(texto("· ${p.monstruo.nombre} (Nv ${p.monstruo.nivel}, ${p.monstruo.hp} HP): ${"%.1f".format(p.golpes)} golpes, ${"%.1f".format(p.segundos)} s, aciertas ${"%.0f".format(p.aciertoPct)}%, te quita ~${p.danoRecibido.toInt()} HP", tinta2, 12f))
+                }
+                r.notas.forEach { n -> t.addView(texto(n, coral, 12f)) }
+            }
             // Qué hará el bot ahí: para un objeto, solo los que lo sueltan; para EXP o zeny, todos.
             val base = Registro.config
             val configNueva: JSONObject?
@@ -297,7 +317,7 @@ class MainActivity : Activity() {
                 mostrar(Pestana.ESTADO)
             }, alto(48))
         }
-        col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Al tocar el botón, el bot ignora a los monstruos que no sueltan el objeto (los pone en «monstruos a evitar») y se enciende al llegar. Para volver a cazar todo, usa EXP o Zeny, o cambia la lista en «Bot»." else (if (meta == Recomendador.Meta.ZENY) "En este servidor los monstruos no sueltan zeny (la wiki marca «Zeny direto 0–0» en todos): el zeny sale de vender lo que sueltan al NPC, y eso es lo que suma cada mapa, con la probabilidad de cada objeto. Los legendarios no cuentan. " else "") + "Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
+        col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Al tocar el botón, el bot ignora a los monstruos que no sueltan el objeto (los pone en «monstruos a evitar») y se enciende al llegar. Para volver a cazar todo, usa EXP o Zeny, o cambia la lista en «Bot»." else (if (yo != null) "Cálculo pre-renovación con tus números: daño por golpe (ATK, tamaño del monstruo, elemento, su DEF y VIT), acierto (tu HIT contra su FLEE), críticos, tu ASPD, el daño que te hace (su ATK contra tu DEF y FLEE), tu regeneración y las pociones. No cuenta skills ni cartas. " else "") + (if (meta == Recomendador.Meta.ZENY) "En este servidor los monstruos no sueltan zeny (la wiki marca «Zeny direto 0–0» en todos): el zeny sale de vender lo que sueltan al NPC, y eso es lo que suma cada mapa, con la probabilidad de cada objeto. Los legendarios no cuentan. " else "") + "Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
     }
 
     // ── Equipo ──────────────────────────────────────────────────────────────────────────────────
@@ -363,7 +383,7 @@ class MainActivity : Activity() {
         val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
         val cat = Registro.catalogo
         if (cat == null || nivel == null) { t.addView(texto("Conéctate para saber dónde cazarlo a tu nivel.", tinta2, 13f)); return }
-        val r = roidle.nucleo.ConseguirMaterial.buscar(mat, nivel, cat, Registro.datos, 4)
+        val r = roidle.nucleo.ConseguirMaterial.buscar(mat, nivel, cat, Registro.datos, 4, Registro.luchador(), Registro.pocion(), Registro.calibracion)
         t.addView(texto("Dónde conseguirlo sin morir (Nv $nivel)", ambar, 15f, true).apply { setPadding(0, dp(12), 0, 0) })
         r.aviso?.let { t.addView(texto(it, coral, 13f)) }
         r.opciones.forEachIndexed { i, op ->
@@ -381,7 +401,7 @@ class MainActivity : Activity() {
                 mostrar(Pestana.ESTADO)
             }, alto(48))
         }
-        if (r.opciones.isNotEmpty()) t.addView(texto("El bot viaja, ataca solo a los que lo sueltan (los demás quedan en «monstruos a evitar») y te avisa cuando cae. Solo propongo mapas «muy fácil» o «parejo» para tu nivel; no conozco tu equipo, así que vigila las pociones en «Bot».", tinta2, 12f).apply { setPadding(0, dp(8), 0, 0) })
+        if (r.opciones.isNotEmpty()) t.addView(texto("El bot viaja, ataca solo a los que lo sueltan (los demás quedan en «monstruos a evitar») y te avisa cuando cae. Solo propongo mapas donde, con tus números, no pierdes más HP del que recuperas con pociones; si no hay, aviso.", tinta2, 12f).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     // ── Bot ─────────────────────────────────────────────────────────────────────────────────────

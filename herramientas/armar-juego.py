@@ -115,10 +115,10 @@ for e in E:
     equipo = 0
     if c.get("type") in ("Weapon", "Armor"):
         nivel = c.get("weaponLevel") if c.get("type") == "Weapon" else (c.get("armorLevel") or 1)
-        equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0]
+        equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0, c.get("attack") or 0, c.get("defense") or 0, c.get("weaponType") or ""]
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
                     traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0),
-                    equipo, tiendas(e)])
+                    equipo, tiendas(e), c.get("buy") or 0])
 
 # Refino: la tabla del servidor (tools.refine) y sus reglas; los materiales por su nombre aegis.
 reglas = dump["tools"]["refineRules"]
@@ -164,6 +164,44 @@ for b in builds:
     b["skills"] = [[sid, nv, traducir(n), cod] for sid, nv, n, cod in b["skills"]]
 
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
-destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino},
+# ── Combate: stats de cada monstruo, quién aparece en cada mapa y las tablas del servidor ─────────────
+ELEM = ["Neutral", "Water", "Earth", "Fire", "Wind", "Poison", "Holy", "Dark", "Ghost", "Undead"]
+TAM = ["Small", "Medium", "Large"]
+monstruos = {}
+for e in E:
+    if e["type"] != "monsters":
+        continue
+    c = e.get("catalog") or {}
+    mid = int(hecho(e, "ID") or e["id"].split("-")[-1])
+    atk = re.findall(r"\d+", str(hecho(e, "ATK") or "0"))
+    at = {r[0]: r[1] for r in next((t for t in e.get("tables") or [] if t.get("title") == "Atributos"), {}).get("rows", [])}
+    modos = c.get("modes") or []
+    drops_m = [[d["itemId"], d.get("chance") or 0] for d in c.get("drops") or [] if d.get("chance")]
+    monstruos[str(mid)] = [
+        traducir(e["title"]), e["title"], c.get("level") or numero(hecho(e, "Nível")) or 1, c.get("hp") or numero(hecho(e, "HP")) or 1,
+        int(atk[0]) if atk else 0, int(atk[-1]) if atk else 0,
+        numero(hecho(e, "DEF")) or 0, numero(hecho(e, "MDEF")) or 0,
+        at.get("STR", 1), at.get("AGI", 1), at.get("VIT", 1), at.get("INT", 1), at.get("DEX", 1), at.get("LUK", 1),
+        ELEM.index(c["element"]) if c.get("element") in ELEM else 0, c.get("elementLevel") or 1,
+        TAM.index(c["size"]) if c.get("size") in TAM else 1, c.get("race") or "",
+        c.get("baseExp") or 0, c.get("jobExp") or 0, numero(hecho(e, "Intervalo de ataque (ms)")) or 1500,
+        1 if "Aggressive" in modos else 0, 1 if c.get("boss") or "Mvp" in modos else 0,
+        1 if "CanAttack" in modos else 0, drops_m,
+    ]
+for mp, mobs in poblacion.items():
+    k = mapa_juego(mp)
+    if k in mapas:
+        mapas[k]["sp"] = [[int(por_id[m].get("catalog", {}).get("id") or hecho(por_id[m], "ID") or m.split("-")[-1]), c] for m, c in mobs if c]
+combate = {
+    "elem": [[[t[atq].get(dfn, 100) for dfn in ELEM] for atq in ELEM] for t in dump["tools"]["elemental"]],
+    "tam": {k: [v.get(t, 100) for t in TAM] for k, v in dump["tools"]["size"].items()},
+    "stages": [[x["ateONivel"], x["taxa"]] for x in dump["tools"].get("expStages", [])],
+}
+
+import traductor as _t  # noqa: E402
+traduccion = {"frases": _t.FRASES, "palabras": {**_t.PALABRAS}, "glosario": _t.GLOSARIO, "finales": _t.FINALES}
+
+destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino,
+                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

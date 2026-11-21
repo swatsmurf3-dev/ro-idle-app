@@ -329,7 +329,7 @@ class Sesion(
                     alEvento(Evento.Ficha(it, m.mapa))
                     // El servidor no siempre manda ZC_STATUS ni el nivel (PAR 11) al entrar: parte de la ficha.
                     if (nivelBase == 0) nivelBase = it.nivelBase
-                    if (atributos == null) atributos = Atributos(it.str, it.agi, it.vit, it.int, it.dex, it.luk)
+                    if (atributos == null) { atributos = Atributos(it.str, it.agi, it.vit, it.int, it.dex, it.luk); avisarPuntos() }
                 }
                 cambiarPaso(Paso.MAPA)
                 abrir(m.ip, m.puerto, conservarAnterior = true)
@@ -389,10 +389,15 @@ class Sesion(
             Id.ZC_STATUS -> {
                 val (pts, atr) = Leer.estado(p)
                 puntosAtributo = pts; atributos = atr; avisarPuntos()
+                // Lo de combate que trae el mismo paquete (ATK, DEF, HIT, FLEE, crítico, ASPD).
+                Leer.combate(p).forEach { (id, v) -> Textos.parametro(id)?.let { alEvento(Evento.Parametro(it, v.toLong())) } }
             }
             Id.ZC_COUPLESTATUS -> {
                 val (tipo, valor) = Leer.atributo(p)
-                if (tipo in 13..18) atributos?.let { atributos = it.con(tipo - 13, valor); avisarPuntos() }
+                if (tipo in 13..18) {
+                    atributos?.let { atributos = it.con(tipo - 13, valor); avisarPuntos() }
+                    alEvento(Evento.Parametro("${Atributos.NOMBRES[tipo - 13]} extra", Leer.atributoExtra(p).toLong()))
+                }
             }
             Id.ZC_STATUS_CHANGE_ACK -> {
                 val (tipo, ok, valor) = Leer.atributoSubido(p)
@@ -834,6 +839,19 @@ object Textos {
         55 -> "Nivel de clase"
         9 -> "Puntos de atributo"
         12 -> "Puntos de habilidad"
+        41 -> "ATK"
+        42 -> "ATK arma"
+        43 -> "MATK máx"
+        44 -> "MATK mín"
+        45 -> "DEF"
+        46 -> "DEF VIT"
+        47 -> "MDEF"
+        48 -> "MDEF INT"
+        49 -> "HIT"
+        50 -> "FLEE"
+        51 -> "FLEE perfecto"
+        52 -> "Crítico"
+        53 -> "ASPD"
         else -> null
     }
 

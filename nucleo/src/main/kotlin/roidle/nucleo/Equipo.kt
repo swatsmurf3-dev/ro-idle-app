@@ -142,18 +142,16 @@ object ConseguirMaterial {
     data class Opcion(val sugerencia: Recomendador.Sugerencia, val objetoId: Int, val bruto: Boolean)
     data class Resultado(val opciones: List<Opcion>, val aviso: String?)
 
-    private val SEGURAS = setOf("muy fácil", "parejo")
-
-    fun buscar(material: Int, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, max: Int = 6): Resultado {
+    fun buscar(material: Int, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, max: Int = 6, yo: Luchador? = null, pocion: Pocion? = null, calibracion: Double = 1.0): Resultado {
         val bruto = datos.refino?.brutos?.get(material)
-        val todas = Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, material, 20).map { Opcion(it, material, false) } +
+        val todas = Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, material, 20, yo, pocion, calibracion).map { Opcion(it, material, false) } +
             (bruto?.let { b ->
-                Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, b, 20)
+                Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, b, 20, yo, pocion, calibracion)
                     .map { Opcion(it.copy(puntaje = it.puntaje / 5, valor = it.valor + " (bruto: 5 = 1)"), b, true) }
             } ?: emptyList())
-        val seguras = todas.filter { it.sugerencia.dificultad in SEGURAS }
+        val seguras = todas.filter { it.sugerencia.sinRiesgo }
         if (seguras.isNotEmpty()) return Resultado(seguras.sortedByDescending { it.sugerencia.puntaje }.take(max), null)
-        val exigentes = todas.filter { it.sugerencia.dificultad == "exigente" }
+        val exigentes = todas.filter { it.sugerencia.dificultad == "exigente" || it.sugerencia.rendimiento?.riesgo == Riesgo.ARRIESGADO }
         if (exigentes.isNotEmpty()) return Resultado(
             exigentes.sortedByDescending { it.sugerencia.puntaje }.take(max),
             "No hay mapa parejo para tu nivel donde caiga; estos son exigentes: vigila las pociones.",

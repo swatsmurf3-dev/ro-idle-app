@@ -76,6 +76,8 @@ class ServicioCaza : Service() {
                 Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
                 s.iniciar(cuenta, config, System.currentTimeMillis())
                 Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it) }
+                Registro.calibracion = Preferencias.calibracion(this)
+                Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
             } catch (e: Exception) {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
                 return@execute

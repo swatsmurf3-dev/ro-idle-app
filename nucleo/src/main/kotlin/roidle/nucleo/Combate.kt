@@ -1,0 +1,323 @@
+package roidle.nucleo
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Motor de combate pre-renovación (las fórmulas que usa RO Classic Idle, según su wiki: `calc.js`
+ * «Fórmulas pré-renovação», tablas `elemental` y `size`). Simula cuánto tardas en matar a cada
+ * monstruo con TUS números (ATK, HIT, crítico, ASPD, DEF, FLEE, HP) y cuánto daño te hace, y de ahí
+ * saca abates por hora, EXP, zeny (vendiendo el botín al NPC, menos pociones) y el riesgo de morir.
+ *
+ * Lo que no cuenta: skills (el bot puede usarlas y matar más rápido), cartas y bonos de equipo que
+ * no salen en los números que manda el servidor, y monstruos agresivos que se suman mientras peleas.
+ */
+
+/** Un monstruo de la wiki (juego.json `monstruos`). */
+data class MonstruoInfo(
+    val id: Int, val nombre: String, val nombrePt: String, val nivel: Int, val hp: Int,
+    val atkMin: Int, val atkMax: Int, val def: Int, val mdef: Int,
+    val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int,
+    val elemento: Int, val elementoNivel: Int, val tamano: Int, val raza: String,
+    val exp: Int, val expClase: Int, val intervaloMs: Int, val agresivo: Boolean, val jefe: Boolean, val ataca: Boolean,
+    /** (objeto, probabilidad en diezmilésimas, ya con los multiplicadores del servidor). */
+    val drops: List<Pair<Int, Int>>,
+) {
+    companion object {
+        fun leer(id: Int, a: JSONArray): MonstruoInfo {
+            val d = a.optJSONArray(24) ?: JSONArray()
+            return MonstruoInfo(
+                id, a.optString(0), a.optString(1), a.optInt(2, 1), max(1, a.optInt(3, 1)), a.optInt(4), a.optInt(5),
+                a.optInt(6), a.optInt(7), a.optInt(8, 1), a.optInt(9, 1), a.optInt(10, 1), a.optInt(11, 1), a.optInt(12, 1), a.optInt(13, 1),
+                a.optInt(14), max(1, a.optInt(15, 1)), a.optInt(16, 1), a.optString(17), a.optInt(18), a.optInt(19), max(300, a.optInt(20, 1500)),
+                a.optInt(21) == 1, a.optInt(22) == 1, a.optInt(23, 1) == 1,
+                (0 until d.length()).mapNotNull { d.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) },
+            )
+        }
+    }
+}
+
+/** Tablas del servidor: elemento (ataque × defensa × nivel) y tamaño por tipo de arma. */
+class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: Map<String, List<Int>>) {
+    fun elemento(ataque: Int, defensa: Int, nivel: Int): Int =
+        elem.getOrNull((nivel - 1).coerceIn(0, max(0, elem.size - 1)))?.getOrNull(ataque)?.getOrNull(defensa) ?: 100
+
+    fun tamano(arma: String, tamano: Int): Int = (tam[arma] ?: tam["Fist"])?.getOrNull(tamano) ?: 100
+
+    companion object {
+        val ELEMENTOS = listOf("Neutro", "Agua", "Tierra", "Fuego", "Viento", "Veneno", "Sagrado", "Sombra", "Fantasma", "No-muerto")
+        val TAMANOS = listOf("Pequeño", "Mediano", "Grande")
+
+        fun leer(o: JSONObject?): TablasDeCombate? {
+            o ?: return null
+            val e = o.optJSONArray("elem") ?: return null
+            val elem = (0 until e.length()).map { n ->
+                val t = e.getJSONArray(n)
+                (0 until t.length()).map { a -> t.getJSONArray(a).let { f -> (0 until f.length()).map { f.getInt(it) } } }
+            }
+            val t = o.optJSONObject("tam")
+            val tam = t?.keys()?.asSequence()?.associateWith { k -> t.getJSONArray(k).let { f -> (0 until f.length()).map { f.getInt(it) } } } ?: emptyMap()
+            return TablasDeCombate(elem, tam)
+        }
+    }
+}
+
+/** Tus números de combate. [fuente]: «servidor» si vienen del juego, «estimado» si se calcularon. */
+data class Luchador(
+    val nivel: Int,
+    val atributos: Atributos,
+    val hpMax: Int,
+    val atkStatus: Int,
+    val atkArma: Int,
+    val atkRefino: Int,
+    val armaTipo: String,
+    val armaNivel: Int,
+    val defEquipo: Int,
+    val defVit: Int,
+    val hit: Int,
+    val flee: Int,
+    val criticoPct: Double,
+    val amotionMs: Int,
+    val aDistancia: Boolean,
+    val fuente: String,
+) {
+    /** Segundos entre golpes: el retraso de ataque del juego es 2 × amotion. */
+    val intervaloSeg: Double get() = 2.0 * amotionMs / 1000.0
+    val aspd: Int get() = (200 - amotionMs / 10).coerceIn(0, 199)
+
+    companion object {
+        private val DISTANCIA = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
+
+        /** Retraso base aproximado por tipo de arma (para estimar ASPD cuando el servidor no lo dijo). */
+        private val AMOTION_BASE = mapOf(
+            "Fist" to 500, "Dagger" to 650, "1hSword" to 700, "2hSword" to 750, "1hSpear" to 750, "2hSpear" to 800,
+            "1hAxe" to 800, "2hAxe" to 850, "Mace" to 700, "2hMace" to 750, "Staff" to 650, "2hStaff" to 700, "Bow" to 700,
+            "Knuckle" to 600, "Katar" to 650, "Book" to 650, "Musical" to 700, "Whip" to 700,
+        )
+
+        /** ATK que da cada refino del arma (pre-renovación, por nivel de arma). */
+        fun refinoArma(nivel: Int): Int = when (nivel) { 1 -> 2; 2 -> 3; 3 -> 5; 4 -> 7; else -> 0 }
+
+        /**
+         * Arma los números: usa lo que mandó el servidor ([servidor]: ATK, ATK refino, DEF, DEF VIT,
+         * HIT, FLEE, Crítico, ASPD — nombres de [Textos.parametro]) y estima lo que falte con tus
+         * atributos, nivel y el equipo puesto.
+         */
+        fun armar(nivel: Int, atr: Atributos, hpMax: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego): Luchador {
+            val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
+            val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
+            val tipo = infoArma?.armaTipo?.ifBlank { null } ?: "Fist"
+            val wlv = infoArma?.nivel ?: 0
+            val distancia = tipo in DISTANCIA
+            val s = atr
+            val atkStatusEst = if (distancia) s.dex + (s.dex / 10) * (s.dex / 10) + s.str / 5 + s.luk / 5
+                else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5
+            val refinoEst = (arma?.refino ?: 0) * refinoArma(wlv)
+            val armaEst = infoArma?.atk ?: 0
+            // DEF del equipo: cada pieza puesta (que no sea arma) más ~0,7 por refino de armadura.
+            var defEst = 0.0
+            equipo.filter { it.equipado && it.puesto and 0x02L == 0L }.forEach { o ->
+                val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
+                defEst += e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
+            }
+            val amotionEst = (AMOTION_BASE[tipo] ?: 700).let { b -> max(200, b - b * (4 * s.agi + s.dex) / 1000) }
+
+            fun sv(n: String) = servidor[n]?.toInt()
+            val atk2 = sv("ATK arma")
+            val delServidor = sv("ATK") != null && sv("HIT") != null && sv("ASPD") != null
+            return Luchador(
+                nivel = nivel, atributos = atr, hpMax = max(1, hpMax),
+                atkStatus = sv("ATK") ?: atkStatusEst,
+                // El servidor da arma + refino juntos (lado derecho del ATK); el refino lo separamos con el equipo.
+                atkArma = atk2?.let { max(0, it - refinoEst) } ?: armaEst,
+                atkRefino = refinoEst,
+                armaTipo = tipo, armaNivel = wlv,
+                defEquipo = sv("DEF") ?: Math.round(defEst).toInt(),
+                defVit = sv("DEF VIT") ?: s.vit,
+                hit = sv("HIT") ?: (nivel + s.dex),
+                flee = sv("FLEE") ?: (nivel + s.agi),
+                criticoPct = sv("Crítico")?.toDouble() ?: (1 + s.luk * 0.3),
+                amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
+                aDistancia = distancia,
+                fuente = if (delServidor) "servidor" else "estimado",
+            )
+        }
+    }
+}
+
+/** Una poción para el cálculo: cuánto cura en promedio y cuánto cuesta comprarla. */
+data class Pocion(val id: Int, val nombre: String, val curaProm: Int, val precio: Int)
+
+object Pociones {
+    private val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 507 to 23, 508 to 45, 509 to 145, 512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55)
+
+    /** La primera poción de HP de la config que se sepa cuánto cura; si ninguna, Poción Roja. */
+    fun de(ids: List<Int>, datos: DatosDelJuego): Pocion {
+        val id = ids.firstOrNull { it in CURA } ?: 501
+        val o = datos.objeto(id)
+        val precio = if (id >= 9_000_000) 0 else (o?.precioCompra?.takeIf { it > 0 } ?: 50)
+        return Pocion(id, o?.nombre ?: "Poción Roja", CURA.getValue(id), precio)
+    }
+}
+
+/** Cómo te va contra un monstruo. */
+data class Pelea(
+    val monstruo: MonstruoInfo,
+    val aciertoPct: Double,
+    val danoPorGolpe: Double,
+    val golpes: Double,
+    val segundos: Double,
+    val danoRecibido: Double,
+    val teAciertaPct: Double,
+    val exp: Double,
+    val expClase: Double,
+    val zeny: Double,
+)
+
+data class Rendimiento(
+    val mapa: String,
+    val abatesHora: Double,
+    val segPorAbate: Double,
+    val expHora: Double,
+    val expClaseHora: Double,
+    val zenyBrutoHora: Double,
+    val pocionesHora: Double,
+    val costoPocionesHora: Double,
+    val objetoHora: Double,
+    val riesgo: Riesgo,
+    val peleas: List<Pelea>,
+    val objetivos: Int,
+    val notas: List<String>,
+) {
+    val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
+}
+
+enum class Riesgo(val texto: String, val orden: Int) {
+    SEGURO("seguro: te curas solo", 0),
+    POCIONES("con pociones", 1),
+    ARRIESGADO("arriesgado", 2),
+    MORTAL("te puede matar", 3),
+}
+
+object MotorDeCaza {
+    /** Segundos fijos entre abates: buscar al siguiente, caminar y recoger (antes de la calibración). */
+    const val BUSQUEDA_BASE = 1.5
+
+    private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
+
+    /** Defensa por VIT promedio (pre-renovación): VIT/2 + la mitad de VIT·(VIT−15)/150 si es positivo. */
+    fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
+
+    fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
+        val tamano = t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val elem = t.elemento(0, m.elemento, m.elementoNivel) / 100.0
+        val wMax = yo.atkArma.toDouble()
+        val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
+        val base = yo.atkStatus + (wMin + wMax) / 2 * tamano
+        val normal = max(1.0, base * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVit(m.vit) + yo.atkRefino) * elem
+        val critico = max(1.0, yo.atkStatus + wMax * tamano + yo.atkRefino) * elem
+        val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
+        val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 95.0) / 100.0
+        val porGolpe = pCrit * critico + (1 - pCrit) * pAcierto * normal
+        // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
+        val pEntra = pCrit + (1 - pCrit) * pAcierto
+        val danoQueEntra = (pCrit * critico + (1 - pCrit) * pAcierto * normal) / max(0.0001, pEntra)
+        val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
+        val segundos = golpes * yo.intervaloSeg
+        // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
+        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 95.0) / 100.0
+        val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
+        val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
+        val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0
+        val zeny = m.drops.sumOf { (item, ch) -> ch / 10000.0 * venta(item) }
+        return Pelea(m, pAcierto * 100, porGolpe, golpes, segundos, recibido, teAcierta * 100,
+            m.exp * expFactor * expTasa / 100.0, m.expClase * expFactor * expTasa / 100.0, zeny)
+    }
+
+    /**
+     * El rendimiento en [mapa]: el bot ataca a los que no están en [evitar] (ni jefes), en proporción
+     * a cuántos hay en el mapa. [calibracion] estira o encoge el tiempo entre abates según lo que se
+     * midió de verdad cazando (1 = sin medir). [objetoId]: cuántos de ese objeto por hora.
+     */
+    fun rendimiento(
+        mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?,
+        evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
+        calibracion: Double = 1.0, objetoId: Int? = null,
+    ): Rendimiento? {
+        val t = datos.combate ?: return null
+        val info = datos.mapas[mapa] ?: return null
+        val spawn = info.spawn.mapNotNull { (id, n) -> datos.monstruos[id]?.let { it to n } }.filter { !it.first.jefe }
+        if (spawn.isEmpty()) return null
+        val objetivos = spawn.filter { it.first.id !in evitar }
+        if (objetivos.isEmpty()) return null
+        val notas = ArrayList<String>()
+
+        // EXP: la de la wiki escalada a lo que dice el catálogo del servidor para ese mapa.
+        val mc = catalogo?.mapa(mapa)
+        val wikiProm = spawn.sumOf { it.first.exp.toDouble() * it.second } / spawn.sumOf { it.second }
+        val factor = if (mc != null && mc.expBase > 0 && wikiProm > 0) clamp(mc.expBase / wikiProm, 0.05, 50.0) else 1.0
+        val factorClase = run {
+            val w = spawn.sumOf { it.first.expClase.toDouble() * it.second } / spawn.sumOf { it.second }
+            if (mc != null && mc.expClase > 0 && w > 0) clamp(mc.expClase / w, 0.05, 50.0) else factor
+        }
+        val venta: (Int) -> Int = { datos.objeto(it)?.ventaNpc ?: 0 }
+        val peleas = objetivos.map { (m, _) ->
+            val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
+            pelea(yo, m, t, factor, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * tasa / 100.0) else p }
+        }
+        val pesos = objetivos.map { it.second.toDouble() }
+        val total = pesos.sum()
+
+        // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia.
+        val gente = catalogo?.jugadores?.get(mapa) ?: 0
+        val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
+        val ciclo = peleas.indices.sumOf { (peleas[it].segundos + busqueda) * pesos[it] } / total * calibracion
+        val abatesHora = 3600.0 / ciclo
+        fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
+
+        // HP: lo que pierdes por abate contra lo que regeneras (1 + HPmáx/200 + VIT/5 cada 6 s).
+        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0
+        val pierde = prom { it.danoRecibido } - regenSeg * ciclo
+        val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
+        val pocionesHora = max(0.0, pierde) / cura * abatesHora
+        val peor = peleas.maxOf { it.danoRecibido }
+        val riesgo = when {
+            peor >= yo.hpMax * 0.9 -> Riesgo.MORTAL
+            peor >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
+            pocionesHora > 0.5 -> Riesgo.POCIONES
+            else -> Riesgo.SEGURO
+        }
+        peleas.filter { it.segundos > 60 }.takeIf { it.isNotEmpty() }?.let { l ->
+            notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
+        }
+        peleas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
+            notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
+        }
+        val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
+        if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
+
+        val objetoHora = objetoId?.let { id ->
+            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abatesHora
+        } ?: 0.0
+        return Rendimiento(
+            mapa = mapa, abatesHora = abatesHora, segPorAbate = ciclo,
+            expHora = prom { it.exp } * abatesHora, expClaseHora = prom { it.expClase } * abatesHora,
+            zenyBrutoHora = prom { it.zeny } * abatesHora,
+            pocionesHora = pocionesHora, costoPocionesHora = pocionesHora * pocion.precio,
+            objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
+            objetivos = objetivos.size, notas = notas,
+        )
+    }
+
+    /**
+     * Calibración con lo que pasó de verdad: [segReales] por abate medidos frente a los [segCalculados].
+     * Se mezcla con la anterior para no saltar por una mala racha. Queda entre 0,5 y 3.
+     */
+    fun calibrar(anterior: Double, segReales: Double, segCalculados: Double): Double {
+        if (segReales <= 0 || segCalculados <= 0) return anterior
+        val nueva = clamp(anterior * segReales / segCalculados, 0.5, 3.0)
+        return clamp(anterior * 0.6 + nueva * 0.4, 0.5, 3.0)
+    }
+}

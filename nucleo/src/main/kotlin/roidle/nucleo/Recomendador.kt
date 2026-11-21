@@ -9,14 +9,18 @@ class DatosDelJuego(
     val objetos: List<Objeto>,
     val builds: List<Build> = emptyList(),
     val refino: TablaDeRefino? = null,
+    val monstruos: Map<Int, MonstruoInfo> = emptyMap(),
+    val combate: TablasDeCombate? = null,
+    val traductor: Traductor? = null,
 ) {
     /** Arma o armadura: grupo de refino (Weapon/Armor), nivel de arma (1–4) y si se refina. */
-    data class Equipo(val grupo: String, val nivel: Int, val refinable: Boolean)
+    data class Equipo(val grupo: String, val nivel: Int, val refinable: Boolean, val atk: Int = 0, val def: Int = 0, val armaTipo: String = "")
 
-    data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?)
+    /** [spawn]: (monstruo, cuántos) según la wiki. */
+    data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList())
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0,
-        val equipo: Equipo? = null, val tiendas: List<String> = emptyList(),
+        val equipo: Equipo? = null, val tiendas: List<String> = emptyList(), val precioCompra: Int = 0,
     ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
     }
@@ -58,7 +62,8 @@ class DatosDelJuego(
             j.optJSONObject("mapas")?.let { m ->
                 m.keys().forEach { k ->
                     val o = m.getJSONObject(k)
-                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"))
+                    val sp = o.optJSONArray("sp")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) } } ?: emptyList()
+                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"), sp)
                 }
             }
             val objs = ArrayList<Objeto>()
@@ -68,12 +73,13 @@ class DatosDelJuego(
                 val donde = o.optJSONArray(4)?.let { d ->
                     (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1) } }
                 } ?: emptyList()
-                val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1) }
+                val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas)
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0))
             }
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
-            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")))
+            val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
+            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")))
         }
     }
 }
@@ -100,7 +106,12 @@ object Recomendador {
         val detalle: String,
         val dificultad: String,
         val jugadores: Int,
-    )
+        /** Con tus números de combate: la simulación completa (abates, EXP, zeny, riesgo). */
+        val rendimiento: Rendimiento? = null,
+    ) {
+        /** Para no morir: sin simulación, por nivel; con ella, por el daño que recibes. */
+        val sinRiesgo: Boolean get() = rendimiento?.let { it.riesgo.orden <= Riesgo.POCIONES.orden } ?: (dificultad == "muy fácil" || dificultad == "parejo")
+    }
 
     fun dificultad(nivelMedio: Double, nivel: Int): String {
         val d = nivelMedio - nivel
@@ -127,7 +138,23 @@ object Recomendador {
         else -> 1.0
     }
 
-    fun sugerir(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int? = null, max: Int = 10): List<Sugerencia> {
+    /** Cuánto pesa el riesgo en el orden: lo mortal casi nunca se propone. */
+    private fun pesoRiesgo(r: Riesgo) = when (r) { Riesgo.SEGURO -> 1.0; Riesgo.POCIONES -> 0.95; Riesgo.ARRIESGADO -> 0.35; Riesgo.MORTAL -> 0.02 }
+
+    private fun miles(v: Double) = "%,.0f".format(v)
+
+    /**
+     * Con [yo] (tus números de combate), simula cada mapa abierto con [MotorDeCaza] y ordena por lo que
+     * rinde por hora; sin ellos, usa la estimación por nivel de antes.
+     */
+    fun sugerir(
+        meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int? = null, max: Int = 10,
+        yo: Luchador? = null, pocion: Pocion? = null, calibracion: Double = 1.0,
+    ): List<Sugerencia> {
+        if (yo != null && datos.combate != null && datos.monstruos.isNotEmpty()) {
+            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion)
+            if (l.isNotEmpty()) return l.take(max)
+        }
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         val lista = when (meta) {
             Meta.EXP, Meta.ZENY -> abiertos.mapNotNull { m ->
@@ -165,6 +192,46 @@ object Recomendador {
             }
         }
         return lista.sortedByDescending { it.puntaje }.take(max)
+    }
+
+    private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double): List<Sugerencia> {
+        val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
+        return abiertos.mapNotNull { m ->
+            val info = datos.mapas[m.id] ?: return@mapNotNull null
+            val evitar = if (meta == Meta.OBJETO && objetoId != null) {
+                val sueltan = info.spawn.map { it.first }.filter { id -> datos.monstruos[id]?.drops?.any { it.first == objetoId } == true }.toSet() +
+                    m.monstruos.filter { objetoId in it.drops }.map { it.id }
+                if (sueltan.isEmpty()) return@mapNotNull null
+                info.spawn.map { it.first }.filter { it !in sueltan }.toSet()
+            } else emptySet()
+            val r = MotorDeCaza.rendimiento(m.id, yo, datos, catalogo, evitar, pocion, calibracion, objetoId) ?: return@mapNotNull null
+            val base = when (meta) { Meta.EXP -> r.expHora; Meta.ZENY -> r.zenyHora; Meta.OBJETO -> r.objetoHora }
+            if (base <= 0) return@mapNotNull null
+            val valor = when (meta) {
+                Meta.EXP -> "≈ ${miles(r.expHora)} EXP/h · ${miles(r.expClaseHora)} de clase"
+                Meta.ZENY -> "≈ ${miles(r.zenyHora)} z/h vendiendo al NPC" + if (r.costoPocionesHora >= 1) " (ya restadas ${miles(r.costoPocionesHora)} z de pociones)" else ""
+                Meta.OBJETO -> "≈ ${fmt(r.objetoHora)} por hora" + if (r.objetoHora > 0) " (uno cada ${tiempo(3600 / r.objetoHora)})" else ""
+            }
+            val detalle = buildString {
+                append("${miles(r.abatesHora)} abates/h · ${fmt(r.segPorAbate)} s por abate")
+                if (meta != Meta.ZENY) append(" · ${miles(r.zenyHora)} z/h")
+                if (meta != Meta.EXP) append(" · ${miles(r.expHora)} EXP/h")
+                append(" · Monstruos Nv ${m.nivelMin}–${m.nivelMax}")
+            }
+            Sugerencia(
+                mapa = m.id, nombre = info.nombre.ifBlank { m.nombre },
+                puntaje = base * pesoRiesgo(r.riesgo),
+                valor = valor, detalle = detalle,
+                dificultad = r.riesgo.texto + if (r.pocionesHora >= 1) " (~${miles(r.pocionesHora)} ${pocion.nombre}/h)" else "",
+                jugadores = catalogo.jugadores[m.id] ?: 0, rendimiento = r,
+            )
+        }.sortedByDescending { it.puntaje }
+    }
+
+    private fun tiempo(seg: Double): String = when {
+        seg < 90 -> "${seg.toInt()} s"
+        seg < 5400 -> "${(seg / 60).toInt()} min"
+        else -> "%.1f h".format(seg / 3600)
     }
 
     /**

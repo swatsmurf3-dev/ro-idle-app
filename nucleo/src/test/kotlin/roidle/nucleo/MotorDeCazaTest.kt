@@ -1,0 +1,94 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class MotorDeCazaTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val espada = EnMochila(1, 1101, 4, 1, 0x02, 0) // Espada (1101): arma de una mano Nv 1
+    private val camisa = EnMochila(2, 2301, 4, 1, 0x10, 0)
+
+    private fun espadachin(str: Int = 31, agi: Int = 1, vit: Int = 1, dex: Int = 3, nivel: Int = 16, hp: Int = 239) =
+        Luchador.armar(nivel, Atributos(str, agi, vit, 1, dex, 1), hp, emptyMap(), listOf(espada, camisa), datos)
+
+    @Test
+    fun `imprime lo que calcula para un espadachín nivel 16`() {
+        val yo = espadachin()
+        println("Yo: $yo  intervalo=${yo.intervaloSeg}s")
+        for (mapa in listOf("prt_fild08", "prt_fild05", "pay_fild01", "moc_fild07", "prt_sewb1", "prt_sewb4", "gef_fild07", "mjolnir_08")) {
+            val r = MotorDeCaza.rendimiento(mapa, yo, datos, null)
+            if (r == null) { println("$mapa: sin datos"); continue }
+            println("%-12s %5.0f abates/h  %4.1f s/abate  %7.0f EXP/h  %7.0f z/h  pociones %4.0f/h  %s".format(mapa, r.abatesHora, r.segPorAbate, r.expHora, r.zenyHora, r.pocionesHora, r.riesgo))
+            r.peleas.take(4).forEach { p -> println("     %-22s Nv%2d HP%5d  acierto %3.0f%%  %5.1f por golpe  %4.1f golpes  %5.1f s  recibe %5.0f".format(p.monstruo.nombre, p.monstruo.nivel, p.monstruo.hp, p.aciertoPct, p.danoPorGolpe, p.golpes, p.segundos, p.danoRecibido)) }
+            r.notas.forEach { println("     · $it") }
+        }
+    }
+
+    @Test
+    fun `los números del servidor mandan sobre la estimación`() {
+        val srv = mapOf("ATK" to 40L, "ATK arma" to 25L, "DEF" to 3L, "DEF VIT" to 5L, "HIT" to 30L, "FLEE" to 20L, "Crítico" to 2L, "ASPD" to 600L)
+        val yo = Luchador.armar(16, Atributos(31, 1, 1, 1, 3, 1), 239, srv, listOf(espada), datos)
+        assertEquals("servidor", yo.fuente); assertEquals(40, yo.atkStatus); assertEquals(25, yo.atkArma); assertEquals(1.2, yo.intervaloSeg, 1e-9)
+        assertEquals(30, yo.hit)
+    }
+
+    @Test
+    fun `más fuerza mata más rápido y más EXP por hora`() {
+        val debil = MotorDeCaza.rendimiento("prt_fild08", espadachin(str = 5), datos, null)!!
+        val fuerte = MotorDeCaza.rendimiento("prt_fild08", espadachin(str = 50), datos, null)!!
+        assertTrue(fuerte.segPorAbate < debil.segPorAbate)
+        assertTrue(fuerte.expHora > debil.expHora)
+    }
+
+    @Test
+    fun `un monstruo muy fuerte sale como peligroso`() {
+        val r = MotorDeCaza.rendimiento("gl_chyard", espadachin(), datos, null)
+        if (r != null) assertTrue(r.riesgo.orden >= Riesgo.ARRIESGADO.orden, "riesgo ${r.riesgo}")
+    }
+
+    @Test
+    fun `evitar monstruos cambia a quién ataca y cuenta el objeto por hora`() {
+        val yo = espadachin()
+        val r = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, null, evitar = setOf(1002, 1113, 1008), objetoId = 705))
+        assertEquals(listOf(1063), r.peleas.map { it.monstruo.id }) // solo Lunático
+        assertTrue(r.objetoHora > 0)
+    }
+
+    @Test
+    fun `el elemento fantasma resiste el ataque neutro`() {
+        val t = datos.combate!!
+        assertEquals(25, t.elemento(0, 8, 1)); assertEquals(100, t.elemento(0, 0, 1))
+        assertEquals(50, t.tamano("Dagger", 2))
+    }
+
+    @Test
+    fun `la calibración se mueve hacia lo medido sin saltar`() {
+        val c = MotorDeCaza.calibrar(1.0, 10.0, 5.0)
+        assertTrue(c > 1.0 && c < 2.0)
+        assertEquals(1.0, MotorDeCaza.calibrar(1.0, 0.0, 5.0))
+    }
+}
+
+class TraductorTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val t = TraducirServidor(datos)
+
+    @Test
+    fun `traduce las misiones del servidor al español`() {
+        assertEquals("Cazar 25 Poring", t.texto("Caçar 25 Poring"))
+        assertEquals("Habla con un Maestro de Profesión y elige tu clase", t.texto("Fale com um Mestre de Profissão e escolha sua classe"))
+        assertEquals("El Guía necesita Jellopy de Poring para la clase de alquimia. Júntalos y entrégalos.",
+            t.texto("O Guia precisa de Jellopy de Poring para a aula de alquimia. Junte e entregue."))
+        assertEquals("5x Poción Roja", t.recompensa("5x Poção Vermelha"))
+        assertEquals("240 de EXP base", t.texto("240 de EXP de base"))
+    }
+
+    @Test
+    fun `los monstruos y mapas usan el nombre de la wiki`() {
+        assertEquals(datos.monstruos.getValue(1063).nombre, t.monstruo(1063, "Lunático"))
+        assertEquals("Bebé Salvaje", t.monstruo(null, "Bebê Selvagem"))
+        assertEquals(datos.mapas.getValue("prt_fild08").nombre, t.mapa("prt_fild08", "Campo de Prontera"))
+    }
+}

@@ -371,6 +371,24 @@ object Leer {
         return puntos to Atributos(v[0], v[1], v[2], v[3], v[4], v[5])
     }
 
+    /**
+     * Lo de combate de ZC_STATUS, tras los 6 atributos: ATK (41), ATK arma (42), MATK máx/mín (43, 44),
+     * DEF (45), DEF VIT (46), MDEF (47, 48), HIT (49), FLEE (50), FLEE perfecto (51), crítico (52), ASPD
+     * como amotion en ms (53). Pares (id de parámetro, valor) con los mismos ids que ZC_PAR_CHANGE.
+     */
+    fun combate(p: Fragmento.Paquete): List<Pair<Int, Int>> {
+        val r = p.lector(variable = false)
+        r.saltar(2 + 12)
+        return (41..53).map { it to r.u16() }
+    }
+
+    /** El extra (equipo, bonos) de ZC_COUPLESTATUS. */
+    fun atributoExtra(p: Fragmento.Paquete): Int {
+        val r = p.lector(variable = false)
+        r.saltar(8)
+        return r.i32()
+    }
+
     /** ZC_COUPLESTATUS (0x0141): un atributo (13..18) con su valor base y el extra. */
     fun atributo(p: Fragmento.Paquete): Pair<Int, Int> {
         val r = p.lector(variable = false)

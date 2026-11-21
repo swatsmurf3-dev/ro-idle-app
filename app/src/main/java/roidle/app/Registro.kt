@@ -62,6 +62,57 @@ object Registro {
     private var zenyInicial: Long? = null
 
     val datos: DatosDelJuego by lazy { DatosDelJuego.delRecurso() }
+    /** Lo que manda el servidor en portugués, en español. */
+    val tr: roidle.nucleo.TraducirServidor by lazy { roidle.nucleo.TraducirServidor(datos) }
+
+    // ── Motor de caza ────────────────────────────────────────────────────────────────────────────
+    /** Cuánto se estira el tiempo entre abates según lo medido cazando (1 = sin medir). La guarda el servicio. */
+    @Volatile var calibracion = 1.0
+    @Volatile var alCalibrar: ((Double) -> Unit)? = null
+    /** Lo último medido de verdad, para «Estado». */
+    @Volatile var ritmoReal: String = ""
+    private var medidaMapa: String? = null
+    private var medidaAbates = 0
+    private var medidaDesde = 0L
+
+    @Synchronized fun parametrosCopia(): Map<String, Long> = HashMap(parametros)
+
+    /** Tus números de combate: los del servidor y, si faltan, estimados con atributos y equipo. */
+    fun luchador(): roidle.nucleo.Luchador? {
+        val nivel = parametro("Nivel base")?.toInt() ?: catalogo?.nivel ?: return null
+        val base = atributos ?: return null
+        val hp = parametro("HP máximo")?.toInt() ?: return null
+        val extra = roidle.nucleo.Atributos.NOMBRES.map { parametro("$it extra")?.toInt() ?: 0 }
+        val atr = roidle.nucleo.Atributos(base.str + extra[0], base.agi + extra[1], base.vit + extra[2], base.int + extra[3], base.dex + extra[4], base.luk + extra[5])
+        return roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos)
+    }
+
+    /** La poción de HP que usa el bot (la primera de su config que se conozca). */
+    fun pocion(): roidle.nucleo.Pocion =
+        roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
+
+    /** Mide abates reales en el mapa actual (con el bot encendido) y ajusta la calibración cada 5 min. */
+    private fun medir() {
+        val ab = abatesSesion ?: return
+        val mapa = mapaActual
+        val ahora = System.currentTimeMillis()
+        if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
+        if (medidaMapa != mapa || ab < medidaAbates) { medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; return }
+        val abates = ab - medidaAbates
+        val seg = (ahora - medidaDesde) / 1000.0
+        if (seg < 300 || abates < 15) return
+        val real = seg / abates
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion) }
+        ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
+            (r?.let { " (el cálculo decía ${"%,.0f".format(it.abatesHora)})" } ?: "")
+        if (r != null) {
+            calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
+            alCalibrar?.invoke(calibracion)
+            anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
+        }
+        medidaAbates = ab; medidaDesde = ahora
+    }
 
     private val lineas = ArrayDeque<String>()
     private val hora = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -101,17 +152,17 @@ object Registro {
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             is Evento.MapaActual -> mapaActual = e.mapa
-            is Evento.CatalogoListo -> catalogo = e.catalogo
+            is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Mochila -> mochila = e.objetos
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
-                else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = it; misionesCrudo = e.texto }
+                else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = tr.misiones(it); misionesCrudo = e.texto }
                     ?: run { if (misionesCrudo.isEmpty()) misionesCrudo = e.texto }
             }
             is Evento.Bot -> {
-                val b = e.estado
+                val b = tr.bot(e.estado)
                 bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
                 b.config?.let {
                     config = it
@@ -122,6 +173,7 @@ object Registro {
                 b.skills?.let { skills = it }
                 b.monstruos?.let { monstruos = it }
                 b.abatesSesion?.let { abatesSesion = it }
+                medir()
             }
         }
         avisar()
