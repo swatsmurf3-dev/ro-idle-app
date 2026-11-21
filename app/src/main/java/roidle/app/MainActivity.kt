@@ -266,12 +266,27 @@ class MainActivity : Activity() {
             t.addView(texto("${i + 1}. ${s.nombre}", tinta, 17f, true))
             t.addView(texto(s.valor, ambar, 15f, true))
             t.addView(texto("${s.detalle} · ${s.dificultad} · ${s.jugadores} jugadores ahora", tinta2, 13f))
-            t.addView(boton("Ir y cazar aquí", if (i == 0) ambar else Color.parseColor("#1F2631"), if (i == 0) Color.parseColor("#1A1406") else tinta) {
-                orden("Viajar a ${s.nombre}") { it.viajarYCazar(s.mapa) }
+            // Qué hará el bot ahí: para un objeto, solo los que lo sueltan; para EXP o zeny, todos.
+            val base = Registro.config
+            val configNueva: JSONObject?
+            val boton: String
+            if (meta == Recomendador.Meta.OBJETO && objetoElegido != null) {
+                val (atacar, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, objetoElegido!!)
+                t.addView(texto("Ataca: " + atacar.joinToString(", ") { it.nombre }.ifBlank { "—" }, turquesa, 13f))
+                if (ignorar.isNotEmpty()) t.addView(texto("Ignora: " + ignorar.joinToString(", ") { it.nombre }, tinta2, 13f))
+                configNueva = base?.let { EditarConfig.evitar(it, ignorar.map { m -> m.id }) }
+                boton = if (ignorar.isEmpty()) "Ir y cazar aquí" else "Ir y cazar solo los que lo sueltan"
+            } else {
+                configNueva = base?.let { if (EditarConfig.evitadosDe(it).isEmpty()) null else EditarConfig.evitar(it, emptyList()) }
+                if (configNueva != null) t.addView(texto("Quita tu lista de monstruos a evitar: caza todos.", tinta2, 12f))
+                boton = "Ir y cazar aquí"
+            }
+            t.addView(boton(boton, if (i == 0) ambar else Color.parseColor("#1F2631"), if (i == 0) Color.parseColor("#1A1406") else tinta) {
+                orden("Viajar a ${s.nombre}") { it.viajarYCazar(s.mapa, configNueva) }
                 mostrar(Pestana.ESTADO)
             }, alto(48))
         }
-        col.addView(texto("Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
+        col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Al tocar el botón, el bot ignora a los monstruos que no sueltan el objeto (los pone en «monstruos a evitar») y se enciende al llegar. Para volver a cazar todo, usa EXP o Zeny, o cambia la lista en «Bot»." else "Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
     }
 
     // ── Bot ─────────────────────────────────────────────────────────────────────────────────────

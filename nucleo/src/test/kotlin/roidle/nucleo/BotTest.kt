@@ -175,4 +175,12 @@ class CatalogoTest {
         assertEquals("difícil", Recomendador.dificultad(20.0, 8))
         assertEquals("muy fácil", Recomendador.dificultad(2.0, 20))
     }
+
+    @Test
+    fun `separa los monstruos que sueltan el objeto de los que no`() {
+        val (atacar, ignorar) = Recomendador.quienLoSuelta(catalogo, "prt_fild08", 705)
+        assertEquals(listOf("Lunático"), atacar.map { it.nombre })
+        assertEquals(listOf("Poring"), ignorar.map { it.nombre })
+        assertEquals(emptyList<MonstruoDelMapa>() to emptyList(), Recomendador.quienLoSuelta(catalogo, "no-existe", 705))
+    }
 }

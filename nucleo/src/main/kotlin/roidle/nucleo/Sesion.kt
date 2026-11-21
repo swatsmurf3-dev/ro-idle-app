@@ -110,6 +110,8 @@ class Sesion(
     private var revisionConfig = 0
     private var botLigado: Boolean? = null
     private var cazarAlLlegar: String? = null
+    private var configAlLlegar: org.json.JSONObject? = null
+    private var encenderTrasGuardar = false
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
     private var mapasDelCatalogo = 0
@@ -424,12 +426,17 @@ class Sesion(
         pedirBot("aplicar", org.json.JSONObject().put("baseRevision", revisionConfig).put("config", c))
     }
 
-    /** Viaja a [mapa] (id del juego, con o sin «@cN») y, al llegar, enciende el bot. */
-    fun viajarYCazar(mapa: String) {
+    /**
+     * Viaja a [mapa] (id del juego, con o sin «@cN») y, al llegar, guarda [config] si viene (por
+     * ejemplo, qué monstruos ignorar para buscar un objeto) y enciende el bot. Si la config no se
+     * guarda, no lo enciende: cazaría con la config vieja.
+     */
+    fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
         if (paso != Paso.CAZANDO) return
         cazarAlLlegar = mapa.substringBefore('@')
-        linea("Viajo a $mapa y al llegar enciendo el bot.")
-        enviar(Armar.czViajar(mapa))
+        configAlLlegar = config
+        linea("Viajo a $mapa y al llegar " + (if (config != null) "guardo la config y " else "") + "enciendo el bot.")
+        if (mapaSinExtension() == cazarAlLlegar) llegue() else enviar(Armar.czViajar(mapa))
     }
 
     fun pedirMisiones() {
@@ -454,8 +461,16 @@ class Sesion(
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
-        linea("Llegué a $destino. Enciendo el bot.")
-        if (botLigado != true) pedirBot("ligar")
+        val c = configAlLlegar
+        configAlLlegar = null
+        if (c != null) {
+            linea("Llegué a $destino. Guardo la config y luego enciendo el bot.")
+            encenderTrasGuardar = true
+            guardarConfig(c)
+        } else {
+            linea("Llegué a $destino. Enciendo el bot.")
+            if (botLigado != true) pedirBot("ligar")
+        }
     }
 
     private fun recibirBot(texto: String) {
@@ -465,8 +480,18 @@ class Sesion(
         if (e.tipo == "resposta") {
             val verbo = e.requestId?.let { pedidos.remove(it) }
             when {
-                !e.ok || e.error != null || e.problemas.isNotEmpty() ->
+                !e.ok || e.error != null || e.problemas.isNotEmpty() -> {
                     linea("El bot no aceptó «${verbo ?: "el pedido"}»: " + (listOfNotNull(e.error?.let { Textos.errorDelBot(it) }) + e.problemas).joinToString(" · ").ifBlank { "sin detalle" })
+                    if (verbo == "aplicar" && encenderTrasGuardar) {
+                        encenderTrasGuardar = false
+                        linea("No encendí el bot: la config nueva no se guardó y cazaría con la anterior.")
+                    }
+                }
+                verbo == "aplicar" && encenderTrasGuardar -> {
+                    encenderTrasGuardar = false
+                    linea("Config del bot guardada (revisión ${e.revision}). Enciendo el bot.")
+                    if (botLigado != true) pedirBot("ligar")
+                }
                 verbo == "ligar" -> linea("Bot encendido.")
                 verbo == "desligar" -> linea("Bot apagado.")
                 verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")

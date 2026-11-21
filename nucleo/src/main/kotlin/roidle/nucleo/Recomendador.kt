@@ -142,5 +142,14 @@ object Recomendador {
         return lista.sortedByDescending { it.puntaje }.take(max)
     }
 
+    /**
+     * Para buscar un objeto en un mapa: qué monstruos de ese mapa lo sueltan (atacar) y cuáles no
+     * (ignorar), según el catálogo del servidor.
+     */
+    fun quienLoSuelta(catalogo: Catalogo, mapa: String, objetoId: Int): Pair<List<MonstruoDelMapa>, List<MonstruoDelMapa>> {
+        val m = catalogo.mapa(mapa) ?: return emptyList<MonstruoDelMapa>() to emptyList()
+        return m.monstruos.partition { objetoId in it.drops }
+    }
+
     private fun fmt(v: Double): String = if (v >= 100) "%,.0f".format(v) else if (v >= 1) "%.1f".format(v) else "%.2f".format(v)
 }

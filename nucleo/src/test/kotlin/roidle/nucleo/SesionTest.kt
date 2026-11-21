@@ -370,4 +370,39 @@ class SesionTest {
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":$id,"ok":false,"erro":"mapa-sem-bot","problemas":[]}"""))
         assertTrue(lineas().contains("El bot no aceptó «ligar»: en este mapa no hay bot (las ciudades no tienen): viaja a un mapa de caza (mapa-sem-bot)"))
     }
+
+    @Test
+    fun `buscar un objeto guarda los monstruos a ignorar al llegar y luego enciende`() {
+        entrarHastaElMapa()
+        val config = org.json.JSONObject().put("v", 1).put("cacar", true)
+        sesion.viajarYCazar("prt_fild01", EditarConfig.evitar(config, listOf(1002, 1008)))
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        val aplicar = ultimaOrden()!!
+        assertEquals("aplicar", aplicar.getString("verbo"))
+        assertEquals(listOf(1002, 1008), EditarConfig.evitadosDe(aplicar.getJSONObject("config")))
+        // todavía no enciende: espera a que se guarde
+        assertTrue(red.idsEnviados().count { it == Id.CZ_RAGIDLE_BOT_ACAO } >= 1)
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${aplicar.getInt("requestId")},"ok":true,"erro":null,"problemas":[],"revisao":2}"""))
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+    }
+
+    @Test
+    fun `si la config no se guarda no enciende el bot`() {
+        entrarHastaElMapa()
+        sesion.viajarYCazar("prt_fild01", org.json.JSONObject().put("v", 1))
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        val aplicar = ultimaOrden()!!
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${aplicar.getInt("requestId")},"ok":false,"erro":"conflito","problemas":[]}"""))
+        assertEquals("aplicar", ultimaOrden()!!.getString("verbo"))
+        assertTrue(lineas().contains("No encendí el bot: la config nueva no se guardó y cazaría con la anterior."))
+    }
+
+    @Test
+    fun `si ya está en el mapa no viaja, guarda y enciende`() {
+        entrarHastaElMapa() // está en prontera
+        val antes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR }
+        sesion.viajarYCazar("prontera", org.json.JSONObject().put("v", 1))
+        assertEquals(antes, red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR })
+        assertEquals("aplicar", ultimaOrden()!!.getString("verbo"))
+    }
 }
