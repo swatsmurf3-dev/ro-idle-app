@@ -386,6 +386,22 @@ class SesionTest {
     }
 
     @Test
+    fun `un error de la app con un mensaje no se lleva el catálogo que viene detrás`() {
+        val red2 = RedFalsa(); val ev = ArrayList<Evento>()
+        val s2 = Sesion(red2, tabla) { e -> if (e is Evento.Mochila) error("falla de prueba"); ev += e }
+        s2.iniciar(Cuenta("a", "b", ""), ConfigServidor(), reloj); s2.alAbrir(red2.ultima)
+        s2.alRecibir(red2.ultima, ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121)); s2.alAbrir(red2.ultima)
+        s2.alRecibir(red2.ultima, Escritor(4).u32(aid).bytes() + ServidorFalso.cabeceraDePersonajes() + ServidorFalso.paginas(1))
+        s2.alRecibir(red2.ultima, ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")) + ServidorFalso.estadoDelPin(0, aid))
+        s2.alRecibir(red2.ultima, ServidorFalso.mapaAsignado(gid, "prontera.gat", "127.0.0.1", 5121)); s2.alAbrir(red2.ultima)
+        s2.alRecibir(red2.ultima, ServidorFalso.entradaAceptada3())
+        val cat = """{"parte":1,"partes":1,"fixo":"x","mapas":[{"mapa":"prt_fild08","rotulo":"Campo","monstros":[]}]}"""
+        s2.alRecibir(red2.ultima, EquipoTest.equip2(Triple(2, 1201, 0x02L to 5)) + ServidorFalso.json(Id.ZC_RAGIDLE_CATALOGO, cat))
+        assertTrue(ev.any { it is Evento.CatalogoListo })
+        assertTrue(ev.filterIsInstance<Evento.Linea>().any { it.texto.startsWith("Error de la app con Mochila") })
+    }
+
+    @Test
     fun `desconectar avisa al servidor que sale`() {
         entrarHastaElMapa()
         val c = red.ultima

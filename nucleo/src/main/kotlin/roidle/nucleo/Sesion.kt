@@ -75,8 +75,21 @@ class Sesion(
      * y el servidor rechaza la versión vieja (código 5). Null = usar siempre la primera.
      */
     private val refrescarConfig: (() -> ConfigServidor)? = null,
-    private val alEvento: (Evento) -> Unit,
+    private val oyente: (Evento) -> Unit,
 ) {
+    /** Un error de quien escucha (la app) no debe cortar lo que sigue del paquete: se anota y se sigue. */
+    private val erroresAnotados = HashSet<String>()
+
+    private fun alEvento(e: Evento) {
+        try { oyente(e) } catch (t: Throwable) {
+            val clave = "${e.javaClass.simpleName}:${t.javaClass.simpleName}"
+            if (erroresAnotados.add(clave)) try { oyente(Evento.Linea("Error de la app con ${e.javaClass.simpleName}: ${describir(t)}")) } catch (_: Throwable) {}
+        }
+    }
+
+    private fun describir(t: Throwable): String =
+        "${t.javaClass.simpleName}: ${t.message ?: ""}" + (t.stackTrace.firstOrNull { it.className.startsWith("roidle") }?.let { " (${it.fileName}:${it.lineNumber})" } ?: "")
+
     var paso: Paso = Paso.DETENIDO
         private set
 
@@ -121,6 +134,7 @@ class Sesion(
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
     private var mapasDelCatalogo = 0
+    private var ultimoPedidoDeCatalogo = 0L
     private var ultimoPedidoDeMisiones = 0L
 
     // Seguir una build
@@ -218,6 +232,9 @@ class Sesion(
                 }
             } catch (e: FaltanBytes) {
                 linea("No pude leer el paquete ${(f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"}: ${e.message}")
+            } catch (e: Exception) {
+                val pid = (f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"
+                if (erroresAnotados.add("p:$pid:${e.javaClass.simpleName}")) linea("Error al procesar el paquete $pid: ${describir(e)}. Sigo con lo demás.")
             }
             if (id != conexion) return // el paquete cambió de servidor: lo que sigue era del anterior
         }
@@ -260,6 +277,12 @@ class Sesion(
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 avanzarBuild()
+                // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
+                if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
+                    ultimoPedidoDeCatalogo = ahora
+                    linea("El catálogo de mapas no ha llegado; lo vuelvo a pedir.")
+                    enviar(Armar.czPedirCatalogo())
+                }
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
