@@ -121,6 +121,14 @@ class BuildTest {
     }
 
     @Test
+    fun `cada build trae su equipo por fase y sus cartas`() {
+        assertTrue(datos.builds.all { it.equipo.isNotEmpty() && it.cartas.isNotEmpty() })
+        assertEquals(1116, tyr.equipo.first().objetos[1]) // Katana
+        assertTrue(tyr.cartas.any { it.id == 4133 }) // Raydric
+        assertTrue(tyr.equipo.flatMap { it.objetos }.all { datos.objeto(it) != null })
+    }
+
+    @Test
     fun `el costo de cada punto es el pre-renovación`() {
         assertEquals(2, SeguirBuild.costo(1)); assertEquals(2, SeguirBuild.costo(10))
         assertEquals(3, SeguirBuild.costo(11)); assertEquals(11, SeguirBuild.costo(98))

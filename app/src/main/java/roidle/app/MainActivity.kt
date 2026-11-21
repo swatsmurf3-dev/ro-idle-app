@@ -74,6 +74,11 @@ class MainActivity : Activity() {
     private var firmaEquipoPintada = ""
     private fun firmaEquipo() = "${System.identityHashCode(Registro.mochila)}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}"
 
+    // Guía de builds (en Equipo)
+    private var vistaEquipo = 0
+    private var buildAbierta: String? = null
+    private var objetoAbierto: Int? = null
+
     // Bot
     private var borrador: JSONObject? = null
     private var borradorVersion = -1
@@ -460,7 +465,9 @@ class MainActivity : Activity() {
     private fun armarEquipo(col: LinearLayout) {
         firmaEquipoPintada = firmaEquipo()
         val puesto = Registro.mochila.filter { it.equipado }.sortedBy { roidle.nucleo.Ranura.orden(it.puesto) }
-        cabecera(col, "EQUIPO PUESTO · ${puesto.size} PIEZAS", "Arsenal")
+        cabecera(col, if (vistaEquipo == 0) "EQUIPO PUESTO · ${puesto.size} PIEZAS" else "EQUIPO Y CARTAS QUE RECOMIENDA CADA BUILD", if (vistaEquipo == 0) "Arsenal" else "Guía de builds")
+        k.poner(col, k.segmentos(listOf("PUESTO", "BUILDS"), vistaEquipo) { vistaEquipo = it; mostrar(Pestana.EQUIPO) })
+        if (vistaEquipo == 1) { armarGuiaBuilds(col); return }
         if (puesto.isEmpty()) {
             vacio(col, if (Registro.paso == Paso.CAZANDO) "El servidor manda tu mochila al entrar a un mapa. Si no aparece, viaja a otro mapa o reconecta." else "Conéctate en «Estado»: el servidor manda lo que llevas puesto al entrar al mapa.")
             return
@@ -494,6 +501,114 @@ class MainActivity : Activity() {
             k.poner(p, f)
             if (elegida && paso != null && eq != null) detallePieza(p, o, eq, paso)
             k.poner(col, p)
+        }
+    }
+
+    // ── Guía de builds ──────────────────────────────────────────────────────────────────────────
+
+    private fun armarGuiaBuilds(col: LinearLayout) {
+        val todas = Registro.datos.builds
+        val abierta = buildAbierta?.let { id -> todas.firstOrNull { it.id == id } }
+        if (abierta == null) {
+            val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val tuyas = roidle.nucleo.SeguirBuild.buildsPara(todas, clase)
+            val sigues = Preferencias.build(this)
+            k.poner(col, k.rotulo(if (clase != null && tuyas.size < todas.size) "BUILDS PARA TU CAMINO (${Registro.claseNombre()?.uppercase() ?: clase}) · ${tuyas.size}" else "${todas.size} BUILDS DE LA WIKI", Hud.TENUE, 10.5f))
+            (tuyas + (todas - tuyas.toSet())).forEach { b ->
+                val p = k.panel(if (b.id == sigues) Hud.CIAN else Hud.LINEA, gap = 4)
+                p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; mostrar(Pestana.EQUIPO) }
+                val f = k.fila()
+                k.poner(f, k.texto(b.nombre, if (b in tuyas) Hud.TINTA else Hud.TENUE, 15f, Hud.titulo()), peso = 1f)
+                if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(p, f)
+                k.poner(p, k.rotulo(b.camino.joinToString(" › ") + " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS", Hud.TENUE, 9.5f))
+                k.poner(col, p)
+            }
+            return
+        }
+        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; mostrar(Pestana.EQUIPO) })
+        val cab = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
+        k.poner(cab, k.rotulo(abierta.camino.joinToString(" › ")))
+        k.poner(cab, k.texto(abierta.nombre, Hud.TINTA, 19f, Hud.titulo()))
+        if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
+        abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
+        k.poner(col, cab)
+        abierta.equipo.forEach { fase ->
+            val p = k.panel(gap = 8)
+            k.poner(p, k.rotulo("EQUIPO · ${fase.nombre}", Hud.AMBAR, 11f))
+            if (fase.porque.isNotBlank()) k.poner(p, k.texto(fase.porque, Hud.TENUE, 12.5f))
+            fase.objetos.forEach { id -> filaObjetoDeBuild(p, id, null, null) }
+            k.poner(col, p)
+        }
+        if (abierta.cartas.isNotEmpty()) {
+            val p = k.panel(gap = 8)
+            k.poner(p, k.rotulo("CARTAS", Hud.AMBAR, 11f))
+            abierta.cartas.forEach { c -> filaObjetoDeBuild(p, c.id, c.ranura, c.porque) }
+            k.poner(col, p)
+        }
+        if (abierta.cuidados.isNotEmpty()) {
+            val p = k.panel(gap = 6)
+            k.poner(p, k.rotulo("CUIDADOS"))
+            abierta.cuidados.forEach { k.poner(p, k.texto("· $it", Hud.TINTA, 12.5f)) }
+            k.poner(col, p)
+        }
+        k.poner(col, k.rotulo("ESTA GUÍA SOLO MUESTRA EL EQUIPO. LA BUILD QUE REPARTE TUS PUNTOS SE ELIGE EN «BOT».", Hud.APAGADO, 9.5f))
+    }
+
+    /** Una pieza o carta de la guía: cómo se consigue y, si cae de monstruos, «Farmear». */
+    private fun filaObjetoDeBuild(p: LinearLayout, id: Int, ranura: String?, porque: String?) {
+        val o = Registro.datos.objeto(id)
+        val tiene = Registro.mochila.filter { it.itemId == id }.sumOf { it.cantidad }
+        val puesto = Registro.mochila.any { it.itemId == id && it.equipado }
+        val cae = o?.dondeCae?.filter { !it.legendario } ?: emptyList()
+        val legendario = o?.dondeCae?.any { it.legendario } == true
+        val tiendas = o?.tiendas ?: emptyList()
+        val abierto = objetoAbierto == id
+        val fila = k.columna(4).apply {
+            setPadding(k.dp(10), k.dp(8), k.dp(10), k.dp(8))
+            background = Recorte(Hud.FONDO, if (abierto) Hud.AMBAR else Hud.LINEA, 0f, false, false, k.dpf(1f))
+            isClickable = true; setOnClickListener { objetoAbierto = if (abierto) null else id; mostrar(Pestana.EQUIPO) }
+        }
+        val f = k.fila()
+        k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (o?.nombre ?: "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
+        k.poner(f, k.rotulo(when {
+            puesto -> "LO LLEVAS PUESTO"; tiene > 0 -> "TIENES $tiene"
+            cae.isNotEmpty() -> "DROP · ${cae.size} MAPAS"; tiendas.isNotEmpty() -> "TIENDA"; legendario -> "LEGENDARIO"; else -> "—"
+        }, if (puesto || tiene > 0) Hud.CIAN else if (cae.isNotEmpty()) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(fila, f)
+        porque?.takeIf { it.isNotBlank() }?.let { k.poner(fila, k.texto(it, Hud.TENUE, 12f)) }
+        if (abierto) {
+            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATK $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
+            if (tiendas.isNotEmpty()) k.poner(fila, k.texto("Se compra en: " + tiendas.take(3).joinToString(" · ") + o?.precioCompra?.takeIf { it > 0 }?.let { " (≈ ${miles(it.toLong())} z)" }.orEmpty(), Hud.TINTA, 12.5f))
+            if (cae.isNotEmpty()) {
+                k.poner(fila, k.rotulo("CAE EN: " + cae.take(3).joinToString(" · ") { "${nombreMapa(it.mapa)} (${"%.2f".format(it.por100)}/100)" }, Hud.TENUE, 10f))
+                farmear(fila, id)
+            } else if (legendario) k.poner(fila, k.texto("Solo cae como drop legendario (muy raro): no vale la pena farmearla con el bot.", Hud.TENUE, 12f))
+            else if (tiendas.isEmpty()) k.poner(fila, k.texto("No cae de monstruos ni se vende en tienda según la wiki (cofre, MVP, misión o evento).", Hud.TENUE, 12f))
+        }
+        k.poner(p, fila)
+    }
+
+    /** El mejor mapa para farmear [id] sin morir, con el botón que despliega el bot ahí. */
+    private fun farmear(p: LinearLayout, id: Int) {
+        val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
+        val cat = Registro.catalogo
+        if (cat == null || nivel == null) { k.poner(p, k.texto("Conéctate para saber dónde farmearla a tu nivel.", Hud.TENUE, 12f)); return }
+        val r = roidle.nucleo.ConseguirMaterial.buscar(id, nivel, cat, Registro.datos, 2, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
+        r.aviso?.let { k.poner(p, k.texto(it, Hud.AMBAR, 12.5f)) }
+        r.opciones.forEachIndexed { i, op ->
+            val s = op.sugerencia
+            val (_, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, op.objetoId)
+            val porHora = s.rendimiento?.objetoHora
+            k.poner(p, k.rotulo("${s.nombre} · " + (porHora?.takeIf { it > 0 }?.let { if (it >= 1) "${"%.1f".format(it)} POR HORA" else "UNA CADA ~${(60 / it).toInt()} MIN" } ?: s.valor.uppercase()) +
+                (s.rendimiento?.riesgo?.let { " · ${textoRiesgo(it)}" } ?: ""), if (i == 0) Hud.CIAN else Hud.TENUE, 10.5f))
+            val config = Registro.configPara(Registro.config, ignorar.map { m -> m.id }, s.rendimiento?.estrategia)
+            val ir = {
+                Registro.objetoBuscado = op.objetoId
+                orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { it.viajarYCazar(s.mapa, config) }
+                mostrar(Pestana.ESTADO)
+            }
+            k.poner(p, if (i == 0) k.boton("Farmearla aquí", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { ir() } else k.botonLinea("O aquí", alto = 42) { ir() })
         }
     }
 

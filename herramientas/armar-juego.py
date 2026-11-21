@@ -154,6 +154,9 @@ const out = window.BUILDS.map(b => ({
   id: b.id, nome: b.nome, caminho: b.caminho, resumo: b.resumo || '',
   fases: b.fases.map(f => { const m = String(f.nv).match(/(\d+)\D+(\d+)/); return [m ? +m[1] : 1, m ? +m[2] : 99, f.stats.str, f.stats.agi, f.stats.vit, f.stats.int, f.stats.dex, f.stats.luk]; }),
   skills: b.skills.filter(s => cod[s[0]]).map(s => [cod[s[0]].id, s[1], cod[s[0]].n, s[0]]),
+  equip: (b.equip || []).map(e => [e.fase || '', (e.itens || []).filter(x => Number.isInteger(x)), e.porque || '']),
+  cartas: (b.cartas || []).map(c => [c[0], c[1] || '', c[2] || '']),
+  cuidados: b.cuidados || [], porque: b.porque || [], tags: b.tags || [],
 }));
 process.stdout.write(JSON.stringify(out));
 """
@@ -162,6 +165,10 @@ for b in builds:
     b["nome"] = traducir(b["nome"])
     b["resumo"] = traducir(b["resumo"])
     b["skills"] = [[sid, nv, traducir(n), cod] for sid, nv, n, cod in b["skills"]]
+    b["equip"] = [[traducir(f), ids, traducir(pq)] for f, ids, pq in b["equip"]]
+    b["cartas"] = [[cid, traducir(ranura), traducir(pq)] for cid, ranura, pq in b["cartas"]]
+    b["cuidados"] = [traducir(x) for x in b["cuidados"]]
+    b["porque"] = [traducir(x) for x in b["porque"]]
 
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
 # ── Combate: stats de cada monstruo, quién aparece en cada mapa y las tablas del servidor ─────────────

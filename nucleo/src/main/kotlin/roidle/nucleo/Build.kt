@@ -13,7 +13,15 @@ data class Build(
     val resumen: String,
     val fases: List<Fase>,
     val habilidades: List<HabilidadDeBuild>,
+    /** Equipo recomendado por fase (inicio, provisorio, final de tienda, «sueño» de drop). */
+    val equipo: List<FaseDeEquipo> = emptyList(),
+    /** Cartas recomendadas: (carta, ranura, por qué). */
+    val cartas: List<CartaDeBuild> = emptyList(),
+    val cuidados: List<String> = emptyList(),
+    val porque: List<String> = emptyList(),
 ) {
+    data class FaseDeEquipo(val nombre: String, val objetos: List<Int>, val porque: String)
+    data class CartaDeBuild(val id: Int, val ranura: String, val porque: String)
     data class Fase(val desde: Int, val hasta: Int, val objetivo: Atributos)
     data class HabilidadDeBuild(val id: Int, val nivel: Int, val nombre: String, val codigo: String)
 
@@ -32,7 +40,11 @@ data class Build(
                 (0 until a.length()).map { i -> a.getJSONArray(i).let { HabilidadDeBuild(it.getInt(0), it.getInt(1), it.optString(2), it.optString(3)) } }
             }
             val camino = o.getJSONArray("caminho").let { a -> (0 until a.length()).map { a.getString(it) } }
-            return Build(o.getString("id"), o.optString("nome"), camino, o.optString("resumo"), fases, hab)
+            val equipo = o.optJSONArray("equip")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { f ->
+                FaseDeEquipo(f.optString(0), f.optJSONArray(1)?.let { x -> (0 until x.length()).map { x.getInt(it) } } ?: emptyList(), f.optString(2)) } } ?: emptyList()
+            val cartas = o.optJSONArray("cartas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { CartaDeBuild(it.optInt(0), it.optString(1), it.optString(2)) } } ?: emptyList()
+            fun textos(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+            return Build(o.getString("id"), o.optString("nome"), camino, o.optString("resumo"), fases, hab, equipo, cartas, textos("cuidados"), textos("porque"))
         }
     }
 }

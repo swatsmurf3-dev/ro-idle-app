@@ -7,6 +7,10 @@ import re
 
 # ── Frases (se aplican antes que las palabras; las más largas primero) ─────────────────────────────
 FRASES = {
+    "é a melhor": "es la mejor",
+    "a melhor": "la mejor",
+    "a maioria": "la mayoría",
+    "A maioria": "La mayoría",
     # Misiones y ventanas del juego (servidor en portugués → español de México)
     "Junte e entregue": "Júntalos y entrégalos",
     "Junte e entregue.": "Júntalos y entrégalos.",
