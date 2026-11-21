@@ -23,3 +23,14 @@ class TraduccionCatalogoTest {
         datos.monstruos.values.forEach { TraducirServidor(datos).texto(it.nombrePt) }
     }
 }
+
+class CompatibilidadAndroidTest {
+    /** Android (ICU) no soporta (?U) ni UNICODE_CHARACTER_CLASS: en el teléfono truena y en la PC no. */
+    @Test
+    fun `el núcleo no usa expresiones que Android no soporta`() {
+        val malos = java.io.File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }
+            .filter { f -> f.readLines().any { l -> !l.trimStart().startsWith("//") && ("(?U)" in l || "UNICODE_CHARACTER_CLASS" in l) } }
+            .map { it.name }.toList()
+        assertEquals(emptyList(), malos)
+    }
+}

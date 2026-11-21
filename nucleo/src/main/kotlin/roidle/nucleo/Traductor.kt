@@ -24,6 +24,10 @@ class Traductor(
     private val portugues = Regex("[ãõçêôâ]|ção|ões|dade|ável|ível|agem|nh|ss|eiro|eira|[a-z]{3}am$|[a-z]{3}ais$")
     private val cache = HashMap<String, String>()
 
+    // Límites de palabra con letras acentuadas. Sin (?U) ni UNICODE_CHARACTER_CLASS: Android no los soporta.
+    private val I = "(?<![A-Za-zÀ-ÿ])"
+    private val D = "(?![A-Za-zÀ-ÿ])"
+
     private fun caso(original: String, t: String): String = when {
         t.isEmpty() -> t
         original.length > 1 && original == original.uppercase() && original != original.lowercase() -> t.uppercase()
@@ -74,14 +78,14 @@ class Traductor(
         sb.append(palabras(t.substring(pos)))
         var r = sb.toString()
         // Los mismos ajustes de gramática que el traductor de la wiki.
-        r = Regex("(?U)\\b([Aa]) (?!cada\\b|partir\\b|ela\\b|ele\\b|uma?\\b|[A-Z][a-z]*[^a\\s]\\b)([A-Za-záéíóúñÁÉÍÓÚ][a-záéíóúñ]*(?:a|ad|ión|ción|aje|ana))\\b")
+        r = Regex(I + "([Aa]) (?!cada" + D + "|partir" + D + "|ela" + D + "|ele" + D + "|uma?" + D + "|[A-Z][a-z]*[^a\\s]" + D + ")([A-Za-záéíóúñÁÉÍÓÚ][a-záéíóúñ]*(?:a|ad|ión|ción|aje|ana))" + D)
             .replace(r) { (if (it.groupValues[1] == "A") "La " else "la ") + it.groupValues[2] }
-        r = Regex("(?U)\\b(?:el|la) (su|sus)\\b").replace(r) { it.groupValues[1] }
-        r = Regex("(?U)\\b(?:El|La) (su|sus)\\b").replace(r) { it.groupValues[1].replaceFirstChar { c -> c.uppercase() } }
-        r = Regex("(?U)\\b(?:los|las) sus\\b").replace(r, "sus")
-        r = Regex("(?U)\\bde el\\b").replace(r, "del")
-        r = Regex("(?U)\\ba el\\b").replace(r, "al")
-        r = Regex("(?U)\\bDe el\\b").replace(r, "Del")
+        r = Regex(I + "(?:el|la) (su|sus)" + D).replace(r) { it.groupValues[1] }
+        r = Regex(I + "(?:El|La) (su|sus)" + D).replace(r) { it.groupValues[1].replaceFirstChar { c -> c.uppercase() } }
+        r = Regex(I + "(?:los|las) sus" + D).replace(r, "sus")
+        r = Regex(I + "de el" + D).replace(r, "del")
+        r = Regex(I + "a el" + D).replace(r, "al")
+        r = Regex(I + "De el" + D).replace(r, "Del")
         if (cache.size < 5000) cache[t] = r
         return r
     }
