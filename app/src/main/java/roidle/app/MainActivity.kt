@@ -92,6 +92,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Hud.cargar(this)
         k = Piezas(this)
+        Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV
@@ -310,7 +311,17 @@ class MainActivity : Activity() {
             if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo("EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(tp, lt)
             k.poner(tp, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
-            k.poner(tp, k.rotulo("NUNCA VENDE CARTAS, EQUIPO, LO DE BUILDS, LO RARO, POCIONES NI LO QUE PIDEN TUS MISIONES", Hud.APAGADO, 9.5f))
+            k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
+            val rv = Registro.reglasDeVenta
+            fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); mostrar(Pestana.ESTADO) }
+            k.poner(tp, k.envolver(listOf(
+                Triple("Cartas", rv.guardarCartas) { cambiar(rv.copy(guardarCartas = !rv.guardarCartas)) },
+                Triple("Raros (<1 %)", rv.guardarRaros) { cambiar(rv.copy(guardarRaros = !rv.guardarRaros)) },
+                Triple("Refino: Oridecon, Elunium…", rv.guardarRefino) { cambiar(rv.copy(guardarRefino = !rv.guardarRefino)) },
+                Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
+                Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
+            ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
+            k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, POCIONES, MUNICIÓN Y LO QUE PIDEN TUS MISIONES", Hud.APAGADO, 9.5f))
             if (!Registro.tiendaEnCurso) k.poner(tp, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
                 if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else aviso("Voy a la tienda; lo ves en el Registro.")
             })

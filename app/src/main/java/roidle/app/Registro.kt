@@ -139,6 +139,21 @@ object Registro {
         return c
     }
 
+    /** Qué guarda el jugador en vez de venderlo. */
+    data class ReglasDeVenta(
+        val guardarCartas: Boolean = true,
+        val guardarRaros: Boolean = true,
+        val guardarRefino: Boolean = true,
+        val guardarValiosos: Boolean = true,
+        val venderEquipoSinBuild: Boolean = false,
+    )
+
+    @Volatile var reglasDeVenta = ReglasDeVenta()
+
+    /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
+    private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
+    const val PRECIO_VALIOSO = 200
+
     /** Si hay un mandado de tienda en curso (lo pone el servicio). */
     @Volatile var tiendaEnCurso = false
 
@@ -150,12 +165,18 @@ object Registro {
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean {
         val id = o.itemId
-        if (o.equipado || id >= 9_000_000 || id in 4001..4999) return false
+        val r = reglasDeVenta
+        if (o.equipado || id >= 9_000_000) return false
         val obj = datos.objeto(id) ?: return false
-        if (obj.equipo != null || id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
         val tipo = sinAcentos(obj.tipo)
-        if (listOf("carta", "cura", "usavel", "usable", "consum", "municao", "municion", "flecha").any { it in tipo }) return false
-        if ((datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
+        val esCarta = id in 4001..4999 || "carta" in tipo
+        if (esCarta && r.guardarCartas) return false
+        if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
+        if (obj.equipo != null && !r.venderEquipoSinBuild) return false
+        if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
+        if (r.guardarRefino && id in MATERIALES_REFINO) return false
+        if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
+        if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         val pocionesBot = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first + roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp").first } ?: emptyList()
         if (id in pocionesBot) return false
         if (misiones?.misiones?.any { m -> (m.aceptada || m.sePuedeAceptar) && m.objetivos.any { it.itemId == id && !it.completo } } == true) return false

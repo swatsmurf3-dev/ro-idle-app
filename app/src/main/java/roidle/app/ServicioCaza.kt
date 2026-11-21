@@ -78,6 +78,7 @@ class ServicioCaza : Service() {
                 s.iniciar(cuenta, config, System.currentTimeMillis())
                 Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it) }
                 Registro.calibracion = Preferencias.calibracion(this)
+                Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
             } catch (e: Exception) {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
