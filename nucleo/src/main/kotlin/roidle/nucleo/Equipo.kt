@@ -142,11 +142,12 @@ object ConseguirMaterial {
     data class Opcion(val sugerencia: Recomendador.Sugerencia, val objetoId: Int, val bruto: Boolean)
     data class Resultado(val opciones: List<Opcion>, val aviso: String?)
 
-    fun buscar(material: Int, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, max: Int = 6, yo: Luchador? = null, pocion: Pocion? = null, calibracion: Double = 1.0): Resultado {
+    fun buscar(material: Int, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, max: Int = 6, yo: Luchador? = null, pocion: Pocion? = null, calibracion: Double = 1.0,
+               habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0): Resultado {
         val bruto = datos.refino?.brutos?.get(material)
-        val todas = Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, material, 20, yo, pocion, calibracion).map { Opcion(it, material, false) } +
+        val todas = Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, material, 20, yo, pocion, calibracion, habilidades, spMax).map { Opcion(it, material, false) } +
             (bruto?.let { b ->
-                Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, b, 20, yo, pocion, calibracion)
+                Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, catalogo, datos, b, 20, yo, pocion, calibracion, habilidades, spMax)
                     .map { Opcion(it.copy(puntaje = it.puntaje / 5, valor = it.valor + " (bruto: 5 = 1)"), b, true) }
             } ?: emptyList())
         val seguras = todas.filter { it.sugerencia.sinRiesgo }

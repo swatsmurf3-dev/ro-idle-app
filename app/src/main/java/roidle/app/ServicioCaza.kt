@@ -175,7 +175,11 @@ class ServicioCaza : Service() {
                 val ahi = Registro.mapaActual == paso.mapa
                 una("c:${paso.mision}:${paso.objetivo.id}:${paso.mapa}", if (ahi) Long.MAX_VALUE else 90_000) {
                     Registro.objetoBuscado = paso.itemId
-                    val config = Registro.config?.let { EditarConfig.evitar(it, paso.ignorar) }
+                    val estrategia = Registro.luchador()?.let { yo ->
+                        roidle.nucleo.MotorDeCaza.rendimiento(paso.mapa, yo, Registro.datos, Registro.catalogo, paso.ignorar.toSet(), Registro.pocion(), Registro.calibracion, paso.itemId, Registro.habilidades(), Registro.spMax())?.estrategia
+                    }
+                    estrategia?.let { Registro.anotar("Motor: ${it.razon}") }
+                    val config = Registro.configPara(Registro.config, paso.ignorar, estrategia)
                     Registro.anotar("Misión «${nombre(paso.mision)}»: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}.")
                     s.viajarYCazar(paso.mapa, config)
                 }

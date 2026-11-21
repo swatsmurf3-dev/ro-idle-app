@@ -361,7 +361,7 @@ class MainActivity : Activity() {
 
         if (cat == null || nivel == null) { vacio(col, "El catálogo de mapas lo manda el servidor al conectar. Conéctate en «Estado»."); return }
         if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
-        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion)
+        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion, Registro.habilidades(), Registro.spMax())
         if (lista.isEmpty()) { vacio(col, if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos."); return }
 
         val cab = k.fila(); k.poner(cab, k.rotulo("MAPA"), peso = 1f)
@@ -422,6 +422,10 @@ class MainActivity : Activity() {
         k.poner(linea, k.rotulo(r?.let { "${miles(it.abatesHora)} AB/H · ${"%.1f".format(it.segPorAbate)} S" + if (meta != Recomendador.Meta.ZENY) " · ${miles(it.zenyHora)} Z/H" else " · ${miles(it.expHora)} EXP/H" } ?: s.detalle, Hud.TENUE, 10.5f), peso = 1f)
         k.poner(linea, k.rotulo(r?.let { textoRiesgo(it.riesgo) + if (it.pocionesHora >= 1) " · ${miles(it.pocionesHora)} POC/H" else "" } ?: s.dificultad, riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, linea)
+        r?.estrategia?.let { e ->
+            k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} NV ${it.nivel} + BÁSICO" } ?: "SOLO BÁSICO"), if (e.usarHabilidades) Hud.AMBAR else Hud.CIAN, 10.5f))
+            if (abierta) k.poner(p, k.texto(e.razon, Hud.TENUE, 12.5f))
+        }
         if (abierta) {
             r?.peleas?.sortedByDescending { it.segundos }?.take(3)?.forEach { pe ->
                 val l = k.fila()
@@ -436,10 +440,11 @@ class MainActivity : Activity() {
                 val (atacar, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, objetoElegido!!)
                 k.poner(p, k.rotulo("ATACA: " + atacar.joinToString(", ") { it.nombre }.ifBlank { "—" }, Hud.CIAN, 10.5f))
                 if (ignorar.isNotEmpty()) k.poner(p, k.rotulo("IGNORA: " + ignorar.joinToString(", ") { it.nombre }, Hud.TENUE, 10.5f))
-                configNueva = base?.let { EditarConfig.evitar(it, ignorar.map { m -> m.id }) }
+                configNueva = Registro.configPara(base, ignorar.map { m -> m.id }, r?.estrategia)
             } else {
-                configNueva = base?.let { if (EditarConfig.evitadosDe(it).isEmpty()) null else EditarConfig.evitar(it, emptyList()) }
-                if (configNueva != null) k.poner(p, k.rotulo("QUITA TU LISTA DE MONSTRUOS A EVITAR: CAZA TODOS", Hud.TENUE, 10f))
+                val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true
+                configNueva = Registro.configPara(base, if (quitar) emptyList() else null, r?.estrategia)
+                if (quitar) k.poner(p, k.rotulo("QUITA TU LISTA DE MONSTRUOS A EVITAR: CAZA TODOS", Hud.TENUE, 10f))
             }
             k.poner(p, k.boton(if (i == 0) "Desplegar bot aquí" else "Ir y cazar aquí") {
                 Registro.objetoBuscado = if (meta == Recomendador.Meta.OBJETO) objetoElegido else null
@@ -533,7 +538,7 @@ class MainActivity : Activity() {
         k.poner(p, sep, alto = k.dp(1))
         k.poner(p, k.rotulo("DÓNDE CONSEGUIRLO SIN MORIR"))
         if (cat == null || nivel == null) { k.poner(p, k.texto("Conéctate para saber dónde cazarlo a tu nivel.", Hud.TENUE, 13f)); return }
-        val r = roidle.nucleo.ConseguirMaterial.buscar(mat, nivel, cat, Registro.datos, 3, Registro.luchador(), Registro.pocion(), Registro.calibracion)
+        val r = roidle.nucleo.ConseguirMaterial.buscar(mat, nivel, cat, Registro.datos, 3, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
         r.aviso?.let { k.poner(p, k.texto(it, Hud.AMBAR, 12.5f)) }
         r.opciones.forEachIndexed { i, op ->
             val s = op.sugerencia
@@ -544,7 +549,8 @@ class MainActivity : Activity() {
             k.poner(l, k.rotulo(porHora?.takeIf { it > 0 }?.let { if (it >= 1) "${"%.1f".format(it)}/H" else "1 / ${(60 / it).toInt()} MIN" } ?: s.dificultad.uppercase(), Hud.CIAN, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, l)
             k.poner(p, k.rotulo((if (op.bruto) "${nombreDe(op.objetoId)} (BRUTO) · " else "") + "ATACA: " + atacar.joinToString(", ") { it.nombre }.ifBlank { "—" } + if (ignorar.isNotEmpty()) " · IGNORA ${ignorar.size}" else "", Hud.TENUE, 10f))
-            val configNueva = Registro.config?.let { EditarConfig.evitar(it, ignorar.map { m -> m.id }) }
+            val configNueva = Registro.configPara(Registro.config, ignorar.map { m -> m.id }, s.rendimiento?.estrategia)
+            s.rendimiento?.estrategia?.let { e -> k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} + BÁSICO" } ?: "SOLO BÁSICO"), Hud.TENUE, 10f)) }
             val accion = {
                 Registro.objetoBuscado = op.objetoId
                 orden("Conseguir ${nombreDe(op.objetoId)} en ${s.nombre}") { it.viajarYCazar(s.mapa, configNueva) }

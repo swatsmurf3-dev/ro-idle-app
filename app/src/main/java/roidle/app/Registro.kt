@@ -86,7 +86,7 @@ object Registro {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion)
+        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
     }
 
     /** Nombre de la clase en español (los ids del juego). */
@@ -114,6 +114,31 @@ object Registro {
         return roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos)
     }
 
+    /** Tus habilidades de ataque que el motor sabe simular (null = el bot aún no las mandó). */
+    fun habilidades(): List<roidle.nucleo.HabilidadOfensiva>? {
+        val l = skills.takeIf { it.isNotEmpty() } ?: return null
+        return l.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { roidle.nucleo.TablaHabilidades.de(it.id, it.nivel, it.nombre, it.clave) }
+    }
+
+    fun spMax(): Int = parametro("SP máximo")?.toInt() ?: 0
+
+    /**
+     * La config para cazar: ignora a [evitar] (si viene) y pone el modo de ataque que decidió el motor
+     * (solo básico, o la habilidad elegida más el básico).
+     */
+    fun configPara(base: org.json.JSONObject?, evitar: List<Int>?, estrategia: roidle.nucleo.Estrategia?): org.json.JSONObject? {
+        var c = base ?: return null
+        if (evitar != null) c = roidle.nucleo.EditarConfig.evitar(c, evitar)
+        if (estrategia != null) {
+            val h = estrategia.habilidad
+            c = if (estrategia.usarHabilidades && h != null) {
+                val actuales = roidle.nucleo.EditarConfig.skillsDe(c)
+                roidle.nucleo.EditarConfig.skills(roidle.nucleo.EditarConfig.modoDeAtaque(c, "skills-e-basico"), listOf(h.id) + (actuales - h.id))
+            } else roidle.nucleo.EditarConfig.modoDeAtaque(c, "apenas-basico")
+        }
+        return c
+    }
+
     /** La poción de HP que usa el bot (la primera de su config que se conozca). */
     fun pocion(): roidle.nucleo.Pocion =
         roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
@@ -130,7 +155,7 @@ object Registro {
         if (seg < 300 || abates < 15) return
         val real = seg / abates
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion) }
+        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax()) }
         abatesHoraReal = 3600 / real
         abatesHoraCalculado = r?.abatesHora
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +

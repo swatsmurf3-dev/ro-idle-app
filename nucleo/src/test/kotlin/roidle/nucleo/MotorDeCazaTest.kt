@@ -92,3 +92,37 @@ class TraductorTest {
         assertEquals(datos.mapas.getValue("prt_fild08").nombre, t.mapa("prt_fild08", "Campo de Prontera"))
     }
 }
+
+class EstrategiaTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val espada = EnMochila(1, 1101, 4, 1, 0x02, 0)
+    private val bash = TablaHabilidades.de(5, 10, "Golpe", "SM_BASH")!!
+
+    private fun yo(str: Int = 31, int: Int = 1) = Luchador.armar(16, Atributos(str, 7, 17, int, 17, 1), 463, emptyMap(), listOf(espada), datos)
+
+    @Test
+    fun `contra monstruos débiles basta el ataque básico`() {
+        val r = MotorDeCaza.rendimiento("prt_fild08", yo(str = 60), datos, null, habilidades = listOf(bash), spMax = 60)!!
+        val e = r.estrategia!!
+        println("prt_fild08: ${e.razon}")
+        assertTrue(!e.usarHabilidades)
+    }
+
+    @Test
+    fun `contra monstruos con más HP usa Golpe si el SP alcanza`() {
+        val r = MotorDeCaza.rendimiento("prt_sewb1", yo(), datos, null, habilidades = listOf(bash), spMax = 200)!!
+        val e = r.estrategia!!
+        println("prt_sewb1: ${e.razon} · básico ${"%.1f".format(e.segBasico)} s → ${"%.1f".format(e.segConEstrategia)} s")
+        assertTrue(e.usarHabilidades, e.razon)
+        assertEquals(5, e.habilidad!!.id)
+        val sinSkills = MotorDeCaza.rendimiento("prt_sewb1", yo(), datos, null)!!
+        assertTrue(r.segPorAbate < sinSkills.segPorAbate)
+    }
+
+    @Test
+    fun `sin SP suficiente se queda en básico`() {
+        val e = MotorDeCaza.rendimiento("prt_sewb1", yo(), datos, null, habilidades = listOf(bash), spMax = 16)!!.estrategia!!
+        println("sin SP: ${e.razon}")
+        assertTrue(!e.usarHabilidades || e.alcanzaSp < 1)
+    }
+}

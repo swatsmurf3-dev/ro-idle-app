@@ -150,9 +150,10 @@ object Recomendador {
     fun sugerir(
         meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int? = null, max: Int = 10,
         yo: Luchador? = null, pocion: Pocion? = null, calibracion: Double = 1.0,
+        habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
     ): List<Sugerencia> {
         if (yo != null && datos.combate != null && datos.monstruos.isNotEmpty()) {
-            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion)
+            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax)
             if (l.isNotEmpty()) return l.take(max)
         }
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
@@ -194,7 +195,8 @@ object Recomendador {
         return lista.sortedByDescending { it.puntaje }.take(max)
     }
 
-    private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double): List<Sugerencia> {
+    private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double,
+                        habilidades: List<HabilidadOfensiva>?, spMax: Int): List<Sugerencia> {
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         return abiertos.mapNotNull { m ->
             val info = datos.mapas[m.id] ?: return@mapNotNull null
@@ -204,7 +206,7 @@ object Recomendador {
                 if (sueltan.isEmpty()) return@mapNotNull null
                 info.spawn.map { it.first }.filter { it !in sueltan }.toSet()
             } else emptySet()
-            val r = MotorDeCaza.rendimiento(m.id, yo, datos, catalogo, evitar, pocion, calibracion, objetoId) ?: return@mapNotNull null
+            val r = MotorDeCaza.rendimiento(m.id, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax) ?: return@mapNotNull null
             val base = when (meta) { Meta.EXP -> r.expHora; Meta.ZENY -> r.zenyHora; Meta.OBJETO -> r.objetoHora }
             if (base <= 0) return@mapNotNull null
             val valor = when (meta) {

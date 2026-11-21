@@ -82,6 +82,8 @@ data class Luchador(
     val amotionMs: Int,
     val aDistancia: Boolean,
     val fuente: String,
+    val matkMin: Int = 0,
+    val matkMax: Int = 0,
 ) {
     /** Segundos entre golpes: el retraso de ataque del juego es 2 × amotion. */
     val intervaloSeg: Double get() = 2.0 * amotionMs / 1000.0
@@ -142,6 +144,8 @@ data class Luchador(
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
                 aDistancia = distancia,
                 fuente = if (delServidor) "servidor" else "estimado",
+                matkMin = sv("MATK mín") ?: (s.int + (s.int / 7) * (s.int / 7)),
+                matkMax = sv("MATK máx") ?: (s.int + (s.int / 5) * (s.int / 5)),
             )
         }
     }
@@ -190,6 +194,8 @@ data class Rendimiento(
     val peleas: List<Pelea>,
     val objetivos: Int,
     val notas: List<String>,
+    /** Básico o con habilidades, y por qué (null si no se sabían tus habilidades). */
+    val estrategia: Estrategia? = null,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 }
@@ -245,6 +251,7 @@ object MotorDeCaza {
         mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?,
         evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
         calibracion: Double = 1.0, objetoId: Int? = null,
+        habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
@@ -263,7 +270,7 @@ object MotorDeCaza {
             if (mc != null && mc.expClase > 0 && w > 0) clamp(mc.expClase / w, 0.05, 50.0) else factor
         }
         val venta: (Int) -> Int = { datos.objeto(it)?.ventaNpc ?: 0 }
-        val peleas = objetivos.map { (m, _) ->
+        var peleas = objetivos.map { (m, _) ->
             val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
             pelea(yo, m, t, factor, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * tasa / 100.0) else p }
         }
@@ -273,6 +280,17 @@ object MotorDeCaza {
         // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia.
         val gente = catalogo?.jugadores?.get(mapa) ?: 0
         val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
+
+        // Habilidades: ¿conviene usarlas aquí o basta el golpe normal? Si conviene, las peleas se acortan.
+        val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spMax, busqueda) }
+        if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
+            val h = estrategia.habilidad
+            peleas = peleas.map { p ->
+                val (seg, _) = EstrategiaDeHabilidades.pelea(yo, p, h, t)
+                val nuevo = estrategia.alcanzaSp * min(seg, p.segundos) + (1 - estrategia.alcanzaSp) * p.segundos
+                p.copy(segundos = nuevo, danoRecibido = p.danoRecibido * (nuevo / max(0.01, p.segundos)))
+            }
+        }
         val ciclo = peleas.indices.sumOf { (peleas[it].segundos + busqueda) * pesos[it] } / total * calibracion
         val abatesHora = 3600.0 / ciclo
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
@@ -307,7 +325,7 @@ object MotorDeCaza {
             zenyBrutoHora = prom { it.zeny } * abatesHora,
             pocionesHora = pocionesHora, costoPocionesHora = pocionesHora * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
-            objetivos = objetivos.size, notas = notas,
+            objetivos = objetivos.size, notas = notas, estrategia = estrategia,
         )
     }
 
