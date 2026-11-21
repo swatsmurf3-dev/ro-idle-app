@@ -68,7 +68,7 @@ class SesionTest {
     @Test
     fun `entra hasta el mapa, avisa que cargó y pide bot y catálogo`() {
         entrarHastaElMapa()
-        assertEquals(listOf(Id.CZ_ENTER2, Id.CZ_NOTIFY_ACTORINIT, Id.CZ_RAGIDLE_BOT_ACAO, Id.CZ_RAGIDLE_PEDIR_CATALOGO), red.idsEnviados())
+        assertEquals(listOf(Id.CZ_ENTER2, Id.CZ_NOTIFY_ACTORINIT, Id.CZ_RAGIDLE_BOT_ACAO, Id.CZ_RAGIDLE_PEDIR_CATALOGO, Id.CZ_RAGIDLE_PEDIR_MISSOES), red.idsEnviados())
         val ficha = eventos.filterIsInstance<Evento.Ficha>().single()
         assertEquals("Angelito", ficha.personaje.nombre)
         assertEquals("prontera", ficha.mapa)

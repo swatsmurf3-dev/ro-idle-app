@@ -40,6 +40,8 @@ sealed class Evento {
     data class Bot(val estado: EstadoBot) : Evento()
     /** El catálogo de caza completo (cuando llegaron todas sus partes). */
     data class CatalogoListo(val catalogo: Catalogo) : Evento()
+    /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
+    data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
     /** El mapa en el que está el personaje cambió. */
     data class MapaActual(val mapa: String) : Evento()
 }
@@ -109,6 +111,7 @@ class Sesion(
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
     private var mapasDelCatalogo = 0
+    private var ultimoPedidoDeMisiones = 0L
 
     fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
         ahora = ahoraMs
@@ -225,6 +228,7 @@ class Sesion(
                 latido(10_000) { Armar.czRequestTime2(ahora - entradaAlMapa) }
                 // El estado completo (con los abates de la sesión) cada minuto.
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
+                if (ahora - ultimoPedidoDeMisiones > 120_000) pedirMisiones()
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
@@ -309,6 +313,7 @@ class Sesion(
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pedirBot("pedir")
                 enviar(Armar.czPedirCatalogo())
+                pedirMisiones()
                 llegue()
             }
             Id.ZC_REFUSE_ENTER -> {
@@ -354,6 +359,8 @@ class Sesion(
                 mapasDelCatalogo = it.mapas.size
                 alEvento(Evento.CatalogoListo(it))
             }
+            Id.ZC_RAGIDLE_MISSOES -> alEvento(Evento.Misiones(Leer.json(p), nuevas = false))
+            Id.ZC_RAGIDLE_MISSOES_V2 -> alEvento(Evento.Misiones(Leer.json(p), nuevas = true))
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
             Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
             Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
@@ -417,6 +424,12 @@ class Sesion(
         cazarAlLlegar = mapa.substringBefore('@')
         linea("Viajo a $mapa y al llegar enciendo el bot.")
         enviar(Armar.czViajar(mapa))
+    }
+
+    fun pedirMisiones() {
+        if (paso != Paso.CAZANDO) return
+        ultimoPedidoDeMisiones = ahora
+        enviar(Armar.czPedirMisiones())
     }
 
     fun pedirEstadoDelBot() { if (paso == Paso.CAZANDO) pedirBot("pedir") }

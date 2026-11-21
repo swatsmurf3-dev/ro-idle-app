@@ -39,6 +39,9 @@ object Registro {
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
     @Volatile var catalogo: Catalogo? = null
+    @Volatile var misiones: List<roidle.nucleo.Mision>? = null
+    @Volatile var misionesCrudo: String = ""
+    @Volatile var misionesNuevasCrudo: String = ""
     /** Sube cada vez que llega una config nueva: la pestaña Bot se rearma solo entonces. */
     @Volatile var versionConfig = 0
 
@@ -88,6 +91,11 @@ object Registro {
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             is Evento.MapaActual -> mapaActual = e.mapa
             is Evento.CatalogoListo -> catalogo = e.catalogo
+            is Evento.Misiones -> {
+                if (e.nuevas) misionesNuevasCrudo = e.texto
+                else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = it; misionesCrudo = e.texto }
+                    ?: run { if (misionesCrudo.isEmpty()) misionesCrudo = e.texto }
+            }
             is Evento.Bot -> {
                 val b = e.estado
                 bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
@@ -150,6 +158,8 @@ object Registro {
         appendLine("── Bitácora ──")
         lineas.toList().takeLast(150).forEach { appendLine(it) }
         config?.let { appendLine(); appendLine("── Config del bot ──"); appendLine(it.toString()) }
+        if (misionesCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones (lo que manda el servidor) ──"); appendLine(misionesCrudo.take(6000)) }
+        if (misionesNuevasCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones v2 ──"); appendLine(misionesNuevasCrudo.take(3000)) }
     }
 
     private fun avisar() {

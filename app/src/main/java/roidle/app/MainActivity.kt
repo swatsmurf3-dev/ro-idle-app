@@ -47,7 +47,7 @@ import roidle.nucleo.Recomendador
  *  · Bitácora.
  */
 class MainActivity : Activity() {
-    private enum class Pestana(val titulo: String) { ESTADO("Estado"), CAZAR("Cazar"), BOT("Bot"), BITACORA("Bitácora") }
+    private enum class Pestana(val titulo: String) { ESTADO("Estado"), CAZAR("Cazar"), BOT("Bot"), MISIONES("Misiones"), BITACORA("Bitácora") }
 
     // Colores (oscuro, como la wiki)
     private val fondo = Color.parseColor("#0E1116")
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
     /** Lo que llega del servicio repinta solo lo que no se está editando. */
     private fun refrescar() {
         when (pestana) {
-            Pestana.ESTADO, Pestana.BITACORA -> mostrar(pestana)
+            Pestana.ESTADO, Pestana.BITACORA, Pestana.MISIONES -> mostrar(pestana)
             Pestana.BOT -> if (Registro.versionConfig != borradorVersion) mostrar(pestana)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
         }
@@ -128,13 +128,14 @@ class MainActivity : Activity() {
             Pestana.ESTADO -> armarEstado(col)
             Pestana.CAZAR -> armarCazar(col)
             Pestana.BOT -> armarBot(col)
+            Pestana.MISIONES -> armarMisiones(col)
             Pestana.BITACORA -> armarBitacora(col)
         }
         scroll.addView(col)
         val y = (contenido.getChildAt(0) as? ScrollView)?.scrollY ?: 0
         contenido.removeAllViews()
         contenido.addView(scroll)
-        if (p == Pestana.ESTADO || p == Pestana.BITACORA) scroll.post { scroll.scrollTo(0, y) }
+        if (p == Pestana.ESTADO || p == Pestana.BITACORA || p == Pestana.MISIONES) scroll.post { scroll.scrollTo(0, y) }
     }
 
     // ── Estado ──────────────────────────────────────────────────────────────────────────────────
@@ -336,6 +337,36 @@ class MainActivity : Activity() {
             aviso("Vuelvo a la primera config que vio la app.")
         }, peso())
         acc.addView(texto("«Volver a la de antes» pone la config que tenía el bot la primera vez que la app se conectó.", tinta2, 12f))
+    }
+
+    // ── Misiones ────────────────────────────────────────────────────────────────────────────────
+
+    private fun armarMisiones(col: LinearLayout) {
+        col.addView(titulo("Misiones"))
+        val lista = Registro.misiones
+        if (lista == null) {
+            col.addView(texto(if (Registro.paso == Paso.CAZANDO) "Pidiendo tus misiones al servidor…" else "Las misiones las manda el servidor al conectar. Conéctate en «Estado».", tinta2, 14f))
+            if (Registro.paso == Paso.CAZANDO) col.addView(boton("Volver a pedir", panel, tinta) { orden("Pedir misiones") { it.pedirMisiones() } }, alto(48))
+            return
+        }
+        col.addView(texto("Se actualizan solas cada 2 minutos. Por ahora la app solo las muestra: aceptar y entregar llegan en la próxima versión.", tinta2, 13f))
+        col.addView(boton("Actualizar ahora", panel, tinta) { orden("Pedir misiones") { it.pedirMisiones() } }, alto(44))
+        if (lista.isEmpty()) { col.addView(texto("No tienes misiones.", tinta2, 14f)); return }
+        listOf("Listas para entregar", "En curso", "Disponibles", "Bloqueadas", "Terminadas").forEach { g ->
+            val del = lista.filter { it.grupo == g }
+            if (del.isEmpty()) return@forEach
+            seccion(col, "$g (${del.size})")
+            del.take(if (g == "Terminadas") 10 else 60).forEach { m ->
+                val t = tarjeta(col, if (g == "Listas para entregar") ambar else linea)
+                t.addView(texto(m.nombre, tinta, 16f, true))
+                val sub = listOf(m.dificultad.takeIf { it.isNotBlank() }?.let { "dificultad $it" }, m.estado.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · ")
+                if (sub.isNotEmpty()) t.addView(texto(sub, tinta2, 12f))
+                m.objetivos.forEach { o ->
+                    t.addView(texto((if (o.completo) "✓ " else "• ") + o.texto + (if (o.progreso().isNotEmpty()) "  ${o.progreso()}" else ""), if (o.completo) turquesa else tinta, 14f))
+                }
+                if (m.recompensas.isNotEmpty()) t.addView(texto("Recompensa: " + m.recompensas.joinToString(", "), ambar, 13f))
+            }
+        }
     }
 
     // ── Bitácora ────────────────────────────────────────────────────────────────────────────────

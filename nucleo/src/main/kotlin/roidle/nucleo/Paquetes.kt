@@ -43,6 +43,7 @@ object Id {
     const val CZ_RAGIDLE_BOT_ACAO = 4016
     const val CZ_RAGIDLE_PEDIR_CATALOGO = 4080
     const val CZ_RAGIDLE_VIAJAR = 4082
+    const val CZ_RAGIDLE_PEDIR_MISSOES = 4076
 
     // Servidor de mapa → cliente
     const val ZC_ACCEPT_ENTER = 0x0073
@@ -62,6 +63,8 @@ object Id {
     const val ZC_RAGIDLE_ABATE = 4015
     const val ZC_RAGIDLE_BOT = 4017
     const val ZC_RAGIDLE_CATALOGO = 4081
+    const val ZC_RAGIDLE_MISSOES = 4077
+    const val ZC_RAGIDLE_MISSOES_V2 = 4111
     const val ZC_RAGIDLE_CONFIG = 4084
     const val ZC_RAGIDLE_RELATORIO_OFFLINE = 4092
     const val ZC_RAGIDLE_REINICIO = 4008
@@ -103,6 +106,8 @@ object Armar {
         val cuerpo = json.toByteArray(TEXTO)
         return Escritor(4 + cuerpo.size).u16(id).u16(4 + cuerpo.size).crudo(cuerpo).bytes()
     }
+
+    fun czPedirMisiones(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_MISSOES).bytes()
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
 
