@@ -108,6 +108,7 @@ class Sesion(
     private var cazarAlLlegar: String? = null
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
+    private var mapasDelCatalogo = 0
 
     fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
         ahora = ahoraMs
@@ -122,6 +123,10 @@ class Sesion(
     }
 
     fun detener(motivo: String = "Detenida por ti.") {
+        if (paso == Paso.CAZANDO && conectada) {
+            enviar(Armar.czSalir()) // el servidor suelta al personaje ya, sin esperar a que caduque
+            linea("Aviso al servidor que salgo del juego.")
+        }
         cerrarConexion()
         cambiarPaso(Paso.DETENIDO)
         alEvento(Evento.Detenida(motivo))
@@ -209,7 +214,7 @@ class Sesion(
                 if (!seleccionEnviada && personajes.isNotEmpty() && estadoPin == null && ahora - listaDesde > 3_000) elegirPersonaje()
             }
             Paso.MAPA -> if (conectada && ahora - entradaAlMapa > 30_000) {
-                falla("El servidor de mapa no contestó la entrada en 30 s.", reintentar = true)
+                falla("El servidor de mapa no contestó la entrada en 30 s. Suele pasar si una sesión anterior quedó abierta (por ejemplo, al actualizar la app): el servidor la suelta en unos minutos.", reintentar = true)
             }
             Paso.CAZANDO -> {
                 if (ahora - ultimoRecibido > 35_000) {
@@ -322,12 +327,14 @@ class Sesion(
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 llegue()
             }
-            Id.ZC_NPCACK_SERVERMOVE -> {
+            Id.ZC_NPCACK_SERVERMOVE, Id.ZC_NPCACK_SERVERMOVE2 -> {
+                // El mapa vive en otro servidor: como el cliente, se entra ahí con los mismos datos y
+                // la conexión vieja se cierra cuando el nuevo acepta.
                 val m = Leer.cambioDeMapa(p)
                 mapa = m.mapa
                 linea("Cambio de mapa a otro servidor: ${m.mapa}.")
                 cambiarPaso(Paso.MAPA)
-                abrir(m.ip ?: config.direccion, m.puerto ?: config.puerto)
+                abrir(m.ip ?: config.direccion, m.puerto ?: config.puerto, conservarAnterior = true)
             }
             Id.ZC_PING_LIVE -> enviar(Armar.czPingLive())
             Id.ZC_PAR_CHANGE, Id.ZC_LONGPAR_CHANGE, Id.ZC_LONGLONGPAR_CHANGE -> {
@@ -343,7 +350,8 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
-                linea("Catálogo de mapas: ${it.mapas.size} mapas.")
+                if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
+                mapasDelCatalogo = it.mapas.size
                 alEvento(Evento.CatalogoListo(it))
             }
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
@@ -439,7 +447,7 @@ class Sesion(
             val verbo = e.requestId?.let { pedidos.remove(it) }
             when {
                 !e.ok || e.error != null || e.problemas.isNotEmpty() ->
-                    linea("El bot no aceptó «${verbo ?: "el pedido"}»: " + (listOfNotNull(e.error) + e.problemas).joinToString(" · ").ifBlank { "sin detalle" })
+                    linea("El bot no aceptó «${verbo ?: "el pedido"}»: " + (listOfNotNull(e.error?.let { Textos.errorDelBot(it) }) + e.problemas).joinToString(" · ").ifBlank { "sin detalle" })
                 verbo == "ligar" -> linea("Bot encendido.")
                 verbo == "desligar" -> linea("Bot apagado.")
                 verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")
@@ -585,6 +593,14 @@ object Textos {
         25 -> "Peso máximo"
         55 -> "Nivel de clase"
         else -> null
+    }
+
+    /** Los códigos de error del bot que se han visto, en palabras; los demás quedan tal cual. */
+    fun errorDelBot(codigo: String): String = when (codigo) {
+        "mapa-sem-bot" -> "en este mapa no hay bot (las ciudades no tienen): viaja a un mapa de caza (mapa-sem-bot)"
+        "conflito" -> "la config cambió en otro lado mientras la editabas; vuelve a abrir la pestaña Bot (conflito)"
+        "revisao-desatualizada" -> "la config cambió en otro lado; vuelve a abrir la pestaña Bot (revisao-desatualizada)"
+        else -> codigo
     }
 
     fun duracion(segundos: Long): String = when {

@@ -53,6 +53,8 @@ object Id {
     const val SC_NOTIFY_BAN = 0x0081
     const val ZC_NPCACK_MAPMOVE = 0x0091
     const val ZC_NPCACK_SERVERMOVE = 0x0092
+    const val ZC_NPCACK_SERVERMOVE2 = 0x0ac7
+    const val CZ_REQ_DISCONNECT = 0x018a
     const val ZC_PAR_CHANGE = 0x00b0
     const val ZC_LONGPAR_CHANGE = 0x00b1
     const val ZC_LONGLONGPAR_CHANGE = 0x0acb
@@ -90,6 +92,9 @@ object Armar {
 
     fun czRequestTime2(horaCliente: Long): ByteArray =
         Escritor(6).u16(Id.CZ_REQUEST_TIME2).u32(horaCliente).bytes()
+
+    /** Salir del juego (como «Sair» del cliente): el servidor suelta al personaje al instante. */
+    fun czSalir(): ByteArray = Escritor(4).u16(Id.CZ_REQ_DISCONNECT).u16(0).bytes()
 
     fun czPingLive(): ByteArray = Escritor(2).u16(Id.CZ_PING_LIVE).bytes()
 
@@ -287,10 +292,14 @@ object Leer {
         val mapa = r.cadena(16)
         val x = r.u16()
         val y = r.u16()
-        return if (p.id == Id.ZC_NPCACK_SERVERMOVE) {
+        return if (p.id == Id.ZC_NPCACK_SERVERMOVE || p.id == Id.ZC_NPCACK_SERVERMOVE2) {
             val ip = r.u32()
             val puerto = r.u16()
-            CambioDeMapa(mapa, x, y, ipDesdeEntero(ip), puerto)
+            val direccion = if (p.id == Id.ZC_NPCACK_SERVERMOVE2) r.cadena(128) else ""
+            if (direccion.contains(':')) {
+                val (host, port) = direccion.split(':', limit = 2)
+                CambioDeMapa(mapa, x, y, host, port.toIntOrNull() ?: puerto)
+            } else CambioDeMapa(mapa, x, y, ipDesdeEntero(ip), puerto)
         } else {
             CambioDeMapa(mapa, x, y, null, null)
         }

@@ -315,7 +315,7 @@ class SesionTest {
         assertTrue(!o.getJSONObject("config").has("armazem"))
         // y el servidor contesta con un problema: queda en la bitácora
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${o.getInt("requestId")},"ok":false,"erro":"conflito","problemas":[]}"""))
-        assertTrue(lineas().contains("El bot no aceptó «aplicar»: conflito"))
+        assertTrue(lineas().contains("El bot no aceptó «aplicar»: la config cambió en otro lado mientras la editabas; vuelve a abrir la pestaña Bot (conflito)"))
     }
 
     @Test
@@ -334,5 +334,40 @@ class SesionTest {
         val pedidosAntes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_BOT_ACAO }
         repeat(7) { llega(ServidorFalso.pingLive()); pasar(10_000) }
         assertTrue(red.idsEnviados().count { it == Id.CZ_RAGIDLE_BOT_ACAO } > pedidosAntes)
+    }
+
+    @Test
+    fun `viajar a un mapa de otro servidor entra ahí y enciende el bot`() {
+        entrarHastaElMapa()
+        val mapaViejo = red.ultima
+        sesion.viajarYCazar("prt_sewb4")
+        llega(ServidorFalso.cambioDeServidor("prt_sewb4.gat", "127.0.0.1", 5137))
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:5137", red.abiertas.last())
+        assertTrue(mapaViejo !in red.cerradas) // queda abierta hasta que el nuevo acepte
+        sesion.alAbrir(red.ultima)
+        assertEquals(Id.CZ_ENTER2, Lector(red.ultimoEnviado()).u16())
+        llega(ServidorFalso.entradaAceptada3())
+        assertTrue(mapaViejo in red.cerradas)
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+        assertEquals("prt_sewb4", eventos.filterIsInstance<Evento.MapaActual>().last().mapa)
+    }
+
+    @Test
+    fun `desconectar avisa al servidor que sale`() {
+        entrarHastaElMapa()
+        val c = red.ultima
+        sesion.detener()
+        val salida = red.enviados.last { it.first == c }.second
+        assertEquals(Id.CZ_REQ_DISCONNECT, Lector(salida).u16())
+        assertEquals(4, salida.size)
+    }
+
+    @Test
+    fun `encender en la ciudad explica que no hay bot`() {
+        entrarHastaElMapa()
+        sesion.encenderBot()
+        val id = ultimaOrden()!!.getInt("requestId")
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":$id,"ok":false,"erro":"mapa-sem-bot","problemas":[]}"""))
+        assertTrue(lineas().contains("El bot no aceptó «ligar»: en este mapa no hay bot (las ciudades no tienen): viaja a un mapa de caza (mapa-sem-bot)"))
     }
 }
