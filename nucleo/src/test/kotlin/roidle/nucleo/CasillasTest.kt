@@ -1,0 +1,102 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class CasillasTest {
+    /** Un .gat de [w]x[h] con paredes donde [pared] diga. */
+    private fun gat(w: Int, h: Int, pared: (Int, Int) -> Boolean): ByteArray {
+        val e = Escritor(14 + w * h * 20).u8('G'.code).u8('R'.code).u8('A'.code).u8('T'.code).u8(1).u8(2).u32(w.toLong()).u32(h.toLong())
+        for (y in 0 until h) for (x in 0 until w) { repeat(16) { e.u8(0) }; e.u32(if (pared(x, y)) 1L else 0L) }
+        return e.bytes()
+    }
+
+    // Una pared vertical en x = 20 de y = 0 a 35: hay que rodearla por arriba (y > 35).
+    private val conPared = MapaDeCasillas.deGat(gat(60, 50) { x, y -> x == 20 && y <= 35 })
+
+    @Test
+    fun `lee el gat y lo guarda compacto sin perder casillas`() {
+        assertEquals(60, conPared.ancho); assertEquals(50, conPared.alto)
+        assertTrue(!conPared.sePisa(20, 10)); assertTrue(conPared.sePisa(20, 40)); assertTrue(conPared.sePisa(5, 5))
+        val otra = assertNotNull(MapaDeCasillas.deBytes(conPared.aBytes()))
+        for (y in 0 until 50) for (x in 0 until 60) assertEquals(conPared.sePisa(x, y), otra.sePisa(x, y))
+        assertNull(MapaDeCasillas.deBytes(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
+    fun `el camino rodea la pared y no la pisa`() {
+        val c = assertNotNull(Camino.buscar(conPared, 10 to 10, 30 to 10))
+        assertEquals(30 to 10, c.last())
+        assertTrue(c.all { (x, y) -> conPared.sePisa(x, y) })
+        assertTrue(c.any { it.second > 35 }) // pasó por arriba de la pared
+        // cada casilla está junto a la anterior
+        (listOf(10 to 10) + c).zipWithNext().forEach { (a, b) -> assertTrue(maxOf(kotlin.math.abs(a.first - b.first), kotlin.math.abs(a.second - b.second)) == 1) }
+        // con «cerca» se detiene antes
+        val cerca = assertNotNull(Camino.buscar(conPared, 10 to 10, 30 to 10, cerca = 3))
+        assertTrue(cerca.size < c.size)
+        // sin salida: encerrado
+        val encerrado = MapaDeCasillas.deGat(gat(20, 20) { x, y -> (x == 5 || y == 5) && x <= 5 && y <= 5 })
+        assertNull(Camino.buscar(encerrado, 2 to 2, 15 to 15))
+    }
+
+    private class ManosFalsas(val cas: MapaDeCasillas?) : ManosDelMandado {
+        override var ahora = 0L
+        override var mapaActual = "prontera"
+        override var posicion: Pair<Int, Int>? = 10 to 10
+        override val zeny = 1000L
+        val ents = ArrayList<Entidad>()
+        val enviados = ArrayList<ByteArray>()
+        val lineas = ArrayList<String>()
+        override fun entidades() = ents
+        override fun mochila() = Mochila()
+        override fun enviar(b: ByteArray) { enviados += b }
+        override fun viajar(mapa: String) {}
+        override fun apagarBot() {}
+        override fun volverACazar(mapa: String, config: org.json.JSONObject?) {}
+        override fun linea(t: String) { lineas += t }
+        override fun casillas(mapa: String) = cas
+        override fun sinCasillas(mapa: String) = cas == null
+    }
+
+    @Test
+    fun `el mandado camina por el mapa de casillas hasta el NPC y le habla`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, null, null)
+        val manos = ManosFalsas(conPared)
+        manos.ents += Entidad(77, 6, "Mestre dos Consumíveis", 30, 10)
+        var pasos = 0
+        for (i in 0 until 200) {
+            if (m.fase != MandadoDeTienda.Fase.VIAJAR && m.fase != MandadoDeTienda.Fase.CAMINAR) break
+            manos.ahora += 1000
+            val antes = manos.enviados.size
+            m.tic(manos)
+            if (manos.enviados.size > antes) {
+                val b = manos.enviados.last()
+                if (Lector(b).u16() == TiendaPaquetes.CZ_REQUEST_MOVE2) {
+                    val d = TiendaPaquetes.leerPos(Lector(b, 2))
+                    assertTrue(conPared.sePisa(d.first, d.second), "pisó una pared en $d")
+                    val p = manos.posicion!!
+                    assertTrue(maxOf(kotlin.math.abs(p.first - d.first), kotlin.math.abs(p.second - d.second)) <= 10)
+                    manos.posicion = d; pasos++
+                    m.alCaminar(manos, 10)
+                }
+            }
+        }
+        assertEquals(MandadoDeTienda.Fase.HABLAR_VENDER, m.fase, manos.lineas.joinToString("\n"))
+        assertTrue(pasos >= 4) // rodeó la pared en varios tramos
+        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(manos.enviados.last()).u16())
+    }
+
+    @Test
+    fun `si el servidor no confirma los pasos, acorta y luego se rinde con el dato`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, null, null)
+        val manos = ManosFalsas(conPared)
+        repeat(60) { manos.ahora += 1000; m.tic(manos) }
+        assertEquals(MandadoDeTienda.Fase.FALLO, m.fase)
+        assertTrue(manos.lineas.any { "no me deja caminar desde 10,10" in it }, manos.lineas.joinToString("\n"))
+    }
+}

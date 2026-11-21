@@ -118,6 +118,10 @@ interface ManosDelMandado {
     fun apagarBot()
     fun volverACazar(mapa: String, config: JSONObject?)
     fun linea(t: String)
+    /** Por dónde se camina en [mapa]; null mientras se baja o si no se pudo (se camina a ciegas). */
+    fun casillas(mapa: String): MapaDeCasillas? = null
+    /** true si ya se sabe que no habrá casillas para [mapa] (falló la descarga). */
+    fun sinCasillas(mapa: String): Boolean = true
 }
 
 /**
@@ -187,8 +191,15 @@ class MandadoDeTienda(
 
     private fun distancia(a: Pair<Int, Int>, x: Int, y: Int) = max(abs(a.first - x), abs(a.second - y))
 
+    private var avisoPos = false
+    private var fallosSeguidos = 0
+    private var pasoPedido = 0L
+    private var pasoConfirmado = true
+
     private fun caminar(m: ManosDelMandado) {
         val pos = m.posicion ?: return
+        if (m.ahora < llegaEn) return
+        if (!avisoPos) { avisoPos = true; m.linea("Tienda: estoy en ${tienda.mapa} ${pos.first},${pos.second}; el NPC está en ${tienda.x},${tienda.y} (${distancia(pos, tienda.x, tienda.y)} casillas).") }
         if (distancia(pos, tienda.x, tienda.y) <= 7) {
             val n = m.entidades().filter { distancia(it.x to it.y, tienda.x, tienda.y) <= 4 }
                 .minByOrNull { (if (nombreParecido(it.nombre)) 0 else 100) + distancia(it.x to it.y, tienda.x, tienda.y) }
@@ -199,9 +210,11 @@ class MandadoDeTienda(
             pasar(m, Fase.HABLAR_VENDER)
             return
         }
-        if (m.ahora < llegaEn) return
         if (m.ahora - ultimoPaso < 2_500) return
-        // Un tramo de hasta 12 casillas hacia el NPC; si el anterior no avanzó, se desvía a un lado.
+        val cas = m.casillas(tienda.mapa)
+        if (cas == null && !m.sinCasillas(tienda.mapa) && m.ahora - desde < 25_000) return // se está bajando el mapa
+        if (cas != null) { caminarConMapa(m, pos, cas); return }
+        // Sin mapa de casillas: un tramo de hasta 12 casillas hacia el NPC; si el anterior no avanzó, se desvía a un lado.
         intentosPaso++
         if (intentosPaso > 12) { fallar(m, "no encontré camino hasta el NPC"); return }
         val dx = tienda.x - pos.first; val dy = tienda.y - pos.second
@@ -213,13 +226,32 @@ class MandadoDeTienda(
         m.enviar(TiendaPaquetes.mover(tx, ty))
     }
 
+    private var caminoAvisado = false
+
+    /** Con el mapa de casillas: el camino real hasta el NPC, en tramos cortos que el servidor acepta. */
+    private fun caminarConMapa(m: ManosDelMandado, pos: Pair<Int, Int>, cas: MapaDeCasillas) {
+        if (pasoPedido > 0 && !pasoConfirmado) fallosSeguidos++
+        if (fallosSeguidos >= 6) { fallar(m, "el servidor no me deja caminar desde ${pos.first},${pos.second} (6 pasos sin respuesta)"); return }
+        val camino = Camino.buscar(cas, pos, tienda.x to tienda.y, cerca = 3)
+        if (camino == null) { fallar(m, "no hay camino en el mapa desde ${pos.first},${pos.second} hasta ${tienda.x},${tienda.y}"); return }
+        if (!caminoAvisado) { caminoAvisado = true; m.linea("Tienda: camino de ${camino.size} casillas hasta el NPC.") }
+        if (camino.isEmpty()) { llegaEn = m.ahora + 300; return }
+        val largo = if (fallosSeguidos == 0) 10 else maxOf(2, 10 - 2 * fallosSeguidos)
+        val (tx, ty) = camino[minOf(largo, camino.size) - 1]
+        ultimoPaso = m.ahora; pasoPedido = m.ahora; pasoConfirmado = false
+        m.enviar(TiendaPaquetes.mover(tx, ty))
+    }
+
     private fun nombreParecido(n: String): Boolean {
         val a = sinAcentos(n); val b = sinAcentos(tienda.npc)
         return a.isNotBlank() && b.isNotBlank() && (a.contains(b) || b.contains(a) || a.split(" ").any { it.length > 3 && b.contains(it) })
     }
 
     /** El servidor confirmó que el personaje camina: se espera a que llegue. */
-    fun alCaminar(m: ManosDelMandado, distanciaCasillas: Int) { llegaEn = m.ahora + distanciaCasillas * 160L + 400; intentosPaso = 0 }
+    fun alCaminar(m: ManosDelMandado, distanciaCasillas: Int) {
+        llegaEn = m.ahora + distanciaCasillas * 160L + 400; intentosPaso = 0
+        pasoConfirmado = true; fallosSeguidos = 0
+    }
 
     fun alElegirTrato(m: ManosDelMandado, gid: Long) {
         if (gid != npc) return

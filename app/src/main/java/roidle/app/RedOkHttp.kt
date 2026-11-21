@@ -88,4 +88,13 @@ class RedOkHttp(
             return r.body?.string() ?: ""
         }
     }
+
+    /** Un archivo binario (los mapas de casillas del juego). */
+    fun bytes(url: String): ByteArray {
+        val pedido = Request.Builder().url(url).header("User-Agent", "RoIdleApp/${BuildConfigLite.version} (Android)").build()
+        cliente.newCall(pedido).execute().use { r ->
+            if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
+            return r.body?.bytes() ?: ByteArray(0)
+        }
+    }
 }

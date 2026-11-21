@@ -32,6 +32,7 @@ class ServicioCaza : Service() {
     private var sesion: Sesion? = null
     private var red: RedOkHttp? = null
     private var candado: PowerManager.WakeLock? = null
+    private var casillas: CasillasDelJuego? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,6 +69,7 @@ class ServicioCaza : Service() {
                 val tabla = TablaDeTamanos.delRecurso()
                 val s = Sesion(r, tabla, refrescarConfig = { leerConfig(r) }) { e -> alEvento(e) }
                 sesion = s
+                s.fuenteDeCasillas = CasillasDelJuego(this, r).also { casillas = it }
                 val config = leerConfig(r)
                 val cuenta = Credenciales.leer(this)
                 if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
@@ -247,6 +249,7 @@ class ServicioCaza : Service() {
         val h = hilo
         sesion = null
         hilo = null
+        casillas?.cerrar(); casillas = null
         if (motivo != null) {
             if (s != null && s.paso != Paso.DETENIDO) {
                 h?.execute { s.detener(motivo) } ?: Registro.anotar("Detenida: $motivo")

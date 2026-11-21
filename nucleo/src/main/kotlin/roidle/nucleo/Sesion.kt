@@ -161,7 +161,12 @@ class Sesion(
         override fun apagarBot() = this@Sesion.apagarBot()
         override fun volverACazar(mapa: String, config: org.json.JSONObject?) = viajarYCazar(mapa, config)
         override fun linea(t: String) = this@Sesion.linea(t)
+        override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
+        override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
     }
+
+    /** La pone la app: baja y guarda los mapas de casillas para caminar hasta un NPC. */
+    var fuenteDeCasillas: FuenteDeCasillas? = null
 
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
