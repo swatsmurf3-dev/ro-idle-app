@@ -89,6 +89,18 @@ class Lector(private val datos: ByteArray, inicio: Int = 0, private val fin: Int
         return s
     }
 
+    /** Lo que queda como texto de nombre: UTF-8 si es válido; si no, Latin-1 (nombres de NPC del cliente clásico). */
+    fun restoNombre(): String {
+        var largo = restante
+        while (largo > 0 && datos[pos + largo - 1] == 0.toByte()) largo--
+        val b = datos.copyOfRange(pos, pos + largo)
+        pos = fin
+        return try {
+            Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(b)).toString()
+        } catch (e: java.nio.charset.CharacterCodingException) { String(b, Charsets.ISO_8859_1) }
+    }
+
     fun crudo(n: Int): ByteArray { pedir(n); val b = datos.copyOfRange(pos, pos + n); pos += n; return b }
 
     fun saltar(n: Int) { pedir(n); pos += n }

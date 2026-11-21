@@ -57,7 +57,7 @@ object TiendaPaquetes {
         r.saltar(4 + 2 + 2 + 2 + 4 + 2 + 2 + 4 + 4 + 2 * 7 + 4 + 2 + 2 + 4 + 1 + 1)
         val (x, y) = leerPos(r)
         r.saltar(2 + (if (p.id == ZC_NOTIFY_STANDENTRY11) 1 else 0) + 2 + 2 + 4 + 4 + 1 + 2)
-        return Entidad(gid, tipo, r.resto().substringBefore('#').trim(), x, y)
+        return Entidad(gid, tipo, r.restoNombre().substringBefore('#').trim(), x, y)
     }
 
     /** ZC_NOTIFY_PLAYERMOVE: a dónde camina el personaje (destino). */
@@ -161,7 +161,10 @@ class MandadoDeTienda(
 
     val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FALLO
 
-    private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0 }
+    /** Zeny al mandar la venta o la compra: si cambia, se hizo aunque no llegue el resultado. */
+    private var zenyAlPedir: Long? = null
+
+    private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0; zenyAlPedir = null }
 
     private fun fallar(m: ManosDelMandado, motivo: String) {
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
@@ -179,7 +182,16 @@ class MandadoDeTienda(
             }
             Fase.CAMINAR -> caminar(m)
             Fase.HABLAR_VENDER, Fase.HABLAR_COMPRAR -> if (m.ahora - desde > 6_000) fallar(m, "el NPC no abrió la tienda")
-            Fase.VENDER, Fase.COMPRAR -> if (m.ahora - desde > 8_000) fallar(m, "la tienda no contestó")
+            Fase.VENDER, Fase.COMPRAR -> {
+                // Este servidor no siempre manda el resultado: el zeny dice si salió (sube al vender, baja al comprar).
+                val z = zenyAlPedir
+                when {
+                    z != null && fase == Fase.VENDER && m.zeny > z -> { m.linea("Tienda: la venta se hizo (el zeny subió ${"%,d".format(m.zeny - z)} z)."); alVender(m, 0) }
+                    z != null && fase == Fase.COMPRAR && m.zeny < z -> { m.linea("Tienda: la compra se hizo (el zeny bajó ${"%,d".format(z - m.zeny)} z)."); alComprar(m, 0) }
+                    m.ahora - desde > 8_000 -> if (z != null && fase == Fase.VENDER) { m.linea("Tienda: la venta no contestó y el zeny no cambió; sigo con la compra."); siguienteCompra(m) }
+                        else fallar(m, if (z == null) "la tienda no mandó su lista" else "la compra no contestó y el zeny no cambió")
+                }
+            }
             Fase.VOLVER -> {
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
                 volverA?.let { m.volverACazar(it, configAlVolver) }
@@ -270,6 +282,7 @@ class MandadoDeTienda(
         vendidoZ = venta.sumOf { it.second.toLong() * it.third }
         pesoVendido = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }
         m.linea("Tienda: vendo ${venta.size} tipos de objeto por ≈ ${"%,d".format(vendidoZ)} z.")
+        zenyAlPedir = m.zeny; desde = m.ahora
         m.enviar(TiendaPaquetes.vender(venta.map { it.first to it.second }))
     }
 
@@ -304,6 +317,7 @@ class MandadoDeTienda(
         if (compra.isEmpty()) { m.linea("Tienda: no compro nada (ya tienes suficiente o no alcanza el zeny)."); pasar(m, Fase.VOLVER); return }
         comprado = compra.sumOf { it.second }
         m.linea("Tienda: compro " + compra.joinToString(", ") { "${it.second} × objeto ${it.first} (${precios[it.first]} z)" } + ".")
+        zenyAlPedir = m.zeny; desde = m.ahora
         m.enviar(TiendaPaquetes.comprar(compra))
     }
 

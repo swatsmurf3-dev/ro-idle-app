@@ -46,12 +46,13 @@ class CasillasTest {
         override var ahora = 0L
         override var mapaActual = "prontera"
         override var posicion: Pair<Int, Int>? = 10 to 10
-        override val zeny = 1000L
+        override var zeny = 1000L
+        val mo = Mochila()
         val ents = ArrayList<Entidad>()
         val enviados = ArrayList<ByteArray>()
         val lineas = ArrayList<String>()
         override fun entidades() = ents
-        override fun mochila() = Mochila()
+        override fun mochila() = mo
         override fun enviar(b: ByteArray) { enviados += b }
         override fun viajar(mapa: String) {}
         override fun apagarBot() {}
@@ -98,5 +99,37 @@ class CasillasTest {
         repeat(60) { manos.ahora += 1000; m.tic(manos) }
         assertEquals(MandadoDeTienda.Fase.FALLO, m.fase)
         assertTrue(manos.lineas.any { "no me deja caminar desde 10,10" in it }, manos.lineas.joinToString("\n"))
+    }
+
+    @Test
+    fun `sin paquete de resultado, el zeny dice que la venta y la compra salieron`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { it.itemId == 909 }, listOf(501 to 10), 500, null, null)
+        val manos = ManosFalsas(conPared)
+        manos.posicion = 29 to 12
+        manos.mo.poner(listOf(EnMochila(5, 909, 3, 30, 0L, 0)))
+        manos.ents += Entidad(77, 6, "Mestre dos Consumíveis", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.HABLAR_VENDER, m.fase)
+        m.alElegirTrato(manos, 77)
+        m.alListaDeVenta(manos, listOf(5 to 3))
+        assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, Lector(manos.enviados.last()).u16())
+        manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.VENDER, m.fase) // aún sin cambio de zeny
+        manos.zeny += 90; manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.HABLAR_COMPRAR, m.fase)
+        m.alElegirTrato(manos, 77)
+        m.alListaDeCompra(manos, listOf(501 to 15))
+        assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(manos.enviados.last()).u16())
+        manos.zeny -= 150; manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
+        m.tic(manos)
+        assertTrue(manos.lineas.any { it.startsWith("Tienda: listo") && "compré 10" in it }, manos.lineas.joinToString("\n"))
+    }
+
+    @Test
+    fun `nombre de NPC en Latin-1 se lee bien`() {
+        val b = byteArrayOf('M'.code.toByte(), 'i'.code.toByte(), 0xED.toByte(), 0)
+        assertEquals("Mi\u00ed", Lector(byteArrayOf(0, 0) + b, 2).restoNombre())
     }
 }
