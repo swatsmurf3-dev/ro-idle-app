@@ -75,6 +75,7 @@ class ServicioCaza : Service() {
                 }
                 Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
                 s.iniciar(cuenta, config, System.currentTimeMillis())
+                Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it) }
             } catch (e: Exception) {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
                 return@execute
@@ -122,7 +123,15 @@ class ServicioCaza : Service() {
         when (e) {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())
-            is Evento.Bot -> if (e.estado.tipo == "resposta") ponerEnPrimerPlano(textoDeNotificacion())
+            is Evento.Bot -> {
+                if (e.estado.tipo == "resposta") ponerEnPrimerPlano(textoDeNotificacion())
+                vigilarBot(e.estado)
+            }
+            is Evento.Recogido -> Registro.objetoBuscado?.takeIf { it == e.itemId }?.let {
+                val nombre = Registro.datos.objeto(it)?.nombre ?: "el objeto"
+                avisar(AVISO_OBJETO, "¡Cayó $nombre!", "Lo recogió el bot en ${Registro.mapaActual}. Llevas ${Registro.lineasBotin().firstOrNull { l -> l.itemId == it }?.cantidad ?: e.cantidad}.")
+            }
+            is Evento.Parametro -> vigilarParametros()
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
         }
@@ -172,6 +181,63 @@ class ServicioCaza : Service() {
         super.onDestroy()
     }
 
+    // ── Avisos ─────────────────────────────────────────────────────────────────────────────────
+
+    private var murio = false
+    private var pesoAvisado = false
+    private var sinObjetivoDesde = 0L
+    private var sinObjetivoAvisado = false
+
+    /** Muerte y «sin objetivo» varios minutos, según lo que cuenta el bot. */
+    private fun vigilarBot(b: roidle.nucleo.EstadoBot) {
+        if (b.estado == "morto" && !murio) {
+            murio = true
+            avisar(AVISO_MUERTE, "Spacing murió".replace("Spacing", Registro.ficha.substringBefore(" ·").ifBlank { "Tu personaje" }), "En ${Registro.mapaActual}. El juego lo regresa a la ciudad: revisa el mapa y las pociones.")
+        }
+        if (b.estado != null && b.estado != "morto") murio = false
+        if (b.estado == "sem-alvo-valido") {
+            val ahora = System.currentTimeMillis()
+            if (sinObjetivoDesde == 0L) sinObjetivoDesde = ahora
+            if (!sinObjetivoAvisado && ahora - sinObjetivoDesde > 3 * 60_000) {
+                sinObjetivoAvisado = true
+                avisar(AVISO_SIN_OBJETIVO, "El bot lleva 3 min sin objetivo", "En ${Registro.mapaActual}. Puede que ignores a casi todos los monstruos o que el mapa esté lleno: elige otro mapa en «Cazar».")
+            }
+        } else if (b.estado != null) { sinObjetivoDesde = 0L; sinObjetivoAvisado = false }
+    }
+
+    /** Peso al 70%: el personaje deja de regenerar (al 90% deja de usar habilidades). */
+    private fun vigilarParametros() {
+        val p = Registro.parametro("Peso") ?: return
+        val pm = Registro.parametro("Peso máximo")?.takeIf { it > 0 } ?: return
+        val pct = p * 100 / pm
+        if (pct >= 70 && !pesoAvisado) {
+            pesoAvisado = true
+            avisar(AVISO_PESO, "Mochila al $pct%", "Con 70% de peso deja de regenerar y con 90% deja de usar habilidades. Vende o guarda en la Kafra.")
+        } else if (pct < 65) pesoAvisado = false
+        if (Registro.parametro("HP") == 0L && !murio) {
+            murio = true
+            avisar(AVISO_MUERTE, "Tu personaje murió", "En ${Registro.mapaActual}. Revisa el mapa y las pociones.")
+        }
+    }
+
+    private fun avisar(id: Int, titulo: String, texto: String) {
+        Registro.anotar("Aviso: $titulo")
+        val gestor = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (gestor.getNotificationChannel(CANAL_AVISOS) == null) {
+            gestor.createNotificationChannel(NotificationChannel(CANAL_AVISOS, "Avisos de la caza", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val abrir = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(this, CANAL_AVISOS)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(titulo)
+            .setContentText(texto)
+            .setStyle(Notification.BigTextStyle().bigText(texto))
+            .setAutoCancel(true)
+            .setContentIntent(abrir)
+            .build()
+        try { gestor.notify(id, n) } catch (e: SecurityException) { Registro.anotar("Sin permiso de notificaciones: «$titulo» no se mostró.") }
+    }
+
     private fun ponerEnPrimerPlano(texto: String) {
         val gestor = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (gestor.getNotificationChannel(CANAL) == null) {
@@ -210,6 +276,11 @@ class ServicioCaza : Service() {
 
         const val ACCION_DETENER = "roidle.app.DETENER"
         private const val CANAL = "caza"
+        private const val CANAL_AVISOS = "avisos"
+        private const val AVISO_OBJETO = 10
+        private const val AVISO_MUERTE = 11
+        private const val AVISO_PESO = 12
+        private const val AVISO_SIN_OBJETIVO = 13
         private const val NOTIFICACION = 1
     }
 }

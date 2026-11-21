@@ -168,8 +168,13 @@ Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
   recoger y su distancia, monstruos a evitar; guardar (`aplicar` con `baseRevision`) o volver a la
   primera config vista. «Cazar» recomienda mapas para EXP, zeny o un objeto con el catálogo del
   servidor (tabla `taxaDeExpPorDiferenca`, jugadores por mapa) y los datos de la wiki (`juego.json`).
-- **Falta (v3):** seguir la build (repartir puntos al subir de nivel) y los avisos (objeto obtenido,
-  muerte, peso).
+- **v3 (21-nov):** misiones con botones (Aceptar `iniciar`, Entregar `finalizar`, Abandonar, «Ir a
+  cazar»: viaja al mapa del objetivo y ataca solo al monstruo o a los que sueltan el objeto), en
+  `CZ_RAGIDLE_MISSAO_ACAO` `{acao, id}` como la ventana del juego; botín de la sesión con su valor al
+  NPC; avisos en el teléfono (cae el objeto buscado, muerte, peso ≥70%, 3 min sin objetivo); seguir una
+  build de la wiki: con puntos libres sube de a uno (`CZ_STATUS_CHANGE`, espera `ZC_STATUS_CHANGE_ACK`)
+  el atributo que más le falta para la fase de su nivel, y las habilidades en el orden de la build
+  (`CZ_UPGRADE_SKILLLEVEL`; si el servidor no la sube en 4 s, la salta).
 - El aviso `ZC_RAGIDLE_ABATE` no llega sin el menú del bot abierto: los abates salen de
   `diagnostico.sessao.abates`, que la app pide cada minuto.
 

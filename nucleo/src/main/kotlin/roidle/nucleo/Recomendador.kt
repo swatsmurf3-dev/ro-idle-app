@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Lo que trae la app de la wiki (herramientas/armar-juego.py → juego.json). */
-class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>) {
+class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>, val builds: List<Build> = emptyList()) {
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?)
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0) {
@@ -49,7 +49,8 @@ class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>)
                 } ?: emptyList()
                 objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0))
             }
-            return DatosDelJuego(mapas, objs)
+            val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
+            return DatosDelJuego(mapas, objs, builds)
         }
     }
 }

@@ -282,6 +282,7 @@ class MainActivity : Activity() {
                 boton = "Ir y cazar aquí"
             }
             t.addView(boton(boton, if (i == 0) ambar else Color.parseColor("#1F2631"), if (i == 0) Color.parseColor("#1A1406") else tinta) {
+                Registro.objetoBuscado = if (meta == Recomendador.Meta.OBJETO) objetoElegido else null
                 orden("Viajar a ${s.nombre}") { it.viajarYCazar(s.mapa, configNueva) }
                 mostrar(Pestana.ESTADO)
             }, alto(48))
@@ -357,6 +358,9 @@ class MainActivity : Activity() {
             })
         }
 
+        // Build
+        armarBuild(col)
+
         // Acciones
         val acc = tarjeta(col)
         acc.addView(boton("Guardar en el bot", ambar, Color.parseColor("#1A1406")) {
@@ -374,17 +378,51 @@ class MainActivity : Activity() {
         acc.addView(texto("«Volver a la de antes» pone la config que tenía el bot la primera vez que la app se conectó.", tinta2, 12f))
     }
 
+    /** Qué build sigue la app para repartir los puntos al subir de nivel. */
+    private fun armarBuild(col: LinearLayout) {
+        seccion(col, "Seguir una build (reparte los puntos solo)")
+        val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val elegida = Preferencias.build(this)
+        val builds = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
+        col.addView(texto(if (clase != null) "Builds para tu clase (${clase}):" else "Builds de la wiki:", tinta2, 13f))
+        val grupo = RadioGroup(this)
+        grupo.addView(radio("No seguir build (reparto yo)", elegida == null) { elegirBuild(null) })
+        builds.forEach { b -> grupo.addView(radio(b.nombre, b.id == elegida) { elegirBuild(b) }) }
+        col.addView(grupo)
+        val b = builds.firstOrNull { it.id == elegida } ?: Registro.datos.builds.firstOrNull { it.id == elegida }
+        if (b != null) {
+            val nivel = Registro.parametro("Nivel base")?.toInt() ?: 1
+            val f = b.fase(nivel)
+            val a = Registro.atributos
+            if (f != null) {
+                val obj = f.objetivo.lista()
+                val act = a?.lista()
+                col.addView(texto("Objetivo hasta Nv ${f.hasta}: " + roidle.nucleo.Atributos.NOMBRES.indices.joinToString(" · ") { i ->
+                    "${roidle.nucleo.Atributos.NOMBRES[i]} ${act?.get(i)?.let { "$it/" } ?: ""}${obj[i]}"
+                }, tinta, 13f))
+            }
+            col.addView(texto("Puntos libres: ${Registro.puntosAtributo} de atributo · ${Registro.puntosHabilidad} de habilidad. Se reparten solos mientras esté conectada.", tinta2, 12f))
+        }
+    }
+
+    private fun elegirBuild(b: roidle.nucleo.Build?) {
+        if (b?.id == Preferencias.build(this)) return
+        Preferencias.guardarBuild(this, b?.id)
+        ServicioCaza.orden { it.seguirBuild(b) }
+    }
+
     // ── Misiones ────────────────────────────────────────────────────────────────────────────────
 
     private fun armarMisiones(col: LinearLayout) {
         col.addView(titulo("Misiones"))
-        val lista = Registro.misiones
-        if (lista == null) {
+        val datos = Registro.misiones
+        if (datos == null) {
             col.addView(texto(if (Registro.paso == Paso.CAZANDO) "Pidiendo tus misiones al servidor…" else "Las misiones las manda el servidor al conectar. Conéctate en «Estado».", tinta2, 14f))
             if (Registro.paso == Paso.CAZANDO) col.addView(boton("Volver a pedir", panel, tinta) { orden("Pedir misiones") { it.pedirMisiones() } }, alto(48))
             return
         }
-        col.addView(texto("Se actualizan solas cada 2 minutos. Por ahora la app solo las muestra: aceptar y entregar llegan en la próxima versión.", tinta2, 13f))
+        val lista = datos.misiones
+        col.addView(texto("Aceptadas: ${datos.aceptadas}${datos.maximoAceptadas?.let { " de $it" } ?: ""} · se actualizan solas cada 2 minutos.", tinta2, 13f))
         col.addView(boton("Actualizar ahora", panel, tinta) { orden("Pedir misiones") { it.pedirMisiones() } }, alto(44))
         if (lista.isEmpty()) { col.addView(texto("No tienes misiones.", tinta2, 14f)); return }
         listOf("Listas para entregar", "En curso", "Disponibles", "Bloqueadas", "Terminadas").forEach { g ->
@@ -394,12 +432,35 @@ class MainActivity : Activity() {
             del.take(if (g == "Terminadas") 10 else 60).forEach { m ->
                 val t = tarjeta(col, if (g == "Listas para entregar") ambar else linea)
                 t.addView(texto(m.nombre, tinta, 16f, true))
-                val sub = listOf(m.dificultad.takeIf { it.isNotBlank() }?.let { "dificultad $it" }, m.estado.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · ")
+                val sub = listOfNotNull(m.dificultad.takeIf { it.isNotBlank() }?.let { "dificultad $it" }, m.npc?.let { "NPC: $it" }).joinToString(" · ")
                 if (sub.isNotEmpty()) t.addView(texto(sub, tinta2, 12f))
                 m.objetivos.forEach { o ->
-                    t.addView(texto((if (o.completo) "✓ " else "• ") + o.texto + (if (o.progreso().isNotEmpty()) "  ${o.progreso()}" else ""), if (o.completo) turquesa else tinta, 14f))
+                    val donde = o.mapaNombre?.let { " · $it" } ?: ""
+                    t.addView(texto((if (o.completo) "✓ " else "• ") + o.texto + (if (o.progreso().isNotEmpty()) "  ${o.progreso()}" else "") + donde, if (o.completo) turquesa else tinta, 14f))
                 }
                 if (m.recompensas.isNotEmpty()) t.addView(texto("Recompensa: " + m.recompensas.joinToString(", "), ambar, 13f))
+
+                // Botones (los mismos que la ventana de misiones del juego)
+                val f = fila(t)
+                when {
+                    m.lista -> f.addView(boton("Entregar", ambar, Color.parseColor("#1A1406")) { orden("Entregar") { it.mision("finalizar", m.id) } }, peso())
+                    m.sePuedeAceptar && !datos.sinVaga -> f.addView(boton("Aceptar", turquesa, Color.parseColor("#06201E")) { orden("Aceptar") { it.mision("iniciar", m.id) } }, peso())
+                    m.sePuedeAceptar && datos.sinVaga -> t.addView(texto("Sin vaga: entrega o abandona otra para aceptarla.", tinta2, 12f))
+                    !m.aceptada && !m.ejecutable && m.estado == "disponivel" -> t.addView(texto("Se hace hablando con el NPC dentro del juego.", tinta2, 12f))
+                }
+                val destino = m.destino
+                if (m.aceptada && destino != null) {
+                    val (atacar, ignorar) = roidle.nucleo.LectorDeMisiones.aQuienAtacar(destino, Registro.catalogo)
+                    f.addView(boton("Ir a cazar", Color.parseColor("#1F2631"), tinta) {
+                        val base = Registro.config
+                        val config = base?.let { EditarConfig.evitar(it, ignorar.map { x -> x.id }) }
+                        Registro.objetoBuscado = destino.itemId
+                        orden("Ir a cazar para «${m.nombre}»") { it.viajarYCazar(destino.mapa!!, config) }
+                        mostrar(Pestana.ESTADO)
+                    }, peso())
+                    if (atacar.isNotEmpty() && ignorar.isNotEmpty()) t.addView(texto("Al ir: ataca ${atacar.joinToString(", ") { it.nombre }} · ignora ${ignorar.joinToString(", ") { it.nombre }}", tinta2, 12f))
+                }
+                if (m.aceptada) f.addView(boton("Abandonar", panel, tinta2) { orden("Abandonar") { it.mision("abandonar", m.id) } }, peso())
             }
         }
     }

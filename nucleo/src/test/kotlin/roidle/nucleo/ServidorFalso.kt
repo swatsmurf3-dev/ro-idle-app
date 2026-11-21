@@ -77,6 +77,23 @@ object ServidorFalso {
     fun cambioDeServidor(mapa: String, ip: String, puerto: Int): ByteArray =
         fijo(Id.ZC_NPCACK_SERVERMOVE2, Escritor(154).cadena(mapa, 16).u16(100).u16(100).u32(ip(ip)).u16(puerto).cadena("", 128).bytes())
 
+    fun estado(puntos: Int, a: Atributos): ByteArray {
+        val e = Escritor(42).u16(puntos)
+        a.lista().forEach { e.u8(it).u8(SeguirBuild.costo(it)) }
+        repeat(14) { e.u16(0) }
+        return fijo(Id.ZC_STATUS, e.bytes())
+    }
+
+    fun atributoSubido(tipo: Int, ok: Int, valor: Int): ByteArray = fijo(Id.ZC_STATUS_CHANGE_ACK, Escritor(4).u16(tipo).u8(ok).u8(valor).bytes())
+
+    fun habilidades(vararg idNivel: Pair<Int, Int>): ByteArray {
+        val e = Escritor(37 * idNivel.size)
+        idNivel.forEach { (id, nv) -> e.u16(id).u32(0).u16(nv).u16(0).u16(1).cadena("x", 24).u8(1) }
+        return variable(Id.ZC_SKILLINFO_LIST, e.bytes())
+    }
+
+    fun habilidadSubida(id: Int, nivel: Int): ByteArray = fijo(Id.ZC_SKILLINFO_UPDATE, Escritor(9).u16(id).u16(nivel).u16(0).u16(1).u8(1).bytes())
+
     fun expulsion(codigo: Int): ByteArray = fijo(Id.SC_NOTIFY_BAN, Escritor(1).u8(codigo).bytes())
 
     fun parametro(id: Int, valor: Long): ByteArray = fijo(Id.ZC_PAR_CHANGE, Escritor(6).u16(id).u32(valor).bytes())

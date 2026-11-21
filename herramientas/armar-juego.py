@@ -103,7 +103,27 @@ for e in E:
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
                     traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0)])
 
+# Builds: el repo de la wiki las define en app/builds-all.js (con app/db.js). Se cargan en Node.
+repo = pathlib.Path(sys.argv[1]).resolve().parent.parent
+import subprocess  # noqa: E402
+js = r"""
+global.window = {};
+require(process.argv[1] + '/app/db.js'); require(process.argv[1] + '/app/builds-all.js');
+const cod = {}; for (const [id, s] of Object.entries(window.DB.skills)) cod[s.code] = { id: +id, n: s.n };
+const out = window.BUILDS.map(b => ({
+  id: b.id, nome: b.nome, caminho: b.caminho, resumo: b.resumo || '',
+  fases: b.fases.map(f => { const m = String(f.nv).match(/(\d+)\D+(\d+)/); return [m ? +m[1] : 1, m ? +m[2] : 99, f.stats.str, f.stats.agi, f.stats.vit, f.stats.int, f.stats.dex, f.stats.luk]; }),
+  skills: b.skills.filter(s => cod[s[0]]).map(s => [cod[s[0]].id, s[1], cod[s[0]].n, s[0]]),
+}));
+process.stdout.write(JSON.stringify(out));
+"""
+builds = json.loads(subprocess.run(["node", "-e", js, str(repo)], capture_output=True, text=True, check=True).stdout)
+for b in builds:
+    b["nome"] = traducir(b["nome"])
+    b["resumo"] = traducir(b["resumo"])
+    b["skills"] = [[sid, nv, traducir(n), cod] for sid, nv, n, cod in b["skills"]]
+
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
-destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos},
+destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(f"{len(mapas)} mapas · {len(objetos)} objetos · {destino.stat().st_size // 1024} KB → {destino}")
+print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

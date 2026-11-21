@@ -1,0 +1,93 @@
+package roidle.nucleo
+
+import org.json.JSONObject
+
+/**
+ * Una build de la wiki (herramientas/armar-juego.py → juego.json `builds`): el objetivo de atributos
+ * al FIN de cada rango de nivel y las habilidades en el orden en que se suben.
+ */
+data class Build(
+    val id: String,
+    val nombre: String,
+    val camino: List<String>,
+    val resumen: String,
+    val fases: List<Fase>,
+    val habilidades: List<HabilidadDeBuild>,
+) {
+    data class Fase(val desde: Int, val hasta: Int, val objetivo: Atributos)
+    data class HabilidadDeBuild(val id: Int, val nivel: Int, val nombre: String, val codigo: String)
+
+    /** La fase de [nivel]: la que lo contiene; si se pasó de todas, la última. */
+    fun fase(nivel: Int): Fase? = fases.firstOrNull { nivel in it.desde..it.hasta } ?: fases.lastOrNull { nivel > it.hasta } ?: fases.firstOrNull()
+
+    companion object {
+        fun leer(o: JSONObject): Build {
+            val fases = o.getJSONArray("fases").let { a ->
+                (0 until a.length()).map { i ->
+                    val f = a.getJSONArray(i)
+                    Fase(f.getInt(0), f.getInt(1), Atributos(f.getInt(2), f.getInt(3), f.getInt(4), f.getInt(5), f.getInt(6), f.getInt(7)))
+                }
+            }
+            val hab = o.getJSONArray("skills").let { a ->
+                (0 until a.length()).map { i -> a.getJSONArray(i).let { HabilidadDeBuild(it.getInt(0), it.getInt(1), it.optString(2), it.optString(3)) } }
+            }
+            val camino = o.getJSONArray("caminho").let { a -> (0 until a.length()).map { a.getString(it) } }
+            return Build(o.getString("id"), o.optString("nome"), camino, o.optString("resumo"), fases, hab)
+        }
+    }
+}
+
+/** STR, AGI, VIT, INT, DEX, LUK (en ese orden, como los ids 13 a 18 del juego). */
+data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int) {
+    fun lista(): List<Int> = listOf(str, agi, vit, int, dex, luk)
+    fun con(indice: Int, valor: Int): Atributos {
+        val l = lista().toMutableList(); l[indice] = valor
+        return Atributos(l[0], l[1], l[2], l[3], l[4], l[5])
+    }
+
+    companion object {
+        val NOMBRES = listOf("STR", "AGI", "VIT", "INT", "DEX", "LUK")
+    }
+}
+
+/**
+ * Decide qué subir con los puntos libres para seguir una build. Lógica pura: la sesión le pasa lo que
+ * el servidor dijo (atributos, puntos, habilidades) y manda lo que esto devuelve, de a uno.
+ */
+object SeguirBuild {
+    /** Costo pre-renovación de subir un atributo de [actual] a actual+1. */
+    fun costo(actual: Int): Int = (actual - 1) / 10 + 2
+
+    /**
+     * El índice del atributo a subir (0 = STR … 5 = LUK), o null si no hay nada que subir con [puntos].
+     * Elige el que más le falta en proporción a su objetivo, entre los que alcanzan los puntos.
+     */
+    fun siguienteAtributo(build: Build, nivel: Int, actuales: Atributos, puntos: Int): Int? {
+        val objetivo = build.fase(nivel)?.objetivo ?: return null
+        val obj = objetivo.lista()
+        val act = actuales.lista()
+        return (0 until 6)
+            .filter { act[it] < obj[it] && act[it] < 99 && costo(act[it]) <= puntos }
+            .maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
+    }
+
+    /**
+     * La próxima habilidad de la build a subir: la primera, en el orden de la build, que esté en el
+     * árbol del personaje ([niveles]: id → nivel actual, solo las que el servidor dice que existen) y
+     * no haya llegado a su nivel. [saltar]: las que el servidor no dejó subir en esta sesión.
+     */
+    fun siguienteHabilidad(build: Build, niveles: Map<Int, Int>, saltar: Set<Int> = emptySet()): Build.HabilidadDeBuild? =
+        build.habilidades.firstOrNull { h -> h.id !in saltar && niveles.containsKey(h.id) && (niveles[h.id] ?: 0) < h.nivel }
+
+    /** Las builds que sirven para la clase actual (su camino pasa por ella). */
+    fun buildsPara(builds: List<Build>, clase: String?): List<Build> =
+        if (clase == null) builds else builds.filter { clase in it.camino }.ifEmpty { builds }
+
+    /** Ids de clase del juego → nombre en inglés, como en las builds de la wiki. */
+    val CLASES = mapOf(
+        0 to "Novice", 1 to "Swordman", 2 to "Mage", 3 to "Archer", 4 to "Acolyte", 5 to "Merchant", 6 to "Thief",
+        7 to "Knight", 8 to "Priest", 9 to "Wizard", 10 to "Blacksmith", 11 to "Hunter", 12 to "Assassin",
+        14 to "Crusader", 15 to "Monk", 16 to "Sage", 17 to "Rogue", 18 to "Alchemist", 19 to "Bard", 20 to "Dancer",
+        23 to "Supernovice", 24 to "Gunslinger", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Star_Gladiator", 4049 to "Soul_Linker",
+    )
+}

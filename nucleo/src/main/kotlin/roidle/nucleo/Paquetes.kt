@@ -44,6 +44,9 @@ object Id {
     const val CZ_RAGIDLE_PEDIR_CATALOGO = 4080
     const val CZ_RAGIDLE_VIAJAR = 4082
     const val CZ_RAGIDLE_PEDIR_MISSOES = 4076
+    const val CZ_RAGIDLE_MISSAO_ACAO = 4075
+    const val CZ_STATUS_CHANGE = 0x00bb
+    const val CZ_UPGRADE_SKILLLEVEL = 0x0112
 
     // Servidor de mapa → cliente
     const val ZC_ACCEPT_ENTER = 0x0073
@@ -60,6 +63,12 @@ object Id {
     const val ZC_LONGPAR_CHANGE = 0x00b1
     const val ZC_LONGLONGPAR_CHANGE = 0x0acb
     const val ZC_PING_LIVE = 0x0b1d
+    const val ZC_STATUS = 0x00bd
+    const val ZC_STATUS_CHANGE_ACK = 0x00bc
+    const val ZC_COUPLESTATUS = 0x0141
+    const val ZC_SKILLINFO_LIST = 0x010f
+    const val ZC_SKILLINFO_UPDATE = 0x010e
+    const val ZC_ADD_SKILL = 0x0111
     const val ZC_ITEM_PICKUP_ACK7 = 0x0a37
     const val ZC_ITEM_PICKUP_ACK8 = 0x0b41
     const val ZC_RAGIDLE_ABATE = 4015
@@ -108,6 +117,16 @@ object Armar {
         val cuerpo = json.toByteArray(TEXTO)
         return Escritor(4 + cuerpo.size).u16(id).u16(4 + cuerpo.size).crudo(cuerpo).bytes()
     }
+
+    /** Una acción de misión: iniciar, finalizar o abandonar (`mandarAcao` de la ventana del juego). */
+    fun czMision(acao: String, id: String): ByteArray =
+        json(Id.CZ_RAGIDLE_MISSAO_ACAO, org.json.JSONObject().put("acao", acao).put("id", id).toString())
+
+    /** Subir un atributo: [indice] 0 = STR … 5 = LUK (ids 13 a 18 del juego). */
+    fun czSubirAtributo(indice: Int, cantidad: Int = 1): ByteArray =
+        Escritor(5).u16(Id.CZ_STATUS_CHANGE).u16(13 + indice).u8(cantidad).bytes()
+
+    fun czSubirHabilidad(id: Int): ByteArray = Escritor(4).u16(Id.CZ_UPGRADE_SKILLLEVEL).u16(id).bytes()
 
     fun czPedirMisiones(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_MISSOES).bytes()
 
@@ -319,6 +338,48 @@ object Leer {
         val id = r.u16()
         val valor = if (p.id == Id.ZC_LONGLONGPAR_CHANGE) r.i64() else r.i32().toLong()
         return Parametro(id, valor)
+    }
+
+    /** ZC_STATUS (0x00bd): puntos libres y los seis atributos base. */
+    fun estado(p: Fragmento.Paquete): Pair<Int, Atributos> {
+        val r = p.lector(variable = false)
+        val puntos = r.u16()
+        val v = IntArray(6) { val x = r.u8(); r.saltar(1); x } // valor y «standard» (costo)
+        return puntos to Atributos(v[0], v[1], v[2], v[3], v[4], v[5])
+    }
+
+    /** ZC_COUPLESTATUS (0x0141): un atributo (13..18) con su valor base y el extra. */
+    fun atributo(p: Fragmento.Paquete): Pair<Int, Int> {
+        val r = p.lector(variable = false)
+        return r.u32().toInt() to r.i32()
+    }
+
+    /** ZC_STATUS_CHANGE_ACK (0x00bc): atributo, resultado (1 = subió), valor nuevo. */
+    fun atributoSubido(p: Fragmento.Paquete): Triple<Int, Int, Int> {
+        val r = p.lector(variable = false)
+        return Triple(r.u16(), r.u8(), r.u8())
+    }
+
+    /** ZC_SKILLINFO_LIST (0x010f): las habilidades del árbol del personaje, con su nivel (bloques de 37). */
+    fun habilidades(p: Fragmento.Paquete): Map<Int, Int> {
+        val r = p.lector(variable = true)
+        val m = LinkedHashMap<Int, Int>()
+        while (r.restante >= 37) {
+            val id = r.u16()
+            r.saltar(4) // tipo
+            val nivel = r.u16()
+            r.saltar(2 + 2 + 24 + 1) // sp, alcance, nombre, se puede subir
+            m[id] = nivel
+        }
+        return m
+    }
+
+    /** ZC_SKILLINFO_UPDATE (0x010e) y ZC_ADD_SKILL (0x0111): una habilidad con su nivel nuevo. */
+    fun habilidad(p: Fragmento.Paquete): Pair<Int, Int> {
+        val r = p.lector(variable = false)
+        val id = r.u16()
+        if (p.id == Id.ZC_ADD_SKILL) r.saltar(4)
+        return id to r.u16()
     }
 
     data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int)

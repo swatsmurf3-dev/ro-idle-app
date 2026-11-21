@@ -405,4 +405,50 @@ class SesionTest {
         assertEquals(antes, red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR })
         assertEquals("aplicar", ultimaOrden()!!.getString("verbo"))
     }
+
+    @Test
+    fun `seguir una build sube atributos de a uno con confirmación y luego habilidades`() {
+        entrarHastaElMapa()
+        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        sesion.seguirBuild(tyr)
+        llega(ServidorFalso.parametro(11, 5), ServidorFalso.estado(4, Atributos(1, 1, 1, 1, 1, 1)), ServidorFalso.habilidades(1 to 0))
+        llega(ServidorFalso.parametro(12, 1))
+        pasar(1_000)
+        val subida = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_STATUS_CHANGE }
+        val tipo = Lector(subida, 2).u16()
+        assertTrue(tipo in 13..18)
+        // sin confirmación no manda otra
+        val antes = red.idsEnviados().count { it == Id.CZ_STATUS_CHANGE }
+        pasar(2_000)
+        assertEquals(antes, red.idsEnviados().count { it == Id.CZ_STATUS_CHANGE })
+        llega(ServidorFalso.atributoSubido(tipo, 1, 2), ServidorFalso.parametro(9, 0))
+        assertTrue(lineas().contains("Build: subí ${Atributos.NOMBRES[tipo - 13]} a 2."))
+        pasar(2_000)
+        assertEquals(Id.CZ_UPGRADE_SKILLLEVEL, red.idsEnviados().last()) // ya sin puntos de atributo: Habilidades Básicas
+        llega(ServidorFalso.habilidadSubida(1, 1))
+        assertTrue(lineas().lines().any { it.startsWith("Build: subí Habilidades Básicas a nivel 1") })
+    }
+
+    @Test
+    fun `una habilidad que el servidor no sube se salta`() {
+        entrarHastaElMapa()
+        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        sesion.seguirBuild(tyr)
+        llega(ServidorFalso.habilidades(1 to 9, 2 to 0, 3 to 0), ServidorFalso.parametro(12, 3))
+        pasar(1_000)
+        assertEquals(Id.CZ_UPGRADE_SKILLLEVEL, red.idsEnviados().last())
+        pasar(5_000) // no llegó la confirmación
+        assertTrue(lineas().lines().any { it.contains("no dejó subir") })
+        val ultimo = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_UPGRADE_SKILLLEVEL }
+        assertEquals(3, Lector(ultimo, 2).u16()) // pasó a la siguiente
+    }
+
+    @Test
+    fun `una acción de misión se manda y vuelve a pedir la lista`() {
+        entrarHastaElMapa()
+        sesion.mision("finalizar", "geleia")
+        val ids = red.idsEnviados()
+        assertEquals(listOf(Id.CZ_RAGIDLE_MISSAO_ACAO, Id.CZ_RAGIDLE_PEDIR_MISSOES), ids.takeLast(2))
+        assertTrue(lineas().contains("Misión: entrego «geleia»."))
+    }
 }

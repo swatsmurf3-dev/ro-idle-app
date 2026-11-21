@@ -39,7 +39,14 @@ object Registro {
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
     @Volatile var catalogo: Catalogo? = null
-    @Volatile var misiones: List<roidle.nucleo.Mision>? = null
+    @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
+    @Volatile var atributos: roidle.nucleo.Atributos? = null
+    @Volatile var puntosAtributo = 0
+    @Volatile var puntosHabilidad = 0
+    /** Id de clase del personaje (0 = Aprendiz…), de la lista de personajes. */
+    @Volatile var clase: Int? = null
+    /** El objeto que se está buscando (Cazar o misión): avisa cuando cae. */
+    @Volatile var objetoBuscado: Int? = null
     val botin = roidle.nucleo.Botin()
     @Volatile var misionesCrudo: String = ""
     @Volatile var misionesNuevasCrudo: String = ""
@@ -80,6 +87,7 @@ object Registro {
                 return
             }
             is Evento.Ficha -> with(e.personaje) {
+                this@Registro.clase = clase
                 ficha = "$nombre · nivel $nivelBase/$nivelClase\nSTR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk"
             }
             is Evento.Parametro -> {
@@ -93,6 +101,7 @@ object Registro {
             is Evento.MapaActual -> mapaActual = e.mapa
             is Evento.CatalogoListo -> catalogo = e.catalogo
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
+            is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
                 else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = it; misionesCrudo = e.texto }

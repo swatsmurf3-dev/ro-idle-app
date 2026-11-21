@@ -4,93 +4,133 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Las misiones que manda el servidor (ZC_RAGIDLE_MISSOES: `{v:1, missoes:[…], execucao, …}`).
- * Todavía no se vio el formato real con el servidor abierto: este lector es tolerante y busca los
- * campos con los nombres que usa el cliente del juego (`nome`/`titulo`, `estado`, `objetivos` con
- * `atual`/`total`, `recompensas`, `origem`). Lo que no reconoce no lo inventa.
+ * Las misiones que manda el servidor (ZC_RAGIDLE_MISSOES), con el formato visto el 21-nov-2026:
+ * `{v:1, missoes:[{id, tipo, titulo, descricao, dificuldade, estado, executavel, repetivel, cooldownS,
+ * aceita, pronta, npc, objetivos:[{id, descricao, progresso, alvo, mapa, mapaRotulo, itemId,
+ * nomeDoItem, caiDe}], recompensas:[{tipo, quantidade, itemId, rotulo}], classes}], execucao:{maximo, aceitas}}`.
+ * Las acciones van en CZ_RAGIDLE_MISSAO_ACAO `{acao, id}`: iniciar, finalizar, abandonar (como la
+ * ventana de misiones del juego).
  */
-data class Objetivo(val texto: String, val actual: Long?, val total: Long?) {
+data class Objetivo(
+    val id: String,
+    val texto: String,
+    val actual: Long?,
+    val total: Long?,
+    val mapa: String?,
+    val mapaNombre: String?,
+    val itemId: Int?,
+) {
     val completo: Boolean get() = actual != null && total != null && total > 0 && actual >= total
     fun progreso(): String = if (actual != null && total != null) "$actual/$total" else ""
+    /** «matar-1002» → 1002: el monstruo que hay que derrotar. */
+    val monstruo: Int? get() = Regex("""^matar-(\d+)$""").find(id)?.groupValues?.get(1)?.toIntOrNull()
 }
 
 data class Mision(
     val id: String,
     val nombre: String,
+    val descripcion: String,
+    val tipo: String,
     val estado: String,
-    val origen: String,
+    val aceptada: Boolean,
+    val lista: Boolean,
+    val ejecutable: Boolean,
+    val repetible: Boolean,
+    val esperaSeg: Int,
     val dificultad: String,
+    val npc: String?,
     val objetivos: List<Objetivo>,
     val recompensas: List<String>,
 ) {
     val grupo: String get() = when {
-        estado.contains("conclu") || estado.contains("finaliz") || estado == "entregue" -> "Terminadas"
-        estado.contains("aceit") || estado.contains("andamento") || estado == "ativa" -> "En curso"
-        estado.contains("pronta") || estado.contains("completa") || estado.contains("resgat") -> "Listas para entregar"
-        estado.contains("bloque") -> "Bloqueadas"
+        aceptada && lista -> "Listas para entregar"
+        aceptada -> "En curso"
+        estado == "concluida" && !repetible -> "Terminadas"
+        estado == "bloqueada" -> "Bloqueadas"
         else -> "Disponibles"
     }
+
+    /** Como `podeIniciarMissao` del juego (sin contar el límite de aceptadas, que se mira aparte). */
+    val sePuedeAceptar: Boolean get() = ejecutable && !aceptada && esperaSeg <= 0 &&
+        (estado == "disponivel" || estado == "em-andamento" || (estado == "concluida" && repetible))
+
+    /** El primer objetivo sin cumplir que dice en qué mapa se hace (`destinoDeCaca` del juego). */
+    val destino: Objetivo? get() = if (lista) null else objetivos.firstOrNull { !it.completo && !it.mapa.isNullOrBlank() }
+}
+
+data class ListaDeMisiones(val misiones: List<Mision>, val maximoAceptadas: Int?, val aceptadas: Int) {
+    val sinVaga: Boolean get() = maximoAceptadas != null && aceptadas >= maximoAceptadas
 }
 
 object LectorDeMisiones {
     /** Null si el texto no trae la lista completa (avisos parciales de progreso, rastreador…). */
-    fun leer(texto: String): List<Mision>? {
+    fun leer(texto: String): ListaDeMisiones? {
         val j = try { JSONObject(texto) } catch (e: Exception) { return null }
-        val lista = j.optJSONArray("missoes") ?: j.optJSONArray("missions") ?: return null
-        return (0 until lista.length()).mapNotNull { lista.optJSONObject(it) }.map { leerMision(it) }
+        val lista = j.optJSONArray("missoes") ?: return null
+        val misiones = (0 until lista.length()).mapNotNull { lista.optJSONObject(it) }.map { leerMision(it) }
+        val ex = j.optJSONObject("execucao")
+        val maximo = ex?.optInt("maximo", 0)?.takeIf { it > 0 }
+        val aceptadas = ex?.optJSONArray("aceitas")?.length() ?: misiones.count { it.aceptada }
+        return ListaDeMisiones(misiones, maximo, aceptadas)
     }
 
-    private fun texto(o: JSONObject, vararg claves: String): String? {
-        for (k in claves) {
-            val v = o.opt(k)
-            if (v is String && v.isNotBlank()) return v
-            if (v is JSONObject) v.optString("nome").ifBlank { v.optString("texto") }.ifBlank { null }?.let { return it }
-        }
-        return null
-    }
+    private fun s(o: JSONObject, k: String): String? = o.optString(k).takeIf { !o.isNull(k) && it.isNotBlank() }
 
-    private fun numero(o: JSONObject, vararg claves: String): Long? {
-        for (k in claves) {
-            val v = o.opt(k)
-            if (v is Number) return v.toLong()
-            if (v is String) v.toLongOrNull()?.let { return it }
-        }
-        return null
+    private fun n(o: JSONObject, k: String): Long? = when (val v = o.opt(k)) {
+        is Number -> v.toLong()
+        is String -> v.toLongOrNull()
+        else -> null
     }
 
     private fun leerMision(o: JSONObject): Mision {
-        val objetivos = (o.optJSONArray("objetivos") ?: o.optJSONArray("objectives") ?: JSONArray()).let { a ->
-            (0 until a.length()).map { i ->
-                when (val x = a.get(i)) {
-                    is JSONObject -> Objetivo(
-                        texto = listOfNotNull(
-                            texto(x, "nome", "texto", "descricao", "monstro", "alvoNome", "item", "itemNome", "rotulo"),
-                            texto(x, "mapaRotulo", "rotuloDoMapa", "mapa")?.let { "en $it" },
-                        ).joinToString(" ").ifBlank { x.optString("tipo", "Objetivo") },
-                        actual = numero(x, "atual", "progresso", "abates", "feito", "quantidadeAtual", "tem"),
-                        total = numero(x, "total", "meta", "quantidade", "necessario", "alvo", "precisa"),
-                    )
-                    else -> Objetivo(x.toString(), null, null)
-                }
+        val objetivos = (o.optJSONArray("objetivos") ?: JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { x ->
+                Objetivo(
+                    id = x.optString("id"),
+                    texto = s(x, "descricao") ?: s(x, "nomeDoItem") ?: x.optString("id", "Objetivo"),
+                    actual = n(x, "progresso"),
+                    total = n(x, "alvo"),
+                    mapa = s(x, "mapa"),
+                    mapaNombre = s(x, "mapaRotulo"),
+                    itemId = n(x, "itemId")?.toInt() ?: Regex("""^coletar-(\d+)$""").find(x.optString("id"))?.groupValues?.get(1)?.toIntOrNull(),
+                )
             }
         }
         val recompensas = (o.optJSONArray("recompensas") ?: JSONArray()).let { a ->
-            (0 until a.length()).map { i ->
-                when (val x = a.get(i)) {
-                    is JSONObject -> listOfNotNull(numero(x, "quantidade", "valor", "qtd")?.let { "$it×" }, texto(x, "nome", "item", "tipo", "rotulo")).joinToString(" ").ifBlank { x.toString() }
-                    else -> x.toString()
-                }
+            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { r ->
+                s(r, "rotulo") ?: listOfNotNull(n(r, "quantidade")?.toString(), s(r, "tipo")).joinToString(" ")
             }
         }
-        val expRec = listOfNotNull(numero(o, "expBase")?.let { "$it EXP base" }, numero(o, "expClasse")?.let { "$it EXP de clase" }, numero(o, "zeny")?.let { "$it z" })
         return Mision(
-            id = o.opt("id")?.toString() ?: "",
-            nombre = texto(o, "nome", "titulo", "title") ?: (o.opt("id")?.toString() ?: "Misión"),
-            estado = (texto(o, "estado", "status") ?: "").lowercase(),
-            origen = texto(o, "origem", "tipo") ?: "",
-            dificultad = texto(o, "dificuldade") ?: "",
+            id = o.optString("id"),
+            nombre = s(o, "titulo") ?: s(o, "nome") ?: o.optString("id"),
+            descripcion = s(o, "descricao") ?: "",
+            tipo = s(o, "tipo") ?: "",
+            estado = (s(o, "estado") ?: "").lowercase(),
+            aceptada = o.optBoolean("aceita"),
+            lista = o.optBoolean("pronta"),
+            ejecutable = o.optBoolean("executavel", true),
+            repetible = o.optBoolean("repetivel"),
+            esperaSeg = o.optInt("cooldownS", 0),
+            dificultad = s(o, "dificuldade") ?: "",
+            npc = s(o, "npc"),
             objetivos = objetivos,
-            recompensas = recompensas + expRec,
+            recompensas = recompensas,
         )
+    }
+
+    /**
+     * Para «ir a cazar» un objetivo en su mapa: qué monstruos atacar (los del objetivo; si es juntar
+     * un objeto, los que lo sueltan según el catálogo) y cuáles ignorar.
+     */
+    fun aQuienAtacar(objetivo: Objetivo, catalogo: Catalogo?): Pair<List<MonstruoDelMapa>, List<MonstruoDelMapa>> {
+        val mapa = catalogo?.mapa(objetivo.mapa ?: return emptyList<MonstruoDelMapa>() to emptyList()) ?: return emptyList<MonstruoDelMapa>() to emptyList()
+        val mob = objetivo.monstruo
+        val item = objetivo.itemId
+        return when {
+            mob != null -> mapa.monstruos.partition { it.id == mob }
+            item != null -> mapa.monstruos.partition { item in it.drops }
+            else -> mapa.monstruos to emptyList()
+        }
     }
 }

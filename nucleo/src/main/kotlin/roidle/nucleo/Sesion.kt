@@ -40,6 +40,8 @@ sealed class Evento {
     data class Bot(val estado: EstadoBot) : Evento()
     /** El catálogo de caza completo (cuando llegaron todas sus partes). */
     data class CatalogoListo(val catalogo: Catalogo) : Evento()
+    /** Atributos base y puntos libres, cuando cambian. */
+    data class Puntos(val atributos: Atributos?, val puntosAtributo: Int, val puntosHabilidad: Int) : Evento()
     /** El personaje recogió un objeto (el bot o a mano). */
     data class Recogido(val itemId: Int, val cantidad: Int) : Evento()
     /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
@@ -116,6 +118,17 @@ class Sesion(
     private val pedidos = HashMap<Int, String>()
     private var mapasDelCatalogo = 0
     private var ultimoPedidoDeMisiones = 0L
+
+    // Seguir una build
+    private var build: Build? = null
+    private var atributos: Atributos? = null
+    private var puntosAtributo = 0
+    private var puntosHabilidad = 0
+    private var nivelBase = 0
+    private val nivelesHab = LinkedHashMap<Int, Int>()
+    private val habSaltadas = HashSet<Int>()
+    private var esperarBuildHasta = 0L
+    private var habPedida: Build.HabilidadDeBuild? = null
 
     fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
         ahora = ahoraMs
@@ -233,6 +246,7 @@ class Sesion(
                 // El estado completo (con los abates de la sesión) cada minuto.
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > 120_000) pedirMisiones()
+                avanzarBuild()
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
@@ -349,6 +363,40 @@ class Sesion(
             Id.ZC_PAR_CHANGE, Id.ZC_LONGPAR_CHANGE, Id.ZC_LONGLONGPAR_CHANGE -> {
                 val par = Leer.parametro(p)
                 Textos.parametro(par.id)?.let { alEvento(Evento.Parametro(it, par.valor)) }
+                when (par.id) {
+                    9 -> { puntosAtributo = par.valor.toInt(); avisarPuntos() }
+                    12 -> { puntosHabilidad = par.valor.toInt(); avisarPuntos() }
+                    11 -> nivelBase = par.valor.toInt()
+                }
+            }
+            Id.ZC_STATUS -> {
+                val (pts, atr) = Leer.estado(p)
+                puntosAtributo = pts; atributos = atr; avisarPuntos()
+            }
+            Id.ZC_COUPLESTATUS -> {
+                val (tipo, valor) = Leer.atributo(p)
+                if (tipo in 13..18) atributos?.let { atributos = it.con(tipo - 13, valor); avisarPuntos() }
+            }
+            Id.ZC_STATUS_CHANGE_ACK -> {
+                val (tipo, ok, valor) = Leer.atributoSubido(p)
+                if (tipo in 13..18) {
+                    if (ok == 1) {
+                        atributos?.let { atributos = it.con(tipo - 13, valor) }
+                        linea("Build: subí ${Atributos.NOMBRES[tipo - 13]} a $valor.")
+                    } else linea("Build: el servidor no dejó subir ${Atributos.NOMBRES[tipo - 13]}.")
+                    esperarBuildHasta = ahora + 500
+                    avisarPuntos()
+                }
+            }
+            Id.ZC_SKILLINFO_LIST -> { nivelesHab.clear(); nivelesHab.putAll(Leer.habilidades(p)) }
+            Id.ZC_SKILLINFO_UPDATE, Id.ZC_ADD_SKILL -> {
+                val (id, nivel) = Leer.habilidad(p)
+                nivelesHab[id] = nivel
+                habPedida?.takeIf { it.id == id }?.let {
+                    linea("Build: subí ${it.nombre} a nivel $nivel.")
+                    habPedida = null
+                    esperarBuildHasta = ahora + 500
+                }
             }
             Id.ZC_RAGIDLE_ABATE -> {
                 val a = Leer.abate(p)
@@ -437,6 +485,50 @@ class Sesion(
         configAlLlegar = config
         linea("Viajo a $mapa y al llegar " + (if (config != null) "guardo la config y " else "") + "enciendo el bot.")
         if (mapaSinExtension() == cazarAlLlegar) llegue() else enviar(Armar.czViajar(mapa))
+    }
+
+    /** Una acción de misión (iniciar, finalizar, abandonar) y luego vuelve a pedir la lista. */
+    fun mision(acao: String, id: String) {
+        if (paso != Paso.CAZANDO) return
+        linea("Misión: ${Textos.accionDeMision(acao)} «$id».")
+        enviar(Armar.czMision(acao, id))
+        pedirMisiones()
+    }
+
+    /** Sigue [b] con los puntos libres (null = dejar de seguir). */
+    fun seguirBuild(b: Build?) {
+        build = b
+        habSaltadas.clear(); habPedida = null
+        linea(if (b == null) "Build: ya no reparto puntos." else "Build: sigo «${b.nombre}» con los puntos libres.")
+    }
+
+    private fun avisarPuntos() = alEvento(Evento.Puntos(atributos, puntosAtributo, puntosHabilidad))
+
+    /** Un paso de la build por vez: espera la confirmación del servidor antes del siguiente. */
+    private fun avanzarBuild() {
+        val b = build ?: return
+        if (ahora < esperarBuildHasta) return
+        habPedida?.let {
+            // Pasaron 4 s sin que el servidor la subiera: no se puede (falta requisito o nivel de clase).
+            habSaltadas += it.id
+            linea("Build: el servidor no dejó subir ${it.nombre}; sigo con la siguiente.")
+            habPedida = null
+        }
+        val atr = atributos
+        if (atr != null && puntosAtributo > 0) {
+            val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo)
+            if (i != null) {
+                enviar(Armar.czSubirAtributo(i))
+                esperarBuildHasta = ahora + 4_000
+                return
+            }
+        }
+        if (puntosHabilidad > 0) {
+            val h = SeguirBuild.siguienteHabilidad(b, nivelesHab, habSaltadas) ?: return
+            habPedida = h
+            enviar(Armar.czSubirHabilidad(h.id))
+            esperarBuildHasta = ahora + 4_000
+        }
     }
 
     fun pedirMisiones() {
@@ -636,7 +728,16 @@ object Textos {
         24 -> "Peso"
         25 -> "Peso máximo"
         55 -> "Nivel de clase"
+        9 -> "Puntos de atributo"
+        12 -> "Puntos de habilidad"
         else -> null
+    }
+
+    fun accionDeMision(acao: String): String = when (acao) {
+        "iniciar" -> "acepto"
+        "finalizar" -> "entrego"
+        "abandonar" -> "abandono"
+        else -> acao
     }
 
     /** Los códigos de error del bot que se han visto, en palabras; los demás quedan tal cual. */
