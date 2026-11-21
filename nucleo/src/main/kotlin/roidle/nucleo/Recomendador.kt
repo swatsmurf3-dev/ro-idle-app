@@ -44,6 +44,8 @@ class DatosDelJuego(
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0,
         val equipo: Equipo? = null, val tiendas: List<String> = emptyList(), val precioCompra: Int = 0,
+        /** Peso como lo cuenta el servidor (×10). */
+        val peso: Int = 0,
     ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
     }
@@ -98,7 +100,7 @@ class DatosDelJuego(
                 } ?: emptyList()
                 val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0))
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0))
             }
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()

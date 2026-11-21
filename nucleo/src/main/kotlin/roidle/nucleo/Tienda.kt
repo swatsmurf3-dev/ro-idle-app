@@ -132,7 +132,11 @@ class MandadoDeTienda(
     private val topeDeGasto: Long,
     private val volverA: String?,
     private val configAlVolver: JSONObject?,
+    /** Peso (como lo cuenta el servidor, ×10) de cada objeto, y cuánto peso se puede cargar antes de vender. */
+    private val pesoDe: (Int) -> Int = { 0 },
+    private val pesoLibre: Long = Long.MAX_VALUE,
 ) {
+    private var pesoVendido = 0L
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, VOLVER, LISTO, FALLO }
 
     var fase = Fase.VIAJAR
@@ -232,6 +236,7 @@ class MandadoDeTienda(
         val venta = lista.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && venderEsto(it) }?.let { Triple(i, it.cantidad, precio) } }
         if (venta.isEmpty()) { m.linea("Tienda: nada que vender."); siguienteCompra(m); return }
         vendidoZ = venta.sumOf { it.second.toLong() * it.third }
+        pesoVendido = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }
         m.linea("Tienda: vendo ${venta.size} tipos de objeto por ≈ ${"%,d".format(vendidoZ)} z.")
         m.enviar(TiendaPaquetes.vender(venta.map { it.first to it.second }))
     }
@@ -252,14 +257,17 @@ class MandadoDeTienda(
         if (fase != Fase.COMPRAR) return
         precios = lista.toMap()
         var presupuesto = minOf(topeDeGasto, m.zeny + vendidoZ)
+        var peso = if (pesoLibre == Long.MAX_VALUE) Long.MAX_VALUE else pesoLibre + pesoVendido
         val compra = ArrayList<Pair<Int, Int>>()
         for ((item, quiero) in comprar) {
             val precio = precios[item] ?: continue
             if (precio <= 0) continue
             val tengo = m.mochila().cantidad(item)
-            val cant = minOf(quiero - tengo, (presupuesto / precio).toInt())
+            val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso / it).toInt() } ?: Int.MAX_VALUE
+            val cant = minOf(quiero - tengo, (presupuesto / precio).toInt(), porPeso)
             if (cant <= 0) continue
             compra += item to cant; presupuesto -= cant.toLong() * precio
+            if (peso != Long.MAX_VALUE) peso -= cant.toLong() * pesoDe(item)
         }
         if (compra.isEmpty()) { m.linea("Tienda: no compro nada (ya tienes suficiente o no alcanza el zeny)."); pasar(m, Fase.VOLVER); return }
         comprado = compra.sumOf { it.second }
@@ -283,3 +291,40 @@ class MandadoDeTienda(
         if (fase == Fase.HABLAR_VENDER || fase == Fase.HABLAR_COMPRAR) { m.enviar(TiendaPaquetes.cerrarDialogo(npc)); fallar(m, "el NPC abrió un diálogo en lugar de la tienda") }
     }
 }
+
+/**
+ * Qué pociones comprar y cuántas. HP: la más barata por punto de HP entre las que la tienda vende y
+ * que curan al menos el 10 % de tu HP y 2 s del daño que recibes (para no beber a cada rato), y no
+ * más del 60 % (para no desperdiciar). SP: Poción Azul cuando el motor usa habilidades y tu SP no
+ * alcanza para todos los abates. Cantidad: lo que se gasta en 1,5 h, entre 30 y 300 (HP) o hasta 200 (SP).
+ */
+object CompraDePociones {
+    data class Compra(val id: Int, val cantidad: Int, val razon: String)
+
+    fun hp(tienda: Tienda, hpMax: Int, vit: Int, hpPorHora: Double, danoPorSeg: Double, nombre: (Int) -> String): Compra? {
+        val bono = 1 + vit * 0.02
+        val candidatas = tienda.items.filterKeys { it in Pociones.CURA && it < 9_000_000 }.map { (id, precio) -> Triple(id, Pociones.CURA.getValue(id) * bono, precio) }
+        if (candidatas.isEmpty()) return null
+        val minimo = maxOf(hpMax * 0.10, danoPorSeg * 2)
+        val maximo = maxOf(minimo, hpMax * 0.60)
+        val buenas = candidatas.filter { it.second in minimo..maximo }
+        val p = buenas.minByOrNull { it.third / it.second }
+            ?: candidatas.filter { it.second >= minimo }.minByOrNull { it.second }
+            ?: candidatas.maxByOrNull { it.second }!!
+        val cant = (if (hpPorHora > 0) Math.ceil(hpPorHora * 1.5 / p.second).toInt() else 0).coerceIn(30, 300)
+        return Compra(p.first, cant, "${nombre(p.first)}: cura ~${p.second.toInt()} HP por ${p.third} z (${"%.1f".format(p.second / p.third)} HP/z)" +
+            if (buenas.isEmpty()) "" else "; la más barata que cura lo suficiente para tu HP y el daño del mapa")
+    }
+
+    fun sp(tienda: Tienda, estrategia: Estrategia?, nombre: (Int) -> String): Compra? {
+        val e = estrategia ?: return null
+        if (!e.usarHabilidades || e.alcanzaSp >= 0.95 || e.alcanzaSp <= 0) return null
+        val id = tienda.items.keys.firstOrNull { it in Pociones.SP && it < 9_000_000 } ?: return null
+        val completo = e.spPorHora / e.alcanzaSp
+        val falta = completo * (1 - e.alcanzaSp)
+        val cant = Math.ceil(falta * 1.5 / Pociones.SP.getValue(id)).toInt().coerceIn(0, 200)
+        if (cant <= 0) return null
+        return Compra(id, cant, "${nombre(id)}: para usar ${e.habilidad?.nombre ?: "la habilidad"} en todos los abates (tu SP solo alcanza para el ${(e.alcanzaSp * 100).toInt()}%)")
+    }
+}
+

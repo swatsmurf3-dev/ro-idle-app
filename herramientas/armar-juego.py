@@ -127,7 +127,7 @@ for e in E:
         equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0, c.get("attack") or 0, c.get("defense") or 0, c.get("weaponType") or ""]
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
                     traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0),
-                    equipo, tiendas(e), c.get("buy") or 0])
+                    equipo, tiendas(e), c.get("buy") or 0, c.get("weight") or 0])
 
 # Refino: la tabla del servidor (tools.refine) y sus reglas; los materiales por su nombre aegis.
 reglas = dump["tools"]["refineRules"]

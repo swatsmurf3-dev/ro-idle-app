@@ -311,6 +311,10 @@ class MainActivity : Activity() {
             if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo("EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(tp, lt)
             k.poner(tp, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
+            Registro.tiendaDelMandado()?.let { t ->
+                Registro.comprasDePociones(t).forEach { cp -> k.poner(tp, k.texto("Comprará hasta ${cp.cantidad} · ${cp.razon}", Hud.TENUE, 12f)) }
+            }
+            k.poner(tp, k.rotulo("SIN PASAR DEL 60 % DE PESO NI DE LA MITAD DE TU ZENY", Hud.APAGADO, 9.5f))
             k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
             val rv = Registro.reglasDeVenta
             fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); mostrar(Pestana.ESTADO) }

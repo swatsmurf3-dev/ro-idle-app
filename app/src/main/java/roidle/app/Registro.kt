@@ -189,16 +189,40 @@ object Registro {
 
     private fun sinAcentos(s: String) = roidle.nucleo.sinAcentos(s)
 
-    /** El mandado: vender lo que se puede, reponer pociones de HP y volver al mapa donde caza. */
+    /** Qué compraría ahora: poción de HP (por rendimiento) y, si hace falta, de SP. */
+    fun comprasDePociones(tienda: roidle.nucleo.Tienda): List<roidle.nucleo.CompraDePociones.Compra> {
+        val yo = luchador()
+        val r = rendimientoActual()
+        val curaActual = pocion().curaProm * (1 + (yo?.atributos?.vit ?: 1) * 0.02)
+        val hpPorHora = (r?.pocionesHora ?: 0.0) * curaActual
+        val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
+        val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
+        return listOfNotNull(
+            roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, nombre),
+            roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre),
+        )
+    }
+
+    /** La tienda del mandado: la de la plaza de Prontera, que vende pociones de HP y SP. */
+    fun tiendaDelMandado(): roidle.nucleo.Tienda? = tiendaDePociones(501) ?: datos.tiendas.firstOrNull { t -> t.items.keys.any { it in roidle.nucleo.Pociones.CURA } }
+
+    /** El mandado: vender lo que se puede, reponer pociones (HP por rendimiento, SP si hace falta) y volver al mapa. */
     fun planDeTienda(): roidle.nucleo.MandadoDeTienda? {
-        val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
-        val pocion = hp.firstOrNull { p -> p < 9_000_000 && datos.tiendas.any { p in it.items } } ?: 501
-        val tienda = tiendaDePociones(pocion) ?: return null
-        val porHora = rendimientoActual()?.pocionesHora ?: 0.0
-        val quiero = (porHora * 1.5).toInt().coerceIn(30, 300)
+        val tienda = tiendaDelMandado() ?: return null
+        val compras = comprasDePociones(tienda)
+        compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
+        // El bot solo toma lo que tiene en su config: se agrega lo que se compra.
+        var c = config
+        compras.forEach { cp ->
+            val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
+            c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, listOf(cp.id) + (act - cp.id), um) }
+        }
         val zeny = parametro("Zeny") ?: 0
+        val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
+        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
         val mapa = mapaActual.ifBlank { null }?.takeIf { it != tienda.mapa }
-        return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, listOf(pocion to quiero), maxOf(500L, zeny / 2), mapa, config)
+        return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), mapa, c,
+            { id -> datos.objeto(id)?.peso ?: 0 }, libre)
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */

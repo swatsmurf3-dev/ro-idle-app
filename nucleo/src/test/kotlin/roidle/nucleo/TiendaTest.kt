@@ -75,3 +75,29 @@ class TiendaTest {
         assertTrue(ev.filterIsInstance<Evento.Linea>().any { it.texto.startsWith("Tienda: listo") })
     }
 }
+
+class CompraDePocionesTest {
+    private val t = Tienda("s", "Consumibles", "Mestre", "prontera", 156, 195, mapOf(501 to 15, 502 to 50, 503 to 200, 504 to 600, 505 to 50))
+    private val nombre = { id: Int -> "P$id" }
+
+    @Test
+    fun `con poco HP la roja es la más barata por punto`() {
+        val c = CompraDePociones.hp(t, 463, 17, hpPorHora = 0.0, danoPorSeg = 10.0, nombre = nombre)!!
+        assertEquals(501, c.id); assertEquals(30, c.cantidad)
+    }
+
+    @Test
+    fun `con mucho HP y daño fuerte compra una que cure más`() {
+        val c = CompraDePociones.hp(t, 3000, 40, hpPorHora = 6000.0, danoPorSeg = 80.0, nombre = nombre)!!
+        assertTrue(c.id == 503 || c.id == 504, "eligió ${c.id}")
+        assertTrue(c.cantidad in 30..300)
+    }
+
+    @Test
+    fun `compra azules si usa habilidades y el SP no alcanza`() {
+        val e = Estrategia(true, TablaHabilidades.de(5, 10, "Golpe", "SM_BASH"), "", 4.0, 3.0, 300.0, 0.25)
+        val c = CompraDePociones.sp(t, e, nombre)!!
+        assertEquals(505, c.id); assertTrue(c.cantidad > 0)
+        assertEquals(null, CompraDePociones.sp(t, e.copy(usarHabilidades = false), nombre))
+    }
+}
