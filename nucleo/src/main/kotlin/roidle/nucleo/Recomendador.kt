@@ -12,7 +12,12 @@ class DatosDelJuego(
     val monstruos: Map<Int, MonstruoInfo> = emptyMap(),
     val combate: TablasDeCombate? = null,
     val traductor: Traductor? = null,
+    val habilidadesWiki: Map<Int, HabilidadWiki> = emptyMap(),
 ) {
+    /** Una habilidad de ataque a [nivel]: con los números de la wiki; si no está, la tabla fija. */
+    fun habilidad(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? =
+        habilidadesWiki[id]?.en(nivel)?.copy(nombre = nombre.ifBlank { habilidadesWiki[id]!!.nombre }) ?: TablaHabilidades.de(id, nivel, nombre, clave)
+
     /** Arma o armadura: grupo de refino (Weapon/Armor), nivel de arma (1–4) y si se refina. */
     data class Equipo(val grupo: String, val nivel: Int, val refinable: Boolean, val atk: Int = 0, val def: Int = 0, val armaTipo: String = "")
 
@@ -79,7 +84,8 @@ class DatosDelJuego(
             }
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
-            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")))
+            val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
+            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs)
         }
     }
 }

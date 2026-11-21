@@ -117,7 +117,7 @@ object Registro {
     /** Tus habilidades de ataque que el motor sabe simular (null = el bot aún no las mandó). */
     fun habilidades(): List<roidle.nucleo.HabilidadOfensiva>? {
         val l = skills.takeIf { it.isNotEmpty() } ?: return null
-        return l.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { roidle.nucleo.TablaHabilidades.de(it.id, it.nivel, it.nombre, it.clave) }
+        return l.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { datos.habilidad(it.id, it.nivel, it.nombre, it.clave) }
     }
 
     fun spMax(): Int = parametro("SP máximo")?.toInt() ?: 0

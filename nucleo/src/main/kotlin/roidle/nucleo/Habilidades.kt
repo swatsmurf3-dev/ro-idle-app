@@ -25,7 +25,33 @@ data class HabilidadOfensiva(
     /** Golpea a varios (Magnum Break, Bowling Bash): rinde más cuando vienen en grupo. */
     val area: Boolean = false,
     val hitExtra: Int = 0,
+    /** Lanzamiento fijo (no lo baja la DEX). */
+    val fijo: Double = 0.0,
 )
+
+/** Una habilidad de ataque de la wiki (juego.json `habilidades`): números por nivel con los ajustes del servidor. */
+class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magica: Boolean, val area: Boolean, val elemento: Int?, val niveles: List<IntArray>, val multiplicadores: List<Double>) {
+    fun en(nivel: Int): HabilidadOfensiva? {
+        if (niveles.isEmpty()) return null
+        val i = (nivel - 1).coerceIn(0, niveles.lastIndex)
+        val n = niveles[i]
+        // n = [sp, golpes, lanzamiento ms, fijo ms, espera ms, recarga ms, hit extra]
+        return HabilidadOfensiva(id, nombre, nivel, n[0], multiplicadores[i], magica, elemento,
+            n[2] / 1000.0, maxOf(n[4], n[5]) / 1000.0, area, n[6], n[3] / 1000.0)
+    }
+
+    companion object {
+        fun leer(id: Int, a: org.json.JSONArray): HabilidadWiki {
+            val niv = a.optJSONArray(5) ?: org.json.JSONArray()
+            val filas = (0 until niv.length()).mapNotNull { niv.optJSONArray(it) }
+            return HabilidadWiki(
+                id, a.optString(0), a.optString(1), a.optString(2) == "M", a.optInt(3) == 1, a.optInt(4, -1).takeIf { it >= 0 },
+                filas.map { f -> intArrayOf(f.optInt(0), f.optInt(2), f.optInt(3), f.optInt(4), f.optInt(5), f.optInt(6), f.optInt(7)) },
+                filas.map { it.optDouble(1, 1.0) },
+            )
+        }
+    }
+}
 
 object TablaHabilidades {
     fun de(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? {
@@ -103,7 +129,7 @@ object EstrategiaDeHabilidades {
             val elemExtra = h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) / max(1.0, t.elemento(0, m.elemento, m.elementoNivel).toDouble()) } ?: 1.0
             porUso = base * h.multiplicador * elemExtra * acierto
         }
-        val tiempoUso = max(yo.intervaloSeg, h.lanzamiento * max(0.0, 1 - yo.atributos.dex / 150.0) + h.espera)
+        val tiempoUso = max(yo.intervaloSeg, h.lanzamiento * max(0.0, 1 - yo.atributos.dex / 150.0) + h.fijo + h.espera)
         val usos = ceil(m.hp / max(0.01, porUso))
         return usos * tiempoUso to usos * h.sp
     }

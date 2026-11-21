@@ -126,3 +126,22 @@ class EstrategiaTest {
         assertTrue(!e.usarHabilidades || e.alcanzaSp < 1)
     }
 }
+
+class HabilidadesWikiTest {
+    private val datos = DatosDelJuego.delRecurso()
+
+    @Test
+    fun `las habilidades salen de la wiki con los números del servidor`() {
+        assertTrue(datos.habilidadesWiki.size >= 80, "solo ${datos.habilidadesWiki.size}")
+        val bash = datos.habilidad(5, 10, "Golpe")!!
+        assertEquals(4.0, bash.multiplicador, 1e-9); assertEquals(15, bash.sp); assertEquals(50, bash.hitExtra)
+        val ds = datos.habilidad(46, 1, "")!!
+        assertEquals(1.6, ds.multiplicador, 1e-9) // 80% ×2 en este servidor
+        val cb = datos.habilidad(14, 5, "")!!
+        assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(3.5, cb.lanzamiento, 1e-9)
+        assertTrue(datos.habilidad(7, 10, "")!!.area) // Magnum Break
+        assertEquals(12.0, datos.habilidad(84, 10, "")!!.multiplicador, 1e-9) // Júpiter: 12 choques
+        listOf("KN_PIERCE", "AS_SONICBLOW", "WZ_STORMGUST", "NJ_KUNAI", "GS_DESPERADO", "TK_JUMPKICK", "PR_MAGNUS")
+            .forEach { c -> assertTrue(datos.habilidadesWiki.values.any { it.clave == c }, c) }
+    }
+}

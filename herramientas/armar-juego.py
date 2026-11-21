@@ -192,6 +192,75 @@ for mp, mobs in poblacion.items():
     k = mapa_juego(mp)
     if k in mapas:
         mapas[k]["sp"] = [[int(por_id[m].get("catalog", {}).get("id") or hecho(por_id[m], "ID") or m.split("-")[-1]), c] for m, c in mobs if c]
+# ── Habilidades de ataque: números por nivel de la wiki (con los ajustes del servidor) ──────────────
+def _por_nivel(campo, n):
+    if not isinstance(campo, dict):
+        return 0
+    if campo.get("uniforme"):
+        return campo.get("valorUnico") or 0
+    l = campo.get("porNivel") or []
+    return l[n - 1] if 0 < n <= len(l) else (l[-1] if l else 0)
+
+
+def _pct_de(desc):
+    """{nivel: (pct, extra_hits, hit_bonus)} desde «[Nv N]: 130% l 5%» y la cabecera «Nível l ATQ l Precisão»."""
+    lineas = desc.splitlines()
+    cab = next((l for l in lineas if l.strip().lower().startswith("nível") and " l " in l), None)
+    cols = [c.strip().lower() for c in cab.split(" l ")] if cab else []
+    i_atq = next((i for i, c in enumerate(cols) if "atq" in c), None)
+    i_hit = next((i for i, c in enumerate(cols) if "precis" in c), None)
+    out = {}
+    for l in lineas:
+        m = re.match(r"\s*\[Nv\.?\s*(\d+)\]:\s*(.*)", l)
+        if not m:
+            continue
+        n = int(m.group(1)); vals = [v.strip() for v in m.group(2).split(" l ")]
+        celda = vals[i_atq - 1] if i_atq and i_atq - 1 < len(vals) else None
+        if celda is None and i_atq is None:
+            continue
+        pm = re.search(r"(\d+(?:[.,]\d+)?)\s*%", celda or "")
+        if not pm:
+            continue
+        xm = re.search(r"x\s*(\d+)", celda)
+        hit = 0
+        if i_hit and i_hit - 1 < len(vals):
+            hm = re.search(r"(\d+)\s*%", vals[i_hit - 1]); hit = int(hm.group(1)) if hm else 0
+        out[n] = (float(pm.group(1).replace(",", ".")), int(xm.group(1)) if xm else 0, hit)
+    return out
+
+
+habilidades = {}
+for e in E:
+    if e["type"] != "skills":
+        continue
+    c = e.get("catalog") or {}
+    if c.get("tipoAlvo") not in ("Attack", "Ground", "Self") or c.get("tipo") not in ("Weapon", "Magic", "Misc"):
+        continue
+    desc = next((x.get("text", "") for x in e.get("sections") or [] if "Descri" in x.get("title", "")), "")
+    pcts = _pct_de(desc)
+    frase = re.search(r"(\d+)%\s+(?:de\s+dano|d[oa]\s+ATQM?)", desc)
+    tabla_niv = (e.get("tables") or [{}])[0].get("rows", [])
+    if not tabla_niv or (not pcts and not frase):
+        continue
+    elem = _por_nivel(c.get("elemento"), 1)
+    niveles = []
+    for fila in tabla_niv:
+        n = int(fila[0])
+        sp = numero(fila[1]) or 0
+        golpes = int(numero(fila[3]) or 1)
+        pct, xh, hit = pcts.get(n, (float(frase.group(1)), 0, 0) if frase else (0, 0, 0))
+        if not pct:
+            continue
+        veces = xh or (golpes if golpes > 0 else 1)
+        niveles.append([sp, round(pct / 100 * veces, 3), golpes, int(numero(fila[4]) or 0), int(numero(fila[5]) or 0), int(numero(fila[7]) or 0), int(numero(fila[6]) or 0), hit])
+    if not niveles:
+        continue
+    if c.get("tipoAlvo") == "Self" and not re.search(r"ao redor|em volta|células", desc):
+        continue  # buffs propios: no son ataque
+    area = 1 if (_por_nivel(c.get("areaSplash"), 1) or 0) > 0 or c.get("tipoAlvo") in ("Ground", "Self") or "Splash" in (c.get("flagsDano") or []) else 0
+    habilidades[str(c["id"])] = [traducir(e["title"]), c.get("nome", ""), "M" if c.get("tipo") == "Magic" else "F", area,
+                                 ELEM.index(elem) if elem in ELEM else -1, niveles]
+
 combate = {
     "elem": [[[t[atq].get(dfn, 100) for dfn in ELEM] for atq in ELEM] for t in dump["tools"]["elemental"]],
     "tam": {k: [v.get(t, 100) for t in TAM] for k, v in dump["tools"]["size"].items()},
@@ -202,6 +271,6 @@ import traductor as _t  # noqa: E402
 traduccion = {"frases": _t.FRASES, "palabras": {**_t.PALABRAS}, "glosario": _t.GLOSARIO, "finales": _t.FINALES}
 
 destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino,
-                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion},
+                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")
