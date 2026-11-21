@@ -8,53 +8,95 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
 import roidle.nucleo.Cuenta
+import roidle.nucleo.EditarConfig
+import roidle.nucleo.Paso
+import roidle.nucleo.Recomendador
 
 /**
- * Versión 1: solo lectura. Entra al juego, se queda conectada y muestra lo que manda el servidor
- * (personaje, config del bot, catálogo de mapas) para aprender su formato antes de cambiar nada.
+ * Versión 2: control. Cuatro pestañas:
+ *  · Estado: conectar, el bot en vivo, encender/apagar, lo que llevas en la sesión.
+ *  · Cazar: eliges qué buscas (EXP, zeny o un objeto) y la app propone mapas; «Ir y cazar».
+ *  · Bot: modo de ataque, pociones, recoger, skills y monstruos a evitar; guardar o volver a la de antes.
+ *  · Bitácora.
  */
 class MainActivity : Activity() {
-    private lateinit var usuario: EditText
-    private lateinit var contrasena: EditText
-    private lateinit var personaje: EditText
-    private lateinit var boton: Button
-    private lateinit var estado: TextView
-    private lateinit var datos: TextView
-    private lateinit var bitacora: TextView
+    private enum class Pestana(val titulo: String) { ESTADO("Estado"), CAZAR("Cazar"), BOT("Bot"), BITACORA("Bitácora") }
+
+    // Colores (oscuro, como la wiki)
+    private val fondo = Color.parseColor("#0E1116")
+    private val panel = Color.parseColor("#161B22")
+    private val linea = Color.parseColor("#2A3340")
+    private val tinta = Color.parseColor("#E9EDF3")
+    private val tinta2 = Color.parseColor("#A7B0BE")
+    private val ambar = Color.parseColor("#F5B83D")
+    private val turquesa = Color.parseColor("#4FD1C5")
+    private val coral = Color.parseColor("#FF9B80")
+
+    private var pestana = Pestana.ESTADO
+    private lateinit var barra: LinearLayout
+    private lateinit var contenido: FrameLayout
+
+    // Estado
+    private var usuario: EditText? = null
+    private var contrasena: EditText? = null
+    private var personaje: EditText? = null
+
+    // Cazar
+    private var meta = Recomendador.Meta.EXP
+    private var objetoElegido: Int? = null
+    private var textoObjeto = ""
+    private var firmaCazarPintada = ""
+    private fun firmaCazar() = "${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}"
+
+    // Bot: lo que el usuario está editando (sobre la config del servidor)
+    private var borrador: JSONObject? = null
+    private var borradorVersion = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BuildConfigLite.version = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-        } catch (e: Exception) {
-            "?"
-        }
-        setContentView(armarPantalla())
-        val c = Credenciales.leer(this)
-        usuario.setText(c.usuario)
-        contrasena.setText(c.contrasena)
-        personaje.setText(c.personaje)
+        BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
+        window.statusBarColor = fondo
+        window.navigationBarColor = fondo
+        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(fondo) }
+        barra = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(8), dp(8), dp(4)) }
+        contenido = FrameLayout(this)
+        raiz.addView(barra)
+        raiz.addView(contenido, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(raiz)
+        mostrar(Pestana.ESTADO)
     }
 
     override fun onResume() {
         super.onResume()
-        Registro.escuchar { pintar() }
-        pintar()
+        Registro.escuchar { refrescar() }
+        refrescar()
     }
 
     override fun onPause() {
@@ -62,24 +104,261 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun alTocarBoton() {
+    /** Lo que llega del servicio repinta solo lo que no se está editando. */
+    private fun refrescar() {
+        when (pestana) {
+            Pestana.ESTADO, Pestana.BITACORA -> mostrar(pestana)
+            Pestana.BOT -> if (Registro.versionConfig != borradorVersion) mostrar(pestana)
+            Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
+        }
+    }
+
+    private fun mostrar(p: Pestana) {
+        // Antes de rearmar Estado, guarda lo escrito en la cuenta.
+        if (pestana == Pestana.ESTADO && usuario != null) leerCampos()
+        pestana = p
+        barra.removeAllViews()
+        Pestana.values().forEach { t ->
+            barra.addView(boton(t.titulo, if (t == p) ambar else panel, if (t == p) Color.parseColor("#1A1406") else tinta2) { mostrar(t) },
+                LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(32)) }
+        when (p) {
+            Pestana.ESTADO -> armarEstado(col)
+            Pestana.CAZAR -> armarCazar(col)
+            Pestana.BOT -> armarBot(col)
+            Pestana.BITACORA -> armarBitacora(col)
+        }
+        scroll.addView(col)
+        val y = (contenido.getChildAt(0) as? ScrollView)?.scrollY ?: 0
+        contenido.removeAllViews()
+        contenido.addView(scroll)
+        if (p == Pestana.ESTADO || p == Pestana.BITACORA) scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    // ── Estado ──────────────────────────────────────────────────────────────────────────────────
+
+    private fun armarEstado(col: LinearLayout) {
+        val activo = Registro.activo
+        col.addView(titulo("RO Idle"))
+        col.addView(texto("versión ${BuildConfigLite.version}", tinta2, 12f))
+
+        if (!activo) {
+            val c = Credenciales.leer(this)
+            usuario = campo("Usuario del juego", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, c.usuario)
+            contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, c.contrasena)
+            personaje = campo("Personaje: nombre o ranura (vacío = el primero)", InputType.TYPE_CLASS_TEXT, c.personaje)
+            col.addView(usuario); col.addView(contrasena); col.addView(personaje)
+        } else { usuario = null; contrasena = null; personaje = null }
+
+        col.addView(boton(if (activo) "Desconectar" else "Conectar", if (activo) panel else ambar, if (activo) tinta else Color.parseColor("#1A1406")) { conectar() }, alto(56))
+
+        val tarjeta = tarjeta(col)
+        tarjeta.addView(texto(Registro.paso.texto, if (Registro.paso == Paso.CAZANDO) turquesa else tinta, 15f, true))
+        val b = Registro.bot
+        if (Registro.paso == Paso.CAZANDO) {
+            tarjeta.addView(texto(b?.frase() ?: "Leyendo el bot…", if (b?.ligado == true) ambar else tinta2, 22f, true))
+            val mapa = listOfNotNull(b?.mapaNombre, Registro.mapaActual.ifBlank { null }).distinct().joinToString(" · ")
+            if (mapa.isNotEmpty()) tarjeta.addView(texto(mapa, tinta2, 14f))
+            val fila = fila(tarjeta)
+            fila.addView(boton("Encender bot", turquesa, Color.parseColor("#06201E")) { orden("Encender") { it.encenderBot() } }, peso())
+            fila.addView(boton("Apagar bot", panel, tinta) { orden("Apagar") { it.apagarBot() } }, peso())
+        }
+        if (!activo && Registro.motivoDeParada.isNotEmpty()) tarjeta.addView(texto("Detenida: ${Registro.motivoDeParada}", coral, 14f))
+
+        val r = Registro.resumenSesion()
+        if (r.isNotEmpty()) { val t = tarjeta(col); t.addView(texto("Esta sesión", tinta2, 12f)); t.addView(texto(r, tinta, 15f)) }
+        if (Registro.ficha.isNotEmpty()) { val t = tarjeta(col); t.addView(texto(Registro.ficha, tinta, 14f)) }
+
+        col.addView(texto("La app mantiene la conexión con la pantalla apagada. El bot del juego caza en el servidor mientras esté conectada. Para elegir mapa usa «Cazar»; para cambiar pociones, skills o qué recoger, «Bot».", tinta2, 13f).apply { setPadding(0, dp(14), 0, 0) })
+    }
+
+    private fun leerCampos(): Cuenta? {
+        val u = usuario ?: return null
+        return Cuenta(u.text.toString().trim(), contrasena!!.text.toString(), personaje!!.text.toString().trim())
+    }
+
+    private fun conectar() {
         if (Registro.activo) {
             startService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
             return
         }
-        val cuenta = Cuenta(usuario.text.toString().trim(), contrasena.text.toString(), personaje.text.toString().trim())
-        if (cuenta.usuario.isEmpty() || cuenta.contrasena.isEmpty()) {
-            Toast.makeText(this, "Escribe el usuario y la contraseña del juego.", Toast.LENGTH_LONG).show()
-            return
-        }
-        Credenciales.guardar(this, cuenta)
+        val c = leerCampos() ?: return
+        if (c.usuario.isEmpty() || c.contrasena.isEmpty()) { aviso("Escribe el usuario y la contraseña del juego."); return }
+        Credenciales.guardar(this, c)
         pedirPermisos()
         startForegroundService(Intent(this, ServicioCaza::class.java))
         Registro.activo = true
-        pintar()
+        mostrar(Pestana.ESTADO)
     }
 
-    /** Notificaciones (Android 13+) y que el ahorro de batería no corte la red con la pantalla apagada. */
+    // ── Cazar ───────────────────────────────────────────────────────────────────────────────────
+
+    private fun armarCazar(col: LinearLayout) {
+        firmaCazarPintada = firmaCazar()
+        col.addView(titulo("¿Qué buscas?"))
+        val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
+        col.addView(texto(if (nivel != null) "Tu nivel: $nivel. Te muestro los mapas que ya tienes abiertos." else "Conéctate para saber tu nivel y los mapas abiertos.", tinta2, 14f))
+
+        val fila = fila(col)
+        listOf(Recomendador.Meta.EXP to "EXP", Recomendador.Meta.ZENY to "Zeny", Recomendador.Meta.OBJETO to "Un objeto").forEach { (m, t) ->
+            fila.addView(boton(t, if (meta == m) turquesa else panel, if (meta == m) Color.parseColor("#06201E") else tinta) { meta = m; mostrar(Pestana.CAZAR) }, peso())
+        }
+
+        if (meta == Recomendador.Meta.OBJETO) {
+            val busca = campo("Nombre del objeto o carta (español o portugués)", InputType.TYPE_CLASS_TEXT, textoObjeto)
+            col.addView(busca)
+            val resultados = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(resultados)
+            fun pintarResultados() {
+                resultados.removeAllViews()
+                Registro.datos.buscar(textoObjeto, 8).forEach { o ->
+                    val elegido = o.id == objetoElegido
+                    resultados.addView(boton("${o.nombre}${if (o.nombrePt != o.nombre) " · ${o.nombrePt}" else ""}  (${o.tipo})", if (elegido) ambar else panel, if (elegido) Color.parseColor("#1A1406") else tinta) {
+                        objetoElegido = o.id; mostrar(Pestana.CAZAR)
+                    }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; isAllCaps = false }, alto(48))
+                }
+            }
+            busca.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { textoObjeto = s.toString(); objetoElegido = null; pintarResultados() }
+            })
+            if (objetoElegido == null) pintarResultados()
+            objetoElegido?.let { id -> Registro.datos.objetos.firstOrNull { it.id == id }?.let { col.addView(texto("Buscando: ${it.nombre}", ambar, 16f, true).apply { setPadding(0, dp(8), 0, 0) }) } }
+        }
+
+        val cat = Registro.catalogo
+        if (cat == null || nivel == null) {
+            col.addView(texto("El catálogo de mapas lo manda el servidor al conectar. Conéctate en «Estado».", tinta2, 14f).apply { setPadding(0, dp(16), 0, 0) })
+            return
+        }
+        if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
+        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10)
+        if (lista.isEmpty()) {
+            col.addView(texto(if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos.", coral, 14f).apply { setPadding(0, dp(16), 0, 0) })
+            return
+        }
+        lista.forEachIndexed { i, s ->
+            val t = tarjeta(col, if (i == 0) ambar else linea)
+            t.addView(texto("${i + 1}. ${s.nombre}", tinta, 17f, true))
+            t.addView(texto(s.valor, ambar, 15f, true))
+            t.addView(texto("${s.detalle} · ${s.dificultad} · ${s.jugadores} jugadores ahora", tinta2, 13f))
+            t.addView(boton("Ir y cazar aquí", if (i == 0) ambar else Color.parseColor("#1F2631"), if (i == 0) Color.parseColor("#1A1406") else tinta) {
+                orden("Viajar a ${s.nombre}") { it.viajarYCazar(s.mapa) }
+                mostrar(Pestana.ESTADO)
+            }, alto(48))
+        }
+        col.addView(texto("Orden: EXP (o zeny del botín vendido al NPC) frente al HP de los monstruos, con la tabla de EXP por nivel del servidor; baja los mapas difíciles y los muy llenos. No toma en cuenta tu equipo.", tinta2, 12f).apply { setPadding(0, dp(10), 0, 0) })
+    }
+
+    // ── Bot ─────────────────────────────────────────────────────────────────────────────────────
+
+    private fun armarBot(col: LinearLayout) {
+        col.addView(titulo("Configuración del bot"))
+        val servidor = Registro.config
+        if (servidor == null) {
+            col.addView(texto("La config la manda el servidor al conectar. Conéctate en «Estado».", tinta2, 14f))
+            return
+        }
+        if (borrador == null || borradorVersion != Registro.versionConfig) { borrador = EditarConfig.copiar(servidor); borradorVersion = Registro.versionConfig }
+        val c = borrador!!
+
+        // Modo de ataque
+        seccion(col, "Cómo atacar")
+        val grupo = RadioGroup(this)
+        listOf("apenas-basico" to "Solo ataque básico", "skills-e-basico" to "Habilidades y ataque básico", "apenas-skills" to "Solo habilidades").forEach { (v, t) ->
+            grupo.addView(radio(t, EditarConfig.modo(c) == v) { borrador = EditarConfig.modoDeAtaque(borrador!!, v) })
+        }
+        col.addView(grupo)
+
+        // Skills
+        seccion(col, "Habilidades que usa (hasta 5, en orden)")
+        val atacables = Registro.skills.filter { it.sirveParaAtacar }
+        if (atacables.isEmpty()) col.addView(texto("Tu personaje todavía no tiene habilidades de ataque que el bot sepa usar.", tinta2, 13f))
+        atacables.forEach { s ->
+            col.addView(casilla("${s.nombre} (nivel ${s.nivel})", s.id in EditarConfig.skillsDe(c)) { si ->
+                val actual = EditarConfig.skillsDe(borrador!!).toMutableList()
+                if (si) { if (actual.size >= 5) { aviso("Máximo 5 habilidades."); return@casilla false }; actual += s.id } else actual -= s.id
+                borrador = EditarConfig.skills(borrador!!, actual); true
+            })
+        }
+
+        // Pociones
+        listOf(Triple("pocoesHp", "Pociones de HP", true), Triple("pocoesSp", "Pociones de SP", false)).forEach { (cual, nombre, esHp) ->
+            seccion(col, nombre)
+            val (items, umbral) = EditarConfig.pocionesDe(c, cual)
+            val disponibles = Registro.pociones.filter { if (esHp) it.hp else it.sp }
+            if (disponibles.isEmpty()) col.addView(texto("No tienes pociones de este tipo en la mochila.", tinta2, 13f))
+            disponibles.forEach { p ->
+                col.addView(casilla("${p.nombre} (${p.cantidad})", p.id in items) { si ->
+                    val (act, um) = EditarConfig.pocionesDe(borrador!!, cual)
+                    borrador = EditarConfig.pociones(borrador!!, cual, if (si) act + p.id else act - p.id, um); true
+                })
+            }
+            col.addView(numero("Tomar cuando el ${if (esHp) "HP" else "SP"} baje de (%)", umbral) { v ->
+                val (act, _) = EditarConfig.pocionesDe(borrador!!, cual)
+                borrador = EditarConfig.pociones(borrador!!, cual, act, v)
+            })
+        }
+
+        // Recoger
+        seccion(col, "Recoger objetos")
+        val (recoge, radioRec) = EditarConfig.recogerDe(c)
+        col.addView(casilla("Recoger lo que cae", recoge) { si -> borrador = EditarConfig.recoger(borrador!!, si, EditarConfig.recogerDe(borrador!!).second); true })
+        col.addView(numero("Distancia para recoger (1 a 20)", radioRec) { v -> borrador = EditarConfig.recoger(borrador!!, EditarConfig.recogerDe(borrador!!).first, v) })
+
+        // Monstruos a evitar
+        seccion(col, "Monstruos a evitar en este mapa")
+        val evitados = EditarConfig.evitadosDe(c)
+        val delMapa = Registro.monstruos
+        if (delMapa.isEmpty()) col.addView(texto("Aparecen cuando estás en un mapa de caza (ahora: ${Registro.mapaActual.ifBlank { "?" }}).", tinta2, 13f))
+        delMapa.forEach { m ->
+            col.addView(casilla(m.nombre + if (!m.enElMapa) " (otro mapa)" else "", m.especie in evitados) { si ->
+                val l = EditarConfig.evitadosDe(borrador!!)
+                borrador = EditarConfig.evitar(borrador!!, if (si) l + m.especie else l - m.especie); true
+            })
+        }
+
+        // Acciones
+        val acc = tarjeta(col)
+        acc.addView(boton("Guardar en el bot", ambar, Color.parseColor("#1A1406")) {
+            val b = borrador ?: return@boton
+            orden("Guardar config") { it.guardarConfig(b) }
+            aviso("Guardando… el resultado sale en la bitácora.")
+        }, alto(52))
+        val f2 = fila(acc)
+        f2.addView(boton("Deshacer cambios", panel, tinta) { borrador = null; mostrar(Pestana.BOT) }, peso())
+        f2.addView(boton("Volver a la de antes", panel, tinta) {
+            val o = Registro.configOriginal ?: return@boton
+            orden("Volver a la config de antes") { it.guardarConfig(o) }
+            aviso("Vuelvo a la primera config que vio la app.")
+        }, peso())
+        acc.addView(texto("«Volver a la de antes» pone la config que tenía el bot la primera vez que la app se conectó.", tinta2, 12f))
+    }
+
+    // ── Bitácora ────────────────────────────────────────────────────────────────────────────────
+
+    private fun armarBitacora(col: LinearLayout) {
+        col.addView(boton("Copiar todo (para mandarlo)", ambar, Color.parseColor("#1A1406")) {
+            val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            pp.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
+            aviso("Copiado. Pégalo en el chat.")
+        }, alto(52))
+        col.addView(TextView(this).apply {
+            text = Registro.bitacora(200).ifEmpty { "Aún no hay nada en la bitácora." }
+            typeface = Typeface.MONOSPACE; textSize = 12f; setTextColor(tinta2); setTextIsSelectable(true)
+            setPadding(0, dp(12), 0, 0)
+        })
+    }
+
+    // ── Órdenes ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun orden(que: String, accion: (roidle.nucleo.Sesion) -> Unit) {
+        if (Registro.paso != Paso.CAZANDO || !ServicioCaza.orden(accion)) aviso("$que: primero conéctate y espera a entrar al mapa.")
+    }
+
     @SuppressLint("BatteryLife")
     private fun pedirPermisos() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -87,117 +366,79 @@ class MainActivity : Activity() {
         }
         val energia = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!energia.isIgnoringBatteryOptimizations(packageName)) {
-            try {
-                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-            } catch (e: Exception) {
-                Registro.anotar("No pude pedir que la app quede fuera del ahorro de batería (${e.javaClass.simpleName}). Hazlo a mano en Ajustes › Batería.")
-            }
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            catch (e: Exception) { Registro.anotar("No pude pedir que la app quede fuera del ahorro de batería (${e.javaClass.simpleName}). Hazlo a mano en Ajustes › Batería.") }
         }
     }
 
-    private fun copiarTodo() {
-        val portapapeles = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        portapapeles.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
-        Toast.makeText(this, "Copiado. Pégalo en el chat.", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun pintar() {
-        val activo = Registro.activo
-        boton.text = if (activo) "Detener" else "Conectar"
-        usuario.isEnabled = !activo
-        contrasena.isEnabled = !activo
-        personaje.isEnabled = !activo
-        estado.text = buildString {
-            append(Registro.paso.texto)
-            if (Registro.abates > 0) append(" · ${Registro.abates} abates (último monstruo ${Registro.ultimoMonstruo})")
-            if (Registro.ficha.isNotEmpty()) append("\n").append(Registro.ficha)
-            val p = Registro.parametrosTexto()
-            if (p.isNotEmpty()) append("\n").append(p)
-            if (!activo && Registro.motivoDeParada.isNotEmpty()) append("\nDetenida: ").append(Registro.motivoDeParada)
-        }
-        val j = Registro.jsonsTexto(maxPorTipo = 3000)
-        datos.text = j
-        datos.visibility = if (j.isEmpty()) View.GONE else View.VISIBLE
-        bitacora.text = Registro.bitacora(ultimas = 150).ifEmpty { "Aún no hay nada en la bitácora." }
-    }
-
-    // ── Pantalla ─────────────────────────────────────────────────────────────────────────────────
+    // ── Piezas de pantalla ──────────────────────────────────────────────────────────────────────
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun alto(h: Int) = LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(8) }
+    private fun peso() = LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }
+    private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
-    private fun armarPantalla(): View {
-        val columna = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(24))
-        }
-
-        columna.addView(TextView(this).apply {
-            text = "RO Idle · versión 1 (solo lectura)"
-            textSize = 20f
-            setTypeface(typeface, Typeface.BOLD)
-        })
-        columna.addView(TextView(this).apply {
-            text = "Entra al juego y se queda conectada con la pantalla apagada. No cambia nada del bot: solo lee."
-            textSize = 14f
-            setPadding(0, dp(4), 0, dp(12))
-        })
-
-        usuario = campo("Usuario del juego", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-        contrasena = campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        personaje = campo("Personaje: nombre o ranura (vacío = el primero)", InputType.TYPE_CLASS_TEXT)
-        columna.addView(usuario)
-        columna.addView(contrasena)
-        columna.addView(personaje)
-
-        boton = Button(this).apply {
-            minHeight = dp(56)
-            textSize = 18f
-            setOnClickListener { alTocarBoton() }
-        }
-        columna.addView(boton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-        })
-
-        estado = TextView(this).apply {
-            textSize = 16f
-            setPadding(0, dp(16), 0, dp(8))
-        }
-        columna.addView(estado)
-
-        columna.addView(Button(this).apply {
-            text = "Copiar todo (para mandarlo)"
-            minHeight = dp(48)
-            setOnClickListener { copiarTodo() }
-        })
-
-        datos = mono(12f).apply { setPadding(0, dp(12), 0, dp(12)) }
-        columna.addView(datos)
-
-        columna.addView(TextView(this).apply {
-            text = "Bitácora"
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(12), 0, dp(4))
-        })
-        bitacora = mono(12f)
-        columna.addView(bitacora)
-
-        return ScrollView(this).apply {
-            isFillViewport = true
-            addView(columna)
-        }
+    private fun fondoRedondo(color: Int, borde: Int? = null) = GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat(); setColor(color); borde?.let { setStroke(dp(1), it) }
     }
 
-    private fun campo(pista: String, tipo: Int) = EditText(this).apply {
-        hint = pista
-        inputType = tipo
-        setSingleLine(true)
-        minHeight = dp(48)
+    private fun titulo(t: String) = texto(t, tinta, 26f, true).apply { setPadding(0, dp(6), 0, dp(4)) }
+
+    private fun texto(t: String, color: Int, tam: Float, negrita: Boolean = false) = TextView(this).apply {
+        text = t; setTextColor(color); textSize = tam; if (negrita) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, dp(2), 0, dp(2))
     }
 
-    private fun mono(tamano: Float) = TextView(this).apply {
-        typeface = Typeface.MONOSPACE
-        textSize = tamano
-        setTextIsSelectable(true)
+    private fun seccion(col: LinearLayout, t: String) = col.addView(texto(t, ambar, 15f, true).apply { setPadding(0, dp(18), 0, dp(4)) })
+
+    private fun boton(t: String, fondoC: Int, tintaC: Int, alTocar: () -> Unit) = Button(this).apply {
+        text = t; setTextColor(tintaC); isAllCaps = false; textSize = 15f
+        background = fondoRedondo(fondoC); minHeight = dp(44); minimumHeight = dp(44)
+        setOnClickListener { alTocar() }
     }
+
+    private fun campo(pista: String, tipo: Int, valor: String) = EditText(this).apply {
+        hint = pista; inputType = tipo; setSingleLine(true); setText(valor)
+        setTextColor(tinta); setHintTextColor(tinta2); background = fondoRedondo(panel, linea)
+        setPadding(dp(14), 0, dp(14), 0); minHeight = dp(52)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) }
+    }
+
+    private fun numero(etiqueta: String, valor: Int, alCambiar: (Int) -> Unit): View {
+        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
+        fila.addView(texto(etiqueta, tinta, 14f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fila.addView(EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER; setText(valor.toString()); setTextColor(tinta); gravity = Gravity.CENTER
+            background = fondoRedondo(panel, linea)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { s.toString().toIntOrNull()?.let(alCambiar) }
+            })
+        }, LinearLayout.LayoutParams(dp(84), dp(48)))
+        return fila
+    }
+
+    private fun casilla(t: String, marcada: Boolean, alCambiar: (Boolean) -> Boolean) = CheckBox(this).apply {
+        text = t; isChecked = marcada; setTextColor(tinta); textSize = 15f; minHeight = dp(48)
+        buttonTintList = ColorStateList.valueOf(ambar)
+        setOnCheckedChangeListener { v, si -> if (!alCambiar(si)) v.isChecked = !si }
+    }
+
+    private fun radio(t: String, marcado: Boolean, alElegir: () -> Unit) = RadioButton(this).apply {
+        text = t; isChecked = marcado; setTextColor(tinta); textSize = 15f; minHeight = dp(48); id = View.generateViewId()
+        buttonTintList = ColorStateList.valueOf(ambar)
+        setOnCheckedChangeListener { _, si -> if (si) alElegir() }
+    }
+
+    private fun tarjeta(col: LinearLayout, borde: Int = linea) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = fondoRedondo(panel, borde); setPadding(dp(14), dp(12), dp(14), dp(12))
+        col.addView(this, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+    }
+
+    private fun fila(padre: LinearLayout) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        padre.addView(this, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+    }
+
 }

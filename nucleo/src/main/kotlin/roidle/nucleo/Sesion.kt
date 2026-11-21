@@ -36,6 +36,12 @@ sealed class Evento {
     data class Json(val tipo: String, val texto: String) : Evento()
     /** Se detuvo y no va a reintentar sola. */
     data class Detenida(val motivo: String) : Evento()
+    /** El bot: estado en vivo y, en las respuestas, la config completa. */
+    data class Bot(val estado: EstadoBot) : Evento()
+    /** El catálogo de caza completo (cuando llegaron todas sus partes). */
+    data class CatalogoListo(val catalogo: Catalogo) : Evento()
+    /** El mapa en el que está el personaje cambió. */
+    data class MapaActual(val mapa: String) : Evento()
 }
 
 /** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
@@ -96,6 +102,12 @@ class Sesion(
     // Cuentas del mapa
     private var abates = 0
     private var requestId = 1
+    private val catalogo = ArmadorDeCatalogo()
+    private var revisionConfig = 0
+    private var botLigado: Boolean? = null
+    private var cazarAlLlegar: String? = null
+    private var ultimoPedidoDeEstado = 0L
+    private val pedidos = HashMap<Int, String>()
 
     fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
         ahora = ahoraMs
@@ -206,6 +218,8 @@ class Sesion(
                     return
                 }
                 latido(10_000) { Armar.czRequestTime2(ahora - entradaAlMapa) }
+                // El estado completo (con los abates de la sesión) cada minuto.
+                if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
@@ -287,9 +301,10 @@ class Sesion(
                 cambiarPaso(Paso.CAZANDO)
                 cazandoDesde = ahora
                 ultimoLatido = 0 // el primer latido sale en el siguiente tic, como el del cliente (1,5 s)
-                enviar(Armar.czBotPedir(requestId++))
+                alEvento(Evento.MapaActual(mapaSinExtension()))
+                pedirBot("pedir")
                 enviar(Armar.czPedirCatalogo())
-                linea("Pedí la config del bot y el catálogo de mapas (solo lectura).")
+                llegue()
             }
             Id.ZC_REFUSE_ENTER -> {
                 val c = Leer.codigo(p)
@@ -304,6 +319,8 @@ class Sesion(
                 mapa = m.mapa
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
                 enviar(Armar.czNotifyActorInit())
+                alEvento(Evento.MapaActual(mapaSinExtension()))
+                llegue()
             }
             Id.ZC_NPCACK_SERVERMOVE -> {
                 val m = Leer.cambioDeMapa(p)
@@ -324,8 +341,11 @@ class Sesion(
                     alEvento(Evento.Abate(a.mobId, abates))
                 }
             }
-            Id.ZC_RAGIDLE_BOT -> json("Config del bot", p)
-            Id.ZC_RAGIDLE_CATALOGO -> json("Catálogo de mapas", p)
+            Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
+            Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
+                linea("Catálogo de mapas: ${it.mapas.size} mapas.")
+                alEvento(Evento.CatalogoListo(it))
+            }
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
             Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
             Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
@@ -365,6 +385,67 @@ class Sesion(
         seleccionEnviada = true
         linea("Entrando con ${p.nombre} (ranura ${p.ranura}).")
         enviar(Armar.chSelectChar(p.ranura))
+    }
+
+    // ── Bot ──────────────────────────────────────────────────────────────────────────────────────
+
+    /** Enciende el bot del juego (como el interruptor «Auto Caça»). */
+    fun encenderBot() { if (paso == Paso.CAZANDO) { linea("Pido encender el bot."); pedirBot("ligar") } }
+
+    fun apagarBot() { if (paso == Paso.CAZANDO) { cazarAlLlegar = null; linea("Pido apagar el bot."); pedirBot("desligar") } }
+
+    /** Guarda una config armada con [EditarConfig] (el botón «Salvar» del menú del juego). */
+    fun guardarConfig(config: org.json.JSONObject) {
+        if (paso != Paso.CAZANDO) return
+        val c = EditarConfig.copiar(config)
+        c.remove("armazem") // el juego tampoco la manda: el almacén se cambia aparte
+        linea("Guardo la config del bot.")
+        pedirBot("aplicar", org.json.JSONObject().put("baseRevision", revisionConfig).put("config", c))
+    }
+
+    /** Viaja a [mapa] (id del juego, con o sin «@cN») y, al llegar, enciende el bot. */
+    fun viajarYCazar(mapa: String) {
+        if (paso != Paso.CAZANDO) return
+        cazarAlLlegar = mapa.substringBefore('@')
+        linea("Viajo a $mapa y al llegar enciendo el bot.")
+        enviar(Armar.czViajar(mapa))
+    }
+
+    fun pedirEstadoDelBot() { if (paso == Paso.CAZANDO) pedirBot("pedir") }
+
+    private fun pedirBot(verbo: String, extra: org.json.JSONObject? = null) {
+        val id = requestId++
+        pedidos[id] = verbo
+        if (verbo == "pedir") ultimoPedidoDeEstado = ahora
+        enviar(Armar.czBot(verbo, id, extra))
+    }
+
+    private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
+
+    /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
+    private fun llegue() {
+        val destino = cazarAlLlegar ?: return
+        if (mapaSinExtension() != destino) return
+        cazarAlLlegar = null
+        linea("Llegué a $destino. Enciendo el bot.")
+        if (botLigado != true) pedirBot("ligar")
+    }
+
+    private fun recibirBot(texto: String) {
+        val e = EstadoBot.leer(texto) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
+        e.ligado?.let { botLigado = it }
+        e.revision?.let { if (e.config != null || e.tipo == "resposta") revisionConfig = it }
+        if (e.tipo == "resposta") {
+            val verbo = e.requestId?.let { pedidos.remove(it) }
+            when {
+                !e.ok || e.error != null || e.problemas.isNotEmpty() ->
+                    linea("El bot no aceptó «${verbo ?: "el pedido"}»: " + (listOfNotNull(e.error) + e.problemas).joinToString(" · ").ifBlank { "sin detalle" })
+                verbo == "ligar" -> linea("Bot encendido.")
+                verbo == "desligar" -> linea("Bot apagado.")
+                verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")
+            }
+        }
+        alEvento(Evento.Bot(e))
     }
 
     // ── Conexión y estados ───────────────────────────────────────────────────────────────────────
@@ -462,7 +543,7 @@ class Sesion(
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
 
         /** Cuántos paquetes del servidor de mapa se anotan en la bitácora por conexión. */
-        const val MAX_ANOTADOS = 40
+        const val MAX_ANOTADOS = 12
     }
 }
 

@@ -157,6 +157,22 @@ Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
 
 ---
 
+### Estado (21-nov-2026)
+
+- **v1 probada con el servidor:** entra, llega al mapa y se queda conectada; con el bot encendido el
+  personaje subió de nivel 6 a 8 en 4 minutos sin navegador. El login usa la versión de
+  `versao-do-cliente.json`; la conexión de personajes queda abierta hasta que el mapa acepta.
+- **v2 (esta):** menú de cuatro pestañas (Estado, Cazar, Bot, Bitácora). Encender/apagar el bot;
+  «Ir y cazar» viaja (`CZ_RAGIDLE_VIAJAR`) y enciende el bot al llegar; editar modo de ataque
+  (`apenas-basico` / `skills-e-basico` / `apenas-skills`), hasta 5 skills, pociones de HP/SP con su %,
+  recoger y su distancia, monstruos a evitar; guardar (`aplicar` con `baseRevision`) o volver a la
+  primera config vista. «Cazar» recomienda mapas para EXP, zeny o un objeto con el catálogo del
+  servidor (tabla `taxaDeExpPorDiferenca`, jugadores por mapa) y los datos de la wiki (`juego.json`).
+- **Falta (v3):** seguir la build (repartir puntos al subir de nivel) y los avisos (objeto obtenido,
+  muerte, peso).
+- El aviso `ZC_RAGIDLE_ABATE` no llega sin el menú del bot abierto: los abates salen de
+  `diagnostico.sessao.abates`, que la app pide cada minuto.
+
 ## 8. Fuera de alcance
 
 MVP, comercio, Market, Bazar, compras con RO Cash, chat, grupos y cualquier cosa que compita con

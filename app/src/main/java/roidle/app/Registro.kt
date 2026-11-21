@@ -2,8 +2,15 @@ package roidle.app
 
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONObject
+import roidle.nucleo.Catalogo
+import roidle.nucleo.DatosDelJuego
+import roidle.nucleo.EstadoBot
 import roidle.nucleo.Evento
+import roidle.nucleo.MonstruoDelBot
 import roidle.nucleo.Paso
+import roidle.nucleo.PocionDelBot
+import roidle.nucleo.SkillDelBot
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -19,22 +26,37 @@ object Registro {
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
-    @Volatile var abates = 0
-    @Volatile var ultimoMonstruo: Long = 0
     @Volatile var motivoDeParada: String = ""
+    @Volatile var mapaActual: String = ""
 
+    // Bot
+    @Volatile var bot: EstadoBot? = null
+    @Volatile var config: JSONObject? = null
+    /** La primera config que se vio en esta instalación de la app: para «volver a la de antes». */
+    @Volatile var configOriginal: JSONObject? = null
+    @Volatile var pociones: List<PocionDelBot> = emptyList()
+    @Volatile var skills: List<SkillDelBot> = emptyList()
+    @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
+    @Volatile var abatesSesion: Int? = null
+    @Volatile var catalogo: Catalogo? = null
+    /** Sube cada vez que llega una config nueva: la pestaña Bot se rearma solo entonces. */
+    @Volatile var versionConfig = 0
+
+    // Sesión
+    @Volatile var conectadoDesde = 0L
     private val parametros = LinkedHashMap<String, Long>()
-    private val jsons = LinkedHashMap<String, String>()
+    private var nivelInicial: Long? = null
+    private var zenyInicial: Long? = null
+
+    val datos: DatosDelJuego by lazy { DatosDelJuego.delRecurso() }
+
     private val lineas = ArrayDeque<String>()
     private val hora = SimpleDateFormat("HH:mm:ss", Locale.US)
-
     private val principal = Handler(Looper.getMainLooper())
     private var oyente: (() -> Unit)? = null
     private var avisoPendiente = false
 
-    fun escuchar(o: (() -> Unit)?) {
-        oyente = o
-    }
+    fun escuchar(o: (() -> Unit)?) { oyente = o }
 
     @Synchronized
     fun anotar(texto: String) {
@@ -46,33 +68,38 @@ object Registro {
     @Synchronized
     fun aplicar(e: Evento) {
         when (e) {
-            is Evento.Linea -> {
-                anotar(e.texto)
-                return
-            }
+            is Evento.Linea -> { anotar(e.texto); return }
             is Evento.CambioDePaso -> {
                 paso = e.paso
+                if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis()
                 anotar("Paso: ${e.paso.texto}")
                 return
             }
             is Evento.Ficha -> with(e.personaje) {
-                ficha = "$nombre · nivel $nivelBase/$nivelClase · clase $clase · ${e.mapa}\n" +
-                    "STR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk · $zeny z"
+                ficha = "$nombre · nivel $nivelBase/$nivelClase\nSTR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk"
             }
-            is Evento.Parametro -> parametros[e.nombre] = e.valor
-            is Evento.Abate -> {
-                abates = e.total
-                ultimoMonstruo = e.mobId
+            is Evento.Parametro -> {
+                parametros[e.nombre] = e.valor
+                if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
+                if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
             }
-            is Evento.Json -> {
-                jsons[e.tipo] = e.texto
-                anotar("${e.tipo}: guardado (${e.texto.length} caracteres)")
-                return
-            }
-            is Evento.Detenida -> {
-                motivoDeParada = e.motivo
-                anotar("Detenida: ${e.motivo}")
-                return
+            is Evento.Abate -> Unit
+            is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
+            is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
+            is Evento.MapaActual -> mapaActual = e.mapa
+            is Evento.CatalogoListo -> catalogo = e.catalogo
+            is Evento.Bot -> {
+                val b = e.estado
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
+                b.config?.let {
+                    config = it
+                    if (configOriginal == null) configOriginal = it
+                    versionConfig++
+                }
+                b.pociones?.let { pociones = it }
+                b.skills?.let { skills = it }
+                b.monstruos?.let { monstruos = it }
+                b.abatesSesion?.let { abatesSesion = it }
             }
         }
         avisar()
@@ -81,50 +108,54 @@ object Registro {
     @Synchronized
     fun nuevaSesion() {
         parametros.clear()
-        abates = 0
-        ultimoMonstruo = 0
-        motivoDeParada = ""
+        nivelInicial = null; zenyInicial = null
+        conectadoDesde = 0; abatesSesion = null
+        motivoDeParada = ""; bot = null; mapaActual = ""
     }
 
-    @Synchronized
-    fun parametrosTexto(): String = parametros.entries.joinToString(" · ") { "${it.key} ${it.value}" }
+    @Synchronized fun parametro(n: String): Long? = parametros[n]
 
     @Synchronized
-    fun jsonsTexto(maxPorTipo: Int): String = jsons.entries.joinToString("\n\n") { (tipo, texto) ->
-        val corto = if (texto.length > maxPorTipo) texto.take(maxPorTipo) + "… (${texto.length} caracteres; completo en «Copiar todo»)" else texto
-        "── $tipo ──\n$corto"
+    fun resumenSesion(): String {
+        val partes = ArrayList<String>()
+        if (conectadoDesde > 0) {
+            val min = (System.currentTimeMillis() - conectadoDesde) / 60000
+            partes += if (min < 60) "$min min conectada" else "${min / 60} h ${min % 60} min conectada"
+        }
+        val n = parametros["Nivel base"]
+        if (n != null) partes += "Nivel $n" + (nivelInicial?.let { if (n > it) " (+${n - it})" else "" } ?: "")
+        parametros["Nivel de clase"]?.let { partes += "clase $it" }
+        abatesSesion?.let { partes += "$it abates" }
+        val z = parametros["Zeny"]
+        if (z != null) partes += "%,d z".format(z) + (zenyInicial?.let { if (z != it) " (%+,d)".format(z - it) else "" } ?: "")
+        val hp = parametros["HP"]; val hpm = parametros["HP máximo"]
+        if (hp != null && hpm != null) partes += "HP $hp/$hpm"
+        val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
+        if (p != null && pm != null && pm > 0) partes += "peso ${p * 100 / pm}%"
+        return partes.joinToString(" · ")
     }
 
-    @Synchronized
-    fun bitacora(ultimas: Int): String = lineas.toList().takeLast(ultimas).joinToString("\n")
+    @Synchronized fun bitacora(ultimas: Int): String = lineas.toList().takeLast(ultimas).joinToString("\n")
 
-    /** Todo, para pegarlo en el chat cuando algo falla. */
+    /** Para pegar en el chat: corto (sin el catálogo ni los avisos repetidos del bot). */
     @Synchronized
     fun todo(): String = buildString {
         appendLine("RO Idle · versión ${BuildConfigLite.version}")
-        appendLine("Paso: ${paso.texto}")
+        appendLine("Paso: ${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         if (ficha.isNotEmpty()) appendLine(ficha)
-        appendLine("Abates: $abates · último monstruo: $ultimoMonstruo")
-        appendLine(parametrosTexto())
+        appendLine(resumenSesion())
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
+        catalogo?.let { appendLine("Catálogo: ${it.mapas.size} mapas") }
         appendLine()
         appendLine("── Bitácora ──")
-        lineas.forEach { appendLine(it) }
-        jsons.forEach { (tipo, texto) ->
-            appendLine()
-            appendLine("── $tipo ──")
-            appendLine(texto)
-        }
+        lineas.toList().takeLast(150).forEach { appendLine(it) }
+        config?.let { appendLine(); appendLine("── Config del bot ──"); appendLine(it.toString()) }
     }
 
-    /** Junta los avisos: la pantalla se repinta como mucho cada 300 ms. */
     private fun avisar() {
         if (avisoPendiente) return
         avisoPendiente = true
-        principal.postDelayed({
-            avisoPendiente = false
-            oyente?.invoke()
-        }, 300)
+        principal.postDelayed({ avisoPendiente = false; oyente?.invoke() }, 400)
     }
 }
 

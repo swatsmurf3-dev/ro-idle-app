@@ -47,6 +47,7 @@ class ServicioCaza : Service() {
     private fun arrancar() {
         val h = Executors.newSingleThreadScheduledExecutor()
         hilo = h
+        instancia = this
         Registro.activo = true
         Registro.nuevaSesion()
         candado = (getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -121,6 +122,7 @@ class ServicioCaza : Service() {
         when (e) {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())
+            is Evento.Bot -> if (e.estado.tipo == "resposta") ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
         }
@@ -128,7 +130,8 @@ class ServicioCaza : Service() {
 
     private fun textoDeNotificacion(): String {
         val paso = Registro.paso
-        return if (paso == Paso.CAZANDO) "${paso.texto} · ${Registro.abates} abates" else paso.texto
+        if (paso != Paso.CAZANDO) return paso.texto
+        return listOfNotNull(Registro.bot?.frase(), Registro.mapaActual.ifBlank { null }, Registro.abatesSesion?.let { "$it abates" }).joinToString(" · ")
     }
 
     /** [motivo] null = la sesión ya avisó por qué se detuvo. */
@@ -147,11 +150,21 @@ class ServicioCaza : Service() {
         }
         Registro.activo = false
         Registro.paso = Paso.DETENIDO
+        if (instancia === this) instancia = null
         h?.execute { h.shutdown() }
         candado?.let { if (it.isHeld) it.release() }
         candado = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Ejecuta [accion] en el hilo de la sesión (la sesión nunca se toca desde dos hilos). */
+    fun ejecutar(accion: (Sesion) -> Unit) {
+        val h = hilo ?: return
+        h.execute {
+            val s = sesion ?: return@execute
+            try { accion(s) } catch (e: Exception) { Registro.anotar("No pude hacer eso: ${e.javaClass.simpleName} · ${e.message}") }
+        }
     }
 
     override fun onDestroy() {
@@ -186,6 +199,15 @@ class ServicioCaza : Service() {
     }
 
     companion object {
+        @Volatile private var instancia: ServicioCaza? = null
+
+        /** Desde la pantalla: una orden a la sesión, si hay una conectada. Devuelve false si no hay. */
+        fun orden(accion: (Sesion) -> Unit): Boolean {
+            val s = instancia ?: return false
+            s.ejecutar(accion)
+            return true
+        }
+
         const val ACCION_DETENER = "roidle.app.DETENER"
         private const val CANAL = "caza"
         private const val NOTIFICACION = 1

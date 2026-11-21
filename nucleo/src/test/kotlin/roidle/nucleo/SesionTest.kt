@@ -151,7 +151,7 @@ class SesionTest {
             ServidorFalso.parametro(11, 12),
         )
         assertEquals(listOf(1, 2), eventos.filterIsInstance<Evento.Abate>().map { it.total })
-        assertEquals(Evento.Json("Config del bot", """{"v":1,"ligado":true}"""), eventos.filterIsInstance<Evento.Json>().single())
+        assertEquals(true, eventos.filterIsInstance<Evento.Bot>().single().estado.ligado)
         assertEquals(Evento.Parametro("Nivel base", 12), eventos.filterIsInstance<Evento.Parametro>().single())
     }
 
@@ -282,5 +282,57 @@ class SesionTest {
         assertTrue(c in red.cerradas)
         assertEquals(Paso.DETENIDO, sesion.paso)
         assertEquals("Detenida por ti.", eventos.filterIsInstance<Evento.Detenida>().single().motivo)
+    }
+
+    private fun ultimaOrden(): org.json.JSONObject? = red.enviados.map { it.second }.lastOrNull { Lector(it).u16() == Id.CZ_RAGIDLE_BOT_ACAO }
+        ?.let { org.json.JSONObject(Lector(it, 4).resto()) }
+
+    @Test
+    fun `viajar y cazar enciende el bot al llegar al mapa`() {
+        entrarHastaElMapa()
+        sesion.viajarYCazar("prt_fild01@c2")
+        val viaje = red.enviados.last().second
+        assertEquals(4082, Lector(viaje).u16())
+        assertEquals("prt_fild01@c2", Lector(viaje, 2).cadena(16))
+        llega(ServidorFalso.cambioDeMapa("pay_fild03.gat")) // otro mapa: todavía no
+        assertTrue(ultimaOrden()!!.getString("verbo") != "ligar")
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+        assertTrue(lineas().contains("Llegué a prt_fild01. Enciendo el bot."))
+        assertEquals(listOf("prontera", "pay_fild03", "prt_fild01"), eventos.filterIsInstance<Evento.MapaActual>().map { it.mapa })
+    }
+
+    @Test
+    fun `guardar la config manda la revisión del servidor y sin almacén`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":1,"ok":true,"erro":null,"problemas":[],"revisao":4,"ligado":false,"config":{"v":1,"cacar":true,"armazem":{"ligado":false}}}"""))
+        val config = eventos.filterIsInstance<Evento.Bot>().last().estado.config!!
+        sesion.guardarConfig(EditarConfig.modoDeAtaque(config, "apenas-basico"))
+        val o = ultimaOrden()!!
+        assertEquals("aplicar", o.getString("verbo"))
+        assertEquals(4, o.getInt("baseRevision"))
+        assertEquals("apenas-basico", o.getJSONObject("config").getString("modoDeAtaque"))
+        assertTrue(!o.getJSONObject("config").has("armazem"))
+        // y el servidor contesta con un problema: queda en la bitácora
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${o.getInt("requestId")},"ok":false,"erro":"conflito","problemas":[]}"""))
+        assertTrue(lineas().contains("El bot no aceptó «aplicar»: conflito"))
+    }
+
+    @Test
+    fun `los avisos de estado del bot no llenan la bitácora`() {
+        entrarHastaElMapa()
+        val delBot = { lineas().lines().count { !it.startsWith("Del mapa llegaron") } }
+        val antes = delBot()
+        repeat(20) { llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"status","requestId":null,"ligado":true,"status":{"codigo":"atacando","alvo":{"nome":"Poring"}}}""")) }
+        assertEquals(antes, delBot())
+        assertEquals("Atacando Poring", eventos.filterIsInstance<Evento.Bot>().last().estado.frase())
+    }
+
+    @Test
+    fun `cada minuto pide el estado completo para contar los abates`() {
+        entrarHastaElMapa()
+        val pedidosAntes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_BOT_ACAO }
+        repeat(7) { llega(ServidorFalso.pingLive()); pasar(10_000) }
+        assertTrue(red.idsEnviados().count { it == Id.CZ_RAGIDLE_BOT_ACAO } > pedidosAntes)
     }
 }

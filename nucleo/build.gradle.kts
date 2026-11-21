@@ -18,6 +18,8 @@ kotlin {
 }
 
 dependencies {
+    // Android trae org.json de serie; en la JVM (pruebas) viene de aquí. La app lo excluye.
+    implementation("org.json:json:20240303")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
 }

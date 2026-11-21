@@ -42,6 +42,7 @@ object Id {
     const val CZ_PING_LIVE = 0x0b1c
     const val CZ_RAGIDLE_BOT_ACAO = 4016
     const val CZ_RAGIDLE_PEDIR_CATALOGO = 4080
+    const val CZ_RAGIDLE_VIAJAR = 4082
 
     // Servidor de mapa → cliente
     const val ZC_ACCEPT_ENTER = 0x0073
@@ -99,6 +100,16 @@ object Armar {
     }
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
+
+    /** Una orden al bot: {v:1, requestId, verbo, …extra} (pedir, ligar, desligar, aplicar). */
+    fun czBot(verbo: String, requestId: Int, extra: org.json.JSONObject? = null): ByteArray {
+        val j = org.json.JSONObject().put("v", 1).put("requestId", requestId).put("verbo", verbo)
+        extra?.keys()?.forEach { j.put(it, extra.get(it)) }
+        return json(Id.CZ_RAGIDLE_BOT_ACAO, j.toString())
+    }
+
+    /** CZ_RAGIDLE_VIAJAR (18 bytes): el mapa, con «@cN» si se quiere un canal. */
+    fun czViajar(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_VIAJAR).cadena(mapa, 16).bytes()
 
     /** Pide el estado del bot (solo lectura): el verbo `pedir` del menú del bot. */
     fun czBotPedir(requestId: Int): ByteArray =

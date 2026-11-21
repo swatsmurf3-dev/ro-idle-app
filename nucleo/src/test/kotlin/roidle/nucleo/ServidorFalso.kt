@@ -71,6 +71,9 @@ object ServidorFalso {
 
     fun json(id: Int, texto: String): ByteArray = variable(id, texto.toByteArray(Charsets.UTF_8))
 
+    fun cambioDeMapa(mapa: String, x: Int = 150, y: Int = 150): ByteArray =
+        fijo(Id.ZC_NPCACK_MAPMOVE, Escritor(20).cadena(mapa, 16).u16(x).u16(y).bytes())
+
     fun expulsion(codigo: Int): ByteArray = fijo(Id.SC_NOTIFY_BAN, Escritor(1).u8(codigo).bytes())
 
     fun parametro(id: Int, valor: Long): ByteArray = fijo(Id.ZC_PAR_CHANGE, Escritor(6).u16(id).u32(valor).bytes())
