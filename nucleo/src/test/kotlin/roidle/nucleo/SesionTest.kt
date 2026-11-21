@@ -76,6 +76,39 @@ class SesionTest {
     }
 
     @Test
+    fun `la conexión de personajes sigue abierta hasta que el mapa acepta`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        val personajes = red.ultima
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")), ServidorFalso.estadoDelPin(0, aid))
+        llega(ServidorFalso.mapaAsignado(gid, "prontera", "127.0.0.1", 5121))
+        assertTrue(personajes !in red.cerradas)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.entradaAceptada3())
+        assertTrue(personajes in red.cerradas)
+    }
+
+    @Test
+    fun `la lista de personajes repetida no duplica`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        val bloque = ServidorFalso.bloquePersonaje(gid, 0, "Spacing", 1, 0, "prontera")
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.listaDePersonajes(bloque), ServidorFalso.listaDePersonajes(bloque))
+        assertEquals(1, eventos.filterIsInstance<Evento.Linea>().count { it.texto.startsWith("Personajes:") })
+    }
+
+    @Test
+    fun `lo que llega del mapa queda en la bitácora`() {
+        entrarHastaElMapa()
+        assertTrue(lineas().contains("Del mapa llegaron 14 bytes: 0x0a18(14)"))
+        assertTrue(lineas().contains("Abriendo wss://ws.roclassicidle.com.br/127.0.0.1:5121"))
+    }
+
+    @Test
     fun `elige el personaje por nombre o por ranura`() {
         entrarHastaElMapa(personaje = "herrero")
         assertTrue(lineas().contains("Entrando con Herrero (ranura 1)."))

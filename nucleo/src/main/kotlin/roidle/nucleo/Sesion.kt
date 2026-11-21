@@ -70,6 +70,8 @@ class Sesion(
     private val fragmentador = Fragmentador(tabla)
     private var conexion = -1
     private var conectada = false
+    private var anterior = -1 // servidor de personajes, abierto hasta que el mapa acepte
+    private var paquetesAnotados = 0
 
     // Datos que pasan de un servidor al otro
     private var login: LoginAceptado? = null
@@ -135,8 +137,8 @@ class Sesion(
             }
             Paso.MAPA -> {
                 if (l == null) return falla("Llegué al servidor de mapa sin datos de la cuenta.", reintentar = true)
-                linea("Conectado al servidor de mapa. Entrando con el personaje.")
                 entradaAlMapa = ahora
+                linea("Conectado al servidor de mapa. Mando la entrada (AID ${l.aid} · personaje ${gid} · sexo ${l.sexo}).")
                 enviar(Armar.czEnter2(l.aid, gid, l.authCode, ahora, l.sexo))
             }
             else -> Unit
@@ -146,7 +148,18 @@ class Sesion(
     fun alRecibir(id: Int, datos: ByteArray) {
         if (id != conexion) return
         ultimoRecibido = ahora
-        for (f in fragmentador.alimentar(datos)) {
+        val fragmentos = fragmentador.alimentar(datos)
+        // Diagnóstico: los primeros paquetes de cada servidor de mapa quedan en la bitácora.
+        if ((paso == Paso.MAPA || paso == Paso.CAZANDO) && paquetesAnotados < MAX_ANOTADOS) {
+            val ids = fragmentos.filterIsInstance<Fragmento.Paquete>().map { "${hex(it.id)}(${it.datos.size})" }
+            if (ids.isNotEmpty() || datos.isNotEmpty()) {
+                val lote = ids.take(MAX_ANOTADOS - paquetesAnotados)
+                paquetesAnotados += maxOf(1, lote.size)
+                linea("Del mapa llegaron ${datos.size} bytes: " + (lote.joinToString(" ").ifEmpty { "un paquete a medias" }) +
+                    if (ids.size > lote.size) " …" else "")
+            }
+        }
+        for (f in fragmentos) {
             try {
                 when (f) {
                     is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
@@ -263,12 +276,13 @@ class Sesion(
                 linea("Personaje listo. Va al mapa ${m.mapa}.")
                 elegido?.let { alEvento(Evento.Ficha(it, m.mapa)) }
                 cambiarPaso(Paso.MAPA)
-                abrir(m.ip, m.puerto)
+                abrir(m.ip, m.puerto, conservarAnterior = true)
             }
 
             // Mapa
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
+                cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
                 cazandoDesde = ahora
@@ -327,7 +341,10 @@ class Sesion(
 
     private fun recibirPersonajes(lista: List<Personaje>) {
         if (lista.isEmpty()) return
-        personajes = personajes + lista
+        // El servidor puede mandar la misma lista dos veces (0x006b y 0x099d): una vez cada personaje.
+        val nuevos = lista.filter { n -> personajes.none { it.gid == n.gid } }
+        if (nuevos.isEmpty()) return
+        personajes = personajes + nuevos
         if (listaDesde == 0L) listaDesde = ahora
         linea("Personajes: " + personajes.joinToString(" · ") { "${it.nombre} (ranura ${it.ranura}, nivel ${it.nivelBase})" })
         if (estadoPin == 0 || estadoPin == 7) elegirPersonaje()
@@ -369,14 +386,36 @@ class Sesion(
         abrir(config.direccion, config.puerto)
     }
 
-    private fun abrir(ip: String, puerto: Int) {
-        cerrarConexion()
+    /**
+     * [conservarAnterior]: como el cliente del juego, la conexión al servidor de personajes queda abierta
+     * hasta que el mapa acepta la entrada (el cliente la cierra en `setPing`, después de entrar).
+     */
+    private fun abrir(ip: String, puerto: Int, conservarAnterior: Boolean = false) {
+        if (conservarAnterior && conexion >= 0) {
+            cerrarAnterior()
+            anterior = conexion
+            conexion = -1
+            conectada = false
+        } else {
+            cerrarConexion()
+        }
         fragmentador.reiniciar()
+        paquetesAnotados = 0
         val url = config.url(ip, puerto)
+        linea("Abriendo $url")
         conexion = red.abrir(url)
     }
 
+    private fun cerrarAnterior() {
+        if (anterior >= 0) {
+            val c = anterior
+            anterior = -1
+            red.cerrar(c)
+        }
+    }
+
     private fun cerrarConexion() {
+        cerrarAnterior()
         if (conexion >= 0) {
             val c = conexion
             conexion = -1
@@ -421,6 +460,9 @@ class Sesion(
     companion object {
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
+
+        /** Cuántos paquetes del servidor de mapa se anotan en la bitácora por conexión. */
+        const val MAX_ANOTADOS = 40
     }
 }
 
