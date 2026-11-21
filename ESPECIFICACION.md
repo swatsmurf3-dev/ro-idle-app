@@ -177,6 +177,13 @@ Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
   (`CZ_UPGRADE_SKILLLEVEL`; si el servidor no la sube en 4 s, la salta).
 - El aviso `ZC_RAGIDLE_ABATE` no llega sin el menú del bot abierto: los abates salen de
   `diagnostico.sessao.abates`, que la app pide cada minuto.
+- **v4 (21-nov): pestaña Equipo.** Lee la mochila de los paquetes del mapa (`0x0b09` normal, 34 bytes;
+  `0x0b0a` equipo, 67; `0x0b39` equipo2, 68 con el refino al final; solo `invType` 0) y la mantiene con
+  lo recogido, usado, tirado, puesto/quitado (`0x08d0`/`0x08d1`) y refinado (`0x0188`). Por pieza
+  puesta: el siguiente refino según `tools.refine` de la wiki (material, zeny, éxito, seguro hasta +N,
+  chance de bajar), lo que falta hasta lo seguro y cuánto material ya tienes (bruto 5 = 1). «Ir a
+  conseguirlo»: mapas donde cae el material o su bruto, solo «muy fácil»/«parejo» para tu nivel
+  (exigentes solo si no hay otro, con aviso; nunca difíciles); el bot ataca solo a los que lo sueltan.
 
 ## 8. Fuera de alcance
 

@@ -4,10 +4,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Lo que trae la app de la wiki (herramientas/armar-juego.py → juego.json). */
-class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>, val builds: List<Build> = emptyList()) {
+class DatosDelJuego(
+    val mapas: Map<String, InfoMapa>,
+    val objetos: List<Objeto>,
+    val builds: List<Build> = emptyList(),
+    val refino: TablaDeRefino? = null,
+) {
+    /** Arma o armadura: grupo de refino (Weapon/Armor), nivel de arma (1–4) y si se refina. */
+    data class Equipo(val grupo: String, val nivel: Int, val refinable: Boolean)
+
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?)
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean)
-    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0) {
+    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0,
+        val equipo: Equipo? = null, val tiendas: List<String> = emptyList(),
+    ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
     }
 
@@ -47,10 +57,12 @@ class DatosDelJuego(val mapas: Map<String, InfoMapa>, val objetos: List<Objeto>,
                 val donde = o.optJSONArray(4)?.let { d ->
                     (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1) } }
                 } ?: emptyList()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0))
+                val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1) }
+                val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas)
             }
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
-            return DatosDelJuego(mapas, objs, builds)
+            return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")))
         }
     }
 }

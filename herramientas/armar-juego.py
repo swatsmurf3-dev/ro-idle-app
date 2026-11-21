@@ -95,13 +95,53 @@ for mp, mobs in poblacion.items():
     for it, (por100, parte, leg) in por_item.items():
         fuentes[it].append([mapa_juego(mp), round(por100, 3), round(parte, 1), 1 if leg and not por100 else 0])
 
+def tiendas(e):
+    """Nombres de las tiendas/NPC que lo venden (relaciones shop- y npc- de la wiki)."""
+    out = []
+    for r in e.get("relations") or []:
+        rid = r.get("id", "")
+        if rid.startswith(("shop-", "npc-")) and rid in por_id:
+            t = por_id[rid]
+            out.append(traducir(t.get("title", "")) + (" · " + traducir(t.get("subtitle", "")) if t.get("subtitle") else ""))
+    return sorted(set(out))[:6]
+
+
 objetos = []
 for e in E:
     if e["type"] != "items":
         continue
     lista = sorted(fuentes.get(e["id"], []), key=lambda r: (-r[1], -r[2]))[:10]
+    c = e.get("catalog") or {}
+    equipo = 0
+    if c.get("type") in ("Weapon", "Armor"):
+        nivel = c.get("weaponLevel") if c.get("type") == "Weapon" else (c.get("armorLevel") or 1)
+        equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0]
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
-                    traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0)])
+                    traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0),
+                    equipo, tiendas(e)])
+
+# Refino: la tabla del servidor (tools.refine) y sus reglas; los materiales por su nombre aegis.
+reglas = dump["tools"]["refineRules"]
+aegis = {(x.get("catalog") or {}).get("aegisName"): item_num(x["id"]) for x in E if x["type"] == "items" and (x.get("catalog") or {}).get("aegisName")}
+tabla = {}
+for g in dump["tools"]["refine"]:
+    for ni in g.get("niveisItem", []):
+        filas = []
+        for r in ni.get("refinos", []):
+            normal = next((ch for ch in r.get("chances", []) if ch.get("tipo") == "Normal"), None)
+            if normal:
+                filas.append([r["nivel"], normal["taxa"], normal["preco"], aegis.get(normal["material"], 0), normal.get("niveisPerdidosNaFalha", 0)])
+        tabla[f'{g["grupo"]}:{ni["nivelItem"]}'] = filas
+refino = {
+    "tabla": tabla,
+    "teto": reglas.get("teto", 10),
+    "seguro": {f'{x["grupo"]}:{x["nivelItem"]}': x["ate"] for x in reglas.get("garantidos", [])},
+    "regresion": {str(x["alvo"]): x["chance"] for x in reglas.get("regressao", [])},
+    "dobles": [aegis.get(m, 0) for m in reglas.get("materiaisEmDobro", [])],
+    "refinador": reglas.get("refinador"),
+    # minerio bruto → refinado (5 por 1 con el NPC del juego)
+    "brutos": {str(aegis.get("Oridecon", 984)): aegis.get("Oridecon_Stone", 756), str(aegis.get("Elunium", 985)): aegis.get("Elunium_Stone", 757)},
+}
 
 # Builds: el repo de la wiki las define en app/builds-all.js (con app/db.js). Se cargan en Node.
 repo = pathlib.Path(sys.argv[1]).resolve().parent.parent
@@ -124,6 +164,6 @@ for b in builds:
     b["skills"] = [[sid, nv, traducir(n), cod] for sid, nv, n, cod in b["skills"]]
 
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
-destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds},
+destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

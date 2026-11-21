@@ -44,6 +44,8 @@ sealed class Evento {
     data class Puntos(val atributos: Atributos?, val puntosAtributo: Int, val puntosHabilidad: Int) : Evento()
     /** El personaje recogió un objeto (el bot o a mano). */
     data class Recogido(val itemId: Int, val cantidad: Int) : Evento()
+    /** La mochila cambió: [objetos] es una copia (lo puesto y lo que lleva). */
+    data class Mochila(val objetos: List<EnMochila>) : Evento()
     /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
     data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
     /** El mapa en el que está el personaje cambió. */
@@ -122,6 +124,8 @@ class Sesion(
     // Seguir una build
     private var build: Build? = null
     private var atributos: Atributos? = null
+    /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
+    val mochila = Mochila()
     private var puntosAtributo = 0
     private var puntosHabilidad = 0
     private var nivelBase = 0
@@ -323,6 +327,7 @@ class Sesion(
             // Mapa
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
+                mochila.vaciar() // el servidor manda la mochila completa tras entrar
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
@@ -413,7 +418,34 @@ class Sesion(
             }
             Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
                 val r = Leer.recogido(p)
-                if (r.resultado == 0 && r.cantidad > 0) alEvento(Evento.Recogido(r.itemId, r.cantidad))
+                if (r.resultado == 0 && r.cantidad > 0) {
+                    alEvento(Evento.Recogido(r.itemId, r.cantidad))
+                    mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino); avisarMochila()
+                }
+            }
+            Id.ZC_SPLIT_ITEMLIST_NORMAL, Id.ZC_SPLIT_ITEMLIST_EQUIP, Id.ZC_SPLIT_ITEMLIST_EQUIP2 -> {
+                mochila.poner(Leer.mochila(p)); avisarMochila()
+            }
+            Id.ZC_USE_ITEM_ACK2 -> p.lector(variable = false).let { r ->
+                val i = r.u16(); r.saltar(4 + 4); val quedan = r.u16()
+                if (r.u8() == 1) { mochila.quedan(i, quedan); avisarMochila() }
+            }
+            Id.ZC_DELETE_ITEM_FROM_BODY -> p.lector(variable = false).let { r -> r.saltar(2); mochila.quitar(r.u16(), r.u16()); avisarMochila() }
+            Id.ZC_ITEM_THROW_ACK -> p.lector(variable = false).let { r -> mochila.quitar(r.u16(), r.u16()); avisarMochila() }
+            Id.ZC_REQ_WEAR_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
+                val i = r.u16(); val ranura = r.u16().toLong(); r.saltar(2)
+                if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() }
+            }
+            Id.ZC_REQ_TAKEOFF_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
+                val i = r.u16(); r.saltar(2)
+                if (r.u8() == 0) { mochila.puesto(i, 0); avisarMochila() }
+            }
+            Id.ZC_ACK_ITEMREFINING -> p.lector(variable = false).let { r ->
+                val res = r.u16(); val i = r.u16(); val nivel = r.u16()
+                val nombre = mochila.objeto(i)?.itemId?.toString() ?: "?"
+                linea(if (res == 0) "Refino logrado: objeto $nombre quedó en +$nivel." else "El refino falló (objeto $nombre, ahora +$nivel).")
+                mochila.refinado(i, nivel)
+                avisarMochila()
             }
             Id.ZC_RAGIDLE_MISSOES -> alEvento(Evento.Misiones(Leer.json(p), nuevas = false))
             Id.ZC_RAGIDLE_MISSOES_V2 -> alEvento(Evento.Misiones(Leer.json(p), nuevas = true))
@@ -501,6 +533,8 @@ class Sesion(
         habSaltadas.clear(); habPedida = null
         linea(if (b == null) "Build: ya no reparto puntos." else "Build: sigo «${b.nombre}» con los puntos libres.")
     }
+
+    private fun avisarMochila() = alEvento(Evento.Mochila(mochila.todo()))
 
     private fun avisarPuntos() = alEvento(Evento.Puntos(atributos, puntosAtributo, puntosHabilidad))
 

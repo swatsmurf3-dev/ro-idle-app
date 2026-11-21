@@ -71,6 +71,15 @@ object Id {
     const val ZC_ADD_SKILL = 0x0111
     const val ZC_ITEM_PICKUP_ACK7 = 0x0a37
     const val ZC_ITEM_PICKUP_ACK8 = 0x0b41
+    const val ZC_SPLIT_ITEMLIST_NORMAL = 0x0b09
+    const val ZC_SPLIT_ITEMLIST_EQUIP = 0x0b0a
+    const val ZC_SPLIT_ITEMLIST_EQUIP2 = 0x0b39
+    const val ZC_USE_ITEM_ACK2 = 0x01c8
+    const val ZC_DELETE_ITEM_FROM_BODY = 0x07fa
+    const val ZC_ITEM_THROW_ACK = 0x00af
+    const val ZC_REQ_WEAR_EQUIP_ACK2 = 0x08d0
+    const val ZC_REQ_TAKEOFF_EQUIP_ACK2 = 0x08d1
+    const val ZC_ACK_ITEMREFINING = 0x0188
     const val ZC_RAGIDLE_ABATE = 4015
     const val ZC_RAGIDLE_BOT = 4017
     const val ZC_RAGIDLE_CATALOGO = 4081
@@ -382,7 +391,7 @@ object Leer {
         return id to r.u16()
     }
 
-    data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int)
+    data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int, val indice: Int = 0, val tipo: Int = 0, val refino: Int = 0)
 
     /**
      * ZC_ITEM_PICKUP_ACK7 (0x0a37) y ACK8 (0x0b41): «recogiste X». El 7 lleva un byte de refino
@@ -390,13 +399,14 @@ object Leer {
      */
     fun recogido(p: Fragmento.Paquete): Recogido {
         val r = p.lector(variable = false)
-        r.saltar(2) // índice en la mochila
+        val indice = r.u16()
         val cantidad = r.u16()
         val item = r.u32().toInt()
         r.saltar(2) // identificado, dañado
-        if (p.id == Id.ZC_ITEM_PICKUP_ACK7) r.saltar(1) // refino
-        r.saltar(16 + 4 + 1) // cartas, ubicación, tipo
-        return Recogido(item, cantidad, r.u8())
+        val refino = if (p.id == Id.ZC_ITEM_PICKUP_ACK7) r.u8() else 0
+        r.saltar(16 + 4) // cartas, ubicación
+        val tipo = r.u8()
+        return Recogido(item, cantidad, r.u8(), indice, tipo, refino)
     }
 
     data class Abate(val gid: Long, val mobId: Long)
@@ -407,4 +417,40 @@ object Leer {
     }
 
     fun json(p: Fragmento.Paquete): String = p.lector(variable = true).resto()
+
+    /**
+     * Las listas de la mochila (invType 0 = mochila; 1 carrito, 2 almacén se ignoran):
+     * NORMAL 0x0b09 (34 bytes por objeto, con cantidad), EQUIP 0x0b0a (67, refino tras WearState) y
+     * EQUIP2 0x0b39 (68, refino al final, tras las 5 opciones aleatorias). Como el cliente del juego.
+     */
+    fun mochila(p: Fragmento.Paquete): List<EnMochila> {
+        val r = p.lector(variable = true)
+        if (r.u8() != 0) return emptyList()
+        val largo = when (p.id) { Id.ZC_SPLIT_ITEMLIST_NORMAL -> 34; Id.ZC_SPLIT_ITEMLIST_EQUIP -> 67; else -> 68 }
+        val n = r.restante / largo
+        return (0 until n).map {
+            val e = r
+            val indice = e.u16(); val item = e.u32().toInt(); val tipo = e.u8()
+            when (p.id) {
+                Id.ZC_SPLIT_ITEMLIST_NORMAL -> {
+                    val cant = e.u16(); val puesto = e.u32()
+                    val cartas = List(4) { e.u32().toInt() }
+                    e.saltar(4 + 1)
+                    EnMochila(indice, item, tipo, cant, puesto, 0, cartas)
+                }
+                Id.ZC_SPLIT_ITEMLIST_EQUIP -> {
+                    e.saltar(4); val puesto = e.u32(); val refino = e.u8()
+                    val cartas = List(4) { e.u32().toInt() }
+                    e.saltar(4 + 2 + 2 + 1 + 25 + 1 + 1)
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas)
+                }
+                else -> {
+                    e.saltar(4); val puesto = e.u32()
+                    val cartas = List(4) { e.u32().toInt() }
+                    e.saltar(4 + 2 + 2 + 1 + 25); val refino = e.u8(); e.saltar(2)
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas)
+                }
+            }
+        }
+    }
 }

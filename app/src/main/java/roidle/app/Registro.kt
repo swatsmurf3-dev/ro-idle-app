@@ -47,6 +47,8 @@ object Registro {
     @Volatile var clase: Int? = null
     /** El objeto que se está buscando (Cazar o misión): avisa cuando cae. */
     @Volatile var objetoBuscado: Int? = null
+    /** Lo que lleva el personaje (puesto y en la mochila), según el servidor. */
+    @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     val botin = roidle.nucleo.Botin()
     @Volatile var misionesCrudo: String = ""
     @Volatile var misionesNuevasCrudo: String = ""
@@ -101,6 +103,7 @@ object Registro {
             is Evento.MapaActual -> mapaActual = e.mapa
             is Evento.CatalogoListo -> catalogo = e.catalogo
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
+            is Evento.Mochila -> mochila = e.objetos
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
@@ -131,6 +134,7 @@ object Registro {
         conectadoDesde = 0; abatesSesion = null
         motivoDeParada = ""; bot = null; mapaActual = ""
         botin.vaciar()
+        mochila = emptyList()
     }
 
     @Synchronized fun parametro(n: String): Long? = parametros[n]

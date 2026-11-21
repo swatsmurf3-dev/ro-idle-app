@@ -284,6 +284,18 @@ class SesionTest {
         assertEquals("Detenida por ti.", eventos.filterIsInstance<Evento.Detenida>().single().motivo)
     }
 
+    @Test
+    fun `arma la mochila con lo que manda el mapa y la rehace al volver a entrar`() {
+        entrarHastaElMapa()
+        llega(EquipoTest.equip2(Triple(2, 1201, 0x02L to 5)), EquipoTest.normal(9, 985, 3))
+        assertEquals(2, eventos.filterIsInstance<Evento.Mochila>().last().objetos.size)
+        assertEquals(3, sesion.mochila.cantidad(985))
+        assertEquals(5, sesion.mochila.equipado().single().refino)
+        llega(ServidorFalso.fijo(Id.ZC_ACK_ITEMREFINING, Escritor(6).u16(0).u16(2).u16(6).bytes()))
+        assertEquals(6, sesion.mochila.objeto(2)!!.refino)
+        assertTrue("Refino logrado" in lineas())
+    }
+
     private fun ultimaOrden(): org.json.JSONObject? = red.enviados.map { it.second }.lastOrNull { Lector(it).u16() == Id.CZ_RAGIDLE_BOT_ACAO }
         ?.let { org.json.JSONObject(Lector(it, 4).resto()) }
 

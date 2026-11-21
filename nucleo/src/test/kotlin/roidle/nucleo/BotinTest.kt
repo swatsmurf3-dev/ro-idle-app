@@ -37,7 +37,7 @@ class BotinTest {
             val b = e.u32(0).u32(0).u32(0).u32(0).u32(0).u8(3).u8(res).bytes()
             return Fragmento.Paquete(id, b)
         }
-        assertEquals(Leer.Recogido(909, 7, 0), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK7, true, 909, 7, 0)))
-        assertEquals(Leer.Recogido(705, 2, 1), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK8, false, 705, 2, 1)))
+        assertEquals(Leer.Recogido(909, 7, 0, 3, 3, 0), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK7, true, 909, 7, 0)))
+        assertEquals(Leer.Recogido(705, 2, 1, 3, 3, 0), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK8, false, 705, 2, 1)))
     }
 }
