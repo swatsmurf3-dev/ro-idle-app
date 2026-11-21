@@ -23,7 +23,8 @@ class DatosDelJuego(
 
     /** [spawn]: (monstruo, cuántos) según la wiki. */
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList())
-    data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean)
+    /** [estimado]: carta; el juego no publica su tasa y se usa la pre-renovación (0,01 % por abate). */
+    data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0,
         val equipo: Equipo? = null, val tiendas: List<String> = emptyList(), val precioCompra: Int = 0,
     ) {
@@ -76,7 +77,7 @@ class DatosDelJuego(
             for (i in 0 until a.length()) {
                 val o = a.getJSONArray(i)
                 val donde = o.optJSONArray(4)?.let { d ->
-                    (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1) } }
+                    (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1, it.optInt(3) == 2) } }
                 } ?: emptyList()
                 val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
@@ -191,7 +192,7 @@ object Recomendador {
                     Sugerencia(
                         mapa = m.id, nombre = m.nombre,
                         puntaje = base * castigo(m.nivelMedio, nivel) * castigoPorGente(gente),
-                        valor = if (dc.legendario) "${fmt(dc.partePct)}% del mapa lo suelta (legendario)" else "${fmt(dc.por100)} por cada 100 monstruos",
+                        valor = if (dc.legendario) "${fmt(dc.partePct)}% del mapa lo suelta (legendario)" else if (dc.estimado) "carta: ~1 de cada ${fmt(100 / dc.por100.coerceAtLeast(0.0001))} monstruos (tasa estimada)" else "${fmt(dc.por100)} por cada 100 monstruos",
                         detalle = "Monstruos Nv ${m.nivelMin}–${m.nivelMax} · abre en Nv ${m.nivelQueAbre}",
                         dificultad = dificultad(m.nivelMedio, nivel), jugadores = gente,
                     )

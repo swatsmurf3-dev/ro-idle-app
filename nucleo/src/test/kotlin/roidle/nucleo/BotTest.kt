@@ -162,10 +162,10 @@ class CatalogoTest {
     }
 
     @Test
-    fun `las cartas se ordenan por la parte del mapa que la suelta`() {
+    fun `las cartas se ordenan con su tasa estimada`() {
         val s = Recomendador.sugerir(Recomendador.Meta.OBJETO, 10, catalogo, datos, objetoId = 4006)
         assertTrue(s.isNotEmpty())
-        assertTrue(s.first().valor.contains("legendario"))
+        assertTrue(s.first().valor.contains("tasa estimada"), s.first().valor)
     }
 
     @Test

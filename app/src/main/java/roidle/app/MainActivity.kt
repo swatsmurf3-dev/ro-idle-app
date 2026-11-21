@@ -573,7 +573,7 @@ class MainActivity : Activity() {
         k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (o?.nombre ?: "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
         k.poner(f, k.rotulo(when {
             puesto -> "LO LLEVAS PUESTO"; tiene > 0 -> "TIENES $tiene"
-            cae.isNotEmpty() -> "DROP · ${cae.size} MAPAS"; tiendas.isNotEmpty() -> "TIENDA"; legendario -> "LEGENDARIO"; else -> "—"
+            cae.isNotEmpty() -> (if (cae.all { it.estimado }) "CARTA · " else "DROP · ") + "${cae.size} MAPAS"; tiendas.isNotEmpty() -> "TIENDA"; legendario -> "LEGENDARIO"; else -> "—"
         }, if (puesto || tiene > 0) Hud.CIAN else if (cae.isNotEmpty()) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(fila, f)
         porque?.takeIf { it.isNotBlank() }?.let { k.poner(fila, k.texto(it, Hud.TENUE, 12f)) }
@@ -581,7 +581,8 @@ class MainActivity : Activity() {
             o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATK $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
             if (tiendas.isNotEmpty()) k.poner(fila, k.texto("Se compra en: " + tiendas.take(3).joinToString(" · ") + o?.precioCompra?.takeIf { it > 0 }?.let { " (≈ ${miles(it.toLong())} z)" }.orEmpty(), Hud.TINTA, 12.5f))
             if (cae.isNotEmpty()) {
-                k.poner(fila, k.rotulo("CAE EN: " + cae.take(3).joinToString(" · ") { "${nombreMapa(it.mapa)} (${"%.2f".format(it.por100)}/100)" }, Hud.TENUE, 10f))
+                if (cae.all { it.estimado }) k.poner(fila, k.texto("El juego no publica la probabilidad de las cartas: calculo con la de pre-renovación, 1 de cada 10 000 abates de ese monstruo.", Hud.TENUE, 12f))
+                k.poner(fila, k.rotulo("CAE EN: " + cae.take(3).joinToString(" · ") { nombreMapa(it.mapa) + if (it.estimado) "" else " (${"%.2f".format(it.por100)}/100)" }, Hud.TENUE, 10f))
                 farmear(fila, id)
             } else if (legendario) k.poner(fila, k.texto("Solo cae como drop legendario (muy raro): no vale la pena farmearla con el bot.", Hud.TENUE, 12f))
             else if (tiendas.isEmpty()) k.poner(fila, k.texto("No cae de monstruos ni se vende en tienda según la wiki (cofre, MVP, misión o evento).", Hud.TENUE, 12f))
@@ -596,7 +597,19 @@ class MainActivity : Activity() {
         if (cat == null || nivel == null) { k.poner(p, k.texto("Conéctate para saber dónde farmearla a tu nivel.", Hud.TENUE, 12f)); return }
         val r = roidle.nucleo.ConseguirMaterial.buscar(id, nivel, cat, Registro.datos, 2, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
         r.aviso?.let { k.poner(p, k.texto(it, Hud.AMBAR, 12.5f)) }
-        r.opciones.forEachIndexed { i, op ->
+        // Si no hay mapa seguro, igual se puede ir: el más rendidor de los que tu nivel abre, avisando del riesgo.
+        val opciones = r.opciones.ifEmpty {
+            Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, cat, Registro.datos, id, 2, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
+                .map { roidle.nucleo.ConseguirMaterial.Opcion(it, id, false) }
+        }
+        val arriesgado = r.opciones.isEmpty() && opciones.isNotEmpty()
+        if (opciones.isEmpty()) {
+            val mapas = Registro.datos.objeto(id)?.dondeCae?.mapNotNull { dc -> cat.mapa(dc.mapa) } ?: emptyList()
+            mapas.minByOrNull { it.nivelQueAbre }?.let { m ->
+                k.poner(p, k.texto("Cae en mapas que aún no tienes abiertos: ${mapas.sortedBy { it.nivelQueAbre }.take(3).joinToString(", ") { "${nombreMapa(it.id)} (Nv ${it.nivelQueAbre})" }}. El primero se abre en Nv ${m.nivelQueAbre}.", Hud.AMBAR, 12.5f))
+            }
+        }
+        opciones.forEachIndexed { i, op ->
             val s = op.sugerencia
             val (_, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, op.objetoId)
             val porHora = s.rendimiento?.objetoHora
@@ -608,7 +621,11 @@ class MainActivity : Activity() {
                 orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { it.viajarYCazar(s.mapa, config) }
                 mostrar(Pestana.ESTADO)
             }
-            k.poner(p, if (i == 0) k.boton("Farmearla aquí", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { ir() } else k.botonLinea("O aquí", alto = 42) { ir() })
+            k.poner(p, when {
+                arriesgado && i == 0 -> k.boton("Ir de todos modos (riesgo)", Hud.ROJO, Color.parseColor("#1A0505"), 46) { ir() }
+                i == 0 -> k.boton("Farmearla aquí", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { ir() }
+                else -> k.botonLinea("O aquí", alto = 42) { ir() }
+            })
         }
     }
 

@@ -53,6 +53,7 @@ def tabla(e, titulo):
     return next((t for t in e.get("tables") or [] if t.get("title") == titulo), None)
 
 
+CARTA_PCT = 0.01  # % por abate, estimado (la wiki no publica la tasa de las cartas)
 drops, poblacion = {}, defaultdict(list)
 for e in E:
     if e["type"] != "monsters":
@@ -61,7 +62,12 @@ for e in E:
     for fila in (tabla(e, "Drops") or {}).get("rows", []):
         if isinstance(fila[0], dict):
             txt = str(fila[1])
-            lista.append((fila[0]["id"], None if "lend" in txt.lower() else numero(txt)))
+            es_carta = str(fila[2] if len(fila) > 2 else "").lower().startswith("carta") or str(fila[0].get("text", "")).startswith("Carta")
+            if "lend" in txt.lower():
+                # Las cartas salen como «drop lendário» sin porcentaje: se estima la tasa pre-renovación (0,01 %).
+                lista.append((fila[0]["id"], CARTA_PCT if es_carta else None))
+            else:
+                lista.append((fila[0]["id"], numero(txt)))
     drops[e["id"]] = lista
     for fila in (tabla(e, "Onde aparece") or {}).get("rows", []):
         if isinstance(fila[0], dict):
@@ -88,12 +94,15 @@ for mp, mobs in poblacion.items():
             else:
                 v = 100 * (c / tot) * (p / 100)
                 r[0] += v
-                zeny += v * venta.get(it, 0)
+                if p is CARTA_PCT:
+                    r[2] = "estimado"
+                else:
+                    zeny += v * venta.get(it, 0)
     e = por_id.get(mp, {})
     mapas[mapa_juego(mp)] = {"n": traducir(e.get("title", mapa_juego(mp))), "hp": round(hp), "zn": round(zeny),
                             "ab": numero(hecho(e, "Nível que libera o mapa"))}
     for it, (por100, parte, leg) in por_item.items():
-        fuentes[it].append([mapa_juego(mp), round(por100, 3), round(parte, 1), 1 if leg and not por100 else 0])
+        fuentes[it].append([mapa_juego(mp), round(por100, 4), round(parte, 1), 2 if leg == "estimado" else (1 if leg and not por100 else 0)])
 
 def tiendas(e):
     """Nombres de las tiendas/NPC que lo venden (relaciones shop- y npc- de la wiki)."""
@@ -184,6 +193,7 @@ for e in E:
     at = {r[0]: r[1] for r in next((t for t in e.get("tables") or [] if t.get("title") == "Atributos"), {}).get("rows", [])}
     modos = c.get("modes") or []
     drops_m = [[d["itemId"], d.get("chance") or 0] for d in c.get("drops") or [] if d.get("chance")]
+    drops_m += [[d["itemId"], 1] for d in c.get("drops") or [] if not d.get("chance") and d.get("categoria") == "carta"]  # 1/10000 estimado
     monstruos[str(mid)] = [
         traducir(e["title"]), e["title"], c.get("level") or numero(hecho(e, "Nível")) or 1, c.get("hp") or numero(hecho(e, "HP")) or 1,
         int(atk[0]) if atk else 0, int(atk[-1]) if atk else 0,

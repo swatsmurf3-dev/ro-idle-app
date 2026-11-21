@@ -145,3 +145,21 @@ class HabilidadesWikiTest {
             .forEach { c -> assertTrue(datos.habilidadesWiki.values.any { it.clave == c }, c) }
     }
 }
+
+class CartasTest {
+    private val datos = DatosDelJuego.delRecurso()
+
+    @Test
+    fun `las cartas se pueden farmear con la tasa estimada`() {
+        val carta = datos.objeto(4006)!! // Carta Lunático
+        assertTrue(carta.dondeCae.isNotEmpty() && carta.dondeCae.all { it.estimado && !it.legendario })
+        val cat = ArmadorDeCatalogo.armar(listOf(org.json.JSONObject("""{"mapas":[{"mapa":"prt_fild01","rotulo":"Campo 01","nivelQueAbre":1,"nivelMedio":3,"monstros":[{"mobId":1063,"nome":"Lunático","drops":[4006]},{"mobId":1002,"nome":"Poring","drops":[]}]}]}""")))
+        val yo = Luchador.armar(25, Atributos(29, 7, 17, 1, 17, 1), 463, emptyMap(), listOf(EnMochila(1, 1101, 4, 1, 0x02, 0)), datos)
+        val r = ConseguirMaterial.buscar(4006, 25, cat, datos, 3, yo)
+        val op = r.opciones.first()
+        assertEquals("prt_fild01", op.sugerencia.mapa)
+        val porHora = op.sugerencia.rendimiento!!.objetoHora
+        println("Carta Lunático: ${"%.3f".format(porHora)} por hora (una cada ${"%.1f".format(1 / porHora)} h)")
+        assertTrue(porHora > 0)
+    }
+}
