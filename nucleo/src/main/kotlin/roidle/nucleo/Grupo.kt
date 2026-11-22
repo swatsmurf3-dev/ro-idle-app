@@ -112,6 +112,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var mapaLlamado: String? = null
     private var ultimoIr = 0L
 
+    /** Acaba de llegar a un mapa (con el líder): no seguirlo otra vez con un estado del grupo que aún es el de antes. */
+    fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
+
     /** El líder acaba de llegar a un mapa: la próxima revisión llama al grupo sin esperar. */
     fun forzarLlamada() { ultimaLlamada = 0; mapaLlamado = null; ultimoPedido = 0 }
 

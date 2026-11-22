@@ -293,6 +293,38 @@ class MainActivity : Activity() {
             k.poner(col, bp)
         }
 
+        // Sus habilidades y qué hace cada una en el bot.
+        val aprendidas = a.skills.filter { it.nivel > 0 && it.id != 1 }
+        if (aprendidas.isNotEmpty()) {
+            val hp = k.panel(gap = 4)
+            k.poner(hp, k.rotulo("SUS HABILIDADES Y QUÉ HACE EL BOT CON ELLAS"))
+            val enApoyo = a.config?.optJSONObject("suporte")?.optJSONArray("lista")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it)?.optInt("skillId") }.toSet() } ?: emptySet()
+            val enAtaque = a.config?.let { roidle.nucleo.EditarConfig.skillsDe(it).toSet() } ?: emptySet()
+            val pasivas = setOf(2, 3, 22, 23, 48, 55, 65, 105, 107, 134, 259, 4, 9, 39, 36, 37, 38)
+            aprendidas.sortedBy { it.nombre }.forEach { h ->
+                val que = when {
+                    h.id in enApoyo -> "en su bot: apoyo" to Hud.CIAN
+                    h.id in enAtaque -> "en su bot: ataque" to Hud.CIAN
+                    h.suporte.isNotBlank() -> "de apoyo (${h.suporte}); se agrega si su rol la usa" to Hud.AMBAR
+                    h.sirveParaAtacar -> "de ataque; no conviene en este mapa" to Hud.TENUE
+                    h.id in pasivas -> "pasiva: funciona siempre, sin configurar" to Hud.TENUE
+                    else -> "sin uso en el bot" to Hud.APAGADO
+                }
+                val f = k.fila(8)
+                k.poner(f, k.texto("${h.nombre} Nv ${h.nivel}", Hud.TINTA, 12.5f), 0, peso = 1f)
+                k.poner(f, k.texto(que.first, que.second, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(hp, f)
+            }
+            // La que sigue según su build.
+            a.build?.let { b ->
+                val niveles = a.skills.associate { it.id to it.nivel }
+                roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { sig ->
+                    k.poner(hp, k.texto("Siguiente en su build: ${sig.nombre} (hasta Nv ${sig.nivel}, tiene ${niveles[sig.id] ?: 0})", Hud.TENUE, 11.5f))
+                }
+            }
+            k.poner(col, hp)
+        }
+
         val lineas = Registro.lineasCon("[${a.nombre.ifBlank { "acompañante" }}]", 10)
         if (lineas.isNotEmpty()) {
             val lp = k.panel(gap = 4)

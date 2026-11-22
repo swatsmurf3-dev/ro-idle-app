@@ -927,7 +927,7 @@ class Sesion(
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
         // Líder de grupo: llama a los suyos apenas llega (sin esperar al siguiente estado del grupo).
-        if (configDeGrupo.activo) { grupo.forzarLlamada(); enviar(GrupoPaquetes.pedirEstado()) }
+        if (configDeGrupo.activo) { grupo.forzarLlamada(); grupo.acabaDeLlegar(ahora); enviar(GrupoPaquetes.pedirEstado()) }
         val c = configAlLlegar
         configAlLlegar = null
         if (c != null) {
