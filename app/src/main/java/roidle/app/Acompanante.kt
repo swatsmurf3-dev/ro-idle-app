@@ -26,10 +26,12 @@ object Acompanante {
     /** Lo último que la app decidió para él (para mostrarlo). */
     @Volatile var rol: roidle.nucleo.DecisorDeRoles.Asignacion? = null
     @Volatile var planTexto: String = ""
+    /** La build que sigue (la suya, guardada con su nombre). */
+    @Volatile var build: roidle.nucleo.Build? = null
 
     fun reiniciar() {
         paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; grupo = null
-        claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""
+        claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
     }
 
     /** Sus números de combate, como los de la principal (con maestrías y buffs que usa su bot). */

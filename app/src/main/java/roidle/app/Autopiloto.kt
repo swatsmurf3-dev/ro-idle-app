@@ -255,7 +255,7 @@ object Autopiloto {
             val pp = perfilPrincipal(yo)
             roidle.nucleo.RutaDeGrupo.planear(listOf(
                 roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
-                roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, null, Acompanante.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
+                roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, Acompanante.build, Acompanante.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
             ), d, cat, Preferencias.expRepartidaCache, cal)
         }
         acciones = nuevas

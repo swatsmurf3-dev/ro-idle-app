@@ -82,7 +82,6 @@ class ServicioCaza : Service() {
                 }
                 Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
                 s.iniciar(cuenta, config, System.currentTimeMillis())
-                Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it); Autopiloto.build = it }
                 Preferencias.cargarAutopiloto(this)
                 Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
                 Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
@@ -167,7 +166,7 @@ class ServicioCaza : Service() {
         val s2 = Sesion(r, roidle.nucleo.TablaDeTamanos.delRecurso(), refrescarConfig = { leerConfig(r) }) { e ->
             Acompanante.aplicar(e)
             when (e) {
-                is Evento.Ficha -> aplicarGrupo()
+                is Evento.Ficha -> { aplicarGrupo(); sesion2?.let { aplicarBuild(it, e.personaje, principal = false) } }
                 // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
                 is Evento.Bot -> if (e.estado.ligado == false && Acompanante.paso == Paso.CAZANDO) sesion2?.encenderBot()
                 else -> Unit
@@ -177,6 +176,17 @@ class ServicioCaza : Service() {
         Registro.anotar("Grupo: conecto también la cuenta acompañante (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
         s2.iniciar(cuenta, config, System.currentTimeMillis())
         aplicarGrupo()
+    }
+
+    // ── Builds: cada personaje la suya ──────────────────────────────────────────────────────────
+
+    /** La build de [p] (guardada para ese personaje; si no hay, la más parecida a sus atributos). */
+    private fun aplicarBuild(s: Sesion, p: roidle.nucleo.Personaje, principal: Boolean) {
+        val clase = roidle.nucleo.SeguirBuild.CLASES[p.clase]
+        val (b, elegidaAhora) = Preferencias.resolverBuild(this, p.nombre, clase, p.nivelBase, roidle.nucleo.Atributos(p.str, p.agi, p.vit, p.int, p.dex, p.luk))
+        if (elegidaAhora && b != null) Registro.anotar("Build: ${p.nombre} no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
+        s.seguirBuild(b)
+        if (principal) Autopiloto.build = b else Acompanante.build = b
     }
 
     // ── Moverse juntos ──────────────────────────────────────────────────────────────────────────
@@ -266,7 +276,7 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
-        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo() }
+        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, principal = true) } }
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
             val ahora = System.currentTimeMillis()
@@ -515,6 +525,11 @@ class ServicioCaza : Service() {
                 else if (i.sesion2 == null) i.arrancarAcompanante(i.leerConfig(i.red ?: return@let))
                 i.aplicarGrupo()
             }
+        }
+
+        /** Desde la pantalla: la build del acompañante (se guarda para su personaje). */
+        fun elegirBuildAcompanante(b: roidle.nucleo.Build?): Boolean = orden { _ ->
+            instancia?.let { i -> Preferencias.guardarBuild(i, Acompanante.nombre, b?.id); i.sesion2?.seguirBuild(b); Acompanante.build = b }
         }
 
         /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */

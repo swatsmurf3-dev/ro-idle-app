@@ -366,7 +366,7 @@ class MainActivity : Activity() {
         val l = ArrayList<Pair<String, Int>>()
         val esCarta = id in 4001..4999 || o?.tipo?.contains("Carta", true) == true
         if (esCarta) l += "CARTA" to Hud.AMBAR
-        val tuBuild = Preferencias.build(this)?.let { b -> d.builds.firstOrNull { it.id == b } }
+        val tuBuild = Preferencias.build(this, Registro.nombrePersonaje)?.let { b -> d.builds.firstOrNull { it.id == b } }
         when {
             tuBuild != null && (tuBuild.equipo.any { id in it.objetos } || tuBuild.cartas.any { it.id == id }) -> l += "DE TU BUILD" to Hud.CIAN
             id in d.objetosDeBuilds -> l += "EN UNA BUILD" to Hud.CIAN
@@ -568,7 +568,7 @@ class MainActivity : Activity() {
         if (abierta == null) {
             val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val tuyas = roidle.nucleo.SeguirBuild.buildsPara(todas, clase)
-            val sigues = Preferencias.build(this)
+            val sigues = Preferencias.build(this, Registro.nombrePersonaje)
             k.poner(col, k.rotulo(if (clase != null && tuyas.size < todas.size) "BUILDS PARA TU CAMINO (${Registro.claseNombre()?.uppercase() ?: clase}) · ${tuyas.size}" else "${todas.size} BUILDS DE LA WIKI", Hud.TENUE, 10.5f))
             (tuyas + (todas - tuyas.toSet())).forEach { b ->
                 val p = k.panel(if (b.id == sigues) Hud.CIAN else Hud.LINEA, gap = 4)
@@ -752,7 +752,7 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Acompanante.resumen() + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    private fun grupoFirma() = Acompanante.resumen() + "|" + Acompanante.build?.id + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -935,6 +935,17 @@ class MainActivity : Activity() {
         k.poner(p, k.rotulo("ACOMPAÑANTE"))
         k.poner(p, k.texto(Acompanante.resumen(), if (Acompanante.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
         Acompanante.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
+        if (Acompanante.nombre.isNotBlank()) {
+            val claseA = Acompanante.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            k.poner(p, k.rotulo("BUILD DE ${Acompanante.nombre.uppercase()} (REPARTE SUS PUNTOS)"))
+            val opciones = listOf<roidle.nucleo.Build?>(null) + roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, claseA)
+            k.poner(p, k.envolver(opciones.map { b ->
+                val si = b?.id == Acompanante.build?.id
+                k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
+                    if (!ServicioCaza.elegirBuildAcompanante(b)) toast("Conéctate primero.") else mostrar(Pestana.BOT)
+                }
+            }))
+        }
         if (Acompanante.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${Acompanante.planTexto}", Hud.TENUE, 12f))
         val e = Registro.grupo
         k.poner(p, k.rotulo("GRUPO EN EL JUEGO"))
@@ -1069,14 +1080,14 @@ class MainActivity : Activity() {
 
     private fun armarBuild(col: LinearLayout) {
         val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-        val elegida = Preferencias.build(this)
+        val elegida = Preferencias.build(this, Registro.nombrePersonaje)
         val builds = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
         val actual = builds.firstOrNull { it.id == elegida } ?: Registro.datos.builds.firstOrNull { it.id == elegida }
         val p = k.panel(gap = 8)
         p.isClickable = true; p.setOnClickListener { buildsAbiertas = !buildsAbiertas; mostrar(Pestana.BOT) }
         val f = k.fila()
         val izq = k.columna(2)
-        k.poner(izq, k.rotulo("BUILD AUTOMÁTICA" + (Registro.claseNombre()?.let { " · ${it.uppercase()}" } ?: "")))
+        k.poner(izq, k.rotulo("BUILD DE ${Registro.nombrePersonaje.ifBlank { "TU PERSONAJE" }.uppercase()}" + (Registro.claseNombre()?.let { " · ${it.uppercase()}" } ?: "")))
         k.poner(izq, k.texto(actual?.nombre ?: "Sin build: repartes tú", Hud.TINTA, 15f, Hud.titulo()))
         k.poner(f, izq, peso = 1f)
         k.poner(f, k.rotulo(if (actual != null) "ACTIVA" else "APAGADA", if (actual != null) Hud.CIAN else Hud.TENUE, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1112,8 +1123,10 @@ class MainActivity : Activity() {
     }
 
     private fun elegirBuild(b: roidle.nucleo.Build?) {
-        if (b?.id == Preferencias.build(this)) return
-        Preferencias.guardarBuild(this, b?.id)
+        val yo = Registro.nombrePersonaje
+        if (yo.isBlank()) { toast("Conéctate primero: la build se guarda para cada personaje."); return }
+        if (b?.id == Preferencias.build(this, yo) && b != null) return
+        Preferencias.guardarBuild(this, yo, b?.id)
         ServicioCaza.orden { it.seguirBuild(b) }; Autopiloto.build = b
     }
 

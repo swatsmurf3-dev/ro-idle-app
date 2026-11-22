@@ -329,3 +329,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - `CazaEnGrupo.rendimiento`: tiempo para matar = HP / suma del daño por segundo de todos; EXP en partes iguales si la diferencia de nivel es ≤ 15 (si no, por daño); el riesgo, el del tanque.
 - `RutaDeGrupo.planear`: avanza hasta que el siguiente sube de nivel, proyecta sus atributos con su build y vuelve a elegir mapa cuando alguien sube 3 niveles (el mapa donde el grupo suma más niveles por hora). Dice cuándo llega cada uno al 99.
 - Con el acompañante conectado y en el grupo, el autopiloto elige el mapa con el valor del grupo y muestra la ruta del grupo junto a la individual.
+
+## Build por personaje (v42)
+
+- `Preferencias.buildGuardada(personaje)`: clave `build:<nombre>`; `-` = eligió no seguir build. La elección vieja (una para toda la app) pasa al primer personaje que entra.
+- Al llegar la ficha de cada sesión (principal y acompañante) se aplica su build; si no tiene nada guardado, `SeguirBuild.mejorPara` elige la de su clase más parecida a sus atributos (coseno) y se guarda.
+- BOT › Grupo tiene el selector de build del acompañante; la ruta del grupo usa la build de cada uno.

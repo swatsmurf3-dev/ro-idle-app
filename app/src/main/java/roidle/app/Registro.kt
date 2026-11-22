@@ -43,6 +43,8 @@ object Registro {
     @Volatile var atributos: roidle.nucleo.Atributos? = null
     @Volatile var puntosAtributo = 0
     @Volatile var puntosHabilidad = 0
+    /** Nombre del personaje principal conectado (la build se guarda por personaje). */
+    @Volatile var nombrePersonaje: String = ""
     /** Id de clase del personaje (0 = Aprendiz…), de la lista de personajes. */
     @Volatile var clase: Int? = null
     /** El objeto que se está buscando (Cazar o misión): avisa cuando cae. */
@@ -404,6 +406,7 @@ object Registro {
             }
             is Evento.Ficha -> with(e.personaje) {
                 this@Registro.clase = clase
+                this@Registro.nombrePersonaje = nombre
                 ficha = "$nombre · nivel $nivelBase/$nivelClase\nSTR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk"
             }
             is Evento.Parametro -> {

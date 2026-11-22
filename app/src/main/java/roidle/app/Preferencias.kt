@@ -6,10 +6,46 @@ import android.content.Context
 object Preferencias {
     private const val ARCHIVO = "preferencias"
 
-    fun build(c: Context): String? = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getString("build", null)
+    /** «-» guardado = el jugador eligió no seguir build (no se elige una sola). */
+    const val SIN_BUILD = "-"
 
-    fun guardarBuild(c: Context, id: String?) {
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().apply { if (id == null) remove("build") else putString("build", id) }.apply()
+    /**
+     * La build que sigue [personaje] (cada personaje la suya). La elección de versiones viejas (una para
+     * toda la app) pasa al primer personaje que entra. Devuelve: id, «-» (eligió ninguna) o null (nada guardado).
+     */
+    fun buildGuardada(c: Context, personaje: String): String? {
+        if (personaje.isBlank()) return null
+        val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        val clave = "build:" + personaje.trim().lowercase()
+        x.getString(clave, null)?.let { return it }
+        val vieja = x.getString("build", null) ?: return null
+        x.edit().putString(clave, vieja).remove("build").apply()
+        return vieja
+    }
+
+    /** La build del personaje (null = ninguna o nada guardado). */
+    fun build(c: Context, personaje: String): String? = buildGuardada(c, personaje)?.takeIf { it != SIN_BUILD }
+
+    fun guardarBuild(c: Context, personaje: String, id: String?) {
+        if (personaje.isBlank()) return
+        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD).apply()
+    }
+
+    /**
+     * La build para [personaje] al entrar: la guardada; si no hay nada guardado, la de su clase que más se
+     * parece a sus atributos (y se guarda, para que siga la misma). Null = no sigue build.
+     */
+    fun resolverBuild(c: Context, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, Boolean> {
+        val d = Registro.datos
+        when (val g = buildGuardada(c, personaje)) {
+            SIN_BUILD -> return null to false
+            null -> {
+                val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr) ?: return null to false
+                guardarBuild(c, personaje, b.id)
+                return b to true
+            }
+            else -> return (d.builds.firstOrNull { it.id == g }) to false
+        }
     }
 
     fun calibracion(c: Context): Double = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getFloat("calibracion", 1f).toDouble()

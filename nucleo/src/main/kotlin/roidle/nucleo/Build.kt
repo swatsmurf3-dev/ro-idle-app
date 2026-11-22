@@ -91,6 +91,23 @@ object SeguirBuild {
     fun siguienteHabilidad(build: Build, niveles: Map<Int, Int>, saltar: Set<Int> = emptySet()): Build.HabilidadDeBuild? =
         build.habilidades.firstOrNull { h -> h.id !in saltar && niveles.containsKey(h.id) && (niveles[h.id] ?: 0) < h.nivel }
 
+    /**
+     * La build de su clase que más se parece a cómo tiene repartidos los atributos ahora (coseno entre
+     * sus puntos invertidos y el objetivo de la build en su nivel). Null si ninguna build pasa por su clase.
+     */
+    fun mejorPara(builds: List<Build>, clase: String?, nivel: Int, atributos: Atributos?): Build? {
+        clase ?: return null
+        val suyas = builds.filter { clase in it.camino }.ifEmpty { return null }
+        val a = atributos?.lista()?.map { (it - 1).coerceAtLeast(0).toDouble() } ?: return suyas.first()
+        if (a.sum() <= 0) return suyas.first()
+        fun coseno(x: List<Double>, y: List<Double>): Double {
+            val p = x.zip(y).sumOf { it.first * it.second }
+            val n = Math.sqrt(x.sumOf { it * it }) * Math.sqrt(y.sumOf { it * it })
+            return if (n == 0.0) 0.0 else p / n
+        }
+        return suyas.maxBy { b -> b.fase(nivel)?.objetivo?.lista()?.map { (it - 1).coerceAtLeast(0).toDouble() }?.let { coseno(a, it) } ?: -1.0 }
+    }
+
     /** Las builds que sirven para la clase actual (su camino pasa por ella). */
     fun buildsPara(builds: List<Build>, clase: String?): List<Build> =
         if (clase == null) builds else builds.filter { clase in it.camino }.ifEmpty { builds }
