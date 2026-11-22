@@ -213,7 +213,16 @@ class Sesion(
         val ocupado = enMandado || canalPedido != null || muerteMapa != null
         for (a in grupo.tic(ahora, miNombre, mapaSinExtension(), estadoGrupo, ocupado)) when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
-            is CoordinadorDeGrupo.Accion.Crear -> { linea("Grupo: creo el grupo «${a.nombre}»."); enviar(GrupoPaquetes.crear(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.Crear -> {
+                // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
+                if (grupo.intentosCrear <= 2) {
+                    val senha = (100000..999999).random().toString()
+                    linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
+                    enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha))
+                } else { linea("Grupo: el juego no creó el grupo; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
+            }
+            is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
+            CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
             is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); enviar(GrupoPaquetes.invitar(a.nombre)) }
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
@@ -594,9 +603,22 @@ class Sesion(
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
                 val antes = estadoGrupo; estadoGrupo = e
+                // Lo que el juego dice de las reglas y de lo que se pidió.
+                if (e.recado.isNotBlank() && e.recado != antes?.recado) linea("Grupo (juego): ${e.recado}")
+                e.problemas.filter { it !in (antes?.problemas ?: emptyList()) }.forEach { linea("Grupo (juego, problema): $it") }
+                if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
+                    linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
+                        " · botín " + (when (e.itens) { 1 -> "en bolsa común"; 0 -> "para quien lo recoge"; else -> "sin dato" }) +
+                        (e.llamaAlViajar?.let { " · llamar al viajar " + if (it) "activado" else "apagado" } ?: "") + ".")
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
                 alEvento(Evento.Grupo(e))
+            }
+            4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
+                val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
+                val texto = o?.optString("texto")?.takeIf { it.isNotBlank() && it != "null" } ?: o?.optString("motivo")?.takeIf { it.isNotBlank() && it != "null" }
+                linea("Grupo (juego): " + (texto ?: t.take(160)))
+                enviar(GrupoPaquetes.pedirEstado())
             }
             GrupoPaquetes.ZC_RAGIDLE_CHAMADA -> {
                 val t = Leer.json(p)

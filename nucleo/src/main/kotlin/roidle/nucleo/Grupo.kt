@@ -27,6 +27,14 @@ object GrupoPaquetes {
     fun llamar(): ByteArray = accion(JSONObject().put("acao", "chamar"))
     fun responderLlamada(pedido: Int, voy: Boolean): ByteArray = accion(JSONObject().put("acao", "responder-chamada").put("pedido", pedido).put("vai", voy))
     fun reglaExp(repartir: Boolean): ByteArray = accion(JSONObject().put("acao", "regras").put("exp", if (repartir) 1 else 0))
+    /** Botín: 0 = quien lo recoge se lo queda · 1 = bolsa común. */
+    fun reglaBotin(comun: Boolean): ByteArray = accion(JSONObject().put("acao", "regras").put("itens", if (comun) 1 else 0))
+    /** El juego llama al grupo solo cuando el líder viaja. */
+    fun reglaLlamarAlViajar(si: Boolean): ByteArray = accion(JSONObject().put("acao", "regras").put("chamaAoViajar", si))
+    fun reglaDiferencia(niveles: Int): ByteArray = accion(JSONObject().put("acao", "regras").put("diferenca", niveles))
+    /** Crear grupo como la ventana de grupo del juego (privado, con contraseña: solo entran los invitados). */
+    fun crearComoElJuego(nombre: String, senha: String, diferencia: Int = 15): ByteArray =
+        json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "criar").put("privado", true).put("senha", senha).put("diferenca", diferencia).put("nome", nombre))
     fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
     /** Crear grupo: nombre (24), recoger cada quien (0) y reparto de objetos (0 = cada quien). */
     fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
@@ -35,7 +43,10 @@ object GrupoPaquetes {
 
 data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean)
 
-data class EstadoDeGrupo(val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?) {
+data class EstadoDeGrupo(
+    val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?,
+    val llamaAlViajar: Boolean? = null, val recado: String = "", val problemas: List<String> = emptyList(),
+) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
 
     companion object {
@@ -47,8 +58,11 @@ data class EstadoDeGrupo(val enGrupo: Boolean, val soyLider: Boolean, val miembr
                 MiembroDeGrupo(m.optString("nome"), m.optString("mapa"), m.optBoolean("online", true), m.optBoolean("vivo", true),
                     m.optBoolean("ehLider"), m.optBoolean("souEu"))
             }
+            val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
+            val probs = o.optJSONArray("problemas")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
             EstadoDeGrupo(g != null && miembros.isNotEmpty(), o.optJSONObject("eu")?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
-                miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"))
+                miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"),
+                chama, o.optString("recado").takeIf { it != "null" } ?: "", probs)
         } catch (e: Exception) { null }
     }
 }
@@ -60,6 +74,8 @@ data class ConfigDeGrupo(
     val misPersonajes: Set<String> = emptySet(),
     /** EXP en partes iguales (lo pone el líder). */
     val expRepartida: Boolean = true,
+    /** Botín en bolsa común (lo pone el líder). */
+    val botinComun: Boolean = true,
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
@@ -77,6 +93,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class Crear(val nombre: String) : Accion()
         data class Invitar(val nombre: String) : Accion()
         data class ReglaExp(val repartir: Boolean) : Accion()
+        data class ReglaBotin(val comun: Boolean) : Accion()
+        object LlamarAlViajar : Accion()
         object Llamar : Accion()
         data class IrAlLider(val mapa: String) : Accion()
     }
@@ -85,6 +103,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimoCrear = 0L
     private val ultimaInvitacion = HashMap<String, Long>()
     private var ultimaRegla = 0L
+    private var ultimaReglaBotin = 0L
+    private var llamadaAlViajarPedida = false
+    /** Cuántas veces se intentó crear el grupo (las primeras como el juego; luego el paquete clásico). */
+    var intentosCrear = 0
+        private set
     private var ultimaLlamada = 0L
     private var mapaLlamado: String? = null
     private var ultimoIr = 0L
@@ -105,16 +128,21 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val base = mapa.substringBefore('@')
         if (c.soyLider(miNombre)) {
             if (!estado.enGrupo) {
-                if (ahora - ultimoCrear >= 60_000) { ultimoCrear = ahora; out += Accion.Crear(nombreDelGrupo(miNombre)) }
+                if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
                 return out
             }
             val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
             c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }.forEach { n ->
                 if (ahora - (ultimaInvitacion[n.lowercase()] ?: 0L) >= 120_000) { ultimaInvitacion[n.lowercase()] = ahora; out += Accion.Invitar(n) }
             }
-            if (estado.soyLider && estado.exp != null && (estado.exp == 1) != c.expRepartida && ahora - ultimaRegla >= 300_000) {
+            // Reglas: se piden hasta que el estado del juego las confirma (cada minuto como mucho).
+            if (estado.soyLider && (estado.exp == null || (estado.exp == 1) != c.expRepartida) && ahora - ultimaRegla >= 60_000) {
                 ultimaRegla = ahora; out += Accion.ReglaExp(c.expRepartida)
             }
+            if (estado.soyLider && (estado.itens == null || (estado.itens == 1) != c.botinComun) && ahora - ultimaReglaBotin >= 60_000) {
+                ultimaReglaBotin = ahora; out += Accion.ReglaBotin(c.botinComun)
+            }
+            if (estado.soyLider && estado.llamaAlViajar != true && !llamadaAlViajarPedida) { llamadaAlViajarPedida = true; out += Accion.LlamarAlViajar }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             val lejos = estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.mapa.substringBefore('@') != base }
             if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {

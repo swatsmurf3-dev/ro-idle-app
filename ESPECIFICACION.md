@@ -335,3 +335,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - `Preferencias.buildGuardada(personaje)`: clave `build:<nombre>`; `-` = eligió no seguir build. La elección vieja (una para toda la app) pasa al primer personaje que entra.
 - Al llegar la ficha de cada sesión (principal y acompañante) se aplica su build; si no tiene nada guardado, `SeguirBuild.mejorPara` elige la de su clase más parecida a sus atributos (coseno) y se guarda.
 - BOT › Grupo tiene el selector de build del acompañante; la ruta del grupo usa la build de cada uno.
+
+## Reglas del grupo (v43)
+
+- Crear: como la ventana de grupo del juego, `CZ_RAGIDLE_LFG_ACAO {acao:"criar", privado:true, senha, diferenca:15, nome}`; tras dos intentos sin grupo, `CZ_MAKE_GROUP2`.
+- Reglas (`CZ_RAGIDLE_GRUPO_ACAO {acao:"regras", …}`): `exp` 0/1, `itens` 0 quien recoge · 1 bolsa común, `chamaAoViajar` (el juego llama al grupo cuando el líder viaja), `diferenca`. El líder las pide hasta que el estado (4044) las confirma; se anotan `recado`, `problemas` y la confirmación. `ZC_RAGIDLE_LFG_RESULTADO` (4072) se anota.

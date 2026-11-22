@@ -925,9 +925,14 @@ class MainActivity : Activity() {
         var exp = g.expRepartida
         k.poner(fe, k.interruptor(exp) { si -> exp = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fe)
+        val fb = k.fila(10)
+        k.poner(fb, k.texto("Botín en bolsa común", Hud.TINTA, 13.5f), 0, peso = 1f)
+        var botin = g.botinComun
+        k.poner(fb, k.interruptor(botin) { si -> botin = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, fb)
         k.poner(p, k.boton("Guardar grupo") {
             Credenciales.guardarAcompanante(this, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim()))
-            Preferencias.guardarGrupo(this, Preferencias.Grupo(g.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp))
+            Preferencias.guardarGrupo(this, Preferencias.Grupo(g.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             mostrar(Pestana.BOT)
         })
@@ -953,7 +958,8 @@ class MainActivity : Activity() {
             e == null -> "Sin datos todavía (se pide cada 30 s con el grupo activo)."
             !e.enGrupo -> "No estás en un grupo."
             else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa}${if (!m.vivo) " (caído)" else ""}" } +
-                "\nEXP: " + (if (e.exp == 1) "partes iguales" else "quien mata")
+                "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
+                (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "")
         }, Hud.TINTA, 12.5f))
         k.poner(col, p)
     }

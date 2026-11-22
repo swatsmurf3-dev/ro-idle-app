@@ -148,9 +148,9 @@ class ServicioCaza : Service() {
         val nombre2 = Acompanante.nombre.ifBlank { acomp.personaje }
         val mios = (g.otrosNombres + nombrePrincipal + nombre2).filter { it.isNotBlank() }.toSet()
         val lider = g.lider.ifBlank { nombrePrincipal }
-        sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida)
+        sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun)
         // El acompañante solo actúa cuando ya se sabe quién es el líder.
-        sesion2?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida)
+        sesion2?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun)
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
     }
 

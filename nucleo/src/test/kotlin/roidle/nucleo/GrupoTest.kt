@@ -27,6 +27,8 @@ class GrupoTest {
         val a2 = c.tic(1_100_000, "Spacing", "pay_dun00", estado(yo, soyLider = true), false)
         assertTrue(a2.contains(CoordinadorDeGrupo.Accion.Invitar("Herrerito")))
         assertTrue(a2.contains(CoordinadorDeGrupo.Accion.ReglaExp(true)))
+        assertTrue(a2.contains(CoordinadorDeGrupo.Accion.ReglaBotin(true)))
+        assertTrue(a2.contains(CoordinadorDeGrupo.Accion.LlamarAlViajar))
         // No vuelve a invitar enseguida.
         assertTrue(c.tic(1_130_000, "Spacing", "pay_dun00", estado(yo, soyLider = true), false).none { it is CoordinadorDeGrupo.Accion.Invitar })
         val otro = MiembroDeGrupo("Herrerito", "prontera", true, true, false, false)
@@ -74,6 +76,22 @@ class GrupoTest {
         // Líder caído: no lo sigue (iría a la ciudad).
         val m2 = CoordinadorDeGrupo(cfg)
         assertTrue(m2.tic(1, "Herrerito", "pay_dun00", estado(lider.copy(vivo = false), yo), false).none { it is CoordinadorDeGrupo.Accion.IrAlLider })
+    }
+
+    @Test
+    fun `pide las reglas hasta que el juego las confirma y lee lo que responde`() {
+        val c = CoordinadorDeGrupo(cfg)
+        val yo = MiembroDeGrupo("Spacing", "pay_dun00", true, true, true, true)
+        val confirmado = EstadoDeGrupo(true, true, listOf(yo, MiembroDeGrupo("Herrerito", "pay_dun00", true, true, false, false)), exp = 1, itens = 1, llamaAlViajar = true)
+        val a = c.tic(1_000_000, "Spacing", "pay_dun00", confirmado, false)
+        assertTrue(a.none { it is CoordinadorDeGrupo.Accion.ReglaExp || it is CoordinadorDeGrupo.Accion.ReglaBotin || it == CoordinadorDeGrupo.Accion.LlamarAlViajar }, a.toString())
+        val e = assertNotNull(EstadoDeGrupo.leer("""{"recado":"Regras aplicadas.","problemas":["Só o líder muda as regras."],"eu":{"souLider":true},"grupo":{"exp":1,"itens":1,"chamaAoViajar":true,"membros":[{"nome":"Spacing","ehLider":true,"souEu":true}]}}"""))
+        assertEquals("Regras aplicadas.", e.recado); assertEquals(listOf("Só o líder muda as regras."), e.problemas); assertEquals(true, e.llamaAlViajar); assertEquals(1, e.itens)
+        val crear = GrupoPaquetes.crearComoElJuego("RO Idle Spacing", "123456")
+        assertEquals(4074, Lector(crear).u16())
+        val t = String(crear, 4, crear.size - 4)
+        assertTrue("\"acao\":\"criar\"" in t && "\"privado\":true" in t && "\"senha\":\"123456\"" in t, t)
+        assertTrue("\"itens\":1" in String(GrupoPaquetes.reglaBotin(true), 4, GrupoPaquetes.reglaBotin(true).size - 4))
     }
 
     @Test
