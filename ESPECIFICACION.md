@@ -323,3 +323,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - El acompañante sigue al líder apenas este llega a un mapa (`ServicioCaza.sincronizarGrupo`, en cada tic y al cambiar de mapa): con grupo del juego, `irAlLiderYa` (4074, mismo mapa y canal, enciende el bot al llegar); sin grupo, viaja al mapa. No se mueve mientras alguno compra, está muerto o el líder aún viaja.
 - Tienda en grupo: cuando la principal sale a una tienda, el acompañante va a la misma (`Registro.planDeTiendaAcompanante`: mismas reglas de venta, pociones por su HP/daño/habilidades, sin volver solo; guarda su config al terminar). Si el acompañante necesita tienda (70 % de peso o < 8 pociones), va todo el grupo.
 - Cuentas de fuera: el líder llama al grupo al llegar (`forzarLlamada`), estado del grupo cada 10 s, el miembro se teletransporta al líder cada 25 s si sigue lejos (no si el líder está caído).
+
+## Ruta y mapa en grupo (v41)
+
+- `CazaEnGrupo.rendimiento`: tiempo para matar = HP / suma del daño por segundo de todos; EXP en partes iguales si la diferencia de nivel es ≤ 15 (si no, por daño); el riesgo, el del tanque.
+- `RutaDeGrupo.planear`: avanza hasta que el siguiente sube de nivel, proyecta sus atributos con su build y vuelve a elegir mapa cuando alguien sube 3 niveles (el mapa donde el grupo suma más niveles por hora). Dice cuándo llega cada uno al 99.
+- Con el acompañante conectado y en el grupo, el autopiloto elige el mapa con el valor del grupo y muestra la ruta del grupo junto a la individual.

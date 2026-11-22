@@ -115,3 +115,128 @@ object PlanificadorDeRuta {
         return Ruta(tramos, horasTotal, z.toLong(), notas)
     }
 }
+
+/**
+ * Cazar en grupo: el tiempo para matar a cada monstruo es su HP entre el daño por segundo de todos
+ * juntos; la EXP se reparte en partes iguales (si la diferencia de nivel es de 15 o menos, como en el
+ * juego clásico) o según el daño de cada uno; el daño lo recibe el tanque (o el que más aguanta).
+ */
+object CazaEnGrupo {
+    data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false)
+    data class Resultado(
+        val mapa: String, val abatesHora: Double,
+        /** EXP por hora de cada uno (por nombre). */
+        val expHora: Map<String, Double>, val zenyHoraGrupo: Double,
+        val riesgo: Riesgo, val repartida: Boolean,
+    )
+
+    fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0): Resultado? {
+        if (miembros.isEmpty()) return null
+        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, emptySet(), Pociones.de(emptyList(), datos), calibracion) ?: return null) }
+        val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
+        val lider = solos.first().second
+        val porId = solos.map { (m, r) -> m to r.peleas.associateBy { it.monstruo.id } }
+        val ids = lider.peleas.map { it.monstruo.id }
+        val pesos = ids.map { (cuantos[it] ?: 1).toDouble() }
+        val total = pesos.sum().coerceAtLeast(1.0)
+        // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas).
+        val busqueda = max(0.5, lider.segPorAbate - ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total)
+        val niveles = miembros.map { it.yo.nivel }
+        val repartida = expRepartida && (niveles.max() - niveles.min()) <= 15
+        val tanque = miembros.firstOrNull { it.tanque } ?: miembros.maxBy { it.yo.hpMax }
+        var ciclo = 0.0
+        val expAbate = HashMap<String, Double>()
+        var zenyAbate = 0.0
+        var peor = 0.0
+        for (i in ids.indices) {
+            val id = ids[i]; val w = pesos[i] / total
+            val ps = porId.map { (m, mp) -> m to mp[id] }
+            val dps = ps.map { (_, p) -> if (p == null || p.segundos <= 0) 0.0 else p.monstruo.hp / p.segundos }
+            val suma = dps.sum().coerceAtLeast(0.0001)
+            val seg = ps.firstNotNullOf { it.second }.monstruo.hp / suma
+            ciclo += (seg + busqueda) * w
+            ps.forEachIndexed { j, (m, p) ->
+                p ?: return@forEachIndexed
+                val parte = if (repartida) 1.0 / miembros.size else dps[j] / suma
+                expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + p.exp * parte * w
+            }
+            zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w
+            val pt = porId.first { it.first == tanque }.second[id]
+            if (pt != null && pt.segundos > 0) peor = max(peor, pt.danoRecibido * seg / pt.segundos)
+        }
+        val abates = 3600.0 / ciclo
+        val riesgo = when {
+            peor >= tanque.yo.hpMax * 0.9 -> Riesgo.MORTAL
+            peor >= tanque.yo.hpMax * 0.45 -> Riesgo.ARRIESGADO
+            peor > 0 -> Riesgo.POCIONES
+            else -> Riesgo.SEGURO
+        }
+        return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida)
+    }
+}
+
+/** La ruta al 99 del grupo: cada uno con su clase, build y EXP; se elige el mapa donde el grupo avanza más. */
+object RutaDeGrupo {
+    data class Integrante(val nombre: String, val yo: Luchador, val clase: String?, val build: Build?, val expAhora: Long = 0, val tanque: Boolean = false)
+    data class Tramo(val niveles: Map<String, Pair<Int, Int>>, val mapa: String, val nombreMapa: String, val horas: Double, val expHora: Map<String, Double>, val repartida: Boolean)
+    data class Ruta(val tramos: List<Tramo>, val horasAl99: Map<String, Double>, val horasTotal: Double, val notas: List<String>)
+
+    fun planear(grupo: List<Integrante>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double, hasta: Int = 99, maxPasos: Int = 400): Ruta {
+        val notas = ArrayList<String>()
+        if (grupo.size < 2) return Ruta(emptyList(), emptyMap(), 0.0, listOf("Para la ruta de grupo hacen falta al menos 2 personajes conectados."))
+        if (datos.expBase.size < hasta) return Ruta(emptyList(), emptyMap(), 0.0, listOf("Sin la tabla de EXP de la wiki."))
+        val nivel = grupo.associate { it.nombre to it.yo.nivel }.toMutableMap()
+        val falta = grupo.associate { it.nombre to max(0.0, datos.expBase.getOrElse(it.yo.nivel) { 0L } - it.expAhora.toDouble()) }.toMutableMap()
+        val lu = grupo.associate { it.nombre to it.yo }.toMutableMap()
+        val llego = HashMap<String, Double>()
+        val tramos = ArrayList<Tramo>()
+        var t = 0.0
+        var mapaElegido: String? = null
+        var nivelesAlElegir = emptyMap<String, Int>()
+        var pasos = 0
+        while (pasos++ < maxPasos && grupo.any { nivel[it.nombre]!! < hasta }) {
+            val activos = grupo.filter { nivel[it.nombre]!! < hasta }
+            // Elegir mapa de nuevo cuando alguien subió 3 niveles desde la última vez.
+            val reelegir = mapaElegido == null || activos.any { (nivel[it.nombre]!! - (nivelesAlElegir[it.nombre] ?: 0)) >= 3 }
+            val miembros = grupo.map { CazaEnGrupo.Miembro(it.nombre, lu[it.nombre]!!, it.tanque) }
+            var res: CazaEnGrupo.Resultado? = null
+            if (reelegir) {
+                val minimo = activos.minOf { nivel[it.nombre]!! }
+                val candidatos = (PlanificadorDeRuta.mapasPara(minimo, datos, catalogo) + PlanificadorDeRuta.mapasPara(activos.maxOf { nivel[it.nombre]!! }, datos, catalogo)).distinct()
+                // Lo que más niveles por hora da al grupo (suma de lo que avanza cada uno en su nivel).
+                val todos = candidatos.mapNotNull { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
+                val avance = { r: CazaEnGrupo.Resultado -> activos.sumOf { a -> (r.expHora[a.nombre] ?: 0.0) / max(1.0, datos.expBase.getOrElse(nivel[a.nombre]!!) { 1L }.toDouble()) } }
+                res = todos.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxByOrNull(avance)
+                    ?: todos.filter { it.riesgo == Riesgo.ARRIESGADO }.maxByOrNull(avance)?.also {
+                        if (notas.none { n -> n.startsWith("Desde") }) notas += "Desde los niveles ${activos.joinToString { "${it.nombre} ${nivel[it.nombre]}" }} no hay mapa seguro para el grupo: usa el menos riesgoso (mejoren la armadura)."
+                    }
+                mapaElegido = res?.mapa; nivelesAlElegir = HashMap(nivel)
+            } else res = mapaElegido?.let { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
+            if (res == null) { notas += "Con los niveles ${activos.joinToString { "${it.nombre} ${nivel[it.nombre]}" }} no encontré un mapa seguro para el grupo; la ruta se corta aquí."; break }
+            // Avanzar hasta que el próximo suba de nivel.
+            val dt = activos.minOf { a -> falta[a.nombre]!! / max(1e-6, res.expHora[a.nombre] ?: 0.0) }.coerceAtLeast(1e-4)
+            val antes = HashMap(nivel)
+            for (a in activos) {
+                var f = falta[a.nombre]!! - (res.expHora[a.nombre] ?: 0.0) * dt
+                while (f <= 1e-6 && nivel[a.nombre]!! < hasta) {
+                    nivel[a.nombre] = nivel[a.nombre]!! + 1
+                    f += datos.expBase.getOrElse(nivel[a.nombre]!!) { 0L }.toDouble()
+                }
+                falta[a.nombre] = max(0.0, f)
+                if (nivel[a.nombre]!! >= hasta && a.nombre !in llego) llego[a.nombre] = t + dt
+                if (nivel[a.nombre] != antes[a.nombre]) {
+                    val atr = PlanificadorDeRuta.atributosEn(a.yo.atributos, a.yo.nivel, nivel[a.nombre]!!, a.build, datos)
+                    lu[a.nombre] = Proyeccion.subir(lu[a.nombre]!!, a.clase, nivel[a.nombre]!!, atr)
+                }
+            }
+            t += dt
+            val previo = tramos.lastOrNull()
+            if (previo != null && previo.mapa == res.mapa)
+                tramos[tramos.size - 1] = previo.copy(niveles = previo.niveles.mapValues { (n, d) -> d.first to nivel[n]!! }, horas = previo.horas + dt, expHora = res.expHora)
+            else tramos += Tramo(grupo.associate { it.nombre to (antes[it.nombre]!! to nivel[it.nombre]!!) }, res.mapa, datos.mapas[res.mapa]?.nombre ?: res.mapa, dt, res.expHora, res.repartida)
+        }
+        if (tramos.any { !it.repartida } && expRepartida) notas += "Cuando la diferencia de nivel pasa de 15, el juego no deja repartir la EXP en partes iguales: se reparte según el daño."
+        notas += "Supone sus clases de ahora y sin compras de equipo; se recalcula con sus datos reales."
+        return Ruta(tramos, llego, t, notas)
+    }
+}

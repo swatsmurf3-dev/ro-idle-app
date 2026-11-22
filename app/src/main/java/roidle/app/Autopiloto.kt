@@ -216,9 +216,21 @@ object Autopiloto {
         val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
         val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
-        val opciones = rends.map { r ->
+        // En grupo (acompañante conectado), el valor de cada mapa es el del grupo cazando junto.
+        val compGrupo = perfilAcompanante(d)?.takeIf { Registro.grupo?.let { g -> g.enGrupo && g.miembros.size > 1 } == true }
+        val miembrosGrupo = compGrupo?.let { (pa, la) ->
+            val pp = perfilPrincipal(yo)
+            listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
+                roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE))
+        }
+        val opciones = rends.mapNotNull { r ->
             val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
-            EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+            val valor = if (miembrosGrupo != null) {
+                val g = roidle.nucleo.CazaEnGrupo.rendimiento(r.mapa, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal) ?: return@mapNotNull null
+                if (g.riesgo.orden > Riesgo.POCIONES.orden) return@mapNotNull null
+                g.zenyHoraGrupo + g.expHora.values.sum() * 0.1
+            } else r.zenyHora + r.expHora * 0.1
+            EleccionDeMapa.Opcion(r.mapa, valor, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
         decisionMapa = dm
@@ -238,7 +250,23 @@ object Autopiloto {
         // 4) La ruta al 99 (cada vez, con tus números de hoy).
         ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
             expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras)
+        // 5) La ruta del grupo, si el acompañante está conectado y en el grupo.
+        rutaGrupo = perfilAcompanante(d)?.takeIf { Registro.grupo?.let { g -> g.enGrupo && g.miembros.size > 1 } == true }?.let { (pa, la) ->
+            val pp = perfilPrincipal(yo)
+            roidle.nucleo.RutaDeGrupo.planear(listOf(
+                roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
+                roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, null, Acompanante.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
+            ), d, cat, Preferencias.expRepartidaCache, cal)
+        }
         acciones = nuevas
+    }
+
+    @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null
+
+    fun textoGrupo(r: roidle.nucleo.RutaDeGrupo.Ruta): String {
+        fun h(x: Double) = if (x >= 48) "%.0f h (%.1f días)".format(x, x / 24) else "%.0f h".format(x)
+        val llegan = r.horasAl99.entries.joinToString(" · ") { "${it.key} al 99 en ~${h(it.value)}" }
+        return if (llegan.isNotEmpty()) "En grupo: $llegan" else "En grupo: ${h(r.horasTotal)} de ruta calculada"
     }
 
     /** Lo que se hace con una acción (en el hilo de la sesión). */

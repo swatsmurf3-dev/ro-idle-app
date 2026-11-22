@@ -55,8 +55,11 @@ object Preferencias {
 
     /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
     fun grupo(c: Context): Grupo = p(c).let { x ->
-        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true))
+        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true)).also { expRepartidaCache = it.expRepartida }
     }
+
+    /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
+    @Volatile var expRepartidaCache = true
 
     fun guardarGrupo(c: Context, g: Grupo) {
         p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).apply()

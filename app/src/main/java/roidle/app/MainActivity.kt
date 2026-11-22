@@ -866,6 +866,21 @@ class MainActivity : Activity() {
             k.poner(col, pmap)
         }
 
+        // Ruta al 99 del grupo.
+        Autopiloto.rutaGrupo?.let { r ->
+            val pg = k.panel(gap = 6)
+            k.poner(pg, k.rotulo("RUTA AL 99 DEL GRUPO (CONECTADOS EN EL BOT)"))
+            k.poner(pg, k.texto(Autopiloto.textoGrupo(r), Hud.CIAN, 14f, Hud.monoNegrita()))
+            Autopiloto.ruta?.takeIf { it.horasTotal > 0 }?.let { solo -> k.poner(pg, k.texto("Solo, tu personaje principal: ~%.0f h".format(solo.horasTotal), Hud.TENUE, 12f)) }
+            r.tramos.take(8).forEach { t ->
+                k.poner(pg, k.texto(t.niveles.entries.joinToString(", ") { "${it.key} ${it.value.first}→${it.value.second}" } + ": ${t.nombreMapa} · " +
+                    (if (t.horas >= 1) "%.0f h".format(t.horas) else "%.0f min".format(t.horas * 60)) + (if (t.repartida) " · EXP repartida" else " · EXP por daño"), Hud.TINTA, 12f))
+            }
+            if (r.tramos.size > 8) k.poner(pg, k.texto("… y ${r.tramos.size - 8} tramos más.", Hud.TENUE, 11.5f))
+            r.notas.forEach { k.poner(pg, k.texto(it, Hud.APAGADO, 11f)) }
+            k.poner(col, pg)
+        }
+
         // Ruta al 99.
         Autopiloto.ruta?.let { r ->
             val pru = k.panel(gap = 6)
