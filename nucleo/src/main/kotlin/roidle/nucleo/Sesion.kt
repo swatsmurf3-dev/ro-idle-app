@@ -56,6 +56,8 @@ sealed class Evento {
     data class Canal(val mapa: String, val jugadores: Int) : Evento()
     /** El personaje murió en [mapa]. */
     data class Muerte(val mapa: String) : Evento()
+    /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
+    data class Grupo(val estado: EstadoDeGrupo) : Evento()
 }
 
 /** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
@@ -168,6 +170,37 @@ class Sesion(
         override fun linea(t: String) = this@Sesion.linea(t)
         override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
         override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
+    }
+
+    // ── Grupo entre tus cuentas ───────────────────────────────────────────────────────────────────
+    /** Lo pone la app. Un líder vacío = este personaje es el líder. */
+    var configDeGrupo = ConfigDeGrupo()
+    private val grupo = CoordinadorDeGrupo()
+    var estadoGrupo: EstadoDeGrupo? = null
+        private set
+    val miNombre: String get() = elegido?.nombre ?: ""
+
+    private fun configEfectiva(): ConfigDeGrupo {
+        val c = configDeGrupo
+        val yo = miNombre
+        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = c.misPersonajes + yo)
+    }
+
+    private fun ticGrupo() {
+        grupo.config = configEfectiva()
+        val ocupado = enMandado || canalPedido != null || muerteMapa != null
+        for (a in grupo.tic(ahora, miNombre, mapaSinExtension(), estadoGrupo, ocupado)) when (a) {
+            CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
+            is CoordinadorDeGrupo.Accion.Crear -> { linea("Grupo: creo el grupo «${a.nombre}»."); enviar(GrupoPaquetes.crear(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); enviar(GrupoPaquetes.invitar(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
+            CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
+            is CoordinadorDeGrupo.Accion.IrAlLider -> {
+                linea("Grupo: el líder caza en ${a.mapa}; voy con él.")
+                cazarAlLlegar = a.mapa; configAlLlegar = null
+                enviar(GrupoPaquetes.irAlLider())
+            }
+        }
     }
 
     // ── Muerte: volver al punto de guardado y a cazar ─────────────────────────────────────────────
@@ -346,6 +379,7 @@ class Sesion(
                 avanzarBuild()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
+                if (configDeGrupo.activo) ticGrupo()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
                     ultimoPedidoDeCatalogo = ahora
@@ -536,6 +570,30 @@ class Sesion(
                 }
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
+            GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
+                val antes = estadoGrupo; estadoGrupo = e
+                if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
+                    linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
+                alEvento(Evento.Grupo(e))
+            }
+            GrupoPaquetes.ZC_RAGIDLE_CHAMADA -> {
+                val t = Leer.json(p)
+                grupo.config = configEfectiva()
+                grupo.contestarLlamada(t, miNombre)?.let { (pedido, voy) ->
+                    val destino = try { org.json.JSONObject(t).optString("mapa").substringBefore('@') } catch (e: Exception) { "" }
+                    linea("Grupo: el líder me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; voy.")
+                    if (destino.isNotBlank()) { cazarAlLlegar = destino; configAlLlegar = null }
+                    enviar(GrupoPaquetes.responderLlamada(pedido, voy))
+                }
+            }
+            GrupoPaquetes.ZC_PARTY_JOIN_REQ -> if (configDeGrupo.activo) p.lector(variable = false).let { r ->
+                val grid = r.u32(); val nombre = r.cadena(24)
+                grupo.config = configEfectiva()
+                val si = grupo.aceptarInvitacion(nombre, miNombre)
+                linea("Grupo: me invitan a «$nombre»; " + if (si) "acepto (es tu grupo)." else "no acepto (no es de tus personajes).")
+                enviar(GrupoPaquetes.aceptar(grid, si))
+                if (si) enviar(GrupoPaquetes.pedirEstado())
+            }
             Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
             TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it }
             TiendaPaquetes.ZC_NOTIFY_VANISH -> entidades.remove(p.lector(variable = false).u32())

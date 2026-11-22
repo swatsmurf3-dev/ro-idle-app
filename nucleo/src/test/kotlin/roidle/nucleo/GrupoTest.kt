@@ -1,0 +1,99 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GrupoTest {
+    private val cfg = ConfigDeGrupo(true, "Spacing", setOf("Spacing", "Herrerito"), expRepartida = true)
+    private fun estado(vararg m: MiembroDeGrupo, exp: Int = 0, soyLider: Boolean = false) = EstadoDeGrupo(m.isNotEmpty(), soyLider, m.toList(), exp, 0)
+
+    @Test
+    fun `lee el estado del grupo que manda el servidor`() {
+        val e = assertNotNull(EstadoDeGrupo.leer("""{"eu":{"souLider":true},"grupo":{"exp":1,"itens":0,"membros":[{"nome":"Spacing","mapa":"pay_dun00","online":true,"vivo":true,"ehLider":true,"souEu":true},{"nome":"Herrerito","mapa":"prontera","online":true,"vivo":false,"ehLider":false,"souEu":false}]}}"""))
+        assertTrue(e.enGrupo); assertTrue(e.soyLider); assertEquals(1, e.exp); assertEquals("Spacing", e.lider!!.nombre)
+        assertEquals(false, e.miembros[1].vivo)
+        assertTrue(!EstadoDeGrupo.leer("""{"eu":{},"grupo":null}""")!!.enGrupo)
+    }
+
+    @Test
+    fun `el líder crea, invita a los suyos, reparte EXP y llama cuando están lejos`() {
+        val c = CoordinadorDeGrupo(cfg)
+        val a1 = c.tic(1_000_000, "Spacing", "pay_dun00", estado(), false)
+        assertTrue(a1.any { it is CoordinadorDeGrupo.Accion.Crear && (it as CoordinadorDeGrupo.Accion.Crear).nombre.contains("Spacing") })
+        val yo = MiembroDeGrupo("Spacing", "pay_dun00", true, true, true, true)
+        val a2 = c.tic(1_100_000, "Spacing", "pay_dun00", estado(yo, soyLider = true), false)
+        assertTrue(a2.contains(CoordinadorDeGrupo.Accion.Invitar("Herrerito")))
+        assertTrue(a2.contains(CoordinadorDeGrupo.Accion.ReglaExp(true)))
+        // No vuelve a invitar enseguida.
+        assertTrue(c.tic(1_130_000, "Spacing", "pay_dun00", estado(yo, soyLider = true), false).none { it is CoordinadorDeGrupo.Accion.Invitar })
+        val otro = MiembroDeGrupo("Herrerito", "prontera", true, true, false, false)
+        val a3 = c.tic(1_300_000, "Spacing", "pay_dun00", estado(yo, otro, exp = 1, soyLider = true), false)
+        assertTrue(a3.contains(CoordinadorDeGrupo.Accion.Llamar))
+        assertTrue(a3.none { it is CoordinadorDeGrupo.Accion.ReglaExp })
+        // Ocupado (en la tienda): no llama.
+        val c2 = CoordinadorDeGrupo(cfg)
+        assertTrue(c2.tic(1_300_000, "Spacing", "pay_dun00", estado(yo, otro, exp = 1, soyLider = true), true).none { it == CoordinadorDeGrupo.Accion.Llamar })
+    }
+
+    @Test
+    fun `el miembro solo acepta lo de sus personajes y va donde caza el líder`() {
+        val c = CoordinadorDeGrupo(cfg)
+        assertTrue(c.aceptarInvitacion("RO Idle Spacing", "Herrerito"))
+        assertTrue(!c.aceptarInvitacion("Grupo de un extraño", "Herrerito"))
+        assertTrue(!c.aceptarInvitacion("RO Idle Spacing", "Spacing")) // el líder no acepta invitaciones
+        assertEquals(7 to true, c.contestarLlamada("""{"fase":"aberto","pedido":7,"lider":"Spacing","mapa":"pay_dun00"}""", "Herrerito"))
+        assertNull(c.contestarLlamada("""{"fase":"aberto","pedido":8,"lider":"Desconocido","mapa":"x"}""", "Herrerito"))
+        val lider = MiembroDeGrupo("Spacing", "pay_dun00@c2", true, true, true, false)
+        val yo = MiembroDeGrupo("Herrerito", "prontera", true, true, false, true)
+        val a = c.tic(2_000_000, "Herrerito", "prontera", estado(lider, yo), false)
+        assertTrue(a.contains(CoordinadorDeGrupo.Accion.IrAlLider("pay_dun00")), a.toString())
+        assertTrue(c.tic(2_000_000, "Herrerito", "pay_dun00", estado(lider, yo), false).none { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        // Apagado: nada.
+        assertTrue(CoordinadorDeGrupo(cfg.copy(activo = false)).tic(1, "Herrerito", "x", estado(lider, yo), false).isEmpty())
+    }
+
+    @Test
+    fun `los paquetes salen como los del cliente`() {
+        val crear = GrupoPaquetes.crear("RO Idle Spacing")
+        assertEquals(28, crear.size); assertEquals(0x01e8, Lector(crear).u16())
+        val si = GrupoPaquetes.aceptar(1234, true)
+        assertEquals(0x02c7, Lector(si).u16()); assertEquals(1234L, Lector(si, 2).u32()); assertEquals(1, Lector(si, 6).u8())
+        val inv = GrupoPaquetes.invitar("Herrerito")
+        assertEquals(4043, Lector(inv).u16()); assertEquals(inv.size, Lector(inv, 2).u16())
+        assertTrue(String(inv, 4, inv.size - 4).contains("\"acao\":\"convidar\""))
+        assertEquals(4074, Lector(GrupoPaquetes.irAlLider()).u16())
+        assertEquals(4045, Lector(GrupoPaquetes.pedirEstado()).u16())
+    }
+}
+
+class GrupoSesionTest {
+    @Test
+    fun `la sesión acepta la invitación de tu grupo, rechaza la de un extraño y responde la llamada del líder`() {
+        val red = RedFalsa(); val ev = ArrayList<Evento>(); var reloj = 1_000_000L
+        val s = Sesion(red, TablaDeTamanos.delRecurso()) { ev += it }
+        fun llega(vararg b: ByteArray) = s.alRecibir(red.ultima, b.fold(ByteArray(0)) { a, x -> a + x })
+        s.iniciar(Cuenta("a", "b", ""), ConfigServidor(), reloj); s.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(2000001, 99, 1, "127.0.0.1", 6121)); s.alAbrir(red.ultima)
+        llega(Escritor(4).u32(2000001).bytes(), ServidorFalso.cabeceraDePersonajes(), ServidorFalso.paginas(1))
+        llega(ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(150001, 0, "Herrerito", 25, 5, "prontera")), ServidorFalso.estadoDelPin(0, 2000001))
+        llega(ServidorFalso.mapaAsignado(150001, "prontera.gat", "127.0.0.1", 5121)); s.alAbrir(red.ultima)
+        llega(ServidorFalso.entradaAceptada3())
+        s.configDeGrupo = ConfigDeGrupo(true, "Spacing", setOf("Spacing"))
+        fun invitacion(grid: Long, nombre: String) = ServidorFalso.fijo(GrupoPaquetes.ZC_PARTY_JOIN_REQ, Escritor(28).u32(grid).cadena(nombre, 24).bytes())
+        llega(invitacion(77, "RO Idle Spacing"))
+        val ack = red.enviados.map { it.second }.last { Lector(it).u16() == GrupoPaquetes.CZ_PARTY_JOIN_REQ_ACK }
+        assertEquals(77L, Lector(ack, 2).u32()); assertEquals(1, Lector(ack, 6).u8())
+        llega(invitacion(88, "Grupo raro"))
+        val no = red.enviados.map { it.second }.last { Lector(it).u16() == GrupoPaquetes.CZ_PARTY_JOIN_REQ_ACK }
+        assertEquals(88L, Lector(no, 2).u32()); assertEquals(0, Lector(no, 6).u8())
+        val json = """{"fase":"aberto","pedido":5,"lider":"Spacing","mapa":"pay_dun00","mapaRotulo":"Cueva"}""".toByteArray()
+        llega(ServidorFalso.variable(GrupoPaquetes.ZC_RAGIDLE_CHAMADA, json))
+        val resp = red.enviados.map { it.second }.last { Lector(it).u16() == GrupoPaquetes.CZ_RAGIDLE_GRUPO_ACAO }
+        val t = String(resp, 4, resp.size - 4)
+        assertTrue("\"responder-chamada\"" in t && "\"vai\":true" in t && "\"pedido\":5" in t, t)
+        assertTrue(ev.filterIsInstance<Evento.Linea>().any { "el líder me llama a pay_dun00" in it.texto })
+    }
+}

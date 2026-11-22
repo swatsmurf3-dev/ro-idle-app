@@ -41,4 +41,14 @@ object Credenciales {
             .putString("personaje", cuenta.personaje)
             .apply()
     }
+
+    /** La segunda cuenta (el acompañante del grupo), con las mismas reglas que la principal. */
+    fun leerAcompanante(contexto: Context): Cuenta {
+        val p = prefs(contexto)
+        return Cuenta(p.getString("a_usuario", "") ?: "", p.getString("a_contrasena", "") ?: "", p.getString("a_personaje", "") ?: "")
+    }
+
+    fun guardarAcompanante(contexto: Context, cuenta: Cuenta) {
+        prefs(contexto).edit().putString("a_usuario", cuenta.usuario).putString("a_contrasena", cuenta.contrasena).putString("a_personaje", cuenta.personaje).apply()
+    }
 }

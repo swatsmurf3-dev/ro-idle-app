@@ -293,3 +293,18 @@ Límites del automático: reserva de zeny, horas máximas para que una compra se
 - **Viajes a vender** (`MotorDeCaza.viajes`): peso del botín por hora contra lo libre hasta el 70 % y los segundos por viaje medidos en cada mandado → se descuenta el tiempo fuera.
 - **Maestrías y buffs** (`Maestrias.kt`): ATK de maestrías después de la DEF, Pericia en Armamento, Ataque Doble, Recuperación de HP; buffs (Rapidez con Dos Manos, Adrenalina, Fuerza Violenta, Manejo Perfecto, Grito de Guerra) solo si el bot los usa y sin contar dos veces el ASPD del servidor.
 - El autopiloto viene en **automático**.
+
+## Grupo entre tus cuentas (v38)
+
+BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (segunda `Sesion` con su `RedOkHttp`, mismo hilo; estado en `Acompanante`).
+
+| Paquete | Id | Uso |
+|---|---|---|
+| CZ_RAGIDLE_PEDIR_GRUPO | 4045 | pedir el estado (cada 30 s) |
+| ZC_RAGIDLE_GRUPO | 4044 | `{eu:{souLider}, grupo:{membros:[{nome,mapa,online,vivo,ehLider,souEu}], exp, itens}}` |
+| CZ_RAGIDLE_GRUPO_ACAO | 4043 | `convidar {nome}`, `chamar`, `responder-chamada {pedido, vai}`, `regras {exp: 0 quien mata · 1 partes iguales}` |
+| ZC_RAGIDLE_CHAMADA | 4112 | el líder llama: `{fase:"aberto", pedido, lider, mapa}` |
+| CZ_RAGIDLE_LFG_ACAO | 4074 | `{acao:"teleportar"}` lleva al líder |
+| CZ_MAKE_GROUP2 / ZC_PARTY_JOIN_REQ / CZ_PARTY_JOIN_REQ_ACK | 0x01e8 / 0x02c6 / 0x02c7 | crear, invitación (GRID + nombre del grupo), aceptar |
+
+`CoordinadorDeGrupo` (lógica pura): el líder crea «RO Idle <nombre>», invita a tus personajes que falten, pone el reparto de EXP y llama al grupo al cambiar de mapa; un miembro acepta solo invitaciones cuyo nombre lleva al líder o a tus personajes y llamadas de tus personajes, y se teletransporta al líder si caza en otro mapa (cada 3 min como mucho). Como miembro, el autopiloto no cambia de mapa.

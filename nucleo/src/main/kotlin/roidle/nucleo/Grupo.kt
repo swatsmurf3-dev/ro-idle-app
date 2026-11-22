@@ -1,0 +1,149 @@
+package roidle.nucleo
+
+import org.json.JSONObject
+
+/** Paquetes del grupo (los del juego clásico y los propios del servidor, como el cliente del navegador). */
+object GrupoPaquetes {
+    const val CZ_RAGIDLE_GRUPO_ACAO = 4043   // {acao: convidar|chamar|responder-chamada|regras|preferencias}
+    const val ZC_RAGIDLE_GRUPO = 4044        // estado: {eu:{souLider}, grupo:{membros:[…], exp, itens}}
+    const val CZ_RAGIDLE_PEDIR_GRUPO = 4045
+    const val CZ_RAGIDLE_LFG_ACAO = 4074     // {acao: teleportar} lleva hasta el líder
+    const val ZC_RAGIDLE_CHAMADA = 4112      // el líder llama al grupo a su mapa
+    const val CZ_MAKE_GROUP2 = 0x01e8
+    const val CZ_PARTY_JOIN_REQ = 0x02c4
+    const val ZC_PARTY_JOIN_REQ = 0x02c6     // invitación: GRID u32 + nombre del grupo (24)
+    const val CZ_PARTY_JOIN_REQ_ACK = 0x02c7
+
+    private fun json(id: Int, o: JSONObject): ByteArray {
+        val b = o.toString().toByteArray(Charsets.UTF_8)
+        val e = Escritor(4 + b.size).u16(id).u16(4 + b.size)
+        b.forEach { e.u8(it.toInt() and 0xff) }
+        return e.bytes()
+    }
+
+    fun pedirEstado(): ByteArray = Escritor(2).u16(CZ_RAGIDLE_PEDIR_GRUPO).bytes()
+    fun accion(o: JSONObject): ByteArray = json(CZ_RAGIDLE_GRUPO_ACAO, o)
+    fun invitar(nombre: String): ByteArray = accion(JSONObject().put("acao", "convidar").put("nome", nombre))
+    fun llamar(): ByteArray = accion(JSONObject().put("acao", "chamar"))
+    fun responderLlamada(pedido: Int, voy: Boolean): ByteArray = accion(JSONObject().put("acao", "responder-chamada").put("pedido", pedido).put("vai", voy))
+    fun reglaExp(repartir: Boolean): ByteArray = accion(JSONObject().put("acao", "regras").put("exp", if (repartir) 1 else 0))
+    fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
+    /** Crear grupo: nombre (24), recoger cada quien (0) y reparto de objetos (0 = cada quien). */
+    fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
+    fun aceptar(grid: Long, si: Boolean): ByteArray = Escritor(7).u16(CZ_PARTY_JOIN_REQ_ACK).u32(grid).u8(if (si) 1 else 0).bytes()
+}
+
+data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean)
+
+data class EstadoDeGrupo(val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?) {
+    val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
+
+    companion object {
+        fun leer(t: String): EstadoDeGrupo? = try {
+            val o = JSONObject(t)
+            val g = o.optJSONObject("grupo")
+            val ms = g?.optJSONArray("membros")
+            val miembros = (0 until (ms?.length() ?: 0)).mapNotNull { ms!!.optJSONObject(it) }.map { m ->
+                MiembroDeGrupo(m.optString("nome"), m.optString("mapa"), m.optBoolean("online", true), m.optBoolean("vivo", true),
+                    m.optBoolean("ehLider"), m.optBoolean("souEu"))
+            }
+            EstadoDeGrupo(g != null && miembros.isNotEmpty(), o.optJSONObject("eu")?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
+                miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"))
+        } catch (e: Exception) { null }
+    }
+}
+
+/** Grupo entre tus cuentas: quién es el líder (nombre de su personaje) y quiénes son los tuyos. */
+data class ConfigDeGrupo(
+    val activo: Boolean = false,
+    val lider: String = "",
+    val misPersonajes: Set<String> = emptySet(),
+    /** EXP en partes iguales (lo pone el líder). */
+    val expRepartida: Boolean = true,
+) {
+    fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
+}
+
+/**
+ * Lógica pura del grupo entre tus cuentas. El líder crea el grupo, invita a tus personajes que falten,
+ * pone el reparto de EXP y, cuando se mueve de mapa, llama al grupo. Un miembro acepta solo
+ * invitaciones de un grupo de tu líder y llamadas de tus personajes, y si el líder caza en otro mapa
+ * se teletransporta hasta él. Nunca acepta nada de personajes que no sean tuyos.
+ */
+class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
+    sealed class Accion {
+        object PedirEstado : Accion()
+        data class Crear(val nombre: String) : Accion()
+        data class Invitar(val nombre: String) : Accion()
+        data class ReglaExp(val repartir: Boolean) : Accion()
+        object Llamar : Accion()
+        data class IrAlLider(val mapa: String) : Accion()
+    }
+
+    private var ultimoPedido = 0L
+    private var ultimoCrear = 0L
+    private val ultimaInvitacion = HashMap<String, Long>()
+    private var ultimaRegla = 0L
+    private var ultimaLlamada = 0L
+    private var mapaLlamado: String? = null
+    private var ultimoIr = 0L
+
+    /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
+    fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
+
+    fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean): List<Accion> {
+        val c = config
+        if (!c.activo || miNombre.isBlank()) return emptyList()
+        val out = ArrayList<Accion>()
+        if (ahora - ultimoPedido >= 30_000) { ultimoPedido = ahora; out += Accion.PedirEstado }
+        estado ?: return out
+        val base = mapa.substringBefore('@')
+        if (c.soyLider(miNombre)) {
+            if (!estado.enGrupo) {
+                if (ahora - ultimoCrear >= 60_000) { ultimoCrear = ahora; out += Accion.Crear(nombreDelGrupo(miNombre)) }
+                return out
+            }
+            val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
+            c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }.forEach { n ->
+                if (ahora - (ultimaInvitacion[n.lowercase()] ?: 0L) >= 120_000) { ultimaInvitacion[n.lowercase()] = ahora; out += Accion.Invitar(n) }
+            }
+            if (estado.soyLider && estado.exp != null && (estado.exp == 1) != c.expRepartida && ahora - ultimaRegla >= 300_000) {
+                ultimaRegla = ahora; out += Accion.ReglaExp(c.expRepartida)
+            }
+            // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
+            val lejos = estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.mapa.substringBefore('@') != base }
+            if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 300_000) && ahora - ultimaLlamada >= 90_000) {
+                ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
+            }
+        } else {
+            val l = estado.lider ?: return out
+            if (estado.enGrupo && c.esMio(l.nombre) && l.online && !l.yo) {
+                val suMapa = l.mapa.substringBefore('@')
+                if (suMapa.isNotBlank() && suMapa != base && !ocupado && ahora - ultimoIr >= 180_000) { ultimoIr = ahora; out += Accion.IrAlLider(suMapa) }
+            }
+        }
+        return out
+    }
+
+    /** ¿Aceptar la invitación al grupo [nombreGrupo]? Solo si es el grupo de tu líder (o de uno de tus personajes). */
+    fun aceptarInvitacion(nombreGrupo: String, miNombre: String): Boolean {
+        val c = config
+        if (!c.activo || c.soyLider(miNombre)) return false
+        val n = nombreGrupo.trim()
+        return (c.lider.isNotBlank() && n.contains(c.lider, ignoreCase = true)) || c.misPersonajes.any { it.isNotBlank() && !it.equals(miNombre, true) && n.contains(it, ignoreCase = true) }
+    }
+
+    /** La llamada del líder: (pedido, voy) si viene de uno de tus personajes; null si no es para contestar. */
+    fun contestarLlamada(json: String, miNombre: String): Pair<Int, Boolean>? {
+        val c = config
+        if (!c.activo) return null
+        return try {
+            val o = JSONObject(json)
+            if (o.optString("fase") != "aberto") return null
+            val pedido = o.optInt("pedido").takeIf { it > 0 } ?: return null
+            if (!c.esMio(o.optString("lider")) || c.soyLider(miNombre)) return null
+            pedido to true
+        } catch (e: Exception) { null }
+    }
+}

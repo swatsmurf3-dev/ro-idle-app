@@ -126,7 +126,8 @@ class MainActivity : Activity() {
     private fun refrescar() {
         when (pestana) {
             Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> mostrar(pestana)
-            Pestana.BOT -> if (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado) mostrar(pestana)
+            // No se repinta mientras escribes en un campo.
+            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado)) mostrar(pestana)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
             Pestana.EQUIPO -> if (firmaEquipo() != firmaEquipoPintada) mostrar(pestana)
         }
@@ -750,6 +751,8 @@ class MainActivity : Activity() {
     // ── Bot ─────────────────────────────────────────────────────────────────────────────────────
 
     private var autopilotoPintado = 0L
+    private var grupoPintado = ""
+    private fun grupoFirma() = Acompanante.resumen() + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -869,8 +872,56 @@ class MainActivity : Activity() {
 
     private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show()
 
+    /** Grupo entre tus cuentas: la segunda cuenta (acompañante), quién lidera y el estado del grupo. */
+    private fun armarGrupo(col: LinearLayout) {
+        grupoPintado = grupoFirma()
+        val g = Preferencias.grupo(this)
+        val acomp = Credenciales.leerAcompanante(this)
+        cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo(if (g.activo) "● ACTIVO" else "● APAGADO", if (g.activo) Hud.CIAN else Hud.APAGADO, 11f))
+        val p = k.panel(gap = 10)
+        val f = k.fila(10)
+        k.poner(f, k.texto("Hacer grupo entre mis cuentas", Hud.TINTA, 14f), 0, peso = 1f)
+        k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.copy(activo = si)); ServicioCaza.aplicarGrupoYa(); mostrar(Pestana.BOT) }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, f)
+        k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
+            "Los demás aceptan solo invitaciones y llamadas de tus personajes y se teletransportan al líder si caza en otro lado. El autopiloto del líder elige el mapa.", Hud.TENUE, 12f))
+        k.poner(p, k.rotulo("CUENTA ACOMPAÑANTE (SE CONECTA JUNTO CON LA PRINCIPAL)"))
+        val u = k.campo("Usuario de la segunda cuenta", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, acomp.usuario)
+        val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, acomp.contrasena)
+        val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, acomp.personaje)
+        listOf(u, c, pj).forEach { k.poner(p, it, alto = k.dp(50)) }
+        k.poner(p, k.rotulo("LÍDER Y OTROS PERSONAJES TUYOS"))
+        val lider = k.campo("Líder (vacío = tu personaje principal)", InputType.TYPE_CLASS_TEXT, g.lider)
+        val otros = k.campo("Otros personajes tuyos, separados por coma", InputType.TYPE_CLASS_TEXT, g.otros)
+        k.poner(p, lider, alto = k.dp(50)); k.poner(p, otros, alto = k.dp(50))
+        val fe = k.fila(10)
+        k.poner(fe, k.texto("EXP en partes iguales", Hud.TINTA, 13.5f), 0, peso = 1f)
+        var exp = g.expRepartida
+        k.poner(fe, k.interruptor(exp) { si -> exp = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, fe)
+        k.poner(p, k.boton("Guardar grupo") {
+            Credenciales.guardarAcompanante(this, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim()))
+            Preferencias.guardarGrupo(this, Preferencias.Grupo(g.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp))
+            if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
+            mostrar(Pestana.BOT)
+        })
+        // Estado.
+        k.poner(p, k.rotulo("ACOMPAÑANTE"))
+        k.poner(p, k.texto(Acompanante.resumen(), if (Acompanante.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
+        val e = Registro.grupo
+        k.poner(p, k.rotulo("GRUPO EN EL JUEGO"))
+        k.poner(p, k.texto(when {
+            e == null -> "Sin datos todavía (se pide cada 30 s con el grupo activo)."
+            !e.enGrupo -> "No estás en un grupo."
+            else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa}${if (!m.vivo) " (caído)" else ""}" } +
+                "\nEXP: " + (if (e.exp == 1) "partes iguales" else "quien mata")
+        }, Hud.TINTA, 12.5f))
+        k.poner(col, p)
+    }
+
     private fun armarBot(col: LinearLayout) {
         armarAutopiloto(col)
+        armarGrupo(col)
         val servidor = Registro.config
         if (servidor == null) {
             cabecera(col, "CONFIG", "Protocolo del bot")

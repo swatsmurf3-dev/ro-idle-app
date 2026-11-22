@@ -206,6 +206,10 @@ object Registro {
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
     const val PRECIO_VALIOSO = 200
 
+    /** El grupo del personaje principal y si en él es miembro (el líder es otro: el autopiloto no cambia de mapa). */
+    @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
+    @Volatile var grupoMiembro = false
+
     /** Para guardar los ajustes del autopiloto desde el núcleo (lo pone el servicio). */
     @Volatile var alGuardarAutopiloto: (() -> Unit)? = null
 
@@ -379,6 +383,7 @@ object Registro {
             is Evento.MapaActual -> mapaActual = e.mapa
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
+            is Evento.Grupo -> grupo = e.estado
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }

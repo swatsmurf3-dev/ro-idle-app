@@ -146,7 +146,8 @@ object Autopiloto {
         decisionMapa = dm
         val enPiloto = Registro.piloto.activo
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
-        if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia)
+        // En grupo como miembro, el mapa lo decide el líder.
+        if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia && !Registro.grupoMiembro)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — ${dm.razon}")
 
         // 3) Equipo: probado en tus mejores mapas de hoy.

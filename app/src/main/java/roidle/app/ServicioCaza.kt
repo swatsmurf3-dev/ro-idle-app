@@ -33,6 +33,10 @@ class ServicioCaza : Service() {
     private var red: RedOkHttp? = null
     private var candado: PowerManager.WakeLock? = null
     private var casillas: CasillasDelJuego? = null
+    // La segunda cuenta del grupo (acompañante): su propia conexión, en el mismo hilo.
+    private var sesion2: Sesion? = null
+    private var red2: RedOkHttp? = null
+    private var nombrePrincipal = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -83,6 +87,8 @@ class ServicioCaza : Service() {
                 Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
                 Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
                 s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
+                aplicarGrupo()
+                arrancarAcompanante(config)
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
@@ -93,6 +99,7 @@ class ServicioCaza : Service() {
             // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
+                try { sesion2?.tic(System.currentTimeMillis()) } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
                 try {
                     sesion?.tic(System.currentTimeMillis())
                 } catch (e: Exception) {
@@ -128,6 +135,52 @@ class ServicioCaza : Service() {
         }
         Registro.anotar("Versión del juego: $version.")
         return base.copy(version = version)
+    }
+
+    // ── Grupo entre tus cuentas ─────────────────────────────────────────────────────────────────
+
+    /** La config de grupo para cada sesión: el líder es el personaje principal (o el que pongas), los tuyos, los dos. */
+    private fun aplicarGrupo() {
+        val g = Preferencias.grupo(this)
+        val acomp = Credenciales.leerAcompanante(this)
+        val nombre2 = Acompanante.nombre.ifBlank { acomp.personaje }
+        val mios = (g.otrosNombres + nombrePrincipal + nombre2).filter { it.isNotBlank() }.toSet()
+        val lider = g.lider.ifBlank { nombrePrincipal }
+        sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida)
+        // El acompañante solo actúa cuando ya se sabe quién es el líder.
+        sesion2?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida)
+        Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
+    }
+
+    private fun arrancarAcompanante(config: roidle.nucleo.ConfigServidor) {
+        if (sesion2 != null) return
+        val g = Preferencias.grupo(this)
+        val cuenta = Credenciales.leerAcompanante(this)
+        if (!g.activo || cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) return
+        val h = hilo ?: return
+        Acompanante.reiniciar()
+        val r = RedOkHttp(hilo = h, alAbrir = { sesion2?.alAbrir(it) }, alRecibir = { id, d -> sesion2?.alRecibir(id, d) }, alCerrar = { id, c, m -> sesion2?.alCerrar(id, c, m) })
+        red2 = r
+        val s2 = Sesion(r, roidle.nucleo.TablaDeTamanos.delRecurso(), refrescarConfig = { leerConfig(r) }) { e ->
+            Acompanante.aplicar(e)
+            when (e) {
+                is Evento.Ficha -> aplicarGrupo()
+                // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
+                is Evento.Bot -> if (e.estado.ligado == false && Acompanante.paso == Paso.CAZANDO) sesion2?.encenderBot()
+                else -> Unit
+            }
+        }
+        sesion2 = s2
+        Registro.anotar("Grupo: conecto también la cuenta acompañante (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
+        s2.iniciar(cuenta, config, System.currentTimeMillis())
+        aplicarGrupo()
+    }
+
+    private fun detenerAcompanante(motivo: String) {
+        val s2 = sesion2 ?: return
+        sesion2 = null; red2 = null
+        try { if (s2.paso != Paso.DETENIDO) s2.detener(motivo) } catch (e: Exception) { }
+        Acompanante.paso = Paso.DETENIDO
     }
 
     // ── Autopiloto ──────────────────────────────────────────────────────────────────────────────
@@ -171,6 +224,7 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
+        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo() }
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
             val ahora = System.currentTimeMillis()
@@ -285,6 +339,7 @@ class ServicioCaza : Service() {
         sesion = null
         hilo = null
         casillas?.cerrar(); casillas = null
+        h?.execute { detenerAcompanante(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanante(motivo ?: "Se detuvo la principal.")
         if (motivo != null) {
             if (s != null && s.paso != Paso.DETENIDO) {
                 h?.execute { s.detener(motivo) } ?: Registro.anotar("Detenida: $motivo")
@@ -409,6 +464,16 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
         fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
+
+        /** Desde la pantalla: aplicar los cambios del grupo (y conectar o desconectar el acompañante). */
+        fun aplicarGrupoYa(): Boolean = orden { _ ->
+            instancia?.let { i ->
+                val g = Preferencias.grupo(i)
+                if (!g.activo || Credenciales.leerAcompanante(i).usuario.isBlank()) i.detenerAcompanante("Grupo apagado.")
+                else if (i.sesion2 == null) i.arrancarAcompanante(i.leerConfig(i.red ?: return@let))
+                i.aplicarGrupo()
+            }
+        }
 
         /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */
         fun hacer(a: Autopiloto.Accion): Boolean = orden { s -> Autopiloto.hacer(a, s) }
