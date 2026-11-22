@@ -23,7 +23,16 @@ import java.util.concurrent.Executors
 object Autopiloto {
     enum class Modo(val texto: String) { APAGADO("apagado"), CONFIRMAR("me pregunta (Hazlo)"), AUTO("automático") }
 
-    @Volatile var modo = Modo.CONFIRMAR
+    @Volatile var modo = Modo.AUTO
+    /** Lo que tarda de verdad un viaje a vender y volver (se aprende de cada mandado). */
+    @Volatile var segundosPorViaje = 150.0
+
+    fun registrarViaje(seg: Double) {
+        if (seg !in 20.0..1200.0) return
+        segundosPorViaje = segundosPorViaje * 0.6 + seg * 0.4
+        Registro.anotar("Motor: el viaje a la tienda tomó ${"%.0f".format(seg)} s; uso ${"%.0f".format(segundosPorViaje)} s por viaje en los cálculos.")
+        Registro.actualizarViajes()
+    }
     /** Zeny que nunca se gasta en equipo. */
     @Volatile var reserva = 50_000L
     /** Una compra solo se hace sola si se paga en menos de estas horas de caza. */
@@ -127,7 +136,7 @@ object Autopiloto {
         // 2) Mapa: lo calculado × lo aprendido, con la gente de cada mapa y su riesgo simulado.
         val pocion = Registro.pocion()
         val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
-        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, 1.0, null, Registro.habilidades(), Registro.spMax()) }
+        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
         val opciones = rends.map { r ->
             val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0

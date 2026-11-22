@@ -35,16 +35,20 @@ object Preferencias {
     /** Autopiloto: modo, reserva de zeny, tope de horas para que una compra se pague, memoria de mapas y piezas que no se pudo poner. */
     fun cargarAutopiloto(c: Context) {
         val x = p(c)
-        Autopiloto.modo = runCatching { Autopiloto.Modo.valueOf(x.getString("ap_modo", "CONFIRMAR")!!) }.getOrDefault(Autopiloto.Modo.CONFIRMAR)
+        // v37: el automático pasa a ser lo normal (también para quien ya tenía «Me pregunta» guardado).
+        if (!x.getBoolean("ap_v37", false)) x.edit().putString("ap_modo", Autopiloto.Modo.AUTO.name).putBoolean("ap_v37", true).apply()
+        Autopiloto.modo = runCatching { Autopiloto.Modo.valueOf(x.getString("ap_modo", "AUTO")!!) }.getOrDefault(Autopiloto.Modo.AUTO)
+        Autopiloto.segundosPorViaje = x.getFloat("ap_viaje", 150f).toDouble()
         Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
         Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas.leer(x.getString("ap_memoria", null))
+        roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
     }
 
     fun guardarAutopiloto(c: Context) {
         p(c).edit().putString("ap_modo", Autopiloto.modo.name).putLong("ap_reserva", Autopiloto.reserva)
-            .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
+            .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }
 
     fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }

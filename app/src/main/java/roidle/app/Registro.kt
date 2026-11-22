@@ -111,7 +111,56 @@ object Registro {
         val hp = parametro("HP máximo")?.toInt() ?: return null
         val extra = roidle.nucleo.Atributos.NOMBRES.map { parametro("$it extra")?.toInt() ?: 0 }
         val atr = roidle.nucleo.Atributos(base.str + extra[0], base.agi + extra[1], base.vit + extra[2], base.int + extra[3], base.dex + extra[4], base.luk + extra[5])
-        return roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos)
+        val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos)
+        // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
+        return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+    }
+
+    // ── Medición real (ventana de 5 min, junto con los abates) ──────────────────────────────────
+    private var expVentana = 0.0
+    private var botinVentana = 0.0
+    private var zenyDirectoVentana = 0.0
+    private var pocionesVentana = 0
+    private var ultimaExp: Long? = null
+    private var ultimoZeny: Long? = null
+    private var ultimasPociones: Int? = null
+
+    private fun reiniciarVentana() { expVentana = 0.0; botinVentana = 0.0; zenyDirectoVentana = 0.0; pocionesVentana = 0 }
+
+    /** Lo que gana o gasta de verdad mientras caza: EXP, zeny que cae, pociones que bebe. */
+    private fun medirParametro(nombre: String, valor: Long) {
+        when (nombre) {
+            "EXP base" -> {
+                val antes = ultimaExp; ultimaExp = valor
+                if (antes == null) return
+                expVentana += if (valor >= antes) (valor - antes).toDouble() else {
+                    // Subió de nivel: lo que faltaba del nivel anterior más lo de ahora.
+                    val nv = (parametros["Nivel base"] ?: 1L).toInt()
+                    val tabla = datos.expBase
+                    val faltaba = (tabla.getOrNull(nv - 1) ?: tabla.getOrNull(nv) ?: 0L) - antes
+                    (maxOf(0L, faltaba) + valor).toDouble()
+                }
+            }
+            "Zeny" -> {
+                val antes = ultimoZeny; ultimoZeny = valor
+                if (antes != null && valor > antes && !tiendaEnCurso) zenyDirectoVentana += (valor - antes).toDouble()
+            }
+        }
+    }
+
+    private fun medirPociones(objetos: List<roidle.nucleo.EnMochila>) {
+        val n = objetos.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
+        val antes = ultimasPociones; ultimasPociones = n
+        if (antes != null && n < antes && !tiendaEnCurso) pocionesVentana += antes - n
+    }
+
+    /** Lo que se puede cargar de botín antes de ir a vender: 70 % del máximo menos lo que no se vende. */
+    fun actualizarViajes() {
+        val pm = parametros["Peso máximo"]?.takeIf { it > 0 } ?: return
+        val p = parametros["Peso"] ?: return
+        val vendible = mochila.filter { sePuedeVender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+        val libre = pm * 0.7 - (p - vendible)
+        roidle.nucleo.MotorDeCaza.viajes = roidle.nucleo.Viajes(maxOf(1.0, libre), Autopiloto.segundosPorViaje)
     }
 
     /** Tus habilidades de ataque que el motor sabe simular (null = el bot aún no las mandó). */
@@ -257,13 +306,14 @@ object Registro {
         val mapa = mapaActual
         val ahora = System.currentTimeMillis()
         if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
-        if (medidaMapa != mapa || ab < medidaAbates) { abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; return }
+        if (medidaMapa != mapa || ab < medidaAbates) { abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; reiniciarVentana(); return }
         val abates = ab - medidaAbates
         val seg = (ahora - medidaDesde) / 1000.0
         if (seg < 300 || abates < 15) return
         val real = seg / abates
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax()) }
+        // Contra el cálculo puro (sin lo aprendido ni viajes): así cada medida corrige sin realimentarse.
+        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax(), corregir = false) }
         abatesHoraReal = 3600 / real
         abatesHoraCalculado = r?.abatesHora
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
@@ -271,11 +321,20 @@ object Registro {
         if (r != null) {
             // Para la memoria por mapa: abates reales contra los calculados sin calibrar.
             Autopiloto.medir(mapa, 3600 / real, r.abatesHora * calibracion, seg / 60.0)
+            // EXP y botín por abate, y pociones por hora, reales contra el cálculo.
+            val mem = Autopiloto.memoria
+            val porAbateCalc = { v: Double -> if (r.abatesHora > 0) v / r.abatesHora else 0.0 }
+            if (expVentana > 0 && porAbateCalc(r.expHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.EXP, expVentana / abates, porAbateCalc(r.expHora))
+            if (porAbateCalc(r.zenyBrutoHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.BOTIN, (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora))
+            mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.POCIONES, pocionesVentana / (seg / 3600) + 0.5, r.pocionesHora + 0.5)
+            anotar("Motor: en 5 min, real contra cálculo — EXP/abate %.0f/%.0f, botín/abate %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
+                expVentana / abates, porAbateCalc(r.expHora), (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora), pocionesVentana / (seg / 3600), r.pocionesHora))
+            Autopiloto.alGuardarMemoria?.invoke()
             calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
             alCalibrar?.invoke(calibracion)
             anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
         }
-        medidaAbates = ab; medidaDesde = ahora
+        medidaAbates = ab; medidaDesde = ahora; reiniciarVentana()
     }
 
     private val lineas = ArrayDeque<String>()
@@ -308,7 +367,9 @@ object Registro {
                 ficha = "$nombre · nivel $nivelBase/$nivelClase\nSTR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk"
             }
             is Evento.Parametro -> {
+                medirParametro(e.nombre, e.valor)
                 parametros[e.nombre] = e.valor
+                if (e.nombre == "Peso" || e.nombre == "Peso máximo") actualizarViajes()
                 if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
                 if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
             }
@@ -319,8 +380,8 @@ object Registro {
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
-            is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
-            is Evento.Mochila -> mochila = e.objetos
+            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
+            is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
             is Evento.Historia -> {
                 historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }) }) }
                 escena = e.escena?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) }, pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
@@ -357,6 +418,7 @@ object Registro {
         motivoDeParada = ""; bot = null; mapaActual = ""
         botin.vaciar()
         mochila = emptyList()
+        ultimaExp = null; ultimoZeny = null; ultimasPociones = null; reiniciarVentana()
     }
 
     @Synchronized fun parametro(n: String): Long? = parametros[n]

@@ -45,7 +45,7 @@ object SimuladorDeRiesgo {
         val nTotal = spawnAll.sumOf { it.second }.coerceAtLeast(1)
         val pSuma = min(0.45, agresivos.sumOf { it.second } / nTotal.toDouble() * min(1.0, nTotal / 60.0) * 0.5)
         val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total)
-        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0
+        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 + yo.curaExtraSeg
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val rnd = Random(semilla)
         fun elegir(): Int { var x = rnd.nextDouble() * total; for (i in pesos.indices) { x -= pesos[i]; if (x <= 0) return i }; return pesos.size - 1 }

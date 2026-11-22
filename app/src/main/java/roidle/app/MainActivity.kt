@@ -795,6 +795,23 @@ class MainActivity : Activity() {
         }
         k.poner(col, pa)
 
+        // Lo que el motor aprendió cazando.
+        run {
+            val mem = Autopiloto.memoria
+            val mapa = Registro.mapaActual
+            val pa2 = k.panel(gap = 6)
+            k.poner(pa2, k.rotulo("LO QUE EL MOTOR APRENDIÓ CAZANDO"))
+            val partes = roidle.nucleo.MemoriaDeMapas.Medida.values().map { md ->
+                val (f, n) = mem.factor(mapa, md)
+                if (n == 0) "${md.nombre}: sin medir" else "${md.nombre} ×%.2f (%d medidas)".format(f, n)
+            }
+            k.poner(pa2, k.texto(partes.joinToString(" · "), Hud.TINTA, 12.5f))
+            k.poner(pa2, k.texto("Viaje a vender: ~%.0f s · calibración del ritmo: %.2f".format(Autopiloto.segundosPorViaje, Registro.calibracion), Hud.TENUE, 12f))
+            Registro.luchador()?.notasHabilidades?.takeIf { it.isNotEmpty() }?.let { k.poner(pa2, k.texto("Habilidades en el cálculo: " + it.joinToString(", "), Hud.TENUE, 12f)) }
+            k.poner(pa2, k.texto("Cada 5 min con el bot encendido compara EXP, botín y pociones reales contra el cálculo y corrige este mapa; los que aún no mide usan el promedio de los medidos.", Hud.APAGADO, 11f))
+            k.poner(col, pa2)
+        }
+
         // Riesgo simulado.
         Autopiloto.riesgo?.let { e ->
             val pr = k.panel(gap = 6)

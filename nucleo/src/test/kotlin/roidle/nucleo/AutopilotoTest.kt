@@ -173,3 +173,81 @@ class RutaTest {
         assertTrue(r.horasTotal > 0)
     }
 }
+
+class CorreccionTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val yo = Luchador.armar(49, Atributos(52, 10, 30, 1, 30, 1), 1518, emptyMap(), listOf(EnMochila(1, 1116, 5, 1, 34, 0), EnMochila(2, 2307, 4, 1, 16, 0)), datos)
+
+    @Test
+    fun `la EXP medida en unos mapas corrige también a los no medidos`() {
+        val m = MemoriaDeMapas()
+        for (mapa in listOf("a", "b", "c")) repeat(4) { m.medirExtra(mapa, MemoriaDeMapas.Medida.EXP, 20.0, 100.0) }
+        val (fNuevo, n) = m.factor("nuevo", MemoriaDeMapas.Medida.EXP)
+        assertEquals(12, n)
+        assertTrue(fNuevo in 0.2..0.3, "factor de un mapa sin medir: $fNuevo")
+        repeat(6) { m.medirExtra("d", MemoriaDeMapas.Medida.EXP, 50.0, 100.0) }
+        val (fD, _) = m.factor("d", MemoriaDeMapas.Medida.EXP)
+        assertTrue(fD > fNuevo && fD < 0.5, "el mapa medido sigue lo suyo: $fD")
+        assertEquals(1.0, MemoriaDeMapas().factor("x", MemoriaDeMapas.Medida.BOTIN).first, 1e-9)
+        val otra = MemoriaDeMapas.leer(m.aTexto())
+        assertEquals(fD, otra.factor("d", MemoriaDeMapas.Medida.EXP).first, 1e-9)
+    }
+
+    @Test
+    fun `el motor usa lo aprendido y descuenta los viajes a vender`() {
+        val puro = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
+        val m = MemoriaDeMapas()
+        repeat(5) { m.medirExtra("pay_dun00", MemoriaDeMapas.Medida.EXP, 50.0, 100.0) }
+        repeat(5) { m.medir("pay_dun00", 800.0, 1000.0, 0, 5.0) }
+        try {
+            MotorDeCaza.correccion = m
+            val c = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
+            assertTrue(c.abatesHora < puro.abatesHora * 0.9, "ritmo corregido ${c.abatesHora} vs ${puro.abatesHora}")
+            assertTrue(c.expHora < puro.expHora * 0.5, "EXP corregida ${c.expHora} vs ${puro.expHora}")
+            assertTrue(c.notas.any { "Corregido con lo medido" in it })
+            val sinCorregir = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null, corregir = false)!!
+            assertEquals(puro.expHora, sinCorregir.expHora, 1e-6)
+            MotorDeCaza.correccion = null
+            MotorDeCaza.viajes = Viajes(pesoLibre = 200.0, segundosPorViaje = 300.0)
+            val v = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
+            assertTrue(v.zenyBrutoHora < puro.zenyBrutoHora, "con viajes ${v.zenyBrutoHora} vs ${puro.zenyBrutoHora}")
+            assertTrue(v.notas.any { "Va a vender cada" in it }, v.notas.toString())
+            MotorDeCaza.viajes = Viajes(pesoLibre = 1e9)
+            val holgado = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
+            assertEquals(puro.zenyBrutoHora, holgado.zenyBrutoHora, puro.zenyBrutoHora * 0.001)
+        } finally { MotorDeCaza.correccion = null; MotorDeCaza.viajes = null }
+    }
+}
+
+class MaestriasTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val yo = Luchador.armar(49, Atributos(52, 10, 30, 1, 30, 1), 1518, emptyMap(), listOf(EnMochila(1, 1116, 5, 1, 34, 0)), datos)
+
+    @Test
+    fun `las maestrías suman ATK que no reduce la DEF y los buffs solo si el bot los usa`() {
+        val niveles = mapOf(Maestrias.MAESTRIA_DOS_MANOS to 10, Maestrias.RAPIDEZ_DOS_MANOS to 10, Maestrias.RECUPERAR_HP to 10, Maestrias.MAESTRIA_ESPADA to 10)
+        val sinBuff = Maestrias.aplicar(yo, niveles, emptySet())
+        assertEquals(40, sinBuff.atkMaestria) // solo la de dos manos: la de una mano no aplica a la katana
+        assertEquals(yo.amotionMs, sinBuff.amotionMs)
+        assertTrue(sinBuff.curaExtraSeg > 5)
+        val conBuff = Maestrias.aplicar(yo, niveles, setOf(Maestrias.RAPIDEZ_DOS_MANOS))
+        assertEquals((yo.amotionMs * 0.7).toInt(), conBuff.amotionMs)
+        val antes = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
+        val despues = MotorDeCaza.rendimiento("pay_dun00", conBuff, datos, null)!!
+        assertTrue(despues.abatesHora > antes.abatesHora * 1.15, "${despues.abatesHora} vs ${antes.abatesHora}")
+        assertTrue(conBuff.notasHabilidades.any { "Maestría a Dos Manos" in it })
+    }
+
+    @Test
+    fun `no cuenta dos veces un buff que ya venía en el ASPD del servidor`() {
+        val rapido = Luchador.armar(49, Atributos(52, 10, 30, 1, 30, 1), 1518, mapOf("ATK" to 83L, "HIT" to 79L, "ASPD" to 470L), listOf(EnMochila(1, 1116, 5, 1, 34, 0)), datos)
+        val r = Maestrias.aplicar(rapido, mapOf(Maestrias.RAPIDEZ_DOS_MANOS to 10), setOf(Maestrias.RAPIDEZ_DOS_MANOS))
+        assertEquals(470, r.amotionMs)
+    }
+
+    @Test
+    fun `lee qué usa el bot de su config`() {
+        val c = org.json.JSONObject("""{"skills":{"geral":[{"skillId":5,"nivel":"aprendido"},{"skillId":60,"nivel":10}],"porSkill":{"113":{}}},"suporte":{"lista":[{"skillId":111}]}}""")
+        assertEquals(setOf(5, 60, 113, 111), Maestrias.queUsaElBot(c))
+    }
+}

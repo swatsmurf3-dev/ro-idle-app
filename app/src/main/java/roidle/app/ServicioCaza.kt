@@ -148,6 +148,7 @@ class ServicioCaza : Service() {
     }
 
     private var ultimaTienda = 0L
+    private var viajeDesde = 0L
 
     /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
     private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
@@ -170,7 +171,14 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
-        sesion?.let { s -> Registro.tiendaEnCurso = s.enMandado; if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s) }
+        sesion?.let { s ->
+            // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
+            val ahora = System.currentTimeMillis()
+            if (s.enMandado && !Registro.tiendaEnCurso) viajeDesde = ahora
+            if (!s.enMandado && Registro.tiendaEnCurso && viajeDesde > 0) { Autopiloto.registrarViaje((ahora - viajeDesde) / 1000.0); Preferencias.guardarAutopiloto(this); viajeDesde = 0 }
+            Registro.tiendaEnCurso = s.enMandado
+            if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s)
+        }
         when (e) {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())

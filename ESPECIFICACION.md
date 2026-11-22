@@ -285,3 +285,11 @@ Pestaña **BOT › Autopiloto**, con tres modos: *Apagado*, *Me pregunta* (cada 
 | Volver tras morir | `nucleo/Sesion.kt` | HP 0 → a los 8 s CZ_RESTART 0x00b2 tipo 0 → al revivir, a cazar (a otro mapa si en ese se muere seguido). |
 
 Límites del automático: reserva de zeny, horas máximas para que una compra se pague, nunca quita piezas +5 o con cartas, no elige clase ni refina, cambia de mapa como mucho cada 30 min.
+
+## Motor que aprende (v37)
+
+- **Medición real cada 5 min** (Registro.medir, contra el cálculo puro `corregir = false`): ritmo de abates, EXP por abate (con subidas de nivel por la tabla `expBase`), botín por abate (lo recogido a precio del NPC + zeny que cae fuera de la tienda) y pociones por hora.
+- **Corrección jerárquica** (`MemoriaDeMapas.factor`): el promedio de todos los mapas, encogido hacia 1, es el punto de partida; lo medido en cada mapa lo mueve. `MotorDeCaza.correccion` la aplica en todos los cálculos (Cazar, autopiloto, equipo, ruta).
+- **Viajes a vender** (`MotorDeCaza.viajes`): peso del botín por hora contra lo libre hasta el 70 % y los segundos por viaje medidos en cada mandado → se descuenta el tiempo fuera.
+- **Maestrías y buffs** (`Maestrias.kt`): ATK de maestrías después de la DEF, Pericia en Armamento, Ataque Doble, Recuperación de HP; buffs (Rapidez con Dos Manos, Adrenalina, Fuerza Violenta, Manejo Perfecto, Grito de Guerra) solo si el bot los usa y sin contar dos veces el ASPD del servidor.
+- El autopiloto viene en **automático**.

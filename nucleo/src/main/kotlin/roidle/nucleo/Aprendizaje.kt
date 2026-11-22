@@ -19,7 +19,12 @@ class MemoriaDeMapas {
         val muestras = ArrayList<Muestra>()
         var muertes = 0
         var horas = 0.0
+        /** ln(real/calculado) de EXP por abate, botín por abate y pociones por hora. */
+        val extra = HashMap<Medida, ArrayList<Double>>()
     }
+
+    /** Lo que se mide además del ritmo de abates. */
+    enum class Medida(val nombre: String) { EXP("EXP"), BOTIN("botín"), POCIONES("pociones") }
 
     private val mapas = HashMap<String, DeMapa>()
     /** Cuánto baja ln(ratio) por jugador (0 = la gente no afecta). */
@@ -45,6 +50,7 @@ class MemoriaDeMapas {
                         val d = DeMapa()
                         d.muertes = x.optInt("muertes"); d.horas = x.optDouble("horas", 0.0)
                         x.optJSONArray("m")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { d.muestras += Muestra(it.getDouble(0), it.getInt(1), it.optDouble(2, 5.0)) } }
+                        x.optJSONObject("x")?.let { xx -> Medida.values().forEach { md -> xx.optJSONArray(md.name)?.let { a -> d.extra[md] = ArrayList((0 until a.length()).map { a.getDouble(it) }) } } }
                         m.mapas[k] = d
                     }
                 }
@@ -58,7 +64,8 @@ class MemoriaDeMapas {
         val ms = JSONObject()
         mapas.forEach { (k, d) ->
             ms.put(k, JSONObject().put("muertes", d.muertes).put("horas", d.horas)
-                .put("m", JSONArray().apply { d.muestras.forEach { s -> put(JSONArray().put(s.ratio).put(s.jugadores).put(s.minutos)) } }))
+                .put("m", JSONArray().apply { d.muestras.forEach { s -> put(JSONArray().put(s.ratio).put(s.jugadores).put(s.minutos)) } })
+                .put("x", JSONObject().apply { d.extra.forEach { (md, l) -> put(md.name, JSONArray().apply { l.forEach { put(it) } }) } }))
         }
         return JSONObject().put("k", porJugador).put("mapas", ms).toString()
     }
@@ -76,6 +83,32 @@ class MemoriaDeMapas {
         while (d.muestras.size > MAX_MUESTRAS) d.muestras.removeAt(0)
         d.horas += minutos / 60.0
         ajustarPorJugador()
+    }
+
+    /** Una medida de EXP, botín o pociones: lo real entre lo que calculó el motor sin corregir. */
+    @Synchronized
+    fun medirExtra(mapa: String, medida: Medida, real: Double, calculado: Double) {
+        if (real < 0 || calculado <= 0) return
+        val r = (real / calculado).coerceIn(0.05, 20.0)
+        val l = mapas.getOrPut(mapa) { DeMapa() }.extra.getOrPut(medida) { ArrayList() }
+        l += ln(r)
+        while (l.size > MAX_MUESTRAS) l.removeAt(0)
+    }
+
+    /**
+     * El factor de [medida] para [mapa] y cuántas medidas lo respaldan. Jerárquico: el promedio de
+     * todos los mapas (encogido hacia 1 con 2 medidas ficticias) es el punto de partida de cada mapa,
+     * y lo medido en ese mapa lo mueve (pesa como 3 medidas el punto de partida). Así, si el servidor
+     * da menos EXP que la wiki en todas partes, unos pocos mapas medidos corrigen también a los demás.
+     */
+    @Synchronized
+    fun factor(mapa: String, medida: Medida): Pair<Double, Int> {
+        val todas = mapas.values.flatMap { it.extra[medida].orEmpty() }
+        if (todas.isEmpty()) return 1.0 to 0
+        val general = todas.sum() / (todas.size + 2)
+        val propias = mapas[mapa]?.extra?.get(medida).orEmpty()
+        val f = (general * 3 + propias.sum()) / (3 + propias.size)
+        return exp(f).coerceIn(0.1, 10.0) to todas.size
     }
 
     @Synchronized
@@ -128,15 +161,16 @@ class MemoriaDeMapas {
  * propone probarlo un rato (explorar) en vez de quedarse con lo seguro.
  */
 object EleccionDeMapa {
-    data class Opcion(val mapa: String, val valorCalculado: Double, val creencia: MemoriaDeMapas.Creencia, val jugadores: Int, val muertesHora: Double) {
-        val esperado: Double get() = valorCalculado * creencia.ratio
-        val optimista: Double get() = valorCalculado * creencia.optimista
+    /** [valor]: lo que rinde según el motor ya corregido con lo aprendido; [creencia]: su duda (para explorar). */
+    data class Opcion(val mapa: String, val valor: Double, val creencia: MemoriaDeMapas.Creencia, val jugadores: Int, val muertesHora: Double) {
+        val esperado: Double get() = valor
+        val optimista: Double get() = valor * kotlin.math.exp(creencia.duda)
     }
 
     data class Decision(val mapa: String, val explorar: Boolean, val razon: String, val opciones: List<Opcion>)
 
     fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = 0.02): Decision? {
-        val validas = opciones.filter { it.muertesHora <= topeMuertes && it.valorCalculado > 0 }.ifEmpty { return null }
+        val validas = opciones.filter { it.muertesHora <= topeMuertes && it.valor > 0 }.ifEmpty { return null }
         val mejor = validas.maxBy { it.esperado }
         val actualOp = validas.firstOrNull { it.mapa == actual }
         // Explorar: el más prometedor sin probar (menos de 2 medidas) que en lo optimista gana por el margen

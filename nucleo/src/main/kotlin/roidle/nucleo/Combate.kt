@@ -84,6 +84,18 @@ data class Luchador(
     val fuente: String,
     val matkMin: Int = 0,
     val matkMax: Int = 0,
+    /** ATK de maestrías (Maestría en Espada, Pericia en Armamento…): se suma después de la DEF del monstruo. */
+    val atkMaestria: Int = 0,
+    /** Multiplicador de daño de buffs (Fuerza Violenta: +5 % por nivel). */
+    val multDano: Double = 1.0,
+    /** Manejo Perfecto: pega al 100 % a todos los tamaños. */
+    val sinCastigoDeTamano: Boolean = false,
+    /** Probabilidad de golpe doble (Ataque Doble con daga). */
+    val dobleGolpe: Double = 0.0,
+    /** HP por segundo extra (Recuperación de HP). */
+    val curaExtraSeg: Double = 0.0,
+    /** Qué habilidades se tuvieron en cuenta (para mostrarlo). */
+    val notasHabilidades: List<String> = emptyList(),
 ) {
     /** Segundos entre golpes: el retraso de ataque del juego es 2 × amotion. */
     val intervaloSeg: Double get() = 2.0 * amotionMs / 1000.0
@@ -211,7 +223,18 @@ enum class Riesgo(val texto: String, val orden: Int) {
     MORTAL("te puede matar", 3),
 }
 
+/** Cuánto botín cabe antes de ir a vender (peso como lo cuenta el servidor, ×10) y cuánto tarda cada viaje. */
+data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0)
+
 object MotorDeCaza {
+    /**
+     * Lo aprendido cazando (la pone la app): corrige el ritmo de abates por mapa y la EXP, el botín y las
+     * pociones con lo medido. Null = el cálculo puro.
+     */
+    @Volatile var correccion: MemoriaDeMapas? = null
+    /** Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver. */
+    @Volatile var viajes: Viajes? = null
+
     /** Segundos fijos entre abates: buscar al siguiente, caminar y recoger (antes de la calibración). */
     const val BUSQUEDA_BASE = 1.5
 
@@ -221,13 +244,16 @@ object MotorDeCaza {
     fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
-        val tamano = t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
         val elem = t.elemento(0, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
         val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
         val base = yo.atkStatus + (wMin + wMax) / 2 * tamano
-        val normal = max(1.0, base * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVit(m.vit) + yo.atkRefino) * elem
-        val critico = max(1.0, yo.atkStatus + wMax * tamano + yo.atkRefino) * elem
+        // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
+        val normalUno = (max(1.0, base * yo.multDano * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVit(m.vit) + yo.atkRefino) * elem + yo.atkMaestria)
+        // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
+        val normal = normalUno * (1 + yo.dobleGolpe)
+        val critico = max(1.0, (yo.atkStatus + wMax * tamano) * yo.multDano + yo.atkRefino) * elem + yo.atkMaestria
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
         val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 95.0) / 100.0
         val porGolpe = pCrit * critico + (1 - pCrit) * pAcierto * normal
@@ -256,6 +282,8 @@ object MotorDeCaza {
         evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
         calibracion: Double = 1.0, objetoId: Int? = null,
         habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
+        /** false = sin lo aprendido ni los viajes (para medir contra el cálculo puro). */
+        corregir: Boolean = true,
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
@@ -300,7 +328,7 @@ object MotorDeCaza {
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
         // HP: lo que pierdes por abate contra lo que regeneras (1 + HPmáx/200 + VIT/5 cada 6 s).
-        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0
+        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 + yo.curaExtraSeg
         val pierde = prom { it.danoRecibido } - regenSeg * ciclo
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
@@ -320,14 +348,45 @@ object MotorDeCaza {
         val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
         if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
 
+        // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
+        var fAbates = 1.0; var fExp = 1.0; var fBotin = 1.0; var fPociones = 1.0
+        val mem = if (corregir) correccion else null
+        if (mem != null) {
+            val c = mem.creencia(mapa, gente, calibracion)
+            if (c.muestras > 0) fAbates = (c.ratio * calibracion).coerceIn(0.3, 3.0)
+            val (e, ne) = mem.factor(mapa, MemoriaDeMapas.Medida.EXP); fExp = e
+            val (b, nb) = mem.factor(mapa, MemoriaDeMapas.Medida.BOTIN); fBotin = b
+            val (p, np) = mem.factor(mapa, MemoriaDeMapas.Medida.POCIONES); fPociones = p
+            val partes = ArrayList<String>()
+            if (c.muestras > 0) partes += "ritmo ×%.2f (%d)".format(fAbates, c.muestras)
+            if (ne > 0) partes += "EXP ×%.2f".format(fExp)
+            if (nb > 0) partes += "botín ×%.2f".format(fBotin)
+            if (np > 0) partes += "pociones ×%.2f".format(fPociones)
+            if (partes.isNotEmpty()) notas += "Corregido con lo medido cazando: " + partes.joinToString(", ") + "."
+        }
+        var abates = abatesHora * fAbates
+        // Viajes a vender: cada cuánto se llena la mochila con el botín y lo que tarda ir y volver.
+        var fViaje = 1.0
+        val v = if (corregir) viajes else null
+        if (v != null && v.pesoLibre > 0) {
+            val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total
+            val pesoHora = pesoPorAbate * abates
+            if (pesoHora > 0) {
+                val horasLlena = v.pesoLibre / pesoHora
+                fViaje = horasLlena / (horasLlena + v.segundosPorViaje / 3600.0)
+                if (fViaje < 0.995) notas += "Va a vender cada ${if (horasLlena >= 1) "%.1f h".format(horasLlena) else "%.0f min".format(horasLlena * 60)} (~%.0f min por viaje): −%.0f%% de tiempo cazando.".format(v.segundosPorViaje / 60, (1 - fViaje) * 100)
+            }
+        }
+        abates *= fViaje
+        val pocionesH = pocionesHora * fPociones * fViaje
         val objetoHora = objetoId?.let { id ->
-            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abatesHora
+            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abates
         } ?: 0.0
         return Rendimiento(
-            mapa = mapa, abatesHora = abatesHora, segPorAbate = ciclo,
-            expHora = prom { it.exp } * abatesHora, expClaseHora = prom { it.expClase } * abatesHora,
-            zenyBrutoHora = prom { it.zeny } * abatesHora,
-            pocionesHora = pocionesHora, costoPocionesHora = pocionesHora * pocion.precio,
+            mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,
+            expHora = prom { it.exp } * fExp * abates, expClaseHora = prom { it.expClase } * fExp * abates,
+            zenyBrutoHora = prom { it.zeny } * fBotin * abates,
+            pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
             objetivos = objetivos.size, notas = notas, estrategia = estrategia,
         )
