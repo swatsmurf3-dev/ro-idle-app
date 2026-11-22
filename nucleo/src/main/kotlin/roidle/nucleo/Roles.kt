@@ -125,7 +125,9 @@ object DecisorDeRoles {
             val elegido = tanques.maxBy { it.aguante }
             tanques.filter { it != elegido }.forEach { out[it.nombre] = Asignacion(Rol.CUERPO, "otro tanque aguanta más; este pega") }
         } else if (tanques.isEmpty() && protegibles) {
-            grupo.filter { out[it.nombre]!!.rol == Rol.CUERPO }.maxByOrNull { it.aguante }?.let { p ->
+            // Solo si de verdad aguanta más que todos los demás (un ladrón con poco HP no es tanque).
+            grupo.filter { out[it.nombre]!!.rol == Rol.CUERPO }.maxByOrNull { it.aguante }
+                ?.takeIf { c -> grupo.filter { it != c }.all { c.aguante > it.aguante * 1.2 } }?.let { p ->
                 out[p.nombre] = Asignacion(Rol.TANQUE, "el que más aguanta del grupo (${p.hpMax} HP, VIT ${p.atributos?.vit ?: "?"}): se queda adelante y protege")
             }
         }
@@ -176,7 +178,9 @@ object HabilidadesPorMonstruo {
         }
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
-        val razon = elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
+        val razon = if (elegido.values.all { it == null })
+            (if (usables.isEmpty()) "golpe normal contra todos (no tiene habilidades de ataque que convengan)" else "golpe normal contra todos (sus habilidades no matan más rápido aquí)")
+        else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
             " (pelea ${"%.0f".format(pct)}% más rápido que solo con golpe normal)"
         return Plan(elegido, pct, razon)
     }
@@ -213,7 +217,7 @@ object ConfigDeRol {
             val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
                 .put("limiar", if (h.tipo == "cura") (if (rol == Rol.APOYO) 70 else 50) else 0)
-            if (destino == "grupo") o.put("destinatarios", JSONObject().put("modo", "todos"))
+            // «Todo el grupo» lo da el destino «grupo»: el juego solo acepta destinatarios lider/ambos/nominal.
             out += o
         }
         return out

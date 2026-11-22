@@ -32,6 +32,10 @@ class RolesTest {
         assertEquals(Rol.CUERPO, tres["Herrero"]!!.rol)
         assertEquals(Rol.APOYO, tres["Cura"]!!.rol)
         assertEquals(1, tres.values.count { it.rol == Rol.TANQUE })
+        // Un ladrón frágil con un sacerdote: no se vuelve tanque (no aguanta más que el sacerdote).
+        val ladron = perfil("Relekr", 6, Atributos(16, 22, 5, 1, 11, 1), hp = 210, arma = "Dagger", nivel = 17)
+        val acolito = perfil("SWATSKN", 4, Atributos(1, 10, 20, 40, 20, 1), hp = 300, arma = "Mace", hab = mapOf(28 to 10), nivel = 18)
+        assertEquals(Rol.CUERPO, DecisorDeRoles.asignar(listOf(ladron, acolito))["Relekr"]!!.rol)
         // Dos que pegan cuerpo a cuerpo, sin nadie a quien proteger: ninguno se vuelve tanque.
         val dos = DecisorDeRoles.asignar(listOf(kn, bs))
         assertTrue(dos.values.none { it.rol == Rol.TANQUE })
@@ -67,6 +71,8 @@ class RolesTest {
         val porId = (0 until lista.length()).associate { lista.getJSONObject(it).getInt("skillId") to lista.getJSONObject(it) }
         assertTrue(999 in porId) // lo que pusiste se queda
         assertEquals("hp", porId[28]!!.getString("gatilho")); assertEquals(70, porId[28]!!.getInt("limiar")); assertEquals("grupo", porId[28]!!.getString("destino"))
+        // El juego no acepta destinatarios «todos»: el grupo va solo en el destino.
+        assertTrue(porId.values.none { it.has("destinatarios") })
         assertEquals("morto", porId[54]!!.getString("gatilho"))
         assertTrue(73 in porId) // Kyrie al grupo porque hay tanque
         assertTrue(c.getBoolean("curaComoAtaque"))
