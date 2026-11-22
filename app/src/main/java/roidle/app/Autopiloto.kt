@@ -89,7 +89,8 @@ object Autopiloto {
         if (Acompanante.skills.isEmpty()) { faltaAcompanante = "su bot aún no mandó sus habilidades"; return null }
         val (pa, la) = perfilAcompanante(d) ?: run { faltaAcompanante = "faltan su nivel, atributos o HP"; return null }
         faltaAcompanante = ""
-        val enGrupo = (Acompanante.grupo ?: Registro.grupo)?.let { it.enGrupo && it.miembros.size > 1 } == true
+        // El acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
+        val enGrupo = (Acompanante.grupo ?: Registro.grupo)?.let { it.enGrupo && it.miembros.size > 1 } == true || Registro.paso == roidle.nucleo.Paso.CAZANDO
         val yo = Registro.luchador()
         val perfiles = if (enGrupo) listOfNotNull(yo?.let { perfilPrincipal(it) }, pa) else listOf(pa)
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles)

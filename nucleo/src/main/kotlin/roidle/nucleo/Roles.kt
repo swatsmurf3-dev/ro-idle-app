@@ -236,7 +236,16 @@ object ConfigDeRol {
         c.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.takeIf { it.optInt("skillId") !in ids }?.let { lista.put(it) } }
         nuevos.forEach { lista.put(it) }
         c.put("suporte", (c.optJSONObject("suporte") ?: JSONObject()).put("lista", lista))
-        if (p.tiene(28) && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE)) c.put("curaComoAtaque", mapaConNoMuertos)
+        // Curar como ataque es atacar: solo para el que apoya y también pega. El apoyo puro nunca se expone.
+        if (p.tiene(28) && rol == Rol.APOYO_ATAQUE) c.put("curaComoAtaque", mapaConNoMuertos)
+        if (rol == Rol.APOYO) {
+            c.put("curaComoAtaque", false)
+            // Sin lista de ataque: en «solo apoyo» el bot no ataca; además, nada que lo haga pegar si cambia la postura.
+            val skills = c.optJSONObject("skills") ?: JSONObject()
+            skills.put("porMonstro", JSONObject()).put("geral", JSONArray())
+            c.put("skills", skills)
+            return c
+        }
         if (plan != null) {
             val skills = c.optJSONObject("skills") ?: JSONObject()
             val por = JSONObject()

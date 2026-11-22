@@ -75,8 +75,14 @@ class RolesTest {
         assertTrue(porId.values.none { it.has("destinatarios") })
         assertEquals("morto", porId[54]!!.getString("gatilho"))
         assertTrue(73 in porId) // Kyrie al grupo porque hay tanque
-        assertTrue(c.getBoolean("curaComoAtaque"))
-        val pm = c.getJSONObject("skills").getJSONObject("porMonstro")
+        // El apoyo puro nunca ataca: sin curar como ataque y sin lista de ataque.
+        assertTrue(!c.getBoolean("curaComoAtaque"))
+        assertEquals(0, c.getJSONObject("skills").getJSONObject("porMonstro").length())
+        assertEquals(0, c.getJSONObject("skills").getJSONArray("geral").length())
+        // El de apoyo y ataque sí usa la habilidad por monstruo y cura como ataque contra no-muertos.
+        val ataque = ConfigDeRol.aplicar(base, pr, Rol.APOYO_ATAQUE, enGrupo = true, hayTanque = true, plan = plan, mapaConNoMuertos = true)
+        assertTrue(ataque.getBoolean("curaComoAtaque"))
+        val pm = ataque.getJSONObject("skills").getJSONObject("porMonstro")
         assertEquals(156, pm.getJSONObject("1015").getJSONArray("lista").getJSONObject(0).getInt("skillId"))
         assertEquals(0, pm.getJSONObject("1031").getJSONArray("lista").length())
         assertTrue(ConfigDeRol.distinta(base, c))

@@ -248,7 +248,8 @@ class ServicioCaza : Service() {
         if (c != null) {
             Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
             s2.guardarConfig(c)
-            if (Acompanante.grupo?.enGrupo == true) s2.preferenciaDeGrupo(r.avanza)
+            // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante.
+            s2.preferenciaDeGrupo(r.avanza)
         } else if (r.texto != ultimoTextoAcompanante) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
         ultimoTextoAcompanante = r.texto
         Registro.avisarPantalla()
