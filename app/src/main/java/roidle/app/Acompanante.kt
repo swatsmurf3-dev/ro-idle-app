@@ -28,10 +28,24 @@ object Acompanante {
     @Volatile var planTexto: String = ""
     /** La build que sigue (la suya, guardada con su nombre). */
     @Volatile var build: roidle.nucleo.Build? = null
+    // Para su pantalla de Estado.
+    @Volatile var bot: roidle.nucleo.EstadoBot? = null
+    @Volatile var abatesSesion: Int? = null
+    @Volatile var conectadoDesde = 0L
+    @Volatile var puntosAtributo = 0
+    @Volatile var puntosHabilidad = 0
+    val botin = roidle.nucleo.Botin()
+    @Volatile var zenyInicial: Long? = null
+    @Volatile var nivelInicial: Long? = null
+    /** EXP ganada desde que conectó (con las subidas de nivel). */
+    @Volatile var expGanada = 0.0
+    private var ultimaExp: Long? = null
 
     fun reiniciar() {
         paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; grupo = null
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
+        bot = null; abatesSesion = null; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
+        zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
     }
 
     /** Sus números de combate, como los de la principal (con maestrías y buffs que usa su bot). */
@@ -64,13 +78,31 @@ object Acompanante {
     fun aplicar(e: Evento) {
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
-            is Evento.CambioDePaso -> paso = e.paso
+            is Evento.CambioDePaso -> { paso = e.paso; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }
+            is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
-            is Evento.Puntos -> e.atributos?.let { atributos = it }
+            is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Mochila -> mochila = e.objetos
             is Evento.MapaActual -> mapa = e.mapa
-            is Evento.Parametro -> { parametros[e.nombre] = e.valor; when (e.nombre) { "Nivel base" -> nivel = e.valor; "HP" -> hp = e.valor; "HP máximo" -> hpMax = e.valor } }
-            is Evento.Bot -> { e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it } }
+            is Evento.Parametro -> {
+                if (e.nombre == "EXP base") {
+                    val antes = ultimaExp; ultimaExp = e.valor
+                    if (antes != null) expGanada += if (e.valor >= antes) (e.valor - antes).toDouble() else {
+                        val nv = (nivel ?: 1L).toInt()
+                        (maxOf(0L, (Registro.datos.expBase.getOrNull(nv - 1) ?: 0L) - antes) + e.valor).toDouble()
+                    }
+                }
+                if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
+                if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
+                parametros[e.nombre] = e.valor
+                when (e.nombre) { "Nivel base" -> nivel = e.valor; "HP" -> hp = e.valor; "HP máximo" -> hpMax = e.valor }
+            }
+            is Evento.Bot -> {
+                val b = Registro.tr.bot(e.estado)
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
+                e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it }
+                b.abatesSesion?.let { abatesSesion = it }
+            }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")

@@ -200,6 +200,108 @@ class MainActivity : Activity() {
 
     // ── Estado ──────────────────────────────────────────────────────────────────────────────────
 
+    /** 0 = el personaje principal, 1 = el acompañante. */
+    private var vistaEstado = 0
+
+    /** El progreso del acompañante: lo mismo que el de la principal, con sus datos. */
+    private fun armarEstadoAcompanante(col: LinearLayout) {
+        val a = Acompanante
+        val d = Registro.datos
+        val cazando = a.paso == Paso.CAZANDO
+        val min = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 60000 else 0
+        val per = k.fila(14)
+        val anillos = Anillos(this).apply {
+            hp = a.hp?.toInt() ?: 0; hpMax = a.hpMax?.toInt()?.coerceAtLeast(1) ?: 1
+            sp = a.parametro("SP")?.toInt() ?: 0; spMax = a.spMax().coerceAtLeast(1)
+            contentDescription = "HP $hp de $hpMax"
+        }
+        k.poner(per, anillos, k.dp(112), k.dp(112))
+        val dp = k.columna(4)
+        k.poner(dp, k.titulo(a.nombre.ifBlank { "Acompañante" }, 24f))
+        val nb = a.nivel; val nc = a.parametro("Nivel de clase")
+        k.poner(dp, k.rotulo(listOfNotNull(a.claseId?.let { Registro.claseNombre(it) }, nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (a.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
+        // EXP hacia el siguiente nivel.
+        val exp = a.parametro("EXP base"); val necesita = nb?.toInt()?.let { d.expBase.getOrNull(it) }
+        if (exp != null && necesita != null && necesita > 0) {
+            val f = (exp.toFloat() / necesita).coerceIn(0f, 1f)
+            val l = k.fila(); k.poner(l, k.rotulo("EXP", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.rotulo("%.1f%%".format(f * 100), Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(dp, l); k.poner(dp, k.barra(f, Hud.CIAN))
+        }
+        val peso = a.parametro("Peso"); val pesoMax = a.parametro("Peso máximo")
+        if (peso != null && pesoMax != null && pesoMax > 0) {
+            val f = peso.toFloat() / pesoMax
+            val l = k.fila(); k.poner(l, k.rotulo("PESO", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.rotulo("${(f * 100).toInt()}%", if (f >= 0.7f) Hud.AMBAR else Hud.TINTA, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(dp, l); k.poner(dp, k.barra(f, if (f >= 0.7f) Hud.AMBAR else Hud.CIAN))
+        }
+        a.parametro("Zeny")?.let { z ->
+            val l = k.fila(); k.poner(l, k.rotulo("ZENY", Hud.TENUE, 10f), peso = 1f)
+            k.poner(l, k.texto(miles(z) + (a.zenyInicial?.let { i -> if (z != i) " (%+,d)".format(z - i) else "" } ?: ""), Hud.TINTA, 13f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(dp, l)
+        }
+        if (a.puntosAtributo + a.puntosHabilidad > 0) k.poner(dp, k.rotulo("LIBRES: ${a.puntosAtributo} ATRIB · ${a.puntosHabilidad} HAB", Hud.AMBAR, 10f))
+        k.poner(per, dp, peso = 1f)
+        k.poner(col, per)
+
+        // Su bot.
+        val b = a.bot
+        val p = k.panel(corte = true, pad = 14, gap = 10)
+        val cab = k.fila()
+        k.poner(cab, k.rotulo("BOT // ${if (cazando) "$min MIN CONECTADO" else a.paso.texto.uppercase()}"), peso = 1f)
+        val enCaza = a.botLigado == true
+        k.poner(cab, k.rotulo(if (!cazando) "SIN MAPA" else if (enCaza) "EN CAZA" else "APAGADO", if (enCaza) Hud.CIAN else Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, cab)
+        val frase = if (cazando) (b?.frase() ?: "Leyendo el bot…") else (a.motivo.ifBlank { a.paso.texto })
+        k.poner(p, k.texto(frase.uppercase(), Hud.TINTA, 22f, Hud.titulo()))
+        val mapa = listOfNotNull(a.mapa.ifBlank { null }?.let { d.mapas[it]?.nombre ?: it }, b?.mapaNombre).distinct().joinToString(" · ")
+        if (mapa.isNotEmpty()) k.poner(p, k.rotulo(mapa, Hud.TENUE, 11.5f))
+        a.rol?.let { k.poner(p, k.rotulo("ROL: ${it.rol.texto.uppercase()}", Hud.CIAN, 11f)) }
+        a.build?.let { k.poner(p, k.rotulo("BUILD: ${it.nombre.uppercase()}", Hud.TENUE, 10.5f)) }
+        k.poner(col, p)
+
+        // Telemetría: lo real y lo calculado.
+        val yo = a.luchador(d)
+        val r = yo?.let { l -> a.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, l, d, Registro.catalogo, emptySet(), roidle.nucleo.Pociones.de(emptyList(), d), Registro.calibracion, null, a.habilidades(d), a.spMax()) } }
+        val horas = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 3_600_000.0 else 0.0
+        val expReal = if (horas >= 0.05 && a.expGanada > 0) a.expGanada / horas else null
+        val g1 = k.fila(8); val g2 = k.fila(8)
+        k.poner(g1, k.dato("EXP/H", miles(expReal ?: r?.expHora ?: 0.0), if (expReal != null) "real · calc. ${miles(r?.expHora ?: 0.0)}" else if (r != null) "calculado" else "—",
+            colorSub = if (expReal != null) Hud.CIAN else Hud.TENUE), peso = 1f)
+        k.poner(g1, k.dato("ABATES", a.abatesSesion?.let { miles(it.toDouble()) } ?: "—", r?.let { "calc. ${miles(it.abatesHora)}/h" }), peso = 1f)
+        val lb = a.botin.lineas(d)
+        k.poner(g2, k.dato("ZENY/H", r?.let { miles(it.zenyHora) } ?: "—", "calculado"), peso = 1f)
+        k.poner(g2, k.dato("BOTÍN", "${miles(lb.sumOf { it.total })} z", "${lb.sumOf { it.cantidad }} objetos", colorSub = Hud.AMBAR), peso = 1f)
+        k.poner(col, g1); k.poner(col, g2)
+
+        if (cazando) {
+            val acc = k.fila(8)
+            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante { it.apagarBot() }) toast("No está conectado.") }
+                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante { it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
+            k.poner(acc, k.botonLinea("Su config", alto = 52) { mostrar(Pestana.BOT) }, peso = 1f)
+            k.poner(col, acc)
+        }
+
+        if (lb.isNotEmpty()) {
+            val bp = k.panel(gap = 6)
+            val l = k.fila(); k.poner(l, k.rotulo("SU BOTÍN DE LA SESIÓN"), peso = 1f); k.poner(l, k.rotulo("PRECIO AL NPC"), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(bp, l)
+            lb.take(12).forEach { x ->
+                val f = k.fila()
+                k.poner(f, k.texto("${x.nombre} ×${x.cantidad}", Hud.TINTA, 13.5f), peso = 1f)
+                k.poner(f, k.texto(if (x.precio > 0) "${miles(x.total)} z" else "—", if (x.precio > 0) Hud.TINTA else Hud.APAGADO, 13f, Hud.mono()), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(bp, f)
+            }
+            k.poner(col, bp)
+        }
+
+        val lineas = Registro.lineasCon("[${a.nombre.ifBlank { "acompañante" }}]", 10)
+        if (lineas.isNotEmpty()) {
+            val lp = k.panel(gap = 4)
+            k.poner(lp, k.rotulo("LO ÚLTIMO DE ${a.nombre.uppercase()}"))
+            lineas.forEach { k.poner(lp, k.texto(it.replace("[${a.nombre}] ", ""), Hud.TENUE, 11.5f, Hud.mono())) }
+            k.poner(col, lp)
+        }
+    }
+
     private fun armarEstado(col: LinearLayout) {
         val activo = Registro.activo
         val cazando = Registro.paso == Paso.CAZANDO
@@ -224,6 +326,14 @@ class MainActivity : Activity() {
             return
         }
         usuario = null; contrasena = null; personaje = null
+
+        // Con el acompañante conectado: elegir de quién ver el progreso (ninguno se desconecta).
+        if (Acompanante.paso != Paso.DETENIDO) {
+            val nPrin = Registro.ficha.substringBefore(" · ").ifBlank { "Principal" }
+            val nAcomp = Acompanante.nombre.ifBlank { "Acompañante" }
+            k.poner(col, k.segmentos(listOf(nPrin, nAcomp), vistaEstado) { vistaEstado = it; mostrar(Pestana.ESTADO) })
+            if (vistaEstado == 1) { armarEstadoAcompanante(col); return }
+        } else vistaEstado = 0
 
         // Personaje: anillos de HP/SP y datos
         val fichaNombre = Registro.ficha.substringBefore(" · ").ifBlank { "Personaje" }

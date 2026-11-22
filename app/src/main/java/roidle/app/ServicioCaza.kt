@@ -563,6 +563,9 @@ class ServicioCaza : Service() {
             }
         }
 
+        /** Desde la pantalla: una orden al acompañante (en el hilo de las sesiones). Devuelve false si no está. */
+        fun ordenAcompanante(accion: (Sesion) -> Unit): Boolean = orden { _ -> instancia?.sesion2?.let(accion) } && instancia?.sesion2 != null
+
         /** Desde la pantalla: la build del acompañante (se guarda para su personaje). */
         fun elegirBuildAcompanante(b: roidle.nucleo.Build?): Boolean = orden { _ ->
             instancia?.let { i -> Preferencias.guardarBuild(i, Acompanante.nombre, b?.id); i.sesion2?.seguirBuild(b); Acompanante.build = b }

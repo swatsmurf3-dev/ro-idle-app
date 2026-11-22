@@ -92,7 +92,8 @@ object Registro {
     }
 
     /** Nombre de la clase en español (los ids del juego). */
-    fun claseNombre(): String? = clase?.let { CLASES_ES[it] ?: roidle.nucleo.SeguirBuild.CLASES[it] }
+    fun claseNombre(): String? = clase?.let { claseNombre(it) }
+    fun claseNombre(id: Int): String? = CLASES_ES[id] ?: roidle.nucleo.SeguirBuild.CLASES[id]
 
     private val CLASES_ES = mapOf(
         0 to "Aprendiz", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Mercader", 6 to "Ladrón",
@@ -497,6 +498,9 @@ object Registro {
     }
 
     @Synchronized fun lineasBotin(): List<roidle.nucleo.Botin.Linea> = botin.lineas(datos)
+
+    /** Las últimas líneas que contienen [texto] (p. ej. las del acompañante). */
+    @Synchronized fun lineasCon(texto: String, ultimas: Int): List<String> = lineas.filter { texto in it }.takeLast(ultimas)
 
     @Synchronized fun bitacora(ultimas: Int): String = lineas.toList().takeLast(ultimas).joinToString("\n")
 
