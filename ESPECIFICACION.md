@@ -317,3 +317,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - **Habilidad por monstruo** (`HabilidadesPorMonstruo`): `skills.porMonstro[id] = {herdar:false, lista:[{skillId}]}` (lista vacía = golpe normal). Reparte el SP por hora (regeneración menos ~10 % por buff mantenido) a los monstruos donde cada SP ahorra más tiempo.
 - **Apoyo** (`ConfigDeRol.apoyos`): curas (`gatilho: hp`, `limiar` 70 apoyo puro / 50), buffs (`manter`), estados (`status`), resucitar (`morto`, solo en grupo); `destino: grupo` con `destinatarios: {modo: todos}` si llega al grupo. Kyrie/Devoción solo si hay tanque. Respeta las entradas que pusiste tú.
 - **Curar como ataque** si el mapa tiene ≥30 % de no-muertos. **Preferencia de grupo** `aproximacao`: `avancar` (tanque, cuerpo a cuerpo) o `segurar`.
+
+## Moverse juntos (v40)
+
+- El acompañante sigue al líder apenas este llega a un mapa (`ServicioCaza.sincronizarGrupo`, en cada tic y al cambiar de mapa): con grupo del juego, `irAlLiderYa` (4074, mismo mapa y canal, enciende el bot al llegar); sin grupo, viaja al mapa. No se mueve mientras alguno compra, está muerto o el líder aún viaja.
+- Tienda en grupo: cuando la principal sale a una tienda, el acompañante va a la misma (`Registro.planDeTiendaAcompanante`: mismas reglas de venta, pociones por su HP/daño/habilidades, sin volver solo; guarda su config al terminar). Si el acompañante necesita tienda (70 % de peso o < 8 pociones), va todo el grupo.
+- Cuentas de fuera: el líder llama al grupo al llegar (`forzarLlamada`), estado del grupo cada 10 s, el miembro se teletransporta al líder cada 25 s si sigue lejos (no si el líder está caído).

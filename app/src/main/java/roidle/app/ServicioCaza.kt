@@ -102,7 +102,7 @@ class ServicioCaza : Service() {
             // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
-                try { sesion2?.tic(System.currentTimeMillis()) } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                try { sesion2?.tic(System.currentTimeMillis()); sincronizarGrupo() } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
                 try {
                     sesion?.tic(System.currentTimeMillis())
                 } catch (e: Exception) {
@@ -179,6 +179,45 @@ class ServicioCaza : Service() {
         aplicarGrupo()
     }
 
+    // ── Moverse juntos ──────────────────────────────────────────────────────────────────────────
+    private var ultimoSeguir = 0L
+    private var destinoSeguido = ""
+
+    /**
+     * El acompañante va a donde está el líder, apenas el líder llega (o cada segundo si quedó atrás):
+     * con el grupo del juego se teletransporta a él (mismo mapa y canal); si no hay grupo, viaja al mapa.
+     * No lo mueve mientras alguno compra, muere o el líder todavía viaja.
+     */
+    private fun sincronizarGrupo(forzar: Boolean = false) {
+        val s = sesion ?: return
+        val s2 = sesion2 ?: return
+        if (!Preferencias.grupo(this).activo || Registro.grupoMiembro) return
+        if (s.paso != Paso.CAZANDO || Acompanante.paso != Paso.CAZANDO) return
+        if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
+        // Si el acompañante necesita tienda, va todo el grupo.
+        val ahora = System.currentTimeMillis()
+        Acompanante.necesitaTienda()?.let { motivo ->
+            if (ahora - ultimaTienda >= 600_000 && Registro.bot?.ligado == true) {
+                Registro.anotar("Grupo: ${Acompanante.nombre.ifBlank { "el acompañante" }} necesita tienda ($motivo): vamos todos.")
+                revisarTienda(s, aMano = true); return
+            }
+        }
+        val destino = Registro.mapaActual.substringBefore('@')
+        if (destino.isBlank() || destino == Acompanante.mapa.substringBefore('@')) return
+        if (!forzar && destino == destinoSeguido && ahora - ultimoSeguir < 20_000) return
+        ultimoSeguir = ahora; destinoSeguido = destino
+        if (Acompanante.grupo?.enGrupo == true) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
+    }
+
+    /** La principal sale a una tienda: el acompañante va a la misma, vende lo suyo y repone pociones. */
+    private fun acompananteATienda(s: Sesion) {
+        val s2 = sesion2 ?: return
+        if (!Preferencias.grupo(this).activo || Acompanante.paso != Paso.CAZANDO || s2.enMandado) return
+        val plan = Registro.planDeTiendaAcompanante(s.tiendaDelMandado) ?: run { Registro.anotar("[${Acompanante.nombre}] no pude armar su viaje a la tienda."); return }
+        Registro.anotar("Grupo: ${Acompanante.nombre.ifBlank { "el acompañante" }} va también a la tienda.")
+        s2.irDeCompras(plan)
+    }
+
     private fun detenerAcompanante(motivo: String) {
         val s2 = sesion2 ?: return
         sesion2 = null; red2 = null
@@ -231,7 +270,7 @@ class ServicioCaza : Service() {
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
             val ahora = System.currentTimeMillis()
-            if (s.enMandado && !Registro.tiendaEnCurso) viajeDesde = ahora
+            if (s.enMandado && !Registro.tiendaEnCurso) { viajeDesde = ahora; acompananteATienda(s) }
             if (!s.enMandado && Registro.tiendaEnCurso && viajeDesde > 0) { Autopiloto.registrarViaje((ahora - viajeDesde) / 1000.0); Preferencias.guardarAutopiloto(this); viajeDesde = 0 }
             Registro.tiendaEnCurso = s.enMandado
             if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s)
@@ -253,7 +292,7 @@ class ServicioCaza : Service() {
                 if (e.nombre == "Nivel base") { if (nivelVisto in 1 until e.valor) revisarAutopiloto(); nivelVisto = e.valor }
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
-            is Evento.MapaActual -> sesion?.let { pilotear(it) }
+            is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarGrupo(forzar = true) }
             is Evento.Historia -> sesion?.let { pilotear(it) }
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit

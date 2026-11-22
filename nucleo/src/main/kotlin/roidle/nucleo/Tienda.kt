@@ -135,6 +135,8 @@ interface ManosDelMandado {
     fun casillas(mapa: String): MapaDeCasillas? = null
     /** true si ya se sabe que no habrá casillas para [mapa] (falló la descarga). */
     fun sinCasillas(mapa: String): Boolean = true
+    /** Guardar la config sin viajar (mandado sin vuelta: la vuelta la decide el grupo). */
+    fun guardarConfig(config: JSONObject) {}
 }
 
 /**
@@ -189,7 +191,7 @@ class MandadoDeTienda(
     private fun fallar(m: ManosDelMandado, motivo: String) {
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
         fase = Fase.FALLO
-        volverA?.let { m.volverACazar(it, configAlVolver) }
+        volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
     }
 
     fun tic(m: ManosDelMandado) {
@@ -223,7 +225,7 @@ class MandadoDeTienda(
             Fase.EQUIPAR -> equiparTic(m)
             Fase.VOLVER -> {
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
-                volverA?.let { m.volverACazar(it, configAlVolver) }
+                volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
                 fase = Fase.LISTO
             }
             Fase.LISTO, Fase.FALLO -> Unit

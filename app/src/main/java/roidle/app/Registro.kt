@@ -222,7 +222,10 @@ object Registro {
             ?: datos.tiendas.firstOrNull { id in it.items }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean {
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones)
+
+    /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
+    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
         if (o.equipado || id >= 9_000_000) return false
@@ -291,6 +294,39 @@ object Registro {
             nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" },
             equipar = extra?.let { listOf(it.second to it.third) } ?: emptyList(),
             alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() })
+    }
+
+    /**
+     * El mandado del acompañante: en la misma tienda que la principal, vende lo suyo con las mismas
+     * reglas y compra pociones para su HP, su daño recibido y sus habilidades. No vuelve solo: lo lleva
+     * el grupo al mapa del líder.
+     */
+    fun planDeTiendaAcompanante(tienda: roidle.nucleo.Tienda?): roidle.nucleo.MandadoDeTienda? {
+        val t = tienda ?: tiendaDelMandado() ?: return null
+        val yo = Acompanante.luchador(datos) ?: return null
+        val cfgA = Acompanante.config
+        val evitar = cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val pocA = roidle.nucleo.Pociones.de(cfgA?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
+        val r = Acompanante.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null, Acompanante.habilidades(datos), Acompanante.spMax()) }
+        val cura = pocA.curaProm * (1 + yo.atributos.vit * 0.02)
+        val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
+        val compras = listOfNotNull(
+            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0, nombre),
+            roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre),
+        )
+        var c = cfgA
+        compras.forEach { cp ->
+            val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
+            val mismas = t.items.keys.filter { if (cual == "pocoesSp") it in roidle.nucleo.Pociones.SP else it in roidle.nucleo.Pociones.CURA }
+            c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, (listOf(cp.id) + act + mismas).distinct(), um) }
+        }
+        val zeny = Acompanante.parametro("Zeny") ?: 0
+        val peso = Acompanante.parametro("Peso"); val pesoMax = Acompanante.parametro("Peso máximo")
+        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
+        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), null, c,
+            { id -> datos.objeto(id)?.peso ?: 0 }, libre,
+            elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, 0.0, nombre) },
+            nombreDe = nombre)
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */

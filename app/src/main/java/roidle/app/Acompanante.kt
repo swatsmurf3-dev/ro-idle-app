@@ -45,6 +45,17 @@ object Acompanante {
         skills.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { datos.habilidad(it.id, it.nivel, it.nombre, it.clave) }
 
     fun spMax(): Int = parametros["SP máximo"]?.toInt() ?: 0
+    fun parametro(n: String): Long? = parametros[n]
+
+    /** ¿Necesita ir a la tienda? Mochila al 70 % o casi sin pociones de HP mientras las usa. */
+    fun necesitaTienda(): String? {
+        val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
+        if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70) return "mochila al ${p * 100 / pm}%"
+        val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty().filter { it < 9_000_000 }
+        if (hp.isEmpty()) return null
+        val quedan = mochila.filter { it.itemId in hp }.sumOf { it.cantidad }
+        return if (quedan < 8 && mochila.isNotEmpty()) "le quedan $quedan pociones" else null
+    }
 
     private fun quien() = nombre.ifBlank { "acompañante" }
 

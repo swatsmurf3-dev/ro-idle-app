@@ -89,6 +89,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var mapaLlamado: String? = null
     private var ultimoIr = 0L
 
+    /** El líder acaba de llegar a un mapa: la próxima revisión llama al grupo sin esperar. */
+    fun forzarLlamada() { ultimaLlamada = 0; mapaLlamado = null; ultimoPedido = 0 }
+
     /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
 
@@ -96,7 +99,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val c = config
         if (!c.activo || miNombre.isBlank()) return emptyList()
         val out = ArrayList<Accion>()
-        if (ahora - ultimoPedido >= 30_000) { ultimoPedido = ahora; out += Accion.PedirEstado }
+        // Más seguido en grupo (para moverse juntos enseguida).
+        if (ahora - ultimoPedido >= (if (estado?.enGrupo == true) 10_000 else 30_000)) { ultimoPedido = ahora; out += Accion.PedirEstado }
         estado ?: return out
         val base = mapa.substringBefore('@')
         if (c.soyLider(miNombre)) {
@@ -113,14 +117,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             val lejos = estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.mapa.substringBefore('@') != base }
-            if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 300_000) && ahora - ultimaLlamada >= 90_000) {
+            if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
             val l = estado.lider ?: return out
             if (estado.enGrupo && c.esMio(l.nombre) && l.online && !l.yo) {
                 val suMapa = l.mapa.substringBefore('@')
-                if (suMapa.isNotBlank() && suMapa != base && !ocupado && ahora - ultimoIr >= 180_000) { ultimoIr = ahora; out += Accion.IrAlLider(suMapa) }
+                if (suMapa.isNotBlank() && suMapa != base && !ocupado && l.vivo && ahora - ultimoIr >= 25_000) { ultimoIr = ahora; out += Accion.IrAlLider(suMapa) }
             }
         }
         return out

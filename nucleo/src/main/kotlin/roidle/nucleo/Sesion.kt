@@ -155,6 +155,8 @@ class Sesion(
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
     val enMandado: Boolean get() = mandado?.terminado == false
+    /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
+    val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
 
     private val manos = object : ManosDelMandado {
         override val ahora: Long get() = this@Sesion.ahora
@@ -170,6 +172,7 @@ class Sesion(
         override fun linea(t: String) = this@Sesion.linea(t)
         override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
         override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
+        override fun guardarConfig(config: org.json.JSONObject) = this@Sesion.guardarConfig(config)
     }
 
     // ── Grupo entre tus cuentas ───────────────────────────────────────────────────────────────────
@@ -184,6 +187,19 @@ class Sesion(
         val c = configDeGrupo
         val yo = miNombre
         return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = c.misPersonajes + yo)
+    }
+
+    /** Muerto o volviendo de morir (el grupo no lo sigue mientras tanto). */
+    val muerto: Boolean get() = muerteMapa != null
+    /** Viajando a un mapa para cazar (aún no llega). */
+    val viajando: Boolean get() = cazarAlLlegar != null || canalPedido != null
+
+    /** Ir hasta el líder del grupo del juego (cae en su mapa y canal) y encender el bot al llegar a [mapa]. */
+    fun irAlLiderYa(mapa: String) {
+        if (paso != Paso.CAZANDO) return
+        linea("Grupo: voy con el líder a $mapa.")
+        cazarAlLlegar = mapa.substringBefore('@'); configAlLlegar = null
+        enviar(GrupoPaquetes.irAlLider())
     }
 
     /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
@@ -888,6 +904,8 @@ class Sesion(
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
+        // Líder de grupo: llama a los suyos apenas llega (sin esperar al siguiente estado del grupo).
+        if (configDeGrupo.activo) { grupo.forzarLlamada(); enviar(GrupoPaquetes.pedirEstado()) }
         val c = configAlLlegar
         configAlLlegar = null
         if (c != null) {

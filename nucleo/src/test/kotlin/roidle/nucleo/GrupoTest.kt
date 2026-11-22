@@ -56,6 +56,27 @@ class GrupoTest {
     }
 
     @Test
+    fun `el líder llama apenas llega a otro mapa y el miembro lo sigue enseguida`() {
+        val c = CoordinadorDeGrupo(cfg)
+        val yoEn = { m: String -> MiembroDeGrupo("Spacing", m, true, true, true, true) }
+        val otro = MiembroDeGrupo("Herrerito", "pay_dun00", true, true, false, false)
+        c.tic(1_000_000, "Spacing", "pay_dun00", estado(yoEn("pay_dun00"), otro, exp = 1, soyLider = true), false)
+        // Llega a otro mapa: llama en la siguiente revisión, sin esperar.
+        c.forzarLlamada()
+        assertTrue(c.tic(1_005_000, "Spacing", "moc_fild13", estado(yoEn("moc_fild13"), otro, exp = 1, soyLider = true), false).contains(CoordinadorDeGrupo.Accion.Llamar))
+        // El miembro: a los 25 s vuelve a intentar si sigue lejos.
+        val m = CoordinadorDeGrupo(cfg)
+        val lider = MiembroDeGrupo("Spacing", "moc_fild13", true, true, true, false)
+        val yo = MiembroDeGrupo("Herrerito", "pay_dun00", true, true, false, true)
+        assertTrue(m.tic(3_000_000, "Herrerito", "pay_dun00", estado(lider, yo), false).any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        assertTrue(m.tic(3_010_000, "Herrerito", "pay_dun00", estado(lider, yo), false).none { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        assertTrue(m.tic(3_026_000, "Herrerito", "pay_dun00", estado(lider, yo), false).any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        // Líder caído: no lo sigue (iría a la ciudad).
+        val m2 = CoordinadorDeGrupo(cfg)
+        assertTrue(m2.tic(1, "Herrerito", "pay_dun00", estado(lider.copy(vivo = false), yo), false).none { it is CoordinadorDeGrupo.Accion.IrAlLider })
+    }
+
+    @Test
     fun `los paquetes salen como los del cliente`() {
         val crear = GrupoPaquetes.crear("RO Idle Spacing")
         assertEquals(28, crear.size); assertEquals(0x01e8, Lector(crear).u16())
