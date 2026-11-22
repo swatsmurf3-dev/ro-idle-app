@@ -25,6 +25,10 @@ data class PerfilDeCombate(
     val armaTipo: String,
     /** id → nivel aprendido. */
     val habilidades: Map<Int, Int>,
+    /** Lo que el juego dice de sus habilidades de apoyo: id → (tipo, llega al grupo). */
+    val apoyosDelJuego: Map<Int, Pair<String, Boolean>> = emptyMap(),
+    /** Nombres que da el juego a sus habilidades (para mostrarlos). */
+    val nombres: Map<Int, String> = emptyMap(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -180,12 +184,28 @@ object HabilidadesPorMonstruo {
 
 /** Arma la config del bot para un papel: postura, lista de apoyo, habilidad por monstruo y curar como ataque. */
 object ConfigDeRol {
+    /** Resumen legible de la lista de apoyo armada (para el Registro). */
+    fun resumenApoyo(lista: List<JSONObject>, p: PerfilDeCombate): String = lista.joinToString(", ") { o ->
+        val id = o.optInt("skillId")
+        val n = p.nombres[id] ?: CatalogoDeApoyo.TABLA[id]?.nombre ?: "#$id"
+        n + " → " + (if (o.optString("destino") == "grupo") "grupo" else "él mismo") + when (o.optString("gatilho")) {
+            "hp" -> " al ${o.optInt("limiar")}% de HP"; "status" -> " (estados)"; "morto" -> " (caídos)"; else -> " (mantener)"
+        }
+    }
+
     /** Las habilidades de apoyo aprendidas que convienen para [rol]. */
     fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean): List<JSONObject> {
         val out = ArrayList<JSONObject>()
         for ((id, nivel) in p.habilidades) {
             if (nivel <= 0) continue
-            val h = CatalogoDeApoyo.TABLA[id] ?: continue
+            // Lo que dice el juego de la habilidad manda; la tabla propia completa lo que no diga (p. ej. si es para el tanque).
+            val propia = CatalogoDeApoyo.TABLA[id]
+            val juego = p.apoyosDelJuego[id]?.takeIf { it.first in setOf("buff", "cura", "limpeza", "ressurreicao") }
+            val h = when {
+                juego != null -> HabilidadDeApoyo(id, p.nombres[id] ?: propia?.nombre ?: "#$id", juego.first, juego.second || (propia?.alGrupo ?: false), propia?.paraTanque ?: false)
+                propia != null -> propia
+                else -> continue
+            }
             // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
             if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
             if (h.tipo == "ressurreicao" && !enGrupo) continue

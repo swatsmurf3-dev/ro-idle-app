@@ -9,7 +9,13 @@ import org.json.JSONObject
  *  · `status`: avisos cortos de lo que está haciendo (cada pocos segundos mientras caza).
  * Los campos son los del menú del bot del juego (visto el 21-nov-2026).
  */
-data class SkillDelBot(val id: Int, val clave: String, val nombre: String, val nivel: Int, val sirveParaAtacar: Boolean)
+data class SkillDelBot(
+    val id: Int, val clave: String, val nombre: String, val nivel: Int, val sirveParaAtacar: Boolean,
+    /** Si es de apoyo, qué tipo según el juego: «buff», «cura», «limpeza», «ressurreicao» (vacío = no es de apoyo). */
+    val suporte: String = "",
+    /** Si el apoyo llega al grupo. */
+    val alGrupo: Boolean = false,
+)
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
 
@@ -73,7 +79,8 @@ data class EstadoBot(
                 config = j.optJSONObject("config"),
                 skills = j.optJSONArray("skills")?.let { a ->
                     (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-                        SkillDelBot(it.optInt("skillId"), it.optString("chave"), it.optString("nome"), it.optInt("aprendido"), it.optBoolean("aceita"))
+                        SkillDelBot(it.optInt("skillId"), it.optString("chave"), it.optString("nome"), it.optInt("aprendido"), it.optBoolean("aceita"),
+                            it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"))
                     }
                 },
                 pociones = j.optJSONArray("pocoes")?.let { a ->

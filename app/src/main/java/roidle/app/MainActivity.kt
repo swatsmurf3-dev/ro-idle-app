@@ -752,7 +752,7 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Acompanante.resumen() + "|" + Acompanante.build?.id + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    private fun grupoFirma() = Acompanante.resumen() + "|" + Acompanante.build?.id + "|" + Acompanante.config?.toString()?.hashCode() + "|" + Autopiloto.faltaAcompanante + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -952,6 +952,20 @@ class MainActivity : Activity() {
             }))
         }
         if (Acompanante.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${Acompanante.planTexto}", Hud.TENUE, 12f))
+        Acompanante.config?.let { cfgA ->
+            val nombres = Acompanante.skills.associate { it.id to it.nombre }
+            val sup = cfgA.optJSONObject("suporte")?.optJSONArray("lista")
+            val lista = (0 until (sup?.length() ?: 0)).mapNotNull { sup!!.optJSONObject(it) }.joinToString(", ") { o ->
+                (nombres[o.optInt("skillId")] ?: "#${o.optInt("skillId")}") + if (o.optString("destino") == "grupo") " (grupo)" else ""
+            }
+            val geral = roidle.nucleo.EditarConfig.skillsDe(cfgA).joinToString(", ") { nombres[it] ?: "#$it" }
+            val pm = cfgA.optJSONObject("skills")?.optJSONObject("porMonstro")?.length() ?: 0
+            k.poner(p, k.rotulo("CONFIG DEL BOT DE ${Acompanante.nombre.uppercase()} (EN EL JUEGO)"))
+            k.poner(p, k.texto("Postura: ${cfgA.optJSONObject("postura")?.optString("tipo") ?: "?"} · Ataque: ${roidle.nucleo.EditarConfig.modo(cfgA)}" +
+                "\nHabilidades: ${geral.ifBlank { "ninguna" }}" + (if (pm > 0) " · lista propia para $pm monstruos" else "") +
+                "\nApoyo: ${lista.ifBlank { "ninguno" }}" + (if (cfgA.optBoolean("curaComoAtaque")) "\nCura como ataque contra no-muertos" else ""), Hud.TINTA, 12f))
+        }
+        if (Autopiloto.faltaAcompanante.isNotBlank()) k.poner(p, k.texto("Aún no configuro su bot: ${Autopiloto.faltaAcompanante}.", Hud.AMBAR, 12f))
         val e = Registro.grupo
         k.poner(p, k.rotulo("GRUPO EN EL JUEGO"))
         k.poner(p, k.texto(when {

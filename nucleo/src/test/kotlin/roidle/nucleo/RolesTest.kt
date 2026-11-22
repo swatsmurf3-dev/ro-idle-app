@@ -82,4 +82,19 @@ class RolesTest {
         assertTrue(ids2.none { it.getInt("skillId") == 54 })
         assertEquals("eu", ids2.first { it.getInt("skillId") == 28 }.getString("destino"))
     }
+
+    @Test
+    fun `usa lo que dice el juego de cada habilidad de apoyo aunque no esté en la tabla propia`() {
+        val base = JSONObject("""{"postura":{"tipo":"melee-dps"},"skills":{"geral":[],"porMonstro":{}},"suporte":{"lista":[]}}""")
+        val pr = PerfilDeCombate("Cura", 8, 60, Atributos(1, 20, 30, 80, 30, 1), 2000, "Mace", mapOf(28 to 10, 9999 to 3, 34 to 10),
+            apoyosDelJuego = mapOf(9999 to ("cura" to true), 34 to ("buff" to true)), nombres = mapOf(9999 to "Cura Nueva", 28 to "Curar", 34 to "Bendición"))
+        val l = ConfigDeRol.apoyos(pr, Rol.APOYO, enGrupo = true, hayTanque = false)
+        val porId = l.associateBy { it.getInt("skillId") }
+        assertEquals("hp", porId[9999]!!.getString("gatilho")); assertEquals("grupo", porId[9999]!!.getString("destino"))
+        assertTrue(28 in porId && 34 in porId)
+        assertTrue(ConfigDeRol.resumenApoyo(l, pr).contains("Cura Nueva → grupo al 70% de HP"))
+        val c = ConfigDeRol.aplicar(base, pr, Rol.APOYO, true, false, null, false)
+        assertEquals("ranged-buff", c.getJSONObject("postura").getString("tipo"))
+        assertEquals(3, c.getJSONObject("suporte").getJSONArray("lista").length())
+    }
 }

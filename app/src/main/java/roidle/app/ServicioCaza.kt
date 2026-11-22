@@ -101,7 +101,7 @@ class ServicioCaza : Service() {
             // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
-                try { sesion2?.tic(System.currentTimeMillis()); sincronizarGrupo() } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                try { sesion2?.tic(System.currentTimeMillis()); sincronizarGrupo(); configurarAcompanante() } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
                 try {
                     sesion?.tic(System.currentTimeMillis())
                 } catch (e: Exception) {
@@ -168,7 +168,12 @@ class ServicioCaza : Service() {
             when (e) {
                 is Evento.Ficha -> { aplicarGrupo(); sesion2?.let { aplicarBuild(it, e.personaje, principal = false) } }
                 // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
-                is Evento.Bot -> if (e.estado.ligado == false && Acompanante.paso == Paso.CAZANDO) sesion2?.encenderBot()
+                is Evento.Bot -> {
+                    if (e.estado.ligado == false && Acompanante.paso == Paso.CAZANDO) sesion2?.encenderBot()
+                    // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
+                    if ((e.estado.skills != null || e.estado.config != null) && ultimoTextoAcompanante.isEmpty()) configurarPronto = true
+                }
+                is Evento.MapaActual -> configurarPronto = true
                 else -> Unit
             }
         }
@@ -217,6 +222,36 @@ class ServicioCaza : Service() {
         if (!forzar && destino == destinoSeguido && ahora - ultimoSeguir < 20_000) return
         ultimoSeguir = ahora; destinoSeguido = destino
         if (Acompanante.grupo?.enGrupo == true) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
+    }
+
+    // ── El bot del acompañante: rol, apoyo y habilidades ────────────────────────────────────────
+    private var ultimaConfigAcompanante = 0L
+    @Volatile private var configurarPronto = false
+    private var ultimoTextoAcompanante = ""
+    private var ultimaFaltaAnotada = ""
+
+    /** Cada minuto (o apenas llegan su config y sus habilidades) arma y guarda la config del bot del acompañante. */
+    private fun configurarAcompanante() {
+        val s2 = sesion2 ?: return
+        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Acompanante.paso != Paso.CAZANDO || s2.enMandado) return
+        val ahora = System.currentTimeMillis()
+        if (!configurarPronto && ahora - ultimaConfigAcompanante < 60_000) return
+        configurarPronto = false; ultimaConfigAcompanante = ahora
+        val quien = Acompanante.nombre.ifBlank { "acompañante" }
+        val r = try { Autopiloto.calcularAcompanante() } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        if (r == null) {
+            if (Autopiloto.faltaAcompanante != ultimaFaltaAnotada) { ultimaFaltaAnotada = Autopiloto.faltaAcompanante; Registro.anotar("[$quien] Todavía no configuro su bot: ${Autopiloto.faltaAcompanante}.") }
+            return
+        }
+        r.aviso?.let { if (it != ultimaFaltaAnotada) { ultimaFaltaAnotada = it; Registro.anotar("[$quien] $it") } }
+        val c = r.config
+        if (c != null) {
+            Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
+            s2.guardarConfig(c)
+            if (Acompanante.grupo?.enGrupo == true) s2.preferenciaDeGrupo(r.avanza)
+        } else if (r.texto != ultimoTextoAcompanante) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
+        ultimoTextoAcompanante = r.texto
+        Registro.avisarPantalla()
     }
 
     /** La principal sale a una tienda: el acompañante va a la misma, vende lo suyo y repone pociones. */
