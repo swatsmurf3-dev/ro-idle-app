@@ -270,3 +270,18 @@ de clase y la segunda profesión (`executavel:false`) se hacen dentro del juego.
 **El piloto** (Piloto.kt): acepta, va al mapa del objetivo (o al mapa del catálogo donde cae el objeto),
 ataca solo al monstruo del objetivo (`matar-N`, el que suelta el objeto, o el nombrado en el texto:
 «Cazar 20 Rocker», «Hornet Hunting»), entrega, abre y cierra escenas, y pide al jugador las elecciones.
+
+## Autopiloto (v36)
+
+Pestaña **BOT › Autopiloto**, con tres modos: *Apagado*, *Me pregunta* (cada acción con «Hazlo» y aviso) y *Automático*. Calcula cada 5 min y al subir de nivel, en su propio hilo.
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Riesgo simulado | `nucleo/Riesgo.kt` | Simula horas de caza abate por abate (azar de golpes, daño, agresivos que se suman, regeneración, pociones) → % de morir por hora; elige poción y umbral más baratos con < 1 %/h. |
+| Memoria por mapa | `nucleo/Aprendizaje.kt` | ln(real/calculado) = a(mapa) − k·jugadores; a(mapa) normal-normal desde la calibración; k con todas las medidas; muertes por hora. Explora un mapa sin medir si en lo optimista supera al mejor medido por 10 %; cambia si gana 15 %. |
+| Asesor de equipo | `nucleo/Asesor.kt` | Candidatas por clase, nivel, género y lugar (catálogo de la wiki: `locationMask`, `jobs`, `equipLevelMin`); prueba cada una en el motor; horas para pagarse; drops con su tiempo de farmeo. |
+| Ruta al 99 | `nucleo/Ruta.kt` | Tramos de niveles con la build (o el reparto actual), HP por clase, EXP de la wiki (`expBase`), mejor mapa de EXP y compras que se pagan. |
+| Comprar y ponerse | `nucleo/Tienda.kt` | Fase EQUIPAR: CZ_REQ_WEAR_EQUIP 0x0998 (índice, máscara u32); respuesta ZC_ACK_WEAR_EQUIP_V5 0x0999. Si no lo pone, se descarta para siempre. |
+| Volver tras morir | `nucleo/Sesion.kt` | HP 0 → a los 8 s CZ_RESTART 0x00b2 tipo 0 → al revivir, a cazar (a otro mapa si en ese se muere seguido). |
+
+Límites del automático: reserva de zeny, horas máximas para que una compra se pague, nunca quita piezas +5 o con cartas, no elige clase ni refina, cambia de mapa como mucho cada 30 min.

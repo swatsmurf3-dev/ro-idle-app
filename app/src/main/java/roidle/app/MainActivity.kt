@@ -126,7 +126,7 @@ class MainActivity : Activity() {
     private fun refrescar() {
         when (pestana) {
             Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> mostrar(pestana)
-            Pestana.BOT -> if (Registro.versionConfig != borradorVersion) mostrar(pestana)
+            Pestana.BOT -> if (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado) mostrar(pestana)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
             Pestana.EQUIPO -> if (firmaEquipo() != firmaEquipoPintada) mostrar(pestana)
         }
@@ -749,7 +749,111 @@ class MainActivity : Activity() {
 
     // ── Bot ─────────────────────────────────────────────────────────────────────────────────────
 
+    private var autopilotoPintado = 0L
+
+    /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
+    private fun armarAutopiloto(col: LinearLayout) {
+        autopilotoPintado = Autopiloto.calculadoEn
+        val d = Registro.datos
+        cabecera(col, "AUTOPILOTO", "Decide por ti", k.rotulo(if (Autopiloto.calculando) "● CALCULANDO" else "● ${Autopiloto.modo.texto.uppercase()}",
+            if (Autopiloto.modo == Autopiloto.Modo.AUTO) Hud.CIAN else Hud.AMBAR, 11f))
+        val pm = k.panel(gap = 10)
+        val modos = Autopiloto.Modo.values()
+        k.poner(pm, k.segmentos(listOf("Apagado", "Me pregunta", "Automático"), modos.indexOf(Autopiloto.modo)) { i ->
+            Autopiloto.modo = modos[i]; Preferencias.guardarAutopiloto(this); mostrar(Pestana.BOT)
+        })
+        k.poner(pm, k.texto(when (Autopiloto.modo) {
+            Autopiloto.Modo.APAGADO -> "No calcula ni hace nada."
+            Autopiloto.Modo.CONFIRMAR -> "Calcula cada 5 min y te deja cada acción con «Hazlo»; te avisa cuando hay algo nuevo."
+            Autopiloto.Modo.AUTO -> "Ajusta pociones, compra equipo que se paga solo y cambia de mapa cuando conviene (máximo cada 30 min). Nunca elige tu clase ni refina."
+        }, Hud.TENUE, 12.5f))
+        val lim = k.fila(10)
+        val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
+        k.poner(cr, k.numeroEntrada((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L; Preferencias.guardarAutopiloto(this) })
+        val ct = k.columna(2); k.poner(ct, k.rotulo("SE PAGA EN MÁX. (HORAS)"))
+        k.poner(ct, k.numeroEntrada(Autopiloto.topeHoras.toInt()) { v -> Autopiloto.topeHoras = v.coerceIn(1, 200).toDouble(); Preferencias.guardarAutopiloto(this) })
+        k.poner(lim, cr, 0, peso = 1f); k.poner(lim, ct, 0, peso = 1f)
+        k.poner(pm, lim)
+        k.poner(pm, k.botonLinea(if (Autopiloto.calculando) "Calculando…" else "Recalcular ahora") {
+            if (!ServicioCaza.recalcularAutopiloto()) Autopiloto.calcular()
+            mostrar(Pestana.BOT)
+        })
+        if (Autopiloto.ultimoError.isNotEmpty()) k.poner(pm, k.texto("Último problema: ${Autopiloto.ultimoError}", Hud.ROJO, 12f))
+        k.poner(col, pm)
+
+        // Lo que quiere hacer.
+        val acc = Autopiloto.acciones
+        val pa = k.panel(gap = 8)
+        k.poner(pa, k.rotulo("LO QUE CONVIENE AHORA"))
+        if (acc.isEmpty()) k.poner(pa, k.texto(if (Autopiloto.calculadoEn == 0L) "Aún no calcula: conéctate y espera ~2 min o toca «Recalcular»." else "Nada que cambiar: lo de ahora es lo mejor que encontró.", Hud.TENUE, 13f))
+        acc.forEach { a ->
+            k.poner(pa, k.texto(a.texto, Hud.TINTA, 13f))
+            k.poner(pa, k.boton(when (a) { is Autopiloto.Accion.Comprar -> "Hazlo: ir a comprar"; is Autopiloto.Accion.Mapa -> "Hazlo: cambiar de mapa"
+                is Autopiloto.Accion.Pociones -> "Hazlo: ajustar pociones"; is Autopiloto.Accion.Farmear -> "Hazlo: ir a farmearla" }, alto = 44) {
+                if (!ServicioCaza.hacer(a)) toast("Conéctate primero en «Estado».") else mostrar(Pestana.BOT)
+            })
+        }
+        k.poner(col, pa)
+
+        // Riesgo simulado.
+        Autopiloto.riesgo?.let { e ->
+            val pr = k.panel(gap = 6)
+            k.poner(pr, k.rotulo("RIESGO EN ${(d.mapas[Autopiloto.riesgoMapa]?.nombre ?: Autopiloto.riesgoMapa).uppercase()} (SIMULADO)"))
+            val m = e.mejor
+            k.poner(pr, k.texto("%.2f%% de morir por hora · %.1f pociones/h (%,.0f z/h)".format(m.pctMorirHora, m.pocionesHora, m.costoHora),
+                if (m.pctMorirHora < 1) Hud.CIAN else if (m.pctMorirHora < 5) Hud.AMBAR else Hud.ROJO, 14f, Hud.monoNegrita()))
+            k.poner(pr, k.texto(e.razon.replaceFirstChar { it.uppercase() } + ".", Hud.TENUE, 12f))
+            k.poner(col, pr)
+        }
+
+        // Equipo.
+        val recs = Autopiloto.recomendaciones
+        if (recs.isNotEmpty()) {
+            val pe = k.panel(gap = 6)
+            k.poner(pe, k.rotulo("EQUIPO QUE CONVIENE (PROBADO EN EL MOTOR)"))
+            recs.take(5).forEach { r ->
+                val f = k.fila(8)
+                k.poner(f, k.texto(r.razon, if (r.alcanza && r.tienda != null) Hud.TINTA else Hud.TENUE, 12.5f), 0, peso = 1f)
+                k.poner(pe, f)
+            }
+            k.poner(pe, k.texto("Compra sola (modo automático) solo si se paga en menos de ${Autopiloto.topeHoras.toInt()} h, deja la reserva y no quita nada refinado +5 o con cartas.", Hud.APAGADO, 11f))
+            k.poner(col, pe)
+        }
+
+        // Mapas aprendidos.
+        Autopiloto.decisionMapa?.let { dm ->
+            val pmap = k.panel(gap = 6)
+            k.poner(pmap, k.rotulo("MAPAS: CÁLCULO × LO QUE RINDEN DE VERDAD"))
+            dm.opciones.sortedByDescending { it.esperado }.take(6).forEach { o ->
+                val f = k.fila(8)
+                val nombre = d.mapas[o.mapa]?.nombre ?: o.mapa
+                k.poner(f, k.texto(nombre + if (o.mapa == Registro.mapaActual) " ◀" else "", Hud.TINTA, 12.5f), 0, peso = 1f)
+                k.poner(f, k.texto(if (o.creencia.muestras == 0) "sin medir" else "×%.2f ±%.0f%% (%d)".format(o.creencia.ratio, o.creencia.duda * 100, o.creencia.muestras), Hud.TENUE, 11f, Hud.mono()), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(pmap, f)
+            }
+            k.poner(pmap, k.texto(dm.razon.replaceFirstChar { it.uppercase() } + ". Por jugador en el canal: −%.1f%%.".format(Autopiloto.memoria.porJugador * 100), Hud.TENUE, 11.5f))
+            k.poner(col, pmap)
+        }
+
+        // Ruta al 99.
+        Autopiloto.ruta?.let { r ->
+            val pru = k.panel(gap = 6)
+            k.poner(pru, k.rotulo("RUTA MÁS RÁPIDA AL 99"))
+            k.poner(pru, k.texto(Autopiloto.texto(r), Hud.CIAN, 15f, Hud.monoNegrita()))
+            r.tramos.take(8).forEach { t ->
+                k.poner(pru, k.texto("Nv ${t.desde}–${t.hasta + 1}: ${t.nombreMapa} · ${if (t.horas >= 1) "%.0f h".format(t.horas) else "%.0f min".format(t.horas * 60)} · %,.0f EXP/h".format(t.expHora) +
+                    (if (t.compras.isNotEmpty()) " · comprar " + t.compras.joinToString(", ") else ""), Hud.TINTA, 12f))
+            }
+            if (r.tramos.size > 8) k.poner(pru, k.texto("… y ${r.tramos.size - 8} tramos más.", Hud.TENUE, 11.5f))
+            r.notas.forEach { k.poner(pru, k.texto(it, Hud.APAGADO, 11f)) }
+            k.poner(col, pru)
+        }
+    }
+
+    private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show()
+
     private fun armarBot(col: LinearLayout) {
+        armarAutopiloto(col)
         val servidor = Registro.config
         if (servidor == null) {
             cabecera(col, "CONFIG", "Protocolo del bot")
@@ -914,7 +1018,7 @@ class MainActivity : Activity() {
     private fun elegirBuild(b: roidle.nucleo.Build?) {
         if (b?.id == Preferencias.build(this)) return
         Preferencias.guardarBuild(this, b?.id)
-        ServicioCaza.orden { it.seguirBuild(b) }
+        ServicioCaza.orden { it.seguirBuild(b) }; Autopiloto.build = b
     }
 
     // ── Misiones ────────────────────────────────────────────────────────────────────────────────

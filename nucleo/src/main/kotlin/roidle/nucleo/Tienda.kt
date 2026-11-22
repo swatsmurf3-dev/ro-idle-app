@@ -43,6 +43,8 @@ object TiendaPaquetes {
     const val CZ_PC_PURCHASE_ITEMLIST = 0x00c8
     const val CZ_PC_SELL_ITEMLIST = 0x00c9
     const val CZ_CLOSE_DIALOG = 0x0146
+    /** Ponerse una pieza: índice en la mochila y dónde (máscara u32). */
+    const val CZ_REQ_WEAR_EQUIP = 0x0998
 
     /** Posición empaquetada en 3 bytes (x 10 bits, y 10 bits, dirección 4). */
     fun leerPos(r: Lector): Pair<Int, Int> {
@@ -76,6 +78,7 @@ object TiendaPaquetes {
     fun mover(x: Int, y: Int): ByteArray = escribirPos(Escritor(5).u16(CZ_REQUEST_MOVE2), x, y).bytes()
     fun hablar(gid: Long): ByteArray = Escritor(7).u16(CZ_CONTACTNPC).u32(gid).u8(1).bytes()
     fun elegirTrato(gid: Long, vender: Boolean): ByteArray = Escritor(7).u16(CZ_ACK_SELECT_DEALTYPE).u32(gid).u8(if (vender) 1 else 0).bytes()
+    fun ponerse(indice: Int, donde: Int): ByteArray = Escritor(8).u16(CZ_REQ_WEAR_EQUIP).u16(indice).u32(donde.toLong()).bytes()
     fun cerrarDialogo(gid: Long): ByteArray = Escritor(6).u16(CZ_CLOSE_DIALOG).u32(gid).bytes()
 
     fun comprar(lista: List<Pair<Int, Int>>): ByteArray {
@@ -152,9 +155,13 @@ class MandadoDeTienda(
     /** Vuelve a elegir la poción de HP con lo que la tienda vende de verdad (su lista y sus precios). */
     private val elegirHp: ((Tienda) -> CompraDePociones.Compra?)? = null,
     private val nombreDe: (Int) -> String = { "objeto $it" },
+    /** Lo que se compra para ponérselo: (objeto, dónde va). */
+    private val equipar: List<Pair<Int, Int>> = emptyList(),
+    /** Si el servidor no deja ponerse algo (clase, nivel): para no volver a comprarlo. */
+    private val alNoPoderPonerse: (Int) -> Unit = {},
 ) {
     private var pesoVendido = 0L
-    enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, VOLVER, LISTO, FALLO }
+    enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
 
     var fase = Fase.VIAJAR
         private set
@@ -213,6 +220,7 @@ class MandadoDeTienda(
                         else fallar(m, if (z == null) "la tienda no mandó su lista de ${if (fase == Fase.VENDER) "venta" else "compra"}" else "la compra no contestó y el zeny no cambió")
                 }
             }
+            Fase.EQUIPAR -> equiparTic(m)
             Fase.VOLVER -> {
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
                 volverA?.let { m.volverACazar(it, configAlVolver) }
@@ -381,6 +389,33 @@ class MandadoDeTienda(
             1 -> m.linea("Tienda: no alcanzó el zeny para la compra.")
             2 -> m.linea("Tienda: la compra pesaba demasiado.")
             else -> m.linea("Tienda: la compra no se hizo (código $resultado).")
+        }
+        pasar(m, if (resultado == 0 && equipar.isNotEmpty()) Fase.EQUIPAR else Fase.VOLVER)
+    }
+
+    private val pedidoPonerse = HashMap<Int, Long>()
+    private val terminados = HashSet<Int>()
+
+    /** Ponerse lo comprado: buscarlo en la mochila, pedir ponérselo y esperar que el servidor lo confirme. */
+    private fun equiparTic(m: ManosDelMandado) {
+        val mo = m.mochila().todo()
+        for ((id, donde) in equipar) {
+            if (id in terminados) continue
+            if (mo.any { it.itemId == id && it.equipado }) {
+                terminados += id; resumen += "me puse ${nombreDe(id)}"; m.linea("Tienda: me puse ${nombreDe(id)}."); continue
+            }
+            val o = mo.firstOrNull { it.itemId == id && !it.equipado }
+            val pedido = pedidoPonerse[id]
+            when {
+                o == null && m.ahora - desde > 8_000 -> { terminados += id; m.linea("Tienda: no encontré ${nombreDe(id)} en la mochila para ponérmelo.") }
+                o == null -> Unit
+                pedido == null -> { pedidoPonerse[id] = m.ahora; m.enviar(TiendaPaquetes.ponerse(o.indice, donde)) }
+                m.ahora - pedido > 6_000 -> {
+                    terminados += id; alNoPoderPonerse(id)
+                    m.linea("Tienda: el servidor no me dejó ponerme ${nombreDe(id)} (clase, nivel o lugar); no la vuelvo a comprar.")
+                }
+            }
+            return // de una en una
         }
         pasar(m, Fase.VOLVER)
     }

@@ -29,4 +29,23 @@ object Preferencias {
         c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("nv_cartas", r.guardarCartas).putBoolean("nv_raros", r.guardarRaros)
             .putBoolean("nv_refino", r.guardarRefino).putBoolean("nv_misiones", r.guardarParaMisiones).putBoolean("nv_valiosos", r.guardarValiosos).putBoolean("v_equipo", r.venderEquipoSinBuild).apply()
     }
+
+    private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+
+    /** Autopiloto: modo, reserva de zeny, tope de horas para que una compra se pague, memoria de mapas y piezas que no se pudo poner. */
+    fun cargarAutopiloto(c: Context) {
+        val x = p(c)
+        Autopiloto.modo = runCatching { Autopiloto.Modo.valueOf(x.getString("ap_modo", "CONFIRMAR")!!) }.getOrDefault(Autopiloto.Modo.CONFIRMAR)
+        Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
+        Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
+        Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas.leer(x.getString("ap_memoria", null))
+        Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+    }
+
+    fun guardarAutopiloto(c: Context) {
+        p(c).edit().putString("ap_modo", Autopiloto.modo.name).putLong("ap_reserva", Autopiloto.reserva)
+            .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
+    }
+
+    fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
 }

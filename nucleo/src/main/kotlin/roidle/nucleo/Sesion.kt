@@ -52,6 +52,10 @@ sealed class Evento {
     data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
     /** El mapa en el que está el personaje cambió. */
     data class MapaActual(val mapa: String) : Evento()
+    /** Cuántos jugadores había en el canal elegido al viajar a [mapa]. */
+    data class Canal(val mapa: String, val jugadores: Int) : Evento()
+    /** El personaje murió en [mapa]. */
+    data class Muerte(val mapa: String) : Evento()
 }
 
 /** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
@@ -164,6 +168,36 @@ class Sesion(
         override fun linea(t: String) = this@Sesion.linea(t)
         override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
         override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
+    }
+
+    // ── Muerte: volver al punto de guardado y a cazar ─────────────────────────────────────────────
+    /** Tras morir: vuelve a la ciudad (si el servidor no lo hizo) y luego a cazar. */
+    var volverTrasMorir = true
+    /** La app puede cambiar a dónde volver (un mapa más seguro); null = al mismo. */
+    var destinoTrasMorir: ((String) -> String?)? = null
+    private var hp: Long = -1
+    private var muerteMapa: String? = null
+    private var muerteEn = 0L
+    private var reinicioEnviado = false
+    private var volverEn = 0L
+
+    private fun revisarMuerte() {
+        val m = muerteMapa ?: return
+        if (hp <= 0) {
+            if (!reinicioEnviado && ahora - muerteEn > 8_000) {
+                reinicioEnviado = true
+                linea("Sigo caído: pido volver al punto de guardado.")
+                enviar(Escritor(3).u16(0x00b2).u8(0).bytes())
+            }
+            return
+        }
+        if (!volverTrasMorir || enMandado) { muerteMapa = null; return }
+        if (volverEn == 0L) { volverEn = ahora + 5_000; return }
+        if (ahora < volverEn) return
+        muerteMapa = null; volverEn = 0
+        val destino = destinoTrasMorir?.invoke(m) ?: m
+        linea("Reviví: vuelvo a cazar en $destino" + (if (destino != m) " (en $m morí: elijo uno más seguro)" else "") + ".")
+        viajarYCazar(destino, null)
     }
 
     /** La pone la app: baja y guarda los mapas de casillas para caminar hasta un NPC. */
@@ -311,6 +345,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 avanzarBuild()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
+                revisarMuerte()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
                     ultimoPedidoDeCatalogo = ahora
@@ -449,6 +484,14 @@ class Sesion(
                     12 -> { puntosHabilidad = par.valor.toInt(); avisarPuntos() }
                     11 -> nivelBase = par.valor.toInt()
                     20 -> zeny = par.valor
+                    5 -> {
+                        val antes = hp; hp = par.valor
+                        if (hp <= 0 && antes != 0L && paso == Paso.CAZANDO && muerteMapa == null) {
+                            muerteMapa = mapaSinExtension(); muerteEn = ahora; reinicioEnviado = false; volverEn = 0
+                            linea("Moriste en ${mapaSinExtension()}.")
+                            alEvento(Evento.Muerte(mapaSinExtension()))
+                        }
+                    }
                 }
             }
             Id.ZC_STATUS -> {
@@ -534,6 +577,14 @@ class Sesion(
             Id.ZC_REQ_WEAR_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
                 val i = r.u16(); val ranura = r.u16().toLong(); r.saltar(2)
                 if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() }
+            }
+            0x0999 -> p.lector(variable = false).let { r -> // ZC_ACK_WEAR_EQUIP_V5
+                val i = r.u16(); val ranura = r.u32(); r.saltar(2)
+                if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() } else linea("El servidor no dejó ponerse el objeto ${mochila.objeto(i)?.itemId ?: "?"}.")
+            }
+            0x099a -> p.lector(variable = false).let { r -> // ZC_ACK_TAKEOFF_EQUIP_V5
+                val i = r.u16(); r.saltar(4)
+                if (r.u8() == 0) { mochila.puesto(i, 0); avisarMochila() }
             }
             Id.ZC_REQ_TAKEOFF_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
                 val i = r.u16(); r.saltar(2)
@@ -660,6 +711,7 @@ class Sesion(
             viajarYa(pedido); return
         }
         linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } + ". Elijo el ${c.n}.")
+        alEvento(Evento.Canal(pedido, c.jugadores))
         viajarYa("$pedido@c${c.n}")
     }
 

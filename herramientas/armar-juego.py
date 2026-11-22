@@ -124,7 +124,11 @@ for e in E:
     equipo = 0
     if c.get("type") in ("Weapon", "Armor"):
         nivel = c.get("weaponLevel") if c.get("type") == "Weapon" else (c.get("armorLevel") or 1)
-        equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0, c.get("attack") or 0, c.get("defense") or 0, c.get("weaponType") or ""]
+        # [tipo, nivel de arma/armadura, refinable, ATK, DEF, tipo de arma, dónde va (máscara del juego),
+        #  clases que lo usan, huecos para cartas, nivel mínimo, género]
+        equipo = [c["type"], nivel or 1, 1 if c.get("refineable") else 0, c.get("attack") or 0, c.get("defense") or 0, c.get("weaponType") or "",
+                  c.get("locationMask") or 0, c.get("jobs") or [], c.get("slots") or 0, c.get("equipLevelMin") or 0,
+                  {"Male": "M", "Female": "F"}.get(c.get("gender"), "")]
     objetos.append([item_num(e["id"]), traducir(e["title"]), e["title"],
                     traducir(str((e.get("filters") or {}).get("tipo", ""))), lista, venta.get(e["id"], 0),
                     equipo, tiendas(e), c.get("buy") or 0, c.get("weight") or 0])
@@ -323,7 +327,13 @@ for e in E:
 import traductor as _t  # noqa: E402
 traduccion = {"frases": _t.FRASES, "palabras": {**_t.PALABRAS}, "glosario": _t.GLOSARIO, "finales": _t.FINALES}
 
+# EXP para pasar de cada nivel base al siguiente (la de Aprendiz/clases normales; índice = nivel).
+curvas = {c["classe"]: c for c in dump["tools"]["curves"]}
+exp_base = curvas["Novice"]["baseExpParaNivel"]
+puntos_nivel = curvas["Novice"]["pontosPorNivel"][:100]
+
 destino.write_text(json.dumps({"fecha": dump.get("generatedAt", ""), "mapas": mapas, "objetos": objetos, "builds": builds, "refino": refino,
-                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades, "tiendas": tiendas_npc, "materialesMejora": materiales_mejora, "paraMisiones": sorted(para_misiones)},
+                               "monstruos": monstruos, "combate": combate, "traduccion": traduccion, "habilidades": habilidades, "tiendas": tiendas_npc, "materialesMejora": materiales_mejora, "paraMisiones": sorted(para_misiones),
+                               "expBase": exp_base, "puntosPorNivel": puntos_nivel},
                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"{len(mapas)} mapas · {len(objetos)} objetos · {len(builds)} builds · {destino.stat().st_size // 1024} KB → {destino}")

@@ -157,6 +157,9 @@ object Registro {
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
     const val PRECIO_VALIOSO = 200
 
+    /** Para guardar los ajustes del autopiloto desde el núcleo (lo pone el servicio). */
+    @Volatile var alGuardarAutopiloto: (() -> Unit)? = null
+
     /** Si hay un mandado de tienda en curso (lo pone el servicio). */
     @Volatile var tiendaEnCurso = false
 
@@ -207,8 +210,12 @@ object Registro {
     fun tiendaDelMandado(): roidle.nucleo.Tienda? = tiendaDePociones(501) ?: datos.tiendas.firstOrNull { t -> t.items.keys.any { it in roidle.nucleo.Pociones.CURA } }
 
     /** El mandado: vender lo que se puede, reponer pociones (HP por rendimiento, SP si hace falta) y volver al mapa. */
-    fun planDeTienda(): roidle.nucleo.MandadoDeTienda? {
-        val tienda = tiendaDelMandado() ?: return null
+    /**
+     * [extra]: además, comprar una pieza de equipo en su tienda (tienda, objeto, dónde va) y ponérsela;
+     * [gastoExtra]: su precio, que se suma al tope de gasto.
+     */
+    fun planDeTienda(extra: Triple<roidle.nucleo.Tienda, Int, Int>? = null, gastoExtra: Long = 0): roidle.nucleo.MandadoDeTienda? {
+        val tienda = extra?.first ?: tiendaDelMandado() ?: return null
         val compras = comprasDePociones(tienda)
         compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
         // El bot solo toma lo que tiene en su config: se agrega lo que se compra.
@@ -223,10 +230,14 @@ object Registro {
         val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
         val mapa = mapaActual.ifBlank { null }?.takeIf { it != tienda.mapa }
-        return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), mapa, c,
+        val pocionesTope = if (extra == null) maxOf(500L, zeny / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
+        val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + compras.map { it.id to it.cantidad }
+        return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, lista, pocionesTope + gastoExtra, mapa, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> comprasDePociones(real).firstOrNull { it.id in roidle.nucleo.Pociones.CURA } },
-            nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" })
+            nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" },
+            equipar = extra?.let { listOf(it.second to it.third) } ?: emptyList(),
+            alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() })
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */
@@ -258,6 +269,8 @@ object Registro {
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
             (r?.let { " (el cálculo decía ${"%,.0f".format(it.abatesHora)})" } ?: "")
         if (r != null) {
+            // Para la memoria por mapa: abates reales contra los calculados sin calibrar.
+            Autopiloto.medir(mapa, 3600 / real, r.abatesHora * calibracion, seg / 60.0)
             calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
             alCalibrar?.invoke(calibracion)
             anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
@@ -303,6 +316,8 @@ object Registro {
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             is Evento.MapaActual -> mapaActual = e.mapa
+            is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
+            is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Mochila -> mochila = e.objetos

@@ -90,10 +90,10 @@ data class Luchador(
     val aspd: Int get() = (200 - amotionMs / 10).coerceIn(0, 199)
 
     companion object {
-        private val DISTANCIA = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
+        val DISTANCIA = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
 
         /** Retraso base aproximado por tipo de arma (para estimar ASPD cuando el servidor no lo dijo). */
-        private val AMOTION_BASE = mapOf(
+        val AMOTION_BASE = mapOf(
             "Fist" to 500, "Dagger" to 650, "1hSword" to 700, "2hSword" to 750, "1hSpear" to 750, "2hSpear" to 800,
             "1hAxe" to 800, "2hAxe" to 850, "Mace" to 700, "2hMace" to 750, "Staff" to 650, "2hStaff" to 700, "Bow" to 700,
             "Knuckle" to 600, "Katar" to 650, "Book" to 650, "Musical" to 700, "Whip" to 700,

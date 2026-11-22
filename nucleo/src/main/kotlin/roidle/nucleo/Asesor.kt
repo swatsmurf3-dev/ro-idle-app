@@ -1,0 +1,209 @@
+package roidle.nucleo
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** HP máximo pre-renovación por clase: (35 + nivel·B + Σ i·A/100) × (1 + VIT/100). */
+object HpDeClase {
+    private val FACTORES = mapOf(
+        "Novice" to (0.0 to 5.0), "Swordman" to (70.0 to 5.0), "Mage" to (30.0 to 5.0), "Archer" to (50.0 to 5.0),
+        "Acolyte" to (40.0 to 5.0), "Merchant" to (40.0 to 5.0), "Thief" to (50.0 to 5.0), "Knight" to (150.0 to 5.0),
+        "Priest" to (75.0 to 5.0), "Wizard" to (55.0 to 5.0), "Blacksmith" to (90.0 to 5.0), "Hunter" to (85.0 to 5.0),
+        "Assassin" to (110.0 to 5.0), "Crusader" to (110.0 to 7.0), "Monk" to (90.0 to 6.5), "Sage" to (75.0 to 5.0),
+        "Rogue" to (85.0 to 5.0), "Alchemist" to (90.0 to 5.0), "Bard" to (75.0 to 3.0), "Dancer" to (75.0 to 3.0),
+        "Supernovice" to (0.0 to 5.0), "Gunslinger" to (90.0 to 5.0), "Ninja" to (90.0 to 5.0), "Taekwon" to (70.0 to 5.0),
+    )
+
+    fun estimar(clase: String?, nivel: Int, vit: Int): Double {
+        val (a, b) = FACTORES[clase] ?: (70.0 to 5.0)
+        val suma = (2..nivel).sumOf { it * a / 100.0 }
+        return (35 + nivel * b + suma) * (1 + vit / 100.0)
+    }
+
+    /** HP en [nivel2]/[vit2] escalando el real de ahora (así entra lo que dan el equipo y las cartas). */
+    fun proyectar(clase: String?, hpReal: Int, nivel: Int, vit: Int, nivel2: Int, vit2: Int): Int {
+        val ahora = estimar(clase, nivel, vit).coerceAtLeast(1.0)
+        return (hpReal * estimar(clase, nivel2, vit2) / ahora).toInt().coerceAtLeast(hpReal)
+    }
+}
+
+/** Tu personaje en otro nivel, con otros atributos u otra pieza de equipo: parte de tus números reales. */
+object Proyeccion {
+    private fun atkEst(a: Atributos, distancia: Boolean) = if (distancia) a.dex + (a.dex / 10) * (a.dex / 10) + a.str / 5 + a.luk / 5
+        else a.str + (a.str / 10) * (a.str / 10) + a.dex / 5 + a.luk / 5
+
+    private fun amotionEst(tipo: String, a: Atributos): Int =
+        (Luchador.AMOTION_BASE[tipo] ?: 700).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
+
+    /** [yo] subido a [nivel2] con [atr2]. */
+    fun subir(yo: Luchador, clase: String?, nivel2: Int, atr2: Atributos): Luchador {
+        val a = yo.atributos
+        val dN = nivel2 - yo.nivel
+        return yo.copy(
+            nivel = nivel2, atributos = atr2,
+            hpMax = HpDeClase.proyectar(clase, yo.hpMax, yo.nivel, a.vit, nivel2, atr2.vit),
+            atkStatus = yo.atkStatus + atkEst(atr2, yo.aDistancia) - atkEst(a, yo.aDistancia),
+            defVit = yo.defVit + (atr2.vit - a.vit),
+            hit = yo.hit + dN + (atr2.dex - a.dex),
+            flee = yo.flee + dN + (atr2.agi - a.agi),
+            criticoPct = yo.criticoPct + (atr2.luk - a.luk) * 0.3,
+            amotionMs = max(200, (yo.amotionMs * amotionEst(yo.armaTipo, atr2).toDouble() / amotionEst(yo.armaTipo, a)).toInt()),
+        )
+    }
+
+    /** Lo que da una pieza en la parte del cuerpo que ocupa (DEF con refino, ATK de arma). */
+    private fun defDe(o: EnMochila, datos: DatosDelJuego): Double {
+        val e = datos.objeto(o.itemId)?.equipo ?: return 0.0
+        return e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
+    }
+
+    /** Las piezas puestas que quita ponerse [donde]. */
+    fun quita(equipado: List<EnMochila>, donde: Int): List<EnMochila> = equipado.filter { it.equipado && it.puesto.toInt() and donde != 0 }
+
+    /**
+     * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
+     * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
+     */
+    fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego): Luchador? {
+        val e = obj.equipo ?: return null
+        if (e.donde == 0 || (e.atk == 0 && e.def == 0)) return null
+        val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }
+        if (e.donde and 2 != 0) {
+            val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
+            val tipoAntes = infoArma?.armaTipo?.ifBlank { null } ?: "Fist"
+            val tipo = e.armaTipo.ifBlank { "Fist" }
+            // Dos manos: también se quita el escudo.
+            val escudo = if (e.donde and 32 != 0) equipado.firstOrNull { it.equipado && it.puesto.toInt() and 32 != 0 && it.indice != arma?.indice } else null
+            return yo.copy(
+                atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
+                atkRefino = 0,
+                armaTipo = tipo, armaNivel = e.nivel,
+                aDistancia = tipo in Luchador.DISTANCIA,
+                amotionMs = max(200, (yo.amotionMs * (Luchador.AMOTION_BASE[tipo] ?: 700).toDouble() / (Luchador.AMOTION_BASE[tipoAntes] ?: 700)).toInt()),
+                defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
+            )
+        }
+        if (e.donde and 32 != 0 && arma != null && arma.puesto.toInt() and 32 != 0) return null
+        val sale = quita(equipado, e.donde).sumOf { defDe(it, datos) }
+        return yo.copy(defEquipo = (yo.defEquipo - sale + e.def).toInt().coerceAtLeast(0))
+    }
+}
+
+/**
+ * Qué arma o armadura conviene: junta lo que vende alguna tienda o suelta algún monstruo y tu clase y
+ * nivel pueden usar, lo prueba en el motor (tu mejor mapa con la pieza puesta) y calcula en cuántas
+ * horas de caza se paga: precio (menos lo que dan por la vieja) entre lo que sube tu zeny por hora.
+ * Para un drop, el costo es el tiempo de farmeo valorado en el zeny que dejas de ganar.
+ */
+object AsesorDeEquipo {
+    data class Recomendacion(
+        val objeto: DatosDelJuego.Objeto,
+        val reemplaza: List<EnMochila>,
+        val tienda: Tienda?,
+        val precio: Int,
+        val ventaViejo: Int,
+        val mapaDrop: String?,
+        val horasFarmeo: Double?,
+        val antes: Rendimiento,
+        val despues: Rendimiento,
+        val horasRetorno: Double?,
+        val alcanza: Boolean,
+        /** Se puede hacer solo: de tienda, lo que quita no está refinado de más ni tiene cartas. */
+        val automatica: Boolean,
+        val razon: String,
+        /** % que sube la EXP/h, cada una en su mejor mapa de EXP. */
+        val deltaExpPct: Double = 0.0,
+    ) {
+        val deltaZeny: Double get() = despues.zenyHora - antes.zenyHora
+    }
+
+    /** Quién puede usarla: su clase en la lista (si la lista viene), nivel y género. */
+    fun puedeUsar(e: DatosDelJuego.Equipo, clase: String?, nivel: Int, genero: String?): Boolean =
+        (e.clases.isEmpty() || clase == null || clase in e.clases) && e.nivelMinimo <= nivel &&
+            (e.genero.isEmpty() || genero == null || e.genero == genero)
+
+    /**
+     * Dónde comprarla y a qué precio: primero las tiendas al aire libre (se llega viajando a la ciudad;
+     * a un interior puede no dejar), la de Prontera antes, y la más barata.
+     */
+    fun dondeComprar(id: Int, datos: DatosDelJuego): Pair<Tienda, Int>? =
+        datos.tiendas.mapNotNull { t -> t.items[id]?.takeIf { it > 0 }?.let { t to it } }
+            .minWithOrNull(compareBy({ if ("_in" in it.first.mapa || "in0" in it.first.mapa) 1 else 0 }, { if (it.first.mapa == "prontera") 0 else 1 }, { it.second }))
+
+    /**
+     * Las recomendaciones, de la que se paga más rápido a la más lenta. [mapas]: dónde probar cada pieza
+     * (tus mejores mapas de hoy, para no recorrer los 230); [valor]: qué se maximiza (zeny/h o EXP/h).
+     */
+    fun recomendar(
+        yo: Luchador, equipado: List<EnMochila>, datos: DatosDelJuego, catalogo: Catalogo?, clase: String?, genero: String?,
+        zeny: Long, reserva: Long, mapas: List<String>, evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
+        calibracion: Double = 1.0, topeHoras: Double = 10.0, descartadas: Set<Int> = emptySet(),
+        valor: (Rendimiento) -> Double = { it.zenyHora },
+    ): List<Recomendacion> {
+        fun todos(l: Luchador) = mapas.mapNotNull { MotorDeCaza.rendimiento(it, l, datos, catalogo, evitar, pocion, calibracion) }
+            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
+        fun mejor(l: Luchador): Rendimiento? = todos(l).maxByOrNull(valor)
+        val todosAntes = todos(yo)
+        val antes = todosAntes.maxByOrNull(valor) ?: return emptyList()
+        val expAntes = todosAntes.maxOf { it.expHora }
+        val puestos = equipado.filter { it.equipado }.map { it.itemId }.toSet()
+        val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }
+        val atkArma = arma?.let { datos.objeto(it.itemId)?.equipo?.atk } ?: 0
+
+        // Candidatas: usables, con algo que el motor sabe medir, que mejoran lo que hay en su lugar.
+        val usables = datos.objetos.filter { o ->
+            val e = o.equipo ?: return@filter false
+            o.id !in puestos && o.id !in descartadas && e.donde != 0 && (e.atk > 0 || e.def > 0) && puedeUsar(e, clase, yo.nivel, genero) &&
+                (dondeComprar(o.id, datos) != null || o.dondeCae.any { !it.legendario && it.por100 > 0 })
+        }
+        val armas = usables.filter { it.equipo!!.donde and 2 != 0 && it.equipo.atk >= atkArma * 0.9 }.sortedByDescending { it.equipo!!.atk }.take(10)
+        val armaduras = usables.filter { it.equipo!!.donde and 2 == 0 }.groupBy { it.equipo!!.donde }
+            .flatMap { (donde, l) ->
+                val ahora = Proyeccion.quita(equipado, donde).sumOf { datos.objeto(it.itemId)?.equipo?.def ?: 0 }
+                l.filter { it.equipo!!.def > ahora }.sortedByDescending { it.equipo!!.def }.take(3)
+            }
+
+        val out = ArrayList<Recomendacion>()
+        for (o in armas + armaduras) {
+            val l = Proyeccion.conPieza(yo, equipado, o, datos) ?: continue
+            val todosDespues = todos(l)
+            val despues = todosDespues.maxByOrNull(valor) ?: continue
+            val expDespues = todosDespues.maxOf { it.expHora }
+            val e = o.equipo!!
+            val sale = if (e.donde and 2 != 0 && e.donde and 32 != 0) Proyeccion.quita(equipado, 2 or 32) else Proyeccion.quita(equipado, e.donde)
+            val guardar = sale.any { it.refino >= 5 || it.cartas.any { c -> c > 0 } }
+            val ventaViejo = if (guardar) 0 else sale.sumOf { datos.objeto(it.itemId)?.ventaNpc ?: 0 }
+            val compra = dondeComprar(o.id, datos)
+            val delta = despues.zenyHora - antes.zenyHora
+            // La EXP se compara cada una en su mejor mapa de EXP (no en el mejor de zeny).
+            val deltaExp = if (expAntes > 0) (expDespues / expAntes - 1) * 100 else 0.0
+            if (delta <= antes.zenyHora * 0.02 && deltaExp < 2) continue
+            if (compra != null) {
+                val neto = max(0, compra.second - ventaViejo)
+                val horas = if (delta > 0) neto / delta else null
+                val alcanza = zeny - compra.second >= reserva
+                out += Recomendacion(o, sale, compra.first, compra.second, ventaViejo, null, null, antes, despues, horas, alcanza,
+                    automatica = !guardar && (horas ?: Double.MAX_VALUE) <= topeHoras, deltaExpPct = deltaExp,
+                    razon = "${o.nombre} (${"%,d".format(compra.second)} z en ${compra.first.nombre}): " +
+                        (if (delta > 0) "+${"%,.0f".format(delta)} z/h" else "") + (if (deltaExp >= 2) (if (delta > 0) ", " else "") + "+${"%.0f".format(deltaExp)}% EXP/h" else "") +
+                        (horas?.let { " · se paga en ${"%.1f".format(it)} h" } ?: "") +
+                        (if (guardar) " · lo que quita está refinado o con cartas: lo guardo" else "") +
+                        (if (!alcanza) " · te faltan ${"%,d".format(compra.second + reserva - zeny)} z (con la reserva)" else ""))
+            } else {
+                // Drop: el mapa donde más rápido cae (entre los que sueltan la pieza), valorado en zeny que dejas de ganar.
+                val dondeCae = o.dondeCae.filter { !it.legendario && it.por100 > 0 }.sortedByDescending { it.por100 }.take(3)
+                val farmeo = dondeCae.mapNotNull { d -> MotorDeCaza.rendimiento(d.mapa, yo, datos, catalogo, emptySet(), pocion, calibracion, o.id)?.takeIf { it.objetoHora > 0 && it.riesgo.orden <= Riesgo.POCIONES.orden } }
+                    .maxByOrNull { it.objetoHora } ?: continue
+                val horasFarmeo = 1 / farmeo.objetoHora
+                if (horasFarmeo > 40) continue
+                val costo = horasFarmeo * max(0.0, antes.zenyHora - farmeo.zenyHora)
+                val horas = if (delta > 0) (costo / delta) + horasFarmeo else null
+                out += Recomendacion(o, sale, null, 0, ventaViejo, farmeo.mapa, horasFarmeo, antes, despues, horas, true, automatica = false, deltaExpPct = deltaExp,
+                    razon = "${o.nombre} (drop en ${datos.mapas[farmeo.mapa]?.nombre ?: farmeo.mapa}, ~${"%.1f".format(horasFarmeo)} h de farmeo): " +
+                        (if (delta > 0) "+${"%,.0f".format(delta)} z/h" else "") + (if (deltaExp >= 2) " +${"%.0f".format(deltaExp)}% EXP/h" else "") +
+                        (horas?.let { " · se paga en ${"%.1f".format(it)} h contando el farmeo" } ?: ""))
+            }
+        }
+        return out.sortedWith(compareBy({ it.horasRetorno ?: Double.MAX_VALUE }, { -it.deltaExpPct }))
+    }
+}

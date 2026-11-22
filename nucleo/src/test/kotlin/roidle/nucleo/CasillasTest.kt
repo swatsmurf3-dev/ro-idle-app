@@ -178,4 +178,39 @@ class CasillasTest {
         repeat(10) { manos.ahora += 1000; m.tic(manos) }
         assertTrue(manos.lineas.any { "no mandó su lista de compra" in it }, manos.lineas.joinToString("\n"))
     }
+
+    @Test
+    fun `compra una pieza de equipo y se la pone o la descarta si el servidor no deja`() {
+        val tienda = Tienda("s", "Armas", "Mestre", "prontera", 30, 10, mapOf(1157 to 120000))
+        val descartadas = ArrayList<Int>()
+        fun mandado() = MandadoDeTienda(tienda, { false }, listOf(1157 to 1), 130_000, null, null, equipar = listOf(1157 to 34), alNoPoderPonerse = { descartadas += it })
+        // Caso bueno: el servidor confirma.
+        val m = mandado()
+        val manos = ManosFalsas(conPared); manos.zeny = 200_000; manos.posicion = 29 to 12; manos.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77); m.alListaDeVenta(manos, emptyList())
+        m.alListaDeCompra(manos, listOf(1157 to 120000))
+        m.alComprar(manos, 0)
+        assertEquals(MandadoDeTienda.Fase.EQUIPAR, m.fase)
+        manos.mo.poner(listOf(EnMochila(9, 1157, 5, 1, 0L, 0)))
+        manos.ahora += 1000; m.tic(manos)
+        val pedido = manos.enviados.last()
+        assertEquals(TiendaPaquetes.CZ_REQ_WEAR_EQUIP, Lector(pedido).u16())
+        assertEquals(9, Lector(pedido, 2).u16()); assertEquals(34L, Lector(pedido, 4).u32())
+        manos.mo.puesto(9, 34)
+        manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
+        m.tic(manos)
+        assertTrue(manos.lineas.any { "me puse" in it }, manos.lineas.joinToString("\n"))
+        assertTrue(descartadas.isEmpty())
+        // Caso malo: el servidor no la pone (otra clase): se descarta para no volver a comprarla.
+        val m2 = mandado()
+        val manos2 = ManosFalsas(conPared); manos2.zeny = 200_000; manos2.posicion = 29 to 12; manos2.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos2.ahora = 1000; m2.tic(manos2); manos2.ahora += 1000; m2.tic(manos2)
+        m2.alElegirTrato(manos2, 77); m2.alListaDeVenta(manos2, emptyList()); m2.alListaDeCompra(manos2, listOf(1157 to 120000)); m2.alComprar(manos2, 0)
+        manos2.mo.poner(listOf(EnMochila(9, 1157, 5, 1, 0L, 0)))
+        repeat(10) { manos2.ahora += 1000; m2.tic(manos2) }
+        assertEquals(listOf(1157), descartadas)
+        assertTrue(manos2.lineas.any { "no me dejó ponerme" in it })
+    }
 }

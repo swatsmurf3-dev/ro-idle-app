@@ -18,6 +18,10 @@ class DatosDelJuego(
     val materialesMejora: Set<Int> = emptySet(),
     /** Lo que pide juntar alguna misión de la wiki (pruebas, habilidades, Eden). */
     val paraMisiones: Set<Int> = emptySet(),
+    /** EXP para pasar del nivel base i al i+1 (índice = nivel). */
+    val expBase: List<Long> = emptyList(),
+    /** Puntos de atributo que da cada nivel (índice = nivel; el 1 son los iniciales). */
+    val puntosPorNivel: List<Int> = emptyList(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades[id]
@@ -36,7 +40,17 @@ class DatosDelJuego(
         habilidadesWiki[id]?.en(nivel)?.copy(nombre = nombre.ifBlank { habilidadesWiki[id]!!.nombre }) ?: TablaHabilidades.de(id, nivel, nombre, clave)
 
     /** Arma o armadura: grupo de refino (Weapon/Armor), nivel de arma (1–4) y si se refina. */
-    data class Equipo(val grupo: String, val nivel: Int, val refinable: Boolean, val atk: Int = 0, val def: Int = 0, val armaTipo: String = "")
+    data class Equipo(
+        val grupo: String, val nivel: Int, val refinable: Boolean, val atk: Int = 0, val def: Int = 0, val armaTipo: String = "",
+        /** Dónde va (máscara del juego: 2 mano derecha, 32 izquierda/escudo, 256/512/1 cabeza, 16 cuerpo, 4 capa, 64 calzado, 8/128 accesorio). */
+        val donde: Int = 0,
+        /** Clases que lo pueden usar (nombres del juego en inglés: Swordman, Knight…); vacío = sin dato. */
+        val clases: List<String> = emptyList(),
+        val huecos: Int = 0,
+        val nivelMinimo: Int = 0,
+        /** "M", "F" o "" (ambos). */
+        val genero: String = "",
+    )
 
     /** [spawn]: (monstruo, cuántos) según la wiki. */
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList())
@@ -98,7 +112,8 @@ class DatosDelJuego(
                 val donde = o.optJSONArray(4)?.let { d ->
                     (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1, it.optInt(3) == 2) } }
                 } ?: emptyList()
-                val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5)) }
+                val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5),
+                    e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
                 objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0))
             }
@@ -108,7 +123,9 @@ class DatosDelJuego(
             return DatosDelJuego(mapas, objs, builds, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
-                j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
+                j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+                j.optJSONArray("expBase")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
+                j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList())
         }
     }
 }

@@ -78,7 +78,11 @@ class ServicioCaza : Service() {
                 }
                 Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
                 s.iniciar(cuenta, config, System.currentTimeMillis())
-                Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it) }
+                Preferencias.build(this)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.let { s.seguirBuild(it); Autopiloto.build = it }
+                Preferencias.cargarAutopiloto(this)
+                Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
+                Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
+                s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
@@ -86,6 +90,8 @@ class ServicioCaza : Service() {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
                 return@execute
             }
+            // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
+            h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
                 try {
                     sesion?.tic(System.currentTimeMillis())
@@ -124,6 +130,23 @@ class ServicioCaza : Service() {
         return base.copy(version = version)
     }
 
+    // ── Autopiloto ──────────────────────────────────────────────────────────────────────────────
+    private val sugeridas = HashSet<String>()
+    private var nivelVisto = 0L
+
+    /** Calcula (en el hilo del autopiloto) y luego, en el de la sesión, actúa o avisa según el modo. */
+    private fun revisarAutopiloto() {
+        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
+        Autopiloto.calcular {
+            ejecutar { s ->
+                if (Autopiloto.modo == Autopiloto.Modo.AUTO) Autopiloto.automatico(s)
+                else Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
+                    avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
+                }
+            }
+        }
+    }
+
     private var ultimaTienda = 0L
 
     /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
@@ -159,7 +182,11 @@ class ServicioCaza : Service() {
                 val nombre = Registro.datos.objeto(it)?.nombre ?: "el objeto"
                 avisar(AVISO_OBJETO, "¡Cayó $nombre!", "Lo recogió el bot en ${Registro.mapaActual}. Llevas ${Registro.lineasBotin().firstOrNull { l -> l.itemId == it }?.cantidad ?: e.cantidad}.")
             }
-            is Evento.Parametro -> vigilarParametros()
+            is Evento.Parametro -> {
+                vigilarParametros()
+                // Al subir de nivel, el autopiloto vuelve a mirar mapa, equipo y ruta.
+                if (e.nombre == "Nivel base") { if (nivelVisto in 1 until e.valor) revisarAutopiloto(); nivelVisto = e.valor }
+            }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.MapaActual -> sesion?.let { pilotear(it) }
             is Evento.Historia -> sesion?.let { pilotear(it) }
@@ -375,6 +402,12 @@ class ServicioCaza : Service() {
         /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
         fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
 
+        /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */
+        fun hacer(a: Autopiloto.Accion): Boolean = orden { s -> Autopiloto.hacer(a, s) }
+
+        /** Desde la pantalla: recalcular ya. */
+        fun recalcularAutopiloto(): Boolean = orden { _ -> instancia?.let { i -> if (Autopiloto.modo == Autopiloto.Modo.APAGADO) Autopiloto.calcular() else i.revisarAutopiloto() } }
+
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false
             s.ejecutar(accion)
@@ -389,6 +422,7 @@ class ServicioCaza : Service() {
         private const val AVISO_PESO = 12
         private const val AVISO_SIN_OBJETIVO = 13
         private const val AVISO_MISION = 14
+        private const val AVISO_AUTOPILOTO = 15
         private const val NOTIFICACION = 1
     }
 }

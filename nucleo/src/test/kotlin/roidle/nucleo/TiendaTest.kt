@@ -102,3 +102,30 @@ class CompraDePocionesTest {
         assertEquals(null, CompraDePociones.sp(t, e.copy(usarHabilidades = false), nombre))
     }
 }
+
+class MuerteTest {
+    @Test
+    fun `al morir pide volver a la ciudad y, al revivir, vuelve a cazar donde convenga`() {
+        val red = RedFalsa(); val ev = ArrayList<Evento>(); var reloj = 1_000_000L
+        val s = Sesion(red, TablaDeTamanos.delRecurso()) { ev += it }
+        fun llega(vararg b: ByteArray) = s.alRecibir(red.ultima, b.fold(ByteArray(0)) { a, x -> a + x })
+        fun pasar(ms: Long) { val fin = reloj + ms; while (reloj < fin) { reloj += 1000; s.tic(reloj); llega(ServidorFalso.parametro(20, 1000)) } }
+        s.iniciar(Cuenta("a", "b", ""), ConfigServidor(), reloj); s.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(2000001, 99, 1, "127.0.0.1", 6121)); s.alAbrir(red.ultima)
+        llega(Escritor(4).u32(2000001).bytes(), ServidorFalso.cabeceraDePersonajes(), ServidorFalso.paginas(1))
+        llega(ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(150001, 0, "Spacing", 25, 1, "pay_dun00")), ServidorFalso.estadoDelPin(0, 2000001))
+        llega(ServidorFalso.mapaAsignado(150001, "pay_dun00.gat", "127.0.0.1", 5121)); s.alAbrir(red.ultima)
+        llega(ServidorFalso.entradaAceptada3(), ServidorFalso.parametro(5, 900))
+        s.destinoTrasMorir = { m -> if (m == "pay_dun00") "pay_fild04" else null }
+        llega(ServidorFalso.parametro(5, 0))
+        assertTrue(ev.any { it is Evento.Muerte && it.mapa == "pay_dun00" })
+        pasar(10_000)
+        assertTrue(red.enviados.any { Lector(it.second).u16() == 0x00b2 && Lector(it.second, 2).u8() == 0 }, "no pidió volver al punto de guardado")
+        // Revive en la ciudad.
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 150), ServidorFalso.parametro(5, 900))
+        pasar(8_000)
+        val pedido = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_PEDIR_MONSTROS || Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertTrue(Lector(pedido, 2).cadena(16).startsWith("pay_fild04"), Lector(pedido, 2).cadena(16))
+        assertTrue(ev.filterIsInstance<Evento.Linea>().any { "elijo uno más seguro" in it.texto })
+    }
+}
