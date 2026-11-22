@@ -186,6 +186,12 @@ class Sesion(
         return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = c.misPersonajes + yo)
     }
 
+    /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
+    fun preferenciaDeGrupo(avanzar: Boolean) {
+        if (paso != Paso.CAZANDO) return
+        enviar(GrupoPaquetes.accion(org.json.JSONObject().put("acao", "preferencias").put("aproximacao", if (avanzar) "avancar" else "segurar")))
+    }
+
     private fun ticGrupo() {
         grupo.config = configEfectiva()
         val ocupado = enMandado || canalPedido != null || muerteMapa != null

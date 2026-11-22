@@ -1,0 +1,248 @@
+package roidle.nucleo
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
+
+/** El papel de un personaje en la caza (y la postura del bot del juego que le corresponde). */
+enum class Rol(val texto: String, val postura: String, val avanza: Boolean) {
+    TANQUE("tanque", "tank", true),
+    CUERPO("daño cuerpo a cuerpo", "melee-dps", true),
+    DISTANCIA("daño a distancia", "ranged-dps", false),
+    MAGO("magia a distancia", "ranged-dps", false),
+    APOYO_ATAQUE("apoyo y ataque", "ranged-buff-ataque", false),
+    APOYO("solo apoyo", "ranged-buff", false),
+}
+
+/** Lo que se sabe de un personaje para decidir: clase, nivel, atributos, HP, arma y habilidades aprendidas. */
+data class PerfilDeCombate(
+    val nombre: String,
+    val claseId: Int?,
+    val nivel: Int,
+    val atributos: Atributos?,
+    val hpMax: Int,
+    val armaTipo: String,
+    /** id → nivel aprendido. */
+    val habilidades: Map<Int, Int>,
+) {
+    val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
+    fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
+    /** Qué tanto aguanta: HP con el peso de la VIT (DEF de VIT y regeneración). */
+    val aguante: Double get() = hpMax * (1 + (atributos?.vit ?: 1) / 100.0)
+}
+
+/** Una habilidad de apoyo: qué es y si llega al grupo. */
+data class HabilidadDeApoyo(val id: Int, val nombre: String, val tipo: String, val alGrupo: Boolean, val paraTanque: Boolean = false)
+
+object CatalogoDeApoyo {
+    /** tipo: «cura» (gatillo hp), «buff» (mantener), «limpeza» (estados), «ressurreicao» (caídos). */
+    val TABLA: Map<Int, HabilidadDeApoyo> = listOf(
+        HabilidadDeApoyo(28, "Curar", "cura", true),
+        HabilidadDeApoyo(70, "Santuario", "cura", true),
+        HabilidadDeApoyo(34, "Bendición", "buff", true),
+        HabilidadDeApoyo(29, "Aumentar Agilidad", "buff", true),
+        HabilidadDeApoyo(33, "Angelus", "buff", true),
+        HabilidadDeApoyo(73, "Kyrie Eleison", "buff", true, paraTanque = true),
+        HabilidadDeApoyo(74, "Magnificat", "buff", true),
+        HabilidadDeApoyo(75, "Gloria", "buff", true),
+        HabilidadDeApoyo(66, "Impositio Manus", "buff", true),
+        HabilidadDeApoyo(67, "Suffragium", "buff", true),
+        HabilidadDeApoyo(35, "Cura de estados", "limpeza", true),
+        HabilidadDeApoyo(72, "Recuperar estado", "limpeza", true),
+        HabilidadDeApoyo(54, "Resurrección", "ressurreicao", true),
+        HabilidadDeApoyo(8, "Aguante", "buff", false, paraTanque = true),
+        HabilidadDeApoyo(249, "Guardia automática", "buff", false, paraTanque = true),
+        HabilidadDeApoyo(255, "Devoción", "buff", true, paraTanque = true),
+        HabilidadDeApoyo(60, "Rapidez con Dos Manos", "buff", false),
+        HabilidadDeApoyo(111, "Adrenalina Pura", "buff", true),
+        HabilidadDeApoyo(112, "Manejo Perfecto", "buff", true),
+        HabilidadDeApoyo(113, "Fuerza Violenta", "buff", true),
+        HabilidadDeApoyo(155, "Grito de Guerra", "buff", false),
+        HabilidadDeApoyo(45, "Concentración", "buff", false),
+        HabilidadDeApoyo(157, "Capa de Energía", "buff", false),
+    ).associateBy { it.id }
+}
+
+/**
+ * Detecta el papel de cada personaje y lo reparte en el grupo:
+ * - por clase (Acólito/Sacerdote apoyan; Mago/Hechicero/Sabio son magos; Arquero/Cazador/Pistolero, a
+ *   distancia; Bardo/Bailarina, apoyo y ataque; Espadachín/Caballero/Cruzado, cuerpo a cuerpo o tanque);
+ * - por atributos (VIT dominante = tanque; INT dominante con Curar = apoyo puro; STR en un Sacerdote =
+ *   de batalla, apoyo y ataque) y por arma (arco o arma de fuego = a distancia);
+ * - en grupo: un solo tanque (el que más aguanta, si hay alguien a distancia o apoyo que proteger, o
+ *   son 3 o más), y un apoyo puro solo si hay quien mate; solo, nadie es apoyo puro.
+ */
+object DecisorDeRoles {
+    private val DISTANCIA_ARMAS = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
+
+    fun rolNatural(p: PerfilDeCombate): Pair<Rol, String> {
+        val a = p.atributos ?: Atributos(1, 1, 1, 1, 1, 1)
+        val mayor = maxOf(a.str, a.agi, a.dex, a.int)
+        val clase = p.clase ?: "Novice"
+        if (p.armaTipo in DISTANCIA_ARMAS && clase !in setOf("Bard", "Dancer")) return Rol.DISTANCIA to "usa arma a distancia (${p.armaTipo})"
+        return when (clase) {
+            "Acolyte", "Priest" -> when {
+                a.int >= a.str && p.tiene(28) && a.int >= 1.3 * max(a.str, a.agi) -> Rol.APOYO to "clase de apoyo con INT alta y Curar"
+                else -> Rol.APOYO_ATAQUE to "clase de apoyo que también pega (STR ${a.str}, INT ${a.int})"
+            }
+            "Mage", "Wizard" -> Rol.MAGO to "clase mágica"
+            "Sage" -> if (a.str > a.int) Rol.CUERPO to "Sabio de batalla (STR > INT)" else Rol.MAGO to "clase mágica"
+            "Archer", "Hunter", "Gunslinger" -> Rol.DISTANCIA to "clase a distancia"
+            "Bard", "Dancer" -> Rol.APOYO_ATAQUE to "canciones de apoyo y ataque a distancia"
+            "Swordman", "Knight", "Crusader" -> when {
+                a.vit >= mayor || (clase == "Crusader" && a.vit >= 0.8 * mayor) -> Rol.TANQUE to "VIT ${a.vit} es su atributo fuerte"
+                else -> Rol.CUERPO to "pega cuerpo a cuerpo (STR ${a.str})"
+            }
+            "Ninja" -> if (a.int >= a.str) Rol.MAGO to "Ninja de magia (INT alta)" else Rol.CUERPO to "Ninja de golpe"
+            "Rogue" -> if (a.dex > a.str && p.armaTipo == "Bow") Rol.DISTANCIA to "Pícaro con arco" else Rol.CUERPO to "cuerpo a cuerpo"
+            else -> if (a.vit >= mayor && a.vit >= 40) Rol.TANQUE to "VIT ${a.vit} es su atributo fuerte" else Rol.CUERPO to "cuerpo a cuerpo"
+        }
+    }
+
+    data class Asignacion(val rol: Rol, val razon: String)
+
+    fun asignar(grupo: List<PerfilDeCombate>): Map<String, Asignacion> {
+        val nat = grupo.associate { it.nombre to rolNatural(it) }.toMutableMap()
+        val out = LinkedHashMap<String, Asignacion>()
+        grupo.forEach { out[it.nombre] = Asignacion(nat[it.nombre]!!.first, nat[it.nombre]!!.second) }
+        if (grupo.size <= 1) {
+            // Solo: nadie se queda sin matar.
+            grupo.firstOrNull()?.let { p -> out[p.nombre]?.takeIf { it.rol == Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "${it.razon}; solo, también tiene que matar") } }
+            out.entries.forEach { (k, v) -> if (v.rol == Rol.TANQUE) out[k] = Asignacion(Rol.CUERPO, "${v.razon}; solo no hay a quién proteger") }
+            return out
+        }
+        val danoSinApoyo = out.values.count { it.rol != Rol.APOYO }
+        if (danoSinApoyo == 0) grupo.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca") }
+        // Un solo tanque: el que más aguanta.
+        val tanques = grupo.filter { out[it.nombre]!!.rol == Rol.TANQUE }
+        val protegibles = out.values.any { it.rol in setOf(Rol.DISTANCIA, Rol.MAGO, Rol.APOYO, Rol.APOYO_ATAQUE) } || grupo.size >= 3
+        if (tanques.size > 1) {
+            val elegido = tanques.maxBy { it.aguante }
+            tanques.filter { it != elegido }.forEach { out[it.nombre] = Asignacion(Rol.CUERPO, "otro tanque aguanta más; este pega") }
+        } else if (tanques.isEmpty() && protegibles) {
+            grupo.filter { out[it.nombre]!!.rol == Rol.CUERPO }.maxByOrNull { it.aguante }?.let { p ->
+                out[p.nombre] = Asignacion(Rol.TANQUE, "el que más aguanta del grupo (${p.hpMax} HP, VIT ${p.atributos?.vit ?: "?"}): se queda adelante y protege")
+            }
+        }
+        return out
+    }
+}
+
+/**
+ * La mejor habilidad contra cada monstruo del mapa (la lista «por monstruo» del bot): para cada uno,
+ * cuánto tarda con golpe normal y con cada habilidad (elemento, lanzamiento, aciertos), y se reparte el
+ * SP que regeneras a los monstruos donde más tiempo ahorra cada punto de SP. Los que caen en 1–2 golpes
+ * o donde no conviene, con golpe normal.
+ */
+object HabilidadesPorMonstruo {
+    data class Plan(val porMonstruo: Map<Int, HabilidadOfensiva?>, val ahorroPct: Double, val razon: String)
+
+    fun elegir(
+        mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?, evitar: Set<Int>,
+        habilidades: List<HabilidadOfensiva>, spMax: Int, calibracion: Double = 1.0, spReservadoPct: Double = 0.0,
+    ): Plan? {
+        val t = datos.combate ?: return null
+        val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, corregir = false) ?: return null
+        val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
+        val total = r.peleas.sumOf { (cuantos[it.monstruo.id] ?: 1).toDouble() }.coerceAtLeast(1.0)
+        val abatesHora = r.abatesHora
+        val usables = habilidades.filter { it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
+        // Presupuesto de SP por hora: lo que regeneras, menos lo que se guarda para apoyo.
+        var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * 3600 * (1 - spReservadoPct)
+        data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double)
+        val opciones = ArrayList<Opcion>()
+        var segBasicoHora = 0.0
+        for (p in r.peleas) {
+            val frac = (cuantos[p.monstruo.id] ?: 1) / total
+            val porHora = abatesHora * frac
+            segBasicoHora += p.segundos * porHora
+            if (p.golpes <= 2.2) continue
+            val mejor = usables.map { h -> val (seg, sp) = EstrategiaDeHabilidades.pelea(yo, p, h, t); Triple(h, seg, sp) }
+                .filter { it.second < p.segundos * 0.97 }
+                .maxByOrNull { (p.segundos - it.second) / max(1.0, it.third) } ?: continue
+            opciones += Opcion(p.monstruo.id, mejor.first, (p.segundos - mejor.second) * porHora, mejor.third * porHora)
+        }
+        val elegido = HashMap<Int, HabilidadOfensiva?>()
+        r.peleas.forEach { elegido[it.monstruo.id] = null }
+        var ahorro = 0.0
+        for (o in opciones.sortedByDescending { it.ahorroHora / max(1.0, it.spHora) }) {
+            if (o.spHora <= presupuesto) { elegido[o.mob] = o.h; presupuesto -= o.spHora; ahorro += o.ahorroHora }
+            else if (presupuesto > 0) { elegido[o.mob] = o.h; ahorro += o.ahorroHora * presupuesto / o.spHora; presupuesto = 0.0 }
+        }
+        val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
+        val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
+        val razon = elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
+            " (pelea ${"%.0f".format(pct)}% más rápido que solo con golpe normal)"
+        return Plan(elegido, pct, razon)
+    }
+}
+
+/** Arma la config del bot para un papel: postura, lista de apoyo, habilidad por monstruo y curar como ataque. */
+object ConfigDeRol {
+    /** Las habilidades de apoyo aprendidas que convienen para [rol]. */
+    fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean): List<JSONObject> {
+        val out = ArrayList<JSONObject>()
+        for ((id, nivel) in p.habilidades) {
+            if (nivel <= 0) continue
+            val h = CatalogoDeApoyo.TABLA[id] ?: continue
+            // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
+            if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
+            if (h.tipo == "ressurreicao" && !enGrupo) continue
+            val destino = if (h.alGrupo && enGrupo) "grupo" else "eu"
+            val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
+            val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
+                .put("limiar", if (h.tipo == "cura") (if (rol == Rol.APOYO) 70 else 50) else 0)
+            if (destino == "grupo") o.put("destinatarios", JSONObject().put("modo", "todos"))
+            out += o
+        }
+        return out
+    }
+
+    fun aplicar(
+        base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
+        plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
+    ): JSONObject {
+        val c = EditarConfig.copiar(base)
+        c.put("postura", (c.optJSONObject("postura") ?: JSONObject()).put("tipo", rol.postura).put("fallbackMelee", rol in setOf(Rol.MAGO, Rol.APOYO_ATAQUE, Rol.DISTANCIA)))
+        // Apoyo: lo nuestro reemplaza lo de las mismas habilidades; lo demás que pusiste se queda.
+        val nuevos = apoyos(p, rol, enGrupo, hayTanque)
+        val ids = nuevos.map { it.getInt("skillId") }.toSet()
+        val lista = JSONArray()
+        c.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.takeIf { it.optInt("skillId") !in ids }?.let { lista.put(it) } }
+        nuevos.forEach { lista.put(it) }
+        c.put("suporte", (c.optJSONObject("suporte") ?: JSONObject()).put("lista", lista))
+        if (p.tiene(28) && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE)) c.put("curaComoAtaque", mapaConNoMuertos)
+        if (plan != null) {
+            val skills = c.optJSONObject("skills") ?: JSONObject()
+            val por = JSONObject()
+            plan.porMonstruo.forEach { (mob, h) ->
+                por.put(mob.toString(), JSONObject().put("herdar", false).put("lista", JSONArray().apply { h?.let { put(JSONObject().put("skillId", it.id).put("nivel", "aprendido")) } }))
+            }
+            skills.put("porMonstro", por)
+            // La lista general: la habilidad que más se usa en el plan (para monstruos nuevos que aparezcan).
+            plan.porMonstruo.values.filterNotNull().groupingBy { it.id }.eachCount().maxByOrNull { it.value }?.key?.let { id ->
+                skills.put("geral", JSONArray().put(JSONObject().put("skillId", id).put("nivel", "aprendido")))
+            }
+            c.put("skills", skills)
+            c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
+        }
+        return c
+    }
+
+    /**
+     * ¿Cambió algo de lo que decide la app? Se compara lo esencial y en orden fijo (el servidor puede
+     * reordenar o agregar campos), para no guardar la config cada 5 min sin motivo.
+     */
+    fun distinta(a: JSONObject?, b: JSONObject): Boolean {
+        a ?: return true
+        fun apoyo(c: JSONObject) = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { l ->
+            (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { "${it.optInt("skillId")}:${it.optString("destino")}:${it.optString("gatilho")}:${it.optInt("limiar")}" }.sorted()
+        } ?: emptyList()
+        fun porMonstruo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { pm ->
+            pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
+        } ?: emptyList()
+        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"))
+        return parte(a) != parte(b)
+    }
+}

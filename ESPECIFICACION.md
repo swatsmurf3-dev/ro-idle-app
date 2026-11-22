@@ -308,3 +308,12 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 | CZ_MAKE_GROUP2 / ZC_PARTY_JOIN_REQ / CZ_PARTY_JOIN_REQ_ACK | 0x01e8 / 0x02c6 / 0x02c7 | crear, invitación (GRID + nombre del grupo), aceptar |
 
 `CoordinadorDeGrupo` (lógica pura): el líder crea «RO Idle <nombre>», invita a tus personajes que falten, pone el reparto de EXP y llama al grupo al cambiar de mapa; un miembro acepta solo invitaciones cuyo nombre lleva al líder o a tus personajes y llamadas de tus personajes, y se teletransporta al líder si caza en otro mapa (cada 3 min como mucho). Como miembro, el autopiloto no cambia de mapa.
+
+## Roles y habilidades según la situación (v39)
+
+`nucleo/Roles.kt`, aplicado por el autopiloto a la principal y al acompañante cada 5 min (y al cambiar de mapa):
+
+- **Rol** (`DecisorDeRoles`): por clase (ids → `SeguirBuild.CLASES`), atributos dominantes y arma. Posturas del bot: `tank`, `melee-dps`, `ranged-dps`, `ranged-buff-ataque`, `ranged-buff`. En grupo: un solo tanque (el de más aguante, si hay a quién proteger o son 3+); apoyo puro solo si alguien más mata; solo, nadie es tanque ni apoyo puro.
+- **Habilidad por monstruo** (`HabilidadesPorMonstruo`): `skills.porMonstro[id] = {herdar:false, lista:[{skillId}]}` (lista vacía = golpe normal). Reparte el SP por hora (regeneración menos ~10 % por buff mantenido) a los monstruos donde cada SP ahorra más tiempo.
+- **Apoyo** (`ConfigDeRol.apoyos`): curas (`gatilho: hp`, `limiar` 70 apoyo puro / 50), buffs (`manter`), estados (`status`), resucitar (`morto`, solo en grupo); `destino: grupo` con `destinatarios: {modo: todos}` si llega al grupo. Kyrie/Devoción solo si hay tanque. Respeta las entradas que pusiste tú.
+- **Curar como ataque** si el mapa tiene ≥30 % de no-muertos. **Preferencia de grupo** `aproximacao`: `avancar` (tanque, cuerpo a cuerpo) o `segurar`.

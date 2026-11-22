@@ -89,6 +89,9 @@ class ServicioCaza : Service() {
                 s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
                 aplicarGrupo()
                 arrancarAcompanante(config)
+                Autopiloto.alConfigAcompanante = { c, avanza ->
+                    sesion2?.let { s2 -> s2.guardarConfig(c); if (Acompanante.grupo?.enGrupo == true) s2.preferenciaDeGrupo(avanza) }
+                }
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }

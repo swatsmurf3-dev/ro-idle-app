@@ -17,8 +17,34 @@ object Acompanante {
     @Volatile var botLigado: Boolean? = null
     @Volatile var motivo: String = ""
     @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
+    @Volatile var claseId: Int? = null
+    @Volatile var atributos: roidle.nucleo.Atributos? = null
+    @Volatile var config: org.json.JSONObject? = null
+    @Volatile var skills: List<roidle.nucleo.SkillDelBot> = emptyList()
+    @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
+    private val parametros = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Lo último que la app decidió para él (para mostrarlo). */
+    @Volatile var rol: roidle.nucleo.DecisorDeRoles.Asignacion? = null
+    @Volatile var planTexto: String = ""
 
-    fun reiniciar() { paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; grupo = null }
+    fun reiniciar() {
+        paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; grupo = null
+        claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""
+    }
+
+    /** Sus números de combate, como los de la principal (con maestrías y buffs que usa su bot). */
+    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? {
+        val n = nivel?.toInt() ?: return null
+        val a = atributos ?: return null
+        val h = hpMax?.toInt() ?: return null
+        val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos)
+        return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+    }
+
+    fun habilidades(datos: roidle.nucleo.DatosDelJuego): List<roidle.nucleo.HabilidadOfensiva> =
+        skills.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { datos.habilidad(it.id, it.nivel, it.nombre, it.clave) }
+
+    fun spMax(): Int = parametros["SP máximo"]?.toInt() ?: 0
 
     private fun quien() = nombre.ifBlank { "acompañante" }
 
@@ -26,10 +52,12 @@ object Acompanante {
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
             is Evento.CambioDePaso -> paso = e.paso
-            is Evento.Ficha -> nombre = e.personaje.nombre
+            is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
+            is Evento.Puntos -> e.atributos?.let { atributos = it }
+            is Evento.Mochila -> mochila = e.objetos
             is Evento.MapaActual -> mapa = e.mapa
-            is Evento.Parametro -> when (e.nombre) { "Nivel base" -> nivel = e.valor; "HP" -> hp = e.valor; "HP máximo" -> hpMax = e.valor }
-            is Evento.Bot -> e.estado.ligado?.let { botLigado = it }
+            is Evento.Parametro -> { parametros[e.nombre] = e.valor; when (e.nombre) { "Nivel base" -> nivel = e.valor; "HP" -> hp = e.valor; "HP máximo" -> hpMax = e.valor } }
+            is Evento.Bot -> { e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it } }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")

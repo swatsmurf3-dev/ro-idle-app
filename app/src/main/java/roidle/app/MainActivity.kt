@@ -792,7 +792,8 @@ class MainActivity : Activity() {
         acc.forEach { a ->
             k.poner(pa, k.texto(a.texto, Hud.TINTA, 13f))
             k.poner(pa, k.boton(when (a) { is Autopiloto.Accion.Comprar -> "Hazlo: ir a comprar"; is Autopiloto.Accion.Mapa -> "Hazlo: cambiar de mapa"
-                is Autopiloto.Accion.Pociones -> "Hazlo: ajustar pociones"; is Autopiloto.Accion.Farmear -> "Hazlo: ir a farmearla" }, alto = 44) {
+                is Autopiloto.Accion.Pociones -> "Hazlo: ajustar pociones"; is Autopiloto.Accion.Farmear -> "Hazlo: ir a farmearla"
+                is Autopiloto.Accion.Rol -> "Hazlo: aplicar roles y habilidades" }, alto = 44) {
                 if (!ServicioCaza.hacer(a)) toast("Conéctate primero en «Estado».") else mostrar(Pestana.BOT)
             })
         }
@@ -813,6 +814,16 @@ class MainActivity : Activity() {
             Registro.luchador()?.notasHabilidades?.takeIf { it.isNotEmpty() }?.let { k.poner(pa2, k.texto("Habilidades en el cálculo: " + it.joinToString(", "), Hud.TENUE, 12f)) }
             k.poner(pa2, k.texto("Cada 5 min con el bot encendido compara EXP, botín y pociones reales contra el cálculo y corrige este mapa; los que aún no mide usan el promedio de los medidos.", Hud.APAGADO, 11f))
             k.poner(col, pa2)
+        }
+
+        // Rol y habilidad contra cada monstruo.
+        if (Autopiloto.roles.isNotEmpty() || Autopiloto.planPrincipal != null) {
+            val pr = k.panel(gap = 6)
+            k.poner(pr, k.rotulo("ROL Y HABILIDADES SEGÚN LA SITUACIÓN"))
+            Autopiloto.roles.forEach { (n, a) -> k.poner(pr, k.texto("$n: ${a.rol.texto.uppercase()} — ${a.razon}", Hud.TINTA, 12.5f)) }
+            Autopiloto.planPrincipal?.let { k.poner(pr, k.texto("Contra cada monstruo: ${it.razon}", Hud.TENUE, 12f)) }
+            k.poner(pr, k.texto("La postura del bot, su lista de apoyo (curas, buffs, quitar estados, resucitar), la habilidad por monstruo y si cura como ataque contra no-muertos se ajustan solos.", Hud.APAGADO, 11f))
+            k.poner(col, pr)
         }
 
         // Riesgo simulado.
@@ -908,6 +919,8 @@ class MainActivity : Activity() {
         // Estado.
         k.poner(p, k.rotulo("ACOMPAÑANTE"))
         k.poner(p, k.texto(Acompanante.resumen(), if (Acompanante.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
+        Acompanante.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
+        if (Acompanante.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${Acompanante.planTexto}", Hud.TENUE, 12f))
         val e = Registro.grupo
         k.poner(p, k.rotulo("GRUPO EN EL JUEGO"))
         k.poner(p, k.texto(when {
