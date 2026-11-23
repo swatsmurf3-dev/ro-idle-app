@@ -217,6 +217,9 @@ class ServicioCaza : Service() {
             }
         }
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
+        // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
+        // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
+        s2.fuenteDeCasillas = casillas
         val comp = Companero(a, s2, r)
         yo = comp
         companeros += comp

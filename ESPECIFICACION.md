@@ -418,3 +418,7 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Ahora `MotorDeCaza.seVende` (la app la pone con `Registro.seVendeId`, tus reglas de venta) decide: el zeny por hora cuenta lo que se vende y `guardadoHora` lo que se guarda, aparte. Igual en grupo (`guardadoHoraGrupo`).
 - El ranking de Cazar respeta los monstruos ignorados en BOT (antes contaba también los que el bot no ataca); el mapa del autopiloto en grupo también.
 - La medición del botín real cuenta solo lo que se vende. Lo aprendido de botín se borra una vez (venía con la base vieja y en parte de cazar en grupo).
+
+## Tienda de los acompañantes (v76)
+
+- Los acompañantes no tenían el mapa de casillas (`Sesion.fuenteDeCasillas`): caminaban a ciegas hasta el NPC en tramos cortos y se rendían («no encontré camino hasta el NPC»), sin vender ni comprar. Ahora usan el mismo `CasillasDelJuego` que la principal.
