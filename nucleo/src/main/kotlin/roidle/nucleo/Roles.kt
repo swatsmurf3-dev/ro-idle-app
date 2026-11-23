@@ -216,11 +216,40 @@ object ConfigDeRol {
             val destino = if (h.alGrupo && enGrupo) "grupo" else "eu"
             val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
-                .put("limiar", if (h.tipo == "cura") (if (rol == Rol.APOYO) 70 else 50) else 0)
+                // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
+                .put("limiar", if (h.tipo == "cura") limiarDeCura(rol, enGrupo && hayTanque) else 0)
             // «Todo el grupo» lo da el destino «grupo»: el juego solo acepta destinatarios lider/ambos/nominal.
             out += o
         }
         return out
+    }
+
+    /** A qué % de HP cura el apoyo: antes con un tanque que proteger. */
+    fun limiarDeCura(rol: Rol, conTanque: Boolean): Int = when {
+        rol == Rol.APOYO -> if (conTanque) 80 else 70
+        else -> if (conTanque) 70 else 50
+    }
+
+    /** % de HP mínimo al que se toma poción: el tanque, aunque tenga quien lo cure (el apoyo puede estar sin SP o lejos). */
+    fun umbralMinimoDePocion(rol: Rol, enGrupo: Boolean): Int = when {
+        rol == Rol.TANQUE && enGrupo -> 50
+        rol == Rol.TANQUE -> 45
+        enGrupo -> 35
+        else -> 0
+    }
+
+    /**
+     * Pociones de HP del bot: las que ya tiene la config más las que lleva en la mochila (si se acaba una, toma
+     * otra), y el % mínimo de su papel. Null si ya está así o no tiene pociones.
+     */
+    fun pociones(c: JSONObject, rol: Rol, enGrupo: Boolean, mochila: List<Int>): JSONObject? {
+        val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesHp")
+        val enMochila = mochila.filter { it in Pociones.CURA }.distinct().sortedBy { Pociones.CURA[it] ?: 0 }
+        val items = (act + enMochila).distinct().take(6)
+        if (items.isEmpty()) return null
+        val u = maxOf(umbral, umbralMinimoDePocion(rol, enGrupo))
+        if (items == act && u == umbral) return null
+        return EditarConfig.pociones(c, "pocoesHp", items, u)
     }
 
     fun aplicar(

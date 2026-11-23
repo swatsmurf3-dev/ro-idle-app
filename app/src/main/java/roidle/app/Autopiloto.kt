@@ -127,7 +127,10 @@ object Autopiloto {
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
         val vetados = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
-        val (c, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        val (c0, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        // Sus pociones: las de su mochila, y el tanque al 50 %.
+        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId })
+        val c = conPoc ?: c0
         acomp.planTexto = plan?.razon ?: ""
         val apoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque)
         val texto = "rol ${a.rol.texto} (${a.razon}) · apoyo: " + (if (apoyo.isEmpty()) "ninguno" else roidle.nucleo.ConfigDeRol.resumenApoyo(apoyo, pa)) +
@@ -136,7 +139,7 @@ object Autopiloto {
             "no veo habilidades de apoyo en lo que manda su bot: llegaron ${acomp.skills.size} (" +
                 acomp.skills.filter { it.nivel > 0 }.take(12).joinToString(", ") { "${it.nombre} Nv ${it.nivel}" + (if (it.suporte.isNotBlank()) " [${it.suporte}]" else "") } + ")"
         else null
-        return ParaAcompanante(c.takeIf { roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, a.rol.avanza, texto, aviso)
+        return ParaAcompanante(c.takeIf { conPoc != null || roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, a.rol.avanza, texto, aviso)
     }
 
     /** ¿Hay no-muertos en el mapa (para Curar como ataque)? */
@@ -256,7 +259,10 @@ object Autopiloto {
                     val (act, _) = roidle.nucleo.EditarConfig.pocionesDe(c2, "pocoesHp")
                     c2 = roidle.nucleo.EditarConfig.pociones(c2, "pocoesHp", (listOf(pa.pocion.id) + act).distinct(), pa.umbral)
                 }
-                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones }) cfgP = c2
+                // Pociones de su papel: el tanque bebe al 50 % aunque haya quien lo cure, con todas las que lleva.
+                val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId })
+                if (conPoc != null) c2 = conPoc
+                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
             }
             // El acompañante se configura aparte (ServicioCaza.configurarAcompanante), cada minuto.
             val cfgA: org.json.JSONObject? = null

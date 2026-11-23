@@ -70,7 +70,7 @@ class RolesTest {
         val lista = c.getJSONObject("suporte").getJSONArray("lista")
         val porId = (0 until lista.length()).associate { lista.getJSONObject(it).getInt("skillId") to lista.getJSONObject(it) }
         assertTrue(999 in porId) // lo que pusiste se queda
-        assertEquals("hp", porId[28]!!.getString("gatilho")); assertEquals(70, porId[28]!!.getInt("limiar")); assertEquals("grupo", porId[28]!!.getString("destino"))
+        assertEquals("hp", porId[28]!!.getString("gatilho")); assertEquals(80, porId[28]!!.getInt("limiar")); assertEquals("grupo", porId[28]!!.getString("destino"))
         // El juego no acepta destinatarios «todos»: el grupo va solo en el destino.
         assertTrue(porId.values.none { it.has("destinatarios") })
         assertEquals("morto", porId[54]!!.getString("gatilho"))
