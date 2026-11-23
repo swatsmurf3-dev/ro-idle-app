@@ -497,6 +497,7 @@ class Sesion(
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
                 if (configDeGrupo.activo) ticGrupo()
+                diagnosticoBotin()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
                     ultimoPedidoDeCatalogo = ahora
@@ -814,7 +815,7 @@ class Sesion(
                 val r = Leer.recogido(p)
                 // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín.
                 if (r.resultado == 0 && r.cantidad > 0) {
-                    if (!enMandado) alEvento(Evento.Recogido(r.itemId, r.cantidad))
+                    if (!enMandado) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
                     mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino); avisarMochila()
                 }
             }
@@ -831,6 +832,8 @@ class Sesion(
                 val i = r.u16(); val ranura = r.u16().toLong(); r.saltar(2)
                 if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() }
             }
+            // Algo cayó al suelo a la vista (ZC_ITEM_FALL_ENTRY, 2 y 3): para saber si el botín cae o le llega directo al que mata.
+            158, 2123, 2781 -> caidosAlSuelo++
             316 -> p.lector(variable = false).let { r -> // ZC_EQUIP_ARROW: la munición que quedó puesta
                 mochila.puesto(r.u16(), Municion.RANURA.toLong()); avisarMochila()
             }
@@ -1087,6 +1090,17 @@ class Sesion(
     }
 
     private var canalAparteAvisado = ""
+    /** Diagnóstico del botín en grupo: objetos que cayeron al suelo a la vista y los que me llegaron, cada 5 min. */
+    private var caidosAlSuelo = 0
+    private var meLlegaron = 0
+    private var ultimoDiagnosticoBotin = 0L
+    private fun diagnosticoBotin() {
+        if (ultimoDiagnosticoBotin == 0L) { ultimoDiagnosticoBotin = ahora; caidosAlSuelo = 0; meLlegaron = 0; return }
+        if (ahora - ultimoDiagnosticoBotin < 300_000) return
+        if (configDeGrupo.activo && (caidosAlSuelo > 0 || meLlegaron > 0))
+            linea("Botín (5 min): cayeron al suelo $caidosAlSuelo objetos a la vista y me llegaron $meLlegaron.")
+        ultimoDiagnosticoBotin = ahora; caidosAlSuelo = 0; meLlegaron = 0
+    }
     private val estadosActivos = HashMap<Int, Int>()
     private fun estado(aid: Long, idx: Int, on: Boolean, v: Int) {
         if (aid != login?.aid || idx !in Buffs.EFST.values) return

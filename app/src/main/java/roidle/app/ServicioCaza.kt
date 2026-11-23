@@ -287,10 +287,17 @@ class ServicioCaza : Service() {
         val ahora = System.currentTimeMillis()
         if (a.paso != Paso.CAZANDO || c.sesion.enMandado || ahora - c.ultimaRecogida < 15_000) return
         c.ultimaRecogida = ahora
-        roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva ->
-            Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida (el juego le da el botín de lo que mata igual; apagada solo se perdía lo del suelo).")
-            c.sesion.guardarConfig(nueva)
+        var nueva: org.json.JSONObject? = null
+        roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva = it; Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida.") }
+        // Prueba (sin bolsa común): ignorar lo que sueltan los monstruos del mapa, por si su bot recoge lo de sus presas
+        // aunque la recogida esté apagada; así caería al suelo y lo recogería tu principal. Con bolsa común, nada ignorado.
+        val ids = if (Preferencias.botinComunCache) emptySet() else roidle.nucleo.ConfigDeRol.botinDelMapa(a.mapa, Registro.datos)
+        roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ids)?.let {
+            nueva = it
+            Registro.anotar("[${a.quien()}] " + (if (ids.isEmpty()) "Con bolsa común: no ignora ningún objeto al recoger."
+                else "Sin bolsa común: ignora al recoger lo que sueltan los monstruos de ${a.mapa} (${ids.size} objetos), para que lo recoja tu principal (prueba)."))
         }
+        nueva?.let { c.sesion.guardarConfig(it) }
     }
 
     // ── Munición (flechas, balas, esferas) ──────────────────────────────────────────────────────

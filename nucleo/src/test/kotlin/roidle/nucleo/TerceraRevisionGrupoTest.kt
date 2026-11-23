@@ -70,3 +70,16 @@ class TeletransporteFallidoTest {
         assertTrue(b.any { it is CoordinadorDeGrupo.Accion.Aviso })
     }
 }
+
+class IgnorarBotinTest {
+    @Test fun ignoraLoQueSueltanLosMonstruosDelMapa() {
+        val datos = DatosDelJuego.delRecurso()
+        val ids = ConfigDeRol.botinDelMapa("gef_fild05", datos)
+        assertTrue(ids.isNotEmpty())
+        val c = org.json.JSONObject("""{"coleta":{"ligada":true,"raio":20,"ignorar":[]}}""")
+        val r = ConfigDeRol.ignorarAlRecoger(c, ids)!!
+        assertTrue(r.getJSONObject("coleta").getJSONArray("ignorar").length() == ids.size)
+        assertTrue(ConfigDeRol.ignorarAlRecoger(r, ids) == null)
+        assertTrue(ConfigDeRol.ignorarAlRecoger(r, emptySet())!!.getJSONObject("coleta").getJSONArray("ignorar").length() == 0)
+    }
+}

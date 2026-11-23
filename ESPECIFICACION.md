@@ -405,3 +405,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - El juego le da el botín directo a quien mata al monstruo, sin recogerlo del suelo (ThomasLuk «Atacando Jakk» con la recogida apagada juntó 12 Zé-Linterna; el acólito, que no mata, nada). Con «Quem pega, fica» cada uno se queda con lo que mata.
 - Sin intercambio entre personajes (es de VIP), el botín no se puede pasar al principal. Se retira lo de la v68 (apagar la recogida de los acompañantes): no lo pasaba y dejaba en el suelo lo que no llega solo. Su recogida vuelve a encenderse y se mantiene encendida.
+
+## Prueba: ignorar el botín en los acompañantes (v74)
+
+- Sin bolsa común, cada acompañante tiene en «Objetos ignorados» (`coleta.ignorar`, hasta 300) lo que sueltan los monstruos de su mapa; con bolsa común, la lista se vacía. Su recogida queda encendida. Si el juego lo respeta, el botín cae al suelo y lo recoge el principal (fuera de pelea, radio 20).
+- Diagnóstico cada 5 min en grupo, por personaje: objetos que cayeron al suelo a la vista (ZC_ITEM_FALL_ENTRY 158/2123/2781) y los que le llegaron. Si al acompañante le siguen llegando con la lista puesta y casi nada cae al suelo, el juego se lo da directo al que mata.

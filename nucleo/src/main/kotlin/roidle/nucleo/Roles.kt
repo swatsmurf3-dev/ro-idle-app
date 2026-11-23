@@ -273,6 +273,23 @@ object ConfigDeRol {
         return if (ligada == recoge) null else EditarConfig.recoger(c, recoge, radio)
     }
 
+    /** Lo que sueltan los monstruos (no jefes) de [mapa]. */
+    fun botinDelMapa(mapa: String, datos: DatosDelJuego): Set<Int> =
+        datos.mapas[mapa.substringBefore('@').removeSuffix(".gat")]?.spawn.orEmpty()
+            .mapNotNull { (id, _) -> datos.monstruos[id]?.takeIf { !it.jefe } }.flatMap { m -> m.drops.map { it.first } }.filter { it > 0 }.toSet()
+
+    /** Los objetos que el bot no recoge ([ids], hasta 300 como el juego). Null si ya está así. */
+    fun ignorarAlRecoger(c: JSONObject, ids: Set<Int>): JSONObject? {
+        val col = c.optJSONObject("coleta")
+        val antes = col?.optJSONArray("ignorar")?.let { a -> (0 until a.length()).map { a.optInt(it) }.toSet() } ?: emptySet()
+        val quiere = ids.sorted().take(300)
+        if (antes == quiere.toSet()) return null
+        val n = EditarConfig.copiar(c)
+        val nc = n.optJSONObject("coleta") ?: JSONObject().put("ligada", true).put("raio", 20)
+        nc.put("ignorar", JSONArray(quiere))
+        return n.put("coleta", nc)
+    }
+
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
