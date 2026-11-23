@@ -127,7 +127,8 @@ object CazaEnGrupo {
     /** Bono de [n] elegibles: el del servidor o la tabla nueva (igual en todos los niveles; 10 o más, +100 %). */
     fun bonoDe(n: Int): Int = if (n <= 1) 0 else bono[n] ?: bono[bono.keys.filter { it <= n }.maxOrNull() ?: 1] ?: 0
 
-    data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false)
+    /** [ataca] = false: solo apoya (el sacerdote en grupo), no suma daño. */
+    data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false, val ataca: Boolean = true)
     data class Resultado(
         val mapa: String, val abatesHora: Double,
         /** EXP por hora de cada uno (por nombre). */
@@ -148,7 +149,8 @@ object CazaEnGrupo {
         val busqueda = max(0.5, lider.segPorAbate - ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total)
         val niveles = miembros.map { it.yo.nivel }
         val repartida = expRepartida && (niveles.max() - niveles.min()) <= 15
-        val tanque = miembros.firstOrNull { it.tanque } ?: miembros.maxBy { it.yo.hpMax }
+        if (miembros.none { it.ataca }) return null
+        val tanque = miembros.firstOrNull { it.tanque } ?: miembros.filter { it.ataca }.maxBy { it.yo.hpMax }
         var ciclo = 0.0
         val expAbate = HashMap<String, Double>()
         var zenyAbate = 0.0
@@ -156,7 +158,8 @@ object CazaEnGrupo {
         for (i in ids.indices) {
             val id = ids[i]; val w = pesos[i] / total
             val ps = porId.map { (m, mp) -> m to mp[id] }
-            val dps = ps.map { (_, p) -> if (p == null || p.segundos <= 0) 0.0 else p.monstruo.hp / p.segundos }
+            // Quien solo apoya no pega: no suma daño (sí recibe su parte de EXP si es repartida).
+            val dps = ps.map { (m, p) -> if (!m.ataca || p == null || p.segundos <= 0) 0.0 else p.monstruo.hp / p.segundos }
             val suma = dps.sum().coerceAtLeast(0.0001)
             val seg = ps.firstNotNullOf { it.second }.monstruo.hp / suma
             ciclo += (seg + busqueda) * w
@@ -168,7 +171,8 @@ object CazaEnGrupo {
             }
             zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w
             val pt = porId.first { it.first == tanque }.second[id]
-            if (pt != null && pt.segundos > 0) peor = max(peor, pt.danoRecibido * seg / pt.segundos)
+            // Lo que recibe el tanque en la pelea menos lo que le curan mientras (sacerdote, Kyrie, recuperación).
+            if (pt != null && pt.segundos > 0) peor = max(peor, max(0.0, pt.danoRecibido * seg / pt.segundos - tanque.yo.curaExtraSeg * seg))
         }
         val abates = 3600.0 / ciclo
         val riesgo = when {
@@ -183,7 +187,7 @@ object CazaEnGrupo {
 
 /** La ruta al 99 del grupo: cada uno con su clase, build y EXP; se elige el mapa donde el grupo avanza más. */
 object RutaDeGrupo {
-    data class Integrante(val nombre: String, val yo: Luchador, val clase: String?, val build: Build?, val expAhora: Long = 0, val tanque: Boolean = false)
+    data class Integrante(val nombre: String, val yo: Luchador, val clase: String?, val build: Build?, val expAhora: Long = 0, val tanque: Boolean = false, val ataca: Boolean = true)
     data class Tramo(val niveles: Map<String, Pair<Int, Int>>, val mapa: String, val nombreMapa: String, val horas: Double, val expHora: Map<String, Double>, val repartida: Boolean)
     data class Ruta(val tramos: List<Tramo>, val horasAl99: Map<String, Double>, val horasTotal: Double, val notas: List<String>)
 
@@ -204,11 +208,14 @@ object RutaDeGrupo {
             val activos = grupo.filter { nivel[it.nombre]!! < hasta }
             // Elegir mapa de nuevo cuando alguien subió 3 niveles desde la última vez.
             val reelegir = mapaElegido == null || activos.any { (nivel[it.nombre]!! - (nivelesAlElegir[it.nombre] ?: 0)) >= 3 }
-            val miembros = grupo.map { CazaEnGrupo.Miembro(it.nombre, lu[it.nombre]!!, it.tanque) }
+            val miembros = grupo.map { CazaEnGrupo.Miembro(it.nombre, lu[it.nombre]!!, it.tanque, it.ataca) }
             var res: CazaEnGrupo.Resultado? = null
             if (reelegir) {
                 val minimo = activos.minOf { nivel[it.nombre]!! }
+                val elMenor = grupo.minOf { nivel[it.nombre]!! }
+                // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
                 val candidatos = (PlanificadorDeRuta.mapasPara(minimo, datos, catalogo) + PlanificadorDeRuta.mapasPara(activos.maxOf { nivel[it.nombre]!! }, datos, catalogo)).distinct()
+                    .filter { m -> (catalogo?.mapa(m)?.nivelQueAbre ?: datos.mapas[m]?.abre ?: 1) <= elMenor }
                 // Lo que más niveles por hora da al grupo (suma de lo que avanza cada uno en su nivel).
                 val todos = candidatos.mapNotNull { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
                 val avance = { r: CazaEnGrupo.Resultado -> activos.sumOf { a -> (r.expHora[a.nombre] ?: 0.0) / max(1.0, datos.expBase.getOrElse(nivel[a.nombre]!!) { 1L }.toDouble()) } }
@@ -219,6 +226,11 @@ object RutaDeGrupo {
                 mapaElegido = res?.mapa; nivelesAlElegir = HashMap(nivel)
             } else res = mapaElegido?.let { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
             if (res == null) { notas += "Con los niveles ${activos.joinToString { "${it.nombre} ${nivel[it.nombre]}" }} no encontré un mapa seguro para el grupo; la ruta se corta aquí."; break }
+            // Quien no gana EXP (solo apoya y la EXP no se reparte) no avanza nunca: la ruta se corta con aviso.
+            if (activos.all { (res.expHora[it.nombre] ?: 0.0) < 1e-3 }) {
+                notas += "${activos.joinToString { it.nombre }} no gana EXP aquí (solo apoya y la EXP no se reparte): con EXP repartida sí avanza."
+                break
+            }
             // Avanzar hasta que el próximo suba de nivel.
             val dt = activos.minOf { a -> falta[a.nombre]!! / max(1e-6, res.expHora[a.nombre] ?: 0.0) }.coerceAtLeast(1e-4)
             val antes = HashMap(nivel)

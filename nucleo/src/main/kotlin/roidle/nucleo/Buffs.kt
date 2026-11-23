@@ -58,7 +58,21 @@ object Buffs {
     }
 
     /** Un personaje del grupo: [yo] ya con sus propios buffs ([propios]); [activos] los que tiene puestos ahora. */
-    data class Persona(val nombre: String, val yo: Luchador, val da: Map<Int, Dado>, val activos: Map<Int, Int>, val tanque: Boolean)
+    data class Persona(val nombre: String, val yo: Luchador, val da: Map<Int, Dado>, val activos: Map<Int, Int>, val tanque: Boolean, val spMax: Int = 0)
+
+    const val CURAR = 28
+
+    /**
+     * HP por segundo que puede curar alguien con Curar (pre-renovación): cada cura da ((nivel + INT) / 8) × (4 + 8·nv)
+     * y cuesta 10 + 3·nv de SP; como mucho una cada ~1,5 s y lo que alcance su SP (su recuperación).
+     */
+    fun curaPorSegundo(yo: Luchador, nv: Int, spMax: Int): Double {
+        if (nv <= 0) return 0.0
+        val porCura = ((yo.nivel + yo.atributos.int) / 8) * (4 + 8 * nv).toDouble()
+        val sp = 10.0 + 3 * nv
+        val porSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult / sp * porCura
+        return minOf(porCura / 1.5, porSp)
+    }
 
     /** Tus propios buffs (solo): quita los activos que nadie mantiene y suma los que te pones tú. */
     fun propios(yo: Luchador, da: Map<Int, Dado>, activos: Map<Int, Int>, solo: Boolean = true): Luchador =
@@ -76,6 +90,11 @@ object Buffs {
         val otros = recibeDeOtros(p, gente)
         var l = p.yo
         val notas = ArrayList<String>()
+        // Al tanque lo curan los demás con Curar (al grupo): lo que dé su SP, con margen porque también curan a otros.
+        if (p.tanque) {
+            val cura = gente.filter { it !== p && it.da[CURAR]?.alGrupo == true }.sumOf { curaPorSegundo(it.yo, it.da[CURAR]!!.nivel, it.spMax) } * 0.7
+            if (cura > 0) { l = l.copy(curaExtraSeg = l.curaExtraSeg + cura); notas += "Curar del grupo ≈ +%.0f HP/s".format(cura) }
+        }
         for ((id, nv) in otros) {
             when (id) {
                 in SE_VEN -> {

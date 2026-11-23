@@ -382,6 +382,13 @@ object Registro {
         val mapa = mapaActual
         val ahora = System.currentTimeMillis()
         if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
+        // En grupo no se mide: los demás también matan (menos abates tuyos) y la EXP se reparte; compararlo con el
+        // cálculo de cazar solo enseñaría al motor que el mapa es peor (o mejor) de lo que es.
+        val enGrupo = Acompanantes.cazando().isNotEmpty() || grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
+        if (enGrupo) {
+            if (medidaMapa != null) ritmoReal = "En grupo no se mide el ritmo (los demás también matan y la EXP se reparte)."
+            medidaMapa = null; return
+        }
         if (medidaMapa != mapa || ab < medidaAbates) { abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; reiniciarVentana(); return }
         val abates = ab - medidaAbates
         val seg = (ahora - medidaDesde) / 1000.0

@@ -71,8 +71,11 @@ class Acompanante(val ranura: Int) {
     /** Sus números con maestrías y sin buffs de apoyo. */
     fun luchadorBase(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? {
         val n = nivel?.toInt() ?: return null
-        val a = atributos ?: return null
+        val a0 = atributos ?: return null
         val h = hpMax?.toInt() ?: return null
+        // Con lo que suma el equipo (y los buffs puestos), como la principal: «STR extra»…
+        val ex = roidle.nucleo.Atributos.NOMBRES.map { parametros["$it extra"]?.toInt() ?: 0 }
+        val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
         val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos)
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
     }
@@ -96,14 +99,23 @@ class Acompanante(val ranura: Int) {
     }
     fun parametro(n: String): Long? = parametros[n]
 
-    /** ¿Necesita ir a la tienda? Mochila al 70 % o casi sin pociones de HP mientras las usa. */
+    /** Las pociones de HP más altas que se le vieron (para saber si de verdad las gasta). */
+    @Volatile private var pocionesMax = 0
+
+    /**
+     * ¿Necesita ir a la tienda? Mochila al 70 %, o casi sin pociones de HP si de verdad las gasta (se le vieron más)
+     * y tiene zeny para comprar: si no, el grupo iría a la tienda cada 10 min para nada.
+     */
     fun necesitaTienda(): String? {
         val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
         if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70) return "mochila al ${p * 100 / pm}%"
-        val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty().filter { it < 9_000_000 }
-        if (hp.isEmpty()) return null
-        val quedan = mochila.filter { it.itemId in hp }.sumOf { it.cantidad }
-        return if (quedan < 8 && mochila.isNotEmpty()) "le quedan $quedan pociones" else null
+        if (mochila.isEmpty()) return null
+        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && it.itemId < 9_000_000 }.sumOf { it.cantidad }
+        if (quedan > pocionesMax) pocionesMax = quedan
+        // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
+        val gasta = pocionesMax > quedan || (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0) >= 3
+        val zeny = parametros["Zeny"] ?: 0
+        return if (quedan < 8 && gasta && zeny >= 400) "le quedan $quedan pociones" else null
     }
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }

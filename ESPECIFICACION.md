@@ -357,3 +357,13 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Encender el bot del acompañante: solo en mapas de caza, sin viajar, y como mucho cada 20 s (antes era un ciclo en la ciudad).
 - Roles: en grupo, el Espadachín/Caballero/Cruzado que más aguanta es el tanque. El principal cuenta a los acompañantes conectados como grupo, igual que ellos.
 - Pociones: la simulación de riesgo respeta el mínimo del papel (tanque en grupo, 50 %), sin pelearse con él.
+
+## Segunda revisión (v64)
+
+- Viaje que no llega en 60 s: se deja de esperar (antes la sesión quedaba «viajando» y el grupo no se volvía a mover).
+- Al morir en grupo con alguien vivo en el mismo lugar, se esperan 25 s antes de pedir volver (el sacerdote puede resucitar). Si te reviven junto al líder, no hay teletransporte.
+- Tienda: si un acompañante la necesita y no hay tienda, no se repite cada segundo. Un acompañante pide pociones solo si las gasta (se le vieron más, o el cálculo dice 3 o más por hora) y tiene zeny.
+- Acompañantes: sus números llevan lo que suma el equipo («STR extra»…), como los del principal.
+- En grupo no se mide el ritmo ni se corrige la memoria de mapas: los demás también matan y la EXP se reparte.
+- Caza en grupo: quien solo apoya no suma daño. Al tanque se le restan las curas del grupo en el riesgo (Curar: ((nivel + INT) / 8) × (4 + 8·nv) por cura, como mucho una cada 1,5 s y lo que alcance su SP, al 70 %).
+- Mapa en grupo: los candidatos salen de los niveles de todos y se juzgan con el riesgo del grupo, solo entre los que el de menor nivel ya puede abrir. Lo mismo en la ruta de grupo, que además se corta con aviso si nadie gana EXP.

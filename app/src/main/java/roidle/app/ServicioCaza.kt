@@ -235,6 +235,8 @@ class ServicioCaza : Service() {
         val ahora = System.currentTimeMillis()
         a.necesitaTienda()?.let { motivo ->
             if (ahora - ultimaTienda >= 600_000 && Registro.bot?.ligado == true) {
+                // Se marca antes: si no hay tienda, no se repite cada segundo.
+                ultimaTienda = ahora
                 Registro.anotar("Grupo: ${a.quien()} necesita tienda ($motivo): vamos todos.")
                 revisarTienda(s, aMano = true); return
             }
@@ -337,7 +339,7 @@ class ServicioCaza : Service() {
             if (!lleno && !pocas) return
             Registro.anotar(if (lleno) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else "Quedan $quedan pociones: voy a reponer.")
         }
-        val plan = Registro.planDeTienda() ?: run { Registro.anotar("No encontré una tienda para las pociones."); return }
+        val plan = Registro.planDeTienda() ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora
         s.irDeCompras(plan)
     }

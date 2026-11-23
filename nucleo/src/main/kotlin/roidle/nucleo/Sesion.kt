@@ -138,7 +138,10 @@ class Sesion(
     private val catalogo = ArmadorDeCatalogo()
     private var revisionConfig = 0
     private var botLigado: Boolean? = null
+    /** A dónde se viaja para cazar al llegar (null = no se viaja). Se anota cuándo, para no esperar para siempre. */
     private var cazarAlLlegar: String? = null
+        set(v) { field = v; if (v != null) cazarDesde = ahora }
+    private var cazarDesde = 0L
     private var configAlLlegar: org.json.JSONObject? = null
     private var encenderTrasGuardar = false
     private var ultimoPedidoDeEstado = 0L
@@ -299,7 +302,9 @@ class Sesion(
     private fun revisarMuerte() {
         val m = muerteMapa ?: return
         if (hp <= 0) {
-            if (!reinicioEnviado && ahora - muerteEn > 8_000) {
+            // En grupo con alguien vivo cerca, se espera más: el sacerdote puede resucitarte (no pierdes el viaje).
+            val conQuienMeReviva = estadoGrupo?.let { g -> g.enGrupo && g.miembros.any { !it.yo && it.online && it.vivo && it.lugar == mapaConCanal } } == true
+            if (!reinicioEnviado && ahora - muerteEn > (if (conQuienMeReviva) 25_000 else 8_000)) {
                 reinicioEnviado = true
                 linea("Sigo caído: pido volver al punto de guardado.")
                 enviar(Escritor(3).u16(0x00b2).u8(0).bytes())
@@ -313,7 +318,8 @@ class Sesion(
         // En grupo (no siendo el líder): con el líder, a su mapa y su canal, no por mi cuenta.
         val cg = configEfectiva()
         val jefe = estadoGrupo?.takeIf { it.enGrupo }?.lider
-        if (cg.activo && !cg.soyLider(miNombre) && jefe != null && !jefe.yo && jefe.online && jefe.vivo && jefe.nombre.equals(cg.lider, ignoreCase = true)) {
+        if (cg.activo && !cg.soyLider(miNombre) && jefe != null && !jefe.yo && jefe.online && jefe.vivo && jefe.nombre.equals(cg.lider, ignoreCase = true) &&
+            jefe.lugar != mapaConCanal) {
             linea("Reviví: vuelvo con el líder (${jefe.nombre}) a ${Lugar.base(jefe.mapa)}.")
             anotarCanalDelLider(); cazarAlLlegar = Lugar.base(jefe.mapa); configAlLlegar = null
             grupo.acabaDeLlegar(ahora)
@@ -479,6 +485,12 @@ class Sesion(
                     enviar(Armar.czPedirCatalogo())
                 }
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
+                // Un viaje que no llegó en 60 s (mapa lleno, nivel, teletransporte rechazado): se deja de esperar; si no,
+                // quedaría «viajando» para siempre y el grupo no se volvería a mover.
+                cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
+                    linea("No llegué a $d en 60 s; dejo de esperar ese viaje.")
+                    cazarAlLlegar = null; configAlLlegar = null
+                } }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
