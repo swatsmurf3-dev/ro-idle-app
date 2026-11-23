@@ -122,6 +122,9 @@ object PlanificadorDeRuta {
  * juego clásico) o según el daño de cada uno; el daño lo recibe el tanque (o el que más aguanta).
  */
 object CazaEnGrupo {
+    /** Bono de grupo del juego por número de elegibles (lo muestra la pestaña Reparto); se usa el que mande el servidor si llega. */
+    @Volatile var bono: Map<Int, Int> = mapOf(1 to 0, 2 to 16, 3 to 31, 4 to 47, 5 to 82, 6 to 116, 7 to 151, 8 to 170, 9 to 188, 10 to 207)
+
     data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false)
     data class Resultado(
         val mapa: String, val abatesHora: Double,
@@ -157,7 +160,8 @@ object CazaEnGrupo {
             ciclo += (seg + busqueda) * w
             ps.forEachIndexed { j, (m, p) ->
                 p ?: return@forEachIndexed
-                val parte = if (repartida) 1.0 / miembros.size else dps[j] / suma
+                // Reparto igual del juego: el fondo entre los elegibles y luego el bono de grupo sobre esa parte.
+                val parte = if (repartida) (1.0 / miembros.size) * (1 + (bono[miembros.size] ?: 0) / 100.0) else dps[j] / suma
                 expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + p.exp * parte * w
             }
             zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w

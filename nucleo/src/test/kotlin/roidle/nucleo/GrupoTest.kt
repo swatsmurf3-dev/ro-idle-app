@@ -16,6 +16,9 @@ class GrupoTest {
         assertTrue(e.enGrupo); assertTrue(e.soyLider); assertEquals(1, e.exp); assertEquals("Spacing", e.lider!!.nombre)
         assertEquals(false, e.miembros[1].vivo)
         assertTrue(!EstadoDeGrupo.leer("""{"eu":{},"grupo":null}""")!!.enGrupo)
+        // El reparto: elegibles y la tabla de bonos (pestaña Reparto del juego).
+        val r = assertNotNull(EstadoDeGrupo.leer("""{"rateio":{"membros":2,"elegiveis":1,"totalDeReferencia":1000,"porMembro":1000},"tabela":[{"elegiveis":1,"premio":0,"porMembro":1000},{"elegiveis":2,"premio":16,"porMembro":580}],"grupo":{"membros":[{"nome":"A","ehLider":true},{"nome":"B"}]}}"""))
+        assertEquals(1, r.elegibles); assertEquals(16, r.bonoPorElegibles[2])
     }
 
     @Test

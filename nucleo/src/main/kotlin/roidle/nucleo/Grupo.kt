@@ -46,6 +46,10 @@ data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Bool
 data class EstadoDeGrupo(
     val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?,
     val llamaAlViajar: Boolean? = null, val recado: String = "", val problemas: List<String> = emptyList(),
+    /** Cuántos cuentan ahora para el reparto de EXP (null = el juego no lo dijo). */
+    val elegibles: Int? = null,
+    /** El bono del juego por número de elegibles (2 → 16 %…). */
+    val bonoPorElegibles: Map<Int, Int> = emptyMap(),
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
 
@@ -60,9 +64,14 @@ data class EstadoDeGrupo(
             }
             val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
             val probs = o.optJSONArray("problemas")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
+            val rateio = o.optJSONObject("rateio") ?: g?.optJSONObject("rateio")
+            val tabla = (o.optJSONArray("tabela") ?: g?.optJSONArray("tabela"))?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associate { it.optInt("elegiveis") to it.optInt("premio", it.optInt("bono")) }
+            } ?: emptyMap()
             EstadoDeGrupo(g != null && miembros.isNotEmpty(), o.optJSONObject("eu")?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
                 miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"),
-                chama, o.optString("recado").takeIf { it != "null" } ?: "", probs)
+                chama, o.optString("recado").takeIf { it != "null" } ?: "", probs,
+                rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla)
         } catch (e: Exception) { null }
     }
 }

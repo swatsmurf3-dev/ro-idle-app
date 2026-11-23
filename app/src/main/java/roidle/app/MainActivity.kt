@@ -894,7 +894,7 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Acompanante.resumen() + "|" + Acompanante.build?.id + "|" + Acompanante.config?.toString()?.hashCode() + "|" + Autopiloto.faltaAcompanante + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    private fun grupoFirma() = Acompanante.resumen() + "|" + Registro.grupo?.elegibles + "|" + Acompanante.build?.id + "|" + Acompanante.config?.toString()?.hashCode() + "|" + Autopiloto.faltaAcompanante + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -1115,7 +1115,8 @@ class MainActivity : Activity() {
             !e.enGrupo -> "No estás en un grupo."
             else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa}${if (!m.vivo) " (caído)" else ""}" } +
                 "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
-                (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "")
+                (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
+                (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bono[el] ?: 0}%)" } ?: "")
         }, Hud.TINTA, 12.5f))
         k.poner(col, p)
     }

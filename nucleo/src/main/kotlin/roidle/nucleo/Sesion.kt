@@ -605,6 +605,11 @@ class Sesion(
                 val antes = estadoGrupo; estadoGrupo = e
                 // Lo que el juego dice de las reglas y de lo que se pidió.
                 if (e.recado.isNotBlank() && e.recado != antes?.recado) linea("Grupo (juego): ${e.recado}")
+                if (e.bonoPorElegibles.isNotEmpty()) CazaEnGrupo.bono = e.bonoPorElegibles
+                val online = e.miembros.count { it.online }
+                if (e.elegibles != null && e.elegibles != antes?.elegibles && e.enGrupo)
+                    linea("Grupo: cuentan para el reparto de EXP ${e.elegibles} de ${e.miembros.size}" +
+                        (if (e.elegibles < online) " — quien no cuenta suele estar en otro mapa, lejos, caído o con más diferencia de nivel de la permitida." else " (bono +${e.bonoPorElegibles[e.elegibles] ?: CazaEnGrupo.bono[e.elegibles] ?: 0}%)."))
                 e.problemas.filter { it !in (antes?.problemas ?: emptyList()) }.forEach { linea("Grupo (juego, problema): $it") }
                 if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
                     linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
