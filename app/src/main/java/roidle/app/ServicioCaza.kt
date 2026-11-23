@@ -153,7 +153,8 @@ class ServicioCaza : Service() {
         val g = Preferencias.grupo(this)
         val nombres = companeros.map { c -> c.a.nombre.ifBlank { Credenciales.leerAcompanante(this, c.a.ranura).personaje } } +
             Credenciales.acompanantes(this).map { it.second.personaje }
-        val mios = (g.otrosNombres + nombrePrincipal + nombres).filter { it.isNotBlank() }.toSet()
+        // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
+        val mios = (g.otrosNombres + nombrePrincipal + nombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
         val lider = g.lider.ifBlank { nombrePrincipal }
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.

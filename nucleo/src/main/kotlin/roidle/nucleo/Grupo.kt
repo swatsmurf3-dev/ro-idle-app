@@ -42,6 +42,8 @@ object GrupoPaquetes {
     fun pasarCorona(aid: Long): ByteArray = Escritor(6).u16(2010).u32(aid).bytes()
     /** Sacar del grupo a la cuenta [aid] (CZ_REQ_EXPEL_GROUP_MEMBER: AID + nombre de 24). */
     fun expulsar(aid: Long, nombre: String): ByteArray = Escritor(30).u16(259).u32(aid).cadena(nombre.take(23), 24).bytes()
+    /** Salir del grupo (CZ_REQ_LEAVE_GROUP), como el botón «Sair» del juego. */
+    fun salir(): ByteArray = Escritor(2).u16(256).bytes()
     fun aceptar(grid: Long, si: Boolean): ByteArray = Escritor(7).u16(CZ_PARTY_JOIN_REQ_ACK).u32(grid).u8(if (si) 1 else 0).bytes()
 }
 
@@ -127,6 +129,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class IrAlLider(val mapa: String) : Accion()
         data class Expulsar(val cuenta: Long, val nombre: String, val porque: String) : Accion()
         data class AvisoNivel(val texto: String) : Accion()
+        /** Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. */
+        data class SalirDelGrupo(val porque: String) : Accion()
     }
 
     companion object { const val DIFERENCIA_MAX = 15 }
@@ -147,6 +151,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private val ultimaExpulsion = HashMap<Long, Long>()
     private var miembrosVistos: Set<String> = emptySet()
     private var ultimoAvisoNivel = Long.MIN_VALUE / 2
+    private var ultimaSalida = Long.MIN_VALUE / 2
 
     /** Acaba de llegar a un mapa (con el líder): no seguirlo otra vez con un estado del grupo que aún es el de antes. */
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
@@ -179,6 +184,13 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (c.soyLider(miNombre)) {
             if (!estado.enGrupo) {
                 if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
+                return out
+            }
+            // Estoy en un grupo que manda otro que ya no va a pasar la corona (desconectado o no es tuyo): salir y crear el mío.
+            val jefe = estado.lider
+            if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre)) && !ocupado && ahora - ultimaSalida >= 60_000) {
+                ultimaSalida = ahora; ultimoCrear = 0
+                out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío")
                 return out
             }
             val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
@@ -218,6 +230,15 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
+            // En un grupo sin tu líder (el de un líder anterior que quedó dentro, o uno ajeno): salir, así su invitación
+            // entra (el juego no deja estar en dos grupos) y quedan en el mismo grupo para curar, buffs y EXP.
+            if (estado.enGrupo && c.lider.isNotBlank() && estado.miembros.none { it.nombre.equals(c.lider, ignoreCase = true) } &&
+                !ocupado && ahora - ultimaSalida >= 60_000) {
+                ultimaSalida = ahora
+                val de = estado.lider?.nombre?.let { " de $it" } ?: ""
+                out += Accion.SalirDelGrupo("estoy en el grupo$de y tu líder ${c.lider} no está ahí")
+                return out
+            }
             val l = estado.lider ?: return out
             // Solo se teletransporta al líder del juego si es el líder elegido (si no, iría con el equivocado).
             if (estado.enGrupo && c.esMio(l.nombre) && l.nombre.equals(c.lider, ignoreCase = true) && l.online && !l.yo) {

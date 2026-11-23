@@ -74,3 +74,26 @@ class CanalDeGrupoTest {
         assertEquals(26, CazaEnGrupo.bonoDe(2)); assertEquals(60, CazaEnGrupo.bonoDe(5)); assertEquals(100, CazaEnGrupo.bonoDe(14)); assertEquals(0, CazaEnGrupo.bonoDe(1))
     }
 }
+
+class SalirDelGrupoViejoTest {
+    private fun m(n: String, lider: Boolean = false, yo: Boolean = false, online: Boolean = true) = MiembroDeGrupo(n, "pay_dun00", online, true, lider, yo, 1, 20)
+    private val cfg = ConfigDeGrupo(true, "Redingo", setOf("Redingo", "SWATSKN", "Relekr"))
+
+    @Test fun elAcompananteSaleDelGrupoSinSuLider() {
+        val c = CoordinadorDeGrupo(cfg)
+        val e = EstadoDeGrupo(true, false, listOf(m("Viejo", lider = true, online = false), m("SWATSKN", yo = true), m("Relekr")), 1, 1)
+        assertTrue(c.tic(100_000, "SWATSKN", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.SalirDelGrupo })
+    }
+
+    @Test fun noSaleSiSuLiderEstaDentro() {
+        val c = CoordinadorDeGrupo(cfg)
+        val e = EstadoDeGrupo(true, false, listOf(m("Redingo", lider = true), m("SWATSKN", yo = true)), 1, 1)
+        assertTrue(c.tic(100_000, "SWATSKN", "pay_dun00", e, false).none { it is CoordinadorDeGrupo.Accion.SalirDelGrupo })
+    }
+
+    @Test fun elLiderSaleDeUnGrupoQueMandaUnoDesconectado() {
+        val c = CoordinadorDeGrupo(cfg)
+        val e = EstadoDeGrupo(true, false, listOf(m("Viejo", lider = true, online = false), m("Redingo", yo = true)), 1, 1)
+        assertTrue(c.tic(100_000, "Redingo", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.SalirDelGrupo })
+    }
+}
