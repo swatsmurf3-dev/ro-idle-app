@@ -969,7 +969,7 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Acompanantes.lista.joinToString { it.resumen() + it.build?.id + it.config?.toString()?.hashCode() + it.falta } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString { it.resumen() + it.build?.id + it.config?.toString()?.hashCode() + it.falta } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -1224,8 +1224,32 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
+    private var codigoCupon = ""
+
+    /** Canjear un cupón en todas las cuentas conectadas (la principal y cada acompañante). */
+    private fun armarCupon(col: LinearLayout) {
+        val p = k.panel(gap = 8)
+        k.poner(p, k.rotulo("CUPÓN · SE CANJEA EN TODAS LAS CUENTAS CONECTADAS"))
+        val campo = k.campo("Código del cupón", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, codigoCupon)
+        campo.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { codigoCupon = s.toString() }
+        })
+        k.poner(p, campo, alto = k.dp(50))
+        val cuantas = 1 + Acompanantes.cazando().size
+        k.poner(p, k.boton("Canjear en ${if (cuantas == 1) "la cuenta" else "las $cuantas cuentas"}", alto = 46) {
+            val c = codigoCupon.filter { !it.isWhitespace() && it != '-' }
+            if (c.length !in 4..32) { toast("El código debe tener de 4 a 32 letras o números."); return@boton }
+            if (!ServicioCaza.canjearCuponEnTodas(c)) toast("Conéctate primero.") else { toast("Canjeando en $cuantas cuenta(s); el resultado sale aquí y en el Registro."); mostrar(Pestana.BOT) }
+        })
+        if (Registro.cupones.isNotEmpty()) Registro.cupones.forEach { (n, r) -> k.poner(p, k.texto("$n: $r", if (r.startsWith("✓")) Hud.CIAN else Hud.ROJO_SUAVE, 12.5f)) }
+        k.poner(col, p)
+    }
+
     private fun armarBot(col: LinearLayout) {
         armarAutopiloto(col)
+        armarCupon(col)
         armarGrupo(col)
         val servidor = Registro.config
         if (servidor == null) {

@@ -130,6 +130,7 @@ class Acompanante(val ranura: Int) {
             is Evento.Grupo -> grupo = e.estado
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
+            is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto
             else -> Unit
         }
         Registro.avisarPantalla()

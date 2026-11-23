@@ -595,6 +595,17 @@ class ServicioCaza : Service() {
             instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(instancia!!, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b }
         }
 
+        /** Desde la pantalla: canjear un cupón en la principal y en cada acompañante conectado (uno cada 2 s). */
+        fun canjearCuponEnTodas(codigo: String): Boolean {
+            val i = instancia ?: return false
+            Registro.cupones.clear()
+            val sesiones = listOfNotNull(i.sesion) + i.companeros.map { it.sesion }
+            sesiones.forEachIndexed { n, s ->
+                i.hilo?.schedule({ try { s.canjearCupon(codigo)?.let { Registro.anotar("Cupón: no lo canjeé en una cuenta: $it.") } } catch (e: Exception) { } }, n * 2L, TimeUnit.SECONDS)
+            }
+            return true
+        }
+
         /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */
         fun hacer(a: Autopiloto.Accion): Boolean = orden { s -> Autopiloto.hacer(a, s) }
 

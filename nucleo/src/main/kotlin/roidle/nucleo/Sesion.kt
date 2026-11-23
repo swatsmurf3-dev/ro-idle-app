@@ -56,6 +56,8 @@ sealed class Evento {
     data class Canal(val mapa: String, val jugadores: Int) : Evento()
     /** El personaje murió en [mapa]. */
     data class Muerte(val mapa: String) : Evento()
+    /** Lo que respondió el juego al canjear un cupón. */
+    data class Cupon(val codigo: String, val ok: Boolean, val texto: String) : Evento()
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
     data class Grupo(val estado: EstadoDeGrupo) : Evento()
 }
@@ -200,6 +202,39 @@ class Sesion(
         linea("Grupo: voy con el líder a $mapa.")
         cazarAlLlegar = mapa.substringBefore('@'); configAlLlegar = null
         enviar(GrupoPaquetes.irAlLider())
+    }
+
+    // ── Cupones ──────────────────────────────────────────────────────────────────────────────────
+    private val cuponesPedidos = HashMap<String, String>()
+    private var contadorCupon = 0
+
+    /**
+     * Canjea [codigo] como la ventana de cupones del juego (CZ 4100 {v:1, acao:resgatar, codigo, pedido});
+     * la respuesta (ZC 4101) llega como [Evento.Cupon]. Devuelve el motivo si el código no es válido.
+     */
+    fun canjearCupon(codigo: String): String? {
+        val limpio = codigo.filter { !it.isWhitespace() && it != '-' }.uppercase()
+        if (limpio.length !in 4..32 || !limpio.all { it in 'A'..'Z' || it in '0'..'9' }) return "el código debe tener de 4 a 32 letras o números"
+        if (paso != Paso.CAZANDO) return "no está conectado en un mapa"
+        val pedido = "c${(ahora % 1_000_000)}-${ahora}-${++contadorCupon}".take(64)
+        cuponesPedidos[pedido] = limpio
+        linea("Cupón: canjeo «$limpio».")
+        val b = org.json.JSONObject().put("v", 1).put("acao", "resgatar").put("codigo", limpio).put("pedido", pedido).toString().toByteArray(Charsets.UTF_8)
+        val e = Escritor(4 + b.size).u16(4100).u16(4 + b.size)
+        b.forEach { e.u8(it.toInt() and 0xff) }
+        enviar(e.bytes())
+        return null
+    }
+
+    private fun recibirCupon(t: String) {
+        val o = try { org.json.JSONObject(t) } catch (e: Exception) { return }
+        val v = o.optJSONObject("veredito") ?: return
+        val codigo = cuponesPedidos.remove(v.optString("pedido")) ?: return
+        val ok = v.optBoolean("ok")
+        val premio = v.opt("premio")?.takeIf { it != org.json.JSONObject.NULL }?.let { p -> (p as? org.json.JSONObject)?.optString("rotulo")?.takeIf { it.isNotBlank() } ?: p.toString().take(120) }
+        val texto = (v.optString("texto").takeIf { it.isNotBlank() && it != "null" } ?: if (ok) "canjeado" else (v.optString("motivo").ifBlank { "rechazado" })) + (premio?.let { " · premio: $it" } ?: "")
+        linea("Cupón «$codigo»: " + (if (ok) "✓ " else "✕ ") + texto)
+        alEvento(Evento.Cupon(codigo, ok, texto))
     }
 
     /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
@@ -602,6 +637,7 @@ class Sesion(
                 }
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
+            4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
             GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
                 val antes = estadoGrupo; estadoGrupo = e
                 // Lo que el juego dice de las reglas y de lo que se pidió.
