@@ -178,10 +178,6 @@ class ServicioCaza : Service() {
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
         // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
         companeros.forEach { it.configurarPronto = true }
-        // Sin bolsa común, tu principal tiene que recoger: si su bot no recoge, se enciende ya.
-        if (g.activo && !g.botinComun) sesion?.let { s -> Registro.config?.let { cfg ->
-            roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { Registro.anotar("Grupo: sin bolsa común, tu principal recoge el botín: enciendo su recogida."); s.guardarConfig(it) }
-        } }
     }
 
     /** Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). */
@@ -281,9 +277,9 @@ class ServicioCaza : Service() {
     // ── Quién recoge el botín ───────────────────────────────────────────────────────────────────
 
     /**
-     * Sin bolsa común, el acompañante no recoge (el botín es de quien lo recoge: tu principal); con bolsa común, sí.
-     * Se revisa cada 15 s aparte del cálculo de roles (que puede no correr), y si su bot recoge con la recogida apagada,
-     * se avisa (sería el juego, no la config).
+     * El juego le da el botín directo a quien mata al monstruo (sin recogerlo): apagar la recogida de un acompañante no
+     * lo pasa a tu principal, solo deja en el suelo lo que no le llega solo. Por eso su recogida va siempre encendida
+     * (la v68 la apagaba sin bolsa común; aquí se vuelve a encender). Se revisa cada 15 s.
      */
     private fun recogidaAcompanante(c: Companero) {
         val a = c.a
@@ -291,15 +287,9 @@ class ServicioCaza : Service() {
         val ahora = System.currentTimeMillis()
         if (a.paso != Paso.CAZANDO || c.sesion.enMandado || ahora - c.ultimaRecogida < 15_000) return
         c.ultimaRecogida = ahora
-        val quiere = Preferencias.botinComunCache
-        roidle.nucleo.ConfigDeRol.recogida(cfg, quiere)?.let { nueva ->
-            Registro.anotar("[${a.quien()}] " + (if (quiere) "Con bolsa común: enciendo su recogida." else "Sin bolsa común: apago su recogida (el botín lo recoge tu principal)."))
+        roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva ->
+            Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida (el juego le da el botín de lo que mata igual; apagada solo se perdía lo del suelo).")
             c.sesion.guardarConfig(nueva)
-            return
-        }
-        if (!quiere && a.bot?.estado == "coletando" && ahora - c.avisoRecogida > 600_000) {
-            c.avisoRecogida = ahora
-            Registro.anotar("[${a.quien()}] Su bot está recogiendo aunque su recogida está apagada en la config (revisión ${a.bot?.revision ?: "?"}): lo hace el juego, no la app.")
         }
     }
 

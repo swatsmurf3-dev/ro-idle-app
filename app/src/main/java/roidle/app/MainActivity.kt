@@ -302,7 +302,7 @@ class MainActivity : Activity() {
         if (mapa.isNotEmpty()) k.poner(p, k.rotulo(mapa, Hud.TENUE, 11.5f))
         a.rol?.let { k.poner(p, k.rotulo("ROL: ${it.rol.texto.uppercase()}", Hud.CIAN, 11f)) }
         a.build?.let { k.poner(p, k.rotulo("BUILD: ${it.nombre.uppercase()}", Hud.TENUE, 10.5f)) }
-        a.config?.let { cfg -> k.poner(p, k.rotulo("RECOGE OBJETOS: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "SÍ" else "NO (LOS RECOGE TU PRINCIPAL)"), Hud.TENUE, 10.5f)) }
+        a.config?.let { cfg -> k.poner(p, k.rotulo("RECOGE OBJETOS DEL SUELO: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "SÍ" else "NO"), Hud.TENUE, 10.5f)) }
         k.poner(col, p)
 
         // Telemetría: lo real y lo calculado.
@@ -1183,10 +1183,10 @@ class MainActivity : Activity() {
             botin = si
             Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(botinComun = si))
             ServicioCaza.aplicarGrupoYa()
-            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego y todos recogen." else "Sin bolsa común: solo tu principal recoge, así el botín es suyo.")
+            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego." else "Sin bolsa común: cada uno se queda con lo que mata.")
         }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fb)
-        k.poner(p, k.texto("Encendida: lo que se recoge va por turnos a cada uno (el peso se reparte). Apagada: es de quien lo recoge, y solo recoge tu principal (los acompañantes no), así todo el botín termina en él.", Hud.TENUE, 11.5f))
+        k.poner(p, k.texto("Encendida: lo que cae va por turnos a cada uno (el peso se reparte). Apagada: cada uno se queda con lo que suelta el monstruo que mata (el juego se lo da directo). Sin intercambio entre personajes, el botín no se puede pasar a tu principal; cada acompañante vende lo suyo en la tienda.", Hud.TENUE, 11.5f))
         k.poner(p, k.boton("Guardar grupo") {
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
             Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
@@ -1217,7 +1217,7 @@ class MainActivity : Activity() {
         k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
-        a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no (el botín lo recoge tu principal)"), Hud.TENUE, 12f)) }
+        a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no"), Hud.TENUE, 12f)) }
         if (a.nombre.isNotBlank()) {
             val claseA = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             k.poner(p, k.rotulo("BUILD DE ${a.nombre.uppercase()} (REPARTE SUS PUNTOS)"))

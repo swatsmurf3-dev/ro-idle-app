@@ -400,3 +400,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Si su bot está «Recogiendo» con la recogida apagada en la config, se anota una vez cada 10 min: lo hace el juego, no la app.
 - Lo comprado en la tienda no cuenta como botín (el juego avisa la compra igual que lo recogido).
 - Estado y BOT muestran «Recoge objetos: sí/no» de cada acompañante.
+
+## Botín: lo da el juego a quien mata (v73)
+
+- El juego le da el botín directo a quien mata al monstruo, sin recogerlo del suelo (ThomasLuk «Atacando Jakk» con la recogida apagada juntó 12 Zé-Linterna; el acólito, que no mata, nada). Con «Quem pega, fica» cada uno se queda con lo que mata.
+- Sin intercambio entre personajes (es de VIP), el botín no se puede pasar al principal. Se retira lo de la v68 (apagar la recogida de los acompañantes): no lo pasaba y dejaba en el suelo lo que no llega solo. Su recogida vuelve a encenderse y se mantiene encendida.
