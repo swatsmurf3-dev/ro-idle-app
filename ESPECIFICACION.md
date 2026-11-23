@@ -367,3 +367,11 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - En grupo no se mide el ritmo ni se corrige la memoria de mapas: los demás también matan y la EXP se reparte.
 - Caza en grupo: quien solo apoya no suma daño. Al tanque se le restan las curas del grupo en el riesgo (Curar: ((nivel + INT) / 8) × (4 + 8·nv) por cura, como mucho una cada 1,5 s y lo que alcance su SP, al 70 %).
 - Mapa en grupo: los candidatos salen de los niveles de todos y se juzgan con el riesgo del grupo, solo entre los que el de menor nivel ya puede abrir. Lo mismo en la ruta de grupo, que además se corta con aviso si nadie gana EXP.
+
+## Tercera revisión del grupo (v65)
+
+- La EXP repartida no se pide cada minuto si tus personajes se llevan más de 15 niveles (el juego no la da). El que no es tuyo no cuenta, porque se le saca del grupo; el aviso de niveles también cuenta solo a los tuyos.
+- Invitaciones cada 45 s. No se invita por 10 min a quien el juego dijo que no está en línea.
+- «Llamar al grupo al viajar» se vuelve a pedir cada 5 min mientras el juego diga que no.
+- La preferencia en el grupo (adelantarse o mantener distancia) se vuelve a mandar cuando cambian los miembros, para el principal y para cada acompañante.
+- El bono por miembros que manda el servidor se combina con la tabla del anuncio en vez de reemplazarla.

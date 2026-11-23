@@ -146,7 +146,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private val ultimaInvitacion = HashMap<String, Long>()
     private var ultimaRegla = 0L
     private var ultimaReglaBotin = 0L
-    private var llamadaAlViajarPedida = false
+    private var ultimaLlamadaAlViajar = Long.MIN_VALUE / 2
+    /** Nombres que el juego dijo que no están en línea: no se les invita por un rato. */
+    private val desconectados = HashMap<String, Long>()
+
+    /** El juego dijo que [nombre] no está en línea: no invitarlo en 10 min (y no retrasar a los demás). */
+    fun noEstaEnLinea(nombre: String, ahora: Long) { desconectados[nombre.trim().lowercase()] = ahora }
     /** Cuántas veces se intentó crear el grupo (las primeras como el juego; luego el paquete clásico). */
     var intentosCrear = 0
         private set
@@ -217,24 +222,37 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                     val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
                     if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }
                 }
-                val dif = estado.diferenciaDeNivel
+                // Entre los tuyos (al que no es tuyo ya se le saca arriba).
+                val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 }
+                val dif = if (mios.size < 2) 0 else mios.maxOf { it.nivel } - mios.minOf { it.nivel }
                 if (c.expRepartida && dif > DIFERENCIA_MAX && ahora - ultimoAvisoNivel >= 300_000) {
                     ultimoAvisoNivel = ahora
-                    val alto = estado.miembros.maxBy { it.nivel }; val bajo = estado.miembros.filter { it.nivel > 0 }.minBy { it.nivel }
+                    val alto = mios.maxBy { it.nivel }; val bajo = mios.minBy { it.nivel }
                     out += Accion.AvisoNivel("${alto.nombre} (${alto.nivel}) y ${bajo.nombre} (${bajo.nivel}) se llevan $dif niveles: con más de $DIFERENCIA_MAX el juego no reparte la EXP. Saca a uno del grupo o sube al bajo.")
                 }
             }
+            // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
+            // el juego dijo que no están en línea (10 min).
             c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }.forEach { n ->
-                if (ahora - (ultimaInvitacion[n.lowercase()] ?: 0L) >= 120_000) { ultimaInvitacion[n.lowercase()] = ahora; out += Accion.Invitar(n) }
+                val k = n.lowercase()
+                if (ahora - (desconectados[k] ?: Long.MIN_VALUE / 2) < 600_000) return@forEach
+                if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
             }
             // Reglas: se piden hasta que el estado del juego las confirma (cada minuto como mucho).
-            if (estado.soyLider && (estado.exp == null || (estado.exp == 1) != c.expRepartida) && ahora - ultimaRegla >= 60_000) {
+            // La EXP repartida no se pide si hay más de 15 niveles de diferencia: el juego no la deja (ya se avisa aparte).
+            // (Solo entre los tuyos: al que no es tuyo y estorba se le saca del grupo en este mismo paso.)
+            val nivelesMios = estado.miembros.filter { it.yo || c.esMio(it.nombre) }.map { it.nivel }.filter { it > 0 }
+            val puedeRepartir = !c.expRepartida || nivelesMios.size < 2 || nivelesMios.max() - nivelesMios.min() <= DIFERENCIA_MAX
+            if (estado.soyLider && puedeRepartir && (estado.exp == null || (estado.exp == 1) != c.expRepartida) && ahora - ultimaRegla >= 60_000) {
                 ultimaRegla = ahora; out += Accion.ReglaExp(c.expRepartida)
             }
             if (estado.soyLider && (estado.itens == null || (estado.itens == 1) != c.botinComun) && ahora - ultimaReglaBotin >= 60_000) {
                 ultimaReglaBotin = ahora; out += Accion.ReglaBotin(c.botinComun)
             }
-            if (estado.soyLider && estado.llamaAlViajar != true && !llamadaAlViajarPedida) { llamadaAlViajarPedida = true; out += Accion.LlamarAlViajar }
+            // «Llamar al grupo al viajar»: se pide al crear el grupo y se vuelve a pedir cada 5 min mientras el juego diga que no.
+            if (estado.soyLider && estado.llamaAlViajar != true && ahora - ultimaLlamadaAlViajar >= (if (estado.llamaAlViajar == false) 300_000 else Long.MAX_VALUE / 4)) {
+                ultimaLlamadaAlViajar = ahora; out += Accion.LlamarAlViajar
+            }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
             val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.lugar != aqui }

@@ -123,7 +123,9 @@ object PlanificadorDeRuta {
  */
 object CazaEnGrupo {
     /** Bono de grupo del juego por número de elegibles (lo muestra la pestaña Reparto); se usa el que mande el servidor si llega. */
-    @Volatile var bono: Map<Int, Int> = mapOf(1 to 0, 2 to 26, 3 to 40, 4 to 50, 5 to 60, 6 to 70, 7 to 76, 8 to 84, 9 to 90, 10 to 100)
+    /** La tabla del anuncio (igual en todos los niveles). */
+    val TABLA: Map<Int, Int> = mapOf(1 to 0, 2 to 26, 3 to 40, 4 to 50, 5 to 60, 6 to 70, 7 to 76, 8 to 84, 9 to 90, 10 to 100)
+    @Volatile var bono: Map<Int, Int> = TABLA
     /** Bono de [n] elegibles: el del servidor o la tabla nueva (igual en todos los niveles; 10 o más, +100 %). */
     fun bonoDe(n: Int): Int = if (n <= 1) 0 else bono[n] ?: bono[bono.keys.filter { it <= n }.maxOrNull() ?: 1] ?: 0
 

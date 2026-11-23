@@ -689,7 +689,8 @@ class Sesion(
                 val antes = estadoGrupo; estadoGrupo = e
                 // Lo que el juego dice de las reglas y de lo que se pidió.
                 if (e.recado.isNotBlank() && e.recado != antes?.recado) linea("Grupo (juego): ${e.recado}")
-                if (e.bonoPorElegibles.isNotEmpty()) CazaEnGrupo.bono = e.bonoPorElegibles
+                // Lo que mande el servidor manda, sin perder el resto de la tabla (puede mandar solo algunas filas).
+                if (e.bonoPorElegibles.isNotEmpty()) CazaEnGrupo.bono = CazaEnGrupo.TABLA + e.bonoPorElegibles
                 val online = e.miembros.count { it.online }
                 if (e.elegibles != null && e.elegibles != antes?.elegibles && e.enGrupo)
                     linea("Grupo: cuentan para el reparto de EXP ${e.elegibles} de ${e.miembros.size}" +
@@ -703,6 +704,8 @@ class Sesion(
                     canalAparteAvisado = firma
                 }
                 e.problemas.filter { it !in (antes?.problemas ?: emptyList()) }.forEach { linea("Grupo (juego, problema): $it") }
+                // «não há ninguém online com o nome exato "X"»: no invitarlo por un rato.
+                e.problemas.forEach { pr -> if ("online" in pr) Regex("\"([^\"]+)\"").find(pr)?.groupValues?.get(1)?.let { grupo.noEstaEnLinea(it, ahora) } }
                 if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
                     linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
                         " · botín " + (when (e.itens) { 1 -> "en bolsa común"; 0 -> "para quien lo recoge"; else -> "sin dato" }) +

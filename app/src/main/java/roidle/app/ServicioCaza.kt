@@ -43,7 +43,15 @@ class ServicioCaza : Service() {
         var ultimoTexto = ""
         var ultimaFalta = ""
         var ultimoEncender = 0L
+        /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
+        var firmaPreferencia = ""
     }
+    /** Lo mismo para la principal. */
+    private var firmaPreferenciaPrincipal = ""
+
+    /** Los miembros del grupo y la preferencia: si cambia algo, el juego pudo olvidarla (salió y volvió a entrar). */
+    private fun firmaDe(g: roidle.nucleo.EstadoDeGrupo?, avanza: Boolean) =
+        (g?.takeIf { it.enGrupo }?.miembros?.map { it.nombre.lowercase() }?.sorted()?.joinToString(",") ?: "") + "|" + avanza
     private val companeros = java.util.concurrent.CopyOnWriteArrayList<Companero>()
     private var nombrePrincipal = ""
 
@@ -277,9 +285,11 @@ class ServicioCaza : Service() {
         if (cfg != null) {
             Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
             s2.guardarConfig(cfg)
-            // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante.
-            s2.preferenciaDeGrupo(r.avanza)
         } else if (r.texto != c.ultimoTexto) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
+        // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante. Se manda al cambiar la config o
+        // el grupo (al salir y volver a entrar, el juego la pierde).
+        val firma = firmaDe(a.grupo, r.avanza)
+        if (a.grupo?.enGrupo == true && (cfg != null || firma != c.firmaPreferencia)) { c.firmaPreferencia = firma; s2.preferenciaDeGrupo(r.avanza) }
         c.ultimoTexto = r.texto
         Registro.avisarPantalla()
     }
@@ -375,6 +385,12 @@ class ServicioCaza : Service() {
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true) }
+            // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
+            is Evento.Grupo -> sesion?.let { s ->
+                val rol = Autopiloto.roles[Registro.nombrePersonaje]?.rol ?: return@let
+                val firma = firmaDe(e.estado, rol.avanza)
+                if (e.estado.enGrupo && firma != firmaPreferenciaPrincipal) { firmaPreferenciaPrincipal = firma; s.preferenciaDeGrupo(rol.avanza) }
+            }
             is Evento.Historia -> sesion?.let { pilotear(it) }
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
