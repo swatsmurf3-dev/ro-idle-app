@@ -40,10 +40,12 @@ object GrupoPaquetes {
     fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
     /** Pasar la corona del grupo a la cuenta [aid] (CZ_CHANGE_GROUP_MASTER). */
     fun pasarCorona(aid: Long): ByteArray = Escritor(6).u16(2010).u32(aid).bytes()
+    /** Sacar del grupo a la cuenta [aid] (CZ_REQ_EXPEL_GROUP_MEMBER: AID + nombre de 24). */
+    fun expulsar(aid: Long, nombre: String): ByteArray = Escritor(30).u16(259).u32(aid).cadena(nombre.take(23), 24).bytes()
     fun aceptar(grid: Long, si: Boolean): ByteArray = Escritor(7).u16(CZ_PARTY_JOIN_REQ_ACK).u32(grid).u8(if (si) 1 else 0).bytes()
 }
 
-data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0)
+data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0, val nivel: Int = 0)
 
 data class EstadoDeGrupo(
     val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?,
@@ -54,6 +56,8 @@ data class EstadoDeGrupo(
     val bonoPorElegibles: Map<Int, Int> = emptyMap(),
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
+    /** Diferencia de nivel entre el más alto y el más bajo (0 si el juego no dio niveles). */
+    val diferenciaDeNivel: Int get() = miembros.map { it.nivel }.filter { it > 0 }.let { if (it.size < 2) 0 else it.max() - it.min() }
 
     companion object {
         fun leer(t: String): EstadoDeGrupo? = try {
@@ -62,7 +66,8 @@ data class EstadoDeGrupo(
             val ms = g?.optJSONArray("membros")
             val miembros = (0 until (ms?.length() ?: 0)).mapNotNull { ms!!.optJSONObject(it) }.map { m ->
                 MiembroDeGrupo(m.optString("nome"), m.optString("mapa"), m.optBoolean("online", true), m.optBoolean("vivo", true),
-                    m.optBoolean("ehLider"), m.optBoolean("souEu"), m.optLong("contaId", m.optLong("aid", 0)))
+                    m.optBoolean("ehLider"), m.optBoolean("souEu"), m.optLong("contaId", m.optLong("aid", 0)),
+                    m.optInt("nivel", m.optInt("nivelBase", 0)))
             }
             val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
             val probs = o.optJSONArray("problemas")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
@@ -109,7 +114,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         object Llamar : Accion()
         data class PasarCorona(val cuenta: Long, val nombre: String) : Accion()
         data class IrAlLider(val mapa: String) : Accion()
+        data class Expulsar(val cuenta: Long, val nombre: String, val porque: String) : Accion()
+        data class AvisoNivel(val texto: String) : Accion()
     }
+
+    companion object { const val DIFERENCIA_MAX = 15 }
 
     private var ultimoPedido = 0L
     private var ultimoCrear = 0L
@@ -124,6 +133,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var mapaLlamado: String? = null
     private var ultimoIr = 0L
     private var ultimaCorona = 0L
+    private val ultimaExpulsion = HashMap<Long, Long>()
+    private var miembrosVistos: Set<String> = emptySet()
+    private var ultimoAvisoNivel = Long.MIN_VALUE / 2
 
     /** Acaba de llegar a un mapa (con el líder): no seguirlo otra vez con un estado del grupo que aún es el de antes. */
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
@@ -157,6 +169,24 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 return out
             }
             val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
+            // Cambió quién está: volver a pedir las reglas enseguida (si salió quien estorbaba, la EXP repartida vuelve ya).
+            if (dentro != miembrosVistos) { miembrosVistos = dentro; ultimaRegla = 0; ultimaReglaBotin = 0 }
+            // Quien ya no es tuyo y estorba el reparto (desconectado, o fuera del rango de nivel) se saca del grupo:
+            // mientras siga dentro, aunque esté desconectado, el juego no deja la EXP repartida.
+            if (estado.soyLider) {
+                val niveles = estado.miembros.filter { c.esMio(it.nombre) || it.yo }.map { it.nivel }.filter { it > 0 }
+                estado.miembros.filter { !it.yo && !it.lider && !c.esMio(it.nombre) && it.cuenta > 0 }.forEach { m ->
+                    val fueraDeRango = m.nivel > 0 && niveles.isNotEmpty() && (niveles.any { kotlin.math.abs(it - m.nivel) > DIFERENCIA_MAX })
+                    val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
+                    if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }
+                }
+                val dif = estado.diferenciaDeNivel
+                if (c.expRepartida && dif > DIFERENCIA_MAX && ahora - ultimoAvisoNivel >= 300_000) {
+                    ultimoAvisoNivel = ahora
+                    val alto = estado.miembros.maxBy { it.nivel }; val bajo = estado.miembros.filter { it.nivel > 0 }.minBy { it.nivel }
+                    out += Accion.AvisoNivel("${alto.nombre} (${alto.nivel}) y ${bajo.nombre} (${bajo.nivel}) se llevan $dif niveles: con más de $DIFERENCIA_MAX el juego no reparte la EXP. Saca a uno del grupo o sube al bajo.")
+                }
+            }
             c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }.forEach { n ->
                 if (ahora - (ultimaInvitacion[n.lowercase()] ?: 0L) >= 120_000) { ultimaInvitacion[n.lowercase()] = ahora; out += Accion.Invitar(n) }
             }
