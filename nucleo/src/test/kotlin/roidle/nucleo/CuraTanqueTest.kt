@@ -71,3 +71,11 @@ class TamanoDePocionTest {
         assertEquals(501, chico.first())
     }
 }
+
+class TamanoSpTest {
+    @Test fun laDeSpTambienPorTamano() {
+        val t = Tienda("t", "Tienda", "npc", "prontera", 1, 1, mapOf(505 to 50, 533 to 15))
+        assertEquals(533, CompraDePociones.spJusta(t, 80))   // 20 SP es el 25 % de 80
+        assertEquals(505, CompraDePociones.spJusta(t, 400))  // 20 SP es muy poco para 400
+    }
+}

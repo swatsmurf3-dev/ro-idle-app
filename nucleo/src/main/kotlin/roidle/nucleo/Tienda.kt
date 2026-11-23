@@ -457,22 +457,27 @@ object CompraDePociones {
      * SP para quien apoya (cura y buffs): su gasto no lo cuenta la estrategia de ataque. Lo de ~8 veces su SP máximo
      * (entre 40 y 150), la más barata que la tienda venda.
      */
-    fun spApoyo(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
+    /** La poción de SP del tamaño justo para [spMax] (12–40 % de su SP) y, entre esas, la de más SP por zeny; si ninguna, la más grande. */
+    fun spJusta(tienda: Tienda, spMax: Int): Int? {
         val venta = tienda.items.filterKeys { it in Pociones.SP && it < 9_000_000 }
         if (venta.isEmpty()) return null
-        // La del tamaño justo para su SP (12–40 % de su SP máximo) y, entre esas, la de más SP por zeny.
         val r = Pociones.rango(spMax)
-        val id = (venta.filter { Pociones.SP.getValue(it.key).toDouble() in r }.ifEmpty { null }
+        return (venta.filter { Pociones.SP.getValue(it.key).toDouble() in r }.ifEmpty { null }
             ?.minByOrNull { it.value.toDouble() / Pociones.SP.getValue(it.key) }
             ?: venta.maxByOrNull { Pociones.SP.getValue(it.key) }!!).key
+    }
+
+    fun spApoyo(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
+        val id = spJusta(tienda, spMax) ?: return null
         val cant = Math.ceil(maxOf(spMax, 100) * 8.0 / Pociones.SP.getValue(id)).toInt().coerceIn(40, 150)
         return Compra(id, cant, "${nombre(id)}: SP para curar y dar buffs al grupo")
     }
 
-    fun sp(tienda: Tienda, estrategia: Estrategia?, nombre: (Int) -> String): Compra? {
+    fun sp(tienda: Tienda, estrategia: Estrategia?, nombre: (Int) -> String, spMax: Int = 0): Compra? {
         val e = estrategia ?: return null
         if (!e.usarHabilidades || e.alcanzaSp >= 0.95 || e.alcanzaSp <= 0) return null
-        val id = tienda.items.keys.firstOrNull { it in Pociones.SP && it < 9_000_000 } ?: return null
+        // También del tamaño justo para su SP (antes, la primera que vendiera la tienda).
+        val id = spJusta(tienda, spMax) ?: return null
         val completo = e.spPorHora / e.alcanzaSp
         val falta = completo * (1 - e.alcanzaSp)
         val cant = Math.ceil(falta * 1.5 / Pociones.SP.getValue(id)).toInt().coerceIn(0, 200)

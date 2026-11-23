@@ -300,8 +300,13 @@ object ConfigDeRol {
      * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva.
      */
     fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }): JSONObject? {
-        if (!apoya(rol)) return null
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
+        // Quien no apoya: solo se ordena lo que ya tiene (las compra si sus habilidades de ataque no alcanzan con su SP).
+        if (!apoya(rol)) {
+            if (act.size < 2) return null
+            val orden = Pociones.ordenar(act, spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio)
+            return if (orden == act) null else EditarConfig.pociones(c, "pocoesSp", orden, umbral)
+        }
         val enMochila = mochila.filter { it in Pociones.SP }.distinct()
         val items = Pociones.ordenar((act + enMochila).distinct(), spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio).take(6)
         if (items.isEmpty()) return null

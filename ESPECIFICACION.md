@@ -433,3 +433,4 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - La poción justa para cada personaje cura entre el 12 % y el 40 % de su HP máximo (con el bono de VIT, 2 % por punto) y al menos lo que le pegan en 2 s; entre esas, la de más vida por zeny (`Pociones.rango`). Lo mismo con el SP máximo para las de SP.
 - Se usa al comprar (`CompraDePociones.hp`, `spApoyo`) y para el orden de la lista del bot, que toma la primera que tenga (`Pociones.ordenar`: las justas primero, luego las más grandes, al final las chicas).
 - El autopiloto no considera las muy chicas para su HP (menos de la mitad de lo mínimo) y ya no pone «su» poción primero: solo la agrega si falta o cambia el %.
+- (v79) La de SP para quien usa habilidades de ataque también va por tamaño (`CompraDePociones.spJusta`), y su lista de SP se ordena igual (sin agregarle pociones: las compra si su SP no alcanza para sus habilidades).
