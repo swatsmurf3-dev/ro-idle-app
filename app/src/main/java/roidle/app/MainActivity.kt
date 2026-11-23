@@ -1182,10 +1182,10 @@ class MainActivity : Activity() {
         k.poner(pg, k.texto(when {
             e == null -> "Sin datos todavía (se pide cada 10–30 s con el grupo activo)."
             !e.enGrupo -> "No estás en un grupo."
-            else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa}${if (!m.vivo) " (caído)" else ""}" } +
+            else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else (Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa) + " · canal " + roidle.nucleo.Lugar.canal(m.mapa, m.canal)}${if (!m.vivo) " (caído)" else ""}" } +
                 "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
                 (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
-                (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bono[el] ?: 0}%)" } ?: "")
+                (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bonoDe(el)}%)" } ?: "")
         }, Hud.TINTA, 12.5f))
         k.poner(col, pg)
     }

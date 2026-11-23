@@ -246,7 +246,7 @@ class Sesion(
     private fun ticGrupo() {
         grupo.config = configEfectiva()
         val ocupado = enMandado || canalPedido != null || muerteMapa != null
-        for (a in grupo.tic(ahora, miNombre, mapaSinExtension(), estadoGrupo, ocupado)) when (a) {
+        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado)) when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
                 // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
@@ -648,7 +648,15 @@ class Sesion(
                 val online = e.miembros.count { it.online }
                 if (e.elegibles != null && e.elegibles != antes?.elegibles && e.enGrupo)
                     linea("Grupo: cuentan para el reparto de EXP ${e.elegibles} de ${e.miembros.size}" +
-                        (if (e.elegibles < online) " — quien no cuenta suele estar en otro mapa, lejos, caído o con más diferencia de nivel de la permitida." else " (bono +${e.bonoPorElegibles[e.elegibles] ?: CazaEnGrupo.bono[e.elegibles] ?: 0}%)."))
+                        (if (e.elegibles < online) " — quien no cuenta suele estar en otro mapa u otro canal, caído o con más diferencia de nivel de la permitida." else " (bono +${e.bonoPorElegibles[e.elegibles] ?: CazaEnGrupo.bonoDe(e.elegibles)}%)."))
+                // Mismo mapa, otro canal: ahora la EXP no se reparte; decir quién está dónde.
+                e.lider?.takeIf { it.online }?.let { l ->
+                    val aparte = e.miembros.filter { it.online && !it.lider && Lugar.base(it.mapa) == Lugar.base(l.mapa) && it.lugar != l.lugar }
+                    val firma = aparte.joinToString { it.nombre + it.lugar }
+                    if (aparte.isNotEmpty() && firma != canalAparteAvisado) linea("Grupo: " + aparte.joinToString { "${it.nombre} está en el canal ${Lugar.canal(it.mapa, it.canal)}" } +
+                        " y el líder en el ${Lugar.canal(l.mapa, l.canal)}: la EXP solo se reparte en el mismo canal; lo llevo con el líder.")
+                    canalAparteAvisado = firma
+                }
                 e.problemas.filter { it !in (antes?.problemas ?: emptyList()) }.forEach { linea("Grupo (juego, problema): $it") }
                 if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
                     linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
@@ -828,7 +836,8 @@ class Sesion(
         if (paso != Paso.CAZANDO) return
         cazarAlLlegar = mapa.substringBefore('@')
         configAlLlegar = config
-        if (mapaSinExtension() == cazarAlLlegar) {
+        // Mismo mapa pero otro canal pedido («@c2»): sí hay que viajar (la EXP del grupo es por canal).
+        if (mapaSinExtension() == cazarAlLlegar && ('@' !in mapa || Lugar.de(mapa) == mapaConCanal)) {
             linea("Ya estoy en $mapa: " + (if (config != null) "guardo la config y " else "") + "enciendo el bot.")
             llegue(); return
         }
@@ -963,7 +972,10 @@ class Sesion(
         enviar(Armar.czBot(verbo, id, extra))
     }
 
+    private var canalAparteAvisado = ""
     private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
+    /** Mapa con su canal («prt_fild08@c2»), para saber si estás en el mismo lugar que el grupo. */
+    val mapaConCanal: String get() = Lugar.de(mapa)
 
     /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
     private fun llegue() {

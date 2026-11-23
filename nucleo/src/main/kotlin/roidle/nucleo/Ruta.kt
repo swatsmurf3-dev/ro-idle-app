@@ -123,7 +123,9 @@ object PlanificadorDeRuta {
  */
 object CazaEnGrupo {
     /** Bono de grupo del juego por número de elegibles (lo muestra la pestaña Reparto); se usa el que mande el servidor si llega. */
-    @Volatile var bono: Map<Int, Int> = mapOf(1 to 0, 2 to 16, 3 to 31, 4 to 47, 5 to 82, 6 to 116, 7 to 151, 8 to 170, 9 to 188, 10 to 207)
+    @Volatile var bono: Map<Int, Int> = mapOf(1 to 0, 2 to 26, 3 to 40, 4 to 50, 5 to 60, 6 to 70, 7 to 76, 8 to 84, 9 to 90, 10 to 100)
+    /** Bono de [n] elegibles: el del servidor o la tabla nueva (igual en todos los niveles; 10 o más, +100 %). */
+    fun bonoDe(n: Int): Int = if (n <= 1) 0 else bono[n] ?: bono[bono.keys.filter { it <= n }.maxOrNull() ?: 1] ?: 0
 
     data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false)
     data class Resultado(
@@ -161,7 +163,7 @@ object CazaEnGrupo {
             ps.forEachIndexed { j, (m, p) ->
                 p ?: return@forEachIndexed
                 // Reparto igual del juego: el fondo entre los elegibles y luego el bono de grupo sobre esa parte.
-                val parte = if (repartida) (1.0 / miembros.size) * (1 + (bono[miembros.size] ?: 0) / 100.0) else dps[j] / suma
+                val parte = if (repartida) (1.0 / miembros.size) * (1 + bonoDe(miembros.size) / 100.0) else dps[j] / suma
                 expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + p.exp * parte * w
             }
             zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w

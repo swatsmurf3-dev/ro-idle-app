@@ -45,3 +45,32 @@ class ExpulsarTest {
         assertEquals(50, e.miembros[0].nivel); assertEquals(20, e.diferenciaDeNivel)
     }
 }
+
+class CanalDeGrupoTest {
+    private fun m(n: String, mapa: String, lider: Boolean = false, yo: Boolean = false, canal: Int = 0) =
+        MiembroDeGrupo(n, mapa, true, true, lider, yo, 1, 40, canal)
+    private val cfg = ConfigDeGrupo(true, "Jefe", setOf("Jefe", "Cura"))
+
+    @Test fun lugarConCanal() {
+        assertEquals("prt_fild08@c2", Lugar.de("prt_fild08@c2.gat"))
+        assertEquals("prt_fild08@c1", Lugar.de("prt_fild08"))
+        assertEquals("prt_fild08@c3", Lugar.de("prt_fild08", 3))
+    }
+
+    @Test fun mismoMapaOtroCanalVaConElLider() {
+        val c = CoordinadorDeGrupo(cfg)
+        val e = EstadoDeGrupo(true, false, listOf(m("Jefe", "prt_fild08@c2", lider = true), m("Cura", "prt_fild08@c1", yo = true)), 1, 1)
+        val a = c.tic(100_000, "Cura", "prt_fild08@c1", e, false)
+        assertTrue(a.any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+    }
+
+    @Test fun mismoCanalNoSeMueve() {
+        val c = CoordinadorDeGrupo(cfg)
+        val e = EstadoDeGrupo(true, false, listOf(m("Jefe", "prt_fild08", lider = true, canal = 2), m("Cura", "prt_fild08@c2", yo = true)), 1, 1)
+        assertTrue(c.tic(100_000, "Cura", "prt_fild08@c2", e, false).none { it is CoordinadorDeGrupo.Accion.IrAlLider })
+    }
+
+    @Test fun bonoNuevo() {
+        assertEquals(26, CazaEnGrupo.bonoDe(2)); assertEquals(60, CazaEnGrupo.bonoDe(5)); assertEquals(100, CazaEnGrupo.bonoDe(14)); assertEquals(0, CazaEnGrupo.bonoDe(1))
+    }
+}

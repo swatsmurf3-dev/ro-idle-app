@@ -231,14 +231,16 @@ class ServicioCaza : Service() {
                 revisarTienda(s, aMano = true); return
             }
         }
-        val destino = Registro.mapaActual.substringBefore('@')
-        if (destino.isBlank() || destino == a.mapa.substringBefore('@')) return
-        if (!forzar && destino == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
-        c.ultimoSeguir = ahora; c.destinoSeguido = destino
+        // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.
+        val lugar = s.mapaConCanal
+        val destino = roidle.nucleo.Lugar.base(lugar)
+        if (destino.isBlank() || lugar == s2.mapaConCanal) return
+        if (!forzar && lugar == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
+        c.ultimoSeguir = ahora; c.destinoSeguido = lugar
         // El teletransporte lleva al líder del juego: solo sirve si ese es tu personaje principal; si no (p. ej. aún no
         // se pasa la corona), se viaja al mapa directamente.
         val liderDelJuego = (a.grupo ?: Registro.grupo)?.takeIf { it.enGrupo }?.lider?.nombre
-        if (liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
+        if (liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(lugar, null)
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
