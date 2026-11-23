@@ -146,28 +146,30 @@ class MainActivity : Activity() {
     }
 
     /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
-    private fun repintarLimitado(p: Pestana) {
+    private fun repintarLimitado(p: Pestana, cadaMs: Long = 1000) {
         val ahora = System.currentTimeMillis()
         if (p == Pestana.ESTADO && usuario != null) return // escribiendo usuario y contraseña
         if (p == Pestana.ESTADO && firmaEstado() == firmaEstadoPintada) return
+        if (p == Pestana.BOT && currentFocus is EditText) return // escribiendo en un campo de la pestaña BOT
         // Si la estás tocando o deslizando, esperar a que la sueltes.
         val tocando = 1200 - (ahora - ultimoToque)
         if (tocando > 0) {
-            if (!repintadoPendiente) { repintadoPendiente = true; manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) repintarLimitado(p) }, tocando) }
+            if (!repintadoPendiente) { repintadoPendiente = true; manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) repintarLimitado(p, cadaMs) }, tocando) }
             return
         }
-        val espera = 1000 - (ahora - ultimoRepintado)
+        val espera = cadaMs - (ahora - ultimoRepintado)
         if (espera <= 0) { ultimoRepintado = ahora; mostrar(p); return }
         if (repintadoPendiente) return
         repintadoPendiente = true
-        manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) { ultimoRepintado = System.currentTimeMillis(); mostrar(p) } }, espera)
+        manejador.postDelayed({ repintadoPendiente = false; if (pestana == p && !(p == Pestana.BOT && currentFocus is EditText)) { ultimoRepintado = System.currentTimeMillis(); mostrar(p) } }, espera)
     }
 
     private fun refrescar() {
         when (pestana) {
             Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> repintarLimitado(pestana)
             // No se repinta mientras escribes en un campo.
-            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado)) mostrar(pestana)
+            // Como mucho cada 3 s y nunca mientras la tocas (si no, el toque se pierde al rearmarse).
+            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado)) repintarLimitado(pestana, 3000)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
             Pestana.EQUIPO -> if (firmaEquipo() != firmaEquipoPintada) mostrar(pestana)
         }
@@ -969,7 +971,10 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString { it.resumen() + it.build?.id + it.config?.toString()?.hashCode() + it.falta } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    /** Lo que cambia la pestaña BOT: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
+    private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString {
+        it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta
+    } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -1211,6 +1216,7 @@ class MainActivity : Activity() {
         k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
+        a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no (el botín lo recoge tu principal)"), Hud.TENUE, 12f)) }
         if (a.nombre.isNotBlank()) {
             val claseA = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             k.poner(p, k.rotulo("BUILD DE ${a.nombre.uppercase()} (REPARTE SUS PUNTOS)"))

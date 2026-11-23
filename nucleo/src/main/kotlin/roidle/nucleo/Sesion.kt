@@ -801,8 +801,9 @@ class Sesion(
             }
             Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
                 val r = Leer.recogido(p)
+                // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín.
                 if (r.resultado == 0 && r.cantidad > 0) {
-                    alEvento(Evento.Recogido(r.itemId, r.cantidad))
+                    if (!enMandado) alEvento(Evento.Recogido(r.itemId, r.cantidad))
                     mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino); avisarMochila()
                 }
             }
