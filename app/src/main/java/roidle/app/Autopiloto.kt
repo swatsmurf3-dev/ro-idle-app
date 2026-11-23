@@ -331,7 +331,8 @@ object Autopiloto {
         val enPiloto = Registro.piloto.activo
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
         // En grupo como miembro, el mapa lo decide el líder.
-        if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia && !Registro.grupoMiembro)
+        // Con el piloto del pase de batalla, el mapa lo decide él.
+        if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — ${dm.razon}")
 
         // 3) Equipo: probado en tus mejores mapas de hoy.
@@ -384,21 +385,12 @@ object Autopiloto {
                 if (a.explorar) explorandoDesde = System.currentTimeMillis() else explorandoDesde = 0
                 ultimoCambioDeMapa = System.currentTimeMillis()
                 Registro.anotar("Autopiloto: ${a.texto}.")
-                val yo = Registro.luchador()
-                val estrategia = yo?.let { MotorDeCaza.rendimiento(a.mapa, it, d, Registro.catalogo, emptySet(), Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.estrategia }
-                var cfg = Registro.configPara(Registro.config, null, estrategia)
-                // Al llegar, ya con la habilidad contra cada monstruo de ese mapa y su papel.
-                if (cfg != null && yo != null) {
-                    val p = perfilPrincipal(yo)
-                    val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
-                    cfg = configDeRol(cfg, p, yo, Registro.habilidades().orEmpty(), Registro.spMax(), a.mapa, rol,
-                        enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
-                }
-                s.viajarYCazar(a.mapa, cfg)
+                viajarYCazar(s, a.mapa, null)
             }
             is Accion.Rol -> {
                 Registro.anotar("Autopiloto: ${a.texto}.")
-                a.principal?.let { s.guardarConfig(it) }
+                // Con los monstruos ignorados de ahora (los pudo cambiar el piloto del pase o tú después de calcular).
+                a.principal?.let { c -> s.guardarConfig(Registro.config?.let { now -> roidle.nucleo.EditarConfig.evitar(c, roidle.nucleo.EditarConfig.evitadosDe(now)) } ?: c) }
                 if (enGrupoConMas()) s.preferenciaDeGrupo(a.avanzaPrincipal)
             }
             is Accion.Comprar -> {
@@ -419,6 +411,24 @@ object Autopiloto {
         }
         acciones = acciones.filter { it.clave != a.clave }
         Registro.avisarPantalla()
+    }
+
+    /**
+     * Viaja a [mapa] y caza ahí, ya con la habilidad contra cada monstruo de ese mapa y su papel. [ignorar] (si no es
+     * null) reemplaza a los monstruos que el bot ignora (el piloto del pase: solo el de la misión).
+     */
+    fun viajarYCazar(s: roidle.nucleo.Sesion, mapa: String, ignorar: List<Int>?) {
+        val d = Registro.datos
+        val yo = Registro.luchador()
+        val estrategia = yo?.let { MotorDeCaza.rendimiento(mapa, it, d, Registro.catalogo, ignorar?.toSet() ?: emptySet(), Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.estrategia }
+        var cfg = Registro.configPara(Registro.config, ignorar, estrategia)
+        if (cfg != null && yo != null) {
+            val p = perfilPrincipal(yo)
+            val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
+            cfg = configDeRol(cfg, p, yo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
+                enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
+        }
+        s.viajarYCazar(mapa, cfg)
     }
 
     /** Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. */

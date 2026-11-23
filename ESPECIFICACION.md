@@ -447,3 +447,13 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - «Dónde cae» de cada objeto (`Objeto.dondeCae`, lo de «CAE EN» y «más deja») se rehace con la población de cada mapa por la probabilidad del servidor; lo raro se queda como lo tenía la wiki.
 - Se guarda en el teléfono (`codex-botin.json`) y se carga al abrir la app y al conectar, antes de que llegue el nuevo. Las cachés (rendimiento del mapa, Cazar, probabilidades, venta por mapa) se rehacen con `DropsDelServidor.version`.
 - En el registro: cuántos monstruos llegaron y los objetos que cambian más de 1,5 veces contra la wiki (los 3 de mayor diferencia). Si cambió contra lo guardado, el autopiloto vuelve a revisar el mapa.
+
+## Pase de batalla con el grupo (v82)
+
+- El pase de batalla del juego viene con la temporada: se pide con CZ 4026 `{acao: pedir, base: rev}` y llega por el ZC 4027, completo (v 2 o 3, con `rev`) o con lo que cambió (v 4: `de`, `rev`, `trocas` = [[camino], valor], como `aplicarParcialDaTemporada` del cliente). Si el cambio no encaja con lo que tengo, se pide entero. `TemporadaDelServidor` lo guarda y `EstadoDelPase` lee `passe`: nivel, premios listos, y las misiones diarias y semanales (`objetivos`: `mobId`, `alvo`, `progresso`, `concluido`, `paga`).
+- Interruptor en BOT › Pase de batalla. Encendido, la principal y cada acompañante piden su pase cada minuto (`Sesion.quierePase`).
+- `PilotoDelPase.elegir`: junta las misiones de matar de todos los personajes conectados que cazan juntos, sin terminar, que suman XP (`paga`), sin jefes. Un monstruo a la vez: se sigue con el actual mientras alguien lo necesite; si no, el que más personajes necesitan, luego el de alguna diaria, luego el que menos falta.
+- `PilotoDelPase.mapaPara`: los mapas donde aparece (catálogo del servidor y wiki) que el de menor nivel del grupo ya abre; se simula cazando solo a ese monstruo (los demás ignorados): en grupo `CazaEnGrupo`, solo `MotorDeCaza`. Gana el que más abates por hora da con riesgo hasta «con pociones». Sin ninguno seguro, ese monstruo se descarta (se vuelve a probar al subir de nivel).
+- El líder viaja con su config de papel y los demás monstruos ignorados (los acompañantes copian los ignorados de la principal y lo siguen). Mientras tanto el autopiloto no cambia de mapa, y sus cambios de papel conservan los ignorados de ese momento.
+- Al terminar (o al apagarlo), los monstruos ignorados vuelven a como estaban antes (`pase_evitar`), aviso, y el autopiloto vuelve a elegir mapa. Si estás en el grupo de otro líder o con el piloto de misiones encendido, espera.
+- La pantalla muestra, por personaje, el nivel del pase, las misiones con su avance y los premios listos para recoger en el juego.

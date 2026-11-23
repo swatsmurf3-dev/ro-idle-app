@@ -64,6 +64,11 @@ object Registro {
     /** El piloto de misiones: las que eligió el jugador y qué está haciendo ahora. */
     val piloto = roidle.nucleo.PilotoDeMisiones()
     @Volatile var pilotoTexto: String = ""
+    /** El pase de batalla de la principal (sus misiones), lo que está haciendo el piloto del pase y su monstruo. */
+    @Volatile var pase: roidle.nucleo.EstadoDelPase? = null
+    @Volatile var paseTexto: String = ""
+    /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
+    @Volatile var paseObjetivo: Int? = null
     /** La Historia del juego y la escena abierta, ya traducidas. */
     @Volatile var historia: roidle.nucleo.Historia? = null
     @Volatile var escena: roidle.nucleo.Escena? = null
@@ -494,6 +499,7 @@ object Registro {
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
             is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
+            is Evento.Pase -> pase = e.estado
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             // Para medir contra el cálculo: solo lo que se vende (igual que el zeny por hora).

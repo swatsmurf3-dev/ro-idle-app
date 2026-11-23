@@ -68,6 +68,16 @@ object Preferencias {
 
     private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
 
+    /** Pase de batalla: hacer las misiones de cazar con el grupo. */
+    fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", false)
+    fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
+
+    /** Los monstruos que ignorabas antes de que el pase los cambiara (null = no los cambió). */
+    fun evitarAntesDelPase(c: Context): List<Int>? = p(c).getString("pase_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }
+    fun guardarEvitarAntesDelPase(c: Context, l: List<Int>?) {
+        p(c).edit().apply { if (l == null) remove("pase_evitar") else putString("pase_evitar", l.joinToString(",")) }.apply()
+    }
+
     /** El botín de cada monstruo según el Codex del servidor (archivo aparte: son unos cientos de KB). */
     private fun archivoCodex(c: Context) = java.io.File(c.filesDir, "codex-botin.json")
 

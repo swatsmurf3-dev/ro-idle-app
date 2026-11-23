@@ -60,6 +60,8 @@ sealed class Evento {
     data class Cupon(val codigo: String, val ok: Boolean, val texto: String) : Evento()
     /** Los estados (buffs) que tienes puestos: icono del juego (EFST) → su primer valor (el nivel, si lo da). */
     data class Estados(val activos: Map<Int, Int>) : Evento()
+    /** El pase de batalla de la temporada (sus misiones diarias y semanales), cada vez que cambia. */
+    data class Pase(val estado: EstadoDelPase) : Evento()
     /** El botín de cada monstruo según el Codex del servidor (todas las páginas juntas). */
     data class Codex(val especies: org.json.JSONArray) : Evento()
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
@@ -500,6 +502,7 @@ class Sesion(
                 revisarMuerte()
                 if (configDeGrupo.activo) ticGrupo()
                 diagnosticoBotin()
+                if (quierePase && ahora - cazandoDesde > 5_000 && ahora - ultimoPedidoPase > 60_000) pedirPase()
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
@@ -742,6 +745,7 @@ class Sesion(
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
                 alEvento(Evento.Grupo(e))
             }
+            4027 -> recibirTemporada(Leer.json(p)) // ZC_RAGIDLE_TEMPORADA: la temporada (pase de batalla y sus misiones)
             4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo)
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
                 o?.let { paginasCodex.agregar(it) }?.let { todas -> codexRecibido = true; alEvento(Evento.Codex(todas)) }
@@ -1098,6 +1102,32 @@ class Sesion(
 
     private var canalAparteAvisado = ""
     private val paginasCodex = PaginasDelCodex()
+    // ── Pase de batalla (temporada) ──────────────────────────────────────────────────────────────
+    private val temporada = TemporadaDelServidor()
+    private var ultimoPedidoPase = Long.MIN_VALUE / 2
+    private var ultimoPedidoEntero = Long.MIN_VALUE / 2
+    /** Si esta sesión sigue su pase de batalla (lo pide cada minuto). */
+    @Volatile var quierePase = false
+    val pase: EstadoDelPase? get() = temporada.pase()
+
+    /** Pide la temporada (CZ_RAGIDLE_TEMPORADA_ACAO 4026 {acao: pedir, base: rev}): llega completa o lo que cambió. */
+    fun pedirPase(entero: Boolean = false) {
+        if (paso != Paso.CAZANDO) return
+        ultimoPedidoPase = ahora
+        val o = org.json.JSONObject().put("acao", "pedir")
+        if (!entero) temporada.rev?.let { o.put("base", it) } else ultimoPedidoEntero = ahora
+        enviar(Armar.json(4026, o.toString()))
+    }
+
+    private fun recibirTemporada(t: String) {
+        when (temporada.recibir(t)) {
+            TemporadaDelServidor.Resultado.ACTUALIZADO -> temporada.pase()?.let { alEvento(Evento.Pase(it)) }
+            // Un cambio sobre un estado que no tengo: se pide entero (como el cliente), sin insistir más de cada 10 s.
+            TemporadaDelServidor.Resultado.PEDIR_ENTERO -> if (ahora - ultimoPedidoEntero > 10_000) pedirPase(entero = true)
+            TemporadaDelServidor.Resultado.NADA -> Unit
+        }
+    }
+
     private var codexRecibido = false
     private var codexPedidoEn = 0L
     private var codexIntentos = 0

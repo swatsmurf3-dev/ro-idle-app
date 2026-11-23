@@ -22,6 +22,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var nombre: String = ""
     @Volatile var mapa: String = ""
+    /** Su pase de batalla (sus misiones), si el piloto del pase está encendido. */
+    @Volatile var pase: roidle.nucleo.EstadoDelPase? = null
     @Volatile var nivel: Long? = null
     @Volatile var hp: Long? = null
     @Volatile var hpMax: Long? = null
@@ -138,6 +140,7 @@ class Acompanante(val ranura: Int) {
             is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Mochila -> mochila = e.objetos
             is Evento.MapaActual -> mapa = e.mapa
+            is Evento.Pase -> pase = e.estado
             is Evento.Parametro -> {
                 if (e.nombre == "EXP base") {
                     val antes = ultimaExp; ultimaExp = e.valor

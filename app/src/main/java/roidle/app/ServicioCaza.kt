@@ -100,6 +100,7 @@ class ServicioCaza : Service() {
                 Preferencias.cargarCodex(this)
                 // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
                 s.quiereCodex = true
+                s.quierePase = Preferencias.paseActivo(this)
                 s.fuenteDeCasillas = CasillasDelJuego(this, r).also { casillas = it }
                 val config = leerConfig(r)
                 val cuenta = Credenciales.leer(this)
@@ -217,10 +218,12 @@ class ServicioCaza : Service() {
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
                 }
                 is Evento.MapaActual -> c?.configurarPronto = true
+                is Evento.Pase -> sesion?.let { pasear(it) }
                 else -> Unit
             }
         }
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
+        s2.quierePase = Preferencias.paseActivo(this)
         // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
         // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
         s2.fuenteDeCasillas = casillas
@@ -447,6 +450,120 @@ class ServicioCaza : Service() {
     private var nivelVisto = 0L
 
     /** Calcula (en el hilo del autopiloto) y luego, en el de la sesión, actúa o avisa según el modo. */
+    // ── Pase de batalla: las misiones de cazar, una por una, con todo el grupo ─────────────────────
+
+    private var paseMob: Int? = null
+    private var paseMapa: roidle.nucleo.PilotoDelPase.Mapa? = null
+    private var paseMapaDe: Pair<Int, Int>? = null
+    /** Monstruos que no se pueden cazar ahora (sin mapa seguro y abierto para todos), con el motivo. */
+    private val paseDescartados = LinkedHashMap<Int, String>()
+    private var paseNivelDescartes = 0
+    private var paseUltimaOrden = ""
+    private var paseUltimaOrdenEn = 0L
+    private var paseEnCurso = false
+
+    private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
+        val ahora = System.currentTimeMillis()
+        if (clave != paseUltimaOrden || ahora - paseUltimaOrdenEn > espera) { paseUltimaOrden = clave; paseUltimaOrdenEn = ahora; f() }
+    }
+
+    /** Encender o apagar el piloto del pase (desde la pantalla): todas las sesiones piden (o dejan de pedir) su pase. */
+    private fun aplicarPase(s: Sesion) {
+        val si = Preferencias.paseActivo(this)
+        (listOf(s) + companeros.map { it.sesion }).forEach { x -> x.quierePase = si; if (si) x.pedirPase() }
+        paseDescartados.clear()
+        if (si) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.anotar("Pase: hago las misiones de cazar del pase de batalla con el grupo.") }
+        else terminarPase(s, null)
+        Registro.avisarPantalla()
+    }
+
+    /**
+     * El piloto del pase: junta las misiones de matar de la principal y de los acompañantes que cazan con ella, elige
+     * un monstruo (el que más personajes necesitan; se sigue con él hasta que nadie lo necesite), lleva al grupo al mapa
+     * donde más rápido lo matan sin riesgo y el bot caza solo a ese (los acompañantes copian los ignorados de la principal).
+     */
+    private fun pasear(s: Sesion) {
+        if (!Preferencias.paseActivo(this)) { if (paseEnCurso || Preferencias.evitarAntesDelPase(this) != null) terminarPase(s, null); return }
+        if (Registro.paso != Paso.CAZANDO || s.enMandado || s.viajando || s.muerto) return
+        if (Registro.grupoMiembro) { Registro.paseTexto = "Estás en el grupo de otro líder: él decide el mapa."; return }
+        if (Registro.piloto.activo) { Registro.paseTexto = "Espero a que termine el piloto de misiones."; return }
+        val d = Registro.datos
+        val comps = if (Preferencias.grupo(this).activo) companeros.filter { it.a.paso == Paso.CAZANDO } else emptyList()
+        val porPersonaje = LinkedHashMap<String, roidle.nucleo.EstadoDelPase?>()
+        porPersonaje[nombrePrincipal.ifBlank { "Principal" }] = Registro.pase
+        comps.forEach { porPersonaje[it.a.quien()] = it.a.pase }
+        if (porPersonaje.values.all { it == null }) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.avisarPantalla(); return }
+        val yo = Registro.luchador() ?: return
+        val nivelMin = (listOf(yo.nivel) + comps.mapNotNull { it.a.nivel?.toInt() }).min()
+        // Al subir de nivel se abren mapas: lo descartado se vuelve a probar.
+        if (nivelMin != paseNivelDescartes) { paseDescartados.clear(); paseNivelDescartes = nivelMin }
+        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d)
+        while (obj != null) {
+            if (obj.mobId != paseMob) { paseMob = obj.mobId; paseMapa = null }
+            if (paseMapa != null && paseMapaDe == obj.mobId to nivelMin) break
+            val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
+            val m = roidle.nucleo.PilotoDelPase.mapaPara(obj.mobId, nivelMin, d, Registro.catalogo) { mapa, ignorar ->
+                if (grupo != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
+                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
+            }
+            if (m != null) { paseMapa = m; paseMapaDe = obj.mobId to nivelMin; break }
+            val motivo = "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"}: ningún mapa abierto para nivel $nivelMin donde ${if (grupo != null) "el grupo lo cace" else "lo caces"} sin riesgo"
+            paseDescartados[obj.mobId] = motivo
+            Registro.anotar("Pase: $motivo; sigo con otra misión.")
+            paseMob = null; paseMapa = null
+            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseDescartados.keys, d)
+        }
+        if (obj == null) {
+            val faltanOtras = paseDescartados.values.joinToString("; ")
+            terminarPase(s, "No quedan misiones de cazar del pase que sumen XP" + (if (faltanOtras.isNotEmpty()) " (sin mapa seguro: $faltanOtras)" else "") + ".")
+            return
+        }
+        val m = paseMapa ?: return
+        Registro.paseObjetivo = obj.mobId
+        paseEnCurso = true
+        val nombre = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
+        val mapaNombre = d.mapas[m.mapa]?.nombre ?: m.mapa
+        val faltan = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
+        Registro.paseTexto = "$nombre en $mapaNombre · $faltan"
+        // Lo que ignorabas, para devolverlo al terminar.
+        if (Preferencias.evitarAntesDelPase(this) == null) Registro.config?.let { Preferencias.guardarEvitarAntesDelPase(this, EditarConfig.evitadosDe(it)) }
+        if (Registro.mapaActual != m.mapa) {
+            paseOrden("v:${m.mapa}:${obj.mobId}", 90_000) {
+                Registro.anotar("Pase: voy${if (comps.isNotEmpty()) " con el grupo" else ""} a $mapaNombre a cazar $nombre (~${m.abatesHora.toInt()} por hora; van: $faltan).")
+                Autopiloto.viajarYCazar(s, m.mapa, m.ignorar)
+            }
+        } else {
+            val actuales = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() }
+            if (actuales != null && actuales != m.ignorar.toSet()) paseOrden("i:${m.mapa}:${obj.mobId}", 60_000) {
+                Registro.anotar("Pase: aquí cazo solo $nombre (ignoro a los demás monstruos del mapa).")
+                Registro.configPara(Registro.config, m.ignorar, null)?.let { s.guardarConfig(it) }
+            }
+        }
+        Registro.avisarPantalla()
+    }
+
+    /** Deja el pase: devuelve los monstruos ignorados como estaban y el autopiloto vuelve a elegir mapa. */
+    private fun terminarPase(s: Sesion, aviso: String?) {
+        val estaba = paseEnCurso
+        paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
+        Registro.paseObjetivo = null
+        // Sin la config del servidor todavía no se puede devolver: se queda guardado para la próxima vez.
+        val c = Registro.config
+        val antes = Preferencias.evitarAntesDelPase(this)
+        if (antes != null && c != null) {
+            if (EditarConfig.evitadosDe(c).toSet() != antes.toSet()) s.guardarConfig(EditarConfig.evitar(c, antes))
+            Preferencias.guardarEvitarAntesDelPase(this, null)
+            Registro.anotar("Pase: los monstruos ignorados vuelven a como estaban.")
+        }
+        Registro.paseTexto = aviso ?: ""
+        if (estaba && aviso != null) {
+            Registro.anotar("Pase: $aviso")
+            avisar(AVISO_PASE, "Pase de batalla", aviso)
+            revisarAutopiloto()
+        }
+        Registro.avisarPantalla()
+    }
+
     /** El Codex del servidor mandó el botín de cada monstruo: los cálculos lo usan en vez de la wiki. */
     private fun alCodex(e: Evento.Codex) {
         val m = roidle.nucleo.DropsDelServidor.leerEspecies(e.especies)
@@ -530,7 +647,8 @@ class ServicioCaza : Service() {
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.Codex -> alCodex(e)
-            is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true) }
+            is Evento.Pase -> sesion?.let { pasear(it) }
+            is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true); pasear(it) }
             // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
             is Evento.Grupo -> sesion?.let { s ->
                 val rol = Autopiloto.roles[Registro.nombrePersonaje]?.rol ?: return@let
@@ -751,6 +869,9 @@ class ServicioCaza : Service() {
         /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
         fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
 
+        /** Desde la pantalla: encender o apagar el piloto del pase de batalla. */
+        fun aplicarPaseYa(): Boolean = orden { s -> instancia?.aplicarPase(s) }
+
         /** Desde la pantalla: aplicar los cambios del grupo (conecta las cuentas nuevas y suelta las quitadas). */
         fun aplicarGrupoYa(): Boolean = orden { _ ->
             instancia?.let { i ->
@@ -803,6 +924,7 @@ class ServicioCaza : Service() {
         private const val AVISO_SIN_OBJETIVO = 13
         private const val AVISO_MISION = 14
         private const val AVISO_AUTOPILOTO = 15
+        private const val AVISO_PASE = 16
         private const val NOTIFICACION = 1
     }
 }

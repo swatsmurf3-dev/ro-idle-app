@@ -139,7 +139,7 @@ class MainActivity : Activity() {
     private fun firmaEstado(): String = buildString {
         append(Registro.paso); append(Registro.activo); append(vistaEstado)
         listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base").forEach { append(Registro.parametro(it)); append('|') }
-        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto)
+        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto)
         append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
         append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
         append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
@@ -170,7 +170,7 @@ class MainActivity : Activity() {
             Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> repintarLimitado(pestana)
             // No se repinta mientras escribes en un campo.
             // Como mucho cada 3 s y nunca mientras la tocas (si no, el toque se pierde al rearmarse).
-            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado)) repintarLimitado(pestana, 3000)
+            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado || paseFirma() != pasePintado)) repintarLimitado(pestana, 3000)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
             Pestana.EQUIPO -> if (firmaEquipo() != firmaEquipoPintada) mostrar(pestana)
         }
@@ -462,6 +462,7 @@ class MainActivity : Activity() {
         k.poner(p, k.texto(sb, Hud.TINTA, 26f, Hud.titulo()))
         val mapa = listOfNotNull(Registro.mapaActual.ifBlank { null }, b?.mapaNombre).distinct().joinToString(" · ")
         if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.rotulo("MISIÓN · ${Registro.pilotoTexto}", Hud.CIAN, 11f))
+        if (Registro.paseTexto.isNotBlank() && Preferencias.paseActivo(this)) k.poner(p, k.rotulo("PASE · ${Registro.paseTexto}", Hud.CIAN, 11f))
         if (mapa.isNotEmpty()) {
             val gente = Registro.catalogo?.jugadores?.get(Registro.mapaActual)
             k.poner(p, k.rotulo(mapa + (gente?.let { " · $it JUGADORES" } ?: ""), Hud.TENUE, 11.5f))
@@ -986,6 +987,54 @@ class MainActivity : Activity() {
         it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
+    private var pasePintado = ""
+    private fun paseFirma() = Registro.paseTexto + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
+
+    /** El pase de batalla: hacer sus misiones de cazar con el grupo, una por una, y cómo van las de cada personaje. */
+    private fun armarPase(col: LinearLayout) {
+        pasePintado = paseFirma()
+        val activo = Preferencias.paseActivo(this)
+        val d = Registro.datos
+        cabecera(col, "PASE DE BATALLA", "Misiones con el grupo", k.rotulo(if (activo) "● ACTIVO" else "● APAGADO", if (activo) Hud.CIAN else Hud.APAGADO, 11f))
+        val p = k.panel(gap = 10)
+        val f = k.fila(10)
+        k.poner(f, k.texto("Hacer las misiones de cazar del pase", Hud.TINTA, 14f), 0, peso = 1f)
+        k.poner(f, k.interruptor(activo) { si ->
+            Preferencias.guardarPaseActivo(this, si)
+            if (!ServicioCaza.aplicarPaseYa() && si) toast("Se empieza al conectar.")
+            mostrar(Pestana.BOT)
+        }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, f)
+        k.poner(p, k.texto("Junta las misiones de matar monstruos de todos tus personajes conectados y las hace una por una: primero el monstruo que más personajes necesitan. " +
+            "El grupo va al mapa donde más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. " +
+            "Solo las misiones que suman XP. Al terminar, los monstruos ignorados vuelven a como estaban y el autopiloto elige mapa otra vez.", Hud.TENUE, 12f))
+        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto(Registro.paseTexto, Hud.CIAN, 13f))
+        val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
+        for ((quien, e) in personajes) {
+            e ?: continue
+            k.poner(p, k.rotulo("${quien.uppercase()} · NIVEL DEL PASE ${e.nivel}/${e.niveles}" +
+                (e.diarias?.let { " · DIARIAS ${it.first}/${it.second}" } ?: "") + (e.semanales?.let { " · SEMANALES ${it.first}/${it.second}" } ?: ""), Hud.TENUE, 10.5f))
+            for (m in e.misiones) {
+                val nombre = m.mobId?.let { d.monstruos[it]?.nombre }
+                val texto = (Registro.tr.texto(m.texto).ifBlank { null } ?: nombre ?: "Misión").let { if (m.semanal) "$it (semanal)" else it }
+                val estado = when {
+                    m.concluida || !m.pendiente -> "✓"
+                    !m.paga -> "${m.progreso}/${m.alvo} · no suma XP"
+                    m.mobId == null -> "${m.progreso}/${m.alvo} · no es de cazar"
+                    d.monstruos[m.mobId]?.jefe == true -> "${m.progreso}/${m.alvo} · jefe: no lo caza el bot"
+                    else -> "${m.progreso}/${m.alvo}"
+                }
+                val l = k.fila(8)
+                k.poner(l, k.texto(texto, if (m.concluida) Hud.APAGADO else Hud.TINTA, 12.5f), 0, peso = 1f)
+                k.poner(l, k.rotulo(estado, if (m.concluida || !m.pendiente) Hud.CIAN else if (m.mobId == Registro.paseObjetivo) Hud.AMBAR else Hud.TENUE, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(p, l)
+            }
+            if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"} para recoger en el juego (Temporada › Pase › Coletar todos).", Hud.AMBAR, 11.5f))
+        }
+        if (activo && personajes.all { it.second == null }) k.poner(p, k.texto(if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
+        k.poner(col, p)
+    }
+
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
         autopilotoPintado = Autopiloto.calculadoEn
@@ -1281,6 +1330,7 @@ class MainActivity : Activity() {
 
     private fun armarBot(col: LinearLayout) {
         armarAutopiloto(col)
+        armarPase(col)
         armarCupon(col)
         armarGrupo(col)
         val servidor = Registro.config
