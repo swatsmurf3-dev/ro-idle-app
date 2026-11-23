@@ -38,10 +38,12 @@ object GrupoPaquetes {
     fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
     /** Crear grupo: nombre (24), recoger cada quien (0) y reparto de objetos (0 = cada quien). */
     fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
+    /** Pasar la corona del grupo a la cuenta [aid] (CZ_CHANGE_GROUP_MASTER). */
+    fun pasarCorona(aid: Long): ByteArray = Escritor(6).u16(2010).u32(aid).bytes()
     fun aceptar(grid: Long, si: Boolean): ByteArray = Escritor(7).u16(CZ_PARTY_JOIN_REQ_ACK).u32(grid).u8(if (si) 1 else 0).bytes()
 }
 
-data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean)
+data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0)
 
 data class EstadoDeGrupo(
     val enGrupo: Boolean, val soyLider: Boolean, val miembros: List<MiembroDeGrupo>, val exp: Int?, val itens: Int?,
@@ -60,7 +62,7 @@ data class EstadoDeGrupo(
             val ms = g?.optJSONArray("membros")
             val miembros = (0 until (ms?.length() ?: 0)).mapNotNull { ms!!.optJSONObject(it) }.map { m ->
                 MiembroDeGrupo(m.optString("nome"), m.optString("mapa"), m.optBoolean("online", true), m.optBoolean("vivo", true),
-                    m.optBoolean("ehLider"), m.optBoolean("souEu"))
+                    m.optBoolean("ehLider"), m.optBoolean("souEu"), m.optLong("contaId", m.optLong("aid", 0)))
             }
             val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
             val probs = o.optJSONArray("problemas")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
@@ -105,6 +107,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class ReglaBotin(val comun: Boolean) : Accion()
         object LlamarAlViajar : Accion()
         object Llamar : Accion()
+        data class PasarCorona(val cuenta: Long, val nombre: String) : Accion()
         data class IrAlLider(val mapa: String) : Accion()
     }
 
@@ -120,6 +123,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimaLlamada = 0L
     private var mapaLlamado: String? = null
     private var ultimoIr = 0L
+    private var ultimaCorona = 0L
 
     /** Acaba de llegar a un mapa (con el líder): no seguirlo otra vez con un estado del grupo que aún es el de antes. */
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
@@ -138,6 +142,15 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (ahora - ultimoPedido >= (if (estado?.enGrupo == true) 10_000 else 30_000)) { ultimoPedido = ahora; out += Accion.PedirEstado }
         estado ?: return out
         val base = mapa.substringBefore('@')
+        // El juego tiene de líder a este personaje, pero el líder elegido es otro de los tuyos: pasarle la corona
+        // (el juego pide que esté conectado y en el mismo mapa; si no, se espera a que llegue).
+        if (estado.enGrupo && estado.soyLider && !c.soyLider(miNombre)) {
+            val nuevo = estado.miembros.firstOrNull { !it.yo && it.nombre.equals(c.lider, ignoreCase = true) }
+            if (nuevo != null && nuevo.online && nuevo.cuenta > 0 && nuevo.mapa.substringBefore('@') == base && ahora - ultimaCorona >= 30_000) {
+                ultimaCorona = ahora; out += Accion.PasarCorona(nuevo.cuenta, nuevo.nombre)
+            }
+            return out
+        }
         if (c.soyLider(miNombre)) {
             if (!estado.enGrupo) {
                 if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
@@ -157,13 +170,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             if (estado.soyLider && estado.llamaAlViajar != true && !llamadaAlViajarPedida) { llamadaAlViajarPedida = true; out += Accion.LlamarAlViajar }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
-            val lejos = estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.mapa.substringBefore('@') != base }
+            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.mapa.substringBefore('@') != base }
             if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
             val l = estado.lider ?: return out
-            if (estado.enGrupo && c.esMio(l.nombre) && l.online && !l.yo) {
+            // Solo se teletransporta al líder del juego si es el líder elegido (si no, iría con el equivocado).
+            if (estado.enGrupo && c.esMio(l.nombre) && l.nombre.equals(c.lider, ignoreCase = true) && l.online && !l.yo) {
                 val suMapa = l.mapa.substringBefore('@')
                 if (suMapa.isNotBlank() && suMapa != base && !ocupado && l.vivo && ahora - ultimoIr >= 25_000) { ultimoIr = ahora; out += Accion.IrAlLider(suMapa) }
             }

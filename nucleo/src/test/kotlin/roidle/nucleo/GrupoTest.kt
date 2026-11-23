@@ -98,6 +98,24 @@ class GrupoTest {
     }
 
     @Test
+    fun `si el juego tiene de líder a otro de los tuyos, ese le pasa la corona al elegido`() {
+        // Cambiaste de personajes: el elegido ahora es «Cura», pero el juego sigue con «Relekr» de líder.
+        val cfg2 = ConfigDeGrupo(true, "Cura", setOf("Cura", "Relekr"))
+        val relekr = MiembroDeGrupo("Relekr", "pay_dun00", true, true, true, true, cuenta = 111)
+        val cura = MiembroDeGrupo("Cura", "pay_dun00", true, true, false, false, cuenta = 222)
+        val c = CoordinadorDeGrupo(cfg2)
+        val a = c.tic(1_000_000, "Relekr", "pay_dun00", EstadoDeGrupo(true, true, listOf(relekr, cura), 1, 1), false)
+        assertTrue(a.contains(CoordinadorDeGrupo.Accion.PasarCorona(222, "Cura")), a.toString())
+        // En otro mapa: espera a que llegue (el juego lo exige).
+        val lejos = CoordinadorDeGrupo(cfg2).tic(1_000_000, "Relekr", "moc_fild13", EstadoDeGrupo(true, true, listOf(relekr.copy(mapa = "moc_fild13"), cura), 1, 1), false)
+        assertTrue(lejos.none { it is CoordinadorDeGrupo.Accion.PasarCorona })
+        // Mientras tanto, «Cura» (elegido, sin corona) no llama al grupo ni Relekr se teletransporta a sí mismo.
+        val elegido = CoordinadorDeGrupo(cfg2).tic(1_000_000, "Cura", "moc_fild13", EstadoDeGrupo(true, false, listOf(relekr.copy(yo = false), cura.copy(yo = true, mapa = "moc_fild13")), 1, 1, llamaAlViajar = false), false)
+        assertTrue(elegido.none { it == CoordinadorDeGrupo.Accion.Llamar }, elegido.toString())
+        assertEquals(2010, Lector(GrupoPaquetes.pasarCorona(222)).u16()); assertEquals(222L, Lector(GrupoPaquetes.pasarCorona(222), 2).u32())
+    }
+
+    @Test
     fun `los paquetes salen como los del cliente`() {
         val crear = GrupoPaquetes.crear("RO Idle Spacing")
         assertEquals(28, crear.size); assertEquals(0x01e8, Lector(crear).u16())

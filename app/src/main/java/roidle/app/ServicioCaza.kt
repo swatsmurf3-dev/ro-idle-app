@@ -235,7 +235,10 @@ class ServicioCaza : Service() {
         if (destino.isBlank() || destino == a.mapa.substringBefore('@')) return
         if (!forzar && destino == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
         c.ultimoSeguir = ahora; c.destinoSeguido = destino
-        if (a.grupo?.enGrupo == true) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
+        // El teletransporte lleva al líder del juego: solo sirve si ese es tu personaje principal; si no (p. ej. aún no
+        // se pasa la corona), se viaja al mapa directamente.
+        val liderDelJuego = (a.grupo ?: Registro.grupo)?.takeIf { it.enGrupo }?.lider?.nombre
+        if (liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
