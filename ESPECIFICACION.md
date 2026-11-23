@@ -386,3 +386,10 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - Sin bolsa común («Quem pega, fica»), el objeto es de quien lo recoge: los acompañantes apagan su recogida (`coleta.ligada = false`) y el principal la tiene encendida, así todo el botín termina en él. Con bolsa común, todos recogen.
 - Los interruptores de EXP y botín del grupo se guardan y se aplican al tocarlos; el líder pide la regla nueva enseguida.
+
+## Munición (v69)
+
+- Quién: arco → flechas (Arquero, Cazador; Bardo o Bailarina solo si usan arco), revólver/rifle/metralladora/escopeta → balas, lanzagranadas → esferas (`Municion.familia`).
+- El bot del juego no compra munición, y cambiar de flecha por elemento es de VIP (sin VIP usa la puesta e ignora al monstruo que no hiere).
+- Cada 30 s, para el principal y cada acompañante: elige la que más hiere a los monstruos del mapa (ATK propio + ATK de la munición × tabla de elementos, por cuántos hay; entre las de hasta 8 z) y se la pone si la lleva (CZ_REQ_WEAR_EQUIP en la ranura 0x8000; ZC_EQUIP_ARROW 316 confirma).
+- Compra cuando le queda para menos de 20 min (tiros/h = abates/h × golpes, mínimo 50) o cuando lo que lleva hiere menos del 80 % que la buena: lo de 2 h (mínimo 100), sin pasar de un tercio del zeny ni de un cuarto del peso libre. Va a la tienda de munición (la de la plaza de Prontera), vende su botín de paso, compra y se la pone. Como mucho una compra cada 10 min.

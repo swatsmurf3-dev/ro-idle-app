@@ -1,0 +1,103 @@
+package roidle.nucleo
+
+import kotlin.math.max
+
+/**
+ * Munición para quien la usa (pre-renovación): flechas con arco (Arquero, Cazador, y Bardo o Bailarina si usan
+ * arco), balas con revólver, rifle, metralladora o escopeta, y esferas con lanzagranadas.
+ *
+ * El bot del juego no compra munición, y cambiar de flecha según el elemento del monstruo es de VIP (sin VIP pelea
+ * con la que tiene puesta e ignora al monstruo que no hiere). Por eso la app elige la munición que más hiere a los
+ * monstruos del mapa (elemento contra elemento, con la tabla del juego), la compra cuando se acaba y se la pone.
+ */
+object Municion {
+    /** Lo que se le pone en la ranura de munición (EQP_AMMO). */
+    const val RANURA = 0x8000
+
+    /** Una munición: elemento (0 neutro, 1 agua, 2 tierra, 3 fuego, 4 viento, 5 veneno, 6 sagrado, 7 sombra, 8 fantasma) y ATK. */
+    data class Tipo(val id: Int, val elemento: Int, val atk: Int)
+
+    val FLECHAS = listOf(
+        Tipo(1750, 0, 25), Tipo(1770, 0, 30), Tipo(1753, 0, 40), Tipo(1774, 0, 50),
+        Tipo(1751, 6, 30), Tipo(1772, 6, 50), Tipo(1752, 3, 30), Tipo(1754, 1, 30), Tipo(1759, 1, 30),
+        Tipo(1755, 4, 30), Tipo(1756, 2, 30), Tipo(1757, 8, 30), Tipo(1762, 5, 30), Tipo(1763, 5, 50), Tipo(1767, 7, 30),
+    ).associateBy { it.id }
+    val BALAS = listOf(Tipo(13200, 0, 25), Tipo(13201, 6, 15)).associateBy { it.id }
+    val ESFERAS = listOf(Tipo(13203, 3, 10), Tipo(13204, 4, 10), Tipo(13205, 5, 10), Tipo(13206, 7, 10), Tipo(13207, 1, 10)).associateBy { it.id }
+
+    private val ARMAS_DE_FUEGO = setOf("Revolver", "Rifle", "Gatling", "Shotgun")
+
+    /** Qué munición usa con [armaTipo] (null = ninguna). */
+    fun familia(armaTipo: String): Map<Int, Tipo>? = when (armaTipo) {
+        "Bow" -> FLECHAS
+        in ARMAS_DE_FUEGO -> BALAS
+        "Grenade" -> ESFERAS
+        else -> null
+    }
+
+    fun nombreFamilia(armaTipo: String) = when (armaTipo) { "Bow" -> "flechas"; "Grenade" -> "esferas"; else -> "balas" }
+
+    /** Cuánta munición de [ids] lleva (puesta y en la mochila). */
+    fun quedan(mochila: List<EnMochila>, ids: Collection<Int>): Int = mochila.filter { it.itemId in ids }.sumOf { it.cantidad }
+
+    /** La munición que tiene puesta (de [ids]). */
+    fun puesta(mochila: List<EnMochila>, ids: Collection<Int>): EnMochila? = mochila.firstOrNull { it.itemId in ids && it.equipado }
+
+    /**
+     * Qué tan bien hiere [t] a los monstruos de [mapa]: ATK total (el tuyo más el de la munición) por el elemento contra
+     * cada monstruo, promediado por cuántos hay. 0 si no hiere a ninguno.
+     */
+    fun puntaje(t: Tipo, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Double {
+        val tablas = datos.combate ?: return 1.0
+        val spawn = datos.mapas[mapa]?.spawn ?: return 1.0
+        var suma = 0.0; var peso = 0.0
+        for ((id, n) in spawn) {
+            if (id in evitar) continue
+            val m = datos.monstruos[id] ?: continue
+            if (m.jefe) continue
+            suma += n * (yo.atkStatus + yo.atkArma + t.atk) * tablas.elemento(t.elemento, m.elemento, m.elementoNivel) / 100.0
+            peso += n
+        }
+        return if (peso <= 0) 1.0 else suma / peso
+    }
+
+    data class Eleccion(val tipo: Tipo, val precio: Int, val puntaje: Double, val razon: String)
+
+    /**
+     * La munición que conviene comprar en [tienda] para [mapa]: la que más hiere entre las baratas (hasta 8 z; las caras
+     * solo si no hay otra). Null si la tienda no vende la de su arma.
+     */
+    fun elegir(tienda: Tienda, armaTipo: String, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Eleccion? {
+        val fam = familia(armaTipo) ?: return null
+        val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.let { t to it } }
+        if (venta.isEmpty()) return null
+        val baratas = venta.filter { it.second <= 8 }.ifEmpty { venta }
+        val puntos = baratas.map { (t, p) -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar)) }
+        val mejor = puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third }, { -it.second }))
+        val neutra = puntos.filter { it.first.elemento == 0 }.maxByOrNull { it.third }
+        val razon = if (neutra != null && mejor.first.elemento != 0 && neutra.third > 0)
+            "hiere ${"%.0f".format((mejor.third / neutra.third - 1) * 100)}% más que una neutra a los monstruos de aquí"
+        else if (neutra != null && neutra.third <= 0.0 && mejor.third > 0) "aquí la neutra no hiere"
+        else "la que más hiere aquí"
+        return Eleccion(mejor.first, mejor.second, mejor.third, razon)
+    }
+
+    /**
+     * Cuánta comprar: lo de [horas] de caza (un tiro por golpe), mínimo 100, sin pasar de un tercio del zeny ni del
+     * peso libre que quede para el botín (un cuarto).
+     */
+    fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0): Int {
+        var n = max(100.0, tirosHora * horas).toInt()
+        if (precio > 0) n = minOf(n, (zeny / 3 / precio).toInt())
+        if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, (max(0L, pesoLibre) / 4 / pesoUno).toInt())
+        return max(0, n)
+    }
+
+    /** Tiros por hora en [r] (golpes por abate × abates por hora). */
+    fun tirosHora(r: Rendimiento?): Double {
+        r ?: return 0.0
+        val total = r.peleas.size.coerceAtLeast(1)
+        val golpes = r.peleas.sumOf { it.golpes } / total
+        return r.abatesHora * max(1.0, golpes)
+    }
+}

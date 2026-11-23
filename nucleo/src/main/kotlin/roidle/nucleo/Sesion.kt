@@ -345,6 +345,9 @@ class Sesion(
     /** La pone la app: baja y guarda los mapas de casillas para caminar hasta un NPC. */
     var fuenteDeCasillas: FuenteDeCasillas? = null
 
+    /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
+    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO) enviar(TiendaPaquetes.ponerse(indice, donde)) }
+
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
         if (paso != Paso.CAZANDO || enMandado) return
@@ -815,6 +818,9 @@ class Sesion(
             Id.ZC_REQ_WEAR_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
                 val i = r.u16(); val ranura = r.u16().toLong(); r.saltar(2)
                 if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() }
+            }
+            316 -> p.lector(variable = false).let { r -> // ZC_EQUIP_ARROW: la munición que quedó puesta
+                mochila.puesto(r.u16(), Municion.RANURA.toLong()); avisarMochila()
             }
             0x0999 -> p.lector(variable = false).let { r -> // ZC_ACK_WEAR_EQUIP_V5
                 val i = r.u16(); val ranura = r.u32(); r.saltar(2)

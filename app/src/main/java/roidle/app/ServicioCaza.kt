@@ -45,7 +45,11 @@ class ServicioCaza : Service() {
         var ultimoEncender = 0L
         /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
         var firmaPreferencia = ""
+        val municion = EstadoMunicion()
     }
+    /** Lo que se recuerda de la munición de cada personaje (para no repetir órdenes ni avisos). */
+    private class EstadoMunicion { var ultimaRevision = 0L; var ultimaCompra = 0L; var ultimoPonerse = 0L; var ultimoPonerseId = 0; var ultimoAviso = "" }
+    private val municionPrincipal = EstadoMunicion()
     /** Lo mismo para la principal. */
     private var firmaPreferenciaPrincipal = ""
 
@@ -116,10 +120,11 @@ class ServicioCaza : Service() {
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
                 for (c in companeros) {
-                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
                 }
                 try {
                     sesion?.tic(System.currentTimeMillis())
+                    sesion?.let { municionPrincipal(it) }
                 } catch (e: Exception) {
                     Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
                 }
@@ -270,6 +275,89 @@ class ServicioCaza : Service() {
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
+
+    // ── Munición (flechas, balas, esferas) ──────────────────────────────────────────────────────
+
+    private fun municionPrincipal(s: Sesion) {
+        if (Registro.paso != Paso.CAZANDO) return
+        val l = Registro.luchador() ?: return
+        val evitar = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val peso = Registro.parametro("Peso"); val pm = Registro.parametro("Peso máximo")
+        revisarMunicion(s, municionPrincipal, "", l, Registro.mochila, Registro.mapaActual, { Registro.rendimientoActual() },
+            Registro.parametro("Zeny") ?: 0, if (peso != null && pm != null && pm > 0) pm * 60 / 100 - peso else Long.MAX_VALUE, evitar,
+            { Registro.sePuedeVender(it) }, volverA = Registro.mapaActual)
+    }
+
+    private fun municionAcompanante(c: Companero) {
+        val a = c.a
+        if (a.paso != Paso.CAZANDO) return
+        val l = a.luchador(Registro.datos) ?: return
+        val cfg = a.config
+        val evitar = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() } ?: cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val peso = a.parametro("Peso"); val pm = a.parametro("Peso máximo")
+        revisarMunicion(c.sesion, c.municion, "[${a.quien()}] ", l, a.mochila, a.mapa, { a.rendimiento(Registro.datos) },
+            a.parametro("Zeny") ?: 0, if (peso != null && pm != null && pm > 0) pm * 60 / 100 - peso else Long.MAX_VALUE, evitar,
+            { Registro.sePuedeVender(it, cfg, null) }, volverA = null)
+    }
+
+    /**
+     * Quien usa munición (arco, arma de fuego, lanzagranadas): cada 30 s mira cuál hiere más a los monstruos de su mapa,
+     * se la pone si la lleva, y si le queda para menos de 20 min (o la que tiene casi no hiere aquí) va a comprarla a la
+     * tienda de munición (vende su botín de paso). [volverA]: el mapa al que vuelve (null = lo lleva el grupo con el líder).
+     */
+    private fun revisarMunicion(
+        s: Sesion, st: EstadoMunicion, quien: String, l: roidle.nucleo.Luchador, mochila: List<roidle.nucleo.EnMochila>, mapa: String,
+        rend: () -> roidle.nucleo.Rendimiento?, zeny: Long, pesoLibre: Long, evitar: Set<Int>, vender: (roidle.nucleo.EnMochila) -> Boolean, volverA: String?,
+    ) {
+        val ahora = System.currentTimeMillis()
+        if (ahora - st.ultimaRevision < 30_000 || s.enMandado || s.viajando || s.muerto || mochila.isEmpty()) return
+        st.ultimaRevision = ahora
+        val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: return
+        if (Registro.esMapaDeCaza(mapa) != true) return
+        val d = Registro.datos
+        val que = roidle.nucleo.Municion.nombreFamilia(l.armaTipo)
+        val tienda = Registro.tiendaDeMunicion(l.armaTipo) ?: run {
+            if (st.ultimoAviso != "sin-tienda") { st.ultimoAviso = "sin-tienda"; Registro.anotar("${quien}Munición: no conozco una tienda que venda $que.") }
+            return
+        }
+        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar) ?: return
+        val ids = fam.keys
+        val puesta = roidle.nucleo.Municion.puesta(mochila, ids)
+        val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
+        val total = roidle.nucleo.Municion.quedan(mochila, ids)
+        val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
+        val puntajePuesta = puesta?.let { p -> fam[p.itemId]?.let { roidle.nucleo.Municion.puntaje(it, mapa, l, d, evitar) } } ?: 0.0
+        // Ponerse la mejor que lleve (la elegida si la tiene; si no, la mejor de su mochila), una vez cada 20 s como mucho.
+        val mejorQueLleva = mochila.filter { it.itemId in ids }.maxByOrNull { o -> fam[o.itemId]?.let { roidle.nucleo.Municion.puntaje(it, mapa, l, d, evitar) } ?: 0.0 }
+        val ponerse = when {
+            deEsa > 0 && puesta?.itemId != e.tipo.id && puntajePuesta < e.puntaje * 0.95 -> mochila.first { it.itemId == e.tipo.id }
+            puesta == null && mejorQueLleva != null -> mejorQueLleva
+            else -> null
+        }
+        // La misma no se vuelve a pedir en 5 min (si el juego no contestó, no se insiste cada 20 s).
+        if (ponerse != null && ahora - st.ultimoPonerse >= 20_000 && (ponerse.itemId != st.ultimoPonerseId || ahora - st.ultimoPonerse >= 300_000)) {
+            st.ultimoPonerse = ahora; st.ultimoPonerseId = ponerse.itemId
+            Registro.anotar("${quien}Munición: me pongo ${nombre(ponerse.itemId)} (${ponerse.cantidad}).")
+            s.ponerse(ponerse.indice, roidle.nucleo.Municion.RANURA)
+        }
+        // Comprar: le queda para menos de 20 min, o lo que lleva casi no hiere aquí y la buena se acabó.
+        val tiros = roidle.nucleo.Municion.tirosHora(rend()).takeIf { it > 0 } ?: 600.0
+        val necesita = maxOf(50.0, tiros / 3).toInt()
+        val pocas = total < necesita
+        val malas = deEsa < necesita && maxOf(puntajePuesta, 0.0) < e.puntaje * 0.8
+        if (!pocas && !malas) { st.ultimoAviso = ""; return }
+        if (ahora - st.ultimaCompra < 600_000) return
+        val n = roidle.nucleo.Municion.cantidad(tiros, e.precio, d.objeto(e.tipo.id)?.peso ?: 1, zeny, pesoLibre)
+        if (n < 30) {
+            if (st.ultimoAviso != "sin-zeny") { st.ultimoAviso = "sin-zeny"; Registro.anotar("${quien}Munición: quedan $total $que y no alcanza el zeny o el peso para comprar ${nombre(e.tipo.id)}.") }
+            return
+        }
+        st.ultimaCompra = ahora
+        Registro.anotar("${quien}Munición: " + (if (pocas) "quedan $total $que" else "lo que llevo casi no hiere aquí") +
+            "; voy a comprar $n ${nombre(e.tipo.id)} a ${e.precio} z (${e.razon}) en ${tienda.nombre}.")
+        s.irDeCompras(roidle.nucleo.MandadoDeTienda(tienda, vender, listOf(e.tipo.id to (deEsa + n)), maxOf(200L, zeny / 3), volverA, null,
+            { id -> d.objeto(id)?.peso ?: 0 }, pesoLibre, nombreDe = nombre, equipar = listOf(e.tipo.id to roidle.nucleo.Municion.RANURA)))
+    }
 
     // ── El bot de cada acompañante: rol, apoyo y habilidades ────────────────────────────────────
 
