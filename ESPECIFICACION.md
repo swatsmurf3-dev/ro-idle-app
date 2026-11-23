@@ -439,3 +439,11 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - Cuarta opción en Cazar: los mejores mapas para materiales de mejora de equipo (`Recomendador.materialesMejora`: los de refino, Eden y forja del juego, más Elunium/Oridecon enriquecidos y Carnium/Bradium).
 - Por mapa: abates por hora (solos o en grupo) × la parte de cada monstruo (cuántos hay, sin jefes ni ignorados) × la probabilidad de cada material (`materialesPorHora`). Se ordena por lo que valen al NPC por hora y se muestra cuántos de cada uno.
+
+## Probabilidades del Codex (v81)
+
+- La sesión principal pide al Codex del servidor el botín de cada monstruo (CZ 4068 `{acao: especies}`, como el cliente al abrir el Codex) a los 15 s de entrar al mapa, una vez por conexión. Llega en páginas por el ZC 4067 (`v: 4`, `tipo: especies`, `parte`/`partes`/`versao`); `PaginasDelCodex` las junta. Si no contesta en 60 s, abre el Codex (`pedir`), pide y lo cierra (`fechar`); hasta 3 intentos.
+- `DropsDelServidor`: con lo que mandó el servidor, `MonstruoInfo.drops` deja de ser la wiki (queda en `dropsWiki`) en todos los cálculos: zeny por hora, lo que se guarda, peso y viajes, objeto por hora, materiales de mejora y la mejor probabilidad del buscador. Lo «raro» (sin probabilidad publicada, como las cartas) se queda con la estimación de la wiki.
+- «Dónde cae» de cada objeto (`Objeto.dondeCae`, lo de «CAE EN» y «más deja») se rehace con la población de cada mapa por la probabilidad del servidor; lo raro se queda como lo tenía la wiki.
+- Se guarda en el teléfono (`codex-botin.json`) y se carga al abrir la app y al conectar, antes de que llegue el nuevo. Las cachés (rendimiento del mapa, Cazar, probabilidades, venta por mapa) se rehacen con `DropsDelServidor.version`.
+- En el registro: cuántos monstruos llegaron y los objetos que cambian más de 1,5 veces contra la wiki (los 3 de mayor diferencia). Si cambió contra lo guardado, el autopiloto vuelve a revisar el mapa.

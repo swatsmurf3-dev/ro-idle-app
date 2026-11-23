@@ -97,6 +97,9 @@ class ServicioCaza : Service() {
                 val tabla = TablaDeTamanos.delRecurso()
                 val s = Sesion(r, tabla, refrescarConfig = { leerConfig(r) }) { e -> alEvento(e) }
                 sesion = s
+                Preferencias.cargarCodex(this)
+                // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
+                s.quiereCodex = true
                 s.fuenteDeCasillas = CasillasDelJuego(this, r).also { casillas = it }
                 val config = leerConfig(r)
                 val cuenta = Credenciales.leer(this)
@@ -444,6 +447,24 @@ class ServicioCaza : Service() {
     private var nivelVisto = 0L
 
     /** Calcula (en el hilo del autopiloto) y luego, en el de la sesión, actúa o avisa según el modo. */
+    /** El Codex del servidor mandó el botín de cada monstruo: los cálculos lo usan en vez de la wiki. */
+    private fun alCodex(e: Evento.Codex) {
+        val m = roidle.nucleo.DropsDelServidor.leerEspecies(e.especies)
+        if (m.isEmpty()) { Registro.anotar("El Codex llegó sin botín; sigo con las probabilidades de la wiki."); return }
+        val d = Registro.datos
+        roidle.nucleo.DropsDelServidor.poner(m, d)
+        val cambio = Preferencias.guardarCodex(this, roidle.nucleo.DropsDelServidor.aTexto())
+        val dif = roidle.nucleo.DropsDelServidor.diferencias(d)
+        val pct = { v: Int -> "%.2f".format(v / 100.0).trimEnd('0').trimEnd('.', ',') + " %" }
+        val ejemplos = dif.take(3).joinToString("; ") { x ->
+            "${d.objeto(x.item)?.nombre ?: "objeto ${x.item}"} de ${d.monstruos[x.monstruo]?.nombre ?: "monstruo ${x.monstruo}"}: wiki ${if (x.wiki > 0) pct(x.wiki) else "no"} → servidor ${pct(x.servidor)}"
+        }
+        Registro.anotar("Codex del servidor: botín de ${m.size} monstruos. Los cálculos (zeny, objetos, materiales, peso) ya usan sus probabilidades. " +
+            if (dif.isEmpty()) "Coinciden con la wiki." else "${dif.size} cambian mucho contra la wiki; por ejemplo: $ejemplos.")
+        // Si cambió contra lo que ya tenía, el autopiloto vuelve a mirar el mapa con los números nuevos.
+        if (cambio) revisarAutopiloto()
+    }
+
     private fun revisarAutopiloto() {
         if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
         Autopiloto.calcular {
@@ -508,6 +529,7 @@ class ServicioCaza : Service() {
                 if (e.nombre == "Nivel base") { if (nivelVisto in 1 until e.valor) revisarAutopiloto(); nivelVisto = e.valor }
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
+            is Evento.Codex -> alCodex(e)
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true) }
             // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
             is Evento.Grupo -> sesion?.let { s ->

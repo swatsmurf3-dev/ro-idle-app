@@ -22,9 +22,12 @@ data class MonstruoInfo(
     val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int,
     val elemento: Int, val elementoNivel: Int, val tamano: Int, val raza: String,
     val exp: Int, val expClase: Int, val intervaloMs: Int, val agresivo: Boolean, val jefe: Boolean, val ataca: Boolean,
-    /** (objeto, probabilidad en diezmilésimas, ya con los multiplicadores del servidor). */
-    val drops: List<Pair<Int, Int>>,
+    /** (objeto, probabilidad en diezmilésimas) según la wiki. */
+    val dropsWiki: List<Pair<Int, Int>>,
 ) {
+    /** Su botín: el del Codex del servidor si llegó ([DropsDelServidor]); si no, el de la wiki. */
+    val drops: List<Pair<Int, Int>> get() = DropsDelServidor.de(id, dropsWiki)
+
     companion object {
         fun leer(id: Int, a: JSONArray): MonstruoInfo {
             val d = a.optJSONArray(24) ?: JSONArray()

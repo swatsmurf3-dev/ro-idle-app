@@ -67,7 +67,7 @@ class MainActivity : Activity() {
     private var textoObjeto = ""
     private var mapaAbierto: String? = null
     private var firmaCazarPintada = ""
-    private fun firmaCazar() = "${Acompanantes.cazando().joinToString { it.nombre + it.nivel }}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}"
+    private fun firmaCazar() = "${Acompanantes.cazando().joinToString { it.nombre + it.nivel }}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}-${roidle.nucleo.DropsDelServidor.version}"
 
     // Equipo
     private var piezaElegida: Int? = null
@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         Hud.cargar(this)
         k = Piezas(this)
         Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
+        Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV

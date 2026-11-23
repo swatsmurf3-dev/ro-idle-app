@@ -68,6 +68,24 @@ object Preferencias {
 
     private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
 
+    /** El botín de cada monstruo según el Codex del servidor (archivo aparte: son unos cientos de KB). */
+    private fun archivoCodex(c: Context) = java.io.File(c.filesDir, "codex-botin.json")
+
+    /** Carga el Codex guardado (si no se cargó ya) para que los cálculos lo usen desde el arranque. */
+    fun cargarCodex(c: Context) {
+        if (roidle.nucleo.DropsDelServidor.cuantos > 0) return
+        val t = try { archivoCodex(c).takeIf { it.exists() }?.readText() } catch (e: Exception) { null } ?: return
+        val m = roidle.nucleo.DropsDelServidor.desdeTexto(t)
+        if (m.isNotEmpty() && roidle.nucleo.DropsDelServidor.cuantos == 0) roidle.nucleo.DropsDelServidor.poner(m, Registro.datos)
+    }
+
+    /** Guarda el Codex; devuelve si cambió contra lo guardado. */
+    fun guardarCodex(c: Context, texto: String): Boolean = try {
+        val f = archivoCodex(c)
+        val antes = if (f.exists()) f.readText() else null
+        if (antes != texto) { f.writeText(texto); true } else false
+    } catch (e: Exception) { true }
+
     /** Autopiloto: modo, reserva de zeny, tope de horas para que una compra se pague, memoria de mapas y piezas que no se pudo poner. */
     fun cargarAutopiloto(c: Context) {
         val x = p(c)

@@ -60,6 +60,8 @@ sealed class Evento {
     data class Cupon(val codigo: String, val ok: Boolean, val texto: String) : Evento()
     /** Los estados (buffs) que tienes puestos: icono del juego (EFST) → su primer valor (el nivel, si lo da). */
     data class Estados(val activos: Map<Int, Int>) : Evento()
+    /** El botín de cada monstruo según el Codex del servidor (todas las páginas juntas). */
+    data class Codex(val especies: org.json.JSONArray) : Evento()
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
     data class Grupo(val estado: EstadoDeGrupo) : Evento()
 }
@@ -498,6 +500,7 @@ class Sesion(
                 revisarMuerte()
                 if (configDeGrupo.activo) ticGrupo()
                 diagnosticoBotin()
+                if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
                     ultimoPedidoDeCatalogo = ahora
@@ -738,6 +741,10 @@ class Sesion(
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
                 alEvento(Evento.Grupo(e))
+            }
+            4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo)
+                val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
+                o?.let { paginasCodex.agregar(it) }?.let { todas -> codexRecibido = true; alEvento(Evento.Codex(todas)) }
             }
             4073 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_LISTA: «meu.grupoId» es el número de mi grupo
                 val id = try { org.json.JSONObject(t).optJSONObject("meu")?.optLong("grupoId", 0) ?: 0 } catch (e: Exception) { 0L }
@@ -1090,6 +1097,31 @@ class Sesion(
     }
 
     private var canalAparteAvisado = ""
+    private val paginasCodex = PaginasDelCodex()
+    private var codexRecibido = false
+    private var codexPedidoEn = 0L
+    private var codexIntentos = 0
+    /** Si esta sesión pide al Codex el botín de cada monstruo (solo la principal, y solo si no lo tiene ya). */
+    @Volatile var quiereCodex = false
+
+    /**
+     * Pide al Codex el botín de todos los monstruos (CZ_RAGIDLE_CODEX_ACAO 4068 {acao: especies}, como el cliente al
+     * abrir el Codex). Si a la primera no contesta, a la segunda abre el Codex, pide y lo cierra. Hasta 3 veces.
+     */
+    private fun pedirCodex() {
+        codexPedidoEn = ahora
+        codexIntentos++
+        val codex = { o: org.json.JSONObject -> enviar(Armar.json(4068, o.toString())) }
+        if (codexIntentos == 1) {
+            linea("Pido al Codex del servidor el botín de cada monstruo.")
+            codex(org.json.JSONObject().put("acao", "especies"))
+        } else {
+            linea("El Codex no contestó; lo abro y vuelvo a pedir el botín (intento $codexIntentos).")
+            codex(org.json.JSONObject().put("acao", "pedir").put("aberta", true).put("porCampo", true).put("base", org.json.JSONObject.NULL))
+            codex(org.json.JSONObject().put("acao", "especies"))
+            codex(org.json.JSONObject().put("acao", "fechar"))
+        }
+    }
     /** Diagnóstico del botín en grupo: objetos que cayeron al suelo a la vista y los que me llegaron, cada 5 min. */
     private var caidosAlSuelo = 0
     private var meLlegaron = 0

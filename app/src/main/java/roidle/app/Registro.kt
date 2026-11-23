@@ -100,7 +100,7 @@ object Registro {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
         // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
-        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}"
+        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}|${roidle.nucleo.DropsDelServidor.version}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
@@ -493,6 +493,7 @@ object Registro {
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
+            is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             // Para medir contra el cálculo: solo lo que se vende (igual que el zeny por hora).

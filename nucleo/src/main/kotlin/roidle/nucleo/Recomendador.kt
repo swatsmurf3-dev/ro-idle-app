@@ -24,12 +24,16 @@ class DatosDelJuego(
     val puntosPorNivel: List<Int> = emptyList(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
-    fun mejorProbabilidad(id: Int): Double? = probabilidades[id]
+    fun mejorProbabilidad(id: Int): Double? = probabilidades()[id]
 
-    private val probabilidades: Map<Int, Double> by lazy {
+    /** La mejor probabilidad de cada objeto (con el botín del servidor si llegó; se rehace cuando cambia). */
+    @Volatile private var cacheProb: Pair<Int, Map<Int, Double>>? = null
+    private fun probabilidades(): Map<Int, Double> {
+        cacheProb?.takeIf { it.first == DropsDelServidor.version }?.let { return it.second }
         val m = HashMap<Int, Double>()
         monstruos.values.forEach { mo -> mo.drops.forEach { (item, ch) -> val p = ch / 10000.0; if (p > (m[item] ?: 0.0)) m[item] = p } }
-        m
+        cacheProb = DropsDelServidor.version to m
+        return m
     }
 
     /** Ids de equipo y cartas que recomienda alguna build. */
@@ -56,26 +60,33 @@ class DatosDelJuego(
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList())
     /** [estimado]: carta; el juego no publica su tasa y se usa la pre-renovación (0,01 % por abate). */
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
-    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String, val dondeCae: List<DondeCae>, val ventaNpc: Int = 0,
+    data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String,
+        /** Dónde cae según la wiki; [dondeCae] es lo que se usa (rehecho con el Codex del servidor si llegó). */
+        val dondeCaeWiki: List<DondeCae>, val ventaNpc: Int = 0,
         val equipo: Equipo? = null, val tiendas: List<String> = emptyList(), val precioCompra: Int = 0,
         /** Peso como lo cuenta el servidor (×10). */
         val peso: Int = 0,
     ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
+        val dondeCae: List<DondeCae> get() = DropsDelServidor.dondeCaeDe(id, dondeCaeWiki)
     }
 
     private val porId: Map<Int, Objeto> by lazy { objetos.associateBy { it.id } }
     fun objeto(id: Int): Objeto? = porId[id]
 
     /** Lo que deja cada objeto vendido al NPC en [mapa], por cada 100 monstruos, de más a menos. */
-    fun ventaPorMapa(mapa: String): List<Pair<Objeto, Double>> = porMapa[mapa].orEmpty()
+    fun ventaPorMapa(mapa: String): List<Pair<Objeto, Double>> = porMapa()[mapa].orEmpty()
 
-    private val porMapa: Map<String, List<Pair<Objeto, Double>>> by lazy {
+    @Volatile private var cacheVenta: Pair<Int, Map<String, List<Pair<Objeto, Double>>>>? = null
+    private fun porMapa(): Map<String, List<Pair<Objeto, Double>>> {
+        cacheVenta?.takeIf { it.first == DropsDelServidor.version }?.let { return it.second }
         val m = HashMap<String, ArrayList<Pair<Objeto, Double>>>()
         objetos.filter { it.ventaNpc > 0 }.forEach { o ->
             o.dondeCae.filter { !it.legendario && it.por100 > 0 }.forEach { m.getOrPut(it.mapa) { ArrayList() } += o to it.por100 * o.ventaNpc }
         }
-        m.mapValues { (_, l) -> l.sortedByDescending { it.second } }
+        val r = m.mapValues { (_, l) -> l.sortedByDescending { it.second } }
+        cacheVenta = DropsDelServidor.version to r
+        return r
     }
 
     fun buscar(texto: String, max: Int = 12): List<Objeto> {
