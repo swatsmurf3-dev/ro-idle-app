@@ -88,7 +88,7 @@ object Registro {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
         // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
-        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes}"
+        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())

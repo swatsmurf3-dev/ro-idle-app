@@ -131,9 +131,31 @@ class MainActivity : Activity() {
     private var repintadoPendiente = false
     private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
 
+    @Volatile private var ultimoToque = 0L
+    private var firmaEstadoPintada = ""
+
+    /** Lo que se ve en Estado: si no cambió nada de esto, no se repinta. */
+    private fun firmaEstado(): String = buildString {
+        append(Registro.paso); append(Registro.activo); append(vistaEstado)
+        listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base").forEach { append(Registro.parametro(it)); append('|') }
+        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto)
+        append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
+        append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
+        append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
+        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.botin.objetos); append(a.abatesSesion); append(a.parametro("EXP base")); append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
+    }
+
     /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
     private fun repintarLimitado(p: Pestana) {
         val ahora = System.currentTimeMillis()
+        if (p == Pestana.ESTADO && usuario != null) return // escribiendo usuario y contraseña
+        if (p == Pestana.ESTADO && firmaEstado() == firmaEstadoPintada) return
+        // Si la estás tocando o deslizando, esperar a que la sueltes.
+        val tocando = 1200 - (ahora - ultimoToque)
+        if (tocando > 0) {
+            if (!repintadoPendiente) { repintadoPendiente = true; manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) repintarLimitado(p) }, tocando) }
+            return
+        }
         val espera = 1000 - (ahora - ultimoRepintado)
         if (espera <= 0) { ultimoRepintado = ahora; mostrar(p); return }
         if (repintadoPendiente) return
@@ -157,7 +179,12 @@ class MainActivity : Activity() {
         pestana = p
         armarNav()
         pie.removeAllViews()
-        val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true; isVerticalScrollBarEnabled = false
+            // Mientras la tocas o deslizas, no se repinta (se repinta un momento después de soltarla).
+            setOnTouchListener { _, _ -> ultimoToque = System.currentTimeMillis(); false }
+            setOnScrollChangeListener { _, _, _, _, _ -> ultimoToque = System.currentTimeMillis() }
+        }
         val col = k.columna(10).apply { setPadding(k.dp(16), k.dp(14), k.dp(16), k.dp(24)) }
         when (p) {
             Pestana.ESTADO -> armarEstado(col)
@@ -352,6 +379,7 @@ class MainActivity : Activity() {
     }
 
     private fun armarEstado(col: LinearLayout) {
+        firmaEstadoPintada = firmaEstado()
         val activo = Registro.activo
         val cazando = Registro.paso == Paso.CAZANDO
         val min = if (Registro.conectadoDesde > 0) (System.currentTimeMillis() - Registro.conectadoDesde) / 60000 else 0
