@@ -3,6 +3,7 @@ package roidle.nucleo
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CuraTanqueTest {
     @Test fun conTanqueSeCuraAntes() {
@@ -38,5 +39,17 @@ class SacerdoteEnGrupoTest {
         val a = p("A", 8, Atributos(70, 30, 30, 30, 40, 1), mapOf(28 to 10)); val b = p("B", 8, Atributos(10, 30, 30, 80, 40, 1), mapOf(28 to 10))
         val r = DecisorDeRoles.asignar(listOf(a, b))
         assertEquals(1, r.values.count { it.rol == Rol.APOYO_ATAQUE })
+    }
+}
+
+class PocionesSpApoyoTest {
+    @Test fun elApoyoCompraYUsaPocionesDeSp() {
+        val t = Tienda("t", "Tienda", "npc", "prontera", 1, 1, mapOf(501 to 15, 505 to 50))
+        val c = CompraDePociones.spApoyo(t, 300) { "Poción Azul" }!!
+        assertEquals(505, c.id); assertTrue(c.cantidad in 40..150)
+        val cfg = org.json.JSONObject("""{"sobrevivencia":{"pocoesSp":{"auto":true,"itens":[],"abaixoDe":50}}}""")
+        val r = ConfigDeRol.pocionesSp(cfg, Rol.APOYO, listOf(505, 501))!!
+        assertEquals(listOf(505) to 50, EditarConfig.pocionesDe(r, "pocoesSp"))
+        assertNull(ConfigDeRol.pocionesSp(cfg, Rol.CUERPO, listOf(505)))
     }
 }

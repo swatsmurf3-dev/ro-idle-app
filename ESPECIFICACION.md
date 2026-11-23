@@ -422,3 +422,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 ## Tienda de los acompañantes (v76)
 
 - Los acompañantes no tenían el mapa de casillas (`Sesion.fuenteDeCasillas`): caminaban a ciegas hasta el NPC en tramos cortos y se rendían («no encontré camino hasta el NPC»), sin vender ni comprar. Ahora usan el mismo `CasillasDelJuego` que la principal.
+
+## Pociones del grupo (v77)
+
+- Quien apoya (sacerdote «solo apoyo» o «apoyo y ataque») gasta SP en curar y buffs: compra pociones de SP (`CompraDePociones.spApoyo`: ~8 veces su SP máximo, entre 40 y 150, la más barata) y su bot las tiene en la lista de SP al 30 % (`ConfigDeRol.pocionesSp`); antes la lista quedaba vacía.
+- Un acompañante pide tienda con menos de lo de 20 min de pociones de HP (mínimo 8), o si apoya y le quedan menos de 10 de SP. Va él solo (vende, compra y vuelve con el líder); antes iba todo el grupo y solo si el bot de la principal estaba encendido.

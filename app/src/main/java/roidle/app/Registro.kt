@@ -309,9 +309,12 @@ object Registro {
         val hpPorHora = (r?.pocionesHora ?: 0.0) * curaActual
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
+        // Quien apoya (cura y buffs) gasta SP aunque no use habilidades de ataque.
+        val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
         return listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, nombre),
-            roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre),
+            roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre)
+                ?: if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre) else null,
         )
     }
 
@@ -372,7 +375,8 @@ object Registro {
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         val compras = listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0, nombre),
-            roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre),
+            roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre)
+                ?: if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre) else null,
         )
         var c = cfgA
         compras.forEach { cp ->

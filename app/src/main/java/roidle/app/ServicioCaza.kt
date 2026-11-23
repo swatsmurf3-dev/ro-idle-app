@@ -47,6 +47,7 @@ class ServicioCaza : Service() {
         var firmaPreferencia = ""
         val municion = EstadoMunicion()
         var ultimaRecogida = 0L
+        var ultimaTiendaPropia = 0L
         var avisoRecogida = 0L
     }
     /** Lo que se recuerda de la munición de cada personaje (para no repetir órdenes ni avisos). */
@@ -251,14 +252,16 @@ class ServicioCaza : Service() {
         if (!Preferencias.grupo(this).activo || Registro.grupoMiembro) return
         if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
         if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
-        // Si un acompañante necesita tienda, va todo el grupo.
+        // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
         val ahora = System.currentTimeMillis()
         a.necesitaTienda()?.let { motivo ->
-            if (ahora - ultimaTienda >= 600_000 && Registro.bot?.ligado == true) {
+            if (ahora - c.ultimaTiendaPropia >= 600_000) {
                 // Se marca antes: si no hay tienda, no se repite cada segundo.
-                ultimaTienda = ahora
-                Registro.anotar("Grupo: ${a.quien()} necesita tienda ($motivo): vamos todos.")
-                revisarTienda(s, aMano = true); return
+                c.ultimaTiendaPropia = ahora
+                val plan = Registro.planDeTiendaAcompanante(a, null)
+                if (plan == null) Registro.anotar("[${a.quien()}] Necesita tienda ($motivo) pero no pude armar su viaje.")
+                else { Registro.anotar("[${a.quien()}] Necesita tienda ($motivo): va solo y vuelve con el líder."); s2.irDeCompras(plan) }
+                return
             }
         }
         // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.

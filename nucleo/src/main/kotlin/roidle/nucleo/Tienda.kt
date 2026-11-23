@@ -452,6 +452,16 @@ object CompraDePociones {
             if (buenas.isEmpty()) "" else "; la más barata que cura lo suficiente para tu HP y el daño del mapa")
     }
 
+    /**
+     * SP para quien apoya (cura y buffs): su gasto no lo cuenta la estrategia de ataque. Lo de ~8 veces su SP máximo
+     * (entre 40 y 150), la más barata que la tienda venda.
+     */
+    fun spApoyo(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
+        val (id, _) = tienda.items.filterKeys { it in Pociones.SP && it < 9_000_000 }.minByOrNull { it.value.toDouble() / Pociones.SP.getValue(it.key) }?.toPair() ?: return null
+        val cant = Math.ceil(maxOf(spMax, 100) * 8.0 / Pociones.SP.getValue(id)).toInt().coerceIn(40, 150)
+        return Compra(id, cant, "${nombre(id)}: SP para curar y dar buffs al grupo")
+    }
+
     fun sp(tienda: Tienda, estrategia: Estrategia?, nombre: (Int) -> String): Compra? {
         val e = estrategia ?: return null
         if (!e.usarHabilidades || e.alcanzaSp >= 0.95 || e.alcanzaSp <= 0) return null

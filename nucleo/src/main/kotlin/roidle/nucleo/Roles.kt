@@ -290,6 +290,24 @@ object ConfigDeRol {
         return n.put("coleta", nc)
     }
 
+    /** ¿Su papel gasta SP en curar y buffs? */
+    fun apoya(rol: Rol) = rol == Rol.APOYO || rol == Rol.APOYO_ATAQUE
+
+    /**
+     * Pociones de SP del bot de quien apoya: las de su mochila en la lista (antes quedaba vacía y no las tomaba aunque las
+     * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva.
+     */
+    fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>): JSONObject? {
+        if (!apoya(rol)) return null
+        val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
+        val enMochila = mochila.filter { it in Pociones.SP }.distinct()
+        val items = (act + enMochila).distinct().take(6)
+        if (items.isEmpty()) return null
+        val u = maxOf(umbral, 30)
+        if (items == act && u == umbral) return null
+        return EditarConfig.pociones(c, "pocoesSp", items, u)
+    }
+
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,

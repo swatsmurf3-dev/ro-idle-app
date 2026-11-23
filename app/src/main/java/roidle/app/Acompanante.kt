@@ -113,9 +113,18 @@ class Acompanante(val ranura: Int) {
         val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && it.itemId < 9_000_000 }.sumOf { it.cantidad }
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
-        val gasta = pocionesMax > quedan || (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0) >= 3
+        val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
+        val gasta = pocionesMax > quedan || porHora >= 3
         val zeny = parametros["Zeny"] ?: 0
-        return if (quedan < 8 && gasta && zeny >= 400) "le quedan $quedan pociones" else null
+        // Antes de quedarse sin nada: con menos de lo de 20 min de caza (mínimo 8).
+        val umbral = maxOf(8, (porHora / 3).toInt())
+        if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"
+        // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo).
+        if (rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true && zeny >= 400) {
+            val sp = mochila.filter { it.itemId in roidle.nucleo.Pociones.SP && it.itemId < 9_000_000 }.sumOf { it.cantidad }
+            if (sp < 10) return "le quedan $sp pociones de SP"
+        }
+        return null
     }
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }

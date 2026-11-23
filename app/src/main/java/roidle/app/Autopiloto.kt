@@ -135,6 +135,7 @@ object Autopiloto {
         val (c0, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId })
+            .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }) ?: x }
         // Su recogida va encendida: el juego le da el botín de lo que mata igual (apagada solo se pierde lo del suelo).
         val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
         acomp.planTexto = plan?.razon ?: ""
@@ -275,6 +276,7 @@ object Autopiloto {
                 }
                 // Pociones de su papel: el tanque bebe al 50 % aunque haya quien lo cure, con todas las que lleva.
                 val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId })
+                    .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }) ?: x }
                 if (conPoc != null) c2 = conPoc
                 if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
             }
