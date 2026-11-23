@@ -3,11 +3,22 @@ package roidle.app
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
 
+/** Las cuentas acompañantes del grupo (hasta [MAX]), cada una con su sesión. */
+object Acompanantes {
+    const val MAX = 5
+    val lista = java.util.concurrent.CopyOnWriteArrayList<Acompanante>()
+    fun conectados(): List<Acompanante> = lista.filter { it.paso != Paso.DETENIDO }
+    fun cazando(): List<Acompanante> = lista.filter { it.paso == Paso.CAZANDO }
+    fun de(ranura: Int): Acompanante? = lista.firstOrNull { it.ranura == ranura }
+}
+
 /**
- * La segunda cuenta del grupo: entra junto con la principal, acepta su grupo, va a donde caza el líder
- * y deja cazar al bot del servidor. Lo que pasa se anota en el Registro con su nombre delante.
+ * Una cuenta acompañante del grupo: entra junto con la principal, acepta su grupo, va a donde caza el
+ * líder y deja cazar al bot del servidor. Lo que pasa se anota en el Registro con su nombre delante.
  */
-object Acompanante {
+class Acompanante(val ranura: Int) {
+    /** Por qué aún no se configuró su bot (para mostrarlo). */
+    @Volatile var falta: String = ""
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var nombre: String = ""
     @Volatile var mapa: String = ""
@@ -73,7 +84,7 @@ object Acompanante {
         return if (quedan < 8 && mochila.isNotEmpty()) "le quedan $quedan pociones" else null
     }
 
-    private fun quien() = nombre.ifBlank { "acompañante" }
+    fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 
     fun aplicar(e: Evento) {
         when (e) {

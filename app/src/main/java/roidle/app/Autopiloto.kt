@@ -59,7 +59,6 @@ object Autopiloto {
     @Volatile var roles: Map<String, roidle.nucleo.DecisorDeRoles.Asignacion> = emptyMap()
     @Volatile var planPrincipal: roidle.nucleo.HabilidadesPorMonstruo.Plan? = null
     /** Para guardar la config del acompañante y su preferencia de grupo (lo pone el servicio). */
-    @Volatile var alConfigAcompanante: ((org.json.JSONObject, Boolean) -> Unit)? = null
 
     private fun nombrePrincipal() = Registro.ficha.substringBefore(" ·").trim()
 
@@ -68,12 +67,18 @@ object Autopiloto {
     private fun perfilPrincipal(yo: roidle.nucleo.Luchador) = roidle.nucleo.PerfilDeCombate(nombrePrincipal().ifBlank { "principal" }, Registro.clase, yo.nivel, yo.atributos, yo.hpMax, yo.armaTipo,
         Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre })
 
-    private fun perfilAcompanante(d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
-        if (Acompanante.paso != roidle.nucleo.Paso.CAZANDO) return null
-        val l = Acompanante.luchador(d) ?: return null
-        return roidle.nucleo.PerfilDeCombate(Acompanante.nombre.ifBlank { "acompañante" }, Acompanante.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
-            Acompanante.skills.associate { it.id to it.nivel }, apoyosDe(Acompanante.skills), Acompanante.skills.associate { it.id to it.nombre }) to l
+    private fun perfilAcompanante(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
+        if (a.paso != roidle.nucleo.Paso.CAZANDO) return null
+        val l = a.luchador(d) ?: return null
+        return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
+            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }) to l
     }
+
+    /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */
+    private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
+        Acompanantes.cazando().mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
+
+    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
 
     /** Lo que se decidió para el bot del acompañante. */
     data class ParaAcompanante(val config: org.json.JSONObject?, val avanza: Boolean, val texto: String, val aviso: String?)
@@ -83,34 +88,31 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(): ParaAcompanante? {
+    fun calcularAcompanante(acomp: Acompanante): ParaAcompanante? {
         val d = Registro.datos
-        if (Acompanante.config == null) { faltaAcompanante = "su bot aún no mandó la config"; return null }
-        if (Acompanante.skills.isEmpty()) { faltaAcompanante = "su bot aún no mandó sus habilidades"; return null }
-        val (pa, la) = perfilAcompanante(d) ?: run { faltaAcompanante = "faltan su nivel, atributos o HP"; return null }
-        faltaAcompanante = ""
-        // El acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
-        val enGrupo = (Acompanante.grupo ?: Registro.grupo)?.let { it.enGrupo && it.miembros.size > 1 } == true || Registro.paso == roidle.nucleo.Paso.CAZANDO
+        if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
+        if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
+        val (pa, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
+        acomp.falta = ""
+        // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         val yo = Registro.luchador()
-        val perfiles = if (enGrupo) listOfNotNull(yo?.let { perfilPrincipal(it) }, pa) else listOf(pa)
-        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles)
+        val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d).map { it.second }.ifEmpty { listOf(pa) }
+        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre })
         val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
-        Acompanante.rol = a
+        acomp.rol = a
         val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
-        val mapa = Acompanante.mapa.ifBlank { Registro.mapaActual }
-        val (c, plan) = configDeRol(Acompanante.config!!, pa, la, Acompanante.habilidades(d), Acompanante.spMax(), mapa, a.rol, enGrupo, hayTanque)
-        Acompanante.planTexto = plan?.razon ?: ""
-        val apoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, enGrupo, hayTanque)
+        val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
+        val (c, plan) = configDeRol(acomp.config!!, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        acomp.planTexto = plan?.razon ?: ""
+        val apoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque)
         val texto = "rol ${a.rol.texto} (${a.razon}) · apoyo: " + (if (apoyo.isEmpty()) "ninguno" else roidle.nucleo.ConfigDeRol.resumenApoyo(apoyo, pa)) +
             (plan?.let { " · contra cada monstruo: ${it.razon}" } ?: "")
         val aviso = if (apoyo.isEmpty() && a.rol in setOf(roidle.nucleo.Rol.APOYO, roidle.nucleo.Rol.APOYO_ATAQUE))
-            "no veo habilidades de apoyo en lo que manda su bot: llegaron ${Acompanante.skills.size} (" +
-                Acompanante.skills.filter { it.nivel > 0 }.take(12).joinToString(", ") { "${it.nombre} Nv ${it.nivel}" + (if (it.suporte.isNotBlank()) " [${it.suporte}]" else "") } + ")"
+            "no veo habilidades de apoyo en lo que manda su bot: llegaron ${acomp.skills.size} (" +
+                acomp.skills.filter { it.nivel > 0 }.take(12).joinToString(", ") { "${it.nombre} Nv ${it.nivel}" + (if (it.suporte.isNotBlank()) " [${it.suporte}]" else "") } + ")"
         else null
-        return ParaAcompanante(c.takeIf { roidle.nucleo.ConfigDeRol.distinta(Acompanante.config, it) }, a.rol.avanza, texto, aviso)
+        return ParaAcompanante(c.takeIf { roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, a.rol.avanza, texto, aviso)
     }
-
-    @Volatile var faltaAcompanante: String = ""
 
     /** ¿Hay no-muertos en el mapa (para Curar como ataque)? */
     private fun conNoMuertos(mapa: String, d: roidle.nucleo.DatosDelJuego): Boolean {
@@ -212,10 +214,9 @@ object Autopiloto {
 
         // 1b) Roles: quién es tanque, quién pega, quién apoya; y la habilidad contra cada monstruo.
         run {
-            val comp = perfilAcompanante(d)
             val pPrin = perfilPrincipal(yo)
-            val enGrupo = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
-            val perfiles = listOfNotNull(pPrin, comp?.first?.takeIf { enGrupo })
+            val enGrupo = enGrupoConMas()
+            val perfiles = listOf(pPrin) + (if (enGrupo) perfilesAcompanantes(d).map { it.second } else emptyList())
             val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles)
             roles = asign
             val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
@@ -249,11 +250,11 @@ object Autopiloto {
         val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor de cada mapa es el del grupo cazando junto.
-        val compGrupo = perfilAcompanante(d)?.takeIf { Registro.grupo?.let { g -> g.enGrupo && g.miembros.size > 1 } == true }
-        val miembrosGrupo = compGrupo?.let { (pa, la) ->
+        val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
+        val miembrosGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
-            listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
-                roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE))
+            listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE)) +
+                lista.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }
         }
         val opciones = rends.mapNotNull { r ->
             val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
@@ -283,12 +284,12 @@ object Autopiloto {
         ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
             expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras)
         // 5) La ruta del grupo, si el acompañante está conectado y en el grupo.
-        rutaGrupo = perfilAcompanante(d)?.takeIf { Registro.grupo?.let { g -> g.enGrupo && g.miembros.size > 1 } == true }?.let { (pa, la) ->
+        rutaGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
             roidle.nucleo.RutaDeGrupo.planear(listOf(
                 roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
-                roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, Acompanante.build, Acompanante.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
-            ), d, cat, Preferencias.expRepartidaCache, cal)
+            ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) },
+                d, cat, Preferencias.expRepartidaCache, cal)
         }
         acciones = nuevas
     }
@@ -332,7 +333,6 @@ object Autopiloto {
                 a.principal?.let { s.guardarConfig(it) }
                 val enGrupo = Registro.grupo?.enGrupo == true
                 if (enGrupo) s.preferenciaDeGrupo(a.avanzaPrincipal)
-                a.acompanante?.let { alConfigAcompanante?.invoke(it, a.avanzaAcompanante) }
             }
             is Accion.Comprar -> {
                 val r = a.rec

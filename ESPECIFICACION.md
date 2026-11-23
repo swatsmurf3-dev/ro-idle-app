@@ -340,3 +340,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - Crear: como la ventana de grupo del juego, `CZ_RAGIDLE_LFG_ACAO {acao:"criar", privado:true, senha, diferenca:15, nome}`; tras dos intentos sin grupo, `CZ_MAKE_GROUP2`.
 - Reglas (`CZ_RAGIDLE_GRUPO_ACAO {acao:"regras", …}`): `exp` 0/1, `itens` 0 quien recoge · 1 bolsa común, `chamaAoViajar` (el juego llama al grupo cuando el líder viaja), `diferenca`. El líder las pide hasta que el estado (4044) las confirma; se anotan `recado`, `problemas` y la confirmación. `ZC_RAGIDLE_LFG_RESULTADO` (4072) se anota.
+
+## Varias cuentas acompañantes (v50)
+
+- Hasta `Acompanantes.MAX` (5) cuentas: credenciales por ranura (`a_` la primera, `a1_`…`a4_`), cada una con su `Sesion`, `RedOkHttp` y estado (`Acompanante(ranura)`), en el mismo hilo.
+- Por cada una: seguir al líder, tienda en grupo, config del bot (rol/apoyo/habilidad por monstruo), build propia. Roles, elección de mapa y ruta del grupo cuentan a todos los conectados.
+- BOT › Grupo: una ficha por cuenta (agregar/quitar) y la tarjeta de cada acompañante. Estado: una pestaña por personaje conectado.

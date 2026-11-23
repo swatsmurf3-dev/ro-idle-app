@@ -304,13 +304,13 @@ object Registro {
      * reglas y compra pociones para su HP, su daño recibido y sus habilidades. No vuelve solo: lo lleva
      * el grupo al mapa del líder.
      */
-    fun planDeTiendaAcompanante(tienda: roidle.nucleo.Tienda?): roidle.nucleo.MandadoDeTienda? {
+    fun planDeTiendaAcompanante(acomp: Acompanante, tienda: roidle.nucleo.Tienda?): roidle.nucleo.MandadoDeTienda? {
         val t = tienda ?: tiendaDelMandado() ?: return null
-        val yo = Acompanante.luchador(datos) ?: return null
-        val cfgA = Acompanante.config
+        val yo = acomp.luchador(datos) ?: return null
+        val cfgA = acomp.config
         val evitar = cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val pocA = roidle.nucleo.Pociones.de(cfgA?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
-        val r = Acompanante.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null, Acompanante.habilidades(datos), Acompanante.spMax()) }
+        val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null, acomp.habilidades(datos), acomp.spMax()) }
         val cura = pocA.curaProm * (1 + yo.atributos.vit * 0.02)
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         val compras = listOfNotNull(
@@ -323,8 +323,8 @@ object Registro {
             val mismas = t.items.keys.filter { if (cual == "pocoesSp") it in roidle.nucleo.Pociones.SP else it in roidle.nucleo.Pociones.CURA }
             c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, (listOf(cp.id) + act + mismas).distinct(), um) }
         }
-        val zeny = Acompanante.parametro("Zeny") ?: 0
-        val peso = Acompanante.parametro("Peso"); val pesoMax = Acompanante.parametro("Peso máximo")
+        val zeny = acomp.parametro("Zeny") ?: 0
+        val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
         return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), null, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,

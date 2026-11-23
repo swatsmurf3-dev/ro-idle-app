@@ -42,13 +42,21 @@ object Credenciales {
             .apply()
     }
 
-    /** La segunda cuenta (el acompañante del grupo), con las mismas reglas que la principal. */
-    fun leerAcompanante(contexto: Context): Cuenta {
-        val p = prefs(contexto)
-        return Cuenta(p.getString("a_usuario", "") ?: "", p.getString("a_contrasena", "") ?: "", p.getString("a_personaje", "") ?: "")
+    /** Prefijo de cada cuenta acompañante: la primera conserva el de antes («a_»). */
+    private fun pre(ranura: Int) = if (ranura == 0) "a_" else "a${ranura}_"
+
+    /** Una cuenta acompañante del grupo (ranura 0…4), con las mismas reglas que la principal. */
+    fun leerAcompanante(contexto: Context, ranura: Int = 0): Cuenta {
+        val p = prefs(contexto); val x = pre(ranura)
+        return Cuenta(p.getString(x + "usuario", "") ?: "", p.getString(x + "contrasena", "") ?: "", p.getString(x + "personaje", "") ?: "")
     }
 
-    fun guardarAcompanante(contexto: Context, cuenta: Cuenta) {
-        prefs(contexto).edit().putString("a_usuario", cuenta.usuario).putString("a_contrasena", cuenta.contrasena).putString("a_personaje", cuenta.personaje).apply()
+    fun guardarAcompanante(contexto: Context, ranura: Int, cuenta: Cuenta) {
+        val x = pre(ranura)
+        prefs(contexto).edit().putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
     }
+
+    /** Las ranuras con usuario y contraseña guardados. */
+    fun acompanantes(contexto: Context): List<Pair<Int, Cuenta>> =
+        (0 until Acompanantes.MAX).map { it to leerAcompanante(contexto, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
 }

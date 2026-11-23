@@ -204,8 +204,7 @@ class MainActivity : Activity() {
     private var vistaEstado = 0
 
     /** El progreso del acompañante: lo mismo que el de la principal, con sus datos. */
-    private fun armarEstadoAcompanante(col: LinearLayout) {
-        val a = Acompanante
+    private fun armarEstadoAcompanante(col: LinearLayout, a: Acompanante) {
         val d = Registro.datos
         val cazando = a.paso == Paso.CAZANDO
         val min = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 60000 else 0
@@ -274,8 +273,8 @@ class MainActivity : Activity() {
 
         if (cazando) {
             val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante { it.apagarBot() }) toast("No está conectado.") }
-                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante { it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
+            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.apagarBot() }) toast("No está conectado.") }
+                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
             k.poner(acc, k.botonLinea("Su config", alto = 52) { mostrar(Pestana.BOT) }, peso = 1f)
             k.poner(col, acc)
         }
@@ -360,11 +359,12 @@ class MainActivity : Activity() {
         usuario = null; contrasena = null; personaje = null
 
         // Con el acompañante conectado: elegir de quién ver el progreso (ninguno se desconecta).
-        if (Acompanante.paso != Paso.DETENIDO) {
+        val conectados = Acompanantes.conectados()
+        if (conectados.isNotEmpty()) {
             val nPrin = Registro.ficha.substringBefore(" · ").ifBlank { "Principal" }
-            val nAcomp = Acompanante.nombre.ifBlank { "Acompañante" }
-            k.poner(col, k.segmentos(listOf(nPrin, nAcomp), vistaEstado) { vistaEstado = it; mostrar(Pestana.ESTADO) })
-            if (vistaEstado == 1) { armarEstadoAcompanante(col); return }
+            if (vistaEstado > conectados.size) vistaEstado = 0
+            k.poner(col, k.segmentos(listOf(nPrin) + conectados.map { it.quien() }, vistaEstado) { vistaEstado = it; mostrar(Pestana.ESTADO) })
+            if (vistaEstado >= 1) { armarEstadoAcompanante(col, conectados[vistaEstado - 1]); return }
         } else vistaEstado = 0
 
         // Personaje: anillos de HP/SP y datos
@@ -894,7 +894,7 @@ class MainActivity : Activity() {
 
     private var autopilotoPintado = 0L
     private var grupoPintado = ""
-    private fun grupoFirma() = Acompanante.resumen() + "|" + Registro.grupo?.elegibles + "|" + Acompanante.build?.id + "|" + Acompanante.config?.toString()?.hashCode() + "|" + Autopiloto.faltaAcompanante + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
+    private fun grupoFirma() = Acompanantes.lista.joinToString { it.resumen() + it.build?.id + it.config?.toString()?.hashCode() + it.falta } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + it.mapa + it.online }
 
     /** El autopiloto: modo, límites, lo que quiere hacer (con «Hazlo»), riesgo, equipo, mapas y ruta al 99. */
     private fun armarAutopiloto(col: LinearLayout) {
@@ -1040,11 +1040,13 @@ class MainActivity : Activity() {
 
     private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show()
 
-    /** Grupo entre tus cuentas: la segunda cuenta (acompañante), quién lidera y el estado del grupo. */
+    /** Cuántas fichas de cuenta acompañante se muestran (las guardadas y las que agregues). */
+    private var ranurasVisibles = 0
+
+    /** Grupo entre tus cuentas: las cuentas acompañantes (hasta 5), quién lidera y el estado del grupo. */
     private fun armarGrupo(col: LinearLayout) {
         grupoPintado = grupoFirma()
         val g = Preferencias.grupo(this)
-        val acomp = Credenciales.leerAcompanante(this)
         cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo(if (g.activo) "● ACTIVO" else "● APAGADO", if (g.activo) Hud.CIAN else Hud.APAGADO, 11f))
         val p = k.panel(gap = 10)
         val f = k.fila(10)
@@ -1052,12 +1054,28 @@ class MainActivity : Activity() {
         k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.copy(activo = si)); ServicioCaza.aplicarGrupoYa(); mostrar(Pestana.BOT) }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, f)
         k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
-            "Los demás aceptan solo invitaciones y llamadas de tus personajes y se teletransportan al líder si caza en otro lado. El autopiloto del líder elige el mapa.", Hud.TENUE, 12f))
-        k.poner(p, k.rotulo("CUENTA ACOMPAÑANTE (SE CONECTA JUNTO CON LA PRINCIPAL)"))
-        val u = k.campo("Usuario de la segunda cuenta", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, acomp.usuario)
-        val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, acomp.contrasena)
-        val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, acomp.personaje)
-        listOf(u, c, pj).forEach { k.poner(p, it, alto = k.dp(50)) }
+            "Los demás aceptan solo invitaciones y llamadas de tus personajes y van con el líder. Hasta ${Acompanantes.MAX} cuentas acompañantes, cada una con su build, su rol y su bot.", Hud.TENUE, 12f))
+        // Las cuentas acompañantes.
+        val guardadas = (0 until Acompanantes.MAX).map { Credenciales.leerAcompanante(this, it) }
+        val ultimaUsada = guardadas.indexOfLast { it.usuario.isNotBlank() }
+        ranurasVisibles = maxOf(ranurasVisibles, ultimaUsada + 1, 1).coerceAtMost(Acompanantes.MAX)
+        val campos = ArrayList<Triple<EditText, EditText, EditText>>()
+        for (i in 0 until ranurasVisibles) {
+            val cu = guardadas[i]
+            val fila = k.fila(8)
+            k.poner(fila, k.rotulo("CUENTA ACOMPAÑANTE ${i + 1}" + (Acompanantes.de(i)?.nombre?.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")), peso = 1f)
+            if (cu.usuario.isNotBlank()) k.poner(fila, k.rotulo("QUITAR", Hud.ROJO, 10.5f).apply {
+                isClickable = true; minHeight = k.dp(40); gravity = android.view.Gravity.CENTER_VERTICAL
+                setOnClickListener { Credenciales.guardarAcompanante(this@MainActivity, i, Cuenta("", "", "")); ServicioCaza.aplicarGrupoYa(); toast("Cuenta ${i + 1} quitada."); mostrar(Pestana.BOT) }
+            }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, fila)
+            val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, cu.usuario)
+            val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, cu.contrasena)
+            val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, cu.personaje)
+            listOf(u, c, pj).forEach { k.poner(p, it, alto = k.dp(50)) }
+            campos += Triple(u, c, pj)
+        }
+        if (ranurasVisibles < Acompanantes.MAX) k.poner(p, k.botonLinea("+ Agregar otra cuenta", alto = 44) { ranurasVisibles++; mostrar(Pestana.BOT) })
         k.poner(p, k.rotulo("LÍDER Y OTROS PERSONAJES TUYOS"))
         val lider = k.campo("Líder (vacío = tu personaje principal)", InputType.TYPE_CLASS_TEXT, g.lider)
         val otros = k.campo("Otros personajes tuyos, separados por coma", InputType.TYPE_CLASS_TEXT, g.otros)
@@ -1073,51 +1091,61 @@ class MainActivity : Activity() {
         k.poner(fb, k.interruptor(botin) { si -> botin = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fb)
         k.poner(p, k.boton("Guardar grupo") {
-            Credenciales.guardarAcompanante(this, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim()))
+            campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
             Preferencias.guardarGrupo(this, Preferencias.Grupo(g.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             mostrar(Pestana.BOT)
         })
-        // Estado.
-        k.poner(p, k.rotulo("ACOMPAÑANTE"))
-        k.poner(p, k.texto(Acompanante.resumen(), if (Acompanante.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
-        Acompanante.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
-        if (Acompanante.nombre.isNotBlank()) {
-            val claseA = Acompanante.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-            k.poner(p, k.rotulo("BUILD DE ${Acompanante.nombre.uppercase()} (REPARTE SUS PUNTOS)"))
-            val opciones = listOf<roidle.nucleo.Build?>(null) + roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, claseA)
-            k.poner(p, k.envolver(opciones.map { b ->
-                val si = b?.id == Acompanante.build?.id
-                k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
-                    if (!ServicioCaza.elegirBuildAcompanante(b)) toast("Conéctate primero.") else mostrar(Pestana.BOT)
-                }
-            }))
-        }
-        if (Acompanante.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${Acompanante.planTexto}", Hud.TENUE, 12f))
-        Acompanante.config?.let { cfgA ->
-            val nombres = Acompanante.skills.associate { it.id to it.nombre }
-            val sup = cfgA.optJSONObject("suporte")?.optJSONArray("lista")
-            val lista = (0 until (sup?.length() ?: 0)).mapNotNull { sup!!.optJSONObject(it) }.joinToString(", ") { o ->
-                (nombres[o.optInt("skillId")] ?: "#${o.optInt("skillId")}") + if (o.optString("destino") == "grupo") " (grupo)" else ""
-            }
-            val geral = roidle.nucleo.EditarConfig.skillsDe(cfgA).joinToString(", ") { nombres[it] ?: "#$it" }
-            val pm = cfgA.optJSONObject("skills")?.optJSONObject("porMonstro")?.length() ?: 0
-            k.poner(p, k.rotulo("CONFIG DEL BOT DE ${Acompanante.nombre.uppercase()} (EN EL JUEGO)"))
-            k.poner(p, k.texto("Postura: ${cfgA.optJSONObject("postura")?.optString("tipo") ?: "?"} · Ataque: ${roidle.nucleo.EditarConfig.modo(cfgA)}" +
-                "\nHabilidades: ${geral.ifBlank { "ninguna" }}" + (if (pm > 0) " · lista propia para $pm monstruos" else "") +
-                "\nApoyo: ${lista.ifBlank { "ninguno" }}" + (if (cfgA.optBoolean("curaComoAtaque")) "\nCura como ataque contra no-muertos" else ""), Hud.TINTA, 12f))
-        }
-        if (Autopiloto.faltaAcompanante.isNotBlank()) k.poner(p, k.texto("Aún no configuro su bot: ${Autopiloto.faltaAcompanante}.", Hud.AMBAR, 12f))
+        k.poner(col, p)
+
+        // Cada acompañante: estado, rol, build y la config de su bot.
+        Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a) }
+
         val e = Registro.grupo
-        k.poner(p, k.rotulo("GRUPO EN EL JUEGO"))
-        k.poner(p, k.texto(when {
-            e == null -> "Sin datos todavía (se pide cada 30 s con el grupo activo)."
+        val pg = k.panel(gap = 6)
+        k.poner(pg, k.rotulo("GRUPO EN EL JUEGO"))
+        k.poner(pg, k.texto(when {
+            e == null -> "Sin datos todavía (se pide cada 10–30 s con el grupo activo)."
             !e.enGrupo -> "No estás en un grupo."
             else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa}${if (!m.vivo) " (caído)" else ""}" } +
                 "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
                 (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
                 (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bono[el] ?: 0}%)" } ?: "")
         }, Hud.TINTA, 12.5f))
+        k.poner(col, pg)
+    }
+
+    private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante) {
+        val p = k.panel(gap = 6)
+        k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
+        k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
+        a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
+        if (a.nombre.isNotBlank()) {
+            val claseA = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            k.poner(p, k.rotulo("BUILD DE ${a.nombre.uppercase()} (REPARTE SUS PUNTOS)"))
+            val opciones = listOf<roidle.nucleo.Build?>(null) + roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, claseA)
+            k.poner(p, k.envolver(opciones.map { b ->
+                val si = b?.id == a.build?.id
+                k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
+                    if (!ServicioCaza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else mostrar(Pestana.BOT)
+                }
+            }))
+        }
+        if (a.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${a.planTexto}", Hud.TENUE, 12f))
+        a.config?.let { cfgA ->
+            val nombres = a.skills.associate { it.id to it.nombre }
+            val sup = cfgA.optJSONObject("suporte")?.optJSONArray("lista")
+            val lista = (0 until (sup?.length() ?: 0)).mapNotNull { sup!!.optJSONObject(it) }.joinToString(", ") { o ->
+                (nombres[o.optInt("skillId")] ?: "#${o.optInt("skillId")}") + if (o.optString("destino") == "grupo") " (grupo)" else ""
+            }
+            val geral = roidle.nucleo.EditarConfig.skillsDe(cfgA).joinToString(", ") { nombres[it] ?: "#$it" }
+            val pm = cfgA.optJSONObject("skills")?.optJSONObject("porMonstro")?.length() ?: 0
+            k.poner(p, k.rotulo("CONFIG DE SU BOT (EN EL JUEGO)"))
+            k.poner(p, k.texto("Postura: ${cfgA.optJSONObject("postura")?.optString("tipo") ?: "?"} · Ataque: ${roidle.nucleo.EditarConfig.modo(cfgA)}" +
+                "\nHabilidades: ${geral.ifBlank { "ninguna" }}" + (if (pm > 0) " · lista propia para $pm monstruos" else "") +
+                "\nApoyo: ${lista.ifBlank { "ninguno" }}" + (if (cfgA.optBoolean("curaComoAtaque")) "\nCura como ataque contra no-muertos" else ""), Hud.TINTA, 12f))
+        }
+        if (a.falta.isNotBlank()) k.poner(p, k.texto("Aún no configuro su bot: ${a.falta}.", Hud.AMBAR, 12f))
         k.poner(col, p)
     }
 

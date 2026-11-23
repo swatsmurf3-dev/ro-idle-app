@@ -34,8 +34,16 @@ class ServicioCaza : Service() {
     private var candado: PowerManager.WakeLock? = null
     private var casillas: CasillasDelJuego? = null
     // La segunda cuenta del grupo (acompañante): su propia conexión, en el mismo hilo.
-    private var sesion2: Sesion? = null
-    private var red2: RedOkHttp? = null
+    /** Una cuenta acompañante corriendo: su sesión, su conexión y lo que el servicio recuerda de ella. */
+    private class Companero(val a: Acompanante, val sesion: Sesion, val red: RedOkHttp) {
+        var ultimoSeguir = 0L
+        var destinoSeguido = ""
+        var ultimaConfig = 0L
+        @Volatile var configurarPronto = false
+        var ultimoTexto = ""
+        var ultimaFalta = ""
+    }
+    private val companeros = java.util.concurrent.CopyOnWriteArrayList<Companero>()
     private var nombrePrincipal = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -87,10 +95,7 @@ class ServicioCaza : Service() {
                 Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
                 s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
                 aplicarGrupo()
-                arrancarAcompanante(config)
-                Autopiloto.alConfigAcompanante = { c, avanza ->
-                    sesion2?.let { s2 -> s2.guardarConfig(c); if (Acompanante.grupo?.enGrupo == true) s2.preferenciaDeGrupo(avanza) }
-                }
+                arrancarAcompanantes(config)
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
@@ -101,7 +106,9 @@ class ServicioCaza : Service() {
             // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
-                try { sesion2?.tic(System.currentTimeMillis()); sincronizarGrupo(); configurarAcompanante() } catch (e: Exception) { Registro.anotar("[acompañante] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                for (c in companeros) {
+                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                }
                 try {
                     sesion?.tic(System.currentTimeMillis())
                 } catch (e: Exception) {
@@ -141,135 +148,145 @@ class ServicioCaza : Service() {
 
     // ── Grupo entre tus cuentas ─────────────────────────────────────────────────────────────────
 
-    /** La config de grupo para cada sesión: el líder es el personaje principal (o el que pongas), los tuyos, los dos. */
+    /** La config de grupo para cada sesión: el líder es el personaje principal (o el que pongas); los tuyos, todos. */
     private fun aplicarGrupo() {
         val g = Preferencias.grupo(this)
-        val acomp = Credenciales.leerAcompanante(this)
-        val nombre2 = Acompanante.nombre.ifBlank { acomp.personaje }
-        val mios = (g.otrosNombres + nombrePrincipal + nombre2).filter { it.isNotBlank() }.toSet()
+        val nombres = companeros.map { c -> c.a.nombre.ifBlank { Credenciales.leerAcompanante(this, c.a.ranura).personaje } } +
+            Credenciales.acompanantes(this).map { it.second.personaje }
+        val mios = (g.otrosNombres + nombrePrincipal + nombres).filter { it.isNotBlank() }.toSet()
         val lider = g.lider.ifBlank { nombrePrincipal }
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun)
-        // El acompañante solo actúa cuando ya se sabe quién es el líder.
-        sesion2?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun)
+        // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
+        companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun) }
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
     }
 
-    private fun arrancarAcompanante(config: roidle.nucleo.ConfigServidor) {
-        if (sesion2 != null) return
+    /** Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). */
+    private fun arrancarAcompanantes(config: roidle.nucleo.ConfigServidor) {
         val g = Preferencias.grupo(this)
-        val cuenta = Credenciales.leerAcompanante(this)
-        if (!g.activo || cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) return
+        val guardadas = if (g.activo) Credenciales.acompanantes(this) else emptyList()
+        companeros.filter { c -> guardadas.none { it.first == c.a.ranura } }.forEach { detenerAcompanante(it, "Ya no está en el grupo.") }
+        for ((ranura, cuenta) in guardadas) if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
+        aplicarGrupo()
+    }
+
+    private fun arrancarAcompanante(ranura: Int, cuenta: roidle.nucleo.Cuenta, config: roidle.nucleo.ConfigServidor) {
         val h = hilo ?: return
-        Acompanante.reiniciar()
-        val r = RedOkHttp(hilo = h, alAbrir = { sesion2?.alAbrir(it) }, alRecibir = { id, d -> sesion2?.alRecibir(id, d) }, alCerrar = { id, c, m -> sesion2?.alCerrar(id, c, m) })
-        red2 = r
+        val a = Acompanante(ranura)
+        Acompanantes.lista.removeAll { it.ranura == ranura }; Acompanantes.lista += a
+        Acompanantes.lista.sortBy { it.ranura }
+        var yo: Companero? = null
+        val r = RedOkHttp(hilo = h, alAbrir = { yo?.sesion?.alAbrir(it) }, alRecibir = { id, d -> yo?.sesion?.alRecibir(id, d) }, alCerrar = { id, c, m -> yo?.sesion?.alCerrar(id, c, m) })
         val s2 = Sesion(r, roidle.nucleo.TablaDeTamanos.delRecurso(), refrescarConfig = { leerConfig(r) }) { e ->
-            Acompanante.aplicar(e)
+            a.aplicar(e)
+            val c = yo
             when (e) {
-                is Evento.Ficha -> { aplicarGrupo(); sesion2?.let { aplicarBuild(it, e.personaje, principal = false) } }
+                is Evento.Ficha -> { aplicarGrupo(); c?.let { aplicarBuild(it.sesion, e.personaje, null, a) } }
                 // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
                 is Evento.Bot -> {
-                    if (e.estado.ligado == false && Acompanante.paso == Paso.CAZANDO) sesion2?.encenderBot()
+                    if (e.estado.ligado == false && a.paso == Paso.CAZANDO) c?.sesion?.encenderBot()
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
-                    if ((e.estado.skills != null || e.estado.config != null) && ultimoTextoAcompanante.isEmpty()) configurarPronto = true
+                    if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
                 }
-                is Evento.MapaActual -> configurarPronto = true
+                is Evento.MapaActual -> c?.configurarPronto = true
                 else -> Unit
             }
         }
-        sesion2 = s2
-        Registro.anotar("Grupo: conecto también la cuenta acompañante (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
+        val comp = Companero(a, s2, r)
+        yo = comp
+        companeros += comp
+        Registro.anotar("Grupo: conecto también la cuenta acompañante ${ranura + 1} (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
         s2.iniciar(cuenta, config, System.currentTimeMillis())
-        aplicarGrupo()
     }
 
     // ── Builds: cada personaje la suya ──────────────────────────────────────────────────────────
 
-    /** La build de [p] (guardada para ese personaje; si no hay, la más parecida a sus atributos). */
-    private fun aplicarBuild(s: Sesion, p: roidle.nucleo.Personaje, principal: Boolean) {
+    /** La build de [p] (guardada para ese personaje; si no hay, la más parecida a sus atributos). [a] = acompañante; null = principal. */
+    private fun aplicarBuild(s: Sesion, p: roidle.nucleo.Personaje, principal: Boolean?, a: Acompanante? = null) {
         val clase = roidle.nucleo.SeguirBuild.CLASES[p.clase]
         val (b, elegidaAhora) = Preferencias.resolverBuild(this, p.nombre, clase, p.nivelBase, roidle.nucleo.Atributos(p.str, p.agi, p.vit, p.int, p.dex, p.luk))
         if (elegidaAhora && b != null) Registro.anotar("Build: ${p.nombre} no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
         s.seguirBuild(b)
-        if (principal) Autopiloto.build = b else Acompanante.build = b
+        if (a == null) Autopiloto.build = b else a.build = b
     }
 
     // ── Moverse juntos ──────────────────────────────────────────────────────────────────────────
-    private var ultimoSeguir = 0L
-    private var destinoSeguido = ""
 
     /**
-     * El acompañante va a donde está el líder, apenas el líder llega (o cada segundo si quedó atrás):
+     * Cada acompañante va a donde está el líder, apenas el líder llega (o cada segundo si quedó atrás):
      * con el grupo del juego se teletransporta a él (mismo mapa y canal); si no hay grupo, viaja al mapa.
      * No lo mueve mientras alguno compra, muere o el líder todavía viaja.
      */
-    private fun sincronizarGrupo(forzar: Boolean = false) {
+    private fun sincronizarGrupo(c: Companero, forzar: Boolean = false) {
         val s = sesion ?: return
-        val s2 = sesion2 ?: return
+        val s2 = c.sesion; val a = c.a
         if (!Preferencias.grupo(this).activo || Registro.grupoMiembro) return
-        if (s.paso != Paso.CAZANDO || Acompanante.paso != Paso.CAZANDO) return
+        if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
         if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
-        // Si el acompañante necesita tienda, va todo el grupo.
+        // Si un acompañante necesita tienda, va todo el grupo.
         val ahora = System.currentTimeMillis()
-        Acompanante.necesitaTienda()?.let { motivo ->
+        a.necesitaTienda()?.let { motivo ->
             if (ahora - ultimaTienda >= 600_000 && Registro.bot?.ligado == true) {
-                Registro.anotar("Grupo: ${Acompanante.nombre.ifBlank { "el acompañante" }} necesita tienda ($motivo): vamos todos.")
+                Registro.anotar("Grupo: ${a.quien()} necesita tienda ($motivo): vamos todos.")
                 revisarTienda(s, aMano = true); return
             }
         }
         val destino = Registro.mapaActual.substringBefore('@')
-        if (destino.isBlank() || destino == Acompanante.mapa.substringBefore('@')) return
-        if (!forzar && destino == destinoSeguido && ahora - ultimoSeguir < 20_000) return
-        ultimoSeguir = ahora; destinoSeguido = destino
-        if (Acompanante.grupo?.enGrupo == true) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
+        if (destino.isBlank() || destino == a.mapa.substringBefore('@')) return
+        if (!forzar && destino == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
+        c.ultimoSeguir = ahora; c.destinoSeguido = destino
+        if (a.grupo?.enGrupo == true) s2.irAlLiderYa(destino) else s2.viajarYCazar(destino, null)
     }
 
-    // ── El bot del acompañante: rol, apoyo y habilidades ────────────────────────────────────────
-    private var ultimaConfigAcompanante = 0L
-    @Volatile private var configurarPronto = false
-    private var ultimoTextoAcompanante = ""
-    private var ultimaFaltaAnotada = ""
+    private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
+
+    // ── El bot de cada acompañante: rol, apoyo y habilidades ────────────────────────────────────
 
     /** Cada minuto (o apenas llegan su config y sus habilidades) arma y guarda la config del bot del acompañante. */
-    private fun configurarAcompanante() {
-        val s2 = sesion2 ?: return
-        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Acompanante.paso != Paso.CAZANDO || s2.enMandado) return
+    private fun configurarAcompanante(c: Companero) {
+        val s2 = c.sesion; val a = c.a
+        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || a.paso != Paso.CAZANDO || s2.enMandado) return
         val ahora = System.currentTimeMillis()
-        if (!configurarPronto && ahora - ultimaConfigAcompanante < 60_000) return
-        configurarPronto = false; ultimaConfigAcompanante = ahora
-        val quien = Acompanante.nombre.ifBlank { "acompañante" }
-        val r = try { Autopiloto.calcularAcompanante() } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
+        c.configurarPronto = false; c.ultimaConfig = ahora
+        val quien = a.quien()
+        val r = try { Autopiloto.calcularAcompanante(a) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
-            if (Autopiloto.faltaAcompanante != ultimaFaltaAnotada) { ultimaFaltaAnotada = Autopiloto.faltaAcompanante; Registro.anotar("[$quien] Todavía no configuro su bot: ${Autopiloto.faltaAcompanante}.") }
+            if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
         }
-        r.aviso?.let { if (it != ultimaFaltaAnotada) { ultimaFaltaAnotada = it; Registro.anotar("[$quien] $it") } }
-        val c = r.config
-        if (c != null) {
+        r.aviso?.let { if (it != c.ultimaFalta) { c.ultimaFalta = it; Registro.anotar("[$quien] $it") } }
+        val cfg = r.config
+        if (cfg != null) {
             Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
-            s2.guardarConfig(c)
+            s2.guardarConfig(cfg)
             // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante.
             s2.preferenciaDeGrupo(r.avanza)
-        } else if (r.texto != ultimoTextoAcompanante) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
-        ultimoTextoAcompanante = r.texto
+        } else if (r.texto != c.ultimoTexto) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
+        c.ultimoTexto = r.texto
         Registro.avisarPantalla()
     }
 
-    /** La principal sale a una tienda: el acompañante va a la misma, vende lo suyo y repone pociones. */
+    /** La principal sale a una tienda: cada acompañante va a la misma, vende lo suyo y repone pociones. */
     private fun acompananteATienda(s: Sesion) {
-        val s2 = sesion2 ?: return
-        if (!Preferencias.grupo(this).activo || Acompanante.paso != Paso.CAZANDO || s2.enMandado) return
-        val plan = Registro.planDeTiendaAcompanante(s.tiendaDelMandado) ?: run { Registro.anotar("[${Acompanante.nombre}] no pude armar su viaje a la tienda."); return }
-        Registro.anotar("Grupo: ${Acompanante.nombre.ifBlank { "el acompañante" }} va también a la tienda.")
-        s2.irDeCompras(plan)
+        if (!Preferencias.grupo(this).activo) return
+        for (c in companeros) {
+            if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado) continue
+            val plan = Registro.planDeTiendaAcompanante(c.a, s.tiendaDelMandado)
+            if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
+            Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")
+            c.sesion.irDeCompras(plan)
+        }
     }
 
-    private fun detenerAcompanante(motivo: String) {
-        val s2 = sesion2 ?: return
-        sesion2 = null; red2 = null
-        try { if (s2.paso != Paso.DETENIDO) s2.detener(motivo) } catch (e: Exception) { }
-        Acompanante.paso = Paso.DETENIDO
+    private fun detenerAcompanante(c: Companero, motivo: String) {
+        companeros.remove(c)
+        try { if (c.sesion.paso != Paso.DETENIDO) c.sesion.detener(motivo) } catch (e: Exception) { }
+        c.a.paso = Paso.DETENIDO
+        Acompanantes.lista.remove(c.a)
     }
+
+    private fun detenerAcompanantes(motivo: String) = companeros.toList().forEach { detenerAcompanante(it, motivo) }
 
     // ── Autopiloto ──────────────────────────────────────────────────────────────────────────────
     private val sugeridas = HashSet<String>()
@@ -312,7 +329,7 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
-        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, principal = true) } }
+        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, true) } }
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
             val ahora = System.currentTimeMillis()
@@ -338,7 +355,7 @@ class ServicioCaza : Service() {
                 if (e.nombre == "Nivel base") { if (nivelVisto in 1 until e.valor) revisarAutopiloto(); nivelVisto = e.valor }
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
-            is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarGrupo(forzar = true) }
+            is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true) }
             is Evento.Historia -> sesion?.let { pilotear(it) }
             is Evento.Detenida -> detenerTodo(null)
             else -> Unit
@@ -427,7 +444,7 @@ class ServicioCaza : Service() {
         sesion = null
         hilo = null
         casillas?.cerrar(); casillas = null
-        h?.execute { detenerAcompanante(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanante(motivo ?: "Se detuvo la principal.")
+        h?.execute { detenerAcompanantes(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanantes(motivo ?: "Se detuvo la principal.")
         if (motivo != null) {
             if (s != null && s.paso != Paso.DETENIDO) {
                 h?.execute { s.detener(motivo) } ?: Registro.anotar("Detenida: $motivo")
@@ -553,22 +570,24 @@ class ServicioCaza : Service() {
         /** Desde la pantalla: que el piloto revise ya lo que toca hacer. */
         fun pilotear(): Boolean = orden { s -> instancia?.pilotear(s) }
 
-        /** Desde la pantalla: aplicar los cambios del grupo (y conectar o desconectar el acompañante). */
+        /** Desde la pantalla: aplicar los cambios del grupo (conecta las cuentas nuevas y suelta las quitadas). */
         fun aplicarGrupoYa(): Boolean = orden { _ ->
             instancia?.let { i ->
-                val g = Preferencias.grupo(i)
-                if (!g.activo || Credenciales.leerAcompanante(i).usuario.isBlank()) i.detenerAcompanante("Grupo apagado.")
-                else if (i.sesion2 == null) i.arrancarAcompanante(i.leerConfig(i.red ?: return@let))
+                if (!Preferencias.grupo(i).activo) i.detenerAcompanantes("Grupo apagado.")
+                else i.arrancarAcompanantes(i.leerConfig(i.red ?: return@let))
                 i.aplicarGrupo()
             }
         }
 
-        /** Desde la pantalla: una orden al acompañante (en el hilo de las sesiones). Devuelve false si no está. */
-        fun ordenAcompanante(accion: (Sesion) -> Unit): Boolean = orden { _ -> instancia?.sesion2?.let(accion) } && instancia?.sesion2 != null
+        /** Desde la pantalla: una orden a un acompañante (en el hilo de las sesiones). Devuelve false si no está. */
+        fun ordenAcompanante(ranura: Int, accion: (Sesion) -> Unit): Boolean {
+            val c = instancia?.companeros?.firstOrNull { it.a.ranura == ranura } ?: return false
+            return orden { _ -> accion(c.sesion) }
+        }
 
-        /** Desde la pantalla: la build del acompañante (se guarda para su personaje). */
-        fun elegirBuildAcompanante(b: roidle.nucleo.Build?): Boolean = orden { _ ->
-            instancia?.let { i -> Preferencias.guardarBuild(i, Acompanante.nombre, b?.id); i.sesion2?.seguirBuild(b); Acompanante.build = b }
+        /** Desde la pantalla: la build de un acompañante (se guarda para su personaje). */
+        fun elegirBuildAcompanante(ranura: Int, b: roidle.nucleo.Build?): Boolean = orden { _ ->
+            instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(instancia!!, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b }
         }
 
         /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */
