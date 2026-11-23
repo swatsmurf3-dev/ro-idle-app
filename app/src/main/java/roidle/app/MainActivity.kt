@@ -67,7 +67,7 @@ class MainActivity : Activity() {
     private var textoObjeto = ""
     private var mapaAbierto: String? = null
     private var firmaCazarPintada = ""
-    private fun firmaCazar() = "${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}"
+    private fun firmaCazar() = "${Acompanantes.cazando().joinToString { it.nombre + it.nivel }}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}"
 
     // Equipo
     private var piezaElegida: Int? = null
@@ -564,13 +564,19 @@ class MainActivity : Activity() {
 
         if (cat == null || nivel == null) { vacio(col, "El catálogo de mapas lo manda el servidor al conectar. Conéctate en «Estado»."); return }
         if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
-        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion, Registro.habilidades(), Registro.spMax())
+        // Con acompañantes conectados en el grupo: los mapas se ordenan por lo que rinde el grupo junto.
+        val grupoCaza = yo?.let { Autopiloto.miembrosDelGrupo(it) }
+        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion, Registro.habilidades(), Registro.spMax(),
+            grupoCaza, Preferencias.grupo(this).expRepartida)
+        if (grupoCaza != null) k.poner(col, k.rotulo("CALCULADO PARA EL GRUPO: " + grupoCaza.joinToString(" · ") { it.nombre + if (it.tanque) " (tanque)" else "" }, Hud.CIAN, 10.5f))
         if (lista.isEmpty()) { vacio(col, if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos."); return }
 
         val cab = k.fila(); k.poner(cab, k.rotulo("MAPA"), peso = 1f)
         k.poner(cab, k.rotulo(when (meta) { Recomendador.Meta.EXP -> "EXP/H · RIESGO"; Recomendador.Meta.ZENY -> "ZENY/H · RIESGO"; Recomendador.Meta.OBJETO -> "POR HORA · RIESGO" }), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(col, cab)
-        fun valor(s: Recomendador.Sugerencia) = s.rendimiento?.let { r -> when (meta) { Recomendador.Meta.EXP -> r.expHora; Recomendador.Meta.ZENY -> r.zenyHora; Recomendador.Meta.OBJETO -> r.objetoHora } } ?: s.puntaje
+        fun valor(s: Recomendador.Sugerencia) = s.grupo?.let { g -> when (meta) { Recomendador.Meta.EXP -> g.expHora.values.sum(); Recomendador.Meta.ZENY -> g.zenyHoraGrupo
+                Recomendador.Meta.OBJETO -> s.rendimiento?.let { r -> if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0 } ?: 0.0 } }
+            ?: s.rendimiento?.let { r -> when (meta) { Recomendador.Meta.EXP -> r.expHora; Recomendador.Meta.ZENY -> r.zenyHora; Recomendador.Meta.OBJETO -> r.objetoHora } } ?: s.puntaje
         val tope = lista.maxOf { valor(it) }.coerceAtLeast(0.0001)
         lista.forEachIndexed { i, s -> tarjetaMapa(col, i, s, valor(s), tope, cat) }
         k.poner(col, k.texto("Cálculo pre-renovación con tus números: daño por golpe (ATK, tamaño, elemento, DEF y VIT del monstruo), acierto (HIT contra su FLEE), críticos, ASPD, el daño que te hace (su ATK contra tu DEF y FLEE), tu regeneración y las pociones. No cuenta skills ni cartas." +
@@ -608,7 +614,7 @@ class MainActivity : Activity() {
     private fun tarjetaMapa(col: LinearLayout, i: Int, s: Recomendador.Sugerencia, valor: Double, tope: Double, cat: roidle.nucleo.Catalogo) {
         val r = s.rendimiento
         val abierta = if (mapaAbierto == null) i == 0 else mapaAbierto == s.mapa
-        val riesgoColor = r?.let { colorRiesgo(it.riesgo) } ?: Hud.CIAN
+        val riesgoColor = (s.grupo?.riesgo ?: r?.riesgo)?.let { colorRiesgo(it) } ?: Hud.CIAN
         val p = k.panel(if (abierta) Hud.CIAN else Hud.LINEA, gap = 8)
         p.isClickable = true; p.setOnClickListener { mapaAbierto = s.mapa; mostrar(Pestana.CAZAR) }
         val f = k.fila(8)
@@ -622,9 +628,17 @@ class MainActivity : Activity() {
         k.poner(p, f)
         k.poner(p, k.barra((valor / tope).toFloat(), riesgoColor, 6))
         val linea = k.fila()
-        k.poner(linea, k.rotulo(r?.let { "${miles(it.abatesHora)} AB/H · ${"%.1f".format(it.segPorAbate)} S" + if (meta != Recomendador.Meta.ZENY) " · ${miles(it.zenyHora)} Z/H" else " · ${miles(it.expHora)} EXP/H" } ?: s.detalle, Hud.TENUE, 10.5f), peso = 1f)
-        k.poner(linea, k.rotulo(r?.let { textoRiesgo(it.riesgo) + if (it.pocionesHora >= 1) " · ${miles(it.pocionesHora)} POC/H" else "" } ?: s.dificultad, riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, linea)
+        val g = s.grupo
+        if (g != null) {
+            k.poner(linea, k.rotulo("${miles(g.abatesHora)} AB/H EN GRUPO · ${miles(g.zenyHoraGrupo)} Z/H", Hud.TENUE, 10.5f), peso = 1f)
+            k.poner(linea, k.rotulo(textoRiesgo(g.riesgo) + " (TANQUE)", riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, linea)
+            k.poner(p, k.texto("EXP/h de cada uno: " + g.expHora.entries.joinToString(" · ") { "${it.key} ${miles(it.value)}" } + if (g.repartida) " (repartida con bono)" else " (por daño: más de 15 niveles de diferencia)", Hud.TINTA, 12f))
+        } else {
+            k.poner(linea, k.rotulo(r?.let { "${miles(it.abatesHora)} AB/H · ${"%.1f".format(it.segPorAbate)} S" + if (meta != Recomendador.Meta.ZENY) " · ${miles(it.zenyHora)} Z/H" else " · ${miles(it.expHora)} EXP/H" } ?: s.detalle, Hud.TENUE, 10.5f), peso = 1f)
+            k.poner(linea, k.rotulo(r?.let { textoRiesgo(it.riesgo) + if (it.pocionesHora >= 1) " · ${miles(it.pocionesHora)} POC/H" else "" } ?: s.dificultad, riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, linea)
+        }
         r?.estrategia?.let { e ->
             k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} NV ${it.nivel} + BÁSICO" } ?: "SOLO BÁSICO"), if (e.usarHabilidades) Hud.AMBAR else Hud.CIAN, 10.5f))
             if (abierta) k.poner(p, k.texto(e.razon, Hud.TENUE, 12.5f))

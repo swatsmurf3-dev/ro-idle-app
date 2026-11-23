@@ -148,6 +148,19 @@ class CatalogoTest {
     }
 
     @Test
+    fun `con el grupo conectado ordena por lo que rinde el grupo junto`() {
+        val yo = Luchador.armar(10, Atributos(20, 5, 5, 1, 10, 1), 200, emptyMap(), listOf(EnMochila(1, 1301, 5, 1, 2, 0)), datos)
+        val otro = Luchador.armar(10, Atributos(18, 10, 5, 1, 12, 1), 180, emptyMap(), listOf(EnMochila(1, 1301, 5, 1, 2, 0)), datos)
+        val solo = Recomendador.sugerir(Recomendador.Meta.EXP, 10, catalogo, datos, yo = yo)
+        val grupo = Recomendador.sugerir(Recomendador.Meta.EXP, 10, catalogo, datos, yo = yo,
+            grupo = listOf(CazaEnGrupo.Miembro("Yo", yo, true), CazaEnGrupo.Miembro("Otro", otro)))
+        assertTrue(grupo.isNotEmpty() && grupo.all { it.grupo != null })
+        assertTrue(grupo.first().valor.startsWith("Grupo de 2"))
+        assertTrue(grupo.first().grupo!!.expHora.keys == setOf("Yo", "Otro"))
+        assertTrue(solo.all { it.grupo == null })
+    }
+
+    @Test
     fun `solo sugiere mapas que tu nivel ya abre`() {
         val s = Recomendador.sugerir(Recomendador.Meta.EXP, 3, catalogo, datos)
         assertTrue(s.none { it.mapa == "prt_fild01" || it.mapa == "gef_fild10" })
