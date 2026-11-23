@@ -91,11 +91,13 @@ object Preferencias {
 
     /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
     fun grupo(c: Context): Grupo = p(c).let { x ->
-        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true)).also { expRepartidaCache = it.expRepartida }
+        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true)).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
     }
 
     /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
     @Volatile var expRepartidaCache = true
+    /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). */
+    @Volatile var botinComunCache = true
 
     fun guardarGrupo(c: Context, g: Grupo) {
         p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).apply()

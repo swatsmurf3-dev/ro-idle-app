@@ -43,3 +43,13 @@ class ReglasAlTocarTest {
         assertTrue(a.contains(CoordinadorDeGrupo.Accion.ReglaBotin(false)))
     }
 }
+
+class RecogidaTest {
+    @Test fun sinBolsaComunElAcompananteNoRecoge() {
+        val c = org.json.JSONObject("""{"coleta":{"ligada":true,"raio":15}}""")
+        val r = ConfigDeRol.recogida(c, false)!!
+        assertTrue(EditarConfig.recogerDe(r) == (false to 15))
+        assertTrue(ConfigDeRol.recogida(r, false) == null)
+        assertTrue(ConfigDeRol.distinta(c, r))
+    }
+}

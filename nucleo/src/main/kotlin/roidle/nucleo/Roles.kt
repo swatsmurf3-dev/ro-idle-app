@@ -264,6 +264,15 @@ object ConfigDeRol {
         return EditarConfig.pociones(c, "pocoesHp", items, u)
     }
 
+    /**
+     * Recoger objetos sí o no (el radio se queda). Sin bolsa común en el grupo, el botín es de quien lo recoge: los
+     * acompañantes no recogen y tu principal sí, así todo termina en él. Null si ya está así.
+     */
+    fun recogida(c: JSONObject, recoge: Boolean): JSONObject? {
+        val (ligada, radio) = EditarConfig.recogerDe(c)
+        return if (ligada == recoge) null else EditarConfig.recoger(c, recoge, radio)
+    }
+
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
@@ -317,7 +326,7 @@ object ConfigDeRol {
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c))
+        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first)
         return parte(a) != parte(b)
     }
 }

@@ -1177,9 +1177,10 @@ class MainActivity : Activity() {
             botin = si
             Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(botinComun = si))
             ServicioCaza.aplicarGrupoYa()
-            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego." else "Botín para quien lo recoge: el líder se lo pide al juego.")
+            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego y todos recogen." else "Sin bolsa común: solo tu principal recoge, así el botín es suyo.")
         }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fb)
+        k.poner(p, k.texto("Encendida: lo que se recoge va por turnos a cada uno (el peso se reparte). Apagada: es de quien lo recoge, y solo recoge tu principal (los acompañantes no), así todo el botín termina en él.", Hud.TENUE, 11.5f))
         k.poner(p, k.boton("Guardar grupo") {
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
             Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))

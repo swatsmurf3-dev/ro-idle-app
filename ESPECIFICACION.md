@@ -381,3 +381,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - El juego pierde la invitación si llega mientras el acompañante cambia de servidor de mapa, y la deja «pendiente» (las siguientes fallan).
 - El líder no invita a quien está viajando o cambiando de servidor (lo anotan las sesiones de la app: `CoordinadorDeGrupo.anotarListo`).
 - Si a los 20 s aún falta alguno de los tuyos, el líder le pone contraseña a su grupo (LFG «privacidade»), pide la lista de grupos (4073, `meu.grupoId`) y deja número y contraseña en la app (`CoordinadorDeGrupo.entrada`). El acompañante sin grupo entra directo (LFG «entrar» con `grupoId` y `senha`) cada 30 s.
+
+## Botín para el principal (v68)
+
+- Sin bolsa común («Quem pega, fica»), el objeto es de quien lo recoge: los acompañantes apagan su recogida (`coleta.ligada = false`) y el principal la tiene encendida, así todo el botín termina en él. Con bolsa común, todos recogen.
+- Los interruptores de EXP y botín del grupo se guardan y se aplican al tocarlos; el líder pide la regla nueva enseguida.

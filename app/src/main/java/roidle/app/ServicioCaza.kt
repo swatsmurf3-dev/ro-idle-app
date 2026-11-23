@@ -169,6 +169,12 @@ class ServicioCaza : Service() {
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
         companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun) }
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
+        // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
+        companeros.forEach { it.configurarPronto = true }
+        // Sin bolsa común, tu principal tiene que recoger: si su bot no recoge, se enciende ya.
+        if (g.activo && !g.botinComun) sesion?.let { s -> Registro.config?.let { cfg ->
+            roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { Registro.anotar("Grupo: sin bolsa común, tu principal recoge el botín: enciendo su recogida."); s.guardarConfig(it) }
+        } }
     }
 
     /** Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). */
