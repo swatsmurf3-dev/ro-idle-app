@@ -53,3 +53,20 @@ class RecogidaTest {
         assertTrue(ConfigDeRol.distinta(c, r))
     }
 }
+
+class TeletransporteFallidoTest {
+    @Test fun trasDosFallosViajaDirectoYLuegoEspera() {
+        val c = CoordinadorDeGrupo(ConfigDeGrupo(true, "Jefe", setOf("Jefe", "Arq")))
+        val e = EstadoDeGrupo(true, false, listOf(MiembroDeGrupo("Jefe", "xmas_dun02@c2", true, true, true, false, 1, 40), MiembroDeGrupo("Arq", "gef_fild10", true, true, false, true, 2, 30)), 1, 0)
+        assertTrue(c.tic(100_000, "Arq", "gef_fild10", e, false).any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        c.falloIrAlLider(101_000)
+        assertTrue(c.tic(126_000, "Arq", "gef_fild10", e, false).any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        c.falloIrAlLider(127_000)
+        val a = c.tic(152_000, "Arq", "gef_fild10", e, false)
+        assertTrue(a.any { it == CoordinadorDeGrupo.Accion.ViajarAlLider("xmas_dun02@c2") }, a.toString())
+        c.tic(178_000, "Arq", "gef_fild10", e, false) // segundo viaje: ya espera 5 min
+        val b = c.tic(204_000, "Arq", "gef_fild10", e, false)
+        assertTrue(b.none { it is CoordinadorDeGrupo.Accion.IrAlLider || it is CoordinadorDeGrupo.Accion.ViajarAlLider }, b.toString())
+        assertTrue(b.any { it is CoordinadorDeGrupo.Accion.Aviso })
+    }
+}

@@ -133,6 +133,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         object Llamar : Accion()
         data class PasarCorona(val cuenta: Long, val nombre: String) : Accion()
         data class IrAlLider(val mapa: String) : Accion()
+        /** El teletransporte al líder falla: viajar a su mapa y canal directamente. */
+        data class ViajarAlLider(val lugar: String) : Accion()
+        data class Aviso(val texto: String) : Accion()
         data class Expulsar(val cuenta: Long, val nombre: String, val porque: String) : Accion()
         data class AvisoNivel(val texto: String) : Accion()
         /** Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. */
@@ -204,6 +207,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var botinVisto: Boolean? = null
     private var ultimoAvisoNivel = Long.MIN_VALUE / 2
     private var ultimaSalida = Long.MIN_VALUE / 2
+    private var fallosIr = 0
+    private var esperarIrHasta = 0L
+
+    /** El juego no dejó teletransportarse al líder («não é possível teleportar…»). */
+    fun falloIrAlLider(ahora: Long) { fallosIr++; if (fallosIr >= 4) { fallosIr = 0; esperarIrHasta = ahora + 300_000; avisoIr = true } }
+    private var avisoIr = false
 
     /** Acaba de llegar a un mapa (con el líder): no seguirlo otra vez con un estado del grupo que aún es el de antes. */
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
@@ -344,8 +353,17 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Solo se teletransporta al líder del juego si es el líder elegido (si no, iría con el equivocado).
             if (estado.enGrupo && c.esMio(l.nombre) && l.nombre.equals(c.lider, ignoreCase = true) && l.online && !l.yo) {
                 val suMapa = Lugar.base(l.mapa)
-                // Otro mapa u otro canal: el teletransporte al líder lleva a su canal (aunque esté lleno).
-                if (suMapa.isNotBlank() && l.lugar != aqui && !ocupado && l.vivo && ahora - ultimoIr >= 25_000) { ultimoIr = ahora; out += Accion.IrAlLider(suMapa) }
+                if (l.lugar == aqui) { fallosIr = 0; esperarIrHasta = 0L }
+                if (avisoIr) {
+                    avisoIr = false
+                    out += Accion.Aviso("no puedo llegar con el líder a $suMapa (el teletransporte y el viaje no funcionan; puede que el mapa pida más nivel). Lo intento otra vez en 5 min.")
+                }
+                // Otro mapa u otro canal: el teletransporte al líder lleva a su canal (aunque esté lleno). Si falla dos veces,
+                // se viaja directo a su mapa y canal; si sigue sin llegar, se espera 5 min.
+                if (suMapa.isNotBlank() && l.lugar != aqui && !ocupado && l.vivo && ahora >= esperarIrHasta && ahora - ultimoIr >= 25_000) {
+                    ultimoIr = ahora
+                    out += if (fallosIr >= 2) { fallosIr++; if (fallosIr >= 4) { fallosIr = 0; esperarIrHasta = ahora + 300_000; avisoIr = true }; Accion.ViajarAlLider(l.lugar) } else Accion.IrAlLider(suMapa)
+                }
             }
         }
         return out

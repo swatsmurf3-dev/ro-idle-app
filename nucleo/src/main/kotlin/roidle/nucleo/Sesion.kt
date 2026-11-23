@@ -290,6 +290,11 @@ class Sesion(
             }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
+            is CoordinadorDeGrupo.Accion.ViajarAlLider -> if (esMapaDeCaza?.invoke(a.lugar) == false) Unit else {
+                linea("Grupo: el teletransporte al líder no funciona; viajo a ${a.lugar} directamente.")
+                viajarYCazar(a.lugar, null)
+            }
+            is CoordinadorDeGrupo.Accion.Aviso -> linea("Grupo: ${a.texto}")
             is CoordinadorDeGrupo.Accion.IrAlLider -> if (esMapaDeCaza?.invoke(a.mapa) == false) Unit else {
                 linea("Grupo: el líder caza en ${a.mapa}; voy con él.")
                 anotarCanalDelLider()
@@ -499,6 +504,8 @@ class Sesion(
                     enviar(Armar.czPedirCatalogo())
                 }
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
+                // Un guardado sin respuesta en 10 s: se deja de esperar y sale el que estaba en cola.
+                if (aplicarEnCurso != 0L && ahora - aplicarEnCurso > 10_000) { aplicarEnCurso = 0L; configEnCola?.let { c -> configEnCola = null; guardarConfig(c) } }
                 // Un viaje que no llegó en 60 s (mapa lleno, nivel, teletransporte rechazado): se deja de esperar; si no,
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
@@ -741,6 +748,10 @@ class Sesion(
             4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
                 val texto = o?.optString("texto")?.takeIf { it.isNotBlank() && it != "null" } ?: o?.optString("motivo")?.takeIf { it.isNotBlank() && it != "null" }
+                // El teletransporte al líder no se pudo: contarlo (tras dos, se viaja directo).
+                if (o?.optString("acao") == "teleportar" && o?.optBoolean("ok", true) == false || (texto?.contains("teleportar para o líder") == true && texto.startsWith("não"))) {
+                    grupo.falloIrAlLider(ahora); cazarAlLlegar = null
+                }
                 linea("Grupo (juego): " + (texto ?: t.take(160)))
                 enviar(GrupoPaquetes.pedirEstado())
             }
@@ -910,11 +921,21 @@ class Sesion(
     fun apagarBot() { if (paso == Paso.CAZANDO) { cazarAlLlegar = null; linea("Pido apagar el bot."); pedirBot("desligar") } }
 
     /** Guarda una config armada con [EditarConfig] (el botón «Salvar» del menú del juego). */
+    /** Un guardado a la vez: dos con la misma revisión chocan («conflito-de-revisao») y uno se pierde. */
+    private var aplicarEnCurso = 0L
+    private var configEnCola: org.json.JSONObject? = null
+
     fun guardarConfig(config: org.json.JSONObject) {
         if (paso != Paso.CAZANDO) return
+        if (aplicarEnCurso != 0L && ahora - aplicarEnCurso < 10_000) {
+            // Espera la respuesta del anterior y sale con la revisión nueva (si llegan varios, va el último).
+            configEnCola = config
+            return
+        }
         val c = EditarConfig.copiar(config)
         c.remove("armazem") // el juego tampoco la manda: el almacén se cambia aparte
         linea("Guardo la config del bot.")
+        aplicarEnCurso = ahora
         pedirBot("aplicar", org.json.JSONObject().put("baseRevision", revisionConfig).put("config", c))
     }
 
@@ -1131,8 +1152,14 @@ class Sesion(
                 verbo == "desligar" -> linea("Bot apagado.")
                 verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")
             }
+            if (verbo == "aplicar") {
+                aplicarEnCurso = 0L
+                if (e.error == "conflito-de-revisao" && configEnCola == null) pedirBot("pedir") // traer la revisión actual
+            }
         }
         alEvento(Evento.Bot(e))
+        // El guardado que esperaba: con la revisión que acaba de llegar.
+        if (aplicarEnCurso == 0L) configEnCola?.let { c -> configEnCola = null; guardarConfig(c) }
     }
 
     // ── Conexión y estados ───────────────────────────────────────────────────────────────────────
