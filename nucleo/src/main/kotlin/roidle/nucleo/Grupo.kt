@@ -36,6 +36,12 @@ object GrupoPaquetes {
     fun crearComoElJuego(nombre: String, senha: String, diferencia: Int = 15): ByteArray =
         json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "criar").put("privado", true).put("senha", senha).put("diferenca", diferencia).put("nome", nombre))
     fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
+    /** Ponerle contraseña al grupo (privado), como el candado de la ventana de grupos del juego. */
+    fun contrasena(senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "privacidade").put("privado", true).put("senha", senha))
+    /** Pedir la lista de grupos (trae «meu.grupoId»). */
+    fun listarGrupos(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "listar"))
+    /** Entrar a un grupo con su número y su contraseña, como «Entrar» en la ventana de grupos. */
+    fun entrar(grupoId: Long, senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "entrar").put("grupoId", grupoId).put("senha", senha))
     /** Crear grupo: nombre (24), recoger cada quien (0) y reparto de objetos (0 = cada quien). */
     fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
     /** Pasar la corona del grupo a la cuenta [aid] (CZ_CHANGE_GROUP_MASTER). */
@@ -131,6 +137,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class AvisoNivel(val texto: String) : Accion()
         /** Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. */
         data class SalirDelGrupo(val porque: String) : Accion()
+        /** El líder le pone contraseña a su grupo para que los tuyos entren directo (sin depender de la invitación). */
+        data class PonerContrasena(val senha: String) : Accion()
+        object PedirListaDeGrupos : Accion()
+        /** Entrar directo al grupo de tu líder (su número y su contraseña, que dejó en la app). */
+        data class EntrarAlGrupo(val grupoId: Long, val senha: String, val lider: String) : Accion()
     }
 
     companion object {
@@ -139,6 +150,34 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         private val invitados = java.util.concurrent.ConcurrentHashMap<String, Long>()
         fun anotarInvitacion(nombre: String, ahora: Long) { invitados[nombre.trim().lowercase()] = ahora }
         fun meInvitoTuLider(miNombre: String, ahora: Long): Boolean = invitados[miNombre.trim().lowercase()]?.let { ahora - it in 0..90_000 } == true
+
+        /** El grupo de tu líder para entrar directo: lo deja el líder (misma app), lo usan los demás. */
+        data class Entrada(val lider: String, val grupoId: Long, val senha: String, val cuando: Long)
+        @Volatile var entrada: Entrada? = null
+
+        /** Quién está quieto en un mapa (listo para una invitación): nombre → desde cuándo; −1 = viajando o cambiando de servidor. */
+        private val listos = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        fun anotarListo(nombre: String, desde: Long) { if (nombre.isNotBlank()) listos[nombre.trim().lowercase()] = desde }
+        /** ¿Se le puede invitar ya? Si la app no sabe de él (no es una de sus cuentas), sí. */
+        fun listoParaInvitar(nombre: String, ahora: Long): Boolean = listos[nombre.trim().lowercase()]?.let { it >= 0 && ahora - it >= 3_000 } ?: true
+    }
+
+    /** La contraseña que puso este líder (la de crear el grupo o la de [Accion.PonerContrasena]). */
+    private var senhaPropia: String? = null
+    private var ultimaContrasena = Long.MIN_VALUE / 2
+    private var ultimaLista = Long.MIN_VALUE / 2
+    private var ultimaEntrada = Long.MIN_VALUE / 2
+    private var faltanDesde = 0L
+
+    /** El líder creó su grupo con esta contraseña. */
+    fun creadoConContrasena(senha: String) { senhaPropia = senha }
+    fun contrasenaPuesta(senha: String) { senhaPropia = senha }
+
+    /** Llegó «meu.grupoId» de la lista de grupos: si soy el líder elegido y sé la contraseña, la dejo para los míos. */
+    fun alSaberMiGrupo(grupoId: Long, miNombre: String, soyLiderDelJuego: Boolean, ahora: Long) {
+        val s = senhaPropia ?: return
+        if (grupoId <= 0 || !soyLiderDelJuego || !config.soyLider(miNombre)) return
+        entrada = Entrada(miNombre, grupoId, s, ahora)
     }
 
     private var ultimoPedido = 0L
@@ -200,6 +239,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         }
         if (c.soyLider(miNombre)) {
             if (!estado.enGrupo) {
+                // Sin grupo: la contraseña y la entrada publicadas eran del anterior.
+                senhaPropia = null
+                if (entrada?.lider?.equals(miNombre, true) == true) entrada = null
                 if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
                 return out
             }
@@ -233,11 +275,28 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
             // el juego dijo que no están en línea (10 min).
-            c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }.forEach { n ->
+            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }
+            faltan.forEach { n ->
                 val k = n.lowercase()
                 if (ahora - (desconectados[k] ?: Long.MIN_VALUE / 2) < 600_000) return@forEach
+                // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego.
+                if (!listoParaInvitar(n, ahora)) return@forEach
                 if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
             }
+            // Entrada directa (por si la invitación se pierde): contraseña conocida y el número del grupo, para los tuyos.
+            if (estado.soyLider && faltan.isNotEmpty()) {
+                if (faltanDesde == 0L) faltanDesde = ahora
+                val e = entrada
+                val publicada = e != null && e.lider.equals(miNombre, true) && senhaPropia == e.senha
+                if (!publicada && ahora - faltanDesde >= 20_000) {
+                    if (senhaPropia == null && ahora - ultimaContrasena >= 300_000) {
+                        ultimaContrasena = ahora
+                        out += Accion.PonerContrasena((100000..999999).random().toString())
+                    } else if (senhaPropia != null && ahora - ultimaLista >= 30_000) {
+                        ultimaLista = ahora; out += Accion.PedirListaDeGrupos
+                    }
+                }
+            } else faltanDesde = 0L
             // Reglas: se piden hasta que el estado del juego las confirma (cada minuto como mucho).
             // La EXP repartida no se pide si hay más de 15 niveles de diferencia: el juego no la deja (ya se avisa aparte).
             // (Solo entre los tuyos: al que no es tuyo y estorba se le saca del grupo en este mismo paso.)
@@ -260,6 +319,13 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
+            // Sin grupo: entrar directo al de tu líder si dejó su número y contraseña en la app (cada 30 s).
+            val e = entrada
+            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && ahora - ultimaEntrada >= 30_000) {
+                ultimaEntrada = ahora
+                out += Accion.EntrarAlGrupo(e.grupoId, e.senha, e.lider)
+                return out
+            }
             // En un grupo sin tu líder (el de un líder anterior que quedó dentro, o uno ajeno): salir, así su invitación
             // entra (el juego no deja estar en dos grupos) y quedan en el mismo grupo para curar, buffs y EXP.
             if (estado.enGrupo && c.lider.isNotBlank() && estado.miembros.none { it.nombre.equals(c.lider, ignoreCase = true) } &&

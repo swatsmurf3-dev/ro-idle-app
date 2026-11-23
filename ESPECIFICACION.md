@@ -375,3 +375,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - «Llamar al grupo al viajar» se vuelve a pedir cada 5 min mientras el juego diga que no.
 - La preferencia en el grupo (adelantarse o mantener distancia) se vuelve a mandar cuando cambian los miembros, para el principal y para cada acompañante.
 - El bono por miembros que manda el servidor se combina con la tabla del anuncio en vez de reemplazarla.
+
+## Entrada directa al grupo (v66)
+
+- El juego pierde la invitación si llega mientras el acompañante cambia de servidor de mapa, y la deja «pendiente» (las siguientes fallan).
+- El líder no invita a quien está viajando o cambiando de servidor (lo anotan las sesiones de la app: `CoordinadorDeGrupo.anotarListo`).
+- Si a los 20 s aún falta alguno de los tuyos, el líder le pone contraseña a su grupo (LFG «privacidade»), pide la lista de grupos (4073, `meu.grupoId`) y deja número y contraseña en la app (`CoordinadorDeGrupo.entrada`). El acompañante sin grupo entra directo (LFG «entrar» con `grupoId` y `senha`) cada 30 s.

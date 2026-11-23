@@ -215,7 +215,7 @@ class Sesion(
         linea("Grupo: voy con el líder a $mapa.")
         anotarCanalDelLider()
         cazarAlLlegar = mapa.substringBefore('@'); configAlLlegar = null
-        enviar(GrupoPaquetes.irAlLider())
+        CoordinadorDeGrupo.anotarListo(miNombre, -1); enviar(GrupoPaquetes.irAlLider())
     }
 
     // ── Cupones ──────────────────────────────────────────────────────────────────────────────────
@@ -267,6 +267,7 @@ class Sesion(
                 if (grupo.intentosCrear <= 2) {
                     val senha = (100000..999999).random().toString()
                     linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
+                    grupo.creadoConContrasena(senha)
                     enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha))
                 } else { linea("Grupo: el juego no creó el grupo; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
@@ -277,13 +278,23 @@ class Sesion(
             is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); así vuelve la EXP repartida."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
             is CoordinadorDeGrupo.Accion.SalirDelGrupo -> { linea("Grupo: salgo del grupo (${a.porque}) para entrar al de tu líder."); enviar(GrupoPaquetes.salir()); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.PonerContrasena -> {
+                linea("Grupo: le pongo contraseña al grupo para que tus personajes entren directo (sin depender de la invitación).")
+                grupo.contrasenaPuesta(a.senha)
+                enviar(GrupoPaquetes.contrasena(a.senha)); enviar(GrupoPaquetes.listarGrupos())
+            }
+            CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
+            is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
+                linea("Grupo: entro directo al grupo de ${a.lider} (con su contraseña).")
+                enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
+            }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
             is CoordinadorDeGrupo.Accion.IrAlLider -> if (esMapaDeCaza?.invoke(a.mapa) == false) Unit else {
                 linea("Grupo: el líder caza en ${a.mapa}; voy con él.")
                 anotarCanalDelLider()
                 cazarAlLlegar = a.mapa; configAlLlegar = null
-                enviar(GrupoPaquetes.irAlLider())
+                CoordinadorDeGrupo.anotarListo(miNombre, -1); enviar(GrupoPaquetes.irAlLider())
             }
         }
     }
@@ -323,7 +334,7 @@ class Sesion(
             linea("Reviví: vuelvo con el líder (${jefe.nombre}) a ${Lugar.base(jefe.mapa)}.")
             anotarCanalDelLider(); cazarAlLlegar = Lugar.base(jefe.mapa); configAlLlegar = null
             grupo.acabaDeLlegar(ahora)
-            enviar(GrupoPaquetes.irAlLider())
+            CoordinadorDeGrupo.anotarListo(miNombre, -1); enviar(GrupoPaquetes.irAlLider())
             return
         }
         val destino = destinoTrasMorir?.invoke(m) ?: m
@@ -580,6 +591,7 @@ class Sesion(
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
                 cazandoDesde = ahora
+                CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 ultimoLatido = 0 // el primer latido sale en el siguiente tic, como el del cliente (1,5 s)
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pedirBot("pedir")
@@ -600,6 +612,7 @@ class Sesion(
                 mapa = m.mapa
                 entidades.clear(); posicion = m.x to m.y
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
+                CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 llegue()
@@ -609,6 +622,7 @@ class Sesion(
                 // la conexión vieja se cierra cuando el nuevo acepta.
                 val m = Leer.cambioDeMapa(p)
                 mapa = m.mapa
+                CoordinadorDeGrupo.anotarListo(miNombre, -1)
                 linea("Cambio de mapa a otro servidor: ${m.mapa}.")
                 cambiarPaso(Paso.MAPA)
                 abrir(m.ip ?: config.direccion, m.puerto ?: config.puerto, conservarAnterior = true)
@@ -713,6 +727,13 @@ class Sesion(
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
                 alEvento(Evento.Grupo(e))
+            }
+            4073 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_LISTA: «meu.grupoId» es el número de mi grupo
+                val id = try { org.json.JSONObject(t).optJSONObject("meu")?.optLong("grupoId", 0) ?: 0 } catch (e: Exception) { 0L }
+                if (id > 0) {
+                    grupo.config = configEfectiva()
+                    grupo.alSaberMiGrupo(id, miNombre, estadoGrupo?.soyLider == true, ahora)
+                }
             }
             4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
@@ -916,6 +937,7 @@ class Sesion(
     private fun viajarYa(destino: String) {
         canalPedido = null
         canalDeViaje = if ("@c" in destino) Lugar.base(destino) to Lugar.canal(destino) else null
+        CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea("Viajo a $destino y al llegar " + (if (configAlLlegar != null) "guardo la config y " else "") + "enciendo el bot.")
         enviar(Armar.czViajar(destino))
     }
@@ -1175,6 +1197,7 @@ class Sesion(
 
     private fun falla(motivo: String, reintentar: Boolean) {
         cerrarConexion()
+        CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea(motivo)
         if (!reintentar) {
             cambiarPaso(Paso.DETENIDO)
