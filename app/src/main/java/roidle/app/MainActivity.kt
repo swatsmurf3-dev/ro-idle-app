@@ -302,6 +302,7 @@ class MainActivity : Activity() {
         if (mapa.isNotEmpty()) k.poner(p, k.rotulo(mapa, Hud.TENUE, 11.5f))
         a.rol?.let { k.poner(p, k.rotulo("ROL: ${it.rol.texto.uppercase()}", Hud.CIAN, 11f)) }
         a.build?.let { k.poner(p, k.rotulo("BUILD: ${it.nombre.uppercase()}", Hud.TENUE, 10.5f)) }
+        a.config?.let { cfg -> k.poner(p, k.rotulo("RECOGE OBJETOS: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "SÍ" else "NO (LOS RECOGE TU PRINCIPAL)"), Hud.TENUE, 10.5f)) }
         k.poner(col, p)
 
         // Telemetría: lo real y lo calculado.

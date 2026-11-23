@@ -46,6 +46,8 @@ class ServicioCaza : Service() {
         /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
         var firmaPreferencia = ""
         val municion = EstadoMunicion()
+        var ultimaRecogida = 0L
+        var avisoRecogida = 0L
     }
     /** Lo que se recuerda de la munición de cada personaje (para no repetir órdenes ni avisos). */
     private class EstadoMunicion { var ultimaRevision = 0L; var ultimaCompra = 0L; var ultimoPonerse = 0L; var ultimoPonerseId = 0; var ultimoAviso = "" }
@@ -120,7 +122,7 @@ class ServicioCaza : Service() {
             h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
             h.scheduleWithFixedDelay({
                 for (c in companeros) {
-                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
                 }
                 try {
                     sesion?.tic(System.currentTimeMillis())
@@ -275,6 +277,31 @@ class ServicioCaza : Service() {
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
+
+    // ── Quién recoge el botín ───────────────────────────────────────────────────────────────────
+
+    /**
+     * Sin bolsa común, el acompañante no recoge (el botín es de quien lo recoge: tu principal); con bolsa común, sí.
+     * Se revisa cada 15 s aparte del cálculo de roles (que puede no correr), y si su bot recoge con la recogida apagada,
+     * se avisa (sería el juego, no la config).
+     */
+    private fun recogidaAcompanante(c: Companero) {
+        val a = c.a
+        val cfg = a.config ?: return
+        val ahora = System.currentTimeMillis()
+        if (a.paso != Paso.CAZANDO || c.sesion.enMandado || ahora - c.ultimaRecogida < 15_000) return
+        c.ultimaRecogida = ahora
+        val quiere = Preferencias.botinComunCache
+        roidle.nucleo.ConfigDeRol.recogida(cfg, quiere)?.let { nueva ->
+            Registro.anotar("[${a.quien()}] " + (if (quiere) "Con bolsa común: enciendo su recogida." else "Sin bolsa común: apago su recogida (el botín lo recoge tu principal)."))
+            c.sesion.guardarConfig(nueva)
+            return
+        }
+        if (!quiere && a.bot?.estado == "coletando" && ahora - c.avisoRecogida > 600_000) {
+            c.avisoRecogida = ahora
+            Registro.anotar("[${a.quien()}] Su bot está recogiendo aunque su recogida está apagada en la config (revisión ${a.bot?.revision ?: "?"}): lo hace el juego, no la app.")
+        }
+    }
 
     // ── Munición (flechas, balas, esferas) ──────────────────────────────────────────────────────
 

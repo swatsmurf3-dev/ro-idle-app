@@ -393,3 +393,10 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - El bot del juego no compra munición, y cambiar de flecha por elemento es de VIP (sin VIP usa la puesta e ignora al monstruo que no hiere).
 - Cada 30 s, para el principal y cada acompañante: elige la que más hiere a los monstruos del mapa (ATK propio + ATK de la munición × tabla de elementos, por cuántos hay; entre las de hasta 8 z) y se la pone si la lleva (CZ_REQ_WEAR_EQUIP en la ranura 0x8000; ZC_EQUIP_ARROW 316 confirma).
 - Compra cuando le queda para menos de 20 min (tiros/h = abates/h × golpes, mínimo 50) o cuando lo que lleva hiere menos del 80 % que la buena: lo de 2 h (mínimo 100), sin pasar de un tercio del zeny ni de un cuarto del peso libre. Va a la tienda de munición (la de la plaza de Prontera), vende su botín de paso, compra y se la pone. Como mucho una compra cada 10 min.
+
+## Recogida del botín (v72)
+
+- La recogida de cada acompañante (sin bolsa común: apagada; con bolsa común: encendida) se revisa cada 15 s aparte del cálculo de roles, que puede no correr (autopiloto apagado, faltan datos). Si queda distinta (por ejemplo, la tienda guardó una config vieja), se corrige y se anota.
+- Si su bot está «Recogiendo» con la recogida apagada en la config, se anota una vez cada 10 min: lo hace el juego, no la app.
+- Lo comprado en la tienda no cuenta como botín (el juego avisa la compra igual que lo recogido).
+- Estado y BOT muestran «Recoge objetos: sí/no» de cada acompañante.
