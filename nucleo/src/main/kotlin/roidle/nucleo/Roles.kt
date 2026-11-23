@@ -116,6 +116,11 @@ object DecisorDeRoles {
             out.entries.forEach { (k, v) -> if (v.rol == Rol.TANQUE) out[k] = Asignacion(Rol.CUERPO, "${v.razon}; solo no hay a quién proteger") }
             return out
         }
+        // En grupo, el Acólito/Sacerdote solo apoya: cura y da buffs desde atrás, nunca ataca (si pega, recibe golpes y
+        // se cura a sí mismo en vez de al tanque).
+        grupo.filter { it.clase in setOf("Acolyte", "Priest") }.forEach { p ->
+            out[p.nombre]?.takeIf { it.rol != Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO, "sacerdote en grupo: solo cura y da buffs, no ataca") }
+        }
         val danoSinApoyo = out.values.count { it.rol != Rol.APOYO }
         if (danoSinApoyo == 0) grupo.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca") }
         // Un solo tanque: el que más aguanta.
