@@ -87,9 +87,16 @@ object Registro {
     fun rendimientoActual(): roidle.nucleo.Rendimiento? {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
+        // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
+        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes}"
+        cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
+        val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
+        cacheRend = clave to r
+        return r
     }
+
+    @Volatile private var cacheRend: Pair<String, roidle.nucleo.Rendimiento?>? = null
 
     /** Nombre de la clase en español (los ids del juego). */
     fun claseNombre(): String? = clase?.let { claseNombre(it) }

@@ -72,6 +72,19 @@ class Acompanante(val ranura: Int) {
         skills.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { datos.habilidad(it.id, it.nivel, it.nombre, it.clave) }
 
     fun spMax(): Int = parametros["SP máximo"]?.toInt() ?: 0
+
+    @Volatile private var cacheRend: Pair<String, roidle.nucleo.Rendimiento?>? = null
+
+    /** Su simulación en su mapa (guardada mientras no cambien su mapa, sus números ni su config). */
+    fun rendimiento(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? {
+        val l = luchador(datos) ?: return null
+        val m = mapa.ifBlank { return null }
+        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}"
+        cacheRend?.takeIf { it.first == clave }?.let { return it.second }
+        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, emptySet(), roidle.nucleo.Pociones.de(emptyList(), datos), Registro.calibracion, null, habilidades(datos), spMax())
+        cacheRend = clave to r
+        return r
+    }
     fun parametro(n: String): Long? = parametros[n]
 
     /** ¿Necesita ir a la tienda? Mochila al 70 % o casi sin pociones de HP mientras las usa. */

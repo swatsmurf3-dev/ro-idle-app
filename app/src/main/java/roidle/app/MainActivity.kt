@@ -123,9 +123,27 @@ class MainActivity : Activity() {
     }
 
     /** Lo que llega del servicio repinta solo lo que no se está editando. */
+    private var ultimoRepintado = 0L
+    /** Cazar: lo último calculado (clave → lista) y lo que se está calculando. */
+    private var cazarCalculado: Pair<String, List<Recomendador.Sugerencia>>? = null
+    private var cazarCalculando: String? = null
+    private val calculador = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var repintadoPendiente = false
+    private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
+    private fun repintarLimitado(p: Pestana) {
+        val ahora = System.currentTimeMillis()
+        val espera = 1000 - (ahora - ultimoRepintado)
+        if (espera <= 0) { ultimoRepintado = ahora; mostrar(p); return }
+        if (repintadoPendiente) return
+        repintadoPendiente = true
+        manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) { ultimoRepintado = System.currentTimeMillis(); mostrar(p) } }, espera)
+    }
+
     private fun refrescar() {
         when (pestana) {
-            Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> mostrar(pestana)
+            Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> repintarLimitado(pestana)
             // No se repinta mientras escribes en un campo.
             Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != borradorVersion || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado)) mostrar(pestana)
             Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
@@ -259,7 +277,7 @@ class MainActivity : Activity() {
 
         // Telemetría: lo real y lo calculado.
         val yo = a.luchador(d)
-        val r = yo?.let { l -> a.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, l, d, Registro.catalogo, emptySet(), roidle.nucleo.Pociones.de(emptyList(), d), Registro.calibracion, null, a.habilidades(d), a.spMax()) } }
+        val r = a.rendimiento(d)
         val horas = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 3_600_000.0 else 0.0
         val expReal = if (horas >= 0.05 && a.expGanada > 0) a.expGanada / horas else null
         val g1 = k.fila(8); val g2 = k.fila(8)
@@ -566,8 +584,23 @@ class MainActivity : Activity() {
         if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
         // Con acompañantes conectados en el grupo: los mapas se ordenan por lo que rinde el grupo junto.
         val grupoCaza = yo?.let { Autopiloto.miembrosDelGrupo(it) }
-        val lista = Recomendador.sugerir(meta, nivel, cat, Registro.datos, objetoElegido, 10, yo, pocion, Registro.calibracion, Registro.habilidades(), Registro.spMax(),
-            grupoCaza, Preferencias.grupo(this).expRepartida)
+        // El cálculo de todos los mapas va en segundo plano (con el grupo pesa); se guarda mientras nada cambie.
+        val clave = "${firmaCazarPintada}|$meta|$objetoElegido|${grupoCaza?.joinToString { it.nombre + it.yo.nivel + it.tanque }}"
+        val listo = cazarCalculado?.takeIf { it.first == clave }?.second
+        if (listo == null) {
+            if (cazarCalculando != clave) {
+                cazarCalculando = clave
+                val expRep = Preferencias.grupo(this).expRepartida
+                val hab = Registro.habilidades(); val sp = Registro.spMax(); val cal = Registro.calibracion; val obj = objetoElegido; val m = meta
+                calculador.execute {
+                    val l = try { Recomendador.sugerir(m, nivel, cat, Registro.datos, obj, 10, yo, pocion, cal, hab, sp, grupoCaza, expRep) } catch (e: Exception) { emptyList() }
+                    manejador.post { cazarCalculado = clave to l; if (cazarCalculando == clave) cazarCalculando = null; if (pestana == Pestana.CAZAR) mostrar(Pestana.CAZAR) }
+                }
+            }
+            vacio(col, "Calculando los mapas" + (if (grupoCaza != null) " para el grupo" else "") + "…")
+            return
+        }
+        val lista = listo
         if (grupoCaza != null) k.poner(col, k.rotulo("CALCULADO PARA EL GRUPO: " + grupoCaza.joinToString(" · ") { it.nombre + if (it.tanque) " (tanque)" else "" }, Hud.CIAN, 10.5f))
         if (lista.isEmpty()) { vacio(col, if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos."); return }
 
