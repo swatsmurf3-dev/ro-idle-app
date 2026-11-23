@@ -100,7 +100,8 @@ object Autopiloto {
             comps.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, asign[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }, comps)
     }
 
-    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
+    /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
+    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true || Acompanantes.cazando().isNotEmpty()
 
     /** Lo que se decidió para el bot del acompañante. */
     data class ParaAcompanante(val config: org.json.JSONObject?, val avanza: Boolean, val texto: String, val aviso: String?)
@@ -236,8 +237,16 @@ object Autopiloto {
             val e = SimuladorDeRiesgo.elegir(mapa, yo, d, cat, evitar, pocionesPosibles(), calibracion = cal, horas = 12.0, habilidades = Registro.habilidades(), spMax = Registro.spMax())
             riesgo = e; riesgoMapa = mapa
             val (actuales, umbralActual) = cfg?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } ?: (emptyList<Int>() to 50)
-            if (e != null && (kotlin.math.abs(e.mejor.umbral - umbralActual) >= 10 || actuales.firstOrNull() != e.mejor.pocion.id))
-                nuevas += Accion.Pociones(e.mejor.pocion, e.mejor.umbral, "Pociones: ${e.razon} (ahora: al $umbralActual%)")
+            // El mínimo de su papel (el tanque en grupo bebe al 50 % aunque la simulación diga menos): si no, las dos
+            // reglas se contradicen y la config se «cambia» cada 5 min sin cambiar nada.
+            val perf0 = listOf(perfilPrincipal(yo)) + (if (enGrupoConMas()) perfilesAcompanantes(d).map { it.second } else emptyList())
+            val rol0 = roidle.nucleo.DecisorDeRoles.asignar(perf0)[perf0.first().nombre]?.rol ?: roidle.nucleo.Rol.CUERPO
+            val piso = roidle.nucleo.ConfigDeRol.umbralMinimoDePocion(rol0, enGrupoConMas())
+            if (e != null) {
+                val objetivo = maxOf(e.mejor.umbral, piso)
+                if (kotlin.math.abs(objetivo - umbralActual) >= 10 || actuales.firstOrNull() != e.mejor.pocion.id)
+                    nuevas += Accion.Pociones(e.mejor.pocion, objetivo, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
+            }
         }
 
         // 1b) Roles: quién es tanque, quién pega, quién apoya; y la habilidad contra cada monstruo.
@@ -358,15 +367,14 @@ object Autopiloto {
                     val p = perfilPrincipal(yo)
                     val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
                     cfg = configDeRol(cfg, p, yo, Registro.habilidades().orEmpty(), Registro.spMax(), a.mapa, rol,
-                        Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true, roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
+                        enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
                 }
                 s.viajarYCazar(a.mapa, cfg)
             }
             is Accion.Rol -> {
                 Registro.anotar("Autopiloto: ${a.texto}.")
                 a.principal?.let { s.guardarConfig(it) }
-                val enGrupo = Registro.grupo?.enGrupo == true
-                if (enGrupo) s.preferenciaDeGrupo(a.avanzaPrincipal)
+                if (enGrupoConMas()) s.preferenciaDeGrupo(a.avanzaPrincipal)
             }
             is Accion.Comprar -> {
                 val r = a.rec

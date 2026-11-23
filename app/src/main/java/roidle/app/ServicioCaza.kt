@@ -42,6 +42,7 @@ class ServicioCaza : Service() {
         @Volatile var configurarPronto = false
         var ultimoTexto = ""
         var ultimaFalta = ""
+        var ultimoEncender = 0L
     }
     private val companeros = java.util.concurrent.CopyOnWriteArrayList<Companero>()
     private var nombrePrincipal = ""
@@ -185,7 +186,12 @@ class ServicioCaza : Service() {
                 is Evento.Ficha -> { aplicarGrupo(); c?.let { aplicarBuild(it.sesion, e.personaje, null, a) } }
                 // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
                 is Evento.Bot -> {
-                    if (e.estado.ligado == false && a.paso == Paso.CAZANDO) c?.sesion?.encenderBot()
+                    // Solo en un mapa de caza (en la ciudad el juego lo rechaza y vuelve a mandar «apagado»: era un ciclo),
+                    // sin estar viajando (al llegar se enciende solo) y como mucho cada 20 s.
+                    val ahoraB = System.currentTimeMillis()
+                    val deCaza = Registro.esMapaDeCaza(a.mapa) == true
+                    if (e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
+                        !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
                 }
@@ -193,6 +199,7 @@ class ServicioCaza : Service() {
                 else -> Unit
             }
         }
+        s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         val comp = Companero(a, s2, r)
         yo = comp
         companeros += comp
@@ -236,6 +243,8 @@ class ServicioCaza : Service() {
         val lugar = s.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
         if (destino.isBlank() || lugar == s2.mapaConCanal) return
+        // Solo a un mapa de caza: en una ciudad su bot no se puede encender.
+        if (Registro.esMapaDeCaza(destino) == false) return
         if (!forzar && lugar == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
         c.ultimoSeguir = ahora; c.destinoSeguido = lugar
         // El teletransporte lleva al líder del juego: solo sirve si ese es tu personaje principal; si no (p. ej. aún no

@@ -39,6 +39,18 @@ object Registro {
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
     @Volatile var catalogo: Catalogo? = null
+
+    /**
+     * ¿Se caza en [mapa] (tiene bot)? Sí si está en los datos con monstruos o en el catálogo del servidor (los mapas
+     * con bot); no si el catálogo ya llegó y no está (ciudades); null si aún no se sabe.
+     */
+    fun esMapaDeCaza(mapa: String): Boolean? {
+        val b = mapa.substringBefore('@').removeSuffix(".gat").lowercase()
+        if (b.isBlank()) return null
+        if (datos.mapas[b]?.spawn?.isNotEmpty() == true) return true
+        val cat = catalogo ?: return null
+        return cat.mapas.any { it.id.substringBefore('@').equals(b, ignoreCase = true) }
+    }
     @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
     @Volatile var atributos: roidle.nucleo.Atributos? = null
     @Volatile var puntosAtributo = 0

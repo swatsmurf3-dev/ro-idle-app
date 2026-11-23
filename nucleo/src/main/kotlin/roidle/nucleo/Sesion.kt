@@ -182,6 +182,8 @@ class Sesion(
     // ── Grupo entre tus cuentas ───────────────────────────────────────────────────────────────────
     /** Lo pone la app. Un líder vacío = este personaje es el líder. */
     var configDeGrupo = ConfigDeGrupo()
+    /** Lo pone la app: ¿se puede cazar en este mapa (no es ciudad)? null = no se sabe (se supone que sí). */
+    var esMapaDeCaza: ((String) -> Boolean)? = null
     private val grupo = CoordinadorDeGrupo()
     var estadoGrupo: EstadoDeGrupo? = null
         private set
@@ -198,10 +200,17 @@ class Sesion(
     /** Viajando a un mapa para cazar (aún no llega). */
     val viajando: Boolean get() = cazarAlLlegar != null || canalPedido != null
 
+    /** El teletransporte al líder deja en su canal: anotarlo (el juego no lo pone en el nombre del mapa). */
+    private fun anotarCanalDelLider() {
+        val l = estadoGrupo?.lider ?: return
+        if (l.online && !l.yo && (l.canal > 0 || "@c" in l.mapa)) canalDeViaje = Lugar.base(l.mapa) to Lugar.canal(l.mapa, l.canal)
+    }
+
     /** Ir hasta el líder del grupo del juego (cae en su mapa y canal) y encender el bot al llegar a [mapa]. */
     fun irAlLiderYa(mapa: String) {
         if (paso != Paso.CAZANDO) return
         linea("Grupo: voy con el líder a $mapa.")
+        anotarCanalDelLider()
         cazarAlLlegar = mapa.substringBefore('@'); configAlLlegar = null
         enviar(GrupoPaquetes.irAlLider())
     }
@@ -260,15 +269,16 @@ class Sesion(
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
-            is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); enviar(GrupoPaquetes.invitar(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
             is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); así vuelve la EXP repartida."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
             is CoordinadorDeGrupo.Accion.SalirDelGrupo -> { linea("Grupo: salgo del grupo (${a.porque}) para entrar al de tu líder."); enviar(GrupoPaquetes.salir()); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
-            is CoordinadorDeGrupo.Accion.IrAlLider -> {
+            is CoordinadorDeGrupo.Accion.IrAlLider -> if (esMapaDeCaza?.invoke(a.mapa) == false) Unit else {
                 linea("Grupo: el líder caza en ${a.mapa}; voy con él.")
+                anotarCanalDelLider()
                 cazarAlLlegar = a.mapa; configAlLlegar = null
                 enviar(GrupoPaquetes.irAlLider())
             }
@@ -300,6 +310,16 @@ class Sesion(
         if (volverEn == 0L) { volverEn = ahora + 5_000; return }
         if (ahora < volverEn) return
         muerteMapa = null; volverEn = 0
+        // En grupo (no siendo el líder): con el líder, a su mapa y su canal, no por mi cuenta.
+        val cg = configEfectiva()
+        val jefe = estadoGrupo?.takeIf { it.enGrupo }?.lider
+        if (cg.activo && !cg.soyLider(miNombre) && jefe != null && !jefe.yo && jefe.online && jefe.vivo && jefe.nombre.equals(cg.lider, ignoreCase = true)) {
+            linea("Reviví: vuelvo con el líder (${jefe.nombre}) a ${Lugar.base(jefe.mapa)}.")
+            anotarCanalDelLider(); cazarAlLlegar = Lugar.base(jefe.mapa); configAlLlegar = null
+            grupo.acabaDeLlegar(ahora)
+            enviar(GrupoPaquetes.irAlLider())
+            return
+        }
         val destino = destinoTrasMorir?.invoke(m) ?: m
         linea("Reviví: vuelvo a cazar en $destino" + (if (destino != m) " (en $m morí: elijo uno más seguro)" else "") + ".")
         viajarYCazar(destino, null)
@@ -689,16 +709,31 @@ class Sesion(
                 val t = Leer.json(p)
                 grupo.config = configEfectiva()
                 grupo.contestarLlamada(t, miNombre)?.let { (pedido, voy) ->
-                    val destino = try { org.json.JSONObject(t).optString("mapa").substringBefore('@') } catch (e: Exception) { "" }
-                    linea("Grupo: el líder me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; voy.")
-                    if (destino.isNotBlank()) { cazarAlLlegar = destino; configAlLlegar = null }
-                    enviar(GrupoPaquetes.responderLlamada(pedido, voy))
+                    val conCanal = try { org.json.JSONObject(t).optString("mapa") } catch (e: Exception) { "" }
+                    val destino = conCanal.substringBefore('@')
+                    // La llamada lleva al canal del líder.
+                    if ("@c" in conCanal) canalDeViaje = Lugar.base(conCanal) to Lugar.canal(conCanal) else anotarCanalDelLider()
+                    // No voy si estoy comprando o volviendo de morir, ni a una ciudad (ahí no hay bot).
+                    val motivoNo = when {
+                        enMandado -> "estoy en la tienda"
+                        muerteMapa != null -> "estoy volviendo de morir"
+                        destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
+                        else -> null
+                    }
+                    if (motivoNo != null) {
+                        linea("Grupo: el líder me llama a $destino; no voy ($motivoNo).")
+                        enviar(GrupoPaquetes.responderLlamada(pedido, false))
+                    } else {
+                        linea("Grupo: el líder me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; voy.")
+                        if (destino.isNotBlank()) { cazarAlLlegar = destino; configAlLlegar = null }
+                        enviar(GrupoPaquetes.responderLlamada(pedido, voy))
+                    }
                 }
             }
             GrupoPaquetes.ZC_PARTY_JOIN_REQ -> if (configDeGrupo.activo) p.lector(variable = false).let { r ->
                 val grid = r.u32(); val nombre = r.cadena(24)
                 grupo.config = configEfectiva()
-                val si = grupo.aceptarInvitacion(nombre, miNombre)
+                val si = grupo.aceptarInvitacion(nombre, miNombre, System.currentTimeMillis())
                 linea("Grupo: me invitan a «$nombre»; " + if (si) "acepto (es tu grupo)." else "no acepto (no es de tus personajes).")
                 enviar(GrupoPaquetes.aceptar(grid, si))
                 if (si) enviar(GrupoPaquetes.pedirEstado())
@@ -865,6 +900,7 @@ class Sesion(
 
     private fun viajarYa(destino: String) {
         canalPedido = null
+        canalDeViaje = if ("@c" in destino) Lugar.base(destino) to Lugar.canal(destino) else null
         linea("Viajo a $destino y al llegar " + (if (configAlLlegar != null) "guardo la config y " else "") + "enciendo el bot.")
         enviar(Armar.czViajar(destino))
     }
@@ -994,8 +1030,20 @@ class Sesion(
         if (antes != estadosActivos) alEvento(Evento.Estados(HashMap(estadosActivos)))
     }
     private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
-    /** Mapa con su canal («prt_fild08@c2»), para saber si estás en el mismo lugar que el grupo. */
-    val mapaConCanal: String get() = Lugar.de(mapa)
+    /**
+     * Mapa con su canal («prt_fild08@c2»), para saber si estás en el mismo lugar que el grupo. El juego no pone el
+     * canal en el nombre de tu mapa: manda lo que dice el grupo de ti; si no, el canal al que viajaste; si no, el 1.
+     */
+    val mapaConCanal: String get() {
+        val base = Lugar.base(mapa)
+        if (base.isBlank()) return ""
+        if ("@c" in mapa) return Lugar.de(mapa)
+        estadoGrupo?.miembros?.firstOrNull { it.yo && it.online && Lugar.base(it.mapa) == base && (it.canal > 0 || "@c" in it.mapa) }?.let { return it.lugar }
+        canalDeViaje?.takeIf { it.first == base }?.let { return "$base@c${it.second}" }
+        return Lugar.de(mapa)
+    }
+    /** El canal al que se viajó (mapa base → canal), para cuando el juego no lo dice. */
+    private var canalDeViaje: Pair<String, Int>? = null
 
     /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
     private fun llegue() {

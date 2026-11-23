@@ -346,3 +346,14 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Hasta `Acompanantes.MAX` (5) cuentas: credenciales por ranura (`a_` la primera, `a1_`…`a4_`), cada una con su `Sesion`, `RedOkHttp` y estado (`Acompanante(ranura)`), en el mismo hilo.
 - Por cada una: seguir al líder, tienda en grupo, config del bot (rol/apoyo/habilidad por monstruo), build propia. Roles, elección de mapa y ruta del grupo cuentan a todos los conectados.
 - BOT › Grupo: una ficha por cuenta (agregar/quitar) y la tarjeta de cada acompañante. Estado: una pestaña por personaje conectado.
+
+## Revisión del grupo (v63)
+
+- Canal: el juego no escribe el canal en el nombre de tu propio mapa. `Sesion.mapaConCanal` usa lo que dice el grupo de ti, luego el canal al que viajaste (o el del líder al teletransportarte o ir a su llamada), y si no, el 1.
+- Grupo viejo: un acompañante sale del grupo si tu líder no está dentro, aunque él lo mande. El líder sale de un grupo que manda alguien desconectado o ajeno.
+- Invitación: se acepta si tu líder la mandó desde la misma app en los últimos 90 s, aunque el grupo tenga otro nombre.
+- Al revivir, un acompañante vuelve con el líder (teletransporte a su mapa y canal) en vez de ir por su cuenta.
+- No va a la llamada del líder si está en la tienda, volviendo de morir o si el destino es una ciudad. Tampoco lo sigue a una ciudad.
+- Encender el bot del acompañante: solo en mapas de caza, sin viajar, y como mucho cada 20 s (antes era un ciclo en la ciudad).
+- Roles: en grupo, el Espadachín/Caballero/Cruzado que más aguanta es el tanque. El principal cuenta a los acompañantes conectados como grupo, igual que ellos.
+- Pociones: la simulación de riesgo respeta el mínimo del papel (tanque en grupo, 50 %), sin pelearse con él.

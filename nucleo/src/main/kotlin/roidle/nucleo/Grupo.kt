@@ -133,7 +133,13 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class SalirDelGrupo(val porque: String) : Accion()
     }
 
-    companion object { const val DIFERENCIA_MAX = 15 }
+    companion object {
+        const val DIFERENCIA_MAX = 15
+        /** Invitaciones que mandó tu líder (todas las cuentas viven en la misma app): nombre → cuándo. */
+        private val invitados = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        fun anotarInvitacion(nombre: String, ahora: Long) { invitados[nombre.trim().lowercase()] = ahora }
+        fun meInvitoTuLider(miNombre: String, ahora: Long): Boolean = invitados[miNombre.trim().lowercase()]?.let { ahora - it in 0..90_000 } == true
+    }
 
     private var ultimoPedido = 0L
     private var ultimoCrear = 0L
@@ -176,6 +182,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         // (el juego pide que esté conectado y en el mismo mapa; si no, se espera a que llegue).
         if (estado.enGrupo && estado.soyLider && !c.soyLider(miNombre)) {
             val nuevo = estado.miembros.firstOrNull { !it.yo && it.nombre.equals(c.lider, ignoreCase = true) }
+            // Tu líder ni está en este grupo (es uno viejo que quedó a mi nombre): salir, para entrar al suyo.
+            if (nuevo == null && c.lider.isNotBlank() && !ocupado && ahora - ultimaSalida >= 60_000) {
+                ultimaSalida = ahora
+                out += Accion.SalirDelGrupo("mando un grupo viejo donde no está tu líder ${c.lider}")
+                return out
+            }
             if (nuevo != null && nuevo.online && nuevo.cuenta > 0 && nuevo.lugar == aqui && ahora - ultimaCorona >= 30_000) {
                 ultimaCorona = ahora; out += Accion.PasarCorona(nuevo.cuenta, nuevo.nombre)
             }
@@ -251,10 +263,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     }
 
     /** ¿Aceptar la invitación al grupo [nombreGrupo]? Solo si es el grupo de tu líder (o de uno de tus personajes). */
-    fun aceptarInvitacion(nombreGrupo: String, miNombre: String): Boolean {
+    fun aceptarInvitacion(nombreGrupo: String, miNombre: String, ahora: Long = System.currentTimeMillis()): Boolean {
         val c = config
         if (!c.activo || c.soyLider(miNombre)) return false
         val n = nombreGrupo.trim()
+        // Tu líder me acaba de invitar desde esta misma app (el grupo puede llamarse como sea).
+        if (meInvitoTuLider(miNombre, ahora)) return true
         return (c.lider.isNotBlank() && n.contains(c.lider, ignoreCase = true)) || c.misPersonajes.any { it.isNotBlank() && !it.equals(miNombre, true) && n.contains(it, ignoreCase = true) }
     }
 

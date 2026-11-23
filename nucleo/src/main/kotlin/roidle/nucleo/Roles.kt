@@ -78,6 +78,7 @@ object CatalogoDeApoyo {
  *   son 3 o más), y un apoyo puro solo si hay quien mate; solo, nadie es apoyo puro.
  */
 object DecisorDeRoles {
+    private val CLASES_TANQUE = setOf("Swordman", "Knight", "Crusader")
     private val DISTANCIA_ARMAS = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
 
     fun rolNatural(p: PerfilDeCombate): Pair<Rol, String> {
@@ -130,7 +131,13 @@ object DecisorDeRoles {
             val elegido = tanques.maxBy { it.aguante }
             tanques.filter { it != elegido }.forEach { out[it.nombre] = Asignacion(Rol.CUERPO, "otro tanque aguanta más; este pega") }
         } else if (tanques.isEmpty() && protegibles) {
-            // Solo si de verdad aguanta más que todos los demás (un ladrón con poco HP no es tanque).
+            // Una clase de tanque (Espadachín, Caballero, Cruzado) que pega cuerpo a cuerpo: el que más aguanta de ellas.
+            val deTanque = grupo.filter { out[it.nombre]!!.rol == Rol.CUERPO && it.clase in CLASES_TANQUE }.maxByOrNull { it.aguante }
+            if (deTanque != null) {
+                out[deTanque.nombre] = Asignacion(Rol.TANQUE, "clase de tanque y el que más aguanta de ellas (${deTanque.hpMax} HP, VIT ${deTanque.atributos?.vit ?: "?"}): se queda adelante y protege")
+                return out
+            }
+            // Otra clase, solo si de verdad aguanta más que todos los demás (un ladrón con poco HP no es tanque).
             grupo.filter { out[it.nombre]!!.rol == Rol.CUERPO }.maxByOrNull { it.aguante }
                 ?.takeIf { c -> grupo.filter { it != c }.all { c.aguante > it.aguante * 1.2 } }?.let { p ->
                 out[p.nombre] = Asignacion(Rol.TANQUE, "el que más aguanta del grupo (${p.hpMax} HP, VIT ${p.atributos?.vit ?: "?"}): se queda adelante y protege")
