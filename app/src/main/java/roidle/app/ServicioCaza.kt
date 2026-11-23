@@ -345,6 +345,8 @@ class ServicioCaza : Service() {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())
             is Evento.Bot -> {
+                // Cambió la config de la principal (p. ej. los monstruos ignorados): reconfigurar a los acompañantes ya.
+                if (e.estado.config != null) companeros.forEach { it.configurarPronto = true }
                 if (e.estado.tipo == "resposta") ponerEnPrimerPlano(textoDeNotificacion())
                 vigilarBot(e.estado)
             }

@@ -109,4 +109,12 @@ class RolesTest {
         assertEquals("ranged-buff", c.getJSONObject("postura").getString("tipo"))
         assertEquals(3, c.getJSONObject("suporte").getJSONArray("lista").length())
     }
+
+    @Test
+    fun `cambiar los monstruos ignorados cuenta como config distinta`() {
+        val a = JSONObject("""{"especiesVetadas":[1002],"postura":{"tipo":"tank"}}""")
+        val b = EditarConfig.evitar(a, listOf(1002, 1031))
+        assertTrue(ConfigDeRol.distinta(a, b))
+        assertTrue(!ConfigDeRol.distinta(b, EditarConfig.evitar(a, listOf(1031, 1002))))
+    }
 }

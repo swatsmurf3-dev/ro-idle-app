@@ -102,7 +102,10 @@ object Autopiloto {
         acomp.rol = a
         val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
-        val (c, plan) = configDeRol(acomp.config!!, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
+        val vetados = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+        val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
+        val (c, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
         acomp.planTexto = plan?.razon ?: ""
         val apoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque)
         val texto = "rol ${a.rol.texto} (${a.razon}) · apoyo: " + (if (apoyo.isEmpty()) "ninguno" else roidle.nucleo.ConfigDeRol.resumenApoyo(apoyo, pa)) +

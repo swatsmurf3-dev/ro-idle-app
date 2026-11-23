@@ -275,7 +275,8 @@ object ConfigDeRol {
         fun porMonstruo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { pm ->
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
-        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"))
+        fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
+        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c))
         return parte(a) != parte(b)
     }
 }
