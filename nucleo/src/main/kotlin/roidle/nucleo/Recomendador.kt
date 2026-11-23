@@ -142,7 +142,25 @@ fun sinAcentos(s: String): String =
  * monstruos) y castiga los mapas con monstruos muy por encima de tu nivel.
  */
 object Recomendador {
-    enum class Meta { EXP, ZENY, OBJETO }
+    /** MEJORA: materiales para mejorar equipo (refino, Eden, forja: Elunium, Oridecon, sus minerales, piedras elementales…). */
+    enum class Meta { EXP, ZENY, OBJETO, MEJORA }
+
+    /** Materiales de mejora: los del juego (refino, Eden, forja) y los de refino «enriquecidos» y de alto nivel. */
+    fun materialesMejora(datos: DatosDelJuego): Set<Int> = datos.materialesMejora + setOf(756, 757, 984, 985, 1010, 1011, 7619, 7620, 6223, 6224)
+
+    /**
+     * Cuántos de cada material de mejora caen por hora en [mapa] con [abates] por hora: por monstruo, su parte de los abates
+     * (cuántos hay de él, sin los que se evitan ni jefes) × la probabilidad de cada material.
+     */
+    fun materialesPorHora(mapa: String, abates: Double, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Map<Int, Double> {
+        val spawn = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe && id !in evitar }?.let { it to n } }
+        val total = spawn.sumOf { it.second }.toDouble()
+        if (total <= 0 || abates <= 0) return emptyMap()
+        val mats = materialesMejora(datos)
+        val out = HashMap<Int, Double>()
+        for ((m, n) in spawn) for ((item, ch) in m.drops) if (item in mats && ch > 0) out[item] = (out[item] ?: 0.0) + abates * n / total * ch / 10000.0
+        return out
+    }
 
     data class Sugerencia(
         val mapa: String,
@@ -156,6 +174,9 @@ object Recomendador {
         val rendimiento: Rendimiento? = null,
         /** Con tu grupo conectado: lo que rinde el grupo cazando junto (EXP de cada uno, riesgo del tanque). */
         val grupo: CazaEnGrupo.Resultado? = null,
+        /** MEJORA: materiales por hora (objeto, cuántos) de más a menos valor, y lo que valen al NPC por hora. */
+        val materiales: List<Pair<Int, Double>> = emptyList(),
+        val valorMateriales: Double = 0.0,
     ) {
         /** Para no morir: sin simulación, por nivel; con ella, por el daño que recibes (en grupo, el del tanque). */
         val sinRiesgo: Boolean get() = (grupo?.riesgo ?: rendimiento?.riesgo)?.let { it.orden <= Riesgo.POCIONES.orden } ?: (dificultad == "muy fácil" || dificultad == "parejo")
@@ -227,6 +248,7 @@ object Recomendador {
                     dificultad = dificultad(m.nivelMedio, nivel), jugadores = gente,
                 )
             }
+            Meta.MEJORA -> emptyList() // sin tus números no se puede simular cuántos abates por hora
             Meta.OBJETO -> {
                 val obj = datos.objetos.firstOrNull { it.id == objetoId } ?: return emptyList()
                 obj.dondeCae.mapNotNull { dc ->
@@ -247,6 +269,16 @@ object Recomendador {
         return lista.sortedByDescending { it.puntaje }.take(max)
     }
 
+    /** Los materiales de más a menos valor por hora (cuántos × precio al NPC). */
+    private fun ordenarMateriales(m: Map<Int, Double>, datos: DatosDelJuego): List<Pair<Int, Double>> =
+        m.entries.sortedByDescending { it.value * (datos.objeto(it.key)?.ventaNpc ?: 0) }.map { it.key to it.value }
+
+    private fun textoMateriales(m: Map<Int, Double>, datos: DatosDelJuego): String {
+        val l = ordenarMateriales(m, datos)
+        val valor = m.entries.sumOf { (id, n) -> n * (datos.objeto(id)?.ventaNpc ?: 0) }
+        return "≈ ${miles(valor)} z/h en materiales de mejora: " + l.take(4).joinToString(" · ") { (id, n) -> "${datos.objeto(id)?.nombre ?: "#$id"} ${if (n >= 10) miles(n) else "%.1f".format(n)}/h" }
+    }
+
     private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double,
                         habilidades: List<HabilidadOfensiva>?, spMax: Int, grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
                         evitarBase: Set<Int> = emptySet()): List<Sugerencia> {
@@ -264,7 +296,9 @@ object Recomendador {
             val g = grupo?.let { CazaEnGrupo.rendimiento(m.id, it, datos, catalogo, expRepartida, calibracion, evitar) }
             if (grupo != null && g != null) {
                 val objetoG = if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0
-                val baseG = when (meta) { Meta.EXP -> g.expHora.values.sum(); Meta.ZENY -> g.zenyHoraGrupo; Meta.OBJETO -> objetoG }
+                val matsG = if (meta == Meta.MEJORA) materialesPorHora(m.id, g.abatesHora, datos, evitar) else emptyMap()
+                val valorMatsG = matsG.entries.sumOf { (id, n) -> n * (datos.objeto(id)?.ventaNpc ?: 0) }
+                val baseG = when (meta) { Meta.EXP -> g.expHora.values.sum(); Meta.ZENY -> g.zenyHoraGrupo; Meta.OBJETO -> objetoG; Meta.MEJORA -> valorMatsG }
                 if (baseG <= 0) return@mapNotNull null
                 val cada = g.expHora.entries.joinToString(" · ") { "${it.key} ${miles(it.value)}" }
                 val valorG = when (meta) {
@@ -272,20 +306,25 @@ object Recomendador {
                     Meta.ZENY -> "Grupo de ${grupo.size}: ≈ ${miles(baseG)} z/h vendiendo al NPC entre todos" +
                         (if (g.guardadoHoraGrupo >= 1) " (+ ${miles(g.guardadoHoraGrupo)} z/h en lo que guardas)" else "") + " · EXP: $cada"
                     Meta.OBJETO -> "Grupo de ${grupo.size}: ≈ ${fmt(objetoG)} por hora" + if (objetoG > 0) " (uno cada ${tiempo(3600 / objetoG)})" else ""
+                    Meta.MEJORA -> "Grupo de ${grupo.size}: " + textoMateriales(matsG, datos)
                 }
                 return@mapNotNull Sugerencia(
                     mapa = m.id, nombre = info.nombre.ifBlank { m.nombre }, puntaje = baseG * pesoRiesgo(g.riesgo),
                     valor = valorG, detalle = "${miles(g.abatesHora)} abates/h en grupo · Monstruos Nv ${m.nivelMin}–${m.nivelMax}",
                     dificultad = g.riesgo.texto + " (para el tanque)", jugadores = catalogo.jugadores[m.id] ?: 0, rendimiento = r, grupo = g,
+                    materiales = ordenarMateriales(matsG, datos), valorMateriales = valorMatsG,
                 )
             }
-            val base = when (meta) { Meta.EXP -> r.expHora; Meta.ZENY -> r.zenyHora; Meta.OBJETO -> r.objetoHora }
+            val mats = if (meta == Meta.MEJORA) materialesPorHora(m.id, r.abatesHora, datos, evitar) else emptyMap()
+            val valorMats = mats.entries.sumOf { (id, n) -> n * (datos.objeto(id)?.ventaNpc ?: 0) }
+            val base = when (meta) { Meta.EXP -> r.expHora; Meta.ZENY -> r.zenyHora; Meta.OBJETO -> r.objetoHora; Meta.MEJORA -> valorMats }
             if (base <= 0) return@mapNotNull null
             val valor = when (meta) {
                 Meta.EXP -> "≈ ${miles(r.expHora)} EXP/h · ${miles(r.expClaseHora)} de clase"
                 Meta.ZENY -> "≈ ${miles(r.zenyHora)} z/h vendiendo al NPC" + (if (r.costoPocionesHora >= 1) " (ya restadas ${miles(r.costoPocionesHora)} z de pociones)" else "") +
                     (if (r.guardadoHora >= 1) " · + ${miles(r.guardadoHora)} z/h en lo que guardas (equipo, cartas, refino, valioso)" else "")
                 Meta.OBJETO -> "≈ ${fmt(r.objetoHora)} por hora" + if (r.objetoHora > 0) " (uno cada ${tiempo(3600 / r.objetoHora)})" else ""
+                Meta.MEJORA -> textoMateriales(mats, datos)
             }
             val detalle = buildString {
                 append("${miles(r.abatesHora)} abates/h · ${fmt(r.segPorAbate)} s por abate")
@@ -299,6 +338,7 @@ object Recomendador {
                 valor = valor, detalle = detalle,
                 dificultad = r.riesgo.texto + if (r.pocionesHora >= 1) " (~${miles(r.pocionesHora)} ${pocion.nombre}/h)" else "",
                 jugadores = catalogo.jugadores[m.id] ?: 0, rendimiento = r,
+                materiales = ordenarMateriales(mats, datos), valorMateriales = valorMats,
             )
         }.sortedByDescending { it.puntaje }
     }

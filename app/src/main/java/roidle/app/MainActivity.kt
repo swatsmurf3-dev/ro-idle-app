@@ -595,8 +595,9 @@ class MainActivity : Activity() {
         val cat = Registro.catalogo
         val abiertos = if (cat != null && nivel != null) cat.mapas.count { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() } else 0
         cabecera(col, if (cat != null) "SIMULACIÓN · $abiertos MAPAS ABIERTOS" else "SIMULACIÓN", "Elegir zona de caza")
-        val metas = listOf(Recomendador.Meta.EXP, Recomendador.Meta.ZENY, Recomendador.Meta.OBJETO)
-        k.poner(col, k.segmentos(listOf("EXP", "ZENY", "OBJETO"), metas.indexOf(meta)) { meta = metas[it]; mapaAbierto = null; mostrar(Pestana.CAZAR) })
+        val metas = listOf(Recomendador.Meta.EXP, Recomendador.Meta.ZENY, Recomendador.Meta.OBJETO, Recomendador.Meta.MEJORA)
+        k.poner(col, k.segmentos(listOf("EXP", "ZENY", "OBJETO", "MEJORA"), metas.indexOf(meta)) { meta = metas[it]; mapaAbierto = null; mostrar(Pestana.CAZAR) })
+        if (meta == Recomendador.Meta.MEJORA) k.poner(col, k.texto("Materiales para mejorar equipo: refino (Elunium, Oridecon y sus minerales, Fracon, Emveretarcon), Eden y forja (piedras elementales, hierro, acero, carbón, fragmentos estelares…). Ordenados por lo que valen al NPC por hora.", Hud.TENUE, 12f))
 
         val yo = Registro.luchador()
         val pocion = Registro.pocion()
@@ -637,11 +638,12 @@ class MainActivity : Activity() {
         if (lista.isEmpty()) { vacio(col, if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos."); return }
 
         val cab = k.fila(); k.poner(cab, k.rotulo("MAPA"), peso = 1f)
-        k.poner(cab, k.rotulo(when (meta) { Recomendador.Meta.EXP -> "EXP/H · RIESGO"; Recomendador.Meta.ZENY -> "ZENY/H · RIESGO"; Recomendador.Meta.OBJETO -> "POR HORA · RIESGO" }), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(cab, k.rotulo(when (meta) { Recomendador.Meta.EXP -> "EXP/H · RIESGO"; Recomendador.Meta.ZENY -> "ZENY/H · RIESGO"; Recomendador.Meta.OBJETO -> "POR HORA · RIESGO"; Recomendador.Meta.MEJORA -> "MATERIALES Z/H · RIESGO" }), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(col, cab)
-        fun valor(s: Recomendador.Sugerencia) = s.grupo?.let { g -> when (meta) { Recomendador.Meta.EXP -> g.expHora.values.sum(); Recomendador.Meta.ZENY -> g.zenyHoraGrupo
-                Recomendador.Meta.OBJETO -> s.rendimiento?.let { r -> if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0 } ?: 0.0 } }
-            ?: s.rendimiento?.let { r -> when (meta) { Recomendador.Meta.EXP -> r.expHora; Recomendador.Meta.ZENY -> r.zenyHora; Recomendador.Meta.OBJETO -> r.objetoHora } } ?: s.puntaje
+        fun valor(s: Recomendador.Sugerencia) = if (meta == Recomendador.Meta.MEJORA) s.valorMateriales else s.grupo?.let { g -> when (meta) { Recomendador.Meta.EXP -> g.expHora.values.sum(); Recomendador.Meta.ZENY -> g.zenyHoraGrupo
+                Recomendador.Meta.OBJETO -> s.rendimiento?.let { r -> if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0 } ?: 0.0
+                Recomendador.Meta.MEJORA -> s.valorMateriales } }
+            ?: s.rendimiento?.let { r -> when (meta) { Recomendador.Meta.EXP -> r.expHora; Recomendador.Meta.ZENY -> r.zenyHora; Recomendador.Meta.OBJETO -> r.objetoHora; Recomendador.Meta.MEJORA -> s.valorMateriales } } ?: s.puntaje
         val tope = lista.maxOf { valor(it) }.coerceAtLeast(0.0001)
         lista.forEachIndexed { i, s -> tarjetaMapa(col, i, s, valor(s), tope, cat) }
         k.poner(col, k.texto("Cálculo pre-renovación con tus números: daño por golpe (ATK, tamaño, elemento, DEF y VIT del monstruo), acierto (HIT contra su FLEE), críticos, ASPD, el daño que te hace (su ATK contra tu DEF y FLEE), tu regeneración y las pociones. No cuenta skills ni cartas." +
@@ -703,6 +705,11 @@ class MainActivity : Activity() {
             k.poner(linea, k.rotulo(r?.let { "${miles(it.abatesHora)} AB/H · ${"%.1f".format(it.segPorAbate)} S" + if (meta != Recomendador.Meta.ZENY) " · ${miles(it.zenyHora)} Z/H" else " · ${miles(it.expHora)} EXP/H" } ?: s.detalle, Hud.TENUE, 10.5f), peso = 1f)
             k.poner(linea, k.rotulo(r?.let { textoRiesgo(it.riesgo) + if (it.pocionesHora >= 1) " · ${miles(it.pocionesHora)} POC/H" else "" } ?: s.dificultad, riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, linea)
+        }
+        // Mejora: cuántos de cada material por hora.
+        if (meta == Recomendador.Meta.MEJORA && s.materiales.isNotEmpty()) {
+            val l = s.materiales.take(if (abierta) 8 else 3)
+            k.poner(p, k.texto("Por hora: " + l.joinToString(" · ") { (id, n) -> "${nombreDe(id)} ${if (n >= 10) miles(n) else "%.1f".format(n)}" }, Hud.TINTA, 12.5f))
         }
         r?.estrategia?.let { e ->
             k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} NV ${it.nivel} + BÁSICO" } ?: "SOLO BÁSICO"), if (e.usarHabilidades) Hud.AMBAR else Hud.CIAN, 10.5f))

@@ -434,3 +434,8 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Se usa al comprar (`CompraDePociones.hp`, `spApoyo`) y para el orden de la lista del bot, que toma la primera que tenga (`Pociones.ordenar`: las justas primero, luego las más grandes, al final las chicas).
 - El autopiloto no considera las muy chicas para su HP (menos de la mitad de lo mínimo) y ya no pone «su» poción primero: solo la agrega si falta o cambia el %.
 - (v79) La de SP para quien usa habilidades de ataque también va por tamaño (`CompraDePociones.spJusta`), y su lista de SP se ordena igual (sin agregarle pociones: las compra si su SP no alcanza para sus habilidades).
+
+## Cazar · MEJORA (v80)
+
+- Cuarta opción en Cazar: los mejores mapas para materiales de mejora de equipo (`Recomendador.materialesMejora`: los de refino, Eden y forja del juego, más Elunium/Oridecon enriquecidos y Carnium/Bradium).
+- Por mapa: abates por hora (solos o en grupo) × la parte de cada monstruo (cuántos hay, sin jefes ni ignorados) × la probabilidad de cada material (`materialesPorHora`). Se ordena por lo que valen al NPC por hora y se muestra cuántos de cada uno.
