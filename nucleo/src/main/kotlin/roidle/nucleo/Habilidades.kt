@@ -145,7 +145,7 @@ object EstrategiaDeHabilidades {
         if (golpes <= 2.2) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
         val disponibles = habilidades.filter { it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
-        val regen = regenSp(spMax, yo.atributos.int)
+        val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
         var mejor: Estrategia? = null
         for (h in disponibles) {
             val porMonstruo = peleas.map { (p, w) -> Triple(p, w, pelea(yo, p, h, t)) }

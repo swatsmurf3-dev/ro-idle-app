@@ -1029,6 +1029,10 @@ class MainActivity : Activity() {
             k.poner(pa2, k.texto(partes.joinToString(" · "), Hud.TINTA, 12.5f))
             k.poner(pa2, k.texto("Viaje a vender: ~%.0f s · calibración del ritmo: %.2f".format(Autopiloto.segundosPorViaje, Registro.calibracion), Hud.TENUE, 12f))
             Registro.luchador()?.notasHabilidades?.takeIf { it.isNotEmpty() }?.let { k.poner(pa2, k.texto("Habilidades en el cálculo: " + it.joinToString(", "), Hud.TENUE, 12f)) }
+            // Lo que se dan entre ellos en el grupo (Bendición, Aumentar Agilidad, Kyrie, Adrenalina…).
+            try { Registro.luchador()?.let { yo -> Autopiloto.miembrosDelGrupo(yo) } } catch (e: Exception) { null }?.mapNotNull { m ->
+                m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
+            }?.takeIf { it.isNotEmpty() }?.let { k.poner(pa2, k.texto("Buffs del grupo en el cálculo — " + it.joinToString(" · "), Hud.TENUE, 12f)) }
             k.poner(pa2, k.texto("Cada 5 min con el bot encendido compara EXP, botín y pociones reales contra el cálculo y corrige este mapa; los que aún no mide usan el promedio de los medidos.", Hud.APAGADO, 11f))
             k.poner(col, pa2)
         }

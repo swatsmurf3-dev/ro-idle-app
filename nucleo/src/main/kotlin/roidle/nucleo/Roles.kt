@@ -155,7 +155,7 @@ object HabilidadesPorMonstruo {
         val abatesHora = r.abatesHora
         val usables = habilidades.filter { it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
         // Presupuesto de SP por hora: lo que regeneras, menos lo que se guarda para apoyo.
-        var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * 3600 * (1 - spReservadoPct)
+        var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 * (1 - spReservadoPct)
         data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double)
         val opciones = ArrayList<Opcion>()
         var segBasicoHora = 0.0

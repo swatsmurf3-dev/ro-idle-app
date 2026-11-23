@@ -58,6 +58,8 @@ sealed class Evento {
     data class Muerte(val mapa: String) : Evento()
     /** Lo que respondió el juego al canjear un cupón. */
     data class Cupon(val codigo: String, val ok: Boolean, val texto: String) : Evento()
+    /** Los estados (buffs) que tienes puestos: icono del juego (EFST) → su primer valor (el nivel, si lo da). */
+    data class Estados(val activos: Map<Int, Int>) : Evento()
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
     data class Grupo(val estado: EstadoDeGrupo) : Evento()
 }
@@ -640,6 +642,16 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
+            // Estados (buffs) puestos: ZC_MSG_STATE_CHANGE (406), 2 (1087), 3 (2303), 4 (2435), 5 (2436).
+            406, 1087, 2435 -> p.lector(variable = false).let { r ->
+                val idx = r.u16(); val aid = r.u32(); val on = r.u8() == 1
+                val v = if (p.id == 406) 0 else { r.u32(); if (p.id == 2435) r.u32(); r.i32() }
+                estado(aid, idx, on, v)
+            }
+            2303, 2436 -> p.lector(variable = false).let { r ->
+                val aid = r.u32(); val idx = r.u16(); r.u32(); if (p.id == 2436) r.u32()
+                estado(aid, idx, true, r.i32())
+            }
             GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
                 val antes = estadoGrupo; estadoGrupo = e
                 // Lo que el juego dice de las reglas y de lo que se pidió.
@@ -973,6 +985,13 @@ class Sesion(
     }
 
     private var canalAparteAvisado = ""
+    private val estadosActivos = HashMap<Int, Int>()
+    private fun estado(aid: Long, idx: Int, on: Boolean, v: Int) {
+        if (aid != login?.aid || idx !in Buffs.EFST.values) return
+        val antes = HashMap(estadosActivos)
+        if (on) estadosActivos[idx] = v else estadosActivos.remove(idx)
+        if (antes != estadosActivos) alEvento(Evento.Estados(HashMap(estadosActivos)))
+    }
     private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
     /** Mapa con su canal («prt_fild08@c2»), para saber si estás en el mismo lugar que el grupo. */
     val mapaConCanal: String get() = Lugar.de(mapa)

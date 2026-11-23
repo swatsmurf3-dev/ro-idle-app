@@ -78,14 +78,26 @@ object Autopiloto {
     private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
         Acompanantes.cazando().mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
+    /** Los buffs que se dan unos a otros (Bendición, Aumentar Agilidad, Kyrie, Adrenalina…) sobre los números de cada uno. */
+    private fun conBuffsDelGrupo(lista: List<roidle.nucleo.CazaEnGrupo.Miembro>, comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.CazaEnGrupo.Miembro> {
+        if (lista.size < 2) return lista
+        val gente = lista.mapIndexed { i, m ->
+            val a = if (i == 0) null else comps.firstOrNull { it.second.nombre == m.nombre }?.first
+            roidle.nucleo.Buffs.Persona(m.nombre, m.yo, if (i == 0) Registro.buffsQueDa() else a?.buffsQueDa() ?: emptyMap(),
+                if (i == 0) Registro.estados else a?.estados ?: emptyMap(), m.tanque)
+        }
+        val r = roidle.nucleo.Buffs.deGrupo(gente)
+        return lista.map { it.copy(yo = r[it.nombre] ?: it.yo) }
+    }
+
     /** Tu grupo conectado para cazar junto (tú primero, con el tanque marcado); null si no hay acompañantes en el grupo. */
     fun miembrosDelGrupo(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro>? {
         val comps = perfilesAcompanantes(Registro.datos)
         if (comps.isEmpty()) return null
         val pp = perfilPrincipal(yo)
         val asign = roles.ifEmpty { roidle.nucleo.DecisorDeRoles.asignar(listOf(pp) + comps.map { it.second }) }
-        return listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, asign[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE)) +
-            comps.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, asign[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }
+        return conBuffsDelGrupo(listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, asign[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE)) +
+            comps.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, asign[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }, comps)
     }
 
     private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
@@ -266,8 +278,8 @@ object Autopiloto {
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
         val miembrosGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
-            listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE)) +
-                lista.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }
+            conBuffsDelGrupo(listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE)) +
+                lista.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) }, lista)
         }
         val opciones = rends.mapNotNull { r ->
             val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
@@ -299,9 +311,12 @@ object Autopiloto {
         // 5) La ruta del grupo, si el acompañante está conectado y en el grupo.
         rutaGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
+            // Con los buffs que se dan entre ellos.
+            val conB = (miembrosGrupo ?: conBuffsDelGrupo(listOf(roidle.nucleo.CazaEnGrupo.Miembro(pp.nombre, yo)) + lista.map { (_, pa, la) -> roidle.nucleo.CazaEnGrupo.Miembro(pa.nombre, la) }, lista))
+                .associate { it.nombre to it.yo }
             roidle.nucleo.RutaDeGrupo.planear(listOf(
-                roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
-            ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) },
+                roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, conB[pp.nombre] ?: yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE),
+            ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, conB[pa.nombre] ?: la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE) },
                 d, cat, Preferencias.expRepartidaCache, cal)
         }
         acciones = nuevas

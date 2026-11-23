@@ -96,6 +96,10 @@ data class Luchador(
     val curaExtraSeg: Double = 0.0,
     /** Qué habilidades se tuvieron en cuenta (para mostrarlo). */
     val notasHabilidades: List<String> = emptyList(),
+    /** Recuperación de SP multiplicada (Magnificat: ×2). */
+    val regenSpMult: Double = 1.0,
+    /** Golpes que bloquea (Guardia automática con escudo). */
+    val bloqueo: Double = 0.0,
 ) {
     /** Segundos entre golpes: el retraso de ataque del juego es 2 × amotion. */
     val intervaloSeg: Double get() = 2.0 * amotionMs / 1000.0
@@ -263,7 +267,7 @@ object MotorDeCaza {
         val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
-        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 95.0) / 100.0
+        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 95.0) / 100.0 * (1 - yo.bloqueo)
         val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
         val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
         val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0

@@ -114,8 +114,19 @@ object Registro {
 
     @Synchronized fun parametrosCopia(): Map<String, Long> = HashMap(parametros)
 
-    /** Tus números de combate: los del servidor y, si faltan, estimados con atributos y equipo. */
-    fun luchador(): roidle.nucleo.Luchador? {
+    /** Los buffs que tienes puestos (icono del juego → nivel), para no contarlos dos veces. */
+    @Volatile var estados: Map<Int, Int> = emptyMap()
+
+    /** Tus números con tus propios buffs (los que te pones tú; los que tenías de otro y nadie mantiene, fuera). */
+    fun luchador(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
+        roidle.nucleo.Buffs.propios(b, roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel }), estados)
+    }
+
+    /** Lo que das de buffs con tu bot (para el grupo). */
+    fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
+
+    /** Tus números de combate sin buffs de apoyo: los del servidor y, si faltan, estimados con atributos y equipo. */
+    fun luchadorBase(): roidle.nucleo.Luchador? {
         val nivel = parametro("Nivel base")?.toInt() ?: catalogo?.nivel ?: return null
         val base = atributos ?: return null
         val hp = parametro("HP máximo")?.toInt() ?: return null
@@ -434,6 +445,7 @@ object Registro {
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.Grupo -> grupo = e.estado
+            is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
@@ -471,7 +483,7 @@ object Registro {
         parametros.clear()
         nivelInicial = null; zenyInicial = null
         conectadoDesde = 0; abatesSesion = null
-        motivoDeParada = ""; bot = null; mapaActual = ""
+        motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
         botin.vaciar()
         mochila = emptyList()
         ultimaExp = null; ultimoZeny = null; ultimasPociones = null; reiniciarVentana()

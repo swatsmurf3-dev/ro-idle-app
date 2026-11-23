@@ -1,0 +1,154 @@
+package roidle.nucleo
+
+import kotlin.math.max
+
+/**
+ * Los buffs de apoyo en los cálculos (pre-renovación), los tuyos y los que te dan tus personajes del grupo.
+ *
+ * - Bendición: +nv a STR, DEX e INT. Aumentar Agilidad: +(2+nv) AGI. Gloria: +30 LUK. (Con eso cambian el
+ *   ATK de atributos, el HIT, la esquiva, el crítico, el MATK y la velocidad de ataque.)
+ * - Angelus: +5 % por nivel a la DEF de VIT. Impositio Manus: +5 ATK de arma por nivel.
+ * - Kyrie Eleison: una barrera de (10 + 2·nv) % del HP máximo que el sacerdote vuelve a poner (al tanque).
+ * - Magnificat: duplica la recuperación de SP.
+ * - Del Herrero al grupo: Adrenalina Pura (−20 % de retraso con hacha o maza; −30 % el Herrero, ya está en
+ *   [Maestrias]), Manejo Perfecto (sin castigo de tamaño) y Fuerza Violenta (+5 % de daño).
+ * - Propios: Concentración (+(2+nv) % de AGI y DEX) y Guardia automática (bloquea golpes, el escudo).
+ *
+ * Lo que el servidor ya muestra en tus números (ATK, HIT, ASPD, DEF de VIT…) incluye los buffs que tienes
+ * puestos en ese momento: un buff activo que nadie te va a mantener se quita del cálculo, y uno que ya está
+ * activo no se suma otra vez.
+ */
+object Buffs {
+    // Habilidades (id del juego).
+    const val AUMENTAR_AGI = 29
+    const val ANGELUS = 33
+    const val BENDICION = 34
+    const val CONCENTRACION = 45
+    const val IMPOSITIO = 66
+    const val KYRIE = 73
+    const val MAGNIFICAT = 74
+    const val GLORIA = 75
+    const val GUARDIA = 249
+
+    /** Icono de estado del juego (EFST) de cada habilidad. */
+    val EFST = mapOf(ANGELUS to 9, BENDICION to 10, AUMENTAR_AGI to 12, IMPOSITIO to 15, KYRIE to 19, MAGNIFICAT to 20, GLORIA to 21,
+        Maestrias.ADRENALINA to 23, Maestrias.MANEJO_PERFECTO to 24, Maestrias.FUERZA_VIOLENTA to 25, CONCENTRACION to 3, GUARDIA to 58)
+    private val NIVEL_MAX = mapOf(BENDICION to 10, AUMENTAR_AGI to 10, ANGELUS to 10, IMPOSITIO to 5, GLORIA to 5, CONCENTRACION to 10)
+    /** Los que cambian números que el servidor muestra (y por eso se quitan o no se repiten si ya están puestos). */
+    private val SE_VEN = setOf(BENDICION, AUMENTAR_AGI, ANGELUS, IMPOSITIO, GLORIA, CONCENTRACION)
+    private val BLOQUEO = doubleArrayOf(0.0, 0.05, 0.10, 0.14, 0.18, 0.21, 0.24, 0.26, 0.28, 0.29, 0.30)
+    private val CON_HACHA_O_MAZA = setOf("1hAxe", "2hAxe", "Mace", "2hMace")
+
+    /** Un buff que da alguien: nivel y si llega al grupo (o solo a sí mismo). */
+    data class Dado(val nivel: Int, val alGrupo: Boolean)
+
+    /** Lo que da un personaje con su bot: los buffs de su lista de apoyo (o de habilidades) que tiene aprendidos. */
+    fun queDa(config: org.json.JSONObject?, niveles: Map<Int, Int>): Map<Int, Dado> {
+        config ?: return emptyMap()
+        val out = HashMap<Int, Dado>()
+        config.optJSONObject("suporte")?.optJSONArray("lista")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
+                val id = o.optInt("skillId", o.optInt("id", 0)); val nv = niveles[id] ?: 0
+                if (id > 0 && nv > 0) out[id] = Dado(nv, o.optString("destino") == "grupo" && CatalogoDeApoyo.TABLA[id]?.alGrupo == true)
+            }
+        }
+        // Propios que el bot lanza como habilidad (Concentración, Guardia automática…).
+        Maestrias.queUsaElBot(config).forEach { id -> val nv = niveles[id] ?: 0; if (nv > 0 && id !in out) out[id] = Dado(nv, false) }
+        return out
+    }
+
+    /** Un personaje del grupo: [yo] ya con sus propios buffs ([propios]); [activos] los que tiene puestos ahora. */
+    data class Persona(val nombre: String, val yo: Luchador, val da: Map<Int, Dado>, val activos: Map<Int, Int>, val tanque: Boolean)
+
+    /** Tus propios buffs (solo): quita los activos que nadie mantiene y suma los que te pones tú. */
+    fun propios(yo: Luchador, da: Map<Int, Dado>, activos: Map<Int, Int>, solo: Boolean = true): Luchador =
+        aplicar(yo, da.mapValues { it.value.nivel }, activos, tanque = solo)
+
+    /** Lo que le dan los demás del grupo: id → el mejor nivel, solo lo que él no se da igual o mejor. */
+    fun recibeDeOtros(p: Persona, gente: List<Persona>): Map<Int, Int> {
+        val out = HashMap<Int, Int>()
+        gente.filter { it !== p && it.nombre != p.nombre }.forEach { o -> o.da.forEach { (id, d) -> if (d.alGrupo && d.nivel > (out[id] ?: 0)) out[id] = d.nivel } }
+        return out.filter { (id, nv) -> nv > (p.da[id]?.nivel ?: 0) }
+    }
+
+    /** El grupo: a cada quien (ya con sus buffs) se le suma lo que le mantienen los demás. */
+    fun deGrupo(gente: List<Persona>): Map<String, Luchador> = gente.associate { p ->
+        val otros = recibeDeOtros(p, gente)
+        var l = p.yo
+        val notas = ArrayList<String>()
+        for ((id, nv) in otros) {
+            when (id) {
+                in SE_VEN -> {
+                    val propio = p.da[id]?.nivel ?: 0
+                    if (propio > 0) l = efecto(l, id, propio, -1)
+                    l = efecto(l, id, nv, +1); notas += "${nombre(id)} $nv (del grupo)"
+                }
+                KYRIE -> if (p.tanque) { val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0; l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison del grupo ≈ +%.0f HP/s".format(porSeg) }
+                MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat del grupo: SP ×2" }
+                Maestrias.ADRENALINA -> if (l.armaTipo in CON_HACHA_O_MAZA && p.activos[23] == null) { l = l.copy(amotionMs = max(100, (l.amotionMs * 0.8).toInt())); notas += "Adrenalina Pura del grupo: ataque 20% más rápido" }
+                Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Manejo Perfecto del grupo" }
+                Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Fuerza Violenta del grupo +5% daño" }
+            }
+        }
+        p.nombre to if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
+    }
+
+    /**
+     * [recibe]: id → nivel de lo que le mantienen; [activos]: EFST → valor que mandó el juego (el nivel, si lo dio).
+     * Los del Herrero que se da a sí mismo ya los cuenta [Maestrias].
+     */
+    fun aplicar(yo: Luchador, recibe: Map<Int, Int>, activos: Map<Int, Int>, tanque: Boolean): Luchador {
+        var l = yo
+        val notas = ArrayList<String>()
+        fun activoNivel(id: Int): Int? = EFST[id]?.let { activos[it] }?.let { v -> if (v in 1..(NIVEL_MAX[id] ?: 10)) v else NIVEL_MAX[id] ?: 10 }
+        for (id in SE_VEN) {
+            val puesto = activoNivel(id) ?: 0
+            val quiere = recibe[id] ?: 0
+            if (puesto == quiere) { if (quiere > 0) notas += "${nombre(id)} ${quiere} (ya puesto)"; continue }
+            if (puesto > 0) l = efecto(l, id, puesto, -1)
+            if (quiere > 0) { l = efecto(l, id, quiere, +1); notas += "${nombre(id)} $quiere" }
+            else notas += "sin ${nombre(id)} (estaba puesto y nadie lo mantiene)"
+        }
+        recibe[KYRIE]?.takeIf { tanque }?.let { nv ->
+            val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0
+            l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison ≈ +%.0f HP/s".format(porSeg)
+        }
+        recibe[MAGNIFICAT]?.let { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat: SP ×2" }
+        recibe[GUARDIA]?.let { nv ->
+            val b = BLOQUEO[nv.coerceIn(0, 10)]; l = l.copy(bloqueo = max(l.bloqueo, b)); notas += "Guardia automática bloquea ${(b * 100).toInt()}%"
+        }
+        return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
+    }
+
+    fun nombre(id: Int) = CatalogoDeApoyo.TABLA[id]?.nombre ?: when (id) { CONCENTRACION -> "Concentración"; else -> "habilidad $id" }
+
+    /** El efecto de un buff ([signo] +1 lo pone, −1 lo quita). */
+    fun efecto(yo: Luchador, id: Int, nv: Int, signo: Int): Luchador = when (id) {
+        BENDICION -> atributos(yo, str = signo * nv, dex = signo * nv, int = signo * nv)
+        AUMENTAR_AGI -> atributos(yo, agi = signo * (2 + nv))
+        GLORIA -> atributos(yo, luk = signo * 30)
+        CONCENTRACION -> atributos(yo, agi = signo * yo.atributos.agi * (2 + nv) / 100, dex = signo * yo.atributos.dex * (2 + nv) / 100)
+        ANGELUS -> yo.copy(defVit = if (signo > 0) (yo.defVit * (1 + 0.05 * nv)).toInt() else (yo.defVit / (1 + 0.05 * nv)).toInt())
+        IMPOSITIO -> yo.copy(atkArma = max(0, yo.atkArma + signo * 5 * nv))
+        else -> yo
+    }
+
+    /** Cambia atributos y todo lo que sale de ellos (ATK de atributos, HIT, esquiva, crítico, MATK y velocidad de ataque). */
+    fun atributos(yo: Luchador, str: Int = 0, agi: Int = 0, dex: Int = 0, int: Int = 0, luk: Int = 0): Luchador {
+        val a = yo.atributos
+        val b = Atributos(a.str + str, a.agi + agi, a.vit, a.int + int, a.dex + dex, a.luk + luk)
+        fun atkDe(s: Atributos) = if (yo.aDistancia) s.dex + (s.dex / 10) * (s.dex / 10) + s.str / 5 + s.luk / 5
+            else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5
+        fun mMin(s: Atributos) = s.int + (s.int / 7) * (s.int / 7)
+        fun mMax(s: Atributos) = s.int + (s.int / 5) * (s.int / 5)
+        val base = Luchador.AMOTION_BASE[yo.armaTipo] ?: 700
+        return yo.copy(
+            atributos = b,
+            atkStatus = max(0, yo.atkStatus + atkDe(b) - atkDe(a)),
+            hit = yo.hit + dex, flee = yo.flee + agi, criticoPct = yo.criticoPct + luk * 0.3,
+            amotionMs = (yo.amotionMs - base * (4 * agi + dex) / 1000).coerceIn(100, 2000),
+            matkMin = if (yo.matkMax > 0) max(0, yo.matkMin + mMin(b) - mMin(a)) else yo.matkMin,
+            matkMax = if (yo.matkMax > 0) max(0, yo.matkMax + mMax(b) - mMax(a)) else yo.matkMax,
+        )
+    }
+}

@@ -59,8 +59,17 @@ class Acompanante(val ranura: Int) {
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
     }
 
-    /** Sus números de combate, como los de la principal (con maestrías y buffs que usa su bot). */
-    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? {
+    @Volatile var estados: Map<Int, Int> = emptyMap()
+
+    /** Sus números con sus propios buffs (como los de la principal). */
+    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { b ->
+        roidle.nucleo.Buffs.propios(b, buffsQueDa(), estados)
+    }
+
+    fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
+
+    /** Sus números con maestrías y sin buffs de apoyo. */
+    fun luchadorBase(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? {
         val n = nivel?.toInt() ?: return null
         val a = atributos ?: return null
         val h = hpMax?.toInt() ?: return null
@@ -130,6 +139,7 @@ class Acompanante(val ranura: Int) {
             is Evento.Grupo -> grupo = e.estado
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
+            is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto
             else -> Unit
         }
