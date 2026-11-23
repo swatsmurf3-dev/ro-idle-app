@@ -427,3 +427,9 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - Quien apoya (sacerdote «solo apoyo» o «apoyo y ataque») gasta SP en curar y buffs: compra pociones de SP (`CompraDePociones.spApoyo`: ~8 veces su SP máximo, entre 40 y 150, la más barata) y su bot las tiene en la lista de SP al 30 % (`ConfigDeRol.pocionesSp`); antes la lista quedaba vacía.
 - Un acompañante pide tienda con menos de lo de 20 min de pociones de HP (mínimo 8), o si apoya y le quedan menos de 10 de SP. Va él solo (vende, compra y vuelve con el líder); antes iba todo el grupo y solo si el bot de la principal estaba encendido.
+
+## Tamaño de la poción (v78)
+
+- La poción justa para cada personaje cura entre el 12 % y el 40 % de su HP máximo (con el bono de VIT, 2 % por punto) y al menos lo que le pegan en 2 s; entre esas, la de más vida por zeny (`Pociones.rango`). Lo mismo con el SP máximo para las de SP.
+- Se usa al comprar (`CompraDePociones.hp`, `spApoyo`) y para el orden de la lista del bot, que toma la primera que tenga (`Pociones.ordenar`: las justas primero, luego las más grandes, al final las chicas).
+- El autopiloto no considera las muy chicas para su HP (menos de la mitad de lo mínimo) y ya no pone «su» poción primero: solo la agrega si falta o cambia el %.

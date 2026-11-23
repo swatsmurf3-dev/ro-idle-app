@@ -441,9 +441,10 @@ object CompraDePociones {
         val bono = 1 + vit * 0.02
         val candidatas = tienda.items.filterKeys { it in Pociones.CURA && it < 9_000_000 }.map { (id, precio) -> Triple(id, Pociones.CURA.getValue(id) * bono, precio) }
         if (candidatas.isEmpty()) return null
-        val minimo = maxOf(hpMax * 0.10, danoPorSeg * 2)
-        val maximo = maxOf(minimo, hpMax * 0.60)
-        val buenas = candidatas.filter { it.second in minimo..maximo }
+        // El tamaño justo para su HP: entre el 12 % y el 40 % de su HP máximo, y al menos lo que le pegan en 2 s.
+        val r = Pociones.rango(hpMax, danoPorSeg * 2)
+        val minimo = r.start
+        val buenas = candidatas.filter { it.second in r }
         val p = buenas.minByOrNull { it.third / it.second }
             ?: candidatas.filter { it.second >= minimo }.minByOrNull { it.second }
             ?: candidatas.maxByOrNull { it.second }!!
@@ -457,7 +458,13 @@ object CompraDePociones {
      * (entre 40 y 150), la más barata que la tienda venda.
      */
     fun spApoyo(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
-        val (id, _) = tienda.items.filterKeys { it in Pociones.SP && it < 9_000_000 }.minByOrNull { it.value.toDouble() / Pociones.SP.getValue(it.key) }?.toPair() ?: return null
+        val venta = tienda.items.filterKeys { it in Pociones.SP && it < 9_000_000 }
+        if (venta.isEmpty()) return null
+        // La del tamaño justo para su SP (12–40 % de su SP máximo) y, entre esas, la de más SP por zeny.
+        val r = Pociones.rango(spMax)
+        val id = (venta.filter { Pociones.SP.getValue(it.key).toDouble() in r }.ifEmpty { null }
+            ?.minByOrNull { it.value.toDouble() / Pociones.SP.getValue(it.key) }
+            ?: venta.maxByOrNull { Pociones.SP.getValue(it.key) }!!).key
         val cant = Math.ceil(maxOf(spMax, 100) * 8.0 / Pociones.SP.getValue(id)).toInt().coerceIn(40, 150)
         return Compra(id, cant, "${nombre(id)}: SP para curar y dar buffs al grupo")
     }

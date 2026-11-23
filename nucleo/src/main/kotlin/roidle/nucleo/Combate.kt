@@ -177,6 +177,29 @@ object Pociones {
     /** SP promedio que devuelve cada poción de SP. */
     val SP = mapOf(505 to 50, 533 to 20, 9000111 to 50)
 
+    /** Lo que debe curar una poción para quien tiene [maximo] de HP (o SP): entre el 12 % y el 40 %, y al menos [minimoExtra]. */
+    fun rango(maximo: Int, minimoExtra: Double = 0.0): ClosedFloatingPointRange<Double> {
+        val min = maxOf(maximo * 0.12, minimoExtra)
+        return min..maxOf(min, maximo * 0.40)
+    }
+
+    /**
+     * Las pociones en el orden en que el bot debe tomarlas (toma la primera que tenga): primero las del tamaño justo para
+     * su [maximo] (la más cercana a un cuarto), luego las más grandes (mejor que quedarse corto) y al final las chicas.
+     * [cura]: cuánto cura cada una ya con su bono (VIT).
+     */
+    fun ordenar(ids: List<Int>, maximo: Int, cura: (Int) -> Double, minimoExtra: Double = 0.0, precio: (Int) -> Int? = { null }): List<Int> {
+        if (maximo <= 0) return ids
+        val r = rango(maximo, minimoExtra)
+        val ideal = maxOf(maximo * 0.25, r.start)
+        // Las del tamaño justo: la de más vida por zeny primero (igual que al comprar); sin precio, la más cercana a un cuarto.
+        return ids.sortedWith(compareBy<Int>({ val c = cura(it); if (c in r) 0 else if (c > r.endInclusive) 1 else 2 },
+            { val c = cura(it); if (c in r) (precio(it)?.let { p -> p / maxOf(1.0, c) } ?: (1e6 + kotlin.math.abs(c - ideal))) else if (c < r.start) -c else c }))
+    }
+
+    /** ¿Es muy chica para quien tiene [maximo] (cura menos de la mitad de lo mínimo)? */
+    fun muyChica(curaConBono: Double, maximo: Int): Boolean = maximo > 0 && curaConBono < rango(maximo).start * 0.5
+
     /** La primera poción de HP de la config que se sepa cuánto cura; si ninguna, Poción Roja. */
     fun de(ids: List<Int>, datos: DatosDelJuego): Pocion {
         val id = ids.firstOrNull { it in CURA } ?: 501

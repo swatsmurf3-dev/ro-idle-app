@@ -53,3 +53,21 @@ class PocionesSpApoyoTest {
         assertNull(ConfigDeRol.pocionesSp(cfg, Rol.CUERPO, listOf(505)))
     }
 }
+
+class TamanoDePocionTest {
+    private val t = Tienda("t", "Tienda", "npc", "prontera", 1, 1, mapOf(501 to 15, 502 to 50, 503 to 200, 504 to 150))
+
+    @Test fun conPocaVidaLaRojaYConMuchaLaBlanca() {
+        assertEquals(501, CompraDePociones.hp(t, 400, 5, 0.0, 0.0) { "" }!!.id)
+        assertEquals(504, CompraDePociones.hp(t, 3000, 50, 0.0, 0.0) { "" }!!.id)
+    }
+
+    @Test fun laListaDelBotEmpiezaPorElTamanoJusto() {
+        val bono = 1 + 50 * 0.02
+        val orden = Pociones.ordenar(listOf(501, 502, 503, 504), 3000, { (Pociones.CURA[it] ?: 0) * bono }, precio = { t.items[it] })
+        assertEquals(504, orden.first())
+        assertEquals(501, orden.last())
+        val chico = Pociones.ordenar(listOf(504, 501, 502), 400, { (Pociones.CURA[it] ?: 0) * 1.1 }, precio = { t.items[it] })
+        assertEquals(501, chico.first())
+    }
+}

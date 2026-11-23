@@ -254,10 +254,12 @@ object ConfigDeRol {
      * Pociones de HP del bot: las que ya tiene la config más las que lleva en la mochila (si se acaba una, toma
      * otra), y el % mínimo de su papel. Null si ya está así o no tiene pociones.
      */
-    fun pociones(c: JSONObject, rol: Rol, enGrupo: Boolean, mochila: List<Int>): JSONObject? {
+    fun pociones(c: JSONObject, rol: Rol, enGrupo: Boolean, mochila: List<Int>, hpMax: Int = 0, vit: Int = 1, precio: (Int) -> Int? = { null }): JSONObject? {
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesHp")
-        val enMochila = mochila.filter { it in Pociones.CURA }.distinct().sortedBy { Pociones.CURA[it] ?: 0 }
-        val items = (act + enMochila).distinct().take(6)
+        val enMochila = mochila.filter { it in Pociones.CURA }.distinct()
+        // En el orden en que debe tomarlas: primero las del tamaño justo para su HP (el bot toma la primera que tenga).
+        val bono = 1 + vit * 0.02
+        val items = Pociones.ordenar((act + enMochila).distinct(), hpMax, { (Pociones.CURA[it] ?: 0) * bono }, precio = precio).take(6)
         if (items.isEmpty()) return null
         val u = maxOf(umbral, umbralMinimoDePocion(rol, enGrupo))
         if (items == act && u == umbral) return null
@@ -297,11 +299,11 @@ object ConfigDeRol {
      * Pociones de SP del bot de quien apoya: las de su mochila en la lista (antes quedaba vacía y no las tomaba aunque las
      * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva.
      */
-    fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>): JSONObject? {
+    fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }): JSONObject? {
         if (!apoya(rol)) return null
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
         val enMochila = mochila.filter { it in Pociones.SP }.distinct()
-        val items = (act + enMochila).distinct().take(6)
+        val items = Pociones.ordenar((act + enMochila).distinct(), spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio).take(6)
         if (items.isEmpty()) return null
         val u = maxOf(umbral, 30)
         if (items == act && u == umbral) return null

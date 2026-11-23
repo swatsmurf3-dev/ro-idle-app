@@ -134,8 +134,8 @@ object Autopiloto {
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val (c0, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
-        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId })
-            .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }) ?: x }
+        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
+            .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
         // Su recogida va encendida: el juego le da el botín de lo que mata igual (apagada solo se pierde lo del suelo).
         val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
         acomp.planTexto = plan?.razon ?: ""
@@ -206,11 +206,19 @@ object Autopiloto {
     }
 
     /** Pociones que se pueden usar: las que vende la tienda de pociones y las que trae la mochila. */
+    /** Precio de una poción (0 la de la cuenta; si no se sabe, null). */
+    private val precioPocion: (Int) -> Int? = { id -> if (id >= 9_000_000) 0 else Registro.datos.objeto(id)?.precioCompra?.takeIf { it > 0 } }
+
     private fun pocionesPosibles(): List<Pocion> {
         val d = Registro.datos
         val ids = (Registro.tiendaDelMandado()?.items?.keys.orEmpty().filter { it in Pociones.CURA && it < 9_000_000 } +
             Registro.mochila.map { it.itemId }.filter { it in Pociones.CURA }).distinct()
-        return ids.map { Pociones.de(listOf(it), d) }.ifEmpty { listOf(Registro.pocion()) }
+        // Sin las muy chicas para su HP (una roja casi no cura a quien tiene mucha vida), si hay de otras.
+        val yo = Registro.luchador()
+        val bono = 1 + (yo?.atributos?.vit ?: 1) * 0.02
+        val todas = ids.map { Pociones.de(listOf(it), d) }
+        val justas = todas.filter { p -> yo == null || !Pociones.muyChica(p.curaProm * bono, yo.hpMax) }
+        return justas.ifEmpty { todas }.ifEmpty { listOf(Registro.pocion()) }
     }
 
     /** Calcula todo en su hilo; [listo] corre después (en ese mismo hilo). */
@@ -250,7 +258,8 @@ object Autopiloto {
             val piso = roidle.nucleo.ConfigDeRol.umbralMinimoDePocion(rol0, enGrupoConMas())
             if (e != null) {
                 val objetivo = maxOf(e.mejor.umbral, piso)
-                if (kotlin.math.abs(objetivo - umbralActual) >= 10 || actuales.firstOrNull() != e.mejor.pocion.id)
+                // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones).
+                if (kotlin.math.abs(objetivo - umbralActual) >= 10 || e.mejor.pocion.id !in actuales)
                     nuevas += Accion.Pociones(e.mejor.pocion, objetivo, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
             }
         }
@@ -275,8 +284,8 @@ object Autopiloto {
                     c2 = roidle.nucleo.EditarConfig.pociones(c2, "pocoesHp", (listOf(pa.pocion.id) + act).distinct(), pa.umbral)
                 }
                 // Pociones de su papel: el tanque bebe al 50 % aunque haya quien lo cure, con todas las que lleva.
-                val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId })
-                    .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }) ?: x }
+                val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion)
+                    .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
                 if (conPoc != null) c2 = conPoc
                 if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
             }
@@ -365,7 +374,11 @@ object Autopiloto {
                 val cfg = Registro.config ?: return
                 val (act, _) = roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp")
                 Registro.anotar("Autopiloto: ${a.texto}.")
-                s.guardarConfig(roidle.nucleo.EditarConfig.pociones(cfg, "pocoesHp", (listOf(a.pocion.id) + act).distinct(), a.umbral))
+                // En el orden del tamaño justo para su HP (el bot toma la primera que tenga).
+                val yo = Registro.luchador()
+                val bono = 1 + (yo?.atributos?.vit ?: 1) * 0.02
+                val orden = roidle.nucleo.Pociones.ordenar((act + a.pocion.id).distinct(), yo?.hpMax ?: 0, { (roidle.nucleo.Pociones.CURA[it] ?: 0) * bono }, precio = precioPocion)
+                s.guardarConfig(roidle.nucleo.EditarConfig.pociones(cfg, "pocoesHp", orden, a.umbral))
             }
             is Accion.Mapa -> {
                 if (a.explorar) explorandoDesde = System.currentTimeMillis() else explorandoDesde = 0
