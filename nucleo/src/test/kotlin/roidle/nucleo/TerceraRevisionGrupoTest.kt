@@ -30,3 +30,16 @@ class TerceraRevisionGrupoTest {
         assertTrue(c.tic(420_000, "Jefe", "pay_dun00", e, false).any { it == CoordinadorDeGrupo.Accion.LlamarAlViajar })
     }
 }
+
+class ReglasAlTocarTest {
+    @Test fun alCambiarLaReglaEnLaAppSePideYa() {
+        val m = { n: String, l: Boolean, y: Boolean -> MiembroDeGrupo(n, "pay_dun00", true, true, l, y, 1, 40) }
+        val c = CoordinadorDeGrupo(ConfigDeGrupo(true, "Jefe", setOf("Jefe", "Cura"), expRepartida = true, botinComun = true))
+        val e = EstadoDeGrupo(true, true, listOf(m("Jefe", true, true), m("Cura", false, false)), 1, 1)
+        c.tic(100_000, "Jefe", "pay_dun00", e, false)
+        c.config = c.config.copy(expRepartida = false, botinComun = false)
+        val a = c.tic(105_000, "Jefe", "pay_dun00", e, false)
+        assertTrue(a.contains(CoordinadorDeGrupo.Accion.ReglaExp(false)))
+        assertTrue(a.contains(CoordinadorDeGrupo.Accion.ReglaBotin(false)))
+    }
+}

@@ -278,13 +278,21 @@ class Piezas(private val c: Context) {
     }
 
     /** Interruptor cuadrado (encendido = cian). */
+    /** Interruptor que se redibuja solo al tocarlo (no depende de que la pantalla se rearme). */
     fun interruptor(encendido: Boolean, alCambiar: (Boolean) -> Unit) = FrameLayout(c).apply {
-        background = Recorte(if (encendido) Hud.CIAN else Hud.LINEA, null, 0f, false, false)
+        var estado = encendido
+        val perilla = View(c)
+        fun pintar() {
+            background = Recorte(if (estado) Hud.CIAN else Hud.LINEA, null, 0f, false, false)
+            perilla.setBackgroundColor(if (estado) Hud.CIAN_OSCURO else Hud.TENUE)
+            perilla.layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), if (estado) Gravity.END else Gravity.START)
+            contentDescription = if (estado) "Encendido" else "Apagado"
+        }
         setPadding(dp(3), dp(3), dp(3), dp(3))
-        addView(View(c).apply { setBackgroundColor(if (encendido) Hud.CIAN_OSCURO else Hud.TENUE) },
-            FrameLayout.LayoutParams(dp(18), dp(18), if (encendido) Gravity.END else Gravity.START))
-        isClickable = true; contentDescription = if (encendido) "Encendido" else "Apagado"
-        setOnClickListener { alCambiar(!encendido) }
+        addView(perilla, FrameLayout.LayoutParams(dp(18), dp(18), if (estado) Gravity.END else Gravity.START))
+        pintar()
+        isClickable = true
+        setOnClickListener { estado = !estado; pintar(); alCambiar(estado) }
         minimumWidth = dp(48); minimumHeight = dp(28)
     }
 

@@ -1162,16 +1162,27 @@ class MainActivity : Activity() {
         val fe = k.fila(10)
         k.poner(fe, k.texto("EXP en partes iguales", Hud.TINTA, 13.5f), 0, peso = 1f)
         var exp = g.expRepartida
-        k.poner(fe, k.interruptor(exp) { si -> exp = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        // Se guarda y se aplica al tocarlo (el líder se lo pide al juego en la siguiente revisión del grupo).
+        k.poner(fe, k.interruptor(exp) { si ->
+            exp = si
+            Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(expRepartida = si))
+            ServicioCaza.aplicarGrupoYa()
+            toast(if (si) "EXP en partes iguales: el líder se lo pide al juego." else "EXP para quien mata: el líder se lo pide al juego.")
+        }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fe)
         val fb = k.fila(10)
         k.poner(fb, k.texto("Botín en bolsa común", Hud.TINTA, 13.5f), 0, peso = 1f)
         var botin = g.botinComun
-        k.poner(fb, k.interruptor(botin) { si -> botin = si }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(fb, k.interruptor(botin) { si ->
+            botin = si
+            Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(botinComun = si))
+            ServicioCaza.aplicarGrupoYa()
+            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego." else "Botín para quien lo recoge: el líder se lo pide al juego.")
+        }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fb)
         k.poner(p, k.boton("Guardar grupo") {
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
-            Preferencias.guardarGrupo(this, Preferencias.Grupo(g.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
+            Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             mostrar(Pestana.BOT)
         })

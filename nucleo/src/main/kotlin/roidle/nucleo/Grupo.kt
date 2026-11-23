@@ -200,6 +200,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimaCorona = 0L
     private val ultimaExpulsion = HashMap<Long, Long>()
     private var miembrosVistos: Set<String> = emptySet()
+    private var expVista: Boolean? = null
+    private var botinVisto: Boolean? = null
     private var ultimoAvisoNivel = Long.MIN_VALUE / 2
     private var ultimaSalida = Long.MIN_VALUE / 2
 
@@ -255,6 +257,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
             // Cambió quién está: volver a pedir las reglas enseguida (si salió quien estorbaba, la EXP repartida vuelve ya).
             if (dentro != miembrosVistos) { miembrosVistos = dentro; ultimaRegla = 0; ultimaReglaBotin = 0 }
+            // Cambiaste las reglas en la app: pedirlas ya, sin esperar el minuto.
+            if (c.expRepartida != expVista) { expVista = c.expRepartida; ultimaRegla = 0 }
+            if (c.botinComun != botinVisto) { botinVisto = c.botinComun; ultimaReglaBotin = 0 }
             // Quien ya no es tuyo y estorba el reparto (desconectado, o fuera del rango de nivel) se saca del grupo:
             // mientras siga dentro, aunque esté desconectado, el juego no deja la EXP repartida.
             if (estado.soyLider) {
