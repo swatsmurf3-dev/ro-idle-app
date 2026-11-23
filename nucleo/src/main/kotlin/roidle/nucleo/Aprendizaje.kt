@@ -85,6 +85,10 @@ class MemoriaDeMapas {
         ajustarPorJugador()
     }
 
+    /** Borra lo aprendido de [medida] en todos los mapas (p. ej. si cambió cómo se calcula). */
+    @Synchronized
+    fun olvidar(medida: Medida) { mapas.values.forEach { it.extra.remove(medida) } }
+
     /** Una medida de EXP, botín o pociones: lo real entre lo que calculó el motor sin corregir. */
     @Synchronized
     fun medirExtra(mapa: String, medida: Medida, real: Double, calculado: Double) {

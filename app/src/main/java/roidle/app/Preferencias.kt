@@ -78,6 +78,11 @@ object Preferencias {
         Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
         Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas.leer(x.getString("ap_memoria", null))
+        // v75: el zeny cuenta solo lo que se vende y el botín aprendido venía en parte de cazar en grupo: se borra una vez.
+        if (!x.getBoolean("ap_botin_v75", false)) {
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.BOTIN)
+            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putBoolean("ap_botin_v75", true).apply()
+        }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
     }

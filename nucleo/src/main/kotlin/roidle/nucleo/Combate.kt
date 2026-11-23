@@ -213,6 +213,8 @@ data class Rendimiento(
     val riesgo: Riesgo,
     val peleas: List<Pelea>,
     val objetivos: Int,
+    /** Lo que vale al NPC lo que cae y se guarda (no se vende): equipo, cartas, refino, valioso o raro. */
+    val guardadoHora: Double = 0.0,
     val notas: List<String>,
     /** Básico o con habilidades, y por qué (null si no se sabían tus habilidades). */
     val estrategia: Estrategia? = null,
@@ -238,6 +240,11 @@ object MotorDeCaza {
     @Volatile var correccion: MemoriaDeMapas? = null
     /** Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver. */
     @Volatile var viajes: Viajes? = null
+    /**
+     * ¿Se vende este objeto al NPC? (lo pone la app con tus reglas de venta: el equipo, las cartas, el refino, lo valioso
+     * o raro se guardan). El zeny por hora cuenta solo lo que se vende; lo guardado va aparte. Null = todo se vende.
+     */
+    @Volatile var seVende: ((Int) -> Boolean)? = null
 
     /** Segundos fijos entre abates: buscar al siguiente, caminar y recoger (antes de la calibración). */
     const val BUSQUEDA_BASE = 1.5
@@ -305,7 +312,10 @@ object MotorDeCaza {
             val w = spawn.sumOf { it.first.expClase.toDouble() * it.second } / spawn.sumOf { it.second }
             if (mc != null && mc.expClase > 0 && w > 0) clamp(mc.expClase / w, 0.05, 50.0) else factor
         }
-        val venta: (Int) -> Int = { datos.objeto(it)?.ventaNpc ?: 0 }
+        // Solo lo que de verdad se vende (con tus reglas); lo que se guarda se cuenta aparte.
+        val vende = seVende
+        val venta: (Int) -> Int = { id -> if (vende == null || vende(id)) datos.objeto(id)?.ventaNpc ?: 0 else 0 }
+        val guardadoDe: (MonstruoInfo) -> Double = { m -> if (vende == null) 0.0 else m.drops.sumOf { (item, ch) -> if (vende(item)) 0.0 else ch / 10000.0 * (datos.objeto(item)?.ventaNpc ?: 0) } }
         var peleas = objetivos.map { (m, _) ->
             val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
             pelea(yo, m, t, factor, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * tasa / 100.0) else p }
@@ -390,6 +400,7 @@ object MotorDeCaza {
             mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,
             expHora = prom { it.exp } * fExp * abates, expClaseHora = prom { it.expClase } * fExp * abates,
             zenyBrutoHora = prom { it.zeny } * fBotin * abates,
+            guardadoHora = prom { guardadoDe(it.monstruo) } * fBotin * abates,
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
             objetivos = objetivos.size, notas = notas, estrategia = estrategia,

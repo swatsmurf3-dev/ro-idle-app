@@ -624,7 +624,8 @@ class MainActivity : Activity() {
                 val expRep = Preferencias.grupo(this).expRepartida
                 val hab = Registro.habilidades(); val sp = Registro.spMax(); val cal = Registro.calibracion; val obj = objetoElegido; val m = meta
                 calculador.execute {
-                    val l = try { Recomendador.sugerir(m, nivel, cat, Registro.datos, obj, 10, yo, pocion, cal, hab, sp, grupoCaza, expRep) } catch (e: Exception) { emptyList() }
+                    val l = try { Recomendador.sugerir(m, nivel, cat, Registro.datos, obj, 10, yo, pocion, cal, hab, sp, grupoCaza, expRep,
+                        Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()) } catch (e: Exception) { emptyList() }
                     manejador.post { cazarCalculado = clave to l; if (cazarCalculando == clave) cazarCalculando = null; if (pestana == Pestana.CAZAR) mostrar(Pestana.CAZAR) }
                 }
             }

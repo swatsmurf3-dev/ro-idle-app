@@ -136,11 +136,15 @@ object CazaEnGrupo {
         /** EXP por hora de cada uno (por nombre). */
         val expHora: Map<String, Double>, val zenyHoraGrupo: Double,
         val riesgo: Riesgo, val repartida: Boolean,
+        /** Lo que vale lo que cae y se guarda (no se vende). */
+        val guardadoHoraGrupo: Double = 0.0,
     )
 
-    fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0): Resultado? {
+    fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
+                    /** Los monstruos que el bot no ataca (los que ignoras en BOT). */
+                    evitar: Set<Int> = emptySet()): Resultado? {
         if (miembros.isEmpty()) return null
-        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, emptySet(), Pociones.de(emptyList(), datos), calibracion) ?: return null) }
+        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion) ?: return null) }
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val lider = solos.first().second
         val porId = solos.map { (m, r) -> m to r.peleas.associateBy { it.monstruo.id } }
@@ -183,7 +187,9 @@ object CazaEnGrupo {
             peor > 0 -> Riesgo.POCIONES
             else -> Riesgo.SEGURO
         }
-        return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida)
+        // Lo guardado por abate, como el del líder (su cálculo ya lo trae por hora).
+        val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
+        return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates)
     }
 }
 

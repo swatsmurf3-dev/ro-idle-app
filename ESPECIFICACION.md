@@ -410,3 +410,11 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 
 - Sin bolsa común, cada acompañante tiene en «Objetos ignorados» (`coleta.ignorar`, hasta 300) lo que sueltan los monstruos de su mapa; con bolsa común, la lista se vacía. Su recogida queda encendida. Si el juego lo respeta, el botín cae al suelo y lo recoge el principal (fuera de pelea, radio 20).
 - Diagnóstico cada 5 min en grupo, por personaje: objetos que cayeron al suelo a la vista (ZC_ITEM_FALL_ENTRY 158/2123/2781) y los que le llegaron. Si al acompañante le siguen llegando con la lista puesta y casi nada cae al suelo, el juego se lo da directo al que mata.
+
+## Zeny: solo lo que se vende (v75)
+
+- Revisado: probabilidades (diezmilésimas del servidor), precio de venta al NPC (la mitad del de compra) y reparto por cuántos monstruos de cada uno hay: correctos.
+- El fallo: el zeny por hora sumaba todo lo que cae, también lo que la app nunca vende con tus reglas (equipo, cartas, refino, valioso, raro). En moc_fild02, de 34,352 z/h, 26,862 eran Stiletto y Katar guardados.
+- Ahora `MotorDeCaza.seVende` (la app la pone con `Registro.seVendeId`, tus reglas de venta) decide: el zeny por hora cuenta lo que se vende y `guardadoHora` lo que se guarda, aparte. Igual en grupo (`guardadoHoraGrupo`).
+- El ranking de Cazar respeta los monstruos ignorados en BOT (antes contaba también los que el bot no ataca); el mapa del autopiloto en grupo también.
+- La medición del botín real cuenta solo lo que se vende. Lo aprendido de botín se borra una vez (venía con la base vieja y en parte de cazar en grupo).

@@ -201,9 +201,11 @@ object Recomendador {
         habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
         /** Tu grupo conectado (tú primero): si viene, los mapas se ordenan por lo que rinde el grupo junto. */
         grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
+        /** Los monstruos que ignoras en BOT: el bot no los ataca, no cuentan. */
+        evitarBase: Set<Int> = emptySet(),
     ): List<Sugerencia> {
         if (yo != null && datos.combate != null && datos.monstruos.isNotEmpty()) {
-            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida)
+            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida, evitarBase)
             if (l.isNotEmpty()) return l.take(max)
         }
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
@@ -246,7 +248,8 @@ object Recomendador {
     }
 
     private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double,
-                        habilidades: List<HabilidadOfensiva>?, spMax: Int, grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true): List<Sugerencia> {
+                        habilidades: List<HabilidadOfensiva>?, spMax: Int, grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
+                        evitarBase: Set<Int> = emptySet()): List<Sugerencia> {
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         return abiertos.mapNotNull { m ->
             val info = datos.mapas[m.id] ?: return@mapNotNull null
@@ -255,10 +258,10 @@ object Recomendador {
                     m.monstruos.filter { objetoId in it.drops }.map { it.id }
                 if (sueltan.isEmpty()) return@mapNotNull null
                 info.spawn.map { it.first }.filter { it !in sueltan }.toSet()
-            } else emptySet()
+            } else evitarBase
             val r = MotorDeCaza.rendimiento(m.id, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax) ?: return@mapNotNull null
             // En grupo: lo que rinde el grupo junto (EXP total con el bono de reparto, botín de todos, riesgo del tanque).
-            val g = grupo?.let { CazaEnGrupo.rendimiento(m.id, it, datos, catalogo, expRepartida, calibracion) }
+            val g = grupo?.let { CazaEnGrupo.rendimiento(m.id, it, datos, catalogo, expRepartida, calibracion, evitar) }
             if (grupo != null && g != null) {
                 val objetoG = if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0
                 val baseG = when (meta) { Meta.EXP -> g.expHora.values.sum(); Meta.ZENY -> g.zenyHoraGrupo; Meta.OBJETO -> objetoG }
@@ -266,7 +269,8 @@ object Recomendador {
                 val cada = g.expHora.entries.joinToString(" · ") { "${it.key} ${miles(it.value)}" }
                 val valorG = when (meta) {
                     Meta.EXP -> "Grupo de ${grupo.size}: ≈ ${miles(baseG)} EXP/h entre todos" + (if (g.repartida) " (repartida con bono)" else " (por daño)") + " · $cada"
-                    Meta.ZENY -> "Grupo de ${grupo.size}: ≈ ${miles(baseG)} z/h de botín entre todos · EXP: $cada"
+                    Meta.ZENY -> "Grupo de ${grupo.size}: ≈ ${miles(baseG)} z/h vendiendo al NPC entre todos" +
+                        (if (g.guardadoHoraGrupo >= 1) " (+ ${miles(g.guardadoHoraGrupo)} z/h en lo que guardas)" else "") + " · EXP: $cada"
                     Meta.OBJETO -> "Grupo de ${grupo.size}: ≈ ${fmt(objetoG)} por hora" + if (objetoG > 0) " (uno cada ${tiempo(3600 / objetoG)})" else ""
                 }
                 return@mapNotNull Sugerencia(
@@ -279,7 +283,8 @@ object Recomendador {
             if (base <= 0) return@mapNotNull null
             val valor = when (meta) {
                 Meta.EXP -> "≈ ${miles(r.expHora)} EXP/h · ${miles(r.expClaseHora)} de clase"
-                Meta.ZENY -> "≈ ${miles(r.zenyHora)} z/h vendiendo al NPC" + if (r.costoPocionesHora >= 1) " (ya restadas ${miles(r.costoPocionesHora)} z de pociones)" else ""
+                Meta.ZENY -> "≈ ${miles(r.zenyHora)} z/h vendiendo al NPC" + (if (r.costoPocionesHora >= 1) " (ya restadas ${miles(r.costoPocionesHora)} z de pociones)" else "") +
+                    (if (r.guardadoHora >= 1) " · + ${miles(r.guardadoHora)} z/h en lo que guardas (equipo, cartas, refino, valioso)" else "")
                 Meta.OBJETO -> "≈ ${fmt(r.objetoHora)} por hora" + if (r.objetoHora > 0) " (uno cada ${tiempo(3600 / r.objetoHora)})" else ""
             }
             val detalle = buildString {

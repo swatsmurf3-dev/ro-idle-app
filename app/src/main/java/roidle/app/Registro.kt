@@ -100,7 +100,7 @@ object Registro {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
         // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
-        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}"
+        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
@@ -256,6 +256,23 @@ object Registro {
     fun tiendaDePociones(id: Int): roidle.nucleo.Tienda? =
         datos.tiendas.filter { id in it.items && !it.mapa.contains("_in") && !it.mapa.contains("church") }.minByOrNull { if (it.mapa == "prontera") 0 else 1 }
             ?: datos.tiendas.firstOrNull { id in it.items }
+
+    /**
+     * ¿Este objeto se vende al NPC con tus reglas? (para el zeny por hora: lo que se guarda no entra). Lo mismo que
+     * [sePuedeVender] pero por objeto, sin mirar si está puesto.
+     */
+    fun seVendeId(id: Int): Boolean {
+        // Se guarda mientras no cambien tus reglas, la config (pociones del bot) ni las misiones (el ranking lo pide miles de veces).
+        val firma = "$reglasDeVenta|${System.identityHashCode(config)}|${System.identityHashCode(misiones)}"
+        synchronized(cacheVende) {
+            if (firma != firmaVende) { cacheVende.clear(); firmaVende = firma }
+            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones) }
+        }
+    }
+    private val cacheVende = HashMap<Int, Boolean>()
+    private var firmaVende = ""
+
+    init { roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) } }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones)
@@ -474,7 +491,8 @@ object Registro {
             is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
-            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
+            // Para medir contra el cálculo: solo lo que se vende (igual que el zeny por hora).
+            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); if (seVendeId(e.itemId)) botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
             is Evento.Historia -> {
                 historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }) }) }

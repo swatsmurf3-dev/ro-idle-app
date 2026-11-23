@@ -307,7 +307,7 @@ object Autopiloto {
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
                 .filter { m -> (cat?.mapa(m)?.nivelQueAbre ?: d.mapas[m]?.abre ?: 1) <= niveles.min() }
-            deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal) }
+            deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
                 .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
                 .map { g -> EleccionDeMapa.Opcion(g.mapa, g.zenyHoraGrupo + g.expHora.values.sum() * 0.1, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0)) }
