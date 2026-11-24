@@ -72,7 +72,12 @@ class DatosDelJuego(
     }
 
     private val porId: Map<Int, Objeto> by lazy { objetos.associateBy { it.id } }
-    fun objeto(id: Int): Objeto? = porId[id]
+    /** El catálogo del servidor siempre tiene precedencia. La referencia externa solo identifica. */
+    fun objeto(id: Int): Objeto? = porId[id] ?: ArmasReferencia.objetos[id]
+    fun armaEsReferencia(id: Int): Boolean = id !in porId && id in ArmasReferencia.objetos
+    val armasReconocidas: Int get() = objetos.count { it.equipo?.grupo == "Weapon" } +
+        ArmasReferencia.objetos.keys.count { it !in porId }
+    val armasDeReferencia: Int get() = ArmasReferencia.objetos.keys.count { it !in porId }
 
     /** Lo que deja cada objeto vendido al NPC en [mapa], por cada 100 monstruos, de más a menos. */
     fun ventaPorMapa(mapa: String): List<Pair<Objeto, Double>> = porMapa()[mapa].orEmpty()

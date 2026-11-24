@@ -162,7 +162,7 @@ data class Luchador(
                 criticoPct = sv("Crítico")?.toDouble() ?: (1 + s.luk * 0.3),
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
                 aDistancia = distancia,
-                fuente = if (delServidor) "servidor" else "estimado",
+                fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
                 matkMin = sv("MATK mín") ?: (s.int + (s.int / 7) * (s.int / 7)),
                 matkMax = sv("MATK máx") ?: (s.int + (s.int / 5) * (s.int / 5)),
             )

@@ -628,7 +628,7 @@ object Registro {
             appendLine("HP ${a.hp ?: "—"}/${a.hpMax ?: "—"} · SP ${a.parametro("SP") ?: "—"}/${a.spMax()} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
             val mano = a.mochila.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
-            appendLine("Arma: " + (mano?.let { "${datos.objeto(it.itemId)?.nombre ?: "desconocida"} #${it.itemId} +${it.refino} (ranura ${it.puesto})" } ?: if (a.mochila.isEmpty()) "inventario pendiente" else "sin arma equipada reconocida") + " · " + (a.luchador(datos)?.armaTipo ?: "sin datos"))
+            appendLine("Arma: " + (mano?.let { "${datos.objeto(it.itemId)?.nombre ?: "desconocida"} #${it.itemId} +${it.refino} (ranura ${it.puesto})" + if (datos.armaEsReferencia(it.itemId)) " [referencia]" else "" } ?: if (a.mochila.isEmpty()) "inventario pendiente" else "sin arma equipada reconocida") + " · " + (a.luchador(datos)?.armaTipo ?: "sin datos"))
             val hab = a.skills.filter { it.nivel > 0 }
             if (hab.isNotEmpty()) appendLine("Aprendidas: " + hab.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
             appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
@@ -643,6 +643,7 @@ object Registro {
                 a.config?.let { appendLine("Config: $it") }
             }
         }
+        appendLine("Armas reconocidas: ${datos.armasReconocidas} · ${datos.armasDeReferencia} de referencia externa (no confirmadas para compra/drop)")
         val conocimiento = roidle.nucleo.ConocimientoHabilidades.local
         appendLine()
         appendLine("Referencia: ${conocimiento.skills.size} habilidades · ${catalogo?.mapas?.size ?: 0} mapas")
