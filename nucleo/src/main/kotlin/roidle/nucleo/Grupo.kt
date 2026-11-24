@@ -73,10 +73,18 @@ data class EstadoDeGrupo(
     val elegibles: Int? = null,
     /** El bono del juego por número de elegibles (2 → 16 %…). */
     val bonoPorElegibles: Map<Int, Int> = emptyMap(),
+    /** Rango de admisión, distinto del reparto de EXP; null si el servidor no lo informa. */
+    val diferenciaEntrada: Int? = null,
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
     /** Diferencia de nivel entre el más alto y el más bajo (0 si el juego no dio niveles). */
     val diferenciaDeNivel: Int get() = miembros.map { it.nivel }.filter { it > 0 }.let { if (it.size < 2) 0 else it.max() - it.min() }
+
+    /** Apoyo disponible solo entre miembros vivos, conectados y en el mismo mapa/canal confirmado. */
+    fun apoyoDisponible(nombre: String): Boolean {
+        val yo = miembros.firstOrNull { it.yo && it.online && it.vivo } ?: return false
+        return enGrupo && yo.lugar.isNotBlank() && miembros.any { !it.yo && it.nombre.equals(nombre, true) && it.online && it.vivo && it.lugar == yo.lugar }
+    }
 
     companion object {
         fun leer(t: String): EstadoDeGrupo? = try {
@@ -89,6 +97,7 @@ data class EstadoDeGrupo(
                     m.optInt("nivel", m.optInt("nivelBase", 0)), m.optInt("canal", 0))
             }
             val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
+            val diferencia = listOf(g, g?.optJSONObject("regras"), o.optJSONObject("regras"), o).firstOrNull { it != null && it.has("diferenca") && !it.isNull("diferenca") }?.optInt("diferenca", -1)?.takeIf { it >= 0 }
             val probs = o.optJSONArray("problemas")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
             val rateio = o.optJSONObject("rateio") ?: g?.optJSONObject("rateio")
             val tabla = (o.optJSONArray("tabela") ?: g?.optJSONArray("tabela"))?.let { a ->
@@ -97,7 +106,7 @@ data class EstadoDeGrupo(
             EstadoDeGrupo(g != null && miembros.isNotEmpty(), o.optJSONObject("eu")?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
                 miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"),
                 chama, o.optString("recado").takeIf { it != "null" } ?: "", probs,
-                rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla)
+                rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla, diferencia)
         } catch (e: Exception) { null }
     }
 }
@@ -112,6 +121,7 @@ data class ConfigDeGrupo(
     /** Botín en bolsa común (lo pone el líder). */
     val botinComun: Boolean = true,
     val liderExterno: Boolean = false,
+    val diferenciaEntrada: Int? = null,
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
@@ -129,6 +139,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class Crear(val nombre: String) : Accion()
         data class Invitar(val nombre: String) : Accion()
         data class ReglaExp(val repartir: Boolean) : Accion()
+        data class ReglaDiferencia(val niveles: Int) : Accion()
         data class ReglaBotin(val comun: Boolean) : Accion()
         object LlamarAlViajar : Accion()
         object Llamar : Accion()
@@ -151,6 +162,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     companion object {
         const val DIFERENCIA_MAX = 15
         /** Invitaciones que mandó tu líder (todas las cuentas viven en la misma app): nombre → cuándo. */
+        fun invitacionReciente(nombre: String, ahora: Long) = invitados[nombre.trim().lowercase()]?.let { ahora - it in 0..15_000 } == true
         private val invitados = java.util.concurrent.ConcurrentHashMap<String, Long>()
         fun anotarInvitacion(nombre: String, ahora: Long) { invitados[nombre.trim().lowercase()] = ahora }
         fun meInvitoTuLider(miNombre: String, ahora: Long): Boolean = invitados[miNombre.trim().lowercase()]?.let { ahora - it in 0..90_000 } == true
@@ -177,6 +189,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         reintentarEntradaDesde = ahora + 300_000
     }
     private var faltanDesde = 0L
+    private var diferenciaSolicitada: Int? = null
 
     /** El líder creó su grupo con esta contraseña. */
     fun creadoConContrasena(senha: String) { senhaPropia = senha }
@@ -285,6 +298,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             if (!estado.enGrupo) {
                 // Sin grupo: la contraseña y la entrada publicadas eran del anterior.
                 senhaPropia = null
+                diferenciaSolicitada = null
                 if (entrada?.lider?.equals(miNombre, true) == true) entrada = null
                 if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
                 return out
@@ -295,6 +309,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 ultimaSalida = ahora; ultimoCrear = 0
                 out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío")
                 return out
+            }
+            // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.
+            val rango = c.diferenciaEntrada
+            if (estado.soyLider && rango != diferenciaSolicitada) {
+                diferenciaSolicitada = rango
+                if (rango != null && rango != estado.diferenciaEntrada) out += Accion.ReglaDiferencia(rango)
             }
             val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
             // Cambió quién está: volver a pedir las reglas enseguida (si salió quien estorbaba, la EXP repartida vuelve ya).
@@ -333,7 +353,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
                 // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego.
                 if (!listoParaInvitar(n, ahora)) return@forEach
-                if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
+                if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; anotarInvitacion(n, ahora); out += Accion.Invitar(n) }
             }
             // Entrada directa (por si la invitación se pierde): contraseña conocida y el número del grupo, para los tuyos.
             if (estado.soyLider && faltan.isNotEmpty()) {
@@ -373,7 +393,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         } else {
             // Sin grupo: entrar directo al de tu líder si dejó su número y contraseña en la app (cada 30 s).
             val e = entrada
-            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && ahora - ultimaEntrada >= 30_000 &&
+            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && !invitacionReciente(miNombre, ahora) && ahora - ultimaEntrada >= 30_000 &&
                 (e.grupoId != ultimoGrupoSolicitado || ahora >= reintentarEntradaDesde)) {
                 if (e.grupoId != ultimoGrupoSolicitado) reintentarEntradaDesde = 0
                 ultimoGrupoSolicitado = e.grupoId

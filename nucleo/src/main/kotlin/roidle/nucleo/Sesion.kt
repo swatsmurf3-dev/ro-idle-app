@@ -317,12 +317,13 @@ class Sesion(
                     val senha = (100000..999999).random().toString()
                     linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
                     grupo.creadoConContrasena(senha)
-                    enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha))
+                    enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
                 } else { linea("Grupo: el juego no creó el grupo; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
             is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.ReglaDiferencia -> { linea("Grupo: solicito diferencia de entrada de ${a.niveles} niveles; pendiente de confirmación del juego."); enviar(GrupoPaquetes.reglaDiferencia(a.niveles)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
             is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); así vuelve la EXP repartida."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
@@ -334,7 +335,6 @@ class Sesion(
             }
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
-                avisoEntradaGrupo = ""
                 linea("Grupo: entro directo al grupo de ${a.lider} (con su contraseña).")
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
@@ -792,6 +792,7 @@ class Sesion(
                         (e.llamaAlViajar?.let { " · llamar al viajar " + if (it) "activado" else "apagado" } ?: "") + ".")
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
+                if (e.diferenciaEntrada != null && e.diferenciaEntrada != antes?.diferenciaEntrada) linea("Grupo: el juego confirma diferencia de entrada de ${e.diferenciaEntrada} niveles.")
                 if (e.enGrupo) avisoEntradaGrupo = ""
                 alEvento(Evento.Grupo(e, avisoEntradaGrupo))
             }

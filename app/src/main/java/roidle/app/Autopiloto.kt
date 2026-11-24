@@ -75,8 +75,8 @@ object Autopiloto {
     }
 
     /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */
-    private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
-        Acompanantes.cazando().mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
+    private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego, confirmados: Boolean = true): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
+        Acompanantes.cazando().filter { a -> !confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true }.mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** Un miembro para los cálculos de grupo: el tanque marcado, y el que solo apoya no suma daño. */
     private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?) =
@@ -105,7 +105,7 @@ object Autopiloto {
     }
 
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
-    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true || Acompanantes.cazando().isNotEmpty()
+    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true 
 
     /** Lo que se decidió para el bot del acompañante. */
     data class ParaAcompanante(val config: org.json.JSONObject?, val avanza: Boolean, val texto: String, val aviso: String?)
@@ -123,7 +123,7 @@ object Autopiloto {
         acomp.falta = ""
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         val yo = if (liderExterno) null else Registro.luchador()
-        val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d).map { it.second }.ifEmpty { listOf(pa) }
+        val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno)
         val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
         acomp.rol = a

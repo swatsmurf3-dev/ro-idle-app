@@ -61,12 +61,31 @@ class RevisionGrupoTest {
         assertTrue(invitar in c.tic(105_000, "Redingo", "pay_dun00", e, false))
     }
 
+    @Test fun apoyoSoloEnGrupoConfirmadoMismoCanal() {
+        val yo = m("Redingo", lider = true, yo = true).copy(nivel = 42)
+        val cura = m("SWATSKN").copy(nivel = 63)
+        val e = EstadoDeGrupo(true, true, listOf(yo, cura), 0, 0)
+        assertTrue(e.apoyoDisponible("SWATSKN"))
+        assertFalse(e.copy(miembros = listOf(yo)).apoyoDisponible("SWATSKN"))
+        assertFalse(e.copy(miembros = listOf(yo, cura.copy(canal = 2))).apoyoDisponible("SWATSKN"))
+        assertFalse(e.copy(miembros = listOf(yo, cura.copy(online = false))).apoyoDisponible("SWATSKN"))
+    }
+
+    @Test fun rangoDeEntradaIndependienteDeExp() {
+        val c = CoordinadorDeGrupo(cfg.copy(expRepartida = false, diferenciaEntrada = 25))
+        val e = EstadoDeGrupo(true, true, listOf(m("Redingo", lider = true, yo = true)), 0, 1, diferenciaEntrada = 15)
+        val acciones = c.tic(100_000, "Redingo", "pay_dun00", e, false)
+        assertTrue(acciones.contains(CoordinadorDeGrupo.Accion.ReglaDiferencia(25)))
+        assertFalse(acciones.any { it is CoordinadorDeGrupo.Accion.ReglaExp })
+        assertFalse(c.tic(160_000, "Redingo", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.ReglaDiferencia })
+    }
+
     @Test fun alRechazarPorNivelNoRepiteLaEntradaCadaTreintaSegundos() {
         val anterior = CoordinadorDeGrupo.entrada
         try {
             val c = CoordinadorDeGrupo(cfg)
             val e = EstadoDeGrupo(false, false, emptyList(), null, null)
-            CoordinadorDeGrupo.entrada = CoordinadorDeGrupo.Entrada("Redingo", 71L, "prueba", 99_000)
+            CoordinadorDeGrupo.entrada = CoordinadorDeGrupo.Companion.Entrada("Redingo", 71L, "prueba", 99_000)
             fun intenta(t: Long) = c.tic(t, "Relekr", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.EntrarAlGrupo }
             assertTrue(intenta(100_000))
             c.entradaRechazadaPorNivel(101_000)

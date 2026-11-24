@@ -1049,8 +1049,8 @@ class MainActivity : Activity() {
     private var grupoPintado = ""
     /** Lo que cambia la pestaña BOT: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
     private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString {
-        it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta + it.avisoEntrada
-    } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
+        it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta + it.avisoEntrada + it.grupo?.enGrupo
+    } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.diferenciaEntrada + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
     private var pasePintado = ""
     private fun paseFirma() = Registro.paseTexto + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
@@ -1313,6 +1313,10 @@ class MainActivity : Activity() {
             toast(if (si) "EXP en partes iguales: el líder se lo pide al juego." else "EXP para quien mata: el líder se lo pide al juego.")
         }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, fe)
+        k.poner(p, k.texto("Diferencia de entrada (independiente de la EXP)", Hud.TINTA, 13.5f))
+        val diferencia = k.campo("Vacío = rango del juego (15 al crear)", InputType.TYPE_CLASS_NUMBER, g.diferenciaEntrada?.toString() ?: "")
+        k.poner(p, diferencia, alto = k.dp(50))
+        k.poner(p, k.texto("El servidor decide qué valores admite. No cambia el reparto de EXP; si no confirma el rango, la app no lo da por aplicado.", Hud.TENUE, 12f))
         val fb = k.fila(10)
         k.poner(fb, k.texto("Botín en bolsa común", Hud.TINTA, 13.5f), 0, peso = 1f)
         var botin = g.botinComun
@@ -1325,8 +1329,11 @@ class MainActivity : Activity() {
         k.poner(p, fb)
         k.poner(p, k.texto("Encendida: lo que cae va por turnos a cada uno (el peso se reparte). Apagada: cada uno se queda con lo que suelta el monstruo que mata (el juego se lo da directo). Sin intercambio entre personajes, el botín no se puede pasar a tu principal; cada acompañante vende lo suyo en la tienda.", Hud.TENUE, 11.5f))
         k.poner(p, k.boton("Guardar grupo") {
+            val textoDiferencia = diferencia.text.toString().trim()
+            val rango = textoDiferencia.toIntOrNull()?.takeIf { it in 1..99 }
+            if (textoDiferencia.isNotEmpty() && rango == null) { toast("Escribe una diferencia de 1 a 99 o déjala vacía."); return@boton }
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
-            Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin))
+            Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin, rango))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             mostrar(Pestana.BOT)
         })
@@ -1346,6 +1353,7 @@ class MainActivity : Activity() {
                 (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
                 (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bonoDe(el)}%)" } ?: "")
         }, Hud.TINTA, 12.5f))
+        k.poner(pg, k.texto("Diferencia de entrada: " + (e?.diferenciaEntrada?.let { "$it niveles (confirmado)" } ?: "sin confirmar") + (g.diferenciaEntrada?.let { " · solicitado: $it" } ?: ""), Hud.TENUE, 12f))
         k.poner(col, pg)
     }
 
@@ -1353,7 +1361,13 @@ class MainActivity : Activity() {
         val p = k.panel(gap = 6)
         k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
-        if (a.avisoEntrada.isNotBlank()) k.poner(p, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
+        val estadoGrupo = when {
+            a.avisoEntrada.isNotBlank() -> a.avisoEntrada
+            a.grupo?.enGrupo == true -> "Dentro del grupo del juego"
+            a.paso == roidle.nucleo.Paso.CAZANDO -> "Conectado; esperando entrada al grupo"
+            else -> "Todavía no está listo para el grupo"
+        }
+        k.poner(p, k.texto(estadoGrupo, if (a.grupo?.enGrupo == true) Hud.CIAN else Hud.AMBAR, 12f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
         a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no"), Hud.TENUE, 12f)) }
         if (a.nombre.isNotBlank()) {

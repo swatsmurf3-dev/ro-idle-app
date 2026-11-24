@@ -201,9 +201,9 @@ class ServicioCaza : Service() {
         // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
         val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
         val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
-        sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun)
+        sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
-        companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun, liderExterno = ranurasExternas != null) }
+        companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun, liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada) }
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
         // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
         companeros.forEach { it.configurarPronto = true }
