@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     // Misiones y registro
     private var grupoMisiones = 0
     private var filtroRegistro = "TODO"
+    private var registroTecnico = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1850,13 +1851,24 @@ class MainActivity : Activity() {
     }
 
     private fun armarRegistro(col: LinearLayout) {
-        val todas = Registro.bitacora(300).lines().filter { it.isNotBlank() }
-        val copiar = k.botonLinea("Copiar", Hud.CIAN, Hud.CIAN, 40) {
+        val crudas = Registro.bitacora(300).lines().filter { it.isNotBlank() }
+        val todas = if (registroTecnico) crudas else roidle.nucleo.BitacoraCompacta.seleccionar(crudas, 100)
+        val copiar = k.botonLinea("Copiar resumen", Hud.CIAN, Hud.CIAN, 40) {
             val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             pp.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
             aviso("Copiado. Pégalo en el chat.")
         }
         cabecera(col, "${todas.size} EVENTOS", "Registro", copiar)
+        val controles = k.fila(8)
+        k.poner(controles, k.botonLinea(if (registroTecnico) "Ver resumen" else "Ver técnico", Hud.LINEA, Hud.TENUE, 36) {
+            registroTecnico = !registroTecnico; mostrar(Pestana.REGISTRO)
+        }, peso = 1f)
+        k.poner(controles, k.botonLinea("Copiar diagnóstico", Hud.LINEA, Hud.TENUE, 36) {
+            val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            pp.setPrimaryClip(ClipData.newPlainText("RO Idle diagnóstico", Registro.todo(detallado = true)))
+            aviso("Diagnóstico técnico copiado.")
+        }, peso = 1f)
+        k.poner(col, controles)
         val tipos = todas.map { it to tipoDeLinea(it.substringAfter("  ")) }
         val alertas = tipos.count { it.second.first == "ALERTA" }
         val filtros = listOf("TODO", "BOT", "MAPA", "BOTÍN", "BUILD", "ALERTA")

@@ -589,36 +589,69 @@ object Registro {
 
     @Synchronized fun bitacora(ultimas: Int): String = lineas.toList().takeLast(ultimas).joinToString("\n")
 
-    /** Para pegar en el chat: corto (sin el catálogo ni los avisos repetidos del bot). */
+    /** Resumen para compartir; la exportación técnica conserva los datos detallados. */
     @Synchronized
-    fun todo(): String = buildString {
-        appendLine("RO Idle · versión ${BuildConfigLite.version}")
-        appendLine("Paso: ${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
-        if (ficha.isNotEmpty()) appendLine(ficha)
+    fun todo(detallado: Boolean = false): String = buildString {
+        appendLine("RO Idle · versión ${BuildConfigLite.version} · " + if (detallado) "diagnóstico técnico" else "resumen")
+        appendLine("── Principal ──")
+        appendLine("${nombrePersonaje.ifBlank { "Sin personaje" }} · Base ${parametros["Nivel base"] ?: "—"} / Job ${parametros["Nivel de clase"] ?: "—"} · ${claseNombre() ?: "clase no informada"}")
+        appendLine(roidle.nucleo.BitacoraCompacta.atributos(atributos))
+        appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         appendLine(resumenSesion())
-        luchador()?.let { l -> appendLine("Combate: arma ${l.armaTipo} · ATK ${l.atkStatus}+${l.atkArma} · HIT ${l.hit} · ASPD ${l.aspd} · SP ${parametro("SP") ?: "—"}/${spMax()}") }
-        if (skills.isNotEmpty()) {
-            val aprendidas = skills.filter { it.nivel > 0 }
-            appendLine("Habilidades aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" + if (it.sirveParaAtacar) " [ataque]" else "" })
-            val arma = luchador()?.armaTipo ?: "desconocida"
-            appendLine("Diagnóstico de habilidades:")
-            roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, arma, config).forEach { appendLine("  $it") }
-            appendLine("Estados recibidos del servidor: " + estados.entries.sortedBy { it.key }.joinToString(" · ") { "${it.key}:${it.value}" }.ifBlank { "ninguno informado" })
+        appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
+        val l = luchador()
+        l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus}+${it.atkArma} · HIT ${it.hit} · ASPD ${it.aspd} · SP ${parametros["SP"] ?: "—"}/${spMax()}") }
+        val aprendidas = skills.filter { it.nivel > 0 }
+        if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
+        appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))
+        telemetria.ultimo()?.let { r ->
+            appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
+        }
+        Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
+        if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
+        grupo?.takeIf { it.enGrupo }?.let { g ->
+            val n = g.elegibles
+            appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
+        }
+        Acompanantes.lista.filter { it.nombre.isNotBlank() || it.paso != Paso.DETENIDO }.forEach { a ->
+            appendLine()
+            appendLine("── ${a.quien()} ──")
+            appendLine("Base ${a.nivel ?: "—"} / Job ${a.parametro("Nivel de clase") ?: "—"} · ${a.rol?.rol?.texto ?: if (a.soloApoyo) "solo apoyo" else "rol no asignado"} · ${a.paso.texto} · mapa ${a.mapa}")
+            appendLine(roidle.nucleo.BitacoraCompacta.atributos(a.atributos))
+            appendLine("HP ${a.hp ?: "—"}/${a.hpMax ?: "—"} · SP ${a.parametro("SP") ?: "—"}/${a.spMax()} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
+            appendLine("Build: ${a.build?.nombre ?: "sin build"}")
+            val hab = a.skills.filter { it.nivel > 0 }
+            if (hab.isNotEmpty()) appendLine("Aprendidas: " + hab.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
+            appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
+            a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
+            if (a.falta.isNotBlank()) appendLine("Pendiente: ${a.falta}")
+            if (a.avisoEntrada.isNotBlank()) appendLine("Grupo: ${a.avisoEntrada}")
+            if (a.motivo.isNotBlank()) appendLine("Detenida: ${a.motivo}")
+            if (detallado) {
+                roidle.nucleo.ReglasHabilidades.diagnostico(hab, datos, a.luchador(datos)?.armaTipo ?: "desconocida", a.config).forEach { appendLine("  $it") }
+                appendLine("Estados: ${a.estados}")
+                a.config?.let { appendLine("Config: $it") }
+            }
         }
         val conocimiento = roidle.nucleo.ConocimientoHabilidades.local
-        appendLine("Base de habilidades: ${conocimiento.skills.size} fichas de referencia · ${conocimiento.fuente}")
-        telemetria.ultimo()?.let { appendLine("Telemetría principal: ${it.texto()}") }
-        Acompanantes.cazando().forEach { a -> a.telemetria.ultimo()?.let { appendLine("Telemetría ${a.quien()}: ${it.texto()}") } }
-        Autopiloto.planPrincipal?.let { appendLine("Decisión del motor (último cálculo): ${it.razon}") }
-        if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
-        catalogo?.let { appendLine("Catálogo: ${it.mapas.size} mapas") }
-        if (!botin.vacio) appendLine("Botín: " + resumenBotin(8))
         appendLine()
-        appendLine("── Bitácora ──")
-        lineas.toList().takeLast(150).forEach { appendLine(it) }
-        config?.let { appendLine(); appendLine("── Config del bot ──"); appendLine(it.toString()) }
-        if (misionesCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones (lo que manda el servidor) ──"); appendLine(misionesCrudo.take(6000)) }
-        if (misionesNuevasCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones v2 ──"); appendLine(misionesNuevasCrudo.take(3000)) }
+        appendLine("Referencia: ${conocimiento.skills.size} habilidades · ${catalogo?.mapas?.size ?: 0} mapas")
+        if (!botin.vacio) appendLine("Botín: " + resumenBotin(5))
+        if (detallado) {
+            appendLine("Fuente: ${conocimiento.fuente}")
+            appendLine("Diagnóstico principal:")
+            roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, l?.armaTipo ?: "desconocida", config).forEach { appendLine("  $it") }
+            appendLine("Estados recibidos: $estados")
+        }
+        appendLine()
+        appendLine("── Eventos ${if (detallado) "técnicos" else "relevantes"} ──")
+        val logs = lineas.toList()
+        (if (detallado) logs.takeLast(150) else roidle.nucleo.BitacoraCompacta.seleccionar(logs)).forEach { appendLine(it) }
+        if (detallado) {
+            config?.let { appendLine(); appendLine("── Config principal ──"); appendLine(it.toString()) }
+            if (misionesCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones ──"); appendLine(misionesCrudo.take(6000)) }
+            if (misionesNuevasCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones v2 ──"); appendLine(misionesNuevasCrudo.take(3000)) }
+        }
     }
 
     fun avisarPantalla() = avisar()
