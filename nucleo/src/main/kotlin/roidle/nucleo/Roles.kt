@@ -29,6 +29,7 @@ data class PerfilDeCombate(
     val apoyosDelJuego: Map<Int, Pair<String, Boolean>> = emptyMap(),
     /** Nombres que da el juego a sus habilidades (para mostrarlos). */
     val nombres: Map<Int, String> = emptyMap(),
+    val soloApoyo: Boolean = false,
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -107,13 +108,13 @@ object DecisorDeRoles {
 
     data class Asignacion(val rol: Rol, val razon: String)
 
-    fun asignar(grupo: List<PerfilDeCombate>): Map<String, Asignacion> {
+    fun asignar(grupo: List<PerfilDeCombate>, liderExterno: Boolean = false): Map<String, Asignacion> {
         val nat = grupo.associate { it.nombre to rolNatural(it) }.toMutableMap()
         val out = LinkedHashMap<String, Asignacion>()
-        grupo.forEach { out[it.nombre] = Asignacion(nat[it.nombre]!!.first, nat[it.nombre]!!.second) }
-        if (grupo.size <= 1) {
+        grupo.forEach { out[it.nombre] = if (it.soloApoyo) Asignacion(Rol.APOYO, "elegido por ti") else Asignacion(nat[it.nombre]!!.first, nat[it.nombre]!!.second) }
+        if (grupo.size <= 1 && !liderExterno) {
             // Solo: nadie se queda sin matar.
-            grupo.firstOrNull()?.let { p -> out[p.nombre]?.takeIf { it.rol == Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "${it.razon}; solo, también tiene que matar") } }
+            grupo.firstOrNull()?.let { p -> out[p.nombre]?.takeIf { it.rol == Rol.APOYO && !p.soloApoyo }?.let { out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "${it.razon}; solo, también tiene que matar") } }
             out.entries.forEach { (k, v) -> if (v.rol == Rol.TANQUE) out[k] = Asignacion(Rol.CUERPO, "${v.razon}; solo no hay a quién proteger") }
             return out
         }
@@ -123,7 +124,7 @@ object DecisorDeRoles {
             out[p.nombre]?.takeIf { it.rol != Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO, "sacerdote en grupo: solo cura y da buffs, no ataca") }
         }
         val danoSinApoyo = out.values.count { it.rol != Rol.APOYO }
-        if (danoSinApoyo == 0) grupo.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca") }
+        if (danoSinApoyo == 0 && !liderExterno) grupo.filterNot { it.soloApoyo }.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca") }
         // Un solo tanque: el que más aguanta.
         val tanques = grupo.filter { out[it.nombre]!!.rol == Rol.TANQUE }
         val protegibles = out.values.any { it.rol in setOf(Rol.DISTANCIA, Rol.MAGO, Rol.APOYO, Rol.APOYO_ATAQUE) } || grupo.size >= 3
@@ -368,7 +369,7 @@ object ConfigDeRol {
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first)
+        fun parte(c: JSONObject) = listOf(c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.length() ?: 0, apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first)
         return parte(a) != parte(b)
     }
 }
