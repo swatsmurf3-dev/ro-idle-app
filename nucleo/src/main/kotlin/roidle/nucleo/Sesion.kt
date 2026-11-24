@@ -138,6 +138,10 @@ class Sesion(
 
     // Cuentas del mapa
     private var abates = 0
+    private val combateObservado = CombateObservado()
+    private fun publicarCombate(forzar: Boolean = false) {
+        combateObservado.publicar(ahora, forzar)?.let { alEvento(Evento.Json(CombateObservado.TIPO, it.toString())) }
+    }
     private var requestId = 1
     private val catalogo = ArmadorDeCatalogo()
     private var revisionConfig = 0
@@ -433,6 +437,7 @@ class Sesion(
         this.config = config
         intentos = 0
         abates = 0
+        combateObservado.limpiar()
         if (config.packetver != TablaDeTamanos.PACKETVER) {
             linea("Ojo: el juego usa packetver ${config.packetver} y la app trae la tabla de ${TablaDeTamanos.PACKETVER}. Puede fallar al leer.")
         }
@@ -498,7 +503,12 @@ class Sesion(
                 when (f) {
                     is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
                     is Fragmento.Desconocido -> linea("Llegó un paquete que la tabla no conoce (${hex(f.id)}, ${f.largo} bytes); lo salté.")
-                    is Fragmento.Paquete -> procesar(f)
+                    is Fragmento.Paquete -> {
+                        if (paso == Paso.CAZANDO || paso == Paso.MAPA) {
+                            combateObservado.observar(f, login?.aid ?: 0L, mapa, ahora)
+                        }
+                        procesar(f)
+                    }
                 }
             } catch (e: FaltanBytes) {
                 linea("No pude leer el paquete ${(f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"}: ${e.message}")
@@ -537,6 +547,7 @@ class Sesion(
                 falla("El servidor de mapa no contestó la entrada en 30 s. Suele pasar si una sesión anterior quedó abierta (por ejemplo, al actualizar la app): el servidor la suelta en unos minutos.", reintentar = true)
             }
             Paso.CAZANDO -> {
+                publicarCombate()
                 if (ahora - ultimoRecibido > 35_000) {
                     // Como la «vigia de silêncio» del cliente: conexión callada = muerta.
                     falla("El servidor de mapa lleva 35 s sin mandar nada.", reintentar = true)
@@ -1235,6 +1246,7 @@ class Sesion(
     private fun estado(aid: Long, idx: Int, on: Boolean, v: Int) {
         // Registrar también estados desconocidos, sin asignarles fórmulas ni nombres inventados.
         if (aid != login?.aid || idx !in 0..4095) return
+        combateObservado.estado(idx, on, v, ahora)
         val antes = HashMap(estadosActivos)
         if (on) estadosActivos[idx] = v else estadosActivos.remove(idx)
         if (antes != estadosActivos) alEvento(Evento.Estados(HashMap(estadosActivos)))
@@ -1396,6 +1408,10 @@ class Sesion(
 
     private fun cambiarPaso(nuevo: Paso) {
         if (paso == nuevo) return
+        if (paso == Paso.CAZANDO && nuevo != Paso.CAZANDO) {
+            combateObservado.cortarEstados(ahora)
+            publicarCombate(true)
+        }
         paso = nuevo
         alEvento(Evento.CambioDePaso(nuevo))
     }

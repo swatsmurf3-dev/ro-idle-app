@@ -23,6 +23,7 @@ import java.util.Locale
 object Registro {
     private const val MAX_LINEAS = 400
 
+    @Volatile private var combateObservado: JSONObject? = null
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
@@ -474,6 +475,10 @@ object Registro {
 
     @Synchronized
     fun aplicar(e: Evento) {
+        if (e is Evento.Json && e.tipo == roidle.nucleo.CombateObservado.TIPO) {
+            combateObservado = runCatching { JSONObject(e.texto) }.getOrNull()
+            return
+        }
         when (e) {
             is Evento.Linea -> { anotar(e.texto); return }
             is Evento.CambioDePaso -> {
@@ -542,6 +547,7 @@ object Registro {
     @Synchronized
     fun nuevaSesion() {
         parametros.clear()
+        combateObservado = null
         telemetria.limpiar(); firmaMedida = null; medidaMapa = null
         nivelInicial = null; zenyInicial = null
         conectadoDesde = 0; abatesSesion = null
@@ -607,6 +613,7 @@ object Registro {
         telemetria.ultimo()?.let { r ->
             appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
         }
+        appendLine(combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra (se actualiza cada 15 s).")
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         grupo?.takeIf { it.enGrupo }?.let { g ->
@@ -624,6 +631,7 @@ object Registro {
             if (hab.isNotEmpty()) appendLine("Aprendidas: " + hab.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
             appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
             a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
+            appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
             if (a.falta.isNotBlank()) appendLine("Pendiente: ${a.falta}")
             if (a.avisoEntrada.isNotBlank()) appendLine("Grupo: ${a.avisoEntrada}")
             if (a.motivo.isNotBlank()) appendLine("Detenida: ${a.motivo}")

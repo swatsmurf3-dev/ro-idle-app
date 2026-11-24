@@ -57,6 +57,7 @@ class Acompanante(val ranura: Int) {
     private var ultimaExp: Long? = null
 
     fun reiniciar() {
+        combateObservado = null; telemetria.limpiar(); estados = emptyMap()
         paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
         bot = null; abatesSesion = null; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
@@ -133,8 +134,13 @@ class Acompanante(val ranura: Int) {
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 
+    @Volatile var combateObservado: org.json.JSONObject? = null
     val telemetria = roidle.nucleo.TelemetriaCombate()
     fun aplicar(e: Evento) {
+        if (e is Evento.Json && e.tipo == roidle.nucleo.CombateObservado.TIPO) {
+            combateObservado = runCatching { org.json.JSONObject(e.texto) }.getOrNull()
+            return
+        }
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
             is Evento.CambioDePaso -> { paso = e.paso; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }

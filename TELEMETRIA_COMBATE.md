@@ -1,0 +1,7 @@
+# Observación pasiva de combate
+
+Versión inicial: recibe y agrega formatos compatibles con PACKETVER 20211103, cotejados con la tabla de tamaños local y las estructuras de referencia de rAthena (https://github.com/rathena/rathena/wiki/Packets y https://github.com/rathena/rathena/blob/master/src/map/packets_struct.hpp). No prueba que el servidor particular emita estos paquetes.
+
+Por sesión/personaje/mapa/skill/nivel/dirección: avisos de inicio de lanzamiento, impactos, despliegue de suelo, efectos sin daño, fallos explícitos, daño mostrado, curación mostrada de Heal y First Aid, cantidad de objetivos identificados en los avisos. No confundir impactos, notificaciones y lanzamientos únicos; no multiplicar el daño por el contador de golpes. No atribuir paquetes de otro actor. IDs de actores no se exportan. Estado: altas, refrescos, bajas, cortes, tiempo observado y primer valor. Corte de conexión no equivale a expiración. No se atribuyen estados al lanzador ni SP a una habilidad sin evidencia. Los datos mostrados pueden no coincidir con daño/curación efectivos.
+
+Resumen cada 15 segundos y al abandonar mapa; diagnóstico incluye cobertura por opcode, formatos pendientes y agregados, sin enviar tráfico adicional. Los formatos desconocidos no se interpretan. El asesor/motor conserva sus fórmulas anteriores: aún no calibra por skill hasta validar datos del servidor. Probar 10-15 min primero y revisar cobertura; después 30-60 min si hay evidencia. Si no llegan avisos de combate, el bot del servidor podría no difundirlos al cliente.
