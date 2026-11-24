@@ -1446,6 +1446,8 @@ object Textos {
         8 -> "SP máximo"
         11 -> "Nivel base"
         20 -> "Zeny"
+        22 -> "EXP base siguiente"
+        23 -> "EXP de clase siguiente"
         24 -> "Peso"
         25 -> "Peso máximo"
         55 -> "Nivel de clase"

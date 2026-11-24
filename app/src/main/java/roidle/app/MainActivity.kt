@@ -138,12 +138,12 @@ class MainActivity : Activity() {
     /** Lo que se ve en Estado: si no cambió nada de esto, no se repinta. */
     private fun firmaEstado(): String = buildString {
         append(Registro.paso); append(ServicioCaza.ranurasIndividuales); append(Registro.activo); append(vistaEstado)
-        listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base").forEach { append(Registro.parametro(it)); append('|') }
+        listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(Registro.parametro(it)); append('|') }
         append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto)
         append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
         append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
         append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
-        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.avisoEntrada); append(a.botin.objetos); append(a.abatesSesion); append(a.parametro("EXP base")); append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
+        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.avisoEntrada); append(a.botin.objetos); append(a.abatesSesion); listOf("Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(a.parametro(it)); append('|') }; append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
     }
 
     /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
@@ -251,6 +251,34 @@ class MainActivity : Activity() {
     /** 0 = el personaje principal, 1 = el acompañante. */
     private var vistaEstado = 0
 
+    /** Progreso del nivel actual; usar la meta que manda el servidor, no una tabla de clase supuesta. */
+    private fun ponerProgresoExp(p: LinearLayout, nb: Long?, nc: Long?, parametro: (String) -> Long?) {
+        fun barra(titulo: String, exp: Long?, meta: Long?, estimada: Boolean) {
+            val fila = k.fila()
+            k.poner(fila, k.rotulo(titulo, Hud.TENUE, 10f), peso = 1f)
+            val fraccion = if (exp != null && exp >= 0 && meta != null && meta > 0)
+                (exp.toDouble() / meta).coerceIn(0.0, 1.0) else null
+            val porcentaje = fraccion?.let { (if (estimada) "≈" else "") + "%.1f%%".format(it * 100) } ?: "—"
+            k.poner(fila, k.rotulo(porcentaje, Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, fila)
+            if (fraccion != null && exp != null && meta != null) {
+                k.poner(p, k.barra(fraccion.toFloat(), Hud.CIAN))
+                k.poner(p, k.texto("${miles(exp)} / ${miles(meta)} · faltan ${miles((meta - exp).coerceAtLeast(0L))}" + if (estimada) " (wiki)" else "", Hud.TENUE, 10.5f))
+            } else {
+                val detalle = when {
+                    meta == 0L -> "Sin siguiente nivel informado"
+                    exp != null -> "${miles(exp)} EXP · esperando meta"
+                    else -> "Esperando datos de EXP"
+                }
+                k.poner(p, k.texto(detalle, Hud.TENUE, 10.5f))
+            }
+        }
+        val metaBase = parametro("EXP base siguiente")?.takeIf { it >= 0 }
+        val tablaBase = nb?.toInt()?.let { Registro.datos.expBase.getOrNull(it) }?.takeIf { it > 0 }
+        barra("BASE" + (nb?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP base"), metaBase ?: tablaBase, metaBase == null && tablaBase != null)
+        barra("JOB" + (nc?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP de clase"), parametro("EXP de clase siguiente")?.takeIf { it >= 0 }, false)
+    }
+
     /** El progreso del acompañante: lo mismo que el de la principal, con sus datos. */
     private fun armarEstadoAcompanante(col: LinearLayout, a: Acompanante) {
         val d = Registro.datos
@@ -268,13 +296,7 @@ class MainActivity : Activity() {
         if (a.avisoEntrada.isNotBlank()) k.poner(dp, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
         val nb = a.nivel; val nc = a.parametro("Nivel de clase")
         k.poner(dp, k.rotulo(listOfNotNull(a.claseId?.let { Registro.claseNombre(it) }, nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (a.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
-        // EXP hacia el siguiente nivel.
-        val exp = a.parametro("EXP base"); val necesita = nb?.toInt()?.let { d.expBase.getOrNull(it) }
-        if (exp != null && necesita != null && necesita > 0) {
-            val f = (exp.toFloat() / necesita).coerceIn(0f, 1f)
-            val l = k.fila(); k.poner(l, k.rotulo("EXP", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.rotulo("%.1f%%".format(f * 100), Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(dp, l); k.poner(dp, k.barra(f, Hud.CIAN))
-        }
+        ponerProgresoExp(dp, nb, nc, a::parametro)
         val peso = a.parametro("Peso"); val pesoMax = a.parametro("Peso máximo")
         if (peso != null && pesoMax != null && pesoMax > 0) {
             val f = peso.toFloat() / pesoMax
@@ -453,6 +475,7 @@ class MainActivity : Activity() {
         k.poner(datosPer, k.titulo(fichaNombre, 24f))
         val nb = Registro.parametro("Nivel base"); val nc = Registro.parametro("Nivel de clase")
         k.poner(datosPer, k.rotulo(listOfNotNull(Registro.claseNombre(), nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
+        ponerProgresoExp(datosPer, nb, nc, Registro::parametro)
         val peso = Registro.parametro("Peso"); val pesoMax = Registro.parametro("Peso máximo")
         if (peso != null && pesoMax != null && pesoMax > 0) {
             val f = (peso.toFloat() / pesoMax)
