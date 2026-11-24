@@ -372,12 +372,23 @@ class MainActivity : Activity() {
             k.poner(hp, k.rotulo("SUS HABILIDADES Y QUÉ HACE EL BOT CON ELLAS"))
             val enApoyo = a.config?.optJSONObject("suporte")?.optJSONArray("lista")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it)?.optInt("skillId") }.toSet() } ?: emptySet()
             val enAtaque = a.config?.let { roidle.nucleo.EditarConfig.skillsDe(it).toSet() } ?: emptySet()
+            val arma = a.luchador(d)?.armaTipo
+            val mano = a.mochila.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
+            if (arma != null) k.poner(hp, k.texto("Arma: " + (mano?.let { d.objeto(it.itemId)?.nombre ?: "Objeto #${it.itemId}" } ?: if (a.mochila.isEmpty()) "inventario pendiente" else "sin arma reconocida") + " · $arma", Hud.TENUE, 12f))
             val pasivas = setOf(2, 3, 22, 23, 48, 55, 65, 105, 107, 134, 259, 4, 9, 39, 36, 37, 38)
             aprendidas.sortedBy { it.nombre }.forEach { h ->
                 val que = when {
                     h.id in enApoyo -> "en su bot: apoyo" to Hud.CIAN
                     h.id in enAtaque -> "en su bot: ataque" to Hud.CIAN
-                    h.suporte.isNotBlank() -> "de apoyo (${h.suporte}); se agrega si su rol la usa" to Hud.AMBAR
+                    h.id in roidle.nucleo.ReglasHabilidades.canciones -> when {
+                        arma == null || a.mochila.isEmpty() -> "pendiente de inventario" to Hud.AMBAR
+                        arma == "Unknown" -> "arma fuera del catálogo" to Hud.AMBAR
+                        !roidle.nucleo.ReglasHabilidades.compatibleArma(h.id, arma) -> "requiere instrumento compatible" to Hud.AMBAR
+                        h.suporte != "buff" -> "buff no anunciado por el juego" to Hud.AMBAR
+                        !a.soloApoyo && a.rol == null -> "rol pendiente" to Hud.AMBAR
+                        else -> "buff pendiente de configurar" to Hud.AMBAR
+                    }
+                    h.suporte.isNotBlank() -> "apoyo (${h.suporte}) no configurado" to Hud.AMBAR
                     h.sirveParaAtacar -> "de ataque; no conviene en este mapa" to Hud.TENUE
                     h.id in pasivas -> "pasiva: funciona siempre, sin configurar" to Hud.TENUE
                     else -> "sin uso en el bot" to Hud.APAGADO

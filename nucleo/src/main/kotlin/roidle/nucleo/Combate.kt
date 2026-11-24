@@ -129,7 +129,7 @@ data class Luchador(
         fun armar(nivel: Int, atr: Atributos, hpMax: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego): Luchador {
             val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
             val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
-            val tipo = infoArma?.armaTipo?.ifBlank { null } ?: "Fist"
+            val tipo = infoArma?.armaTipo?.ifBlank { null } ?: if (arma != null) "Unknown" else "Fist"
             val wlv = infoArma?.nivel ?: 0
             val distancia = tipo in DISTANCIA
             val s = atr

@@ -39,6 +39,22 @@ class ReglasHabilidadesTest {
         assertEquals(Rol.APOYO, DecisorDeRoles.asignar(listOf(b, d)).getValue("p").rol)
         assertEquals(Rol.APOYO_ATAQUE, DecisorDeRoles.asignar(listOf(b)).getValue("p").rol)
     }
+    @Test fun guitarraEdenActivaCancionesDeThomasLuk() {
+        val objeto = datos.objeto(1931)!!
+        assertEquals("Musical", objeto.equipo?.armaTipo)
+        assertEquals(125, objeto.equipo?.atk)
+        val mochila = listOf(EnMochila(4, 1931, 4, 1, 2L, 5))
+        val l = Luchador.armar(64, Atributos(1, 59, 9, 28, 60, 1), 2510, emptyMap(), mochila, datos)
+        assertEquals("Musical", l.armaTipo)
+        assertEquals(25, l.atkRefino)
+        val p = PerfilDeCombate("ThomasLuk", 19, 64, l.atributos, 2510, l.armaTipo,
+            mapOf(45 to 10, 320 to 10, 321 to 1), mapOf(45 to ("buff" to false), 320 to ("buff" to true), 321 to ("buff" to true)), soloApoyo = true)
+        val config = ConfigDeRol.aplicar(JSONObject(), p, Rol.APOYO, true, false, null, false)
+        val lista = config.getJSONObject("suporte").getJSONArray("lista")
+        assertEquals(setOf(45, 320, 321), (0 until lista.length()).map { lista.getJSONObject(it).getInt("skillId") }.toSet())
+        assertEquals("apenas-basico", config.getString("modoDeAtaque"))
+        assertEquals("Unknown", Luchador.armar(64, l.atributos, 2510, emptyMap(), listOf(mochila[0].copy(itemId = 99999999)), datos).armaTipo)
+    }
     @Test fun cancionesSoloSiAnunciadasYQuitaConfiguracionObsoleta() {
         val p = PerfilDeCombate("b", 19, 70, null, 2000, "Musical", mapOf(321 to 10, 309 to 5), mapOf(321 to ("buff" to true), 309 to ("buff" to true)))
         assertEquals(listOf(321), ConfigDeRol.apoyos(p, Rol.APOYO, true, false).map { it.getInt("skillId") })

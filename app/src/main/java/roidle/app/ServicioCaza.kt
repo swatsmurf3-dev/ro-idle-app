@@ -43,6 +43,7 @@ class ServicioCaza : Service() {
         @Volatile var configurarPronto = false
         var ultimoTexto = ""
         var ultimaFalta = ""
+        var firmaArma = ""
         var ultimoEncender = 0L
         /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
         var firmaPreferencia = ""
@@ -249,6 +250,10 @@ class ServicioCaza : Service() {
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
+                }
+                is Evento.Mochila -> c?.let {
+                    val firma = e.objetos.filter { o -> o.equipado && o.puesto and 0x02L != 0L }.joinToString(",") { o -> "${o.itemId}:${o.puesto}" }
+                    if (firma != it.firmaArma) { it.firmaArma = firma; it.configurarPronto = true }
                 }
                 is Evento.CatalogoListo -> if (ranurasExternas != null) Registro.catalogo = Registro.tr.catalogo(e.catalogo)
                 is Evento.MapaActual -> c?.let { it.configurarPronto = true; it.firmaPreferencia = "" }

@@ -128,6 +128,10 @@ class DatosDelJuego(
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
                 objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0))
             }
+            // El catálogo público omite ciertas recompensas vinculadas del Edén.
+            // Guitarra I: referencia 1931; ATK 125, nivel de arma 3, mínimo 60, refinable en este servidor.
+            if (objs.none { it.id == 1931 }) objs += Objeto(1931, "Guitarra I del Grupo Edén", "Guitarra I do Grupo Éden", "Arma", emptyList(),
+                equipo = Equipo("Weapon", 3, true, atk = 125, armaTipo = "Musical", donde = 2, clases = listOf("BardDancer"), nivelMinimo = 60, genero = "M"))
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
