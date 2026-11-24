@@ -907,7 +907,7 @@ class MainActivity : Activity() {
         if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
         abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
         k.poner(col, cab)
-        if ("Gunslinger" in abierta.camino) {
+        if ("Gunslinger" in abierta.camino || roidle.nucleo.BuildsClases.puntos(abierta.id) != null) {
             val atributos = k.panel(gap = 6)
             k.poner(atributos, k.rotulo("PROGRESIÓN DE ATRIBUTOS · OBJETIVOS POR NIVEL", Hud.AMBAR, 11f))
             abierta.fases.forEach { f ->
@@ -916,11 +916,19 @@ class MainActivity : Activity() {
             k.poner(col, atributos)
             val hab = k.panel(gap = 6)
             val porId = abierta.habilidades.associateBy { it.id }
-            val etapas = roidle.nucleo.BuildsPistolero.etapas(abierta.id)
-            val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
-            k.poner(hab, k.rotulo("ORDEN DE HABILIDADES · $puntos/69 PUNTOS JOB", Hud.AMBAR, 11f))
-            etapas.filter { it.first != 1 }.forEachIndexed { i, (id, nv) ->
-                k.poner(hab, k.texto("${i + 1}. ${porId[id]?.nombre ?: "#$id"} → Nv $nv", Hud.TINTA, 12f))
+            fun mostrarEtapas(titulo: String, etapas: List<Pair<Int, Int>>) {
+                k.poner(hab, k.rotulo(titulo, Hud.AMBAR, 11f))
+                etapas.filter { it.first != 1 }.forEachIndexed { i, (id, nv) ->
+                    k.poner(hab, k.texto("${i + 1}. ${porId[id]?.nombre ?: "#$id"} → Nv $nv", Hud.TINTA, 12f))
+                }
+            }
+            val presupuesto = roidle.nucleo.BuildsClases.puntos(abierta.id)
+            if (presupuesto == null) {
+                val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
+                mostrarEtapas("ORDEN DE HABILIDADES · $puntos/69 PUNTOS JOB", roidle.nucleo.BuildsPistolero.etapas(abierta.id))
+            } else {
+                mostrarEtapas("PRIMERA CLASE · ${presupuesto.first}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasPrimera(abierta.id))
+                mostrarEtapas("SEGUNDA CLASE · ${presupuesto.second}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasSegunda(abierta.id))
             }
             k.poner(hab, k.texto("Son metas de entrenamiento; el servidor decide qué se puede aprender. Los puntos ya usados no se reinician.", Hud.TENUE, 11.5f))
             k.poner(col, hab)

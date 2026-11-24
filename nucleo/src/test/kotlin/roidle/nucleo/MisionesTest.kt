@@ -110,8 +110,9 @@ class BuildTest {
     private val tyr = datos.builds.first { it.id == "cavaleiro-tyr" }
 
     @Test
-    fun `trae las 35 builds de la wiki con sus fases y habilidades`() {
-        assertEquals(35, datos.builds.size)
+    fun `trae el catalogo ampliado con sus fases y habilidades`() {
+        assertEquals(52, datos.builds.size)
+        assertEquals(datos.builds.size, datos.builds.map { it.id }.toSet().size)
         assertEquals(listOf("Novice", "Swordman", "Knight"), tyr.camino)
         assertEquals(1, tyr.fase(5)!!.desde)
         assertEquals(11, tyr.fase(20)!!.desde)
@@ -159,7 +160,7 @@ class BuildTest {
         val espadachin = SeguirBuild.buildsPara(datos.builds, "Swordman")
         assertTrue(espadachin.all { "Swordman" in it.camino })
         assertTrue(espadachin.any { it.id == "cavaleiro-tyr" })
-        assertEquals(35, SeguirBuild.buildsPara(datos.builds, "Novice").size)
+        assertEquals(datos.builds.size, SeguirBuild.buildsPara(datos.builds, "Novice").size)
     }
 
     @Test
