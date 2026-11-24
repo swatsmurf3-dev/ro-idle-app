@@ -143,7 +143,7 @@ class MainActivity : Activity() {
         append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
         append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
         append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
-        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.botin.objetos); append(a.abatesSesion); append(a.parametro("EXP base")); append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
+        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.avisoEntrada); append(a.botin.objetos); append(a.abatesSesion); append(a.parametro("EXP base")); append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
     }
 
     /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
@@ -265,6 +265,7 @@ class MainActivity : Activity() {
         k.poner(per, anillos, k.dp(112), k.dp(112))
         val dp = k.columna(4)
         k.poner(dp, k.titulo(a.nombre.ifBlank { "Acompañante" }, 24f))
+        if (a.avisoEntrada.isNotBlank()) k.poner(dp, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
         val nb = a.nivel; val nc = a.parametro("Nivel de clase")
         k.poner(dp, k.rotulo(listOfNotNull(a.claseId?.let { Registro.claseNombre(it) }, nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (a.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
         // EXP hacia el siguiente nivel.
@@ -1048,7 +1049,7 @@ class MainActivity : Activity() {
     private var grupoPintado = ""
     /** Lo que cambia la pestaña BOT: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
     private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString {
-        it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta
+        it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta + it.avisoEntrada
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
     private var pasePintado = ""
@@ -1352,6 +1353,7 @@ class MainActivity : Activity() {
         val p = k.panel(gap = 6)
         k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
+        if (a.avisoEntrada.isNotBlank()) k.poner(p, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
         a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no"), Hud.TENUE, 12f)) }
         if (a.nombre.isNotBlank()) {

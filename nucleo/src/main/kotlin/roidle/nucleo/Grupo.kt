@@ -171,6 +171,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimaContrasena = Long.MIN_VALUE / 2
     private var ultimaLista = Long.MIN_VALUE / 2
     private var ultimaEntrada = Long.MIN_VALUE / 2
+    private var ultimoGrupoSolicitado: Long? = null
+    private var reintentarEntradaDesde = 0L
+    fun entradaRechazadaPorNivel(ahora: Long) {
+        reintentarEntradaDesde = ahora + 300_000
+    }
     private var faltanDesde = 0L
 
     /** El líder creó su grupo con esta contraseña. */
@@ -320,7 +325,12 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }
             faltan.forEach { n ->
                 val k = n.lowercase()
-                if (ahora - (desconectados[k] ?: Long.MIN_VALUE / 2) < 600_000) return@forEach
+                val fallo = desconectados[k]
+                if (fallo != null && ahora - fallo < 600_000) {
+                    if ((listos[k] ?: -1L) <= fallo || !listoParaInvitar(n, ahora)) return@forEach
+                    desconectados.remove(k)
+                    ultimaInvitacion.remove(k)
+                }
                 // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego.
                 if (!listoParaInvitar(n, ahora)) return@forEach
                 if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
@@ -363,7 +373,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         } else {
             // Sin grupo: entrar directo al de tu líder si dejó su número y contraseña en la app (cada 30 s).
             val e = entrada
-            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && ahora - ultimaEntrada >= 30_000) {
+            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && ahora - ultimaEntrada >= 30_000 &&
+                (e.grupoId != ultimoGrupoSolicitado || ahora >= reintentarEntradaDesde)) {
+                if (e.grupoId != ultimoGrupoSolicitado) reintentarEntradaDesde = 0
+                ultimoGrupoSolicitado = e.grupoId
                 ultimaEntrada = ahora
                 out += Accion.EntrarAlGrupo(e.grupoId, e.senha, e.lider)
                 return out

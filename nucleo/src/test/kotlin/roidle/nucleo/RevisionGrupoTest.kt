@@ -47,4 +47,31 @@ class RevisionGrupoTest {
         assertFalse(orden in c.tic(100_000, "Relekr", "pay_dun00@c1", e, true))
         assertTrue(orden in c.tic(101_000, "Relekr", "pay_dun00@c1", e, false))
     }
+
+    @Test fun esperaLaLlegadaRealDelAcompananteAntesDeInvitar() {
+        val nombre = "SacerdoteLlegando"
+        val c = CoordinadorDeGrupo(cfg.copy(misPersonajes = setOf("Redingo", nombre)))
+        val e = EstadoDeGrupo(true, true, listOf(m("Redingo", lider = true, yo = true)), 1, 1)
+        val invitar = CoordinadorDeGrupo.Accion.Invitar(nombre)
+        c.noEstaEnLinea(nombre, 100_000)
+        CoordinadorDeGrupo.anotarListo(nombre, -1)
+        assertFalse(invitar in c.tic(101_000, "Redingo", "pay_dun00", e, false))
+        CoordinadorDeGrupo.anotarListo(nombre, 102_000)
+        assertFalse(invitar in c.tic(104_000, "Redingo", "pay_dun00", e, false))
+        assertTrue(invitar in c.tic(105_000, "Redingo", "pay_dun00", e, false))
+    }
+
+    @Test fun alRechazarPorNivelNoRepiteLaEntradaCadaTreintaSegundos() {
+        val anterior = CoordinadorDeGrupo.entrada
+        try {
+            val c = CoordinadorDeGrupo(cfg)
+            val e = EstadoDeGrupo(false, false, emptyList(), null, null)
+            CoordinadorDeGrupo.entrada = CoordinadorDeGrupo.Entrada("Redingo", 71L, "prueba", 99_000)
+            fun intenta(t: Long) = c.tic(t, "Relekr", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.EntrarAlGrupo }
+            assertTrue(intenta(100_000))
+            c.entradaRechazadaPorNivel(101_000)
+            assertFalse(intenta(131_000))
+            assertTrue(intenta(402_000))
+        } finally { CoordinadorDeGrupo.entrada = anterior }
+    }
 }

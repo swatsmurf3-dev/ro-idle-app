@@ -225,6 +225,9 @@ class ServicioCaza : Service() {
         if (ranurasExternas != null) {
             require(!cuenta.usuario.equals(Credenciales.leer(this).usuario, true)) { "El acompañante usa la cuenta principal." }
         }
+        cuenta.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null }?.let {
+            roidle.nucleo.CoordinadorDeGrupo.anotarListo(it, -1)
+        }
         val a = Acompanante(ranura).apply { soloApoyo = Credenciales.soloApoyo(this@ServicioCaza, ranura) }
         Acompanantes.lista.removeAll { it.ranura == ranura }; Acompanantes.lista += a
         Acompanantes.lista.sortBy { it.ranura }

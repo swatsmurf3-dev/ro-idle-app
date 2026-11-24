@@ -65,7 +65,7 @@ sealed class Evento {
     /** El botín de cada monstruo según el Codex del servidor (todas las páginas juntas). */
     data class Codex(val especies: org.json.JSONArray) : Evento()
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
-    data class Grupo(val estado: EstadoDeGrupo) : Evento()
+    data class Grupo(val estado: EstadoDeGrupo, val avisoEntrada: String = "") : Evento()
 }
 
 /** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
@@ -239,6 +239,8 @@ class Sesion(
 
     val miNombre: String get() = elegido?.nombre ?: ""
 
+    private var avisoEntradaGrupo = ""
+
     private fun configEfectiva(): ConfigDeGrupo {
         val c = configDeGrupo
         val yo = miNombre
@@ -332,6 +334,7 @@ class Sesion(
             }
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
+                avisoEntradaGrupo = ""
                 linea("Grupo: entro directo al grupo de ${a.lider} (con su contraseña).")
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
@@ -782,14 +785,15 @@ class Sesion(
                 }
                 e.problemas.filter { it !in (antes?.problemas ?: emptyList()) }.forEach { linea("Grupo (juego, problema): $it") }
                 // «não há ninguém online com o nome exato "X"»: no invitarlo por un rato.
-                e.problemas.forEach { pr -> if ("online" in pr) Regex("\"([^\"]+)\"").find(pr)?.groupValues?.get(1)?.let { grupo.noEstaEnLinea(it, ahora) } }
+                e.problemas.filter { it !in antes?.problemas.orEmpty() }.forEach { pr -> if ("online" in pr) Regex("\"([^\"]+)\"").find(pr)?.groupValues?.get(1)?.let { grupo.noEstaEnLinea(it, ahora) } }
                 if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
                     linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
                         " · botín " + (when (e.itens) { 1 -> "en bolsa común"; 0 -> "para quien lo recoge"; else -> "sin dato" }) +
                         (e.llamaAlViajar?.let { " · llamar al viajar " + if (it) "activado" else "apagado" } ?: "") + ".")
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
-                alEvento(Evento.Grupo(e))
+                if (e.enGrupo) avisoEntradaGrupo = ""
+                alEvento(Evento.Grupo(e, avisoEntradaGrupo))
             }
             4027 -> recibirTemporada(Leer.json(p)) // ZC_RAGIDLE_TEMPORADA: la temporada (pase de batalla y sus misiones)
             4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo)
@@ -810,6 +814,14 @@ class Sesion(
                 if (o?.optString("acao") == "teleportar" && o?.optBoolean("ok", true) == false || (texto?.contains("teleportar para o líder") == true && texto.startsWith("não"))) {
                     grupo.falloIrAlLider(ahora); cazarAlLlegar = null
                 }
+                Regex("""n[ií]vel\s+(\d+)\s+passa do teto do grupo:\s*aceita n[ií]vel\s+(\d+)\s+a\s+(\d+)""", RegexOption.IGNORE_CASE)
+                    .find(texto.orEmpty())?.let { limite ->
+                        val (nivel, minimo, maximo) = limite.destructured
+                        avisoEntradaGrupo = "Fuera del grupo: nivel $nivel. La entrada directa admite niveles $minimo a $maximo."
+                        grupo.entradaRechazadaPorNivel(ahora)
+                        linea(avisoEntradaGrupo)
+                        estadoGrupo?.takeUnless { it.enGrupo }?.let { alEvento(Evento.Grupo(it, avisoEntradaGrupo)) }
+                    }
                 linea("Grupo (juego): " + (texto ?: t.take(160)))
                 enviar(GrupoPaquetes.pedirEstado())
             }
@@ -976,6 +988,7 @@ class Sesion(
             reintentar = false,
         )
         elegido = p
+        CoordinadorDeGrupo.anotarListo(p.nombre, -1)
         seleccionEnviada = true
         linea("Entrando con ${p.nombre} (ranura ${p.ranura}).")
         enviar(Armar.chSelectChar(p.ranura))

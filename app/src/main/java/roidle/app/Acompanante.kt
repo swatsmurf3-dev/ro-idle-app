@@ -29,6 +29,7 @@ class Acompanante(val ranura: Int) {
     @Volatile var hp: Long? = null
     @Volatile var hpMax: Long? = null
     @Volatile var botLigado: Boolean? = null
+    @Volatile var avisoEntrada: String = ""
     @Volatile var motivo: String = ""
     @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
     @Volatile var claseId: Int? = null
@@ -56,7 +57,7 @@ class Acompanante(val ranura: Int) {
     private var ultimaExp: Long? = null
 
     fun reiniciar() {
-        paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; grupo = null
+        paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
         bot = null; abatesSesion = null; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
@@ -161,7 +162,7 @@ class Acompanante(val ranura: Int) {
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it }
                 b.abatesSesion?.let { abatesSesion = it }
             }
-            is Evento.Grupo -> grupo = e.estado
+            is Evento.Grupo -> { grupo = e.estado; avisoEntrada = e.avisoEntrada }
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
             is Evento.Estados -> estados = e.activos
