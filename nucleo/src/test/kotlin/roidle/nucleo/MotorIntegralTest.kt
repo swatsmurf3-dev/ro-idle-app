@@ -1,0 +1,36 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.*
+import org.json.JSONObject
+
+class MotorIntegralTest {
+    @Test fun confirmacionModernaDeCura(){
+        val c=CombateObservado()
+        val b=Escritor(17).u16(0x09cb).u16(28).u32(70000).u32(2).u32(1).u8(1).bytes()
+        c.observar(Fragmento.Paquete(0x09cb,b),1,"gef_fild02.gat",1000)
+        val j=c.publicar(16000,true)!!
+        assertEquals(70000L,LecturaCombate.total(j,"gef_fild02")!!.curacion)
+        assertEquals(1L,LecturaCombate.habilidad(j,28)!!.efectos)
+        assertFalse(j.getString("resumen").contains("pendientes: 09cb"))
+    }
+    @Test fun historialSinDuplicarYContextoSeparado(){
+        val h=HistorialRendimiento()
+        fun c(i:Long)=HistorialRendimiento.Captura(i*1000,0,0,0,i*20,100L+i,0,100)
+        assertFalse(h.capturar("g","p","Grupo","mapa",0,c(0)))
+        assertFalse(h.capturar("g","p","Grupo","mapa",15000,c(0)))
+        for(i in 1L..5L)assertTrue(h.capturar("g","p","Grupo","mapa",i*60000,c(i)))
+        assertEquals(5,h.cantidad())
+        assertTrue(h.factor("p","mapa",600.0)>1)
+        assertEquals(1.0,h.factor("otro","mapa",600.0))
+        assertFalse(h.capturar("g","nuevo","Grupo","mapa",360000,c(6)))
+        val r=HistorialRendimiento();r.cargar(h.aTexto());assertEquals(5,r.cantidad())
+        assertEquals(h.factor("p","mapa",600.0),r.factor("p","mapa",600.0))
+    }
+    @Test fun basicoNoSimulaSkillsNoConfiguradas(){
+        val c=JSONObject("""{"modoDeAtaque":"apenas-basico","skills":{"geral":[{"skillId":515}]}}""")
+        assertTrue(LecturaCombate.ataques(c).isEmpty())
+        assertEquals(setOf(515),LecturaCombate.ataques(c.put("modoDeAtaque","habilidades")))
+        assertTrue("fuera de rango" in LecturaCombate.recurso(954,901))
+    }
+}

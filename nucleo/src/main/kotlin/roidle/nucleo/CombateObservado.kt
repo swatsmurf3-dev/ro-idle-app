@@ -97,9 +97,11 @@ class CombateObservado {
                 val c = cuenta(mapa,skill,nivel,sentido) ?: return
                 registrarDano(c,dano,golpes,dst)
             }
-            0x011a -> {
-                if (p.datos.size != 15) { sumar(sinFormato,p.id); return }
-                val skill = r.u16(); val valor = r.u16().toShort().toInt()
+            0x011a, 0x09cb -> {
+                val esperado = if (p.id == 0x09cb) 17 else 15
+                if (p.datos.size != esperado) { sumar(sinFormato,p.id); return }
+                val skill = r.u16()
+                val valor = if (p.id == 0x09cb) r.i32() else r.u16().toShort().toInt()
                 val dst = r.u32(); val src = r.u32(); val ok = r.u8()
                 if (ok !in 0..1) { sumar(sinFormato,p.id); return }
                 val sentido = direccion(src,dst) ?: return
@@ -198,6 +200,22 @@ class CombateObservado {
         val extra = encabezado + "\n" + filas.joinToString("\n") + "\nEstados:\n" + efs.joinToString("\n") +
             "\nCobertura combate: $cob\nFormatos pendientes: $sin\nFilas omitidas por límite: $omitidos" +
             "\nInventario de paquetes (id=cuenta): " + paquetes.entries.joinToString(" ") { "%04x=%d".format(it.key,it.value) }
+        // Datos estructurados para el panel y el historial. No se guardan IDs de actores.
+        val registros = org.json.JSONArray()
+        cuentas.forEach { (k,c) -> registros.put(JSONObject()
+            .put("mapa",k.mapa.removeSuffix(".gat").substringBefore('@'))
+            .put("id",k.skill).put("nivel",k.nivel).put("sentido",k.sentido)
+            .put("inicios",c.inicios).put("impactos",c.impactos).put("positivos",c.positivos)
+            .put("ceros",c.ceros).put("negativos",c.negativos).put("golpes",c.golpes)
+            .put("dano",c.dano).put("maxDano",c.maxDano).put("efectos",c.efectos)
+            .put("curacion",c.curacionMostrada).put("curaciones",c.curaciones)
+            .put("fallos",c.fallos).put("suelo",c.suelo)) }
+        val estadosDatos = JSONObject()
+        estados.forEach { (id,e) -> estadosDatos.put(id.toString(),JSONObject()
+            .put("ms",e.ms+(e.desde?.let { (ahora-it).coerceAtLeast(0) } ?: 0))
+            .put("activo",e.desde != null).put("altas",e.altas).put("bajas",e.bajas)) }
         return JSONObject().put("resumen",base).put("diagnostico",extra)
+            .put("filas",registros).put("estados",estadosDatos)
+            .put("segundos",(ahora-(inicio ?: ahora)).coerceAtLeast(0)/1000)
     }
 }

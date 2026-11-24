@@ -23,7 +23,9 @@ import java.util.Locale
 object Registro {
     private const val MAX_LINEAS = 400
 
-    @Volatile private var combateObservado: JSONObject? = null
+    @Volatile var combateObservado: JSONObject? = null
+        private set
+    val historial = roidle.nucleo.HistorialRendimiento()
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
@@ -109,7 +111,7 @@ object Registro {
         val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}|${roidle.nucleo.DropsDelServidor.version}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax())
+        val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
         cacheRend = clave to r
         return r
     }
@@ -212,6 +214,43 @@ object Registro {
     }
 
     fun spMax(): Int = parametro("SP máximo")?.toInt() ?: 0
+    fun habilidadesConfiguradas(): List<roidle.nucleo.HabilidadOfensiva>? =
+        habilidades()?.filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
+    fun resumenObservado(): roidle.nucleo.LecturaCombate.Medida? = roidle.nucleo.LecturaCombate.total(combateObservado,mapaActual)
+    fun perfilHistorial(): String = roidle.nucleo.HistorialRendimiento.perfil(nombrePersonaje,parametro("Nivel base"),Autopiloto.build?.id,atributos,config,skills,mochila)
+    fun perfilGrupoHistorial(): String? {
+        val g = grupo?.takeIf { it.enGrupo } ?: return null
+        val comps = Acompanantes.cazando().filter { g.apoyoDisponible(it.nombre) }
+        if (comps.isEmpty() || g.miembros.count { it.online } != comps.size + 1) return null
+        if (comps.any { it.mapa != mapaActual || it.botLigado != true }) return null
+        return (listOf(perfilHistorial()) + comps.map { it.perfilHistorial() }).sorted().joinToString("|") + "|exp:" + g.exp
+    }
+    @Synchronized fun capturarHistorial(ahora: Long): Boolean {
+        val mapa = mapaActual
+        var cambio = false
+        val grupoKey = perfilGrupoHistorial()
+        fun captura(m: roidle.nucleo.LecturaCombate.Medida, ab: Int?, z: Long?, botin: Long, sp: Long?) =
+            roidle.nucleo.HistorialRendimiento.Captura(m.dano,m.curacion,m.inicios,m.efectos,ab?.toLong(),z,botin,sp)
+        val m = resumenObservado()
+        if (paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
+            val c = captura(m,abatesSesion,parametros["Zeny"],botin.zeny(datos).toLong(),parametros["SP"])
+            cambio = historial.capturar("principal",perfilHistorial() + "|grupo:" + (grupoKey ?: "solo/no medido"),nombrePersonaje,mapa,ahora,c) || cambio
+            if (grupoKey != null) {
+                val comps = Acompanantes.cazando().filter { grupo?.apoyoDisponible(it.nombre) == true }
+                val cs = comps.mapNotNull { a -> a.resumenObservado()?.let { captura(it,a.abatesSesion,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP")) } }
+                if (cs.size == comps.size) cambio = historial.capturar("grupo",grupoKey,"Grupo",mapa,ahora,(listOf(c)+cs).reduce { x,y -> x+y }) || cambio
+                else historial.interrumpir("grupo")
+            } else historial.interrumpir("grupo")
+        } else { historial.interrumpir("principal"); historial.interrumpir("grupo") }
+        Acompanantes.lista.forEach { a ->
+            val am = a.resumenObservado()
+            val id = "acompanante:${a.ranura}"
+            if (a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
+                cambio = historial.capturar(id,a.perfilHistorial()+"|grupo:"+(grupoKey ?: "no medido"),a.nombre,a.mapa,ahora,captura(am,a.abatesSesion,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP"))) || cambio
+            else historial.interrumpir(id)
+        }
+        return cambio
+    }
 
     /**
      * La config para cazar: ignora a [evitar] (si viene) y pone el modo de ataque que decidió el motor
@@ -434,7 +473,7 @@ object Registro {
         val real = seg / abates
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         // Contra el cálculo puro (sin lo aprendido ni viajes): así cada medida corrige sin realimentarse.
-        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidades(), spMax(), corregir = false) }
+        val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax(), corregir = false) }
         abatesHoraReal = 3600 / real
         abatesHoraCalculado = r?.abatesHora
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
@@ -483,6 +522,7 @@ object Registro {
             is Evento.Linea -> { anotar(e.texto); return }
             is Evento.CambioDePaso -> {
                 paso = e.paso
+                if (e.paso != Paso.CAZANDO) { telemetria.limpiar(); historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis()
                 anotar("Paso: ${e.paso.texto}")
                 return
@@ -499,7 +539,7 @@ object Registro {
                 if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
                 if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
             }
-            is Evento.Abate -> Unit
+            is Evento.Abate -> abatesSesion = maxOf(abatesSesion ?: 0, e.total)
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             is Evento.MapaActual -> mapaActual = e.mapa
@@ -535,7 +575,7 @@ object Registro {
                 b.pociones?.let { pociones = it }
                 b.skills?.let { skills = it }
                 b.monstruos?.let { monstruos = it }
-                b.abatesSesion?.let { abatesSesion = it }
+                b.abatesSesion?.let { abatesSesion = maxOf(abatesSesion ?: 0, it) }
                 medir()
             }
         }
@@ -548,7 +588,8 @@ object Registro {
     fun nuevaSesion() {
         parametros.clear()
         combateObservado = null
-        telemetria.limpiar(); firmaMedida = null; medidaMapa = null
+        telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null
+        abatesHoraReal = null; abatesHoraCalculado = null
         nivelInicial = null; zenyInicial = null
         conectadoDesde = 0; abatesSesion = null
         motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
@@ -574,7 +615,7 @@ object Registro {
         val z = parametros["Zeny"]
         if (z != null) partes += "%,d z".format(z) + (zenyInicial?.let { if (z != it) " (%+,d)".format(z - it) else "" } ?: "")
         val hp = parametros["HP"]; val hpm = parametros["HP máximo"]
-        if (hp != null && hpm != null) partes += "HP $hp/$hpm"
+        if (hp != null && hpm != null) partes += "HP " + roidle.nucleo.LecturaCombate.recurso(hp,hpm)
         val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
         if (p != null && pm != null && pm > 0) partes += "peso ${p * 100 / pm}%"
         return partes.joinToString(" · ")
@@ -606,7 +647,7 @@ object Registro {
         appendLine(resumenSesion())
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
         val l = luchador()
-        l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus}+${it.atkArma} · HIT ${it.hit} · ASPD ${it.aspd} · SP ${parametros["SP"] ?: "—"}/${spMax()}") }
+        l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus}+${it.atkArma} · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
         val aprendidas = skills.filter { it.nivel > 0 }
         if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
         appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))
@@ -614,6 +655,8 @@ object Registro {
             appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
         }
         appendLine(combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra (se actualiza cada 15 s).")
+        resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
+        roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"]).forEach { appendLine("Aviso: $it") }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         grupo?.takeIf { it.enGrupo }?.let { g ->
@@ -625,7 +668,7 @@ object Registro {
             appendLine("── ${a.quien()} ──")
             appendLine("Base ${a.nivel ?: "—"} / Job ${a.parametro("Nivel de clase") ?: "—"} · ${a.rol?.rol?.texto ?: if (a.soloApoyo) "solo apoyo" else "rol no asignado"} · ${a.paso.texto} · mapa ${a.mapa}")
             appendLine(roidle.nucleo.BitacoraCompacta.atributos(a.atributos))
-            appendLine("HP ${a.hp ?: "—"}/${a.hpMax ?: "—"} · SP ${a.parametro("SP") ?: "—"}/${a.spMax()} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
+            appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
             val mano = a.mochila.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
             appendLine("Arma: " + (mano?.let { "${datos.objeto(it.itemId)?.nombre ?: "desconocida"} #${it.itemId} +${it.refino} (ranura ${it.puesto})" + if (datos.armaEsReferencia(it.itemId)) " [referencia]" else "" } ?: if (a.mochila.isEmpty()) "inventario pendiente" else "sin arma equipada reconocida") + " · " + (a.luchador(datos)?.armaTipo ?: "sin datos"))
@@ -634,15 +677,19 @@ object Registro {
             appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
             a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
             appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
+            a.resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
+            roidle.nucleo.LecturaCombate.avisos(a.build,a.luchador(datos)?.armaTipo,a.soloApoyo,a.telemetria.ultimo(),a.parametro("SP"),a.parametro("SP máximo")).forEach { appendLine("Aviso: $it") }
             if (a.falta.isNotBlank()) appendLine("Pendiente: ${a.falta}")
             if (a.avisoEntrada.isNotBlank()) appendLine("Grupo: ${a.avisoEntrada}")
             if (a.motivo.isNotBlank()) appendLine("Detenida: ${a.motivo}")
             if (detallado) {
-                roidle.nucleo.ReglasHabilidades.diagnostico(hab, datos, a.luchador(datos)?.armaTipo ?: "desconocida", a.config).forEach { appendLine("  $it") }
+                roidle.nucleo.ReglasHabilidades.diagnostico(hab, datos, a.luchador(datos)?.armaTipo ?: "desconocida", a.config, a.combateObservado).forEach { appendLine("  $it") }
                 appendLine("Estados: ${a.estados}")
                 a.config?.let { appendLine("Config: $it") }
             }
         }
+        appendLine("Historial local: ${historial.cantidad()} ventanas guardadas")
+        historial.resumen(nombrePersonaje).take(5).forEach { appendLine("  $it") }
         appendLine("Armas reconocidas: ${datos.armasReconocidas} · ${datos.armasDeReferencia} de referencia externa (no confirmadas para compra/drop)")
         val conocimiento = roidle.nucleo.ConocimientoHabilidades.local
         appendLine()
@@ -651,7 +698,7 @@ object Registro {
         if (detallado) {
             appendLine("Fuente: ${conocimiento.fuente}")
             appendLine("Diagnóstico principal:")
-            roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, l?.armaTipo ?: "desconocida", config).forEach { appendLine("  $it") }
+            roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, l?.armaTipo ?: "desconocida", config, combateObservado).forEach { appendLine("  $it") }
             appendLine("Estados recibidos: $estados")
         }
         appendLine()

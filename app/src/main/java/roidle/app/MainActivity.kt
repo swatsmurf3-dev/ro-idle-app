@@ -281,6 +281,23 @@ class MainActivity : Activity() {
     }
 
     /** El progreso del acompañante: lo mismo que el de la principal, con sus datos. */
+    private fun panelObservado(col: android.widget.LinearLayout, m: roidle.nucleo.LecturaCombate.Medida?, t: roidle.nucleo.TelemetriaCombate.Resumen?, build: roidle.nucleo.Build?, arma: String?, apoyo: Boolean, sp: Long?, spMax: Long?, nombre: String) {
+        val p = k.panel(gap = 6)
+        k.poner(p,k.rotulo(if(apoyo) "APOYO OBSERVADO" else "COMBATE OBSERVADO"))
+        if(m != null) {
+            k.poner(p,k.texto(m.texto(),Hud.TINTA,13f))
+            if(m.impactos > 0) k.poner(p,k.texto("Daño positivo: ${m.positivos}/${m.impactos} avisos (cero no equivale a fallo)",Hud.TENUE,11f))
+        } else k.poner(p,k.texto("Aún sin muestra de combate",Hud.TENUE,12f))
+        t?.let { k.poner(p,k.texto("SP: balance %+d en %.0f s · muertes %d".format(it.spSube-it.spBaja,it.segundos,it.muertes),Hud.TENUE,12f)) }
+        roidle.nucleo.LecturaCombate.avisos(build,arma,apoyo,t,sp,spMax).forEach { k.poner(p,k.texto(it,Hud.AMBAR,12f)) }
+        val h = Registro.historial.resumen(nombre).take(3)
+        if(h.isNotEmpty()) {
+            k.poner(p,k.rotulo("HISTORIAL LOCAL"))
+            h.forEach { k.poner(p,k.texto(it,Hud.TENUE,11.5f)) }
+        }
+        k.poner(col,p)
+    }
+
     private fun armarEstadoAcompanante(col: LinearLayout, a: Acompanante) {
         val d = Registro.datos
         val cazando = a.paso == Paso.CAZANDO
@@ -288,7 +305,7 @@ class MainActivity : Activity() {
         val per = k.fila(14)
         val anillos = Anillos(this).apply {
             hp = a.hp?.toInt() ?: 0; hpMax = a.hpMax?.toInt()?.coerceAtLeast(1) ?: 1
-            sp = a.parametro("SP")?.toInt() ?: 0; spMax = a.spMax().coerceAtLeast(1)
+            spMax = a.spMax().coerceAtLeast(1); sp = (a.parametro("SP")?.toInt() ?: 0).coerceIn(0,spMax)
             contentDescription = "HP $hp de $hpMax"
         }
         k.poner(per, anillos, k.dp(112), k.dp(112))
@@ -332,17 +349,19 @@ class MainActivity : Activity() {
 
         // Telemetría: lo real y lo calculado.
         val yo = a.luchador(d)
-        val r = a.rendimiento(d)
+        val apoyoPuro = a.esApoyoPuro()
+        val r = if (apoyoPuro) null else a.rendimiento(d)
         val horas = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 3_600_000.0 else 0.0
         val expReal = if (horas >= 0.05 && a.expGanada > 0) a.expGanada / horas else null
         val g1 = k.fila(8); val g2 = k.fila(8)
-        k.poner(g1, k.dato("EXP/H", miles(expReal ?: r?.expHora ?: 0.0), if (expReal != null) "real · calc. ${miles(r?.expHora ?: 0.0)}" else if (r != null) "calculado" else "—",
+        k.poner(g1, k.dato("EXP/H", if (expReal != null || r != null) miles(expReal ?: r?.expHora ?: 0.0) else "—", if (expReal != null) "real" else if (apoyoPuro) "solo apoyo" else if (r != null) "calculado" else "—",
             colorSub = if (expReal != null) Hud.CIAN else Hud.TENUE), peso = 1f)
-        k.poner(g1, k.dato("ABATES", a.abatesSesion?.let { miles(it.toDouble()) } ?: "—", r?.let { "calc. ${miles(it.abatesHora)}/h" }), peso = 1f)
+        k.poner(g1, k.dato("ABATES", a.abatesSesion?.let { miles(it.toDouble()) } ?: "—", if (apoyoPuro) "solo apoyo" else r?.let { "calc. ${miles(it.abatesHora)}/h" }), peso = 1f)
         val lb = a.botin.lineas(d)
-        k.poner(g2, k.dato("ZENY/H", r?.let { miles(it.zenyHora) } ?: "—", "calculado"), peso = 1f)
+        k.poner(g2, k.dato("ZENY/H", r?.let { miles(it.zenyHora) } ?: "—", if (apoyoPuro) "solo apoyo" else "calculado"), peso = 1f)
         k.poner(g2, k.dato("BOTÍN", "${miles(lb.sumOf { it.total })} z", "${lb.sumOf { it.cantidad }} objetos", colorSub = Hud.AMBAR), peso = 1f)
         k.poner(col, g1); k.poner(col, g2)
+        panelObservado(col,a.resumenObservado(),a.telemetria.ultimo(),a.build,a.luchador(d)?.armaTipo,apoyoPuro,a.parametro("SP"),a.parametro("SP máximo"),a.quien())
 
         if (cazando) {
             val acc = k.fila(8)
@@ -479,7 +498,7 @@ class MainActivity : Activity() {
         val per = k.fila(14)
         val anillos = Anillos(this).apply {
             hp = Registro.parametro("HP")?.toInt() ?: 0; hpMax = Registro.parametro("HP máximo")?.toInt() ?: 1
-            sp = Registro.parametro("SP")?.toInt() ?: 0; spMax = Registro.parametro("SP máximo")?.toInt() ?: 1
+            spMax = (Registro.parametro("SP máximo")?.toInt() ?: 1).coerceAtLeast(1); sp = (Registro.parametro("SP")?.toInt() ?: 0).coerceIn(0,spMax)
             contentDescription = "HP $hp de $hpMax"
         }
         k.poner(per, anillos, k.dp(112), k.dp(112))
@@ -547,6 +566,7 @@ class MainActivity : Activity() {
         val botin = Registro.lineasBotin()
         k.poner(g2, k.dato("BOTÍN", "${miles(botin.sumOf { it.total })} z", "${botin.sumOf { it.cantidad }} objetos", colorSub = Hud.AMBAR), peso = 1f)
         k.poner(col, g1); k.poner(col, g2)
+        panelObservado(col,Registro.resumenObservado(),Registro.telemetria.ultimo(),Autopiloto.build,Registro.luchador()?.armaTipo,false,Registro.parametro("SP"),Registro.parametro("SP máximo"),Registro.nombrePersonaje)
 
         // Acciones
         if (cazando) {

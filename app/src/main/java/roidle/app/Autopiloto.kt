@@ -320,10 +320,14 @@ object Autopiloto {
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
                 .filter { m -> (cat?.mapa(m)?.nivelQueAbre ?: d.mapas[m]?.abre ?: 1) <= niveles.min() }
+            val perfilMedido = Registro.perfilGrupoHistorial()
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
                 .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
-                .map { g -> EleccionDeMapa.Opcion(g.mapa, g.zenyHoraGrupo + g.expHora.values.sum() * 0.1, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0)) }
+                .map { g ->
+                    val factor = perfilMedido?.let { Registro.historial.factor(it,g.mapa,g.abatesHora) } ?: 1.0
+                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * factor, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
+                }
         } else rends.map { r ->
             val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
             EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
@@ -339,7 +343,9 @@ object Autopiloto {
 
         // 3) Equipo: probado en tus mejores mapas de hoy.
         val mejoresMapas = rends.take(6).map { it.mapa }.ifEmpty { listOfNotNull(mapa.ifBlank { null }) }
-        val recs = AsesorDeEquipo.recomendar(yo, Registro.mochila, d, cat, clase, null, zeny, reserva, mejoresMapas, evitar, pocion, cal, topeHoras, descartadas)
+        val preferidas = roidle.nucleo.LecturaCombate.armasPreferidas(build,false)
+        val recs = AsesorDeEquipo.recomendar(yo, Registro.mochila, d, cat, clase, null, zeny, reserva, mejoresMapas, evitar, pocion, cal, topeHoras, descartadas,
+            habilidades = Registro.habilidades(), spMax = Registro.spMax(), armasPreferidas = preferidas)
         recomendaciones = recs
         recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
         recs.firstOrNull { it.tienda == null && (it.horasRetorno ?: 99.0) <= topeHoras * 2 }?.let { nuevas += Accion.Farmear(it) }

@@ -1,0 +1,10 @@
+# Actualización integral del motor — 1.98
+
+- Decodifica ZC_USE_SKILL2 (0x09CB, 17 bytes): skill u16, valor i32, destinatario u32, origen u32, resultado u8. Referencia rAthena packets_struct.hpp, commit 4cd08b739035721b2cbffa0310dbbf0eac081d9d. La curación mostrada no es HP efectivo ni coste por skill.
+- JSON estructurado de combate con contadores por mapa/skill y estados, sin IDs de actores. El panel distingue avisos de inicio, confirmación, daño y curación. Cero daño no identifica fallo/bloqueo. El diagnóstico de habilidades combina configuración y evidencia.
+- Historial local de ventanas no solapadas de 60–95 s, hasta 1500, por personaje, equipo, nivel, build y configuración de apoyo; grupo solo si todos sus miembros online conocidos están en el mismo mapa y activos. Separa cambio de mapa/contexto. No registra contraseñas ni datos de cuenta. Persistencia en preferencias cada nueva ventana. Zeny es variación de cartera, botín es valor NPC, no suma ambos como beneficio neto.
+- Corrección de métricas de solo apoyo, contador de abates y aviso de SP fuera de rango (sin inventar valores ni corregir el paquete bruto); cálculo de autonomía SP si muestra >=120 s. El anillo visual no excede 100%.
+- El cálculo actual y calibración individual usan los ataques configurados, no todos los aprendidos. El motor de planificación conserva candidatos aprendidos.
+- Historial de grupo ajusta prudencialmente puntuación de mapas cuando hay >=5 min y >=15 abates comparables. No usa muestras de otra composición.
+- Asesor de equipo compara habilidades y arma preferida de build; no compra automáticamente un cambio de tipo de arma basándose solo en una proyección. Conserva catálogo de 722 armas y 52 builds.
+- No se añade tráfico al servidor. No aplica porcentajes de canciones, daño bloqueado ni consumo de SP por habilidad sin confirmación; queda por validar correspondencia de estados, efectos exactos, beneficio causal y coste de cada skill, comparar mapas con pruebas controladas, completar simulación de todas las cartas y modelos especiales. Las comparaciones de equipo siguen siendo proyecciones, no mediciones de equipo aún no probado.

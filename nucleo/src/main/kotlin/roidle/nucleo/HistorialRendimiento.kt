@@ -1,0 +1,83 @@
+package roidle.nucleo
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Historial de ventanas no solapadas. Contexto exacto; sin IDs de cuenta ni credenciales. */
+class HistorialRendimiento {
+    data class Captura(val dano: Long,val cura: Long,val inicios: Long,val efectos: Long,val abates: Long?,val zeny: Long?,val botin: Long,val sp: Long?) {
+        operator fun plus(o: Captura) = Captura(dano+o.dano,cura+o.cura,inicios+o.inicios,efectos+o.efectos,
+            if(abates!=null&&o.abates!=null)abates+o.abates else null,if(zeny!=null&&o.zeny!=null)zeny+o.zeny else null,botin+o.botin,
+            if(sp!=null&&o.sp!=null)sp+o.sp else null)
+    }
+    private data class Punto(val perfil:String,val nombre:String,val mapa:String,val tiempo:Long,val c:Captura)
+    data class Muestra(val perfil:String,val nombre:String,val mapa:String,val s:Double,val dano:Long,val cura:Long,val inicios:Long,
+        val efectos:Long,val abates:Long?,val zeny:Long?,val botin:Long,val sp:Long?)
+    private val pendientes=HashMap<String,Punto>()
+    private val muestras=ArrayList<Muestra>()
+    @Synchronized fun interrumpir(id:String){pendientes.remove(id)}
+    @Synchronized fun interrumpirTodo(){pendientes.clear()}
+    @Synchronized fun cantidad()=muestras.size
+    @Synchronized fun capturar(id:String,perfil:String,nombre:String,mapa:String,ahora:Long,c:Captura):Boolean {
+        val m=mapa.removeSuffix(".gat").substringBefore('@')
+        val previo=pendientes[id]
+        val p=Punto(perfil,nombre,m,ahora,c)
+        if(previo==null||previo.perfil!=perfil||previo.mapa!=m||ahora<previo.tiempo||ahora-previo.tiempo>95_000){
+            pendientes[id]=p;return false
+        }
+        if(ahora-previo.tiempo<60_000)return false
+        pendientes[id]=p
+        val a=previo.c
+        if(c.dano<a.dano||c.cura<a.cura||c.inicios<a.inicios||c.efectos<a.efectos||c.botin<a.botin||
+            (c.abates!=null&&a.abates!=null&&c.abates<a.abates))return false
+        fun delta(n:Long?,v:Long?)=if(n!=null&&v!=null)n-v else null
+        muestras+=Muestra(perfil,nombre,m,(ahora-previo.tiempo)/1000.0,c.dano-a.dano,c.cura-a.cura,c.inicios-a.inicios,c.efectos-a.efectos,
+            delta(c.abates,a.abates),delta(c.zeny,a.zeny),c.botin-a.botin,delta(c.sp,a.sp))
+        while(muestras.size>1500)muestras.removeAt(0)
+        return true
+    }
+    /** Ajuste prudente solo con muestras del mismo equipo/grupo y mapa; no extrapola entre builds. */
+    @Synchronized fun factor(perfil:String,mapa:String,calculado:Double):Double {
+        if(calculado<=0||!calculado.isFinite())return 1.0
+        val l=muestras.filter { it.perfil==perfil&&it.mapa==mapa.removeSuffix(".gat")&&it.abates!=null }
+        val s=l.sumOf { it.s };val n=l.sumOf { it.abates ?: 0L }
+        if(s<300||n<15)return 1.0
+        val ratio=(n*3600.0/s/calculado).coerceIn(0.5,2.0)
+        val peso=(s/(s+600)).coerceAtMost(0.8)
+        return 1+(ratio-1)*peso
+    }
+    @Synchronized fun resumen(nombre:String):List<String> = muestras.filter { it.nombre==nombre }.groupBy { it.mapa }.entries
+        .sortedByDescending { it.value.sumOf { m->m.s } }.map { (mapa,l) ->
+            val s=l.sumOf { it.s }.coerceAtLeast(1.0);val n=l.sumOf { it.abates ?: 0L }
+            val ab=if(l.all{it.abates!=null})" · %.0f abates/h".format(n*3600/s) else ""
+            "$mapa · %.1f min · %.1f daño mostrado/s".format(s/60,l.sumOf{it.dano}/s)+ab+
+                " · botín NPC %,d z".format(l.sumOf{it.botin})
+        }
+    @Synchronized fun aTexto():String=JSONArray().apply { muestras.forEach { m -> put(JSONObject()
+        .put("p",m.perfil).put("n",m.nombre).put("m",m.mapa).put("s",m.s).put("d",m.dano).put("c",m.cura)
+        .put("i",m.inicios).put("e",m.efectos).put("a",m.abates ?: JSONObject.NULL).put("z",m.zeny ?: JSONObject.NULL)
+        .put("b",m.botin).put("sp",m.sp ?: JSONObject.NULL)) } }.toString()
+    @Synchronized fun cargar(texto:String?) {
+        pendientes.clear();muestras.clear()
+        if(texto.isNullOrBlank())return
+        runCatching {
+            val a=JSONArray(texto)
+            for(i in maxOf(0,a.length()-1500) until a.length()) {
+                val o=a.optJSONObject(i) ?: continue
+                fun n(k:String)=if(o.isNull(k)||!o.has(k))null else o.optLong(k)
+                val s=o.optDouble("s",0.0)
+                if(s !in 60.0..95.0)continue
+                muestras+=Muestra(o.getString("p"),o.getString("n"),o.getString("m"),s,o.optLong("d"),o.optLong("c"),o.optLong("i"),o.optLong("e"),n("a"),n("z"),o.optLong("b"),n("sp"))
+            }
+        }
+    }
+    companion object {
+        fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
+            val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}
+            val e=eq.filter{it.equipado}.sortedWith(compareBy<EnMochila>{it.itemId}.thenBy{it.puesto}).joinToString(","){"${it.itemId}:${it.puesto}:${it.refino}:${it.cartas}"}
+            val config=listOf("modoDeAtaque","postura","suporte","curaComoAtaque").joinToString("|"){cfg?.opt(it)?.toString().orEmpty()}
+            val raw="$nombre|$nivel|$build|$atr|$h|$e|$config"
+            return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
+        }
+    }
+}

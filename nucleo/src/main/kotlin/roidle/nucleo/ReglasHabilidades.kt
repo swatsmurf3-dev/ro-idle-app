@@ -77,7 +77,7 @@ object ReglasHabilidades {
     }
 
     /** No convertir canciones/controles/dúos desconocidos en ataques; el soporte del juego es la autoridad. */
-    fun diagnostico(skills: List<SkillDelBot>, datos: DatosDelJuego, arma: String, config: org.json.JSONObject?): List<String> {
+    fun diagnostico(skills: List<SkillDelBot>, datos: DatosDelJuego, arma: String, config: org.json.JSONObject?, observado: org.json.JSONObject? = null): List<String> {
         val uso = Maestrias.queUsaElBot(config)
         val aprendidas = skills.filter { it.nivel > 0 }
         return aprendidas.map { h ->
@@ -94,7 +94,11 @@ object ReglasHabilidades {
                 else -> "pasiva/utilidad; efecto específico no necesariamente modelado"
             }
             val wiki = ConocimientoHabilidades.local.skills[h.id]?.estado
-            "${h.nombre} Nv ${h.nivel}: $estado" + (wiki?.let { " · wiki: $it" } ?: "")
+            val evidencia = LecturaCombate.habilidad(observado,h.id)
+            val texto = if (evidencia != null && evidencia.inicios + evidencia.impactos + evidencia.efectos > 0)
+                estado.replace("efecto no confirmado","avisos de ejecución observados; magnitud sin validar").replace("no prueba de ejecución","avisos observados") + " · " + evidencia.texto()
+                else estado
+            "${h.nombre} Nv ${h.nivel}: $texto" + (wiki?.let { " · wiki: $it" } ?: "")
         }
     }
 }

@@ -108,6 +108,7 @@ class ServicioCaza : Service() {
                 casillas = CasillasDelJuego(this, r)
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
+                Registro.historial.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("datos",null))
                 if (ranurasExternas != null) {
                     require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
                     arrancarAcompanantes(config)
@@ -149,6 +150,13 @@ class ServicioCaza : Service() {
     }
 
     private fun iniciarReloj(h: ScheduledExecutorService) {
+        // Ventanas comparables persistidas localmente, sin tráfico extra y fuera de la UI.
+        h.scheduleWithFixedDelay({
+            try {
+                if (Registro.capturarHistorial(android.os.SystemClock.elapsedRealtime()))
+                    getSharedPreferences("historial-combate",Context.MODE_PRIVATE).edit().putString("datos",Registro.historial.aTexto()).apply()
+            } catch (e: Exception) { Registro.anotar("Historial: ${e.message}") }
+        }, 15, 15, TimeUnit.SECONDS)
         // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
         if (ranurasExternas == null) h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({

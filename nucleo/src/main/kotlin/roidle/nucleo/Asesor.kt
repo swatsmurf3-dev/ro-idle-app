@@ -138,9 +138,10 @@ object AsesorDeEquipo {
         yo: Luchador, equipado: List<EnMochila>, datos: DatosDelJuego, catalogo: Catalogo?, clase: String?, genero: String?,
         zeny: Long, reserva: Long, mapas: List<String>, evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
         calibracion: Double = 1.0, topeHoras: Double = 10.0, descartadas: Set<Int> = emptySet(),
+        habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0, armasPreferidas: Set<String> = emptySet(),
         valor: (Rendimiento) -> Double = { it.zenyHora },
     ): List<Recomendacion> {
-        fun todos(l: Luchador) = mapas.mapNotNull { MotorDeCaza.rendimiento(it, l, datos, catalogo, evitar, pocion, calibracion) }
+        fun todos(l: Luchador) = mapas.mapNotNull { MotorDeCaza.rendimiento(it, l, datos, catalogo, evitar, pocion, calibracion, null, habilidades, spMax) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
         fun mejor(l: Luchador): Rendimiento? = todos(l).maxByOrNull(valor)
         val todosAntes = todos(yo)
@@ -156,7 +157,11 @@ object AsesorDeEquipo {
             o.id !in puestos && o.id !in descartadas && e.donde != 0 && (e.atk > 0 || e.def > 0) && puedeUsar(e, clase, yo.nivel, genero) &&
                 (dondeComprar(o.id, datos) != null || o.dondeCae.any { !it.legendario && it.por100 > 0 })
         }
-        val armas = usables.filter { it.equipo!!.donde and 2 != 0 && it.equipo.atk >= atkArma * 0.9 }.sortedByDescending { it.equipo!!.atk }.take(10)
+        val armas = usables.filter { o ->
+            val e = o.equipo!!
+            e.donde and 2 != 0 && (armasPreferidas.isEmpty() || e.armaTipo in armasPreferidas) &&
+                (e.atk >= atkArma * 0.9 || e.armaTipo != yo.armaTipo && e.armaTipo in armasPreferidas)
+        }.groupBy { it.equipo!!.armaTipo }.values.flatMap { it.sortedByDescending { o -> o.equipo!!.atk }.take(4) }.take(24)
         val armaduras = usables.filter { it.equipo!!.donde and 2 == 0 }.groupBy { it.equipo!!.donde }
             .flatMap { (donde, l) ->
                 val ahora = Proyeccion.quita(equipado, donde).sumOf { datos.objeto(it.itemId)?.equipo?.def ?: 0 }
@@ -183,7 +188,7 @@ object AsesorDeEquipo {
                 val horas = if (delta > 0) neto / delta else null
                 val alcanza = zeny - compra.second >= reserva
                 out += Recomendacion(o, sale, compra.first, compra.second, ventaViejo, null, null, antes, despues, horas, alcanza,
-                    automatica = !guardar && (horas ?: Double.MAX_VALUE) <= topeHoras, deltaExpPct = deltaExp,
+                    automatica = !guardar && (e.donde and 2 == 0 || e.armaTipo == yo.armaTipo) && (horas ?: Double.MAX_VALUE) <= topeHoras, deltaExpPct = deltaExp,
                     razon = "${o.nombre} (${"%,d".format(compra.second)} z en ${compra.first.nombre}): " +
                         (if (delta > 0) "+${"%,.0f".format(delta)} z/h" else "") + (if (deltaExp >= 2) (if (delta > 0) ", " else "") + "+${"%.0f".format(deltaExp)}% EXP/h" else "") +
                         (horas?.let { " · se paga en ${"%.1f".format(it)} h" } ?: "") +

@@ -89,6 +89,9 @@ class Acompanante(val ranura: Int) {
         skills.filter { it.nivel > 0 && it.sirveParaAtacar }.mapNotNull { datos.habilidad(it.id, it.nivel, it.nombre, it.clave) }
 
     fun spMax(): Int = parametros["SP máximo"]?.toInt() ?: 0
+    fun esApoyoPuro(): Boolean = soloApoyo || rol?.rol == roidle.nucleo.Rol.APOYO
+    fun resumenObservado() = roidle.nucleo.LecturaCombate.total(combateObservado,mapa)
+    fun perfilHistorial() = roidle.nucleo.HistorialRendimiento.perfil(quien(),nivel,build?.id,atributos,config,skills,mochila)
 
     @Volatile private var cacheRend: Pair<String, roidle.nucleo.Rendimiento?>? = null
 
@@ -143,7 +146,7 @@ class Acompanante(val ranura: Int) {
         }
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
-            is Evento.CambioDePaso -> { paso = e.paso; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }
+            is Evento.CambioDePaso -> { paso = e.paso; if (e.paso != Paso.CAZANDO) { telemetria.limpiar(); Registro.historial.interrumpir("acompanante:$ranura"); Registro.historial.interrumpir("grupo") }; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }
             is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
             is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
             is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
@@ -167,10 +170,11 @@ class Acompanante(val ranura: Int) {
                 val b = Registro.tr.bot(e.estado)
                 bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it }
-                b.abatesSesion?.let { abatesSesion = it }
+                b.abatesSesion?.let { abatesSesion = maxOf(abatesSesion ?: 0, it) }
             }
             is Evento.Grupo -> { grupo = e.estado; avisoEntrada = e.avisoEntrada }
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
+            is Evento.Abate -> abatesSesion = maxOf(abatesSesion ?: 0, e.total)
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
             is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto
