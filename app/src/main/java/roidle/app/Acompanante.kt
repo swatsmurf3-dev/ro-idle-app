@@ -17,6 +17,7 @@ object Acompanantes {
  * líder y deja cazar al bot del servidor. Lo que pasa se anota en el Registro con su nombre delante.
  */
 class Acompanante(val ranura: Int) {
+    @Volatile var soloApoyo = false
     /** Por qué aún no se configuró su bot (para mostrarlo). */
     @Volatile var falta: String = ""
     @Volatile var paso: Paso = Paso.DETENIDO

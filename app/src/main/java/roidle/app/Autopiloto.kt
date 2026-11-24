@@ -71,7 +71,7 @@ object Autopiloto {
         if (a.paso != roidle.nucleo.Paso.CAZANDO) return null
         val l = a.luchador(d) ?: return null
         return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
-            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }) to l
+            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo) to l
     }
 
     /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */
@@ -115,22 +115,22 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(acomp: Acompanante): ParaAcompanante? {
+    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
         val (pa, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
         acomp.falta = ""
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
-        val yo = Registro.luchador()
+        val yo = if (liderExterno) null else Registro.luchador()
         val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d).map { it.second }.ifEmpty { listOf(pa) }
-        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre })
+        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno)
         val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
         acomp.rol = a
         val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
-        val vetados = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+        val vetados = Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val (c0, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
@@ -163,7 +163,7 @@ object Autopiloto {
         val evitar = roidle.nucleo.EditarConfig.evitadosDe(base).toSet()
         // El SP de los buffs que mantiene no está para atacar: ~10 % por buff, hasta la mitad.
         val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque).count { it.optString("gatilho") == "manter" }
-        val plan = if (d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1)) else null
+        val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1)) else null
         return roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d)) to plan
     }
 

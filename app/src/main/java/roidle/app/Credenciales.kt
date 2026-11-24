@@ -53,7 +53,15 @@ object Credenciales {
 
     fun guardarAcompanante(contexto: Context, ranura: Int, cuenta: Cuenta) {
         val x = pre(ranura)
-        prefs(contexto).edit().putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
+        val p = prefs(contexto)
+        val cambio = cuenta.usuario != p.getString(x + "usuario", "") || cuenta.personaje != p.getString(x + "personaje", "")
+        p.edit().apply { if (cambio) remove(x + "soloApoyo") }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
+    }
+
+    fun soloApoyo(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "soloApoyo", false)
+
+    fun guardarSoloApoyo(contexto: Context, ranura: Int, valor: Boolean) {
+        prefs(contexto).edit().putBoolean(pre(ranura) + "soloApoyo", valor).apply()
     }
 
     /** Las ranuras con usuario y contraseña guardados. */

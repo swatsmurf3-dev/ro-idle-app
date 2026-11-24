@@ -39,6 +39,7 @@ class ServicioCaza : Service() {
         var ultimoSeguir = 0L
         var destinoSeguido = ""
         var ultimaConfig = 0L
+        var restaurarRol = false
         @Volatile var configurarPronto = false
         var ultimoTexto = ""
         var ultimaFalta = ""
@@ -60,6 +61,8 @@ class ServicioCaza : Service() {
     private fun firmaDe(g: roidle.nucleo.EstadoDeGrupo?, avanza: Boolean) =
         (g?.takeIf { it.enGrupo }?.miembros?.map { it.nombre.lowercase() }?.sorted()?.joinToString(",") ?: "") + "|" + avanza
     private val companeros = java.util.concurrent.CopyOnWriteArrayList<Companero>()
+    private var ranuraExterna: Int? = null
+    private var liderExterno = ""
     private var nombrePrincipal = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -70,8 +73,14 @@ class ServicioCaza : Service() {
             return START_NOT_STICKY
         }
         ponerEnPrimerPlano("Arrancando…")
-        if (hilo == null) arrancar()
-        return START_STICKY
+        if (hilo == null) {
+            if (intent?.action == ACCION_ACOMPANANTE) {
+                ranuraExterna = intent.getIntExtra("ranura", -1)
+                liderExterno = intent.getStringExtra("lider").orEmpty()
+            }
+            arrancar()
+        }
+        return if (ranuraExterna != null) START_REDELIVER_INTENT else START_STICKY
     }
 
     private fun arrancar() {
@@ -94,28 +103,18 @@ class ServicioCaza : Service() {
 
         h.execute {
             try {
-                val tabla = TablaDeTamanos.delRecurso()
-                val s = Sesion(r, tabla, refrescarConfig = { leerConfig(r) }) { e -> alEvento(e) }
-                sesion = s
-                Preferencias.cargarCodex(this)
-                // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
-                s.quiereCodex = true
-                s.quierePase = Preferencias.paseActivo(this)
-                s.fuenteDeCasillas = CasillasDelJuego(this, r).also { casillas = it }
                 val config = leerConfig(r)
-                val cuenta = Credenciales.leer(this)
-                if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
-                    detenerTodo("Falta el usuario o la contraseña.")
-                    return@execute
-                }
-                Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
-                s.iniciar(cuenta, config, System.currentTimeMillis())
+                casillas = CasillasDelJuego(this, r)
+                Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
-                Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
-                Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
-                s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
-                aplicarGrupo()
-                arrancarAcompanantes(config)
+                if (ranuraExterna != null) {
+                    require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
+                    arrancarAcompanantes(config)
+                    require(companeros.size == 1) { "Falta la cuenta acompañante seleccionada." }
+                    ponerEnPrimerPlano("Solo acompañante · líder: $liderExterno")
+                } else {
+                    iniciarPrincipal(r, config)
+                }
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
@@ -123,20 +122,45 @@ class ServicioCaza : Service() {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
                 return@execute
             }
-            // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
-            h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
-            h.scheduleWithFixedDelay({
-                for (c in companeros) {
-                    try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
-                }
-                try {
-                    sesion?.tic(System.currentTimeMillis())
-                    sesion?.let { municionPrincipal(it) }
-                } catch (e: Exception) {
-                    Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
-                }
-            }, 1, 1, TimeUnit.SECONDS)
+            iniciarReloj(h)
         }
+    }
+
+    private fun iniciarPrincipal(r: RedOkHttp, config: ConfigServidor) {
+        val tabla = TablaDeTamanos.delRecurso()
+        val s = Sesion(r, tabla, refrescarConfig = { leerConfig(r) }) { e -> alEvento(e) }
+        sesion = s
+        // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
+        s.quiereCodex = true
+        s.quierePase = Preferencias.paseActivo(this)
+        s.fuenteDeCasillas = casillas
+        val cuenta = Credenciales.leer(this)
+        if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
+            error("Falta el usuario o la contraseña.")
+        }
+        Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
+        s.iniciar(cuenta, config, System.currentTimeMillis())
+        Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
+        Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
+        s.destinoTrasMorir = { Autopiloto.destinoTrasMorir(it) }
+        aplicarGrupo()
+        arrancarAcompanantes(config)
+    }
+
+    private fun iniciarReloj(h: ScheduledExecutorService) {
+        // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
+        if (ranuraExterna == null) h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({
+            for (c in companeros) {
+                try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+            }
+            try {
+                sesion?.tic(System.currentTimeMillis())
+                sesion?.let { municionPrincipal(it) }
+            } catch (e: Exception) {
+                Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
+            }
+        }, 1, 1, TimeUnit.SECONDS)
     }
 
     /**
@@ -175,11 +199,11 @@ class ServicioCaza : Service() {
         val nombres = companeros.map { c -> c.a.nombre.ifBlank { Credenciales.leerAcompanante(this, c.a.ranura).personaje } } +
             Credenciales.acompanantes(this).map { it.second.personaje }
         // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
-        val mios = (g.otrosNombres + nombrePrincipal + nombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
-        val lider = g.lider.ifBlank { nombrePrincipal }
+        val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
+        val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
-        companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun) }
+        companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo((g.activo || ranuraExterna != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun) }
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
         // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
         companeros.forEach { it.configurarPronto = true }
@@ -188,7 +212,9 @@ class ServicioCaza : Service() {
     /** Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). */
     private fun arrancarAcompanantes(config: roidle.nucleo.ConfigServidor) {
         val g = Preferencias.grupo(this)
-        val guardadas = if (g.activo) Credenciales.acompanantes(this) else emptyList()
+        val guardadas = Credenciales.acompanantes(this).filter { (ranura, _) ->
+            ranuraExterna?.let { it == ranura } ?: g.activo
+        }
         companeros.filter { c -> guardadas.none { it.first == c.a.ranura } }.forEach { detenerAcompanante(it, "Ya no está en el grupo.") }
         for ((ranura, cuenta) in guardadas) if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
         aplicarGrupo()
@@ -196,7 +222,10 @@ class ServicioCaza : Service() {
 
     private fun arrancarAcompanante(ranura: Int, cuenta: roidle.nucleo.Cuenta, config: roidle.nucleo.ConfigServidor) {
         val h = hilo ?: return
-        val a = Acompanante(ranura)
+        if (ranuraExterna != null) {
+            require(!cuenta.usuario.equals(Credenciales.leer(this).usuario, true)) { "El acompañante usa la cuenta principal." }
+        }
+        val a = Acompanante(ranura).apply { soloApoyo = Credenciales.soloApoyo(this@ServicioCaza, ranura) }
         Acompanantes.lista.removeAll { it.ranura == ranura }; Acompanantes.lista += a
         Acompanantes.lista.sortBy { it.ranura }
         var yo: Companero? = null
@@ -212,11 +241,13 @@ class ServicioCaza : Service() {
                     // sin estar viajando (al llegar se enciende solo) y como mucho cada 20 s.
                     val ahoraB = System.currentTimeMillis()
                     val deCaza = Registro.esMapaDeCaza(a.mapa) == true
-                    if (e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
+                    val listoParaApoyar = !a.soloApoyo || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
+                    if (listoParaApoyar && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
                 }
+                is Evento.CatalogoListo -> if (ranuraExterna != null) Registro.catalogo = Registro.tr.catalogo(e.catalogo)
                 is Evento.MapaActual -> c?.configurarPronto = true
                 is Evento.Pase -> sesion?.let { pasear(it) }
                 else -> Unit
@@ -400,12 +431,12 @@ class ServicioCaza : Service() {
     /** Cada minuto (o apenas llegan su config y sus habilidades) arma y guarda la config del bot del acompañante. */
     private fun configurarAcompanante(c: Companero) {
         val s2 = c.sesion; val a = c.a
-        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || a.paso != Paso.CAZANDO || s2.enMandado) return
+        if ((Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranuraExterna == null && !c.restaurarRol) || a.paso != Paso.CAZANDO || s2.enMandado) return
         val ahora = System.currentTimeMillis()
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val r = try { Autopiloto.calcularAcompanante(a, ranuraExterna != null) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
@@ -420,6 +451,7 @@ class ServicioCaza : Service() {
         // el grupo (al salir y volver a entrar, el juego la pierde).
         val firma = firmaDe(a.grupo, r.avanza)
         if (a.grupo?.enGrupo == true && (cfg != null || firma != c.firmaPreferencia)) { c.firmaPreferencia = firma; s2.preferenciaDeGrupo(r.avanza) }
+        c.restaurarRol = false
         c.ultimoTexto = r.texto
         Registro.avisarPantalla()
     }
@@ -731,6 +763,7 @@ class ServicioCaza : Service() {
     }
 
     private fun textoDeNotificacion(): String {
+        ranuraExterna?.let { return Acompanantes.de(it)?.resumen() ?: "Conectando al acompañante…" }
         val paso = Registro.paso
         if (paso != Paso.CAZANDO) return paso.texto
         return listOfNotNull(Registro.bot?.frase(), Registro.mapaActual.ifBlank { null }, Registro.abatesSesion?.let { "$it abates" }).joinToString(" · ")
@@ -873,23 +906,41 @@ class ServicioCaza : Service() {
         fun aplicarPaseYa(): Boolean = orden { s -> instancia?.aplicarPase(s) }
 
         /** Desde la pantalla: aplicar los cambios del grupo (conecta las cuentas nuevas y suelta las quitadas). */
-        fun aplicarGrupoYa(): Boolean = orden { _ ->
-            instancia?.let { i ->
-                if (!Preferencias.grupo(i).activo) i.detenerAcompanantes("Grupo apagado.")
-                else i.arrancarAcompanantes(i.leerConfig(i.red ?: return@let))
-                i.aplicarGrupo()
+        fun aplicarGrupoYa(): Boolean = enServicio { i ->
+            i.arrancarAcompanantes(i.leerConfig(i.red ?: return@enServicio))
+            i.companeros.forEach { c ->
+                val elegido = Credenciales.soloApoyo(i, c.a.ranura)
+                if (c.a.soloApoyo && !elegido) c.restaurarRol = true
+                c.a.soloApoyo = elegido
+                c.configurarPronto = true
             }
+            if (i.ranuraExterna != null && i.companeros.isEmpty()) i.detenerTodo("Se quitó el acompañante.")
+        }
+
+        fun actualizarRol(ranura: Int, soloApoyo: Boolean) = enServicio { i ->
+            i.companeros.firstOrNull { it.a.ranura == ranura }?.let { c ->
+                c.restaurarRol = c.a.soloApoyo && !soloApoyo
+                c.a.soloApoyo = soloApoyo
+                c.configurarPronto = true
+            }
+        }
+
+        private fun enServicio(accion: (ServicioCaza) -> Unit): Boolean {
+            val i = instancia ?: return false
+            val h = i.hilo ?: return false
+            h.execute { try { accion(i) } catch (e: Exception) { Registro.anotar("Grupo: ${e.message}") } }
+            return true
         }
 
         /** Desde la pantalla: una orden a un acompañante (en el hilo de las sesiones). Devuelve false si no está. */
         fun ordenAcompanante(ranura: Int, accion: (Sesion) -> Unit): Boolean {
             val c = instancia?.companeros?.firstOrNull { it.a.ranura == ranura } ?: return false
-            return orden { _ -> accion(c.sesion) }
+            return enServicio { i -> if (c in i.companeros) accion(c.sesion) }
         }
 
         /** Desde la pantalla: la build de un acompañante (se guarda para su personaje). */
-        fun elegirBuildAcompanante(ranura: Int, b: roidle.nucleo.Build?): Boolean = orden { _ ->
-            instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(instancia!!, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b }
+        fun elegirBuildAcompanante(ranura: Int, b: roidle.nucleo.Build?): Boolean = enServicio { i ->
+            i.companeros.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(i, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b }
         }
 
         /** Desde la pantalla: canjear un cupón en la principal y en cada acompañante conectado (uno cada 2 s). */
@@ -911,10 +962,13 @@ class ServicioCaza : Service() {
 
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false
+            if (s.ranuraExterna != null) return false
             s.ejecutar(accion)
             return true
         }
 
+        val ranuraIndividual: Int? get() = instancia?.ranuraExterna
+        const val ACCION_ACOMPANANTE = "roidle.app.SOLO_ACOMPANANTE"
         const val ACCION_DETENER = "roidle.app.DETENER"
         private const val CANAL = "caza"
         private const val CANAL_AVISOS = "avisos"
