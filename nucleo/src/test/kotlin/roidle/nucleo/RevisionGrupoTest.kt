@@ -80,6 +80,20 @@ class RevisionGrupoTest {
         assertFalse(c.tic(160_000, "Redingo", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.ReglaDiferencia })
     }
 
+    @Test fun daTiempoALaInvitacionAntesDeEntrarPorContrasena() {
+        val anterior = CoordinadorDeGrupo.entrada
+        try {
+            val nombre = "CuraInvitacionReciente"
+            val c = CoordinadorDeGrupo(cfg.copy(misPersonajes = setOf("Redingo", nombre)))
+            val e = EstadoDeGrupo(false, false, emptyList(), null, null)
+            CoordinadorDeGrupo.entrada = CoordinadorDeGrupo.Companion.Entrada("Redingo", 72L, "prueba", 99_000)
+            CoordinadorDeGrupo.anotarInvitacion(nombre, 100_000)
+            fun intenta(t: Long) = c.tic(t, nombre, "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.EntrarAlGrupo }
+            assertFalse(intenta(103_000))
+            assertTrue(intenta(116_000))
+        } finally { CoordinadorDeGrupo.entrada = anterior }
+    }
+
     @Test fun alRechazarPorNivelNoRepiteLaEntradaCadaTreintaSegundos() {
         val anterior = CoordinadorDeGrupo.entrada
         try {

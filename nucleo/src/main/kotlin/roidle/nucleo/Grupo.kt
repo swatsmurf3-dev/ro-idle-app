@@ -353,7 +353,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
                 // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego.
                 if (!listoParaInvitar(n, ahora)) return@forEach
-                if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; anotarInvitacion(n, ahora); out += Accion.Invitar(n) }
+                if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
             }
             // Entrada directa (por si la invitación se pierde): contraseña conocida y el número del grupo, para los tuyos.
             if (estado.soyLider && faltan.isNotEmpty()) {
