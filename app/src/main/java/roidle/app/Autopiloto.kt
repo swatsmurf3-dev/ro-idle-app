@@ -275,7 +275,8 @@ object Autopiloto {
             val rolP = asign[pPrin.nombre]?.rol ?: roidle.nucleo.Rol.CUERPO
             var cfgP: org.json.JSONObject? = null
             if (cfg != null && mapa.isNotBlank()) {
-                val (c, plan) = configDeRol(cfg, pPrin, yo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rolP, enGrupo, hayTanque)
+                val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
+                val (c, plan) = configDeRol(cfg, pPrin, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rolP, enGrupo, hayTanque)
                 planPrincipal = plan
                 // Las pociones elegidas por el riesgo simulado van en la misma config.
                 var c2 = c
@@ -425,7 +426,8 @@ object Autopiloto {
         if (cfg != null && yo != null) {
             val p = perfilPrincipal(yo)
             val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
-            cfg = configDeRol(cfg, p, yo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
+            val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
+            cfg = configDeRol(cfg, p, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
                 enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
         }
         s.viajarYCazar(mapa, cfg)

@@ -166,7 +166,7 @@ object HabilidadesPorMonstruo {
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val total = r.peleas.sumOf { (cuantos[it.monstruo.id] ?: 1).toDouble() }.coerceAtLeast(1.0)
         val abatesHora = r.abatesHora
-        val usables = habilidades.filter { it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
+        val usables = habilidades.filter { EstrategiaDeHabilidades.compatible(yo, it) && it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
         // Presupuesto de SP por hora: lo que regeneras, menos lo que se guarda para apoyo.
         var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 * (1 - spReservadoPct)
         data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double)
@@ -192,7 +192,12 @@ object HabilidadesPorMonstruo {
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
         val razon = if (elegido.values.all { it == null })
-            (if (usables.isEmpty()) "golpe normal contra todos (no tiene habilidades de ataque que convengan)" else "golpe normal contra todos (sus habilidades no matan más rápido aquí)")
+            when {
+                habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
+                usables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATK"
+                opciones.isEmpty() -> "golpe normal: las habilidades no ahorran tiempo en este mapa"
+                else -> "golpe normal: no queda presupuesto de SP para atacar"
+            }
         else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
             " (pelea ${"%.0f".format(pct)}% más rápido que solo con golpe normal)"
         return Plan(elegido, pct, razon)

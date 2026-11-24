@@ -589,6 +589,13 @@ object Registro {
         appendLine("Paso: ${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         if (ficha.isNotEmpty()) appendLine(ficha)
         appendLine(resumenSesion())
+        luchador()?.let { l -> appendLine("Combate: arma ${l.armaTipo} · ATK ${l.atkStatus}+${l.atkArma} · HIT ${l.hit} · ASPD ${l.aspd} · SP ${parametro("SP") ?: "—"}/${spMax()}") }
+        if (skills.isNotEmpty()) {
+            val aprendidas = skills.filter { it.nivel > 0 }
+            appendLine("Habilidades aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" + if (it.sirveParaAtacar) " [ataque]" else "" })
+            appendLine("Ataques simulables: " + (habilidades().orEmpty().joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" }.ifBlank { "ninguno" }))
+        }
+        Autopiloto.planPrincipal?.let { appendLine("Decisión del motor (último cálculo): ${it.razon}") }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         catalogo?.let { appendLine("Catálogo: ${it.mapas.size} mapas") }
         if (!botin.vacio) appendLine("Botín: " + resumenBotin(8))

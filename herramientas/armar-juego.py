@@ -246,7 +246,11 @@ def _pct_de(desc):
         hit = 0
         if i_hit and i_hit - 1 < len(vals):
             hm = re.search(r"(\d+)\s*%", vals[i_hit - 1]); hit = int(hm.group(1)) if hm else 0
-        out[n] = (float(pm.group(1).replace(",", ".")), int(xm.group(1)) if xm else 0, hit)
+        # La wiki portuguesa usa punto como separador de miles: 1.000% = 1000%.
+        bruto = pm.group(1)
+        if re.fullmatch(r"\d{1,3}\.\d{3}", bruto):
+            bruto = bruto.replace(".", "")
+        out[n] = (float(bruto.replace(",", ".")), int(xm.group(1)) if xm else 0, hit)
     return out
 
 

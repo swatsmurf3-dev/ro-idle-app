@@ -36,7 +36,11 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val i = (nivel - 1).coerceIn(0, niveles.lastIndex)
         val n = niveles[i]
         // n = [sp, golpes, lanzamiento ms, fijo ms, espera ms, recarga ms, hit extra]
-        return HabilidadOfensiva(id, nombre, nivel, n[0], multiplicadores[i], magica, elemento,
+        // El catálogo antiguo interpretó porcentajes con separador de miles (1.000%) como 1%.
+        // Reparar solo los valores anómalos conocidos; conservar los ajustes normales del servidor.
+        val original = multiplicadores[i]
+        val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
+        return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
             n[2] / 1000.0, maxOf(n[4], n[5]) / 1000.0, area, n[6], n[3] / 1000.0)
     }
 
@@ -112,6 +116,10 @@ data class Estrategia(
 )
 
 object EstrategiaDeHabilidades {
+    /** Ráfaga y Desperado requieren pistola; no recomendar si el equipo conocido es otro. */
+    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean =
+        h.id !in setOf(515, 516) || yo.armaTipo == "Revolver"
+
     /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s). */
     fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100.0 + int / 6.0) / 8.0
 
@@ -143,7 +151,7 @@ object EstrategiaDeHabilidades {
         val segBasico = peleas.sumOf { it.first.segundos * it.second } / total
         val golpes = peleas.sumOf { it.first.golpes * it.second } / total
         if (golpes <= 2.2) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
-        val disponibles = habilidades.filter { it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
+        val disponibles = habilidades.filter { compatible(yo, it) && it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
         val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
         var mejor: Estrategia? = null
