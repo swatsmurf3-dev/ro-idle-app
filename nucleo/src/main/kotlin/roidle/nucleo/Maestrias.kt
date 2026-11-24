@@ -57,8 +57,12 @@ object Maestrias {
         suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", "Puño de Hierro")
         suma(PUNO_FIRME, 4, true, "Puño Firme")
         if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "Pericia en Armamento +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
-        val doble = if (arma == "Dagger" && nv(ATAQUE_DOBLE) > 0) 0.05 * nv(ATAQUE_DOBLE) else 0.0
-        if (doble > 0) notas += "Ataque Doble ${(doble * 100).toInt()}%"
+        val doble = when {
+            arma == "Dagger" -> 0.05 * nv(ATAQUE_DOBLE).coerceIn(0, 10)
+            arma == "Revolver" -> 0.05 * nv(511).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
+            else -> 0.0
+        }
+        if (doble > 0) notas += (if (arma == "Revolver") "Reacción en Cadena (estimada)" else "Ataque Doble") + " ${(doble * 100).toInt()}%"
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0
         if (cura > 0) notas += "Recuperación de HP +%.1f HP/s".format(cura)
 

@@ -8,6 +8,42 @@ class BuildPropiaTest {
     private val datos = DatosDelJuego.delRecurso()
 
     @Test
+    fun `ocho builds de pistolero con objetivos y equipo validos`() {
+        val builds = datos.builds.filter { "Gunslinger" in it.camino }
+        assertEquals(8, builds.size)
+        assertEquals(8, builds.map { it.id }.toSet().size)
+        for (b in builds) {
+            kotlin.test.assertTrue(b.habilidades.filter { it.id != 1 }.sumOf { it.nivel } <= 69, b.id)
+            for (f in b.fases) {
+                val coste = f.objetivo.lista().sumOf { stat -> (1 until stat).sumOf { SeguirBuild.costo(it) } }
+                kotlin.test.assertTrue(coste <= datos.puntosPorNivel.take(f.hasta + 1).sum(), "${b.id} nv ${f.hasta}")
+            }
+            b.equipo.flatMap { it.objetos }.forEach { id -> kotlin.test.assertNotNull(datos.objeto(id), "${b.id} equipo $id") }
+            val habilidades = b.habilidades.associateBy { it.id }
+            BuildsPistolero.etapas(b.id).forEach { (id, nv) ->
+                kotlin.test.assertTrue(nv <= (habilidades[id]?.nivel ?: 0), "${b.id} habilidad $id")
+            }
+        }
+    }
+
+    @Test
+    fun `las habilidades de fuego requieren el arma adecuada`() {
+        val yo = Luchador.armar(55, Atributos(1, 45, 25, 20, 65, 1), 1200, emptyMap(), emptyList(), datos)
+        fun compatible(id: Int, arma: String) = EstrategiaDeHabilidades.compatible(yo.copy(armaTipo = arma), datos.habilidad(id, 1, "")!!)
+        kotlin.test.assertTrue(compatible(515, "Revolver"))
+        kotlin.test.assertFalse(compatible(515, "Rifle"))
+        kotlin.test.assertTrue(compatible(512, "Rifle"))
+        kotlin.test.assertFalse(compatible(512, "Shotgun"))
+        kotlin.test.assertTrue(compatible(519, "Shotgun"))
+        kotlin.test.assertFalse(compatible(519, "Grenade"))
+        kotlin.test.assertTrue(compatible(520, "Grenade"))
+        kotlin.test.assertTrue(compatible(521, "Grenade"))
+        kotlin.test.assertFalse(compatible(521, "Gatling"))
+        assertEquals(0.5, Maestrias.aplicar(yo.copy(armaTipo = "Revolver"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
+        assertEquals(0.0, Maestrias.aplicar(yo.copy(armaTipo = "Gatling"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
+    }
+
+    @Test
     fun `pistolero desbloquea rafaga y desperado antes de maximizar pasivas`() {
         val b = datos.builds.first { it.id == "justiceiro-pistola" }
         val niveles = b.habilidades.associate { it.id to 0 }.toMutableMap()

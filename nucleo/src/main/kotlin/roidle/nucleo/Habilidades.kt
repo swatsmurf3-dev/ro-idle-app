@@ -116,9 +116,16 @@ data class Estrategia(
 )
 
 object EstrategiaDeHabilidades {
-    /** Ráfaga y Desperado requieren pistola; no recomendar si el equipo conocido es otro. */
-    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean =
-        h.id !in setOf(515, 516) || yo.armaTipo == "Revolver"
+    /** Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. */
+    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean = when (h.id) {
+        515, 516 -> yo.armaTipo == "Revolver"
+        512, 513, 514 -> yo.armaTipo in setOf("Revolver", "Rifle")
+        518, 519 -> yo.armaTipo == "Shotgun"
+        520 -> yo.armaTipo in setOf("Shotgun", "Grenade")
+        521 -> yo.armaTipo == "Grenade"
+        in 500..521 -> yo.armaTipo in setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
+        else -> true
+    }
 
     /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s). */
     fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100.0 + int / 6.0) / 8.0
@@ -132,7 +139,8 @@ object EstrategiaDeHabilidades {
             val elem = (h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) } ?: 100) / 100.0
             porUso = max(1.0, matk * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - m.int) * elem * h.multiplicador
         } else {
-            val base = p.danoPorGolpe / max(0.05, p.aciertoPct / 100)
+            // Reacción en Cadena mejora golpes normales, no multiplica Ráfaga/Desperado.
+            val base = p.danoPorGolpe / max(0.05, p.aciertoPct / 100) / (if (yo.armaTipo == "Revolver") 1 + yo.dobleGolpe else 1.0)
             val acierto = min(0.95, p.aciertoPct / 100 + h.hitExtra / 100.0)
             val elemExtra = h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) / max(1.0, t.elemento(0, m.elemento, m.elementoNivel).toDouble()) } ?: 1.0
             porUso = base * h.multiplicador * elemExtra * acierto

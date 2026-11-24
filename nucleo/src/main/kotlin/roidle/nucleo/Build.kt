@@ -91,9 +91,7 @@ object SeguirBuild {
     fun siguienteHabilidad(build: Build, niveles: Map<Int, Int>, saltar: Set<Int> = emptySet()): Build.HabilidadDeBuild? {
         // En pistola, desbloquear ataques útiles antes de maximizar todas las pasivas.
         // Son etapas, no puntos adicionales: el árbol y los rechazos del servidor siguen mandando.
-        val etapas = if (build.id == "justiceiro-pistola") listOf(
-            1 to 9, 509 to 1, 511 to 3, 515 to 5, 516 to 1, 515 to 10, 516 to 10
-        ) else emptyList()
+        val etapas = BuildsPistolero.etapas(build.id)
         val porId = build.habilidades.associateBy { it.id }
         val orden = etapas.mapNotNull { (id, meta) -> porId[id]?.let { it.copy(nivel = minOf(meta, it.nivel)) } } + build.habilidades
         return orden.firstOrNull { h -> h.id !in saltar && niveles.containsKey(h.id) && (niveles[h.id] ?: 0) < h.nivel }

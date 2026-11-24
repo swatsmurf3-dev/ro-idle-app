@@ -907,6 +907,24 @@ class MainActivity : Activity() {
         if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
         abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
         k.poner(col, cab)
+        if ("Gunslinger" in abierta.camino) {
+            val atributos = k.panel(gap = 6)
+            k.poner(atributos, k.rotulo("PROGRESIÓN DE ATRIBUTOS · OBJETIVOS POR NIVEL", Hud.AMBAR, 11f))
+            abierta.fases.forEach { f ->
+                k.poner(atributos, k.texto("Nv ${f.hasta} · " + roidle.nucleo.Atributos.NOMBRES.zip(f.objetivo.lista()).joinToString(" · ") { (n, v) -> "$n $v" }, Hud.TINTA, 12f))
+            }
+            k.poner(col, atributos)
+            val hab = k.panel(gap = 6)
+            val porId = abierta.habilidades.associateBy { it.id }
+            val etapas = roidle.nucleo.BuildsPistolero.etapas(abierta.id)
+            val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
+            k.poner(hab, k.rotulo("ORDEN DE HABILIDADES · $puntos/69 PUNTOS JOB", Hud.AMBAR, 11f))
+            etapas.filter { it.first != 1 }.forEachIndexed { i, (id, nv) ->
+                k.poner(hab, k.texto("${i + 1}. ${porId[id]?.nombre ?: "#$id"} → Nv $nv", Hud.TINTA, 12f))
+            }
+            k.poner(hab, k.texto("Son metas de entrenamiento; el servidor decide qué se puede aprender. Los puntos ya usados no se reinician.", Hud.TENUE, 11.5f))
+            k.poner(col, hab)
+        }
         abierta.equipo.forEach { fase ->
             val p = k.panel(gap = 8)
             k.poner(p, k.rotulo("EQUIPO · ${fase.nombre}", Hud.AMBAR, 11f))
@@ -926,7 +944,7 @@ class MainActivity : Activity() {
             abierta.cuidados.forEach { k.poner(p, k.texto("· $it", Hud.TINTA, 12.5f)) }
             k.poner(col, p)
         }
-        k.poner(col, k.rotulo("ESTA GUÍA SOLO MUESTRA EL EQUIPO. LA BUILD QUE REPARTE TUS PUNTOS SE ELIGE EN «BOT».", Hud.APAGADO, 9.5f))
+        k.poner(col, k.rotulo("ELIGE EN «BOT» LA BUILD QUE REPARTE TUS PUNTOS. LAS GUÍAS NO REINICIAN ATRIBUTOS NI HABILIDADES.", Hud.APAGADO, 9.5f))
     }
 
     /** Una pieza o carta de la guía: cómo se consigue y, si cae de monstruos, «Farmear». */

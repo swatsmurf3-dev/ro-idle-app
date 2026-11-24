@@ -220,6 +220,8 @@ object ConfigDeRol {
         val out = ArrayList<JSONObject>()
         for ((id, nivel) in p.habilidades) {
             if (nivel <= 0) continue
+            // No automatizar un buff exclusivo de otra arma ni Resistência Final, que puede inmovilizar.
+            if ((id == 517 && p.armaTipo != "Gatling") || id == 504) continue
             // Lo que dice el juego de la habilidad manda; la tabla propia completa lo que no diga (p. ej. si es para el tanque).
             val propia = CatalogoDeApoyo.TABLA[id]
             val juego = p.apoyosDelJuego[id]?.takeIf { it.first in setOf("buff", "cura", "limpeza", "ressurreicao") }
