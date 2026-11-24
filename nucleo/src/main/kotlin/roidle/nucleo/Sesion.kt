@@ -194,6 +194,49 @@ class Sesion(
     private val grupo = CoordinadorDeGrupo()
     var estadoGrupo: EstadoDeGrupo? = null
         private set
+    /** Sector distinto por acompañante; null para quien no usa formación de apoyo. */
+    var puestoDeApoyo: Int? = null
+    private var celdaLider: Pair<Int, Int>? = null
+    private var idLiderVisible = 0L
+    private var liderQuietoDesde = 0L
+    private var liderVistoEn = 0L
+    private var proximoAjuste = 0L
+
+    private fun recordarPosicion(id: Long, xy: Pair<Int, Int>) {
+        if (id == login?.aid) { posicion = xy; return }
+        if (puestoDeApoyo == null || id <= 0) return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(configDeGrupo.lider, true) && it.online && !it.yo } ?: return
+        if (jefe.lugar != mapaConCanal) return
+        if (idLiderVisible != id || xy != celdaLider) liderQuietoDesde = ahora
+        idLiderVisible = id
+        celdaLider = xy
+        liderVistoEn = ahora
+    }
+
+    private fun guardarDistancia() {
+        val puesto = puestoDeApoyo ?: return
+        if (enMandado || muerto || viajando || ahora < proximoAjuste || ahora - liderQuietoDesde < 2000 || ahora - liderVistoEn > 30_000) return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == idLiderVisible && it.nombre.equals(configDeGrupo.lider, true) } ?: return
+        if (!jefe.online || !jefe.vivo || jefe.lugar != mapaConCanal) return
+        val centro = celdaLider ?: return
+        val yo = posicion ?: return
+        if (maxOf(kotlin.math.abs(centro.first - yo.first), kotlin.math.abs(centro.second - yo.second)) > 1) return
+        val mapa = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return
+        // Cada apoyo prueba primero un lado distinto; solo se camina por un tramo despejado.
+        val lados = listOf(-1 to 0, 1 to 0, 0 to 1, 0 to -1, -1 to 1, 1 to -1, 1 to 1, -1 to -1)
+        proximoAjuste = ahora + 5000
+        for (i in lados.indices) {
+            val (dx, dy) = lados[(puesto + i) % lados.size]
+            val x = centro.first + dx * 3
+            val y = centro.second + dy * 3
+            if (!mapa.sePisa(x, y)) continue
+            val camino = Camino.buscar(mapa, yo, x to y, maxNodos = 32) ?: continue
+            if (camino.size !in 1..5) continue
+            enviar(TiendaPaquetes.mover(x, y))
+            return
+        }
+    }
+
     val miNombre: String get() = elegido?.nombre ?: ""
 
     private fun configEfectiva(): ConfigDeGrupo {
@@ -294,12 +337,15 @@ class Sesion(
             }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
-            is CoordinadorDeGrupo.Accion.ViajarAlLider -> if (esMapaDeCaza?.invoke(a.lugar) == false) Unit else {
+            is CoordinadorDeGrupo.Accion.ViajarAlLider -> if (configDeGrupo.liderExterno) {
+                linea("Grupo: sigo a ${configDeGrupo.lider} hasta ${a.lugar}.")
+                viajarYCazar(a.lugar, null)
+            } else if (esMapaDeCaza?.invoke(a.lugar) == false) Unit else {
                 linea("Grupo: el teletransporte al líder no funciona; viajo a ${a.lugar} directamente.")
                 viajarYCazar(a.lugar, null)
             }
             is CoordinadorDeGrupo.Accion.Aviso -> linea("Grupo: ${a.texto}")
-            is CoordinadorDeGrupo.Accion.IrAlLider -> if (esMapaDeCaza?.invoke(a.mapa) == false) Unit else {
+            is CoordinadorDeGrupo.Accion.IrAlLider -> if (!configDeGrupo.liderExterno && esMapaDeCaza?.invoke(a.mapa) == false) Unit else {
                 linea("Grupo: el líder caza en ${a.mapa}; voy con él.")
                 anotarCanalDelLider()
                 cazarAlLlegar = a.mapa; configAlLlegar = null
@@ -500,7 +546,7 @@ class Sesion(
                 avanzarBuild()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
-                if (configDeGrupo.activo) ticGrupo()
+                if (configDeGrupo.activo) { ticGrupo(); guardarDistancia() }
                 diagnosticoBotin()
                 if (quierePase && ahora - cazandoDesde > 5_000 && ahora - ultimoPedidoPase > 60_000) pedirPase()
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
@@ -601,7 +647,7 @@ class Sesion(
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
-                entidades.clear()
+                entidades.clear(); celdaLider = null; posicion = null
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.reiniciar(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 cerrarAnterior() // ya no hace falta el servidor de personajes
@@ -627,7 +673,7 @@ class Sesion(
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)
                 mapa = m.mapa
-                entidades.clear(); posicion = m.x to m.y
+                entidades.clear(); celdaLider = null; posicion = m.x to m.y
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
@@ -779,7 +825,7 @@ class Sesion(
                     val motivoNo = when {
                         enMandado -> "estoy en la tienda"
                         muerteMapa != null -> "estoy volviendo de morir"
-                        destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
+                        !configDeGrupo.liderExterno && destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
                         else -> null
                     }
                     if (motivoNo != null) {
@@ -801,15 +847,23 @@ class Sesion(
                 if (si) enviar(GrupoPaquetes.pedirEstado())
             }
             Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
-            TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it }
-            TiendaPaquetes.ZC_NOTIFY_VANISH -> entidades.remove(p.lector(variable = false).u32())
+            TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it; recordarPosicion(it.gid, it.x to it.y) }
+            TiendaPaquetes.ZC_NOTIFY_MOVEENTRY11 -> if (puestoDeApoyo != null) {
+                val (id, destino) = TiendaPaquetes.movimientoVisible(p)
+                recordarPosicion(id, destino)
+            }
+            TiendaPaquetes.ZC_NOTIFY_VANISH -> p.lector(variable = false).u32().let { entidades.remove(it); if (it == idLiderVisible) celdaLider = null }
             TiendaPaquetes.ZC_NOTIFY_PLAYERMOVE -> {
                 val d = TiendaPaquetes.destino(p)
                 val dist = posicion?.let { maxOf(kotlin.math.abs(it.first - d.first), kotlin.math.abs(it.second - d.second)) } ?: 10
                 posicion = d
                 mandado?.alCaminar(manos, dist)
             }
-            TiendaPaquetes.ZC_STOPMOVE -> p.lector(variable = false).let { r -> if (r.u32() == login?.aid) posicion = r.u16() to r.u16() }
+            TiendaPaquetes.ZC_STOPMOVE, 0x0107 -> p.lector(variable = false).let { r ->
+                // STOPMOVE y la actualización de posición del grupo llevan cuenta, x e y.
+                val id = r.u32(); val x = r.u16(); val y = r.u16()
+                if (x in 0..1023 && y in 0..1023) recordarPosicion(id, x to y)
+            }
             TiendaPaquetes.ZC_SELECT_DEALTYPE -> mandado?.alElegirTrato(manos, p.lector(variable = false).u32())
             TiendaPaquetes.ZC_PC_SELL_ITEMLIST -> mandado?.alListaDeVenta(manos, TiendaPaquetes.listaDeVenta(p))
             TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra(p))
@@ -1195,6 +1249,10 @@ class Sesion(
         if (configDeGrupo.activo) { grupo.forzarLlamada(); grupo.acabaDeLlegar(ahora); enviar(GrupoPaquetes.pedirEstado()) }
         val c = configAlLlegar
         configAlLlegar = null
+        if (configDeGrupo.liderExterno && esMapaDeCaza?.invoke(destino) == false) {
+            linea("Llegué a $destino con el grupo.")
+            return
+        }
         if (c != null) {
             linea("Llegué a $destino. Guardo la config y luego enciendo el bot.")
             encenderTrasGuardar = true

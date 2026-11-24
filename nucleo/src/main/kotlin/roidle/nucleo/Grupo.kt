@@ -111,6 +111,7 @@ data class ConfigDeGrupo(
     val expRepartida: Boolean = true,
     /** Botín en bolsa común (lo pone el líder). */
     val botinComun: Boolean = true,
+    val liderExterno: Boolean = false,
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
@@ -199,6 +200,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         private set
     private var ultimaLlamada = 0L
     private var mapaLlamado: String? = null
+    private var destinoExterno = ""
+    private var intentosExternos = 0
+    private var siguienteViajeExterno = 0L
     private var ultimoIr = 0L
     private var ultimaCorona = 0L
     private val ultimaExpulsion = HashMap<Long, Long>()
@@ -230,6 +234,30 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         // Más seguido en grupo (para moverse juntos enseguida).
         if (ahora - ultimoPedido >= (if (estado?.enGrupo == true) 10_000 else 30_000)) { ultimoPedido = ahora; out += Accion.PedirEstado }
         estado ?: return out
+        // El mapa de la sesión se actualiza antes que la lista de miembros.
+        // El líder elegido en el navegador puede ser miembro sin llevar la corona.
+        if (c.liderExterno) {
+            val jefe = estado.miembros.firstOrNull { !it.yo && it.nombre.equals(c.lider, true) }
+            val destino = jefe?.takeIf { it.online && it.vivo }?.lugar.orEmpty()
+            if (destino != destinoExterno) {
+                destinoExterno = destino
+                intentosExternos = 0
+                siguienteViajeExterno = 0
+            }
+            if (destino.isNotEmpty() && mapa.isNotBlank() && destino != Lugar.de(mapa)) {
+                if (!ocupado && ahora >= siguienteViajeExterno) {
+                    val usarTraslado = jefe?.lider == true && intentosExternos == 0
+                    out += if (usarTraslado) Accion.IrAlLider(Lugar.base(destino)) else Accion.ViajarAlLider(destino)
+                    intentosExternos++
+                    siguienteViajeExterno = ahora + if (intentosExternos >= 3) 120_000L else 15_000L
+                }
+                return out
+            }
+            if (destino.isNotEmpty()) {
+                intentosExternos = 0
+                siguienteViajeExterno = 0
+            }
+        }
         val base = Lugar.base(mapa)
         // Dónde estoy (mapa + canal): mejor lo que dice el juego de mí que lo que sé yo.
         val aqui = estado.miembros.firstOrNull { it.yo && it.online }?.lugar?.takeIf { it.isNotBlank() } ?: Lugar.de(mapa)
@@ -349,6 +377,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 out += Accion.SalirDelGrupo("estoy en el grupo$de y tu líder ${c.lider} no está ahí")
                 return out
             }
+            if (c.liderExterno) return out
             val l = estado.lider ?: return out
             // Solo se teletransporta al líder del juego si es el líder elegido (si no, iría con el equivocado).
             if (estado.enGrupo && c.esMio(l.nombre) && l.nombre.equals(c.lider, ignoreCase = true) && l.online && !l.yo) {

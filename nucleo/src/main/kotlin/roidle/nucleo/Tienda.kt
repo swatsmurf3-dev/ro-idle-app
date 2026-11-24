@@ -23,6 +23,7 @@ data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int,
 
 /** Paquetes de la tienda, el caminar y lo visible en el mapa (formatos del cliente del juego, packetver 20211103). */
 object TiendaPaquetes {
+    const val ZC_NOTIFY_MOVEENTRY11 = 0x09fd
     const val ZC_NOTIFY_STANDENTRY11 = 0x09ff
     const val ZC_NOTIFY_NEWENTRY11 = 0x09fe
     const val ZC_NOTIFY_VANISH = 0x0080
@@ -68,6 +69,19 @@ object TiendaPaquetes {
     fun destino(p: Fragmento.Paquete): Pair<Int, Int> {
         val r = p.lector(variable = false)
         r.saltar(4)
+        return destinoEmpaquetado(r)
+    }
+
+    /** Movimiento visible de un actor. El registro añade el tiempo de inicio antes de MoveData. */
+    fun movimientoVisible(p: Fragmento.Paquete): Pair<Long, Pair<Int, Int>> {
+        val r = p.lector(variable = true)
+        r.u8()
+        val aid = r.u32()
+        r.saltar(4 + 2 + 2 + 2 + 4 + 2 + 2 + 4 + 4 + 2 * 7 + 4 + 2 + 2 + 4 + 1 + 1 + 4)
+        return aid to destinoEmpaquetado(r)
+    }
+
+    private fun destinoEmpaquetado(r: Lector): Pair<Int, Int> {
         val b = IntArray(6) { r.u8() }
         // pos2: x0 = b0<<2|b1>>6, y0 = (b1&63)<<4|b2>>4, x1 = (b3&252)>>2|(b2&15)<<6, y1 = (b3&3)<<8|b4
         val xd = ((b[3] and 0xfc) shr 2) or ((b[2] and 0x0f) shl 6)

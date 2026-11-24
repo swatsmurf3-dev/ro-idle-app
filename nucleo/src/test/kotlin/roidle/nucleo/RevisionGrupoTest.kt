@@ -30,4 +30,21 @@ class RevisionGrupoTest {
         val r = DecisorDeRoles.asignar(listOf(esp, cura, otro))
         assertEquals(Rol.TANQUE, r["Redingo"]!!.rol); assertEquals(Rol.APOYO, r["SWATSKN"]!!.rol); assertEquals(Rol.CUERPO, r["Relekr"]!!.rol)
     }
+
+    @Test fun liderEnNavegadorViajaAunqueLaListaDelGrupoAunDeMiMapaAnterior() {
+        val c = CoordinadorDeGrupo(cfg.copy(liderExterno = true))
+        val e = EstadoDeGrupo(true, false, listOf(m("Redingo", lider = true), m("Relekr", yo = true)), 1, 1)
+        assertTrue(c.tic(100_000, "Relekr", "prontera", e, false).any { it is CoordinadorDeGrupo.Accion.IrAlLider })
+        assertFalse(c.tic(101_000, "Relekr", "prontera", e, false).any { it is CoordinadorDeGrupo.Accion.ViajarAlLider })
+        assertTrue(c.tic(116_000, "Relekr", "prontera", e, false).any { it is CoordinadorDeGrupo.Accion.ViajarAlLider })
+        assertFalse(c.tic(135_000, "Relekr", "pay_dun00", e, false).any { it is CoordinadorDeGrupo.Accion.ViajarAlLider })
+    }
+
+    @Test fun sigueAlPersonajeDelNavegadorAunqueOtroTengaLaCorona() {
+        val c = CoordinadorDeGrupo(cfg.copy(liderExterno = true))
+        val e = EstadoDeGrupo(true, false, listOf(m("SWATSKN", lider = true), m("Redingo").copy(canal = 2), m("Relekr", yo = true)), 1, 1)
+        val orden = CoordinadorDeGrupo.Accion.ViajarAlLider("pay_dun00@c2")
+        assertFalse(orden in c.tic(100_000, "Relekr", "pay_dun00@c1", e, true))
+        assertTrue(orden in c.tic(101_000, "Relekr", "pay_dun00@c1", e, false))
+    }
 }

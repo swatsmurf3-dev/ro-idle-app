@@ -137,7 +137,7 @@ class MainActivity : Activity() {
 
     /** Lo que se ve en Estado: si no cambió nada de esto, no se repinta. */
     private fun firmaEstado(): String = buildString {
-        append(Registro.paso); append(ServicioCaza.ranuraIndividual); append(Registro.activo); append(vistaEstado)
+        append(Registro.paso); append(ServicioCaza.ranurasIndividuales); append(Registro.activo); append(vistaEstado)
         listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base").forEach { append(Registro.parametro(it)); append('|') }
         append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto)
         append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
@@ -387,16 +387,22 @@ class MainActivity : Activity() {
         val activo = Registro.activo
         val cazando = Registro.paso == Paso.CAZANDO
         val min = if (Registro.conectadoDesde > 0) (System.currentTimeMillis() - Registro.conectadoDesde) / 60000 else 0
-        val individual = ServicioCaza.ranuraIndividual
-        if (activo && individual != null) {
+        val seleccion = ServicioCaza.ranurasIndividuales
+        if (activo && seleccion != null) {
             usuario = null; contrasena = null; personaje = null
-            k.poner(col, k.rotulo("SOLO ACOMPAÑANTE"))
-            val a = Acompanantes.de(individual)
-            if (a != null) {
-                k.poner(col, k.texto(a.resumen(), Hud.TENUE, 13f))
-                armarEstadoAcompanante(col, a)
-            } else vacio(col, "Conectando al acompañante…")
-            k.poner(col, k.botonLinea("Desconectar acompañante", alto = 48) { conectar() })
+            cabecera(col, "LÍDER EN EL NAVEGADOR", "Acompañantes")
+            val ranuras = seleccion.sorted()
+            if (ranuras.isNotEmpty()) {
+                vistaEstado = vistaEstado.coerceIn(ranuras.indices)
+                val nombres = ranuras.map { Acompanantes.de(it)?.quien() ?: "Cuenta ${it + 1}" }
+                if (ranuras.size > 1) k.poner(col, k.segmentos(nombres, vistaEstado) { vistaEstado = it; mostrar(Pestana.ESTADO) })
+                val a = Acompanantes.de(ranuras[vistaEstado])
+                if (a == null) vacio(col, "Conectando…") else {
+                    k.poner(col, k.texto(a.resumen(), Hud.TENUE, 13f))
+                    armarEstadoAcompanante(col, a)
+                }
+            }
+            k.poner(col, k.botonLinea("Desconectar acompañantes", alto = 48) { conectar() })
             return
         }
         val linea = k.fila()
@@ -415,11 +421,7 @@ class MainActivity : Activity() {
             k.poner(p, k.boton("Conectar", alto = 52) { conectar() })
             val cuentas = Credenciales.acompanantes(this)
             if (cuentas.isNotEmpty()) {
-                k.poner(p, k.rotulo("JUGAR LA PRINCIPAL EN EL NAVEGADOR"))
-                cuentas.forEach { (ranura, cuenta) ->
-                    val nombre = cuenta.personaje.ifBlank { "cuenta ${ranura + 1}" }
-                    k.poner(p, k.botonLinea("Conectar solo a $nombre", alto = 48) { elegirLiderExterno(ranura, cuenta) })
-                }
+                k.poner(p, k.botonLinea("Conectar acompañantes · líder en navegador", alto = 48) { elegirAcompanantes(cuentas) })
             }
             if (Registro.motivoDeParada.isNotEmpty()) k.poner(p, k.rotulo("DETENIDA: ${Registro.motivoDeParada}", Hud.ROJO_SUAVE, 11f))
             k.poner(p, k.texto("La app mantiene la conexión con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.", Hud.TENUE, 12.5f))
@@ -595,27 +597,42 @@ class MainActivity : Activity() {
         return Cuenta(u.text.toString().trim(), contrasena!!.text.toString(), personaje!!.text.toString().trim())
     }
 
-    private fun elegirLiderExterno(ranura: Int, cuenta: Cuenta) {
-        val principal = Credenciales.leer(this)
-        if (principal.usuario.isNotBlank() && cuenta.usuario.equals(principal.usuario, true)) {
-            aviso("Esa cuenta también está guardada como principal. Elige una cuenta distinta.")
-            return
+    private fun elegirAcompanantes(guardadas: List<Pair<Int, Cuenta>>) {
+        val principal = Credenciales.leer(this).usuario
+        val cuentas = guardadas.filterNot { it.second.usuario.equals(principal, true) }
+        if (cuentas.isEmpty()) { aviso("Guarda otra cuenta en BOT › Grupo."); return }
+        val etiquetas = cuentas.map { (i, c) -> c.personaje.ifBlank { "Cuenta ${i + 1}" } }.toTypedArray()
+        val marcadas = BooleanArray(cuentas.size) { cuentas.size == 1 }
+        val selector = android.app.AlertDialog.Builder(this).setTitle("Acompañantes que se conectarán")
+            .setMultiChoiceItems(etiquetas, marcadas) { _, i, si -> marcadas[i] = si }
+            .setNegativeButton("Cancelar", null).setPositiveButton("Continuar", null).show()
+        selector.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val seleccion = cuentas.filterIndexed { i, _ -> marcadas[i] }
+            if (seleccion.isEmpty()) { aviso("Selecciona al menos un acompañante."); return@setOnClickListener }
+            if (seleccion.distinctBy { it.second.usuario.trim().lowercase() }.size != seleccion.size) {
+                aviso("Elige un solo personaje por cuenta."); return@setOnClickListener
+            }
+            selector.dismiss()
+            elegirLiderExterno(seleccion)
         }
+    }
+
+    private fun elegirLiderExterno(seleccion: List<Pair<Int, Cuenta>>) {
         val sugerido = Preferencias.grupo(this).lider.ifBlank { personaje?.text?.toString().orEmpty().trim() }
         val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT,
             sugerido.takeUnless { it.toIntOrNull() != null }.orEmpty())
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Líder del grupo")
-            .setMessage("Abre tu principal en el navegador e invita al acompañante a tu grupo.")
+            .setMessage("Abre tu principal en el navegador e invita a los personajes seleccionados a tu grupo.")
             .setView(campo).setNegativeButton("Cancelar", null).setPositiveButton("Conectar", null).show()
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val lider = campo.text.toString().trim()
-            if (lider.isBlank() || lider.toIntOrNull() != null || lider.equals(cuenta.personaje, true)) {
+            if (lider.isBlank() || lider.toIntOrNull() != null || seleccion.any { lider.equals(it.second.personaje, true) }) {
                 campo.error = "Escribe el nombre del líder que jugarás en el navegador."
             } else {
                 dialogo.dismiss()
                 pedirPermisos()
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
-                    .putExtra("ranura", ranura).putExtra("lider", lider))
+                    .putExtra("ranuras", seleccion.map { it.first }.toIntArray()).putExtra("lider", lider))
                 Registro.activo = true
                 mostrar(Pestana.ESTADO)
             }
@@ -1390,14 +1407,16 @@ class MainActivity : Activity() {
     }
 
     private fun armarBot(col: LinearLayout) {
-        ServicioCaza.ranuraIndividual?.let { ranura ->
+        ServicioCaza.ranurasIndividuales?.let { seleccion ->
             grupoPintado = grupoFirma()
-            val a = Acompanantes.de(ranura)
-            cabecera(col, "SOLO ACOMPAÑANTE", a?.quien() ?: "Conectando…")
-            val panel = k.panel(gap = 8)
-            controlSoloApoyo(panel, ranura)
-            k.poner(col, panel)
-            a?.let { armarFichaAcompanante(col, it) }
+            for (ranura in seleccion.sorted()) {
+                val a = Acompanantes.de(ranura)
+                cabecera(col, "ACOMPAÑANTE", a?.quien() ?: "Cuenta ${ranura + 1}")
+                val panel = k.panel(gap = 8)
+                controlSoloApoyo(panel, ranura)
+                k.poner(col, panel)
+                a?.let { armarFichaAcompanante(col, it) }
+            }
             return
         }
         armarAutopiloto(col)
