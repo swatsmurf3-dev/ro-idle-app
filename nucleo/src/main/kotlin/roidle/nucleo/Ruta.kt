@@ -130,7 +130,8 @@ object CazaEnGrupo {
     fun bonoDe(n: Int): Int = if (n <= 1) 0 else bono[n] ?: bono[bono.keys.filter { it <= n }.maxOrNull() ?: 1] ?: 0
 
     /** [ataca] = false: solo apoya (el sacerdote en grupo), no suma daño. */
-    data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false, val ataca: Boolean = true)
+    data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false, val ataca: Boolean = true,
+        val habilidades: List<HabilidadOfensiva> = emptyList(), val spMax: Int = 0)
     data class Resultado(
         val mapa: String, val abatesHora: Double,
         /** EXP por hora de cada uno (por nombre). */
@@ -144,7 +145,7 @@ object CazaEnGrupo {
                     /** Los monstruos que el bot no ataca (los que ignoras en BOT). */
                     evitar: Set<Int> = emptySet()): Resultado? {
         if (miembros.isEmpty()) return null
-        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion) ?: return null) }
+        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, habilidades = m.habilidades.takeIf { m.ataca }, spMax = m.spMax) ?: return null) }
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val lider = solos.first().second
         val porId = solos.map { (m, r) -> m to r.peleas.associateBy { it.monstruo.id } }

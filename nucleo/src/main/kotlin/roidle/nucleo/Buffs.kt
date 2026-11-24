@@ -91,6 +91,7 @@ object Buffs {
         var l = p.yo
         val notas = ArrayList<String>()
         // Al tanque lo curan los demás con Curar (al grupo): lo que dé su SP, con margen porque también curan a otros.
+        // La simulación de riesgo concentra el daño en un miembro. No duplicar el SP de curación en todos.
         if (p.tanque) {
             val cura = gente.filter { it !== p && it.da[CURAR]?.alGrupo == true }.sumOf { curaPorSegundo(it.yo, it.da[CURAR]!!.nivel, it.spMax) } * 0.7
             if (cura > 0) { l = l.copy(curaExtraSeg = l.curaExtraSeg + cura); notas += "Curar del grupo ≈ +%.0f HP/s".format(cura) }
@@ -104,6 +105,7 @@ object Buffs {
                 }
                 KYRIE -> if (p.tanque) { val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0; l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison del grupo ≈ +%.0f HP/s".format(porSeg) }
                 MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat del grupo: SP ×2" }
+                in ReglasHabilidades.canciones -> notas += "${nombre(id)} Nv $nv configurada (proyección: ${ReglasHabilidades.beneficioCancion(id, nv)}; sin sumar bonos no verificados)"
                 Maestrias.ADRENALINA -> if (l.armaTipo in CON_HACHA_O_MAZA && p.activos[23] == null) { l = l.copy(amotionMs = max(100, (l.amotionMs * 0.8).toInt())); notas += "Adrenalina Pura del grupo: ataque 20% más rápido" }
                 Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Manejo Perfecto del grupo" }
                 Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Fuerza Violenta del grupo +5% daño" }

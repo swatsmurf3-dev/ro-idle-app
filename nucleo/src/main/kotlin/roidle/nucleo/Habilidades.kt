@@ -27,6 +27,8 @@ data class HabilidadOfensiva(
     val hitExtra: Int = 0,
     /** Lanzamiento fijo (no lo baja la DEX). */
     val fijo: Double = 0.0,
+    /** Recarga propia de la habilidad, distinta de espera global. */
+    val recarga: Double = 0.0,
 )
 
 /** Una habilidad de ataque de la wiki (juego.json `habilidades`): números por nivel con los ajustes del servidor. */
@@ -41,7 +43,7 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val original = multiplicadores[i]
         val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
-            n[2] / 1000.0, maxOf(n[4], n[5]) / 1000.0, area, n[6], n[3] / 1000.0)
+            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0)
     }
 
     companion object {
@@ -117,15 +119,15 @@ data class Estrategia(
 
 object EstrategiaDeHabilidades {
     /** Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. */
-    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean = when (h.id) {
-        515, 516 -> yo.armaTipo == "Revolver"
-        512, 513, 514 -> yo.armaTipo in setOf("Revolver", "Rifle")
-        518, 519 -> yo.armaTipo == "Shotgun"
-        520 -> yo.armaTipo in setOf("Shotgun", "Grenade")
-        521 -> yo.armaTipo == "Grenade"
-        in 500..521 -> yo.armaTipo in setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
-        else -> true
-    }
+    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean = ReglasHabilidades.compatibleArma(h.id, yo.armaTipo)
+
+    /** Restricciones adicionales para la selección automática; no niega capacidades manuales del juego. */
+    fun utilizable(yo: Luchador, h: HabilidadOfensiva, spMax: Int): Boolean =
+        compatible(yo, h) && ReglasHabilidades.ataqueSimulable(h.id) && h.sp <= spMax &&
+            (h.id == 77 || !h.magica || yo.matkMax > 0)
+
+    fun tiempoUso(yo: Luchador, h: HabilidadOfensiva): Double =
+        max(yo.intervaloSeg, h.lanzamiento * max(0.0, 1 - yo.atributos.dex / 150.0) + h.fijo + max(h.espera, h.recarga))
 
     /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s). */
     fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100.0 + int / 6.0) / 8.0
@@ -133,6 +135,13 @@ object EstrategiaDeHabilidades {
     /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP). */
     fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> {
         val m = p.monstruo
+        if (!compatible(yo, h) || !ReglasHabilidades.ataqueSimulable(h.id) || !ReglasHabilidades.objetivoValido(h.id, m))
+            return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
+        val tiempoUso = tiempoUso(yo, h)
+        if (h.id == 77) {
+            val usos = ReglasHabilidades.usosEsconjurar(yo, m, h.nivel, t)
+            return usos * tiempoUso to usos * h.sp
+        }
         val porUso: Double
         if (h.magica) {
             val matk = (yo.matkMin + yo.matkMax) / 2.0
@@ -145,8 +154,8 @@ object EstrategiaDeHabilidades {
             val elemExtra = h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) / max(1.0, t.elemento(0, m.elemento, m.elementoNivel).toDouble()) } ?: 1.0
             porUso = base * h.multiplicador * elemExtra * acierto
         }
-        val tiempoUso = max(yo.intervaloSeg, h.lanzamiento * max(0.0, 1 - yo.atributos.dex / 150.0) + h.fijo + h.espera)
-        val usos = ceil(m.hp / max(0.01, porUso))
+        if (porUso <= 0.0) return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
+        val usos = ceil(m.hp / porUso)
         return usos * tiempoUso to usos * h.sp
     }
 
@@ -159,12 +168,15 @@ object EstrategiaDeHabilidades {
         val segBasico = peleas.sumOf { it.first.segundos * it.second } / total
         val golpes = peleas.sumOf { it.first.golpes * it.second } / total
         if (golpes <= 2.2) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
-        val disponibles = habilidades.filter { compatible(yo, it) && it.sp <= spMax && (!it.magica || yo.matkMax > 0) }
+        val disponibles = habilidades.filter { utilizable(yo, it, spMax) }
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
         val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
         var mejor: Estrategia? = null
         for (h in disponibles) {
-            val porMonstruo = peleas.map { (p, w) -> Triple(p, w, pelea(yo, p, h, t)) }
+            val porMonstruo = peleas.map { (p, w) ->
+                val uso = pelea(yo, p, h, t)
+                Triple(p, w, if (uso.first.isFinite() && uso.second.isFinite() && uso.first < p.segundos) uso else p.segundos to 0.0)
+            }
             val segSkill = porMonstruo.sumOf { it.third.first * it.second } / total
             val spPorAbate = porMonstruo.sumOf { it.third.second * it.second } / total
             if (segSkill >= segBasico) continue

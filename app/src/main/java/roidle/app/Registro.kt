@@ -593,7 +593,10 @@ object Registro {
         if (skills.isNotEmpty()) {
             val aprendidas = skills.filter { it.nivel > 0 }
             appendLine("Habilidades aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" + if (it.sirveParaAtacar) " [ataque]" else "" })
-            appendLine("Ataques simulables: " + (habilidades().orEmpty().joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" }.ifBlank { "ninguno" }))
+            val arma = luchador()?.armaTipo ?: "desconocida"
+            appendLine("Diagnóstico de habilidades:")
+            roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, arma, config).forEach { appendLine("  $it") }
+            appendLine("Estados recibidos del servidor: " + estados.entries.sortedBy { it.key }.joinToString(" · ") { "${it.key}:${it.value}" }.ifBlank { "ninguno informado" })
         }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor (último cálculo): ${it.razon}") }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")

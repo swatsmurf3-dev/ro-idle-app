@@ -1,0 +1,99 @@
+package roidle.nucleo
+
+/**
+ * Semántica de habilidades especiales. Los números clásicos son estimaciones, no mediciones del servidor.
+ * El servidor sigue decidiendo qué habilidades aprendidas acepta en su bot.
+ */
+object ReglasHabilidades {
+    val canciones = (319..322).toSet() + setOf(327, 329, 330)
+    val duos = (306..314).toSet()
+    val control = setOf(317, 318, 325, 326, 328)
+    private val fuego = setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
+
+    fun compatibleArma(id: Int, arma: String): Boolean = when (id) {
+        46, 47 -> arma == "Bow"
+        316, 317, 319, 320, 321, 322 -> arma == "Musical"
+        324, 325, 327, 328, 329, 330 -> arma == "Whip"
+        in 306..314 -> arma in setOf("Musical", "Whip")
+        515, 516 -> arma == "Revolver"
+        512, 513, 514 -> arma in setOf("Revolver", "Rifle")
+        517 -> arma == "Gatling"
+        518, 519 -> arma == "Shotgun"
+        520 -> arma in setOf("Shotgun", "Grenade")
+        521 -> arma == "Grenade"
+        in 500..521 -> arma in fuego
+        else -> true
+    }
+
+    /** No inventar daño para habilidades de control, dúos, monedas o minas sin datos de ejecución. */
+    fun ataqueSimulable(id: Int): Boolean =
+        id !in control && id !in canciones && id !in duos && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
+
+    fun objetivoValido(id: Int, m: MonstruoInfo): Boolean = when (id) {
+        77 -> m.elemento == 9 && !m.jefe
+        79 -> m.elemento == 9 || m.raza.equals("Demon", true)
+        else -> true
+    }
+
+    /** Turn Undead pre-renovación, fracción 0..0.7. El servidor puede tener ajustes propios. */
+    fun probabilidadEsconjurar(nivelSkill: Int, base: Int, int: Int, luk: Int, fraccionHp: Double): Double =
+        ((20 * nivelSkill.coerceIn(1, 10) + base + int + luk + (1 - fraccionHp.coerceIn(0.0, 1.0)) * 200) / 1000.0).coerceIn(0.0, 0.7)
+
+    /**
+     * Número esperado de intentos, partiendo del HP completo. La rama de fallo causa daño
+     * y mejora la siguiente probabilidad; no se trata de un daño MATK constante.
+     */
+    fun usosEsconjurar(yo: Luchador, m: MonstruoInfo, nv: Int, tabla: TablasDeCombate): Double {
+        if (!objetivoValido(77, m)) return Double.POSITIVE_INFINITY
+        val elem = tabla.elemento(6, m.elemento, m.elementoNivel) / 100.0
+        if (elem <= 0) return Double.POSITIVE_INFINITY
+        val fallo = ((yo.nivel + yo.atributos.int + 10 * nv) * elem).coerceAtLeast(1.0)
+        var hp = m.hp.toDouble()
+        var sobrevive = 1.0
+        var intentos = 0.0
+        var n = 0
+        while (hp > 0 && sobrevive > 0.000001 && n++ < 500) {
+            intentos += sobrevive
+            val prob = probabilidadEsconjurar(nv, yo.nivel, yo.atributos.int, yo.atributos.luk, hp / m.hp)
+            sobrevive *= 1 - prob
+            hp -= fallo
+        }
+        return intentos.coerceAtLeast(1.0)
+    }
+
+    /** Escenarios clásicos conservadores (solo diagnóstico; no se suman a estadísticas reales). */
+    fun beneficioCancion(id: Int, nv: Int): String {
+        val n = nv.coerceIn(1, 10)
+        return when (id) {
+            319 -> "esquiva y esquiva perfecta"
+            320 -> "retraso de ataque -${10 + n}% (referencia clásica; restricciones de arma)"
+            321 -> "lanzamiento variable -${3 * n}%, retraso tras habilidad -${if (n == 10) 50 else 3 * n}% (base clásica)"
+            322 -> "HP máximo y recuperación periódica"
+            327 -> "precisión"
+            329 -> "probabilidad de crítico"
+            330 -> "SP máximo y menor consumo"
+            else -> "efecto especial sin fórmula verificada"
+        }
+    }
+
+    /** No convertir canciones/controles/dúos desconocidos en ataques; el soporte del juego es la autoridad. */
+    fun diagnostico(skills: List<SkillDelBot>, datos: DatosDelJuego, arma: String, config: org.json.JSONObject?): List<String> {
+        val uso = Maestrias.queUsaElBot(config)
+        val aprendidas = skills.filter { it.nivel > 0 }
+        return aprendidas.map { h ->
+            val estado = when {
+                !compatibleArma(h.id, arma) -> "arma incompatible ($arma)"
+                h.id in duos -> "dúo: ejecución coordinada pendiente"
+                h.id in canciones -> "canción: ${beneficioCancion(h.id, h.nivel)}; " + if (h.id in uso) "configurada, efecto no confirmado" else "no configurada"
+                h.id in control -> "control: no modelado como daño directo"
+                h.id == 77 -> "muerte instantánea estimada solo contra no-muertos no jefes"
+                h.id == 79 -> "daño de referencia solo contra demonios/no-muertos"
+                h.sirveParaAtacar && ataqueSimulable(h.id) && datos.habilidad(h.id, h.nivel, h.nombre, h.clave) != null -> if (h.id in uso) "ataque simulable/configurado" else "ataque simulable, no configurado"
+                h.suporte.isNotBlank() || CatalogoDeApoyo.TABLA.containsKey(h.id) -> if (h.id in uso) "apoyo configurado (no prueba de ejecución)" else "apoyo no configurado"
+                h.sirveParaAtacar -> "ataque anunciado; mecánica especial sin simulación fiable"
+                else -> "pasiva/utilidad; efecto específico no necesariamente modelado"
+            }
+            "${h.nombre} Nv ${h.nivel}: $estado"
+        }
+    }
+}

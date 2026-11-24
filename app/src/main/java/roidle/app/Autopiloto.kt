@@ -65,13 +65,13 @@ object Autopiloto {
     private fun apoyosDe(l: List<roidle.nucleo.SkillDelBot>) = l.filter { it.suporte.isNotBlank() }.associate { it.id to (it.suporte to it.alGrupo) }
 
     private fun perfilPrincipal(yo: roidle.nucleo.Luchador) = roidle.nucleo.PerfilDeCombate(nombrePrincipal().ifBlank { "principal" }, Registro.clase, yo.nivel, yo.atributos, yo.hpMax, yo.armaTipo,
-        Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre })
+        Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre }, buildId = build?.id)
 
     private fun perfilAcompanante(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
         if (a.paso != roidle.nucleo.Paso.CAZANDO) return null
         val l = a.luchador(d) ?: return null
         return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
-            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo) to l
+            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id) to l
     }
 
     /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */
@@ -79,8 +79,8 @@ object Autopiloto {
         Acompanantes.cazando().filter { a -> !confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true }.mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** Un miembro para los cálculos de grupo: el tanque marcado, y el que solo apoya no suma daño. */
-    private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?) =
-        roidle.nucleo.CazaEnGrupo.Miembro(nombre, l, rol == roidle.nucleo.Rol.TANQUE, rol != roidle.nucleo.Rol.APOYO)
+    private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?, habilidades: List<roidle.nucleo.HabilidadOfensiva> = emptyList(), spMax: Int = 0) =
+        roidle.nucleo.CazaEnGrupo.Miembro(nombre, l, rol == roidle.nucleo.Rol.TANQUE, rol != roidle.nucleo.Rol.APOYO, habilidades, spMax)
 
     /** Los buffs que se dan unos a otros (Bendición, Aumentar Agilidad, Kyrie, Adrenalina…) sobre los números de cada uno. */
     private fun conBuffsDelGrupo(lista: List<roidle.nucleo.CazaEnGrupo.Miembro>, comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.CazaEnGrupo.Miembro> {
@@ -100,8 +100,8 @@ object Autopiloto {
         if (comps.isEmpty()) return null
         val pp = perfilPrincipal(yo)
         val asign = roles.ifEmpty { roidle.nucleo.DecisorDeRoles.asignar(listOf(pp) + comps.map { it.second }) }
-        return conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, asign[pp.nombre]?.rol)) +
-            comps.map { (_, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol) }, comps)
+        return conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, asign[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
+            comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(Registro.datos), a.spMax()) }, comps)
     }
 
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
@@ -132,7 +132,8 @@ object Autopiloto {
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
         val vetados = Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
-        val (c0, plan) = configDeRol(baseA, pa, la, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
+        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
@@ -153,7 +154,7 @@ object Autopiloto {
     private fun conNoMuertos(mapa: String, d: roidle.nucleo.DatosDelJuego): Boolean {
         val sp = d.mapas[mapa]?.spawn ?: return false
         val tot = sp.sumOf { it.second }.coerceAtLeast(1)
-        return sp.sumOf { (id, n) -> d.monstruos[id]?.let { if (it.elemento == 9 || it.raza.equals("Undead", true)) n else 0 } ?: 0 } >= tot * 0.3
+        return sp.sumOf { (id, n) -> d.monstruos[id]?.let { if (it.elemento == 9) n else 0 } ?: 0 } >= tot * 0.3
     }
 
     /** La config de rol para un personaje en [mapa]: su papel, su habilidad contra cada monstruo y su apoyo. */
