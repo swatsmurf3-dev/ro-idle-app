@@ -1233,7 +1233,8 @@ class Sesion(
     }
     private val estadosActivos = HashMap<Int, Int>()
     private fun estado(aid: Long, idx: Int, on: Boolean, v: Int) {
-        if (aid != login?.aid || idx !in Buffs.EFST.values) return
+        // Registrar también estados desconocidos, sin asignarles fórmulas ni nombres inventados.
+        if (aid != login?.aid || idx !in 0..4095) return
         val antes = HashMap(estadosActivos)
         if (on) estadosActivos[idx] = v else estadosActivos.remove(idx)
         if (antes != estadosActivos) alEvento(Evento.Estados(HashMap(estadosActivos)))

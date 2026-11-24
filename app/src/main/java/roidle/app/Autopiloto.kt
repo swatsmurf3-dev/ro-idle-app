@@ -312,8 +312,8 @@ object Autopiloto {
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
         val miembrosGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
-            conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol)) +
-                lista.map { (_, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol) }, lista)
+            conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
+                lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax()) }, lista)
         }
         val opciones = if (miembrosGrupo != null) {
             val niveles = miembrosGrupo.map { it.yo.nivel }

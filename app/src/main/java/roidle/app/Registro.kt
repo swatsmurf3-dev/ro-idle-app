@@ -154,6 +154,9 @@ object Registro {
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
     }
 
+    val telemetria = roidle.nucleo.TelemetriaCombate()
+    private var firmaMedida: String? = null
+
     // ── Medición real (ventana de 5 min, junto con los abates) ──────────────────────────────────
     private var expVentana = 0.0
     private var botinVentana = 0.0
@@ -417,12 +420,13 @@ object Registro {
         if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
         // En grupo no se mide: los demás también matan (menos abates tuyos) y la EXP se reparte; compararlo con el
         // cálculo de cazar solo enseñaría al motor que el mapa es peor (o mejor) de lo que es.
-        val enGrupo = Acompanantes.cazando().isNotEmpty() || grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
+        val enGrupo = grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
         if (enGrupo) {
             if (medidaMapa != null) ritmoReal = "En grupo no se mide el ritmo (los demás también matan y la EXP se reparte)."
             medidaMapa = null; return
         }
-        if (medidaMapa != mapa || ab < medidaAbates) { abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; reiniciarVentana(); return }
+        val firma = roidle.nucleo.TelemetriaCombate.clave(nombrePersonaje, mapa, parametros["Nivel base"], Autopiloto.build?.id, config, skills, mochila)
+        if (firmaMedida != firma || medidaMapa != mapa || ab < medidaAbates) { firmaMedida = firma; abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; reiniciarVentana(); return }
         val abates = ab - medidaAbates
         val seg = (ahora - medidaDesde) / 1000.0
         if (seg < 300 || abates < 15) return
@@ -530,12 +534,15 @@ object Registro {
                 medir()
             }
         }
+        val clave = if (paso == Paso.CAZANDO && bot?.ligado == true && mapaActual.isNotBlank()) roidle.nucleo.TelemetriaCombate.clave(nombrePersonaje, mapaActual, parametros["Nivel base"], Autopiloto.build?.id, config, skills, mochila) else null
+        telemetria.observar(clave, android.os.SystemClock.elapsedRealtime(), parametros["HP"], parametros["SP"], estados.keys, e)
         avisar()
     }
 
     @Synchronized
     fun nuevaSesion() {
         parametros.clear()
+        telemetria.limpiar(); firmaMedida = null; medidaMapa = null
         nivelInicial = null; zenyInicial = null
         conectadoDesde = 0; abatesSesion = null
         motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
@@ -598,6 +605,10 @@ object Registro {
             roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, arma, config).forEach { appendLine("  $it") }
             appendLine("Estados recibidos del servidor: " + estados.entries.sortedBy { it.key }.joinToString(" · ") { "${it.key}:${it.value}" }.ifBlank { "ninguno informado" })
         }
+        val conocimiento = roidle.nucleo.ConocimientoHabilidades.local
+        appendLine("Base de habilidades: ${conocimiento.skills.size} fichas de referencia · ${conocimiento.fuente}")
+        telemetria.ultimo()?.let { appendLine("Telemetría principal: ${it.texto()}") }
+        Acompanantes.cazando().forEach { a -> a.telemetria.ultimo()?.let { appendLine("Telemetría ${a.quien()}: ${it.texto()}") } }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor (último cálculo): ${it.razon}") }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         catalogo?.let { appendLine("Catálogo: ${it.mapas.size} mapas") }

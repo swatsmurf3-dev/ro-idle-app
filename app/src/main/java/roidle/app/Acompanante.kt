@@ -133,6 +133,7 @@ class Acompanante(val ranura: Int) {
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 
+    val telemetria = roidle.nucleo.TelemetriaCombate()
     fun aplicar(e: Evento) {
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
@@ -169,6 +170,8 @@ class Acompanante(val ranura: Int) {
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto
             else -> Unit
         }
+        val clave = if (paso == Paso.CAZANDO && botLigado == true && mapa.isNotBlank()) roidle.nucleo.TelemetriaCombate.clave(quien(), mapa, nivel, build?.id, config, skills, mochila) else null
+        telemetria.observar(clave, android.os.SystemClock.elapsedRealtime(), hp, parametros["SP"], estados.keys, e)
         Registro.avisarPantalla()
     }
 

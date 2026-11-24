@@ -93,7 +93,8 @@ object ReglasHabilidades {
                 h.sirveParaAtacar -> "ataque anunciado; mecánica especial sin simulación fiable"
                 else -> "pasiva/utilidad; efecto específico no necesariamente modelado"
             }
-            "${h.nombre} Nv ${h.nivel}: $estado"
+            val wiki = ConocimientoHabilidades.local.skills[h.id]?.estado
+            "${h.nombre} Nv ${h.nivel}: $estado" + (wiki?.let { " · wiki: $it" } ?: "")
         }
     }
 }

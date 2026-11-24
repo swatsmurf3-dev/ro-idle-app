@@ -1634,6 +1634,11 @@ class MainActivity : Activity() {
         }
         if (buildsAbiertas) {
             k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
+            val evaluadas = Registro.atributos?.let { atr -> roidle.nucleo.AsesorDeBuild.ordenar(builds, Registro.clase, Registro.parametro("Nivel base")?.toInt() ?: 1, atr, Registro.skills.associate { it.id to it.nivel }) }.orEmpty()
+            evaluadas.firstOrNull()?.let { e ->
+                k.poner(p, k.rotulo("AFINIDAD CON TUS PUNTOS ACTUALES (NO ES RANKING DE DPS)", Hud.AMBAR, 10.5f))
+                k.poner(p, k.texto("${e.build.nombre} · ${e.puntosFuera} pts de atributo fuera de la meta final · ${e.puntosSkillFuera} pts de habilidad fuera de la guía", Hud.TENUE, 12f))
+            }
             val opciones = listOf<roidle.nucleo.Build?>(null) + builds
             opciones.forEach { b ->
                 val si = b?.id == elegida
