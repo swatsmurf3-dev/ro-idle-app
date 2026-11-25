@@ -22,7 +22,7 @@ object FormacionDelPase {
     fun muestra(estados: Map<String, EstadoDelPase?>, mob: Int): Map<Contador, Int>? {
         if (estados.values.any { it == null }) return null
         return estados.flatMap { (nombre, pase) ->
-            pase!!.misiones.filter { it.mobId == mob && it.id.isNotBlank() }
+            pase!!.misiones.filter { it.mobId == mob && it.id.isNotBlank() && (it.paga || it.concluida) }
                 .map { Contador(nombre,it.id,it.semanal,it.alvo) to it.progreso.coerceIn(0,it.alvo) }
         }.toMap()
     }

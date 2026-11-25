@@ -78,6 +78,15 @@ object Preferencias {
         p(c).edit().apply { if (l == null) remove("pase_evitar") else putString("pase_evitar", l.joinToString(",")) }.apply()
     }
 
+    /** Filtro original de cada acompañante; sobrevive a una desconexión. */
+    fun evitarAntesDelPase(c: Context, personaje: String): List<Int>? =
+        p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+    fun guardarEvitarAntesDelPase(c: Context, personaje: String, l: List<Int>?) {
+        if (personaje.isBlank()) return
+        val k = "pase_evitar:" + personaje.lowercase()
+        p(c).edit().apply { if (l == null) remove(k) else putString(k,l.joinToString(",")) }.apply()
+    }
+
     /** El botín de cada monstruo según el Codex del servidor (archivo aparte: son unos cientos de KB). */
     private fun archivoCodex(c: Context) = java.io.File(c.filesDir, "codex-botin.json")
 

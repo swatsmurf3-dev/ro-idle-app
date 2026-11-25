@@ -456,12 +456,30 @@ class ServicioCaza : Service() {
         val s2 = c.sesion; val a = c.a
         val apoya = a.soloApoyo || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
-        if ((Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol) || a.paso != Paso.CAZANDO || s2.enMandado) return
+        if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando) return
+        val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
+            !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
+        val filtroPase = paseMapa?.takeIf { paseActivo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
+        val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
+        if (!paseActivo && original != null && a.config != null) {
+            if (EditarConfig.evitadosDe(a.config!!).toSet() == original.toSet()) {
+                Preferencias.guardarEvitarAntesDelPase(this,a.nombre,null)
+                c.configurarPronto = true
+            } else if (System.currentTimeMillis() - c.ultimaConfig >= 15_000) {
+                c.ultimaConfig = System.currentTimeMillis()
+                s2.guardarConfig(EditarConfig.evitar(a.config!!,original))
+            }
+            return
+        }
+        if (paseActivo && filtroPase == null) return
+        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol) return
+        if (filtroPase != null && original == null && a.nombre.isNotBlank() && a.config != null)
+            Preferencias.guardarEvitarAntesDelPase(this,a.nombre,EditarConfig.evitadosDe(a.config!!))
         val ahora = System.currentTimeMillis()
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
@@ -535,11 +553,13 @@ class ServicioCaza : Service() {
         formacionClave = ""; formacionFase = 0; formacionDesde = 0L; formacionUltimoMovimiento = 0L
         formacionSeparadas = 0; formacionMuestras = 0; formacionInicio = emptyMap()
         formacionBase = emptyMap(); formacionParejas = null; formacionPaseTexto = ""
+        Registro.paseFormacionDiagnostico = ""
     }
     private fun cancelarFormacionPase(motivo: String) {
         if (formacionFase == 3) return
         formacionFase = 3
         formacionPaseTexto = "grupo normal: $motivo"
+        Registro.paseFormacionDiagnostico = formacionPaseTexto
         Registro.anotar("Pase 2+2: $motivo; se retoman las preferencias normales del grupo.")
     }
 
@@ -560,6 +580,14 @@ class ServicioCaza : Service() {
         val clave = "$lugar:$mob:${(listOf(nombrePrincipal)+cs.map { it.a.nombre }).joinToString(",")}"
         if (clave != formacionClave) { limpiarFormacionPase(); formacionClave = clave }
         if (formacionFase == 3) return
+        val filtro = paseMapa?.ignorar?.toSet() ?: return
+        val filtrosListos = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() == filtro } == true &&
+            cs.all { it.a.config?.let { cfg -> EditarConfig.evitadosDe(cfg).toSet() == filtro } == true }
+        if (!filtrosListos) {
+            if (formacionFase in 1..2) cancelarFormacionPase("filtros cambiaron")
+            else { formacionDesde = 0L; formacionInicio = emptyMap(); Registro.paseFormacionDiagnostico = "esperando filtros confirmados de las cuatro cuentas" }
+            return
+        }
         val sesiones = listOf(s) + cs.map { it.sesion }
         val grupo = Registro.grupo
         val nombres = listOf(nombrePrincipal) + cs.map { it.a.nombre }
@@ -570,20 +598,33 @@ class ServicioCaza : Service() {
             cs.all { (it.a.hp ?: 0) * 100 >= (it.a.hpMax ?: Long.MAX_VALUE/100) * 75 }
         if (!saludable) {
             if (formacionFase in 1..2) cancelarFormacionPase("salud, viaje o grupo no confirmado")
-            else { formacionDesde = 0; formacionInicio = emptyMap() }
+            else { formacionDesde = 0; formacionInicio = emptyMap(); Registro.paseFormacionDiagnostico = "esperando cuatro cuentas sanas, mismo grupo, mapa y canal" }
             return
         }
-        val personas = listOf(roidle.nucleo.FormacionDelPase.Persona(nombrePrincipal,
-            Autopiloto.roles[nombrePrincipal]?.rol != roidle.nucleo.Rol.APOYO, Autopiloto.roles[nombrePrincipal]?.rol == roidle.nucleo.Rol.APOYO)) +
-            cs.map { c -> roidle.nucleo.FormacionDelPase.Persona(c.a.nombre,
-                c.a.rol != null && !c.a.esApoyoPuro() && c.a.config?.optBoolean("cacar",false) == true,
-                c.a.esApoyoPuro()) }
-        val p = roidle.nucleo.FormacionDelPase.parejas(personas) ?: return
+        val roles = Autopiloto.rolesDelPase()
+        fun persona(nombre: String, cfg: org.json.JSONObject?, rol: roidle.nucleo.Rol?, apoyo: Boolean): roidle.nucleo.FormacionDelPase.Persona {
+            val listo = rol != null && cfg?.optJSONObject("postura")?.optString("tipo") == rol.postura
+            return roidle.nucleo.FormacionDelPase.Persona(nombre, listo && !apoyo && rol != roidle.nucleo.Rol.APOYO && cfg?.optBoolean("cacar",false) == true, apoyo)
+        }
+        val principalRol = roles[nombrePrincipal]?.rol
+        val personas = listOf(persona(nombrePrincipal,Registro.config,principalRol,principalRol == roidle.nucleo.Rol.APOYO)) +
+            cs.map { c -> persona(c.a.nombre,c.a.config,c.a.rol?.rol,c.a.esApoyoPuro()) }
+        val p = roidle.nucleo.FormacionDelPase.parejas(personas) ?: run {
+            if (formacionFase in 1..2) cancelarFormacionPase("roles o posturas cambiaron")
+            else { formacionDesde = 0L; formacionInicio = emptyMap(); Registro.paseFormacionDiagnostico = "esperando roles/posturas ofensivas: " + personas.joinToString { "${it.nombre}=${if (it.apoyo) "apoyo" else if (it.atacante) "ataque" else "pendiente"}" } }
+            return
+        }
         if (formacionParejas != null && formacionParejas != p) { cancelarFormacionPase("cambiaron los roles"); return }
         formacionParejas = p
         val estados = (listOf(nombrePrincipal to Registro.pase) + cs.map { it.a.nombre to it.a.pase }).toMap()
-        val muestra = roidle.nucleo.FormacionDelPase.muestra(estados,mob) ?: return
+        val muestra = roidle.nucleo.FormacionDelPase.muestra(estados,mob) ?: run { Registro.paseFormacionDiagnostico = "esperando contadores del pase"; return }
         val posiciones = sesiones.mapNotNull { x -> x.posicionPase?.let { x.miNombre to it } }.toMap()
+        Registro.paseFormacionDiagnostico = "$lugar · fase $formacionFase · A: ${p.a.joinToString(" + ")} · B: ${p.b.joinToString(" + ")} · " +
+            nombres.joinToString(" | ") { n -> "$n ${posiciones[n]?.let { "${it.first},${it.second}" } ?: "posición sin confirmar"} · " +
+                muestra.filterKeys { it.persona == n }.entries.joinToString(",") { "${it.value}/${it.key.total}" } } +
+            " · distancia mínima entre dúos " + (if ((p.a+p.b).all { it in posiciones })
+                p.a.minOf { x -> p.b.minOf { y -> roidle.nucleo.FormacionDelPase.distancia(posiciones.getValue(x),posiciones.getValue(y)) } }.toString()
+                else "sin confirmar") + " · separados $formacionSeparadas/$formacionMuestras"
         if (formacionDesde == 0L) {
             if (roidle.nucleo.FormacionDelPase.activos(muestra).isEmpty()) return
             formacionDesde = ahora; formacionInicio = muestra; formacionPaseTexto = "midiendo grupo normal"
@@ -692,8 +733,10 @@ class ServicioCaza : Service() {
             return
         }
         val m = paseMapa ?: return
+        val cambioObjetivo = Registro.paseObjetivo != obj.mobId
         Registro.paseObjetivo = obj.mobId
         paseEnCurso = true
+        if (cambioObjetivo) { limpiarFormacionPase(); comps.forEach { it.configurarPronto = true } }
         val nombre = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
         val mapaNombre = d.mapas[m.mapa]?.nombre ?: m.mapa
         val faltan = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
@@ -706,10 +749,11 @@ class ServicioCaza : Service() {
                 Autopiloto.viajarYCazar(s, m.mapa, m.ignorar)
             }
         } else {
-            val actuales = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() }
-            if (actuales != null && actuales != m.ignorar.toSet()) paseOrden("i:${m.mapa}:${obj.mobId}", 60_000) {
-                Registro.anotar("Pase: aquí cazo solo $nombre (ignoro a los demás monstruos del mapa).")
-                Registro.configPara(Registro.config, m.ignorar, null)?.let { s.guardarConfig(it) }
+            val cfg = Autopiloto.configPrincipalPase(m.ignorar,m.mapa)
+            if (cfg != null && roidle.nucleo.ConfigDeRol.distinta(Registro.config,cfg)) paseOrden("i:${m.mapa}:${obj.mobId}", 60_000) {
+                Registro.anotar("Pase: configuro roles y filtro para $nombre.")
+                s.guardarConfig(cfg)
+                comps.forEach { it.configurarPronto = true }
             }
         }
         Registro.avisarPantalla()
@@ -721,6 +765,7 @@ class ServicioCaza : Service() {
         limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
         Registro.paseObjetivo = null
+        companeros.forEach { it.configurarPronto = true }
         // Sin la config del servidor todavía no se puede devolver: se queda guardado para la próxima vez.
         val c = Registro.config
         val antes = Preferencias.evitarAntesDelPase(this)
