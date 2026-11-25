@@ -71,6 +71,7 @@ object Registro {
     @Volatile var pase: roidle.nucleo.EstadoDelPase? = null
     @Volatile var paseTexto: String = ""
     @Volatile var paseFormacionDiagnostico: String = ""
+    @Volatile var paseVerificacion: String = ""
     /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
     @Volatile var paseObjetivo: Int? = null
     /** La Historia del juego y la escena abierta, ya traducidas. */
@@ -670,6 +671,7 @@ object Registro {
         }
         if (paseTexto.isNotBlank()) appendLine("Pase: $paseTexto")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
+        if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
         Acompanantes.lista.filter { it.nombre.isNotBlank() || it.paso != Paso.DETENIDO }.forEach { a ->
             appendLine()
             appendLine("── ${a.quien()} ──")
