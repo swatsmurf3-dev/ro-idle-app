@@ -668,8 +668,19 @@ class Sesion(
                     enviar(Armar.czPedirCatalogo())
                 }
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
-                // Un guardado sin respuesta en 10 s: se deja de esperar y sale el que estaba en cola.
-                if (aplicarEnCurso != 0L && ahora - aplicarEnCurso > 10_000) { aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; pedirBot("pedir"); configEnCola?.let { c -> configEnCola = null; guardarConfig(c) } }
+                // Nunca enviar con una revisión potencialmente obsoleta tras perder la confirmación.
+                if (aplicarEnCurso != 0L && ahora - aplicarEnCurso > 10_000) {
+                    aplicarId?.let { pedidos.remove(it) }
+                    aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
+                    if (configEnCola == null) encenderTrasGuardar = false
+                    linea("Config: guardado sin confirmación; solicito revisión actual antes de continuar.")
+                    refrescarRevisionConfig()
+                }
+                if (refrescoConfigId != null && ahora - refrescoConfigDesde > 10_000) {
+                    refrescoConfigId?.let { pedidos.remove(it) }
+                    refrescoConfigId = null; configEnCola = null; encenderTrasGuardar = false
+                    linea("Config: no llegó la revisión actual; cancelo el guardado pendiente.")
+                }
                 // Un viaje que no llegó en 60 s (mapa lleno, nivel, teletransporte rechazado): se deja de esperar; si no,
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
@@ -1122,10 +1133,19 @@ class Sesion(
     private val rechazosConfig = RechazosConfig()
     private var configEnviada: org.json.JSONObject? = null
     private var aplicarId: Int? = null
+    private var refrescoConfigId: Int? = null
+    private var refrescoConfigDesde = 0L
+
+    private fun refrescarRevisionConfig() {
+        if (refrescoConfigId != null) return
+        refrescoConfigId = requestId
+        refrescoConfigDesde = ahora
+        pedirBot("pedir")
+    }
 
     fun guardarConfig(config: org.json.JSONObject) {
         if (paso != Paso.CAZANDO) return
-        if (aplicarEnCurso != 0L && ahora - aplicarEnCurso < 10_000) {
+        if (aplicarEnCurso != 0L || refrescoConfigId != null) {
             // Espera la respuesta del anterior y sale con la revisión nueva (si llegan varios, va el último).
             configEnCola = config
             return
@@ -1404,11 +1424,20 @@ class Sesion(
 
     private fun recibirBot(texto: String) {
         val e = EstadoBot.leer(texto) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
+        val verbo = if (e.tipo == "resposta") e.requestId?.let { pedidos.remove(it) } else null
+        // Una respuesta vencida no debe modificar ni la revisión ni la configuración publicada.
+        if (e.tipo == "resposta" && e.requestId != null && verbo == null) return
+        if (verbo == "aplicar" && e.requestId != aplicarId) return
         e.ligado?.let { botLigado = it }
         e.revision?.let { if (e.config != null || e.tipo == "resposta") revisionConfig = it }
         if (e.tipo == "resposta") {
-            val verbo = e.requestId?.let { pedidos.remove(it) }
-            if (verbo == "aplicar" && e.requestId != aplicarId) { alEvento(Evento.Bot(e)); return }
+            if (refrescoConfigId != null && e.requestId == refrescoConfigId) {
+                refrescoConfigId = null
+                if (!e.ok || e.error != null || e.problemas.isNotEmpty() || e.revision == null) {
+                    configEnCola = null; encenderTrasGuardar = false
+                    linea("Config: no pude recuperar una revisión válida; cancelo el guardado pendiente.")
+                }
+            }
             val enviada = configEnviada
             var reintento = false
             when {
@@ -1423,12 +1452,12 @@ class Sesion(
                             reintento = true
                         }
                     }
-                    if (verbo == "aplicar" && encenderTrasGuardar && !reintento) {
+                    if (verbo == "aplicar" && encenderTrasGuardar && !reintento && configEnCola == null) {
                         encenderTrasGuardar = false
                         linea("No encendí el bot: la config nueva no se guardó y cazaría con la anterior.")
                     }
                 }
-                verbo == "aplicar" && encenderTrasGuardar -> {
+                verbo == "aplicar" && encenderTrasGuardar && configEnCola == null -> {
                     encenderTrasGuardar = false
                     linea("Config del bot guardada (revisión ${e.revision}). Enciendo el bot.")
                     if (botLigado != true) pedirBot("ligar")
@@ -1440,12 +1469,12 @@ class Sesion(
             if (verbo == "aplicar") {
                 aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
                 if (e.ok && e.error == null && e.problemas.isEmpty()) rechazosConfig.aceptada()
-                if (e.error == "conflito-de-revisao" && configEnCola == null) pedirBot("pedir") // traer la revisión actual
+                if (e.error == "conflito-de-revisao") refrescarRevisionConfig()
             }
         }
         alEvento(Evento.Bot(e))
         // El guardado que esperaba: con la revisión que acaba de llegar.
-        if (aplicarEnCurso == 0L) configEnCola?.let { c -> configEnCola = null; guardarConfig(c) }
+        if (aplicarEnCurso == 0L && refrescoConfigId == null) configEnCola?.let { c -> configEnCola = null; guardarConfig(c) }
     }
 
     // ── Conexión y estados ───────────────────────────────────────────────────────────────────────
@@ -1482,6 +1511,7 @@ class Sesion(
         }
         fragmentador.reiniciar()
         aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; configEnCola = null; pedidos.clear()
+        refrescoConfigId = null; refrescoConfigDesde = 0L; encenderTrasGuardar = false
         paquetesAnotados = 0
         val url = config.url(ip, puerto)
         linea("Abriendo $url")

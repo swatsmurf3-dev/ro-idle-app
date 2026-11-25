@@ -449,6 +449,44 @@ class SesionTest {
     }
 
     @Test
+    fun `no enciende hasta confirmar la configuración más reciente`() {
+        entrarHastaElMapa()
+        sesion.guardarConfig(org.json.JSONObject().put("v", 1))
+        val primera = ultimaOrden()!!.getInt("requestId")
+        sesion.viajarYCazar("prontera", org.json.JSONObject().put("v", 1).put("cacar", true))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${primera},"ok":true,"revisao":2}"""))
+        val segunda = ultimaOrden()!!
+        assertEquals("aplicar", segunda.getString("verbo"))
+        assertEquals(2, segunda.getInt("baseRevision"))
+        assertTrue(segunda.getJSONObject("config").getBoolean("cacar"))
+        assertTrue(red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_RAGIDLE_BOT_ACAO }.none {
+            org.json.JSONObject(Lector(it, 4).resto()).getString("verbo") == "ligar"
+        })
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${segunda.getInt("requestId")},"ok":true,"revisao":3}"""))
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+    }
+
+    @Test
+    fun `un guardado vencido espera revisión nueva e ignora su respuesta tardía`() {
+        entrarHastaElMapa()
+        sesion.guardarConfig(org.json.JSONObject().put("v", 1))
+        val primera = ultimaOrden()!!.getInt("requestId")
+        sesion.guardarConfig(org.json.JSONObject().put("v", 1).put("cacar", true))
+        pasar(11_000)
+        val refresco = ultimaOrden()!!
+        assertEquals("pedir", refresco.getString("verbo"))
+        val eventosAntes = eventos.filterIsInstance<Evento.Bot>().size
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${primera},"ok":true,"revisao":99}"""))
+        assertEquals(eventosAntes, eventos.filterIsInstance<Evento.Bot>().size)
+        assertEquals("pedir", ultimaOrden()!!.getString("verbo"))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${refresco.getInt("requestId")},"ok":true,"revisao":5,"config":{"v":1}}"""))
+        val siguiente = ultimaOrden()!!
+        assertEquals("aplicar", siguiente.getString("verbo"))
+        assertEquals(5, siguiente.getInt("baseRevision"))
+        assertTrue(siguiente.getJSONObject("config").getBoolean("cacar"))
+    }
+
+    @Test
     fun `si ya está en el mapa no viaja, guarda y enciende`() {
         entrarHastaElMapa() // está en prontera
         val antes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR }
