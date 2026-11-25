@@ -17,7 +17,7 @@ object LecturaCombate {
         for (i in 0 until a.length()) {
             val x = a.optJSONObject(i) ?: continue
             if (x.optString("sentido") !in setOf("propio","ataque básico propio")) continue
-            if (mapa != null && x.optString("mapa") != mapa.removeSuffix(".gat").substringBefore('@')) continue
+            if (mapa != null && x.optString("mapa") != mapa.substringBefore('@').removeSuffix(".gat")) continue
             if (skill != null && x.optInt("id") != skill) continue
             m += Medida(x.optLong("dano"),x.optLong("curacion"),x.optLong("inicios"),x.optLong("efectos"),
                 x.optLong("impactos"),x.optLong("positivos"),x.optLong("golpes"),x.optLong("fallos"))
@@ -25,7 +25,7 @@ object LecturaCombate {
         return m
     }
     fun total(o: JSONObject?, mapa: String? = null): Medida? = o?.let { leer(it,mapa,null) }
-    fun habilidad(o: JSONObject?, id: Int): Medida? = o?.let { leer(it,null,id) }
+    fun habilidad(o: JSONObject?, id: Int, mapa:String? = null): Medida? = o?.let { leer(it,mapa,id) }
     fun ataques(cfg: JSONObject?, incluirPausados: Boolean = false): Set<Int> {
         if (cfg == null || (!incluirPausados && cfg.optString("modoDeAtaque") == "apenas-basico")) return emptySet()
         val skills = cfg.optJSONObject("skills") ?: return emptySet()

@@ -50,6 +50,10 @@ class ServicioCaza : Service() {
         var impactosPase = -1L
         var ensayoAtaquePase = false
         var recuperacionesPase = 0
+        val vigilanciaAtaque = VigilanciaAtaque()
+        var contextoEnsayo = ""
+        var ensayoNormalHasta = 0L
+        var ensayoNormalUsado = false
         /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
         var firmaPreferencia = ""
         val municion = EstadoMunicion()
@@ -406,7 +410,7 @@ class ServicioCaza : Service() {
         rend: () -> roidle.nucleo.Rendimiento?, zeny: Long, pesoLibre: Long, evitar: Set<Int>, vender: (roidle.nucleo.EnMochila) -> Boolean, volverA: String?,
     ) {
         val ahora = System.currentTimeMillis()
-        if (ahora - st.ultimaRevision < 30_000 || s.enMandado || s.viajando || s.muerto || mochila.isEmpty()) return
+        if (ahora - st.ultimaRevision < 30_000 || !s.protocoloEstable || s.enMandado || s.viajando || s.muerto || mochila.isEmpty()) return
         st.ultimaRevision = ahora
         val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: return
         if (Registro.esMapaDeCaza(mapa) != true) return
@@ -464,7 +468,7 @@ class ServicioCaza : Service() {
         val s2 = c.sesion; val a = c.a
         val apoya = a.esApoyoPuro()
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
-        if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase) return
+        if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.configuracionPendiente) return
         val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
             !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
         val filtroPase = paseMapa?.takeIf { paseActivo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
@@ -501,10 +505,32 @@ class ServicioCaza : Service() {
                 }
             }
         }
+        val configActual = a.config
+        val contexto = "${a.nombre}|${s2.mapaConCanal}|${a.build?.id}"
+        if(contexto != c.contextoEnsayo){
+            c.contextoEnsayo=contexto; c.ensayoNormalHasta=0; c.ensayoNormalUsado=false
+            c.vigilanciaAtaque.reiniciar()
+        }
+        if (filtroPase == null && Autopiloto.modo == Autopiloto.Modo.AUTO && !a.esApoyoPuro() &&
+            a.botLigado == true && s2.protocoloEstable && configActual != null) {
+            val ids = roidle.nucleo.LecturaCombate.ataques(configActual)
+            val aviso = c.vigilanciaAtaque.observar(ahora,contexto,configActual,a.combateObservado,a.mapa,
+                a.parametro("SP"),a.spMax(),a.parametro("HP"),a.parametro("HP máximo"))
+            if(aviso.isNotEmpty()){
+                Registro.anotar("[${a.quien()}] Habilidades configuradas sin actividad observada en 120 s: ${aviso.joinToString()}. Verifico rotación y munición; #502 depende de monedas nativas.")
+                val flechas = roidle.nucleo.Municion.puesta(a.mochila,roidle.nucleo.Municion.FLECHAS.keys)
+                if(!c.ensayoNormalUsado && a.rol?.rol==roidle.nucleo.Rol.APOYO_ATAQUE && flechas!=null &&
+                    aviso.any { it in setOf(316,324) } && ids.any { it in setOf(316,324) }){
+                    c.ensayoNormalUsado=true;c.ensayoNormalHasta=ahora+120_000;c.configurarPronto=true
+                    Registro.anotar("[${a.quien()}] Ensayo ofensivo de 120 s, conserva canciones y rol.")
+                }
+            }
+        } else c.vigilanciaAtaque.reiniciar()
+        if(c.ensayoNormalHasta in 1..ahora){c.ensayoNormalHasta=0;c.configurarPronto=true;Registro.anotar("[${a.quien()}] Fin del ensayo; restauro decisión normal.")}
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return

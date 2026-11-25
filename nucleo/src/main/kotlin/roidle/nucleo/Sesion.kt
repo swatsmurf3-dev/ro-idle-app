@@ -533,7 +533,7 @@ class Sesion(
 
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
-        if (paso != Paso.CAZANDO || enMandado || muerto || viajando || !protocoloEstable) return
+        if (paso != Paso.CAZANDO || enMandado || muerto || viajando) return
         mandado = m
         m.tic(manos)
     }

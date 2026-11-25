@@ -29,13 +29,13 @@ object Municion {
 
     /** Qué munición usa con [armaTipo] (null = ninguna). */
     fun familia(armaTipo: String): Map<Int, Tipo>? = when (armaTipo) {
-        "Bow" -> FLECHAS
+        "Bow", "Musical", "Whip" -> FLECHAS
         in ARMAS_DE_FUEGO -> BALAS
         "Grenade" -> ESFERAS
         else -> null
     }
 
-    fun nombreFamilia(armaTipo: String) = when (armaTipo) { "Bow" -> "flechas"; "Grenade" -> "esferas"; else -> "balas" }
+    fun nombreFamilia(armaTipo: String) = when (armaTipo) { "Bow", "Musical", "Whip" -> "flechas"; "Grenade" -> "esferas"; else -> "balas" }
 
     /** Cuánta munición de [ids] lleva (puesta y en la mochila). */
     fun quedan(mochila: List<EnMochila>, ids: Collection<Int>): Int =

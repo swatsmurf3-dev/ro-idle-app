@@ -118,7 +118,7 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null): ParaAcompanante? {
+    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null, ensayoNormal:Boolean=false): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
@@ -152,6 +152,22 @@ object Autopiloto {
                     skills.put("porMonstro",org.json.JSONObject().put(objetivoPase.toString(),org.json.JSONObject().put("herdar",false).put("lista",org.json.JSONArray().put(skill))))
                     c0.put("skills",skills).put("modoDeAtaque","skills-e-basico")
                 }
+            }
+        }
+        // Ensayo normal: solo habilidad aprendida, admitida y compatible; no elimina canciones.
+        if(ensayoNormal && filtroPase==null && a.rol==roidle.nucleo.Rol.APOYO_ATAQUE){
+            val h=acomp.habilidades(d).filter { it.id in setOf(316,324) && it.id in pa.ataquesDelJuego &&
+                roidle.nucleo.EstrategiaDeHabilidades.utilizable(la,it,acomp.spMax()) && it.sp in 1..acomp.spMax() }.minByOrNull{it.sp}
+            if(h!=null){
+                val lista=org.json.JSONArray().put(org.json.JSONObject().put("skillId",h.id).put("nivel","aprendido"))
+                val skills=c0.optJSONObject("skills")?:org.json.JSONObject()
+                val por=skills.optJSONObject("porMonstro")?:org.json.JSONObject()
+                por.keys().asSequence().toList().forEach { k ->
+                    val o=por.optJSONObject(k)?:return@forEach
+                    if(o.optJSONArray("lista")?.length()==0)o.put("lista",org.json.JSONArray(lista.toString()))
+                }
+                skills.put("geral",lista).put("porMonstro",por)
+                c0.put("skills",skills).put("modoDeAtaque","skills-e-basico").put("cacar",true)
             }
         }
         // La prueba ofensiva del pase tampoco debe saltarse la reserva de SP.
