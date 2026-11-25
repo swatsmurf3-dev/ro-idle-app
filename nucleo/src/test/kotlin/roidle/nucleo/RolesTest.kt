@@ -111,6 +111,14 @@ class RolesTest {
     }
 
     @Test
+    fun `encender caza es un cambio de configuracion`() {
+        val a = JSONObject("""{"cacar":false,"postura":{"tipo":"ranged-buff-ataque"}}""")
+        val b = EditarConfig.cazar(a,true)
+        assertTrue(ConfigDeRol.distinta(a,b))
+        assertTrue(!ConfigDeRol.distinta(b,JSONObject(b.toString())))
+    }
+
+    @Test
     fun `cambiar los monstruos ignorados cuenta como config distinta`() {
         val a = JSONObject("""{"especiesVetadas":[1002],"postura":{"tipo":"tank"}}""")
         val b = EditarConfig.evitar(a, listOf(1002, 1031))
