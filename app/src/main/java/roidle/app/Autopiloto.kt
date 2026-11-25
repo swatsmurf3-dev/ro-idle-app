@@ -63,7 +63,7 @@ object Autopiloto {
     @Volatile var planPrincipal: roidle.nucleo.HabilidadesPorMonstruo.Plan? = null
     /** Para guardar la config del acompañante y su preferencia de grupo (lo pone el servicio). */
 
-    private fun nombrePrincipal() = Registro.ficha.substringBefore(" ·").trim()
+    private fun nombrePrincipal() = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" ·").trim() }
 
     private fun apoyosDe(l: List<roidle.nucleo.SkillDelBot>) = l.filter { it.suporte.isNotBlank() }.associate { it.id to (it.suporte to it.alGrupo) }
 
@@ -118,7 +118,7 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false): ParaAcompanante? {
+    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
@@ -133,7 +133,7 @@ object Autopiloto {
         val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
-        val vetados = Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+        val vetados = filtroPase ?: Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
@@ -151,6 +151,25 @@ object Autopiloto {
                 acomp.skills.filter { it.nivel > 0 }.take(12).joinToString(", ") { "${it.nombre} Nv ${it.nivel}" + (if (it.suporte.isNotBlank()) " [${it.suporte}]" else "") } + ")"
         else null
         return ParaAcompanante(c.takeIf { conPoc != null || roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, a.rol.avanza, texto, aviso)
+    }
+
+    /** El pase también calcula roles sin encender el autopiloto general. */
+    fun rolesDelPase(): Map<String, roidle.nucleo.DecisorDeRoles.Asignacion> {
+        val yo = Registro.luchador() ?: return emptyMap()
+        return roidle.nucleo.DecisorDeRoles.asignar((listOf(perfilPrincipal(yo)) +
+            perfilesAcompanantes(Registro.datos, confirmados = false).map { it.second }).distinctBy { it.nombre })
+    }
+
+    /** Recalcula ataques compatibles y el filtro de la principal para el objetivo actual. */
+    fun configPrincipalPase(ignorar: List<Int>, mapa: String): org.json.JSONObject? {
+        val base = Registro.config ?: return null
+        val yo = Registro.luchador() ?: return roidle.nucleo.EditarConfig.evitar(base,ignorar)
+        val p = perfilPrincipal(yo)
+        val asign = rolesDelPase()
+        val rol = asign[p.nombre]?.rol ?: return roidle.nucleo.EditarConfig.evitar(base,ignorar)
+        val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yo,Registro.habilidades().orEmpty(),
+            Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
+        return cfg
     }
 
     /** ¿Hay no-muertos en el mapa (para Curar como ataque)? */
@@ -458,7 +477,7 @@ object Autopiloto {
 
     /** Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. */
     fun automatico(s: roidle.nucleo.Sesion) {
-        if (modo != Modo.AUTO || s.enMandado) return
+        if (modo != Modo.AUTO || s.enMandado || Registro.paseObjetivo != null) return
         val ahora = System.currentTimeMillis()
         val a = acciones.firstOrNull { it is Accion.Rol }
             ?: acciones.firstOrNull { it is Accion.Pociones }

@@ -70,6 +70,7 @@ object Registro {
     /** El pase de batalla de la principal (sus misiones), lo que está haciendo el piloto del pase y su monstruo. */
     @Volatile var pase: roidle.nucleo.EstadoDelPase? = null
     @Volatile var paseTexto: String = ""
+    @Volatile var paseFormacionDiagnostico: String = ""
     /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
     @Volatile var paseObjetivo: Int? = null
     /** La Historia del juego y la escena abierta, ya traducidas. */
@@ -667,6 +668,8 @@ object Registro {
             val n = g.elegibles
             appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
         }
+        if (paseTexto.isNotBlank()) appendLine("Pase: $paseTexto")
+        if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         Acompanantes.lista.filter { it.nombre.isNotBlank() || it.paso != Paso.DETENIDO }.forEach { a ->
             appendLine()
             appendLine("── ${a.quien()} ──")
