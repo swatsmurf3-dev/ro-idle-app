@@ -86,6 +86,8 @@ object ReglasHabilidades {
                 h.id in duos -> "dúo: ejecución coordinada pendiente"
                 h.id in canciones -> "canción: ${beneficioCancion(h.id, h.nivel)}; " + if (h.id in uso) "configurada, efecto no confirmado" else "no configurada"
                 h.id in control -> "control: no modelado como daño directo"
+                h.id == 500 -> if (h.id in uso) "generación de monedas configurada; ejecución por confirmar" else "generación de monedas; gestión nativa pendiente de observar"
+                h.id == 502 -> if (h.id in uso) "ataque por monedas configurado; ejecución por confirmar" else if (h.sirveParaAtacar) "ataque por monedas admitido, no configurado" else "ataque por monedas no anunciado como aceptado"
                 h.id == 77 -> "muerte instantánea estimada solo contra no-muertos no jefes"
                 h.id == 79 -> "daño de referencia solo contra demonios/no-muertos"
                 h.sirveParaAtacar && ataqueSimulable(h.id) && datos.habilidad(h.id, h.nivel, h.nombre, h.clave) != null -> if (h.id in uso) "ataque simulable/configurado" else "ataque simulable, no configurado"
@@ -96,7 +98,7 @@ object ReglasHabilidades {
             val wiki = ConocimientoHabilidades.local.skills[h.id]?.estado
             val evidencia = LecturaCombate.habilidad(observado,h.id)
             val texto = if (evidencia != null && evidencia.inicios + evidencia.impactos + evidencia.efectos > 0)
-                estado.replace("efecto no confirmado","avisos de ejecución observados; magnitud sin validar").replace("no prueba de ejecución","avisos observados") + " · " + evidencia.texto()
+                estado.replace("efecto no confirmado","avisos de ejecución observados; magnitud sin validar").replace("no prueba de ejecución","avisos observados").replace("ejecución por confirmar","avisos de ejecución observados").replace("gestión nativa pendiente de observar","avisos de ejecución observados") + " · " + evidencia.texto()
                 else estado
             "${h.nombre} Nv ${h.nivel}: $texto" + (wiki?.let { " · wiki: $it" } ?: "")
         }

@@ -32,6 +32,8 @@ data class PerfilDeCombate(
     val soloApoyo: Boolean = false,
     /** Selección explícita del usuario: no convertir una build de daño en apoyo puro. */
     val buildId: String? = null,
+    /** Ataques que el servidor admite en el bot, separados de los que el simulador conoce. */
+    val ataquesDelJuego: Set<Int> = emptySet(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -68,6 +70,7 @@ object CatalogoDeApoyo {
         HabilidadDeApoyo(155, "Grito de Guerra", "buff", false),
         HabilidadDeApoyo(45, "Concentración", "buff", false),
         HabilidadDeApoyo(157, "Capa de Energía", "buff", false),
+        HabilidadDeApoyo(506, "Aumentar Precisión", "buff", false),
         HabilidadDeApoyo(319, "Silbido", "buff", true),
         HabilidadDeApoyo(320, "Crepúsculo Sangriento", "buff", true),
         HabilidadDeApoyo(321, "Poema de Bragi", "buff", true),
@@ -250,7 +253,7 @@ object ConfigDeRol {
             // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
             if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
             if (h.tipo == "ressurreicao" && !enGrupo) continue
-            val destino = if (h.alGrupo && enGrupo) "grupo" else "eu"
+            val destino = if (id !in setOf(500, 506) && h.alGrupo && enGrupo) "grupo" else "eu"
             val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
                 // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
@@ -340,6 +343,16 @@ object ConfigDeRol {
         return EditarConfig.pociones(c, "pocoesSp", items, u)
     }
 
+    /** Ataque con monedas: delegar su disponibilidad y reserva al bot nativo, no al simulador de DPS. */
+    fun tripleNativo(p: PerfilDeCombate, rol: Rol): Boolean =
+        rol != Rol.APOYO && p.tiene(500) && p.tiene(502) && 502 in p.ataquesDelJuego &&
+            ReglasHabilidades.compatibleArma(502, p.armaTipo)
+
+    private fun agregarTriple(lista: JSONArray): JSONArray {
+        if ((0 until lista.length()).any { lista.optJSONObject(it)?.optInt("skillId") == 502 } || lista.length() >= 5) return lista
+        return lista.put(JSONObject().put("skillId", 502).put("nivel", "aprendido"))
+    }
+
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
@@ -383,6 +396,20 @@ object ConfigDeRol {
             skills.put("geral", JSONArray().apply { general?.let { put(JSONObject().put("skillId", it).put("nivel", "aprendido")) } })
             c.put("skills", skills)
             c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
+        }
+        // El servidor reserva monedas para Aumentar Precisión antes de Ataque Triple (notas 05/11/2026).
+        // La lista por monstruo puede bloquear la general (herdar=false), por eso se añade a ambas.
+        if (tripleNativo(p, rol)) {
+            val skills = c.optJSONObject("skills") ?: JSONObject()
+            skills.put("geral", agregarTriple(skills.optJSONArray("geral") ?: JSONArray()))
+            val por = skills.optJSONObject("porMonstro") ?: JSONObject()
+            por.keys().forEach { k ->
+                por.optJSONObject(k)?.let { o ->
+                    if (!o.optBoolean("herdar", true)) o.put("lista", agregarTriple(o.optJSONArray("lista") ?: JSONArray()))
+                }
+            }
+            skills.put("porMonstro", por)
+            c.put("skills", skills).put("modoDeAtaque", "skills-e-basico")
         }
         return c
     }

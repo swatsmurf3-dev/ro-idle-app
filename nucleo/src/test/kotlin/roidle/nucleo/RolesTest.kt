@@ -125,4 +125,33 @@ class RolesTest {
         assertTrue(ConfigDeRol.distinta(a, b))
         assertTrue(!ConfigDeRol.distinta(b, EditarConfig.evitar(a, listOf(1031, 1002))))
     }
+
+    @Test
+    fun `pistolero usa monedas del bot nativo sin fingir DPS ni borrar ataques`() {
+        val p = PerfilDeCombate("Stravline", null, 53, Atributos(1,50,1,5,59,1), 1587, "Revolver",
+            mapOf(500 to 2,502 to 1,506 to 1,509 to 10,510 to 10,511 to 10),
+            ataquesDelJuego = setOf(502))
+        val plan = HabilidadesPorMonstruo.Plan(mapOf(1008 to null), 0.0, "golpe normal")
+        val cfg = ConfigDeRol.aplicar(JSONObject(), p, Rol.DISTANCIA, true, true, plan, false)
+        val skills = cfg.getJSONObject("skills")
+        assertEquals("skills-e-basico", cfg.getString("modoDeAtaque"))
+        assertEquals(502, skills.getJSONArray("geral").getJSONObject(0).getInt("skillId"))
+        val mob = skills.getJSONObject("porMonstro").getJSONObject("1008")
+        assertEquals(false, mob.getBoolean("herdar"))
+        assertEquals(502, mob.getJSONArray("lista").getJSONObject(0).getInt("skillId"))
+        val apoyo = cfg.getJSONObject("suporte").getJSONArray("lista")
+        assertEquals(1, apoyo.length())
+        assertEquals(506, apoyo.getJSONObject(0).getInt("skillId"))
+        assertEquals("eu", apoyo.getJSONObject(0).getString("destino"))
+        assertEquals("manter", apoyo.getJSONObject(0).getString("gatilho"))
+        assertTrue(!ReglasHabilidades.ataqueSimulable(502))
+        assertTrue(!ConfigDeRol.distinta(cfg, ConfigDeRol.aplicar(cfg,p,Rol.DISTANCIA,true,true,plan,false)))
+        for (no in listOf(p.copy(ataquesDelJuego = emptySet()), p.copy(armaTipo = "Bow"), p.copy(habilidades = mapOf(502 to 1)))) {
+            val c = ConfigDeRol.aplicar(JSONObject(), no, Rol.DISTANCIA, true, true, plan, false)
+            assertEquals("apenas-basico", c.getString("modoDeAtaque"))
+            assertEquals(0, c.getJSONObject("skills").getJSONArray("geral").length())
+        }
+        val puro = ConfigDeRol.aplicar(JSONObject(), p, Rol.APOYO, true, true, plan, false)
+        assertEquals("apenas-basico", puro.getString("modoDeAtaque"))
+    }
 }
