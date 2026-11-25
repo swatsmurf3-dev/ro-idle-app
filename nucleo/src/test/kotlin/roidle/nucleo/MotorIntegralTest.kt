@@ -27,6 +27,20 @@ class MotorIntegralTest {
         val r=HistorialRendimiento();r.cargar(h.aTexto());assertEquals(5,r.cantidad())
         assertEquals(h.factor("p","mapa",600.0),r.factor("p","mapa",600.0))
     }
+    @Test fun historialDeGrupoNoUsaOtraConfiguracionYAprendeCeroBajas(){
+        val h = HistorialRendimiento()
+        val a = org.json.JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":502}]}}""")
+        val b = org.json.JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":503}]}}""")
+        fun perfil(c:org.json.JSONObject) = HistorialRendimiento.perfil("a",1L,null,null,c,emptyList(),emptyList())
+        assertTrue(perfil(a) != perfil(b))
+        val c = HistorialRendimiento.Captura(0,0,0,0,0,100,0,100)
+        h.capturar("g",perfil(a),"Grupo","mapa.gat@c2",0,c)
+        for(i in 1L..5L) assertTrue(h.capturar("g",perfil(a),"Grupo","mapa.gat@c2",i*60000,c))
+        assertTrue(h.factor(perfil(a),"mapa",600.0) < 1.0)
+        assertEquals(1.0,h.factor(perfil(b),"mapa",600.0))
+        assertEquals(1,h.creencia(perfil(a),"mapa",600.0).muestras)
+        assertEquals(0,h.creencia(perfil(b),"mapa",600.0).muestras)
+    }
     @Test fun basicoNoSimulaSkillsNoConfiguradas(){
         val c=JSONObject("""{"modoDeAtaque":"apenas-basico","skills":{"geral":[{"skillId":515}]}}""")
         assertTrue(LecturaCombate.ataques(c).isEmpty())

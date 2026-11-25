@@ -352,7 +352,7 @@ object Autopiloto {
         // 2) Mapa: lo calculado × lo aprendido, con la gente de cada mapa y su riesgo simulado.
         val pocion = Registro.pocion()
         val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
-        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
+        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
@@ -372,11 +372,11 @@ object Autopiloto {
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
                 .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
                 .map { g ->
-                    val factor = perfilMedido?.let { Registro.historial.factor(it,g.mapa,g.abatesHora) } ?: 1.0
-                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * factor, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
+                    val creencia = Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora)
+                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
                 }
         } else rends.map { r ->
-            val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
+            val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
             EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })

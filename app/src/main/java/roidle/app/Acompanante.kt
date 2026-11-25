@@ -46,6 +46,8 @@ class Acompanante(val ranura: Int) {
     // Para su pantalla de Estado.
     @Volatile var bot: roidle.nucleo.EstadoBot? = null
     @Volatile var abatesSesion: Int? = null
+    @Volatile var abatesPropiosHistorial: Int = 0
+        private set
     @Volatile var conectadoDesde = 0L
     @Volatile var puntosAtributo = 0
     @Volatile var puntosHabilidad = 0
@@ -60,7 +62,7 @@ class Acompanante(val ranura: Int) {
         combateObservado = null; telemetria.limpiar(); estados = emptyMap()
         paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
-        bot = null; abatesSesion = null; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
+        bot = null; abatesSesion = null; abatesPropiosHistorial = 0; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
     }
 
@@ -151,7 +153,10 @@ class Acompanante(val ranura: Int) {
             is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
             is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Mochila -> mochila = e.objetos
-            is Evento.MapaActual -> mapa = e.mapa
+            is Evento.MapaActual -> {
+                if (mapa != e.mapa) { Registro.historial.interrumpir("acompanante:$ranura"); Registro.historial.interrumpir("grupo") }
+                mapa = e.mapa
+            }
             is Evento.Pase -> pase = e.estado
             is Evento.Parametro -> {
                 if (e.nombre == "EXP base") {
@@ -174,7 +179,10 @@ class Acompanante(val ranura: Int) {
             }
             is Evento.Grupo -> { grupo = e.estado; avisoEntrada = e.avisoEntrada }
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
-            is Evento.Abate -> abatesSesion = maxOf(abatesSesion ?: 0, e.total)
+            is Evento.Abate -> {
+                abatesSesion = maxOf(abatesSesion ?: 0, e.total)
+                if (!e.compartido) abatesPropiosHistorial++
+            }
             is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
             is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto

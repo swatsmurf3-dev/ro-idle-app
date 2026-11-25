@@ -19,7 +19,7 @@ class HistorialRendimiento {
     @Synchronized fun interrumpirTodo(){pendientes.clear()}
     @Synchronized fun cantidad()=muestras.size
     @Synchronized fun capturar(id:String,perfil:String,nombre:String,mapa:String,ahora:Long,c:Captura):Boolean {
-        val m=mapa.removeSuffix(".gat").substringBefore('@')
+        val m=normalizarMapa(mapa)
         val previo=pendientes[id]
         val p=Punto(perfil,nombre,m,ahora,c)
         if(previo==null||previo.perfil!=perfil||previo.mapa!=m||ahora<previo.tiempo||ahora-previo.tiempo>95_000){
@@ -39,12 +39,23 @@ class HistorialRendimiento {
     /** Ajuste prudente solo con muestras del mismo equipo/grupo y mapa; no extrapola entre builds. */
     @Synchronized fun factor(perfil:String,mapa:String,calculado:Double):Double {
         if(calculado<=0||!calculado.isFinite())return 1.0
-        val l=muestras.filter { it.perfil==perfil&&it.mapa==mapa.removeSuffix(".gat")&&it.abates!=null }
+        val l=muestras.filter { it.perfil==perfil&&it.mapa==normalizarMapa(mapa)&&it.abates!=null }
         val s=l.sumOf { it.s };val n=l.sumOf { it.abates ?: 0L }
-        if(s<300||n<15)return 1.0
+        if(s<300)return 1.0
+        // Cero bajas durante cinco minutos también es evidencia, si el contexto y los contadores son válidos.
         val ratio=(n*3600.0/s/calculado).coerceIn(0.5,2.0)
         val peso=(s/(s+600)).coerceAtMost(0.8)
         return 1+(ratio-1)*peso
+    }
+    /** Confianza de este perfil, no de otro personaje o de una sesión en solitario. */
+    @Synchronized fun creencia(perfil:String?,mapa:String,calculado:Double):MemoriaDeMapas.Creencia {
+        val segundos = if (perfil == null) 0.0 else muestras.filter {
+            it.perfil == perfil && it.mapa == normalizarMapa(mapa) && it.abates != null
+        }.sumOf { it.s }
+        val ventanas = (segundos / 300.0).toInt()
+        val duda = kotlin.math.sqrt(1.0 / (1.0 / (MemoriaDeMapas.SIGMA_PREVIA * MemoriaDeMapas.SIGMA_PREVIA) +
+            ventanas / (MemoriaDeMapas.SIGMA_MEDIDA * MemoriaDeMapas.SIGMA_MEDIDA)))
+        return MemoriaDeMapas.Creencia(if (perfil == null) 1.0 else factor(perfil,mapa,calculado),duda,ventanas)
     }
     @Synchronized fun resumen(nombre:String):List<String> = muestras.filter { it.nombre==nombre }.groupBy { it.mapa }.entries
         .sortedByDescending { it.value.sumOf { m->m.s } }.map { (mapa,l) ->
@@ -72,11 +83,13 @@ class HistorialRendimiento {
         }
     }
     companion object {
+        private fun normalizarMapa(mapa:String) = mapa.substringBefore('@').removeSuffix(".gat")
         fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
             val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}
-            val e=eq.filter{it.equipado}.sortedWith(compareBy<EnMochila>{it.itemId}.thenBy{it.puesto}).joinToString(","){"${it.itemId}:${it.puesto}:${it.refino}:${it.cartas}"}
-            val config=listOf("modoDeAtaque","postura","suporte","curaComoAtaque").joinToString("|"){cfg?.opt(it)?.toString().orEmpty()}
-            val raw="$nombre|$nivel|$build|$atr|$h|$e|$config"
+            val e=eq.filter{it.equipado && it.cantidad > 0}.map{"${it.itemId}:${it.puesto}:${it.refino}:${it.cartas}"}.sorted().joinToString(",")
+            val config=listOf("modoDeAtaque","postura","skills","suporte","curaComoAtaque","especiesVetadas").joinToString("|"){cfg?.opt(it)?.toString().orEmpty()}
+            // V2: invalida la calibración antigua que mezclaba abates propios y compartidos.
+            val raw="v2-propios|$nombre|$nivel|$build|$atr|$h|$e|$config"
             return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
         }
     }

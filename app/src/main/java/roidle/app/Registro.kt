@@ -41,6 +41,9 @@ object Registro {
     @Volatile var skills: List<SkillDelBot> = emptyList()
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
+    // Contador local de avisos propios, separado del diagnóstico acumulado del servidor.
+    @Volatile var abatesPropiosHistorial: Int = 0
+        private set
     @Volatile var catalogo: Catalogo? = null
 
     /**
@@ -237,11 +240,11 @@ object Registro {
             roidle.nucleo.HistorialRendimiento.Captura(m.dano,m.curacion,m.inicios,m.efectos,ab?.toLong(),z,botin,sp)
         val m = resumenObservado()
         if (paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
-            val c = captura(m,abatesSesion,parametros["Zeny"],botin.zeny(datos).toLong(),parametros["SP"])
+            val c = captura(m,abatesPropiosHistorial,parametros["Zeny"],botin.zeny(datos).toLong(),parametros["SP"])
             cambio = historial.capturar("principal",perfilHistorial() + "|grupo:" + (grupoKey ?: "solo/no medido"),nombrePersonaje,mapa,ahora,c) || cambio
             if (grupoKey != null) {
                 val comps = Acompanantes.cazando().filter { grupo?.apoyoDisponible(it.nombre) == true }
-                val cs = comps.mapNotNull { a -> a.resumenObservado()?.let { captura(it,a.abatesSesion,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP")) } }
+                val cs = comps.mapNotNull { a -> a.resumenObservado()?.let { captura(it,a.abatesPropiosHistorial,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP")) } }
                 if (cs.size == comps.size) cambio = historial.capturar("grupo",grupoKey,"Grupo",mapa,ahora,(listOf(c)+cs).reduce { x,y -> x+y }) || cambio
                 else historial.interrumpir("grupo")
             } else historial.interrumpir("grupo")
@@ -250,7 +253,7 @@ object Registro {
             val am = a.resumenObservado()
             val id = "acompanante:${a.ranura}"
             if (a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
-                cambio = historial.capturar(id,a.perfilHistorial()+"|grupo:"+(grupoKey ?: "no medido"),a.nombre,a.mapa,ahora,captura(am,a.abatesSesion,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP"))) || cambio
+                cambio = historial.capturar(id,a.perfilHistorial()+"|grupo:"+(grupoKey ?: "no medido"),a.nombre,a.mapa,ahora,captura(am,a.abatesPropiosHistorial,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP"))) || cambio
             else historial.interrumpir(id)
         }
         return cambio
@@ -461,10 +464,10 @@ object Registro {
 
     /** Mide abates reales en el mapa actual (con el bot encendido) y ajusta la calibración cada 5 min. */
     private fun medir() {
-        val ab = abatesSesion ?: return
+        val ab = abatesPropiosHistorial
         val mapa = mapaActual
         val ahora = System.currentTimeMillis()
-        if (bot?.ligado != true || mapa.isBlank()) { medidaMapa = null; return }
+        if (paso != Paso.CAZANDO || bot?.ligado != true || tiendaEnCurso || mapa.isBlank()) { medidaMapa = null; return }
         // En grupo no se mide: los demás también matan (menos abates tuyos) y la EXP se reparte; compararlo con el
         // cálculo de cazar solo enseñaría al motor que el mapa es peor (o mejor) de lo que es.
         val enGrupo = grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
@@ -529,7 +532,7 @@ object Registro {
             is Evento.Linea -> { anotar(e.texto); return }
             is Evento.CambioDePaso -> {
                 paso = e.paso
-                if (e.paso != Paso.CAZANDO) { telemetria.limpiar(); historial.interrumpir("principal"); historial.interrumpir("grupo") }
+                if (e.paso != Paso.CAZANDO) { medidaMapa = null; telemetria.limpiar(); historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis()
                 anotar("Paso: ${e.paso.texto}")
                 return
@@ -546,10 +549,16 @@ object Registro {
                 if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
                 if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
             }
-            is Evento.Abate -> abatesSesion = maxOf(abatesSesion ?: 0, e.total)
+            is Evento.Abate -> {
+                abatesSesion = maxOf(abatesSesion ?: 0, e.total)
+                if (!e.compartido) abatesPropiosHistorial++
+            }
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
-            is Evento.MapaActual -> mapaActual = e.mapa
+            is Evento.MapaActual -> {
+                if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
+                mapaActual = e.mapa
+            }
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.Grupo -> grupo = e.estado
@@ -598,7 +607,7 @@ object Registro {
         telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null
         abatesHoraReal = null; abatesHoraCalculado = null
         nivelInicial = null; zenyInicial = null
-        conectadoDesde = 0; abatesSesion = null
+        conectadoDesde = 0; abatesSesion = null; abatesPropiosHistorial = 0
         motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
         botin.vaciar()
         mochila = emptyList()
