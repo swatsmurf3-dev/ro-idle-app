@@ -165,7 +165,7 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it); revisarVerificacionPase(it); revisarFormacionPase(it) }
+                sesion?.let { municionPrincipal(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
             }
@@ -254,7 +254,7 @@ class ServicioCaza : Service() {
                     val ahoraB = System.currentTimeMillis()
                     val deCaza = Registro.esMapaDeCaza(a.mapa) == true
                     val listoParaApoyar = !a.soloApoyo || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
-                    if (listoParaApoyar && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
+                    if (listoParaApoyar && ! (pruebaCanal?.let { it.ranura == a.ranura && it.fase >= 2 } == true) && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
@@ -310,7 +310,7 @@ class ServicioCaza : Service() {
     private fun sincronizarGrupo(c: Companero, forzar: Boolean = false) {
         val s = sesion ?: return
         val s2 = c.sesion; val a = c.a
-        if (!Preferencias.grupo(this).activo || Registro.grupoMiembro) return
+        if (!Preferencias.grupo(this).activo || Registro.grupoMiembro || s2.pruebaCanalPase) return
         if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
         if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
         // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
@@ -457,7 +457,7 @@ class ServicioCaza : Service() {
         val s2 = c.sesion; val a = c.a
         val apoya = a.soloApoyo || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
-        if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando) return
+        if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase) return
         val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
             !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
         val filtroPase = paseMapa?.takeIf { paseActivo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
@@ -537,6 +537,133 @@ class ServicioCaza : Service() {
     private var paseUltimaOrden = ""
     private var paseUltimaOrdenEn = 0L
     private var paseEnCurso = false
+    private data class EnsayoCanal(val ranura: Int,val nombre: String,val mob: Int,val origen: String,val destino: String,
+        var fase: Int,val inicio: Long,var desde: Long,val credito: roidle.nucleo.PruebaCreditoCanal,var bajas: Int = 0)
+    private var pruebaCanal: EnsayoCanal? = null
+    private var canalPedidoPrueba = 0L
+    private var canalUltimoTic = 0L
+
+    private fun lugarConfirmado(s: Sesion): String? =
+        s.estadoGrupo?.miembros?.firstOrNull { it.yo && it.online && it.vivo && (it.canal > 0 || "@c" in it.mapa) }?.lugar
+
+    private fun terminarPruebaCanal(s: Sesion, resultado: String) {
+        val x = pruebaCanal
+        pruebaCanal = null
+        s.pruebaCanalPase = false
+        companeros.forEach { c ->
+            val era = c.sesion.pruebaCanalPase
+            c.sesion.pruebaCanalPase = false
+            if (era) {
+                c.configurarPronto = true; c.ultimoSeguir = 0
+                // Restablecer la caza incluso si la vuelta la realiza el coordinador normal.
+                if (!c.sesion.muerto && !c.sesion.enMandado && !c.sesion.viajando && c.sesion.paso == Paso.CAZANDO) {
+                    if (c.sesion.mapaConCanal == s.mapaConCanal) c.sesion.encenderBot()
+                    else if (!s.viajando && !s.muerto && !s.enMandado) c.sesion.viajarYCazar(s.mapaConCanal,c.a.config)
+                }
+            }
+        }
+        Preferencias.guardarPruebaCanalPase(this,false)
+        canalPedidoPrueba = 0L
+        Registro.paseCanalDiagnostico = resultado + (x?.let { " · ${it.nombre}: ${it.bajas} bajas en ${it.destino}; retorno al seguimiento normal" } ?: "")
+        Registro.anotar("Pase canal: ${Registro.paseCanalDiagnostico}")
+        Registro.avisarPantalla()
+    }
+
+    private fun eventoPruebaCanal(nombre: String, ss: Sesion, e: Evento) {
+        val x = pruebaCanal ?: return
+        val c = companeros.firstOrNull { it.a.ranura == x.ranura } ?: return
+        val propio = ss === c.sesion
+        val lugar = lugarConfirmado(ss)
+        if (ss.viajando || ss.muerto || ss.enMandado || (if (propio) lugar != x.destino else lugar != x.origen)) return
+        if (e is Evento.Abate) {
+            if (propio && e.mobId == x.mob.toLong()) x.bajas++
+            if (x.fase == 3) x.credito.abate(e.mobId,propio)
+        }
+        if (e is Evento.Pase && propio && x.fase == 3 && c.a.botLigado == false)
+            x.credito.pase(nombre,e.estado,android.os.SystemClock.elapsedRealtime())
+    }
+
+    private fun revisarPruebaCanal(s: Sesion) {
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        if (ahora-canalUltimoTic < 5_000) return
+        canalUltimoTic = ahora
+        val x = pruebaCanal
+        val mob = Registro.paseObjetivo
+        val lugar = lugarConfirmado(s)
+        val m = paseMapa
+        val habilitada = Preferencias.pruebaCanalPase(this) && Preferencias.paseActivo(this) && paseEnCurso &&
+            mob != null && m != null && !Registro.piloto.activo && !Registro.grupoMiembro &&
+            Preferencias.grupo(this).activo && ranurasExternas == null
+        fun sana(hp: Long?, max: Long?) = hp != null && max != null && max > 0 && hp >= max*0.9
+        fun lista(ss: Sesion) = ss.paso == Paso.CAZANDO && !ss.viajando && !ss.muerto && !ss.enMandado
+        val cs = companeros.toList()
+        val grupo = Registro.grupo
+        val seguro = lista(s) && sana(Registro.parametro("HP"),Registro.parametro("HP máximo")) &&
+            grupo?.soyLider == true && grupo.miembros.size == cs.size+1 &&
+            cs.all { c -> grupo.miembros.any { it.nombre.equals(c.a.nombre,true) && it.online && it.vivo } &&
+                sana(c.a.hp,c.a.hpMax) && !c.sesion.muerto && !c.sesion.enMandado }
+        if (x != null) {
+            val c = cs.firstOrNull { it.a.ranura == x.ranura }
+            if (!habilitada || !seguro || c == null || mob != x.mob || lugar != x.origen ||
+                ahora-x.inicio >= 360_000 || cs.filter { it !== c }.any { !lista(it.sesion) || lugarConfirmado(it.sesion) != x.origen }) {
+                terminarPruebaCanal(s,"no concluyente: cancelada por seguridad, cambio de objetivo, grupo o tiempo"); return
+            }
+            if (x.fase == 0) {
+                if (lista(c.sesion) && lugarConfirmado(c.sesion) == x.destino && c.a.botLigado == true) {
+                    x.fase = 1; x.desde = ahora
+                } else if (ahora-x.desde >= 60_000) { terminarPruebaCanal(s,"no concluyente: canal alterno no confirmado"); return }
+            } else {
+                if (!lista(c.sesion) || lugarConfirmado(c.sesion) != x.destino ||
+                    c.a.config?.let { EditarConfig.evitadosDe(it).toSet() == m!!.ignorar.toSet() } != true) {
+                    terminarPruebaCanal(s,"no concluyente: participante dejó el canal o cambió filtros"); return
+                }
+                if (x.fase == 1 && ahora-x.desde >= 60_000) {
+                    if (x.bajas == 0) { terminarPruebaCanal(s,"no concluyente: no hubo bajas propias en el canal alterno"); return }
+                    x.fase = 2; x.desde = ahora; c.sesion.apagarBot()
+                } else if (x.fase == 2) {
+                    if (c.a.botLigado == false && ahora-x.desde >= 30_000) {
+                        x.fase = 3; x.desde = ahora; c.sesion.pedirPase()
+                    } else if (ahora-x.desde >= 60_000) { terminarPruebaCanal(s,"no concluyente: pausa de ataque no confirmada"); return }
+                } else if (x.fase == 3) {
+                    if (c.a.botLigado != false) { terminarPruebaCanal(s,"no concluyente: el participante volvió a atacar"); return }
+                    val r = x.credito.resultado(ahora)
+                    if (r != null) { terminarPruebaCanal(s,r); return }
+                    if (ahora-x.desde >= 180_000) { terminarPruebaCanal(s,"no concluyente: ${x.credito.texto()}"); return }
+                }
+            }
+            Registro.paseCanalDiagnostico = "${x.nombre}: ${x.origen} → ${x.destino} · " +
+                listOf("viajando","cazando solo","pausa de ataque","observando crédito remoto")[x.fase] +
+                " · ${x.bajas} bajas en destino · ${x.credito.texto()}"
+            return
+        }
+        if (!habilitada) { canalPedidoPrueba = 0L; return }
+        if (!seguro || lugar == null || m == null || mob == null || roidle.nucleo.Lugar.base(lugar) != m.mapa ||
+            cs.size < 2 || cs.any { !lista(it.sesion) || lugarConfirmado(it.sesion) != lugar } ||
+            Registro.bot?.ligado != true || cs.any { it.a.botLigado != true }) {
+            Registro.paseCanalDiagnostico = "esperando grupo sano y canal confirmado"; return
+        }
+        val candidato = cs.filter { c -> !c.a.esApoyoPuro() && c.a.rol != null &&
+            c.a.config?.let { EditarConfig.evitadosDe(it).toSet() == m.ignorar.toSet() && it.optBoolean("cacar",false) } == true &&
+            (c.a.pase?.misiones?.filter { it.mobId == mob && it.paga && it.pendiente }?.sumOf { it.faltan } ?: 0) >= 30 &&
+            c.a.rendimiento(Registro.datos)?.riesgo?.orden?.let { it < roidle.nucleo.Riesgo.POCIONES.orden } == true
+        }.maxByOrNull { it.a.hpMax ?: 0L }
+        if (candidato == null) { Registro.paseCanalDiagnostico = "esperando atacante con misión suficiente y mapa seguro sin apoyo"; return }
+        if (canalPedidoPrueba == 0L) { canalPedidoPrueba = ahora; s.pedirCanalesPase(); Registro.paseCanalDiagnostico = "consultando canales del mapa"; return }
+        val canales = s.canalesPase?.takeIf { it.first == m.mapa }?.second
+        if (canales == null) {
+            if (ahora-canalPedidoPrueba >= 15_000) terminarPruebaCanal(s,"no concluyente: el servidor no confirmó canales")
+            return
+        }
+        val alterno = roidle.nucleo.Canales.elegir(canales.filter { it.n != roidle.nucleo.Lugar.canal(lugar) })
+        if (alterno == null) { terminarPruebaCanal(s,"no hay otro canal disponible"); return }
+        val destino = "${m.mapa}@c${alterno.n}"
+        pruebaCanal = EnsayoCanal(candidato.a.ranura,candidato.a.nombre,mob,lugar,destino,0,ahora,ahora,roidle.nucleo.PruebaCreditoCanal(mob))
+        s.pruebaCanalPase = true; candidato.sesion.pruebaCanalPase = true
+        limpiarFormacionPase()
+        candidato.sesion.viajarYCazar(destino,candidato.a.config)
+        Registro.anotar("Pase canal: ensayo voluntario con ${candidato.a.nombre} en $destino")
+    }
+
     private var verificadorPase: roidle.nucleo.VerificadorDelPase? = null
     private var verificadorUltimoTic = 0L
     private var verificadorAvisos = emptyMap<String,String>()
@@ -553,6 +680,7 @@ class ServicioCaza : Service() {
         return roidle.nucleo.VerificadorDelPase(mob,lugar,android.os.SystemClock.elapsedRealtime()).also { verificadorPase = it }
     }
     private fun verificarEventoPase(nombre: String, ss: Sesion, e: Evento) {
+        eventoPruebaCanal(nombre,ss,e)
         val s = sesion ?: return
         val v = verificarContextoPase(s) ?: return
         if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) return
@@ -629,6 +757,7 @@ class ServicioCaza : Service() {
         val ahora = System.currentTimeMillis()
         if (ahora-formacionUltimoTic < 5_000) return
         formacionUltimoTic = ahora
+        if (pruebaCanal != null) return
         val mob = Registro.paseObjetivo
         if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
             Registro.grupoMiembro || !Preferencias.grupo(this).activo) {
@@ -797,7 +926,7 @@ class ServicioCaza : Service() {
         val cambioObjetivo = Registro.paseObjetivo != obj.mobId
         Registro.paseObjetivo = obj.mobId
         paseEnCurso = true
-        if (cambioObjetivo) { limpiarFormacionPase(); comps.forEach { it.configurarPronto = true } }
+        if (cambioObjetivo) { if (pruebaCanal != null) terminarPruebaCanal(s,"no concluyente: cambió la misión"); limpiarFormacionPase(); comps.forEach { it.configurarPronto = true } }
         val nombre = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
         val mapaNombre = d.mapas[m.mapa]?.nombre ?: m.mapa
         val faltan = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
@@ -823,6 +952,7 @@ class ServicioCaza : Service() {
     /** Deja el pase: devuelve los monstruos ignorados como estaban y el autopiloto vuelve a elegir mapa. */
     private fun terminarPase(s: Sesion, aviso: String?) {
         val estaba = paseEnCurso
+        if (pruebaCanal != null) terminarPruebaCanal(s,"no concluyente: terminó el objetivo del pase")
         limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
         Registro.paseObjetivo = null

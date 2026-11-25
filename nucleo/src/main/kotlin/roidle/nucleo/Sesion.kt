@@ -327,10 +327,22 @@ class Sesion(
         enviar(GrupoPaquetes.accion(org.json.JSONObject().put("acao", "preferencias").put("aproximacao", if (avanzar) "avancar" else "segurar")))
     }
 
+    /** Solo durante la prueba voluntaria de canal. No altera pertenencia ni reglas del grupo. */
+    var pruebaCanalPase = false
+    var canalesPase: Pair<String,List<Canales.Canal>>? = null
+        private set
+    fun pedirCanalesPase() {
+        if (paso != Paso.CAZANDO || viajando || enMandado) return
+        canalesPase = null
+        enviar(Armar.czPedirCanales(mapaSinExtension()))
+    }
+
     private fun ticGrupo() {
         grupo.config = configEfectiva()
         val ocupado = enMandado || canalPedido != null || muerteMapa != null
-        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado)) when (a) {
+        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado)) {
+            if (pruebaCanalPase && (a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider || a == CoordinadorDeGrupo.Accion.Llamar)) continue
+            when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
                 // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
@@ -376,6 +388,8 @@ class Sesion(
                 CoordinadorDeGrupo.anotarListo(miNombre, -1); enviar(GrupoPaquetes.irAlLider())
             }
         }
+    }
+
     }
 
     // ── Muerte: volver al punto de guardado y a cazar ─────────────────────────────────────────────
@@ -860,10 +874,9 @@ class Sesion(
                 grupo.contestarLlamada(t, miNombre)?.let { (pedido, voy) ->
                     val conCanal = try { org.json.JSONObject(t).optString("mapa") } catch (e: Exception) { "" }
                     val destino = conCanal.substringBefore('@')
-                    // La llamada lleva al canal del líder.
-                    if ("@c" in conCanal) canalDeViaje = Lugar.base(conCanal) to Lugar.canal(conCanal) else anotarCanalDelLider()
-                    // No voy si estoy comprando o volviendo de morir, ni a una ciudad (ahí no hay bot).
+                    // No voy durante la prueba de canal ni si estoy comprando, muerto o en ciudad.
                     val motivoNo = when {
+                        pruebaCanalPase -> "prueba de canal del pase"
                         enMandado -> "estoy en la tienda"
                         muerteMapa != null -> "estoy volviendo de morir"
                         !configDeGrupo.liderExterno && destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
@@ -873,6 +886,7 @@ class Sesion(
                         linea("Grupo: el líder me llama a $destino; no voy ($motivoNo).")
                         enviar(GrupoPaquetes.responderLlamada(pedido, false))
                     } else {
+                        if ("@c" in conCanal) canalDeViaje = Lugar.base(conCanal) to Lugar.canal(conCanal) else anotarCanalDelLider()
                         linea("Grupo: el líder me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; voy.")
                         if (destino.isNotBlank()) { cazarAlLlegar = destino; configAlLlegar = null }
                         enviar(GrupoPaquetes.responderLlamada(pedido, voy))
@@ -1081,8 +1095,9 @@ class Sesion(
     }
 
     private fun recibirCanales(texto: String) {
-        val pedido = canalPedido ?: return
         val (de, lista) = Canales.leer(texto) ?: return
+        canalesPase = Lugar.base(de) to lista
+        val pedido = canalPedido ?: return
         if (de.substringBefore('@') != pedido) return
         val c = Canales.elegir(lista)
         if (c == null || lista.size < 2) {
