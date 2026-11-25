@@ -22,7 +22,7 @@ cliente, packetver = sys.argv[1], int(sys.argv[2])
 fuente = pathlib.Path(cliente).read_text(encoding="utf-8")
 
 inicio = fuente.find("function init$15(e){")
-fin = fuente.find(",j}var lt", inicio)
+fin = fuente.find(",j}var ", inicio)
 if inicio < 0 or fin < 0:
     sys.exit("No encontré la tabla de tamaños de 2021 (init$15) en el cliente: cambió el armado.")
 funcion = fuente[inicio:fin + len(",j}")]

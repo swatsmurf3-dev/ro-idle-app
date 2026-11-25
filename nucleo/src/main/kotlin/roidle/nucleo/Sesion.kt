@@ -326,6 +326,19 @@ class Sesion(
 
     private var manualUltimoEnvio = 0L
     private var manualObjetivo = 0L
+    private var manualOrigen: Pair<Int,Int>? = null
+    private var manualDestino: Pair<Int,Int>? = null
+    private var manualDesde: Pair<Int,Int>? = null
+    private var manualMovimientos = 0
+    private var manualConfirmados = 0
+    private var manualAtaques = 0
+    private val manualVisitados = linkedSetOf<Pair<Int,Int>>()
+    private val manualBloqueados = linkedSetOf<Pair<Int,Int>>()
+    fun evidenciaManual(): String = "movimientos pedidos $manualMovimientos, cambios de posición anunciados $manualConfirmados, ataques pedidos $manualAtaques"
+    private fun moverManual(destino: Pair<Int,Int>, desde: Pair<Int,Int>) {
+        enviar(TiendaPaquetes.mover(destino.first,destino.second))
+        manualDestino=destino; manualDesde=desde; manualMovimientos++; manualUltimoEnvio=ahora
+    }
     /** Piloto de combate básico: no selecciona jugadores ni otras especies. No envía nada sin pausa confirmada. */
     fun cazarManualPase(lugar: String, mob: Int): String {
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || mapaConCanal != lugar || botLigado != false)
@@ -333,6 +346,13 @@ class Sesion(
         val desde = posicion ?: return "sin coordenadas"
         val cas = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return "esperando mapa transitable"
         if (ahora - manualUltimoEnvio < 1800) return "esperando respuesta"
+        manualDestino?.let { destino ->
+            if (desde != manualDesde && posicionPaseEn >= manualUltimoEnvio) {
+                manualConfirmados++; manualVisitados += desde; manualDestino = null
+            } else if (ahora - manualUltimoEnvio < 4_000) return "esperando posición tras mover a $destino"
+            else { manualBloqueados += destino; manualDestino = null }
+        }
+        val origen = manualOrigen ?: desde.also { manualOrigen=it; manualVisitados += it }
         val visibles = entidades.values.filter { it.tipo == 5 && it.especie == mob && it.gid > 0 &&
             maxOf(kotlin.math.abs(it.x-desde.first),kotlin.math.abs(it.y-desde.second)) <= 12 }
             .sortedWith(compareBy<Entidad> { if (it.gid == manualObjetivo) 0 else 1 }
@@ -341,19 +361,32 @@ class Sesion(
             val distancia = maxOf(kotlin.math.abs(e.x-desde.first),kotlin.math.abs(e.y-desde.second))
             val camino = Camino.buscar(cas, desde, e.x to e.y, cerca=1, maxNodos=512) ?: continue
             if (distancia <= 1 && camino.isEmpty()) {
-                enviar(TiendaPaquetes.atacar(e.gid)); manualObjetivo=e.gid; manualUltimoEnvio=ahora
+                enviar(TiendaPaquetes.atacar(e.gid)); manualObjetivo=e.gid; manualUltimoEnvio=ahora; manualAtaques++
                 return "ataque básico a #${e.especie} (entidad ${e.gid})"
             }
             val destino = camino.take(4).lastOrNull() ?: continue
-            if (destino == desde) continue
-            enviar(TiendaPaquetes.mover(destino.first,destino.second))
-            manualObjetivo=e.gid; manualUltimoEnvio=ahora
+            if (destino == desde || destino in manualBloqueados) continue
+            moverManual(destino,desde)
+            manualObjetivo=e.gid
             return "acercándose a #${e.especie}"
         }
         manualObjetivo=0
-        return "sin objetivo visible alcanzable"
+        // Explorar localmente, sin teletransportar ni salir del radio del ensayo.
+        for ((dx,dy) in listOf(4 to 0,0 to 4,-4 to 0,0 to -4,3 to 3,-3 to 3,-3 to -3,3 to -3)) {
+            val destino = (desde.first+dx) to (desde.second+dy)
+            if (destino in manualVisitados || destino in manualBloqueados || !cas.sePisa(destino.first,destino.second) ||
+                maxOf(kotlin.math.abs(destino.first-origen.first),kotlin.math.abs(destino.second-origen.second)) > 12) continue
+            val camino = Camino.buscar(cas,desde,destino,maxNodos=128) ?: continue
+            if (camino.size !in 1..6) continue
+            moverManual(destino,desde)
+            return "exploración local a $destino, sin objetivo visible"
+        }
+        return "sin objetivo visible alcanzable ni ruta de exploración nueva (${entidades.size} entidades)"
     }
-    fun reiniciarCazaManual() { manualUltimoEnvio=0; manualObjetivo=0 }
+    fun reiniciarCazaManual() {
+        manualUltimoEnvio=0; manualObjetivo=0; manualOrigen=null; manualDestino=null; manualDesde=null
+        manualMovimientos=0; manualConfirmados=0; manualAtaques=0; manualVisitados.clear(); manualBloqueados.clear()
+    }
 
     /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
     fun preferenciaDeGrupo(avanzar: Boolean) {

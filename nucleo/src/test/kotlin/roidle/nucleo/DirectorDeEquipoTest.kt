@@ -22,6 +22,10 @@ class DirectorDeEquipoTest {
         assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(refino=1)),d))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(cartas=listOf(4001))),d))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(itemId=999999)),d))
+        val actual = viejo.copy(itemId=o.id,refino=1)
+        val mejor = actual.copy(indice=2,puesto=0,refino=2)
+        assertTrue(DirectorDeEquipo.reemplazoSeguro(o,listOf(actual,mejor),d,2))
+        assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(actual,mejor.copy(refino=1)),d,2))
     }
     @Test fun invalidaPlanAlCambiarEquipo() {
         val mo = listOf(EnMochila(1,2305,4,1,16,0))

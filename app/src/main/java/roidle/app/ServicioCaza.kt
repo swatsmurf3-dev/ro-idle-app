@@ -581,6 +581,7 @@ class ServicioCaza : Service() {
     private fun terminarManualPase(motivo: String) {
         val x = ensayoManual ?: return
         ensayoManual = null
+        val evidencia = companeros.firstOrNull { it.a.ranura == x.ranura }?.sesion?.evidenciaManual() ?: "sesión no disponible"
         companeros.firstOrNull { it.a.ranura == x.ranura }?.let { c ->
             c.sesion.pruebaCanalPase=false; c.sesion.reiniciarCazaManual()
             c.configurarPronto=true; c.ultimoSeguir=0
@@ -589,7 +590,7 @@ class ServicioCaza : Service() {
         }
         Preferencias.guardarPruebaManualPase(this,false)
         val avance = x.verificador.informe(x.nombre,android.os.SystemClock.elapsedRealtime(),true,null,null,false).avance
-        Registro.paseManualDiagnostico = "${x.nombre}: $motivo · propias ${x.bajas}, compartidas ${x.compartidas}, crédito observado +$avance; retorno al bot nativo solicitado"
+        Registro.paseManualDiagnostico = "${x.nombre}: $motivo · propias ${x.bajas}, compartidas ${x.compartidas}, crédito observado +$avance · $evidencia; retorno al bot nativo solicitado"
         Registro.anotar("Caza independiente: ${Registro.paseManualDiagnostico}")
         Registro.avisarPantalla()
     }
@@ -621,7 +622,7 @@ class ServicioCaza : Service() {
             if (duracion>=90_000) { terminarManualPase(if(x.bajas>0) "ataque manual con bajas propias notificadas" else "sin bajas propias comprobadas"); return }
             if (duracion>=65_000 && x.consulta==0L) { x.consulta=ahora; c.sesion.pedirPase() }
             val estado=c.sesion.cazarManualPase(x.lugar,x.mob)
-            Registro.paseManualDiagnostico="${x.nombre}: $estado · ${duracion/1000}s · propias ${x.bajas}, compartidas ${x.compartidas}"
+            Registro.paseManualDiagnostico="${x.nombre}: $estado · ${duracion/1000}s · propias ${x.bajas}, compartidas ${x.compartidas} · ${c.sesion.evidenciaManual()}"
             return
         }
         if (!Preferencias.pruebaManualPase(this)) return
@@ -1152,7 +1153,7 @@ class ServicioCaza : Service() {
             val e = plan.objeto.equipo ?: continue
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
                 !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
-                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d)) continue
+                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice)) continue
             val clave = "${plan.personaje}:${plan.objeto.id}"
             if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
                 ahora - pref.getLong(clave,0) < 24*60*60_000) continue
