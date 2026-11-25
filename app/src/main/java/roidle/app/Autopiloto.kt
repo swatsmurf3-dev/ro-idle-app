@@ -362,7 +362,7 @@ object Autopiloto {
             }
         }
         planesEquipo = planes
-        recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
+        if (!progresionEquipo) recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
         recs.firstOrNull { it.tienda == null && (it.horasRetorno ?: 99.0) <= topeHoras * 2 }?.let { nuevas += Accion.Farmear(it) }
 
         // 4) La ruta al 99 (cada vez, con tus números de hoy).

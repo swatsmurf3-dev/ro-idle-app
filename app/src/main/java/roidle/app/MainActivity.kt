@@ -1195,7 +1195,7 @@ class MainActivity : Activity() {
         k.poner(pm, k.texto(when (Autopiloto.modo) {
             Autopiloto.Modo.APAGADO -> "No calcula ni hace nada."
             Autopiloto.Modo.CONFIRMAR -> "Calcula cada 5 min y te deja cada acción con «Hazlo»; te avisa cuando hay algo nuevo."
-            Autopiloto.Modo.AUTO -> "Ajusta pociones, compra equipo que se paga solo y cambia de mapa cuando conviene (máximo cada 30 min). Nunca elige tu clase ni refina."
+            Autopiloto.Modo.AUTO -> "Ajusta pociones y cambia de mapa cuando conviene. El director de equipo compra o equipa mejoras verificables si está activo. Nunca refina ni inserta cartas automáticamente."
         }, Hud.TENUE, 12.5f))
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
@@ -1292,7 +1292,7 @@ class MainActivity : Activity() {
                 k.poner(f, k.texto(r.razon, if (r.alcanza && r.tienda != null) Hud.TINTA else Hud.TENUE, 12.5f), 0, peso = 1f)
                 k.poner(pe, f)
             }
-            k.poner(pe, k.texto("Compra sola (modo automático) solo si se paga en menos de ${Autopiloto.topeHoras.toInt()} h, deja la reserva y no quita nada refinado +5 o con cartas.", Hud.APAGADO, 11f))
+            k.poner(pe, k.texto("Estas son estimaciones del asesor anterior; el director de progresión aplica sus propios controles antes de comprar.", Hud.APAGADO, 11f))
             k.poner(col, pe)
         }
 

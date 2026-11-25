@@ -354,7 +354,7 @@ class MandadoDeTienda(
     val enTienda: Boolean get() = fase == Fase.HABLAR_VENDER || fase == Fase.VENDER || fase == Fase.HABLAR_COMPRAR || fase == Fase.COMPRAR
 
     fun alListaDeCompra(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
-        if (fase != Fase.COMPRAR) return
+        if (fase != Fase.COMPRAR || zenyAlPedir != null) return
         precios = lista.toMap()
         var presupuesto = minOf(topeDeGasto, (m.zeny - reservaZeny).coerceAtLeast(0))
         var peso = if (pesoLibre == Long.MAX_VALUE) Long.MAX_VALUE else pesoLibre + pesoVendido

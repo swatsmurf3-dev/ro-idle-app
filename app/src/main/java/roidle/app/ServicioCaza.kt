@@ -655,11 +655,11 @@ class ServicioCaza : Service() {
             if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) continue
             if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) continue
             if (principal && Registro.bot?.ligado != true) continue
-            val hp = (a?.parametro("HP") ?: Registro.parametro("HP")) ?: continue
-            val hpMax = (a?.parametro("HP máximo") ?: Registro.parametro("HP máximo")) ?: continue
+            val hp = (if (a != null) a.parametro("HP") else Registro.parametro("HP")) ?: continue
+            val hpMax = (if (a != null) a.parametro("HP máximo") else Registro.parametro("HP máximo")) ?: continue
             if (hpMax <= 0 || hp*100 < hpMax*70) continue
             val mo = a?.mochila ?: Registro.mochila
-            val nivel = (a?.nivel ?: Registro.parametro("Nivel base"))?.toInt() ?: continue
+            val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: continue
             val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val build = if (a != null) a.build else Autopiloto.build
             val mapa = a?.mapa ?: Registro.mapaActual
@@ -672,11 +672,12 @@ class ServicioCaza : Service() {
             if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
                 ahora - pref.getLong(clave,0) < 24*60*60_000) continue
             val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
-            if (plan.indice != null) {
-                if (mo.none { it.indice == plan.indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
+            val indice = plan.indice
+            if (indice != null) {
+                if (mo.none { it.indice == indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
                 pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
-                ss.ponerse(plan.indice,e.donde)
+                ss.ponerse(indice,e.donde)
                 return true
             }
             val t = plan.tienda ?: continue
