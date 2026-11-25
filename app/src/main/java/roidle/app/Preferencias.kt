@@ -75,6 +75,8 @@ object Preferencias {
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
     fun pruebaCanalPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_canal",false)
     fun guardarPruebaCanalPase(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_prueba_canal",si).apply() }
+    fun pruebaManualPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_manual",false)
+    fun guardarPruebaManualPase(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_prueba_manual",si).apply() }
 
     /** Los monstruos que ignorabas antes de que el pase los cambiara (null = no los cambió). */
     fun evitarAntesDelPase(c: Context): List<Int>? = p(c).getString("pase_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }

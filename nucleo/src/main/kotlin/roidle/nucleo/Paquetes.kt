@@ -441,11 +441,12 @@ object Leer {
         return Recogido(item, cantidad, r.u8(), indice, tipo, refino)
     }
 
-    data class Abate(val gid: Long, val mobId: Long)
+    data class Abate(val gid: Long, val mobId: Long, val compartido: Boolean = false)
 
     fun abate(p: Fragmento.Paquete): Abate {
         val r = p.lector(variable = false)
-        return Abate(r.u32(), r.u32())
+        val objetivo = r.u32(); val especie = r.u32()
+        return Abate(objetivo, especie and 0x7fffffffL, especie and 0x80000000L != 0L)
     }
 
     fun json(p: Fragmento.Paquete): String = p.lector(variable = true).resto()

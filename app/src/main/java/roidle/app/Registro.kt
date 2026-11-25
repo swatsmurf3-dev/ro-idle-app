@@ -73,6 +73,7 @@ object Registro {
     @Volatile var paseFormacionDiagnostico: String = ""
     @Volatile var paseVerificacion: String = ""
     @Volatile var paseCanalDiagnostico: String = ""
+    @Volatile var paseManualDiagnostico: String = ""
     /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
     @Volatile var paseObjetivo: Int? = null
     /** La Historia del juego y la escena abierta, ya traducidas. */
@@ -674,6 +675,7 @@ object Registro {
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
         if (paseCanalDiagnostico.isNotBlank()) appendLine("Prueba otro canal: $paseCanalDiagnostico")
+        if (paseManualDiagnostico.isNotBlank()) appendLine("Caza independiente: $paseManualDiagnostico")
         Acompanantes.lista.filter { it.nombre.isNotBlank() || it.paso != Paso.DETENIDO }.forEach { a ->
             appendLine()
             appendLine("── ${a.quien()} ──")
