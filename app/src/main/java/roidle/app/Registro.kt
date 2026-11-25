@@ -337,7 +337,8 @@ object Registro {
         if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
         if (obj.equipo != null && (Autopiloto.progresionEquipo || !r.venderEquipoSinBuild)) return false
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
-        if (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora)) return false
+        if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
+            (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false

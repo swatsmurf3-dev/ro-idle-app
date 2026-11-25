@@ -5,7 +5,7 @@ object DirectorDeEquipo {
     data class Plan(val personaje: String, val firma: String, val objeto: DatosDelJuego.Objeto,
         val indice: Int?, val tienda: Tienda?, val precio: Int, val mejora: Double,
         val reserva: Long, val retorno: Double?, val razon: String)
-    data class Informe(val plan: Plan?, val notas: List<String>)
+    data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null)
     fun reservaReal(zeny: Long, minimo: Long): Long = maxOf(minimo.coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)
     fun firma(nombre: String, nivel: Int, clase: String?, build: Build?, mapa: String, mochila: List<EnMochila>): String =
         listOf(nombre, nivel, clase, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
@@ -64,16 +64,13 @@ object DirectorDeEquipo {
         build?.cartas.orEmpty().filter { it.id !in tengo }.take(5).forEach { c ->
             notas += "Carta ${datos.objeto(c.id)?.nombre ?: "#${c.id}"} · ${c.ranura}: ${c.porque} (no insertar automáticamente)"
         }
-        puestos.forEach { o ->
-            val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
-            if (datos.armaEsReferencia(o.itemId)) return@forEach
-            val paso = datos.refino?.siguiente(e,o.refino) ?: return@forEach
-            if (paso.esSeguro && paso.chancePct >= 100.0 && paso.bajaPct == 0.0) {
-                notas += "Refino ${datos.objeto(o.itemId)?.nombre}: +${paso.a}, ${paso.zeny} z y material #${paso.material} (confirmar en NPC)"
-            }
-        }
+        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo)
+        val purificacion = PlanDeRefino.purificar(mochila)
+        val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
+        if (purificacion != null) notasRefino += purificacion.texto()
+        if (notasRefino.isNotEmpty()) notasRefino += "Refino/purificación: requiere interacción manual; protocolo no validado."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
-            return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notas)
+            return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion)
         val candidatos = ArrayList<Plan>()
         val opciones = datos.objetos.filter { o ->
             val e = o.equipo ?: return@filter false
@@ -115,6 +112,6 @@ object DirectorDeEquipo {
             candidatos += Plan(nombre,firma,o,propia?.indice,compra?.first,precio,mejora,reserva,retorno,razon)
         }
         val mejor = candidatos.sortedWith(compareBy<Plan>({ it.precio != 0 }, { -(it.mejora / (1 + it.precio/10000.0)) }, { it.precio })).firstOrNull()
-        return Informe(mejor,listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + notas)
+        return Informe(mejor,listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + notasRefino + notas, refinos, purificacion)
     }
 }
