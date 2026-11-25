@@ -46,7 +46,7 @@ sealed class Fragmento {
     class Crudo(val datos: ByteArray) : Fragmento()
 
     /** Un id que no está en la tabla: como el cliente, se toma el resto del bloque y se sigue. */
-    class Desconocido(val id: Int, val largo: Int) : Fragmento()
+    class Desconocido(val id: Int, val largo: Int, val anterior: Int? = null, val largoAnterior: Int = 0, val offset: Int = 0) : Fragmento()
 }
 
 /**
@@ -57,6 +57,8 @@ sealed class Fragmento {
 class Fragmentador(private val tabla: TablaDeTamanos) {
     private var pendiente: ByteArray = ByteArray(0)
     private var crudoPorLeer = 0
+    private var anterior: Int? = null
+    private var largoAnterior = 0
 
     /** Los próximos [n] bytes no tienen cabecera (el AID que manda el servidor de personajes). */
     fun esperarCrudo(n: Int) {
@@ -66,6 +68,7 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
     fun reiniciar() {
         pendiente = ByteArray(0)
         crudoPorLeer = 0
+        anterior = null; largoAnterior = 0
     }
 
     fun alimentar(llegada: ByteArray): List<Fragmento> {
@@ -93,7 +96,7 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
             val conocido = tabla.de(id)
             val largo: Int = when {
                 conocido == null || conocido == 0 -> {
-                    salida += Fragmento.Desconocido(id, b.size - pos)
+                    salida += Fragmento.Desconocido(id, b.size - pos, anterior, largoAnterior, pos)
                     pos = b.size
                     continue
                 }
@@ -108,7 +111,7 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
             }
             if (largo < 2 || (conocido < 0 && largo < 4)) {
                 // Un tamaño imposible: el flujo ya no se puede seguir. Se descarta el bloque.
-                salida += Fragmento.Desconocido(id, b.size - pos)
+                salida += Fragmento.Desconocido(id, b.size - pos, anterior, largoAnterior, pos)
                 pos = b.size
                 continue
             }
@@ -117,6 +120,7 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                 break
             }
             salida += Fragmento.Paquete(id, b.copyOfRange(pos, pos + largo))
+            anterior = id; largoAnterior = largo
             pos += largo
         }
         return salida

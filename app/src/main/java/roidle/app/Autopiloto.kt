@@ -136,7 +136,7 @@ object Autopiloto {
         val vetados = filtroPase ?: Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
-        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque, acomp.parametro("SP")?.toInt())
         if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
             c0.put("cacar",true)
             // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.
@@ -154,6 +154,8 @@ object Autopiloto {
                 }
             }
         }
+        // La prueba ofensiva del pase tampoco debe saltarse la reserva de SP.
+        roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax())
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
@@ -185,7 +187,7 @@ object Autopiloto {
         val asign = rolesDelPase()
         val rol = asign[p.nombre]?.rol ?: return roidle.nucleo.EditarConfig.evitar(base,ignorar)
         val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yo,Registro.habilidades().orEmpty(),
-            Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
+            Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt()).first
         return cfg
     }
 
@@ -198,14 +200,16 @@ object Autopiloto {
 
     /** La config de rol para un personaje en [mapa]: su papel, su habilidad contra cada monstruo y su apoyo. */
     fun configDeRol(base: org.json.JSONObject, perfil: roidle.nucleo.PerfilDeCombate, yo: roidle.nucleo.Luchador, habilidades: List<roidle.nucleo.HabilidadOfensiva>, spMax: Int,
-                    mapa: String, rol: roidle.nucleo.Rol, enGrupo: Boolean, hayTanque: Boolean): Pair<org.json.JSONObject, roidle.nucleo.HabilidadesPorMonstruo.Plan?> {
+                    mapa: String, rol: roidle.nucleo.Rol, enGrupo: Boolean, hayTanque: Boolean, spActual: Int? = null): Pair<org.json.JSONObject, roidle.nucleo.HabilidadesPorMonstruo.Plan?> {
         val d = Registro.datos
         val evitar = roidle.nucleo.EditarConfig.evitadosDe(base).toSet()
         // El SP de los buffs que mantiene no está para atacar: ~10 % por buff, hasta la mitad.
         val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque).count { it.optString("gatilho") == "manter" }
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1)) else null
         val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d))
-        val informe = if (roidle.nucleo.ConfigDeRol.tripleNativo(perfil, rol)) plan?.copy(
+        val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax)
+        val informe = if (reserva) plan?.copy(razon = "Reserva de SP: ataques activos en pausa hasta recuperar 45% (apoyos conservados)")
+        else if (roidle.nucleo.ConfigDeRol.tripleNativo(perfil, rol)) plan?.copy(
             razon = plan.razon + " · Ataque Triple: rotación nativa por monedas, sin estimación de DPS"
         ) else plan
         return cfg to informe
@@ -320,7 +324,7 @@ object Autopiloto {
             var cfgP: org.json.JSONObject? = null
             if (cfg != null && mapa.isNotBlank()) {
                 val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
-                val (c, plan) = configDeRol(cfg, pPrin, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rolP, enGrupo, hayTanque)
+                val (c, plan) = configDeRol(cfg, pPrin, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rolP, enGrupo, hayTanque, Registro.parametro("SP")?.toInt())
                 planPrincipal = plan
                 // Las pociones elegidas por el riesgo simulado van en la misma config.
                 var c2 = c
@@ -491,7 +495,7 @@ object Autopiloto {
             val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
             val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
             cfg = configDeRol(cfg, p, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
-                enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }).first
+                enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt()).first
         }
         s.viajarYCazar(mapa, cfg)
     }

@@ -9,6 +9,16 @@ import kotlin.test.assertTrue
 
 class ProtocoloTest {
     private val tabla = TablaDeTamanos.delRecurso()
+    @Test fun desconocidoConContextoSinLeerPayloadComoPaquete() {
+        val f = Fragmentador(tabla)
+        val a = ServidorFalso.json(Id.ZC_RAGIDLE_BOT, "{}")
+        val out = f.alimentar(a + byteArrayOf(0x61,0x6e,0x22,0x3a))
+        val mal = assertIs<Fragmento.Desconocido>(out.last())
+        assertEquals(Id.ZC_RAGIDLE_BOT, mal.anterior)
+        assertEquals(a.size, mal.largoAnterior)
+        assertEquals(a.size, mal.offset)
+        assertEquals(4, mal.largo)
+    }
 
     @Test
     fun `la tabla trae los tamaños del cliente`() {

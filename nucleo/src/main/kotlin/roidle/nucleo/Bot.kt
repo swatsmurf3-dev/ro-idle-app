@@ -155,3 +155,34 @@ object EditarConfig {
     } ?: emptyList()
     fun evitadosDe(c: JSONObject): List<Int> = c.optJSONArray("especiesVetadas")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
 }
+
+/** Aprendizaje por sesión: solo elimina la entrada exacta que rechazó el servidor. */
+class RechazosConfig {
+    private val apoyos = linkedSetOf<Int>()
+    private var ultima: String? = null
+    fun limpiar(c: JSONObject): JSONObject {
+        val n = EditarConfig.copiar(c)
+        val sup = n.optJSONObject("suporte") ?: return n
+        val a = sup.optJSONArray("lista") ?: return n
+        sup.put("lista", JSONArray().apply { for (i in 0 until a.length()) {
+            val o = a.opt(i)
+            if (o !is JSONObject || o.optInt("skillId") !in apoyos) put(o)
+        } })
+        return n
+    }
+    fun aprender(c: JSONObject, problemas: List<String>): List<Int> {
+        val a = c.optJSONObject("suporte")?.optJSONArray("lista") ?: return emptyList()
+        val nuevos = ArrayList<Int>()
+        for (problema in problemas) {
+            val i = Regex("""(?:^|\s)suporte\.lista\[(\d+)]""").find(problema)?.groupValues?.get(1)?.toIntOrNull() ?: continue
+            // No interpretar un error de destino/nivel como rechazo de la habilidad completa.
+            if (!problema.contains("habilidade", true) || !problema.contains("suporte", true) || !problema.contains("não pode", true)) continue
+            val id = a.optJSONObject(i)?.optInt("skillId") ?: continue
+            if (id > 0 && apoyos.add(id)) nuevos += id
+        }
+        return nuevos
+    }
+    fun rechazada(c: JSONObject) { ultima = c.toString() }
+    fun bloqueada(c: JSONObject) = ultima == c.toString()
+    fun aceptada() { ultima = null }
+}

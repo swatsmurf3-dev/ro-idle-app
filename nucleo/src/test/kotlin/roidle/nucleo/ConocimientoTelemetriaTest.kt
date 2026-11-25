@@ -11,6 +11,14 @@ class ConocimientoTelemetriaTest {
         assertEquals(listOf(ConocimientoHabilidades.Requisito(76,3)), c.faltantes(8,77,mapOf(54 to 1)))
         assertTrue(ConocimientoHabilidades.leer("malformado").skills.isEmpty())
     }
+    @Test fun separaAbatesCompartidos() {
+        val t = TelemetriaCombate()
+        t.observar("a",0,100,40,emptySet(),Evento.Parametro("HP",100))
+        t.observar("a",10000,100,40,emptySet(),Evento.Abate(1008,1,false))
+        t.observar("a",20000,100,40,emptySet(),Evento.Abate(1008,2,true))
+        assertEquals(2,t.ultimo()!!.abates)
+        assertEquals(1,t.ultimo()!!.compartidos)
+    }
     @Test fun ventanasNoMezclanMapasYConfiguraciones() {
         val t=TelemetriaCombate()
         t.observar("a",0,100,40,emptySet(),Evento.Parametro("HP",100))

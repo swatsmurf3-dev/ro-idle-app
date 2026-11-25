@@ -8,6 +8,27 @@ import kotlin.test.assertTrue
 
 class RolesTest {
     private val datos = DatosDelJuego.delRecurso()
+    @Test fun reservaSpConHisteresisYApoyoIntacto() {
+        val previo = JSONObject("""{"modoDeAtaque":"skills-e-basico"}""")
+        val deseado = JSONObject("""{"modoDeAtaque":"skills-e-basico","suporte":{"lista":[{"skillId":249}]}}""")
+        assertTrue(ConfigDeRol.reservarSp(deseado, previo, 0, 459))
+        assertEquals("apenas-basico", EditarConfig.modo(deseado))
+        assertEquals(249, deseado.getJSONObject("suporte").getJSONArray("lista").getJSONObject(0).getInt("skillId"))
+        val otro = EditarConfig.modoDeAtaque(deseado, "skills-e-basico")
+        assertTrue(ConfigDeRol.reservarSp(otro, deseado, 150, 459))
+        val listo = EditarConfig.modoDeAtaque(deseado, "skills-e-basico")
+        assertTrue(!ConfigDeRol.reservarSp(listo, deseado, 220, 459))
+    }
+    @Test fun aprendeRechazoSinBorrarAtaquesNiOtrosApoyos() {
+        val c = JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":502}]},"suporte":{"lista":[{"skillId":506},{"skillId":34}]}}""")
+        val r = RechazosConfig()
+        assertEquals(listOf(506), r.aprender(c, listOf("suporte.lista[0] · habilidade não pode entrar no suporte automático")))
+        val n = r.limpiar(c)
+        assertEquals(34, n.getJSONObject("suporte").getJSONArray("lista").getJSONObject(0).getInt("skillId"))
+        assertEquals(listOf(502), EditarConfig.skillsDe(n))
+        assertEquals(emptyList(), r.aprender(c, listOf("suporte.lista[0] · nível inválido")))
+        r.rechazada(c); assertTrue(r.bloqueada(c)); assertTrue(!r.bloqueada(n))
+    }
     private fun perfil(n: String, clase: Int, a: Atributos, hp: Int = 2000, arma: String = "2hSword", hab: Map<Int, Int> = emptyMap(), nivel: Int = 60) =
         PerfilDeCombate(n, clase, nivel, a, hp, arma, hab)
 

@@ -203,7 +203,8 @@ object HabilidadesPorMonstruo {
         var ahorro = 0.0
         for (o in opciones.sortedByDescending { it.ahorroHora / max(1.0, it.spHora) }) {
             if (o.spHora <= presupuesto) { elegido[o.mob] = o.h; presupuesto -= o.spHora; ahorro += o.ahorroHora }
-            else if (presupuesto > 0) { elegido[o.mob] = o.h; ahorro += o.ahorroHora * presupuesto / o.spHora; presupuesto = 0.0 }
+            // La config del servidor no admite una fracción de los encuentros de una especie.
+            // Si no alcanza el presupuesto, no habilitar esa habilidad; probar las opciones restantes.
         }
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
@@ -215,7 +216,7 @@ object HabilidadesPorMonstruo {
                 else -> "golpe normal: no queda presupuesto de SP para atacar"
             }
         else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
-            " (pelea ${"%.0f".format(pct)}% más rápido que solo con golpe normal)"
+            " (reducción estimada del tiempo de combate ${"%.0f".format(pct)}%)"
         return Plan(elegido, pct, razon)
     }
 }
@@ -332,7 +333,7 @@ object ConfigDeRol {
     fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }): JSONObject? {
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
         // Quien no apoya: solo se ordena lo que ya tiene (las compra si sus habilidades de ataque no alcanzan con su SP).
-        if (!apoya(rol)) {
+        if (!apoya(rol) && LecturaCombate.ataques(c).isEmpty()) {
             if (act.size < 2) return null
             val orden = Pociones.ordenar(act, spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio)
             return if (orden == act) null else EditarConfig.pociones(c, "pocoesSp", orden, umbral)
@@ -340,9 +341,18 @@ object ConfigDeRol {
         val enMochila = mochila.filter { it in Pociones.SP }.distinct()
         val items = Pociones.ordenar((act + enMochila).distinct(), spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio).take(6)
         if (items.isEmpty()) return null
-        val u = maxOf(umbral, 30)
+        val u = maxOf(umbral, if (apoya(rol)) 40 else 30)
         if (items == act && u == umbral) return null
         return EditarConfig.pociones(c, "pocoesSp", items, u)
+    }
+
+    /** Reserva de SP: parar ataques activos al 20%, reanudar al 45%; no quitar buffs ni curación. */
+    fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int): Boolean {
+        if (sp == null || max <= 0 || sp < 0 || sp > max || EditarConfig.modo(c) == "apenas-basico") return false
+        val pct = 100.0 * sp / max
+        val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico")
+        if (pausa) c.put("modoDeAtaque", "apenas-basico")
+        return pausa
     }
 
     /** Ataque con monedas: delegar su disponibilidad y reserva al bot nativo, no al simulador de DPS. */

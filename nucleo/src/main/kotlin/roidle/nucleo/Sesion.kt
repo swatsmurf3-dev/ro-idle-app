@@ -566,7 +566,7 @@ class Sesion(
             try {
                 when (f) {
                     is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
-                    is Fragmento.Desconocido -> linea("Llegó un paquete que la tabla no conoce (${hex(f.id)}, ${f.largo} bytes); lo salté.")
+                    is Fragmento.Desconocido -> linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; descarto bloque sin interpretar su contenido.")
                     is Fragmento.Paquete -> {
                         if (paso == Paso.CAZANDO || paso == Paso.MAPA) {
                             combateObservado.observar(f, login?.aid ?: 0L, mapa, ahora)
@@ -636,7 +636,7 @@ class Sesion(
                 }
                 canalPedido?.let { if (ahora - canalPedidoEn > 4_000) { linea("El servidor no dijo cuánta gente hay por canal."); viajarYa(it) } }
                 // Un guardado sin respuesta en 10 s: se deja de esperar y sale el que estaba en cola.
-                if (aplicarEnCurso != 0L && ahora - aplicarEnCurso > 10_000) { aplicarEnCurso = 0L; configEnCola?.let { c -> configEnCola = null; guardarConfig(c) } }
+                if (aplicarEnCurso != 0L && ahora - aplicarEnCurso > 10_000) { aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; pedirBot("pedir"); configEnCola?.let { c -> configEnCola = null; guardarConfig(c) } }
                 // Un viaje que no llegó en 60 s (mapa lleno, nivel, teletransporte rechazado): se deja de esperar; si no,
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
@@ -1086,6 +1086,9 @@ class Sesion(
     /** Un guardado a la vez: dos con la misma revisión chocan («conflito-de-revisao») y uno se pierde. */
     private var aplicarEnCurso = 0L
     private var configEnCola: org.json.JSONObject? = null
+    private val rechazosConfig = RechazosConfig()
+    private var configEnviada: org.json.JSONObject? = null
+    private var aplicarId: Int? = null
 
     fun guardarConfig(config: org.json.JSONObject) {
         if (paso != Paso.CAZANDO) return
@@ -1094,10 +1097,16 @@ class Sesion(
             configEnCola = config
             return
         }
-        val c = EditarConfig.copiar(config)
+        val c = rechazosConfig.limpiar(config)
         c.remove("armazem") // el juego tampoco la manda: el almacén se cambia aparte
+        if (rechazosConfig.bloqueada(c)) {
+            if (encenderTrasGuardar) { encenderTrasGuardar = false; linea("No enciendo: configuración rechazada sin cambios.") }
+            return
+        }
         linea("Guardo la config del bot.")
         aplicarEnCurso = ahora
+        aplicarId = requestId
+        configEnviada = c
         pedirBot("aplicar", org.json.JSONObject().put("baseRevision", revisionConfig).put("config", c))
     }
 
@@ -1366,10 +1375,22 @@ class Sesion(
         e.revision?.let { if (e.config != null || e.tipo == "resposta") revisionConfig = it }
         if (e.tipo == "resposta") {
             val verbo = e.requestId?.let { pedidos.remove(it) }
+            if (verbo == "aplicar" && e.requestId != aplicarId) { alEvento(Evento.Bot(e)); return }
+            val enviada = configEnviada
+            var reintento = false
             when {
                 !e.ok || e.error != null || e.problemas.isNotEmpty() -> {
                     linea("El bot no aceptó «${verbo ?: "el pedido"}»: " + (listOfNotNull(e.error?.let { Textos.errorDelBot(it) }) + e.problemas).joinToString(" · ").ifBlank { "sin detalle" })
-                    if (verbo == "aplicar" && encenderTrasGuardar) {
+                    if (verbo == "aplicar" && e.error == "config-invalida" && enviada != null) {
+                        rechazosConfig.rechazada(enviada)
+                        val nuevos = rechazosConfig.aprender(enviada, e.problemas)
+                        if (nuevos.isNotEmpty()) {
+                            linea("Config: excluyo apoyos rechazados por el servidor ${nuevos.joinToString()}; reintento los cambios restantes.")
+                            configEnCola = rechazosConfig.limpiar(configEnCola ?: enviada)
+                            reintento = true
+                        }
+                    }
+                    if (verbo == "aplicar" && encenderTrasGuardar && !reintento) {
                         encenderTrasGuardar = false
                         linea("No encendí el bot: la config nueva no se guardó y cazaría con la anterior.")
                     }
@@ -1384,7 +1405,8 @@ class Sesion(
                 verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")
             }
             if (verbo == "aplicar") {
-                aplicarEnCurso = 0L
+                aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
+                if (e.ok && e.error == null && e.problemas.isEmpty()) rechazosConfig.aceptada()
                 if (e.error == "conflito-de-revisao" && configEnCola == null) pedirBot("pedir") // traer la revisión actual
             }
         }
@@ -1426,6 +1448,7 @@ class Sesion(
             cerrarConexion()
         }
         fragmentador.reiniciar()
+        aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; configEnCola = null; pedidos.clear()
         paquetesAnotados = 0
         val url = config.url(ip, puerto)
         linea("Abriendo $url")
