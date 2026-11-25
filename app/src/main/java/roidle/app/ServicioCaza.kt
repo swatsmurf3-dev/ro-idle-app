@@ -170,7 +170,7 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it) }
+                sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
             }
@@ -259,7 +259,7 @@ class ServicioCaza : Service() {
                     val ahoraB = System.currentTimeMillis()
                     val deCaza = Registro.esMapaDeCaza(a.mapa) == true
                     val listoParaApoyar = !a.soloApoyo || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
-                    if (listoParaApoyar && ! (pruebaCanal?.let { it.ranura == a.ranura && it.fase >= 2 } == true) && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
+                    if (listoParaApoyar && ensayoManual?.ranura != a.ranura && ! (pruebaCanal?.let { it.ranura == a.ranura && it.fase >= 2 } == true) && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
@@ -357,7 +357,7 @@ class ServicioCaza : Service() {
         val a = c.a
         val cfg = a.config ?: return
         val ahora = System.currentTimeMillis()
-        if (a.paso != Paso.CAZANDO || c.sesion.enMandado || ahora - c.ultimaRecogida < 15_000) return
+        if (a.paso != Paso.CAZANDO || c.sesion.pruebaCanalPase || c.sesion.enMandado || ahora - c.ultimaRecogida < 15_000) return
         c.ultimaRecogida = ahora
         var nueva: org.json.JSONObject? = null
         roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva = it; Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida.") }
@@ -386,7 +386,7 @@ class ServicioCaza : Service() {
 
     private fun municionAcompanante(c: Companero) {
         val a = c.a
-        if (a.paso != Paso.CAZANDO) return
+        if (a.paso != Paso.CAZANDO || c.sesion.pruebaCanalPase) return
         val l = a.luchador(Registro.datos) ?: return
         val cfg = a.config
         val evitar = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() } ?: cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
@@ -560,6 +560,88 @@ class ServicioCaza : Service() {
     private var paseUltimaOrden = ""
     private var paseUltimaOrdenEn = 0L
     private var paseEnCurso = false
+    private data class EnsayoManual(val ranura: Int, val nombre: String, val mob: Int, val lugar: String,
+        val inicio: Long, val verificador: roidle.nucleo.VerificadorDelPase,
+        var apagadoDesde: Long = 0, var bajas: Int = 0, var compartidas: Int = 0, var consulta: Long = 0)
+    private var ensayoManual: EnsayoManual? = null
+
+    private fun eventoManualPase(ss: Sesion, e: Evento) {
+        val x = ensayoManual ?: return
+        if (x.apagadoDesde == 0L || companeros.none { it.a.ranura == x.ranura && it.sesion === ss } ||
+            ss.mapaConCanal != x.lugar) return
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        when (e) {
+            is Evento.Abate -> if (e.mobId == x.mob.toLong()) {
+                if (e.compartido) x.compartidas++ else x.bajas++
+            }
+            is Evento.Pase -> x.verificador.pase(x.nombre,x.lugar,e.estado,ahora)
+            else -> Unit
+        }
+    }
+    private fun terminarManualPase(motivo: String) {
+        val x = ensayoManual ?: return
+        ensayoManual = null
+        companeros.firstOrNull { it.a.ranura == x.ranura }?.let { c ->
+            c.sesion.pruebaCanalPase=false; c.sesion.reiniciarCazaManual()
+            c.configurarPronto=true; c.ultimoSeguir=0
+            if (c.sesion.paso == Paso.CAZANDO && !c.sesion.muerto && !c.sesion.enMandado && !c.sesion.viajando)
+                c.sesion.encenderBot()
+        }
+        Preferencias.guardarPruebaManualPase(this,false)
+        val avance = x.verificador.informe(x.nombre,android.os.SystemClock.elapsedRealtime(),true,null,null,false).avance
+        Registro.paseManualDiagnostico = "${x.nombre}: $motivo · propias ${x.bajas}, compartidas ${x.compartidas}, crédito observado +$avance; retorno al bot nativo solicitado"
+        Registro.anotar("Caza independiente: ${Registro.paseManualDiagnostico}")
+        Registro.avisarPantalla()
+    }
+    private fun revisarManualPase(s: Sesion) {
+        val ahora=android.os.SystemClock.elapsedRealtime()
+        val x=ensayoManual
+        val mob=Registro.paseObjetivo
+        val lugar=lugarConfirmado(s)
+        val habilitada=Preferencias.pruebaManualPase(this) && Preferencias.paseActivo(this) && paseEnCurso &&
+            !Registro.piloto.activo && !Registro.grupoMiembro && Preferencias.grupo(this).activo && ranurasExternas==null &&
+            pruebaCanal==null && mob!=null && lugar!=null && s.paso==Paso.CAZANDO && !s.muerto && !s.viajando && !s.enMandado
+        fun listo(c: Companero): Boolean = c.sesion.paso==Paso.CAZANDO && !c.sesion.muerto && !c.sesion.viajando &&
+            !c.sesion.enMandado && lugarConfirmado(c.sesion)==lugar && c.a.hpMax?.let { it>0 && (c.a.hp ?: 0L)>=it*0.80 }==true
+        if (x!=null) {
+            val c=companeros.firstOrNull { it.a.ranura==x.ranura }
+            if (!habilitada || mob!=x.mob || lugar!=x.lugar || c==null || !listo(c)) {
+                terminarManualPase("cancelada por cambio de contexto o salud"); return
+            }
+            if (x.apagadoDesde==0L) {
+                if (c.a.botLigado==false) {
+                    x.apagadoDesde=ahora
+                    c.a.pase?.let { x.verificador.pase(x.nombre,x.lugar,it,ahora) }
+                    c.sesion.pedirPase()
+                } else if (ahora-x.inicio>=15_000) { terminarManualPase("apagado del bot no confirmado"); return }
+                else { Registro.paseManualDiagnostico="${x.nombre}: esperando apagado confirmado"; return }
+            }
+            if (c.a.botLigado!=false) { terminarManualPase("el bot nativo volvió a encenderse"); return }
+            val duracion=ahora-x.apagadoDesde
+            if (duracion>=90_000) { terminarManualPase(if(x.bajas>0) "ataque manual con bajas propias notificadas" else "sin bajas propias comprobadas"); return }
+            if (duracion>=65_000 && x.consulta==0L) { x.consulta=ahora; c.sesion.pedirPase() }
+            val estado=c.sesion.cazarManualPase(x.lugar,x.mob)
+            Registro.paseManualDiagnostico="${x.nombre}: $estado · ${duracion/1000}s · propias ${x.bajas}, compartidas ${x.compartidas}"
+            return
+        }
+        if (!Preferencias.pruebaManualPase(this)) return
+        if (!habilitada || Preferencias.pruebaCanalPase(this) || mob==null || lugar==null) {
+            Registro.paseManualDiagnostico="esperando pase activo y canal confirmado (desactivar prueba de otro canal)"; return
+        }
+        val c=companeros.filter { listo(it) && !it.a.esApoyoPuro() && it.a.botLigado==true &&
+            it.a.rol?.rol == roidle.nucleo.Rol.TANQUE &&
+            it.a.pase?.misiones?.any { m -> m.mobId==mob && m.paga && m.pendiente }==true &&
+            it.a.rendimiento(Registro.datos)?.riesgo?.orden?.let { it < roidle.nucleo.Riesgo.POCIONES.orden }==true
+        }.maxByOrNull { it.a.hpMax ?: 0L }
+        if (c==null) { Registro.paseManualDiagnostico="esperando tanque sano con misión activa y mapa seguro"; return }
+        ensayoManual=EnsayoManual(c.a.ranura,c.a.nombre,mob,lugar,ahora,roidle.nucleo.VerificadorDelPase(mob,lugar,ahora))
+        limpiarFormacionPase()
+        c.sesion.pruebaCanalPase=true
+        c.sesion.reiniciarCazaManual()
+        c.sesion.apagarBot()
+        Registro.anotar("Caza independiente: inicio de prueba con ${c.a.nombre}.")
+    }
+
     private data class EnsayoCanal(val ranura: Int,val nombre: String,val mob: Int,val origen: String,val destino: String,
         var fase: Int,val inicio: Long,var desde: Long,val credito: roidle.nucleo.PruebaCreditoCanal,var bajas: Int = 0,
         val caza: roidle.nucleo.VerificadorDelPase = roidle.nucleo.VerificadorDelPase(mob,destino,inicio),var avanceCaza: Int = 0)
@@ -599,7 +681,7 @@ class ServicioCaza : Service() {
         val propio = ss === c.sesion
         val lugar = lugarConfirmado(ss)
         if (ss.viajando || ss.muerto || ss.enMandado || (if (propio) lugar != x.destino else lugar != x.origen)) return
-        if (e is Evento.Abate) {
+        if (e is Evento.Abate && !e.compartido) {
             if (propio && e.mobId == x.mob.toLong() && x.fase <= 1) x.bajas++
             if (x.fase == 3) x.credito.abate(e.mobId,propio)
         }
@@ -613,6 +695,7 @@ class ServicioCaza : Service() {
     }
 
     private fun revisarPruebaCanal(s: Sesion) {
+        if (ensayoManual != null) return
         val ahora = android.os.SystemClock.elapsedRealtime()
         if (ahora-canalUltimoTic < 5_000) return
         canalUltimoTic = ahora
@@ -717,13 +800,14 @@ class ServicioCaza : Service() {
         return roidle.nucleo.VerificadorDelPase(mob,lugar,android.os.SystemClock.elapsedRealtime()).also { verificadorPase = it }
     }
     private fun verificarEventoPase(nombre: String, ss: Sesion, e: Evento) {
+        eventoManualPase(ss,e)
         eventoPruebaCanal(nombre,ss,e)
         val s = sesion ?: return
         val v = verificarContextoPase(s) ?: return
         if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) return
         val ahora = android.os.SystemClock.elapsedRealtime()
         when (e) {
-            is Evento.Abate -> if (e.mobId == v.mob.toLong() || (e.mobId in 1..Int.MAX_VALUE.toLong() && Registro.datos.monstruos.containsKey(e.mobId.toInt()))) v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
+            is Evento.Abate -> if (!e.compartido && (e.mobId == v.mob.toLong() || (e.mobId in 1..Int.MAX_VALUE.toLong() && Registro.datos.monstruos.containsKey(e.mobId.toInt())))) v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
             is Evento.Pase -> v.pase(nombre,ss.mapaConCanal,e.estado,ahora)
             else -> Unit
         }
@@ -801,7 +885,7 @@ class ServicioCaza : Service() {
         val ahora = System.currentTimeMillis()
         if (ahora-formacionUltimoTic < 5_000) return
         formacionUltimoTic = ahora
-        if (pruebaCanal != null) return
+        if (pruebaCanal != null || ensayoManual != null) return
         val mob = Registro.paseObjetivo
         if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
             Registro.grupoMiembro || !Preferencias.grupo(this).activo) {

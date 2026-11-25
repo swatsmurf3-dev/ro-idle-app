@@ -1134,7 +1134,7 @@ class MainActivity : Activity() {
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.diferenciaEntrada + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
     private var pasePintado = ""
-    private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
+    private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
     /** El pase de batalla: hacer sus misiones de cazar con el grupo, una por una, y cómo van las de cada personaje. */
     private fun armarPase(col: LinearLayout) {
@@ -1163,6 +1163,15 @@ class MainActivity : Activity() {
         k.poner(p,prueba)
         k.poner(p,k.texto("Experimental: un atacante prueba otro canal del mismo mapa, luego observa el crédito sin atacar y regresa. Puede reducir EXP temporalmente; no cambia de grupo.",Hud.TENUE,12f))
         if (Registro.paseCanalDiagnostico.isNotBlank()) k.poner(p,k.texto(Registro.paseCanalDiagnostico,Hud.CIAN,12f))
+        val manual = k.fila(10)
+        k.poner(manual,k.texto("Cacería independiente (prueba única)",Hud.TINTA,14f),0,peso=1f)
+        k.poner(manual,k.interruptor(Preferencias.pruebaManualPase(this)) { si ->
+            Preferencias.guardarPruebaManualPase(this,si)
+            mostrar(Pestana.BOT)
+        },ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p,manual)
+        k.poner(p,k.texto("Un tanque pausa el bot nativo, ataca monstruos visibles del pase y vuelve al modo normal. Prueba de hasta 90 s; se cancela con HP bajo o cambio de contexto.",Hud.TENUE,12f))
+        if (Registro.paseManualDiagnostico.isNotBlank()) k.poner(p,k.texto(Registro.paseManualDiagnostico,Hud.CIAN,12f))
         if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto(Registro.paseTexto, Hud.CIAN, 13f))
         val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
         for ((quien, e) in personajes) {

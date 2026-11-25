@@ -31,7 +31,7 @@ sealed class Evento {
     data class CambioDePaso(val paso: Paso) : Evento()
     data class Ficha(val personaje: Personaje, val mapa: String) : Evento()
     data class Parametro(val nombre: String, val valor: Long) : Evento()
-    data class Abate(val mobId: Long, val total: Int) : Evento()
+    data class Abate(val mobId: Long, val total: Int, val compartido: Boolean = false) : Evento()
     /** Un JSON del juego tal como llegó: config del bot, catálogo, reporte offline… */
     data class Json(val tipo: String, val texto: String) : Evento()
     /** Se detuvo y no va a reintentar sola. */
@@ -138,10 +138,9 @@ class Sesion(
 
     // Cuentas del mapa
     private var abates = 0
-    private var abatesAid = 0
-    private var abatesGid = 0
-    private var abatesNoAtribuidos = 0
-    val evidenciaAbates: String get() = "avisos propios por cuenta $abatesAid, por personaje $abatesGid, no atribuidos $abatesNoAtribuidos"
+    private var abatesPropios = 0
+    private var abatesCompartidos = 0
+    val evidenciaAbates: String get() = "avisos propios $abatesPropios, compartidos $abatesCompartidos"
     private val combateObservado = CombateObservado()
     private fun publicarCombate(forzar: Boolean = false) {
         combateObservado.publicar(ahora, forzar)?.let { alEvento(Evento.Json(CombateObservado.TIPO, it.toString())) }
@@ -325,6 +324,37 @@ class Sesion(
         return true
     }
 
+    private var manualUltimoEnvio = 0L
+    private var manualObjetivo = 0L
+    /** Piloto de combate básico: no selecciona jugadores ni otras especies. No envía nada sin pausa confirmada. */
+    fun cazarManualPase(lugar: String, mob: Int): String {
+        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || mapaConCanal != lugar || botLigado != false)
+            return "sin condiciones de combate manual"
+        val desde = posicion ?: return "sin coordenadas"
+        val cas = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return "esperando mapa transitable"
+        if (ahora - manualUltimoEnvio < 1800) return "esperando respuesta"
+        val visibles = entidades.values.filter { it.tipo == 5 && it.especie == mob && it.gid > 0 &&
+            maxOf(kotlin.math.abs(it.x-desde.first),kotlin.math.abs(it.y-desde.second)) <= 12 }
+            .sortedWith(compareBy<Entidad> { if (it.gid == manualObjetivo) 0 else 1 }
+                .thenBy { maxOf(kotlin.math.abs(it.x-desde.first),kotlin.math.abs(it.y-desde.second)) })
+        for (e in visibles) {
+            val distancia = maxOf(kotlin.math.abs(e.x-desde.first),kotlin.math.abs(e.y-desde.second))
+            val camino = Camino.buscar(cas, desde, e.x to e.y, cerca=1, maxNodos=512) ?: continue
+            if (distancia <= 1 && camino.isEmpty()) {
+                enviar(TiendaPaquetes.atacar(e.gid)); manualObjetivo=e.gid; manualUltimoEnvio=ahora
+                return "ataque básico a #${e.especie} (entidad ${e.gid})"
+            }
+            val destino = camino.take(4).lastOrNull() ?: continue
+            if (destino == desde) continue
+            enviar(TiendaPaquetes.mover(destino.first,destino.second))
+            manualObjetivo=e.gid; manualUltimoEnvio=ahora
+            return "acercándose a #${e.especie}"
+        }
+        manualObjetivo=0
+        return "sin objetivo visible alcanzable"
+    }
+    fun reiniciarCazaManual() { manualUltimoEnvio=0; manualObjetivo=0 }
+
     /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
     fun preferenciaDeGrupo(avanzar: Boolean) {
         if (paso != Paso.CAZANDO) return
@@ -470,7 +500,7 @@ class Sesion(
         this.cuenta = cuenta
         this.config = config
         intentos = 0
-        abates = 0; abatesAid = 0; abatesGid = 0; abatesNoAtribuidos = 0
+        abates = 0; abatesPropios = 0; abatesCompartidos = 0
         combateObservado.limpiar()
         if (config.packetver != TablaDeTamanos.PACKETVER) {
             linea("Ojo: el juego usa packetver ${config.packetver} y la app trae la tabla de ${TablaDeTamanos.PACKETVER}. Puede fallar al leer.")
@@ -793,13 +823,13 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_ABATE -> {
                 val a = Leer.abate(p)
-                // Los actores del mapa usan AID; algunas versiones notifican el GID de personaje.
-                // Una coincidencia exacta con nuestra identidad es necesaria; no atribuir avisos de otros.
-                if (a.gid > 0 && (a.gid == login?.aid || a.gid == gid)) {
-                    if (a.gid == login?.aid) abatesAid++ else abatesGid++
+                // Online.js onAbateProprio: GID es la entidad abatida; el bit alto de mobId marca crédito grupal.
+                if (a.mobId > 0) {
+                    entidades.remove(a.gid)
+                    if (a.compartido) abatesCompartidos++ else abatesPropios++
                     abates++
-                    alEvento(Evento.Abate(a.mobId, abates))
-                } else abatesNoAtribuidos++
+                    alEvento(Evento.Abate(a.mobId, abates, a.compartido))
+                }
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
@@ -909,9 +939,8 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
             TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it; recordarPosicion(it.gid, it.x to it.y) }
-            TiendaPaquetes.ZC_NOTIFY_MOVEENTRY11 -> if (puestoDeApoyo != null) {
-                val (id, destino) = TiendaPaquetes.movimientoVisible(p)
-                recordarPosicion(id, destino)
+            TiendaPaquetes.ZC_NOTIFY_MOVEENTRY11 -> TiendaPaquetes.entidad(p).let {
+                entidades[it.gid] = it; recordarPosicion(it.gid, it.x to it.y)
             }
             TiendaPaquetes.ZC_NOTIFY_VANISH -> p.lector(variable = false).u32().let { entidades.remove(it); if (it == idLiderVisible) celdaLider = null }
             TiendaPaquetes.ZC_NOTIFY_PLAYERMOVE -> {
@@ -923,7 +952,10 @@ class Sesion(
             TiendaPaquetes.ZC_STOPMOVE, 0x0107 -> p.lector(variable = false).let { r ->
                 // STOPMOVE y la actualización de posición del grupo llevan cuenta, x e y.
                 val id = r.u32(); val x = r.u16(); val y = r.u16()
-                if (x in 0..1023 && y in 0..1023) recordarPosicion(id, x to y)
+                if (x in 0..1023 && y in 0..1023) {
+                    entidades[id]?.let { entidades[id] = it.copy(x=x,y=y) }
+                    recordarPosicion(id, x to y)
+                }
             }
             TiendaPaquetes.ZC_SELECT_DEALTYPE -> mandado?.alElegirTrato(manos, p.lector(variable = false).u32())
             TiendaPaquetes.ZC_PC_SELL_ITEMLIST -> mandado?.alListaDeVenta(manos, TiendaPaquetes.listaDeVenta(p))

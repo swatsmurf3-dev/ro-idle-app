@@ -19,7 +19,7 @@ data class Tienda(val id: String, val nombre: String, val npc: String, val mapa:
 }
 
 /** Algo visible en el mapa (NPC, jugador, monstruo) según ZC_NOTIFY_STANDENTRY11 / NEWENTRY11. */
-data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int, val y: Int)
+data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int, val y: Int, val especie: Int = 0)
 
 /** Paquetes de la tienda, el caminar y lo visible en el mapa (formatos del cliente del juego, packetver 20211103). */
 object TiendaPaquetes {
@@ -59,10 +59,12 @@ object TiendaPaquetes {
     fun entidad(p: Fragmento.Paquete): Entidad {
         val r = p.lector(variable = true)
         val tipo = r.u8(); val gid = r.u32()
-        r.saltar(4 + 2 + 2 + 2 + 4 + 2 + 2 + 4 + 4 + 2 * 7 + 4 + 2 + 2 + 4 + 1 + 1)
-        val (x, y) = leerPos(r)
+        r.saltar(4 + 2 + 2 + 2 + 4)
+        val especie = r.u16()
+        r.saltar(2 + 4 + 4 + 2 * 7 + 4 + 2 + 2 + 4 + 1 + 1 + (if (p.id == ZC_NOTIFY_MOVEENTRY11) 4 else 0))
+        val (x, y) = if (p.id == ZC_NOTIFY_MOVEENTRY11) destinoEmpaquetado(r) else leerPos(r)
         r.saltar(2 + (if (p.id == ZC_NOTIFY_STANDENTRY11) 1 else 0) + 2 + 2 + 4 + 4 + 1 + 2)
-        return Entidad(gid, tipo, r.restoNombre().substringBefore('#').trim(), x, y)
+        return Entidad(gid, tipo, r.restoNombre().substringBefore('#').trim(), x, y, especie)
     }
 
     /** ZC_NOTIFY_PLAYERMOVE: a dónde camina el personaje (destino). */
@@ -89,6 +91,11 @@ object TiendaPaquetes {
         return xd to yd
     }
 
+    /** Online.js REQUEST_ACT2: ataque continuo (acción 7), únicamente a un GID de monstruo visible. */
+    fun atacar(gid: Long): ByteArray = Escritor(7).u16(0x0437).u32(gid).u8(7).bytes()
+    fun habilidad(gid: Long, id: Int, nivel: Int): ByteArray = Escritor(10).u16(0x0438).u16(nivel).u16(id).u32(gid).bytes()
+    fun usarObjeto(indice: Int, aid: Long): ByteArray = Escritor(8).u16(0x0439).u16(indice).u32(aid).bytes()
+    fun recoger(gid: Long): ByteArray = Escritor(6).u16(0x0362).u32(gid).bytes()
     fun mover(x: Int, y: Int): ByteArray = escribirPos(Escritor(5).u16(CZ_REQUEST_MOVE2), x, y).bytes()
     fun hablar(gid: Long): ByteArray = Escritor(7).u16(CZ_CONTACTNPC).u32(gid).u8(1).bytes()
     fun elegirTrato(gid: Long, vender: Boolean): ByteArray = Escritor(7).u16(CZ_ACK_SELECT_DEALTYPE).u32(gid).u8(if (vender) 1 else 0).bytes()
