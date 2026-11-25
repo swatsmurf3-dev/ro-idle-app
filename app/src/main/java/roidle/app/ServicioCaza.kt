@@ -1133,7 +1133,7 @@ class ServicioCaza : Service() {
     private fun progresarEquipo(s: Sesion): Boolean {
         if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
             Registro.piloto.activo || Registro.paseObjetivo != null || Registro.grupoMiembro ||
-            s.enMandado || s.muerto || s.viajando || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando }) return false
+            s.enMandado || s.muerto || s.viajando || s.configuracionPendiente || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente }) return false
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.sortedWith(compareBy({it.precio != 0},{-it.mejora}))
@@ -1201,7 +1201,13 @@ class ServicioCaza : Service() {
         if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
         Autopiloto.calcular {
             ejecutar { s ->
-                if (Autopiloto.modo == Autopiloto.Modo.AUTO) { if (!progresarEquipo(s)) Autopiloto.automatico(s) }
+                if (Autopiloto.modo == Autopiloto.Modo.AUTO) {
+                    if (!Autopiloto.decisionVigente() || s.configuracionPendiente || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) return@ejecutar
+                    // La configuración de combate precede a equipo y a cambios de mapa.
+                    if (!Autopiloto.automatico(s, soloCombate = true) && !progresarEquipo(s) &&
+                        companeros.none { it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente })
+                        Autopiloto.automatico(s)
+                }
                 else Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
                     avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
                 }
@@ -1214,7 +1220,7 @@ class ServicioCaza : Service() {
 
     /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
     private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
-        if (Registro.paso != Paso.CAZANDO || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) return
+        if (Registro.paso != Paso.CAZANDO || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase || s.configuracionPendiente) return
         val ahora = System.currentTimeMillis()
         if (!aMano) {
             if (Registro.bot?.ligado != true || ahora - ultimaTienda < 600_000) return

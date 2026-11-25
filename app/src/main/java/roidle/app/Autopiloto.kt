@@ -270,15 +270,30 @@ object Autopiloto {
     }
 
     /** Calcula todo en su hilo; [listo] corre después (en ese mismo hilo). */
-    fun calcular(listo: () -> Unit = {}) {
+    @Volatile private var firmaDecision: String? = null
+    private fun contextoDecision(): String = listOf(Registro.mapaActual,Registro.perfilHistorial(),
+        Registro.perfilGrupoHistorial(), Registro.paso, Registro.piloto.activo, Registro.paseObjetivo?.toString(), Registro.grupoMiembro).joinToString("|")
+    fun decisionVigente(): Boolean = firmaDecision != null && firmaDecision == contextoDecision()
+
+    @Synchronized fun calcular(listo: () -> Unit = {}) {
         if (calculando) return
         calculando = true
         hilo.execute {
-            try { calcularYa() } catch (e: Exception) {
+            var valido = false
+            try {
+                firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap()
+                ultimoError = ""
+                val firma = contextoDecision()
+                calcularYa()
+                valido = ultimoError.isBlank() && firma == contextoDecision()
+                if (valido) firmaDecision = firma
+                else { acciones = emptyList(); planesEquipo = emptyMap() }
+            } catch (e: Exception) {
+                firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap()
                 ultimoError = "${e.javaClass.simpleName} · ${e.message}"
                 Registro.anotar("Autopiloto: no pude calcular ($ultimoError).")
             } finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
-            try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
+            if (valido) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
         }
     }
 
@@ -501,14 +516,17 @@ object Autopiloto {
     }
 
     /** Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. */
-    fun automatico(s: roidle.nucleo.Sesion) {
-        if (modo != Modo.AUTO || s.enMandado || Registro.paseObjetivo != null) return
+    fun automatico(s: roidle.nucleo.Sesion, soloCombate: Boolean = false): Boolean {
+        if (modo != Modo.AUTO || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
+            s.pruebaCanalPase || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
         val a = acciones.firstOrNull { it is Accion.Rol }
             ?: acciones.firstOrNull { it is Accion.Pociones }
-            ?: acciones.firstOrNull { it is Accion.Mapa && ahora - ultimoCambioDeMapa > 30 * 60_000 }
-            ?: return
+            ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
+                !Registro.piloto.activo && ahora - ultimoCambioDeMapa > 30 * 60_000 }
+            ?: return false
         hacer(a, s)
+        return true
     }
 
     fun texto(r: PlanificadorDeRuta.Ruta?): String {

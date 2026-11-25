@@ -1143,6 +1143,7 @@ class Sesion(
     private var aplicarId: Int? = null
     private var refrescoConfigId: Int? = null
     private var refrescoConfigDesde = 0L
+    val configuracionPendiente: Boolean get() = aplicarEnCurso != 0L || refrescoConfigId != null || configEnCola != null
 
     private fun refrescarRevisionConfig() {
         if (refrescoConfigId != null) return
