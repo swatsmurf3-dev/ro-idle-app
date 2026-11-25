@@ -31,7 +31,7 @@ class PruebaCreditoCanal(private val mob: Int) {
     fun resultado(ahora: Long): String? = when {
         invalida -> "no concluyente: muestra contaminada o misión cambió"
         base == null -> null
-        lecturas >= 2 && remotas > 0 && avance > 0 && propias == 0 -> "crédito entre canales observado: +$avance con $remotas bajas remotas y 0 propias"
+        lecturas >= 2 && ahora-baseEn >= 60_000 && remotas > 0 && avance > 0 && propias == 0 -> "crédito entre canales observado: +$avance con $remotas bajas remotas y 0 propias"
         lecturas >= 2 && ahora-baseEn >= 60_000 && remotas >= 10 && avance == 0 -> "no se observó crédito entre canales: $remotas bajas remotas y +0"
         else -> null
     }

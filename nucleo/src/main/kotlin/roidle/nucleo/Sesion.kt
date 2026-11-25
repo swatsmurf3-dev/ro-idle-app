@@ -387,9 +387,8 @@ class Sesion(
                 cazarAlLlegar = a.mapa; configAlLlegar = null
                 CoordinadorDeGrupo.anotarListo(miNombre, -1); enviar(GrupoPaquetes.irAlLider())
             }
+            }
         }
-    }
-
     }
 
     // ── Muerte: volver al punto de guardado y a cazar ─────────────────────────────────────────────

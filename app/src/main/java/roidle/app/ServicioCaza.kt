@@ -538,7 +538,8 @@ class ServicioCaza : Service() {
     private var paseUltimaOrdenEn = 0L
     private var paseEnCurso = false
     private data class EnsayoCanal(val ranura: Int,val nombre: String,val mob: Int,val origen: String,val destino: String,
-        var fase: Int,val inicio: Long,var desde: Long,val credito: roidle.nucleo.PruebaCreditoCanal,var bajas: Int = 0)
+        var fase: Int,val inicio: Long,var desde: Long,val credito: roidle.nucleo.PruebaCreditoCanal,var bajas: Int = 0,
+        val caza: roidle.nucleo.VerificadorDelPase = roidle.nucleo.VerificadorDelPase(mob,destino,inicio),var avanceCaza: Int = 0)
     private var pruebaCanal: EnsayoCanal? = null
     private var canalPedidoPrueba = 0L
     private var canalUltimoTic = 0L
@@ -564,7 +565,7 @@ class ServicioCaza : Service() {
         }
         Preferencias.guardarPruebaCanalPase(this,false)
         canalPedidoPrueba = 0L
-        Registro.paseCanalDiagnostico = resultado + (x?.let { " · ${it.nombre}: ${it.bajas} bajas en ${it.destino}; retorno al seguimiento normal" } ?: "")
+        Registro.paseCanalDiagnostico = resultado + (x?.let { " · ${it.nombre}: ${it.bajas} bajas en ${it.destino}, +${it.avanceCaza} crédito observado al cazar; retorno al seguimiento normal" } ?: "")
         Registro.anotar("Pase canal: ${Registro.paseCanalDiagnostico}")
         Registro.avisarPantalla()
     }
@@ -576,8 +577,13 @@ class ServicioCaza : Service() {
         val lugar = lugarConfirmado(ss)
         if (ss.viajando || ss.muerto || ss.enMandado || (if (propio) lugar != x.destino else lugar != x.origen)) return
         if (e is Evento.Abate) {
-            if (propio && e.mobId == x.mob.toLong()) x.bajas++
+            if (propio && e.mobId == x.mob.toLong() && x.fase <= 1) x.bajas++
             if (x.fase == 3) x.credito.abate(e.mobId,propio)
+        }
+        if (e is Evento.Pase && propio && x.fase <= 1) {
+            val ahora = android.os.SystemClock.elapsedRealtime()
+            x.caza.pase(nombre,x.destino,e.estado,ahora)
+            x.avanceCaza = x.caza.informe(nombre,ahora,true,true,true,false).avance
         }
         if (e is Evento.Pase && propio && x.fase == 3 && c.a.botLigado == false)
             x.credito.pase(nombre,e.estado,android.os.SystemClock.elapsedRealtime())
@@ -633,7 +639,7 @@ class ServicioCaza : Service() {
             }
             Registro.paseCanalDiagnostico = "${x.nombre}: ${x.origen} → ${x.destino} · " +
                 listOf("viajando","cazando solo","pausa de ataque","observando crédito remoto")[x.fase] +
-                " · ${x.bajas} bajas en destino · ${x.credito.texto()}"
+                " · ${x.bajas} bajas en destino · +${x.avanceCaza} crédito observado al cazar · ${x.credito.texto()}"
             return
         }
         if (!habilitada) { canalPedidoPrueba = 0L; return }
