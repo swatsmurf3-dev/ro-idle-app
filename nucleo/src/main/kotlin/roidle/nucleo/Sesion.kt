@@ -174,10 +174,14 @@ class Sesion(
     private var zeny = 0L
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
+    private var redConfiableDesde = 0L
+    val protocoloEstable: Boolean get() = paso == Paso.CAZANDO && conectada && redConfiableDesde > 0 && ahora-redConfiableDesde >= 60_000
+    private val extensionAnotada = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false
     fun iniciarPurificacion(): Boolean {
+        if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
             pruebaCanalPase || botLigado != true || PlanDeRefino.purificar(mochila.todo()) == null) return false
         purificacionActiva = MandadoDePurificacion(mapaConCanal)
@@ -185,6 +189,7 @@ class Sesion(
         return true
     }
     fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long): Boolean {
+        if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
             pruebaCanalPase || botLigado != true || plan.estado != PlanDeRefino.Estado.LISTO) return false
         val pieza = mochila.objeto(plan.indice) ?: return false
@@ -528,7 +533,7 @@ class Sesion(
 
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
-        if (paso != Paso.CAZANDO || enMandado) return
+        if (paso != Paso.CAZANDO || enMandado || muerto || viajando || !protocoloEstable) return
         mandado = m
         m.tic(manos)
     }
@@ -618,7 +623,15 @@ class Sesion(
             try {
                 when (f) {
                     is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
-                    is Fragmento.Desconocido -> linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; descarto bloque sin interpretar su contenido.")
+                    is Fragmento.ExtensionJson -> if(extensionAnotada.add(f.id)) linea("Extensión ${hex(f.id)}: JSON completo de ${f.largo} bytes, omitido sin perder el encuadre.")
+                    is Fragmento.Desconocido -> {
+                        linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; flujo no confiable.")
+                        redConfiableDesde=0
+                        if(paso==Paso.CAZANDO || paso==Paso.MAPA){
+                            falla("Protocolo: encuadre perdido; reconecto sin interpretar los fragmentos restantes.",reintentar=true)
+                            return
+                        }
+                    }
                     is Fragmento.Paquete -> {
                         if (paso == Paso.CAZANDO || paso == Paso.MAPA) {
                             combateObservado.observar(f, login?.aid ?: 0L, mapa, ahora)
@@ -627,6 +640,7 @@ class Sesion(
                     }
                 }
             } catch (e: FaltanBytes) {
+                redConfiableDesde=ahora
                 linea("No pude leer el paquete ${(f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"}: ${e.message}")
             } catch (e: Exception) {
                 val pid = (f as? Fragmento.Paquete)?.id?.let(::hex) ?: "?"
@@ -797,6 +811,7 @@ class Sesion(
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
                 cazandoDesde = ahora
+                redConfiableDesde = ahora
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 ultimoLatido = 0 // el primer latido sale en el siguiente tic, como el del cliente (1,5 s)
                 alEvento(Evento.MapaActual(mapaSinExtension()))
@@ -1553,6 +1568,7 @@ class Sesion(
             cerrarConexion()
         }
         fragmentador.reiniciar()
+        redConfiableDesde=0; extensionAnotada.clear()
         botLigado = null
         aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; configEnCola = null; pedidos.clear()
         refrescoConfigId = null; refrescoConfigDesde = 0L; encenderTrasGuardar = false

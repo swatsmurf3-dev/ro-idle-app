@@ -44,6 +44,8 @@ sealed class Fragmento {
 
     /** Bytes sin cabecera que el servidor manda una vez (el AID al entrar al servidor de personajes). */
     class Crudo(val datos: ByteArray) : Fragmento()
+    /** Extensión no registrada: solo se acepta un JSON completo; jamás se interpreta como comando. */
+    class ExtensionJson(val id:Int,val largo:Int):Fragmento()
 
     /** Un id que no está en la tabla: como el cliente, se toma el resto del bloque y se sigue. */
     class Desconocido(val id: Int, val largo: Int, val anterior: Int? = null, val largoAnterior: Int = 0, val offset: Int = 0) : Fragmento()
@@ -93,7 +95,10 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                 break
             }
             val id = (b[pos].toInt() and 0xFF) or ((b[pos + 1].toInt() and 0xFF) shl 8)
-            val conocido = tabla.de(id)
+            // 0x1019 aparece en las capturas recientes, no en el JS disponible.
+            // Solo se ensaya el encuadre variable; se valida el JSON íntegro antes de consumirlo.
+            val extension = id == 4121 && tabla.de(id) == null
+            val conocido = if(extension) -1 else tabla.de(id)
             val largo: Int = when {
                 conocido == null || conocido == 0 -> {
                     salida += Fragmento.Desconocido(id, b.size - pos, anterior, largoAnterior, pos)
@@ -119,7 +124,22 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                 pendiente = b.copyOfRange(pos, b.size)
                 break
             }
-            salida += Fragmento.Paquete(id, b.copyOfRange(pos, pos + largo))
+            if(extension){
+                val texto = Lector(b,pos+4,pos+largo).resto().trim()
+                val valido = runCatching {
+                    if(!texto.startsWith("{") && !texto.startsWith("[")) false
+                    else {
+                        val tok=org.json.JSONTokener(texto)
+                        val valor=tok.nextValue()
+                        (valor is org.json.JSONObject || valor is org.json.JSONArray) && tok.nextClean() == '\u0000'
+                    }
+                }.getOrDefault(false)
+                if(!valido){
+                    salida += Fragmento.Desconocido(id,b.size-pos,anterior,largoAnterior,pos)
+                    break
+                }
+                salida += Fragmento.ExtensionJson(id,largo)
+            } else salida += Fragmento.Paquete(id, b.copyOfRange(pos, pos + largo))
             anterior = id; largoAnterior = largo
             pos += largo
         }

@@ -1131,7 +1131,7 @@ class ServicioCaza : Service() {
 
     /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
     private fun progresarEquipo(s: Sesion): Boolean {
-        if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
+        if (!s.protocoloEstable || !Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
             Registro.piloto.activo || Registro.paseObjetivo != null || Registro.grupoMiembro ||
             s.enMandado || s.muerto || s.viajando || s.configuracionPendiente || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente }) return false
         val ahora = System.currentTimeMillis()
@@ -1142,7 +1142,7 @@ class ServicioCaza : Service() {
             val c = if (principal) null else companeros.firstOrNull { it.a.nombre == plan.personaje } ?: continue
             val a = c?.a
             val ss = c?.sesion ?: s
-            if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) continue
+            if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) continue
             if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) continue
             if (principal && Registro.bot?.ligado != true) continue
             val hp = (if (a != null) a.parametro("HP") else Registro.parametro("HP")) ?: continue
@@ -1194,7 +1194,8 @@ class ServicioCaza : Service() {
             ss.irDeCompras(mandado)
             return true
         }
-        // No hay compra/equipamiento prioritario: solo un degrau garantizado y con materiales propios.
+        // No habilitar la forja hasta verificar el protocolo en vivo.
+        if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
         for ((nombre,informe) in Autopiloto.planesEquipo) {
             val principal = nombre == Registro.nombrePersonaje
             val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
@@ -1257,7 +1258,7 @@ class ServicioCaza : Service() {
 
     /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
     private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
-        if (Registro.paso != Paso.CAZANDO || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase || s.configuracionPendiente) return
+        if (Registro.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase || s.configuracionPendiente) return
         val ahora = System.currentTimeMillis()
         if (!aMano) {
             if (Registro.bot?.ligado != true || ahora - ultimaTienda < 600_000) return

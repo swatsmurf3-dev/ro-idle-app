@@ -2,6 +2,8 @@ package roidle.nucleo
 
 /** Decisiones conservadoras: los datos de referencia identifican, no autorizan gastos. */
 object DirectorDeEquipo {
+    // Desactivado hasta comprobar en vivo encuadre, NPC, coste y restauración persistente.
+    const val forjaAutomaticaValidada = false
     data class Plan(val personaje: String, val firma: String, val objeto: DatosDelJuego.Objeto,
         val indice: Int?, val tienda: Tienda?, val precio: Int, val mejora: Double,
         val reserva: Long, val retorno: Double?, val razon: String)
@@ -73,7 +75,7 @@ object DirectorDeEquipo {
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
-        if (notasRefino.isNotEmpty()) notasRefino += "Refino/purificación: ejecución automática conservadora, condicionada a NPC, ficha/menú y confirmaciones reales."
+        if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino/purificación: ejecución conservadora." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
             return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion)
         val candidatos = ArrayList<Plan>()

@@ -1,0 +1,26 @@
+package roidle.nucleo
+import org.junit.Test
+import kotlin.test.*
+class ExtensionJsonTest {
+    @Test fun extensionFragmentadaConPaquetePosterior(){
+        val t=TablaDeTamanos(mapOf(4101 to -1,4003 to 2))
+        val f=Fragmentador(t)
+        val texto=("{\"payload\":\""+ "a".repeat(8200)+"\"}").toByteArray()
+        val b=Escritor(texto.size+4).u16(4121).u16(texto.size+4).crudo(texto).bytes()
+        val previo=Escritor(6).u16(4101).u16(6).crudo("{}".toByteArray()).bytes()
+        val siguiente=Escritor(2).u16(4003).bytes()
+        val inicial=f.alimentar(previo+b.copyOfRange(0,1368))
+        assertEquals(1,inicial.size)
+        var pos=1368
+        while(pos+1368<b.size){assertTrue(f.alimentar(b.copyOfRange(pos,pos+1368)).isEmpty());pos+=1368}
+        val final=f.alimentar(b.copyOfRange(pos,b.size)+siguiente)
+        assertEquals(2,final.size)
+        assertIs<Fragmento.ExtensionJson>(final[0])
+        assertEquals(4003,assertIs<Fragmento.Paquete>(final[1]).id)
+    }
+    @Test fun extensionInvalidaNoInterpretaSiguientesBytes(){
+        val f=Fragmentador(TablaDeTamanos(mapOf(4003 to 2)))
+        val b=Escritor(8).u16(4121).u16(6).crudo("xx".toByteArray()).u16(4003).bytes()
+        assertIs<Fragmento.Desconocido>(f.alimentar(b).single())
+    }
+}
