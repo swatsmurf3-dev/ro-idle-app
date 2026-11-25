@@ -1134,7 +1134,7 @@ class MainActivity : Activity() {
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.diferenciaEntrada + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
     private var pasePintado = ""
-    private fun paseFirma() = Registro.paseTexto + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
+    private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
     /** El pase de batalla: hacer sus misiones de cazar con el grupo, una por una, y cómo van las de cada personaje. */
     private fun armarPase(col: LinearLayout) {
@@ -1154,6 +1154,15 @@ class MainActivity : Activity() {
         k.poner(p, k.texto("Junta las misiones de matar monstruos de todos tus personajes conectados y las hace una por una: primero el monstruo que más personajes necesitan. " +
             "El grupo va al mapa donde más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. " +
             "Solo las misiones que suman XP. Al terminar, los monstruos ignorados vuelven a como estaban y el autopiloto elige mapa otra vez.", Hud.TENUE, 12f))
+        val prueba = k.fila(10)
+        k.poner(prueba,k.texto("Prueba de crédito en otro canal (una vez)",Hud.TINTA,14f),0,peso=1f)
+        k.poner(prueba,k.interruptor(Preferencias.pruebaCanalPase(this)) { si ->
+            Preferencias.guardarPruebaCanalPase(this,si)
+            mostrar(Pestana.BOT)
+        },ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p,prueba)
+        k.poner(p,k.texto("Experimental: un atacante prueba otro canal del mismo mapa, luego observa el crédito sin atacar y regresa. Puede reducir EXP temporalmente; no cambia de grupo.",Hud.TENUE,12f))
+        if (Registro.paseCanalDiagnostico.isNotBlank()) k.poner(p,k.texto(Registro.paseCanalDiagnostico,Hud.CIAN,12f))
         if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto(Registro.paseTexto, Hud.CIAN, 13f))
         val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
         for ((quien, e) in personajes) {
