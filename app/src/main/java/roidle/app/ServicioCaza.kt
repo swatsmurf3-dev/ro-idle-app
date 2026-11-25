@@ -165,7 +165,7 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it) }
+                sesion?.let { municionPrincipal(it); revisarFormacionPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
             }
@@ -519,6 +519,122 @@ class ServicioCaza : Service() {
     private var paseUltimaOrdenEn = 0L
     private var paseEnCurso = false
 
+    private var formacionPaseTexto = ""
+    private var formacionClave = ""
+    private var formacionFase = 0 // 0 = medir juntos; 1 = ensayo; 2 = mantener; 3 = volver al grupo
+    private var formacionDesde = 0L
+    private var formacionUltimoTic = 0L
+    private var formacionUltimoMovimiento = 0L
+    private var formacionSeparadas = 0
+    private var formacionMuestras = 0
+    private var formacionInicio = emptyMap<roidle.nucleo.FormacionDelPase.Contador,Int>()
+    private var formacionBase = emptyMap<String,Int>()
+    private var formacionParejas: roidle.nucleo.FormacionDelPase.Parejas? = null
+
+    private fun limpiarFormacionPase() {
+        formacionClave = ""; formacionFase = 0; formacionDesde = 0L; formacionUltimoMovimiento = 0L
+        formacionSeparadas = 0; formacionMuestras = 0; formacionInicio = emptyMap()
+        formacionBase = emptyMap(); formacionParejas = null; formacionPaseTexto = ""
+    }
+    private fun cancelarFormacionPase(motivo: String) {
+        if (formacionFase == 3) return
+        formacionFase = 3
+        formacionPaseTexto = "grupo normal: $motivo"
+        Registro.anotar("Pase 2+2: $motivo; se retoman las preferencias normales del grupo.")
+    }
+
+    /** Conserva líder, grupo, mapa, canal y objetivo. No cambia filtros ni envía comandos de zona desconocidos. */
+    private fun revisarFormacionPase(s: Sesion) {
+        val ahora = System.currentTimeMillis()
+        if (ahora-formacionUltimoTic < 5_000) return
+        formacionUltimoTic = ahora
+        val mob = Registro.paseObjetivo
+        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
+            Registro.grupoMiembro || !Preferencias.grupo(this).activo) {
+            limpiarFormacionPase(); return
+        }
+        val cs = companeros.toList()
+        val lugar = s.mapaConCanal
+        val mapa = paseMapa?.mapa ?: return
+        if (roidle.nucleo.Lugar.base(lugar) != mapa) return
+        val clave = "$lugar:$mob:${(listOf(nombrePrincipal)+cs.map { it.a.nombre }).joinToString(",")}"
+        if (clave != formacionClave) { limpiarFormacionPase(); formacionClave = clave }
+        if (formacionFase == 3) return
+        val sesiones = listOf(s) + cs.map { it.sesion }
+        val grupo = Registro.grupo
+        val nombres = listOf(nombrePrincipal) + cs.map { it.a.nombre }
+        val saludable = cs.size == 3 && nombres.all { it.isNotBlank() } && grupo?.soyLider == true &&
+            cs.all { grupo.apoyoDisponible(it.a.nombre) && it.a.botLigado == true } &&
+            Registro.bot?.ligado == true && sesiones.all { it.paso == Paso.CAZANDO && !it.enMandado && !it.muerto && !it.viajando && it.mapaConCanal == lugar } &&
+            (Registro.parametro("HP") ?: 0) * 100 >= (Registro.parametro("HP máximo") ?: Long.MAX_VALUE/100) * 75 &&
+            cs.all { (it.a.hp ?: 0) * 100 >= (it.a.hpMax ?: Long.MAX_VALUE/100) * 75 }
+        if (!saludable) {
+            if (formacionFase in 1..2) cancelarFormacionPase("salud, viaje o grupo no confirmado")
+            else { formacionDesde = 0; formacionInicio = emptyMap() }
+            return
+        }
+        val personas = listOf(roidle.nucleo.FormacionDelPase.Persona(nombrePrincipal,
+            Autopiloto.roles[nombrePrincipal]?.rol != roidle.nucleo.Rol.APOYO, Autopiloto.roles[nombrePrincipal]?.rol == roidle.nucleo.Rol.APOYO)) +
+            cs.map { c -> roidle.nucleo.FormacionDelPase.Persona(c.a.nombre,
+                c.a.rol != null && !c.a.esApoyoPuro() && c.a.config?.optBoolean("cacar",false) == true,
+                c.a.esApoyoPuro()) }
+        val p = roidle.nucleo.FormacionDelPase.parejas(personas) ?: return
+        if (formacionParejas != null && formacionParejas != p) { cancelarFormacionPase("cambiaron los roles"); return }
+        formacionParejas = p
+        val estados = (listOf(nombrePrincipal to Registro.pase) + cs.map { it.a.nombre to it.a.pase }).toMap()
+        val muestra = roidle.nucleo.FormacionDelPase.muestra(estados,mob) ?: return
+        val posiciones = sesiones.mapNotNull { x -> x.posicionPase?.let { x.miNombre to it } }.toMap()
+        if (formacionDesde == 0L) {
+            if (roidle.nucleo.FormacionDelPase.activos(muestra).isEmpty()) return
+            formacionDesde = ahora; formacionInicio = muestra; formacionPaseTexto = "midiendo grupo normal"
+            return
+        }
+        if (formacionFase in 1..2) {
+            formacionMuestras++
+            if (roidle.nucleo.FormacionDelPase.separados(p,posiciones)) formacionSeparadas++
+            if (ahora-formacionUltimoMovimiento >= 30_000 && posiciones.keys.containsAll(nombres)) {
+                val centro = posiciones.getValue(nombrePrincipal)
+                val parejaB = cs.filter { it.a.nombre in p.b }
+                val buscando = setOf("procurando","procurando-alvo","sem-alvo-valido")
+                // No interrumpir ataques ni curaciones. Solo desplazamientos cortos al buscar objetivo.
+                if (parejaB.size == 2 && parejaB.all { it.a.bot?.estado in buscando && it.a.rol?.rol != roidle.nucleo.Rol.APOYO } &&
+                    parejaB.all { roidle.nucleo.FormacionDelPase.distancia(posiciones.getValue(it.a.nombre),centro) <= 3 }) {
+                    val lados = listOf(1 to 0,-1 to 0,0 to 1,0 to -1)
+                    for ((dx,dy) in lados) {
+                        val d1 = (centro.first+dx*5) to (centro.second+dy*5)
+                        val d2 = (d1.first-dy) to (d1.second+dx)
+                        if (parejaB[0].sesion.puedeMoverPase(lugar,d1) && parejaB[1].sesion.puedeMoverPase(lugar,d2)) {
+                            formacionUltimoMovimiento = ahora
+                            parejaB[0].sesion.moverPase(lugar,d1); parejaB[1].sesion.moverPase(lugar,d2)
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        // El servidor entrega el pase aproximadamente cada minuto: ventanas de dos minutos.
+        if (ahora-formacionDesde < 120_000) return
+        val activas = roidle.nucleo.FormacionDelPase.activos(formacionInicio)
+        val avance = roidle.nucleo.FormacionDelPase.avance(formacionInicio,muestra,activas)
+        if (avance == null || avance.values.sum() == 0 || activas.any { muestra.getValue(it) >= it.total }) {
+            cancelarFormacionPase("muestra sin progreso comparable o misión terminada"); return
+        }
+        if (formacionFase == 0) {
+            if (avance.size < 2 || avance.values.any { it == 0 }) { cancelarFormacionPase("sin progreso compartido comprobable"); return }
+            formacionBase = avance; formacionFase = 1
+            formacionPaseTexto = "ensayo 2+2"
+            Registro.anotar("Pase 2+2: ensayo en $lugar: ${p.a.joinToString(" + ")} / ${p.b.joinToString(" + ")}; base $avance.")
+        } else {
+            if (formacionMuestras < 4 || formacionSeparadas * 2 < formacionMuestras ||
+                !roidle.nucleo.FormacionDelPase.mejora(formacionBase,avance)) {
+                cancelarFormacionPase("separación o mejora de progreso no comprobada"); return
+            }
+            formacionFase = 2; formacionPaseTexto = "2+2 validado por progreso"
+            Registro.anotar("Pase 2+2: progreso comparado $avance frente a $formacionBase; mantengo ensayo.")
+        }
+        formacionInicio = muestra; formacionDesde = ahora; formacionMuestras = 0; formacionSeparadas = 0
+    }
+
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
         val ahora = System.currentTimeMillis()
         if (clave != paseUltimaOrden || ahora - paseUltimaOrdenEn > espera) { paseUltimaOrden = clave; paseUltimaOrdenEn = ahora; f() }
@@ -581,7 +697,7 @@ class ServicioCaza : Service() {
         val nombre = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
         val mapaNombre = d.mapas[m.mapa]?.nombre ?: m.mapa
         val faltan = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
-        Registro.paseTexto = "$nombre en $mapaNombre · $faltan"
+        Registro.paseTexto = "$nombre en $mapaNombre · $faltan" + formacionPaseTexto.let { if (it.isBlank()) "" else " · $it" }
         // Lo que ignorabas, para devolverlo al terminar.
         if (Preferencias.evitarAntesDelPase(this) == null) Registro.config?.let { Preferencias.guardarEvitarAntesDelPase(this, EditarConfig.evitadosDe(it)) }
         if (Registro.mapaActual != m.mapa) {
@@ -602,6 +718,7 @@ class ServicioCaza : Service() {
     /** Deja el pase: devuelve los monstruos ignorados como estaban y el autopiloto vuelve a elegir mapa. */
     private fun terminarPase(s: Sesion, aviso: String?) {
         val estaba = paseEnCurso
+        limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
         Registro.paseObjetivo = null
         // Sin la config del servidor todavía no se puede devolver: se queda guardado para la próxima vez.

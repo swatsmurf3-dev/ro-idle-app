@@ -166,6 +166,8 @@ class Sesion(
     /** Lo visible en el mapa (NPC sobre todo) y dónde está el personaje: para ir a una tienda. */
     private val entidades = HashMap<Long, Entidad>()
     private var posicion: Pair<Int, Int>? = null
+    private var posicionPaseEn = -1L
+    val posicionPase: Pair<Int, Int>? get() = posicion?.takeIf { posicionPaseEn >= 0 && ahora - posicionPaseEn in 0..15_000 }
     private var zeny = 0L
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
@@ -207,7 +209,7 @@ class Sesion(
     private var proximoAjuste = 0L
 
     private fun recordarPosicion(id: Long, xy: Pair<Int, Int>) {
-        if (id == login?.aid) { posicion = xy; return }
+        if (id == login?.aid) { posicion = xy; posicionPaseEn = ahora; return }
         if (puestoDeApoyo == null || id <= 0) return
         val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(configDeGrupo.lider, true) && it.online && !it.yo } ?: return
         if (jefe.lugar != mapaConCanal) return
@@ -302,6 +304,21 @@ class Sesion(
         val texto = (v.optString("texto").takeIf { it.isNotBlank() && it != "null" } ?: if (ok) "canjeado" else (v.optString("motivo").ifBlank { "rechazado" })) + (premio?.let { " · premio: $it" } ?: "")
         linea("Cupón «$codigo»: " + (if (ok) "✓ " else "✕ ") + texto)
         alEvento(Evento.Cupon(codigo, ok, texto))
+    }
+
+    /** Movimiento local ya soportado por el cliente, nunca cambia mapa ni canal. Solo tramos cortos transitables. */
+    fun puedeMoverPase(lugar: String, destino: Pair<Int, Int>): Boolean {
+        if (paso != Paso.CAZANDO || enMandado || muerto || viajando || mapaConCanal != lugar) return false
+        val desde = posicionPase ?: return false
+        val cas = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return false
+        if (!cas.sePisa(destino.first, destino.second)) return false
+        val camino = Camino.buscar(cas, desde, destino, maxNodos = 128) ?: return false
+        return camino.size in 1..6
+    }
+    fun moverPase(lugar: String, destino: Pair<Int, Int>): Boolean {
+        if (!puedeMoverPase(lugar,destino)) return false
+        enviar(TiendaPaquetes.mover(destino.first,destino.second))
+        return true
     }
 
     /** En grupo: adelantarse (tanque, cuerpo a cuerpo) o mantener distancia (a distancia, apoyo). */
@@ -661,7 +678,7 @@ class Sesion(
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
-                entidades.clear(); celdaLider = null; posicion = null
+                entidades.clear(); celdaLider = null; posicion = null; posicionPaseEn = -1L
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.reiniciar(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 cerrarAnterior() // ya no hace falta el servidor de personajes
@@ -687,7 +704,7 @@ class Sesion(
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)
                 mapa = m.mapa
-                entidades.clear(); celdaLider = null; posicion = m.x to m.y
+                entidades.clear(); celdaLider = null; posicion = m.x to m.y; posicionPaseEn = ahora
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
@@ -880,7 +897,7 @@ class Sesion(
             TiendaPaquetes.ZC_NOTIFY_PLAYERMOVE -> {
                 val d = TiendaPaquetes.destino(p)
                 val dist = posicion?.let { maxOf(kotlin.math.abs(it.first - d.first), kotlin.math.abs(it.second - d.second)) } ?: 10
-                posicion = d
+                posicion = d; posicionPaseEn = ahora
                 mandado?.alCaminar(manos, dist)
             }
             TiendaPaquetes.ZC_STOPMOVE, 0x0107 -> p.lector(variable = false).let { r ->
