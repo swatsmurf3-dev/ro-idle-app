@@ -57,11 +57,14 @@ class EquipoTest {
         val p = assertNotNull(tabla.siguiente(cuchillo, 4))
         assertEquals(5, p.a); assertEquals(1010, p.material) // Fracon
         assertEquals(7, p.seguroHasta); assertTrue(p.esSeguro); assertEquals(100.0, p.chancePct)
+        assertEquals(1, p.porIntento); assertEquals(0.0, p.bajaPct)
         val arriesgado = assertNotNull(tabla.siguiente(cuchillo, 8))
         assertTrue(!arriesgado.esSeguro && arriesgado.chancePct < 100 && arriesgado.bajaPct > 0)
         assertNull(tabla.siguiente(cuchillo, 10)) // tope
         val armadura = datos.objetos.first { it.equipo?.grupo == "Armor" && it.equipo!!.refinable }.equipo!!
         assertEquals(985, tabla.siguiente(armadura, 0)!!.material) // Elunium
+        assertEquals(2, tabla.siguiente(armadura, 0)!!.porIntento)
+        assertEquals(2000, tabla.siguiente(armadura, 0)!!.zeny)
         assertEquals(757, tabla.brutos[985])
     }
 

@@ -100,17 +100,17 @@ class TablaDeRefino(
         val seguroHasta: Int,
         val bajaPct: Double,
     ) {
-        val esSeguro: Boolean get() = a <= seguroHasta
+        val esSeguro: Boolean get() = chancePct == 100.0 && (seguroHasta == 0 || a <= seguroHasta)
     }
 
     fun siguiente(equipo: DatosDelJuego.Equipo, actual: Int): Paso? {
-        if (!equipo.refinable || actual >= tope) return null
+        if (!equipo.refinable || actual < 0 || actual >= tope) return null
         val clave = "${equipo.grupo}:${equipo.nivel}"
         val f = filas[clave]?.firstOrNull { it.nivel == actual + 1 } ?: return null
         return Paso(
-            de = actual, a = actual + 1, material = f.material, porIntento = 1, zeny = f.zeny,
+            de = actual, a = actual + 1, material = f.material, porIntento = if (f.material in dobles) 2 else 1, zeny = f.zeny,
             chancePct = f.chance / 100.0, seguroHasta = seguro[clave] ?: 0,
-            bajaPct = (regresion[actual + 1] ?: 0) / 100.0,
+            bajaPct = if (f.chance == 10000) 0.0 else (regresion[actual + 1] ?: 0) / 100.0,
         )
     }
 
