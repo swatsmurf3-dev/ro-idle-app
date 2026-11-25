@@ -370,7 +370,9 @@ object Registro {
         return listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, nombre),
             roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre, spMax())
-                ?: if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre) else null,
+                ?: if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre)
+                else if (roidle.nucleo.CompraDePociones.faltaSp(config,false,parametro("SP"),spMax(),mochila))
+                    roidle.nucleo.CompraDePociones.spReserva(tienda,spMax(),nombre) else null,
         )
     }
 
@@ -413,7 +415,7 @@ object Registro {
             nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" },
             equipar = extra?.let { listOf(it.second to it.third) } ?: emptyList(),
             alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() },
-            reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else 0,
+            reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
             preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty())
     }
 
@@ -422,7 +424,7 @@ object Registro {
      * reglas y compra pociones para su HP, su daño recibido y sus habilidades. No vuelve solo: lo lleva
      * el grupo al mapa del líder.
      */
-    fun planDeTiendaAcompanante(acomp: Acompanante, tienda: roidle.nucleo.Tienda?): roidle.nucleo.MandadoDeTienda? {
+    fun planDeTiendaAcompanante(acomp: Acompanante, tienda: roidle.nucleo.Tienda?, volverA: String? = null): roidle.nucleo.MandadoDeTienda? {
         val t = tienda ?: tiendaDelMandado() ?: return null
         val yo = acomp.luchador(datos) ?: return null
         val cfgA = acomp.config
@@ -434,7 +436,9 @@ object Registro {
         val compras = listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0, nombre),
             roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax())
-                ?: if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre) else null,
+                ?: if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
+                else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
+                    roidle.nucleo.CompraDePociones.spReserva(t,acomp.spMax(),nombre) else null,
         )
         var c = cfgA
         compras.forEach { cp ->
@@ -445,10 +449,10 @@ object Registro {
         val zeny = acomp.parametro("Zeny") ?: 0
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
-        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), null, c,
+        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, 0.0, nombre) },
-            nombreDe = nombre)
+            nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny))
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */

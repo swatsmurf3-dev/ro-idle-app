@@ -389,7 +389,7 @@ class ServicioCaza : Service() {
         if (a.paso != Paso.CAZANDO || c.sesion.pruebaCanalPase) return
         val l = a.luchador(Registro.datos) ?: return
         val cfg = a.config
-        val evitar = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() } ?: cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val evitar = cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val peso = a.parametro("Peso"); val pm = a.parametro("Peso máximo")
         revisarMunicion(c.sesion, c.municion, "[${a.quien()}] ", l, a.mochila, a.mapa, { a.rendimiento(Registro.datos) },
             a.parametro("Zeny") ?: 0, if (peso != null && pm != null && pm > 0) pm * 60 / 100 - peso else Long.MAX_VALUE, evitar,
@@ -453,7 +453,8 @@ class ServicioCaza : Service() {
         Registro.anotar("${quien}Munición: " + (if (pocas) "quedan $total $que" else "lo que llevo casi no hiere aquí") +
             "; voy a comprar $n ${nombre(e.tipo.id)} a ${e.precio} z (${e.razon}) en ${tienda.nombre}.")
         s.irDeCompras(roidle.nucleo.MandadoDeTienda(tienda, vender, listOf(e.tipo.id to (deEsa + n)), maxOf(200L, zeny / 3), volverA, null,
-            { id -> d.objeto(id)?.peso ?: 0 }, pesoLibre, nombreDe = nombre, equipar = listOf(e.tipo.id to roidle.nucleo.Municion.RANURA)))
+            { id -> d.objeto(id)?.peso ?: 0 }, pesoLibre, nombreDe = nombre, equipar = listOf(e.tipo.id to roidle.nucleo.Municion.RANURA),
+            reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny)))
     }
 
     // ── El bot de cada acompañante: rol, apoyo y habilidades ────────────────────────────────────
@@ -528,8 +529,10 @@ class ServicioCaza : Service() {
     private fun acompananteATienda(s: Sesion) {
         if (!Preferencias.grupo(this).activo) return
         for (c in companeros) {
-            if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado) continue
-            val plan = Registro.planDeTiendaAcompanante(c.a, s.tiendaDelMandado)
+            if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true) continue
+            // Una compra de equipo o munición del líder no debe arrastrar a todo el grupo.
+            if (c.a.necesitaTienda() == null) continue
+            val plan = Registro.planDeTiendaAcompanante(c.a, null)
             if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
             Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")
             c.sesion.irDeCompras(plan)
@@ -1146,6 +1149,13 @@ class ServicioCaza : Service() {
             val hpMax = (if (a != null) a.parametro("HP máximo") else Registro.parametro("HP máximo")) ?: continue
             if (hpMax <= 0 || hp*100 < hpMax*70) continue
             val mo = a?.mochila ?: Registro.mochila
+            val cfg = if (a != null) a.config else Registro.config
+            val sp = if (a != null) a.parametro("SP") else Registro.parametro("SP")
+            val spMax = if (a != null) a.spMax() else Registro.spMax()
+            val apoya = if (a != null) a.esApoyoPuro() || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+                else Autopiloto.roles[plan.personaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+            if (plan.precio > 0 && roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,sp,spMax,mo)) continue
+            if (plan.precio > 0 && a?.necesitaTienda() != null) continue
             val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: continue
             val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val build = if (a != null) a.build else Autopiloto.build
@@ -1170,6 +1180,7 @@ class ServicioCaza : Service() {
             val t = plan.tienda ?: continue
             val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva)
             if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny/4 || mo.any { it.itemId == plan.objeto.id }) continue
+            if (apoya && plan.precio > minOf(25_000L,zeny/10)) continue
             val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
             val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
             if (peso == null || pesoMax == null || pesoMax <= 0 || peso + plan.objeto.peso > pesoMax*60/100) continue
@@ -1203,7 +1214,7 @@ class ServicioCaza : Service() {
 
     /** Vender y reponer pociones solo: mochila ≥ 70 % o pocas pociones mientras gasta. Cada 10 min como mucho. */
     private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
-        if (Registro.paso != Paso.CAZANDO || s.enMandado) return
+        if (Registro.paso != Paso.CAZANDO || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) return
         val ahora = System.currentTimeMillis()
         if (!aMano) {
             if (Registro.bot?.ligado != true || ahora - ultimaTienda < 600_000) return
@@ -1212,8 +1223,11 @@ class ServicioCaza : Service() {
             val (_, quedan) = Registro.pocionesQuedan()
             val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
             val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty()
-            if (!lleno && !pocas) return
-            Registro.anotar(if (lleno) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else "Quedan $quedan pociones: voy a reponer.")
+            val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+            val faltaSp = Registro.mochila.isNotEmpty() && (Registro.parametro("Zeny") ?: 0) >= 400 &&
+                roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila)
+            if (!lleno && !pocas && !faltaSp) return
+            Registro.anotar(if (lleno) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer." else "Reserva SP baja: voy a reponer.")
         }
         val plan = Registro.planDeTienda() ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora

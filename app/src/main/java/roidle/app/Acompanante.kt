@@ -64,6 +64,7 @@ class Acompanante(val ranura: Int) {
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
         bot = null; abatesSesion = null; abatesPropiosHistorial = 0; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
+        pocionesMax = 0; cacheRend = null
     }
 
     @Volatile var estados: Map<Int, Int> = emptyMap()
@@ -101,9 +102,12 @@ class Acompanante(val ranura: Int) {
     fun rendimiento(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? {
         val l = luchador(datos) ?: return null
         val m = mapa.ifBlank { return null }
-        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}"
+        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}|${System.identityHashCode(Registro.catalogo)}|${roidle.nucleo.DropsDelServidor.version}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
-        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, emptySet(), roidle.nucleo.Pociones.de(emptyList(), datos), Registro.calibracion, null, habilidades(datos), spMax())
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
+        val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
+        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax())
         cacheRend = clave to r
         return r
     }
@@ -130,10 +134,9 @@ class Acompanante(val ranura: Int) {
         val umbral = maxOf(8, (porHora / 3).toInt())
         if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"
         // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo).
-        if (rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true && zeny >= 400) {
-            val sp = mochila.filter { it.itemId in roidle.nucleo.Pociones.SP && it.itemId < 9_000_000 }.sumOf { it.cantidad }
-            if (sp < 10) return "le quedan $sp pociones de SP"
-        }
+        val apoya = esApoyoPuro() || rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+        if (zeny >= 400 && roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila))
+            return "necesita reserva de SP"
         return null
     }
 

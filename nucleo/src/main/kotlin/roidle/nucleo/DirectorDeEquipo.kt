@@ -7,6 +7,8 @@ object DirectorDeEquipo {
         val reserva: Long, val retorno: Double?, val razon: String)
     data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null)
     fun reservaReal(zeny: Long, minimo: Long): Long = maxOf(minimo.coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)
+    /** Consumibles esenciales pueden usar parte de la reserva de equipo, pero nunca todo el saldo. */
+    fun reservaOperativa(zeny: Long): Long = zeny.coerceAtLeast(0) / 10
     fun firma(nombre: String, nivel: Int, clase: String?, build: Build?, mapa: String, mochila: List<EnMochila>): String =
         listOf(nombre, nivel, clase, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
             .joinToString(";") { "${it.indice}:${it.itemId}:${it.puesto}:${it.refino}:${it.cartas.joinToString(",")}" }).joinToString("|")

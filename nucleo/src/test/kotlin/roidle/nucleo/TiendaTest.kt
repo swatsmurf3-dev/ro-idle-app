@@ -95,6 +95,19 @@ class CompraDePocionesTest {
     }
 
     @Test
+    fun `repone SP incluso con habilidades pausadas`() {
+        val c = org.json.JSONObject("""{"modoDeAtaque":"apenas-basico","skills":{"geral":[{"skillId":5}]}}""")
+        assertTrue(CompraDePociones.faltaSp(c,false,0L,459,emptyList()))
+        assertTrue(!CompraDePociones.faltaSp(c,false,400L,459,emptyList()))
+        assertTrue(!CompraDePociones.faltaSp(c,false,0L,459,listOf(EnMochila(1,505,0,10,0,0))))
+        assertTrue(!CompraDePociones.faltaSp(org.json.JSONObject(),false,0L,459,emptyList()))
+        assertTrue(!CompraDePociones.faltaSp(c,false,500L,459,emptyList()))
+        assertEquals(505,CompraDePociones.spReserva(t,459,nombre)!!.id)
+        assertTrue(CompraDePociones.spReserva(t,459,nombre)!!.cantidad in 10..60)
+        assertEquals(100L,DirectorDeEquipo.reservaOperativa(1000))
+    }
+
+    @Test
     fun `compra azules si usa habilidades y el SP no alcanza`() {
         val e = Estrategia(true, TablaHabilidades.de(5, 10, "Golpe", "SM_BASH"), "", 4.0, 3.0, 300.0, 0.25)
         val c = CompraDePociones.sp(t, e, nombre)!!

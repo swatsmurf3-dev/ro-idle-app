@@ -382,9 +382,9 @@ class MandadoDeTienda(
             if (precio == null || precio <= 0) { porQueNo += "${nombreDe(item)}: la tienda no la vende"; continue }
             if (preciosMaximos[item]?.let { precio > it } == true) { porQueNo += "${nombreDe(item)}: precio real $precio supera el autorizado"; continue }
             val tengo = m.mochila().cantidad(item)
-            val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso / it).toInt() } ?: Int.MAX_VALUE
-            val porZeny = (presupuesto / precio).toInt()
-            val cant = minOf(quiero - tengo, porZeny, porPeso)
+            val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso.coerceAtLeast(0) / it).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() } ?: Int.MAX_VALUE
+            val porZeny = (presupuesto / precio).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+            val cant = minOf(quiero - tengo, porZeny, porPeso, 65535) // cantidad u16 del protocolo
             if (cant <= 0) {
                 porQueNo += "${nombreDe(item)}: " + when {
                     quiero - tengo <= 0 -> "ya tienes $tengo (querías $quiero)"
@@ -463,7 +463,7 @@ object CompraDePociones {
 
     fun hp(tienda: Tienda, hpMax: Int, vit: Int, hpPorHora: Double, danoPorSeg: Double, nombre: (Int) -> String): Compra? {
         val bono = 1 + vit * 0.02
-        val candidatas = tienda.items.filterKeys { it in Pociones.CURA && it < 9_000_000 }.map { (id, precio) -> Triple(id, Pociones.CURA.getValue(id) * bono, precio) }
+        val candidatas = tienda.items.filter { (id, precio) -> id in Pociones.CURA && id < 9_000_000 && precio > 0 }.map { (id, precio) -> Triple(id, Pociones.CURA.getValue(id) * bono, precio) }
         if (candidatas.isEmpty()) return null
         // El tamaño justo para su HP: entre el 12 % y el 40 % de su HP máximo, y al menos lo que le pegan en 2 s.
         val r = Pociones.rango(hpMax, danoPorSeg * 2)
@@ -483,12 +483,29 @@ object CompraDePociones {
      */
     /** La poción de SP del tamaño justo para [spMax] (12–40 % de su SP) y, entre esas, la de más SP por zeny; si ninguna, la más grande. */
     fun spJusta(tienda: Tienda, spMax: Int): Int? {
-        val venta = tienda.items.filterKeys { it in Pociones.SP && it < 9_000_000 }
+        val venta = tienda.items.filter { (id, precio) -> id in Pociones.SP && id < 9_000_000 && precio > 0 }
         if (venta.isEmpty()) return null
         val r = Pociones.rango(spMax)
         return (venta.filter { Pociones.SP.getValue(it.key).toDouble() in r }.ifEmpty { null }
             ?.minByOrNull { it.value.toDouble() / Pociones.SP.getValue(it.key) }
             ?: venta.maxByOrNull { Pociones.SP.getValue(it.key) }!!).key
+    }
+
+    /** La reserva de SP sigue siendo necesaria aunque la rotación esté temporalmente en básico. */
+    fun faltaSp(cfg: org.json.JSONObject?, apoyo: Boolean, sp: Long?, max: Int, mochila: List<EnMochila>): Boolean {
+        if (sp == null || max <= 0 || sp !in 0L..max.toLong()) return false
+        val usa = apoyo || cfg?.optBoolean("curaComoAtaque") == true || LecturaCombate.ataques(cfg, incluirPausados = true).isNotEmpty()
+        if (!usa) return false
+        val disponibles = mochila.filter { it.itemId in Pociones.SP && it.cantidad > 0 }.sumOf { it.cantidad.toLong() }
+        return disponibles < 10 && (apoyo || sp * 100 <= max.toLong() * 30)
+    }
+
+    /** Reserva moderada de recuperación; no presupone un coste por habilidad que no se midió. */
+    fun spReserva(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
+        if (spMax <= 0) return null
+        val id = spJusta(tienda, spMax) ?: return null
+        val cant = Math.ceil(spMax * 3.0 / Pociones.SP.getValue(id)).toInt().coerceIn(10, 60)
+        return Compra(id, cant, "${nombre(id)}: reserva para recuperar SP y reanudar habilidades")
     }
 
     fun spApoyo(tienda: Tienda, spMax: Int, nombre: (Int) -> String): Compra? {
