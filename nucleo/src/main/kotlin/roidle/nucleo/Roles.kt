@@ -333,7 +333,7 @@ object ConfigDeRol {
     fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }): JSONObject? {
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
         // Quien no apoya: solo se ordena lo que ya tiene (las compra si sus habilidades de ataque no alcanzan con su SP).
-        if (!apoya(rol) && LecturaCombate.ataques(c).isEmpty()) {
+        if (!apoya(rol) && LecturaCombate.ataques(c, incluirPausados = true).isEmpty() && !c.optBoolean("curaComoAtaque")) {
             if (act.size < 2) return null
             val orden = Pociones.ordenar(act, spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio)
             return if (orden == act) null else EditarConfig.pociones(c, "pocoesSp", orden, umbral)
@@ -348,10 +348,12 @@ object ConfigDeRol {
 
     /** Reserva de SP: parar ataques activos al 20%, reanudar al 45%; no quitar buffs ni curación. */
     fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int): Boolean {
-        if (sp == null || max <= 0 || sp < 0 || sp > max || EditarConfig.modo(c) == "apenas-basico") return false
+        if (sp == null || max <= 0 || sp < 0 || sp > max) return false
+        val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
+        if (!ataqueActivo) return false
         val pct = 100.0 * sp / max
-        val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico")
-        if (pausa) c.put("modoDeAtaque", "apenas-basico")
+        val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico" && !anterior.optBoolean("curaComoAtaque"))
+        if (pausa) c.put("modoDeAtaque", "apenas-basico").put("curaComoAtaque", false)
         return pausa
     }
 

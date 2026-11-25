@@ -19,6 +19,15 @@ class RolesTest {
         val listo = EditarConfig.modoDeAtaque(deseado, "skills-e-basico")
         assertTrue(!ConfigDeRol.reservarSp(listo, deseado, 220, 459))
     }
+    @Test fun pocionesSpSiguenDisponiblesConAtaquesEnPausa() {
+        val c = JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":502}]},"curaComoAtaque":true}""")
+        assertTrue(ConfigDeRol.reservarSp(c, JSONObject(), 0, 459))
+        assertTrue(!c.getBoolean("curaComoAtaque"))
+        assertTrue(LecturaCombate.ataques(c).isEmpty())
+        assertEquals(setOf(502), LecturaCombate.ataques(c, incluirPausados = true))
+        val con = ConfigDeRol.pocionesSp(c, Rol.DISTANCIA, listOf(505), 459)!!
+        assertEquals(listOf(505), EditarConfig.pocionesDe(con, "pocoesSp").first)
+    }
     @Test fun aprendeRechazoSinBorrarAtaquesNiOtrosApoyos() {
         val c = JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":502}]},"suporte":{"lista":[{"skillId":506},{"skillId":34}]}}""")
         val r = RechazosConfig()

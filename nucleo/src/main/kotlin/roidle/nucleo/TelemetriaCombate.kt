@@ -27,6 +27,8 @@ class TelemetriaCombate {
             contexto = clave; inicio = ahora; ultimo = ahora
             hp = hpActual; sp = spActual; hpSube = 0; hpBaja = 0; spSube = 0; spBaja = 0; abates = 0; muertes = 0; compartidos = 0
             activos = estados.toSet(); tiempo.clear(); anterior = null
+            if (clave != null && e is Evento.Abate) { abates++; if (e.compartido) compartidos++ }
+            if (clave != null && e is Evento.Muerte) muertes++
             return
         }
         if (clave == null) return
@@ -60,7 +62,9 @@ class TelemetriaCombate {
         fun clave(nombre: String, mapa: String, nivel: Long?, build: String?, cfg: org.json.JSONObject?, skills: List<SkillDelBot>, equipo: List<EnMochila>): String {
             val partes = listOf("modoDeAtaque", "postura", "skills", "suporte", "curaComoAtaque", "especiesVetadas").map { cfg?.opt(it)?.toString().orEmpty() }
             val h = skills.filter { it.nivel > 0 }.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.nivel}" }
-            val eq = equipo.filter { it.equipado }.sortedBy { it.itemId }.joinToString(",") { it.toString() }
+            // Consumir una flecha/bala no es un cambio de equipo. No reiniciar las ventanas por cantidad o índice.
+            val eq = equipo.filter { it.equipado && it.cantidad > 0 }
+                .map { "${it.puesto}:${it.itemId}:${it.refino}:${it.cartas.joinToString(".")}" }.sorted().joinToString(",")
             return "$nombre|$mapa|$nivel|$build|${partes.joinToString("|")}|$h|$eq"
         }
     }

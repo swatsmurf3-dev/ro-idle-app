@@ -26,8 +26,8 @@ object LecturaCombate {
     }
     fun total(o: JSONObject?, mapa: String? = null): Medida? = o?.let { leer(it,mapa,null) }
     fun habilidad(o: JSONObject?, id: Int): Medida? = o?.let { leer(it,null,id) }
-    fun ataques(cfg: JSONObject?): Set<Int> {
-        if (cfg == null || cfg.optString("modoDeAtaque") == "apenas-basico") return emptySet()
+    fun ataques(cfg: JSONObject?, incluirPausados: Boolean = false): Set<Int> {
+        if (cfg == null || (!incluirPausados && cfg.optString("modoDeAtaque") == "apenas-basico")) return emptySet()
         val skills = cfg.optJSONObject("skills") ?: return emptySet()
         val out = HashSet<Int>()
         fun agregar(a: org.json.JSONArray?) { if(a != null) for(i in 0 until a.length()) {

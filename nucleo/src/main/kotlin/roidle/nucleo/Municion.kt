@@ -38,10 +38,16 @@ object Municion {
     fun nombreFamilia(armaTipo: String) = when (armaTipo) { "Bow" -> "flechas"; "Grenade" -> "esferas"; else -> "balas" }
 
     /** Cuánta munición de [ids] lleva (puesta y en la mochila). */
-    fun quedan(mochila: List<EnMochila>, ids: Collection<Int>): Int = mochila.filter { it.itemId in ids }.sumOf { it.cantidad }
+    fun quedan(mochila: List<EnMochila>, ids: Collection<Int>): Int =
+        mochila.filter { it.itemId in ids && it.cantidad > 0 }.sumOf { it.cantidad.toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
     /** La munición que tiene puesta (de [ids]). */
-    fun puesta(mochila: List<EnMochila>, ids: Collection<Int>): EnMochila? = mochila.firstOrNull { it.itemId in ids && it.equipado }
+    fun puesta(mochila: List<EnMochila>, ids: Collection<Int>): EnMochila? = mochila.firstOrNull { it.itemId in ids && it.equipado && it.cantidad > 0 }
+
+    /** Inventario primero: conservar la equipada si empata; descartar pilas vacías y munición inútil. */
+    fun mejorDisponible(mochila: List<EnMochila>, ids: Collection<Int>, puntaje: (Int) -> Double): EnMochila? =
+        mochila.asSequence().filter { it.itemId in ids && it.cantidad > 0 && puntaje(it.itemId) > 0.0 }
+            .maxWithOrNull(compareBy<EnMochila>({ puntaje(it.itemId) }, { it.equipado }, { it.cantidad }))
 
     /**
      * Qué tan bien hiere [t] a los monstruos de [mapa]: ATK total (el tuyo más el de la munición) por el elemento contra
@@ -58,7 +64,7 @@ object Municion {
             suma += n * (yo.atkStatus + yo.atkArma + t.atk) * tablas.elemento(t.elemento, m.elemento, m.elementoNivel) / 100.0
             peso += n
         }
-        return if (peso <= 0) 1.0 else suma / peso
+        return if (peso <= 0) 0.0 else suma / peso
     }
 
     data class Eleccion(val tipo: Tipo, val precio: Int, val puntaje: Double, val razon: String)
@@ -69,10 +75,10 @@ object Municion {
      */
     fun elegir(tienda: Tienda, armaTipo: String, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Eleccion? {
         val fam = familia(armaTipo) ?: return null
-        val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.let { t to it } }
+        val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.takeIf { it > 0 }?.let { p -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar)) } }
+            .filter { it.third > 0.0 }
         if (venta.isEmpty()) return null
-        val baratas = venta.filter { it.second <= 8 }.ifEmpty { venta }
-        val puntos = baratas.map { (t, p) -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar)) }
+        val puntos = venta.filter { it.second <= 8 }.ifEmpty { venta }
         val mejor = puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third }, { -it.second }))
         val neutra = puntos.filter { it.first.elemento == 0 }.maxByOrNull { it.third }
         val razon = if (neutra != null && mejor.first.elemento != 0 && neutra.third > 0)
@@ -87,10 +93,11 @@ object Municion {
      * peso libre que quede para el botín (un cuarto).
      */
     fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0): Int {
-        var n = max(100.0, tirosHora * horas).toInt()
-        if (precio > 0) n = minOf(n, (zeny / 3 / precio).toInt())
-        if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, (max(0L, pesoLibre) / 4 / pesoUno).toInt())
-        return max(0, n)
+        if (precio <= 0 || pesoUno < 0 || zeny <= 0 || !tirosHora.isFinite() || tirosHora < 0 || !horas.isFinite() || horas <= 0) return 0
+        var n = max(100.0, tirosHora * horas).toLong().coerceAtMost(Int.MAX_VALUE.toLong())
+        n = minOf(n, zeny / 3 / precio)
+        if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, max(0L, pesoLibre) / 4 / pesoUno)
+        return max(0L, n).toInt()
     }
 
     /** Tiros por hora en [r] (golpes por abate × abates por hora). */

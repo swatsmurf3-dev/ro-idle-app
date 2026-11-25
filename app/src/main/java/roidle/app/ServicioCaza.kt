@@ -412,35 +412,36 @@ class ServicioCaza : Service() {
         if (Registro.esMapaDeCaza(mapa) != true) return
         val d = Registro.datos
         val que = roidle.nucleo.Municion.nombreFamilia(l.armaTipo)
-        val tienda = Registro.tiendaDeMunicion(l.armaTipo) ?: run {
-            if (st.ultimoAviso != "sin-tienda") { st.ultimoAviso = "sin-tienda"; Registro.anotar("${quien}Munición: no conozco una tienda que venda $que.") }
-            return
-        }
-        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar) ?: return
         val ids = fam.keys
         val puesta = roidle.nucleo.Municion.puesta(mochila, ids)
-        val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
-        val total = roidle.nucleo.Municion.quedan(mochila, ids)
         val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
-        val puntajePuesta = puesta?.let { p -> fam[p.itemId]?.let { roidle.nucleo.Municion.puntaje(it, mapa, l, d, evitar) } } ?: 0.0
-        // Ponerse la mejor que lleve (la elegida si la tiene; si no, la mejor de su mochila), una vez cada 20 s como mucho.
-        val mejorQueLleva = mochila.filter { it.itemId in ids }.maxByOrNull { o -> fam[o.itemId]?.let { roidle.nucleo.Municion.puntaje(it, mapa, l, d, evitar) } ?: 0.0 }
-        val ponerse = when {
-            deEsa > 0 && puesta?.itemId != e.tipo.id && puntajePuesta < e.puntaje * 0.95 -> mochila.first { it.itemId == e.tipo.id }
-            puesta == null && mejorQueLleva != null -> mejorQueLleva
-            else -> null
+        val puntos = fam.mapValues { (_, t) -> roidle.nucleo.Municion.puntaje(t, mapa, l, d, evitar) }
+        val puntaje = { id: Int -> puntos[id] ?: 0.0 }
+        val puntajePuesta = puesta?.let { puntaje(it.itemId) } ?: 0.0
+        val mejorQueLleva = roidle.nucleo.Municion.mejorDisponible(mochila, ids, puntaje)
+        val ponerse = mejorQueLleva?.takeIf {
+            !it.equipado && (puesta == null || puntajePuesta < puntaje(it.itemId) * 0.95)
         }
         // La misma no se vuelve a pedir en 5 min (si el juego no contestó, no se insiste cada 20 s).
         if (ponerse != null && ahora - st.ultimoPonerse >= 20_000 && (ponerse.itemId != st.ultimoPonerseId || ahora - st.ultimoPonerse >= 300_000)) {
             st.ultimoPonerse = ahora; st.ultimoPonerseId = ponerse.itemId
             Registro.anotar("${quien}Munición: me pongo ${nombre(ponerse.itemId)} (${ponerse.cantidad}).")
             s.ponerse(ponerse.indice, roidle.nucleo.Municion.RANURA)
+            return // esperar inventario actualizado antes de iniciar un mandado
         }
-        // Comprar: le queda para menos de 20 min, o lo que lleva casi no hiere aquí y la buena se acabó.
-        val tiros = roidle.nucleo.Municion.tirosHora(rend()).takeIf { it > 0 } ?: 600.0
+        val tienda = Registro.tiendaDeMunicion(l.armaTipo) ?: run {
+            if (st.ultimoAviso != "sin-tienda") { st.ultimoAviso = "sin-tienda"; Registro.anotar("${quien}Munición: no conozco una tienda que venda $que.") }
+            return
+        }
+        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar) ?: return
+        val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
+        val total = roidle.nucleo.Municion.quedan(mochila, ids)
+        // No contar pilas que no hieren: el total de la familia puede ocultar la falta de munición útil.
+        val tiros = roidle.nucleo.Municion.tirosHora(rend()).takeIf { it.isFinite() && it > 0 } ?: 600.0
         val necesita = maxOf(50.0, tiros / 3).toInt()
-        val pocas = total < necesita
-        val malas = deEsa < necesita && maxOf(puntajePuesta, 0.0) < e.puntaje * 0.8
+        val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * 0.8 })
+        val pocas = utiles < necesita
+        val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * 0.8
         if (!pocas && !malas) { st.ultimoAviso = ""; return }
         if (ahora - st.ultimaCompra < 600_000) return
         val n = roidle.nucleo.Municion.cantidad(tiros, e.precio, d.objeto(e.tipo.id)?.peso ?: 1, zeny, pesoLibre)

@@ -19,6 +19,17 @@ class ConocimientoTelemetriaTest {
         assertEquals(2,t.ultimo()!!.abates)
         assertEquals(1,t.ultimo()!!.compartidos)
     }
+    @Test fun conservaVentanaAlConsumirMunicionYCuentaPrimerAbate() {
+        val bala = EnMochila(1, 13200, 10, 300, Municion.RANURA.toLong(), 0)
+        fun clave(e: EnMochila) = TelemetriaCombate.clave("a","mapa",1L,null,null,emptyList(),listOf(e))
+        assertEquals(clave(bala), clave(bala.copy(cantidad = 299, indice = 2)))
+        assertNotEquals(clave(bala), clave(bala.copy(itemId = 13201)))
+        val t = TelemetriaCombate()
+        t.observar(clave(bala),0,100,40,emptySet(),Evento.Abate(1008,1,true))
+        t.observar(clave(bala.copy(cantidad=299)),10000,100,40,emptySet(),Evento.Abate(1008,2,false))
+        assertEquals(2,t.ultimo()!!.abates)
+        assertEquals(1,t.ultimo()!!.compartidos)
+    }
     @Test fun ventanasNoMezclanMapasYConfiguraciones() {
         val t=TelemetriaCombate()
         t.observar("a",0,100,40,emptySet(),Evento.Parametro("HP",100))
