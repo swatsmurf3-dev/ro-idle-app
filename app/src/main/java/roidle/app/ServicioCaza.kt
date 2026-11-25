@@ -165,7 +165,7 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it); revisarFormacionPase(it) }
+                sesion?.let { municionPrincipal(it); revisarVerificacionPase(it); revisarFormacionPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
             }
@@ -272,7 +272,8 @@ class ServicioCaza : Service() {
                         it.firmaPreferencia = firmaDe(e.estado, false)
                     }
                 }
-                is Evento.Pase -> sesion?.let { pasear(it) }
+                is Evento.Abate -> c?.let { verificarEventoPase(a.nombre,it.sesion,e) }
+                is Evento.Pase -> { c?.let { verificarEventoPase(a.nombre,it.sesion,e) }; sesion?.let { pasear(it) } }
                 else -> Unit
             }
         }
@@ -536,6 +537,66 @@ class ServicioCaza : Service() {
     private var paseUltimaOrden = ""
     private var paseUltimaOrdenEn = 0L
     private var paseEnCurso = false
+    private var verificadorPase: roidle.nucleo.VerificadorDelPase? = null
+    private var verificadorUltimoTic = 0L
+    private var verificadorAvisos = emptyMap<String,String>()
+
+    private fun verificarContextoPase(s: Sesion): roidle.nucleo.VerificadorDelPase? {
+        val mob = Registro.paseObjetivo
+        val lugar = s.mapaConCanal
+        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
+            s.paso != Paso.CAZANDO || s.muerto || s.enMandado || s.viajando ||
+            roidle.nucleo.Lugar.base(lugar) != paseMapa?.mapa) return null
+        val anterior = verificadorPase
+        if (anterior != null && anterior.mob == mob && anterior.lugar == lugar) return anterior
+        verificadorAvisos = emptyMap()
+        return roidle.nucleo.VerificadorDelPase(mob,lugar,android.os.SystemClock.elapsedRealtime()).also { verificadorPase = it }
+    }
+    private fun verificarEventoPase(nombre: String, ss: Sesion, e: Evento) {
+        val s = sesion ?: return
+        val v = verificarContextoPase(s) ?: return
+        if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) return
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        when (e) {
+            is Evento.Abate -> v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
+            is Evento.Pase -> v.pase(nombre,ss.mapaConCanal,e.estado,ahora)
+            else -> Unit
+        }
+    }
+    private fun revisarVerificacionPase(s: Sesion) {
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        if (ahora-verificadorUltimoTic < 5_000) return
+        verificadorUltimoTic = ahora
+        val v = verificarContextoPase(s)
+        if (v == null) {
+            verificadorPase = null; verificadorAvisos = emptyMap(); Registro.paseVerificacion = ""
+            return
+        }
+        val filtro = paseMapa?.ignorar?.toSet() ?: return
+        val avisos = LinkedHashMap<String,String>()
+        val lineas = ArrayList<String>()
+        fun cuenta(nombre: String, ss: Sesion, config: org.json.JSONObject?, ligado: Boolean?, apoyo: Boolean) {
+            if (nombre.isBlank()) return
+            val mismo = ss.mapaConCanal == v.lugar && ss.paso == Paso.CAZANDO && !ss.muerto && !ss.enMandado && !ss.viajando
+            val filtros = config?.let { EditarConfig.evitadosDe(it).toSet() == filtro && v.mob !in filtro }
+            val r = v.informe(nombre,ahora,mismo,filtros,ligado,apoyo)
+            val otro = r.otraEspecie?.let { id -> Registro.datos.monstruos[id.toInt()]?.nombre ?: "#$id" }
+            lineas += "$nombre: ${r.estadoCaza}; objetivo ${r.correctos}, otros ${r.otros}" +
+                (otro?.let { " (último: $it)" } ?: "") + "; ${r.estadoCredito}, +${r.avance} crédito observado, faltan ${r.pendientes ?: "?"}"
+            val problema = listOf(r.estadoCaza,r.estadoCredito).filter {
+                it in setOf("filtros incorrectos","baja ajena al objetivo detectada","sin avance reciente","sin bajas propias recientes")
+            }.joinToString("; ")
+            if (problema.isNotBlank()) {
+                avisos[nombre] = problema
+                if (verificadorAvisos[nombre] != problema) Registro.anotar("Pase verificación [$nombre]: $problema")
+            }
+        }
+        cuenta(nombrePrincipal,s,Registro.config,Registro.bot?.ligado,Registro.config?.optJSONObject("postura")?.optString("tipo") == "ranged-buff")
+        companeros.forEach { c -> cuenta(c.a.nombre,c.sesion,c.a.config,c.a.botLigado,c.a.esApoyoPuro() || c.a.config?.optJSONObject("postura")?.optString("tipo") == "ranged-buff") }
+        verificadorAvisos = avisos
+        val objetivo = Registro.datos.monstruos[v.mob]?.nombre ?: "#${v.mob}"
+        Registro.paseVerificacion = "$objetivo (#${v.mob}) · ${v.lugar} · desde hace ${(ahora-v.desde)/1000}s\n" + lineas.joinToString("\n")
+    }
 
     private var formacionPaseTexto = ""
     private var formacionClave = ""
@@ -765,6 +826,7 @@ class ServicioCaza : Service() {
         limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
         Registro.paseObjetivo = null
+        verificadorPase = null; verificadorAvisos = emptyMap(); Registro.paseVerificacion = ""
         companeros.forEach { it.configurarPronto = true }
         // Sin la config del servidor todavía no se puede devolver: se queda guardado para la próxima vez.
         val c = Registro.config
@@ -908,7 +970,7 @@ class ServicioCaza : Service() {
         }
         when (e) {
             is Evento.CambioDePaso -> ponerEnPrimerPlano(textoDeNotificacion())
-            is Evento.Abate -> if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion())
+            is Evento.Abate -> { sesion?.let { verificarEventoPase(nombrePrincipal,it,e) }; if (e.total % 10 == 0) ponerEnPrimerPlano(textoDeNotificacion()) }
             is Evento.Bot -> {
                 // Cambió la config de la principal (p. ej. los monstruos ignorados): reconfigurar a los acompañantes ya.
                 if (e.estado.config != null) companeros.forEach { it.configurarPronto = true }
@@ -926,7 +988,7 @@ class ServicioCaza : Service() {
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.Codex -> alCodex(e)
-            is Evento.Pase -> sesion?.let { pasear(it) }
+            is Evento.Pase -> sesion?.let { verificarEventoPase(nombrePrincipal,it,e); pasear(it) }
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true); pasear(it) }
             // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
             is Evento.Grupo -> sesion?.let { s ->
