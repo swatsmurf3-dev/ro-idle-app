@@ -18,6 +18,7 @@ class MandadoDeRefino(private val plan: PlanDeRefino.Paso, private val original:
     private var ventana = false
     private var indice = original.indice
     private var npc = 0L
+    private var pausaRecuperacionPedida = false
     private fun pasar(m:ManosDelMandado,f:Fase){ fase=f; desde=m.ahora }
     private fun pieza(m:ManosDelMandado):EnMochila? =
         m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }
@@ -30,10 +31,15 @@ class MandadoDeRefino(private val plan: PlanDeRefino.Paso, private val original:
     fun interrumpir(){
         if(terminado)return
         // Puede cambiar el índice al reconectar. Solo se permite restaurar una instancia única.
-        ventana=false; fase=Fase.RESTAURAR; desde=-1; pidioPoner=false
+        ventana=false; fase=Fase.RESTAURAR; desde=-1; pidioPoner=false; pausaRecuperacionPedida=false
     }
     fun tic(m:ManosDelMandado,botLigado:Boolean?){
-        if(terminado||fase==Fase.BLOQUEADO)return
+        if(terminado)return
+        if(fase==Fase.BLOQUEADO){
+            // Una corrección manual de la mochila también permite salir del bloqueo.
+            if(pieza(m)?.puesto==original.puesto){fase=Fase.LISTO;m.linea("Refino: restauración manual confirmada.")}
+            return
+        }
         if(desde<0){
             desde=m.ahora
             if(fase==Fase.PAUSAR){m.linea("Refino: pausa de combate antes de viajar.");m.apagarBot()}
@@ -70,6 +76,11 @@ class MandadoDeRefino(private val plan: PlanDeRefino.Paso, private val original:
             Fase.FICHA -> if(edad>10000)restaurar(m,"sin ficha válida")
             Fase.RESULTADO -> if(edad>12000)restaurar(m,"resultado incierto; intento no repetido")
             Fase.RESTAURAR -> {
+                if(botLigado!=false){
+                    if(!pausaRecuperacionPedida){pausaRecuperacionPedida=true;m.apagarBot()}
+                    if(edad>20000){fase=Fase.BLOQUEADO;m.linea("Refino: pausa no confirmada; revisa la mochila.")}
+                    return
+                }
                 val o=pieza(m)
                 if(o!=null && o.puesto==original.puesto){
                     fase=Fase.LISTO;m.linea("Refino: equipo confirmado en su ranura, +${o.refino}.")

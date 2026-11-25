@@ -1536,6 +1536,7 @@ class Sesion(
             cerrarConexion()
         }
         fragmentador.reiniciar()
+        botLigado = null
         aplicarEnCurso = 0L; aplicarId = null; configEnviada = null; configEnCola = null; pedidos.clear()
         refrescoConfigId = null; refrescoConfigDesde = 0L; encenderTrasGuardar = false
         paquetesAnotados = 0
