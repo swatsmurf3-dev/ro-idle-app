@@ -1609,6 +1609,8 @@ class Sesion(
     private fun falla(motivo: String, reintentar: Boolean) {
         refinoActivo?.interrumpir()
         purificacionActiva?.interrumpir()
+        // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto.
+        mandado = null
         cerrarConexion()
         CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea(motivo)

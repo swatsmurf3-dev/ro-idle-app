@@ -203,7 +203,7 @@ class CombateObservado {
         // Datos estructurados para el panel y el historial. No se guardan IDs de actores.
         val registros = org.json.JSONArray()
         cuentas.forEach { (k,c) -> registros.put(JSONObject()
-            .put("mapa",k.mapa.removeSuffix(".gat").substringBefore('@'))
+            .put("mapa",k.mapa.substringBefore('@').removeSuffix(".gat"))
             .put("id",k.skill).put("nivel",k.nivel).put("sentido",k.sentido)
             .put("inicios",c.inicios).put("impactos",c.impactos).put("positivos",c.positivos)
             .put("ceros",c.ceros).put("negativos",c.negativos).put("golpes",c.golpes)

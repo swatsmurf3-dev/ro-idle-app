@@ -208,8 +208,12 @@ class MandadoDeTienda(
 
     /** Zeny al mandar la venta o la compra: si cambia, se hizo aunque no llegue el resultado. */
     private var zenyAlPedir: Long? = null
+    private var compraPendiente = emptyMap<Int,Int>()
+    private var ventaPendiente = emptyMap<Int,Int>()
+    private var costePendiente = 0L
 
-    private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0; zenyAlPedir = null }
+    private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0; zenyAlPedir = null
+        compraPendiente=emptyMap();ventaPendiente=emptyMap();costePendiente=0L }
 
     private fun fallar(m: ManosDelMandado, motivo: String) {
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
@@ -231,8 +235,12 @@ class MandadoDeTienda(
                 // Este servidor no siempre manda el resultado: el zeny dice si salió (sube al vender, baja al comprar).
                 val z = zenyAlPedir
                 when {
-                    z != null && fase == Fase.VENDER && m.zeny > z -> { m.linea("Tienda: la venta se hizo (el zeny subió ${"%,d".format(m.zeny - z)} z)."); alVender(m, 0) }
-                    z != null && fase == Fase.COMPRAR && m.zeny < z -> { m.linea("Tienda: la compra se hizo (el zeny bajó ${"%,d".format(z - m.zeny)} z)."); alComprar(m, 0) }
+                    z != null && fase == Fase.VENDER && ventaPendiente.isNotEmpty() &&
+                        m.zeny-z == vendidoZ && ventaPendiente.all{(i,n)->(m.mochila().objeto(i)?.cantidad ?: 0)<=n} -> {
+                        m.linea("Tienda: venta confirmada por inventario y saldo."); alVender(m,0) }
+                    z != null && fase == Fase.COMPRAR && compraPendiente.isNotEmpty() &&
+                        z-m.zeny == costePendiente && compraPendiente.all{(id,n)->m.mochila().cantidad(id)>=n} -> {
+                        m.linea("Tienda: compra confirmada por inventario y saldo."); alComprar(m,0) }
                     z == null && fase == Fase.COMPRAR && cambioDirecto && !rehablado && m.ahora - desde > 4_000 -> {
                         // No llegó la lista con el cambio directo: se cierra y se le habla otra vez.
                         rehablado = true; cambioDirecto = false
@@ -241,8 +249,7 @@ class MandadoDeTienda(
                         m.enviar(TiendaPaquetes.hablar(npc))
                         pasar(m, Fase.HABLAR_COMPRAR)
                     }
-                    m.ahora - desde > 8_000 -> if (z != null && fase == Fase.VENDER) { m.linea("Tienda: la venta no contestó y el zeny no cambió; sigo con la compra."); siguienteCompra(m) }
-                        else fallar(m, if (z == null) "la tienda no mandó su lista de ${if (fase == Fase.VENDER) "venta" else "compra"}" else "la compra no contestó y el zeny no cambió")
+                    m.ahora - desde > 8_000 -> fallar(m, if(z==null) "la tienda no mandó su lista" else "operación sin confirmación; no se repite ni se inicia otra compra")
                 }
             }
             Fase.EQUIPAR -> equiparTic(m)
@@ -329,20 +336,21 @@ class MandadoDeTienda(
     }
 
     fun alListaDeVenta(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
-        if (fase != Fase.VENDER) return
+        if (fase != Fase.VENDER || zenyAlPedir != null) return
         val mo = m.mochila()
-        val venta = lista.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && venderEsto(it) }?.let { Triple(i, it.cantidad, precio) } }
+        val venta = lista.distinctBy { it.first }.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && it.cantidad>0 && precio>0 && venderEsto(it) }?.let { Triple(i, it.cantidad.coerceAtMost(65535), precio) } }
         if (venta.isEmpty()) { m.linea("Tienda: nada que vender."); siguienteCompra(m); return }
         vendidoZ = venta.sumOf { it.second.toLong() * it.third }
         pesoVendido = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }
         m.linea("Tienda: vendo ${venta.size} tipos de objeto por ≈ ${"%,d".format(vendidoZ)} z.")
         zenyAlPedir = m.zeny; desde = m.ahora
+        ventaPendiente=venta.associate{v->v.first to ((mo.objeto(v.first)?.cantidad ?: 0)-v.second)}
         m.enviar(TiendaPaquetes.vender(venta.map { it.first to it.second }))
     }
 
     fun alVender(m: ManosDelMandado, resultado: Int) {
-        if (fase != Fase.VENDER) return
-        if (resultado == 0) resumen += "vendí por ≈ ${"%,d".format(vendidoZ)} z" else m.linea("Tienda: la venta no se hizo (código $resultado).")
+        if (fase != Fase.VENDER || zenyAlPedir == null) return
+        if (resultado == 0) resumen += "vendí por ≈ ${"%,d".format(vendidoZ)} z" else { pesoVendido=0; vendidoZ=0; m.linea("Tienda: la venta no se hizo (código $resultado).") }
         siguienteCompra(m)
     }
 
@@ -377,7 +385,7 @@ class MandadoDeTienda(
         }
         val compra = ArrayList<Pair<Int, Int>>()
         val porQueNo = ArrayList<String>()
-        for ((item, quiero) in deseado) {
+        for ((item, quiero) in deseado.groupBy { it.first }.map { (id,ls)->id to (ls.maxOf { it.second }) }) {
             val precio = precios[item]
             if (precio == null || precio <= 0) { porQueNo += "${nombreDe(item)}: la tienda no la vende"; continue }
             if (preciosMaximos[item]?.let { precio > it } == true) { porQueNo += "${nombreDe(item)}: precio real $precio supera el autorizado"; continue }
@@ -405,11 +413,13 @@ class MandadoDeTienda(
         comprado = compra.sumOf { it.second }
         m.linea("Tienda: compro " + compra.joinToString(", ") { "${it.second} × ${nombreDe(it.first)} (${precios[it.first]} z)" } + ".")
         zenyAlPedir = m.zeny; desde = m.ahora
+        compraPendiente=compra.associate{(id,n)->id to (m.mochila().cantidad(id)+n)}
+        costePendiente=compra.sumOf{(id,n)->n.toLong()*precios.getValue(id)}
         m.enviar(TiendaPaquetes.comprar(compra))
     }
 
     fun alComprar(m: ManosDelMandado, resultado: Int) {
-        if (fase != Fase.COMPRAR) return
+        if (fase != Fase.COMPRAR || zenyAlPedir == null) return
         when (resultado) {
             0 -> resumen += "compré $comprado"
             1 -> m.linea("Tienda: no alcanzó el zeny para la compra.")

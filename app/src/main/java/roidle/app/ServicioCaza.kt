@@ -19,6 +19,7 @@ import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
 import roidle.nucleo.TablaDeTamanos
 import roidle.nucleo.VersionDelCliente
+import roidle.nucleo.VigilanciaAtaque
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -325,7 +326,7 @@ class ServicioCaza : Service() {
         // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
         val ahora = System.currentTimeMillis()
         a.necesitaTienda()?.let { motivo ->
-            if (ahora - c.ultimaTiendaPropia >= 600_000) {
+            if (s2.protocoloEstable && a.botLigado == true && !s2.configuracionPendiente && ahora - c.ultimaTiendaPropia >= 600_000) {
                 // Se marca antes: si no hay tienda, no se repite cada segundo.
                 c.ultimaTiendaPropia = ahora
                 val plan = Registro.planDeTiendaAcompanante(a, null)
@@ -393,6 +394,8 @@ class ServicioCaza : Service() {
         if (a.paso != Paso.CAZANDO || c.sesion.pruebaCanalPase) return
         val l = a.luchador(Registro.datos) ?: return
         val cfg = a.config
+        if(l.armaTipo in setOf("Musical","Whip") &&
+            (a.esApoyoPuro() || roidle.nucleo.LecturaCombate.ataques(cfg,true).none{it in setOf(316,324)})) return
         val evitar = cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val peso = a.parametro("Peso"); val pm = a.parametro("Peso máximo")
         revisarMunicion(c.sesion, c.municion, "[${a.quien()}] ", l, a.mochila, a.mapa, { a.rendimiento(Registro.datos) },
@@ -557,7 +560,7 @@ class ServicioCaza : Service() {
         for (c in companeros) {
             if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true) continue
             // Una compra de equipo o munición del líder no debe arrastrar a todo el grupo.
-            if (c.a.necesitaTienda() == null) continue
+            if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente || c.a.necesitaTienda() == null) continue
             val plan = Registro.planDeTiendaAcompanante(c.a, null)
             if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
             Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")

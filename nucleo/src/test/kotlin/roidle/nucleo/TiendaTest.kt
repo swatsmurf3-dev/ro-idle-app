@@ -59,6 +59,10 @@ class TiendaTest {
         val venta = red.ultimoEnviado()
         assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, Lector(venta).u16()); assertEquals(8, venta.size) // solo el Jellopy
         assertEquals(5, Lector(venta, 4).u16()); assertEquals(30, Lector(venta, 6).u16())
+        // La misma lista retransmitida no debe volver a vender.
+        val ventas = red.enviados.count { Lector(it.second).u16() == TiendaPaquetes.CZ_PC_SELL_ITEMLIST }
+        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_SELL_ITEMLIST, Escritor(10).u16(5).u32(3).u32(3).bytes()))
+        assertEquals(ventas,red.enviados.count { Lector(it.second).u16() == TiendaPaquetes.CZ_PC_SELL_ITEMLIST })
         llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_SELL_RESULT, Escritor(1).u8(0).bytes()))
         // como el cliente: pasa a comprar en la misma tienda, sin volver a hablarle
         assertEquals(TiendaPaquetes.CZ_ACK_SELECT_DEALTYPE, Lector(red.ultimoEnviado()).u16())
