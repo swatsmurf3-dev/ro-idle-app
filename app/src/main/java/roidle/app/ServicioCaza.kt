@@ -639,11 +639,70 @@ class ServicioCaza : Service() {
         if (cambio) revisarAutopiloto()
     }
 
+    /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
+    private fun progresarEquipo(s: Sesion): Boolean {
+        if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
+            Registro.piloto.activo || Registro.paseObjetivo != null || Registro.grupoMiembro ||
+            s.enMandado || s.muerto || s.viajando || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando }) return false
+        val ahora = System.currentTimeMillis()
+        val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
+        val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.sortedWith(compareBy({it.precio != 0},{-it.mejora}))
+        for (plan in planes) {
+            val principal = plan.personaje == Registro.nombrePersonaje
+            val c = if (principal) null else companeros.firstOrNull { it.a.nombre == plan.personaje } ?: continue
+            val a = c?.a
+            val ss = c?.sesion ?: s
+            if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) continue
+            if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) continue
+            if (principal && Registro.bot?.ligado != true) continue
+            val hp = (a?.parametro("HP") ?: Registro.parametro("HP")) ?: continue
+            val hpMax = (a?.parametro("HP máximo") ?: Registro.parametro("HP máximo")) ?: continue
+            if (hpMax <= 0 || hp*100 < hpMax*70) continue
+            val mo = a?.mochila ?: Registro.mochila
+            val nivel = (a?.nivel ?: Registro.parametro("Nivel base"))?.toInt() ?: continue
+            val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val build = if (a != null) a.build else Autopiloto.build
+            val mapa = a?.mapa ?: Registro.mapaActual
+            val d = Registro.datos
+            val e = plan.objeto.equipo ?: continue
+            if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
+                !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
+                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d)) continue
+            val clave = "${plan.personaje}:${plan.objeto.id}"
+            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
+                ahora - pref.getLong(clave,0) < 24*60*60_000) continue
+            val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
+            if (plan.indice != null) {
+                if (mo.none { it.indice == plan.indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
+                pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+                Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
+                ss.ponerse(plan.indice,e.donde)
+                return true
+            }
+            val t = plan.tienda ?: continue
+            val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva)
+            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny/4 || mo.any { it.itemId == plan.objeto.id }) continue
+            val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
+            val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
+            if (peso == null || pesoMax == null || pesoMax <= 0 || peso + plan.objeto.peso > pesoMax*60/100) continue
+            val mandado = roidle.nucleo.MandadoDeTienda(t,{ false },listOf(plan.objeto.id to 1),plan.precio.toLong(),
+                if (principal) mapa else null,if (principal) Registro.config else a?.config,
+                { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
+                nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },equipar = listOf(plan.objeto.id to e.donde),
+                reservaZeny = reserva,preciosMaximos = mapOf(plan.objeto.id to plan.precio))
+            pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+            Registro.anotar("Progresión [${plan.personaje}]: compro solo si el NPC confirma precio y reserva — ${plan.razon}.")
+            ss.irDeCompras(mandado)
+            return true
+        }
+        return false
+    }
+
     private fun revisarAutopiloto() {
         if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
         Autopiloto.calcular {
             ejecutar { s ->
-                if (Autopiloto.modo == Autopiloto.Modo.AUTO) Autopiloto.automatico(s)
+                if (Autopiloto.modo == Autopiloto.Modo.AUTO) { if (!progresarEquipo(s)) Autopiloto.automatico(s) }
                 else Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
                     avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
                 }

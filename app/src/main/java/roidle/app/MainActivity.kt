@@ -1211,6 +1211,20 @@ class MainActivity : Activity() {
         if (Autopiloto.ultimoError.isNotEmpty()) k.poner(pm, k.texto("Último problema: ${Autopiloto.ultimoError}", Hud.ROJO, 12f))
         k.poner(col, pm)
 
+        val prog = k.panel(gap = 6)
+        k.poner(prog,k.rotulo("PROGRESIÓN INTELIGENTE DE EQUIPO"))
+        k.poner(prog,k.segmentos(listOf("Desactivada","Activa"),if (Autopiloto.progresionEquipo) 1 else 0) { i ->
+            Autopiloto.progresionEquipo = i == 1; Preferencias.guardarAutopiloto(this); mostrar(Pestana.BOT)
+        })
+        k.poner(prog,k.texto("Mejora mínima estimada (%). Reserva por cuenta: el mayor entre la reserva configurada y 25% del saldo. Solo actúa con Autopiloto automático.",Hud.TENUE,12f))
+        k.poner(prog,k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2,30); Preferencias.guardarAutopiloto(this) })
+        Autopiloto.planesEquipo.forEach { (nombre,informe) ->
+            k.poner(prog,k.rotulo(nombre))
+            informe.notas.take(7).forEach { nota -> k.poner(prog,k.texto(nota,Hud.TENUE,12f)) }
+        }
+        k.poner(prog,k.texto("Conserva equipo anterior; compras con precio real del NPC. Cartas, refino y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
+        k.poner(col,prog)
+
         // Lo que quiere hacer.
         val acc = Autopiloto.acciones
         val pa = k.panel(gap = 8)

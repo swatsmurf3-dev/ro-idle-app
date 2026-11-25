@@ -329,13 +329,13 @@ object Registro {
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
-        if (o.equipado || id >= 9_000_000) return false
+        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
         val obj = datos.objeto(id) ?: return false
         val tipo = sinAcentos(obj.tipo)
         val esCarta = id in 4001..4999 || "carta" in tipo
         if (esCarta && r.guardarCartas) return false
         if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
-        if (obj.equipo != null && !r.venderEquipoSinBuild) return false
+        if (obj.equipo != null && (Autopiloto.progresionEquipo || !r.venderEquipoSinBuild)) return false
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
         if (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora)) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
@@ -404,7 +404,9 @@ object Registro {
             elegirHp = { real -> comprasDePociones(real).firstOrNull { it.id in roidle.nucleo.Pociones.CURA } },
             nombreDe = { id -> datos.objeto(id)?.nombre ?: "objeto $id" },
             equipar = extra?.let { listOf(it.second to it.third) } ?: emptyList(),
-            alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() })
+            alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() },
+            reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else 0,
+            preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty())
     }
 
     /**
@@ -646,6 +648,7 @@ object Registro {
         appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         appendLine(resumenSesion())
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
+        Autopiloto.planesEquipo[nombrePersonaje]?.notas?.firstOrNull()?.let { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus}+${it.atkArma} · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
         val aprendidas = skills.filter { it.nivel > 0 }

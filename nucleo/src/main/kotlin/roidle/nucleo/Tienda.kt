@@ -175,6 +175,8 @@ class MandadoDeTienda(
     private val equipar: List<Pair<Int, Int>> = emptyList(),
     /** Si el servidor no deja ponerse algo (clase, nivel): para no volver a comprarlo. */
     private val alNoPoderPonerse: (Int) -> Unit = {},
+    private val reservaZeny: Long = 0,
+    private val preciosMaximos: Map<Int, Int> = emptyMap(),
 ) {
     private var pesoVendido = 0L
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
@@ -354,7 +356,7 @@ class MandadoDeTienda(
     fun alListaDeCompra(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
         if (fase != Fase.COMPRAR) return
         precios = lista.toMap()
-        var presupuesto = minOf(topeDeGasto, m.zeny + vendidoZ)
+        var presupuesto = minOf(topeDeGasto, (m.zeny - reservaZeny).coerceAtLeast(0))
         var peso = if (pesoLibre == Long.MAX_VALUE) Long.MAX_VALUE else pesoLibre + pesoVendido
         // La poción de HP se elige otra vez con la lista real: la de la wiki puede no estar o costar otra cosa.
         val deseado = comprar.map { (item, quiero) ->
@@ -371,6 +373,7 @@ class MandadoDeTienda(
         for ((item, quiero) in deseado) {
             val precio = precios[item]
             if (precio == null || precio <= 0) { porQueNo += "${nombreDe(item)}: la tienda no la vende"; continue }
+            if (preciosMaximos[item]?.let { precio > it } == true) { porQueNo += "${nombreDe(item)}: precio real $precio supera el autorizado"; continue }
             val tengo = m.mochila().cantidad(item)
             val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso / it).toInt() } ?: Int.MAX_VALUE
             val porZeny = (presupuesto / precio).toInt()

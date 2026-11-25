@@ -105,6 +105,8 @@ object Preferencias {
         Autopiloto.segundosPorViaje = x.getFloat("ap_viaje", 150f).toDouble()
         Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
+        Autopiloto.progresionEquipo = x.getBoolean("ap_progresion_equipo",true)
+        Autopiloto.mejoraEquipoPct = x.getInt("ap_equipo_mejora",5).coerceIn(2,30)
         Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas.leer(x.getString("ap_memoria", null))
         // v75: el zeny cuenta solo lo que se vende y el botín aprendido venía en parte de cazar en grupo: se borra una vez.
         if (!x.getBoolean("ap_botin_v75", false)) {
@@ -117,6 +119,7 @@ object Preferencias {
 
     fun guardarAutopiloto(c: Context) {
         p(c).edit().putString("ap_modo", Autopiloto.modo.name).putLong("ap_reserva", Autopiloto.reserva)
+            .putBoolean("ap_progresion_equipo",Autopiloto.progresionEquipo).putInt("ap_equipo_mejora",Autopiloto.mejoraEquipoPct)
             .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }
 

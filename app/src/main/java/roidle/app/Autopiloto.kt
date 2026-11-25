@@ -37,6 +37,9 @@ object Autopiloto {
     @Volatile var reserva = 50_000L
     /** Una compra solo se hace sola si se paga en menos de estas horas de caza. */
     @Volatile var topeHoras = 10.0
+    @Volatile var progresionEquipo = true
+    @Volatile var mejoraEquipoPct = 5
+    @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
     @Volatile var memoria = MemoriaDeMapas()
     /** Piezas que el servidor no dejó ponerse: no se vuelven a recomendar. */
     @Volatile var descartadas: Set<Int> = emptySet()
@@ -347,6 +350,18 @@ object Autopiloto {
         val recs = AsesorDeEquipo.recomendar(yo, Registro.mochila, d, cat, clase, null, zeny, reserva, mejoresMapas, evitar, pocion, cal, topeHoras, descartadas,
             habilidades = Registro.habilidades(), spMax = Registro.spMax(), armasPreferidas = preferidas)
         recomendaciones = recs
+        val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
+        if (progresionEquipo) {
+            val nombre = Registro.nombrePersonaje
+            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax())
+            for ((a,pa,la) in comps) {
+                if (a.config == null || a.botLigado != true) continue
+                val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
+                val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
+                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitar,pc,cal,hab,a.spMax())
+            }
+        }
+        planesEquipo = planes
         recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
         recs.firstOrNull { it.tienda == null && (it.horasRetorno ?: 99.0) <= topeHoras * 2 }?.let { nuevas += Accion.Farmear(it) }
 
@@ -404,6 +419,7 @@ object Autopiloto {
             is Accion.Comprar -> {
                 val r = a.rec
                 val t = r.tienda ?: return
+                if ((Registro.parametro("Zeny") ?: 0) - r.precio < roidle.nucleo.DirectorDeEquipo.reservaReal(Registro.parametro("Zeny") ?: 0,reserva) || Registro.mochila.any { it.itemId == r.objeto.id }) return
                 Registro.anotar("Autopiloto: compro ${r.objeto.nombre} — ${r.razon}.")
                 val m = Registro.planDeTienda(extra = Triple(t, r.objeto.id, r.objeto.equipo!!.donde), gastoExtra = r.precio.toLong())
                 if (m == null) { Registro.anotar("Autopiloto: no pude armar el viaje a ${t.nombre}."); return }
@@ -446,7 +462,6 @@ object Autopiloto {
         val ahora = System.currentTimeMillis()
         val a = acciones.firstOrNull { it is Accion.Rol }
             ?: acciones.firstOrNull { it is Accion.Pociones }
-            ?: acciones.firstOrNull { it is Accion.Comprar }
             ?: acciones.firstOrNull { it is Accion.Mapa && ahora - ultimoCambioDeMapa > 30 * 60_000 }
             ?: return
         hacer(a, s)
