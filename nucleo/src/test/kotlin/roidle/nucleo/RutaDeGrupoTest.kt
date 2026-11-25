@@ -1,6 +1,7 @@
 package roidle.nucleo
 
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -8,6 +9,20 @@ class RutaDeGrupoTest {
     private val datos = DatosDelJuego.delRecurso()
     private val kn = Luchador.armar(49, Atributos(52, 10, 30, 1, 30, 1), 1518, emptyMap(), listOf(EnMochila(1, 1116, 5, 1, 34, 0), EnMochila(2, 2307, 4, 1, 16, 0)), datos)
     private val bs = Luchador.armar(45, Atributos(50, 30, 15, 1, 25, 1), 1100, emptyMap(), listOf(EnMochila(1, 1354, 5, 1, 34, 0), EnMochila(2, 2307, 4, 1, 16, 0)), datos)
+
+    @Test
+    fun `el grupo calcula la EXP con su filtro de objetivos`() {
+        val evitar = datos.monstruos.keys - 1002
+        val grupo = listOf(
+            RutaDeGrupo.Integrante("Líder", bs, "Merchant", null, tanque = true),
+            RutaDeGrupo.Integrante("Compañero", bs, "Merchant", null),
+        )
+        val ruta = RutaDeGrupo.planear(grupo, datos, null, true, 1.0, hasta = 46, evitar = evitar)
+        val tramo = ruta.tramos.single()
+        val equipo = grupo.map { CazaEnGrupo.Miembro(it.nombre, it.yo, it.tanque) }
+        val esperado = assertNotNull(CazaEnGrupo.rendimiento(tramo.mapa, equipo, datos, null, true, evitar = evitar))
+        assertEquals(esperado.expHora, tramo.expHora)
+    }
 
     @Test
     fun `juntos matan más rápido y la EXP se reparte`() {

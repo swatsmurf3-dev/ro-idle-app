@@ -49,10 +49,10 @@ object PlanificadorDeRuta {
     }
 
     /** Mapas que vale la pena mirar en [nivel]: abiertos y con monstruos de nivel razonable. */
-    fun mapasPara(nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?): List<String> =
+    fun mapasPara(nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?, evitar: Set<Int> = emptySet()): List<String> =
         datos.mapas.filter { (id, m) ->
             val abre = catalogo?.mapa(id)?.nivelQueAbre ?: m.abre ?: 1
-            val niveles = m.spawn.mapNotNull { datos.monstruos[it.first]?.takeIf { x -> !x.jefe }?.nivel }
+            val niveles = m.spawn.mapNotNull { (id, _) -> datos.monstruos[id]?.takeIf { !it.jefe && id !in evitar }?.nivel }
             abre <= nivel && niveles.isNotEmpty() && niveles.average() in (nivel - 45.0)..(nivel + 20.0)
         }.keys.toList()
 
@@ -60,7 +60,7 @@ object PlanificadorDeRuta {
         yo: Luchador, clase: String?, genero: String?, equipado: List<EnMochila>, zeny: Long, reserva: Long,
         datos: DatosDelJuego, catalogo: Catalogo?, build: Build?, calibracion: Double, pocion: Pocion,
         expAhora: Long = 0, paso: Int = 3, hasta: Int = 99, topeHorasCompra: Double = 10.0,
-        evaluarCompras: Boolean = true,
+        evaluarCompras: Boolean = true, evitar: Set<Int> = emptySet(),
     ): Ruta {
         val tramos = ArrayList<Tramo>()
         val notas = ArrayList<String>()
@@ -79,9 +79,9 @@ object PlanificadorDeRuta {
             var actual = proy
             // Equipo: cada 10 niveles, la mejor compra que ya alcanza y se paga rápido.
             if (evaluarCompras && nivel - ultimaCompra >= 10) {
-                val mapas = mapasPara(nivel, datos, catalogo).mapNotNull { MotorDeCaza.rendimiento(it, actual, datos, catalogo, emptySet(), pocion, calibracion) }
+                val mapas = mapasPara(nivel, datos, catalogo, evitar).mapNotNull { MotorDeCaza.rendimiento(it, actual, datos, catalogo, evitar, pocion, calibracion) }
                     .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.expHora }.take(6).map { it.mapa }
-                val rec = AsesorDeEquipo.recomendar(actual, eq, datos, catalogo, clase, genero, z.toLong(), reserva, mapas, pocion = pocion,
+                val rec = AsesorDeEquipo.recomendar(actual, eq, datos, catalogo, clase, genero, z.toLong(), reserva, mapas, evitar = evitar, pocion = pocion,
                     calibracion = calibracion, topeHoras = topeHorasCompra, valor = { it.expHora })
                     .firstOrNull { it.tienda != null && it.alcanza && (it.deltaExpPct >= 5 || (it.horasRetorno ?: 99.0) <= topeHorasCompra) }
                 if (rec != null) {
@@ -94,7 +94,7 @@ object PlanificadorDeRuta {
                 }
             }
             lu = actual
-            val todos = mapasPara(nivel, datos, catalogo).mapNotNull { MotorDeCaza.rendimiento(it, actual, datos, catalogo, emptySet(), pocion, calibracion) }
+            val todos = mapasPara(nivel, datos, catalogo, evitar).mapNotNull { MotorDeCaza.rendimiento(it, actual, datos, catalogo, evitar, pocion, calibracion) }
             val mejor = todos.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxByOrNull { it.expHora }
                 ?: todos.filter { it.riesgo == Riesgo.ARRIESGADO }.maxByOrNull { it.expHora }?.also {
                     if (notas.none { n -> n.startsWith("Desde el nivel") }) notas += "Desde el nivel $nivel no hay mapa seguro con tu equipo: la ruta usa el menos riesgoso (mejora la armadura)."
@@ -200,7 +200,7 @@ object RutaDeGrupo {
     data class Tramo(val niveles: Map<String, Pair<Int, Int>>, val mapa: String, val nombreMapa: String, val horas: Double, val expHora: Map<String, Double>, val repartida: Boolean)
     data class Ruta(val tramos: List<Tramo>, val horasAl99: Map<String, Double>, val horasTotal: Double, val notas: List<String>)
 
-    fun planear(grupo: List<Integrante>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double, hasta: Int = 99, maxPasos: Int = 400): Ruta {
+    fun planear(grupo: List<Integrante>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double, hasta: Int = 99, maxPasos: Int = 400, evitar: Set<Int> = emptySet()): Ruta {
         val notas = ArrayList<String>()
         if (grupo.size < 2) return Ruta(emptyList(), emptyMap(), 0.0, listOf("Para la ruta de grupo hacen falta al menos 2 personajes conectados."))
         if (datos.expBase.size < hasta) return Ruta(emptyList(), emptyMap(), 0.0, listOf("Sin la tabla de EXP de la wiki."))
@@ -223,17 +223,17 @@ object RutaDeGrupo {
                 val minimo = activos.minOf { nivel[it.nombre]!! }
                 val elMenor = grupo.minOf { nivel[it.nombre]!! }
                 // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
-                val candidatos = (PlanificadorDeRuta.mapasPara(minimo, datos, catalogo) + PlanificadorDeRuta.mapasPara(activos.maxOf { nivel[it.nombre]!! }, datos, catalogo)).distinct()
+                val candidatos = (PlanificadorDeRuta.mapasPara(minimo, datos, catalogo, evitar) + PlanificadorDeRuta.mapasPara(activos.maxOf { nivel[it.nombre]!! }, datos, catalogo, evitar)).distinct()
                     .filter { m -> (catalogo?.mapa(m)?.nivelQueAbre ?: datos.mapas[m]?.abre ?: 1) <= elMenor }
                 // Lo que más niveles por hora da al grupo (suma de lo que avanza cada uno en su nivel).
-                val todos = candidatos.mapNotNull { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
+                val todos = candidatos.mapNotNull { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion, evitar) }
                 val avance = { r: CazaEnGrupo.Resultado -> activos.sumOf { a -> (r.expHora[a.nombre] ?: 0.0) / max(1.0, datos.expBase.getOrElse(nivel[a.nombre]!!) { 1L }.toDouble()) } }
                 res = todos.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxByOrNull(avance)
                     ?: todos.filter { it.riesgo == Riesgo.ARRIESGADO }.maxByOrNull(avance)?.also {
                         if (notas.none { n -> n.startsWith("Desde") }) notas += "Desde los niveles ${activos.joinToString { "${it.nombre} ${nivel[it.nombre]}" }} no hay mapa seguro para el grupo: usa el menos riesgoso (mejoren la armadura)."
                     }
                 mapaElegido = res?.mapa; nivelesAlElegir = HashMap(nivel)
-            } else res = mapaElegido?.let { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion) }
+            } else res = mapaElegido?.let { CazaEnGrupo.rendimiento(it, miembros, datos, catalogo, expRepartida, calibracion, evitar) }
             if (res == null) { notas += "Con los niveles ${activos.joinToString { "${it.nombre} ${nivel[it.nombre]}" }} no encontré un mapa seguro para el grupo; la ruta se corta aquí."; break }
             // Quien no gana EXP (solo apoya y la EXP no se reparte) no avanza nunca: la ruta se corta con aviso.
             if (activos.all { (res.expHora[it.nombre] ?: 0.0) < 1e-3 }) {

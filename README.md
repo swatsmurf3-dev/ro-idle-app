@@ -7,13 +7,12 @@ el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dón
 > Los Términos de Uso del juego prohíben herramientas que automaticen más allá de lo que el juego
 > ofrece. La cuenta se puede perder: usa una cuenta de prueba.
 
-## Versión 1 (solo lectura)
+## Primeros pasos
 
 1. Instala el APK de [Releases](../../releases) (cada push a `main` publica uno).
 2. Escribe usuario, contraseña y personaje (nombre o ranura; vacío = el primero) y toca **Conectar**.
 3. Acepta las notificaciones y que la app quede fuera del ahorro de batería.
-4. La bitácora dice paso a paso dónde va. Al llegar al mapa pide la config del bot y el catálogo de
-   mapas y los muestra tal como llegan. **No cambia nada.**
+4. En **BOT → Autopiloto**, elige **Me pregunta** para revisar cada sugerencia y aplicarla con **Hazlo**, o **Automático** para que ajuste la caza. Puedes priorizar EXP, zeny o equilibrio al elegir mapa. La bitácora muestra las decisiones del bot.
 5. Si algo falla, **Copiar todo** y pégalo en el chat.
 
 ## Estructura

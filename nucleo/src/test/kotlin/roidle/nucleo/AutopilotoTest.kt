@@ -45,6 +45,25 @@ class RiesgoTest {
 
 class AprendizajeTest {
     @Test
+    fun `EXP zeny y equilibrio eligen mapas distintos con el mismo límite de muertes`() {
+        val medido = MemoriaDeMapas.Creencia(1.0, 0.0, 10)
+        fun elegido(prioridad: EleccionDeMapa.Prioridad): String? {
+            fun opcion(mapa: String, exp: Double, zeny: Double, muertes: Double = 0.0) =
+                EleccionDeMapa.Opcion(mapa, prioridad.valor(exp, zeny), medido, 0, muertes)
+            val opciones = listOf(
+                opcion("experiencia", 1200.0, 0.0),
+                opcion("botín", 1.0, 120.0),
+                opcion("mixto", 800.0, 80.0),
+                opcion("peligroso", 10000.0, 10000.0, 0.5),
+            )
+            return EleccionDeMapa.decidir(opciones, null, prioridad = prioridad)?.mapa
+        }
+        assertEquals("experiencia", elegido(EleccionDeMapa.Prioridad.EXP))
+        assertEquals("botín", elegido(EleccionDeMapa.Prioridad.ZENY))
+        assertEquals("mixto", elegido(EleccionDeMapa.Prioridad.EQUILIBRIO))
+    }
+
+    @Test
     fun `parte de la calibración y se acerca a lo medido con menos duda`() {
         val m = MemoriaDeMapas()
         val previa = m.creencia("pay_dun00", 0, 2.0)
@@ -142,6 +161,23 @@ class AsesorTest {
 
 class RutaTest {
     private val datos = DatosDelJuego.delRecurso()
+
+    @Test
+    fun `una ruta con un único objetivo usa su EXP y excluye mapas sin él`() {
+        val poring = 1002
+        val evitar = datos.monstruos.keys - poring
+        val candidatos = PlanificadorDeRuta.mapasPara(16, datos, null, evitar)
+        assertTrue("prt_fild08" in candidatos)
+        assertTrue(candidatos.all { mapa -> datos.mapas.getValue(mapa).spawn.any { it.first == poring } })
+
+        val yo = Luchador.armar(16, Atributos(31, 7, 17, 1, 17, 1), 463, emptyMap(), emptyList(), datos)
+        val pocion = Pociones.de(listOf(501), datos)
+        val ruta = PlanificadorDeRuta.planear(yo, null, null, emptyList(), 0, 0, datos, null, null, 1.0,
+            pocion, hasta = 17, evaluarCompras = false, evitar = evitar)
+        val tramo = ruta.tramos.single()
+        val esperado = assertNotNull(MotorDeCaza.rendimiento(tramo.mapa, yo, datos, null, evitar, pocion))
+        assertEquals(esperado.expHora, tramo.expHora, 1e-6)
+    }
 
     @Test
     fun `la tabla de EXP y la proyección de HP salen de la wiki`() {

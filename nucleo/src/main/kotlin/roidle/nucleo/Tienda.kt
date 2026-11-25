@@ -185,6 +185,7 @@ class MandadoDeTienda(
     private val reservaZeny: Long = 0,
     private val preciosMaximos: Map<Int, Int> = emptyMap(),
 ) {
+    private var pesoPorVender = 0L
     private var pesoVendido = 0L
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
 
@@ -329,20 +330,25 @@ class MandadoDeTienda(
     }
 
     fun alListaDeVenta(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
-        if (fase != Fase.VENDER) return
+        if (fase != Fase.VENDER || zenyAlPedir != null) return
         val mo = m.mochila()
         val venta = lista.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && venderEsto(it) }?.let { Triple(i, it.cantidad, precio) } }
         if (venta.isEmpty()) { m.linea("Tienda: nada que vender."); siguienteCompra(m); return }
         vendidoZ = venta.sumOf { it.second.toLong() * it.third }
-        pesoVendido = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }
+        pesoPorVender = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }
         m.linea("Tienda: vendo ${venta.size} tipos de objeto por ≈ ${"%,d".format(vendidoZ)} z.")
         zenyAlPedir = m.zeny; desde = m.ahora
         m.enviar(TiendaPaquetes.vender(venta.map { it.first to it.second }))
     }
 
     fun alVender(m: ManosDelMandado, resultado: Int) {
-        if (fase != Fase.VENDER) return
-        if (resultado == 0) resumen += "vendí por ≈ ${"%,d".format(vendidoZ)} z" else m.linea("Tienda: la venta no se hizo (código $resultado).")
+        if (fase != Fase.VENDER || zenyAlPedir == null) return
+        if (resultado == 0) {
+            pesoVendido = pesoPorVender
+            resumen += "vendí por ≈ ${"%,d".format(vendidoZ)} z"
+        } else {
+            m.linea("Tienda: la venta no se hizo (código $resultado).")
+        }
         siguienteCompra(m)
     }
 

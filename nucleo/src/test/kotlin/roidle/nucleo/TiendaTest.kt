@@ -26,6 +26,20 @@ class TiendaTest {
 
     @Test
     fun `viaja, camina, vende lo permitido, compra pociones y vuelve a cazar`() {
+        comprobarMandado(resultadoVenta = 0, pocionesEsperadas = 33)
+    }
+
+    @Test
+    fun `una venta rechazada no libera espacio para pociones`() {
+        comprobarMandado(resultadoVenta = 1, pocionesEsperadas = 2)
+    }
+
+    @Test
+    fun `una venta sin confirmar no libera espacio para pociones`() {
+        comprobarMandado(resultadoVenta = null, pocionesEsperadas = 2)
+    }
+
+    private fun comprobarMandado(resultadoVenta: Int?, pocionesEsperadas: Int) {
         val red = RedFalsa(); val ev = ArrayList<Evento>(); var reloj = 1_000_000L
         val s = Sesion(red, TablaDeTamanos.delRecurso()) { ev += it }
         fun llega(vararg b: ByteArray) = s.alRecibir(red.ultima, b.fold(ByteArray(0)) { a, x -> a + x })
@@ -39,7 +53,8 @@ class TiendaTest {
         llega(ServidorFalso.entradaAceptada3(), ServidorFalso.parametro(20, 1000))
         llega(EquipoTest.normal(5, 909, 30), EquipoTest.normal(6, 4006, 1), EquipoTest.normal(7, 501, 2))
 
-        val m = MandadoDeTienda(tienda, venderEsto = { it.itemId == 909 }, comprar = listOf(501 to 40), topeDeGasto = 500, volverA = "pay_fild04", configAlVolver = null)
+        val m = MandadoDeTienda(tienda, venderEsto = { it.itemId == 909 }, comprar = listOf(501 to 40), topeDeGasto = 500,
+            volverA = "pay_fild04", configAlVolver = null, pesoDe = { id -> if (id == 909) 20 else 10 }, pesoLibre = 20)
         s.irDeCompras(m)
         assertTrue(s.enMandado)
         val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
@@ -55,19 +70,22 @@ class TiendaTest {
         assertEquals(TiendaPaquetes.CZ_CONTACTNPC, Lector(red.ultimoEnviado()).u16())
         llega(ServidorFalso.fijo(TiendaPaquetes.ZC_SELECT_DEALTYPE, Escritor(4).u32(110).bytes()))
         assertEquals(1, Lector(red.ultimoEnviado(), 6).u8()) // vender
-        llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_SELL_ITEMLIST, Escritor(30).u16(5).u32(3).u32(3).u16(6).u32(10).u32(10).u16(7).u32(7).u32(7).bytes()))
+        val listaVenta = ServidorFalso.variable(TiendaPaquetes.ZC_PC_SELL_ITEMLIST, Escritor(30).u16(5).u32(3).u32(3).u16(6).u32(10).u32(10).u16(7).u32(7).u32(7).bytes())
+        llega(listaVenta, listaVenta)
+        assertEquals(1, red.enviados.count { Lector(it.second).u16() == TiendaPaquetes.CZ_PC_SELL_ITEMLIST })
         val venta = red.ultimoEnviado()
         assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, Lector(venta).u16()); assertEquals(8, venta.size) // solo el Jellopy
         assertEquals(5, Lector(venta, 4).u16()); assertEquals(30, Lector(venta, 6).u16())
-        llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_SELL_RESULT, Escritor(1).u8(0).bytes()))
+        if (resultadoVenta == null) pasar(9_000)
+        else llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_SELL_RESULT, Escritor(1).u8(resultadoVenta).bytes()))
         // como el cliente: pasa a comprar en la misma tienda, sin volver a hablarle
-        assertEquals(TiendaPaquetes.CZ_ACK_SELECT_DEALTYPE, Lector(red.ultimoEnviado()).u16())
-        assertEquals(0, Lector(red.ultimoEnviado(), 6).u8()) // comprar
+        val trato = red.enviados.last { Lector(it.second).u16() == TiendaPaquetes.CZ_ACK_SELECT_DEALTYPE }.second
+        assertEquals(0, Lector(trato, 6).u8()) // comprar
         // la lista nueva (0x0b77, 19 bytes por objeto)
         llega(ServidorFalso.variable(TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST2, Escritor(19).u32(501).u32(15).u32(15).u8(0).u16(0).u32(0).bytes()))
         val compra = red.ultimoEnviado()
         assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(compra).u16())
-        assertEquals(33, Lector(compra, 4).u16()) // 500 z de tope / 15 = 33 (quiere 38)
+        assertEquals(pocionesEsperadas, Lector(compra, 4).u16())
         llega(ServidorFalso.fijo(TiendaPaquetes.ZC_PC_PURCHASE_RESULT, Escritor(1).u8(0).bytes()))
         pasar(1000)
         assertTrue(!s.enMandado)
