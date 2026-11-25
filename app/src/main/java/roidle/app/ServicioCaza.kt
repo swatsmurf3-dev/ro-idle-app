@@ -622,7 +622,9 @@ class ServicioCaza : Service() {
         Registro.paseFormacionDiagnostico = "$lugar · fase $formacionFase · A: ${p.a.joinToString(" + ")} · B: ${p.b.joinToString(" + ")} · " +
             nombres.joinToString(" | ") { n -> "$n ${posiciones[n]?.let { "${it.first},${it.second}" } ?: "posición sin confirmar"} · " +
                 muestra.filterKeys { it.persona == n }.entries.joinToString(",") { "${it.value}/${it.key.total}" } } +
-            " · separados $formacionSeparadas/$formacionMuestras"
+            " · distancia mínima entre dúos " + (if ((p.a+p.b).all { it in posiciones })
+                p.a.minOf { x -> p.b.minOf { y -> roidle.nucleo.FormacionDelPase.distancia(posiciones.getValue(x),posiciones.getValue(y)) } }.toString()
+                else "sin confirmar") + " · separados $formacionSeparadas/$formacionMuestras"
         if (formacionDesde == 0L) {
             if (roidle.nucleo.FormacionDelPase.activos(muestra).isEmpty()) return
             formacionDesde = ahora; formacionInicio = muestra; formacionPaseTexto = "midiendo grupo normal"
