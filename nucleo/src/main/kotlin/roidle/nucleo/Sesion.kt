@@ -175,7 +175,15 @@ class Sesion(
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
-    val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false
+    private var purificacionActiva: MandadoDePurificacion? = null
+    val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false
+    fun iniciarPurificacion(): Boolean {
+        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
+            pruebaCanalPase || botLigado != true || PlanDeRefino.purificar(mochila.todo()) == null) return false
+        purificacionActiva = MandadoDePurificacion(mapaConCanal)
+        purificacionActiva?.tic(manos,botLigado)
+        return true
+    }
     fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long): Boolean {
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
             pruebaCanalPase || botLigado != true || plan.estado != PlanDeRefino.Estado.LISTO) return false
@@ -667,6 +675,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
+                purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
                 if (configDeGrupo.activo) { ticGrupo(); guardarDistancia() }
@@ -1019,7 +1028,15 @@ class Sesion(
             TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST2 -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra2(p))
             TiendaPaquetes.ZC_PC_SELL_RESULT -> mandado?.alVender(manos, p.lector(variable = false).u8())
             TiendaPaquetes.ZC_PC_PURCHASE_RESULT -> mandado?.alComprar(manos, p.lector(variable = false).u8())
-            TiendaPaquetes.ZC_SAY_DIALOG, TiendaPaquetes.ZC_MENU_LIST -> mandado?.alDialogo(manos)
+            TiendaPaquetes.ZC_SAY_DIALOG -> mandado?.alDialogo(manos)
+            TiendaPaquetes.ZC_MENU_LIST -> {
+                mandado?.alDialogo(manos)
+                val r = p.lector(true)
+                val gid = r.u32()
+                purificacionActiva?.menu(manos,gid,r.restoNombre())
+            }
+            0x00b5 -> purificacionActiva?.siguiente(manos,p.lector(false).u32())
+            0x00b6 -> purificacionActiva?.cerrado(manos,p.lector(false).u32())
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
@@ -1147,7 +1164,7 @@ class Sesion(
     // ── Bot ──────────────────────────────────────────────────────────────────────────────────────
 
     /** Enciende el bot del juego (como el interruptor «Auto Caça»). */
-    fun encenderBot() { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false) { linea("Pido encender el bot."); pedirBot("ligar") } }
+    fun encenderBot() { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && purificacionActiva?.terminado != false) { linea("Pido encender el bot."); pedirBot("ligar") } }
 
     fun apagarBot() { if (paso == Paso.CAZANDO) { cazarAlLlegar = null; linea("Pido apagar el bot."); pedirBot("desligar") } }
 
@@ -1195,7 +1212,7 @@ class Sesion(
      * guarda, no lo enciende: cazaría con la config vieja.
      */
     fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
-        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false) return
+        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false) return
         cazarAlLlegar = mapa.substringBefore('@')
         configAlLlegar = config
         // Mismo mapa pero otro canal pedido («@c2»): sí hay que viajar (la EXP del grupo es por canal).
@@ -1575,6 +1592,7 @@ class Sesion(
 
     private fun falla(motivo: String, reintentar: Boolean) {
         refinoActivo?.interrumpir()
+        purificacionActiva?.interrumpir()
         cerrarConexion()
         CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea(motivo)

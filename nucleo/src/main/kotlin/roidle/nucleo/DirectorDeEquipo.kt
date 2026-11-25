@@ -73,7 +73,7 @@ object DirectorDeEquipo {
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
-        if (notasRefino.isNotEmpty()) notasRefino += "Refino/purificación: requiere interacción manual; protocolo no validado."
+        if (notasRefino.isNotEmpty()) notasRefino += "Refino/purificación: ejecución automática conservadora, condicionada a NPC, ficha/menú y confirmaciones reales."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
             return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion)
         val candidatos = ArrayList<Plan>()

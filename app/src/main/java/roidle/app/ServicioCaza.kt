@@ -1210,7 +1210,19 @@ class ServicioCaza : Service() {
             val apoya = if(principal) Autopiloto.roles[nombre]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true else ac?.esApoyoPuro()==true
             if(roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,if(principal) Registro.parametro("SP") else ac?.parametro("SP"),if(principal) Registro.spMax() else ac?.spMax() ?: 0,mo))continue
             val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)
-            val paso = roidle.nucleo.PlanDeRefino.evaluar(mo,Registro.datos,z,res,apoya).firstOrNull { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO } ?: continue
+            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,Registro.datos,z,res,apoya)
+            val paso = pasos.firstOrNull { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
+            if(paso==null){
+                val clave = "purificar:$nombre"
+                if(pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR } &&
+                    ahora-pref.getLong(clave,0)>=24*60*60_000 && ahora-pref.getLong("cuenta:$nombre",0)>=30*60_000 &&
+                    ss.iniciarPurificacion()){
+                    pref.edit().putLong(clave,ahora).putLong("cuenta:$nombre",ahora).apply()
+                    Registro.anotar("Progresión [$nombre]: purificación para refino; verifica menú e inventario.")
+                    return true
+                }
+                continue
+            }
             val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
             if(ahora-pref.getLong(clave,0)<24*60*60_000 || ahora-pref.getLong("cuenta:$nombre",0)<30*60_000)continue
             if(ss.iniciarRefino(paso,res)){
