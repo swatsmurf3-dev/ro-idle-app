@@ -825,6 +825,7 @@ class Sesion(
                 val a = Leer.abate(p)
                 // Online.js onAbateProprio: GID es la entidad abatida; el bit alto de mobId marca crédito grupal.
                 if (a.mobId > 0) {
+                    entidades.remove(a.gid)
                     if (a.compartido) abatesCompartidos++ else abatesPropios++
                     abates++
                     alEvento(Evento.Abate(a.mobId, abates, a.compartido))

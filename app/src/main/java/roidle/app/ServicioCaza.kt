@@ -629,7 +629,7 @@ class ServicioCaza : Service() {
             Registro.paseManualDiagnostico="esperando pase activo y canal confirmado (desactivar prueba de otro canal)"; return
         }
         val c=companeros.filter { listo(it) && !it.a.esApoyoPuro() && it.a.botLigado==true &&
-            it.a.rol?.rol?.texto?.contains("tanque",true)==true &&
+            it.a.rol?.rol == roidle.nucleo.Rol.TANQUE &&
             it.a.pase?.misiones?.any { m -> m.mobId==mob && m.paga && m.pendiente }==true &&
             it.a.rendimiento(Registro.datos)?.riesgo?.orden?.let { it < roidle.nucleo.Riesgo.POCIONES.orden }==true
         }.maxByOrNull { it.a.hpMax ?: 0L }

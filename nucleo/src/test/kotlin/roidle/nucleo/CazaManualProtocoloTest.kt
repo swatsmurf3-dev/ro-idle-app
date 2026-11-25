@@ -1,7 +1,6 @@
 package roidle.nucleo
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import org.junit.Test
 import kotlin.test.assertContentEquals
 
 class CazaManualProtocoloTest {

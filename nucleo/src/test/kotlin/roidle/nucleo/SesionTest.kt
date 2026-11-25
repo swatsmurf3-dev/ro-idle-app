@@ -141,16 +141,18 @@ class SesionTest {
     }
 
     @Test
-    fun `cuenta los abates propios y muestra los JSON tal como llegan`() {
+    fun `cuenta los abates propios y compartidos como el cliente y muestra los JSON`() {
         entrarHastaElMapa()
         llega(
-            ServidorFalso.abate(gid, 1002),
-            ServidorFalso.abate(999, 1002), // de otro jugador
-            ServidorFalso.abate(gid, 1063),
+            ServidorFalso.abate(999, 1002), // GID del monstruo, no del jugador
+            ServidorFalso.abate(998, 0x80000000L or 1002L), // crédito grupal
+            ServidorFalso.abate(997, 1063),
             ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"ligado":true}"""),
             ServidorFalso.parametro(11, 12),
         )
-        assertEquals(listOf(1, 2), eventos.filterIsInstance<Evento.Abate>().map { it.total })
+        assertEquals(listOf(1, 2, 3), eventos.filterIsInstance<Evento.Abate>().map { it.total })
+        assertEquals(listOf(false, true, false), eventos.filterIsInstance<Evento.Abate>().map { it.compartido })
+        assertEquals(listOf(1002L, 1002L, 1063L), eventos.filterIsInstance<Evento.Abate>().map { it.mobId })
         assertEquals(true, eventos.filterIsInstance<Evento.Bot>().single().estado.ligado)
         assertEquals(Evento.Parametro("Nivel base", 12), eventos.filterIsInstance<Evento.Parametro>().single())
     }
