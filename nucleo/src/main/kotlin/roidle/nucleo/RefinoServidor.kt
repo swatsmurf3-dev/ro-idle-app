@@ -1,0 +1,60 @@
+package roidle.nucleo
+
+import org.json.JSONObject
+
+/**
+ * Protocolo del cliente Online.js, packetver 20211103. Solo lectura y validación.
+ * La tasa del servidor se expresa en centésimas de porcentaje (10000 = 100%).
+ */
+object RefinoServidor {
+    const val ABRIR = 2720
+    const val LISTA = 2722
+    const val FICHA = 4051
+    data class Material(val id: Long, val chance: Int, val zeny: Long)
+    data class Lista(val indice: Int, val materiales: List<Material>)
+    fun lista(p: Fragmento.Paquete): Lista? {
+        if (p.id != LISTA || p.datos.size < 7 || (p.datos.size - 7) % 9 != 0) return null
+        val r = p.lector(true)
+        val indice = r.u16()
+        r.u8() // blacksmith blessing, no se usa
+        val materiales = List((p.datos.size - 7) / 9) {
+            Material(r.u32(),r.u8(),r.u32())
+        }
+        return Lista(indice,materiales)
+    }
+
+    data class Ficha(val indice: Int, val itemId: Int, val refino: Int, val motivo: String,
+        val material: Int, val cantidad: Int, val disponibles: Int, val precio: Long,
+        val tasa: Int, val pierde: Int?, val retroceso: Int?, val zeny: Long?, val balcao: Boolean) {
+        fun texto(): String = "Refino servidor: #$itemId índice $indice +$refino · material #$material $disponibles/$cantidad · $precio z · tasa ${tasa / 100.0}% · $motivo"
+    }
+    fun leer(texto: String): Ficha? = runCatching {
+        val o = JSONObject(texto)
+        if (o.getInt("v") != 1) return null
+        val p = o.getJSONObject("degrau")
+        val f = Ficha(o.getInt("indice"),o.getInt("itemId"),o.getInt("refino"),o.getString("motivo"),
+            p.getInt("materialId"),p.getInt("materialPrecisa"),p.getInt("materialTem"),p.getLong("preco"),
+            p.getInt("taxa"),if(p.has("niveisPerdidosNaFalha") && !p.isNull("niveisPerdidosNaFalha")) p.getInt("niveisPerdidosNaFalha") else null,
+            if(p.has("chanceDeRegredir") && !p.isNull("chanceDeRegredir")) p.getInt("chanceDeRegredir") else null,
+            if(o.has("zeny") && !o.isNull("zeny")) o.getLong("zeny") else null,
+            o.has("balcao") && !o.isNull("balcao"))
+        f.takeIf { it.indice in 0..65535 && it.itemId > 0 && it.refino >= 0 && it.material > 0 &&
+            it.cantidad > 0 && it.disponibles >= 0 && it.precio >= 0 && it.tasa in 0..10000 }
+    }.getOrNull()
+
+    /** Una ficha no autoriza el envío por sí sola: debe coincidir con la operación planificada. */
+    fun impedimento(f: Ficha, plan: PlanDeRefino.Paso, pieza: EnMochila?, mochila: List<EnMochila>,
+        zeny: Long, reserva: Long): String? {
+        if (pieza == null || pieza.indice != plan.indice || pieza.itemId != plan.itemId ||
+            pieza.refino != plan.paso.de || pieza.cantidad != 1 || pieza.equipado) return "instancia no confirmada o equipada"
+        if (f.indice != pieza.indice || f.itemId != pieza.itemId || f.refino != pieza.refino) return "ficha de otra pieza"
+        if (f.motivo != "pode" || f.balcao) return "refinador no autorizado o rechazo"
+        if (!plan.paso.esSeguro || f.tasa != 10000 || (f.pierde ?: 0) != 0 || (f.retroceso ?: 0) != 0) return "riesgo no autorizado"
+        if (f.material != plan.paso.material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"
+        val propios = mochila.filter { it.itemId == f.material && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0).toLong() }
+        if (propios < f.cantidad || f.disponibles < f.cantidad) return "material insuficiente"
+        val saldo = minOf(zeny, f.zeny ?: return "saldo del servidor no confirmado")
+        if (saldo < 0 || f.precio > (saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0)) return "reserva protegida"
+        return null
+    }
+}

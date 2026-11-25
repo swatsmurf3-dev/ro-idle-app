@@ -1051,6 +1051,14 @@ class Sesion(
                 val i = r.u16(); r.saltar(2)
                 if (r.u8() == 0) { mochila.puesto(i, 0); avisarMochila() }
             }
+            RefinoServidor.ABRIR -> linea("Refino: ventana abierta por el servidor; no se envía ningún gasto automático.")
+            RefinoServidor.LISTA -> RefinoServidor.lista(p)?.let { l ->
+                linea("Refino: materiales del servidor para índice ${l.indice}: " + l.materiales.joinToString(" · ") { "#${it.id}: ${it.zeny} z" })
+            }
+            RefinoServidor.FICHA -> {
+                val f = RefinoServidor.leer(Leer.json(p))
+                if (f != null) linea(f.texto()) else linea("Refino: ficha no completa o incompatible; no autoriza una operación.")
+            }
             Id.ZC_ACK_ITEMREFINING -> p.lector(variable = false).let { r ->
                 val res = r.u16(); val i = r.u16(); val nivel = r.u16()
                 val nombre = mochila.objeto(i)?.itemId?.toString() ?: "?"
