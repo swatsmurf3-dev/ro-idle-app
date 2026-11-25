@@ -118,7 +118,7 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null): ParaAcompanante? {
+    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
@@ -137,6 +137,23 @@ object Autopiloto {
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque)
+        if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
+            c0.put("cacar",true)
+            // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.
+            if (ensayoAtaque && objetivoPase != null && a.rol == roidle.nucleo.Rol.APOYO_ATAQUE &&
+                roidle.nucleo.LecturaCombate.ataques(c0).isEmpty()) {
+                val h = acomp.habilidades(d).filter { it.id in setOf(316,324) &&
+                    roidle.nucleo.EstrategiaDeHabilidades.utilizable(la,it,acomp.spMax()) && it.sp in 1..acomp.spMax() }
+                    .minByOrNull { it.sp }
+                if (h != null) {
+                    val skill = org.json.JSONObject().put("skillId",h.id).put("nivel","aprendido")
+                    val skills = c0.optJSONObject("skills") ?: org.json.JSONObject()
+                    skills.put("geral",org.json.JSONArray().put(skill))
+                    skills.put("porMonstro",org.json.JSONObject().put(objetivoPase.toString(),org.json.JSONObject().put("herdar",false).put("lista",org.json.JSONArray().put(skill))))
+                    c0.put("skills",skills).put("modoDeAtaque","skills-e-basico")
+                }
+            }
+        }
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
@@ -150,7 +167,7 @@ object Autopiloto {
             "no veo habilidades de apoyo en lo que manda su bot: llegaron ${acomp.skills.size} (" +
                 acomp.skills.filter { it.nivel > 0 }.take(12).joinToString(", ") { "${it.nombre} Nv ${it.nivel}" + (if (it.suporte.isNotBlank()) " [${it.suporte}]" else "") } + ")"
         else null
-        return ParaAcompanante(c.takeIf { conPoc != null || roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, a.rol.avanza, texto, aviso)
+        return ParaAcompanante(c.takeIf { conPoc != null || roidle.nucleo.ConfigDeRol.distinta(acomp.config, it) }, if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) true else a.rol.avanza, texto, aviso)
     }
 
     /** El pase también calcula roles sin encender el autopiloto general. */
