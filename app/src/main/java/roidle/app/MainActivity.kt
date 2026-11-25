@@ -872,6 +872,7 @@ class MainActivity : Activity() {
         firmaEquipoPintada = firmaEquipo()
         val puesto = Registro.mochila.filter { it.equipado }.sortedBy { roidle.nucleo.Ranura.orden(it.puesto) }
         cabecera(col, if (vistaEquipo == 0) "EQUIPO PUESTO · ${puesto.size} PIEZAS" else "EQUIPO Y CARTAS QUE RECOMIENDA CADA BUILD", if (vistaEquipo == 0) "Arsenal" else "Guía de builds")
+        k.poner(col, k.botonLinea("Motor matemático · simulador y catálogo", Hud.CIAN, Hud.CIAN, 44) { startActivity(Intent(this, MotorWikiActivity::class.java)) })
         k.poner(col, k.segmentos(listOf("PUESTO", "BUILDS"), vistaEquipo) { vistaEquipo = it; mostrar(Pestana.EQUIPO) })
         if (vistaEquipo == 1) { armarGuiaBuilds(col); return }
         if (puesto.isEmpty()) {

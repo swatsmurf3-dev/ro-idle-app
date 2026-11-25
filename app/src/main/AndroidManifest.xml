@@ -26,6 +26,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".MotorWikiActivity" android:exported="false" />
+
         <service
             android:name=".ServicioCaza"
             android:exported="false"
