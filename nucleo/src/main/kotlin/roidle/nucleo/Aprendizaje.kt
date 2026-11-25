@@ -165,15 +165,25 @@ class MemoriaDeMapas {
  * propone probarlo un rato (explorar) en vez de quedarse con lo seguro.
  */
 object EleccionDeMapa {
+    enum class Prioridad(val etiqueta: String) {
+        EQUILIBRIO("Equilibrio"), EXP("EXP/h"), ZENY("Zeny/h");
+
+        fun valor(expHora: Double, zenyHora: Double): Double = when (this) {
+            EQUILIBRIO -> zenyHora + expHora * 0.1
+            EXP -> expHora
+            ZENY -> zenyHora
+        }
+    }
+
     /** [valor]: lo que rinde según el motor ya corregido con lo aprendido; [creencia]: su duda (para explorar). */
     data class Opcion(val mapa: String, val valor: Double, val creencia: MemoriaDeMapas.Creencia, val jugadores: Int, val muertesHora: Double) {
         val esperado: Double get() = valor
         val optimista: Double get() = valor * kotlin.math.exp(creencia.duda)
     }
 
-    data class Decision(val mapa: String, val explorar: Boolean, val razon: String, val opciones: List<Opcion>)
+    data class Decision(val mapa: String, val explorar: Boolean, val razon: String, val opciones: List<Opcion>, val prioridad: Prioridad = Prioridad.EQUILIBRIO)
 
-    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = 0.02): Decision? {
+    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = 0.02, prioridad: Prioridad = Prioridad.EQUILIBRIO): Decision? {
         val validas = opciones.filter { it.muertesHora <= topeMuertes && it.valor > 0 }.ifEmpty { return null }
         val mejor = validas.maxBy { it.esperado }
         val actualOp = validas.firstOrNull { it.mapa == actual }
@@ -182,10 +192,10 @@ object EleccionDeMapa {
         val conocido = validas.filter { it.creencia.muestras >= 2 }.maxByOrNull { it.esperado } ?: actualOp
         val probar = validas.filter { it.creencia.muestras < 2 && it.mapa != actual }.maxByOrNull { it.optimista }
         if (probar != null && conocido != null && probar.optimista > conocido.esperado * (1 + margenProbar))
-            return Decision(probar.mapa, true, "pruebo ${probar.mapa}: podría rendir hasta ${"%.0f".format((probar.optimista / conocido.esperado - 1) * 100)}% más que el mejor medido (aún sin medir)", validas)
+            return Decision(probar.mapa, true, "pruebo ${probar.mapa}: podría rendir hasta ${"%.0f".format((probar.optimista / conocido.esperado - 1) * 100)}% más que el mejor medido (aún sin medir)", validas, prioridad)
         if (actualOp != null && mejor.esperado < actualOp.esperado * (1 + margenCambio))
-            return Decision(actualOp.mapa, false, "me quedo: ningún mapa supera a este por más del ${"%.0f".format(margenCambio * 100)}%", validas)
+            return Decision(actualOp.mapa, false, "me quedo: ningún mapa supera a este por más del ${"%.0f".format(margenCambio * 100)}%", validas, prioridad)
         val gana = actualOp?.let { " (+${"%.0f".format((mejor.esperado / it.esperado - 1) * 100)}% contra el actual)" } ?: ""
-        return Decision(mejor.mapa, false, "el mejor con lo medido: ${mejor.mapa}$gana", validas)
+        return Decision(mejor.mapa, false, "el mejor con lo medido: ${mejor.mapa}$gana", validas, prioridad)
     }
 }

@@ -11,8 +11,11 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import roidle.nucleo.AvisosDeSugerencias
 import roidle.nucleo.ConfigDelJuego
 import roidle.nucleo.ConfigServidor
+import roidle.nucleo.DirectorDeEquipo
+import roidle.nucleo.EnMochila
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
@@ -265,6 +268,7 @@ class ServicioCaza : Service() {
                     if ((e.estado.skills != null || e.estado.config != null) && c != null && c.ultimoTexto.isEmpty()) c.configurarPronto = true
                 }
                 is Evento.Mochila -> c?.let {
+                    confirmarEquipo(a.nombre, e.objetos)
                     val firma = e.objetos.filter { o -> o.equipado && o.puesto and 0x02L != 0L }.joinToString(",") { o -> "${o.itemId}:${o.puesto}" }
                     if (firma != it.firmaArma) { it.firmaArma = firma; it.configurarPronto = true }
                 }
@@ -545,7 +549,7 @@ class ServicioCaza : Service() {
     private fun detenerAcompanantes(motivo: String) = companeros.toList().forEach { detenerAcompanante(it, motivo) }
 
     // ── Autopiloto ──────────────────────────────────────────────────────────────────────────────
-    private val sugeridas = HashSet<String>()
+    private val avisosDeSugerencias = AvisosDeSugerencias()
     private var nivelVisto = 0L
 
     /** Calcula (en el hilo del autopiloto) y luego, en el de la sesión, actúa o avisa según el modo. */
@@ -1124,13 +1128,46 @@ class ServicioCaza : Service() {
         if (cambio) revisarAutopiloto()
     }
 
+    private val prefEquipo by lazy { getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE) }
+
+    private fun registrarSolicitud(plan: DirectorDeEquipo.Plan, donde: Int, ahora: Long) {
+        val prefijo = "solicitud:${plan.personaje}:"
+        prefEquipo.edit()
+            .putInt(prefijo + "objeto", plan.objeto.id)
+            .putInt(prefijo + "indice", plan.indice ?: -1)
+            .putInt(prefijo + "donde", donde)
+            .putLong(prefijo + "desde", ahora)
+            .apply()
+    }
+
+    private fun solicitudEquipo(personaje: String): DirectorDeEquipo.Solicitud? {
+        val prefijo = "solicitud:$personaje:"
+        val objeto = prefEquipo.getInt(prefijo + "objeto", -1)
+        if (objeto < 0) return null
+        return DirectorDeEquipo.Solicitud(objeto, prefEquipo.getInt(prefijo + "indice", -1).takeIf { it >= 0 },
+            prefEquipo.getInt(prefijo + "donde", -1), prefEquipo.getLong(prefijo + "desde", 0))
+    }
+
+    private fun confirmarEquipo(personaje: String, mochila: List<EnMochila>) {
+        val solicitud = solicitudEquipo(personaje) ?: return
+        val ahora = System.currentTimeMillis()
+        val prefijo = "solicitud:$personaje:"
+        val cambios = prefEquipo.edit()
+        if (solicitud.vigente(ahora)) {
+            if (!solicitud.puestaEn(mochila)) return
+            cambios.putLong("$personaje:${solicitud.objeto}", ahora).putLong("cuenta:$personaje", ahora)
+            Registro.anotar("Progresión [$personaje]: equipo confirmado en la mochila (#${solicitud.objeto}).")
+        }
+        cambios.remove(prefijo + "objeto").remove(prefijo + "indice")
+            .remove(prefijo + "donde").remove(prefijo + "desde").apply()
+    }
+
     /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
     private fun progresarEquipo(s: Sesion): Boolean {
         if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
             Registro.piloto.activo || Registro.paseObjetivo != null || Registro.grupoMiembro ||
             s.enMandado || s.muerto || s.viajando || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando }) return false
         val ahora = System.currentTimeMillis()
-        val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.sortedWith(compareBy({it.precio != 0},{-it.mejora}))
         for (plan in planes) {
             val principal = plan.personaje == Registro.nombrePersonaje
@@ -1154,13 +1191,14 @@ class ServicioCaza : Service() {
                 !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
                 !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d)) continue
             val clave = "${plan.personaje}:${plan.objeto.id}"
-            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
-                ahora - pref.getLong(clave,0) < 24*60*60_000) continue
+            if (solicitudEquipo(plan.personaje)?.vigente(ahora) == true) continue
+            if (ahora - prefEquipo.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
+                ahora - prefEquipo.getLong(clave,0) < 24*60*60_000) continue
             val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
             val indice = plan.indice
             if (indice != null) {
                 if (mo.none { it.indice == indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
-                pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+                registrarSolicitud(plan, e.donde, ahora)
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
                 ss.ponerse(indice,e.donde)
                 return true
@@ -1176,7 +1214,7 @@ class ServicioCaza : Service() {
                 { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
                 nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },equipar = listOf(plan.objeto.id to e.donde),
                 reservaZeny = reserva,preciosMaximos = mapOf(plan.objeto.id to plan.precio))
-            pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+            registrarSolicitud(plan, e.donde, ahora)
             Registro.anotar("Progresión [${plan.personaje}]: compro solo si el NPC confirma precio y reserva — ${plan.razon}.")
             ss.irDeCompras(mandado)
             return true
@@ -1186,11 +1224,16 @@ class ServicioCaza : Service() {
 
     private fun revisarAutopiloto() {
         if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
+        val sesionAlCalcular = sesion ?: return
         Autopiloto.calcular {
             ejecutar { s ->
-                if (Autopiloto.modo == Autopiloto.Modo.AUTO) { if (!progresarEquipo(s)) Autopiloto.automatico(s) }
-                else Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
-                    avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
+                if (s !== sesionAlCalcular || s.paso != Paso.CAZANDO) return@ejecutar
+                when (Autopiloto.modo) {
+                    Autopiloto.Modo.AUTO -> if (!progresarEquipo(s)) Autopiloto.automatico(s)
+                    Autopiloto.Modo.CONFIRMAR -> avisosDeSugerencias.avisarSiguiente(Autopiloto.acciones, { it.clave }) { a ->
+                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
+                    }
+                    Autopiloto.Modo.APAGADO -> Unit
                 }
             }
         }
@@ -1220,6 +1263,7 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
+        if (e is Evento.Mochila) confirmarEquipo(nombrePrincipal, e.objetos)
         if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, true) } }
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
@@ -1418,7 +1462,7 @@ class ServicioCaza : Service() {
         }
     }
 
-    private fun avisar(id: Int, titulo: String, texto: String) {
+    private fun avisar(id: Int, titulo: String, texto: String): Boolean {
         Registro.anotar("Aviso: $titulo")
         val gestor = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (gestor.getNotificationChannel(CANAL_AVISOS) == null) {
@@ -1433,7 +1477,14 @@ class ServicioCaza : Service() {
             .setAutoCancel(true)
             .setContentIntent(abrir)
             .build()
-        try { gestor.notify(id, n) } catch (e: SecurityException) { Registro.anotar("Sin permiso de notificaciones: «$titulo» no se mostró.") }
+        if (!gestor.areNotificationsEnabled() || gestor.getNotificationChannel(CANAL_AVISOS)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        return try {
+            gestor.notify(id, n)
+            true
+        } catch (e: SecurityException) {
+            Registro.anotar("Sin permiso de notificaciones: «$titulo» no se mostró.")
+            false
+        }
     }
 
     private fun ponerEnPrimerPlano(texto: String) {

@@ -24,6 +24,7 @@ object Autopiloto {
     enum class Modo(val texto: String) { APAGADO("apagado"), CONFIRMAR("me pregunta (Hazlo)"), AUTO("automático") }
 
     @Volatile var modo = Modo.AUTO
+    @Volatile var prioridadMapa = EleccionDeMapa.Prioridad.EQUILIBRIO
     /** Lo que tarda de verdad un viaje a vender y volver (se aprende de cada mandado). */
     @Volatile var segundosPorViaje = 150.0
 
@@ -51,7 +52,7 @@ object Autopiloto {
     /** Algo que el autopiloto quiere hacer. */
     sealed class Accion(val clave: String, val texto: String) {
         class Pociones(val pocion: Pocion, val umbral: Int, texto: String) : Accion("p:${pocion.id}:$umbral", texto)
-        class Mapa(val mapa: String, val explorar: Boolean, texto: String) : Accion("m:$mapa", texto)
+        class Mapa(val mapa: String, val explorar: Boolean, val prioridad: EleccionDeMapa.Prioridad, texto: String) : Accion("m:$prioridad:$mapa", texto)
         class Comprar(val rec: AsesorDeEquipo.Recomendacion) : Accion("c:${rec.objeto.id}", rec.razon)
         class Farmear(val rec: AsesorDeEquipo.Recomendacion) : Accion("f:${rec.objeto.id}", rec.razon)
         /** Rol y habilidades por situación: la config nueva de la principal y/o del acompañante. */
@@ -211,9 +212,11 @@ object Autopiloto {
     @Volatile var riesgo: SimuladorDeRiesgo.Eleccion? = null
     @Volatile var riesgoMapa: String = ""
     @Volatile var decisionMapa: EleccionDeMapa.Decision? = null
+        get() = field?.takeIf { it.prioridad == prioridadMapa }
     @Volatile var recomendaciones: List<AsesorDeEquipo.Recomendacion> = emptyList()
     @Volatile var ruta: PlanificadorDeRuta.Ruta? = null
     @Volatile var acciones: List<Accion> = emptyList()
+        get() = field.filter { it !is Accion.Mapa || it.prioridad == prioridadMapa }
     @Volatile var calculadoEn = 0L
     @Volatile var calculando = false
     @Volatile var ultimoError = ""
@@ -262,21 +265,46 @@ object Autopiloto {
     }
 
     /** Calcula todo en su hilo; [listo] corre después (en ese mismo hilo). */
+    @Synchronized
     fun calcular(listo: () -> Unit = {}) {
         if (calculando) return
         calculando = true
         hilo.execute {
-            try { calcularYa() } catch (e: Exception) {
+            val prioridad = prioridadMapa
+            val actualizado = try {
+                calcularYa(prioridad)
+            } catch (e: Exception) {
                 ultimoError = "${e.javaClass.simpleName} · ${e.message}"
                 Registro.anotar("Autopiloto: no pude calcular ($ultimoError).")
-            } finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
-            try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
+                false
+            }
+            if (actualizado) {
+                ultimoError = ""
+            } else {
+                acciones = emptyList()
+                planesEquipo = emptyMap()
+                decisionMapa = null
+                recomendaciones = emptyList()
+                ruta = null
+                rutaGrupo = null
+            }
+            calculadoEn = System.currentTimeMillis()
+            calculando = false
+            Registro.avisarPantalla()
+            if (prioridad != prioridadMapa) {
+                calcular(listo)
+            } else if (actualizado) {
+                try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
+            }
         }
     }
 
-    private fun calcularYa() {
+    private fun calcularYa(prioridad: EleccionDeMapa.Prioridad): Boolean {
         val d = Registro.datos
-        val yo = Registro.luchador() ?: run { ultimoError = "faltan tus números (nivel, atributos o HP)"; return }
+        val yo = Registro.luchador() ?: run {
+            ultimoError = "faltan tus números (nivel, atributos o HP)"
+            return false
+        }
         val cat = Registro.catalogo
         val mapa = Registro.mapaActual
         val cfg = Registro.config
@@ -343,9 +371,10 @@ object Autopiloto {
 
         // 2) Mapa: lo calculado × lo aprendido, con la gente de cada mapa y su riesgo simulado.
         val pocion = Registro.pocion()
-        val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
-        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, emptySet(), pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
-            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
+        val umbralHp = cfg?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").second } ?: 50
+        val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat, evitar)
+        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
+            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { prioridad.valor(it.expHora, it.zenyHora) }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
@@ -357,28 +386,29 @@ object Autopiloto {
         val opciones = if (miembrosGrupo != null) {
             val niveles = miembrosGrupo.map { it.yo.nivel }
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
-            val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
+            val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat, evitar) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat, evitar) + candidatos).distinct()
                 .filter { m -> (cat?.mapa(m)?.nivelQueAbre ?: d.mapas[m]?.abre ?: 1) <= niveles.min() }
             val perfilMedido = Registro.perfilGrupoHistorial()
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-                .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
+                .sortedByDescending { prioridad.valor(it.expHora.values.sum(), it.zenyHoraGrupo) }.take(12)
                 .map { g ->
                     val factor = perfilMedido?.let { Registro.historial.factor(it,g.mapa,g.abatesHora) } ?: 1.0
-                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * factor, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
+                    EleccionDeMapa.Opcion(g.mapa, prioridad.valor(g.expHora.values.sum(), g.zenyHoraGrupo) * factor, memoria.creencia(g.mapa, jugadores(g.mapa), cal), jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
                 }
         } else rends.map { r ->
-            val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, emptySet(), pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
-            EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+            val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, umbralHp, horas = 6.0,
+                calibracion = cal, habilidades = Registro.habilidades(), spMax = Registro.spMax())?.muertesPorHora ?: 0.0
+            EleccionDeMapa.Opcion(r.mapa, prioridad.valor(r.expHora, r.zenyHora), memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
         }
-        val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
+        val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null }, prioridad = prioridad)
         decisionMapa = dm
         val enPiloto = Registro.piloto.activo
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
         // En grupo como miembro, el mapa lo decide el líder.
         // Con el piloto del pase de batalla, el mapa lo decide él.
         if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia && !Registro.grupoMiembro && Registro.paseObjetivo == null)
-            nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — ${dm.razon}")
+            nuevas += Accion.Mapa(dm.mapa, dm.explorar, prioridad, "Mapa (${prioridad.etiqueta}): ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — ${dm.razon}")
 
         // 3) Equipo: probado en tus mejores mapas de hoy.
         val mejoresMapas = rends.take(6).map { it.mapa }.ifEmpty { listOfNotNull(mapa.ifBlank { null }) }
@@ -403,7 +433,7 @@ object Autopiloto {
 
         // 4) La ruta al 99 (cada vez, con tus números de hoy).
         ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
-            expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras)
+            expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras, evitar = evitar)
         // 5) La ruta del grupo, si el acompañante está conectado y en el grupo.
         rutaGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
@@ -413,9 +443,10 @@ object Autopiloto {
             roidle.nucleo.RutaDeGrupo.planear(listOf(
                 roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, conB[pp.nombre] ?: yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pp.nombre]?.rol != roidle.nucleo.Rol.APOYO),
             ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, conB[pa.nombre] ?: la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pa.nombre]?.rol != roidle.nucleo.Rol.APOYO) },
-                d, cat, Preferencias.expRepartidaCache, cal)
+                d, cat, Preferencias.expRepartidaCache, cal, evitar = evitar)
         }
         acciones = nuevas
+        return true
     }
 
     @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null
@@ -441,6 +472,7 @@ object Autopiloto {
                 s.guardarConfig(roidle.nucleo.EditarConfig.pociones(cfg, "pocoesHp", orden, a.umbral))
             }
             is Accion.Mapa -> {
+                if (a.prioridad != prioridadMapa || Registro.piloto.activo || Registro.grupoMiembro || Registro.paseObjetivo != null) return
                 if (a.explorar) explorandoDesde = System.currentTimeMillis() else explorandoDesde = 0
                 ultimoCambioDeMapa = System.currentTimeMillis()
                 Registro.anotar("Autopiloto: ${a.texto}.")
@@ -480,8 +512,10 @@ object Autopiloto {
     fun viajarYCazar(s: roidle.nucleo.Sesion, mapa: String, ignorar: List<Int>?) {
         val d = Registro.datos
         val yo = Registro.luchador()
-        val estrategia = yo?.let { MotorDeCaza.rendimiento(mapa, it, d, Registro.catalogo, ignorar?.toSet() ?: emptySet(), Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.estrategia }
-        var cfg = Registro.configPara(Registro.config, ignorar, estrategia)
+        val base = Registro.config
+        val evitar = ignorar ?: base?.let { roidle.nucleo.EditarConfig.evitadosDe(it) }.orEmpty()
+        val estrategia = yo?.let { MotorDeCaza.rendimiento(mapa, it, d, Registro.catalogo, evitar.toSet(), Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.estrategia }
+        var cfg = Registro.configPara(base, ignorar, estrategia)
         if (cfg != null && yo != null) {
             val p = perfilPrincipal(yo)
             val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first

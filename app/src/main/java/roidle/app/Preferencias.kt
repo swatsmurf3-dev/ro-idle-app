@@ -1,6 +1,7 @@
 package roidle.app
 
 import android.content.Context
+import roidle.nucleo.EleccionDeMapa
 
 /** Lo que la app recuerda entre sesiones (no secreto): la build elegida. */
 object Preferencias {
@@ -111,8 +112,19 @@ object Preferencias {
         if (antes != texto) { f.writeText(texto); true } else false
     } catch (e: Exception) { true }
 
+    fun prioridadMapa(c: Context): EleccionDeMapa.Prioridad {
+        val nombre = p(c).getString("ap_prioridad_mapa", null)
+        return EleccionDeMapa.Prioridad.entries.firstOrNull { it.name == nombre } ?: EleccionDeMapa.Prioridad.EQUILIBRIO
+    }
+
+    fun guardarPrioridadMapa(c: Context, prioridad: EleccionDeMapa.Prioridad) {
+        p(c).edit().putString("ap_prioridad_mapa", prioridad.name).apply()
+        Autopiloto.prioridadMapa = prioridad
+    }
+
     /** Autopiloto: modo, reserva de zeny, tope de horas para que una compra se pague, memoria de mapas y piezas que no se pudo poner. */
     fun cargarAutopiloto(c: Context) {
+        Autopiloto.prioridadMapa = prioridadMapa(c)
         val x = p(c)
         // v37: el automático pasa a ser lo normal (también para quien ya tenía «Me pregunta» guardado).
         if (!x.getBoolean("ap_v37", false)) x.edit().putString("ap_modo", Autopiloto.Modo.AUTO.name).putBoolean("ap_v37", true).apply()

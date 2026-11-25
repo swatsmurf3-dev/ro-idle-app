@@ -5,6 +5,15 @@ object DirectorDeEquipo {
     data class Plan(val personaje: String, val firma: String, val objeto: DatosDelJuego.Objeto,
         val indice: Int?, val tienda: Tienda?, val precio: Int, val mejora: Double,
         val reserva: Long, val retorno: Double?, val razon: String)
+    /** Índice nulo para una compra: el servidor asigna la instancia al entregarla. */
+    data class Solicitud(val objeto: Int, val indice: Int?, val donde: Int, val desde: Long) {
+        fun vigente(ahora: Long): Boolean = ahora - desde in 0L until 5 * 60_000L
+
+        fun puestaEn(mochila: List<EnMochila>): Boolean = mochila.any {
+            it.itemId == objeto && (indice == null || it.indice == indice) && it.puesto == donde.toLong()
+        }
+    }
+
     data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null)
     fun reservaReal(zeny: Long, minimo: Long): Long = maxOf(minimo.coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)
     fun firma(nombre: String, nivel: Int, clase: String?, build: Build?, mapa: String, mochila: List<EnMochila>): String =

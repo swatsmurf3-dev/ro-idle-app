@@ -30,6 +30,7 @@ import android.widget.ScrollView
 import android.widget.Toast
 import org.json.JSONObject
 import roidle.nucleo.Cuenta
+import roidle.nucleo.EleccionDeMapa
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
 import roidle.nucleo.Recomendador
@@ -92,6 +93,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Hud.cargar(this)
+        Autopiloto.prioridadMapa = Preferencias.prioridadMapa(this)
         k = Piezas(this)
         Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
@@ -1216,6 +1218,13 @@ class MainActivity : Activity() {
             Autopiloto.Modo.CONFIRMAR -> "Calcula cada 5 min y te deja cada acción con «Hazlo»; te avisa cuando hay algo nuevo."
             Autopiloto.Modo.AUTO -> "Ajusta pociones y cambia de mapa cuando conviene. El director de equipo compra o equipa mejoras verificables si está activo. Nunca refina ni inserta cartas automáticamente."
         }, Hud.TENUE, 12.5f))
+        val prioridades = EleccionDeMapa.Prioridad.entries
+        k.poner(pm, k.rotulo("PRIORIDAD AL ELEGIR MAPA"))
+        k.poner(pm, k.segmentos(prioridades.map { it.etiqueta }, prioridades.indexOf(Autopiloto.prioridadMapa)) { i ->
+            Preferencias.guardarPrioridadMapa(this, prioridades[i])
+            if (Autopiloto.modo != Autopiloto.Modo.APAGADO) ServicioCaza.recalcularAutopiloto()
+            mostrar(Pestana.BOT)
+        })
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
         k.poner(cr, k.numeroEntrada((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L; Preferencias.guardarAutopiloto(this) })
@@ -1248,7 +1257,14 @@ class MainActivity : Activity() {
         val acc = Autopiloto.acciones
         val pa = k.panel(gap = 8)
         k.poner(pa, k.rotulo("LO QUE CONVIENE AHORA"))
-        if (acc.isEmpty()) k.poner(pa, k.texto(if (Autopiloto.calculadoEn == 0L) "Aún no calcula: conéctate y espera ~2 min o toca «Recalcular»." else "Nada que cambiar: lo de ahora es lo mejor que encontró.", Hud.TENUE, 13f))
+        if (acc.isEmpty()) {
+            val estado = when {
+                Autopiloto.ultimoError.isNotEmpty() -> "Sin sugerencias disponibles. Revisa el último problema y toca «Recalcular ahora»."
+                Autopiloto.calculadoEn == 0L -> "Conéctate y espera al primer cálculo o toca «Recalcular ahora»."
+                else -> "El cálculo terminó. El autopiloto recomienda mantener la configuración actual."
+            }
+            k.poner(pa, k.texto(estado, Hud.TENUE, 13f))
+        }
         acc.forEach { a ->
             k.poner(pa, k.texto(a.texto, Hud.TINTA, 13f))
             k.poner(pa, k.boton(when (a) { is Autopiloto.Accion.Comprar -> "Hazlo: ir a comprar"; is Autopiloto.Accion.Mapa -> "Hazlo: cambiar de mapa"
@@ -1318,7 +1334,7 @@ class MainActivity : Activity() {
         // Mapas aprendidos.
         Autopiloto.decisionMapa?.let { dm ->
             val pmap = k.panel(gap = 6)
-            k.poner(pmap, k.rotulo("MAPAS: CÁLCULO × LO QUE RINDEN DE VERDAD"))
+            k.poner(pmap, k.rotulo("MAPAS · ${dm.prioridad.etiqueta.uppercase()}"))
             dm.opciones.sortedByDescending { it.esperado }.take(6).forEach { o ->
                 val f = k.fila(8)
                 val nombre = d.mapas[o.mapa]?.nombre ?: o.mapa
