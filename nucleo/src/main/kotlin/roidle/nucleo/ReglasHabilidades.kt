@@ -8,6 +8,8 @@ object ReglasHabilidades {
     val canciones = (319..322).toSet() + setOf(327, 329, 330)
     val duos = (306..314).toSet()
     val control = setOf(317, 318, 325, 326, 328)
+    /** Gestión especial de monedas; no enviar como suporte.lista genérico (rechazo real v109). */
+    val monedasNativas = setOf(500, 506)
     private val fuego = setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
 
     fun compatibleArma(id: Int, arma: String): Boolean = when (id) {
@@ -86,7 +88,8 @@ object ReglasHabilidades {
                 h.id in duos -> "dúo: ejecución coordinada pendiente"
                 h.id in canciones -> "canción: ${beneficioCancion(h.id, h.nivel)}; " + if (h.id in uso) "configurada, efecto no confirmado" else "no configurada"
                 h.id in control -> "control: no modelado como daño directo"
-                h.id == 500 -> if (h.id in uso) "generación de monedas configurada; ejecución por confirmar" else "generación de monedas; gestión nativa pendiente de observar"
+                h.id == 500 -> "generación de monedas; gestión nativa pendiente de observar"
+                h.id == 506 -> "precisión por monedas; gestión nativa pendiente de observar (fuera del soporte automático genérico)"
                 h.id == 502 -> if (h.id in uso) "ataque por monedas configurado; ejecución por confirmar" else if (h.sirveParaAtacar) "ataque por monedas admitido, no configurado" else "ataque por monedas no anunciado como aceptado"
                 h.id == 77 -> "muerte instantánea estimada solo contra no-muertos no jefes"
                 h.id == 79 -> "daño de referencia solo contra demonios/no-muertos"

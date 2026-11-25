@@ -70,7 +70,6 @@ object CatalogoDeApoyo {
         HabilidadDeApoyo(155, "Grito de Guerra", "buff", false),
         HabilidadDeApoyo(45, "Concentración", "buff", false),
         HabilidadDeApoyo(157, "Capa de Energía", "buff", false),
-        HabilidadDeApoyo(506, "Aumentar Precisión", "buff", false),
         HabilidadDeApoyo(319, "Silbido", "buff", true),
         HabilidadDeApoyo(320, "Crepúsculo Sangriento", "buff", true),
         HabilidadDeApoyo(321, "Poema de Bragi", "buff", true),
@@ -240,6 +239,9 @@ object ConfigDeRol {
             // No automatizar un buff exclusivo de otra arma ni Resistência Final, que puede inmovilizar.
             if (!ReglasHabilidades.compatibleArma(id, p.armaTipo) || id == 504) continue
             if (id in ReglasHabilidades.duos || id in ReglasHabilidades.control) continue
+            // El servidor rechazó suporte.lista del pistolero en v109. Monedas y precisión
+            // pertenecen a la gestión especial nativa, no a la lista genérica de buffs.
+            if (id in ReglasHabilidades.monedasNativas) continue
             // Las canciones se programan solo si el juego anuncia soporte, con grupo e instrumento/látigo.
             if (id in ReglasHabilidades.canciones && (!enGrupo || p.apoyosDelJuego[id]?.first != "buff")) continue
             // Lo que dice el juego de la habilidad manda; la tabla propia completa lo que no diga (p. ej. si es para el tanque).
@@ -253,7 +255,7 @@ object ConfigDeRol {
             // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
             if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
             if (h.tipo == "ressurreicao" && !enGrupo) continue
-            val destino = if (id !in setOf(500, 506) && h.alGrupo && enGrupo) "grupo" else "eu"
+            val destino = if (h.alGrupo && enGrupo) "grupo" else "eu"
             val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
                 // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
@@ -367,7 +369,7 @@ object ConfigDeRol {
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
                 val id = o.optInt("skillId")
                 // No arrastrar un apoyo gestionado de otro rol/arma/grupo. Conserva entradas manuales desconocidas.
-                val gestionada = id in CatalogoDeApoyo.TABLA || id in p.apoyosDelJuego
+                val gestionada = id in CatalogoDeApoyo.TABLA || id in p.apoyosDelJuego || id in ReglasHabilidades.monedasNativas
                 if (id !in ids && !gestionada && ReglasHabilidades.compatibleArma(id, p.armaTipo)) lista.put(o)
             }
         }

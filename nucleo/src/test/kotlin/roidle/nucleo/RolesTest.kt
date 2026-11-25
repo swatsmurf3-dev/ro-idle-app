@@ -140,10 +140,14 @@ class RolesTest {
         assertEquals(false, mob.getBoolean("herdar"))
         assertEquals(502, mob.getJSONArray("lista").getJSONObject(0).getInt("skillId"))
         val apoyo = cfg.getJSONObject("suporte").getJSONArray("lista")
-        assertEquals(1, apoyo.length())
-        assertEquals(506, apoyo.getJSONObject(0).getInt("skillId"))
-        assertEquals("eu", apoyo.getJSONObject(0).getString("destino"))
-        assertEquals("manter", apoyo.getJSONObject(0).getString("gatilho"))
+        assertEquals(0, apoyo.length())
+        // Reproduce v109: incluso una entrada residual o anunciada como buff no debe invalidar toda la config.
+        val vieja = JSONObject("""{"suporte":{"lista":[{"skillId":506},{"skillId":500}]}}""")
+        val anunciado = p.copy(apoyosDelJuego = mapOf(500 to ("buff" to false), 506 to ("buff" to false)))
+        val reparada = ConfigDeRol.aplicar(vieja, anunciado, Rol.DISTANCIA, true, true, plan, false)
+        assertEquals(0, reparada.getJSONObject("suporte").getJSONArray("lista").length())
+        assertEquals(502, reparada.getJSONObject("skills").getJSONArray("geral").getJSONObject(0).getInt("skillId"))
+        assertEquals("skills-e-basico", reparada.getString("modoDeAtaque"))
         assertTrue(!ReglasHabilidades.ataqueSimulable(502))
         assertTrue(!ConfigDeRol.distinta(cfg, ConfigDeRol.aplicar(cfg,p,Rol.DISTANCIA,true,true,plan,false)))
         for (no in listOf(p.copy(ataquesDelJuego = emptySet()), p.copy(armaTipo = "Bow"), p.copy(habilidades = mapOf(502 to 1)))) {
