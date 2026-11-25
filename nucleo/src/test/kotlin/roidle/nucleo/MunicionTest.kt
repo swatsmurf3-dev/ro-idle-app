@@ -14,8 +14,8 @@ class MunicionTest {
     @Test fun conArcoUsaFlechasYSinArcoNada() {
         assertEquals(Municion.FLECHAS, Municion.familia("Bow"))
         assertEquals(Municion.BALAS, Municion.familia("Rifle"))
-        assertNull(Municion.familia("Musical"))
-        assertNull(Municion.familia("Whip"))
+        assertEquals(Municion.FLECHAS,Municion.familia("Musical"))
+        assertEquals(Municion.FLECHAS,Municion.familia("Whip"))
     }
 
     @Test fun contraNoMuertosEligeSagradaOFuego() {

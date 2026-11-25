@@ -102,7 +102,7 @@ class CasillasTest {
     }
 
     @Test
-    fun `sin paquete de resultado, el zeny dice que la venta y la compra salieron`() {
+    fun `sin paquete de resultado, saldo e inventario confirman venta y compra`() {
         val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
         val m = MandadoDeTienda(tienda, { it.itemId == 909 }, listOf(501 to 10), 500, null, null)
         val manos = ManosFalsas(conPared)
@@ -117,11 +117,15 @@ class CasillasTest {
         manos.ahora += 1000; m.tic(manos)
         assertEquals(MandadoDeTienda.Fase.VENDER, m.fase) // aún sin cambio de zeny
         manos.zeny += 90; manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.VENDER, m.fase)
+        manos.mo.quitar(5,30); manos.ahora += 1000; m.tic(manos)
         assertEquals(MandadoDeTienda.Fase.COMPRAR, m.fase)
         m.alElegirTrato(manos, 77)
         m.alListaDeCompra(manos, listOf(501 to 15))
         assertEquals(TiendaPaquetes.CZ_PC_PURCHASE_ITEMLIST, Lector(manos.enviados.last()).u16())
         manos.zeny -= 150; manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.COMPRAR, m.fase)
+        manos.mo.poner(listOf(EnMochila(6,501,3,10,0,0))); manos.ahora += 1000; m.tic(manos)
         assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
         m.tic(manos)
         assertTrue(manos.lineas.any { it.startsWith("Tienda: listo") && "compré 10" in it }, manos.lineas.joinToString("\n"))

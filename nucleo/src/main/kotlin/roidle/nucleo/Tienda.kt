@@ -249,7 +249,7 @@ class MandadoDeTienda(
                         m.enviar(TiendaPaquetes.hablar(npc))
                         pasar(m, Fase.HABLAR_COMPRAR)
                     }
-                    m.ahora - desde > 8_000 -> fallar(m, if(z==null) "la tienda no mandó su lista" else "operación sin confirmación; no se repite ni se inicia otra compra")
+                    m.ahora - desde > 8_000 -> fallar(m, if(z==null) "la tienda no mandó su lista de ${if(fase==Fase.VENDER) "venta" else "compra"}" else "operación sin confirmación; no se repite ni se inicia otra compra")
                 }
             }
             Fase.EQUIPAR -> equiparTic(m)

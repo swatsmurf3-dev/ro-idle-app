@@ -359,7 +359,7 @@ object ConfigDeRol {
 
     /** Ataque con monedas: delegar su disponibilidad y reserva al bot nativo, no al simulador de DPS. */
     fun tripleNativo(p: PerfilDeCombate, rol: Rol): Boolean =
-        rol != Rol.APOYO && p.tiene(500) && p.tiene(502) && 502 in p.ataquesDelJuego &&
+        rol != Rol.APOYO && (p.habilidades[500] ?: 0) >= 4 && p.tiene(502) && 502 in p.ataquesDelJuego &&
             ReglasHabilidades.compatibleArma(502, p.armaTipo)
 
     private fun agregarTriple(lista: JSONArray): JSONArray {
@@ -411,6 +411,26 @@ object ConfigDeRol {
             c.put("skills", skills)
             c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
         }
+        // Online.js: Cara ou Coroa automático desde nivel 4, máximo 12/min; configuración nativa
+        // separada de suporte.lista. No activar posturas que compitan por monedas durante Ataque Triple.
+        if (p.tiene(500) && p.armaTipo in setOf("Revolver","Rifle","Gatling","Shotgun","Grenade")) {
+            val j = c.optJSONObject("justiceiro") ?: JSONObject()
+            val listo = tripleNativo(p,rol)
+            j.put("caraOuCoroa",listo).put("moedasMinimas",if(listo) 4 else 0)
+            if(listo) j.put("aumentarPrecisao",false).put("panico",false).put("resistenciaFinal",false).put("ataqueGatling",false)
+            c.put("justiceiro",j)
+            // Con monedas no disponibles, no conservar un ataque que depende de ellas.
+            if(!listo) {
+                val sk = c.optJSONObject("skills")
+                fun quitar(l:JSONArray?):JSONArray = JSONArray().apply {
+                    if(l!=null) for(i in 0 until l.length()) l.optJSONObject(i)?.takeIf{it.optInt("skillId")!=502}?.let{put(it)}
+                }
+                if(sk!=null){
+                    sk.put("geral",quitar(sk.optJSONArray("geral")))
+                    sk.optJSONObject("porMonstro")?.let{por->por.keys().forEach{k->por.optJSONObject(k)?.let{o->o.put("lista",quitar(o.optJSONArray("lista")))}}}
+                }
+            }
+        }
         // El servidor reserva monedas para Aumentar Precisión antes de Ataque Triple (notas 05/11/2026).
         // La lista por monstruo puede bloquear la general (herdar=false), por eso se añade a ambas.
         if (tripleNativo(p, rol)) {
@@ -441,7 +461,8 @@ object ConfigDeRol {
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject) = listOf(c.optBoolean("cacar",false), c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>(), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first)
+        fun parte(c: JSONObject) = listOf(c.optBoolean("cacar",false), c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>(), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first,
+            c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(a) != parte(b)
     }
 }

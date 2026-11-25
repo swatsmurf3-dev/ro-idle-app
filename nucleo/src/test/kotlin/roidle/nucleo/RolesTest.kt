@@ -159,11 +159,18 @@ class RolesTest {
     @Test
     fun `pistolero usa monedas del bot nativo sin fingir DPS ni borrar ataques`() {
         val p = PerfilDeCombate("Stravline", null, 53, Atributos(1,50,1,5,59,1), 1587, "Revolver",
-            mapOf(500 to 2,502 to 1,506 to 1,509 to 10,510 to 10,511 to 10),
+            mapOf(500 to 4,502 to 1,506 to 1,509 to 10,510 to 10,511 to 10),
             ataquesDelJuego = setOf(502))
         val plan = HabilidadesPorMonstruo.Plan(mapOf(1008 to null), 0.0, "golpe normal")
         val cfg = ConfigDeRol.aplicar(JSONObject(), p, Rol.DISTANCIA, true, true, plan, false)
         val skills = cfg.getJSONObject("skills")
+        val monedas=cfg.getJSONObject("justiceiro")
+        assertTrue(monedas.getBoolean("caraOuCoroa"))
+        assertEquals(4,monedas.getInt("moedasMinimas"))
+        assertTrue(!monedas.getBoolean("aumentarPrecisao"))
+        val bajo=ConfigDeRol.aplicar(JSONObject(),p.copy(habilidades=p.habilidades+(500 to 2)),Rol.DISTANCIA,true,true,plan,false)
+        assertTrue(!bajo.getJSONObject("justiceiro").getBoolean("caraOuCoroa"))
+        assertTrue(502 !in LecturaCombate.ataques(bajo))
         assertEquals("skills-e-basico", cfg.getString("modoDeAtaque"))
         assertEquals(502, skills.getJSONArray("geral").getJSONObject(0).getInt("skillId"))
         val mob = skills.getJSONObject("porMonstro").getJSONObject("1008")
