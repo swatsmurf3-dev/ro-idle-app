@@ -45,6 +45,11 @@ class ServicioCaza : Service() {
         var ultimaFalta = ""
         var firmaArma = ""
         var ultimoEncender = 0L
+        var claveAtaquePase = ""
+        var desdeAtaquePase = 0L
+        var impactosPase = -1L
+        var ensayoAtaquePase = false
+        var recuperacionesPase = 0
         /** Para volver a mandar su preferencia (adelantarse / mantener distancia) si cambia el grupo. */
         var firmaPreferencia = ""
         val municion = EstadoMunicion()
@@ -455,7 +460,7 @@ class ServicioCaza : Service() {
     /** Cada minuto (o apenas llegan su config y sus habilidades) arma y guarda la config del bot del acompañante. */
     private fun configurarAcompanante(c: Companero) {
         val s2 = c.sesion; val a = c.a
-        val apoya = a.soloApoyo || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+        val apoya = a.esApoyoPuro()
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase) return
         val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
@@ -477,15 +482,33 @@ class ServicioCaza : Service() {
         if (filtroPase != null && original == null && a.nombre.isNotBlank() && a.config != null)
             Preferencias.guardarEvitarAntesDelPase(this,a.nombre,EditarConfig.evitadosDe(a.config!!))
         val ahora = System.currentTimeMillis()
+        val claveAtaque = if (filtroPase != null) "${Registro.paseObjetivo}:${s2.mapaConCanal}:${a.rol?.rol}" else ""
+        if (claveAtaque != c.claveAtaquePase) {
+            c.claveAtaquePase = claveAtaque; c.desdeAtaquePase = ahora; c.impactosPase = -1L
+            c.ensayoAtaquePase = false; c.recuperacionesPase = 0
+        }
+        if (filtroPase != null && a.rol != null && !a.esApoyoPuro() && a.botLigado == true) {
+            val impactos = a.resumenObservado()?.positivos
+            if (impactos != null) {
+                if (impactos != c.impactosPase) { c.impactosPase = impactos; c.desdeAtaquePase = ahora }
+                if (ahora-c.desdeAtaquePase >= 120_000 && c.recuperacionesPase < 2) {
+                    c.recuperacionesPase++; c.desdeAtaquePase = ahora; c.configurarPronto = true; c.firmaPreferencia = ""
+                    if (a.rol?.rol == roidle.nucleo.Rol.APOYO_ATAQUE && (a.parametro("SP") ?: 0) >= a.spMax()*0.5)
+                        c.ensayoAtaquePase = true
+                    Registro.anotar("Pase [${a.quien()}]: 120 s sin impactos propios; reenvío preferencia ofensiva y reviso habilidad compatible (intento ${c.recuperacionesPase}/2).")
+                }
+            }
+        }
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
         }
         r.aviso?.let { if (it != c.ultimaFalta) { c.ultimaFalta = it; Registro.anotar("[$quien] $it") } }
+        s2.puestoDeApoyo = a.ranura.takeIf { a.esApoyoPuro() }
         val cfg = r.config
         if (cfg != null) {
             Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
@@ -600,7 +623,7 @@ class ServicioCaza : Service() {
         val habilitada = Preferencias.pruebaCanalPase(this) && Preferencias.paseActivo(this) && paseEnCurso &&
             mob != null && m != null && !Registro.piloto.activo && !Registro.grupoMiembro &&
             Preferencias.grupo(this).activo && ranurasExternas == null
-        fun sana(hp: Long?, max: Long?) = hp != null && max != null && max > 0 && hp >= max*0.9
+        fun sana(hp: Long?, max: Long?) = hp != null && max != null && max > 0 && hp >= max*0.75
         fun lista(ss: Sesion) = ss.paso == Paso.CAZANDO && !ss.viajando && !ss.muerto && !ss.enMandado
         val cs = companeros.toList()
         val grupo = Registro.grupo
@@ -646,7 +669,15 @@ class ServicioCaza : Service() {
         if (!seguro || lugar == null || m == null || mob == null || roidle.nucleo.Lugar.base(lugar) != m.mapa ||
             cs.size < 2 || cs.any { !lista(it.sesion) || lugarConfirmado(it.sesion) != lugar } ||
             Registro.bot?.ligado != true || cs.any { it.a.botLigado != true }) {
-            Registro.paseCanalDiagnostico = "esperando grupo sano y canal confirmado"; return
+            val motivos = ArrayList<String>()
+            if (!seguro) motivos += "salud/grupo: " + (listOf(nombrePrincipal to (Registro.parametro("HP") to Registro.parametro("HP máximo"))) +
+                cs.map { it.a.nombre to (it.a.hp to it.a.hpMax) }).joinToString { (n,h) -> "$n ${h.first ?: "?"}/${h.second ?: "?"}" }
+            if (lugar == null) motivos += "canal principal sin confirmar"
+            if (m != null && lugar != null && roidle.nucleo.Lugar.base(lugar) != m.mapa) motivos += "principal fuera del mapa objetivo"
+            cs.forEach { c -> if (!lista(c.sesion) || lugarConfirmado(c.sesion) != lugar || c.a.botLigado != true)
+                motivos += "${c.a.nombre}: canal ${lugarConfirmado(c.sesion) ?: "?"}, bot ${c.a.botLigado}, ${c.a.paso.texto}" }
+            if (Registro.bot?.ligado != true) motivos += "bot principal no confirmado"
+            Registro.paseCanalDiagnostico = "esperando: " + motivos.joinToString("; "); return
         }
         val candidato = cs.filter { c -> !c.a.esApoyoPuro() && c.a.rol != null &&
             c.a.config?.let { EditarConfig.evitadosDe(it).toSet() == m.ignorar.toSet() && it.optBoolean("cacar",false) } == true &&
@@ -692,7 +723,7 @@ class ServicioCaza : Service() {
         if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) return
         val ahora = android.os.SystemClock.elapsedRealtime()
         when (e) {
-            is Evento.Abate -> v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
+            is Evento.Abate -> if (e.mobId == v.mob.toLong() || (e.mobId in 1..Int.MAX_VALUE.toLong() && Registro.datos.monstruos.containsKey(e.mobId.toInt()))) v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
             is Evento.Pase -> v.pase(nombre,ss.mapaConCanal,e.estado,ahora)
             else -> Unit
         }
@@ -715,7 +746,13 @@ class ServicioCaza : Service() {
             val filtros = config?.let { EditarConfig.evitadosDe(it).toSet() == filtro && v.mob !in filtro }
             val r = v.informe(nombre,ahora,mismo,filtros,ligado,apoyo)
             val otro = r.otraEspecie?.let { id -> Registro.datos.monstruos[id.toInt()]?.nombre ?: "#$id" }
+            val c = companeros.firstOrNull { it.sesion === ss }
+            val medida = if (ss === s) Registro.resumenObservado() else c?.a?.resumenObservado()
+            val botEstado = if (ss === s) Registro.bot else c?.a?.bot
+            val total = if (ss === s) Registro.abatesSesion else c?.a?.abatesSesion
+            val xy = ss.posicionPase?.let { "${it.first},${it.second}" } ?: "?"
             lineas += "$nombre: ${r.estadoCaza}; objetivo ${r.correctos}, otros ${r.otros}" +
+                "; canal ${lugarConfirmado(ss) ?: "sin confirmar"}, xy $xy, bot ${botEstado?.frase() ?: "?"}, abates generales ${total ?: "?"}, impactos propios ${medida?.positivos ?: "?"}, ${ss.evidenciaAbates}" +
                 (otro?.let { " (último: $it)" } ?: "") + "; ${r.estadoCredito}, +${r.avance} crédito observado, faltan ${r.pendientes ?: "?"}"
             val problema = listOf(r.estadoCaza,r.estadoCredito).filter {
                 it in setOf("filtros incorrectos","baja ajena al objetivo detectada","sin avance reciente","sin bajas propias recientes")
@@ -753,6 +790,7 @@ class ServicioCaza : Service() {
     private fun cancelarFormacionPase(motivo: String) {
         if (formacionFase == 3) return
         formacionFase = 3
+        formacionDesde = System.currentTimeMillis()
         formacionPaseTexto = "grupo normal: $motivo"
         Registro.paseFormacionDiagnostico = formacionPaseTexto
         Registro.anotar("Pase 2+2: $motivo; se retoman las preferencias normales del grupo.")
@@ -775,7 +813,10 @@ class ServicioCaza : Service() {
         if (roidle.nucleo.Lugar.base(lugar) != mapa) return
         val clave = "$lugar:$mob:${(listOf(nombrePrincipal)+cs.map { it.a.nombre }).joinToString(",")}"
         if (clave != formacionClave) { limpiarFormacionPase(); formacionClave = clave }
-        if (formacionFase == 3) return
+        if (formacionFase == 3) {
+            if (ahora-formacionDesde < 180_000) return
+            limpiarFormacionPase(); formacionClave = clave
+        }
         val filtro = paseMapa?.ignorar?.toSet() ?: return
         val filtrosListos = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() == filtro } == true &&
             cs.all { it.a.config?.let { cfg -> EditarConfig.evitadosDe(cfg).toSet() == filtro } == true }

@@ -52,6 +52,7 @@ class VerificadorDelPase(val mob: Int, val lugar: String, val desde: Long) {
             reciente(c.ultimoOtro,120_000) -> "baja ajena al objetivo detectada"
             apoyo -> "apoyo; no requiere bajas propias"
             reciente(c.ultimoCorrecto,120_000) -> "baja propia del objetivo confirmada"
+            ahora-desde >= 120_000 && c.correctos == 0 && c.otros == 0 -> "sin avisos de baja atribuibles"
             ahora-desde >= 120_000 -> "sin bajas propias recientes"
             else -> "esperando evidencia de bajas"
         }

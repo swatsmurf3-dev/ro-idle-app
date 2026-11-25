@@ -138,6 +138,10 @@ class Sesion(
 
     // Cuentas del mapa
     private var abates = 0
+    private var abatesAid = 0
+    private var abatesGid = 0
+    private var abatesNoAtribuidos = 0
+    val evidenciaAbates: String get() = "avisos propios por cuenta $abatesAid, por personaje $abatesGid, no atribuidos $abatesNoAtribuidos"
     private val combateObservado = CombateObservado()
     private fun publicarCombate(forzar: Boolean = false) {
         combateObservado.publicar(ahora, forzar)?.let { alEvento(Evento.Json(CombateObservado.TIPO, it.toString())) }
@@ -466,7 +470,7 @@ class Sesion(
         this.cuenta = cuenta
         this.config = config
         intentos = 0
-        abates = 0
+        abates = 0; abatesAid = 0; abatesGid = 0; abatesNoAtribuidos = 0
         combateObservado.limpiar()
         if (config.packetver != TablaDeTamanos.PACKETVER) {
             linea("Ojo: el juego usa packetver ${config.packetver} y la app trae la tabla de ${TablaDeTamanos.PACKETVER}. Puede fallar al leer.")
@@ -789,10 +793,13 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_ABATE -> {
                 val a = Leer.abate(p)
-                if (a.gid == gid) {
+                // Los actores del mapa usan AID; algunas versiones notifican el GID de personaje.
+                // Una coincidencia exacta con nuestra identidad es necesaria; no atribuir avisos de otros.
+                if (a.gid > 0 && (a.gid == login?.aid || a.gid == gid)) {
+                    if (a.gid == login?.aid) abatesAid++ else abatesGid++
                     abates++
                     alEvento(Evento.Abate(a.mobId, abates))
-                }
+                } else abatesNoAtribuidos++
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
