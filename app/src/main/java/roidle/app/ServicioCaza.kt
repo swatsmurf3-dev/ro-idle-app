@@ -1194,6 +1194,31 @@ class ServicioCaza : Service() {
             ss.irDeCompras(mandado)
             return true
         }
+        // No hay compra/equipamiento prioritario: solo un degrau garantizado y con materiales propios.
+        for ((nombre,informe) in Autopiloto.planesEquipo) {
+            val principal = nombre == Registro.nombrePersonaje
+            val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
+            val ss = c?.sesion ?: s
+            val ac = c?.a
+            if(ac != null && (Registro.grupo?.apoyoDisponible(nombre) != true || ac.botLigado != true || ac.necesitaTienda()!=null)) continue
+            val hp = (ac?.parametro("HP") ?: if(principal) Registro.parametro("HP") else null) ?: continue
+            val hpMax = (ac?.parametro("HP máximo") ?: if(principal) Registro.parametro("HP máximo") else null) ?: continue
+            if(hpMax<=0 || hp*100<hpMax*85)continue
+            val z = (ac?.parametro("Zeny") ?: if(principal) Registro.parametro("Zeny") else null) ?: continue
+            val mo = ac?.mochila ?: Registro.mochila
+            val cfg = if(principal) Registro.config else ac?.config
+            val apoya = if(principal) Autopiloto.roles[nombre]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true else ac?.esApoyoPuro()==true
+            if(roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,if(principal) Registro.parametro("SP") else ac?.parametro("SP"),if(principal) Registro.spMax() else ac?.spMax() ?: 0,mo))continue
+            val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)
+            val paso = roidle.nucleo.PlanDeRefino.evaluar(mo,Registro.datos,z,res,apoya).firstOrNull { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO } ?: continue
+            val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
+            if(ahora-pref.getLong(clave,0)<24*60*60_000 || ahora-pref.getLong("cuenta:$nombre",0)<30*60_000)continue
+            if(ss.iniciarRefino(paso,res)){
+                pref.edit().putLong(clave,ahora).putLong("cuenta:$nombre",ahora).apply()
+                Registro.anotar("Progresión [$nombre]: inicio refino garantizado, sin repetición automática.")
+                return true
+            }
+        }
         return false
     }
 

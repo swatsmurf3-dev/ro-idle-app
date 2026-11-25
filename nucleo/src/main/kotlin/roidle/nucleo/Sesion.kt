@@ -174,7 +174,18 @@ class Sesion(
     private var zeny = 0L
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
-    val enMandado: Boolean get() = mandado?.terminado == false
+    private var refinoActivo: MandadoDeRefino? = null
+    val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false
+    fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long): Boolean {
+        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
+            pruebaCanalPase || botLigado != true || plan.estado != PlanDeRefino.Estado.LISTO) return false
+        val pieza = mochila.objeto(plan.indice) ?: return false
+        if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura ||
+            pieza.cantidad != 1 || mochila.todo().count { it.itemId == pieza.itemId && it.cartas == pieza.cartas } != 1) return false
+        refinoActivo = MandadoDeRefino(plan,pieza,reserva,mapaConCanal)
+        refinoActivo?.tic(manos,botLigado)
+        return true
+    }
     /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
     val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
 
@@ -505,7 +516,7 @@ class Sesion(
     var fuenteDeCasillas: FuenteDeCasillas? = null
 
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
-    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO) enviar(TiendaPaquetes.ponerse(indice, donde)) }
+    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
 
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
@@ -654,7 +665,8 @@ class Sesion(
                 // El estado completo (con los abates de la sesión) cada minuto.
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
-                avanzarBuild()
+                if (!enMandado) avanzarBuild()
+                refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
                 if (configDeGrupo.activo) { ticGrupo(); guardarDistancia() }
@@ -1051,13 +1063,17 @@ class Sesion(
                 val i = r.u16(); r.saltar(2)
                 if (r.u8() == 0) { mochila.puesto(i, 0); avisarMochila() }
             }
-            RefinoServidor.ABRIR -> linea("Refino: ventana abierta por el servidor; no se envía ningún gasto automático.")
+            RefinoServidor.ABRIR -> {
+                linea("Refino: ventana abierta por el servidor.")
+                refinoActivo?.abierta(manos)
+            }
             RefinoServidor.LISTA -> RefinoServidor.lista(p)?.let { l ->
                 linea("Refino: materiales del servidor para índice ${l.indice}: " + l.materiales.joinToString(" · ") { "#${it.id}: ${it.zeny} z" })
             }
             RefinoServidor.FICHA -> {
                 val f = RefinoServidor.leer(Leer.json(p))
-                if (f != null) linea(f.texto()) else linea("Refino: ficha no completa o incompatible; no autoriza una operación.")
+                if (f != null) { linea(f.texto()); refinoActivo?.ficha(manos,f) }
+                else linea("Refino: ficha no completa o incompatible; no autoriza una operación.")
             }
             Id.ZC_ACK_ITEMREFINING -> p.lector(variable = false).let { r ->
                 val res = r.u16(); val i = r.u16(); val nivel = r.u16()
@@ -1065,6 +1081,7 @@ class Sesion(
                 linea(if (res == 0) "Refino logrado: objeto $nombre quedó en +$nivel." else "El refino falló (objeto $nombre, ahora +$nivel).")
                 mochila.refinado(i, nivel)
                 avisarMochila()
+                refinoActivo?.resultado(manos,i,res,nivel)
             }
             Id.ZC_RAGIDLE_MISSOES -> {
                 val t = Leer.json(p)
@@ -1130,7 +1147,7 @@ class Sesion(
     // ── Bot ──────────────────────────────────────────────────────────────────────────────────────
 
     /** Enciende el bot del juego (como el interruptor «Auto Caça»). */
-    fun encenderBot() { if (paso == Paso.CAZANDO) { linea("Pido encender el bot."); pedirBot("ligar") } }
+    fun encenderBot() { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false) { linea("Pido encender el bot."); pedirBot("ligar") } }
 
     fun apagarBot() { if (paso == Paso.CAZANDO) { cazarAlLlegar = null; linea("Pido apagar el bot."); pedirBot("desligar") } }
 
@@ -1178,7 +1195,7 @@ class Sesion(
      * guarda, no lo enciende: cazaría con la config vieja.
      */
     fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
-        if (paso != Paso.CAZANDO) return
+        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false) return
         cazarAlLlegar = mapa.substringBefore('@')
         configAlLlegar = config
         // Mismo mapa pero otro canal pedido («@c2»): sí hay que viajar (la EXP del grupo es por canal).
@@ -1556,6 +1573,7 @@ class Sesion(
     }
 
     private fun falla(motivo: String, reintentar: Boolean) {
+        refinoActivo?.interrumpir()
         cerrarConexion()
         CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea(motivo)

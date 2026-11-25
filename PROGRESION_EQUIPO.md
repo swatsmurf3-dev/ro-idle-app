@@ -16,3 +16,7 @@ El director calcula alternativas individuales de refino por cuenta, saldo proteg
 ## Protocolo de refinamiento: lectura incorporada
 
 Fuente: Online.js del archivo de cliente facilitado por el usuario, versión 20211103. 2720 abre la interfaz; 2721 selecciona el índice; 2722 lista materiales; 4051 contiene ficha JSON v1 con indice, itemId, refino, motivo y degrau (materialId, materialPrecisa, materialTem, preco, taxa; 10000 = 100%). 2723 solicita el refino; 2724 cierra; 392 informa resultado, índice y nivel real. El núcleo lee lista y ficha, y dispone de un validador conservador con pruebas. No se envía 2723 automáticamente. No se ha confirmado en vivo la apertura del NPC, la restauración tras desconexión ni el diálogo de Dietrich. El refino fallido puede conservar o bajar nivel, no destruye el objeto según la regla confirmada de este juego.
+
+## Ejecución incorporada
+
+MandadoDeRefino pausa y espera confirmación del bot, viaja a Prontera, exige Hollgrehenn visible por nombre y camino verificable, abre la forja, desequipa una instancia única, solicita la ficha y solo envía 2723 una vez si la validación coincide. Restaura la ranura antes de regresar. Si pierde conexión, solo recupera la pieza, nunca reenvía el gasto. Si no identifica o no equipa la pieza, bloquea el combate de esa sesión. El estado de recuperación vive en la sesión, no sobrevive al cierre del proceso. Pendientes: validación en servidor real, purificación Dietrich y recuperación persistente tras reiniciar la app.
