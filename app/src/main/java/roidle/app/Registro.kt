@@ -316,9 +316,41 @@ object Registro {
      * Lo que gastan las habilidades (el servidor lo cobra de la mochila): gemas (Santuario, Magnus, Maldición Pétrea),
      * frascos del Alquimista (Terror Ácido, Fuego Griego), trampas del Cazador y piedras del Ninja. Nunca se venden.
      */
-    val CATALIZADORES = setOf(715, 716, 717, 1065, 7135, 7136, 7137, 7138, 7139, 7521, 7522, 7523, 7524)
-    /** De curación se guarda lo que usa el bot y lo caro (Yggdrasil, jalea real…); la comida barata se vende. */
-    private const val CURACION_VALIOSA = 500
+    val CATALIZADORES = setOf(523, 715, 716, 717, 1065, 7135, 7136, 7137, 7138, 7139, 7521, 7522, 7523, 7524)
+    /** La comida del homúnculo (Ración para Bichito, Garleta, Scell, Zargonio): la guarda la línea del Alquimista. */
+    private val COMIDA_HOMUNCULO = setOf(537, 910, 911, 912)
+    private val CLASES_CON_HOMUNCULO = setOf("Alchemist", "Creator", "Biochemist", "Genetic")
+
+    /**
+     * Los objetos que usa el bot de esa cuenta: cualquiera de las listas de su config en «sobrevivencia» y «consumiveis»
+     * (pociones de HP y SP, curar estados, comidas de evento, buffs…). Antes solo se miraban las pociones y se vendían la
+     * Poción Verde, la Panacea o las comidas de evento que el bot sí usa.
+     */
+    fun objetosDelBot(config: JSONObject?): Set<Int> {
+        config ?: return emptySet()
+        cacheObjetosDelBot[config]?.let { return it }
+        val out = HashSet<Int>()
+        fun recorrer(v: Any?) {
+            when (v) {
+                is JSONObject -> v.keys().forEach { k -> recorrer(v.opt(k)) }
+                is org.json.JSONArray -> for (i in 0 until v.length()) recorrer(v.opt(i))
+                is Number -> v.toInt().takeIf { it >= 500 && datos.objeto(it) != null }?.let { out += it }
+            }
+        }
+        listOf("sobrevivencia", "consumiveis").forEach { recorrer(config.opt(it)) }
+        cacheObjetosDelBot[config] = out
+        return out
+    }
+    /** Por config (cada cuenta tiene la suya; cada config nueva es otro objeto). */
+    private val cacheObjetosDelBot = java.util.Collections.synchronizedMap(java.util.WeakHashMap<JSONObject, Set<Int>>())
+
+    /** Cuántos de [id] piden las misiones aceptadas (se guardan hasta entregarlas; lo que sobra se vende). */
+    fun pedidoPorMisiones(id: Int, misiones: roidle.nucleo.ListaDeMisiones?): Long =
+        misiones?.misiones?.filter { it.aceptada }?.sumOf { m -> m.objetivos.filter { it.itemId == id }.sumOf { it.total ?: 0L } } ?: 0L
+
+    /** Cuántos de la pila [o] se venden: todos, menos lo que piden las misiones aceptadas. */
+    fun cuantoVender(o: roidle.nucleo.EnMochila, misiones: roidle.nucleo.ListaDeMisiones?): Int =
+        (o.cantidad - pedidoPorMisiones(o.itemId, misiones)).coerceIn(0L, o.cantidad.toLong()).toInt()
     const val PRECIO_VALIOSO = 200
 
     /** Lo que respondió el juego al último cupón, por personaje. */
@@ -405,21 +437,24 @@ object Registro {
             if (!r.venderEquipoSinBuild) return false
             // Con la progresión de equipo, lo que puede usar su clase (o la que sigue en su build) se guarda: se lo puede
             // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
-            if (Autopiloto.progresionEquipo && clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) return false
+            // Sin saber su clase (p. ej. una transclase que la app aún no nombra), se guarda todo el equipo, como antes.
+            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) })) return false
         }
-        // De curación se guarda lo que bebe el bot y lo caro; la comida barata (carne, raciones, pan) se vende.
-        if ("cura" in tipo && (id in roidle.nucleo.Pociones.CURA || id in roidle.nucleo.Pociones.SP || obj.ventaNpc >= CURACION_VALIOSA)) return false
-        if (listOf("usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
+        // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
+        if (id in COMIDA_HOMUNCULO && clases.any { it in CLASES_CON_HOMUNCULO }) return false
+        // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
+        if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
             (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
-        val pocionesBot = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first + roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp").first } ?: emptyList()
-        if (id in pocionesBot) return false
-        // Lo que pide una misión aceptada se guarda hasta entregarla: el servidor cuenta lo que hay en la mochila y, al juntar
-        // el número, el viaje siguiente lo vendía y la misión volvía a cero. Las no aceptadas, solo con «Lo que piden misiones».
-        if (misiones?.misiones?.any { m -> m.aceptada && m.objetivos.any { it.itemId == id } } == true) return false
+        if (id in objetosDelBot(config)) return false
+        // Lo que pide una misión aceptada se guarda hasta entregarla (el servidor cuenta lo que hay en la mochila: al juntar el
+        // número, el viaje siguiente lo vendía y volvía a cero); lo que sobra sí se vende ([cuantoVender]), para no llenar la
+        // mochila de algo que un acompañante sin piloto no entrega. Las no aceptadas, solo con «Lo que piden misiones».
+        val pedido = pedidoPorMisiones(id, misiones)
+        if (pedido > 0 && o.cantidad <= pedido) return false
         return true
     }
 
@@ -491,7 +526,8 @@ object Registro {
             equipar = extra?.let { listOf(it.second to it.third) } ?: emptyList(),
             alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() },
             reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
-            preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty())
+            preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty(),
+            cuantoVender = { cuantoVender(it, misiones) })
     }
 
     /**
@@ -535,7 +571,8 @@ object Registro {
         return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre) },
-            nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny))
+            nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
+            cuantoVender = { cuantoVender(it, acomp.misiones) })
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */

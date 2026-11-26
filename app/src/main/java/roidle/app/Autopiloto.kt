@@ -678,7 +678,7 @@ object Autopiloto {
     /** Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. */
     fun automatico(s: roidle.nucleo.Sesion, soloCombate: Boolean = false): Boolean {
         if (modo != Modo.AUTO || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
-            s.pruebaCanalPase || Registro.paseObjetivo != null || !decisionVigente()) return false
+            s.pruebaCanalPase || s.turnoDePraca != null || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
         val a = acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
             ?: acciones.firstOrNull { it is Accion.Pociones }

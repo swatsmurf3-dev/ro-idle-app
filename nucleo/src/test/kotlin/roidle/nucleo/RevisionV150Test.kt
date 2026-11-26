@@ -67,7 +67,10 @@ class RevisionV150Test {
         // Cazó y paró 3 min: SE_DETUVO (vuelve pronto), no NO_CAZA (horas de espera).
         val w = enFila(m); w.entroDesdeLaFila(m, "praca_exp_2")
         repeat(5) { m.t += 20_000; w.alAbate(); w.tic(m, botLigado = true) }
+        // Si ya cazó, 3 min sentado (recuperando SP) no lo sacan; 5 sí.
         m.t += 181_000; w.tic(m, botLigado = true)
+        assertEquals(MandadoDePraca.Fase.DENTRO, w.fase)
+        m.t += 120_000; w.tic(m, botLigado = true)
         assertEquals(MandadoDePraca.Resultado.SE_DETUVO, w.resultado)
         // Nunca cazó: NO_CAZA, como antes.
         val z = enFila(m); z.entroDesdeLaFila(m, "praca_exp_2")
@@ -164,6 +167,23 @@ class RevisionV150Test {
             m.t += 13_000; v.tic(m, botLigado = false)
         }
         assertEquals(MandadoDePraca.Fase.DENTRO, v.fase, "sigue adentro: ${v.fallo}")
+    }
+
+    @Test fun `al cambiar de arma se olvida lo medido con la otra`() {
+        val c = Municion.Consumo()
+        var t = 0L; var n = 5_000
+        c.observar(n, t); repeat(20) { t += 30_000; n -= 60; c.observar(n, t) }
+        assertTrue((c.porHora() ?: 0.0) > 5_000)
+        c.olvidar()
+        assertNull(c.porHora())
+        // Con instrumento: 1 flecha cada 30 s = 120/h.
+        c.observar(n, t); repeat(20) { t += 30_000; n -= 1; c.observar(n, t) }
+        assertEquals(120.0, c.porHora()!!, 1.0)
+    }
+
+    @Test fun `una ciudad nunca se toma por la praça`() {
+        assertTrue("prontera" in Praca.CIUDADES && "payon" in Praca.CIUDADES && "prt_in" in Praca.CIUDADES)
+        assertTrue("pay_fild02" !in Praca.CIUDADES)
     }
 
     @Test fun `la Blanca de la Cuenta cura y las monedas y el baú de la praça se conocen`() {

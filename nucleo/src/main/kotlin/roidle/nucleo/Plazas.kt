@@ -71,6 +71,12 @@ data class Praca(
         /** El Baú Secreto do Rei Poring: «Use para abrir e ganhar zeny» (la app lo abre; el NPC paga 0). */
         const val BAUL = 9003003
 
+        /** Los mapas de ciudad del juego (mapas.json del cliente, tipo «cidade»): una ciudad nunca es una praça. */
+        val CIUDADES = setOf("alberta", "alberta_in", "aldebaran", "aldeba_in", "alde_alche", "cmd_in01", "comodo", "einbech", "einbroch",
+            "ein_in01", "geffen", "geffen_in", "gef_tower", "hugel", "hu_in01", "in_moc_16", "in_rogue", "izlude", "izlude_in", "job_duncer",
+            "lhz_in02", "lhz_in03", "lighthalzen", "moc_prydb1", "monk_in", "morocc", "morocc_in", "payon", "payon_in01", "payon_in02",
+            "prontera", "prt_cas", "prt_church", "prt_in", "que_ng", "yuno", "yuno_in02")
+
         /** Lo que el NPC daría por las monedas de la praça que lleva en [mochila]. */
         fun valorMonedas(mochila: List<EnMochila>, datos: DatosDelJuego): Long =
             mochila.filter { it.itemId in MONEDAS && !it.equipado && it.cantidad > 0 }.sumOf { (datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
@@ -316,8 +322,9 @@ class MandadoDePraca(
                 }
                 // Tres minutos sin un abate: si nunca cazó, la praça no sirve para su bot (p. ej. apoyo puro sin ataques); si cazaba
                 // y paró, algo le falta ahora: sale para no gastar el tiempo de hoy y vuelve pronto.
-                if (abates == abatesAlReloj && m.ahora - relojAbates > 180_000) {
-                    if (cazo) terminar(m, "dejé de cazar adentro (3 min sin abates tras $abates); salgo para no gastar el tiempo de hoy", Resultado.SE_DETUVO)
+                // Si ya cazó, 5 min (sentarse a recuperar SP puede tardar); si nunca cazó, 3.
+                if (abates == abatesAlReloj && m.ahora - relojAbates > (if (cazo) 300_000 else 180_000)) {
+                    if (cazo) terminar(m, "dejé de cazar adentro (5 min sin abates tras $abates); salgo para no gastar el tiempo de hoy", Resultado.SE_DETUVO)
                     else terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy", Resultado.NO_CAZA)
                 }
             }

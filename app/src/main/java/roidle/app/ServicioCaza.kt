@@ -74,8 +74,9 @@ class ServicioCaza : Service() {
         @Volatile var estado = ""
         /** La familia de munición de la última revisión (al cambiar de arma, lo medido no vale). */
         var familia = ""
-        /** Minutos de praça para los que pidió munición la revisión de praças (0 = ninguno). */
+        /** Minutos de praça para los que pidió munición la revisión de praças (0 = ninguno) y cuándo lo pidió. */
         @Volatile var paraPraca = 0L
+        @Volatile var paraPracaEn = 0L
         /** El ritmo (tiros por hora) usado en la última revisión. */
         @Volatile var ritmo = 0.0
         /** Desde cuándo está sin munición adentro de una praça. */
@@ -421,7 +422,8 @@ class ServicioCaza : Service() {
             if (a.paso == Paso.CAZANDO && !s2.pruebaCanalPase && !s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c)
             return
         }
-        if (s2.pruebaCanalPase) return
+        // Con turno en la fila de su praça (dura 1 min), el grupo no lo mueve.
+        if (s2.pruebaCanalPase || s2.turnoDePraca != null) return
         if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
         // Con el líder en su praça (30–60 min; el grupo no entra), los acompañantes siguen con lo suyo: tienda, munición y
         // volver a cazar adonde vuelve el líder (antes todo esto esperaba a que saliera, y uno que fue a comprar se quedaba
@@ -688,8 +690,8 @@ class ServicioCaza : Service() {
         s.encenderBot()
     }
 
-    /** Intentos de abrir el baú por personaje: (cuándo, cuántos seguidos sin que desaparezca). */
-    private val baulIntentos = HashMap<String, Pair<Long, Int>>()
+    /** Intentos de abrir el baú por personaje: cuándo, cuántos seguidos sin que bajara la cuenta y cuántos había. */
+    private val baulIntentos = HashMap<String, Triple<Long, Int, Int>>()
 
     /**
      * El Baú Secreto do Rei Poring (lo raro de la Praça de Zeny: «Use para abrir e ganhar zeny») se abre solo mientras caza:
@@ -699,12 +701,13 @@ class ServicioCaza : Service() {
         if (nombre.isBlank() || s.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.viajando || s.muerto || s.pausadoPorTi) return
         val baul = mochila.firstOrNull { it.itemId == roidle.nucleo.Praca.BAUL && it.cantidad > 0 && !it.equipado } ?: run { baulIntentos.remove(nombre); return }
         val ahora = System.currentTimeMillis()
-        val (cuando, veces) = baulIntentos[nombre] ?: (0L to 0)
+        val (cuando, veces0, habia) = baulIntentos[nombre] ?: Triple(0L, 0, 0)
+        // Si bajó la cuenta desde el último intento, se abrió: la cuenta de fallos vuelve a cero.
+        val veces = if (habia > 0 && baul.cantidad < habia) 0 else veces0
         if (ahora - cuando < (if (veces >= 3) 3_600_000L else 15_000L)) return
-        if (veces >= 3) baulIntentos[nombre] = 0L to 0
         if (s.usarObjeto(baul.indice)) {
-            baulIntentos[nombre] = ahora to ((baulIntentos[nombre]?.second ?: 0) + 1)
-            Registro.anotar("${quien}Abro el Baú Secreto do Rei Poring de la Praça de Zeny (da zeny; quedan ${baul.cantidad - 1}).")
+            baulIntentos[nombre] = Triple(ahora, (if (veces >= 3) 0 else veces) + 1, baul.cantidad)
+            Registro.anotar("${quien}Abro el Baú Secreto do Rei Poring de la Praça de Zeny (da zeny; tiene ${baul.cantidad}).")
         }
     }
 
@@ -723,7 +726,7 @@ class ServicioCaza : Service() {
         val ritmo = st.consumo.porHora() ?: st.ritmo.takeIf { it > 0 } ?: 600.0
         val necesita = (ritmo * (minutos + 5) / 60.0).toLong()
         if (total >= necesita) return null
-        st.paraPraca = minutos
+        st.paraPraca = minutos; st.paraPracaEn = System.currentTimeMillis()
         return "espero a comprar munición: llevo $total ${roidle.nucleo.Municion.nombreFamilia(l.armaTipo)} y para $minutos min a ≈ ${ritmo.toInt()}/h hacen falta $necesita (adentro no se compra)"
     }
 
@@ -740,7 +743,7 @@ class ServicioCaza : Service() {
         val peso = Registro.parametro("Peso"); val pm = Registro.parametro("Peso máximo")
         revisarMunicion(s, municionPrincipal, "", l, Registro.mochila, Registro.mapaActual, { Registro.rendimientoActual() },
             Registro.parametro("Zeny") ?: 0, pesoLibreParaMunicion(peso, pm), evitar,
-            { Registro.sePuedeVender(it) }, volverA = s.mapaParaVolver.ifBlank { Registro.mapaActual })
+            { Registro.sePuedeVender(it) }, volverA = s.mapaParaVolver.ifBlank { Registro.mapaActual }) { Registro.cuantoVender(it, Registro.misiones) }
     }
 
     /**
@@ -762,7 +765,7 @@ class ServicioCaza : Service() {
         // muerta), se quedaba en Prontera con el bot apagado toda la noche. Si el líder se movió, el grupo la lleva después.
         revisarMunicion(c.sesion, c.municion, "[${a.quien()}] ", l, a.mochila, a.mapa, { a.rendimiento(Registro.datos) },
             a.parametro("Zeny") ?: 0, pesoLibreParaMunicion(peso, pm), evitar,
-            { a.sePuedeVender(it) }, volverA = c.sesion.mapaParaVolver.ifBlank { null })
+            { a.sePuedeVender(it) }, volverA = c.sesion.mapaParaVolver.ifBlank { null }) { Registro.cuantoVender(it, a.misiones) }
     }
 
     /**
@@ -773,6 +776,7 @@ class ServicioCaza : Service() {
     private fun revisarMunicion(
         s: Sesion, st: EstadoMunicion, quien: String, l: roidle.nucleo.Luchador, mochila: List<roidle.nucleo.EnMochila>, mapa: String,
         rend: () -> roidle.nucleo.Rendimiento?, zeny: Long, pesoLibre: Long, evitar: Set<Int>, vender: (roidle.nucleo.EnMochila) -> Boolean, volverA: String?,
+        cuanto: (roidle.nucleo.EnMochila) -> Int = { it.cantidad },
     ) {
         val ahora = System.currentTimeMillis()
         val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: run { st.estado = ""; return }
@@ -784,14 +788,18 @@ class ServicioCaza : Service() {
         // revisiones seguidas sin nada (30 s), sale a comprar y vuelve (el tiempo de la praça solo corre adentro).
         if (s.pracaActiva?.fase == roidle.nucleo.MandadoDePraca.Fase.DENTRO) {
             st.ultimaRevision = ahora
+            // Con instrumento o látigo el golpe normal no gasta flecha: sin flechas sigue cazando adentro.
+            if (l.armaTipo in setOf("Musical", "Whip")) { st.estado = "$total $que · adentro de la praça"; return }
             if (total > 0) { st.sinMunicionDesde = 0L; st.estado = "$total $que · adentro de la praça"; return }
             if (st.sinMunicionDesde == 0L) { st.sinMunicionDesde = ahora; st.estado = "0 $que · adentro de la praça: si sigue sin nada, salgo a comprar"; return }
             if (s.salirDePracaSinMunicion()) { st.sinMunicionDesde = 0L; st.paraPraca = 0L; Registro.anotar("${quien}Munición: se acabó adentro de la praça; salgo a comprar y vuelvo.") }
             return
         }
         st.sinMunicionDesde = 0L
-        // Al cambiar de arma (rifle → lanzagranadas), lo medido de la otra munición no vale.
-        if (st.familia != que) { st.familia = que; st.consumo.reiniciar() }
+        // Al cambiar de arma (arco → instrumento, rifle → lanzagranadas), lo medido con la otra no vale.
+        if (st.familia != l.armaTipo) { st.familia = l.armaTipo; st.consumo.olvidar() }
+        // El pedido de munición para una praça vence a los 20 min (si apagaste las praças, no queda pegado).
+        if (st.paraPraca > 0 && ahora - st.paraPracaEn > 20 * 60_000L) st.paraPraca = 0L
         val ocupada = when {
             s.turnoDePraca != null -> "con turno en la fila de la praça (dura 1 min)"
             !s.protocoloEstable -> "esperando que la conexión se asiente"
@@ -888,7 +896,7 @@ class ServicioCaza : Service() {
         // 30 flechas: medio minuto de caza); la reserva de siempre queda aparte.
         s.irDeCompras(roidle.nucleo.MandadoDeTienda(tienda, vender, listOf(e.tipo.id to (deEsa + n)), maxOf(200L, n.toLong() * e.precio + 10L * e.precio), volverA, null,
             { id -> if (id in ids) roidle.nucleo.Municion.PESO else d.objeto(id)?.peso ?: 0 }, pesoLibre, nombreDe = nombre, equipar = listOf(e.tipo.id to roidle.nucleo.Municion.RANURA),
-            reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny)))
+            reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny), cuantoVender = cuanto))
     }
 
     // ── El bot de cada acompañante: rol, apoyo y habilidades ────────────────────────────────────
@@ -1005,7 +1013,7 @@ class ServicioCaza : Service() {
     private fun acompananteATienda(s: Sesion) {
         if (!Preferencias.grupo(this).activo) return
         for (c in companeros) {
-            if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true) continue
+            if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true || c.sesion.turnoDePraca != null) continue
             // Una compra de equipo o munición del líder no debe arrastrar a todo el grupo.
             if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente || c.a.necesitaTienda() == null) continue
             val plan = Registro.planDeTiendaAcompanante(c.a, null, c.sesion.mapaParaVolver.ifBlank { null })
@@ -1723,6 +1731,7 @@ class ServicioCaza : Service() {
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
         s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
         s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
+        s.turnoDePraca != null -> "En espera: tu principal tiene turno en la fila de la praça (1 min)."
         // Uno adentro de su praça (30–60 min) no frena a los demás: está aparte y cada compra mira su propio personaje.
         companeros.any { it.sesion.paso == Paso.CAZANDO && it.sesion.pracaActiva?.let { v -> !v.terminado } != true &&
             (it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente) } ->
@@ -1741,7 +1750,7 @@ class ServicioCaza : Service() {
             val c = if (principal) null else companeros.firstOrNull { it.a.nombre == plan.personaje } ?: run { motivos += "${plan.personaje}: no está conectado"; null } ?: continue
             val a = c?.a
             val ss = c?.sesion ?: s
-            if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) { motivos += "${plan.personaje}: ocupado o conexión aún no estable"; continue }
+            if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando || ss.turnoDePraca != null) { motivos += "${plan.personaje}: ocupado, con turno de praça o conexión aún no estable"; continue }
             if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) { motivos += "${plan.personaje}: no está en tu mapa y canal con el bot encendido"; continue }
             if (principal && Registro.bot?.ligado != true) { motivos += "${plan.personaje}: su bot está apagado"; continue }
             val hp = (if (a != null) a.parametro("HP") else Registro.parametro("HP")) ?: continue
@@ -1776,7 +1785,7 @@ class ServicioCaza : Service() {
             val recientes = piezas.filter { p -> ahora - pref.getLong(claveDe(p),0) < 24*60*60_000 }
             if (recientes.size == piezas.size) {
                 // El plan no lo vuelve a proponer: pasa a lo siguiente (una pieza que el servidor no deja poner frenaba todo).
-                recientes.forEach { p -> Autopiloto.anotarIntento(plan.personaje, p.objeto.id, p.ponerEn, ahora) }
+                recientes.forEach { p -> Autopiloto.anotarIntento(plan.personaje, p.objeto.id, p.ponerEn, pref.getLong(claveDe(p), ahora)) }
                 motivos += "${plan.personaje}: ya intentó ${plan.objeto.nombre} hoy (una vez cada 24 h)"; continue
             }
             val aComprar = piezas.filter { it !in recientes }
@@ -1816,7 +1825,8 @@ class ServicioCaza : Service() {
                 { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
                 nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },
                 equipar = aComprar.map { p -> p.objeto.id to (p.ponerEn.takeIf { it != 0 } ?: p.objeto.equipo?.donde ?: e.donde) },
-                reservaZeny = reserva,preciosMaximos = aComprar.associate { it.objeto.id to it.precio })
+                reservaZeny = reserva,preciosMaximos = aComprar.associate { it.objeto.id to it.precio },
+                cuantoVender = { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) })
             pref.edit().apply { aComprar.forEach { p -> putLong(claveDe(p),ahora) } }.putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
             aComprar.forEach { p -> Autopiloto.anotarIntento(plan.personaje, p.objeto.id, p.ponerEn, ahora) }
             Autopiloto.estadoProgresion = "Última acción: comprar para ${plan.personaje} — ${plan.razon}."
@@ -1946,10 +1956,11 @@ class ServicioCaza : Service() {
             val (_, quedan) = Registro.pocionesQuedan()
             val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
             // Con lo que vende primero en el mismo viaje; sin zeny ni nada que vender no va (iba cada 10 min y volvía sin nada).
-            val dinero = (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila) { Registro.sePuedeVender(it) }
-            val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty() && dinero >= 400
+            // (Lo vendible se calcula solo si hace falta: esto corre con cada evento.)
+            val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila) { Registro.sePuedeVender(it) } >= 400 }
+            val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty() && alcanza
             val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-            val faltaSp = Registro.mochila.isNotEmpty() && dinero >= 400 &&
+            val faltaSp = Registro.mochila.isNotEmpty() && alcanza &&
                 roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila)
             // Llena de lo que guardas (cartas, materiales, lo del álbum): ir a la tienda no la vacía y se repetía cada 10 min.
             val vendible = if (lleno) Registro.pesoVendible(Registro.mochila) { Registro.sePuedeVender(it) } else 0L

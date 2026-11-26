@@ -132,6 +132,9 @@ object Municion {
         /** Sin revisar (mandado, viaje, muerta): el tramo que sigue no se mide con el de antes. */
         fun reiniciar() { cuenta = -1 }
 
+        /** Cambió el arma (arco → instrumento, rifle → lanzagranadas): lo medido con la otra no vale. */
+        fun olvidar() { cuenta = -1; gastadas = 0.0; ms = 0.0 }
+
         fun observar(n: Int, ahoraMs: Long) {
             val dt = (ahoraMs - desde).toDouble()
             // Solo el tiempo en que tenía con qué disparar; un tramo largo (más de 15 min sin revisar) no se mide.

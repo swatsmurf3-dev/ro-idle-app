@@ -192,6 +192,8 @@ class MandadoDeTienda(
     private val alNoPoderPonerse: (Int) -> Unit = {},
     private val reservaZeny: Long = 0,
     private val preciosMaximos: Map<Int, Int> = emptyMap(),
+    /** Cuántos de cada pila se venden (lo que pide una misión aceptada se guarda: se vende solo lo que sobra). */
+    private val cuantoVender: (EnMochila) -> Int = { it.cantidad },
 ) {
     private var pesoVendido = 0L
     /** A dónde vuelve a cazar al terminar (y con qué config): si la conexión se corta a medias, la sesión lo retoma. */
@@ -360,7 +362,8 @@ class MandadoDeTienda(
     fun alListaDeVenta(m: ManosDelMandado, lista: List<Pair<Int, Int>>) {
         if (fase != Fase.VENDER || zenyAlPedir != null) return
         val mo = m.mochila()
-        val venta = lista.distinctBy { it.first }.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && it.cantidad>0 && precio>0 && venderEsto(it) }?.let { Triple(i, it.cantidad.coerceAtMost(65535), precio) } }
+        val venta = lista.distinctBy { it.first }.mapNotNull { (i, precio) -> mo.objeto(i)?.takeIf { !it.equipado && it.cantidad>0 && precio>0 && venderEsto(it) }
+            ?.let { o -> minOf(o.cantidad, cuantoVender(o)).coerceAtMost(65535).takeIf { it > 0 }?.let { n -> Triple(i, n, precio) } } }
         if (venta.isEmpty()) { m.linea("Tienda: nada que vender."); siguienteCompra(m); return }
         vendidoZ = venta.sumOf { it.second.toLong() * it.third }
         pesoVendido = venta.sumOf { v -> (mo.objeto(v.first)?.let { pesoDe(it.itemId) } ?: 0).toLong() * v.second }

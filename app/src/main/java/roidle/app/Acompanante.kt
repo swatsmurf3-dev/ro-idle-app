@@ -137,20 +137,22 @@ class Acompanante(val ranura: Int) {
         // Las monedas de la Praça de Zeny pesan 0 (nunca llenan la mochila): se venden cuando valen el viaje.
         val monedas = roidle.nucleo.Praca.valorMonedas(mochila, Registro.datos)
         if (monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE) return "lleva ≈ ${"%,d".format(monedas)} z en monedas de la Praça de Zeny"
-        // Las de la cuenta (Roja 9000120, Blanca 9000112) también cuentan: el bot las bebe.
-        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
+        // Las de la cuenta (Roja 9000120, Blanca 9000112) cuentan si su bot las bebe (están en su lista de pociones).
+        val suLista = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && (it.itemId < 9_000_000 || it.itemId in suLista) }.sumOf { it.cantidad }
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
         val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
         val gasta = pocionesMax > quedan || porHora >= 3
-        // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones.
-        val zeny = (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila) { sePuedeVender(it) }
+        // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones. (Solo si hace
+        // falta: esto corre cada segundo.)
+        val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila) { sePuedeVender(it) } }
         // Antes de quedarse sin nada: con menos de lo de 20 min de caza (mínimo 8).
         val umbral = maxOf(8, (porHora / 3).toInt())
         if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"
         // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo).
         val apoya = esApoyoPuro() || rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-        if (zeny >= 400 && roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila))
+        if (roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila) && zeny >= 400)
             return "necesita reserva de SP"
         return null
     }

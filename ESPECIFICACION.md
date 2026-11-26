@@ -882,3 +882,20 @@ Una revisión de cómo se disputan un personaje la tienda, la munición, la pra�
 - La munición para la praça cuenta lo mismo que la revisión de praças (+5 min): ya no se alternaban.
 
 **Comprobado**: 443 pruebas (nuevas: soltar la compra sin volver, la compra terminada al volver, el bot apagado varias veces adentro). **No visto en vivo.**
+
+### Segunda ronda: lo que metió la v1.150 (v1.152)
+
+Una revisión del cambio de la v1.150 encontró errores propios del arreglo. Lo corregido:
+- **Lo que usa el bot no se vende**: cualquier objeto de las listas de su config («sobrevivencia» y «consumiveis»: pociones, curar estados como la Poción Verde o la Panacea, comidas de evento, buffs). El Agua Bendita (523, la gasta Aspersio) va con los catalizadores. La comida del homúnculo (537, 910, 911, 912) la guarda la línea del Alquimista. La «Curación» se guarda entera otra vez (la v1.150 vendía la barata, pero ahí está la comida de las mascotas, que el bot les da solo).
+- **Misiones**: se guarda lo que pide la misión aceptada y se vende solo lo que sobra (`MandadoDeTienda.cuantoVender`, `Registro.cuantoVender`): un acompañante sin piloto que no entrega juntaba cientos y llenaba la mochila.
+- **Transclases**: sin saber el nombre de su clase (la app no nombra todavía los ids 4001–4021), con la progresión se guarda todo el equipo, como antes.
+- **Munición**: al cambiar de arma (también de arco a instrumento, que comparten las flechas) se olvida lo medido (`Consumo.olvidar`: antes seguía el ritmo del arco y compraba de más). El pedido para la praça vence a los 20 min. Con instrumento o látigo, sin flechas sigue cazando adentro (el golpe normal no las gasta).
+- **Entrada sola desde la fila**: además de no ser de caza, el mapa no puede ser una ciudad (`Praca.CIUDADES`, los 37 del cliente): si el servidor la mandaba a la ciudad estando en fila, la app la tomaba por la praça.
+- **Vigía de abates**: si ya cazó, 5 min sin abates (sentarse a recuperar SP puede tardar); si nunca cazó, 3.
+- **Turno de 1 min** protegido también en el equipo, el refino, el autopiloto, el grupo (no mueve al que tiene turno) y la tienda junto con la principal.
+- **Baú**: cuenta fallos (si la cuenta no baja), no envíos.
+- **Pociones de la cuenta del acompañante**: cuentan solo si su bot las bebe (están en su lista).
+- **Intentos de equipo**: tras reiniciar, conservan la hora del intento (no se volvía a sellar 24 h).
+- **Batería**: lo vendible se calcula solo cuando hace falta (antes, cada segundo por acompañante).
+
+**Comprobado**: 446 pruebas (nuevas: venta parcial por misión, olvidar lo medido al cambiar de arma, ciudades). **No visto en vivo.**

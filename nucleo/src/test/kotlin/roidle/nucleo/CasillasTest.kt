@@ -132,6 +132,25 @@ class CasillasTest {
     }
 
     @Test
+    fun `lo que pide una misión se guarda y solo se vende lo que sobra`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        // 50 en la mochila, la misión pide 30: se venden 20.
+        val m = MandadoDeTienda(tienda, { it.itemId == 909 }, emptyList(), 500, null, null, cuantoVender = { it.cantidad - 30 })
+        val manos = ManosFalsas(conPared)
+        manos.posicion = 29 to 12
+        manos.mo.poner(listOf(EnMochila(5, 909, 3, 50, 0L, 0)))
+        manos.ents += Entidad(77, 6, "Mestre dos Consumíveis", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77)
+        m.alListaDeVenta(manos, listOf(5 to 3))
+        val r = Lector(manos.enviados.last())
+        assertEquals(TiendaPaquetes.CZ_PC_SELL_ITEMLIST, r.u16())
+        r.u16() // largo
+        assertEquals(5, r.u16())
+        assertEquals(20, r.u16())
+    }
+
+    @Test
     fun `nombre de NPC en Latin-1 se lee bien`() {
         val b = byteArrayOf('M'.code.toByte(), 'i'.code.toByte(), 0xED.toByte(), 0)
         assertEquals("Mi\u00ed", Lector(byteArrayOf(0, 0) + b, 2).restoNombre())

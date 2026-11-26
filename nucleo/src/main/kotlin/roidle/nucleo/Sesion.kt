@@ -276,7 +276,8 @@ class Sesion(
         if (v.fase != MandadoDePraca.Fase.FILA || (filaDePraca == null && turnoDePraca == null)) return
         if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false) return
         val m = mapaSinExtension()
-        if (esMapaDeCaza?.invoke(m) != false) return
+        // Ni de caza ni una ciudad (si el servidor la manda a la ciudad estando en fila, no es la praça).
+        if (esMapaDeCaza?.invoke(m) != false || Lugar.base(m) in Praca.CIUDADES) return
         filaDePraca = null; turnoDePraca = null
         v.entroDesdeLaFila(manos, m)
     }
