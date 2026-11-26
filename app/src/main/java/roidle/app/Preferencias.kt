@@ -86,6 +86,13 @@ object Preferencias {
 
     private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
 
+    /**
+     * El bot que apagaste tú, por personaje: sobrevive a que Android reinicie el servicio (antes la sesión nueva lo
+     * encendía sola en segundos).
+     */
+    fun pausado(c: Context, nombre: String): Boolean = nombre.isNotBlank() && p(c).getBoolean("pausado:" + nombre.trim().lowercase(), false)
+    fun guardarPausado(c: Context, nombre: String, v: Boolean) { if (nombre.isNotBlank()) p(c).edit().putBoolean("pausado:" + nombre.trim().lowercase(), v).apply() }
+
     /** Pase de batalla: hacer las misiones de cazar con el grupo. */
     fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", false)
     fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }

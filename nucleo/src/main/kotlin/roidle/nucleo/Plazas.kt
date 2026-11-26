@@ -305,6 +305,9 @@ class MandadoDePraca(
                 // Cada abate reinicia el reloj: antes solo contaba hasta el primero, y uno que dejaba de cazar a mitad de la
                 // visita (sin munición, sin SP) se quedaba parado hasta que el servidor lo sacaba.
                 if (abates > 0 && abates != abatesAlReloj) { abatesAlReloj = abates; relojAbates = m.ahora; cazo = true }
+                // Encendió bien: la cuenta vuelve a cero (si el servidor lo apaga dos veces en la visita, a la tercera ya no sale
+                // como «no caza solo ahí»).
+                if (botLigado == true && encendidos > 0 && m.ahora - ultimoEncender > 5_000) encendidos = 0
                 // El bot adentro: se enciende (hasta 3 veces); si no prende, la praça no sirve para el bot.
                 if (botLigado != true && m.ahora - ultimoEncender > 12_000) {
                     if (encendidos >= 3) { terminar(m, "el bot no enciende adentro (no caza solo ahí)", Resultado.NO_CAZA); return }

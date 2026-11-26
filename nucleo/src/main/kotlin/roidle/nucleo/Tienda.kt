@@ -225,6 +225,14 @@ class MandadoDeTienda(
     private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; intentosPaso = 0; zenyAlPedir = null
         compraPendiente=emptyMap();ventaPendiente=emptyMap();costePendiente=0L }
 
+    /** Un viaje nuevo manda: se deja la compra sin volver (el viaje nuevo ya lleva a otro lado). */
+    fun abandonar(m: ManosDelMandado, motivo: String) {
+        if (terminado) return
+        if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
+        m.linea("Tienda: dejo la compra ($motivo).")
+        fase = Fase.FALLO
+    }
+
     private fun fallar(m: ManosDelMandado, motivo: String) {
         if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
@@ -267,8 +275,9 @@ class MandadoDeTienda(
             Fase.VOLVER -> {
                 if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
-                volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
+                // Terminada antes de volver: la vuelta es un viaje nuevo y no debe soltar esta compra como «a medias».
                 fase = Fase.LISTO
+                volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
             }
             Fase.LISTO, Fase.FALLO -> Unit
         }

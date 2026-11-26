@@ -369,8 +369,8 @@ class MainActivity : Activity() {
 
         if (cazando) {
             val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = true; it.apagarBot() }) toast("No está conectado.") }
-                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = false; it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
+            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { Preferencias.guardarPausado(this, a.nombre, true); if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = true; it.apagarBot() }) toast("No está conectado.") }
+                else k.boton("Encender su bot", alto = 52) { Preferencias.guardarPausado(this, a.nombre, false); if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = false; it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
             k.poner(acc, k.botonLinea("Su config", alto = 52) { mostrar(Pestana.BOT) }, peso = 1f)
             k.poner(col, acc)
         }
@@ -590,8 +590,8 @@ class MainActivity : Activity() {
         // Acciones
         if (cazando) {
             val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar bot", alto = 52) { orden("Apagar") { it.pausadoPorTi = true; it.apagarBot() } }
-                else k.boton("Encender bot", alto = 52) { orden("Encender") { it.pausadoPorTi = false; it.encenderBot() } }, peso = 1f)
+            k.poner(acc, if (enCaza) k.boton("Apagar bot", alto = 52) { Preferencias.guardarPausado(this, Registro.nombrePersonaje, true); orden("Apagar") { it.pausadoPorTi = true; it.apagarBot() } }
+                else k.boton("Encender bot", alto = 52) { Preferencias.guardarPausado(this, Registro.nombrePersonaje, false); orden("Encender") { it.pausadoPorTi = false; it.encenderBot() } }, peso = 1f)
             k.poner(acc, k.botonLinea("Cambiar mapa", alto = 52) { mostrar(Pestana.CAZAR) }, peso = 1f)
             k.poner(col, acc)
             val nombreP = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }.ifBlank { "tu principal" }

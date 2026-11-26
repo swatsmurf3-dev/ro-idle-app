@@ -134,6 +134,38 @@ class RevisionV150Test {
         assertEquals(setOf(316, 324, 394), Municion.HABILIDADES_CON_FLECHA)
     }
 
+    @Test fun `un viaje nuevo suelta la compra sin volver, y la compra termina antes de volver a cazar`() {
+        val tienda = datos.tiendas.first { it.mapa == "prontera" && 501 in it.items }
+        val m = Manos()
+        val compra = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, "pay_fild02", null)
+        compra.tic(m)
+        compra.abandonar(m, "viajo a prt_fild08")
+        assertTrue(compra.terminado)
+        assertTrue(m.vueltas.isEmpty(), "abandonada no vuelve al mapa viejo")
+        // Al volver de una compra hecha, ya está terminada (la vuelta es un viaje nuevo y no debe soltarla).
+        var terminadaAlVolver: Boolean? = null
+        val otra = MandadoDeTienda(tienda, { false }, emptyList(), 500, "pay_fild02", null)
+        val m2 = object : ManosDelMandado by m {
+            override fun volverACazar(mapa: String, config: JSONObject?) { terminadaAlVolver = otraRef?.terminado }
+        }
+        otraRef = otra
+        repeat(3) { otra.tic(m2) }
+        // Sin nada que comprar ni vender sale por VOLVER o por FALLO; si volvió, ya estaba terminada.
+        if (terminadaAlVolver != null) assertEquals(true, terminadaAlVolver)
+    }
+    private var otraRef: MandadoDeTienda? = null
+
+    @Test fun `adentro, si el servidor apaga el bot varias veces, no sale como «no caza solo ahí» tras cazar`() {
+        val m = Manos()
+        val v = enFila(m); v.entroDesdeLaFila(m, "praca_exp_2")
+        // Cada 4 min: un rato encendido cazando y una vez apagado (5 veces en la visita).
+        repeat(5) {
+            repeat(6) { m.t += 20_000; v.alAbate(); v.tic(m, botLigado = true) }
+            m.t += 13_000; v.tic(m, botLigado = false)
+        }
+        assertEquals(MandadoDePraca.Fase.DENTRO, v.fase, "sigue adentro: ${v.fallo}")
+    }
+
     @Test fun `la Blanca de la Cuenta cura y las monedas y el baú de la praça se conocen`() {
         assertEquals(365, Pociones.CURA[9000112])
         assertEquals(55, Pociones.CURA[9000120])

@@ -867,3 +867,18 @@ Cuatro revisiones independientes (la tienda, los ítems y el equipo, las praças
 **Comprobado**: 441 pruebas (las nuevas: la entrada sola desde la fila, salir sin munición, el vigía que distingue «dejó de cazar», el bardo del arco a la guitarra, los dos Cinturones, la munición de la cuenta y los pesos del motor). **No visto en vivo**: ninguna de estas conductas en el juego.
 
 **Quedan anotados sin cambiar**: la config de antes de entrar a la praça puede perderse si la app muere justo tras un corte adentro; la config de vuelta pisa lo que cambies durante la visita; las esperas tras un fallo de praça viven solo en memoria; los materiales de «mejora de equipo» se guardan sin tope; el asesor cuenta como vendida la pieza que se quita.
+
+### Segunda ronda: los cruces entre mandados (v1.151)
+
+Una revisión de cómo se disputan un personaje la tienda, la munición, la praça, el refino, el equipo, el autopiloto, el grupo, la muerte y el bot apagado por ti, siguiendo el código tic por tic. Lo corregido:
+- **Vuelta tras un corte**: en grupo, se le deja al grupo solo si el líder está conectado, vivo y en un mapa de caza; si no (tu principal en el navegador cerrado, desconectada o muerta), vuelve sola. Desde el tercer intento vuelve sin el canal (si se llenó, insistía y se quedaba en la ciudad).
+- **Bot de la principal apagado sin querer**: si queda apagado 45 s en su mapa de caza sin que lo apagaras y sin nada que la ocupe, lo enciende (como a los acompañantes). Un guardado de config que choca por revisión se vuelve a mandar con la nueva (hasta 2 veces); antes se perdía y quedaba con la config de adentro de la praça, sin tus ignorados.
+- **El bot que apagaste tú** se guarda por personaje: si Android reinicia el servicio, sigue apagado (antes la sesión nueva lo encendía en segundos).
+- **Fila fantasma**: si en 30 min no llega ningún aviso de la fila, se da por terminada (si el servidor la metía sola mientras compraba, quedaba «en fila» para siempre y no volvía a ninguna praça ese día).
+- **Muerte**: el pedido de volver al punto de guardado se repite cada 30 s (si se perdía, quedaba caída); un corte limpia la muerte (al reconectar se vuelve a ver); al revivir, a donde el líder solo si el líder está en un mapa de caza.
+- **Adentro de la praça**, la cuenta de encendidos del bot vuelve a cero tras encender bien (si el servidor lo apagaba dos veces en la visita, a la tercera salía como «no caza solo ahí» con esperas de horas). «Dejó de cazar» escala: 10 min, 30 min y 2 h.
+- **Esperas entre personajes**: un acompañante adentro de su praça ya no frena las compras de equipo de los demás; con el líder ocupado, los acompañantes igual van a reponer.
+- **Un viaje tuyo (o del piloto) durante una compra** suelta la compra (antes la compra seguía y al terminar te devolvía al mapa viejo). La compra termina antes de volver a cazar.
+- La munición para la praça cuenta lo mismo que la revisión de praças (+5 min): ya no se alternaban.
+
+**Comprobado**: 443 pruebas (nuevas: soltar la compra sin volver, la compra terminada al volver, el bot apagado varias veces adentro). **No visto en vivo.**

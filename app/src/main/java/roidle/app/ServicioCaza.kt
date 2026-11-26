@@ -224,7 +224,7 @@ class ServicioCaza : Service() {
             try {
                 sesion?.tic(System.currentTimeMillis())
                 sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
-                    abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, "")
+                    abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
@@ -337,7 +337,8 @@ class ServicioCaza : Service() {
             a.aplicar(e)
             val c = yo
             when (e) {
-                is Evento.Ficha -> { aplicarGrupo(); c?.let { aplicarBuild(it.sesion, e.personaje, null, a) } }
+                is Evento.Ficha -> { c?.let { if (Preferencias.pausado(this, e.personaje.nombre)) it.sesion.pausadoPorTi = true }
+                    aplicarGrupo(); c?.let { aplicarBuild(it.sesion, e.personaje, null, a) } }
                 // Al entrar al mapa con el bot apagado, lo enciende (el acompañante caza solo).
                 is Evento.Bot -> {
                     // Solo en un mapa de caza (en la ciudad el juego lo rechaza y vuelve a mandar «apagado»: era un ciclo),
@@ -427,7 +428,9 @@ class ServicioCaza : Service() {
         // en la ciudad con el bot apagado).
         val liderEnPraca = s.pracaActiva?.takeIf { !it.terminado }
         if (s2.enMandado || s2.muerto || s2.viajando) return
-        if (liderEnPraca == null && (s.enMandado || s.muerto || s.viajando)) return
+        // Con el líder ocupado (tienda, refino, viaje), los acompañantes igual reponen: si el refino del líder quedaba trabado,
+        // no iban nunca.
+        if (liderEnPraca == null && (s.enMandado || s.muerto || s.viajando)) { irATiendaSiHaceFalta(c); return }
         // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
         val ahora = System.currentTimeMillis()
         if (irATiendaSiHaceFalta(c)) return
@@ -498,6 +501,7 @@ class ServicioCaza : Service() {
     private val pracaEsperaHasta = HashMap<String, Long>()
     private val pracaVista = HashMap<String, roidle.nucleo.MandadoDePraca>()
     private val pracaVistaFase = HashMap<String, roidle.nucleo.MandadoDePraca.Fase>()
+    private val pracaSeDetuvo = HashMap<String, Int>()
     /** Visitas seguidas en que el bot no cazó adentro, por personaje y praça: la espera crece (2 h, 6 h, 18 h, 24 h). */
     private val pracaSinCazar = HashMap<String, Int>()
     /** Sesiones a las que ya se les revisó la visita a medias guardada (una vez por conexión nueva). */
@@ -549,10 +553,15 @@ class ServicioCaza : Service() {
         Preferencias.guardarPracaPendiente(this, nombre, null)
         val k = "$nombre:${v.praca.id}"
         val espera = when (v.resultado) {
-            null, roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); 0L }
+            null, roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); 0L }
             roidle.nucleo.MandadoDePraca.Resultado.LLENA, roidle.nucleo.MandadoDePraca.Resultado.CORTE,
-            roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE,
-            roidle.nucleo.MandadoDePraca.Resultado.SE_DETUVO -> 10 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> 10 * 60_000L
+            // Dejó de cazar adentro: 10 min, luego 30 min y 2 h si se repite (cada vuelta gastaba 3 min del día sin cazar).
+            roidle.nucleo.MandadoDePraca.Resultado.SE_DETUVO -> {
+                val n = (pracaSeDetuvo[k] ?: 0) + 1
+                pracaSeDetuvo[k] = n
+                listOf(10, 30, 120)[minOf(n, 3) - 1] * 60_000L
+            }
             // Salió a comprar munición: vuelve apenas la tenga (la revisión de praças no entra sin munición para la visita).
             roidle.nucleo.MandadoDePraca.Resultado.SIN_MUNICION -> 2 * 60_000L
             roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> 2 * 60 * 60_000L
@@ -657,6 +666,27 @@ class ServicioCaza : Service() {
     }
 
     private val pracaAvisoMunicion = HashMap<String, String>()
+
+    private var botPrincipalApagadoDesde = 0L
+    private var ultimoEncenderPrincipal = 0L
+
+    /**
+     * La principal en su mapa de caza con el bot apagado sin que lo apagaras tú, y sin nada que la ocupe: lo enciende tras
+     * 45 s (como a los acompañantes). Si el guardado de la config fallaba al llegar (choque de revisión, sin respuesta),
+     * quedaba parada hasta el siguiente viaje (media hora o más).
+     */
+    private fun vigilarBotPrincipal(s: Sesion) {
+        val ahora = System.currentTimeMillis()
+        val quieta = Registro.bot?.ligado == false && s.paso == Paso.CAZANDO && s.protocoloEstable && !s.pausadoPorTi && !s.enMandado &&
+            !s.viajando && !s.muerto && !s.configuracionPendiente && !s.pruebaCanalPase && ensayoManual == null && pruebaCanal == null &&
+            Registro.esMapaDeCaza(Registro.mapaActual) == true
+        if (!quieta) { botPrincipalApagadoDesde = 0L; return }
+        if (botPrincipalApagadoDesde == 0L) { botPrincipalApagadoDesde = ahora; return }
+        if (ahora - botPrincipalApagadoDesde < 45_000 || ahora - ultimoEncenderPrincipal < 60_000) return
+        ultimoEncenderPrincipal = ahora
+        Registro.anotar("El bot de tu principal quedó apagado en ${roidle.nucleo.Lugar.base(Registro.mapaActual)} sin que lo apagaras: lo enciendo.")
+        s.encenderBot()
+    }
 
     /** Intentos de abrir el baú por personaje: (cuándo, cuántos seguidos sin que desaparezca). */
     private val baulIntentos = HashMap<String, Pair<Long, Int>>()
@@ -825,7 +855,7 @@ class ServicioCaza : Service() {
             return
         }
         val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
-        val necesita = maxOf(50.0, tiros / 3, tiros * paraPraca / 60.0).toInt()
+        val necesita = maxOf(50.0, tiros / 3, if (paraPraca > 0) tiros * (paraPraca + 5) / 60.0 else 0.0).toInt()
         // No contar pilas que no hieren: el total de la familia puede ocultar la falta de munición útil.
         val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * 0.8 })
         val pocas = utiles < necesita
@@ -1693,7 +1723,9 @@ class ServicioCaza : Service() {
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
         s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
         s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
-        companeros.any { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente) } ->
+        // Uno adentro de su praça (30–60 min) no frena a los demás: está aparte y cada compra mira su propio personaje.
+        companeros.any { it.sesion.paso == Paso.CAZANDO && it.sesion.pracaActiva?.let { v -> !v.terminado } != true &&
+            (it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente) } ->
             "En espera: un acompañante está comprando, viajando, muerto o con la config pendiente."
         else -> null
     }
@@ -1941,7 +1973,8 @@ class ServicioCaza : Service() {
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
-        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, true) } }
+        if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; sesion?.let { if (Preferencias.pausado(this, e.personaje.nombre)) it.pausadoPorTi = true }
+            aplicarGrupo(); sesion?.let { aplicarBuild(it, e.personaje, true) } }
         sesion?.let { s ->
             // Cuánto tarda de verdad cada viaje a la tienda (para descontarlo en los cálculos).
             val ahora = System.currentTimeMillis()
