@@ -9,7 +9,7 @@ package roidle.nucleo
  */
 object BuildsPistolero {
     val catalogo: List<Build> by lazy { listOf(
-        Build("justiceiro-pistola", "Pistolero — Revólver híbrido (recomendado)", listOf("Novice", "Gunslinger"), "Equilibrio de ataque normal, Ráfaga Certera y Desperado. Buen candidato para caza con sacerdote y bardo.",
+        Build("justiceiro-pistola", "Pistolero — Revólver híbrido", listOf("Novice", "Gunslinger"), "Equilibrio de ataque normal, Ráfaga Certera y Desperado. Buen candidato para caza con sacerdote y bardo.",
             listOf(Build.Fase(1, 25, Atributos(1, 13, 6, 6, 37, 3)),
                 Build.Fase(26, 39, Atributos(1, 23, 12, 13, 48, 4)),
                 Build.Fase(40, 55, Atributos(1, 34, 19, 20, 62, 6)),
@@ -82,32 +82,43 @@ object BuildsPistolero {
             cartas = listOf(Build.CartaDeBuild(4092, "Arma", "Esqueleto Obrero: referencia contra tamaño mediano; confirma el bono del servidor."), Build.CartaDeBuild(4004, "Arma", "Drops: alternativa de precisión/DEX, comprueba el efecto local."), Build.CartaDeBuild(4064, "Accesorio", "Zerom: referencia de DEX; elige según presupuesto.")),
             cuidados = listOf("No confundir el multiplicador por impacto con el daño total.", "No es una build de tanque; necesita mapas apropiados y curación fiable.", "Guía orientativa: los requisitos y resultados reales los confirma el servidor; no reinicia puntos."),
             porque = listOf("VIT para resistir el combate cercano e INT para recuperar SP.", "Desperado primero, Ráfaga como alternativa contra un enemigo.", "Evalúa el daño efectivo y recuperación con apoyo confirmado.")),
-        Build("justiceiro-rifle", "Pistolero — Rifle Tracking (objetivo único)", listOf("Novice", "Gunslinger"), "Disparos potentes con Rastrear el Objetivo y Herir Objetivo; orientado a enemigos resistentes.",
-            listOf(Build.Fase(1, 25, Atributos(1, 11, 7, 8, 37, 3)),
-                Build.Fase(26, 39, Atributos(1, 17, 14, 15, 49, 5)),
-                Build.Fase(40, 55, Atributos(1, 25, 23, 24, 63, 7)),
-                Build.Fase(56, 70, Atributos(1, 33, 32, 32, 77, 9)),
-                Build.Fase(71, 85, Atributos(1, 41, 40, 40, 92, 10)),
-                Build.Fase(86, 99, Atributos(1, 45, 45, 45, 99, 10))),
+        // Rifle: rehecha el 26-nov-2026 con el motor de combate del juego (la de su calculadora). Rastrear el Objetivo con el
+        // rifle de más ATK es el mayor daño a distancia del Pistolero en los niveles 70, 85 y 99, con y sin sacerdote y pociones;
+        // antes del 70 el Ciclone de tienda empata o le gana al revólver de tienda. Atributos: INT ≈ la mitad del nivel hasta el 70
+        // (sin pociones rinde hasta un 29 % más que poner todo en DEX), DEX con el resto y AGI 30 recién desde el 71.
+        Build("justiceiro-rifle", "Pistolero — Rifle Tracking (recomendado)", listOf("Novice", "Gunslinger"), "El mayor daño a distancia: Rastrear el Objetivo con el rifle de más ATK. Ciclone de tienda desde el 24 y Carabina de tienda desde el 70, sin reiniciar habilidades.",
+            listOf(Build.Fase(1, 25, Atributos(1, 1, 3, 8, 43, 1)),
+                Build.Fase(26, 39, Atributos(1, 1, 4, 20, 57, 1)),
+                Build.Fase(40, 55, Atributos(1, 1, 2, 28, 77, 1)),
+                Build.Fase(56, 70, Atributos(1, 1, 3, 35, 96, 1)),
+                Build.Fase(71, 85, Atributos(1, 30, 2, 60, 99, 1)),
+                Build.Fase(86, 99, Atributos(1, 30, 14, 90, 99, 1))),
             listOf(Build.HabilidadDeBuild(1, 9, "Habilidades básicas", "NV_BASIC"),
                 Build.HabilidadDeBuild(509, 10, "Ataque Concentrado", "GS_SINGLEACTION"),
                 Build.HabilidadDeBuild(512, 10, "Rastrear el Objetivo", "GS_TRACKING"),
-                Build.HabilidadDeBuild(514, 5, "Herir Objetivo", "GS_PIERCINGSHOT"),
                 Build.HabilidadDeBuild(510, 10, "Ojos de Serpiente", "GS_SNAKEEYE"),
                 Build.HabilidadDeBuild(500, 5, "Cara o Cruz", "GS_GLITTERING"),
                 Build.HabilidadDeBuild(506, 1, "Aumentar Precisión", "GS_INCREASING"),
-                Build.HabilidadDeBuild(511, 10, "Reacción en Cadena", "GS_CHAINACTION"),
-                Build.HabilidadDeBuild(502, 1, "Ataque Triple", "GS_TRIPLEACTION"),
-                Build.HabilidadDeBuild(513, 5, "Desarmar", "GS_DISARM"),
-                Build.HabilidadDeBuild(503, 1, "Ataque Certero", "GS_BULLSEYE"),
-                Build.HabilidadDeBuild(515, 5, "Ráfaga Certera", "GS_RAPIDSHOWER"),
-                Build.HabilidadDeBuild(507, 1, "Bala Mágica", "GS_MAGICALBULLET")),
-            equipo = listOf(Build.FaseDeEquipo("1–23: inicio", listOf(13150, 13200), "Branch: rifle de tienda; usa balas normales."),
-                Build.FaseDeEquipo("24–69: tienda", listOf(13151, 13152, 13153, 13201), "Ciclón desde 24; Crepúsculo desde 56 si lo consigues."),
-                Build.FaseDeEquipo("70–99: mejora", listOf(13163, 13165, 13170), "Rifle de Alcance, Carabina de tienda o Calibre 12 por drop.")),
-            cartas = listOf(Build.CartaDeBuild(4092, "Arma", "Esqueleto Obrero: referencia contra tamaño mediano; confirma el bono del servidor."), Build.CartaDeBuild(4004, "Arma", "Drops: alternativa de precisión/DEX, comprueba el efecto local."), Build.CartaDeBuild(4064, "Accesorio", "Zerom: referencia de DEX; elige según presupuesto.")),
-            cuidados = listOf("Tracking tiene lanzamiento largo: medir tiempo efectivo, no solo multiplicador.", "No gastar en armas de revólver o escopeta como si fueran mejoras de rifle.", "Guía orientativa: los requisitos y resultados reales los confirma el servidor; no reinicia puntos."),
-            porque = listOf("Rifle de ATK elevado; DEX para daño y precisión.", "Tracking se aprende antes de maximizar pasivas; INT sostiene disparos.", "Herir Objetivo puede resultar mejor por SP contra determinados enemigos.")),
+                Build.HabilidadDeBuild(514, 5, "Herir Objetivo", "GS_PIERCINGSHOT"),
+                // Al final, solo como requisitos de Resistencia Final (con rifle no se usan).
+                Build.HabilidadDeBuild(511, 3, "Reacción en Cadena", "GS_CHAINACTION"),
+                Build.HabilidadDeBuild(515, 7, "Ráfaga Certera", "GS_RAPIDSHOWER"),
+                Build.HabilidadDeBuild(516, 5, "Desperado", "GS_DESPERADO"),
+                Build.HabilidadDeBuild(517, 10, "Ataque Gatling", "GS_GATLINGFEVER"),
+                Build.HabilidadDeBuild(504, 1, "Resistencia Final", "GS_MADNESSCANCEL")),
+            equipo = listOf(Build.FaseDeEquipo("10–23: inicio", listOf(13100, 13200), "Pistola de Seis Tiros de tienda: Rastrear el Objetivo también sale con revólver."),
+                Build.FaseDeEquipo("24–69: tienda", listOf(13151, 13152, 13153, 13200), "Ciclone de tienda (35.000 z) a +6, el refino seguro; Crepúsculo desde el 56 si lo consigues (cae en un mapa de nivel 85)."),
+                Build.FaseDeEquipo("70–99: final", listOf(13165, 13163, 13164, 13170), "Carabina de tienda (112.000 z) a +5; Rifle de Alcance como alternativa; con dos cartas de daño a distancia, el Rifle Calibre 12 [2].")),
+            cartas = listOf(Build.CartaDeBuild(4094, "Arma", "Esqueleto Arqueiro: +10 % de daño a distancia, también a Rastrear el Objetivo. Con dos en el Rifle Calibre 12 [2] se supera a la Carabina."),
+                Build.CartaDeBuild(4064, "Accesorio", "Zerom: DEX +3, más daño y precisión."),
+                Build.CartaDeBuild(4043, "Arma", "Andre: +20 de ATK; rinde la mitad que Esqueleto Arqueiro.")),
+            cuidados = listOf("Rastrear el Objetivo carga 1,8 s: en grupo, si otro mata al monstruo antes, ese disparo se pierde.",
+                "Con tanta INT la vida queda baja: si muere seguido, cambia algo de INT por VIT.",
+                "Reacción en Cadena, Ráfaga Certera, Desperado y Ataque Gatling no sirven con rifle: van al final solo para llegar a Resistencia Final, que se enciende a mano en el bot.",
+                "Guía calculada con el motor de combate del juego; no reinicia puntos."),
+            porque = listOf("Rastrear el Objetivo pega 2.400 % del ATK (el juego lo duplica para el Pistolero) y el rifle tiene el ATK más alto: unos 7.600 por disparo con el Ciclone al 55 y 10.500 con la Carabina al 70.",
+                "DEX es el daño; la INT da el SP de Rastrear el Objetivo (60 por disparo): con la mitad del nivel en INT rinde hasta un 29 % más sin pociones.",
+                "AGI 1 hasta el 70: no suma daño con Rastrear el Objetivo. Aumentar Precisión (+7 %) se mantiene sola con las monedas de Cara o Cruz.")),
         Build("justiceiro-rifle-crit", "Pistolero — Rifle crítico (ataque sostenido)", listOf("Novice", "Gunslinger"), "Variante experimental para rifles con bonos de crítico, AGI y daño normal.",
             listOf(Build.Fase(1, 25, Atributos(1, 17, 5, 3, 35, 6)),
                 Build.Fase(26, 39, Atributos(1, 29, 8, 5, 45, 13)),
@@ -226,7 +237,7 @@ object BuildsPistolero {
         "justiceiro-pistola" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 5, 516 to 1, 515 to 10, 516 to 10, 509 to 10, 511 to 10, 510 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 512 to 10, 507 to 1, 508 to 1)
         "justiceiro-autoataque" -> listOf(1 to 9, 509 to 1, 511 to 10, 509 to 10, 510 to 10, 500 to 2, 506 to 1, 502 to 1, 515 to 5, 516 to 1, 515 to 10, 516 to 5, 500 to 5, 512 to 10, 507 to 1)
         "justiceiro-desperado" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 5, 516 to 10, 515 to 10, 509 to 10, 510 to 10, 511 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 507 to 1, 508 to 1)
-        "justiceiro-rifle" -> listOf(1 to 9, 509 to 5, 512 to 5, 514 to 1, 512 to 10, 514 to 5, 509 to 10, 510 to 10, 500 to 2, 506 to 1, 511 to 10, 502 to 1, 500 to 5, 513 to 5, 503 to 1, 515 to 5, 507 to 1)
+        "justiceiro-rifle" -> listOf(1 to 9, 509 to 5, 512 to 10, 509 to 10, 510 to 10, 500 to 4, 506 to 1, 500 to 5, 514 to 5, 511 to 3, 515 to 7, 516 to 5, 517 to 10, 504 to 1)
         "justiceiro-rifle-crit" -> listOf(1 to 9, 509 to 5, 512 to 1, 509 to 10, 510 to 10, 512 to 5, 514 to 5, 500 to 2, 506 to 1, 511 to 10, 502 to 1, 512 to 10, 500 to 5, 513 to 5, 503 to 1, 507 to 1)
         "justiceiro-gatling" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 7, 516 to 5, 517 to 10, 509 to 10, 510 to 10, 511 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 515 to 10, 516 to 10, 507 to 1)
         "justiceiro-escopeta" -> listOf(1 to 9, 509 to 5, 518 to 3, 519 to 5, 520 to 1, 519 to 10, 520 to 10, 518 to 10, 509 to 10, 510 to 10, 500 to 2, 506 to 1, 511 to 10, 502 to 1, 500 to 5, 507 to 1)

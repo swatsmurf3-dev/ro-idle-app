@@ -544,3 +544,24 @@ Diagnóstico de la v1.131: el líder (Nv 65) solo en Santuario de Rachel 3 con 3
 - **Pantalla de habilidades del acompañante**: lo que está fuera del bot a propósito dice por qué (`CatalogoDeApoyo.porQueNoVa`: Santuario gasta gema, Revelación gasta SP, Suffragium solo para magos, monedas…) y las pasivas salen como pasivas con la lista del motor del juego (88; antes una lista corta a mano dejaba las del Pistolero como «sin uso en el bot»).
 
 **Confirmado en vivo**: la config del Pistolero ya se guarda (v131) y usa Ráfaga Certera contra la Señora Orc.
+
+## Build de rifle rehecha con el motor del juego (26-nov-2026)
+
+Pedido: investigar a fondo las builds de Pistolero y la que más daño hace a distancia, sin partir del arma actual; después «ingresa una build de rifle».
+
+**Investigación** (motor de combate de la calculadora del juego, en Node; scripts fuera del repo): las 21 armas de fuego, cada tipo con su mejor reparto de atributos buscado aparte, a los niveles 70, 85 y 99, solo, con sacerdote y con pociones azules; refino +0, seguro y +10; cartas y balas; y del 30 al 65 cada revólver y rifle disponible.
+- Rastrear el Objetivo (Tracking) pega 2.400 % del ATK (el juego lo duplica para el Pistolero), dura 1,8 s fijos (no lo baja la DEX ni lo corta un golpe: la calculadora marca el lanzamiento del jugador como firme) y gasta 1 bala; con revólver también sale.
+- Nivel 99 con sacerdote (sin / con pociones): Carabina +5 1.624 / 6.050 · Rifle de Alcance 1.524 / 5.710 · Rifle Calibre 12 1.434 / 5.473 · Desbravadora 1.301 / 5.813 · Leão-de-Chácara 1.029 / 3.385 · Retalhadora (Gatling) 747 · Inferno 352. El mismo orden al 70 y al 85.
+- Antes del 70, el Ciclone de tienda empata o le gana al revólver de tienda (+30 % al 30, empate del 40 al 60, +5 % al 65); solo la Garrison (drop) o el Revólver III del Edén sacan ~10 %, y con pociones el revólver (Ráfaga instantánea) saca 5–40 %.
+- Con 2 Cartas Esqueleto Arqueiro (+10 % a distancia cada una; caen 1 de cada 20.000): Rifle Calibre 12 [2] 1.720 con sacerdote, Desbravadora [2] 6.975 con pociones. La bala Sanguinária suma ~2 %.
+- INT: sin pociones, la mitad del nivel en INT rinde hasta un 29 % más que todo a DEX; con pociones la DEX pura gana ~8 %. AGI no suma con Tracking hasta el 85.
+
+**Build `justiceiro-rifle`** (mismo id, para que siga donde ya estaba elegida; ahora es la «recomendada»):
+- Atributos por fase (fin de fase): 25 → DEX 43 INT 8 · 39 → DEX 57 INT 20 · 55 → DEX 77 INT 28 · 70 → DEX 96 INT 35 · 85 → DEX 99 INT 60 AGI 30 · 99 → DEX 99 INT 90 AGI 30 VIT 14. STR y LUK 1.
+- Habilidades: Ataque Concentrado 5 → Rastrear el Objetivo 10 → Ataque Concentrado 10 → Ojos de Serpiente 10 → Cara o Cruz 4 → Aumentar Precisión 1 → Cara o Cruz 5 → Herir Objetivo 5; al final (67 de 69 puntos) Reacción en Cadena 3, Ráfaga 7, Desperado 5 y Ataque Gatling 10 solo como requisitos de Resistencia Final, que se enciende a mano. La vieja gastaba 10 puntos en Reacción en Cadena y 5 en Ráfaga (no sirven con rifle), dejaba la DEX en 77 hasta el 70 y ponía AGI 33–45: la nueva rinde un 6–22 % más sin pociones y hasta un 26 % más con pociones.
+- Equipo: Pistola de Seis Tiros (10–23), Ciclone +6 de tienda (24–69; Crepúsculo si se consigue), Carabina +5 de tienda (70–99). Cartas: Esqueleto Arqueiro, Zerom, Andre.
+- «Revólver híbrido» deja de llamarse recomendado.
+
+**Aumentar Precisión** (+4 AGI, +4 DEX, +20 de precisión por 4 monedas; +7 % con Tracking): la app la dejaba siempre apagada. Ahora, si el Pistolero la aprendió, tiene Cara o Cruz 4 o más y ninguna habilidad de la lista gasta monedas (Ataque Triple), enciende Cara o Cruz (mantener 4 monedas) y la postura `aumentarPrecisao`. Con Ataque Triple, las monedas siguen siendo para él.
+
+**Sin comprobar en vivo**: los números son del motor de la calculadora; en grupo un Tracking puede perderse si otro mata al monstruo durante la carga de 1,8 s, y eso el motor no lo mide.

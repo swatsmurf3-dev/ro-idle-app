@@ -106,8 +106,9 @@ object CatalogoDeApoyo {
         70 -> "no se usa sola: gasta una Gema Azul cada vez"
         137 -> "no se usa sola: solo sale estando escondido"
         67 -> "solo para magos: se da si hay uno en el grupo"
-        500 -> "monedas: se enciende sola si un ataque las gasta"
-        504, 505, 506 -> "gasta monedas: se enciende a mano en el bot"
+        500 -> "monedas: desde el nivel 4 se enciende sola si algo las gasta"
+        506 -> "se mantiene sola con Cara o Cruz 4 o más"
+        504, 505 -> "gasta monedas: se enciende a mano en el bot"
         in Encantos.ELEMENTO.keys -> "encanto de arma: solo en mapas donde ayuda"
         else -> null
     }
@@ -672,11 +673,16 @@ object ConfigDeRol {
             // se encendía con Ataque Triple y esos ataques quedaban configurados sin poder salir nunca.
             val conMoneda = LecturaCombate.ataques(c, incluirPausados = true).any { it in ReglasHabilidades.gastanMoneda } && (p.habilidades[500] ?: 0) >= 4
             val listo = triple || conMoneda
-            j.put("caraOuCoroa",listo).put("moedasMinimas",if(listo) 4 else 0)
+            // Aumentar Precisión (+4 AGI, +4 DEX y +20 de precisión por 4 monedas; +7 % de daño con Rastrear el Objetivo): si la
+            // aprendió y Cara o Cruz ya junta monedas (nivel 4 en adelante) y ninguna habilidad de la lista las gasta, el bot la
+            // mantiene sola. Antes quedaba siempre apagada y esos puntos no hacían nada.
+            val precision = !listo && (p.habilidades[506] ?: 0) >= 1 && (p.habilidades[500] ?: 0) >= 4
+            j.put("caraOuCoroa", listo || precision).put("moedasMinimas", if (listo || precision) 4 else 0)
             // El servidor exige los cuatro interruptores como verdadero o falso aunque no se usen: si faltan rechaza la
             // config ENTERA («justiceiro.panico · esperava verdadeiro ou falso») y el pistolero se queda con la vieja,
             // sin el filtro de monstruos ni el modo de ataque que se le pidió.
             for (k in listOf("aumentarPrecisao", "panico", "resistenciaFinal", "ataqueGatling")) if (listo || j.opt(k) !is Boolean) j.put(k, false)
+            if (precision) j.put("aumentarPrecisao", true)
             c.put("justiceiro",j)
             // Con monedas no disponibles, no conservar un ataque que depende de ellas.
             if(!triple) {
