@@ -42,6 +42,15 @@ object RefinoServidor {
             it.cantidad > 0 && it.disponibles >= 0 && it.precio >= 0 && it.tasa in 0..10000 }
     }.getOrNull()
 
+    /**
+     * La probabilidad que dio el servidor para cada pieza y nivel (objeto, refino actual → centésimas de %). La guía del
+     * juego puede decir 100 % y el servidor otra cosa: entonces manda el servidor y ese paso deja de planearse.
+     */
+    private val tasasVistas = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, Int>()
+    fun anotarTasa(f: Ficha) { tasasVistas[f.itemId to f.refino] = f.tasa }
+    fun tasaVista(itemId: Int, refino: Int): Int? = tasasVistas[itemId to refino]
+    fun olvidarTasas() = tasasVistas.clear()
+
     /** Una ficha no autoriza el envío por sí sola: debe coincidir con la operación planificada. */
     fun impedimento(f: Ficha, plan: PlanDeRefino.Paso, pieza: EnMochila?, mochila: List<EnMochila>,
         zeny: Long, reserva: Long): String? {
@@ -49,7 +58,10 @@ object RefinoServidor {
             pieza.refino != plan.paso.de || pieza.cantidad != 1 || pieza.equipado) return "instancia no confirmada o equipada"
         if (f.indice != pieza.indice || f.itemId != pieza.itemId || f.refino != pieza.refino) return "ficha de otra pieza"
         if (f.motivo != "pode" || f.balcao) return "refinador no autorizado o rechazo"
-        if (!plan.paso.esSeguro || f.tasa != 10000 || (f.pierde ?: 0) != 0 || (f.retroceso ?: 0) != 0) return "riesgo no autorizado"
+        if (!plan.paso.esSeguro || f.tasa != 10000 || (f.pierde ?: 0) != 0 || (f.retroceso ?: 0) != 0)
+            return "el servidor da ${"%.0f".format(f.tasa / 100.0)} % de éxito para +${f.refino} → +${f.refino + 1}" +
+                (if ((f.pierde ?: 0) > 0) " y baja ${f.pierde} nivel(es) si falla" else if ((f.retroceso ?: 0) > 0) " y puede bajar si falla" else "") +
+                " (la guía decía 100 %): no lo arriesgo"
         // El servidor gasta primero el Oridecon/Elunium «de la Cuenta» si lo tienes: vale como el común.
         val material = f.material == plan.paso.material || f.material == PlanDeRefino.deLaCuenta(plan.paso.material)
         if (!material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"

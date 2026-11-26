@@ -60,6 +60,8 @@ object PlanDeRefino {
         if (apoyo && equipo.grupo == "Weapon") return null
         val p = tabla.siguiente(equipo, pieza.refino) ?: return null
         if (!p.esSeguro || p.chancePct != 100.0 || p.bajaPct != 0.0 || p.zeny < 0 || p.porIntento <= 0) return null
+        // Si el servidor ya dijo que ese paso no es seguro (su ficha manda sobre la guía), no se planea.
+        RefinoServidor.tasaVista(pieza.itemId, pieza.refino)?.let { if (it < 10000) return null }
         val brutoId = tabla.brutos[p.material]
         val puros = puros(mochila, p.material)
         val brutos = brutoId?.let { cantidad(mochila, it) } ?: 0

@@ -676,6 +676,8 @@ Pedido: «des las revisadas que hagan falta para que corrobores que el modo auto
 
 **Refino (lo que preguntaste con la captura)**: la línea naranja «ninguna mejora cumple las reglas» hablaba solo de comprar o cambiar equipo; el refino se revisaba después y, si no arrancaba, no decía por qué. Además, para la principal las notas y el refino usaban distinta regla de «apoyo» (un apoyo que también pega no refinaba el arma aunque la nota dijera «material y presupuesto disponibles»). Ahora usan la misma, se pide HP sobre el 70 % (antes 85 %, casi nunca cazando), ya no exige que el acompañante esté en tu mapa y canal, y la pantalla dice el motivo («ya se intentó en las últimas 24 h; vuelve a intentarlo en…», «lleva otra pieza igual en la mochila», «su bot está apagado», «espera N min entre visitas»…).
 
+**La probabilidad del refino es la del servidor**: las notas de BOT toman la de la guía del juego (la wiki: 100 % hasta +7 en un arma nivel 1), pero al refinar manda la ficha del refinador (4051, `degrau.taxa`, 10 000 = 100 %, como el cliente: «Degrau garantido» solo con 100). Si el servidor da menos (Angel vio 48 % donde la guía dice 100 %), la app no se arriesga: ahora lo dice en palabras («el servidor da 48 % de éxito para +4 → +5 (la guía decía 100 %): no lo arriesgo») y ese paso deja de planearse (la nota ya no promete 100 %).
+
 **Cálculos**
 - La velocidad de ataque mínima es la del clásico (ASPD 190): las estimaciones topaban en 180.
 - Lo aprendido de pociones se aplica igual que se mide (con medio frasco en los dos lados): un mapa donde el cálculo daba casi cero seguía en cero.
@@ -695,7 +697,7 @@ Pedido: «des las revisadas que hagan falta para que corrobores que el modo auto
 - **La reserva de SP ya no pausa a quien solo ataca** (el diagnóstico de la v1.138 lo mostró: Nimbe en «apenas-basico» con el SP lleno, 12 Rastrear el Objetivo contra 303 golpes; la habilidad pega unas 17 veces más). La pausa solo protege el SP de los apoyos que se mantienen o de curar como ataque; sin eso, el bot del juego ya golpea normal cuando se le acaba el SP, y una pausa vieja se levanta sola.
 - Sigue lo de la sesión anterior: la config de combate de la principal que el servidor no deja igual va como mucho 2 veces (antes nunca llegaba el turno del equipo ni del mapa); la reserva de SP se reanuda sola con el SP lleno; las monedas del Pistolero y sus interruptores manuales.
 
-**Comprobado**: 391 pruebas del núcleo (las nuevas cubren el vigía de conexión, la vuelta tras un mandado cortado, el bot apagado por ti, el atributo rechazado, la habilidad que no sube, el piloto que solo espera, los rechazos, el NPC de la tienda, el precio con Overcharge, la memoria con NaN y las muertes que se olvidan, el perfil sin lo del mapa y las plazas).
+**Comprobado**: 392 pruebas del núcleo (las nuevas cubren el vigía de conexión, la vuelta tras un mandado cortado, el bot apagado por ti, el atributo rechazado, la habilidad que no sube, el piloto que solo espera, los rechazos, el NPC de la tienda, el precio con Overcharge, la memoria con NaN y las muertes que se olvidan, el perfil sin lo del mapa y las plazas).
 
 ## Praças de EXP y Zeny, solas (26-nov-2026)
 

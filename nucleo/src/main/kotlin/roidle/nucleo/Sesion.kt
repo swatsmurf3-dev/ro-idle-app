@@ -1440,7 +1440,7 @@ class Sesion(
             }
             RefinoServidor.FICHA -> {
                 val f = RefinoServidor.leer(Leer.json(p))
-                if (f != null) { linea(f.texto()); refinoActivo?.ficha(manos,f) }
+                if (f != null) { RefinoServidor.anotarTasa(f); linea(f.texto()); refinoActivo?.ficha(manos,f) }
                 else linea("Refino: ficha no completa o incompatible; no autoriza una operación.")
             }
             Id.ZC_ACK_ITEMREFINING -> p.lector(variable = false).let { r ->
