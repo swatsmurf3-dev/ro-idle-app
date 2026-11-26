@@ -1,0 +1,184 @@
+package roidle.nucleo
+
+/**
+ * El equipo de la build, ranura por ranura, para un personaje en su nivel: qué ya lleva puesto, qué tiene en la mochila
+ * para ponerse, qué se compra en una tienda de la plaza de Prontera (donde la app sabe caminar hasta el NPC) y qué solo
+ * cae de monstruos (queda como objetivo, con dónde cae). El arma no se decide aquí: la elige el cálculo de EXP/h del
+ * director de equipo (con el tipo de arma de la build). Las cartas se muestran como objetivo; no se insertan solas (no
+ * se pueden sacar después).
+ *
+ * Reglas para no empeorar nada: lo que ya es de esta fase o de una siguiente se queda; una pieza con cartas no se quita;
+ * una pieza fuera de la build que rinde más (defensa con refino y bonos) se queda; con arma de dos manos no hay escudo.
+ */
+object EquipoDeBuild {
+    enum class Estado { PUESTO, EN_MOCHILA, COMPRAR, CAE, OTRA_FUENTE, PIDE_NIVEL, SE_QUEDA, LO_DECIDE_EL_ARMA }
+
+    /**
+     * Una ranura de la fase. [objeto]: la pieza que se pondría o la que falta; [indice]: en la mochila; [tienda]/[precio]:
+     * dónde se compra; [ponerEn]: la ranura exacta (accesorios: 8 o 128); [vacia]: no lleva nada ahí.
+     */
+    data class Linea(val ranura: RanuraDeBuild, val pieza: PiezaDeBuild, val estado: Estado, val objeto: Int, val texto: String,
+                     val indice: Int? = null, val tienda: Tienda? = null, val precio: Int = 0, val ponerEn: Int = 0, val vacia: Boolean = false)
+
+    data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>) {
+        val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
+        fun titulo(): String = "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " +
+            if (faltan == 0) "equipo completo" else "faltan $faltan piezas"
+    }
+
+    /** Lo que vale una pieza para no cambiarla por una peor: defensa (con refino) y bonos del juego, aproximados. */
+    fun valor(o: DatosDelJuego.Objeto?, refino: Int = 0): Double {
+        o ?: return 0.0
+        val e = o.equipo
+        val b = o.bonus
+        fun v(k: String) = (b[k] ?: 0).toDouble()
+        val atributos = listOf("for", "agi", "vit", "int", "des", "sor").sumOf { v(it) }
+        return (e?.def ?: 0) + refino * 0.7 + atributos + v("def") + v("hp%") * 0.5 + v("sp%") * 0.4 + v("mdef") * 0.3 +
+            (v("flee") + v("hit") + v("crit") + v("atk")) * 0.3 + v("hp") / 100 + v("sp") / 20 + v("aspd%") * 0.5 + (e?.huecos ?: 0) * 0.5
+    }
+
+    /** El nombre con sus ranuras para cartas («Abrigo [1]»): hay piezas con el mismo nombre con y sin ranura. */
+    fun nombreConRanuras(o: DatosDelJuego.Objeto?, id: Int = 0): String =
+        (o?.nombre ?: "objeto $id") + (o?.equipo?.huecos?.takeIf { it > 0 }?.let { " [$it]" } ?: "")
+
+    /** Los bonos en palabras («DES +2 · SOR +2»), para la pantalla. */
+    fun bonosTexto(o: DatosDelJuego.Objeto?): String {
+        val b = o?.bonus ?: return ""
+        val nombres = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
+            "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
+            "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %")
+        return b.entries.joinToString(" · ") { (k, v) -> "${nombres[k] ?: k} ${if (v > 0) "+" else ""}$v" }
+    }
+
+    private fun dondeCae(o: DatosDelJuego.Objeto, nivel: Int, datos: DatosDelJuego): String? {
+        val c = o.dondeCae.filter { !it.legendario && it.por100 > 0 }
+        val abierto = c.filter { (datos.mapas[it.mapa]?.abre ?: Int.MAX_VALUE) <= nivel }.maxByOrNull { it.por100 }
+        val cualquiera = abierto ?: c.minByOrNull { datos.mapas[it.mapa]?.abre ?: Int.MAX_VALUE }
+        cualquiera ?: return null
+        val mapa = datos.mapas[cualquiera.mapa]
+        return "cae en ${mapa?.nombre ?: cualquiera.mapa}" + (mapa?.abre?.takeIf { it > nivel }?.let { " (abre en el nivel $it)" } ?: "") +
+            " · ~%.2f por cada 100 monstruos".format(cualquiera.por100)
+    }
+
+    /** Una tienda de la plaza de Prontera que la vende (la app solo camina hasta NPCs con coordenadas en ese mapa). */
+    fun tiendaEnProntera(id: Int, datos: DatosDelJuego): Pair<Tienda, Int>? =
+        datos.tiendas.filter { it.mapa == "prontera" && it.npc.isNotBlank() && it.x > 0 && it.y > 0 }
+            .mapNotNull { t -> t.items[id]?.takeIf { it > 0 }?.let { t to it } }.minByOrNull { it.second }
+
+    fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego): Revision? {
+        build ?: return null
+        val fase = build.equipoEn(nivel) ?: return null
+        val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
+        val puestos = mochila.filter { it.equipado }
+        val dosManos = puestos.any { it.puesto and 34L == 34L }
+        val usados = HashSet<Int>()
+        fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
+        fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
+
+        /** La mejor forma de conseguir [pieza] para la ranura [mascara]: en la mochila, en tienda, o lo que falta. */
+        fun conseguir(pieza: PiezaDeBuild, mascara: Int, vacia: Boolean, ponerEn: Int, puesta: EnMochila?): Linea {
+            var pideNivel: Int? = null
+            val validas = pieza.todas.filter { id ->
+                val e = datos.objeto(id)?.equipo ?: return@filter false
+                if (e.donde and mascara == 0) return@filter false
+                if (e.nivelMinimo > nivel) { pideNivel = minOf(pideNivel ?: Int.MAX_VALUE, e.nivelMinimo); return@filter false }
+                DirectorDeEquipo.claseValida(e, clase, nivel)
+            }
+            // No cambiar por algo que rinde menos que lo puesto (una pieza fuera de la build pero mejor, con refino o bonos).
+            fun mejorQueLoPuesto(id: Int) = puesta == null || valor(datos.objeto(id)) + 0.01 >= valor(datos.objeto(puesta.itemId), puesta.refino)
+            for (id in validas) {
+                val propia = mochila.filter { it.itemId == id && !it.equipado && it.cantidad > 0 && it.indice !in usados }.maxByOrNull { it.refino } ?: continue
+                if (puesta != null && valor(datos.objeto(id), propia.refino) + 0.01 < valor(datos.objeto(puesta.itemId), puesta.refino)) continue
+                usados += propia.indice
+                return Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; me la pongo.",
+                    indice = propia.indice, ponerEn = ponerEn, vacia = vacia)
+            }
+            for (id in validas) {
+                if (!mejorQueLoPuesto(id)) continue
+                val (t, precio) = tiendaEnProntera(id, datos) ?: continue
+                return Linea(pieza.ranura, pieza, Estado.COMPRAR, id, "${nombre(id)}: se compra en ${t.nombre} por ${"%,d".format(precio)} z.",
+                    tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia)
+            }
+            if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) })
+                return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")
+            val meta = validas.firstOrNull() ?: pieza.item
+            val o = datos.objeto(meta)
+            if (validas.isEmpty() && pideNivel != null)
+                return Linea(pieza.ranura, pieza, Estado.PIDE_NIVEL, pieza.item, "${nombre(pieza.item)}: se usa desde el nivel $pideNivel.", vacia = vacia)
+            val cae = o?.let { dondeCae(it, nivel, datos) }
+            return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).", vacia = vacia)
+            else Linea(pieza.ranura, pieza, Estado.OTRA_FUENTE, meta,
+                "${nombre(meta)}: " + (if (o?.tiendas?.isNotEmpty() == true) "se vende fuera de la plaza de Prontera (${o.tiendas.first()})" else "sale de misiones o cajas") + " (objetivo).", vacia = vacia)
+        }
+
+        val lineas = ArrayList<Linea>()
+        for (pieza in fase.piezas) {
+            when (pieza.ranura) {
+                RanuraDeBuild.ARMA, RanuraDeBuild.MUNICION -> {
+                    val lleva = puestos.firstOrNull { it.puesto.toInt() and pieza.ranura.mascara != 0 }
+                    lineas += Linea(pieza.ranura, pieza, if (lleva != null && lleva.itemId in pieza.todas) Estado.PUESTO else Estado.LO_DECIDE_EL_ARMA, pieza.item,
+                        if (lleva != null && lleva.itemId in pieza.todas) "${nombre(lleva.itemId)}: puesta."
+                        else "${nombre(pieza.item)}: la elige el cálculo de armas (EXP por hora con el tipo de arma de la build)" +
+                            (lleva?.let { "; ahora: ${nombre(it.itemId)}" } ?: "") + ".")
+                }
+                RanuraDeBuild.ACCESORIO -> Unit
+                else -> {
+                    if (pieza.ranura == RanuraDeBuild.ESCUDO && dosManos) {
+                        lineas += Linea(pieza.ranura, pieza, Estado.SE_QUEDA, pieza.item, "${nombre(pieza.item)}: con arma de dos manos no va escudo.")
+                        continue
+                    }
+                    val m = pieza.ranura.mascara
+                    val puesta = puestos.firstOrNull { it.puesto.toInt() and m != 0 }
+                    lineas += when {
+                        puesta != null && puesta.itemId in deEstaFaseOSiguiente(pieza.ranura) ->
+                            Linea(pieza.ranura, pieza, Estado.PUESTO, puesta.itemId, "${nombre(puesta.itemId)}${if (puesta.refino > 0) " +${puesta.refino}" else ""}: puesta.")
+                        puesta != null && puesta.cartas.any { it > 0 } ->
+                            Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (tiene cartas).")
+                        else -> conseguir(pieza, m, puesta == null, 0, puesta)
+                    }
+                }
+            }
+        }
+        // Accesorios: dos ranuras (8 y 128). Lo que ya es de la build se queda; lo que falta va a una ranura libre o en lugar
+        // de un accesorio que no es de la build (sin cartas y que rinda menos).
+        val piezasAcc = fase.piezas.filter { it.ranura == RanuraDeBuild.ACCESORIO }
+        if (piezasAcc.isNotEmpty()) {
+            val enBuild = deEstaFaseOSiguiente(RanuraDeBuild.ACCESORIO)
+            val accesorios = puestos.filter { it.puesto.toInt() and 136 != 0 }.toMutableList()
+            val pendientes = ArrayList<PiezaDeBuild>()
+            for (p in piezasAcc) {
+                val ya = accesorios.firstOrNull { it.itemId in p.todas } ?: accesorios.firstOrNull { it.itemId in enBuild }
+                if (ya != null) { accesorios.remove(ya); lineas += Linea(RanuraDeBuild.ACCESORIO, p, Estado.PUESTO, ya.itemId, "${nombre(ya.itemId)}: puesto.") }
+                else pendientes += p
+            }
+            val ocupadas = puestos.filter { it.puesto.toInt() and 136 != 0 }.fold(0) { m, a -> m or (a.puesto.toInt() and 136) }
+            val libres = listOf(RanuraDeBuild.ACCESORIO_2, RanuraDeBuild.ACCESORIO_1).filter { ocupadas and it == 0 }.toMutableList()
+            for (p in pendientes) {
+                val lugar = libres.removeFirstOrNull()
+                if (lugar != null) { lineas += conseguir(p, 136, true, lugar, null); continue }
+                // Sin ranura libre: en lugar de uno que no es de la build, sin cartas y que rinda menos.
+                val cambiable = accesorios.filter { it.cartas.none { c -> c > 0 } }.minByOrNull { valor(datos.objeto(it.itemId), it.refino) }
+                if (cambiable == null) {
+                    lineas += Linea(RanuraDeBuild.ACCESORIO, p, Estado.SE_QUEDA, p.item, "${nombre(p.item)}: tus dos accesorios se quedan (tienen cartas).")
+                    continue
+                }
+                accesorios.remove(cambiable)
+                lineas += conseguir(p, 136, false, cambiable.puesto.toInt() and 136, cambiable)
+            }
+        }
+        val tengo = mochila.groupBy { it.itemId }
+        val cartas = fase.cartas.map { c ->
+            val n = datos.objeto(c.item)?.nombre ?: "carta ${c.item}"
+            val puesta = puestos.any { c.item in it.cartas }
+            val enMochila = tengo[c.item]?.sumOf { it.cantidad } ?: 0
+            val donde = datos.objeto(c.item)?.let { dondeCae(it, nivel, datos) }
+            "${c.ranura.nombre}: $n — " + when {
+                puesta -> "ya está puesta."
+                enMochila > 0 -> "la tienes ($enMochila); insértala tú en la pieza de la build (no se puede sacar después)."
+                donde != null -> "$donde."
+                else -> "sin dónde cae conocido."
+            } + (if (c.porque.isNotBlank()) " ${c.porque}" else "")
+        }
+        return Revision(build, fase, lineas, cartas)
+    }
+}

@@ -1024,7 +1024,8 @@ class MainActivity : Activity() {
                 k.poner(f, k.texto(b.nombre, if (b in tuyas) Hud.TINTA else Hud.TENUE, 15f, Hud.titulo()), peso = 1f)
                 if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
                 k.poner(p, f)
-                k.poner(p, k.rotulo(b.camino.joinToString(" › ") + " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS", Hud.TENUE, 9.5f))
+                k.poner(p, k.rotulo(b.camino.joinToString(" › ") + (if (b.equipoCompleto.isNotEmpty()) " · EQUIPO COMPLETO EN ${b.equipoCompleto.size} FASES · ${b.equipoCompleto.sumOf { it.cartas.size }} CARTAS"
+                    else " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS"), Hud.TENUE, 9.5f))
                 k.poner(col, p)
             }
             return
@@ -1062,14 +1063,29 @@ class MainActivity : Activity() {
             k.poner(hab, k.texto("Son metas de entrenamiento; el servidor decide qué se puede aprender. Los puntos ya usados no se reinician.", Hud.TENUE, 11.5f))
             k.poner(col, hab)
         }
-        abierta.equipo.forEach { fase ->
+        // El equipo completo por fase y ranura (de la build oficial del juego de su clase); sin él, las piezas sueltas de la guía.
+        abierta.equipoCompleto.forEach { fase ->
+            val p = k.panel(gap = 8)
+            k.poner(p, k.rotulo("EQUIPO COMPLETO · ${fase.nombre.uppercase()} · NV ${fase.desde}–${fase.hasta}", Hud.AMBAR, 11f))
+            fase.piezas.forEach { pieza ->
+                val o = Registro.datos.objeto(pieza.item)
+                val alternativas = pieza.alternativas.mapNotNull { id -> Registro.datos.objeto(id)?.let { roidle.nucleo.EquipoDeBuild.nombreConRanuras(it) } }.distinct()
+                val detalle = listOfNotNull(roidle.nucleo.EquipoDeBuild.bonosTexto(o).ifBlank { null }, pieza.porque.ifBlank { null },
+                    alternativas.takeIf { it.isNotEmpty() }?.let { "Si no: ${it.joinToString(", ")}." }).joinToString(" ")
+                filaObjetoDeBuild(p, pieza.item, pieza.ranura.nombre, detalle)
+            }
+            fase.cartas.forEach { c -> filaObjetoDeBuild(p, c.item, "Carta · ${c.ranura.nombre}", listOfNotNull(roidle.nucleo.EquipoDeBuild.bonosTexto(Registro.datos.objeto(c.item)).ifBlank { null }, c.porque.ifBlank { null }).joinToString(" ")) }
+            k.poner(col, p)
+        }
+        if (abierta.equipoCompleto.isNotEmpty()) k.poner(col, k.rotulo("EQUIPO SEGÚN LA BUILD OFICIAL DEL JUEGO PARA SU CLASE (${abierta.buildOficial ?: ""}). LA APP PONE LO DE LA MOCHILA Y COMPRA EN LA PLAZA DE PRONTERA; LO QUE CAE DE MONSTRUOS QUEDA DE OBJETIVO.", Hud.APAGADO, 9.5f))
+        if (abierta.equipoCompleto.isEmpty()) abierta.equipo.forEach { fase ->
             val p = k.panel(gap = 8)
             k.poner(p, k.rotulo("EQUIPO · ${fase.nombre}", Hud.AMBAR, 11f))
             if (fase.porque.isNotBlank()) k.poner(p, k.texto(fase.porque, Hud.TENUE, 12.5f))
             fase.objetos.forEach { id -> filaObjetoDeBuild(p, id, null, null) }
             k.poner(col, p)
         }
-        if (abierta.cartas.isNotEmpty()) {
+        if (abierta.equipoCompleto.isEmpty() && abierta.cartas.isNotEmpty()) {
             val p = k.panel(gap = 8)
             k.poner(p, k.rotulo("CARTAS", Hud.AMBAR, 11f))
             abierta.cartas.forEach { c -> filaObjetoDeBuild(p, c.id, c.ranura, c.porque) }
@@ -1099,7 +1115,7 @@ class MainActivity : Activity() {
             isClickable = true; setOnClickListener { objetoAbierto = if (abierto) null else id; mostrar(Pestana.EQUIPO) }
         }
         val f = k.fila()
-        k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (o?.nombre ?: "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
+        k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (if (o != null) roidle.nucleo.EquipoDeBuild.nombreConRanuras(o) else "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
         k.poner(f, k.rotulo(when {
             puesto -> "LO LLEVAS PUESTO"; tiene > 0 -> "TIENES $tiene"
             cae.isNotEmpty() -> (if (cae.all { it.estimado }) "CARTA · " else "DROP · ") + "${cae.size} MAPAS"; tiendas.isNotEmpty() -> "TIENDA"; legendario -> "LEGENDARIO"; else -> "—"
@@ -1336,9 +1352,22 @@ class MainActivity : Activity() {
         k.poner(prog,k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2,30); Preferencias.guardarAutopiloto(this) })
         Autopiloto.planesEquipo.forEach { (nombre,informe) ->
             k.poner(prog,k.rotulo(nombre))
-            informe.notas.take(7).forEach { nota -> k.poner(prog,k.texto(nota,Hud.TENUE,12f)) }
+            // El equipo de su build, ranura por ranura: lo puesto, lo que se pone o compra solo y lo que cae de monstruos.
+            informe.build?.let { r ->
+                k.poner(prog,k.texto(r.titulo(), if (r.faltan == 0) Hud.CIAN else Hud.AMBAR, 12.5f))
+                r.lineas.forEach { l ->
+                    val color = when (l.estado) {
+                        roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.EN_MOCHILA -> Hud.CIAN
+                        roidle.nucleo.EquipoDeBuild.Estado.COMPRAR -> Hud.AMBAR
+                        else -> Hud.TENUE
+                    }
+                    k.poner(prog,k.texto("${l.ranura.nombre}: ${l.texto}",color,12f))
+                }
+                r.cartas.forEach { c -> k.poner(prog,k.texto("Carta · $c",Hud.TENUE,11.5f)) }
+            }
+            informe.notas.filter { n -> informe.build == null || !n.startsWith("Build ") }.take(if (informe.build != null) 4 else 7).forEach { nota -> k.poner(prog,k.texto(nota,Hud.TENUE,12f)) }
         }
-        k.poner(prog,k.texto("Conserva el equipo anterior; compra con el precio real del NPC. Refina en la forja de Hollgrehenn hasta +10 con materiales que ya tengas y sin tocar la reserva de zeny (lo seguro primero; arriba de +4 en armadura o +7/+6/+5/+4 en arma, según su nivel, puede fallar y bajar un nivel, nunca se rompe), y purifica los minerales brutos con Dietrich cuando hacen falta. Cartas y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
+        k.poner(prog,k.texto("Equipo de la build: completa cada ranura según la fase (cascos, armadura, escudo, capa, calzado y los dos accesorios): se pone lo que ya tengas, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la reserva) y lo que cae de monstruos queda de objetivo. No cambia una pieza con cartas ni una que rinda más. Conserva el equipo anterior; compra con el precio real del NPC. Refina en la forja de Hollgrehenn hasta +10 con materiales que ya tengas y sin tocar la reserva de zeny (lo seguro primero; arriba de +4 en armadura o +7/+6/+5/+4 en arma, según su nivel, puede fallar y bajar un nivel, nunca se rompe), y purifica los minerales brutos con Dietrich cuando hacen falta. Cartas y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
         k.poner(col,prog)
 
         // Álbum de Cartas: cada cuenta registra sola las comunes que le falten (las de MVP y mini jefe, tú).

@@ -1574,35 +1574,47 @@ class ServicioCaza : Service() {
             val mapa = a?.mapa ?: Registro.mapaActual
             val d = Registro.datos
             val e = plan.objeto.equipo ?: continue
+            // Las piezas de la build (accesorios incluidos) se validan con su propia revisión: la firma dice si cambió el equipo.
+            val piezas = listOf(roidle.nucleo.DirectorDeEquipo.Compra(plan.objeto, plan.precio, plan.ponerEn)) + plan.lote
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
-                !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
-                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild)) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
+                piezas.any { p -> p.objeto.equipo?.let { roidle.nucleo.DirectorDeEquipo.claseValida(it,clase,nivel) } != true } ||
+                (!plan.deLaBuild && !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild))) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
             val clave = "${plan.personaje}:${plan.objeto.id}"
-            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000) { motivos += "${plan.personaje}: espera 30 min entre mejoras"; continue }
-            if (ahora - pref.getLong(clave,0) < 24*60*60_000) { motivos += "${plan.personaje}: ya intentó ${plan.objeto.nombre} hoy (una vez cada 24 h)"; continue }
+            // Entre mejoras, 30 min; entre piezas de la build, 3 (son varias ranuras y cada una es poco gasto).
+            val esperaMejora = if (plan.deLaBuild) 3*60_000L else 30*60_000L
+            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < esperaMejora) { motivos += "${plan.personaje}: espera ${esperaMejora/60_000} min entre mejoras"; continue }
+            // Cada pieza, una vez cada 24 h (si un intento falló, no se repite en cada vuelta); del viaje se quitan las ya intentadas.
+            val recientes = piezas.filter { p -> ahora - pref.getLong("${plan.personaje}:${p.objeto.id}",0) < 24*60*60_000 }
+            if (recientes.size == piezas.size) { motivos += "${plan.personaje}: ya intentó ${plan.objeto.nombre} hoy (una vez cada 24 h)"; continue }
+            val aComprar = piezas.filter { it !in recientes }
             val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
             val indice = plan.indice
             if (indice != null) {
-                if (mo.none { it.indice == indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
+                // De la build, una pieza con cartas también se pone (es lo que conviene); en lo genérico, no.
+                if (mo.none { it.indice == indice && it.itemId == plan.objeto.id && !it.equipado && (plan.deLaBuild || it.cartas.none { c -> c > 0 }) }) continue
                 pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
                 Autopiloto.estadoProgresion = "Última acción: equipar a ${plan.personaje} — ${plan.razon}."
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
-                ss.ponerse(indice,e.donde)
+                ss.ponerse(indice,plan.ponerEn.takeIf { it != 0 } ?: e.donde)
                 return true
             }
             val t = plan.tienda ?: continue
             val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva)
-            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny * 6 / 10 || mo.any { it.itemId == plan.objeto.id }) { motivos += "${plan.personaje}: no le alcanza sin tocar su reserva de zeny"; continue }
-            if (apoya && plan.precio > minOf(25_000L,zeny/10)) { motivos += "${plan.personaje}: apoyo: compra máx. 10 % del zeny"; continue }
+            val total = aComprar.sumOf { it.precio }
+            if (total <= 0 || zeny - total < reserva || total > zeny * 6 / 10) { motivos += "${plan.personaje}: no le alcanza sin tocar su reserva de zeny"; continue }
+            // Una que ya está en la mochila sin poner no se compra otra vez (la de la build se pone; lo genérico, ni eso).
+            if (aComprar.any { p -> mo.any { it.itemId == p.objeto.id && (!plan.deLaBuild || !it.equipado) } }) { motivos += "${plan.personaje}: ya tiene esa pieza en la mochila"; continue }
+            if (!plan.deLaBuild && apoya && plan.precio > minOf(25_000L,zeny/10)) { motivos += "${plan.personaje}: apoyo: compra máx. 10 % del zeny"; continue }
             val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
             val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
-            if (peso == null || pesoMax == null || pesoMax <= 0 || peso + plan.objeto.peso > pesoMax*60/100) { motivos += "${plan.personaje}: lleva demasiado peso"; continue }
-            val mandado = roidle.nucleo.MandadoDeTienda(t,{ false },listOf(plan.objeto.id to 1),plan.precio.toLong(),
+            if (peso == null || pesoMax == null || pesoMax <= 0 || peso + aComprar.sumOf { it.objeto.peso } > pesoMax*60/100) { motivos += "${plan.personaje}: lleva demasiado peso"; continue }
+            val mandado = roidle.nucleo.MandadoDeTienda(t,{ false },aComprar.map { it.objeto.id to 1 },total.toLong(),
                 if (principal) mapa else null,if (principal) Registro.config else a?.config,
                 { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
-                nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },equipar = listOf(plan.objeto.id to e.donde),
-                reservaZeny = reserva,preciosMaximos = mapOf(plan.objeto.id to plan.precio))
-            pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+                nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },
+                equipar = aComprar.map { p -> p.objeto.id to (p.ponerEn.takeIf { it != 0 } ?: p.objeto.equipo?.donde ?: e.donde) },
+                reservaZeny = reserva,preciosMaximos = aComprar.associate { it.objeto.id to it.precio })
+            pref.edit().apply { aComprar.forEach { p -> putLong("${plan.personaje}:${p.objeto.id}",ahora) } }.putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
             Autopiloto.estadoProgresion = "Última acción: comprar para ${plan.personaje} — ${plan.razon}."
             Registro.anotar("Progresión [${plan.personaje}]: compro solo si el NPC confirma precio y reserva — ${plan.razon}.")
             ss.irDeCompras(mandado)

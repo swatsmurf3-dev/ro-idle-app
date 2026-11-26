@@ -438,27 +438,35 @@ class MandadoDeTienda(
         pasar(m, if (resultado == 0 && equipar.isNotEmpty()) Fase.EQUIPAR else Fase.VOLVER)
     }
 
+    /** Por cada pedido de [equipar] (por su posición: puede haber dos del mismo objeto, como dos accesorios iguales). */
     private val pedidoPonerse = HashMap<Int, Long>()
+    private val indicePedido = HashMap<Int, Int>()
     private val terminados = HashSet<Int>()
 
-    /** Ponerse lo comprado: buscarlo en la mochila, pedir ponérselo y esperar que el servidor lo confirme. */
     private fun equiparTic(m: ManosDelMandado) {
         val mo = m.mochila().todo()
-        for ((id, donde) in equipar) {
-            if (id in terminados) continue
-            if (mo.any { it.itemId == id && it.equipado }) {
-                terminados += id; resumen += "me puse ${nombreDe(id)}"; m.linea("Tienda: me puse ${nombreDe(id)}."); continue
+        for ((n, par) in equipar.withIndex()) {
+            val (id, donde) = par
+            if (n in terminados) continue
+            val idx = indicePedido[n]
+            // Ya puesta: la copia que se pidió (por su lugar en la mochila) o, si es una sola, cualquiera puesta.
+            if ((idx != null && mo.any { it.indice == idx && it.equipado }) ||
+                (idx == null && equipar.count { it.first == id } == 1 && mo.any { it.itemId == id && it.equipado } && mo.none { it.itemId == id && !it.equipado })) {
+                terminados += n; resumen += "me puse ${nombreDe(id)}"; m.linea("Tienda: me puse ${nombreDe(id)}."); continue
             }
-            val o = mo.firstOrNull { it.itemId == id && !it.equipado }
-            val pedido = pedidoPonerse[id]
-            when {
-                o == null && m.ahora - desde > 8_000 -> { terminados += id; m.linea("Tienda: no encontré ${nombreDe(id)} en la mochila para ponérmelo.") }
-                o == null -> Unit
-                pedido == null -> { pedidoPonerse[id] = m.ahora; m.enviar(TiendaPaquetes.ponerse(o.indice, donde)) }
-                m.ahora - pedido > 6_000 -> {
-                    terminados += id; alNoPoderPonerse(id)
-                    m.linea("Tienda: el servidor no me dejó ponerme ${nombreDe(id)} (clase, nivel o lugar); no la vuelvo a comprar.")
+            if (idx == null) {
+                val o = mo.firstOrNull { it.itemId == id && !it.equipado && it.indice !in indicePedido.values }
+                if (o == null) {
+                    if (m.ahora - desde > 8_000) { terminados += n; m.linea("Tienda: no encontré ${nombreDe(id)} en la mochila para ponérmelo.") }
+                    return
                 }
+                indicePedido[n] = o.indice; pedidoPonerse[n] = m.ahora
+                m.enviar(TiendaPaquetes.ponerse(o.indice, donde))
+                return
+            }
+            if (m.ahora - (pedidoPonerse[n] ?: m.ahora) > 6_000) {
+                terminados += n; alNoPoderPonerse(id)
+                m.linea("Tienda: el servidor no me dejó ponerme ${nombreDe(id)} (clase, nivel o lugar); no la vuelvo a comprar.")
             }
             return // de una en una
         }

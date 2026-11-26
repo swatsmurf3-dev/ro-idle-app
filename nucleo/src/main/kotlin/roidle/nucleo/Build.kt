@@ -19,7 +19,17 @@ data class Build(
     val cartas: List<CartaDeBuild> = emptyList(),
     val cuidados: List<String> = emptyList(),
     val porque: List<String> = emptyList(),
+    /**
+     * El equipo completo por fase y ranura (arma, cascos, armadura, escudo, capa, calzado, accesorios y sus cartas), de la
+     * build oficial del juego de su clase y estilo ([buildOficial]); el arma, la de esta build si es de otro tipo.
+     */
+    val equipoCompleto: List<EquipoDeFase> = emptyList(),
+    val buildOficial: String? = null,
 ) {
+    /** La fase del equipo completo para [nivel] (si se pasó de todas, la última). */
+    fun equipoEn(nivel: Int): EquipoDeFase? = equipoCompleto.firstOrNull { nivel in it.desde..it.hasta }
+        ?: equipoCompleto.lastOrNull { nivel > it.hasta } ?: equipoCompleto.firstOrNull()
+
     data class FaseDeEquipo(val nombre: String, val objetos: List<Int>, val porque: String)
     data class CartaDeBuild(val id: Int, val ranura: String, val porque: String)
     data class Fase(val desde: Int, val hasta: Int, val objetivo: Atributos)
@@ -48,6 +58,34 @@ data class Build(
         }
     }
 }
+
+/**
+ * Una ranura de equipo como la nombran las builds del juego, con su máscara (la del paquete para ponerse algo: 1 casco de
+ * abajo, 2 arma, 4 capa, 8 y 128 accesorios, 16 armadura, 32 escudo, 64 calzado, 256 casco de arriba, 512 del medio).
+ */
+enum class RanuraDeBuild(val clave: String, val mascara: Int, val nombre: String) {
+    ARMA("arma", 2, "Arma"), MUNICION("municao", 32768, "Munición"),
+    ARRIBA("topo", 256, "Casco de arriba"), MEDIO("meio", 512, "Casco del medio"), ABAJO("baixo", 1, "Casco de abajo"),
+    ARMADURA("armadura", 16, "Armadura"), ESCUDO("escudo", 32, "Escudo"), CAPA("capa", 4, "Capa"),
+    CALZADO("calcado", 64, "Calzado"), ACCESORIO("acessorio", 136, "Accesorio");
+
+    companion object {
+        fun de(clave: String): RanuraDeBuild? = values().firstOrNull { it.clave == clave }
+        /** Las dos ranuras de accesorio. */
+        const val ACCESORIO_1 = 8
+        const val ACCESORIO_2 = 128
+    }
+}
+
+/** Una pieza de la build en una ranura: la principal y, si no se consigue, sus alternativas (en ese orden). */
+data class PiezaDeBuild(val ranura: RanuraDeBuild, val item: Int, val alternativas: List<Int>, val porque: String) {
+    val todas: List<Int> get() = listOf(item) + alternativas
+}
+
+data class CartaDeRanura(val ranura: RanuraDeBuild, val item: Int, val porque: String)
+
+/** El equipo de una fase de la build (niveles [desde]..[hasta]). */
+data class EquipoDeFase(val nombre: String, val desde: Int, val hasta: Int, val piezas: List<PiezaDeBuild>, val cartas: List<CartaDeRanura>)
 
 /** STR, AGI, VIT, INT, DEX, LUK (en ese orden, como los ids 13 a 18 del juego). */
 data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int) {

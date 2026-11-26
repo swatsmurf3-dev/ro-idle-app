@@ -756,3 +756,25 @@ Dos revisores independientes leyeron todo lo hecho desde la v139 (uno solo las p
 **Comprobado**: 416 pruebas del núcleo (22 nuevas: cada error de las dos revisiones reproducido y ahora correcto).
 
 **Sin comprobar en vivo**: el guion real de la Guardiã (por eso la protección del ticket es estricta: si habla de tickets, solo entra por un piso nombrado; si dice que se acabó el tiempo, no entra), si el servidor deja al personaje adentro tras una reconexión (la app vuelve a su mapa y entra otra vez después si queda tiempo) y la pantalla del juego al recrearse.
+
+## Builds completas: equipo por ranura y fase (26-nov-2026)
+
+Pedido: «¿Y qué hay de las armaduras, accesorios, etc.? Las builds deben ser completas».
+
+**Lo que faltaba**: las builds de la app solo traían algunas piezas sueltas por fase (las del Pistolero, solo arma y balas), y el director de equipo solo cambiaba el arma o piezas que suben la defensa: los accesorios no los consideraba nunca (no tienen DEF) y no sabía de bonos como DES +2.
+
+**De dónde sale el equipo completo**: la wiki oficial del juego (`builds.json` e `itens.json`, la misma que usa su página de builds) trae 27 builds, una o dos por clase, con el equipo de cada fase (Inicio, Medio y Final, con sus niveles) ranura por ranura: arma, munición, casco de arriba, del medio y de abajo, armadura, escudo, capa, calzado y los dos accesorios, cada uno con alternativas y por qué, más la carta de cada ranura. `herramientas/equipo-de-builds.py` lo agrega a `juego.json` (traducido; también el bono de cada objeto: 445 con bonos). Cada build de la app se asocia a la oficial de su clase y estilo (`BuildsOficiales`: el rifle del Pistolero con la de revólver, el Cruzado de Crux con la de escudo, el Sacerdote de apoyo con la exorcista…) y toma de ahí todas las ranuras; el arma sigue siendo la de su build si es de otro tipo (rifle, lanza, arco…), y la munición la elige la app según el arma.
+
+**Lo que hace sola** (`EquipoDeBuild`, dentro de la progresión de equipo, con el autopiloto en «Automático»):
+- Ranura por ranura, en la fase de su nivel: si ya lleva una pieza de esta fase o de una siguiente, se queda; si tiene en la mochila una de la build, se la pone (gratis, primero); si se vende en la plaza de Prontera (casi todo en el Maestro de las Armaduras), la compra.
+- Las compras de la build van juntas en un solo viaje: las ranuras vacías primero y lo más barato antes, sin bajar de la reserva (la mayor entre la configurada y el 25 % del saldo) ni gastar más del 60 % del saldo. Entre acciones de la build espera 3 min (no 30: son varias ranuras de poco gasto); cada pieza, un intento cada 24 h.
+- Accesorios en sus dos ranuras (8 y 128): lo que falta va a la libre o en lugar de un accesorio que no es de la build; dos iguales (dos Cinturones) se ponen cada uno en la suya.
+- No empeora nada: una pieza con cartas no se quita; una pieza fuera de la build que rinde más (defensa con refino y bonos del juego) se queda; con arma de dos manos no hay escudo; lo que pide más nivel lo dice.
+- Lo que solo cae de monstruos queda de objetivo con el mejor mapa abierto donde cae; las cartas se muestran con dónde caen y no se insertan solas (no se pueden sacar después).
+- El arma la sigue eligiendo el cálculo de EXP/h (con el tipo de arma de la build); con la build completa, lo genérico ya no elige armaduras por defensa.
+
+**En pantalla**: BOT › Progresión inteligente de equipo muestra, por personaje, la fase de su build y cada ranura (puesta, en la mochila, por comprar con su precio y tienda, o dónde cae) y sus cartas. EQUIPO › Guía de builds muestra el equipo completo de cada fase con alternativas, bonos y cartas.
+
+**Comprobado**: 424 pruebas del núcleo (8 nuevas: todas las builds de la app traen el equipo completo; el rifle conserva sus rifles; un Pistolero de nivel 27 se pone el Rosario de la mochila y compra Sandalias, Roupa de Bajo, Capucha y Cuatro-Ojos en un viaje de 44 800 z; con poco zeny, solo lo que cabe; piezas con cartas y mejores se quedan; sin escudo con dos manos; objetivos de drop y de nivel; dos accesorios iguales en sus dos ranuras).
+
+**Sin comprobar en vivo**: que el servidor ponga el accesorio en la ranura pedida (el cliente del juego manda la ranura exacta al arrastrar y la de las dos al hacer doble clic; la app manda la exacta) y los precios reales del NPC (se compra solo si el NPC confirma el precio).

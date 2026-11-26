@@ -219,6 +219,28 @@ class CasillasTest {
     }
 
     @Test
+    fun `dos accesorios iguales comprados juntos se ponen cada uno en su ranura`() {
+        val tienda = Tienda("s", "Armaduras", "Mestre", "prontera", 30, 10, mapOf(2627 to 40000))
+        val m = MandadoDeTienda(tienda, { false }, listOf(2627 to 2), 100_000, null, null, equipar = listOf(2627 to 128, 2627 to 8))
+        val manos = ManosFalsas(conPared); manos.zeny = 200_000; manos.posicion = 29 to 12; manos.ents += Entidad(77, 6, "Mestre", 30, 10)
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77); m.alListaDeVenta(manos, emptyList()); m.alListaDeCompra(manos, listOf(2627 to 40000)); m.alComprar(manos, 0)
+        assertEquals(MandadoDeTienda.Fase.EQUIPAR, m.fase)
+        manos.mo.poner(listOf(EnMochila(11, 2627, 5, 1, 0L, 0), EnMochila(12, 2627, 5, 1, 0L, 0)))
+        manos.ahora += 1000; m.tic(manos)
+        val p1 = Lector(manos.enviados.last()); assertEquals(TiendaPaquetes.CZ_REQ_WEAR_EQUIP, p1.u16()); val i1 = p1.u16(); assertEquals(128L, p1.u32())
+        manos.mo.puesto(i1, 128)
+        manos.ahora += 1000; m.tic(manos)
+        // La segunda copia también se pone (antes, al ver una ya puesta, daba las dos por hechas).
+        val p2 = Lector(manos.enviados.last()); assertEquals(TiendaPaquetes.CZ_REQ_WEAR_EQUIP, p2.u16()); val i2 = p2.u16(); assertEquals(8L, p2.u32())
+        assertTrue(i1 != i2)
+        manos.mo.puesto(i2, 8)
+        manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
+        assertEquals(2, manos.lineas.count { "me puse Objeto" in it || "me puse" in it })
+    }
+
+    @Test
     fun `junto a la tienda le habla al NPC, no a un jugador parado ahí`() {
         val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
         val m = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, null, null)

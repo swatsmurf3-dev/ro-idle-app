@@ -10,8 +10,49 @@ object DirectorDeEquipo {
     /** [cambioDeBuild]: un arma de otro tipo, el que pide la build (por ejemplo, del revólver al rifle). */
     data class Plan(val personaje: String, val firma: String, val objeto: DatosDelJuego.Objeto,
         val indice: Int?, val tienda: Tienda?, val precio: Int, val mejora: Double,
-        val reserva: Long, val retorno: Double?, val razon: String, val cambioDeBuild: Boolean = false)
-    data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null)
+        val reserva: Long, val retorno: Double?, val razon: String, val cambioDeBuild: Boolean = false,
+        /** Del equipo de la build: otras piezas de la misma tienda en el mismo viaje, y la ranura exacta (accesorios). */
+        val lote: List<Compra> = emptyList(), val ponerEn: Int = 0, val deLaBuild: Boolean = false) {
+        val total: Int get() = precio + lote.sumOf { it.precio }
+    }
+    /** Una pieza más de un viaje a la tienda: [ponerEn] 0 = su lugar de siempre. */
+    data class Compra(val objeto: DatosDelJuego.Objeto, val precio: Int, val ponerEn: Int)
+    data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null,
+        /** El equipo de la build, ranura por ranura (null si su build no lo trae). */
+        val build: EquipoDeBuild.Revision? = null)
+
+    /**
+     * Lo que hace el equipo de la build: primero ponerse lo que ya está en la mochila (gratis); si no, comprar en una tienda
+     * de la plaza de Prontera lo que falta (las ranuras vacías primero y lo más barato antes), todo lo que quepa en un viaje
+     * sin bajar de la reserva ni gastar más del 60 % del saldo.
+     */
+    fun planDeLaBuild(nombre: String, firma: String, r: EquipoDeBuild.Revision, zeny: Long, reserva: Long, datos: DatosDelJuego): Plan? {
+        r.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null }?.let { l ->
+            val o = datos.objeto(l.objeto) ?: return@let
+            return Plan(nombre, firma, o, l.indice, null, 0, 0.0, reserva, null,
+                "${o.nombre} (${l.ranura.nombre.lowercase()}) · de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila",
+                ponerEn = l.ponerEn, deLaBuild = true)
+        }
+        val compras = r.lineas.filter { it.estado == EquipoDeBuild.Estado.COMPRAR && it.tienda != null && it.precio > 0 }
+        if (compras.isEmpty()) return null
+        val tope = minOf(zeny * 6 / 10, zeny - reserva)
+        // La tienda con más piezas de la build (casi siempre el Maestro de las Armaduras de la plaza).
+        val tienda = compras.groupBy { it.tienda!!.id }.maxByOrNull { it.value.size }!!.value.first().tienda!!
+        val lote = ArrayList<EquipoDeBuild.Linea>()
+        var total = 0L
+        for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ !it.vacia }, { it.precio }))) {
+            if (lote.any { it.objeto == l.objeto } || total + l.precio > tope) continue
+            lote += l; total += l.precio
+        }
+        if (lote.isEmpty()) return null
+        val piezas = lote.mapNotNull { l -> datos.objeto(l.objeto)?.let { Compra(it, l.precio, l.ponerEn) } }
+        if (piezas.size != lote.size) return null
+        val primera = piezas.first()
+        return Plan(nombre, firma, primera.objeto, null, tienda, primera.precio, 0.0, reserva, null,
+            "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z)" } +
+                " en ${tienda.nombre} · ${"%,d".format(total)} z en total, sin tocar la reserva",
+            lote = piezas.drop(1), ponerEn = primera.ponerEn, deLaBuild = true)
+    }
     fun reservaReal(zeny: Long, minimo: Long): Long = maxOf(minimo.coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)
     /** Consumibles esenciales pueden usar parte de la reserva de equipo, pero nunca todo el saldo. */
     fun reservaOperativa(zeny: Long): Long = zeny.coerceAtLeast(0) / 10
@@ -60,11 +101,16 @@ object DirectorDeEquipo {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
+        // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
+        // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
+        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos)
+        val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos) }
+        revision?.let { notas += it.titulo() }
         val preferidas = LecturaCombate.armasPreferidas(build,apoyo)
         val tengo = mochila.map { it.itemId }.toSet()
         val puestos = mochila.filter { it.equipado }
         val antes = if (apoyo) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax)
-        val meta = build?.equipo.orEmpty().flatMap { it.objetos }.distinct()
+        val meta = if (revision != null) emptyList() else build?.equipo.orEmpty().flatMap { it.objetos }.distinct()
         for (id in meta.filter { it !in tengo }.take(12)) {
             val o = datos.objeto(id) ?: continue
             val e = o.equipo ?: continue
@@ -78,7 +124,7 @@ object DirectorDeEquipo {
             }
             notas += "${o.nombre}: Nv ${e.nivelMinimo} · $fuente"
         }
-        build?.cartas.orEmpty().filter { it.id !in tengo }.take(5).forEach { c ->
+        if (revision == null) build?.cartas.orEmpty().filter { it.id !in tengo }.take(5).forEach { c ->
             notas += "Carta ${datos.objeto(c.id)?.nombre ?: "#${c.id}"} · ${c.ranura}: ${c.porque} (no insertar automáticamente)"
         }
         val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo)
@@ -87,7 +133,7 @@ object DirectorDeEquipo {
         if (purificacion != null) notasRefino += purificacion.texto()
         if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino y purificación: solos, hasta +10, con materiales que ya tengas y sin tocar la reserva de zeny; arriba del nivel seguro puede fallar y bajar un nivel (nunca se rompe)." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
-            return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion)
+            return Informe(planBuild?.takeIf { clase != null && mochila.isNotEmpty() },listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion, revision)
         val candidatos = ArrayList<Plan>()
         fun propia(o: DatosDelJuego.Objeto) = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }.maxByOrNull { it.refino }
         var sinFuente = 0; var sinRetorno = 0; var sinMejora = 0; var fueraPresupuesto = 0
@@ -97,7 +143,7 @@ object DirectorDeEquipo {
         fun deLaBuild(e: DatosDelJuego.Equipo) = haciaLaBuild && e.donde and 2 != 0 && e.armaTipo in preferidas
         val opciones = datos.objetos.filter { o ->
             val e = o.equipo ?: return@filter false
-            e.grupo in setOf("Weapon","Armor") && (e.atk > 0 || e.def > 0) && claseValida(e,clase,yo.nivel) &&
+            e.grupo in setOf("Weapon","Armor") && (e.atk > 0 || e.def > 0) && claseValida(e,clase,yo.nivel) && (revision == null || e.donde and 2 != 0) &&
                 reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e)) && puestos.none { it.itemId == o.id && (propia(o)?.refino ?: -1) <= it.refino } &&
                 (e.donde and 2 == 0 || (!apoyo && yo.armaTipo != "Unknown" &&
                     (deLaBuild(e) || e.armaTipo == yo.armaTipo && (preferidas.isEmpty() || e.armaTipo in preferidas))))
@@ -142,7 +188,11 @@ object DirectorDeEquipo {
                 " · conserva lo reemplazado"
             candidatos += Plan(nombre,firma,o,propia?.indice,compra?.first,precio,mejora,reserva,retorno,razon,cambio)
         }
-        val mejor = candidatos.sortedWith(compareBy<Plan>({ it.precio != 0 }, { -(it.mejora / (1 + it.precio/10000.0)) }, { it.precio })).firstOrNull()
-        return Informe(mejor,listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion)
+        val generico = candidatos.sortedWith(compareBy<Plan>({ it.precio != 0 }, { -(it.mejora / (1 + it.precio/10000.0)) }, { it.precio })).firstOrNull()
+        // Primero lo gratis (ponerse lo de la mochila: la build antes que el arma); después, las piezas baratas de la build (hasta
+        // el 15 % del saldo en el viaje) antes que un arma; si no, el arma que más rinde y luego lo demás de la build.
+        val mejor = planBuild?.takeIf { it.indice != null } ?: generico?.takeIf { it.precio == 0 }
+            ?: planBuild?.takeIf { it.total <= zeny * 15 / 100 } ?: generico ?: planBuild
+        return Informe(mejor,listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion, revision)
     }
 }

@@ -68,6 +68,8 @@ class DatosDelJuego(
         val equipo: Equipo? = null, val tiendas: List<String> = emptyList(), val precioCompra: Int = 0,
         /** Peso como lo cuenta el servidor (×10). */
         val peso: Int = 0,
+        /** Lo que suma puesto, como lo da el juego: {"des": 2}, {"sor": 2, "mdef": 5}… (vacío = solo su ATK/DEF). */
+        val bonus: Map<String, Int> = emptyMap(),
     ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
         val dondeCae: List<DondeCae> get() = DropsDelServidor.dondeCaeDe(id, dondeCaeWiki)
@@ -133,7 +135,8 @@ class DatosDelJuego(
                 val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5),
                     e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0))
+                val bonus = o.optJSONObject(10)?.let { b -> b.keys().asSequence().associateWith { k -> b.optInt(k) }.filterValues { it != 0 } } ?: emptyMap()
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0), bonus)
             }
             // El catálogo público omite ciertas recompensas vinculadas del Edén.
             // Guitarra I: referencia 1931; ATK 125, nivel de arma 3, mínimo 60, refinable en este servidor.
@@ -142,7 +145,11 @@ class DatosDelJuego(
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
             val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
-            return DatosDelJuego(mapas, objs, BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
+            // Cada build de la app con el equipo completo (por fase y ranura) de la build oficial del juego de su clase.
+            val oficiales = BuildsOficiales.leer(j.optJSONArray("buildsOficiales"))
+            val porIdObj = objs.associateBy { it.id }
+            val todas = BuildsOficiales.completar(BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), oficiales) { porIdObj[it] ?: ArmasReferencia.objetos[it] }
+            return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
