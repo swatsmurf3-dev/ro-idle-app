@@ -602,3 +602,21 @@ Pedido: «una opción para que de la misma aplicación se abra el navegador para
 - Mientras está a mano, la app no le cambia mapa, config, compras ni refino; su bot del servidor sigue con la config que le dejó la app hasta que lo pauses en el navegador.
 
 **Sin comprobar en vivo**: el cambio en caliente a «líder en navegador» con los acompañantes ya conectados (lo comprobado es la sesión en pruebas: código 2 sin reintento, código 8 con reintento, aviso de salida al soltar).
+
+## Álbum de Cartas (26-nov-2026)
+
+Pedido: «al parecer ya no es necesario ponerlas en armas o armaduras» (anuncio del 24-nov: el álbum llega el 25-nov; cada carta registrada da su bono a todos los personajes de la cuenta, para siempre; 414 cartas; con 50, el título Colecionador de Cartas).
+
+**Protocolo** (cliente 2.0.0-20261125): CZ 4122 / ZC 4123, `[id][largo][JSON]` con `v:1`.
+- Del servidor (`tipo`): `oi` (el álbum está; registradas), `catalogo` (en partes `de`/`parte`/`versao`: id, nombre, rareza `comum`/mini jefe/`mvp`, bono `{tipo, valor}`), `estado` (tras «abrir»: registradas, en la mochila, bloqueadas —`travada`, `presa-ao-personagem`, `unica`—, bonos sumados e hitos `{cartas, estado, premio}`) y `resultado` (`acao`, `pedido`, `ok`, `registradas`, `recusas`, `causa`).
+- Pedidos: «abrir», «fechar», «catalogo», «registrarVarias» (`itemIds`, hasta 30, con `pedido`) y «resgatar» (`marco`). El servidor rechaza si hay almacén, tienda o intercambio abiertos, si el personaje está muerto o si la carta está trabada o es del personaje (`recusas`); «freio» = esperar.
+- Registrar gasta 1 unidad de la mochila y no se deshace. El bono de cada carta en el álbum es el que dice el servidor (no necesariamente el de encajarla).
+
+**Lo que hace la app** (`AlbumDeCartas`, `Sesion.revisarAlbum`, cada 15 s cazando y sin mandados): con el `oi` pide el catálogo y el estado; registra solas, en cada cuenta, las cartas **comunes** sueltas en la mochila que su álbum aún no tiene (una respuesta a la vez; sin respuesta en 10 s, vuelve a mirar en 2 min); reclama los premios de los hitos; las de **MVP y mini jefe nunca** las gasta (como el propio juego, que las deja desmarcadas): avisa una vez. Sin nada que hacer, cierra el álbum («fechar»).
+- Interruptor «Álbum de Cartas» en BOT › Autopiloto (activo por omisión), con el resumen de cada cuenta (registradas y bonos). El diagnóstico lo incluye.
+- La tienda ya no vende una carta que el álbum de esa cuenta todavía no tiene, aunque en «qué guardar» se haya desmarcado «Cartas».
+- Cada acompañante es otra cuenta: tiene su propio álbum.
+
+**Pendiente**: sumar a los cálculos de daño los bonos del álbum que la ventana de estado no muestra (daño contra raza, tamaño o elemento, a distancia, crítico); ATK, HIT, FLEE, DEF y HP ya vienen sumados en los números del servidor. Se hará con los valores reales que muestre el diagnóstico.
+
+**Sin comprobar en vivo**: que el servidor mande el `oi` solo al entrar (el cliente solo pide después de recibirlo) y el primer registro real.

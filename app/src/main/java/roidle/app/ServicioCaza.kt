@@ -162,6 +162,8 @@ class ServicioCaza : Service() {
         // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
         s.quiereCodex = true
         s.quierePase = Preferencias.paseActivo(this)
+        s.albumAutomatico = Preferencias.albumAutomatico(this)
+        Registro.albumPrincipal = s.album
         s.fuenteDeCasillas = casillas
         val cuenta = Credenciales.leer(this)
         if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
@@ -312,6 +314,8 @@ class ServicioCaza : Service() {
         }
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         s2.quierePase = Preferencias.paseActivo(this)
+        s2.albumAutomatico = Preferencias.albumAutomatico(this)
+        a.album = s2.album
         // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
         // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
         s2.fuenteDeCasillas = casillas
@@ -1811,6 +1815,11 @@ class ServicioCaza : Service() {
         fun soltarAcompanante(ranura: Int): Boolean = enServicio { i -> i.soltarAcompanante(ranura) }
         /** Desde la pantalla: un acompañante vuelve al automático. */
         fun retomarAcompanante(ranura: Int): Boolean = enServicio { i -> i.retomarAcompanante(ranura) }
+        /** Desde la pantalla: encender o apagar el registro solo de cartas en el álbum (en todas las cuentas conectadas). */
+        fun aplicarAlbum(activo: Boolean): Boolean = enServicio { i ->
+            i.sesion?.albumAutomatico = activo
+            i.companeros.forEach { it.sesion.albumAutomatico = activo }
+        }
         /** Al conectar desde la pantalla, la app retoma a todos. */
         fun olvidarAMano(c: Context) = Preferencias.guardarAMano(c, Preferencias.AMano("", emptySet()))
         const val ACCION_ACOMPANANTE = "roidle.app.SOLO_ACOMPANANTE"

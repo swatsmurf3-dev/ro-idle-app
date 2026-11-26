@@ -31,6 +31,10 @@ class Acompanante(val ranura: Int) {
     @Volatile var botLigado: Boolean? = null
     @Volatile var avisoEntrada: String = ""
     @Volatile var motivo: String = ""
+    /** Su Álbum de Cartas en una línea (cada acompañante es otra cuenta, con su propio álbum). */
+    @Volatile var albumTexto = ""
+    /** Su álbum (lo pone el servicio): para no vender una carta que todavía no tiene. */
+    @Volatile var album: roidle.nucleo.AlbumDeCartas? = null
     @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
     @Volatile var claseId: Int? = null
     @Volatile var atributos: roidle.nucleo.Atributos? = null
@@ -195,6 +199,7 @@ class Acompanante(val ranura: Int) {
             }
             is Evento.Grupo -> { grupo = e.estado; avisoEntrada = e.avisoEntrada }
             is Evento.Detenida -> { motivo = e.motivo; Registro.anotar("[${quien()}] Detenida: ${e.motivo}") }
+            is Evento.Album -> if (albumTexto != e.resumen) { albumTexto = e.resumen; Registro.anotar("[${quien()}] ${e.resumen}") }
             is Evento.Abate -> {
                 abatesSesion = maxOf(abatesSesion ?: 0, e.total)
                 if (!e.compartido) abatesPropiosHistorial++

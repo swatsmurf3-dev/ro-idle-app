@@ -36,6 +36,8 @@ sealed class Evento {
     data class Json(val tipo: String, val texto: String) : Evento()
     /** Se detuvo y no va a reintentar sola. */
     data class Detenida(val motivo: String) : Evento()
+    /** El Álbum de Cartas de la cuenta, en una línea (registradas y bonos). */
+    data class Album(val resumen: String) : Evento()
     /** El bot: estado en vivo y, en las respuestas, la config completa. */
     data class Bot(val estado: EstadoBot) : Evento()
     /** El catálogo de caza completo (cuando llegaron todas sus partes). */
@@ -215,6 +217,104 @@ class Sesion(
         ?: purificacionActiva?.takeIf { !it.terminado }?.let { "Purificación: ${it.fase.name.lowercase()}" }
     /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
     val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
+
+    // ── Álbum de Cartas ───────────────────────────────────────────────────────────────────────────
+
+    /** El álbum de esta cuenta (lo lee la app para la pantalla y el diagnóstico). */
+    val album = AlbumDeCartas()
+    /** Lo pone la app: registrar solas las cartas comunes que le falten al álbum y reclamar los premios de los hitos. */
+    var albumAutomatico = true
+    private var albumAbiertoEn = Long.MIN_VALUE / 2
+    private var albumCatalogoEn = Long.MIN_VALUE / 2
+    private var albumRevisadoEn = Long.MIN_VALUE / 2
+    private var albumPedido: String? = null
+    private var albumPedidoEn = 0L
+    private var albumPedidos = 0
+    private var albumEsperaHasta = 0L
+    private var albumAbierto = false
+    private val albumRarasAvisadas = HashSet<Int>()
+
+    private fun pedirAlAlbum(acao: String, extra: org.json.JSONObject.() -> Unit = {}) =
+        enviar(Armar.json(Id.CZ_RAGIDLE_ALBUM, AlbumDeCartas.pedido(acao, extra)))
+
+    /** Pide el estado de la cuenta (como abrir la ventana del álbum); cada 30 s como mucho salvo [ya]. */
+    private fun abrirAlbum(ya: Boolean = false) {
+        if (!ya && ahora - albumAbiertoEn < 30_000) return
+        albumAbiertoEn = ahora; albumAbierto = true
+        pedirAlAlbum("abrir")
+    }
+
+    private fun recibirAlbum(texto: String) {
+        when (album.recibir(texto)) {
+            "oi" -> {
+                if (album.faltaCatalogo && ahora - albumCatalogoEn > 15_000) { albumCatalogoEn = ahora; pedirAlAlbum("catalogo") }
+                abrirAlbum()
+            }
+            "catalogo" -> linea("Álbum de Cartas: el servidor mandó el catálogo (${album.catalogo.size} cartas).")
+            "estado" -> alEvento(Evento.Album(album.resumen()))
+            "resultado" -> {
+                val r = album.ultimo ?: return
+                albumPedido = null
+                if (r.ok || r.registradas.isNotEmpty()) albumEsperaHasta = 0
+                val nombres = r.registradas.map { id -> album.catalogo[id]?.nombre ?: "carta $id" }
+                when {
+                    r.acao == "resgatar" -> linea(if (r.ok) "Álbum de Cartas: premio del hito reclamado." else "Álbum de Cartas: no pude reclamar el premio (${r.texto ?: r.causa ?: "sin motivo"}).")
+                    nombres.isNotEmpty() -> {
+                        val bonos = r.registradas.mapNotNull { album.catalogo[it]?.bono?.texto() }
+                        linea("Álbum de Cartas: registré ${nombres.joinToString(", ")}" + (if (bonos.isNotEmpty()) " (${bonos.joinToString(", ")})" else "") +
+                            (if (r.recusas.isNotEmpty()) "; no entraron: ${r.recusas.joinToString("; ")}" else "") + ".")
+                    }
+                    // El servidor pidió esperar: se vuelve a intentar en un rato.
+                    r.causa == "freio" -> albumEsperaHasta = ahora + 10_000
+                    else -> { linea("Álbum de Cartas: no registré (${r.texto ?: r.causa ?: r.recusas.joinToString("; ").ifBlank { "sin motivo" }})."); albumEsperaHasta = ahora + 10 * 60_000 }
+                }
+                abrirAlbum(ya = true)
+            }
+        }
+    }
+
+    /**
+     * Cada 15 s cazando: con el álbum anunciado y su estado leído, registra las cartas comunes que falten (hasta 30 por
+     * pedido, una respuesta a la vez) y reclama los hitos. Nunca gasta las de MVP ni mini jefe: avisa una vez.
+     */
+    private fun revisarAlbum() {
+        if (ahora - albumRevisadoEn < 15_000) return
+        albumRevisadoEn = ahora
+        if (!album.disponible) return
+        if (album.faltaCatalogo) { if (ahora - albumCatalogoEn > 60_000) { albumCatalogoEn = ahora; pedirAlAlbum("catalogo") }; return }
+        if (!album.conEstado) { abrirAlbum(); return }
+        if (albumPedido != null) {
+            if (ahora - albumPedidoEn < 10_000) return
+            // Sin respuesta en 10 s: no se insiste enseguida (si llega tarde, se toma igual).
+            linea("Álbum de Cartas: el servidor no contestó el pedido; vuelvo a mirar en 2 min.")
+            albumPedido = null; albumEsperaHasta = ahora + 120_000
+            return
+        }
+        if (!albumAutomatico || enMandado || muerto || viajando || configuracionPendiente || ahora < albumEsperaHasta) return
+        val mo = mochila.todo()
+        val cartas = album.paraRegistrar(mo).take(AlbumDeCartas.POR_PEDIDO)
+        if (cartas.isNotEmpty()) {
+            albumPedidos++
+            val id = "rv-${(ahora / 1000).toString(36)}-$albumPedidos"
+            albumPedido = id; albumPedidoEn = ahora
+            if (!albumAbierto) abrirAlbum(ya = true)
+            pedirAlAlbum("registrarVarias") { put("itemIds", org.json.JSONArray(cartas)); put("pedido", id) }
+            return
+        }
+        album.hitosParaReclamar().firstOrNull()?.let { m ->
+            albumPedidos++
+            val id = "m-${(ahora / 1000).toString(36)}-$albumPedidos"
+            albumPedido = id; albumPedidoEn = ahora
+            if (!albumAbierto) abrirAlbum(ya = true)
+            pedirAlAlbum("resgatar") { put("marco", m); put("pedido", id) }
+            return
+        }
+        album.rarasEnMochila(mo).filter { albumRarasAvisadas.add(it.id) }.takeIf { it.isNotEmpty() }?.let { raras ->
+            linea("Álbum de Cartas: tienes ${raras.joinToString(", ") { it.nombre }} (MVP o mini jefe). Esas no las registro sola: son raras y valiosas; si quieres, regístralas tú en el juego.")
+        }
+        // Nada que hacer: se cierra el álbum como quien cierra la ventana.
+        if (albumAbierto) { albumAbierto = false; pedirAlAlbum("fechar") }
+    }
 
     private val manos = object : ManosDelMandado {
         override val ahora: Long get() = this@Sesion.ahora
@@ -728,6 +828,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
+                revisarAlbum()
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
@@ -1115,6 +1216,7 @@ class Sesion(
             }
             0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid) }
             0x00b6 -> purificacionActiva?.cerrado(manos,p.lector(false).u32())
+            Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size

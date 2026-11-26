@@ -154,6 +154,10 @@ object Preferencias {
     data class AMano(val principal: String, val acompanantes: Set<Int>) {
         val nadie: Boolean get() = principal.isBlank() && acompanantes.isEmpty()
     }
+    /** Álbum de Cartas: registrar solas las comunes que falten y reclamar los hitos (por omisión, sí). */
+    fun albumAutomatico(c: Context): Boolean = p(c).getBoolean("album_automatico", true)
+    fun guardarAlbumAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
+
     fun aMano(c: Context): AMano = p(c).let { x ->
         AMano(x.getString("a_mano_principal", "")!!, x.getString("a_mano_acompanantes", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet())
     }

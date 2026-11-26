@@ -1326,6 +1326,19 @@ class MainActivity : Activity() {
         k.poner(prog,k.texto("Conserva el equipo anterior; compra con el precio real del NPC. Refina en la forja de Hollgrehenn solo pasos de 100 % (armadura hasta +4, arma hasta +7/+6/+5/+4 según su nivel) con materiales que ya tengas, y purifica los minerales brutos con Dietrich cuando hacen falta. Cartas y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
         k.poner(col,prog)
 
+        // Álbum de Cartas: cada cuenta registra sola las comunes que le falten (las de MVP y mini jefe, tú).
+        val alb = k.panel(gap = 6)
+        k.poner(alb, k.rotulo("ÁLBUM DE CARTAS"))
+        val albumActivo = Preferencias.albumAutomatico(this)
+        k.poner(alb, k.segmentos(listOf("Desactivado", "Activo"), if (albumActivo) 1 else 0) { i ->
+            Preferencias.guardarAlbumAutomatico(this, i == 1); ServicioCaza.aplicarAlbum(i == 1); mostrar(Pestana.BOT)
+        })
+        k.poner(alb, k.texto("Activo: cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú.", Hud.TENUE, 12f))
+        listOfNotNull(Registro.albumTexto.ifBlank { null }?.let { "${Registro.nombrePersonaje.ifBlank { "Principal" }}: $it" }) +
+            Acompanantes.conectados().mapNotNull { a -> a.albumTexto.ifBlank { null }?.let { "${a.quien()}: $it" } }
+        .forEach { k.poner(alb, k.texto(it, Hud.TINTA, 12f)) }
+        k.poner(col, alb)
+
         // Lo que quiere hacer.
         val acc = Autopiloto.acciones
         val pa = k.panel(gap = 8)

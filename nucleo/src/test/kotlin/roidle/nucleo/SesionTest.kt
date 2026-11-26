@@ -326,6 +326,48 @@ class SesionTest {
         assertTrue("Refino logrado" in lineas())
     }
 
+    private fun pedidosAlAlbum(): List<org.json.JSONObject> = red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_RAGIDLE_ALBUM }
+        .map { org.json.JSONObject(Lector(it, 4).resto()) }
+
+    @Test
+    fun `registra sola en el álbum las cartas comunes que le faltan`() {
+        entrarHastaElMapa()
+        llega(EquipoTest.normal(9, 4005, 2), EquipoTest.normal(10, 4147, 1))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"oi","catalogo":"c7","registradas":[]}"""))
+        assertEquals(listOf("catalogo", "abrir"), pedidosAlAlbum().map { it.getString("acao") })
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"catalogo","versao":"c7","de":1,"parte":1,"cartas":[
+            {"id":4005,"nome":"Carta Esqueleto Arqueiro","raridade":"comum","bonus":{"tipo":"danoDistancia","valor":2}},
+            {"id":4147,"nome":"Carta Baphomet","raridade":"mvp","bonus":{"tipo":"atk","valor":10}}]}"""))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"estado","catalogo":"c7","total":414,"registradas":{},"naMochila":{"4005":2,"4147":1},"bonus":[],"marcos":[]}"""))
+        assertTrue(eventos.any { it is Evento.Album })
+        pasar(16_000)
+        val registro = pedidosAlAlbum().last()
+        assertEquals("registrarVarias", registro.getString("acao"))
+        assertEquals(listOf(4005), (0 until registro.getJSONArray("itemIds").length()).map { registro.getJSONArray("itemIds").getInt(it) })
+        // Mientras espera la respuesta no repite el pedido.
+        pasar(5_000)
+        assertEquals(1, pedidosAlAlbum().count { it.getString("acao") == "registrarVarias" })
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"resultado","acao":"registrarVarias","pedido":"${registro.getString("pedido")}","ok":true,"registradas":[4005],"recusas":[]}"""))
+        assertTrue("registré Carta Esqueleto Arqueiro" in lineas(), lineas())
+        // La de MVP no se gasta sola: avisa una vez y cierra el álbum.
+        pasar(16_000)
+        assertEquals(1, pedidosAlAlbum().count { it.getString("acao") == "registrarVarias" })
+        assertTrue("Carta Baphomet (MVP o mini jefe)" in lineas())
+        assertEquals("fechar", pedidosAlAlbum().last().getString("acao"))
+    }
+
+    @Test
+    fun `con el álbum desactivado no registra nada`() {
+        entrarHastaElMapa()
+        sesion.albumAutomatico = false
+        llega(EquipoTest.normal(9, 4005, 1))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"oi","catalogo":"c7","registradas":[]}"""))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"catalogo","versao":"c7","de":1,"parte":1,"cartas":[{"id":4005,"nome":"Carta Esqueleto Arqueiro","raridade":"comum","bonus":{"tipo":"danoDistancia","valor":2}}]}"""))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"estado","catalogo":"c7","total":414,"registradas":{},"naMochila":{"4005":1},"bonus":[],"marcos":[]}"""))
+        pasar(40_000)
+        assertTrue(pedidosAlAlbum().none { it.getString("acao") == "registrarVarias" })
+    }
+
     private fun ultimaOrden(): org.json.JSONObject? = red.enviados.map { it.second }.lastOrNull { Lector(it).u16() == Id.CZ_RAGIDLE_BOT_ACAO }
         ?.let { org.json.JSONObject(Lector(it, 4).resto()) }
 

@@ -30,6 +30,10 @@ object Registro {
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
     @Volatile var motivoDeParada: String = ""
+    /** El Álbum de Cartas de tu principal en una línea (registradas y bonos). */
+    @Volatile var albumTexto = ""
+    /** El álbum de la cuenta principal (lo pone el servicio): para no vender una carta que todavía no tiene. */
+    @Volatile var albumPrincipal: roidle.nucleo.AlbumDeCartas? = null
     @Volatile var mapaActual: String = ""
 
     // Bot
@@ -338,10 +342,10 @@ object Registro {
     init { roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) } }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones)
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal)
 
     /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?): Boolean {
+    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
@@ -349,6 +353,8 @@ object Registro {
         val tipo = sinAcentos(obj.tipo)
         val esCarta = id in 4001..4999 || "carta" in tipo
         if (esCarta && r.guardarCartas) return false
+        // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida.
+        if (esCarta && album != null && album.disponible && id !in album.registradas) return false
         if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
         if (obj.equipo != null && (Autopiloto.progresionEquipo || !r.venderEquipoSinBuild)) return false
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
@@ -457,7 +463,7 @@ object Registro {
         val zeny = acomp.parametro("Zeny") ?: 0
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
-        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), volverA, c,
+        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null, acomp.album) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, 0.0, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny))
@@ -567,6 +573,7 @@ object Registro {
             }
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
+            is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 mapaActual = e.mapa
@@ -686,6 +693,7 @@ object Registro {
         appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
         appendLine(Autopiloto.textoMapa())
         if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
+        if (albumTexto.isNotBlank()) appendLine(albumTexto)
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
@@ -715,6 +723,7 @@ object Registro {
             appendLine()
             appendLine("── ${a.quien()} ──")
             appendLine("Base ${a.nivel ?: "—"} / Job ${a.parametro("Nivel de clase") ?: "—"} · ${a.rol?.rol?.texto ?: if (a.soloApoyo) "solo apoyo" else "rol no asignado"} · ${a.paso.texto} · mapa ${a.mapa}")
+            if (a.albumTexto.isNotBlank()) appendLine(a.albumTexto)
             appendLine(roidle.nucleo.BitacoraCompacta.atributos(a.atributos))
             appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")

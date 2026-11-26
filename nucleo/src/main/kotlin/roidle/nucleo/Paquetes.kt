@@ -92,6 +92,9 @@ object Id {
     const val ZC_RAGIDLE_CONFIG = 4084
     const val ZC_RAGIDLE_RELATORIO_OFFLINE = 4092
     const val ZC_RAGIDLE_REINICIO = 4008
+    /** El Álbum de Cartas (25-nov-2026): pedido y respuesta, ambos JSON v1. */
+    const val CZ_RAGIDLE_ALBUM = 4122
+    const val ZC_RAGIDLE_ALBUM = 4123
 }
 
 /** Lo que se le manda al servidor. Los tamaños son los del cliente; [Escritor.bytes] lo comprueba. */
