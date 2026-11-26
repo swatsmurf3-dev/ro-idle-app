@@ -586,3 +586,19 @@ Pedido: «quiero que elija mapas automáticamente, compre sus ítems, refine etc
 **No se hace solo, a propósito**: insertar cartas (irreversible) y refinar por encima de lo seguro (puede bajar de nivel).
 
 **Sin comprobar en vivo**: la primera visita real a la forja y a Dietrich (lo verificado es el protocolo contra el cliente y el flujo en pruebas), y la compra del rifle con los números reales de Stravline.
+
+## Jugar a mano en el navegador (26-nov-2026)
+
+Pedido: «una opción para que de la misma aplicación se abra el navegador para ver en vivo y controlar manualmente a cada personaje… suspender el bot para moverme, aceptar misiones o modificar»; elegido «jugar a mano», «así si tengo otra conectada como soporte, puedo verla».
+
+**Lo que pone el juego**: una cuenta solo puede estar conectada en un lugar; la que entra última saca a la otra con `SC_NOTIFY_BAN` código 2 (mensaje 5 del cliente). El bot que caza es del servidor y sigue cazando sin nadie conectado («sesión desatendida», con tope de tiempo; lo dice el «relatório offline» del cliente). Así que la app suelta al personaje (con `CZ_REQ_DISCONNECT`, para que el navegador entre ya) y no lo reconecta hasta que se lo pidas.
+- Botón «Jugar a mano: <personaje>» en Estado, para la principal y para cada acompañante. Avisa qué pasa y con qué cuenta entrar, suelta solo a ese personaje y abre play.roclassicidle.com.br en el navegador.
+- La principal a mano: si hay acompañantes, la app pasa en caliente al modo «líder en navegador» (siguen con la app, la siguen como líder y la apoyan); sin acompañantes, la app se detiene.
+- Un acompañante a mano: la principal y los demás siguen con la app.
+- Panel «A mano en el navegador» con «Volver al automático» por personaje: la app lo reconecta (si sigue abierto en el navegador, el juego lo saca de allí) y retoma; la principal vuelve con su autopiloto (ahora siempre programado; sin principal no hace nada). «Conectar» retoma a todos.
+- Si entras al navegador con un personaje sin tocar el botón, la app lo detecta (código 2) y lo deja a mano en vez de detenerse toda (antes, si era la principal, se paraban también los acompañantes).
+- El código 8 («la cuenta seguía conectada») ahora se reintenta: pasa al volver al automático mientras el navegador todavía la tiene.
+- Lo que está a mano se guarda (`Preferencias.aMano`): si Android reinicia el servicio, no le quita el personaje al navegador.
+- Mientras está a mano, la app no le cambia mapa, config, compras ni refino; su bot del servidor sigue con la config que le dejó la app hasta que lo pauses en el navegador.
+
+**Sin comprobar en vivo**: el cambio en caliente a «líder en navegador» con los acompañantes ya conectados (lo comprobado es la sesión en pruebas: código 2 sin reintento, código 8 con reintento, aviso de salida al soltar).

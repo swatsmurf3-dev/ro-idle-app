@@ -147,6 +147,20 @@ object Preferencias {
 
     fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
 
+    /**
+     * Quién se está jugando a mano en el navegador (la app no lo reconecta): el nombre de la principal (vacío = la
+     * principal sigue con la app) y las ranuras de los acompañantes. Se guarda por si Android reinicia el servicio.
+     */
+    data class AMano(val principal: String, val acompanantes: Set<Int>) {
+        val nadie: Boolean get() = principal.isBlank() && acompanantes.isEmpty()
+    }
+    fun aMano(c: Context): AMano = p(c).let { x ->
+        AMano(x.getString("a_mano_principal", "")!!, x.getString("a_mano_acompanantes", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet())
+    }
+    fun guardarAMano(c: Context, m: AMano) {
+        p(c).edit().putString("a_mano_principal", m.principal).putString("a_mano_acompanantes", m.acompanantes.sorted().joinToString(",")).apply()
+    }
+
     /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
     fun grupo(c: Context): Grupo = p(c).let { x ->
         Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true), x.getInt("g_diferencia", 0).takeIf { it > 0 }).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }

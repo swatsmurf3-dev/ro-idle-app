@@ -255,6 +255,34 @@ class SesionTest {
     }
 
     @Test
+    fun `entrar desde el navegador marca la sesión para dejarla a mano`() {
+        entrarHastaElMapa()
+        assertTrue(!sesion.expulsadaDesdeOtroLugar)
+        llega(ServidorFalso.expulsion(2))
+        assertTrue(sesion.expulsadaDesdeOtroLugar)
+        // Y no vuelve a entrar sola (no pelea la cuenta con el navegador).
+        pasar(120_000)
+        assertEquals(Paso.DETENIDO, sesion.paso)
+    }
+
+    @Test
+    fun `si la cuenta seguía conectada en otro lado, reintenta`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.expulsion(8))
+        assertEquals(Paso.ESPERANDO, sesion.paso)
+        assertTrue(!sesion.expulsadaDesdeOtroLugar)
+        assertTrue(eventos.none { it is Evento.Detenida })
+    }
+
+    @Test
+    fun `soltar la cuenta avisa al servidor para que el navegador entre ya`() {
+        entrarHastaElMapa()
+        sesion.detener("A mano en el navegador: la app la soltó.")
+        assertEquals(Id.CZ_REQ_DISCONNECT, red.idsEnviados().last())
+        assertEquals(Paso.DETENIDO, sesion.paso)
+    }
+
+    @Test
     fun `sin estado de PIN elige a los 3 s de tener la lista`() {
         sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
         sesion.alAbrir(red.ultima)

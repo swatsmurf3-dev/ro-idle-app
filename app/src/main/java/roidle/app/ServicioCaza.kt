@@ -78,6 +78,10 @@ class ServicioCaza : Service() {
     private var ranurasExternas: Set<Int>? = null
     private var liderExterno = ""
     private var nombrePrincipal = ""
+    /** La config del servidor leída al arrancar (para reconectar a quien vuelve de jugarse a mano). */
+    private var configServidor: ConfigServidor? = null
+    /** Quién se juega a mano en el navegador: la app lo soltó y no lo reconecta hasta «Volver al automático». */
+    @Volatile private var aMano = Preferencias.AMano("", emptySet())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -118,6 +122,8 @@ class ServicioCaza : Service() {
         h.execute {
             try {
                 val config = leerConfig(r)
+                configServidor = config
+                aMano = Preferencias.aMano(this)
                 casillas = CasillasDelJuego(this, r)
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
@@ -127,6 +133,14 @@ class ServicioCaza : Service() {
                     arrancarAcompanantes(config)
                     require(companeros.isNotEmpty()) { "Faltan las cuentas acompañantes seleccionadas." }
                     ponerEnPrimerPlano("${companeros.size} acompañante(s) · líder: $liderExterno")
+                } else if (aMano.principal.isNotBlank()) {
+                    // Android reinició el servicio con tu principal a mano en el navegador: siguen solo los acompañantes,
+                    // con ella de líder (como «líder en navegador»).
+                    liderExterno = aMano.principal
+                    ranurasExternas = if (Preferencias.grupo(this).activo) Credenciales.acompanantes(this).map { it.first }.filter { it !in aMano.acompanantes }.toSet() else emptySet()
+                    arrancarAcompanantes(config)
+                    if (companeros.isEmpty()) { detenerTodo("${aMano.principal} está a mano en el navegador; toca «Conectar» para que la app la retome."); return@execute }
+                    ponerEnPrimerPlano("${companeros.size} acompañante(s) · ${aMano.principal} a mano en el navegador")
                 } else {
                     iniciarPrincipal(r, config)
                 }
@@ -171,7 +185,8 @@ class ServicioCaza : Service() {
             } catch (e: Exception) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
         // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
-        if (ranurasExternas == null) h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
+        // Siempre programado: si la principal vuelve de jugarse a mano, el autopiloto retoma solo (sin ella, no hace nada).
+        h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
                 try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
@@ -235,7 +250,7 @@ class ServicioCaza : Service() {
     private fun arrancarAcompanantes(config: roidle.nucleo.ConfigServidor) {
         val g = Preferencias.grupo(this)
         val guardadas = Credenciales.acompanantes(this).filter { (ranura, _) ->
-            ranurasExternas?.let { ranura in it } ?: g.activo
+            ranura !in aMano.acompanantes && (ranurasExternas?.let { ranura in it } ?: g.activo)
         }
         companeros.filter { c -> guardadas.none { it.first == c.a.ranura } }.forEach { detenerAcompanante(it, "Ya no está en el grupo.") }
         for ((ranura, cuenta) in guardadas) if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
@@ -287,6 +302,11 @@ class ServicioCaza : Service() {
                 }
                 is Evento.Abate -> c?.let { verificarEventoPase(a.nombre,it.sesion,e) }
                 is Evento.Pase -> { c?.let { verificarEventoPase(a.nombre,it.sesion,e) }; sesion?.let { pasear(it) } }
+                // Entraste con este acompañante desde el navegador: queda a mano (la app no lo reconecta ni pelea la cuenta).
+                is Evento.Detenida -> if (c != null && c.sesion.expulsadaDesdeOtroLugar) h.execute {
+                    Registro.anotar("[${a.quien()}] Entraste con esta cuenta desde otro lugar: la dejo a mano hasta «Volver al automático».")
+                    soltarAcompanante(a.ranura)
+                }
                 else -> Unit
             }
         }
@@ -611,6 +631,77 @@ class ServicioCaza : Service() {
     }
 
     private fun detenerAcompanantes(motivo: String) = companeros.toList().forEach { detenerAcompanante(it, motivo) }
+
+    // ── Jugar a mano en el navegador ────────────────────────────────────────────────────────────
+    // Una cuenta solo puede estar conectada en un lugar: para jugar un personaje en el navegador la app lo suelta (con
+    // aviso al servidor, para que entre ya) y no lo reconecta hasta «Volver al automático». Su bot del servidor sigue
+    // cazando con la config que le dejó la app; los demás siguen con la app.
+
+    private fun guardarAMano() = Preferencias.guardarAMano(this, aMano)
+
+    /**
+     * Suelta a la principal. Con acompañantes conectados, siguen con la app y la siguen como líder (el modo «líder en
+     * navegador»); sin ellos, la app se detiene. [yaDesconectada]: el servidor ya la sacó (entraste desde el navegador).
+     */
+    private fun soltarPrincipal(yaDesconectada: Boolean = false) {
+        val s = sesion
+        val nombre = nombrePrincipal.ifBlank { Registro.nombrePersonaje }.trim()
+        aMano = aMano.copy(principal = nombre.ifBlank { "Tu principal" })
+        guardarAMano()
+        sesion = null
+        if (!yaDesconectada && s != null && s.paso != Paso.DETENIDO) s.detener("A mano en el navegador: la app la soltó.")
+        val siguen = companeros.filter { it.a.ranura !in aMano.acompanantes }
+        if (siguen.isEmpty() || nombre.isBlank() || nombre.toIntOrNull() != null) {
+            detenerTodo("${aMano.principal} está a mano en el navegador; toca «Conectar» para que la app la retome.")
+            return
+        }
+        liderExterno = nombre
+        ranurasExternas = siguen.map { it.a.ranura }.toSet()
+        aplicarGrupo()
+        Registro.anotar("A mano: $nombre se juega en el navegador; ${siguen.size} acompañante(s) siguen con la app y lo siguen como líder.")
+        ponerEnPrimerPlano("${siguen.size} acompañante(s) · $nombre a mano en el navegador")
+    }
+
+    /** La principal vuelve al automático: la app la reconecta (si sigue abierta en el navegador, el juego la saca de allí). */
+    private fun retomarPrincipal() {
+        if (aMano.principal.isBlank()) return
+        val r = red ?: return
+        val config = configServidor ?: leerConfig(r).also { configServidor = it }
+        Registro.anotar("Vuelve al automático: reconecto a ${aMano.principal}.")
+        aMano = aMano.copy(principal = "")
+        guardarAMano()
+        liderExterno = ""
+        ranurasExternas = null
+        Registro.motivoDeParada = ""
+        iniciarPrincipal(r, config)
+    }
+
+    /** Suelta a un acompañante (los demás y la principal siguen con la app). */
+    private fun soltarAcompanante(ranura: Int) {
+        aMano = aMano.copy(acompanantes = aMano.acompanantes + ranura)
+        guardarAMano()
+        companeros.firstOrNull { it.a.ranura == ranura }?.let { c ->
+            val quien = c.a.quien()
+            detenerAcompanante(c, "A mano en el navegador: la app la soltó.")
+            Registro.anotar("A mano: $quien se juega en el navegador; la app no la reconecta hasta «Volver al automático».")
+        }
+        ranurasExternas?.let { ranurasExternas = it - ranura }
+        aplicarGrupo()
+        if (sesion == null && companeros.isEmpty()) detenerTodo("Todos tus personajes están a mano en el navegador; toca «Conectar» para que la app los retome.")
+    }
+
+    /** Un acompañante vuelve al automático. */
+    private fun retomarAcompanante(ranura: Int) {
+        if (ranura !in aMano.acompanantes) return
+        aMano = aMano.copy(acompanantes = aMano.acompanantes - ranura)
+        guardarAMano()
+        val cuenta = Credenciales.acompanantes(this).firstOrNull { it.first == ranura }?.second ?: return
+        val config = configServidor ?: red?.let { leerConfig(it).also { c -> configServidor = c } } ?: return
+        ranurasExternas?.let { ranurasExternas = it + ranura }
+        Registro.anotar("Vuelve al automático: reconecto a ${cuenta.personaje.ifBlank { "la cuenta ${ranura + 1}" }}.")
+        if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
+        aplicarGrupo()
+    }
 
     // ── Autopiloto ──────────────────────────────────────────────────────────────────────────────
     private val sugeridas = HashSet<String>()
@@ -1329,7 +1420,7 @@ class ServicioCaza : Service() {
     }
 
     private fun revisarAutopiloto() {
-        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO) return
+        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO || ranurasExternas != null || sesion == null) return
         Autopiloto.calcular {
             ejecutar { s ->
                 if (Autopiloto.modo == Autopiloto.Modo.AUTO) {
@@ -1419,7 +1510,16 @@ class ServicioCaza : Service() {
                 if (e.estado.enGrupo && firma != firmaPreferenciaPrincipal) { firmaPreferenciaPrincipal = firma; s.preferenciaDeGrupo(rol.avanza) }
             }
             is Evento.Historia -> sesion?.let { pilotear(it) }
-            is Evento.Detenida -> detenerTodo(null)
+            is Evento.Detenida -> when {
+                // La soltó «Jugar a mano»: los acompañantes siguen.
+                aMano.principal.isNotBlank() -> Unit
+                // Entraste con ella desde el navegador sin tocar el botón: queda a mano igual (no se insiste ni se para todo).
+                sesion?.expulsadaDesdeOtroLugar == true -> {
+                    Registro.anotar("Entraste con tu principal desde otro lugar: la dejo a mano; toca «Volver al automático» cuando termines.")
+                    soltarPrincipal(yaDesconectada = true)
+                }
+                else -> detenerTodo(null)
+            }
             else -> Unit
         }
     }
@@ -1699,6 +1799,20 @@ class ServicioCaza : Service() {
         }
 
         val ranurasIndividuales: Set<Int>? get() = instancia?.ranurasExternas
+
+        /** Quién se juega a mano en el navegador ahora (con el servicio parado, lo guardado). */
+        fun aMano(c: Context): Preferencias.AMano = instancia?.aMano ?: Preferencias.aMano(c)
+
+        /** Desde la pantalla: soltar a la principal para jugarla a mano. */
+        fun soltarPrincipal(): Boolean = enServicio { i -> if (i.sesion != null) i.soltarPrincipal() }
+        /** Desde la pantalla: la principal vuelve al automático. */
+        fun retomarPrincipal(): Boolean = enServicio { i -> i.retomarPrincipal() }
+        /** Desde la pantalla: soltar a un acompañante para jugarlo a mano. */
+        fun soltarAcompanante(ranura: Int): Boolean = enServicio { i -> i.soltarAcompanante(ranura) }
+        /** Desde la pantalla: un acompañante vuelve al automático. */
+        fun retomarAcompanante(ranura: Int): Boolean = enServicio { i -> i.retomarAcompanante(ranura) }
+        /** Al conectar desde la pantalla, la app retoma a todos. */
+        fun olvidarAMano(c: Context) = Preferencias.guardarAMano(c, Preferencias.AMano("", emptySet()))
         const val ACCION_ACOMPANANTE = "roidle.app.SOLO_ACOMPANANTE"
         const val ACCION_DETENER = "roidle.app.DETENER"
         private const val CANAL = "caza"

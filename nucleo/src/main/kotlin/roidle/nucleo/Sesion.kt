@@ -592,6 +592,10 @@ class Sesion(
         entrarALaCuenta()
     }
 
+    /** El servidor la sacó porque alguien entró con esta cuenta desde otro lugar (código 2): la juegas tú en el navegador. */
+    var expulsadaDesdeOtroLugar = false
+        private set
+
     fun detener(motivo: String = "Detenida por ti.") {
         if (paso == Paso.CAZANDO && conectada) {
             enviar(Armar.czSalir()) // el servidor suelta al personaje ya, sin esperar a que caduque
@@ -865,7 +869,10 @@ class Sesion(
             }
             Id.SC_NOTIFY_BAN -> {
                 val c = Leer.codigo(p)
-                falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 1 || c == 4)
+                // 2 = entraste con esta cuenta desde otro lugar (el navegador): no se insiste, la app la deja «a mano».
+                // 8 = la cuenta seguía conectada en otro lado: el juego la suelta al intentar, así que se reintenta.
+                expulsadaDesdeOtroLugar = c == 2
+                falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 1 || c == 4 || c == 8)
             }
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)

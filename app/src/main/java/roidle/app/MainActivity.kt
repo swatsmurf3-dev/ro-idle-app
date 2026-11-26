@@ -44,6 +44,9 @@ import roidle.nucleo.Riesgo
  *  · Misiones: en curso / disponibles / hechas, con progreso y acciones del juego.
  *  · Registro: la bitácora con colores y filtros, y «Copiar».
  */
+/** El juego en el navegador (para jugar a mano). */
+private const val URL_JUEGO = "https://play.roclassicidle.com.br"
+
 class MainActivity : Activity() {
     private enum class Pestana(val titulo: String, val icono: String) {
         ESTADO("Estado", "estado"), CAZAR("Cazar", "cazar"), EQUIPO("Equipo", "equipo"),
@@ -448,6 +451,7 @@ class MainActivity : Activity() {
         if (activo && seleccion != null) {
             usuario = null; contrasena = null; personaje = null
             cabecera(col, "LÍDER EN EL NAVEGADOR", "Acompañantes")
+            panelAMano(col)
             val ranuras = seleccion.sorted()
             if (ranuras.isNotEmpty()) {
                 vistaEstado = vistaEstado.coerceIn(ranuras.indices)
@@ -457,6 +461,7 @@ class MainActivity : Activity() {
                 if (a == null) vacio(col, "Conectando…") else {
                     k.poner(col, k.texto(a.resumen(), Hud.TENUE, 13f))
                     armarEstadoAcompanante(col, a)
+                    k.poner(col, k.botonLinea("Jugar a mano: ${a.quien()}", alto = 48) { jugarAMano(a.quien(), a.ranura) })
                 }
             }
             k.poner(col, k.botonLinea("Desconectar acompañantes", alto = 48) { conectar() })
@@ -481,6 +486,10 @@ class MainActivity : Activity() {
                 k.poner(p, k.botonLinea("Conectar acompañantes · líder en navegador", alto = 48) { elegirAcompanantes(cuentas) })
             }
             if (Registro.motivoDeParada.isNotEmpty()) k.poner(p, k.rotulo("DETENIDA: ${Registro.motivoDeParada}", Hud.ROJO_SUAVE, 11f))
+            ServicioCaza.aMano(this).takeUnless { it.nadie }?.let { m ->
+                val nombres = listOfNotNull(m.principal.ifBlank { null }) + m.acompanantes.sorted().map { r -> Credenciales.leerAcompanante(this, r).personaje.ifBlank { "Cuenta ${r + 1}" } }
+                k.poner(p, k.texto("A mano en el navegador: ${nombres.joinToString(", ")}. Al tocar «Conectar», la app los retoma a todos.", Hud.AMBAR, 12.5f))
+            }
             k.poner(p, k.texto("La app mantiene la conexión con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.", Hud.TENUE, 12.5f))
             k.poner(col, p)
             return
@@ -493,8 +502,14 @@ class MainActivity : Activity() {
             val nPrin = Registro.ficha.substringBefore(" · ").ifBlank { "Principal" }
             if (vistaEstado > conectados.size) vistaEstado = 0
             k.poner(col, k.segmentos(listOf(nPrin) + conectados.map { it.quien() }, vistaEstado) { vistaEstado = it; mostrar(Pestana.ESTADO) })
-            if (vistaEstado >= 1) { armarEstadoAcompanante(col, conectados[vistaEstado - 1]); return }
-        } else vistaEstado = 0
+            panelAMano(col)
+            if (vistaEstado >= 1) {
+                val a = conectados[vistaEstado - 1]
+                armarEstadoAcompanante(col, a)
+                k.poner(col, k.botonLinea("Jugar a mano: ${a.quien()}", alto = 48) { jugarAMano(a.quien(), a.ranura) })
+                return
+            }
+        } else { vistaEstado = 0; panelAMano(col) }
 
         // Personaje: anillos de HP/SP y datos
         val fichaNombre = Registro.ficha.substringBefore(" · ").ifBlank { "Personaje" }
@@ -579,6 +594,8 @@ class MainActivity : Activity() {
                 else k.boton("Encender bot", alto = 52) { orden("Encender") { it.encenderBot() } }, peso = 1f)
             k.poner(acc, k.botonLinea("Cambiar mapa", alto = 52) { mostrar(Pestana.CAZAR) }, peso = 1f)
             k.poner(col, acc)
+            val nombreP = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }.ifBlank { "tu principal" }
+            k.poner(col, k.botonLinea("Jugar a mano: $nombreP", alto = 48) { jugarAMano(nombreP, null) })
             val (pocion, quedan) = Registro.pocionesQuedan()
             val vendibles = Registro.mochila.filter { Registro.sePuedeVender(it) }
             val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
@@ -691,12 +708,65 @@ class MainActivity : Activity() {
             } else {
                 dialogo.dismiss()
                 pedirPermisos()
+                ServicioCaza.olvidarAMano(this)
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
                     .putExtra("ranuras", seleccion.map { it.first }.toIntArray()).putExtra("lider", lider))
                 Registro.activo = true
                 mostrar(Pestana.ESTADO)
             }
         }
+    }
+
+    // ── Jugar a mano en el navegador ─────────────────────────────────────────────────────────────
+
+    private fun abrirJuego() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_JUEGO))) }
+        catch (e: Exception) { aviso("No encontré un navegador para abrir $URL_JUEGO.") }
+    }
+
+    /** Confirma y suelta a [nombre] para jugarlo en el navegador. [ranura] null = la principal. */
+    private fun jugarAMano(nombre: String, ranura: Int?) {
+        val usuario = if (ranura == null) Credenciales.leer(this).usuario else Credenciales.leerAcompanante(this, ranura).usuario
+        val demas = if (ranura == null) {
+            if (Acompanantes.conectados().isNotEmpty()) "Tus acompañantes siguen con la app y te siguen como líder: los verás a tu lado, apoyando y cazando."
+            else "No hay acompañantes conectados: la app se detiene hasta que toques «Conectar»."
+        } else "Tu principal y los demás acompañantes siguen con la app."
+        android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
+            .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
+                "Su bot del servidor sigue cazando con lo que le dejó la app. En el navegador puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
+                "Entra con la cuenta: ${usuario.ifBlank { "(la de $nombre)" }}")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Abrir el navegador") { _, _ ->
+                val ok = if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
+                if (!ok) aviso("La app no está conectada; abro el juego igual.")
+                abrirJuego()
+                mostrar(Pestana.ESTADO)
+            }.show()
+    }
+
+    /** Quién está a mano en el navegador, cada uno con su «Volver al automático». */
+    private fun panelAMano(col: LinearLayout) {
+        val m = ServicioCaza.aMano(this)
+        if (m.nadie) return
+        val p = k.panel(gap = 8)
+        k.poner(p, k.rotulo("A MANO EN EL NAVEGADOR", Hud.AMBAR))
+        fun fila(nombre: String, volver: () -> Boolean) {
+            val f = k.fila(8)
+            k.poner(f, k.texto(nombre, Hud.TINTA, 13.5f), 0, peso = 1f)
+            k.poner(f, k.botonLinea("Volver al automático", Hud.CIAN, Hud.CIAN, 44) {
+                if (volver()) aviso("La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí.")
+                else aviso("Toca «Conectar» para que la app lo retome.")
+                mostrar(Pestana.ESTADO)
+            }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(p, f)
+        }
+        if (m.principal.isNotBlank()) fila("${m.principal} · principal") { ServicioCaza.retomarPrincipal() }
+        m.acompanantes.sorted().forEach { r ->
+            val nombre = Credenciales.leerAcompanante(this, r).personaje.trim().takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}"
+            fila(nombre) { ServicioCaza.retomarAcompanante(r) }
+        }
+        k.poner(p, k.texto("Mientras está a mano, la app no le cambia mapa, config, compras ni refino. Su bot del servidor sigue cazando hasta que lo pauses en el navegador.", Hud.TENUE, 11.5f))
+        k.poner(col, p)
     }
 
     private fun conectar() {
@@ -708,6 +778,8 @@ class MainActivity : Activity() {
         if (c.usuario.isEmpty() || c.contrasena.isEmpty()) { aviso("Escribe el usuario y la contraseña del juego."); return }
         Credenciales.guardar(this, c)
         pedirPermisos()
+        // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
+        ServicioCaza.olvidarAMano(this)
         startForegroundService(Intent(this, ServicioCaza::class.java))
         Registro.activo = true
         mostrar(Pestana.ESTADO)
