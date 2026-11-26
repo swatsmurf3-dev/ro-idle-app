@@ -33,6 +33,9 @@ class MotorIntegralTest {
         val b = org.json.JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":503}]}}""")
         fun perfil(c:org.json.JSONObject) = HistorialRendimiento.perfil("a",1L,null,null,c,emptyList(),emptyList())
         assertTrue(perfil(a) != perfil(b))
+        // Lo que cambia por mapa (monstruos ignorados) o por momentos (la pausa de la reserva de SP) no cambia el perfil.
+        assertEquals(perfil(a), perfil(org.json.JSONObject(a.toString()).put("especiesVetadas", org.json.JSONArray().put(1002))))
+        assertEquals(perfil(a), perfil(org.json.JSONObject(a.toString()).put("modoDeAtaque", "apenas-basico")))
         val c = HistorialRendimiento.Captura(0,0,0,0,0,100,0,100)
         h.capturar("g",perfil(a),"Grupo","mapa.gat@c2",0,c)
         for(i in 1L..5L) assertTrue(h.capturar("g",perfil(a),"Grupo","mapa.gat@c2",i*60000,c))

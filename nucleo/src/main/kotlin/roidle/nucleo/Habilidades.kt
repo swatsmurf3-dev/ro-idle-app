@@ -235,9 +235,12 @@ object EstrategiaDeHabilidades {
             val segSkill = porMonstruo.sumOf { it.third.first * it.second } / total
             val spPorAbate = porMonstruo.sumOf { it.third.second * it.second } / total
             if (segSkill >= segBasico) continue
-            // Lo que el SP alcanza a pagar: lo que regeneras en un ciclo (pelea + búsqueda) frente a lo que gasta.
-            val ciclo = segSkill + busquedaSeg
-            val alcanza = min(1.0, regen * ciclo / max(0.1, spPorAbate))
+            // Lo que el SP alcanza a pagar, en equilibrio: si una parte «a» de las peleas usa la habilidad, se gasta a·SP por
+            // abate y se regenera durante a·pelea con habilidad + (1−a)·pelea a golpes + búsqueda. Igualando:
+            // a = regen·(básico + búsqueda) / (SP + regen·(básico − habilidad)). (Antes se contaba solo el ciclo con
+            // habilidad, más corto, y salía menos SP del que de verdad alcanza.)
+            val alcanza = if (spPorAbate <= 0.0) 1.0
+                else (regen * (segBasico + busquedaSeg) / (spPorAbate + regen * (segBasico - segSkill))).coerceIn(0.0, 1.0)
             val segEfectivo = alcanza * segSkill + (1 - alcanza) * segBasico
             val ahorro = (segBasico - segEfectivo) / segBasico
             val spHora = alcanza * spPorAbate * 3600 / (segEfectivo + busquedaSeg)

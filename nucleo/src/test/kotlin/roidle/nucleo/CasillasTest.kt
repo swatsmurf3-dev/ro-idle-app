@@ -217,4 +217,19 @@ class CasillasTest {
         assertEquals(listOf(1157), descartadas)
         assertTrue(manos2.lineas.any { "no me dejó ponerme" in it })
     }
+
+    @Test
+    fun `junto a la tienda le habla al NPC, no a un jugador parado ahí`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { false }, listOf(501 to 10), 500, null, null)
+        val manos = ManosFalsas(null)
+        manos.posicion = 29 to 11
+        manos.ents += Entidad(55, 0, "Mestre do Pvp", 30, 11) // un jugador con nombre parecido, más cerca
+        manos.ents += Entidad(77, 6, "Vendedora", 31, 9)
+        manos.ahora += 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        assertEquals(MandadoDeTienda.Fase.HABLAR_VENDER, m.fase, manos.lineas.joinToString("\n"))
+        val hablar = Lector(manos.enviados.last())
+        assertEquals(TiendaPaquetes.CZ_CONTACTNPC, hablar.u16())
+        assertEquals(77L, hablar.u32())
+    }
 }

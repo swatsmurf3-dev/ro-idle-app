@@ -94,6 +94,11 @@ object Id {
     const val ZC_RAGIDLE_REINICIO = 4008
     /** El Álbum de Cartas (25-nov-2026): pedido y respuesta, ambos JSON v1. */
     const val CZ_RAGIDLE_ALBUM = 4122
+    /** Acciones de la pestaña de caza (aquí: ir a una praça y avisar que se llegó). */
+    const val CZ_RAGIDLE_CACA_ACAO = 4058
+    /** La fila de la Praça de EXP (llena): tu lugar, tu turno o fuera. */
+    const val ZC_RAGIDLE_FILA_DA_PRACA = 4124
+    const val CZ_RAGIDLE_FILA_DA_PRACA = 4125
     const val ZC_RAGIDLE_ALBUM = 4123
 }
 
@@ -154,6 +159,12 @@ object Armar {
         json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", acao).put("id", id).apply { arma?.let { put("arma", it) } }.toString())
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
+
+    /** CZ_RAGIDLE_CACA_ACAO (4058): un pedido JSON de la pestaña de caza (p. ej. `{acao:"praca", praca, passo}`). */
+    fun czCacaAcao(json: String): ByteArray = json(Id.CZ_RAGIDLE_CACA_ACAO, json)
+
+    /** Salir de la fila de la Praça de EXP. */
+    fun czSalirDeLaFilaDePraca(): ByteArray = json(Id.CZ_RAGIDLE_FILA_DA_PRACA, """{"v":1,"acao":"sair"}""")
 
     /** Una orden al bot: {v:1, requestId, verbo, …extra} (pedir, ligar, desligar, aplicar). */
     fun czBot(verbo: String, requestId: Int, extra: org.json.JSONObject? = null): ByteArray {

@@ -83,6 +83,12 @@ object AjustesDelJuego {
      */
     fun bonoVelocidad(clase: String): Int = n(clase).let { if (it in PATADA) 300 else if (it in SIN_BONO) 0 else 100 }
 
+    /**
+     * El retraso mínimo de la ventana de estado: ASPD 190, el tope del clásico (como acepta la lectura del servidor y los
+     * buffs). Las estimaciones usaban 200 (ASPD 180) y subestimaban a quien ataca muy rápido.
+     */
+    const val AMOTION_MINIMA_MS = 100
+
     /** El lanzamiento dura el 60 % del clásico (y menos para Sacerdote, Sumo Sacerdote y Sabio). */
     fun factorLanzamiento(clase: String): Double = 0.6 * when (n(clase)) { "priest" -> 0.7; "highpriest" -> 0.8; "sage" -> 0.9; else -> 1.0 }
     /** Con esta DEX el lanzamiento es instantáneo (150 en el clásico). */
@@ -151,6 +157,10 @@ data class Luchador(
     val clase: String = "",
     /** ATK de la flecha o bala puesta (solo cuenta con arco y armas de fuego; el juego no la muestra en tu ATK). */
     val atkMunicion: Int = 0,
+    /** La parte de [atkMaestria] que depende del tipo de arma (para probar otra arma sin arrastrarla). */
+    val atkMaestriaArma: Int = 0,
+    /** Niveles de las pasivas que dependen del arma (maestrías, Ataque Doble): para recalcularlas con otra arma. */
+    val nivelesPasivos: Map<Int, Int> = emptyMap(),
 ) {
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
@@ -248,7 +258,7 @@ data class Luchador(
                 val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
                 defEst += e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
             }
-            val amotionEst = amotionBase(clase, tipo).let { b -> max(200, b - b * (4 * s.agi + s.dex) / 1000) }
+            val amotionEst = amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * s.agi + s.dex) / 1000) }
 
             fun sv(n: String) = servidor[n]?.toInt()
             val atk2 = sv("ATK arma")
@@ -379,6 +389,11 @@ object MotorDeCaza {
      * pociones con lo medido. Null = el cálculo puro.
      */
     @Volatile var correccion: MemoriaDeMapas? = null
+    /**
+     * Cuánta gente hay en el mapa según la app (el canal al que fue, o el catálogo): la misma cuenta con la que se guardan
+     * las medidas en [correccion]. Si la medida y la consulta usaran cuentas distintas, el ajuste por jugador las torcía.
+     */
+    @Volatile var jugadoresDe: ((String) -> Int)? = null
     /** Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver. */
     @Volatile var viajes: Viajes? = null
     /**
@@ -536,7 +551,7 @@ object MotorDeCaza {
         var fAbates = 1.0; var fExp = 1.0; var fBotin = 1.0; var fPociones = 1.0
         val mem = if (corregir) correccion else null
         if (mem != null) {
-            val c = mem.creencia(mapa, gente, calibracion)
+            val c = mem.creencia(mapa, jugadoresDe?.invoke(mapa) ?: gente, calibracion)
             if (c.muestras > 0) fAbates = (c.ratio * calibracion).coerceIn(0.3, 3.0)
             val (e, ne) = mem.factor(mapa, MemoriaDeMapas.Medida.EXP); fExp = e
             val (b, nb) = mem.factor(mapa, MemoriaDeMapas.Medida.BOTIN); fBotin = b
@@ -562,7 +577,9 @@ object MotorDeCaza {
             }
         }
         abates *= fViaje
-        val pocionesH = pocionesHora * fPociones * fViaje
+        // Lo aprendido de pociones se mide con medio frasco de más en los dos lados ((real + 0,5) / (calculado + 0,5)): se
+        // aplica igual. Multiplicado tal cual, un mapa donde el cálculo daba casi cero seguía en casi cero aunque se gastaran.
+        val pocionesH = max(0.0, (pocionesHora + 0.5) * fPociones - 0.5) * fViaje
         val objetoHora = objetoId?.let { id ->
             peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abates
         } ?: 0.0

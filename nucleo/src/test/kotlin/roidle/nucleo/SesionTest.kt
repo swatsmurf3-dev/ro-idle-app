@@ -178,7 +178,8 @@ class SesionTest {
         repeat(6) {
             sesion.alCerrar(red.ultima, 1006, "")
             esperas += lineas().lines().last()
-            pasar(Sesion.ESPERAS.last())
+            // Justo hasta el reintento (si pasara más, el vigía de 45 s sin respuesta contaría otro intento).
+            pasar(Sesion.ESPERAS[minOf(it, Sesion.ESPERAS.lastIndex)] + 1_000)
         }
         assertEquals(
             listOf("5 s", "15 s", "30 s", "1 min", "2 min", "2 min").mapIndexed { i, t -> "Reintento en $t (intento ${i + 1})." },
@@ -379,7 +380,7 @@ class SesionTest {
         // La de MVP no se gasta sola: avisa una vez y cierra el álbum.
         pasar(16_000)
         assertEquals(1, pedidosAlAlbum().count { it.getString("acao") == "registrarVarias" })
-        assertTrue("Carta Baphomet (MVP o mini jefe)" in lineas())
+        assertTrue("Carta Baphomet (MVP, mini jefe o sin rareza conocida)" in lineas())
         assertEquals("fechar", pedidosAlAlbum().last().getString("acao"))
     }
 
@@ -659,5 +660,211 @@ class SesionTest {
         val ids = red.idsEnviados()
         assertEquals(listOf(Id.CZ_RAGIDLE_MISSAO_ACAO, Id.CZ_RAGIDLE_PEDIR_MISSOES), ids.takeLast(2))
         assertTrue(lineas().contains("Misión: entrego «geleia»."))
+    }
+
+    // ── Revisión v139 ───────────────────────────────────────────────────────────────────────────
+
+    /** Mantiene viva la conexión de mapa [ms] (un latido del servidor cada 10 s). */
+    private fun vivo(ms: Long) { repeat((ms / 10_000).toInt()) { llega(ServidorFalso.pingLive()); pasar(10_000) } }
+
+    /** Tras una caída: espera el reintento y vuelve a entrar hasta el mapa (prontera). */
+    private fun reentrar() {
+        pasar(Sesion.ESPERAS[0] + 1_000)
+        assertEquals(Paso.CUENTA, sesion.paso)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        sesion.alAbrir(red.ultima)
+        llega(Escritor(4).u32(aid).bytes(), ServidorFalso.cabeceraDePersonajes(), ServidorFalso.paginas(1))
+        llega(ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Angelito", 12, 4001, "prontera")), ServidorFalso.estadoDelPin(0, aid))
+        llega(ServidorFalso.mapaAsignado(gid, "prontera", "127.0.0.1", 5121))
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.entradaAceptada3())
+        assertEquals(Paso.CAZANDO, sesion.paso)
+    }
+
+    @Test
+    fun `si el servidor de cuentas acepta y se calla, reintenta a los 45 s`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        pasar(44_000)
+        assertEquals(Paso.CUENTA, sesion.paso)
+        pasar(3_000)
+        assertEquals(Paso.ESPERANDO, sesion.paso)
+        assertTrue("El servidor no contestó en 45 s (paso: " in lineas(), lineas())
+    }
+
+    @Test
+    fun `si la conexión nunca llega a abrirse, también reintenta`() {
+        sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        pasar(47_000)
+        assertEquals(Paso.ESPERANDO, sesion.paso)
+        assertTrue("la conexión no llegó a abrirse" in lineas(), lineas())
+    }
+
+    @Test
+    fun `si la conexión se corta en la tienda, al volver retoma el viaje a cazar`() {
+        entrarHastaElMapa()
+        vivo(70_000)
+        val t = Tienda("t", "Tienda", "Vendedor", "prontera", 150, 150, mapOf(501 to 50))
+        sesion.irDeCompras(MandadoDeTienda(t, { false }, emptyList(), 0, "prt_fild01@c2", null))
+        assertTrue(sesion.enMandado)
+        sesion.alCerrar(red.ultima, 1006, "")
+        reentrar()
+        assertTrue(!sesion.enMandado) // la compra no sigue sobre otra conexión
+        vivo(70_000)
+        val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertEquals("prt_fild01@c2", Lector(viaje, 2).cadena(16))
+        assertTrue("Vuelvo a cazar a prt_fild01" in lineas(), lineas())
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+        // Llegó: no vuelve a viajar.
+        val viajes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR }
+        vivo(70_000)
+        assertEquals(viajes, red.idsEnviados().count { it == Id.CZ_RAGIDLE_VIAJAR })
+    }
+
+    @Test
+    fun `un viaje nuevo manda sobre la vuelta pendiente`() {
+        entrarHastaElMapa()
+        vivo(70_000)
+        val t = Tienda("t", "Tienda", "Vendedor", "prontera", 150, 150, mapOf(501 to 50))
+        sesion.irDeCompras(MandadoDeTienda(t, { false }, emptyList(), 0, "prt_fild01@c2", null))
+        sesion.alCerrar(red.ultima, 1006, "")
+        reentrar()
+        sesion.viajarYCazar("pay_fild03@c1") // p. ej. el autopiloto o el pase
+        llega(ServidorFalso.cambioDeMapa("pay_fild03.gat"))
+        vivo(70_000)
+        assertTrue(red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }.none { Lector(it, 2).cadena(16) == "prt_fild01@c2" })
+    }
+
+    @Test
+    fun `con el bot apagado por ti, al llegar a un mapa no lo enciende`() {
+        entrarHastaElMapa()
+        sesion.pausadoPorTi = true
+        sesion.viajarYCazar("prt_fild01@c2")
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        assertTrue(ultimaOrden()?.getString("verbo") != "ligar")
+        assertTrue("lo apagaste tú" in lineas(), lineas())
+        sesion.pausadoPorTi = false
+        sesion.encenderBot()
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+    }
+
+    @Test
+    fun `un atributo que el servidor rechaza no se pide cada segundo`() {
+        entrarHastaElMapa()
+        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        sesion.seguirBuild(tyr)
+        llega(ServidorFalso.parametro(11, 5), ServidorFalso.estado(20, Atributos(1, 1, 1, 1, 1, 1)))
+        pasar(1_000)
+        val primera = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_STATUS_CHANGE }
+        val tipo = Lector(primera, 2).u16()
+        llega(ServidorFalso.atributoSubido(tipo, 0, 1))
+        assertTrue("lo dejo 5 min" in lineas(), lineas())
+        pasar(10_000)
+        val pedidos = red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_STATUS_CHANGE }.map { Lector(it, 2).u16() }
+        assertEquals(1, pedidos.count { it == tipo }, "volvió a pedir el rechazado: $pedidos")
+    }
+
+    @Test
+    fun `una habilidad solo cuenta como subida si su nivel sube`() {
+        entrarHastaElMapa()
+        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        sesion.seguirBuild(tyr)
+        llega(ServidorFalso.habilidades(1 to 0), ServidorFalso.parametro(12, 1))
+        pasar(1_000)
+        assertEquals(Id.CZ_UPGRADE_SKILLLEVEL, red.idsEnviados().last())
+        llega(ServidorFalso.habilidadSubida(1, 0)) // mismo nivel: no subió
+        assertTrue(lineas().lines().none { it.startsWith("Build: subí Habilidades Básicas") })
+        llega(ServidorFalso.habilidadSubida(1, 1))
+        assertTrue(lineas().lines().any { it.startsWith("Build: subí Habilidades Básicas a nivel 1") })
+    }
+
+    // ── Praças ──────────────────────────────────────────────────────────────────────────────────
+
+    private val pracasJson = """[{"id":"exp","nome":"Praça de EXP","nivelMinimo":10,"minutosFree":30,"restanteMs":1800000,"motivo":null,
+        "faixas":[{"romano":"I","nivelMinimo":10,"aberta":true,"bonusPct":50},{"romano":"II","nivelMinimo":30,"aberta":false,"bonusPct":50}]},
+        {"id":"zeny","nome":"Praça de Zeny","nivelMinimo":25,"motivo":"nivel"}]"""
+
+    private fun cacaAcoes(): List<org.json.JSONObject> = red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_RAGIDLE_CACA_ACAO }
+        .map { org.json.JSONObject(Lector(it, 4).resto()) }
+    private fun menuElegido(): Int? = red.enviados.map { it.second }.lastOrNull { Lector(it).u16() == 184 }?.let { Lector(it, 6).u8() }
+    private fun conTexto(id: Int, gid: Long, texto: String): ByteArray {
+        val b = texto.toByteArray(Charsets.UTF_8) + 0
+        return ServidorFalso.variable(id, Escritor(4 + b.size).u32(gid).crudo(b).bytes())
+    }
+    private fun dialogo(gid: Long, texto: String) = conTexto(TiendaPaquetes.ZC_SAY_DIALOG, gid, texto)
+    private fun menu(gid: Long, opciones: String) = conTexto(TiendaPaquetes.ZC_MENU_LIST, gid, opciones)
+
+    /** Hasta cazando en prt_fild01@c2, con el catálogo (y sus praças) y la conexión estable. */
+    private fun cazandoConPracas() {
+        entrarHastaElMapa()
+        sesion.viajarYCazar("prt_fild01@c2")
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_CATALOGO, """{"parte":1,"partes":1,"fixo":"x","mapas":[],"pracas":$pracasJson}"""))
+        assertEquals("exp", sesion.pracas?.firstOrNull { it.libre }?.id)
+        vivo(70_000)
+    }
+
+    @Test
+    fun `va a la Praça de EXP, confirma con la Guardiã, caza adentro y al salir vuelve a su mapa`() {
+        cazandoConPracas()
+        val exp = sesion.pracas!!.first { it.id == "exp" }
+        assertTrue(sesion.irAPraca(exp))
+        assertTrue(sesion.enMandado)
+        assertEquals("desligar", ultimaOrden()!!.getString("verbo")) // pausa el bot antes de ir
+        pasar(9_000)
+        assertEquals(org.json.JSONObject().put("acao", "praca").put("praca", "exp").put("passo", "ir").toString(), cacaAcoes().last().toString())
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        assertEquals("chegou", cacaAcoes().last().getString("passo"))
+        llega(dialogo(9001, "[Guardiã da Praça]"), menu(9001, "Praça de EXP I:Praça de EXP II:Agora não"))
+        assertEquals(1, menuElegido()) // el piso abierto para su nivel
+        llega(ServidorFalso.cambioDeMapa("praca_exp01.gat", 50, 50))
+        assertEquals(MandadoDePraca.Fase.DENTRO, sesion.pracaActiva!!.fase)
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+        pasar(1_000)
+        assertTrue(CoordinadorDeGrupo.estaEnPraca("Angelito")) // el grupo no la sigue mientras está adentro
+        repeat(3) { llega(ServidorFalso.abate(500L + it, 1002)) }
+        vivo(30_000)
+        assertTrue(sesion.enMandado) // sigue adentro
+        // Se acabó su tiempo: el servidor la saca a la ciudad y vuelve a cazar a su mapa (con su canal).
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        assertTrue(!sesion.enMandado)
+        val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
+        assertEquals("prt_fild01@c2", Lector(viaje, 2).cadena(16))
+        assertTrue("3 abates" in lineas(), lineas())
+        pasar(1_000)
+        assertTrue(!CoordinadorDeGrupo.estaEnPraca("Angelito"))
+    }
+
+    @Test
+    fun `si la Praça de EXP está llena queda en la fila, vuelve a cazar y entra cuando le toca`() {
+        cazandoConPracas()
+        assertTrue(sesion.irAPraca(sesion.pracas!!.first { it.id == "exp" }))
+        pasar(9_000)
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        llega(menu(9001, "Praça de EXP I:Agora não"))
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_FILA_DA_PRACA, """{"v":1,"praca":"exp","faixa":1,"posicao":3,"abrir":true}"""))
+        assertEquals(1 to 3, sesion.filaDePraca)
+        assertTrue(!sesion.enMandado) // en fila no frena nada: vuelve a cazar
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        vivo(70_000)
+        val antes = cacaAcoes().size
+        llega(ServidorFalso.json(Id.ZC_RAGIDLE_FILA_DA_PRACA, """{"v":1,"praca":"exp","faixa":1,"vez":true,"prazoMs":60000}"""))
+        assertTrue(sesion.enMandado)
+        pasar(9_000)
+        assertEquals("ir", cacaAcoes().drop(antes).last().getString("passo"))
+    }
+
+    @Test
+    fun `si la Guardiã no ofrece entrar sin ticket, no entra y vuelve a cazar`() {
+        cazandoConPracas()
+        assertTrue(sesion.irAPraca(sesion.pracas!!.first { it.id == "exp" }))
+        pasar(9_000)
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        llega(menu(9001, "Usar um Ticket da Praça de EXP:Agora não"))
+        assertEquals(2, menuElegido())
+        assertTrue(!sesion.enMandado)
+        assertTrue(sesion.pracaActiva!!.fallo!!.contains("sin ticket"), sesion.pracaActiva!!.fallo)
     }
 }

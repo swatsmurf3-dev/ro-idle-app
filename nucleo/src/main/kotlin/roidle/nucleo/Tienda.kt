@@ -19,7 +19,10 @@ data class Tienda(val id: String, val nombre: String, val npc: String, val mapa:
 }
 
 /** Algo visible en el mapa (NPC, jugador, monstruo) según ZC_NOTIFY_STANDENTRY11 / NEWENTRY11. */
-data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int, val y: Int, val especie: Int = 0)
+data class Entidad(val gid: Long, val tipo: Int, val nombre: String, val x: Int, val y: Int, val especie: Int = 0) {
+    /** Un NPC (como el cliente del juego: TYPE_NPC 6, TYPE_NPC2 12, TYPE_NPC_ABR 13), no un jugador ni un monstruo. */
+    val esNpc: Boolean get() = tipo == 6 || tipo == 12 || tipo == 13
+}
 
 /** Paquetes de la tienda, el caminar y lo visible en el mapa (formatos del cliente del juego, packetver 20211103). */
 object TiendaPaquetes {
@@ -118,7 +121,8 @@ object TiendaPaquetes {
     fun listaDeVenta(p: Fragmento.Paquete): List<Pair<Int, Int>> {
         val r = p.lector(variable = true)
         val l = ArrayList<Pair<Int, Int>>()
-        while (r.restante >= 10) { val i = r.u16(); val precio = r.i32(); r.saltar(4); l += i to precio }
+        // Como el cliente: lo que paga de verdad es el precio con Overcharge (el segundo; si viene en 0, el primero).
+        while (r.restante >= 10) { val i = r.u16(); val precio = r.i32(); val conOvercharge = r.i32(); l += i to (if (conOvercharge > 0) conOvercharge else precio) }
         return l
     }
 
@@ -158,6 +162,8 @@ interface ManosDelMandado {
     fun sinCasillas(mapa: String): Boolean = true
     /** Guardar la config sin viajar (mandado sin vuelta: la vuelta la decide el grupo). */
     fun guardarConfig(config: JSONObject) {}
+    /** Encender el bot (adentro de una praça). */
+    fun encenderBot() {}
 }
 
 /**
@@ -186,6 +192,8 @@ class MandadoDeTienda(
     private val preciosMaximos: Map<Int, Int> = emptyMap(),
 ) {
     private var pesoVendido = 0L
+    /** A dónde vuelve a cazar al terminar (y con qué config): si la conexión se corta a medias, la sesión lo retoma. */
+    val regreso: Pair<String, JSONObject?>? get() = volverA?.let { it to configAlVolver }
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
 
     var fase = Fase.VIAJAR
@@ -274,7 +282,8 @@ class MandadoDeTienda(
         if (m.ahora < llegaEn) return
         if (!avisoPos) { avisoPos = true; m.linea("Tienda: estoy en ${tienda.mapa} ${pos.first},${pos.second}; el NPC está en ${tienda.x},${tienda.y} (${distancia(pos, tienda.x, tienda.y)} casillas).") }
         if (distancia(pos, tienda.x, tienda.y) <= 7) {
-            val n = m.entidades().filter { distancia(it.x to it.y, tienda.x, tienda.y) <= 4 }
+            // Solo NPCs: un jugador parado junto a la tienda no es a quien hablarle.
+            val n = m.entidades().filter { it.esNpc && distancia(it.x to it.y, tienda.x, tienda.y) <= 4 }
                 .minByOrNull { (if (nombreParecido(it.nombre)) 0 else 100) + distancia(it.x to it.y, tienda.x, tienda.y) }
             if (n == null) { if (m.ahora - desde > 8_000) fallar(m, "no veo al NPC ${tienda.npc} cerca de ${tienda.x},${tienda.y}"); return }
             npc = n.gid

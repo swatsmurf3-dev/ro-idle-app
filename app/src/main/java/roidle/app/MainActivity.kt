@@ -369,8 +369,8 @@ class MainActivity : Activity() {
 
         if (cazando) {
             val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.apagarBot() }) toast("No está conectado.") }
-                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
+            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = true; it.apagarBot() }) toast("No está conectado.") }
+                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = false; it.encenderBot() }) toast("No está conectado.") }, peso = 1f)
             k.poner(acc, k.botonLinea("Su config", alto = 52) { mostrar(Pestana.BOT) }, peso = 1f)
             k.poner(col, acc)
         }
@@ -590,8 +590,8 @@ class MainActivity : Activity() {
         // Acciones
         if (cazando) {
             val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar bot", alto = 52) { orden("Apagar") { it.apagarBot() } }
-                else k.boton("Encender bot", alto = 52) { orden("Encender") { it.encenderBot() } }, peso = 1f)
+            k.poner(acc, if (enCaza) k.boton("Apagar bot", alto = 52) { orden("Apagar") { it.pausadoPorTi = true; it.apagarBot() } }
+                else k.boton("Encender bot", alto = 52) { orden("Encender") { it.pausadoPorTi = false; it.encenderBot() } }, peso = 1f)
             k.poner(acc, k.botonLinea("Cambiar mapa", alto = 52) { mostrar(Pestana.CAZAR) }, peso = 1f)
             k.poner(col, acc)
             val nombreP = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }.ifBlank { "tu principal" }
@@ -709,6 +709,7 @@ class MainActivity : Activity() {
                 dialogo.dismiss()
                 pedirPermisos()
                 ServicioCaza.olvidarAMano(this)
+                Preferencias.guardarModoExterno(this, lider, seleccion.map { it.first }.toSet())
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
                     .putExtra("ranuras", seleccion.map { it.first }.toIntArray()).putExtra("lider", lider))
                 Registro.activo = true
@@ -736,7 +737,7 @@ class MainActivity : Activity() {
         } else "Tu principal y los demás acompañantes siguen con la app."
         android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
             .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
-                "Su bot del servidor sigue cazando con lo que le dejó la app. Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
+                "Su bot del servidor sigue cazando con lo que le dejó la app (si iba a la tienda o al refinador, queda apagado en la ciudad). Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
                 "«Entrar al juego» abre el juego aquí, entra solo con la cuenta de $nombre, lo elige y te lo muestra ya en el mapa. «En el navegador» abre tu navegador; ahí entras tú con la cuenta ${usuario.ifBlank { "de $nombre" }}.")
             .setNegativeButton("Cancelar", null)
             .setNeutralButton("En el navegador") { _, _ ->
@@ -759,20 +760,21 @@ class MainActivity : Activity() {
         if (m.nadie) return
         val p = k.panel(gap = 8)
         k.poner(p, k.rotulo("A MANO EN EL NAVEGADOR", Hud.AMBAR))
-        fun fila(nombre: String, volver: () -> Boolean) {
+        fun fila(nombre: String, ranura: Int?) {
             val f = k.fila(8)
             k.poner(f, k.texto(nombre, Hud.TINTA, 13.5f), 0, peso = 1f)
             k.poner(f, k.botonLinea("Volver al automático", Hud.CIAN, Hud.CIAN, 44) {
-                if (volver()) aviso("La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí.")
-                else aviso("Toca «Conectar» para que la app lo retome.")
+                pedirPermisos()
+                ServicioCaza.volverAlAutomatico(this, ranura)
+                aviso("La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí.")
                 mostrar(Pestana.ESTADO)
             }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, f)
         }
-        if (m.principal.isNotBlank()) fila("${m.principal} · principal") { ServicioCaza.retomarPrincipal() }
+        if (m.principal.isNotBlank()) fila("${m.principal} · principal", null)
         m.acompanantes.sorted().forEach { r ->
             val nombre = Credenciales.leerAcompanante(this, r).personaje.trim().takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}"
-            fila(nombre) { ServicioCaza.retomarAcompanante(r) }
+            fila(nombre, r)
         }
         k.poner(p, k.texto("Mientras está a mano, la app no le cambia mapa, config, compras ni refino. Su bot del servidor sigue cazando hasta que lo pauses en el navegador.", Hud.TENUE, 11.5f))
         k.poner(col, p)
@@ -789,6 +791,7 @@ class MainActivity : Activity() {
         pedirPermisos()
         // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
         ServicioCaza.olvidarAMano(this)
+        Preferencias.guardarModoExterno(this, "", emptySet())
         startForegroundService(Intent(this, ServicioCaza::class.java))
         Registro.activo = true
         mostrar(Pestana.ESTADO)
@@ -818,7 +821,7 @@ class MainActivity : Activity() {
             listOf("ATK" to "${yo.atkStatus}+${yo.atkArma + yo.atkRefino}", "HIT" to "${yo.hit}", "ASPD" to "${yo.aspd}", "FLEE" to "${yo.flee}", "HP" to "${yo.hpMax}")
                 .forEach { (a, b) -> k.poner(tira, k.miniDato(a, b), peso = 1f) }
             k.poner(col, tira)
-            k.poner(col, k.rotulo((if (yo.fuente == "servidor") "NÚMEROS DEL SERVIDOR" else "NÚMEROS ESTIMADOS (ATRIBUTOS Y EQUIPO)") +
+            k.poner(col, k.rotulo((if (yo.fuente.startsWith("servidor")) "NÚMEROS DEL SERVIDOR" else "NÚMEROS ESTIMADOS (ATRIBUTOS Y EQUIPO)") +
                 " · ${yo.armaTipo} · ${pocion.nombre}" + if (Registro.calibracion != 1.0) " · AJUSTE ×${"%.2f".format(Registro.calibracion)}" else "", Hud.APAGADO, 10f))
         }
 
@@ -949,7 +952,7 @@ class MainActivity : Activity() {
             }
             k.poner(p, k.boton(if (i == 0) "Desplegar bot aquí" else "Ir y cazar aquí") {
                 Registro.objetoBuscado = if (meta == Recomendador.Meta.OBJETO) objetoElegido else null
-                orden("Viajar a ${s.nombre}") { it.viajarYCazar(s.mapa, configNueva) }
+                orden("Viajar a ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, configNueva) }
                 mostrar(Pestana.ESTADO)
             })
         }
@@ -1141,7 +1144,7 @@ class MainActivity : Activity() {
             val config = Registro.configPara(Registro.config, ignorar.map { m -> m.id }, s.rendimiento?.estrategia)
             val ir = {
                 Registro.objetoBuscado = op.objetoId
-                orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { it.viajarYCazar(s.mapa, config) }
+                orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, config) }
                 mostrar(Pestana.ESTADO)
             }
             k.poner(p, when {
@@ -1208,7 +1211,7 @@ class MainActivity : Activity() {
             s.rendimiento?.estrategia?.let { e -> k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} + BÁSICO" } ?: "SOLO BÁSICO"), Hud.TENUE, 10f)) }
             val accion = {
                 Registro.objetoBuscado = op.objetoId
-                orden("Conseguir ${nombreDe(op.objetoId)} en ${s.nombre}") { it.viajarYCazar(s.mapa, configNueva) }
+                orden("Conseguir ${nombreDe(op.objetoId)} en ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, configNueva) }
                 mostrar(Pestana.ESTADO)
             }
             k.poner(p, if (i == 0) k.boton("Ir a conseguirlo", alto = 46) { accion() } else k.botonLinea("Ir aquí", alto = 44) { accion() })
@@ -1347,6 +1350,17 @@ class MainActivity : Activity() {
             Acompanantes.conectados().mapNotNull { a -> a.albumTexto.ifBlank { null }?.let { "${a.quien()}: $it" } }
         .forEach { k.poner(alb, k.texto(it, Hud.TINTA, 12f)) }
         k.poner(col, alb)
+
+        // Praças de EXP y Zeny: cada personaje usa solo su tiempo libre del día (el grupo no entra).
+        val pl = k.panel(gap = 6)
+        k.poner(pl, k.rotulo("PRAÇAS DE EXP Y ZENY"))
+        val usarPracas = Preferencias.usarPracas(this)
+        k.poner(pl, k.segmentos(listOf("Desactivadas", "Activas"), if (usarPracas) 1 else 0) { i ->
+            Preferencias.guardarUsarPracas(this, i == 1); mostrar(Pestana.BOT)
+        })
+        k.poner(pl, k.texto("Activas: cuando un personaje tiene tiempo libre hoy en su Praça de EXP (primero) o en la de Zeny, va solo (cada uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás siguen cazando. Nunca usa tickets. La principal, solo con el autopiloto en «Automático»; un apoyo puro solo si es de la línea del Acólito (va a la de mortos-vivos y cura como ataque).", Hud.TENUE, 12f))
+        ServicioCaza.estadoPracas().forEach { (n, t) -> k.poner(pl, k.texto("$n: $t", Hud.TINTA, 12f)) }
+        k.poner(col, pl)
 
         // Lo que quiere hacer.
         val acc = Autopiloto.acciones
@@ -1993,7 +2007,7 @@ class MainActivity : Activity() {
                     k.poner(acc, k.boton("Ir a cazar · ${destino.mapaNombre ?: destino.mapa}") {
                         val config = Registro.config?.let { EditarConfig.evitar(it, ignorar.map { x -> x.id }) }
                         Registro.objetoBuscado = destino.itemId
-                        orden("Ir a cazar para «${m.nombre}»") { it.viajarYCazar(destino.mapa!!, config) }
+                        orden("Ir a cazar para «${m.nombre}»") { Autopiloto.marcarViajeManual(); it.viajarYCazar(destino.mapa!!, config) }
                         mostrar(Pestana.ESTADO)
                     }.apply { maxLines = 1 }, peso = 2f)
                 }

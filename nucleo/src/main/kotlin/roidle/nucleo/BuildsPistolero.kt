@@ -87,11 +87,13 @@ object BuildsPistolero {
         // antes del 70 el Ciclone de tienda empata o le gana al revólver de tienda. Atributos: INT ≈ la mitad del nivel hasta el 70
         // (sin pociones rinde hasta un 29 % más que poner todo en DEX), DEX con el resto y AGI 30 recién desde el 71.
         Build("justiceiro-rifle", "Pistolero — Rifle Tracking (recomendado)", listOf("Novice", "Gunslinger"), "El mayor daño a distancia: Rastrear el Objetivo con el rifle de más ATK. Ciclone de tienda desde el 24 y Carabina de tienda desde el 70, sin reiniciar habilidades.",
+            // VIT nunca baja de una fase a otra (lo gastado no se devuelve): 4 desde el 26, y un punto menos de INT en las
+            // fases que no alcanzaban por eso.
             listOf(Build.Fase(1, 25, Atributos(1, 1, 3, 8, 43, 1)),
                 Build.Fase(26, 39, Atributos(1, 1, 4, 20, 57, 1)),
-                Build.Fase(40, 55, Atributos(1, 1, 2, 28, 77, 1)),
-                Build.Fase(56, 70, Atributos(1, 1, 3, 35, 96, 1)),
-                Build.Fase(71, 85, Atributos(1, 30, 2, 60, 99, 1)),
+                Build.Fase(40, 55, Atributos(1, 1, 4, 27, 77, 1)),
+                Build.Fase(56, 70, Atributos(1, 1, 4, 34, 96, 1)),
+                Build.Fase(71, 85, Atributos(1, 30, 4, 59, 99, 1)),
                 Build.Fase(86, 99, Atributos(1, 30, 14, 90, 99, 1))),
             listOf(Build.HabilidadDeBuild(1, 9, "Habilidades básicas", "NV_BASIC"),
                 Build.HabilidadDeBuild(509, 10, "Ataque Concentrado", "GS_SINGLEACTION"),

@@ -68,7 +68,7 @@ class AprendizajeTest {
         m.murio("a")
         val otra = MemoriaDeMapas.leer(m.aTexto())
         assertEquals(m.porJugador, otra.porJugador, 1e-9)
-        assertEquals(1, otra.de("a")!!.muertes)
+        assertEquals(1.0, otra.de("a")!!.muertes, 1e-9)
         assertEquals(6, otra.de("a")!!.muestras.size)
         assertEquals(m.creencia("b", 5, 1.0).ratio, otra.creencia("b", 5, 1.0).ratio, 1e-9)
     }
@@ -249,5 +249,22 @@ class MaestriasTest {
     fun `lee qué usa el bot de su config`() {
         val c = org.json.JSONObject("""{"skills":{"geral":[{"skillId":5,"nivel":"aprendido"},{"skillId":60,"nivel":10}],"porSkill":{"113":{}}},"suporte":{"lista":[{"skillId":111}]}}""")
         assertEquals(setOf(5, 60, 113, 111), Maestrias.queUsaElBot(c))
+    }
+
+    @Test
+    fun `una muerte en grupo no descarta el mapa para siempre`() {
+        val m = MemoriaDeMapas()
+        m.murio("g")
+        assertTrue(m.muertesPorHora("g", 0.0) > 0.02) // recién muerto: se evita
+        repeat(12 * 12) { m.horasCazando("g", 5.0) } // 12 h cazando ahí en grupo (sin medir el ritmo)
+        assertTrue(m.muertesPorHora("g", 0.0) < 0.02, "${m.muertesPorHora("g", 0.0)}")
+        // Y uno descartado por morir ahí se vuelve a considerar tras cazar un día y pico en otro lado.
+        m.murio("h")
+        repeat(30 * 12) { m.horasCazando("otro", 5.0) }
+        assertTrue(m.muertesPorHora("h", 0.0) < 0.02, "${m.muertesPorHora("h", 0.0)}")
+        // Y un NaN no entra en la memoria.
+        m.medir("g", Double.NaN, 1000.0, 0, 5.0); m.medirExtra("g", MemoriaDeMapas.Medida.EXP, Double.NaN, 10.0)
+        assertTrue(m.creencia("g", 0, 1.0).ratio.isFinite())
+        assertEquals(1.0, m.factor("g", MemoriaDeMapas.Medida.EXP).first, 1e-9)
     }
 }

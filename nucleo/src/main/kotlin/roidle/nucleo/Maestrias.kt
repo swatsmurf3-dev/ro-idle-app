@@ -33,7 +33,28 @@ object Maestrias {
     /** Retraso estimado sin buffs, para no contar dos veces uno que ya estaba activo cuando el servidor dio el ASPD. */
     private fun amotionSinBuff(yo: Luchador): Int {
         val a = yo.atributos
-        return Luchador.amotionBase(yo.clase, yo.armaTipo).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
+        return Luchador.amotionBase(yo.clase, yo.armaTipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * a.agi + a.dex) / 1000) }
+    }
+
+    /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
+    private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511)
+
+    /** El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). */
+    fun atkDeArma(arma: String, niveles: Map<Int, Int>): Int {
+        fun nv(id: Int) = niveles[id] ?: 0
+        return (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
+            (if (arma == "2hSword") 4 * nv(MAESTRIA_DOS_MANOS) else 0) +
+            (if (arma == "1hSpear" || arma == "2hSpear") 4 * nv(MAESTRIA_LANZA) else 0) +
+            (if (arma == "Mace" || arma == "2hMace") 3 * nv(MAESTRIA_MAZA) else 0) +
+            (if (arma == "Katar") 3 * nv(MAESTRIA_KATAR) else 0) +
+            (if (arma == "Knuckle" || arma == "Fist") 3 * nv(PUNO_DE_HIERRO) else 0)
+    }
+
+    /** La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). */
+    fun dobleDeArma(arma: String, niveles: Map<Int, Int>): Double = when (arma) {
+        "Dagger" -> 0.05 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
+        "Revolver" -> 0.05 * (niveles[511] ?: 0).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
+        else -> 0.0
     }
 
     /**
@@ -68,10 +89,11 @@ object Maestrias {
 
         var amotion = yo.amotionMs
         val sinBuff = amotionSinBuff(yo)
-        val yaRapido = yo.fuente == "servidor" && amotion <= sinBuff * 0.8
+        // «servidor · arma de referencia» también viene del servidor.
+        val yaRapido = yo.fuente.startsWith("servidor") && amotion <= sinBuff * 0.8
         val acelera = (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot && arma == "2hSword") ||
             (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot && arma in CON_HACHA_O_MAZA)
-        if (acelera && !yaRapido) { amotion = max(200, (amotion * 0.7).toInt()); notas += "ataque 30% más rápido (buff)" }
+        if (acelera && !yaRapido) { amotion = max(AjustesDelJuego.AMOTION_MINIMA_MS, (amotion * 0.7).toInt()); notas += "ataque 30% más rápido (buff)" }
         val mult = if (nv(FUERZA_VIOLENTA) > 0 && FUERZA_VIOLENTA in usaElBot) 1 + 0.05 * nv(FUERZA_VIOLENTA) else 1.0
         if (mult > 1) notas += "Fuerza Violenta +${((mult - 1) * 100).toInt()}% daño"
         val perfecto = nv(MANEJO_PERFECTO) > 0 && MANEJO_PERFECTO in usaElBot
@@ -82,6 +104,8 @@ object Maestrias {
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,
             atkMaestria = yo.atkMaestria + atk, multDano = yo.multDano * mult,
+            atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles),
+            nivelesPasivos = yo.nivelesPasivos + niveles.filterKeys { it in DE_ARMA },
             sinCastigoDeTamano = yo.sinCastigoDeTamano || perfecto, dobleGolpe = max(yo.dobleGolpe, doble),
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
         )

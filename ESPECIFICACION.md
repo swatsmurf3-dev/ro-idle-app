@@ -641,3 +641,76 @@ El cliente del juego tiene tres formas de entrar sin la pantalla de cuenta (Onli
 - Probado en Chromium con una página que imita esas ventanas (en shadow DOM y en un iframe): entra una vez con la cuenta (con comillas y barras en la contraseña), elige al personaje correcto entre varios, entra y avisa al llegar al mapa.
 
 **Sin comprobar en vivo**: el juego real dentro de la app (que cargue y corra bien en la WebView del teléfono y que sus ventanas sigan llamándose así).
+
+## Revisión a fondo del modo automático (26-nov-2026)
+
+Pedido: «des las revisadas que hagan falta para que corrobores que el modo automático no tenga errores». Seis revisiones independientes (mandados, cálculos, autopiloto, roles y habilidades, grupo y ciclo de vida, builds/piloto/pase), cada hallazgo comprobado contra el código antes de arreglarlo. Lo que se corrigió:
+
+**Ciclo de vida y jugar a mano**
+- Al detener todo (también al soltar al único o al último personaje con «Jugar a mano»), el aviso de cierre del socket llegaba después de apagar el hilo de las sesiones y **cerraba la app entera** (RejectedExecutionException en el hilo de OkHttp). Ahora se descarta.
+- Lectura de la config del juego con tiempo límite (12 s) y compartida entre sesiones (como mucho cada 2 min): antes podía dejar paradas a todas las cuentas y el servidor las daba por muertas.
+- Vigía de 45 s en los pasos antes del mapa (cuenta, personajes, mapa, o la conexión que no llega a abrirse): antes una cuenta podía quedar «Entrando» para siempre. La fila de entrada ya conectada no (salir le haría perder el lugar).
+- La contraseña solo se escribe en la página exacta del juego (`play.roclassicidle.com.br`), no en otra que termine igual.
+- La pantalla del juego es su propia tarea (una tarjeta en «recientes» por cuenta): volver a la app desde el ícono o un aviso ya no la cierra.
+- «Volver al automático» con la app parada (al soltar al único o al último) ahora la arranca con ese personaje (o solo con los acompañantes si arrancó con el líder en el navegador). También desde el panel de «Estado».
+- «Apagar bot» (principal o acompañante) queda apagado: la app ya no lo vuelve a encender al llegar a un mapa, al guardar config ni al volver de la tienda, hasta que toques «Encender».
+- El líder no invita ni llama a los que juegas a mano (siguen siendo tuyos: no se les saca del grupo). Soltar a un personaje termina las pruebas del pase que lo usaban.
+
+**Builds, piloto de misiones y pase**
+- Un Novicio ya no recibe solo una build cualquiera (todas empiezan en Novice: se elegía una al azar y se gastaban los puntos para siempre). Si la build guardada no es del camino de su clase actual (subió a otra clase), se elige otra y se avisa.
+- Un atributo que el servidor rechaza (o no contesta en 4 s) se deja 5 min (antes se pedía cada medio segundo para siempre). Una habilidad cuenta como subida solo si su nivel sube; si sube tarde, vuelve a contar; con más puntos de habilidad se reintenta lo saltado.
+- Build de rifle: la VIT ya no baja de una fase a otra (lo gastado no se devuelve); un punto menos de INT en tres fases para que cada fase quepa en los puntos de su nivel (prueba nueva para todas las builds del Pistolero).
+- Piloto de misiones: una misión que solo espera (de NPC, bloqueada, elegir arma o escena) cede el turno a la siguiente tras 2 min, y si todo lo que queda solo espera, el piloto deja de frenar al pase, al autopiloto y al equipo. Dos rechazos del servidor a aceptar o entregar la misma misión: deja de insistir 10 min. Ya no borra tus monstruos ignorados: los guarda antes de su primera caza y los devuelve al terminar (sin el mapa en el catálogo no los toca, salvo el monstruo de la misión). Para juntar un objeto ya no elige un mapa cerrado para su nivel. Tres muertes en el mapa de la misión lo pausan con aviso. La cola es segura entre la pantalla y el servicio.
+- Pase: dos muertes cazando el mismo monstruo en su mapa → deja esa misión (antes lo mandaba de vuelta a morir); tras 3 intentos de config que el servidor no deja igual, deja de reenviarla cada minuto; apagarlo durante una compra ya no pierde tus monstruos ignorados.
+- Al revivir, con el piloto o el pase decidiendo el mapa, el autopiloto ya no lo saca a otro mapa (se peleaban).
+- Las pociones del acompañante en la tienda se eligen con su daño recibido (antes con 0, compraba una más chica).
+
+**Mandados (tienda, refino, álbum, munición)**
+- Si la conexión se corta a mitad de una compra, refino, purificación o viaje, al reconectar vuelve a su mapa de caza (antes se quedaba en la ciudad con el bot apagado); si el viaje de vuelta no llega en 60 s, se reintenta (hasta 5 veces). Un viaje nuevo (autopiloto, pase, al revivir) manda sobre esa vuelta. Si la reconexión lo dejó ya en su mapa, solo enciende el bot. Desconectada no cuenta como «viajando» (un acompañante caído frenaba al autopiloto de la principal).
+- Refino: si no pudo volver a ponerse la pieza, lo vuelve a pedir cada 30 s y reconoce la pieza puesta aunque el servidor marque otra ranura compatible (dos manos). El pedido de viaje a Prontera se repite cada 20 s (refino y purificación).
+- La tienda solo le habla a un NPC (no a un jugador parado junto a ella). Al vender cuenta el precio con Overcharge, como el cliente.
+- Con la mochila llena de lo que guardas (cartas, materiales), ya no va a la tienda cada 10 min sin poder vender: avisa. Las pociones caben hasta el 68 % del peso (antes 60 %: con lo guardado no le cabían).
+- Vuelve de la tienda al mismo canal donde cazaba. La munición del acompañante ya no vende cartas que faltan en su álbum. Con el bot apagado por ti no se lo lleva a comprar.
+- Álbum: un premio de hito rechazado espera 10 min (antes se pedía cada 15 s); una carta sin rareza en el catálogo no se registra sola (podría ser de MVP).
+- El tiempo de los viajes a la tienda ya no cuenta los del refinador.
+
+**Refino (lo que preguntaste con la captura)**: la línea naranja «ninguna mejora cumple las reglas» hablaba solo de comprar o cambiar equipo; el refino se revisaba después y, si no arrancaba, no decía por qué. Además, para la principal las notas y el refino usaban distinta regla de «apoyo» (un apoyo que también pega no refinaba el arma aunque la nota dijera «material y presupuesto disponibles»). Ahora usan la misma, se pide HP sobre el 70 % (antes 85 %, casi nunca cazando), ya no exige que el acompañante esté en tu mapa y canal, y la pantalla dice el motivo («ya se intentó en las últimas 24 h; vuelve a intentarlo en…», «lleva otra pieza igual en la mochila», «su bot está apagado», «espera N min entre visitas»…).
+
+**Cálculos**
+- La velocidad de ataque mínima es la del clásico (ASPD 190): las estimaciones topaban en 180.
+- Lo aprendido de pociones se aplica igual que se mide (con medio frasco en los dos lados): un mapa donde el cálculo daba casi cero seguía en cero.
+- La misma cuenta de jugadores al medir y al predecir el ritmo de un mapa.
+- Al probar otra arma, las maestrías y el golpe doble son los del tipo de arma nuevo (un asesino probando una daga ya no conserva su Maestría en Katar); con dos manos, sin Guardia automática; con un tipo de arma desconocido no se proyecta.
+- «servidor · arma de referencia» cuenta como números del servidor.
+- El SP que alcanza para las habilidades, en equilibrio (antes se subestimaba).
+- La memoria de lo aprendido ignora números inválidos (un NaN arruinaba la elección de mapa para siempre). Las muertes se olvidan con las horas cazando (la mitad cada 6 h); en grupo también cuentan las horas (antes una sola muerte en grupo dejaba el mapa descartado para siempre).
+- Con un mapa que hoy deja zeny negativo, una pieza tiene que mejorar de verdad para recomendarse.
+
+**Autopiloto**
+- El perfil del historial ya no incluye lo que la app cambia por mapa (monstruos ignorados, encantos, la pausa de la reserva de SP): cada mapa tenía otro perfil y «exploraba» sin parar. Sin perfil de grupo medible, no explora.
+- El cálculo queda viejo solo por lo que importa (mapa, tu perfil, quiénes están en el grupo, quién decide el mapa); un pedido de recálculo mientras calcula ya no se pierde.
+- La principal y los acompañantes reparten los papeles con el mismo grupo (antes podían ser dos tanques o ninguno).
+- «Hazlo» y el automático no actúan con un cálculo viejo ni con tu principal ocupada; una compra que ya no corresponde se quita de la lista. Tus viajes a mano (CAZAR, misiones, objetos) reinician la pausa de 30 min del autopiloto.
+- Los acompañantes desconectados ya no frenan al autopiloto ni al equipo.
+- Sigue lo de la sesión anterior: la config de combate de la principal que el servidor no deja igual va como mucho 2 veces (antes nunca llegaba el turno del equipo ni del mapa); la reserva de SP se reanuda sola con el SP lleno; las monedas del Pistolero y sus interruptores manuales.
+
+**Comprobado**: 390 pruebas del núcleo (las nuevas cubren el vigía de conexión, la vuelta tras un mandado cortado, el bot apagado por ti, el atributo rechazado, la habilidad que no sube, el piloto que solo espera, los rechazos, el NPC de la tienda, el precio con Overcharge, la memoria con NaN y las muertes que se olvidan, el perfil sin lo del mapa y las plazas).
+
+## Praças de EXP y Zeny, solas (26-nov-2026)
+
+Pedido: «quiero que aprovechen siempre que tengan disponible el uso de las plazas (zeny y exp); aquí no pueden entrar en grupo».
+
+**Cómo funcionan en el juego** (cliente 2.0.0-20261125 y sus textos): cada cuenta tiene, por día, 30 min en la Praça de EXP (60 con VIP; nivel 10+; un 50 % más de EXP en tu piso I–IV; sin botín; los monstruos no atacan; sin transclasse) y 30 min en la de Zeny (nivel 25+; solo zeny y el tesouro del día, tope 100 mil); el tiempo solo corre adentro y vuelve a medianoche. Un personaje de la cuenta por vez en cada praça; el grupo no puede entrar. El catálogo trae `pracas` (`motivo` null = puedes entrar). El botón «Viajar» manda CZ_RAGIDLE_CACA_ACAO (4058) `{acao:"praca", praca, passo:"ir"}` (te lleva a la Guardiã de tu ciudad guardada) y, al cargar el mapa, `{…passo:"chegou"}`: se abre la conversación de esa praça («es solo confirmar»). La de EXP puede estar llena: queda en una fila (ZC 4124: lugar; luego «vez» con un plazo para hablar con la Guardiã); en fila el tiempo no corre y se puede estar en cualquier mapa. La línea del Acólito tiene además las variantes con mortos-vivos (Curar los hiere).
+
+**Lo que hace la app** (`Praca`, `MandadoDePraca`, `ServicioCaza.revisarPraca`, cada minuto por personaje):
+- Si tiene libre hoy su Praça de EXP (primero) o la de Zeny (más de 2 min y tesouro sin completar), va sola: pausa el bot, «ir», al llegar «chegou», en el menú de la Guardiã elige el piso que le toca (el más alto abierto) o «Entrar na Praça de Zeny», **nunca una opción con ticket**; adentro enciende el bot hasta que el servidor la saque (se acabó el tiempo o el tesouro) y vuelve a su mapa de caza con su canal y su config.
+- Adentro va sin los monstruos ignorados del mapa de caza (en la de Zeny son Porings) y se devuelven al volver. Mientras está adentro nada más lo mueve (tienda, autopiloto, pase, piloto, refino, grupo) y el grupo no la sigue ni la llama: los demás siguen cazando donde están; cada acompañante va a la suya cuando le toca (cada uno es otra cuenta).
+- La de EXP llena: vuelve a cazar en fila y entra sola cuando le avisan su turno.
+- Un apoyo puro solo va si es de la línea del Acólito y tiene Curar: elige la de mortos-vivos y adentro cura como ataque (y vuelve a su papel al salir). Si en 3 min adentro no caza nada, sale para no gastar el tiempo del día; si el bot no enciende adentro, también.
+- Si algo no sale (la Guardiã no ofrece entrar sin ticket, no lleva adentro, no contesta), vuelve a cazar y esa praça espera 2 h (llena: 10 min). Al terminar cada visita pide de nuevo el estado de las praças (y cada 30 min), para no volver con el tiempo gastado.
+- La principal, solo con el autopiloto en «Automático» y sin el piloto de misiones ni el pase decidiendo; nunca a mano ni con el bot apagado por ti.
+- En BOT: «PRAÇAS DE EXP Y ZENY» (activas por omisión) con el estado de cada personaje (libre, tiempo de hoy, piso, adentro, en fila, la última visita). También en el diagnóstico.
+
+**Comprobado**: lectura de las praças como el cliente, la elección en el menú (piso, mortos-vivos, nunca ticket) y el recorrido completo en la sesión con un servidor de prueba (ir, chegou, menú, entrar, bot, salir y volver a su mapa y canal; la fila y el turno; el menú solo con ticket).
+
+**Sin comprobar en vivo**: el guion real de la conversación de la Guardiã (los textos exactos del menú: si no encuentra la opción, no entra y lo anota con las opciones que vio, para ajustarlo), que el bot cace adentro, cómo te saca el servidor al acabar el tiempo y cuánto pesa el tesouro de la de Zeny (el Baú do Rei Poring no se abre solo todavía).

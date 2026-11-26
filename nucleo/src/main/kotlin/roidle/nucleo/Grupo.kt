@@ -166,8 +166,14 @@ data class ConfigDeGrupo(
     val botinComun: Boolean = true,
     val liderExterno: Boolean = false,
     val diferenciaEntrada: Int? = null,
+    /**
+     * Los tuyos que juegas a mano (la app los soltó): siguen siendo tuyos (nunca se les saca del grupo), pero el líder no
+     * los invita ni los llama; los mueves tú.
+     */
+    val aMano: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
 }
 
@@ -214,6 +220,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         /** El grupo de tu líder para entrar directo: lo deja el líder (misma app), lo usan los demás. */
         data class Entrada(val lider: String, val grupoId: Long, val senha: String, val cuando: Long)
         @Volatile var entrada: Entrada? = null
+
+        /**
+         * Tus personajes que están adentro de una praça (cada praça es solo de quien entró): no se les sigue, ni llama, ni
+         * invita mientras tanto; el grupo sigue cazando donde está y ellos vuelven solos al salir.
+         */
+        private val enPraca = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        fun anotarEnPraca(nombre: String, adentro: Boolean) { if (nombre.isNotBlank()) { if (adentro) enPraca += nombre.trim().lowercase() else enPraca -= nombre.trim().lowercase() } }
+        fun estaEnPraca(nombre: String): Boolean = nombre.isNotBlank() && nombre.trim().lowercase() in enPraca
 
         /** Quién está quieto en un mapa (listo para una invitación): nombre → desde cuándo; −1 = viajando o cambiando de servidor. */
         private val listos = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -402,7 +416,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
             // el juego dijo que no están en línea (10 min).
-            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro }
+            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) }
             faltan.forEach { n ->
                 val k = n.lowercase()
                 val fallo = desconectados[k]
@@ -446,7 +460,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
-            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && it.lugar != aqui }
+            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.lugar != aqui }
             if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }

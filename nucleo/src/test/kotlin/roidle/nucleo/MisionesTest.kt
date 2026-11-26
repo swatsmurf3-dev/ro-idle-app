@@ -208,6 +208,51 @@ class PilotoTest {
     }
 
     @Test
+    fun `una de NPC que solo espera deja pasar a la siguiente y luego deja de frenar`() {
+        val p = PilotoDeMisiones(); p.agregar("clase"); p.agregar("geleia")
+        val l = lista("disponivel", false, false, 0, """,{"id":"clase","titulo":"Cambio de Clase","estado":"disponivel","executavel":false,"aceita":false,"pronta":false,"objetivos":[{"id":"escolher-classe","descricao":"Habla con un maestro","progresso":0,"alvo":1}],"recompensas":[]}""")
+        var t = 1_000_000L
+        assertTrue(p.decidir(l, cat, null, ahora = t) is PasoPiloto.Npc)
+        assertTrue(p.activo) // los primeros 2 min sí frena (puede ser un instante)
+        t += PilotoDeMisiones.ESPERA_MAX
+        // Pasados 2 min, la de NPC va al final y la siguiente avanza.
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(l, cat, null, ahora = t))
+        assertEquals(listOf("geleia", "clase"), p.cola.toList())
+        assertTrue(p.activo)
+        // Si solo queda la de NPC, el piloto deja de frenar al pase y al autopiloto.
+        p.quitar("geleia")
+        t += PilotoDeMisiones.ESPERA_MAX
+        assertTrue(p.decidir(l, cat, null, ahora = t) is PasoPiloto.Npc)
+        assertTrue(p.soloEspera); assertTrue(!p.activo)
+    }
+
+    @Test
+    fun `tras dos rechazos del servidor deja de insistir un rato`() {
+        val p = PilotoDeMisiones(); p.agregar("geleia")
+        val l = lista("disponivel", false, false, 0)
+        var t = 1_000_000L
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(l, cat, null, ahora = t))
+        p.rechazada("geleia", "nivel", t)
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(l, cat, null, ahora = t))
+        p.rechazada("geleia", "nivel", t)
+        val e = p.decidir(l, cat, null, ahora = t) as PasoPiloto.Esperar
+        assertTrue("no deja aceptar" in e.texto && "nivel" in e.texto, e.texto)
+        // Pasado el rato, lo vuelve a intentar.
+        t += PilotoDeMisiones.RECHAZOS_MS + 1
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(l, cat, null, ahora = t))
+    }
+
+    @Test
+    fun `sin el mapa en el catálogo no toca lo que ignoras`() {
+        val p = PilotoDeMisiones(); p.agregar("geleia")
+        val l = LectorDeMisiones.leer("""{"v":1,"missoes":[{"id":"geleia","titulo":"Lejos","estado":"em-andamento","executavel":true,"aceita":true,"pronta":false,"repetivel":false,
+            "objetivos":[{"id":"matar-1002","descricao":"Cazar 5 Poring","progresso":0,"alvo":5,"mapa":"mapa_desconocido"}],"recompensas":[]}],"execucao":{"maximo":3,"aceitas":[]}}""")!!
+        val c = p.decidir(l, cat, null) as PasoPiloto.Cazar
+        assertEquals("mapa_desconocido", c.mapa)
+        assertEquals(null, c.ignorar)
+    }
+
+    @Test
     fun `una misión que ya no existe se salta`() {
         val p = PilotoDeMisiones(); p.agregar("no-existe"); p.agregar("geleia")
         assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null))

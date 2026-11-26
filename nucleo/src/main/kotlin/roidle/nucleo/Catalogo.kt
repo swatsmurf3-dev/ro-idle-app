@@ -31,6 +31,8 @@ class Catalogo(
     val jugadores: Map<String, Int>,
     val nivel: Int?,
     val mapaActual: String?,
+    /** Las praças (EXP, Zeny, MVP) con el tiempo de hoy y si se puede entrar; null si el servidor no las mandó. */
+    val pracas: List<Praca>? = null,
 ) {
     fun tasaExp(diferencia: Int): Int {
         if (expTasas.isEmpty()) return 100
@@ -67,7 +69,9 @@ class ArmadorDeCatalogo {
             val jugadores = HashMap<String, Int>()
             var nivel: Int? = null
             var actual: String? = null
+            var pracas: List<Praca>? = null
             for (j in partes) {
+                Praca.leer(j.optJSONArray("pracas"))?.let { pracas = it }
                 j.optJSONObject("taxaDeExpPorDiferenca")?.let { t ->
                     desde = t.optInt("de")
                     tasas = t.optJSONArray("taxas")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: tasas
@@ -94,7 +98,7 @@ class ArmadorDeCatalogo {
                     )
                 }
             }
-            return Catalogo(mapas.distinctBy { it.id }, desde, tasas, jugadores, nivel, actual)
+            return Catalogo(mapas.distinctBy { it.id }, desde, tasas, jugadores, nivel, actual, pracas)
         }
     }
 }

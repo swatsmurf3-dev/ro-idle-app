@@ -325,7 +325,8 @@ object Autopiloto {
         val d = memoria.de(mapa) ?: return null
         val simulado = if (riesgoMapa == mapa) riesgo?.mejor?.muertesPorHora ?: 0.0 else 0.0
         val porHora = memoria.muertesPorHora(mapa, simulado)
-        if (d.muertes < 2 || porHora < 0.05) return null
+        // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2.
+        if (d.muertes < 1.5 || porHora < 0.05) return null
         return decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa
     }
 
@@ -347,12 +348,19 @@ object Autopiloto {
 
     /** Calcula todo en su hilo; [listo] corre después (en ese mismo hilo). */
     @Volatile private var firmaDecision: String? = null
+    // Lo que hace viejo un cálculo: el mapa, tu perfil (nivel, atributos, equipo, papel y ataques), quiénes están en el
+    // grupo (por nombre: no el perfil de cada uno, que cambia con cada viaje o reconexión y dejaba el cálculo siempre viejo),
+    // la conexión y quién decide el mapa (piloto, pase, otro líder).
     private fun contextoDecision(): String = listOf(Registro.mapaActual,Registro.perfilHistorial(),
-        Registro.perfilGrupoHistorial(), Registro.paso, Registro.piloto.activo, Registro.paseObjetivo?.toString(), Registro.grupoMiembro).joinToString("|")
+        Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { it.online }?.map { it.nombre.lowercase() }?.sorted()?.joinToString(","),
+        Registro.paso, Registro.piloto.activo, Registro.paseObjetivo?.toString(), Registro.grupoMiembro).joinToString("|")
     fun decisionVigente(): Boolean = firmaDecision != null && firmaDecision == contextoDecision()
 
+    /** Se pidió calcular mientras ya se calculaba (p. ej. al subir de nivel): al terminar se vuelve a calcular con lo nuevo. */
+    @Volatile private var otraVuelta: (() -> Unit)? = null
+
     @Synchronized fun calcular(listo: () -> Unit = {}) {
-        if (calculando) return
+        if (calculando) { otraVuelta = listo; return }
         calculando = true
         hilo.execute {
             var valido = false
@@ -370,6 +378,8 @@ object Autopiloto {
                 Registro.anotar("Autopiloto: no pude calcular ($ultimoError).")
             } finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
             if (valido) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
+            // Lo que se pidió mientras tanto: una vuelta más, con los datos de ahora (antes se perdía hasta la siguiente en 5 min).
+            otraVuelta?.let { siguiente -> otraVuelta = null; calcular(siguiente) }
         }
     }
 
@@ -392,7 +402,9 @@ object Autopiloto {
             val (actuales, umbralActual) = cfg?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } ?: (emptyList<Int>() to 50)
             // El mínimo de su papel (el tanque en grupo bebe al 50 % aunque la simulación diga menos): si no, las dos
             // reglas se contradicen y la config se «cambia» cada 5 min sin cambiar nada.
-            val perf0 = listOf(perfilPrincipal(yo)) + (if (enGrupoConMas()) perfilesAcompanantes(d).map { it.second } else emptyList())
+            // Los papeles, con los mismos acompañantes con los que se calculan los suyos (los que cazan, aunque uno esté un
+            // rato en otro mapa): si no, la principal y un acompañante podían tomar los dos el papel de tanque, o ninguno.
+            val perf0 = listOf(perfilPrincipal(yo)) + perfilesAcompanantes(d, confirmados = false).map { it.second }
             val rol0 = roidle.nucleo.DecisorDeRoles.asignar(perf0)[perf0.first().nombre]?.rol ?: roidle.nucleo.Rol.CUERPO
             val piso = roidle.nucleo.ConfigDeRol.umbralMinimoDePocion(rol0, enGrupoConMas())
             if (e != null) {
@@ -407,7 +419,7 @@ object Autopiloto {
         run {
             val pPrin = perfilPrincipal(yo)
             val enGrupo = enGrupoConMas()
-            val perfiles = listOf(pPrin) + (if (enGrupo) perfilesAcompanantes(d).map { it.second } else emptyList())
+            val perfiles = listOf(pPrin) + perfilesAcompanantes(d, confirmados = false).map { it.second }
             val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles)
             roles = asign
             val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
@@ -468,7 +480,10 @@ object Autopiloto {
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
                 .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
                 .map { g ->
-                    val creencia = Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora)
+                    // Sin un perfil de grupo medible (alguien en otro mapa, reconectando…) no hay con qué comparar: sin la
+                    // duda de «sin medir», que hacía explorar otro mapa en cada vuelta.
+                    val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
+                        else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora)
                     EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
                 }
         } else rends.map { r ->
@@ -547,12 +562,25 @@ object Autopiloto {
         return if (llegan.isNotEmpty()) "En grupo: $llegan" else "En grupo: ${h(r.horasTotal)} de ruta calculada"
     }
 
-    /** Lo que se hace con una acción (en el hilo de la sesión). */
-    fun hacer(a: Accion, s: roidle.nucleo.Sesion) {
+    /**
+     * Lo que se hace con una acción (en el hilo de la sesión). Devuelve si de verdad la hizo. También desde «Hazlo»: nunca
+     * con un cálculo viejo (cambió el mapa, el equipo o el grupo) ni con tu principal ocupada (comprando, viajando, muerta).
+     */
+    fun hacer(a: Accion, s: roidle.nucleo.Sesion): Boolean {
         val d = Registro.datos
+        if (!decisionVigente()) {
+            Registro.anotar("Autopiloto: «${a.texto.take(60)}» quedó de un cálculo viejo (cambió el mapa, el equipo o el grupo); lo recalculo.")
+            acciones = emptyList(); Registro.avisarPantalla()
+            calcular()
+            return false
+        }
+        if (s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.pruebaCanalPase) {
+            Registro.anotar("Autopiloto: ahora no (tu principal está comprando, viajando, muerta o con la config pendiente); lo intento en la próxima vuelta.")
+            return false
+        }
         when (a) {
             is Accion.Pociones -> {
-                val cfg = Registro.config ?: return
+                val cfg = Registro.config ?: return false
                 val (act, _) = roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp")
                 Registro.anotar("Autopiloto: ${a.texto}.")
                 // En el orden del tamaño justo para su HP (el bot toma la primera que tenga).
@@ -568,23 +596,29 @@ object Autopiloto {
                 viajarYCazar(s, a.mapa, null)
             }
             is Accion.Rol -> {
+                val c = a.principal ?: return false
                 Registro.anotar("Autopiloto: ${a.texto}.")
                 // Con los monstruos ignorados de ahora (los pudo cambiar el piloto del pase o tú después de calcular).
-                a.principal?.let { c -> s.guardarConfig(Registro.config?.let { now -> roidle.nucleo.EditarConfig.evitar(c, roidle.nucleo.EditarConfig.evitadosDe(now)) } ?: c) }
+                s.guardarConfig(Registro.config?.let { now -> roidle.nucleo.EditarConfig.evitar(c, roidle.nucleo.EditarConfig.evitadosDe(now)) } ?: c)
                 if (enGrupoConMas()) s.preferenciaDeGrupo(a.avanzaPrincipal)
             }
             is Accion.Comprar -> {
                 val r = a.rec
-                val t = r.tienda ?: return
-                if ((Registro.parametro("Zeny") ?: 0) - r.precio < roidle.nucleo.DirectorDeEquipo.reservaReal(Registro.parametro("Zeny") ?: 0,reserva) || Registro.mochila.any { it.itemId == r.objeto.id }) return
+                val t = r.tienda ?: return false
+                if ((Registro.parametro("Zeny") ?: 0) - r.precio < roidle.nucleo.DirectorDeEquipo.reservaReal(Registro.parametro("Zeny") ?: 0,reserva) || Registro.mochila.any { it.itemId == r.objeto.id }) {
+                    Registro.anotar("Autopiloto: no compro ${r.objeto.nombre}: ya la tienes o tocaría tu reserva de zeny.")
+                    acciones = acciones.filter { it.clave != a.clave }; Registro.avisarPantalla()
+                    return false
+                }
                 Registro.anotar("Autopiloto: compro ${r.objeto.nombre} — ${r.razon}.")
-                val m = Registro.planDeTienda(extra = Triple(t, r.objeto.id, r.objeto.equipo!!.donde), gastoExtra = r.precio.toLong())
-                if (m == null) { Registro.anotar("Autopiloto: no pude armar el viaje a ${t.nombre}."); return }
+                val m = Registro.planDeTienda(extra = Triple(t, r.objeto.id, r.objeto.equipo!!.donde), gastoExtra = r.precio.toLong(), volverA = s.mapaConCanal)
+                if (m == null) { Registro.anotar("Autopiloto: no pude armar el viaje a ${t.nombre}."); return false }
                 s.irDeCompras(m)
             }
             is Accion.Farmear -> {
                 val r = a.rec
-                val mapa = r.mapaDrop ?: return
+                val mapa = r.mapaDrop ?: return false
+                ultimoCambioDeMapa = System.currentTimeMillis()
                 Registro.objetoBuscado = r.objeto.id
                 Registro.anotar("Autopiloto: voy a farmear ${r.objeto.nombre} en ${d.mapas[mapa]?.nombre ?: mapa}.")
                 s.viajarYCazar(mapa, null)
@@ -592,7 +626,11 @@ object Autopiloto {
         }
         acciones = acciones.filter { it.clave != a.clave }
         Registro.avisarPantalla()
+        return true
     }
+
+    /** Fuiste tú a otro mapa (desde CAZAR, una misión o un objeto): el autopiloto espera sus 30 min antes de moverte. */
+    fun marcarViajeManual() { ultimoCambioDeMapa = System.currentTimeMillis(); explorandoDesde = 0 }
 
     /**
      * Viaja a [mapa] y caza ahí, ya con la habilidad contra cada monstruo de ese mapa y su papel. [ignorar] (si no es
@@ -619,12 +657,37 @@ object Autopiloto {
         if (modo != Modo.AUTO || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
             s.pruebaCanalPase || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
-        val a = acciones.firstOrNull { it is Accion.Rol }
+        val a = acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
             ?: acciones.firstOrNull { it is Accion.Pociones }
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
                 !Registro.piloto.activo && ahora - ultimoCambioDeMapa > 30 * 60_000 }
             ?: return false
-        hacer(a, s)
+        return hacer(a, s)
+    }
+
+    // La config de la principal que se mandó y cuántas veces seguidas (la misma).
+    @Volatile private var firmaRolPrincipal = ""
+    @Volatile private var vecesRolPrincipal = 0
+
+    /**
+     * Si el servidor guarda la config de la principal pero no la deja igual a la pedida (quita un apoyo que rechaza, cambia
+     * «grupo» por «eu»…), se pediría lo mismo cada 5 min para siempre, y como la config de combate va primero, nunca llegaba
+     * el turno del equipo ni del mapa. Como con los acompañantes: la misma config va como mucho 2 veces; después se avisa
+     * una vez qué queda distinto y se sigue con lo demás.
+     */
+    private fun rolSePuedeRepetir(a: Accion): Boolean {
+        val r = a as? Accion.Rol ?: return true
+        val firma = r.principal?.toString().orEmpty()
+        if (firma != firmaRolPrincipal) { firmaRolPrincipal = firma; vecesRolPrincipal = 0 }
+        if (vecesRolPrincipal >= 2) {
+            if (vecesRolPrincipal == 2) {
+                vecesRolPrincipal++
+                Registro.anotar("Autopiloto: el servidor guarda la config de tu principal pero no la deja igual a la pedida (2 intentos); dejo de insistir con esta y sigo con equipo y mapa. Queda distinto → " +
+                    (r.principal?.let { roidle.nucleo.ConfigDeRol.diferencias(Registro.config, it).joinToString(" · ").take(400) } ?: "—"))
+            }
+            return false
+        }
+        vecesRolPrincipal++
         return true
     }
 

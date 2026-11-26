@@ -74,12 +74,12 @@ object SeguirBuild {
      * El índice del atributo a subir (0 = STR … 5 = LUK), o null si no hay nada que subir con [puntos].
      * Elige el que más le falta en proporción a su objetivo, entre los que alcanzan los puntos.
      */
-    fun siguienteAtributo(build: Build, nivel: Int, actuales: Atributos, puntos: Int): Int? {
+    fun siguienteAtributo(build: Build, nivel: Int, actuales: Atributos, puntos: Int, saltar: Set<Int> = emptySet()): Int? {
         val objetivo = build.fase(nivel)?.objetivo ?: return null
         val obj = objetivo.lista()
         val act = actuales.lista()
         return (0 until 6)
-            .filter { act[it] < obj[it] && act[it] < 99 && costo(act[it]) <= puntos }
+            .filter { it !in saltar && act[it] < obj[it] && act[it] < 99 && costo(act[it]) <= puntos }
             .maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
     }
 

@@ -17,7 +17,8 @@ class MemoriaDeMapas {
 
     class DeMapa {
         val muestras = ArrayList<Muestra>()
-        var muertes = 0
+        /** Muertes en el mapa, que se olvidan solas con las horas cazando (en cualquier mapa: la mitad cada 6 h). */
+        var muertes = 0.0
         var horas = 0.0
         /** ln(real/calculado) de EXP por abate, botín por abate y pociones por hora. */
         val extra = HashMap<Medida, ArrayList<Double>>()
@@ -43,14 +44,20 @@ class MemoriaDeMapas {
             if (t.isNullOrBlank()) return m
             try {
                 val o = JSONObject(t)
-                m.porJugador = o.optDouble("k", m.porJugador)
+                m.porJugador = o.optDouble("k", m.porJugador).takeIf { it.isFinite() } ?: m.porJugador
                 o.optJSONObject("mapas")?.let { ms ->
                     ms.keys().forEach { k ->
                         val x = ms.getJSONObject(k)
                         val d = DeMapa()
-                        d.muertes = x.optInt("muertes"); d.horas = x.optDouble("horas", 0.0)
-                        x.optJSONArray("m")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { d.muestras += Muestra(it.getDouble(0), it.getInt(1), it.optDouble(2, 5.0)) } }
-                        x.optJSONObject("x")?.let { xx -> Medida.values().forEach { md -> xx.optJSONArray(md.name)?.let { a -> d.extra[md] = ArrayList((0 until a.length()).map { a.getDouble(it) }) } } }
+                        d.muertes = x.optDouble("muertes", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0; d.horas = x.optDouble("horas", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0
+                        // Lo guardado por una versión vieja con un NaN se descarta (no se arrastra).
+                        x.optJSONArray("m")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let {
+                            val r = it.optDouble(0); val min = it.optDouble(2, 5.0)
+                            if (r.isFinite() && r > 0 && min.isFinite()) d.muestras += Muestra(r, it.optInt(1), min)
+                        } }
+                        x.optJSONObject("x")?.let { xx -> Medida.values().forEach { md -> xx.optJSONArray(md.name)?.let { a ->
+                            d.extra[md] = ArrayList((0 until a.length()).map { a.optDouble(it) }.filter { it.isFinite() })
+                        } } }
                         m.mapas[k] = d
                     }
                 }
@@ -77,12 +84,34 @@ class MemoriaDeMapas {
     /** Una medida: [abatesReales] y [abatesCalculados] (sin calibración) por hora, con [jugadores] en el canal. */
     @Synchronized
     fun medir(mapa: String, abatesReales: Double, abatesCalculados: Double, jugadores: Int, minutos: Double) {
+        // Un NaN o un infinito pasaba las comparaciones y envenenaba la creencia del mapa (y la elección de mapa) para siempre.
+        if (!abatesReales.isFinite() || !abatesCalculados.isFinite() || !minutos.isFinite() || minutos <= 0) return
         if (abatesReales <= 0 || abatesCalculados <= 0) return
         val d = mapas.getOrPut(mapa) { DeMapa() }
         d.muestras += Muestra((abatesReales / abatesCalculados).coerceIn(0.1, 5.0), jugadores, minutos)
         while (d.muestras.size > MAX_MUESTRAS) d.muestras.removeAt(0)
-        d.horas += minutos / 60.0
+        sumarHoras(d, minutos)
         ajustarPorJugador()
+    }
+
+    /**
+     * Horas cazando en [mapa] sin medida de ritmo (en grupo no se mide): cuentan para las muertes por hora. Sin esto, una
+     * sola muerte en grupo dejaba el mapa descartado para siempre (las horas no subían nunca).
+     */
+    @Synchronized
+    fun horasCazando(mapa: String, minutos: Double) {
+        if (!minutos.isFinite() || minutos <= 0) return
+        sumarHoras(mapas.getOrPut(mapa) { DeMapa() }, minutos)
+    }
+
+    /**
+     * Las horas en ese mapa y, en todos, las muertes se olvidan un poco: un mapa descartado por una muerte no se vuelve a
+     * cazar, así que si solo se olvidaran cazando ahí, quedaría descartado para siempre (aunque subas de nivel).
+     */
+    private fun sumarHoras(d: DeMapa, minutos: Double) {
+        d.horas += minutos / 60.0
+        val f = Math.pow(0.5, minutos / 360.0)
+        mapas.values.forEach { it.muertes *= f }
     }
 
     /** Borra lo aprendido de [medida] en todos los mapas (p. ej. si cambió cómo se calcula). */
@@ -92,7 +121,7 @@ class MemoriaDeMapas {
     /** Una medida de EXP, botín o pociones: lo real entre lo que calculó el motor sin corregir. */
     @Synchronized
     fun medirExtra(mapa: String, medida: Medida, real: Double, calculado: Double) {
-        if (real < 0 || calculado <= 0) return
+        if (!real.isFinite() || !calculado.isFinite() || real < 0 || calculado <= 0) return
         val r = (real / calculado).coerceIn(0.05, 20.0)
         val l = mapas.getOrPut(mapa) { DeMapa() }.extra.getOrPut(medida) { ArrayList() }
         l += ln(r)

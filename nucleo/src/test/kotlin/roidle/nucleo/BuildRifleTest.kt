@@ -68,3 +68,26 @@ class BuildRifleTest {
         assertEquals("se mantiene sola con Cara o Cruz 4 o más", CatalogoDeApoyo.porQueNoVa(506))
     }
 }
+
+/**
+ * Las builds del Pistolero (hechas con el motor, punto por punto) no piden en una fase más puntos de los que hay a ese
+ * nivel, contando lo ya gastado en fases anteriores. (Las de la wiki dan metas proporcionales que no caben: la app las
+ * sigue en proporción, y eso está bien.)
+ */
+class BuildsAlcanzanTest {
+    private fun puntosAlNivel(n: Int): Int = 48 + (1 until n).sumOf { (it + 15) / 5 }
+    private fun gastado(a: List<Int>) = a.sumOf { v -> (1 until v).sumOf { SeguirBuild.costo(it) } }
+
+    @Test fun cadaFaseCabeConLoYaGastado() {
+        val malas = ArrayList<String>()
+        for (b in DatosDelJuego.delRecurso().builds.filter { it.id.startsWith("justiceiro") }) {
+            var max = List(6) { 1 }
+            for (f in b.fases.sortedBy { it.desde }) {
+                max = max.zip(f.objetivo.lista()) { x, y -> maxOf(x, y) }
+                val pide = gastado(max); val hay = puntosAlNivel(f.hasta)
+                if (pide > hay) malas += "${b.id} ${f.desde}–${f.hasta}: pide $pide, hay $hay"
+            }
+        }
+        assertTrue(malas.isEmpty(), malas.joinToString("\n"))
+    }
+}

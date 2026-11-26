@@ -33,7 +33,7 @@ object Proyeccion {
         else a.str + (a.str / 10) * (a.str / 10) + a.dex / 5 + a.luk / 5
 
     private fun amotionEst(clase: String, tipo: String, a: Atributos): Int =
-        Luchador.amotionBase(clase, tipo).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
+        Luchador.amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * a.agi + a.dex) / 1000) }
 
     /** [yo] subido a [nivel2] con [atr2]. */
     fun subir(yo: Luchador, clase: String?, nivel2: Int, atr2: Atributos): Luchador {
@@ -47,7 +47,7 @@ object Proyeccion {
             hit = yo.hit + dN + (atr2.dex - a.dex),
             flee = yo.flee + dN + (atr2.agi - a.agi),
             criticoPct = yo.criticoPct + (atr2.luk - a.luk) * 0.3,
-            amotionMs = max(200, (yo.amotionMs * amotionEst(yo.clase, yo.armaTipo, atr2).toDouble() / amotionEst(yo.clase, yo.armaTipo, a)).toInt()),
+            amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * amotionEst(yo.clase, yo.armaTipo, atr2).toDouble() / amotionEst(yo.clase, yo.armaTipo, a)).toInt()),
         )
     }
 
@@ -72,6 +72,8 @@ object Proyeccion {
             val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
             val tipoAntes = infoArma?.armaTipo?.ifBlank { null } ?: "Fist"
             val tipo = e.armaTipo.ifBlank { "Fist" }
+            // Sin saber el tipo de una de las dos armas, la velocidad y las maestrías saldrían inventadas: no se proyecta.
+            if (tipo == "Unknown" || tipoAntes == "Unknown" || yo.armaTipo == "Unknown") return null
             // Dos manos: también se quita el escudo.
             val escudo = if (e.donde and 32 != 0) equipado.firstOrNull { it.equipado && it.puesto.toInt() and 32 != 0 && it.indice != arma?.indice } else null
             val distancia = tipo in Luchador.DISTANCIA
@@ -81,13 +83,22 @@ object Proyeccion {
             // La munición puesta sirve igual si el arma nueva usa la misma (bala con revólver y rifle); si no, no se cuenta.
             val familia = Municion.familia(tipo)
             val municion = if (tipo in Luchador.CON_MUNICION && familia != null && familia == Municion.familia(tipoAntes)) yo.atkMunicion else 0
+            // Las maestrías y el golpe doble son del tipo de arma: con otro tipo, se quitan las de la vieja y se ponen las de
+            // la nueva (antes un asesino probando una daga seguía con su Maestría en Katar). Con dos manos no hay escudo: sin
+            // Guardia automática.
+            val cambiaTipo = tipo != tipoAntes
+            val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos)) else yo.atkMaestria
+            val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos) else yo.atkMaestriaArma
+            val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos) else yo.dobleGolpe
+            val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo
             return yo.copy(
+                atkMaestria = atkMaestria, atkMaestriaArma = atkMaestriaArma, dobleGolpe = doble, bloqueo = bloqueo,
                 atkStatus = atkStatus,
                 atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
                 atkRefino = 0,
                 armaTipo = tipo, armaNivel = e.nivel,
                 aDistancia = distancia,
-                amotionMs = max(200, (yo.amotionMs * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
+                amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
                 atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
             )
@@ -191,7 +202,9 @@ object AsesorDeEquipo {
             val delta = despues.zenyHora - antes.zenyHora
             // La EXP se compara cada una en su mejor mapa de EXP (no en el mejor de zeny).
             val deltaExp = if (expAntes > 0) (expDespues / expAntes - 1) * 100 else 0.0
-            if (delta <= antes.zenyHora * 0.02 && deltaExp < 2) continue
+            // Con un mapa que hoy deja zeny negativo (gasta más en pociones de lo que saca), el 2 % de un número negativo
+            // dejaba pasar piezas que no mejoran nada: la mejora tiene que ser positiva y del 2 % de lo que se mueve.
+            if ((delta <= 0 || delta <= kotlin.math.abs(antes.zenyHora) * 0.02) && deltaExp < 2) continue
             if (compra != null) {
                 val neto = max(0, compra.second - ventaViejo)
                 val horas = if (delta > 0) neto / delta else null

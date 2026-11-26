@@ -87,9 +87,13 @@ class HistorialRendimiento {
         fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
             val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}
             val e=eq.filter{it.equipado && it.cantidad > 0}.map{"${it.itemId}:${it.puesto}:${it.refino}:${it.cartas}"}.sorted().joinToString(",")
-            val config=listOf("modoDeAtaque","postura","skills","suporte","curaComoAtaque","especiesVetadas").joinToString("|"){cfg?.opt(it)?.toString().orEmpty()}
-            // V2: invalida la calibración antigua que mezclaba abates propios y compartidos.
-            val raw="v2-propios|$nombre|$nivel|$build|$atr|$h|$e|$config"
+            // Lo estable de cómo pelea: su papel (postura) y qué ataques usa (aunque la reserva de SP los pause un rato). Lo que
+            // la app cambia por mapa (monstruos ignorados, encantos y apoyo del mapa, curar como ataque) o por momentos (el modo
+            // pausado) dejaba cada mapa con otro perfil: el historial de los demás mapas nunca coincidía y el autopiloto
+            // «exploraba» sin parar.
+            val config=cfg?.opt("postura")?.toString().orEmpty() + "|" + LecturaCombate.ataques(cfg, incluirPausados = true).sorted().joinToString(",")
+            // V3: perfil sin lo que depende del mapa (V2 invalidó la calibración que mezclaba abates propios y compartidos).
+            val raw="v3-propios|$nombre|$nivel|$build|$atr|$h|$e|$config"
             return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
         }
     }

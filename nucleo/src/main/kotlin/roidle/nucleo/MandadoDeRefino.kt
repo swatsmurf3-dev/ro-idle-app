@@ -9,7 +9,7 @@ package roidle.nucleo
  * planeado; nunca se repite un pedido sin respuesta. El NPC debe ser visible y coincidir por nombre.
  */
 class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
-    private val reserva: Long, private val regreso: String,
+    private val reserva: Long, val regreso: String,
     /** El siguiente paso de la pieza quitada (pieza, mochila, zeny); null = parar. Sin él, un solo paso por visita. */
     private val siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
     /** Dónde suele estar el refinador (para caminar hacia él si al llegar no se ve). */
@@ -34,7 +34,10 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private var indice = original.indice
     private var npc = 0L
     private var pausaRecuperacionPedida = false
+    private var ultimoViaje = -1L
     private fun pasar(m:ManosDelMandado,f:Fase){ fase=f; desde=m.ahora }
+    /** Puesta otra vez: en su lugar de antes, o puesta en un lugar que comparte (un arma de dos manos marca las dos). */
+    private fun puesta(o:EnMochila?) = o!=null && (o.puesto==original.puesto || (o.equipado && (o.puesto and original.puesto)!=0L))
     /** La pieza: por su índice si sigue ahí; si no (reconexión), la única igual en la mochila. */
     private fun pieza(m:ManosDelMandado):EnMochila? {
         m.mochila().objeto(indice)?.takeIf { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }?.let { return it }
@@ -60,8 +63,11 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     fun tic(m:ManosDelMandado,botLigado:Boolean?){
         if(terminado)return
         if(fase==Fase.BLOQUEADO){
-            // Si te la pones a mano, sigue solo.
-            if(pieza(m)?.puesto==original.puesto){fase=Fase.LISTO;m.linea("Refino: la pieza volvió a su lugar; sigo cazando.");m.volverACazar(regreso,null)}
+            val o=pieza(m)
+            // Si te la pones a mano (o el servidor la puso tarde), sigue solo.
+            if(puesta(o)){fase=Fase.LISTO;m.linea("Refino: la pieza volvió a su lugar; sigo cazando.");m.volverACazar(regreso,null);return}
+            // Cada 30 s se vuelve a pedir ponérsela (el servidor pudo estar ocupado o la mochila llegar tarde).
+            if(o!=null && !o.equipado && (ultimoPoner<0 || m.ahora-ultimoPoner>=30000)){ultimoPoner=m.ahora;m.enviar(TiendaPaquetes.ponerse(o.indice,original.puesto.toInt()))}
             return
         }
         if(desde<0){
@@ -72,14 +78,16 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         when(fase){
             Fase.PAUSAR -> if(botLigado==false){
                 pasar(m,Fase.VIAJAR)
-                if(m.mapaActual!="prontera")m.viajar("prontera")
+                if(m.mapaActual!="prontera"){ultimoViaje=m.ahora;m.viajar("prontera")}
             } else if(edad>10000)cancelar(m,"no se confirmó la pausa del bot")
             Fase.VIAJAR -> if(m.mapaActual=="prontera")pasar(m,Fase.NPC)
                 else if(edad>60000)cancelar(m,"no llegué a Prontera")
+                // El pedido de viaje pudo perderse: se repite cada 20 s.
+                else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
                 if(edad>45000){cancelar(m,"no pude llegar a Hollgrehenn");return}
                 val pos=m.posicion ?: return
-                val n=m.entidades().singleOrNull { it.nombre.equals("Hollgrehenn",true) }
+                val n=m.entidades().singleOrNull { it.esNpc && it.nombre.equals("Hollgrehenn",true) }
                 if(n!=null && distancia(pos,n.x,n.y)<=3){
                     npc=n.gid;pasar(m,Fase.ABRIR);m.enviar(TiendaPaquetes.hablar(n.gid));return
                 }
@@ -104,7 +112,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
             Fase.RESULTADO -> if(edad>12000)restaurar(m,"sin resultado del refino; no lo repito")
             Fase.RESTAURAR -> {
                 val o=pieza(m)
-                if(o!=null && o.puesto==original.puesto){
+                if(o!=null && puesta(o)){
                     fase=Fase.LISTO
                     m.linea("Refino: pieza puesta, +${o.refino}" + (if(subidos>0) " ($subidos nivel${if(subidos==1) "" else "es"} en esta visita)" else "") + ".")
                     m.volverACazar(regreso,null);return

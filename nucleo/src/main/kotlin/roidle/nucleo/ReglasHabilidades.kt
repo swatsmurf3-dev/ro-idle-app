@@ -8,11 +8,15 @@ object ReglasHabilidades {
     val canciones = (319..322).toSet() + setOf(327, 329, 330)
     val duos = (306..314).toSet()
     val control = setOf(317, 318, 325, 326, 328)
-    /** Gestión especial de monedas; no enviar como suporte.lista genérico (rechazo real v109). */
-    val monedasNativas = setOf(500, 506)
+    /**
+     * Gestión especial de monedas; no enviar como suporte.lista genérico (rechazo real v109). Son los interruptores del
+     * bloque `justiceiro`: Cara o Cruz (500), Resistencia Final (504), Pánico (505), Aumentar Precisión (506) y Ataque
+     * Gatling (517). Si el juego anunciara 505 o 517 como «buff», irían a la lista y el servidor la rechazaría entera.
+     */
+    val monedasNativas = setOf(500, 504, 505, 506, 517)
     private val fuego = setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
 
-    fun compatibleArma(id: Int, arma: String): Boolean = when (id) {
+    fun compatibleArma(id: Int, arma: String): Boolean = if (arma.isBlank() || arma == "Unknown") true else when (id) {
         46, 47 -> arma == "Bow"
         316, 317, 319, 320, 321, 322 -> arma == "Musical"
         324, 325, 327, 328, 329, 330 -> arma == "Whip"

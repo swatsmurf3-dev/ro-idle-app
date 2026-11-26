@@ -52,6 +52,8 @@ sealed class Evento {
     data class Historia(val historia: roidle.nucleo.Historia?, val escena: Escena?) : Evento()
     /** Lo que manda el servidor de las misiones (la lista completa o un aviso parcial). */
     data class Misiones(val texto: String, val nuevas: Boolean) : Evento()
+    /** El servidor rechazó aceptar o entregar una misión (o un paso de la historia). */
+    data class MisionRechazada(val id: String, val motivo: String) : Evento()
     /** El mapa en el que está el personaje cambió. */
     data class MapaActual(val mapa: String) : Evento()
     /** Cuántos jugadores había en el canal elegido al viajar a [mapa]. */
@@ -133,6 +135,8 @@ class Sesion(
     private var ahora = 0L
     private var ultimoLatido = 0L
     private var ultimoRecibido = 0L
+    /** Cuándo se abrió la conexión actual (para el vigía de los pasos antes del mapa). */
+    private var abiertaEn = 0L
     private var entradaAlMapa = 0L
     private var reintentarEn = 0L
     private var intentos = 0
@@ -156,6 +160,14 @@ class Sesion(
         set(v) { field = v; if (v != null) cazarDesde = ahora }
     private var cazarDesde = 0L
     private var configAlLlegar: org.json.JSONObject? = null
+    /**
+     * A dónde volver a cazar si un mandado (tienda, refino, purificación) o un viaje quedó a medias por una reconexión o
+     * porque el viaje de vuelta no llegó: sin esto se quedaba en la ciudad con el bot apagado. Se reintenta cada 30 s,
+     * como mucho [REGRESOS_MAX] veces.
+     */
+    private var regresoPendiente: Pair<String, org.json.JSONObject?>? = null
+    private var regresoIntentoEn = 0L
+    private var regresoIntentos = 0
     private var encenderTrasGuardar = false
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
@@ -184,7 +196,67 @@ class Sesion(
     private val extensionAnotada = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
-    val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false
+    val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
+        pracaActiva?.terminado == false
+
+    // ── Praças (EXP y Zeny) ──────────────────────────────────────────────────────────────────────
+
+    /** La visita a una praça en curso (o la última, para la pantalla). */
+    var pracaActiva: MandadoDePraca? = null
+        private set
+    /** Las praças según el último catálogo (tiempo de hoy y si se puede entrar); null si el servidor no las mandó. */
+    @Volatile var pracas: List<Praca>? = null
+        private set
+    /** Cuándo llegó [pracas] (el tiempo que queda es de ese momento). */
+    var pracasEn = 0L
+        private set
+    /** En la fila de la Praça de EXP: el piso y el lugar (null = no está en fila). */
+    @Volatile var filaDePraca: Pair<Int, Int>? = null
+        private set
+    private var pracaAtendida: MandadoDePraca? = null
+    /** Cómo se pidió la última (para volver a entrar cuando le toque en la fila). */
+    private var ultimaPraca: Triple<Praca, Boolean, org.json.JSONObject?>? = null
+    private var ultimaPracaVolver: org.json.JSONObject? = null
+
+    /**
+     * Va a [p] (con el botón «Viajar» de la pestaña Praças, como el jugador) y caza adentro hasta que el servidor termine su
+     * tiempo de hoy; después vuelve a cazar aquí. [mortosVivos]: la variante con mortos-vivos (línea del Acólito);
+     * [configAdentro]: la config para adentro; [configAlVolver]: la de ahora, para volver con ella.
+     */
+    fun irAPraca(p: Praca, mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
+                 aunqueNoEsteLibre: Boolean = false): Boolean {
+        if (paso != Paso.CAZANDO || !protocoloEstable || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
+        if (!p.libre && !aunqueNoEsteLibre) return false
+        val regreso = mapaConCanal.ifBlank { return false }
+        ultimaPraca = Triple(p, mortosVivos, configAdentro); ultimaPracaVolver = configAlVolver
+        pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver)
+        pracaActiva?.tic(manos, botLigado)
+        return true
+    }
+
+    /** Cómo están sus praças, en una línea. */
+    fun resumenPracas(): String = ResumenDePracas.texto(pracas, pracaActiva, filaDePraca, ahora)
+
+    /** ZC_RAGIDLE_FILA_DA_PRACA (4124): la fila de la Praça de EXP (lugar, tu turno o fuera). */
+    private fun recibirFilaDePraca(t: String) {
+        val o = try { org.json.JSONObject(t) } catch (e: Exception) { return }
+        if (o.optInt("v") != 1) return
+        if (o.optBoolean("fora")) { if (filaDePraca != null) linea("Praça de EXP: salí de la fila."); filaDePraca = null; return }
+        if (o.optString("praca") != "exp") return
+        val faixa = o.optInt("faixa")
+        if (o.optBoolean("vez")) {
+            val prazo = o.optLong("prazoMs")
+            filaDePraca = null
+            linea("Praça de EXP: ¡me tocó en la fila! Tengo ${prazo / 1000} s para hablar con la Guardiã.")
+            val (p, mv, cfg) = ultimaPraca ?: run { pracas?.firstOrNull { it.id == "exp" }?.let { Triple(it, false, null) } } ?: return
+            // Si está ocupado (comprando, viajando, muerto), no alcanza a entrar y el lugar pasa al siguiente.
+            if (!irAPraca(p, mv, cfg, ultimaPracaVolver, aunqueNoEsteLibre = true)) linea("Praça de EXP: ahora no puedo ir (ocupado); el lugar pasa al siguiente.")
+            return
+        }
+        val posicion = o.optInt("posicao", 0).takeIf { it >= 1 } ?: return
+        filaDePraca = faixa to posicion
+        pracaActiva?.fila(manos, posicion)
+    }
     /** [cerca]: dónde buscar a Dietrich si al llegar no se ve (la plaza de Prontera, junto al refinador). */
     fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
@@ -198,16 +270,31 @@ class Sesion(
      * Una visita a la forja para [plan] (y los niveles seguros siguientes que diga [siguiente]). [refinador]: dónde está
      * Hollgrehenn en la plaza de Prontera.
      */
+    /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
+    fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
+        if (!DirectorDeEquipo.forjaAutomaticaValidada) return "el refino automático está desactivado"
+        if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
+        if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
+        if (enMandado || viajando) return "está en otro mandado o viajando"
+        if (muerto) return "está muerto"
+        if (configuracionPendiente) return "su config aún no se confirma"
+        if (pruebaCanalPase) return "está en una prueba del pase"
+        if (botLigado != true) return "su bot está apagado"
+        if (plan.estado != PlanDeRefino.Estado.LISTO) return "le faltan material o zeny"
+        val pieza = mochila.objeto(plan.indice) ?: return "la pieza ya no está donde estaba (se recalcula)"
+        if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura || pieza.cantidad != 1)
+            return "la pieza cambió (se recalcula)"
+        // Una sola pieza igual (mismo objeto y cartas): si se reconecta a mitad, se reconoce sin dudar cuál era.
+        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartas == pieza.cartas } != 1)
+            return "lleva otra pieza igual en la mochila (véndela o guárdala para que sepa cuál refinar)"
+        return null
+    }
+
     fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long,
                       siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
                       refinador: Pair<Int, Int>? = null): Boolean {
-        if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
-        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
-            pruebaCanalPase || botLigado != true || plan.estado != PlanDeRefino.Estado.LISTO) return false
+        if (porQueNoRefina(plan) != null) return false
         val pieza = mochila.objeto(plan.indice) ?: return false
-        // Una sola pieza igual (mismo objeto y cartas): si se reconecta a mitad, se reconoce sin dudar cuál era.
-        if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura ||
-            pieza.cantidad != 1 || mochila.todo().count { it.itemId == pieza.itemId && it.cartas == pieza.cartas } != 1) return false
         refinoActivo = MandadoDeRefino(plan, pieza, reserva, mapaConCanal, siguiente, refinador?.first ?: 163, refinador?.second ?: 193)
         refinoActivo?.tic(manos,botLigado)
         return true
@@ -258,7 +345,11 @@ class Sesion(
                 if (r.ok || r.registradas.isNotEmpty()) albumEsperaHasta = 0
                 val nombres = r.registradas.map { id -> album.catalogo[id]?.nombre ?: "carta $id" }
                 when {
-                    r.acao == "resgatar" -> linea(if (r.ok) "Álbum de Cartas: premio del hito reclamado." else "Álbum de Cartas: no pude reclamar el premio (${r.texto ?: r.causa ?: "sin motivo"}).")
+                    r.acao == "resgatar" -> if (r.ok) linea("Álbum de Cartas: premio del hito reclamado.") else {
+                        // Rechazado (p. ej. ya reclamado o el estado viejo): no se vuelve a pedir cada 15 s.
+                        linea("Álbum de Cartas: no pude reclamar el premio (${r.texto ?: r.causa ?: "sin motivo"}); vuelvo a mirar en 10 min.")
+                        albumEsperaHasta = ahora + 10 * 60_000
+                    }
                     nombres.isNotEmpty() -> {
                         val bonos = r.registradas.mapNotNull { album.catalogo[it]?.bono?.texto() }
                         linea("Álbum de Cartas: registré ${nombres.joinToString(", ")}" + (if (bonos.isNotEmpty()) " (${bonos.joinToString(", ")})" else "") +
@@ -310,7 +401,7 @@ class Sesion(
             return
         }
         album.rarasEnMochila(mo).filter { albumRarasAvisadas.add(it.id) }.takeIf { it.isNotEmpty() }?.let { raras ->
-            linea("Álbum de Cartas: tienes ${raras.joinToString(", ") { it.nombre }} (MVP o mini jefe). Esas no las registro sola: son raras y valiosas; si quieres, regístralas tú en el juego.")
+            linea("Álbum de Cartas: tienes ${raras.joinToString(", ") { it.nombre + (if (it.rareza == "desconhecida") " (rareza sin dato)" else "") }} (MVP, mini jefe o sin rareza conocida). Esas no las registro sola: pueden ser raras y valiosas; si quieres, regístralas tú en el juego.")
         }
         // Nada que hacer: se cierra el álbum como quien cierra la ventana.
         if (albumAbierto) { albumAbierto = false; pedirAlAlbum("fechar") }
@@ -331,6 +422,7 @@ class Sesion(
         override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
         override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
         override fun guardarConfig(config: org.json.JSONObject) = this@Sesion.guardarConfig(config)
+        override fun encenderBot() { if (paso == Paso.CAZANDO && !pausadoPorTi) { linea("Pido encender el bot."); pedirBot("ligar") } }
     }
 
     // ── Grupo entre tus cuentas ───────────────────────────────────────────────────────────────────
@@ -560,6 +652,8 @@ class Sesion(
         val ocupado = enMandado || canalPedido != null || muerteMapa != null
         for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado)) {
             if (pruebaCanalPase && (a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider || a == CoordinadorDeGrupo.Accion.Llamar)) continue
+            // El líder está en su praça (solo suya): no se le sigue; se sigue cazando aquí hasta que salga.
+            if ((a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider) && CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider)) continue
             when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
@@ -678,6 +772,11 @@ class Sesion(
     private val habSaltadas = HashSet<Int>()
     private var esperarBuildHasta = 0L
     private var habPedida: Build.HabilidadDeBuild? = null
+    /** El nivel que tenía la habilidad pedida: solo cuenta como subida si el servidor la manda con más. */
+    private var habPedidaNivel = 0
+    /** Atributo pedido sin respuesta todavía (índice 0–5) y los que el servidor rechazó: no se piden hasta esa hora. */
+    private var atrPedido: Int? = null
+    private val atrSaltados = HashMap<Int, Long>()
 
     fun iniciar(cuenta: Cuenta, config: ConfigServidor, ahoraMs: Long) {
         ahora = ahoraMs
@@ -829,6 +928,17 @@ class Sesion(
     /** La plataforma la llama cada segundo. */
     fun tic(ahoraMs: Long) {
         ahora = ahoraMs
+        // Un paso antes del mapa sin respuesta (el puente aceptó y se calló, o el saludo de la conexión no termina): sin
+        // este vigía la cuenta se quedaría «entrando» para siempre. La fila ya conectada no: ahí el servidor puede tardar
+        // en avisar, y salir le haría perder el lugar.
+        if (paso == Paso.CUENTA || paso == Paso.PERSONAJES || paso == Paso.MAPA || (paso == Paso.FILA && !conectada)) {
+            if (abiertaEn == 0L) abiertaEn = ahora
+            if (ahora - maxOf(abiertaEn, ultimoRecibido) > 45_000) {
+                falla("El servidor no contestó en 45 s (paso: ${paso.texto.lowercase()}" +
+                    (if (conectada) "" else " · la conexión no llegó a abrirse") + ").", reintentar = true)
+                return
+            }
+        }
         when (paso) {
             Paso.ESPERANDO -> if (ahora >= reintentarEn) entrarALaCuenta()
             Paso.CUENTA, Paso.FILA -> latido(10_000) {
@@ -858,8 +968,16 @@ class Sesion(
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
+                pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado)
+                CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.fase == MandadoDePraca.Fase.DENTRO)
+                // Terminó una visita: lo que se sabía de las praças quedó viejo (el tiempo de hoy cambió); se pide de nuevo
+                // y, mientras no llegue, no se intenta otra (si no, volvía a ir con el tiempo ya gastado).
+                pracaActiva?.takeIf { it.terminado && it !== pracaAtendida }?.let { pracaAtendida = it; pracas = null; ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
+                // Las praças (y su tiempo de hoy) cambian: el catálogo se vuelve a pedir cada 30 min.
+                if (!enMandado && ahora - ultimoPedidoDeCatalogo > 30 * 60_000) { ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
                 revisarMuerte()
-                if (configDeGrupo.activo) { ticGrupo(); guardarDistancia() }
+                // Adentro de una praça (solo suya) no hay grupo: ni seguir, ni llamar, ni invitar.
+                if (configDeGrupo.activo && pracaActiva?.terminado != false) { ticGrupo(); guardarDistancia() }
                 invitacionPendiente?.takeIf { ahora - it.desde > 5_000 }?.let {
                     contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")
                 }
@@ -890,8 +1008,13 @@ class Sesion(
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
                     linea("No llegué a $d en 60 s; dejo de esperar ese viaje.")
+                    // Si era volver a cazar tras un mandado, se reintenta más tarde (si no, se quedaba en la ciudad).
+                    if (regresoPendiente == null && esMapaDeCaza?.invoke(d) != false && d != mapaSinExtension()) {
+                        regresoPendiente = d to configAlLlegar; regresoIntentoEn = ahora
+                    }
                     cazarAlLlegar = null; configAlLlegar = null
                 } }
+                revisarRegreso()
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
             }
             Paso.DETENIDO -> Unit
@@ -986,8 +1109,9 @@ class Sesion(
                 ultimoLatido = 0 // el primer latido sale en el siguiente tic, como el del cliente (1,5 s)
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pedirBot("pedir")
-                enviar(Armar.czPedirCatalogo())
+                enviar(Armar.czPedirCatalogo()); ultimoPedidoDeCatalogo = ahora
                 pedirMisiones()
+                pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
                 llegue()
             }
             Id.ZC_REFUSE_ENTER -> {
@@ -1009,6 +1133,7 @@ class Sesion(
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
                 alEvento(Evento.MapaActual(mapaSinExtension()))
+                pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
                 llegue()
             }
             Id.ZC_NPCACK_SERVERMOVE, Id.ZC_NPCACK_SERVERMOVE2 -> {
@@ -1027,7 +1152,11 @@ class Sesion(
                 Textos.parametro(par.id)?.let { alEvento(Evento.Parametro(it, par.valor)) }
                 when (par.id) {
                     9 -> { puntosAtributo = par.valor.toInt(); avisarPuntos() }
-                    12 -> { puntosHabilidad = par.valor.toInt(); avisarPuntos() }
+                    12 -> {
+                        // Más puntos de habilidad (subió de nivel de clase): lo que no se pudo puede abrirse ahora.
+                        if (par.valor.toInt() > puntosHabilidad) habSaltadas.clear()
+                        puntosHabilidad = par.valor.toInt(); avisarPuntos()
+                    }
                     11 -> nivelBase = par.valor.toInt()
                     20 -> zeny = par.valor
                     5 -> {
@@ -1056,10 +1185,16 @@ class Sesion(
             Id.ZC_STATUS_CHANGE_ACK -> {
                 val (tipo, ok, valor) = Leer.atributoSubido(p)
                 if (tipo in 13..18) {
+                    atrPedido = null
                     if (ok == 1) {
                         atributos?.let { atributos = it.con(tipo - 13, valor) }
                         linea("Build: subí ${Atributos.NOMBRES[tipo - 13]} a $valor.")
-                    } else linea("Build: el servidor no dejó subir ${Atributos.NOMBRES[tipo - 13]}.")
+                    } else {
+                        // Rechazado (tope o costo distinto del que calcula la app): no se vuelve a pedir en 5 min (antes se
+                        // pedía cada medio segundo para siempre).
+                        atrSaltados[tipo - 13] = ahora + 300_000
+                        linea("Build: el servidor no dejó subir ${Atributos.NOMBRES[tipo - 13]}; lo dejo 5 min y sigo con otro.")
+                    }
                     esperarBuildHasta = ahora + 500
                     avisarPuntos()
                 }
@@ -1067,8 +1202,11 @@ class Sesion(
             Id.ZC_SKILLINFO_LIST -> { nivelesHab.clear(); nivelesHab.putAll(Leer.habilidades(p)) }
             Id.ZC_SKILLINFO_UPDATE, Id.ZC_ADD_SKILL -> {
                 val (id, nivel) = Leer.habilidad(p)
+                val antes = nivelesHab[id] ?: 0
                 nivelesHab[id] = nivel
-                habPedida?.takeIf { it.id == id }?.let {
+                // Subió tarde (después de darla por no permitida): vuelve a contar.
+                if (id in habSaltadas && nivel > antes) habSaltadas -= id
+                habPedida?.takeIf { it.id == id && nivel > habPedidaNivel }?.let {
                     linea("Build: subí ${it.nombre} a nivel $nivel.")
                     habPedida = null
                     esperarBuildHasta = ahora + 500
@@ -1079,7 +1217,7 @@ class Sesion(
                 // Online.js onAbateProprio: GID es la entidad abatida; el bit alto de mobId marca crédito grupal.
                 if (a.mobId > 0) {
                     entidades.remove(a.gid)
-                    if (a.compartido) abatesCompartidos++ else abatesPropios++
+                    if (a.compartido) abatesCompartidos++ else { abatesPropios++; pracaActiva?.alAbate() }
                     abates++
                     alEvento(Evento.Abate(a.mobId, abates, a.compartido))
                 }
@@ -1233,17 +1371,24 @@ class Sesion(
             TiendaPaquetes.ZC_PC_PURCHASE_ITEMLIST2 -> mandado?.alListaDeCompra(manos, TiendaPaquetes.listaDeCompra2(p))
             TiendaPaquetes.ZC_PC_SELL_RESULT -> mandado?.alVender(manos, p.lector(variable = false).u8())
             TiendaPaquetes.ZC_PC_PURCHASE_RESULT -> mandado?.alComprar(manos, p.lector(variable = false).u8())
-            TiendaPaquetes.ZC_SAY_DIALOG -> mandado?.alDialogo(manos)
+            TiendaPaquetes.ZC_SAY_DIALOG -> {
+                mandado?.alDialogo(manos)
+                pracaActiva?.takeIf { !it.terminado }?.let { pr -> try { val r = p.lector(true); val gid = r.u32(); pr.dialogo(manos, gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
+            }
             TiendaPaquetes.ZC_MENU_LIST -> {
                 mandado?.alDialogo(manos)
                 val r = p.lector(true)
                 val gid = r.u32()
-                purificacionActiva?.menu(manos,gid,r.restoNombre())
+                val texto = r.restoNombre()
+                purificacionActiva?.menu(manos,gid,texto)
+                pracaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
             }
-            0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid) }
-            0x00b6 -> purificacionActiva?.cerrado(manos,p.lector(false).u32())
+            0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
+            0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
+            Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
+                it.pracas?.let { l -> pracas = l; pracasEn = ahora }
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
                 alEvento(Evento.CatalogoListo(it))
@@ -1316,7 +1461,10 @@ class Sesion(
                 val t = Leer.json(p)
                 val r = misionesV2.aplicar(t)
                 if (r.pedirDeNuevo) enviar(Armar.czPedirMisionesV2())
-                misionesV2.rechazos.forEach { (id, motivo) -> linea("El servidor rechazó la acción sobre «$id»: ${Textos.rechazo(motivo)}.") }
+                misionesV2.rechazos.forEach { (id, motivo) ->
+                    linea("El servidor rechazó la acción sobre «$id»: ${Textos.rechazo(motivo)}.")
+                    alEvento(Evento.MisionRechazada(id, Textos.rechazo(motivo)))
+                }
                 misionesV2.rechazos.clear()
                 if (r.cambio) {
                     if (!v2Anotado) { v2Anotado = true; linea("Misiones: el servidor usa el canal nuevo; las leo de ahí.") }
@@ -1370,6 +1518,12 @@ class Sesion(
     // ── Bot ──────────────────────────────────────────────────────────────────────────────────────
 
     /** Enciende el bot del juego (como el interruptor «Auto Caça»). */
+    /**
+     * Lo apagaste tú desde la pantalla («Apagar bot»): la app no lo vuelve a encender sola (ni al llegar a un mapa, ni
+     * al volver de la tienda) hasta que toques «Encender».
+     */
+    @Volatile var pausadoPorTi = false
+
     fun encenderBot() { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && purificacionActiva?.terminado != false) { linea("Pido encender el bot."); pedirBot("ligar") } }
 
     fun apagarBot() { if (paso == Paso.CAZANDO) { cazarAlLlegar = null; linea("Pido apagar el bot."); pedirBot("desligar") } }
@@ -1418,7 +1572,9 @@ class Sesion(
      * guarda, no lo enciende: cazaría con la config vieja.
      */
     fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
-        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false) return
+        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false || pracaActiva?.terminado == false) return
+        // Un viaje nuevo (el autopiloto, el pase, al revivir…) manda sobre la vuelta pendiente.
+        regresoPendiente = null
         cazarAlLlegar = mapa.substringBefore('@')
         configAlLlegar = config
         // Mismo mapa pero otro canal pedido («@c2»): sí hay que viajar (la EXP del grupo es por canal).
@@ -1498,7 +1654,7 @@ class Sesion(
     /** Sigue [b] con los puntos libres (null = dejar de seguir). */
     fun seguirBuild(b: Build?) {
         build = b
-        habSaltadas.clear(); habPedida = null
+        habSaltadas.clear(); habPedida = null; atrPedido = null; atrSaltados.clear()
         linea(if (b == null) "Build: ya no reparto puntos." else "Build: sigo «${b.nombre}» con los puntos libres.")
     }
 
@@ -1521,14 +1677,22 @@ class Sesion(
             linea("Build: el servidor no dejó subir ${it.nombre}; sigo con la siguiente.")
             habPedida = null
         }
+        atrPedido?.let {
+            // Pasaron 4 s sin respuesta del servidor: ese atributo se deja 5 min (si no, se pedía para siempre).
+            atrSaltados[it] = ahora + 300_000
+            linea("Build: el servidor no contestó al subir ${Atributos.NOMBRES[it]}; lo dejo 5 min.")
+            atrPedido = null
+        }
         val atr = atributos
         if (puntosAtributo > 0) {
             if (atr == null) {
                 avisoBuild("Build: tengo $puntosAtributo puntos de atributo pero el servidor no mandó tus atributos; espero.")
             } else {
-                val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo)
+                val saltar = atrSaltados.filterValues { it > ahora }.keys
+                val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo, saltar)
                 if (i != null) {
                     enviar(Armar.czSubirAtributo(i))
+                    atrPedido = i
                     esperarBuildHasta = ahora + 4_000
                     return
                 }
@@ -1539,6 +1703,7 @@ class Sesion(
         if (puntosHabilidad > 0) {
             val h = SeguirBuild.siguienteHabilidad(b, nivelesHab, habSaltadas) ?: return
             habPedida = h
+            habPedidaNivel = nivelesHab[h.id] ?: 0
             enviar(Armar.czSubirHabilidad(h.id))
             esperarBuildHasta = ahora + 4_000
         }
@@ -1648,17 +1813,48 @@ class Sesion(
     /** El canal al que se viajó (mapa base → canal), para cuando el juego no lo dice. */
     private var canalDeViaje: Pair<String, Int>? = null
 
+    /** Retoma la vuelta a cazar que quedó pendiente (ver [regresoPendiente]). */
+    private fun revisarRegreso() {
+        val (destino, cfg) = regresoPendiente ?: return
+        val base = destino.substringBefore('@')
+        if (enMandado || viajando || muerto || !protocoloEstable || ahora - cazandoDesde < 10_000 || ahora - regresoIntentoEn < 30_000) return
+        // En el grupo de otro líder, el grupo lo lleva con él (si no, iría a su mapa viejo y el grupo lo traería de vuelta).
+        val cg = configEfectiva()
+        if (cg.activo && !cg.soyLider(miNombre)) { regresoPendiente = null; return }
+        if (mapaSinExtension() == base) {
+            // La reconexión lo dejó ya en su mapa: solo falta que cace (si el bot quedó apagado por el viaje).
+            regresoPendiente = null
+            if (botLigado != true && !pausadoPorTi) { linea("Ya estoy en $base tras la reconexión: enciendo el bot."); viajarYCazar(destino, cfg) }
+            return
+        }
+        if (regresoIntentos >= REGRESOS_MAX) {
+            linea("No pude volver a $base tras $REGRESOS_MAX intentos; me quedo aquí (el autopiloto o tú eligen el mapa).")
+            regresoPendiente = null; return
+        }
+        regresoIntentos++; regresoIntentoEn = ahora
+        linea("Vuelvo a cazar a $base: el mandado o el viaje quedó a medias (intento $regresoIntentos).")
+        val pendiente = regresoPendiente
+        viajarYCazar(destino, cfg)
+        regresoPendiente = pendiente
+    }
+
     /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
     private fun llegue() {
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
+        if (regresoPendiente?.first?.substringBefore('@') == destino) regresoPendiente = null
         // Líder de grupo: llama a los suyos apenas llega (sin esperar al siguiente estado del grupo).
         if (configDeGrupo.activo) { grupo.forzarLlamada(); grupo.acabaDeLlegar(ahora); enviar(GrupoPaquetes.pedirEstado()) }
         val c = configAlLlegar
         configAlLlegar = null
         if (configDeGrupo.liderExterno && esMapaDeCaza?.invoke(destino) == false) {
             linea("Llegué a $destino con el grupo.")
+            return
+        }
+        if (pausadoPorTi) {
+            linea("Llegué a $destino. El bot sigue apagado: lo apagaste tú (tócale «Encender» para que cace).")
+            if (c != null) guardarConfig(c)
             return
         }
         if (c != null) {
@@ -1708,8 +1904,11 @@ class Sesion(
                 }
                 verbo == "aplicar" && encenderTrasGuardar && configEnCola == null -> {
                     encenderTrasGuardar = false
-                    linea("Config del bot guardada (revisión ${e.revision}). Enciendo el bot.")
-                    if (botLigado != true) pedirBot("ligar")
+                    if (pausadoPorTi) linea("Config del bot guardada (revisión ${e.revision}). El bot sigue apagado: lo apagaste tú.")
+                    else {
+                        linea("Config del bot guardada (revisión ${e.revision}). Enciendo el bot.")
+                        if (botLigado != true) pedirBot("ligar")
+                    }
                 }
                 verbo == "ligar" -> linea("Bot encendido.")
                 verbo == "desligar" -> linea("Bot apagado.")
@@ -1766,6 +1965,7 @@ class Sesion(
         paquetesAnotados = 0
         val url = config.url(ip, puerto)
         linea("Abriendo $url")
+        abiertaEn = ahora
         conexion = red.abrir(url)
     }
 
@@ -1798,8 +1998,19 @@ class Sesion(
     }
 
     private fun falla(motivo: String, reintentar: Boolean) {
+        // Lo que iba a hacer al terminar el mandado o el viaje: se retoma al reconectar.
+        val regreso = mandado?.takeIf { !it.terminado }?.regreso
+            ?: pracaActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: cazarAlLlegar?.let { it to configAlLlegar }
+        if (regreso != null && paso == Paso.CAZANDO) { regresoPendiente = regreso; regresoIntentos = 0; regresoIntentoEn = 0L }
+        // Desconectada no está «viajando»: si no, un acompañante caído frenaba para siempre al autopiloto de la principal
+        // (esperaba a que terminara un viaje que ya no iba a terminar). Lo pendiente quedó en [regresoPendiente].
+        cazarAlLlegar = null; configAlLlegar = null; canalPedido = null
         refinoActivo?.interrumpir()
         purificacionActiva?.interrumpir()
+        pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null
         // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto.
         mandado = null
         cerrarConexion()
@@ -1835,6 +2046,9 @@ class Sesion(
 
         /** Cuántos paquetes del servidor de mapa se anotan en la bitácora por conexión. */
         const val MAX_ANOTADOS = 12
+
+        /** Intentos de volver a cazar tras un mandado o viaje que quedó a medias. */
+        const val REGRESOS_MAX = 5
     }
 }
 

@@ -80,7 +80,8 @@ class AlbumDeCartas {
                         val c = a.optJSONObject(i) ?: continue
                         val id = c.optInt("id")
                         if (id <= 0 || id in cartas) continue
-                        cartas[id] = Carta(id, c.optString("nome").ifBlank { "Carta $id" }, c.optString("raridade").ifBlank { "comum" }, bono(c.optJSONObject("bonus")))
+                        // Sin rareza no se da por común: una de MVP o mini jefe se gastaría sola. Así queda para que la decidas tú.
+                        cartas[id] = Carta(id, c.optString("nome").ifBlank { "Carta $id" }, c.optString("raridade").ifBlank { "desconhecida" }, bono(c.optJSONObject("bonus")))
                     }
                 }
                 catalogo = cartas
@@ -122,7 +123,7 @@ class AlbumDeCartas {
             .filter { id -> catalogo[id]?.comun == true && id !in registradas && id !in bloqueadas }.sorted().toList()
     }
 
-    /** Las de MVP o mini jefe que tienes y el álbum no: esas no se gastan solas (lo decides tú). */
+    /** Las de MVP o mini jefe (o sin rareza conocida) que tienes y el álbum no: esas no se gastan solas (lo decides tú). */
     fun rarasEnMochila(mochila: List<EnMochila>): List<Carta> {
         if (!disponible || catalogo.isEmpty()) return emptyList()
         return mochila.asSequence().filter { !it.equipado && it.cantidad > 0 }.map { it.itemId }.distinct()

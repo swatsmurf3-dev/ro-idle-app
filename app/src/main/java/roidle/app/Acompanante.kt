@@ -130,7 +130,9 @@ class Acompanante(val ranura: Int) {
      */
     fun necesitaTienda(): String? {
         val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
-        if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70) return "mochila al ${p * 100 / pm}%"
+        // Llena, y con algo que vender de verdad (si es todo lo que guarda, ir a la tienda no la vacía).
+        if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70 &&
+            Registro.pesoVendible(mochila) { Registro.sePuedeVender(it, config, null, album) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
         if (mochila.isEmpty()) return null
         val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && it.itemId < 9_000_000 }.sumOf { it.cantidad }
         if (quedan > pocionesMax) pocionesMax = quedan

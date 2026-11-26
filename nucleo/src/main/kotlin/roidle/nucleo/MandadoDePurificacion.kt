@@ -4,7 +4,7 @@ package roidle.nucleo
  * Un único pedido de purificación (5 minerales brutos → 1 puro) con Dietrich en Prontera, solo con su opción
  * «Purificar tudo» y el inventario confirmados. Nunca se elige otra opción ni se repite el pedido.
  */
-class MandadoDePurificacion(private val regreso:String,
+class MandadoDePurificacion(val regreso:String,
     /** Dónde buscarlo si al llegar no se ve (la plaza, junto al refinador). */
     private val npcX:Int=163, private val npcY:Int=193){
     enum class Fase { PAUSAR,VIAJAR,NPC,MENU,RESULTADO,RECUPERAR,LISTO }
@@ -19,6 +19,7 @@ class MandadoDePurificacion(private val regreso:String,
     private var inicial:List<Int>?=null
     private var zenyInicial=0L
     private var pausaPedida=false
+    private var ultimoViaje=-1L
     /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
     private var dialogoCerrado=false
     private fun pasar(m:ManosDelMandado,f:Fase){fase=f;desde=m.ahora}
@@ -46,14 +47,16 @@ class MandadoDePurificacion(private val regreso:String,
         when(fase){
             Fase.PAUSAR -> if(bot==false){
                 pasar(m,Fase.VIAJAR)
-                if(m.mapaActual!="prontera")m.viajar("prontera")
+                if(m.mapaActual!="prontera"){ultimoViaje=m.ahora;m.viajar("prontera")}
             } else if(edad>10000)finalizar(m,"no se confirmó la pausa del bot; sigo cazando")
             Fase.VIAJAR -> if(m.mapaActual=="prontera")pasar(m,Fase.NPC)
                 else if(edad>60000)finalizar(m,"no llegué a Prontera")
+                // El pedido de viaje pudo perderse: se repite cada 20 s.
+                else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
                 if(edad>45000){finalizar(m,"Dietrich no visible o sin camino");return}
                 val p=m.posicion?:return
-                val n=m.entidades().singleOrNull{it.nombre.equals("Dietrich",true)}
+                val n=m.entidades().singleOrNull{it.esNpc && it.nombre.equals("Dietrich",true)}
                 if(n!=null && maxOf(kotlin.math.abs(p.first-n.x),kotlin.math.abs(p.second-n.y))<=3){
                     npc=n.gid;pasar(m,Fase.MENU);m.enviar(TiendaPaquetes.hablar(npc));return
                 }

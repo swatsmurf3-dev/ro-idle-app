@@ -344,6 +344,10 @@ object Registro {
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal)
 
+    /** Cuánto pesa (como lo cuenta el servidor) lo que la tienda compraría de [mochila]. */
+    fun pesoVendible(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
+        mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+
     /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null): Boolean {
         val id = o.itemId
@@ -405,7 +409,8 @@ object Registro {
      * [extra]: además, comprar una pieza de equipo en su tienda (tienda, objeto, dónde va) y ponérsela;
      * [gastoExtra]: su precio, que se suma al tope de gasto.
      */
-    fun planDeTienda(extra: Triple<roidle.nucleo.Tienda, Int, Int>? = null, gastoExtra: Long = 0): roidle.nucleo.MandadoDeTienda? {
+    /** [volverA]: el mapa (con su canal, «mapa@c2») al que vuelve a cazar; null = el mapa actual. */
+    fun planDeTienda(extra: Triple<roidle.nucleo.Tienda, Int, Int>? = null, gastoExtra: Long = 0, volverA: String? = null): roidle.nucleo.MandadoDeTienda? {
         val tienda = extra?.first ?: tiendaDelMandado() ?: return null
         val compras = comprasDePociones(tienda)
         compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
@@ -419,8 +424,10 @@ object Registro {
         }
         val zeny = parametro("Zeny") ?: 0
         val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
-        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
-        val mapa = mapaActual.ifBlank { null }?.takeIf { it != tienda.mapa }
+        // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
+        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
+        // Con su canal: al volver sin él, el viaje elegía el canal más vacío y podía separarlo del grupo.
+        val mapa = (volverA?.takeIf { it.isNotBlank() } ?: mapaActual).ifBlank { null }?.takeIf { it.substringBefore('@') != tienda.mapa }
         val pocionesTope = if (extra == null) maxOf(500L, zeny / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
         val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + compras.map { it.id to it.cantidad }
         return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, lista, pocionesTope + gastoExtra, mapa, c,
@@ -447,8 +454,10 @@ object Registro {
         val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null, acomp.habilidades(datos), acomp.spMax()) }
         val cura = pocA.curaProm * (1 + yo.atributos.vit * 0.02)
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
+        // El mismo daño por segundo en el plan y al elegir en la tienda (con 0 en la tienda compraba una más chica).
+        val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
         val compras = listOfNotNull(
-            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0, nombre),
+            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre),
             roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax())
                 ?: if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
                 else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
@@ -462,10 +471,11 @@ object Registro {
         }
         val zeny = acomp.parametro("Zeny") ?: 0
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
-        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 60 / 100 - peso else Long.MAX_VALUE
+        // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
+        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
         return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null, acomp.album) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
-            elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, 0.0, nombre) },
+            elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny))
     }
 
@@ -481,18 +491,30 @@ object Registro {
         roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
 
     /** Mide abates reales en el mapa actual (con el bot encendido) y ajusta la calibración cada 5 min. */
+    private var horasGrupoMapa = ""
+    private var horasGrupoDesde = 0L
+
     private fun medir() {
         val ab = abatesPropiosHistorial
         val mapa = mapaActual
         val ahora = System.currentTimeMillis()
-        if (paso != Paso.CAZANDO || bot?.ligado != true || tiendaEnCurso || mapa.isBlank()) { medidaMapa = null; return }
+        if (paso != Paso.CAZANDO || bot?.ligado != true || tiendaEnCurso || mapa.isBlank()) { medidaMapa = null; horasGrupoMapa = ""; return }
         // En grupo no se mide: los demás también matan (menos abates tuyos) y la EXP se reparte; compararlo con el
         // cálculo de cazar solo enseñaría al motor que el mapa es peor (o mejor) de lo que es.
         val enGrupo = grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
         if (enGrupo) {
             if (medidaMapa != null) ritmoReal = "En grupo no se mide el ritmo (los demás también matan y la EXP se reparte)."
-            medidaMapa = null; return
+            medidaMapa = null
+            // Las horas cazando sí cuentan (para que una muerte en grupo se olvide con el tiempo, como cazando solo).
+            if (horasGrupoMapa != mapa) { horasGrupoMapa = mapa; horasGrupoDesde = ahora }
+            else if (ahora - horasGrupoDesde >= 300_000) {
+                Autopiloto.memoria.horasCazando(mapa, (ahora - horasGrupoDesde) / 60_000.0)
+                horasGrupoDesde = ahora
+                Autopiloto.alGuardarMemoria?.invoke()
+            }
+            return
         }
+        horasGrupoMapa = ""
         val firma = roidle.nucleo.TelemetriaCombate.clave(nombrePersonaje, mapa, parametros["Nivel base"], Autopiloto.build?.id, config, skills, mochila)
         if (firmaMedida != firma || medidaMapa != mapa || ab < medidaAbates) { firmaMedida = firma; abatesHoraReal = null; abatesHoraCalculado = null; medidaMapa = mapa; medidaAbates = ab; medidaDesde = ahora; reiniciarVentana(); return }
         val abates = ab - medidaAbates
@@ -594,6 +616,7 @@ object Registro {
                 escena = e.escena?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) }, pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
             }
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
+            is Evento.MisionRechazada -> Unit
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
                 else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = tr.misiones(it); misionesCrudo = e.texto }
@@ -694,6 +717,7 @@ object Registro {
         appendLine(Autopiloto.textoMapa())
         if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
+        ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }

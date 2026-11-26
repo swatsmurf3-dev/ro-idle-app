@@ -32,6 +32,8 @@
             android:name=".JuegoActivity"
             android:exported="false"
             android:hardwareAccelerated="true"
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" />
 
         <service

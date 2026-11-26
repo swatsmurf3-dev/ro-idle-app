@@ -588,9 +588,15 @@ object ConfigDeRol {
     /** Reserva de SP: parar ataques activos al 20%, reanudar al 45%; no quitar buffs ni curación. */
     fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int): Boolean {
         if (sp == null || max <= 0 || sp < 0 || sp > max) return false
-        val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
-        if (!ataqueActivo) return false
         val pct = 100.0 * sp / max
+        val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
+        if (!ataqueActivo) {
+            // Una pausa de la reserva la levanta [aplicar] al reescribir el modo con el plan; sin plan (mapa fuera de los datos,
+            // todos ignorados) el modo pausado quedaba para siempre aunque el SP se llenara. Con las listas de ataque intactas
+            // y SP de sobra, se vuelve a atacar.
+            if (pct >= 45 && LecturaCombate.ataques(c, incluirPausados = true).isNotEmpty()) c.put("modoDeAtaque", "skills-e-basico")
+            return false
+        }
         val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico" && !anterior.optBoolean("curaComoAtaque"))
         if (pausa) c.put("modoDeAtaque", "apenas-basico").put("curaComoAtaque", false)
         return pausa
@@ -626,6 +632,8 @@ object ConfigDeRol {
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
                 val id = o.optInt("skillId")
                 // No arrastrar un apoyo gestionado de otro rol/arma/grupo. Conserva entradas manuales desconocidas.
+                // (Los que la app nunca pone, como Esconderse o Santuario, también salen: versiones viejas los dejaban en
+                // «mantener» y el asesino se escondía en vez de pelear; v129.)
                 val gestionada = id in CatalogoDeApoyo.TABLA || id in p.apoyosDelJuego || id in ReglasHabilidades.monedasNativas
                 if (id !in ids && !gestionada && ReglasHabilidades.compatibleArma(id, p.armaTipo)) lista.put(o)
             }
@@ -677,11 +685,16 @@ object ConfigDeRol {
             // aprendió y Cara o Cruz ya junta monedas (nivel 4 en adelante) y ninguna habilidad de la lista las gasta, el bot la
             // mantiene sola. Antes quedaba siempre apagada y esos puntos no hacían nada.
             val precision = !listo && (p.habilidades[506] ?: 0) >= 1 && (p.habilidades[500] ?: 0) >= 4
-            j.put("caraOuCoroa", listo || precision).put("moedasMinimas", if (listo || precision) 4 else 0)
+            // Los que encendiste a mano (Pánico, Resistencia Final, Ataque Gatling) necesitan monedas: con ellos encendidos,
+            // Cara o Cruz también. Solo el Ataque Triple se queda con las monedas y los apaga.
+            val manual = !triple && listOf("panico", "resistenciaFinal", "ataqueGatling").any { j.optBoolean(it, false) }
+            j.put("caraOuCoroa", listo || precision || manual).put("moedasMinimas", if (listo || precision || manual) 4 else 0)
             // El servidor exige los cuatro interruptores como verdadero o falso aunque no se usen: si faltan rechaza la
             // config ENTERA («justiceiro.panico · esperava verdadeiro ou falso») y el pistolero se queda con la vieja,
             // sin el filtro de monstruos ni el modo de ataque que se le pidió.
-            for (k in listOf("aumentarPrecisao", "panico", "resistenciaFinal", "ataqueGatling")) if (listo || j.opt(k) !is Boolean) j.put(k, false)
+            // Aumentar Precisión la maneja la app (se apaga si un ataque de la lista gasta monedas); los otros tres son tuyos.
+            if (listo || j.opt("aumentarPrecisao") !is Boolean) j.put("aumentarPrecisao", false)
+            for (k in listOf("panico", "resistenciaFinal", "ataqueGatling")) if (triple || j.opt(k) !is Boolean) j.put(k, false)
             if (precision) j.put("aumentarPrecisao", true)
             c.put("justiceiro",j)
             // Con monedas no disponibles, no conservar un ataque que depende de ellas.

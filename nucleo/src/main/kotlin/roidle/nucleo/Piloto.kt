@@ -4,8 +4,11 @@ package roidle.nucleo
 sealed class PasoPiloto {
     data class Aceptar(val mision: String) : PasoPiloto()
     data class Entregar(val mision: String) : PasoPiloto()
-    /** Ir a [mapa] y cazar para [objetivo]: el bot ignora a [ignorar]; [itemId] si hay que juntar un objeto. */
-    data class Cazar(val mision: String, val objetivo: Objetivo, val mapa: String, val ignorar: List<Int>, val itemId: Int?) : PasoPiloto()
+    /**
+     * Ir a [mapa] y cazar para [objetivo]: el bot ignora a [ignorar] (null = no se sabe quién hay en ese mapa: no se toca
+     * lo que ya ignoras); [itemId] si hay que juntar un objeto.
+     */
+    data class Cazar(val mision: String, val objetivo: Objetivo, val mapa: String, val ignorar: List<Int>?, val itemId: Int?) : PasoPiloto()
     data class Esperar(val texto: String) : PasoPiloto()
     /** Se termina hablando con un NPC dentro del juego: la app no habla con NPCs. */
     data class Npc(val mision: String, val texto: String) : PasoPiloto()
@@ -28,40 +31,92 @@ sealed class PasoPiloto {
  * pasa la lista de misiones y el mapa, y ejecuta lo que devuelve [decidir].
  */
 class PilotoDeMisiones {
-    companion object { const val HISTORIA = "historia" }
+    companion object {
+        const val HISTORIA = "historia"
+        /** Lo que solo espera (algo que la app no puede hacer) más de esto deja pasar a la siguiente y deja de frenar. */
+        const val ESPERA_MAX = 120_000L
+        /** Rechazos del servidor a aceptar o entregar la misma misión antes de dejar de insistir (durante [RECHAZOS_MS]). */
+        const val RECHAZOS_MAX = 2
+        const val RECHAZOS_MS = 600_000L
+    }
 
-    val cola = ArrayList<String>()
-    var pausado = false
+    // La pantalla la cambia desde su hilo y el servicio desde el suyo: listas seguras entre hilos.
+    val cola = java.util.concurrent.CopyOnWriteArrayList<String>()
+    @Volatile var pausado = false
 
     /** Misiones que el piloto aceptó o empezó a cazar: cuando salen como terminadas, se quitan. */
-    private val tocadas = HashSet<String>()
+    private val tocadas = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Desde cuándo cada misión de la cola solo espera (NPC, bloqueada, elegir, rechazada…). */
+    private val esperaDesde = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Rechazos del servidor por misión: cuántos y el último. */
+    private val rechazos = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val motivoRechazo = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Todo lo que queda en la cola solo espera hace más de 2 min (una misión de NPC, una que el servidor rechaza, elegir
+     * algo): el piloto no frena al pase, al autopiloto ni al equipo mientras tanto.
+     */
+    @Volatile var soloEspera = false
+        private set
+
+    /** Nivel del personaje (lo pone el servicio) para no mandar a juntar objetos a un mapa que todavía no abre. */
+    @Volatile var nivelPersonaje = 0
 
     fun agregar(id: String) { if (id !in cola) cola += id }
-    fun quitar(id: String) { cola -= id; tocadas -= id }
-    fun limpiar() { cola.clear(); tocadas.clear() }
-    val activo: Boolean get() = cola.isNotEmpty() && !pausado
+    fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id }
+    fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); soloEspera = false }
+    val activo: Boolean get() = cola.isNotEmpty() && !pausado && !soloEspera
     val actual: String? get() = cola.firstOrNull()
 
-    fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null): PasoPiloto {
+    /** El servidor rechazó aceptar o entregar [id] (con [motivo]): tras [RECHAZOS_MAX], el piloto deja de insistir un rato. */
+    fun rechazada(id: String, motivo: String, ahora: Long) {
+        val (n, ultimo) = rechazos[id] ?: (0 to 0L)
+        rechazos[id] = (if (ahora - ultimo > RECHAZOS_MS) 1 else n + 1) to ahora
+        motivoRechazo[id] = motivo
+    }
+
+    private fun rechazadaHace(id: String, ahora: Long): Boolean =
+        rechazos[id]?.let { (n, ultimo) -> n >= RECHAZOS_MAX && ahora - ultimo <= RECHAZOS_MS } == true
+
+    private fun esEspera(p: PasoPiloto) = p is PasoPiloto.Esperar || p is PasoPiloto.Npc || p is PasoPiloto.Elegir || p is PasoPiloto.ElegirArma
+
+    fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
+                ahora: Long = System.currentTimeMillis()): PasoPiloto {
         if (pausado) return PasoPiloto.Esperar("En pausa.")
-        while (cola.isNotEmpty()) {
-            val id = cola.first()
-            if (id == HISTORIA) {
-                val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual)
-                if (r == null) { cola.removeAt(0); continue }
-                return r
-            }
-            val m = lista.misiones.firstOrNull { it.id == id }
-            if (m == null) { cola.removeAt(0); tocadas -= id; continue }
-            val terminada = m.estado == "concluida" && !m.aceptada && !m.lista
-            if (terminada && (id in tocadas || !m.repetible)) { cola.removeAt(0); tocadas -= id; continue }
-            return decidirUna(m, lista, catalogo, mapaActual)
+        var primeraEspera: PasoPiloto? = null
+        var revisadas = 0
+        while (revisadas < cola.size) {
+            val id = cola.firstOrNull() ?: break
+            val r = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: continue
+            if (!esEspera(r)) { esperaDesde -= id; soloEspera = false; return r }
+            val desde = esperaDesde.getOrPut(id) { ahora }
+            if (ahora - desde < ESPERA_MAX) { soloEspera = false; return r }
+            // Lleva 2 min sin poder avanzar: la siguiente de la cola tiene su turno (esta vuelve al final).
+            if (primeraEspera == null) primeraEspera = r
+            if (cola.size > 1 && cola.remove(id)) cola.add(id)
+            revisadas++
         }
-        return PasoPiloto.Listo
+        if (cola.isEmpty()) { soloEspera = false; esperaDesde.clear(); return PasoPiloto.Listo }
+        soloEspera = true
+        return primeraEspera ?: PasoPiloto.Esperar("Esperando.")
+    }
+
+    /** Lo que toca con [id], o null si ya no está (se quitó de la cola: terminada, desaparecida o sin más historia). */
+    private fun pasoDe(id: String, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia?, escena: Escena?, ahora: Long): PasoPiloto? {
+        if (id == HISTORIA) {
+            val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual, ahora)
+            if (r == null) { cola.remove(id); esperaDesde -= id }
+            return r
+        }
+        val m = lista.misiones.firstOrNull { it.id == id }
+        if (m == null) { cola.remove(id); tocadas -= id; esperaDesde -= id; return null }
+        val terminada = m.estado == "concluida" && !m.aceptada && !m.lista
+        if (terminada && (id in tocadas || !m.repetible)) { cola.remove(id); tocadas -= id; esperaDesde -= id; return null }
+        return decidirUna(m, lista, catalogo, mapaActual, ahora)
     }
 
     /** El paso actual de la historia; null si ya no hay (se quita de la cola). */
-    private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto? {
+    private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto? {
         h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
         val p = h.actual ?: return null
         p.recusa?.let { return PasoPiloto.Esperar("Historia: $it") }
@@ -76,16 +131,23 @@ class PilotoDeMisiones {
             }
             return if (!p.cenaVista) PasoPiloto.PedirEscena(cena) else PasoPiloto.Esperar("Historia: «${p.titulo}».")
         }
-        if (p.acao == "aceitar" || p.acao == "receber") return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
-        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual) }
+        if (p.acao == "aceitar" || p.acao == "receber") {
+            if (rechazadaHace(p.id, ahora)) return PasoPiloto.Esperar("Historia: el servidor no deja «${p.titulo}» (${motivoRechazo[p.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
+            return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
+        }
+        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora) }
         if (p.mapa != null) {
             val obj = Objetivo(p.id, p.titulo, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
-            return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), emptyList(), null)
+            // A quién atacar no se sabe: no se toca lo que ignoras (null), salvo que el catálogo diga quién hay ahí.
+            val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
+            return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), if (atacar.isEmpty() || ignorar.isEmpty()) null else ignorar.map { it.id }, null)
         }
         return PasoPiloto.Esperar("Historia: «${p.titulo}».")
     }
 
-    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?): PasoPiloto {
+    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto {
+        if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora))
+            return PasoPiloto.Esperar("El servidor no deja ${if (m.lista) "entregar" else "aceptar"} «${m.nombre}» (${motivoRechazo[m.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
         if (m.lista) return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id)
         if (!m.aceptada) {
             return when {
@@ -100,13 +162,16 @@ class PilotoDeMisiones {
         tocadas += m.id
         val obj = m.destino
         if (obj != null) {
-            val (_, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
-            return PasoPiloto.Cazar(m.id, obj, obj.mapa!!.substringBefore('@'), ignorar.map { it.id }, obj.itemId)
+            val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
+            // Sin el mapa en el catálogo no se sabe quién hay: null = no se toca lo que ignoras.
+            return PasoPiloto.Cazar(m.id, obj, obj.mapa!!.substringBefore('@'), if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, obj.itemId)
         }
-        // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta.
+        // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta (abierto
+        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre).
         m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->
             val item = o.itemId!!
-            val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } }?.minByOrNull { it.nivelMedio }
+            val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
+                ?.minByOrNull { it.nivelMedio }
             if (mapa != null) {
                 val ignorar = mapa.monstruos.filter { item !in it.drops }.map { it.id }
                 return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)

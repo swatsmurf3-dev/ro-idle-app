@@ -28,24 +28,38 @@ object Preferencias {
 
     fun guardarBuild(c: Context, personaje: String, id: String?) {
         if (personaje.isBlank()) return
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD).apply()
+        // Elegida por ti (desde BOT): ya no cuenta como elegida sola por la app.
+        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD)
+            .remove("build_auto:" + personaje.trim().lowercase()).apply()
     }
 
     /**
-     * La build para [personaje] al entrar: la guardada; si no hay nada guardado, la de su clase que más se
-     * parece a sus atributos (y se guarda, para que siga la misma). Null = no sigue build.
+     * La build para [personaje] al entrar y, si la app la eligió o cambió ahora, qué anotar.
+     * - La guardada, si su camino pasa por la clase actual.
+     * - Si no hay nada guardado (o la guardada es de otro camino: subió a una clase que no es la de esa build), la de su
+     *   clase que más se parece a sus atributos, y se guarda para que siga la misma.
+     * - Un Novicio no se elige solo: todas las builds empiezan en Novice y el camino depende de la clase que tome (solo
+     *   sigue la que tú le hayas elegido en BOT).
+     * Null = no sigue build.
      */
-    fun resolverBuild(c: Context, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, Boolean> {
+    fun resolverBuild(c: Context, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, String?> {
         val d = Registro.datos
-        when (val g = buildGuardada(c, personaje)) {
-            SIN_BUILD -> return null to false
-            null -> {
-                val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr) ?: return null to false
-                guardarBuild(c, personaje, b.id)
-                return b to true
-            }
-            else -> return (d.builds.firstOrNull { it.id == g }) to false
+        val g = buildGuardada(c, personaje)
+        if (g == SIN_BUILD) return null to null
+        val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        val claveAuto = "build_auto:" + personaje.trim().lowercase()
+        val guardada = g?.let { id -> d.builds.firstOrNull { it.id == id } }
+        if (clase == "Novice") {
+            val tuya = guardada?.takeUnless { x.getBoolean(claveAuto, false) }
+            return tuya to (if (tuya == null) "Build: $personaje es Novicio; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
         }
+        if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to null
+        val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr)
+            ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no conozco una build de su clase; no sigue ninguna." })
+        guardarBuild(c, personaje, b.id)
+        x.edit().putBoolean(claveAuto, true).apply()
+        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."
+            else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
     }
 
     fun calibracion(c: Context): Double = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getFloat("calibracion", 1f).toDouble()
@@ -82,6 +96,12 @@ object Preferencias {
     fun evitarAntesDelPase(c: Context): List<Int>? = p(c).getString("pase_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }
     fun guardarEvitarAntesDelPase(c: Context, l: List<Int>?) {
         p(c).edit().apply { if (l == null) remove("pase_evitar") else putString("pase_evitar", l.joinToString(",")) }.apply()
+    }
+
+    /** Los monstruos que ignorabas antes de que el piloto de misiones los cambiara (null = no los cambió). */
+    fun evitarAntesDelPiloto(c: Context): List<Int>? = p(c).getString("piloto_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }
+    fun guardarEvitarAntesDelPiloto(c: Context, l: List<Int>?) {
+        p(c).edit().apply { if (l == null) remove("piloto_evitar") else putString("piloto_evitar", l.joinToString(",")) }.apply()
     }
 
     /** Filtro original de cada acompañante; sobrevive a una desconexión. */
@@ -136,6 +156,7 @@ object Preferencias {
             x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_real3", true).apply()
         }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
+        roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
     }
 
@@ -154,9 +175,25 @@ object Preferencias {
     data class AMano(val principal: String, val acompanantes: Set<Int>) {
         val nadie: Boolean get() = principal.isBlank() && acompanantes.isEmpty()
     }
+    /** Praças de EXP y Zeny: entrar solas cuando haya tiempo libre hoy (por omisión, sí). */
+    fun usarPracas(c: Context): Boolean = p(c).getBoolean("usar_pracas", true)
+    fun guardarUsarPracas(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_pracas", v).apply() }
+
     /** Álbum de Cartas: registrar solas las comunes que falten y reclamar los hitos (por omisión, sí). */
     fun albumAutomatico(c: Context): Boolean = p(c).getBoolean("album_automatico", true)
     fun guardarAlbumAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
+
+    /**
+     * Cómo arrancaste la app la última vez: con «líder en navegador» (el nombre del líder y las cuentas elegidas) o con
+     * la principal (null). Para que «Volver al automático» con la app parada arranque igual que antes.
+     */
+    fun modoExterno(c: Context): Pair<String, Set<Int>>? = p(c).let { x ->
+        x.getString("externo_lider", "")!!.takeIf { it.isNotBlank() }
+            ?.let { it to x.getString("externo_ranuras", "")!!.split(',').mapNotNull { r -> r.trim().toIntOrNull() }.toSet() }
+    }
+    fun guardarModoExterno(c: Context, lider: String, ranuras: Set<Int>) {
+        p(c).edit().putString("externo_lider", lider).putString("externo_ranuras", ranuras.sorted().joinToString(",")).apply()
+    }
 
     fun aMano(c: Context): AMano = p(c).let { x ->
         AMano(x.getString("a_mano_principal", "")!!, x.getString("a_mano_acompanantes", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet())

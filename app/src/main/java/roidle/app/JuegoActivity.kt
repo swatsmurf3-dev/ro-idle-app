@@ -2,6 +2,7 @@ package roidle.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -47,6 +48,10 @@ class JuegoActivity : Activity() {
         nombre = intent.getStringExtra(EXTRA_NOMBRE).orEmpty()
         val cuenta = ranura?.let { Credenciales.leerAcompanante(this, it) } ?: Credenciales.leer(this)
         val personaje = nombre.ifBlank { cuenta.personaje }.trim()
+        // Cada personaje en su propia tarea (su tarjeta en «recientes»): volver a la app desde el ícono o un aviso no
+        // cierra esta pantalla (la principal es «singleTask» y cerraría todo lo que tenga encima en su tarea).
+        @Suppress("DEPRECATION")
+        try { setTaskDescription(ActivityManager.TaskDescription("RO · ${personaje.ifBlank { "juego" }}")) } catch (e: Exception) { }
 
         web = WebView(this)
         cortina = TextView(this).apply {
@@ -78,12 +83,13 @@ class JuegoActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 // El juego se queda aquí; los enlaces de afuera (tienda, redes) van al navegador.
-                val host = request.url.host.orEmpty()
-                if (host.endsWith("roclassicidle.com.br") || request.url.scheme == "about") return false
+                if (delJuego(request.url.host.orEmpty()) || request.url.scheme == "about") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); true } catch (e: Exception) { true }
             }
             override fun onPageFinished(view: WebView, url: String) {
-                if (Uri.parse(url).host.orEmpty().endsWith("roclassicidle.com.br")) view.evaluateJavascript(vigia, null)
+                // El vigía (que lleva la contraseña) solo en la página del juego, nunca en otra que se le parezca.
+                val u = Uri.parse(url)
+                if (u.scheme == "https" && u.host == HOST) view.evaluateJavascript(vigia, null)
             }
         }
         if (savedInstanceState != null) { web.restoreState(savedInstanceState); cortina.visibility = View.GONE; return }
@@ -105,15 +111,17 @@ class JuegoActivity : Activity() {
             .show()
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        // Se volvió a pedir el mismo personaje: esta pantalla ya lo tiene abierto, solo se trae al frente.
+        setIntent(intent)
+    }
+
     private fun salir(volver: Boolean) {
-        // Primero se cierra el juego (su conexión), después la app reconecta al personaje.
+        // Primero se cierra el juego (su conexión), después la app reconecta al personaje (si la app ya se había parado,
+        // la arranca: por eso se pide con esta pantalla todavía a la vista).
         try { web.loadUrl("about:blank"); web.destroy() } catch (e: Exception) { }
-        if (volver) {
-            val r = ranura
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (r == null) ServicioCaza.retomarPrincipal() else ServicioCaza.retomarAcompanante(r)
-            }, 1500)
-        }
+        if (volver) ServicioCaza.volverAlAutomatico(applicationContext, ranura)
         finish()
     }
 
@@ -123,13 +131,23 @@ class JuegoActivity : Activity() {
     }
 
     companion object {
-        const val URL = "https://play.roclassicidle.com.br/"
+        const val HOST = "play.roclassicidle.com.br"
+        const val URL = "https://$HOST/"
         private const val EXTRA_RANURA = "ranura"
         private const val EXTRA_NOMBRE = "nombre"
 
-        /** Abre el juego para [nombre] ([ranura] null = la principal; sus credenciales las lee de lo guardado). */
+        /** Páginas del juego (el sitio y sus subdominios, no otro dominio que termine igual). */
+        fun delJuego(host: String): Boolean = host == "roclassicidle.com.br" || host.endsWith(".roclassicidle.com.br")
+
+        /**
+         * Abre el juego para [nombre] ([ranura] null = la principal; sus credenciales las lee de lo guardado). Cada cuenta
+         * tiene su propia tarea (documento): si ya está abierta, se trae al frente en vez de abrir otra.
+         */
         fun abrir(c: Context, nombre: String, ranura: Int?) {
-            c.startActivity(Intent(c, JuegoActivity::class.java).putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1))
+            c.startActivity(Intent(c, JuegoActivity::class.java)
+                .setData(Uri.parse("roidle-juego://cuenta/${ranura ?: -1}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                .putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1))
         }
 
         /**
