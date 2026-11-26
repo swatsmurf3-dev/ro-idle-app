@@ -360,7 +360,8 @@ object Autopiloto {
     @Volatile private var otraVuelta: (() -> Unit)? = null
 
     @Synchronized fun calcular(listo: () -> Unit = {}) {
-        if (calculando) { otraVuelta = listo; return }
+        // Dos pedidos mientras se calcula: se hacen los dos al terminar (antes el segundo borraba al primero).
+        if (calculando) { val antes = otraVuelta; otraVuelta = if (antes == null) listo else ({ antes(); listo() }); return }
         calculando = true
         hilo.execute {
             var valido = false
@@ -379,7 +380,8 @@ object Autopiloto {
             } finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
             if (valido) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
             // Lo que se pidió mientras tanto: una vuelta más, con los datos de ahora (antes se perdía hasta la siguiente en 5 min).
-            otraVuelta?.let { siguiente -> otraVuelta = null; calcular(siguiente) }
+            val siguiente = synchronized(this) { otraVuelta.also { otraVuelta = null } }
+            siguiente?.let { calcular(it) }
         }
     }
 
@@ -441,6 +443,9 @@ object Autopiloto {
                     .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
                 if (conPoc != null) c2 = conPoc
                 if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
+                // Ya quedó como se quería: la cuenta de intentos empieza de nuevo (si no, una config aceptada solo se podía
+                // volver a mandar 2 veces en toda la sesión, aunque luego algo la cambiara).
+                else { firmaRolPrincipal = ""; vecesRolPrincipal = 0 }
             }
             // El acompañante se configura aparte (ServicioCaza.configurarAcompanante), cada minuto.
             val cfgA: org.json.JSONObject? = null
@@ -611,7 +616,7 @@ object Autopiloto {
                     return false
                 }
                 Registro.anotar("Autopiloto: compro ${r.objeto.nombre} — ${r.razon}.")
-                val m = Registro.planDeTienda(extra = Triple(t, r.objeto.id, r.objeto.equipo!!.donde), gastoExtra = r.precio.toLong(), volverA = s.mapaConCanal)
+                val m = Registro.planDeTienda(extra = Triple(t, r.objeto.id, r.objeto.equipo!!.donde), gastoExtra = r.precio.toLong(), volverA = s.mapaParaVolver)
                 if (m == null) { Registro.anotar("Autopiloto: no pude armar el viaje a ${t.nombre}."); return false }
                 s.irDeCompras(m)
             }
@@ -677,7 +682,7 @@ object Autopiloto {
      */
     private fun rolSePuedeRepetir(a: Accion): Boolean {
         val r = a as? Accion.Rol ?: return true
-        val firma = r.principal?.toString().orEmpty()
+        val firma = r.principal?.let { roidle.nucleo.ConfigDeRol.firma(it) }.orEmpty()
         if (firma != firmaRolPrincipal) { firmaRolPrincipal = firma; vecesRolPrincipal = 0 }
         if (vecesRolPrincipal >= 2) {
             if (vecesRolPrincipal == 2) {

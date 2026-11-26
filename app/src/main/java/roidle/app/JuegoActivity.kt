@@ -46,6 +46,13 @@ class JuegoActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ranura = intent.getIntExtra(EXTRA_RANURA, -1).takeIf { it >= 0 }
         nombre = intent.getStringExtra(EXTRA_NOMBRE).orEmpty()
+        // Android la recrea (desde «recientes») después de que la app retomó a este personaje: no se vuelve a entrar (el
+        // vigía entraría solo con la cuenta y la app y el juego se la quitarían uno al otro).
+        if (savedInstanceState != null && laAppLoTiene()) {
+            android.widget.Toast.makeText(this, "La app ya tiene a ${nombre.ifBlank { "este personaje" }} en automático.", android.widget.Toast.LENGTH_LONG).show()
+            finish(); return
+        }
+        synchronized(abiertas) { abiertas[ranura ?: -1] = java.lang.ref.WeakReference(this) }
         val cuenta = ranura?.let { Credenciales.leerAcompanante(this, it) } ?: Credenciales.leer(this)
         val personaje = nombre.ifBlank { cuenta.personaje }.trim()
         // Cada personaje en su propia tarea (su tarjeta en «recientes»): volver a la app desde el ícono o un aviso no
@@ -113,20 +120,37 @@ class JuegoActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        // Se volvió a pedir el mismo personaje: esta pantalla ya lo tiene abierto, solo se trae al frente.
+        // Se volvió a pedir el mismo personaje: esta pantalla ya lo tiene abierto y se trae al frente. Si la app lo tenía
+        // conectado hasta ahora (lo acaba de soltar), la sesión de esta pantalla ya la cerró el servidor: se vuelve a entrar.
         setIntent(intent)
+        if (intent?.getBooleanExtra(EXTRA_RECARGAR, false) == true && ::web.isInitialized) {
+            cortina.visibility = View.VISIBLE
+            web.loadUrl(URL)
+        }
     }
+
+    /** La app está conectada y este personaje no está a mano: es de la app. */
+    private fun laAppLoTiene(): Boolean {
+        if (!Registro.activo) return false
+        val m = Preferencias.aMano(this)
+        val r = ranura
+        return if (r == null) m.principal.isBlank() else r !in m.acompanantes
+    }
+
+    private fun soltarRegistro() { synchronized(abiertas) { if (abiertas[ranura ?: -1]?.get() === this) abiertas.remove(ranura ?: -1) } }
 
     private fun salir(volver: Boolean) {
         // Primero se cierra el juego (su conexión), después la app reconecta al personaje (si la app ya se había parado,
         // la arranca: por eso se pide con esta pantalla todavía a la vista).
+        soltarRegistro()
         try { web.loadUrl("about:blank"); web.destroy() } catch (e: Exception) { }
         if (volver) ServicioCaza.volverAlAutomatico(applicationContext, ranura)
         finish()
     }
 
     override fun onDestroy() {
-        try { web.destroy() } catch (e: Exception) { }
+        soltarRegistro()
+        if (::web.isInitialized) try { web.destroy() } catch (e: Exception) { }
         super.onDestroy()
     }
 
@@ -135,19 +159,34 @@ class JuegoActivity : Activity() {
         const val URL = "https://$HOST/"
         private const val EXTRA_RANURA = "ranura"
         private const val EXTRA_NOMBRE = "nombre"
+        private const val EXTRA_RECARGAR = "recargar"
+
+        /** Las pantallas abiertas por cuenta (−1 = la principal), para cerrarlas cuando la app retoma a ese personaje. */
+        private val abiertas = HashMap<Int, java.lang.ref.WeakReference<JuegoActivity>>()
+
+        /** La app retoma la cuenta [ranura]: su pantalla del juego se cierra (el servidor ya desconectó esa sesión). */
+        fun cerrar(ranura: Int?) {
+            val a = synchronized(abiertas) { abiertas.remove(ranura ?: -1)?.get() } ?: return
+            a.runOnUiThread {
+                if (a.isFinishing) return@runOnUiThread
+                try { a.web.loadUrl("about:blank") } catch (e: Exception) { }
+                a.finish()
+            }
+        }
 
         /** Páginas del juego (el sitio y sus subdominios, no otro dominio que termine igual). */
         fun delJuego(host: String): Boolean = host == "roclassicidle.com.br" || host.endsWith(".roclassicidle.com.br")
 
         /**
          * Abre el juego para [nombre] ([ranura] null = la principal; sus credenciales las lee de lo guardado). Cada cuenta
-         * tiene su propia tarea (documento): si ya está abierta, se trae al frente en vez de abrir otra.
+         * tiene su propia tarea (documento): si ya está abierta, se trae al frente en vez de abrir otra. [recargar]: la app
+         * lo tenía conectado hasta ahora, así que una pantalla que ya estuviera abierta vuelve a entrar.
          */
-        fun abrir(c: Context, nombre: String, ranura: Int?) {
+        fun abrir(c: Context, nombre: String, ranura: Int?, recargar: Boolean = false) {
             c.startActivity(Intent(c, JuegoActivity::class.java)
                 .setData(Uri.parse("roidle-juego://cuenta/${ranura ?: -1}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
-                .putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1))
+                .putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1).putExtra(EXTRA_RECARGAR, recargar))
         }
 
         /**

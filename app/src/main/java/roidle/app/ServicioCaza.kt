@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * plano; la notificación fija es el precio. Un solo hilo maneja la sesión: red, reloj y órdenes.
  */
 class ServicioCaza : Service() {
-    private var hilo: ScheduledExecutorService? = null
+    @Volatile private var hilo: ScheduledExecutorService? = null
     private var sesion: Sesion? = null
     private var red: RedOkHttp? = null
     private var candado: PowerManager.WakeLock? = null
@@ -122,8 +122,9 @@ class ServicioCaza : Service() {
 
         h.execute {
             try {
-                val config = leerConfig(r)
-                configServidor = config; configLeidaEn = System.currentTimeMillis()
+                // Al arrancar se lee siempre (nada de lo de una conexión anterior).
+                configLeidaEn = 0L
+                val config = configReciente(r)
                 aMano = Preferencias.aMano(this)
                 roidle.nucleo.RefinoServidor.cargarTasas(Preferencias.tasasRefino(this))
                 roidle.nucleo.RefinoServidor.alAnotar = { Preferencias.guardarTasasRefino(this, roidle.nucleo.RefinoServidor.tasasTexto()) }
@@ -162,6 +163,11 @@ class ServicioCaza : Service() {
         val tabla = TablaDeTamanos.delRecurso()
         val s = Sesion(r, tabla, refrescarConfig = { configReciente(r) }) { e -> alEvento(e) }
         sesion = s
+        // Versión rechazada (código 5): la próxima entrada vuelve a leerla del juego, aunque la última lectura sea reciente.
+        s.alRechazarVersion = { configLeidaEn = 0L }
+        // Qué mapas son ciudad (como con los acompañantes): sin esto, a la principal se le podía mandar a una praça estando
+        // en la ciudad y al salir volvía a la ciudad.
+        s.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
         s.quiereCodex = true
         s.quierePase = Preferencias.paseActivo(this)
@@ -178,7 +184,9 @@ class ServicioCaza : Service() {
         Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
         // Con el piloto de misiones o el pase decidiendo el mapa, ellos eligen (si no, se peleaban: el autopiloto lo sacaba
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
-        s.destinoTrasMorir = { m -> if (Registro.piloto.activo || paseEnCurso) null else Autopiloto.destinoTrasMorir(m) }
+        // El pase solo manda mientras tiene mapa: si al morir lo dejó (2 muertes ahí), el autopiloto elige uno más seguro en vez
+        // de volver a donde murió.
+        s.destinoTrasMorir = { m -> if (Registro.piloto.activo || paseEnCurso && paseMapa != null) null else Autopiloto.destinoTrasMorir(m) }
         aplicarGrupo()
         arrancarAcompanantes(config)
     }
@@ -200,7 +208,8 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it) }
+                sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
+                    if (!paseEnCurso) devolverEvitadosDelPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
             }
@@ -220,17 +229,36 @@ class ServicioCaza : Service() {
         val c = configServidor
         val ahora = System.currentTimeMillis()
         if (c != null && ahora - configLeidaEn < 120_000) return c
-        return leerConfig(r).also { configServidor = it; configLeidaEn = ahora }
+        val leida = leerConfig(r)
+        val buena = configBuena
+        // Lo que no se pudo leer sale de la última lectura buena (no de los valores de fábrica, que el servidor rechaza).
+        val base = leida.base ?: buena ?: ConfigServidor()
+        val version = leida.version ?: buena?.version
+        val config = if (version != null) base.copy(version = version) else base
+        if (leida.base == null && buena != null || leida.version == null && buena?.version != null)
+            Registro.anotar("Sigo con lo último que leí del juego (versión ${config.version}).")
+        val completa = leida.base != null && leida.version != null
+        if (completa) configBuena = config
+        configServidor = config
+        // Una lectura a medias no se guarda 2 min: se vuelve a intentar a los 20 s (las sesiones que reconectan a la vez
+        // la comparten; si no, un fallo de red dejaba la versión vieja aunque el servidor la rechazara).
+        configLeidaEn = if (completa) ahora else ahora - 100_000
+        return config
     }
 
-    private fun leerConfig(r: RedOkHttp): ConfigServidor {
+    /** La última config del juego leída completa (dirección y versión). */
+    @Volatile private var configBuena: ConfigServidor? = null
+
+    private class LecturaDelJuego(val base: ConfigServidor?, val version: Long?)
+
+    private fun leerConfig(r: RedOkHttp): LecturaDelJuego {
         val base = try {
             val leido = ConfigDelJuego.leer(r.texto(ConfigDelJuego.URL))
             leido.avisos.forEach { Registro.anotar(it) }
             leido.config
         } catch (e: Exception) {
             Registro.anotar("No pude leer Config.local.js del juego (${e.message}); uso la dirección conocida.")
-            ConfigServidor()
+            null
         }
         val version = try {
             VersionDelCliente.leer(r.texto(VersionDelCliente.URL))
@@ -239,12 +267,9 @@ class ServicioCaza : Service() {
             Registro.anotar("No pude leer la versión del juego (${e.message}).")
             null
         }
-        if (version == null) {
-            Registro.anotar("Sin la versión del juego, el servidor probablemente rechace la entrada (código 5).")
-            return base
-        }
-        Registro.anotar("Versión del juego: $version.")
-        return base.copy(version = version)
+        if (version == null) Registro.anotar("Sin la versión del juego, el servidor probablemente rechace la entrada (código 5).")
+        else Registro.anotar("Versión del juego: $version.")
+        return LecturaDelJuego(base, version)
     }
 
     // ── Grupo entre tus cuentas ─────────────────────────────────────────────────────────────────
@@ -333,6 +358,7 @@ class ServicioCaza : Service() {
             }
         }
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
+        s2.alRechazarVersion = { configLeidaEn = 0L }
         s2.quierePase = Preferencias.paseActivo(this)
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
         a.album = s2.album
@@ -378,14 +404,19 @@ class ServicioCaza : Service() {
         val s = sesion ?: return
         if (!Preferencias.grupo(this).activo || Registro.grupoMiembro || s2.pruebaCanalPase) return
         if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
-        if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
+        // Con el líder en su praça (30–60 min; el grupo no entra), los acompañantes siguen con lo suyo: tienda, munición y
+        // volver a cazar adonde vuelve el líder (antes todo esto esperaba a que saliera, y uno que fue a comprar se quedaba
+        // en la ciudad con el bot apagado).
+        val liderEnPraca = s.pracaActiva?.takeIf { !it.terminado }
+        if (s2.enMandado || s2.muerto || s2.viajando) return
+        if (liderEnPraca == null && (s.enMandado || s.muerto || s.viajando)) return
         // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
         val ahora = System.currentTimeMillis()
         if (irATiendaSiHaceFalta(c)) return
         // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.
-        val lugar = s.mapaConCanal
+        val lugar = liderEnPraca?.regreso ?: s.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
-        if (destino.isBlank() || lugar == s2.mapaConCanal) return
+        if (destino.isBlank() || lugar == s2.mapaConCanal || '@' !in lugar && roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) return
         // Solo a un mapa de caza: en una ciudad su bot no se puede encender.
         if (Registro.esMapaDeCaza(destino) == false) return
         if (!forzar && lugar == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
@@ -393,7 +424,7 @@ class ServicioCaza : Service() {
         // El teletransporte lleva al líder del juego: solo sirve si ese es tu personaje principal; si no (p. ej. aún no
         // se pasa la corona), se viaja al mapa directamente.
         val liderDelJuego = (a.grupo ?: Registro.grupo)?.takeIf { it.enGrupo }?.lider?.nombre
-        if (liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(lugar, null)
+        if (liderEnPraca == null && liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(lugar, null)
     }
 
     /** Si el acompañante necesita tienda (pociones, SP, peso), va él solo y vuelve; como mucho cada 10 min. */
@@ -446,51 +477,116 @@ class ServicioCaza : Service() {
     private val pracaRevisada = HashMap<String, Long>()
     private val pracaEsperaHasta = HashMap<String, Long>()
     private val pracaVista = HashMap<String, roidle.nucleo.MandadoDePraca>()
+    /** Visitas seguidas en que el bot no cazó adentro, por personaje y praça: la espera crece (2 h, 6 h, 18 h, 24 h). */
+    private val pracaSinCazar = HashMap<String, Int>()
+    /** Sesiones a las que ya se les revisó la visita a medias guardada (una vez por conexión nueva). */
+    private val pracaRetomada = HashSet<String>()
 
     private fun pracaPrincipal(s: Sesion) {
+        val nombre = Registro.nombrePersonaje
+        alTerminarPraca(s, nombre, "")
+        retomarPracaPendiente(s, nombre, "")
         // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones ni el pase decidiendo el mapa.
-        if (Autopiloto.modo != Autopiloto.Modo.AUTO || Registro.piloto.activo || Registro.paseObjetivo != null) return
-        val apoya = Autopiloto.roles[Registro.nombrePersonaje]?.rol == roidle.nucleo.Rol.APOYO
-        revisarPraca(s, Registro.nombrePersonaje, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
+        val quienDecide = when {
+            Autopiloto.modo != Autopiloto.Modo.AUTO -> "el autopiloto no está en «Automático»"
+            Registro.piloto.activo -> "el piloto de misiones decide el mapa"
+            Registro.paseObjetivo != null -> "el pase de batalla decide el mapa"
+            else -> null
+        }
+        if (quienDecide != null) {
+            if (s.turnoDePraca != null) { Registro.anotar("Praça de EXP: me tocó en la fila, pero $quienDecide; suelto el lugar."); s.salirDeLaFilaDePraca() }
+            return
+        }
+        val apoya = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
+        revisarPraca(s, nombre, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
             Registro.parametro("HP"), Registro.parametro("HP máximo"))
     }
 
     private fun pracaAcompanante(c: Companero) {
         val a = c.a
-        if (a.paso != Paso.CAZANDO || ranurasExternas == null && Registro.paseObjetivo != null) return
+        alTerminarPraca(c.sesion, a.nombre, "[${a.quien()}] ")
+        retomarPracaPendiente(c.sesion, a.nombre, "[${a.quien()}] ")
+        if (a.paso != Paso.CAZANDO) return
+        if (ranurasExternas == null && Registro.paseObjetivo != null) {
+            if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero el pase de batalla tiene al grupo cazando; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
+            return
+        }
         revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro(), a.skills.any { it.id == 28 && it.nivel > 0 },
             a.parametro("HP"), a.parametro("HP máximo"))
     }
 
     /**
-     * Cada minuto: si [s] tiene libre hoy su Praça de EXP (primero) o la de Zeny, va sola (cada personaje la suya: el grupo
-     * no entra). Nunca con ticket. El apoyo puro solo si es de la línea del Acólito y tiene Curar (la de mortos-vivos, con
-     * Curar como ataque); si no, no caza solo y no va.
+     * Lo que pasó en la última visita (una vez): la espera para volver a intentarla depende de cómo terminó (llena, un corte,
+     * tu pausa o una muerte: 10 min; no entró: 2 h; el bot no cazó adentro: 2 h, 6 h, 18 h y luego 24 h, para no gastar
+     * 3 min del tiempo de hoy en cada intento), y la visita a medias guardada se borra.
      */
-    private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?) {
-        if (nombre.isBlank() || !Preferencias.usarPracas(this)) return
-        val ahora = System.currentTimeMillis()
-        // Lo que pasó en la última visita (una vez): si no salió bien, esa praça espera (llena: 10 min; otra razón: 2 h).
-        s.pracaActiva?.takeIf { it.terminado && it !== pracaVista[nombre] }?.let { v ->
-            pracaVista[nombre] = v
-            v.fallo?.let { f ->
-                val lleno = listOf("lotada", "ocupadas", "cheia").any { it in f.lowercase() }
-                pracaEsperaHasta["$nombre:${v.praca.id}"] = ahora + if (lleno) 10 * 60_000L else 2 * 60 * 60_000L
-                Registro.anotar("${quien}${v.praca.nombre}: no salió ($f); la vuelvo a intentar ${if (lleno) "en 10 min" else "en 2 h"}.")
+    private fun alTerminarPraca(s: Sesion, nombre: String, quien: String) {
+        if (nombre.isBlank()) return
+        val v = s.pracaActiva?.takeIf { it.terminado && it !== pracaVista[nombre] } ?: return
+        pracaVista[nombre] = v
+        Preferencias.guardarPracaPendiente(this, nombre, null)
+        val k = "$nombre:${v.praca.id}"
+        val espera = when (v.resultado) {
+            null, roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); 0L }
+            roidle.nucleo.MandadoDePraca.Resultado.LLENA, roidle.nucleo.MandadoDePraca.Resultado.CORTE,
+            roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> 10 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> 2 * 60 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.NO_CAZA -> {
+                val n = (pracaSinCazar[k] ?: 0) + 1
+                pracaSinCazar[k] = n
+                2 * 60 * 60_000L * listOf(1, 3, 9, 12)[minOf(n, 4) - 1]
             }
         }
-        if (ahora - (pracaRevisada[nombre] ?: 0L) < 60_000) return
-        pracaRevisada[nombre] = ahora
-        if (s.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.viajando || s.muerto || s.pausadoPorTi || s.configuracionPendiente || s.pruebaCanalPase) return
-        if (s.filaDePraca != null) return // en la fila: entra cuando le toque
+        if (espera > 0) pracaEsperaHasta[k] = System.currentTimeMillis() + espera
+        v.fallo?.let { f -> Registro.anotar("${quien}${v.praca.nombre}: no salió ($f); la vuelvo a intentar en ${roidle.nucleo.Textos.duracion(espera / 1000)}.") }
+    }
+
+    /**
+     * La app se cerró (o lo soltaste para jugarlo a mano) con una visita a medias: al volver a cazar se devuelve la config de
+     * antes de entrar y vuelve a su mapa (una vez por conexión nueva; lo de más de 3 h ya no vale).
+     */
+    private fun retomarPracaPendiente(s: Sesion, nombre: String, quien: String) {
+        if (nombre.isBlank() || s.paso != Paso.CAZANDO || !s.protocoloEstable || s.pracaActiva != null) return
+        if (!pracaRetomada.add(nombre.lowercase() + "@" + System.identityHashCode(s))) return
+        val p = Preferencias.pracaPendiente(this, nombre) ?: return
+        Preferencias.guardarPracaPendiente(this, nombre, null)
+        if (System.currentTimeMillis() - p.desde > 3 * 60 * 60_000L) return
+        val cfg = p.config?.let { try { org.json.JSONObject(it) } catch (e: Exception) { null } }
+        Registro.anotar("${quien}La última visita a la praça quedó a medias (se cerró la app o lo jugaste a mano): vuelvo a ${roidle.nucleo.Lugar.base(p.regreso)}" +
+            (if (cfg != null) " con la config de antes de entrar." else "."))
+        s.retomarVuelta(p.regreso, cfg)
+    }
+
+    /**
+     * Cada minuto: si [s] tiene libre hoy su Praça de EXP (primero) o la de Zeny, va sola (cada personaje la suya: el grupo
+     * no entra). Nunca con ticket. El apoyo puro solo si es de la línea del Acólito y tiene Curar (la de mortos-vivos, con
+     * Curar como ataque); si no, no caza solo y no va. Con turno en la fila de la de EXP se revisa cada segundo (el lugar se
+     * guarda poco tiempo) con las mismas reglas y la config de ahora; si apagaste las praças o el bot, sale de la fila.
+     */
+    private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?) {
+        if (nombre.isBlank()) return
+        if (!Preferencias.usarPracas(this) || s.pausadoPorTi) {
+            if (s.filaDePraca != null || s.turnoDePraca != null) {
+                Registro.anotar("${quien}Praça de EXP: dejo la fila (${if (s.pausadoPorTi) "apagaste el bot" else "apagaste las praças"}).")
+                s.salirDeLaFilaDePraca()
+            }
+            return
+        }
+        val ahora = System.currentTimeMillis()
+        val turno = s.turnoDePraca != null
+        if (!turno) {
+            if (ahora - (pracaRevisada[nombre] ?: 0L) < 60_000) return
+            pracaRevisada[nombre] = ahora
+        }
+        if (s.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.pruebaCanalPase) return
+        if (!turno && s.filaDePraca != null) return // en la fila: entra cuando le toque
         if (hp != null && hpMax != null && hpMax > 0 && hp * 100 < hpMax * 50) return
         val lista = s.pracas ?: return
         val acolito = roidle.nucleo.MandadoDePraca.lineaAcolito(claseId) && tieneCurar
-        if (apoyoPuro && !acolito) return
-        val p = listOf("exp", "zeny").mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
-            p.libre && (p.restanteMs ?: Long.MAX_VALUE) > 120_000 && ahora >= (pracaEsperaHasta["$nombre:${p.id}"] ?: 0L) &&
-                (p.tesouro?.let { (v, t) -> v < t } ?: true)
-        } ?: return
+        if (apoyoPuro && !acolito) {
+            if (turno) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero como apoyo puro no caza sola; suelto el lugar."); s.salirDeLaFilaDePraca() }
+            return
+        }
         // Adentro: sin los monstruos ignorados de este mapa (la praça tiene otros: en la de Zeny son Porings) y, en la de
         // mortos-vivos, Curar como ataque; al volver, la config de ahora.
         val adentro = config?.let { c ->
@@ -501,7 +597,23 @@ class ServicioCaza : Service() {
                 }
             }
         }
-        if (s.irAPraca(p, mortosVivos = acolito, configAdentro = adentro, configAlVolver = config?.let { roidle.nucleo.EditarConfig.copiar(it) })) {
+        val alVolver = config?.let { roidle.nucleo.EditarConfig.copiar(it) }
+        fun guardarVisita() = s.pracaActiva?.let { v ->
+            Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, alVolver?.toString(), ahora))
+        }
+        if (turno) {
+            if (s.irAPracaConTurno(acolito, adentro, alVolver)) {
+                guardarVisita()
+                Registro.anotar("${quien}Praça de EXP: me tocó en la fila; entro${if (acolito) " (la de mortos-vivos, con Curar)" else ""}.")
+            }
+            return
+        }
+        val p = listOf("exp", "zeny").mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
+            p.libre && (p.restanteMs ?: Long.MAX_VALUE) > 120_000 && ahora >= (pracaEsperaHasta["$nombre:${p.id}"] ?: 0L) &&
+                (p.tesouro?.let { (v, t) -> v < t } ?: true)
+        } ?: return
+        if (s.irAPraca(p, mortosVivos = acolito, configAdentro = adentro, configAlVolver = alVolver)) {
+            guardarVisita()
             Registro.anotar("${quien}${p.nombre}: tiene tiempo libre hoy (${p.texto()}); voy sola${if (acolito) " (la de mortos-vivos, con Curar)" else ""}. El grupo no entra: los demás siguen cazando.")
         }
     }
@@ -516,7 +628,7 @@ class ServicioCaza : Service() {
         val peso = Registro.parametro("Peso"); val pm = Registro.parametro("Peso máximo")
         revisarMunicion(s, municionPrincipal, "", l, Registro.mochila, Registro.mapaActual, { Registro.rendimientoActual() },
             Registro.parametro("Zeny") ?: 0, if (peso != null && pm != null && pm > 0) pm * 60 / 100 - peso else Long.MAX_VALUE, evitar,
-            { Registro.sePuedeVender(it) }, volverA = s.mapaConCanal.ifBlank { Registro.mapaActual })
+            { Registro.sePuedeVender(it) }, volverA = s.mapaParaVolver.ifBlank { Registro.mapaActual })
     }
 
     private fun municionAcompanante(c: Companero) {
@@ -1257,7 +1369,7 @@ class ServicioCaza : Service() {
         formacionInicio = muestra; formacionDesde = ahora; formacionMuestras = 0; formacionSeparadas = 0
     }
 
-    /** Intentos de dejar la config del pase en la principal, por mapa y monstruo. */
+    /** Intentos de dejar la config del pase en la principal, por mapa, monstruo y lo que se pide. */
     private val paseConfigIntentos = HashMap<String, Int>()
 
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
@@ -1334,7 +1446,10 @@ class ServicioCaza : Service() {
             }
         } else {
             val cfg = Autopiloto.configPrincipalPase(m.ignorar,m.mapa)
-            val claveCfg = "i:${m.mapa}:${obj.mobId}"
+            // Los intentos se cuentan por lo que se pide (no solo por mapa y monstruo): si cambia lo que se quiere (otro rol,
+            // otro grupo), se vuelve a intentar; y si ya quedó como se pidió, la cuenta empieza de nuevo.
+            val claveCfg = "i:${m.mapa}:${obj.mobId}:" + (cfg?.let { roidle.nucleo.ConfigDeRol.firma(it).hashCode() } ?: 0)
+            if (cfg != null && !roidle.nucleo.ConfigDeRol.distinta(Registro.config,cfg)) paseConfigIntentos.clear()
             if (cfg != null && roidle.nucleo.ConfigDeRol.distinta(Registro.config,cfg)) paseOrden(claveCfg, 60_000) {
                 // Si el servidor la acepta pero no la deja igual, no se reenvía cada minuto para siempre (como con los
                 // acompañantes): tras 3 intentos se sigue con lo que quedó y se anota qué quedó distinto.
@@ -1362,17 +1477,8 @@ class ServicioCaza : Service() {
         Registro.paseObjetivo = null
         verificadorPase = null; verificadorAvisos = emptyMap(); Registro.paseVerificacion = ""
         companeros.forEach { it.configurarPronto = true }
-        // Sin la config del servidor todavía no se puede devolver: se queda guardado para la próxima vez.
         paseConfigIntentos.clear()
-        val c = Registro.config
-        val antes = Preferencias.evitarAntesDelPase(this)
-        // En la tienda o viajando no: al volver, el mandado guarda la config que llevaba (con el filtro del pase) y se
-        // perdería lo tuyo. Se queda guardado y se devuelve en la próxima revisión del pase, ya cazando.
-        if (antes != null && c != null && !s.enMandado && !s.viajando) {
-            if (EditarConfig.evitadosDe(c).toSet() != antes.toSet()) s.guardarConfig(EditarConfig.evitar(c, antes))
-            Preferencias.guardarEvitarAntesDelPase(this, null)
-            Registro.anotar("Pase: los monstruos ignorados vuelven a como estaban.")
-        }
+        devolverEvitadosDelPase(s)
         Registro.paseTexto = aviso ?: ""
         if (estaba && aviso != null) {
             Registro.anotar("Pase: $aviso")
@@ -1380,6 +1486,27 @@ class ServicioCaza : Service() {
             revisarAutopiloto()
         }
         Registro.avisarPantalla()
+    }
+
+    /**
+     * Devuelve lo que ignorabas antes del pase. En la tienda o viajando no: al volver, el mandado guarda la config que
+     * llevaba (con el filtro del pase) y se perdería lo tuyo; queda guardado y el reloj lo reintenta cada segundo, ya
+     * cazando (antes esperaba a la próxima revisión del pase, que con el pase apagado podía no llegar nunca). Sin la config
+     * del servidor todavía no se puede: también se reintenta.
+     */
+    private fun devolverEvitadosDelPase(s: Sesion) {
+        val antes = Preferencias.evitarAntesDelPase(this) ?: return
+        if (Registro.piloto.activo) {
+            // El piloto de misiones manda ahora en el filtro: lo tuyo (de antes del pase) lo devuelve él al terminar.
+            Preferencias.guardarEvitarAntesDelPiloto(this, antes)
+            Preferencias.guardarEvitarAntesDelPase(this, null)
+            return
+        }
+        val c = Registro.config ?: return
+        if (s.enMandado || s.viajando || s.muerto || Registro.paso != Paso.CAZANDO) return
+        if (EditarConfig.evitadosDe(c).toSet() != antes.toSet()) s.guardarConfig(EditarConfig.evitar(c, antes))
+        Preferencias.guardarEvitarAntesDelPase(this, null)
+        Registro.anotar("Pase: los monstruos ignorados vuelven a como estaban.")
     }
 
     /** El Codex del servidor mandó el botín de cada monstruo: los cálculos lo usan en vez de la wiki. */
@@ -1409,7 +1536,7 @@ class ServicioCaza : Service() {
         Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
         Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
-        s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está comprando, viajando o muerta."
+        s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
         s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
         companeros.any { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente) } ->
             "En espera: un acompañante está comprando, viajando, muerto o con la config pendiente."
@@ -1613,7 +1740,7 @@ class ServicioCaza : Service() {
             if (!llenoUtil && !pocas && !faltaSp) return
             Registro.anotar(if (llenoUtil) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer." else "Reserva SP baja: voy a reponer.")
         }
-        val plan = Registro.planDeTienda(volverA = s.mapaConCanal) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
+        val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora
         s.irDeCompras(plan)
     }
@@ -1628,6 +1755,7 @@ class ServicioCaza : Service() {
             if (s.tiendaDelMandado != null && viajeDesde == 0L) { viajeDesde = ahora; acompananteATienda(s) }
             if (!s.enMandado && Registro.tiendaEnCurso && viajeDesde > 0) { Autopiloto.registrarViaje((ahora - viajeDesde) / 1000.0); Preferencias.guardarAutopiloto(this); viajeDesde = 0 }
             Registro.tiendaEnCurso = s.enMandado
+            Registro.mandadoTexto = s.ocupacion().orEmpty()
             if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s)
         }
         when (e) {
@@ -1724,7 +1852,9 @@ class ServicioCaza : Service() {
                 una("c:${paso.mision}:${paso.objetivo.id}:${paso.mapa}", if (ahi) Long.MAX_VALUE else 90_000) {
                     Registro.objetoBuscado = paso.itemId
                     // Lo que ignorabas, para devolverlo al terminar (como el pase).
-                    if (Preferencias.evitarAntesDelPiloto(this) == null) Registro.config?.let { Preferencias.guardarEvitarAntesDelPiloto(this, EditarConfig.evitadosDe(it)) }
+                    // Con el pase a medias, lo tuyo es lo de antes del pase (lo de ahora es su filtro).
+                    if (Preferencias.evitarAntesDelPiloto(this) == null)
+                        (Preferencias.evitarAntesDelPase(this) ?: Registro.config?.let { EditarConfig.evitadosDe(it) })?.let { Preferencias.guardarEvitarAntesDelPiloto(this, it) }
                     // Sin saber quién hay en el mapa, lo que ignoras se queda, menos el monstruo de la misión.
                     val ignorar = paso.ignorar ?: Registro.config?.let { c -> EditarConfig.evitadosDe(c).filter { it != paso.objetivo.monstruo } }
                     val estrategia = Registro.luchador()?.let { yo ->
@@ -1752,8 +1882,18 @@ class ServicioCaza : Service() {
         Registro.avisarPantalla()
     }
 
-    /** Muertes de la principal por mapa mientras el pase o el piloto la mandan ahí («mob|mapa» o «piloto|mapa»). */
-    private val muertesDirigidas = HashMap<String, Int>()
+    /**
+     * Muertes de la principal por mapa mientras el pase o el piloto la mandan ahí («mob|mapa» o «piloto|mapa»), con su hora:
+     * cuentan las de la última hora (dos muertes con días de diferencia no son un mapa peligroso).
+     */
+    private val muertesDirigidas = HashMap<String, ArrayList<Long>>()
+    private fun contarMuerte(k: String): Int {
+        val ahora = System.currentTimeMillis()
+        val l = muertesDirigidas.getOrPut(k) { ArrayList() }
+        l.removeAll { ahora - it > 60 * 60_000 }
+        l += ahora
+        return l.size
+    }
 
     /**
      * La principal murió en [mapa]. Si el pase la tiene ahí y ya murió 2 veces cazando lo mismo, ese monstruo se deja
@@ -1766,8 +1906,7 @@ class ServicioCaza : Service() {
         if (enPase) {
             val mob = paseMob ?: return
             val k = "$mob|$mapa"
-            val n = (muertesDirigidas[k] ?: 0) + 1
-            muertesDirigidas[k] = n
+            val n = contarMuerte(k)
             if (n >= 2) {
                 val nombre = Registro.datos.monstruos[mob]?.nombre ?: "monstruo $mob"
                 val mapaNombre = Registro.datos.mapas[mapa]?.nombre ?: mapa
@@ -1780,8 +1919,7 @@ class ServicioCaza : Service() {
         }
         if (p.activo && Registro.mapaActual.ifBlank { mapa } == mapa) {
             val k = "piloto|$mapa"
-            val n = (muertesDirigidas[k] ?: 0) + 1
-            muertesDirigidas[k] = n
+            val n = contarMuerte(k)
             if (n >= 3) {
                 p.pausado = true
                 muertesDirigidas.remove(k)
@@ -1842,8 +1980,8 @@ class ServicioCaza : Service() {
     /** Ejecuta [accion] en el hilo de la sesión (la sesión nunca se toca desde dos hilos). */
     fun ejecutar(accion: (Sesion) -> Unit) {
         val h = hilo ?: return
-        h.execute {
-            val s = sesion ?: return@execute
+        alHilo(h) {
+            val s = sesion ?: return@alHilo
             try { accion(s) } catch (e: Exception) { Registro.anotar("No pude hacer eso: ${e.javaClass.simpleName} · ${e.message}") }
         }
     }
@@ -1972,9 +2110,12 @@ class ServicioCaza : Service() {
         private fun enServicio(accion: (ServicioCaza) -> Unit): Boolean {
             val i = instancia ?: return false
             val h = i.hilo ?: return false
-            h.execute { try { accion(i) } catch (e: Exception) { Registro.anotar("Grupo: ${e.message}") } }
-            return true
+            return alHilo(h) { try { accion(i) } catch (e: Exception) { Registro.anotar("Grupo: ${e.message}") } }
         }
+
+        /** Manda [f] al hilo de las sesiones; false si ya se cerró (la app se estaba deteniendo: antes cerraba la app). */
+        private fun alHilo(h: ScheduledExecutorService, f: () -> Unit): Boolean =
+            try { h.execute { f() }; true } catch (e: java.util.concurrent.RejectedExecutionException) { false }
 
         /** Desde la pantalla: una orden a un acompañante (en el hilo de las sesiones). Devuelve false si no está. */
         fun ordenAcompanante(ranura: Int, accion: (Sesion) -> Unit): Boolean {
@@ -1993,7 +2134,8 @@ class ServicioCaza : Service() {
             Registro.cupones.clear()
             val sesiones = listOfNotNull(i.sesion) + i.companeros.map { it.sesion }
             sesiones.forEachIndexed { n, s ->
-                i.hilo?.schedule({ try { s.canjearCupon(codigo)?.let { Registro.anotar("Cupón: no lo canjeé en una cuenta: $it.") } } catch (e: Exception) { } }, n * 2L, TimeUnit.SECONDS)
+                try { i.hilo?.schedule({ try { s.canjearCupon(codigo)?.let { Registro.anotar("Cupón: no lo canjeé en una cuenta: $it.") } } catch (e: Exception) { } }, n * 2L, TimeUnit.SECONDS) }
+                catch (e: java.util.concurrent.RejectedExecutionException) { return false }
             }
             return true
         }
@@ -2033,8 +2175,9 @@ class ServicioCaza : Service() {
         fun estadoPracas(): List<Pair<String, String>> = try {
             val i = instancia
             if (i == null) emptyList() else
-                listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Principal" } to it.resumenPracas() }) +
-                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.resumenPracas() }
+                // Lo armado en el hilo de cada sesión (leer sus campos desde la pantalla podía dar una línea a medias).
+                listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Principal" } to it.resumenDePracas.ifBlank { "esperando datos de las praças" } }) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.resumenDePracas.ifBlank { "esperando datos de las praças" } }
         } catch (e: Exception) { emptyList() }
 
         /** Al conectar desde la pantalla, la app retoma a todos. */
@@ -2046,6 +2189,8 @@ class ServicioCaza : Service() {
          * con la principal, o solo con los acompañantes si arrancó con el líder en el navegador (para no sacarte de allí).
          */
         fun volverAlAutomatico(c: Context, ranura: Int?) {
+            // Su pantalla del juego (si quedó abierta) ya no sirve: al reconectarlo la app, el servidor la desconecta.
+            JuegoActivity.cerrar(ranura)
             if (if (ranura == null) retomarPrincipal() else retomarAcompanante(ranura)) return
             val am = Preferencias.aMano(c)
             Preferencias.guardarAMano(c, if (ranura == null) am.copy(principal = "") else am.copy(acompanantes = am.acompanantes - ranura))

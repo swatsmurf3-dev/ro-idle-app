@@ -138,9 +138,11 @@ class PilotoDeMisiones {
         lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora) }
         if (p.mapa != null) {
             val obj = Objetivo(p.id, p.titulo, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
-            // A quién atacar no se sabe: no se toca lo que ignoras (null), salvo que el catálogo diga quién hay ahí.
+            // A quién atacar no se sabe: no se toca lo que ignoras (null), salvo que el catálogo diga quién hay ahí. Si el
+            // mapa solo tiene al de la misión (nada que ignorar), se ignora nada: con null seguía lo que tú ignorabas y, si
+            // era ese monstruo, la historia no avanzaba.
             val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
-            return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), if (atacar.isEmpty() || ignorar.isEmpty()) null else ignorar.map { it.id }, null)
+            return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, null)
         }
         return PasoPiloto.Esperar("Historia: «${p.titulo}».")
     }

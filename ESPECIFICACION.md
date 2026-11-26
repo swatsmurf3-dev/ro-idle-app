@@ -714,12 +714,45 @@ Pedido: «quiero que aprovechen siempre que tengan disponible el uso de las plaz
 **Lo que hace la app** (`Praca`, `MandadoDePraca`, `ServicioCaza.revisarPraca`, cada minuto por personaje):
 - Si tiene libre hoy su Praça de EXP (primero) o la de Zeny (más de 2 min y tesouro sin completar), va sola: pausa el bot, «ir», al llegar «chegou», en el menú de la Guardiã elige el piso que le toca (el más alto abierto) o «Entrar na Praça de Zeny», **nunca una opción con ticket**; adentro enciende el bot hasta que el servidor la saque (se acabó el tiempo o el tesouro) y vuelve a su mapa de caza con su canal y su config.
 - Adentro va sin los monstruos ignorados del mapa de caza (en la de Zeny son Porings) y se devuelven al volver. Mientras está adentro nada más lo mueve (tienda, autopiloto, pase, piloto, refino, grupo) y el grupo no la sigue ni la llama: los demás siguen cazando donde están; cada acompañante va a la suya cuando le toca (cada uno es otra cuenta).
-- La de EXP llena: vuelve a cazar en fila y entra sola cuando le avisan su turno.
+- La de EXP llena: vuelve a cazar en fila; cuando le avisan su turno, la app revisa sus reglas cada segundo (praças encendidas, bot no apagado por ti, «Automático», sin piloto ni pase, HP) y entra con la config de ese momento y el piso del turno. Si está ocupada (tienda, viaje), reintenta hasta que venza el plazo. Si apagas las praças o el bot, sale de la fila.
 - Un apoyo puro solo va si es de la línea del Acólito y tiene Curar: elige la de mortos-vivos y adentro cura como ataque (y vuelve a su papel al salir). Si en 3 min adentro no caza nada, sale para no gastar el tiempo del día; si el bot no enciende adentro, también.
-- Si algo no sale (la Guardiã no ofrece entrar sin ticket, no lleva adentro, no contesta), vuelve a cazar y esa praça espera 2 h (llena: 10 min). Al terminar cada visita pide de nuevo el estado de las praças (y cada 30 min), para no volver con el tiempo gastado.
+- Si algo no sale, vuelve a cazar y esa praça espera según la causa: llena, un corte de conexión, tu pausa o una muerte, 10 min; no la dejó entrar, 2 h; el bot no cazó adentro, 2 h, luego 6 h, 18 h y 24 h (cada intento gastaba 3 min del tiempo del día). Al terminar cada visita pide de nuevo el estado de las praças (y cada 30 min), para no volver con el tiempo gastado.
 - La principal, solo con el autopiloto en «Automático» y sin el piloto de misiones ni el pase decidiendo; nunca a mano ni con el bot apagado por ti.
 - En BOT: «PRAÇAS DE EXP Y ZENY» (activas por omisión) con el estado de cada personaje (libre, tiempo de hoy, piso, adentro, en fila, la última visita). También en el diagnóstico.
 
 **Comprobado**: lectura de las praças como el cliente, la elección en el menú (piso, mortos-vivos, nunca ticket) y el recorrido completo en la sesión con un servidor de prueba (ir, chegou, menú, entrar, bot, salir y volver a su mapa y canal; la fila y el turno; el menú solo con ticket).
 
 **Sin comprobar en vivo**: el guion real de la conversación de la Guardiã (los textos exactos del menú: si no encuentra la opción, no entra y lo anota con las opciones que vio, para ajustarlo), que el bot cace adentro, cómo te saca el servidor al acabar el tiempo y cuánto pesa el tesouro de la de Zeny (el Baú do Rei Poring no se abre solo todavía).
+
+## Dos revisiones más: las praças y el resto del modo automático (26-nov-2026)
+
+Dos revisores independientes leyeron todo lo hecho desde la v139 (uno solo las praças, con pruebas que reproducían cada error). Cada hallazgo se comprobó contra el código antes de arreglarlo y quedó como prueba (`RevisionV144Test`).
+
+**Praças**
+- **Nunca un ticket por un «Sim»**: en el juego, si se acabó tu tiempo y tienes ticket, la Guardiã ofrece usarlo. Ahora la app guarda todo lo que dice la Guardiã en la visita: si dice que se acabó el tiempo, no elige nada (cancela); si habla de tickets, ninguna confirmación genérica («Sim», «OK», «Entrar»); y una confirmación genérica solo vale en el primer menú. Tampoco elige nunca «Sair da fila» ni «Sim, sair da fila».
+- **Si se cae la conexión adentro**, al reconectar vuelve a su mapa con la config de antes de entrar (antes volvía con la de adentro: sin monstruos ignorados y, en un sacerdote, curando como ataque). Si la reconexión la deja ya en su mapa, igual pone esa config. Si la app se cierra o lo sueltas para jugarlo a mano estando adentro, la visita queda guardada en el teléfono y, al volver, se devuelve lo de antes (hasta 3 h).
+- **La fila**: el servidor repite el aviso de lugar cada vez que avanza; antes cada aviso la volvía a mandar a su mapa viejo con la config vieja (aunque el autopiloto o el grupo ya la hubieran movido) y uno que llegaba durante la visita a la de Zeny la cortaba. Ahora solo cuenta en la conversación de la de EXP; ya en fila solo se anota el lugar.
+- **El turno de la fila** ya no entra solo con datos viejos (podía entrar a la de Zeny si fue la última, saltándose tus reglas y tu pausa): lo decide la app con sus reglas (ver arriba) y se reintenta mientras dure el plazo; si se vence, lo dice.
+- **Mientras el líder está en su praça** (30–60 min), los acompañantes siguen con lo suyo: van a la tienda o por munición y vuelven a cazar adonde vuelve el líder (antes todo esperaba a que saliera y uno que fue a comprar se quedaba en la ciudad con el bot apagado). Si uno muere y revive, ya no se teletransporta al líder adentro de la praça. El líder no llama a quien está en su praça, y a la praça del líder no se sigue desde que sale hacia la Guardiã.
+- **Apagar el bot adentro** ya no termina la visita como «el bot no enciende» con 2 h de castigo: si sigue apagado 2 min, sale para no gastar el tiempo del día (y lo dice así).
+- No empieza una visita con una vuelta a cazar pendiente ni estando en una ciudad (al salir se quedaba en la ciudad), ni con el bot apagado por ti.
+- Si muere adentro y revive en la ciudad, vuelve a su mapa de caza (antes «Reviví: vuelvo a cazar en praca_exp01»). Si el servidor la mete sin menú, cuenta como adentro (antes salía a los 25 s).
+- Al detener o soltar a un personaje adentro, deja de figurar en una praça (sus acompañantes no lo seguían).
+- Textos: la tienda de la principal decía «EN CAMINO» durante la visita (ahora «EN LA PRAÇA DE EXP»); el progreso de equipo dice dónde está («en la Praça de EXP», «en el refinador»…) en vez de «comprando, viajando o muerta»; un acompañante adentro contesta «estoy en la Praça de EXP» (no «en la tienda»). El estado de las praças en pantalla se arma en el hilo de cada sesión.
+
+**El resto del modo automático**
+- La versión del juego leída a medias (sin red) ya no se queda guardada 2 min: se vuelve a intentar a los 20 s, se sigue con la última lectura buena, y si el servidor rechaza la versión (código 5) la próxima entrada la vuelve a leer de verdad.
+- Pase: los 3 intentos de config se cuentan por lo que se pide (si cambia el rol o el grupo, se vuelve a intentar; si quedó igual, la cuenta empieza de nuevo). Lo que ignorabas antes del pase se devuelve aunque el pase se haya apagado en la tienda (el reloj lo reintenta cada segundo; antes esperaba una revisión del pase que con el pase apagado no llegaba). Si el piloto de misiones arranca con el pase a medias, guarda lo tuyo (no el filtro del pase), y si el pase termina con el piloto andando, lo tuyo lo devuelve el piloto. Al morir con el pase sin mapa (lo acababa de dejar), el autopiloto elige uno más seguro en vez de volver a donde murió.
+- El historial de rendimiento no mezcla lo cazado con el pase o el piloto (solo un monstruo) con lo normal del mapa.
+- La config de combate de la principal que el servidor sí aceptó se puede volver a mandar después (antes solo 2 veces en toda la sesión) y su cuenta no cambia porque el servidor reordene campos.
+- Historia: un paso de cazar en un mapa con solo su monstruo ya no deja lo que ignorabas (si ignorabas a ese monstruo, la historia no avanzaba).
+- La vuelta tras un mandado cortado: cada vuelta nueva tiene sus 5 intentos (antes se gastaban entre mandados), y se retoma también si la conexión se cae entrando a un mapa de otro servidor.
+- Al volver de la tienda, el refinador o una praça sin saber el canal, vuelve al mapa y elige canal como en cualquier viaje (antes iba siempre al canal 1).
+- «Apagar bot» manda también sobre las pruebas del pase (encenderBot respeta tu pausa).
+- Muertes que dejan una misión del pase o pausan el piloto: cuentan las de la última hora.
+- La pantalla del juego a mano: se cierra cuando la app retoma a ese personaje; si Android la recrea después, no vuelve a entrar sola (la app y el juego se quitaban la cuenta uno al otro); y si la app lo tenía conectado y lo sueltas otra vez, la pantalla que seguía abierta vuelve a entrar.
+- Pedidos desde la pantalla con la app deteniéndose ya no la cierran.
+
+**Comprobado**: 416 pruebas del núcleo (22 nuevas: cada error de las dos revisiones reproducido y ahora correcto).
+
+**Sin comprobar en vivo**: el guion real de la Guardiã (por eso la protección del ticket es estricta: si habla de tickets, solo entra por un piso nombrado; si dice que se acabó el tiempo, no entra), si el servidor deja al personaje adentro tras una reconexión (la app vuelve a su mapa y entra otra vez después si queda tiempo) y la pantalla del juego al recrearse.

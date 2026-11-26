@@ -460,7 +460,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
-            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.lugar != aqui }
+            // (No al que está en su praça: ahí entra solo y el grupo no lo saca.)
+            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) }
             if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }

@@ -113,6 +113,28 @@ object Preferencias {
         p(c).edit().apply { if (l == null) remove(k) else putString(k,l.joinToString(",")) }.apply()
     }
 
+    /**
+     * Una visita a una praça a medias, por personaje: adónde vuelve, con qué config (la de antes de entrar) y desde cuándo.
+     * Si la app se cierra (o lo sueltas para jugarlo a mano) adentro, al volver se devuelve lo de antes.
+     */
+    data class PracaPendiente(val regreso: String, val config: String?, val desde: Long)
+    fun pracaPendiente(c: Context, personaje: String): PracaPendiente? {
+        if (personaje.isBlank()) return null
+        val t = p(c).getString("praca_pendiente:" + personaje.lowercase(), null) ?: return null
+        return try {
+            val o = org.json.JSONObject(t)
+            PracaPendiente(o.getString("regreso"), o.optString("config").takeIf { o.has("config") && !o.isNull("config") && it.isNotBlank() }, o.optLong("desde"))
+        } catch (e: Exception) { null }
+    }
+    fun guardarPracaPendiente(c: Context, personaje: String, v: PracaPendiente?) {
+        if (personaje.isBlank()) return
+        val k = "praca_pendiente:" + personaje.lowercase()
+        p(c).edit().apply {
+            if (v == null) remove(k)
+            else putString(k, org.json.JSONObject().put("regreso", v.regreso).put("config", v.config ?: org.json.JSONObject.NULL).put("desde", v.desde).toString())
+        }.apply()
+    }
+
     /** El botín de cada monstruo según el Codex del servidor (archivo aparte: son unos cientos de KB). */
     private fun archivoCodex(c: Context) = java.io.File(c.filesDir, "codex-botin.json")
 

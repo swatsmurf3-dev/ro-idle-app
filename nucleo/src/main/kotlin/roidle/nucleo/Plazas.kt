@@ -93,8 +93,12 @@ data class Praca(
         /**
          * Qué opción del menú de la Guardiã elegir (1, 2…; null = ninguna sirve). Nunca una que gaste ticket. [romano]: el
          * piso de EXP; [mortosVivos]: la variante con mortos-vivos (la línea del Acólito, que hiere con Curar).
+         * [conversa]: lo que dijo la Guardiã desde «chegou»; [primerMenu]: es el primer menú de la visita. Una confirmación
+         * genérica («Sim», «Entrar», «OK»…) solo vale en el primer menú y si la Guardiã no habló de tickets: en el juego,
+         * cuando se acaba el tiempo y tienes ticket, ella ofrece usarlo, y un «Sim» ahí lo gastaría.
          */
-        fun opcion(opciones: List<String>, praca: String, romano: String?, mortosVivos: Boolean): Int? {
+        fun opcion(opciones: List<String>, praca: String, romano: String?, mortosVivos: Boolean, conversa: String = "", primerMenu: Boolean = true): Int? {
+            if (tiempoAcabado(conversa)) return null
             val ops = opciones.map { sinAcentos(it).lowercase().trim() }
             fun conTicket(o: String) = "ticket" in o || "bilhete" in o
             fun cual(p: (String) -> Boolean): Int? = ops.indexOfFirst { !conTicket(it) && p(it) }.takeIf { it >= 0 }?.plus(1)
@@ -108,16 +112,29 @@ data class Praca(
                 // Un solo «Praça de EXP» sin piso.
                 ops.withIndex().filter { (_, o) -> "exp" in o && "mortos" !in o && !conTicket(o) }.singleOrNull()?.let { return it.index + 1 }
             }
-            // La conversación ya es de esta praça («é só confirmar»): una sola confirmación genérica («Entrar», «Sim»…).
-            val genericas = ops.withIndex().filter { (_, o) -> !conTicket(o) && "mortos" !in o &&
+            // La conversación ya es de esta praça («é só confirmar»): una sola confirmación genérica («Entrar», «Sim»…), solo en
+            // el primer menú y sin que la Guardiã haya hablado de tickets. Nunca una que hable de la fila («Sim, sair da fila»).
+            if (!primerMenu || falaDeTicket(conversa)) return null
+            val genericas = ops.withIndex().filter { (_, o) -> !conTicket(o) && "mortos" !in o && "fila" !in o && "sair" !in o &&
                 (o in setOf("entrar", "sim", "confirmar", "ok", "vamos", "pode ser") || o.startsWith("entrar") || o.startsWith("sim,") || o.startsWith("quero entrar")) }
             return genericas.singleOrNull()?.index?.plus(1)
         }
 
-        /** La opción para no entrar («Agora não», «Cancelar»…); null = ninguna (se cierra la conversación). */
+        /** ¿La Guardiã habló de tickets? Entonces ningún «Sim» genérico (podría ser «¿usar un ticket?»). */
+        fun falaDeTicket(conversa: String): Boolean = sinAcentos(conversa).lowercase().let { "ticket" in it || "bilhete" in it }
+
+        /** ¿Dijo que se acabó el tiempo de hoy? Entonces no se elige nada: entrar sería con ticket. */
+        fun tiempoAcabado(conversa: String): Boolean = sinAcentos(conversa).lowercase().let { t ->
+            listOf("tempo de hoje acabou", "seu tempo acabou", "tempo acabou", "tempo esgotou", "tempo de hoje terminou", "sem tempo hoje").any { it in t }
+        }
+
+        /**
+         * La opción para no entrar («Agora não», «Cancelar»…); null = ninguna (se cancela la conversación, 255). Nunca una que
+         * hable de la fila: «Sair da fila» soltaría el lugar.
+         */
         fun opcionSalir(opciones: List<String>): Int? {
             val ops = opciones.map { sinAcentos(it).lowercase().trim() }
-            return ops.indexOfFirst { it.startsWith("agora nao") || it == "cancelar" || it == "nao" || it.startsWith("sair") || it == "voltar" }
+            return ops.indexOfFirst { "fila" !in it && (it.startsWith("agora nao") || it == "cancelar" || it == "nao" || it == "sair" || it == "voltar") }
                 .takeIf { it >= 0 }?.plus(1)
         }
 
@@ -133,16 +150,20 @@ data class Praca(
  */
 class MandadoDePraca(
     val praca: Praca,
-    /** A dónde vuelve a cazar al salir (con su canal). */
+    /** A dónde vuelve a cazar al salir (con su canal si se sabe). */
     val regreso: String,
     /** La variante con mortos-vivos (línea del Acólito con Curar). */
     private val mortosVivos: Boolean = false,
     /** La config para adentro (p. ej. curar como ataque en la de mortos-vivos); null = la de siempre. */
     private val configAdentro: JSONObject? = null,
-    /** La config con la que vuelve a cazar (la de antes de entrar); null = la que tenga. */
-    private val configAlVolver: JSONObject? = null,
+    /** La config con la que vuelve a cazar (la de antes de entrar); null = la que tenga. Si se cae la conexión adentro, la sesión vuelve con esta. */
+    val configAlVolver: JSONObject? = null,
+    /** El piso pedido (el turno de la fila es de un piso); null = el más alto abierto para su nivel. */
+    private val romanoPedido: String? = null,
 ) {
     enum class Fase { PAUSAR, IR, CHEGOU, CONVERSA, ENTRAR, DENTRO, FILA, LISTO }
+    /** Cómo terminó: decide cuándo se vuelve a intentar (llena, un corte o tu pausa: pronto; si no sirve para el bot: horas). */
+    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA }
     var fase = Fase.PAUSAR
         private set
     val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FILA
@@ -151,6 +172,8 @@ class MandadoDePraca(
         private set
     /** Por qué terminó (para la pantalla y para no insistir); null mientras sigue o si salió bien. */
     var fallo: String? = null
+        private set
+    var resultado: Resultado? = null
         private set
     /** Si la praça estaba llena y quedó en fila (piso de EXP): se avisa su turno con 4124. */
     var enFila: Int? = null
@@ -167,25 +190,39 @@ class MandadoDePraca(
     private var siguientes = 0
     private var elegida = false
     private var ultimoTexto = ""
+    /** Todo lo que dijo la Guardiã en esta visita (para no aceptar nunca una oferta de ticket con un «Sim»). */
+    private val conversa = StringBuilder()
     private var encendidos = 0
     private var ultimoEncender = 0L
     private var cerradoEn = 0L
+    /** Desde cuándo se cuentan los 3 min sin abates (al entrar o al volver a encenderlo tras tu pausa) y cuántos había. */
+    private var relojAbates = 0L
+    private var abatesAlReloj = 0
+    private var pausadoDesde = 0L
+    private var murio = false
 
     private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora }
+    private val conversando: Boolean get() = fase == Fase.CHEGOU || fase == Fase.CONVERSA || fase == Fase.ENTRAR
 
-    private fun terminar(m: ManosDelMandado, motivo: String?, volver: Boolean = true) {
+    private fun terminar(m: ManosDelMandado, motivo: String?, r: Resultado, volver: Boolean = true) {
         if (fase == Fase.LISTO) return
         fallo = motivo
+        val lleno = listOf("lotada", "ocupadas", "cheia").any { it in ((motivo ?: "") + " " + ultimoTexto).lowercase() }
+        resultado = if (r == Resultado.NO_ENTRO && lleno) Resultado.LLENA else r
         if (npc != 0L && fase in setOf(Fase.CONVERSA, Fase.ENTRAR)) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
         fase = Fase.LISTO
         m.linea(if (motivo == null) "${praca.nombre}: listo; vuelvo a cazar a ${Lugar.base(regreso)}." else "${praca.nombre}: $motivo. Vuelvo a cazar a ${Lugar.base(regreso)}.")
         if (volver) m.volverACazar(regreso, configAlVolver)
     }
 
-    /** Se cortó la conexión: el servidor la saca de la praça; la sesión retoma la vuelta a cazar. */
-    fun interrumpir() { if (fase != Fase.LISTO && fase != Fase.FILA) { fallo = "se cortó la conexión"; fase = Fase.LISTO } }
+    /** Se cortó la conexión: el servidor la saca de la praça; la sesión retoma la vuelta a cazar (con [configAlVolver]). */
+    fun interrumpir() { if (fase != Fase.LISTO && fase != Fase.FILA) { fallo = "se cortó la conexión"; resultado = Resultado.CORTE; fase = Fase.LISTO } }
 
-    fun tic(m: ManosDelMandado, botLigado: Boolean?) {
+    /** Murió adentro (los monstruos de la praça casi no atacan, pero por si acaso): al salir se dice así, no «se acabó el tiempo». */
+    fun alMorir() { if (fase == Fase.DENTRO) murio = true }
+
+    /** [pausado]: lo apagaste tú (adentro no se cuenta como que el bot no enciende). */
+    fun tic(m: ManosDelMandado, botLigado: Boolean?, pausado: Boolean = false) {
         if (terminado) return
         if (desde < 0) {
             desde = m.ahora
@@ -199,28 +236,45 @@ class MandadoDePraca(
                 pasar(m, Fase.IR)
                 m.enviar(Armar.czCacaAcao(Praca.pedido(praca.id, "ir")))
             }
-            Fase.IR -> if (edad > 30_000) terminar(m, "la Guardiã no me llevó (sin cambio de mapa en 30 s)")
+            Fase.IR -> if (edad > 30_000) terminar(m, "la Guardiã no me llevó (sin cambio de mapa en 30 s)", Resultado.NO_ENTRO)
             Fase.CHEGOU, Fase.CONVERSA -> {
                 // Cerró la conversación sin elegir: si no llegó una fila en 3 s, no se entró.
                 if (cerradoEn > 0 && m.ahora - cerradoEn > 3_000) {
-                    terminar(m, "la Guardiã cerró la conversación sin entrar" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""))
+                    terminar(m, "la Guardiã cerró la conversación sin entrar" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
                     return
                 }
-                if (edad > 25_000) terminar(m, "la conversación de la praça no se abrió" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""))
+                if (edad > 25_000) terminar(m, "la conversación de la praça no se abrió" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             }
-            Fase.ENTRAR -> if (edad > 25_000) terminar(m, "elegí entrar pero no me llevó adentro" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""))
+            Fase.ENTRAR -> if (edad > 25_000) terminar(m, "elegí entrar pero no me llevó adentro" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             Fase.DENTRO -> {
+                if (pausado) {
+                    // Lo apagaste tú: no cuenta como que el bot no enciende. Adentro el tiempo de hoy corre: si sigue apagado
+                    // 2 min, se sale (lo que queda se usa otro rato).
+                    if (pausadoDesde == 0L) { pausadoDesde = m.ahora; m.linea("${praca.nombre}: apagaste el bot adentro; si sigue apagado 2 min, salgo para no gastar el tiempo de hoy.") }
+                    if (m.ahora - pausadoDesde > 120_000) terminar(m, "apagaste el bot adentro; salgo para no gastar el tiempo de hoy", Resultado.PAUSA)
+                    return
+                }
+                if (pausadoDesde != 0L) { pausadoDesde = 0L; relojAbates = m.ahora; abatesAlReloj = abates; encendidos = 0; ultimoEncender = 0L }
                 // El bot adentro: se enciende (hasta 3 veces); si no prende, la praça no sirve para el bot.
                 if (botLigado != true && m.ahora - ultimoEncender > 12_000) {
-                    if (encendidos >= 3) { terminar(m, "el bot no enciende adentro (no caza solo ahí)"); return }
+                    if (encendidos >= 3) { terminar(m, "el bot no enciende adentro (no caza solo ahí)", Resultado.NO_CAZA); return }
                     encendidos++; ultimoEncender = m.ahora
                     m.encenderBot()
                 }
                 // Tres minutos sin un solo abate: no está cazando (p. ej. apoyo puro sin ataques): se sale y no se gasta el tiempo.
-                if (abates == 0 && m.ahora - adentroDesde > 180_000) terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy")
+                if (abates == abatesAlReloj && m.ahora - relojAbates > 180_000) terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy", Resultado.NO_CAZA)
             }
             Fase.FILA, Fase.LISTO -> Unit
         }
+    }
+
+    private fun entrar(m: ManosDelMandado, mapa: String) {
+        mapaPraca = mapa; adentroDesde = m.ahora; abates = 0; relojAbates = m.ahora; abatesAlReloj = 0
+        pasar(m, Fase.DENTRO)
+        m.linea("${praca.nombre}: adentro ($mapa). Enciendo el bot; salgo cuando el servidor termine mi tiempo de hoy.")
+        configAdentro?.let { m.guardarConfig(it) }
+        encendidos = 1; ultimoEncender = m.ahora
+        m.encenderBot()
     }
 
     /** Cambió el mapa (entró uno nuevo, en el mismo o en otro servidor). */
@@ -232,18 +286,15 @@ class MandadoDePraca(
                 pasar(m, Fase.CHEGOU)
                 m.enviar(Armar.czCacaAcao(Praca.pedido(praca.id, "chegou")))
             }
-            Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) {
-                mapaPraca = mapa; adentroDesde = m.ahora; abates = 0
-                pasar(m, Fase.DENTRO)
-                m.linea("${praca.nombre}: adentro ($mapa). Enciendo el bot; salgo cuando el servidor termine mi tiempo de hoy.")
-                configAdentro?.let { m.guardarConfig(it) }
-                encendidos = 1; ultimoEncender = m.ahora
-                m.encenderBot()
-            }
+            // Adentro: tras elegir en el menú, o directo si el servidor la lleva sin preguntar (si no, a los 25 s salía).
+            Fase.CHEGOU, Fase.CONVERSA, Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) entrar(m, mapa)
             Fase.DENTRO -> if (mapa != mapaPraca) {
                 val min = (m.ahora - adentroDesde) / 60_000
-                m.linea("${praca.nombre}: el servidor me sacó a $mapa tras $min min y $abates abates (se acabó el tiempo de hoy o el tesouro).")
-                terminar(m, null)
+                if (murio) terminar(m, "morí adentro (el servidor me llevó a $mapa tras $min min y $abates abates)", Resultado.MUERTE)
+                else {
+                    m.linea("${praca.nombre}: el servidor me sacó a $mapa tras $min min y $abates abates (se acabó el tiempo de hoy o el tesouro).")
+                    terminar(m, null, Resultado.BIEN)
+                }
             }
             else -> Unit
         }
@@ -252,15 +303,20 @@ class MandadoDePraca(
     fun alAbate() { if (fase == Fase.DENTRO) abates++ }
 
     fun dialogo(m: ManosDelMandado, gid: Long, texto: String) {
-        if (fase != Fase.CHEGOU && fase != Fase.CONVERSA && fase != Fase.ENTRAR) return
+        if (!conversando) return
         npc = gid
-        if (texto.isNotBlank()) { ultimoTexto = texto.trim(); m.linea("${praca.nombre} — Guardiã: «${ultimoTexto.take(200)}»") }
+        if (texto.isNotBlank()) {
+            ultimoTexto = texto.trim()
+            conversa.append(' ').append(ultimoTexto)
+            if (conversa.length > 4_000) conversa.delete(0, conversa.length - 4_000)
+            m.linea("${praca.nombre} — Guardiã: «${ultimoTexto.take(200)}»")
+        }
         if (fase == Fase.CHEGOU) pasar(m, Fase.CONVERSA)
     }
 
     /** «Siguiente» del diálogo: se avanza (hasta 6 veces; no gasta nada). */
     fun siguiente(m: ManosDelMandado, gid: Long) {
-        if (fase != Fase.CHEGOU && fase != Fase.CONVERSA && fase != Fase.ENTRAR) return
+        if (!conversando) return
         npc = gid
         if (fase == Fase.CHEGOU) pasar(m, Fase.CONVERSA)
         if (siguientes >= 6) return
@@ -269,14 +325,21 @@ class MandadoDePraca(
     }
 
     fun menu(m: ManosDelMandado, gid: Long, texto: String) {
-        if (fase != Fase.CHEGOU && fase != Fase.CONVERSA && fase != Fase.ENTRAR) return
+        if (!conversando) return
         npc = gid
         val opciones = texto.trimEnd('\u0000').split(':').map { it.trim() }.filter { it.isNotEmpty() }
-        val i = Praca.opcion(opciones, praca.id, praca.piso?.romano, mortosVivos)
+        val dicho = conversa.toString()
+        if (Praca.tiempoAcabado(dicho)) {
+            // Se acabó su tiempo de hoy: entrar sería con ticket (se compran con dinero real). Se cancela sin elegir nada.
+            m.enviar(Escritor(7).u16(184).u32(gid).u8(Praca.opcionSalir(opciones) ?: 255).bytes())
+            terminar(m, "la Guardiã dice que se acabó el tiempo de hoy; no uso tickets («${ultimoTexto.take(140)}»)", Resultado.NO_ENTRO)
+            return
+        }
+        val i = Praca.opcion(opciones, praca.id, romanoPedido ?: praca.piso?.romano, mortosVivos, dicho, primerMenu = !elegida)
         if (i == null || i > 254) {
             val salir = Praca.opcionSalir(opciones)
             m.enviar(Escritor(7).u16(184).u32(gid).u8(salir ?: 255).bytes())
-            terminar(m, "el menú de la Guardiã no tiene una opción para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})")
+            terminar(m, "el menú de la Guardiã no tiene una opción segura para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})", Resultado.NO_ENTRO)
             return
         }
         m.linea("${praca.nombre}: elijo «${opciones[i - 1]}».")
@@ -287,18 +350,21 @@ class MandadoDePraca(
     }
 
     fun cerrado(m: ManosDelMandado, gid: Long) {
-        if (fase != Fase.CHEGOU && fase != Fase.CONVERSA && fase != Fase.ENTRAR) return
+        if (!conversando) return
         m.enviar(TiendaPaquetes.cerrarDialogo(gid))
         if (fase != Fase.ENTRAR) cerradoEn = m.ahora
     }
 
     /**
-     * ZC_RAGIDLE_FILA_DA_PRACA (4124): la Praça de EXP está llena y quedó en la fila (`posicao`), le tocó (`vez`, hay que
-     * hablar con la Guardiã antes de `prazoMs`) o salió de la fila (`fora`). En fila vuelve a cazar: el tiempo no corre
-     * mientras espera y se puede estar en cualquier mapa (conectado).
+     * ZC_RAGIDLE_FILA_DA_PRACA (4124) con `posicao`: la Praça de EXP está llena y quedó en la fila. Solo cuenta cuando llega
+     * en la conversación de la de EXP (el servidor la repite cada vez que avanza la fila: ya en fila solo se anota el lugar;
+     * antes cada aviso volvía a mandarla a cazar a su mapa viejo, aunque ya la hubieran movido). En fila vuelve a cazar: el
+     * tiempo no corre mientras espera y se puede estar en cualquier mapa (conectado).
      */
     fun fila(m: ManosDelMandado, posicion: Int?) {
-        if (posicion == null || fase == Fase.LISTO || fase == Fase.DENTRO) return
+        if (posicion == null) return
+        if (fase == Fase.FILA) { enFila = posicion; return }
+        if (praca.id != "exp" || !conversando) return
         enFila = posicion
         if (npc != 0L) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
         m.linea("${praca.nombre}: está llena; quedé en la fila (lugar $posicion). Vuelvo a cazar y entro cuando me toque.")
@@ -309,6 +375,8 @@ class MandadoDePraca(
     companion object {
         /** La línea del Acólito (Acólito, Sacerdote, Monje y sus versiones): la Guardiã le ofrece las de mortos-vivos. */
         fun lineaAcolito(claseId: Int?): Boolean = claseId in setOf(4, 8, 15, 4005, 4009, 4016, 4027, 4031, 4038)
+        /** El piso en romano (el turno de la fila llega con su número). */
+        fun romano(faixa: Int): String? = mapOf(1 to "I", 2 to "II", 3 to "III", 4 to "IV")[faixa]
     }
 }
 

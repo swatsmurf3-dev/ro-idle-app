@@ -851,7 +851,13 @@ class SesionTest {
         vivo(70_000)
         val antes = cacaAcoes().size
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_FILA_DA_PRACA, """{"v":1,"praca":"exp","faixa":1,"vez":true,"prazoMs":60000}"""))
+        // El turno no entra solo: la app revisa sus reglas (praças encendidas, bot no pausado…) y entra con la config de ahora.
+        assertTrue(!sesion.enMandado)
+        assertEquals(1, sesion.turnoDePraca?.first)
+        assertTrue(sesion.irAPracaConTurno())
         assertTrue(sesion.enMandado)
+        assertEquals("exp", sesion.pracaActiva!!.praca.id)
+        assertEquals(null, sesion.turnoDePraca)
         pasar(9_000)
         assertEquals("ir", cacaAcoes().drop(antes).last().getString("passo"))
     }

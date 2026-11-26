@@ -251,7 +251,10 @@ object Registro {
         fun captura(m: roidle.nucleo.LecturaCombate.Medida, ab: Int?, z: Long?, botin: Long, sp: Long?) =
             roidle.nucleo.HistorialRendimiento.Captura(m.dano,m.curacion,m.inicios,m.efectos,ab?.toLong(),z,botin,sp)
         val m = resumenObservado()
-        if (paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
+        // Con el pase o el piloto de misiones el bot caza solo a un monstruo: no es lo que rinde el mapa y no se mezcla con
+        // lo normal (las comparaciones de mapas y builds usan este historial).
+        val dirigido = paseObjetivo != null || piloto.activo
+        if (!dirigido && paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
             val c = captura(m,abatesPropiosHistorial,parametros["Zeny"],botin.zeny(datos).toLong(),parametros["SP"])
             cambio = historial.capturar("principal",perfilHistorial() + "|grupo:" + (grupoKey ?: "solo/no medido"),nombrePersonaje,mapa,ahora,c) || cambio
             if (grupoKey != null) {
@@ -264,7 +267,7 @@ object Registro {
         Acompanantes.lista.forEach { a ->
             val am = a.resumenObservado()
             val id = "acompanante:${a.ranura}"
-            if (a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
+            if (!dirigido && a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
                 cambio = historial.capturar(id,a.perfilHistorial()+"|grupo:"+(grupoKey ?: "no medido"),a.nombre,a.mapa,ahora,captura(am,a.abatesPropiosHistorial,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP"))) || cambio
             else historial.interrumpir(id)
         }
@@ -318,6 +321,8 @@ object Registro {
 
     /** Si hay un mandado de tienda en curso (lo pone el servicio). */
     @Volatile var tiendaEnCurso = false
+    /** Qué mandado tiene a la principal («en la tienda», «en la Praça de EXP»…); vacío = ninguno. */
+    @Volatile var mandadoTexto = ""
 
     /** La tienda para vender y comprar pociones: la de la plaza de Prontera (al aire libre) que vende la poción. */
     fun tiendaDePociones(id: Int): roidle.nucleo.Tienda? =

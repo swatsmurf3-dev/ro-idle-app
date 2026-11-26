@@ -144,7 +144,7 @@ class MainActivity : Activity() {
         append(Registro.paso); append(ServicioCaza.ranurasIndividuales); append(Registro.activo); append(vistaEstado)
         listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(Registro.parametro(it)); append('|') }
         append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto); append(Registro.faltas.size)
-        append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
+        append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.mandadoTexto); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
         append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
         append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
         Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.avisoEntrada); append(a.botin.objetos); append(a.abatesSesion); listOf("Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(a.parametro(it)); append('|') }; append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
@@ -601,7 +601,8 @@ class MainActivity : Activity() {
             val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
             val tp = k.panel(gap = 6)
             val lt = k.fila(); k.poner(lt, k.rotulo("TIENDA · SOLO AL 70 % DE PESO O CON POCAS POCIONES"), peso = 1f)
-            if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo("EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
+            // «EN CAMINO» solo si va a la tienda; en una praça o el refinador, dónde está.
+            if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo(Registro.mandadoTexto.takeIf { it.isNotBlank() && it != "en la tienda" }?.uppercase() ?: "EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(tp, lt)
             k.poner(tp, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
             Registro.tiendaDelMandado()?.let { t ->
@@ -748,8 +749,10 @@ class MainActivity : Activity() {
             }
             .setPositiveButton("Entrar al juego") { _, _ ->
                 // La app lo suelta (avisando al servidor) y la pantalla del juego entra sola con su cuenta y lo elige.
+                val m = ServicioCaza.aMano(this)
+                val loTeniaLaApp = Registro.activo && (if (ranura == null) m.principal.isBlank() else ranura !in m.acompanantes)
                 if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
-                JuegoActivity.abrir(this, nombre, ranura)
+                JuegoActivity.abrir(this, nombre, ranura, recargar = loTeniaLaApp)
                 mostrar(Pestana.ESTADO)
             }.show()
     }

@@ -749,6 +749,16 @@ object ConfigDeRol {
     /** En qué se diferencia la config que [a] tiene de la que se quiere ([b]), parte por parte (para saber qué no conserva el servidor). */
     fun diferencias(a: JSONObject?, b: JSONObject): List<String> {
         a ?: return listOf("todavía no hay config")
+        return partes(a).zip(partes(b)).filter { (x, y) -> x.second != y.second }.map { (x, y) -> "${x.first}: tiene ${x.second} y se pidió ${y.second}" }
+    }
+
+    /**
+     * Lo esencial de [c] en orden fijo: dos configs con la misma firma deciden lo mismo aunque el servidor reordene o
+     * agregue campos (para contar los intentos de guardar una config por lo que pide, no por su texto).
+     */
+    fun firma(c: JSONObject): String = partes(c).joinToString("|") { "${it.first}=${it.second}" }
+
+    private fun partes(c: JSONObject): List<Pair<String, Any?>> {
         // En su orden (el bot recorre la lista de arriba abajo), con a quién va cada buff y si está en pausa.
         fun apoyo(c: JSONObject) = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { l ->
             (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { o ->
@@ -766,6 +776,6 @@ object ConfigDeRol {
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
         fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
             "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
-        return parte(a).zip(parte(b)).filter { (x, y) -> x.second != y.second }.map { (x, y) -> "${x.first}: tiene ${x.second} y se pidió ${y.second}" }
+        return parte(c)
     }
 }
