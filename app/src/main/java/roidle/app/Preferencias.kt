@@ -175,6 +175,10 @@ object Preferencias {
     data class AMano(val principal: String, val acompanantes: Set<Int>) {
         val nadie: Boolean get() = principal.isBlank() && acompanantes.isEmpty()
     }
+    /** Las probabilidades de refino que dio el servidor (objeto:refino=tasa), para no planear lo que no es seguro. */
+    fun tasasRefino(c: Context): String? = p(c).getString("tasas_refino", null)
+    fun guardarTasasRefino(c: Context, t: String) { p(c).edit().putString("tasas_refino", t).apply() }
+
     /** Praças de EXP y Zeny: entrar solas cuando haya tiempo libre hoy (por omisión, sí). */
     fun usarPracas(c: Context): Boolean = p(c).getBoolean("usar_pracas", true)
     fun guardarUsarPracas(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_pracas", v).apply() }

@@ -125,6 +125,8 @@ class ServicioCaza : Service() {
                 val config = leerConfig(r)
                 configServidor = config; configLeidaEn = System.currentTimeMillis()
                 aMano = Preferencias.aMano(this)
+                roidle.nucleo.RefinoServidor.cargarTasas(Preferencias.tasasRefino(this))
+                roidle.nucleo.RefinoServidor.alAnotar = { Preferencias.guardarTasasRefino(this, roidle.nucleo.RefinoServidor.tasasTexto()) }
                 casillas = CasillasDelJuego(this, r)
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)

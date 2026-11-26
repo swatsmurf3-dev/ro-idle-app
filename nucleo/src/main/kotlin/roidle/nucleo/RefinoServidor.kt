@@ -47,9 +47,21 @@ object RefinoServidor {
      * juego puede decir 100 % y el servidor otra cosa: entonces manda el servidor y ese paso deja de planearse.
      */
     private val tasasVistas = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, Int>()
-    fun anotarTasa(f: Ficha) { tasasVistas[f.itemId to f.refino] = f.tasa }
+    /** La app guarda lo visto (para no volver a la forja por un paso que el servidor ya dijo que no es seguro). */
+    @Volatile var alAnotar: (() -> Unit)? = null
+    fun anotarTasa(f: Ficha) { if (tasasVistas.put(f.itemId to f.refino, f.tasa) != f.tasa) alAnotar?.invoke() }
     fun tasaVista(itemId: Int, refino: Int): Int? = tasasVistas[itemId to refino]
     fun olvidarTasas() = tasasVistas.clear()
+    /** «objeto:refino=tasa» separados por comas. */
+    fun tasasTexto(): String = tasasVistas.entries.joinToString(",") { (k, v) -> "${k.first}:${k.second}=$v" }
+    fun cargarTasas(t: String?) {
+        t?.split(',')?.forEach { e ->
+            val (k, v) = e.split('=').takeIf { it.size == 2 } ?: return@forEach
+            val (i, r) = k.split(':').takeIf { it.size == 2 } ?: return@forEach
+            val item = i.toIntOrNull(); val ref = r.toIntOrNull(); val tasa = v.toIntOrNull()
+            if (item != null && ref != null && tasa != null && tasa in 0..10000) tasasVistas[item to ref] = tasa
+        }
+    }
 
     /** Una ficha no autoriza el envío por sí sola: debe coincidir con la operación planificada. */
     fun impedimento(f: Ficha, plan: PlanDeRefino.Paso, pieza: EnMochila?, mochila: List<EnMochila>,
