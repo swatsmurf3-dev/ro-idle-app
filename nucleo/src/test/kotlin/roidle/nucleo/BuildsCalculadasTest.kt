@@ -51,10 +51,11 @@ class BuildsCalculadasTest {
             assertTrue(b.equipoCompleto.isNotEmpty(), b.id)
             assertEquals(1, b.equipoCompleto.first().desde, b.id); assertEquals(99, b.equipoCompleto.last().hasta, b.id)
             val clases = b.camino.drop(1)
-            for (f in b.equipoCompleto) for (p in f.piezas) for (id in p.todas) {
+            // La munición la elige la app con su propia tabla (flechas, balas): no es equipo de la mochila.
+            for (f in b.equipoCompleto) for (p in f.piezas.filter { it.ranura != RanuraDeBuild.MUNICION }) for (id in p.todas) {
                 val e = datos.objeto(id)?.equipo
                 assertTrue(e != null, "${b.id}: objeto $id no está en los datos")
-                if (p.ranura != RanuraDeBuild.MUNICION) assertTrue(e!!.donde and p.ranura.mascara != 0, "${b.id}: $id no va en ${p.ranura}")
+                assertTrue(e!!.donde and p.ranura.mascara != 0, "${b.id}: $id no va en ${p.ranura}")
                 assertTrue(clases.any { c -> DirectorDeEquipo.claseValida(e!!, c, 99) }, "${b.id}: ${datos.objeto(id)?.nombre} no lo usa ${clases.joinToString("/")}")
             }
             assertTrue(b.calculos.isNotEmpty() && b.porque.isNotEmpty(), "${b.id}: sin cálculos o sin por qué")

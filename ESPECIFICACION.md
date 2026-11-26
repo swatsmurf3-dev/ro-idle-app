@@ -778,3 +778,17 @@ Pedido: «¿Y qué hay de las armaduras, accesorios, etc.? Las builds deben ser 
 **Comprobado**: 424 pruebas del núcleo (8 nuevas: todas las builds de la app traen el equipo completo; el rifle conserva sus rifles; un Pistolero de nivel 27 se pone el Rosario de la mochila y compra Sandalias, Roupa de Bajo, Capucha y Cuatro-Ojos en un viaje de 44 800 z; con poco zeny, solo lo que cabe; piezas con cartas y mejores se quedan; sin escudo con dos manos; objetivos de drop y de nivel; dos accesorios iguales en sus dos ranuras).
 
 **Sin comprobar en vivo**: que el servidor ponga el accesorio en la ranura pedida (el cliente del juego manda la ranura exacta al arrastrar y la de las dos al hacer doble clic; la app manda la exacta) y los precios reales del NPC (se compra solo si el NPC confirma el precio).
+
+## Builds calculadas con el motor del juego (26-nov-2026)
+
+Pedido: «usa varios agentes para diseñar builds para cada profesión, detalladas y desarrolladas igual de bien, calculando todo». Se armó una caja de herramientas común (`herramientas/builds-calculadas/`: `base.mjs` con el motor de combate de la calculadora del propio juego, el árbol de habilidades de cada clase con sus requisitos, los puntos por nivel y los objetos con bonos y fuentes; `validar.mjs`, que rechaza lo que el juego no permite; `LEEME.md`, las reglas y el formato) y se lanzó un agente por clase o familia. Por falta de uso se detuvieron todos menos el del Bardo, y se terminó **el Bardo de apoyo** (`bardo-suporte`, reemplaza a la guía anterior con el mismo id).
+
+**Bardo — Apoyo con instrumento (Flecha Melódica 1 y canciones)**: 7 fases de atributos (DEX primero; INT 42–50 en vez de AGI hasta el ~85; VIT 30 desde el 70), 49 + 49 puntos de habilidad en orden por etapas, equipo completo en 4 fases (dos de Arquero con arco y dos de Bardo con instrumento) con alternativas y cartas, y los cálculos del motor:
+- Flecha Melódica se queda en nivel 1 (1 SP): en caza de una hora mata un 42–103 % más que la 5 (780 contra 385 abates/hora al 62).
+- Contra la build oficial con el mismo equipo: 755 contra 280 abates/hora al 60 y 1.222 contra 526 al 90. Con VIT 15 caía en 12 de 16 simulaciones; con 30, en 4–5.
+- Al grupo (motor, al 99): Crepúsculo Sangriento +24 % de velocidad de ataque; Manzanas de Idun +33 % de HP máximo y 146 HP cada 6 s; Asovio +23 de esquiva; Poema de Bragi −35 % de conjuración.
+- El Laboratorio Biológico 2 es mal mapa para ella (la Egnigem Cenia la tumba y gasta muchas pociones).
+
+**En la app**: `juego.json › buildsCalculadas` (de `herramientas/builds-calculadas.py`): una calculada reemplaza a la de su mismo id (quien la seguía sigue con la nueva) y trae su propio orden por etapas, su equipo completo por fase y los números del motor, que la guía muestra en «Cálculos del motor del juego». Las demás clases se pueden calcular con la misma caja cuando haya uso.
+
+**Comprobado**: 428 pruebas del núcleo (nuevas: cada fase cabe en los puntos de su nivel y no baja nada; la app aprende todas sus habilidades en su orden, empezando por la primera etapa; el equipo existe, va en su ranura y lo usa la clase; la de rifle no se toca).
