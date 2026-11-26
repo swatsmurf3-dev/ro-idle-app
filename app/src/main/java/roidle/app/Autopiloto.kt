@@ -241,6 +241,8 @@ object Autopiloto {
                     grupo: roidle.nucleo.GrupoDeApoyo? = null, topeGeneral: Int = 5): Pair<org.json.JSONObject, roidle.nucleo.HabilidadesPorMonstruo.Plan?> {
         val d = Registro.datos
         val evitar = roidle.nucleo.EditarConfig.evitadosDe(base).toSet()
+        // Los encantos de arma (Envenenar Arma…) solo donde ayudan contra los monstruos de este mapa.
+        @Suppress("NAME_SHADOWING") val perfil = perfil.copy(sinEncantar = roidle.nucleo.Encantos.queNoConvienen(mapa, d, evitar))
         // El SP de los buffs que mantiene no está para atacar: ~10 % por buff, hasta la mitad.
         val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo).count { it.optString("gatilho") == "manter" }
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1),

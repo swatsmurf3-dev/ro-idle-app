@@ -205,15 +205,15 @@ data class Luchador(
             fun sv(n: String) = servidor[n]?.toInt()
             val atk2 = sv("ATK arma")
             val delServidor = sv("ATK") != null && sv("HIT") != null && sv("ASPD") != null
-            // El juego da a la izquierda el ATK de tus atributos MÁS el del arma, y a la derecha solo lo del refino
-            // (comprobado con su motor: 206 + 20 con un Sable +4). Hay que separar el arma porque solo ella varía de
-            // golpe a golpe y sufre el castigo de tamaño; antes todo se tomaba como ATK fijo y el golpe salía de más.
-            val armaServidor = sv("ATK")?.let { min(armaEst, it) }
+            // El SERVIDOR manda a la izquierda solo el ATK de tus atributos y a la derecha el arma con su refino (un
+            // Cruzado 65 con STR 51 llega con «116 + 160»; con el arma a la izquierda pasaría de 200). La calculadora
+            // del juego lo pinta al revés (arma a la izquierda, refino a la derecha) y la v129 la siguió por error: las
+            // habilidades salían calculadas muy por debajo. El refino se separa con el equipo, porque va después de la DEF.
             return Luchador(
                 nivel = nivel, atributos = atr, hpMax = max(1, hpMax),
-                atkStatus = sv("ATK")?.let { it - (armaServidor ?: 0) } ?: atkStatusEst,
-                atkArma = armaServidor ?: armaEst,
-                atkRefino = atk2 ?: refinoEst,
+                atkStatus = sv("ATK") ?: atkStatusEst,
+                atkArma = atk2?.let { max(0, it - refinoEst) } ?: armaEst,
+                atkRefino = refinoEst,
                 armaTipo = tipo, armaNivel = wlv,
                 defEquipo = sv("DEF") ?: Math.round(defEst).toInt(),
                 defVit = sv("DEF VIT") ?: s.vit,

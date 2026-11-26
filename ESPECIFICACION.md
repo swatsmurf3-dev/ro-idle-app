@@ -498,7 +498,7 @@ Pedido: «Necesito que mejores todo, los cálculos, automatización, que las hab
 - 117 habilidades de ataque con la % y los golpes oficiales por nivel, el ajuste final del juego (Ráfaga de Flechas ×0,85, Acorde Arrollador ×1,3), la espera y la recarga de la tabla del motor, y el **balance por clase** del juego (74 habilidades: Crux Divinum ×2 con Cruzado, Hojas Destructoras ×2 con Asesino, Golpe Fulminante ×1,75 con Caballero, Lanzas ×1,25 con Brujo…). Impacto de Tyr pega dos veces.
 
 **Fórmulas: las del motor de combate del juego** (el de su calculadora oficial, que corre aquí en Node; `MotorRealTest` compara la app contra sus resultados con 3 % de margen)
-- ATK: el juego manda a la izquierda atributos + arma y a la derecha solo el refino. Antes todo lo de la izquierda se tomaba como fijo: ahora se separa el arma, que es la que varía de golpe a golpe y sufre el castigo de tamaño. De paso el asesor de equipo compara bien un arma contra otra.
+- ATK: (corregido en la sección siguiente) la v129 tomó de la calculadora que el arma venía a la izquierda; el servidor la manda a la derecha, junto con el refino.
 - Defensa por VIT de un monstruo: VIT + azar (0 a (VIT/20)² − 1), no la de un jugador. La app sobrestimaba el golpe del 10 al 35 %.
 - Precisión: llega al 100 % (antes se cortaba en 95 %).
 - Velocidad: cada golpe lleva un bono del juego que la ventana de estado no muestra (10 % más rápido; 30 % Taekwon y Gladiador Estelar; nada Pistolero, Ninja y Espiritualista). Intervalo = 2 × retraso × 0,9.
@@ -512,3 +512,17 @@ Pedido: «Necesito que mejores todo, los cálculos, automatización, que las hab
 - Todo lo anterior está comprobado contra el motor de la calculadora del juego, no contra el servidor en vivo. Las formas nuevas de la config del bot (destinatarios, «preferir la que más daña», apagar buffs con poco SP) salen del cliente del 25-nov y no se han visto funcionar en vivo.
 - Con buffs de velocidad puestos el bono real es algo mayor que el 10 % (no se modela). Blitz Beat da 1,07 s por uso en el motor y 1,13 en la app.
 - El refino automático sigue apagado (`forjaAutomaticaValidada = false`) hasta hacer una prueba supervisada.
+
+## Lo que mostró el primer diagnóstico de la v1.129 (26-nov-2026)
+
+Diagnóstico del grupo (Cruzado, Sacerdote, Asesino, Pistolero) cazando para el pase en gef_fild04 tras venir de gl_prison.
+
+- **Pistolero: el servidor rechazaba su config entera** («config-invalida · justiceiro.panico · esperava verdadeiro ou falso», y lo mismo con `resistenciaFinal`, `aumentarPrecisao` y `ataqueGatling`). Cuando no había ataques de moneda, la app mandaba `justiceiro` sin esos cuatro interruptores. Ahora van siempre como verdadero/falso (lo que el jugador encendió se respeta). Consecuencia que se arregla con esto: se quedaba con la config vieja, sin el filtro de monstruos del pase («filtros incorrectos», mataba 64 de otra especie y le quitaba Chonchon al que tenía la misión).
+- **ATK del servidor: error de la v129.** El servidor manda a la izquierda solo el ATK de los atributos y a la derecha el arma con su refino (el Cruzado llegó con «116 + 160»). La calculadora del juego lo pinta al revés y la v129 la siguió: dejaba el ATK de atributos en 0 y las habilidades calculadas muy por debajo. Vuelve a separarse como manda el servidor; las fórmulas (defensa de monstruo, velocidad, tiempos, balance por clase) no cambian y `MotorRealTest` sigue coincidiendo con el motor. Lo aprendido por mapa durante la v129 se borra otra vez.
+- **Apoyos que no se mantienen solos** (`CatalogoDeApoyo.NO_AUTOMATICOS`): esconderse (Esconderijo, Furtividade, Chase Walk), revelar (Revelação, Sight) y Santuario (gasta una Gema Azul cada vez). El juego los ofrece como «apoyo» y la app los ponía en «mantener»: el Asesino quedaba con Furtividade y pasó 185 s escondido; el Sacerdote, con Revelação y Santuário. Si ya estaban en la lista, salen.
+- **Envenenar Arma (y los demás encantos de arma) solo donde ayudan** (`Encantos`): cambian el elemento de todos los golpes físicos de quien los recibe. Se mantiene si en ese mapa rinde al menos un 5 % más que neutro, promediando por cuántos hay de cada monstruo que se caza. En gl_prison (no-muertos) el Asesino sacó 0 en 14 de 39 golpes y cien de daño en el resto; contra Chonchon (viento) sí conviene (+25 %).
+- **Aviso falso de «el servidor no deja la config igual»**: la app contaba como intento fallido cada vez que revisaba, y revisa varias veces por segundo tras un cambio: en 2 s daba el aviso y dejaba de configurar. Ahora espera 20 s tras cada envío antes de juzgar, y si a los 3 intentos sigue distinta dice qué parte no quedó (`ConfigDeRol.diferencias`: «cazar: tiene false y se pidió true»…).
+
+**Sin tocar, para mirar con el próximo diagnóstico**
+- El Asesino no pegó en gef_fild04: los Chonchon mueren de un golpe a distancia antes de que llegue, y venía escondido de la config anterior. Hay que ver si pega ya sin Furtividade ni Tocaia.
+- El golpe real del Cruzado contra Chonchon (353 de media con los buffs del Sacerdote y el veneno del Asesino) no se puede comparar con el cálculo sin saber qué buffs tenía cuando el servidor mandó su ATK.

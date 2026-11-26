@@ -40,6 +40,8 @@ data class PerfilDeCombate(
     val eligeDestinatario: Set<Int> = emptySet(),
     /** Lo que dice el servidor de cada habilidad (arma que pide, combo, costo…), por id. */
     val delJuego: Map<Int, SkillDelBot> = emptyMap(),
+    /** Encantos de arma que en el mapa donde va a cazar NO convienen ([Encantos.queNoConvienen]): no se mantienen. */
+    val sinEncantar: Set<Int> = emptySet(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -56,7 +58,44 @@ data class GrupoDeApoyo(val miembros: List<Miembro>, val liderExterno: Boolean =
     fun nombres(ids: List<Long>): String = ids.map { id -> miembros.firstOrNull { it.id == id }?.nombre?.ifBlank { null } ?: "#$id" }.joinToString(" y ")
 }
 
+/**
+ * Encantos de arma: cambian el elemento de TODOS los golpes físicos de quien lo recibe. Sirven o estorban según los
+ * monstruos del mapa: Envenenar Arma contra no-muertos deja los golpes en casi nada (en gl_prison el asesino sacaba
+ * 0 en 14 de 39 golpes, y el resto, cien de daño).
+ */
+object Encantos {
+    /** Habilidad → elemento que le pone al arma (1 agua, 2 tierra, 3 fuego, 4 viento, 5 veneno, 6 sagrado). */
+    val ELEMENTO = mapOf(138 to 5, 68 to 6, 280 to 3, 281 to 1, 282 to 4, 283 to 2)
+
+    /**
+     * Cuánto rinde pegar con [elemento] en vez de neutro en [mapa], promediado por cuántos hay de cada monstruo que se
+     * caza (1 = igual; 1,25 = un 25 % más). Null si no se sabe qué hay en el mapa.
+     */
+    fun rinde(elemento: Int, mapa: String, d: DatosDelJuego, evitar: Set<Int> = emptySet()): Double? {
+        val t = d.combate ?: return null
+        var suma = 0.0; var peso = 0.0
+        for ((id, n) in d.mapas[mapa]?.spawn ?: return null) {
+            val m = d.monstruos[id] ?: continue
+            if (m.jefe || id in evitar) continue
+            suma += n * t.elemento(elemento, m.elemento, m.elementoNivel) / maxOf(1.0, t.elemento(0, m.elemento, m.elementoNivel).toDouble())
+            peso += n
+        }
+        return if (peso <= 0) null else suma / peso
+    }
+
+    /** Los encantos que no hay que mantener en [mapa]: los que no ganan al menos un 5 % (o no se sabe qué hay). */
+    fun queNoConvienen(mapa: String, d: DatosDelJuego, evitar: Set<Int> = emptySet()): Set<Int> =
+        ELEMENTO.filter { (_, e) -> (rinde(e, mapa, d, evitar) ?: 0.0) < 1.05 }.keys
+}
+
 object CatalogoDeApoyo {
+    /**
+     * Lo que el juego ofrece como «apoyo» pero no se mantiene solo: esconderse (un personaje escondido no pelea ni
+     * sigue al líder), revelar (gasta SP cada 10 s sin nada que revelar) y Santuario (gasta una Gema Azul cada vez).
+     * Si lo quieres, se enciende a mano en el bot.
+     */
+    val NO_AUTOMATICOS = setOf(51, 135, 389, 24, 10, 70)
+
     /**
      * El bot recorre la lista de apoyo en orden (1, 2, 3…) y usa lo primero que toque: lo de arriba manda. Primero
      * curar, luego revivir y quitar estados, y al final los buffs, de más a menos importante.
@@ -382,6 +421,7 @@ object ConfigDeRol {
             val delJuego = p.delJuego[id]
             if (delJuego != null && (!delJuego.saleConArmaConocida(p.armaTipo) || delJuego.opcional.isNotBlank())) continue
             if (id in ReglasHabilidades.duos || id in ReglasHabilidades.control) continue
+            if (id in CatalogoDeApoyo.NO_AUTOMATICOS || id in p.sinEncantar) continue
             // El servidor rechazó suporte.lista del pistolero en v109. Monedas y precisión
             // pertenecen a la gestión especial nativa, no a la lista genérica de buffs.
             if (id in ReglasHabilidades.monedasNativas) continue
@@ -610,7 +650,10 @@ object ConfigDeRol {
             val conMoneda = LecturaCombate.ataques(c, incluirPausados = true).any { it in ReglasHabilidades.gastanMoneda } && (p.habilidades[500] ?: 0) >= 4
             val listo = triple || conMoneda
             j.put("caraOuCoroa",listo).put("moedasMinimas",if(listo) 4 else 0)
-            if(listo) j.put("aumentarPrecisao",false).put("panico",false).put("resistenciaFinal",false).put("ataqueGatling",false)
+            // El servidor exige los cuatro interruptores como verdadero o falso aunque no se usen: si faltan rechaza la
+            // config ENTERA («justiceiro.panico · esperava verdadeiro ou falso») y el pistolero se queda con la vieja,
+            // sin el filtro de monstruos ni el modo de ataque que se le pidió.
+            for (k in listOf("aumentarPrecisao", "panico", "resistenciaFinal", "ataqueGatling")) if (listo || j.opt(k) !is Boolean) j.put(k, false)
             c.put("justiceiro",j)
             // Con monedas no disponibles, no conservar un ataque que depende de ellas.
             if(!triple) {
@@ -652,8 +695,11 @@ object ConfigDeRol {
      * ¿Cambió algo de lo que decide la app? Se compara lo esencial y en orden fijo (el servidor puede
      * reordenar o agregar campos), para no guardar la config cada 5 min sin motivo.
      */
-    fun distinta(a: JSONObject?, b: JSONObject): Boolean {
-        a ?: return true
+    fun distinta(a: JSONObject?, b: JSONObject): Boolean = diferencias(a, b).isNotEmpty()
+
+    /** En qué se diferencia la config que [a] tiene de la que se quiere ([b]), parte por parte (para saber qué no conserva el servidor). */
+    fun diferencias(a: JSONObject?, b: JSONObject): List<String> {
+        a ?: return listOf("todavía no hay config")
         // En su orden (el bot recorre la lista de arriba abajo), con a quién va cada buff y si está en pausa.
         fun apoyo(c: JSONObject) = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { l ->
             (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { o ->
@@ -666,8 +712,8 @@ object ConfigDeRol {
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject) = listOf(c.optBoolean("cacar",false), c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>(), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), c.optBoolean("preferirMaisDano"), vetados(c), EditarConfig.recogerDe(c).first,
-            c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
-        return parte(a) != parte(b)
+        fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
+            "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
+        return parte(a).zip(parte(b)).filter { (x, y) -> x.second != y.second }.map { (x, y) -> "${x.first}: tiene ${x.second} y se pidió ${y.second}" }
     }
 }

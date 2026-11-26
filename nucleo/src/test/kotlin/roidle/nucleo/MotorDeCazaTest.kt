@@ -30,8 +30,8 @@ class MotorDeCazaTest {
     fun `los números del servidor mandan sobre la estimación`() {
         val srv = mapOf("ATK" to 40L, "ATK arma" to 25L, "DEF" to 3L, "DEF VIT" to 5L, "HIT" to 30L, "FLEE" to 20L, "Crítico" to 2L, "ASPD" to 600L)
         val yo = Luchador.armar(16, Atributos(31, 1, 1, 1, 3, 1), 239, srv, listOf(espada), datos)
-        // El ATK de la izquierda trae atributos + arma (Espada: 25) y el de la derecha es el refino; el golpe lleva el 10 % de velocidad del juego.
-        assertEquals("servidor", yo.fuente); assertEquals(15, yo.atkStatus); assertEquals(25, yo.atkArma); assertEquals(25, yo.atkRefino); assertEquals(1.08, yo.intervaloSeg, 1e-9)
+        // A la izquierda el ATK de los atributos y a la derecha el arma con su refino; el golpe lleva el 10 % de velocidad del juego.
+        assertEquals("servidor", yo.fuente); assertEquals(40, yo.atkStatus); assertEquals(25, yo.atkArma); assertEquals(0, yo.atkRefino); assertEquals(1.08, yo.intervaloSeg, 1e-9)
         assertEquals(30, yo.hit)
     }
 
