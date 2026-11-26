@@ -86,6 +86,8 @@ class TablaDeRefino(
     val dobles: Set<Int>,
     val brutos: Map<Int, Int>,
     val refinador: String,
+    /** Dónde está el refinador (casilla en su mapa); null si los datos no lo dicen. */
+    val refinadorPos: Pair<Int, Int>? = null,
 ) {
     data class Fila(val nivel: Int, val chance: Int, val zeny: Int, val material: Int, val bajaAlFallar: Int)
 
@@ -128,7 +130,8 @@ class TablaDeRefino(
             val brutos = o.optJSONObject("brutos")?.let { s -> s.keys().asSequence().associate { it.toInt() to s.getInt(it) } } ?: emptyMap()
             val r = o.optJSONObject("refinador")
             val refinador = r?.let { "${it.optString("nome")} (${it.optString("mapa")} ${it.optInt("x")},${it.optInt("y")})" } ?: ""
-            return TablaDeRefino(filas, o.optInt("teto", 10), seguro, reg, dobles, brutos, refinador)
+            val pos = r?.takeIf { it.optInt("x") > 0 && it.optInt("y") > 0 }?.let { it.optInt("x") to it.optInt("y") }
+            return TablaDeRefino(filas, o.optInt("teto", 10), seguro, reg, dobles, brutos, refinador, pos)
         }
     }
 }

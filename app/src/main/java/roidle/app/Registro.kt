@@ -683,6 +683,9 @@ object Registro {
         appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         appendLine(resumenSesion())
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
+        appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
+        appendLine(Autopiloto.textoMapa())
+        if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }

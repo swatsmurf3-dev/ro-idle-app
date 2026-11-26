@@ -5,8 +5,15 @@ package roidle.nucleo
  * ni gasta recursos. Cada alternativa se evalúa individualmente, no como un gasto acumulado.
  */
 object PlanDeRefino {
-    val protegidos = setOf(756, 757, 984, 985, 1010, 1011)
+    val protegidos = setOf(756, 757, 984, 985, 1010, 1011, 9000124, 9000125)
     private const val PROPORCION = 5
+    /**
+     * El Oridecon y el Elunium «de la Cuenta» (los del RO Shop) valen igual en la forja, y el servidor los gasta primero
+     * (guía del refino del juego).
+     */
+    private val DE_LA_CUENTA = mapOf(984 to 9000124, 985 to 9000125)
+    /** El material de la cuenta que reemplaza a [material] (null si no tiene). */
+    fun deLaCuenta(material: Int): Int? = DE_LA_CUENTA[material]
     data class Purificacion(val oridecon: Int, val elunium: Int, val sobraOridecon: Int, val sobraElunium: Int) {
         fun texto(): String = "Dietrich: purificar todo gratis; +$oridecon Oridecon, +$elunium Elunium; sobran $sobraOridecon y $sobraElunium brutos"
     }
@@ -27,6 +34,9 @@ object PlanDeRefino {
     }
     private fun cantidad(mochila: List<EnMochila>, id: Int): Int =
         mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0) }
+    /** Lo que hay para pagar un paso con [material]: el común más el de la cuenta. */
+    private fun puros(mochila: List<EnMochila>, material: Int): Int =
+        cantidad(mochila, material) + (deLaCuenta(material)?.let { cantidad(mochila, it) } ?: 0)
 
     fun purificar(mochila: List<EnMochila>): Purificacion? {
         val o = cantidad(mochila, 756)
@@ -35,29 +45,44 @@ object PlanDeRefino {
         return Purificacion(o / PROPORCION, e / PROPORCION, o % PROPORCION, e % PROPORCION)
     }
 
-    fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): List<Paso> {
-        val tabla = datos.refino ?: return emptyList()
+    /** Lo que se puede gastar en un paso: lo que sobra sobre la reserva, y nunca más de un cuarto del saldo (apoyo: 10 %, hasta 25 000). */
+    private fun presupuesto(zeny: Long, reserva: Long, apoyo: Boolean): Long {
         val saldo = zeny.coerceAtLeast(0)
-        val presupuesto = minOf((saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0),
-            if (apoyo) minOf(saldo / 10, 25_000L) else saldo / 4)
-        return mochila.mapNotNull { pieza ->
-            if (!pieza.equipado || pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return@mapNotNull null
-            val equipo = datos.objeto(pieza.itemId)?.equipo ?: return@mapNotNull null
-            if (equipo.grupo !in setOf("Armor", "Weapon") || equipo.donde.toLong() != pieza.puesto) return@mapNotNull null
-            if (apoyo && equipo.grupo == "Weapon") return@mapNotNull null
-            val p = tabla.siguiente(equipo, pieza.refino) ?: return@mapNotNull null
-            if (!p.esSeguro || p.chancePct != 100.0 || p.bajaPct != 0.0 || p.zeny < 0 || p.porIntento <= 0) return@mapNotNull null
-            val brutoId = tabla.brutos[p.material]
-            val puros = cantidad(mochila, p.material)
-            val brutos = brutoId?.let { cantidad(mochila, it) } ?: 0
-            val estado = when {
-                p.zeny > presupuesto -> Estado.FALTA_ZENY
-                puros >= p.porIntento -> Estado.LISTO
-                puros.toLong() + brutos / PROPORCION >= p.porIntento -> Estado.PURIFICAR
-                else -> Estado.FALTA_MATERIAL
-            }
-            Paso(pieza.indice, pieza.itemId, pieza.puesto, p, puros, brutos, brutoId, estado)
-        }.sortedWith(compareBy<Paso>({ it.estado.ordinal }, { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 },
-            { it.paso.zeny }, { it.indice }))
+        return minOf((saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0), if (apoyo) minOf(saldo / 10, 25_000L) else saldo / 4)
     }
+
+    /** El siguiente paso garantizado de [pieza] si va en [ranura] (puesta o recién quitada para la forja); null si no hay. */
+    private fun pasoDe(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, presupuesto: Long, apoyo: Boolean): Paso? {
+        val tabla = datos.refino ?: return null
+        if (pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return null
+        val equipo = datos.objeto(pieza.itemId)?.equipo ?: return null
+        if (equipo.grupo !in setOf("Armor", "Weapon") || equipo.donde.toLong() != ranura) return null
+        if (apoyo && equipo.grupo == "Weapon") return null
+        val p = tabla.siguiente(equipo, pieza.refino) ?: return null
+        if (!p.esSeguro || p.chancePct != 100.0 || p.bajaPct != 0.0 || p.zeny < 0 || p.porIntento <= 0) return null
+        val brutoId = tabla.brutos[p.material]
+        val puros = puros(mochila, p.material)
+        val brutos = brutoId?.let { cantidad(mochila, it) } ?: 0
+        val estado = when {
+            p.zeny > presupuesto -> Estado.FALTA_ZENY
+            puros >= p.porIntento -> Estado.LISTO
+            puros.toLong() + brutos / PROPORCION >= p.porIntento -> Estado.PURIFICAR
+            else -> Estado.FALTA_MATERIAL
+        }
+        return Paso(pieza.indice, pieza.itemId, ranura, p, puros, brutos, brutoId, estado)
+    }
+
+    fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): List<Paso> {
+        val tope = presupuesto(zeny, reserva, apoyo)
+        return mochila.mapNotNull { pieza -> if (!pieza.equipado) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope, apoyo) }
+            .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 },
+                { it.paso.zeny }, { it.indice }))
+    }
+
+    /**
+     * En la forja, tras un refino logrado: el siguiente paso de la misma pieza (quitada, va en [ranura]) si sigue siendo
+     * seguro y alcanzan el material y el zeny que quedan; null si hay que parar ahí.
+     */
+    fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): Paso? =
+        pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva, apoyo), apoyo)?.takeIf { it.estado == Estado.LISTO }
 }

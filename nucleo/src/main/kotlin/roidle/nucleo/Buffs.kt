@@ -162,7 +162,7 @@ object Buffs {
             else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5
         fun mMin(s: Atributos) = s.int + (s.int / 7) * (s.int / 7)
         fun mMax(s: Atributos) = s.int + (s.int / 5) * (s.int / 5)
-        val base = Luchador.AMOTION_BASE[yo.armaTipo] ?: 700
+        val base = Luchador.amotionBase(yo.clase, yo.armaTipo)
         return yo.copy(
             atributos = b,
             atkStatus = max(0, yo.atkStatus + atkDe(b) - atkDe(a)),

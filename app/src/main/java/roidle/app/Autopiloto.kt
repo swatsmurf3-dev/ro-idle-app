@@ -285,6 +285,25 @@ object Autopiloto {
     /** Desde cuándo se explora un mapa (se le da 15 min antes de volver a decidir). */
     @Volatile var explorandoDesde = 0L
     @Volatile var ultimoCambioDeMapa = 0L
+    /** Por qué no cambia de mapa ahora (null si hay un cambio en la lista). */
+    @Volatile var estadoMapa: String? = null
+
+    /** El cambio de mapa en una frase: qué conviene, si lo hace solo y cuándo (lo lee la pantalla y el diagnóstico). */
+    fun textoMapa(): String {
+        if (calculadoEn == 0L) return "Mapa: aún no calcula (conéctate y espera ~2 min)."
+        estadoMapa?.let { return it }
+        val a = acciones.filterIsInstance<Accion.Mapa>().firstOrNull() ?: return "Mapa: sin cambios pendientes."
+        val nombre = Registro.datos.mapas[a.mapa]?.nombre ?: a.mapa
+        return when (modo) {
+            Modo.APAGADO -> "Mapa: convendría $nombre (el autopiloto está apagado)."
+            Modo.CONFIRMAR -> "Mapa: conviene $nombre — tócalo en «Hazlo» (modo «Me pregunta»)."
+            Modo.AUTO -> {
+                val falta = 30 * 60_000 - (System.currentTimeMillis() - ultimoCambioDeMapa)
+                if (falta > 0) "Mapa: cambio solo a $nombre en ~${falta / 60_000 + 1} min (cambio de mapa como mucho cada 30 min)."
+                else "Mapa: cambio solo a $nombre en la próxima revisión (cada 5 min, después de la config de combate y del equipo)."
+            }
+        }
+    }
 
     private val hilo = Executors.newSingleThreadExecutor()
 
@@ -338,7 +357,7 @@ object Autopiloto {
         hilo.execute {
             var valido = false
             try {
-                firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap()
+                firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap(); estadoMapa = null
                 ultimoError = ""
                 val firma = contextoDecision()
                 calcularYa()
@@ -467,6 +486,17 @@ object Autopiloto {
         if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
                 (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon)
+        // Por qué cambia o no de mapa (lo lee la pantalla); null = hay un cambio en la lista (textoMapa dice cuándo).
+        val conviene = dm?.let { d.mapas[it.mapa]?.nombre ?: it.mapa }
+        estadoMapa = when {
+            dm == null -> "Mapa: no encontré un mapa seguro que convenga con tus números de ahora; sigues donde estás."
+            dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}."
+            enPiloto -> "Mapa: convendría $conviene, pero el piloto de misiones decide el mapa mientras está activo."
+            Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero el pase de batalla está cazando una misión."
+            Registro.grupoMiembro -> "Mapa: lo decide el líder de tu grupo."
+            explorandoTodavia && !cerradoParaAlguien -> "Mapa: estoy midiendo este mapa (15 min) antes de decidir otra vez."
+            else -> null
+        }
 
         // 3) Equipo: probado en tus mejores mapas de hoy.
         val mejoresMapas = rends.take(6).map { it.mapa }.ifEmpty { listOfNotNull(mapa.ifBlank { null }) }
@@ -477,12 +507,15 @@ object Autopiloto {
         val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
         if (progresionEquipo) {
             val nombre = Registro.nombrePersonaje
-            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax())
+            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
+                aprendidas = Registro.habilidades())
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
-                val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
-                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax())
+                val todas = a.habilidades(d)
+                val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
+                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
+                    aprendidas = todas)
             }
         }
         planesEquipo = planes

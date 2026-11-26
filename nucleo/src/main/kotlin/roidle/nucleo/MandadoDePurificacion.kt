@@ -1,7 +1,12 @@
 package roidle.nucleo
 
-/** Un único pedido de purificación gratis, solo con el menú de Dietrich y el inventario confirmados. */
-class MandadoDePurificacion(private val regreso:String){
+/**
+ * Un único pedido de purificación (5 minerales brutos → 1 puro) con Dietrich en Prontera, solo con su opción
+ * «Purificar tudo» y el inventario confirmados. Nunca se elige otra opción ni se repite el pedido.
+ */
+class MandadoDePurificacion(private val regreso:String,
+    /** Dónde buscarlo si al llegar no se ve (la plaza, junto al refinador). */
+    private val npcX:Int=163, private val npcY:Int=193){
     enum class Fase { PAUSAR,VIAJAR,NPC,MENU,RESULTADO,RECUPERAR,LISTO }
     var fase=Fase.PAUSAR
         private set
@@ -14,12 +19,21 @@ class MandadoDePurificacion(private val regreso:String){
     private var inicial:List<Int>?=null
     private var zenyInicial=0L
     private var pausaPedida=false
+    /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
+    private var dialogoCerrado=false
     private fun pasar(m:ManosDelMandado,f:Fase){fase=f;desde=m.ahora}
     private fun cantidades(m:ManosDelMandado)=listOf(756,757,984,985).map{m.mochila().cantidad(it)}
     private fun finalizar(m:ManosDelMandado,motivo:String){
         m.linea("Purificación: $motivo.")
         fase=Fase.LISTO
         m.volverACazar(regreso,null)
+    }
+    /** Si los minerales ya quedaron como se esperaba (con el zeny igual o no). */
+    private fun convertido(m:ManosDelMandado):Boolean = inicial?.let { cantidades(m)==esperado(it) } == true
+    private fun confirmar(m:ManosDelMandado){
+        val cobro=zenyInicial-m.zeny
+        if(!dialogoCerrado)m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+        finalizar(m,"minerales confirmados" + if(cobro>0) " (cobró $cobro z)" else ", sin cargo")
     }
     fun interrumpir(){
         if(terminado)return
@@ -33,52 +47,58 @@ class MandadoDePurificacion(private val regreso:String){
             Fase.PAUSAR -> if(bot==false){
                 pasar(m,Fase.VIAJAR)
                 if(m.mapaActual!="prontera")m.viajar("prontera")
-            } else if(edad>10000){fase=Fase.LISTO;m.linea("Purificación: pausa no confirmada; cancelada.")}
+            } else if(edad>10000)finalizar(m,"no se confirmó la pausa del bot; sigo cazando")
             Fase.VIAJAR -> if(m.mapaActual=="prontera")pasar(m,Fase.NPC)
                 else if(edad>60000)finalizar(m,"no llegué a Prontera")
             Fase.NPC -> {
                 if(edad>45000){finalizar(m,"Dietrich no visible o sin camino");return}
-                val n=m.entidades().singleOrNull{it.nombre.equals("Dietrich",true)}?:return
                 val p=m.posicion?:return
-                val d=maxOf(kotlin.math.abs(p.first-n.x),kotlin.math.abs(p.second-n.y))
-                if(d<=3){npc=n.gid;pasar(m,Fase.MENU);m.enviar(TiendaPaquetes.hablar(npc));return}
-                if(m.ahora-ultimoPaso<2500)return
+                val n=m.entidades().singleOrNull{it.nombre.equals("Dietrich",true)}
+                if(n!=null && maxOf(kotlin.math.abs(p.first-n.x),kotlin.math.abs(p.second-n.y))<=3){
+                    npc=n.gid;pasar(m,Fase.MENU);m.enviar(TiendaPaquetes.hablar(npc));return
+                }
+                if(ultimoPaso>=0 && m.ahora-ultimoPaso<2500)return
+                val (x,y)=if(n!=null) n.x to n.y else npcX to npcY
                 val cas=m.casillas(m.mapaActual)?:return
-                val camino=Camino.buscar(cas,p,n.x to n.y,cerca=3)?:return
+                val camino=Camino.buscar(cas,p,x to y,cerca=3)?:return
                 val fin=camino.take(10).lastOrNull()?:return
                 ultimoPaso=m.ahora;m.enviar(TiendaPaquetes.mover(fin.first,fin.second))
             }
             Fase.MENU -> if(edad>15000){m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"menú no reconocido")}
             Fase.RESULTADO -> {
-                val a=inicial?:return
-                val b=cantidades(m)
-                if(b==esperado(a) && m.zeny==zenyInicial){
-                    m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"minerales confirmados, sin cargo")
-                } else if(edad>15000){
-                    m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"resultado no confirmado, no repito la operación")
+                if(inicial==null)return
+                if(convertido(m))confirmar(m)
+                else if(edad>15000){
+                    if(!dialogoCerrado)m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"resultado no confirmado, no repito la operación")
                 }
             }
             Fase.RECUPERAR -> {
                 if(bot!=false){
                     if(!pausaPedida){pausaPedida=true;m.apagarBot()}
-                    if(edad>20000){fase=Fase.LISTO;m.linea("Purificación: conexión recuperada, resultado incierto; no repito.")}
+                    if(edad>20000)finalizar(m,"conexión recuperada, resultado incierto; no repito")
                     return
                 }
                 // Tras una desconexión no se vuelve a seleccionar ninguna opción.
-                val a=inicial
-                if(a!=null && cantidades(m)==esperado(a) && m.zeny==zenyInicial)finalizar(m,"conversión confirmada al reconectar")
+                if(convertido(m))finalizar(m,"conversión confirmada al reconectar")
                 else if(edad>10000)finalizar(m,"sin confirmación al reconectar, no repito")
             }
             else -> Unit
         }
     }
+    /** El NPC espera «siguiente»: antes del menú y, tras elegir, mientras explica (hasta 3 veces en cada tramo). */
     fun siguiente(m:ManosDelMandado,gid:Long){
-        if(fase!=Fase.MENU||gid!=npc||siguiente>=3)return
-        siguiente++;m.enviar(Escritor(6).u16(185).u32(gid).bytes())
+        if(gid!=npc||siguiente>=6)return
+        if(fase==Fase.MENU || (fase==Fase.RESULTADO && enviado)){siguiente++;m.enviar(Escritor(6).u16(185).u32(gid).bytes())}
     }
     fun cerrado(m:ManosDelMandado,gid:Long){
         if(gid!=npc||terminado)return
-        if(fase==Fase.MENU){m.enviar(TiendaPaquetes.cerrarDialogo(gid));finalizar(m,"diálogo cerrado sin elegir")}
+        m.enviar(TiendaPaquetes.cerrarDialogo(gid));dialogoCerrado=true
+        when(fase){
+            Fase.MENU -> finalizar(m,"diálogo cerrado sin elegir")
+            // Tras elegir, el NPC cierra: se espera el inventario (RESULTADO lo confirma o se rinde a los 15 s).
+            Fase.RESULTADO -> if(convertido(m))confirmar(m)
+            else -> Unit
+        }
     }
     fun menu(m:ManosDelMandado,gid:Long,texto:String){
         if(fase!=Fase.MENU||gid!=npc||enviado)return

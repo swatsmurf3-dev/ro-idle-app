@@ -33,7 +33,7 @@ object Maestrias {
     /** Retraso estimado sin buffs, para no contar dos veces uno que ya estaba activo cuando el servidor dio el ASPD. */
     private fun amotionSinBuff(yo: Luchador): Int {
         val a = yo.atributos
-        return (Luchador.AMOTION_BASE[yo.armaTipo] ?: 700).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
+        return Luchador.amotionBase(yo.clase, yo.armaTipo).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
     }
 
     /**

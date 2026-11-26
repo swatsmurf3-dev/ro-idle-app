@@ -1223,7 +1223,7 @@ class MainActivity : Activity() {
         k.poner(pm, k.texto(when (Autopiloto.modo) {
             Autopiloto.Modo.APAGADO -> "No calcula ni hace nada."
             Autopiloto.Modo.CONFIRMAR -> "Calcula cada 5 min y te deja cada acción con «Hazlo»; te avisa cuando hay algo nuevo."
-            Autopiloto.Modo.AUTO -> "Ajusta pociones y cambia de mapa cuando conviene. El director de equipo compra o equipa mejoras verificables si está activo. Nunca refina ni inserta cartas automáticamente."
+            Autopiloto.Modo.AUTO -> "Ajusta pociones y habilidades, cambia de mapa cuando conviene y, con la progresión de equipo activa, compra o se pone mejoras verificables (también el arma que pide la build), purifica minerales y refina solo lo seguro (100 %). Nunca inserta cartas."
         }, Hud.TENUE, 12.5f))
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
@@ -1251,13 +1251,14 @@ class MainActivity : Activity() {
             k.poner(prog,k.rotulo(nombre))
             informe.notas.take(7).forEach { nota -> k.poner(prog,k.texto(nota,Hud.TENUE,12f)) }
         }
-        k.poner(prog,k.texto("Conserva equipo anterior; compras con precio real del NPC. Cartas, refino y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
+        k.poner(prog,k.texto("Conserva el equipo anterior; compra con el precio real del NPC. Refina en la forja de Hollgrehenn solo pasos de 100 % (armadura hasta +4, arma hasta +7/+6/+5/+4 según su nivel) con materiales que ya tengas, y purifica los minerales brutos con Dietrich cuando hacen falta. Cartas y fuentes no verificadas se muestran como objetivos, no se ejecutan.",Hud.APAGADO,11f))
         k.poner(col,prog)
 
         // Lo que quiere hacer.
         val acc = Autopiloto.acciones
         val pa = k.panel(gap = 8)
         k.poner(pa, k.rotulo("LO QUE CONVIENE AHORA"))
+        if (Autopiloto.modo != Autopiloto.Modo.APAGADO) k.poner(pa, k.texto(Autopiloto.textoMapa(), Hud.TENUE, 12.5f))
         if (acc.isEmpty()) k.poner(pa, k.texto(if (Autopiloto.calculadoEn == 0L) "Aún no calcula: conéctate y espera ~2 min o toca «Recalcular»." else "Nada que cambiar: lo de ahora es lo mejor que encontró.", Hud.TENUE, 13f))
         acc.forEach { a ->
             k.poner(pa, k.texto(a.texto, Hud.TINTA, 13f))

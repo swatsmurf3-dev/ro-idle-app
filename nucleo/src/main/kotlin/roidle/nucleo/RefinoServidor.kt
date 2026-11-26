@@ -50,7 +50,9 @@ object RefinoServidor {
         if (f.indice != pieza.indice || f.itemId != pieza.itemId || f.refino != pieza.refino) return "ficha de otra pieza"
         if (f.motivo != "pode" || f.balcao) return "refinador no autorizado o rechazo"
         if (!plan.paso.esSeguro || f.tasa != 10000 || (f.pierde ?: 0) != 0 || (f.retroceso ?: 0) != 0) return "riesgo no autorizado"
-        if (f.material != plan.paso.material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"
+        // El servidor gasta primero el Oridecon/Elunium «de la Cuenta» si lo tienes: vale como el común.
+        val material = f.material == plan.paso.material || f.material == PlanDeRefino.deLaCuenta(plan.paso.material)
+        if (!material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"
         val propios = mochila.filter { it.itemId == f.material && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0).toLong() }
         if (propios < f.cantidad || f.disponibles < f.cantidad) return "material insuficiente"
         val saldo = minOf(zeny, f.zeny ?: return "saldo del servidor no confirmado")

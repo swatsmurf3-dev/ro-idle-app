@@ -1202,7 +1202,7 @@ class ServicioCaza : Service() {
         Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
         Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
-        s.enMandado || s.viajando || s.muerto -> "En espera: tu principal está comprando, viajando o muerta."
+        s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está comprando, viajando o muerta."
         s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
         companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente } ->
             "En espera: un acompañante está comprando, viajando, muerto o con la config pendiente."
@@ -1243,7 +1243,7 @@ class ServicioCaza : Service() {
             val e = plan.objeto.equipo ?: continue
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
                 !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
-                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice)) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
+                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild)) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
             val clave = "${plan.personaje}:${plan.objeto.id}"
             if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000) { motivos += "${plan.personaje}: espera 30 min entre mejoras"; continue }
             if (ahora - pref.getLong(clave,0) < 24*60*60_000) { motivos += "${plan.personaje}: ya intentó ${plan.objeto.nombre} hoy (una vez cada 24 h)"; continue }
@@ -1276,9 +1276,12 @@ class ServicioCaza : Service() {
             return true
         }
         if (planes.isNotEmpty()) Autopiloto.estadoProgresion = "Revisado, sin actuar: " + motivos.distinct().take(4).joinToString("; ") + "."
-        // No habilitar la forja hasta verificar el protocolo en vivo.
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
-        for ((nombre,informe) in Autopiloto.planesEquipo) {
+        // Refino seguro (y antes, si hace falta, purificar minerales): una visita a la forja sube todos los niveles de 100 %
+        // que alcancen con el material y el zeny de la cuenta. Entre visitas, 10 min; el mismo nivel de la misma pieza, una
+        // vez al día (si algo falló, no se insiste).
+        val refinador = Registro.datos.refino?.refinadorPos
+        for ((nombre,_) in Autopiloto.planesEquipo) {
             val principal = nombre == Registro.nombrePersonaje
             val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
             val ss = c?.sesion ?: s
@@ -1294,23 +1297,31 @@ class ServicioCaza : Service() {
             if(roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,if(principal) Registro.parametro("SP") else ac?.parametro("SP"),if(principal) Registro.spMax() else ac?.spMax() ?: 0,mo))continue
             val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)
             val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,Registro.datos,z,res,apoya)
-            val paso = pasos.firstOrNull { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
+            val visita = "forja:$nombre"
+            if(ahora-pref.getLong(visita,0)<10*60_000)continue
+            val paso = pasos.firstOrNull { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO &&
+                ahora-pref.getLong("refino:$nombre:${it.itemId}:${it.paso.de}",0)>=24*60*60_000 }
             if(paso==null){
                 val clave = "purificar:$nombre"
                 if(pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR } &&
-                    ahora-pref.getLong(clave,0)>=24*60*60_000 && ahora-pref.getLong("cuenta:$nombre",0)>=30*60_000 &&
-                    ss.iniciarPurificacion()){
-                    pref.edit().putLong(clave,ahora).putLong("cuenta:$nombre",ahora).apply()
-                    Registro.anotar("Progresión [$nombre]: purificación para refino; verifica menú e inventario.")
+                    ahora-pref.getLong(clave,0)>=24*60*60_000 && ss.iniciarPurificacion(refinador)){
+                    pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
+                    Autopiloto.estadoProgresion = "Última acción: purificar minerales de $nombre con Dietrich (5 brutos → 1 puro) para refinar."
+                    Registro.anotar("Progresión [$nombre]: voy a purificar minerales con Dietrich para el refino.")
                     return true
                 }
                 continue
             }
             val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
-            if(ahora-pref.getLong(clave,0)<24*60*60_000 || ahora-pref.getLong("cuenta:$nombre",0)<30*60_000)continue
-            if(ss.iniciarRefino(paso,res)){
-                pref.edit().putLong(clave,ahora).putLong("cuenta:$nombre",ahora).apply()
-                Registro.anotar("Progresión [$nombre]: inicio refino garantizado, sin repetición automática.")
+            val ranura = paso.ranura
+            val siguiente: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>, Long) -> roidle.nucleo.PlanDeRefino.Paso? = { p, m, zz ->
+                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, Registro.datos, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoya)
+            }
+            if(ss.iniciarRefino(paso,res,siguiente,refinador)){
+                pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
+                val pieza = Registro.datos.objeto(paso.itemId)?.nombre ?: "#${paso.itemId}"
+                Autopiloto.estadoProgresion = "Última acción: refinar $pieza de $nombre (+${paso.paso.de} → +${paso.paso.a} y los niveles seguros que alcancen)."
+                Registro.anotar("Progresión [$nombre]: voy a la forja: $pieza +${paso.paso.de} → +${paso.paso.a}, solo pasos de 100 %.")
                 return true
             }
         }

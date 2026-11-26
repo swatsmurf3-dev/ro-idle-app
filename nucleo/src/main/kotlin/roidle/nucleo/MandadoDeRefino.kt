@@ -1,112 +1,160 @@
 package roidle.nucleo
 
 /**
- * Un intento garantizado. Nunca se repite el gasto ni se vuelve a cazar con la pieza pendiente.
- * El NPC debe ser visible y coincidir por nombre, no solo por coordenadas.
+ * Una visita a la forja de Hollgrehenn (plaza de Prontera). La pieza puesta no entra (el servidor responde
+ * «esta-vestida»): se quita, se refina y se vuelve a poner antes de cazar.
+ *
+ * En la misma visita sube todos los niveles seguros que alcancen ([siguiente] dice si el próximo paso sigue siendo de
+ * 100 % y si quedan material y zeny). Cada gasto se hace solo con una ficha del servidor que coincide con el paso
+ * planeado; nunca se repite un pedido sin respuesta. El NPC debe ser visible y coincidir por nombre.
  */
-class MandadoDeRefino(private val plan: PlanDeRefino.Paso, private val original: EnMochila,
-    private val reserva: Long, private val regreso: String) {
+class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
+    private val reserva: Long, private val regreso: String,
+    /** El siguiente paso de la pieza quitada (pieza, mochila, zeny); null = parar. Sin él, un solo paso por visita. */
+    private val siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
+    /** Dónde suele estar el refinador (para caminar hacia él si al llegar no se ve). */
+    private val npcX: Int = 163, private val npcY: Int = 193) {
     enum class Fase { PAUSAR,VIAJAR,NPC,ABRIR,QUITAR,FICHA,RESULTADO,RESTAURAR,LISTO,BLOQUEADO }
     var fase = Fase.PAUSAR
         private set
     val terminado get() = fase == Fase.LISTO
+    /** El paso que se está haciendo ahora. */
+    var actual = plan
+        private set
+    /** Niveles subidos en esta visita. */
+    var subidos = 0
+        private set
     private var desde = -1L
     private var ultimoPaso = -1L
     private var pidioQuitar = false
     private var gasto = false
-    private var pidioPoner = false
+    private var pedidosPoner = 0
+    private var ultimoPoner = -1L
     private var ventana = false
     private var indice = original.indice
     private var npc = 0L
     private var pausaRecuperacionPedida = false
     private fun pasar(m:ManosDelMandado,f:Fase){ fase=f; desde=m.ahora }
-    private fun pieza(m:ManosDelMandado):EnMochila? =
-        m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }
+    /** La pieza: por su índice si sigue ahí; si no (reconexión), la única igual en la mochila. */
+    private fun pieza(m:ManosDelMandado):EnMochila? {
+        m.mochila().objeto(indice)?.takeIf { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }?.let { return it }
+        return m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }
+            ?.also { indice = it.indice }
+    }
     private fun distancia(p:Pair<Int,Int>,x:Int,y:Int)=maxOf(kotlin.math.abs(p.first-x),kotlin.math.abs(p.second-y))
     private fun cerrar(m:ManosDelMandado){ if(ventana){m.enviar(Escritor(2).u16(2724).bytes());ventana=false} }
     private fun restaurar(m:ManosDelMandado,motivo:String){
-        m.linea("Refino: $motivo. Restauro la pieza; no repito el gasto.")
+        m.linea("Refino: $motivo. Vuelvo a ponerme la pieza.")
         cerrar(m); pasar(m,Fase.RESTAURAR)
+    }
+    /** Termina sin haber tocado la pieza: de vuelta a cazar (el bot se apagó para el viaje). */
+    private fun cancelar(m:ManosDelMandado,motivo:String){
+        m.linea("Refino: $motivo. Vuelvo a cazar sin gastar.")
+        cerrar(m); fase=Fase.LISTO; m.volverACazar(regreso,null)
     }
     fun interrumpir(){
         if(terminado)return
-        // Puede cambiar el índice al reconectar. Solo se permite restaurar una instancia única.
-        ventana=false; fase=Fase.RESTAURAR; desde=-1; pidioPoner=false; pausaRecuperacionPedida=false
+        // Puede cambiar el índice al reconectar: la pieza se busca de nuevo (única) y se vuelve a poner.
+        ventana=false; fase=Fase.RESTAURAR; desde=-1; pedidosPoner=0; ultimoPoner=-1; pausaRecuperacionPedida=false
     }
     fun tic(m:ManosDelMandado,botLigado:Boolean?){
         if(terminado)return
         if(fase==Fase.BLOQUEADO){
-            // Una corrección manual de la mochila también permite salir del bloqueo.
-            if(pieza(m)?.puesto==original.puesto){fase=Fase.LISTO;m.linea("Refino: restauración manual confirmada.")}
+            // Si te la pones a mano, sigue solo.
+            if(pieza(m)?.puesto==original.puesto){fase=Fase.LISTO;m.linea("Refino: la pieza volvió a su lugar; sigo cazando.");m.volverACazar(regreso,null)}
             return
         }
         if(desde<0){
             desde=m.ahora
-            if(fase==Fase.PAUSAR){m.linea("Refino: pausa de combate antes de viajar.");m.apagarBot()}
+            if(fase==Fase.PAUSAR){m.linea("Refino: pausa de combate antes de viajar a la forja.");m.apagarBot()}
         }
         val edad=m.ahora-desde
         when(fase){
             Fase.PAUSAR -> if(botLigado==false){
                 pasar(m,Fase.VIAJAR)
                 if(m.mapaActual!="prontera")m.viajar("prontera")
-            } else if(edad>10000){m.linea("Refino: no se confirmó la pausa; cancelo sin gasto.");fase=Fase.LISTO}
+            } else if(edad>10000)cancelar(m,"no se confirmó la pausa del bot")
             Fase.VIAJAR -> if(m.mapaActual=="prontera")pasar(m,Fase.NPC)
-                else if(edad>60000)restaurar(m,"no llegué a Prontera")
+                else if(edad>60000)cancelar(m,"no llegué a Prontera")
             Fase.NPC -> {
-                if(edad>45000){restaurar(m,"no pude localizar a Hollgrehenn");return}
-                val n=m.entidades().singleOrNull { it.nombre.equals("Hollgrehenn",true) } ?: return
+                if(edad>45000){cancelar(m,"no pude llegar a Hollgrehenn");return}
                 val pos=m.posicion ?: return
-                if(distancia(pos,n.x,n.y)<=3){
+                val n=m.entidades().singleOrNull { it.nombre.equals("Hollgrehenn",true) }
+                if(n!=null && distancia(pos,n.x,n.y)<=3){
                     npc=n.gid;pasar(m,Fase.ABRIR);m.enviar(TiendaPaquetes.hablar(n.gid));return
                 }
-                if(m.ahora-ultimoPaso<2500)return
+                if(ultimoPaso>=0 && m.ahora-ultimoPaso<2500)return
+                // Si aún no se ve, se camina hacia donde suele estar (la plaza).
+                val (x,y)=if(n!=null) n.x to n.y else npcX to npcY
                 val cas=m.casillas(m.mapaActual) ?: return
-                val camino=Camino.buscar(cas,pos,n.x to n.y,cerca=3) ?: return
+                val camino=Camino.buscar(cas,pos,x to y,cerca=3) ?: return
                 val destino=camino.take(10).lastOrNull() ?: return
                 ultimoPaso=m.ahora;m.enviar(TiendaPaquetes.mover(destino.first,destino.second))
             }
-            Fase.ABRIR -> if(edad>10000){if(npc!=0L)m.enviar(TiendaPaquetes.cerrarDialogo(npc));restaurar(m,"no abrió la forja")}
+            Fase.ABRIR -> if(edad>10000){if(npc!=0L)m.enviar(TiendaPaquetes.cerrarDialogo(npc));cancelar(m,"la forja no se abrió")}
             Fase.QUITAR -> {
                 val o=pieza(m)
-                if(o==null || o.refino!=original.refino || o.indice!=indice){restaurar(m,"la instancia cambió");return}
+                if(o==null || o.refino!=original.refino){restaurar(m,"la pieza cambió antes de refinar");return}
                 if(!o.equipado){pasar(m,Fase.FICHA);m.enviar(Escritor(4).u16(2721).u16(indice).bytes())}
                 else if(!pidioQuitar){pidioQuitar=true;m.enviar(Escritor(4).u16(171).u16(indice).bytes())}
-                else if(edad>10000)restaurar(m,"no confirmó desequipar")
+                // Por si se la quitó tarde: restaurar se la vuelve a poner (o termina enseguida si sigue puesta).
+                else if(edad>10000)restaurar(m,"el servidor no confirmó quitar la pieza")
             }
-            Fase.FICHA -> if(edad>10000)restaurar(m,"sin ficha válida")
-            Fase.RESULTADO -> if(edad>12000)restaurar(m,"resultado incierto; intento no repetido")
+            Fase.FICHA -> if(edad>10000)restaurar(m,"la forja no mandó la ficha de la pieza")
+            Fase.RESULTADO -> if(edad>12000)restaurar(m,"sin resultado del refino; no lo repito")
             Fase.RESTAURAR -> {
-                if(botLigado!=false){
-                    if(!pausaRecuperacionPedida){pausaRecuperacionPedida=true;m.apagarBot()}
-                    if(edad>20000){fase=Fase.BLOQUEADO;m.linea("Refino: pausa no confirmada; revisa la mochila.")}
-                    return
-                }
                 val o=pieza(m)
                 if(o!=null && o.puesto==original.puesto){
-                    fase=Fase.LISTO;m.linea("Refino: equipo confirmado en su ranura, +${o.refino}.")
+                    fase=Fase.LISTO
+                    m.linea("Refino: pieza puesta, +${o.refino}" + (if(subidos>0) " ($subidos nivel${if(subidos==1) "" else "es"} en esta visita)" else "") + ".")
                     m.volverACazar(regreso,null);return
                 }
-                if(o!=null && !o.equipado && !pidioPoner){
-                    pidioPoner=true;m.enviar(TiendaPaquetes.ponerse(o.indice,original.puesto.toInt()))
+                // Tras reconectar el bot pudo encenderse: se apaga mientras se vuelve a poner la pieza (sin ella no se caza).
+                if(botLigado!=false && !pausaRecuperacionPedida){pausaRecuperacionPedida=true;m.apagarBot()}
+                // Se pide ponérsela hasta 3 veces (una cada 4 s): ponerse algo ya puesto no hace nada.
+                if(o!=null && !o.equipado && pedidosPoner<3 && (ultimoPoner<0 || m.ahora-ultimoPoner>=4000)){
+                    pedidosPoner++;ultimoPoner=m.ahora;m.enviar(TiendaPaquetes.ponerse(o.indice,original.puesto.toInt()))
                 }
-                if(edad>20000){fase=Fase.BLOQUEADO;m.linea("Refino: restauración no confirmada; combate bloqueado. Revisa la mochila manualmente.")}
+                if(edad>20000){fase=Fase.BLOQUEADO;m.linea("Refino: no pude volver a ponerme la pieza; el combate espera. Póntela en el juego y sigo solo.")}
             }
             else -> Unit
         }
+    }
+    private var siguientes = 0
+    /** Si Hollgrehenn habla antes de abrir la forja, se le da «siguiente» (hasta 3 veces; no gasta nada). */
+    fun siguiente(m:ManosDelMandado,gid:Long){
+        if(fase!=Fase.ABRIR||gid!=npc||siguientes>=3)return
+        siguientes++;m.enviar(Escritor(6).u16(185).u32(gid).bytes())
     }
     fun abierta(m:ManosDelMandado){
         if(fase!=Fase.ABRIR || m.mapaActual!="prontera")return
         ventana=true;pasar(m,Fase.QUITAR)
     }
     fun ficha(m:ManosDelMandado,f:RefinoServidor.Ficha){
-        if(fase!=Fase.FICHA||gasto||f.indice!=indice)return
-        val error=RefinoServidor.impedimento(f,plan,pieza(m),m.mochila().todo(),m.zeny,reserva)
-        if(error!=null){restaurar(m,error);return}
+        // Una ficha atrasada (de antes del último refino) no cuenta: se espera la del nivel que toca.
+        if(fase!=Fase.FICHA||gasto||f.indice!=indice||f.refino!=actual.paso.de)return
+        val error=RefinoServidor.impedimento(f,actual,pieza(m),m.mochila().todo(),m.zeny,reserva)
+        if(error!=null){restaurar(m,if(subidos>0) "paro aquí ($error)" else error);return}
         gasto=true;pasar(m,Fase.RESULTADO)
         m.enviar(Escritor(9).u16(2723).u16(indice).u32(f.material.toLong()).u8(0).bytes())
     }
     fun resultado(m:ManosDelMandado,i:Int,res:Int,nivel:Int){
         if(fase!=Fase.RESULTADO||i!=indice)return
-        restaurar(m,if(res==0 && nivel==plan.paso.a)"éxito confirmado +$nivel" else "respuesta $res, nivel real +$nivel")
+        if(res!=0 || nivel!=actual.paso.a){restaurar(m,"respuesta $res, la pieza quedó en +$nivel");return}
+        subidos++
+        m.linea("Refino: +${actual.paso.de} → +$nivel logrado.")
+        // ¿Otro nivel seguro con lo que queda? Se elige de nuevo la pieza y se espera su ficha nueva.
+        val o=pieza(m)
+        val otro=if(o!=null && subidos<MAX_NIVELES) siguiente?.invoke(o,m.mochila().todo(),m.zeny) else null
+        if(otro!=null && otro.indice==indice && otro.paso.de==nivel){
+            actual=otro;gasto=false;pasar(m,Fase.FICHA)
+            m.enviar(Escritor(4).u16(2721).u16(indice).bytes())
+            return
+        }
+        restaurar(m,"listo, +$nivel")
+    }
+    companion object {
+        /** Tope de niveles por visita (el seguro más alto es +7). */
+        const val MAX_NIVELES = 10
     }
 }

@@ -173,7 +173,55 @@ data class Luchador(
             "Fist" to 500, "Dagger" to 650, "1hSword" to 700, "2hSword" to 750, "1hSpear" to 750, "2hSpear" to 800,
             "1hAxe" to 800, "2hAxe" to 850, "Mace" to 700, "2hMace" to 750, "Staff" to 650, "2hStaff" to 700, "Bow" to 700,
             "Knuckle" to 600, "Katar" to 650, "Book" to 650, "Musical" to 700, "Whip" to 700,
+            "Revolver" to 700, "Rifle" to 750, "Gatling" to 700, "Shotgun" to 1500, "Grenade" to 1500, "Huuma" to 750,
         )
+
+        // El retraso base de cada clase con cada tipo de arma, tal cual la tabla del juego (job_aspd del motor,
+        // pre-renovación). Las clases con la misma tabla la comparten (el Paladín usa la del Caballero, etc.).
+        private val NOVICIO = mapOf("1hAxe" to 800, "1hSword" to 700, "2hMace" to 700, "2hStaff" to 650, "Dagger" to 650, "Fist" to 500, "Mace" to 700, "Staff" to 650)
+        private val ACOLITO = mapOf("2hMace" to 600, "2hStaff" to 600, "Fist" to 400, "Mace" to 600, "Staff" to 600)
+        private val ARQUERO = mapOf("Bow" to 700, "Dagger" to 600, "Fist" to 400)
+        private val PISTOLERO = mapOf("Fist" to 500, "Gatling" to 700, "Grenade" to 1500, "Revolver" to 700, "Rifle" to 750, "Shotgun" to 1500)
+        private val MAGO = mapOf("2hStaff" to 700, "Dagger" to 600, "Fist" to 500, "Staff" to 700)
+        private val MERCADER = mapOf("1hAxe" to 700, "1hSword" to 700, "2hAxe" to 750, "2hMace" to 700, "Dagger" to 600, "Fist" to 400, "Mace" to 700)
+        private val NINJA = mapOf("Dagger" to 500, "Fist" to 400, "Huuma" to 750)
+        private val ESPADACHIN = mapOf("1hAxe" to 700, "1hSpear" to 650, "1hSword" to 550, "2hAxe" to 750, "2hMace" to 700, "2hSpear" to 700, "2hSword" to 600, "Dagger" to 500, "Fist" to 400, "Mace" to 650)
+        private val TAEKWON = mapOf("Fist" to 400)
+        private val LADRON = mapOf("1hAxe" to 800, "1hSword" to 650, "Bow" to 800, "Dagger" to 500, "Fist" to 400)
+        private val ALQUIMISTA = mapOf("1hAxe" to 675, "1hSword" to 575, "2hAxe" to 700, "2hMace" to 650, "Dagger" to 550, "Fist" to 400, "Mace" to 650)
+        private val ASESINO = mapOf("1hAxe" to 800, "1hSword" to 650, "Dagger" to 500, "Fist" to 400, "Katar" to 500)
+        private val BARDO = mapOf("Bow" to 650, "Dagger" to 550, "Fist" to 400, "Musical" to 575)
+        private val HERRERO = mapOf("1hAxe" to 650, "1hSword" to 650, "2hAxe" to 650, "2hMace" to 675, "Dagger" to 600, "Fist" to 400, "Mace" to 675)
+        private val CABALLERO = mapOf("1hAxe" to 700, "1hSpear" to 600, "1hSword" to 500, "2hAxe" to 700, "2hMace" to 700, "2hSpear" to 600, "2hSword" to 550, "Dagger" to 500, "Fist" to 400, "Mace" to 650)
+        private val ODALISCA = mapOf("Bow" to 650, "Dagger" to 550, "Fist" to 400, "Whip" to 575)
+        private val CAZADOR = mapOf("Bow" to 600, "Dagger" to 600, "Fist" to 400)
+        private val MONJE = mapOf("2hMace" to 575, "2hStaff" to 575, "Fist" to 400, "Knuckle" to 475, "Mace" to 575, "Staff" to 575)
+        private val SACERDOTE = mapOf("2hMace" to 600, "2hStaff" to 600, "Book" to 600, "Fist" to 400, "Mace" to 600, "Staff" to 600)
+        private val PICARO = mapOf("1hSword" to 550, "Bow" to 650, "Dagger" to 500, "Fist" to 400)
+        private val SABIO = mapOf("2hStaff" to 625, "Book" to 550, "Dagger" to 525, "Fist" to 450, "Staff" to 625)
+        private val HECHICERO = mapOf("2hStaff" to 625, "Dagger" to 575, "Fist" to 500, "Staff" to 625)
+        private val GLADIADOR = mapOf("Book" to 500, "Fist" to 400)
+        private val AMOTION_POR_CLASE: Map<String, Map<String, Int>> = mapOf(
+            "novice" to NOVICIO, "supernovice" to NOVICIO, "novicehigh" to NOVICIO,
+            "acolyte" to ACOLITO, "acolytehigh" to ACOLITO, "archer" to ARQUERO, "archerhigh" to ARQUERO,
+            "gunslinger" to PISTOLERO, "mage" to MAGO, "magehigh" to MAGO, "merchant" to MERCADER, "merchanthigh" to MERCADER,
+            "ninja" to NINJA, "swordman" to ESPADACHIN, "swordmanhigh" to ESPADACHIN, "taekwon" to TAEKWON,
+            "thief" to LADRON, "thiefhigh" to LADRON, "alchemist" to ALQUIMISTA, "creator" to ALQUIMISTA,
+            "assassin" to ASESINO, "assassincross" to ASESINO, "bard" to BARDO, "clown" to BARDO,
+            "blacksmith" to HERRERO, "whitesmith" to HERRERO,
+            "knight" to CABALLERO, "lordknight" to CABALLERO, "crusader" to CABALLERO, "paladin" to CABALLERO,
+            "dancer" to ODALISCA, "gypsy" to ODALISCA, "hunter" to CAZADOR, "sniper" to CAZADOR,
+            "monk" to MONJE, "champion" to MONJE, "priest" to SACERDOTE, "highpriest" to SACERDOTE,
+            "rogue" to PICARO, "stalker" to PICARO, "sage" to SABIO, "professor" to SABIO,
+            "wizard" to HECHICERO, "highwizard" to HECHICERO, "soullinker" to HECHICERO, "stargladiator" to GLADIADOR,
+        )
+
+        /**
+         * El retraso base con que el juego arranca la cuenta de tu velocidad: depende de tu clase y del tipo de arma
+         * (un Cruzado con espada de una mano parte de 500; la tabla genérica decía 700). Sin clase conocida, la genérica.
+         */
+        fun amotionBase(clase: String, tipo: String): Int =
+            AMOTION_POR_CLASE[clase.replace("_", "").lowercase().removePrefix("baby")]?.get(tipo) ?: AMOTION_BASE[tipo] ?: 700
 
         /** ATK que da cada refino del arma (pre-renovación, por nivel de arma). */
         fun refinoArma(nivel: Int): Int = when (nivel) { 1 -> 2; 2 -> 3; 3 -> 5; 4 -> 7; else -> 0 }
@@ -200,7 +248,7 @@ data class Luchador(
                 val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
                 defEst += e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
             }
-            val amotionEst = (AMOTION_BASE[tipo] ?: 700).let { b -> max(200, b - b * (4 * s.agi + s.dex) / 1000) }
+            val amotionEst = amotionBase(clase, tipo).let { b -> max(200, b - b * (4 * s.agi + s.dex) / 1000) }
 
             fun sv(n: String) = servidor[n]?.toInt()
             val atk2 = sv("ATK arma")

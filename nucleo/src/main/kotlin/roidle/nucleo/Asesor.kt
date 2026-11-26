@@ -32,8 +32,8 @@ object Proyeccion {
     private fun atkEst(a: Atributos, distancia: Boolean) = if (distancia) a.dex + (a.dex / 10) * (a.dex / 10) + a.str / 5 + a.luk / 5
         else a.str + (a.str / 10) * (a.str / 10) + a.dex / 5 + a.luk / 5
 
-    private fun amotionEst(tipo: String, a: Atributos): Int =
-        (Luchador.AMOTION_BASE[tipo] ?: 700).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
+    private fun amotionEst(clase: String, tipo: String, a: Atributos): Int =
+        Luchador.amotionBase(clase, tipo).let { b -> max(200, b - b * (4 * a.agi + a.dex) / 1000) }
 
     /** [yo] subido a [nivel2] con [atr2]. */
     fun subir(yo: Luchador, clase: String?, nivel2: Int, atr2: Atributos): Luchador {
@@ -47,7 +47,7 @@ object Proyeccion {
             hit = yo.hit + dN + (atr2.dex - a.dex),
             flee = yo.flee + dN + (atr2.agi - a.agi),
             criticoPct = yo.criticoPct + (atr2.luk - a.luk) * 0.3,
-            amotionMs = max(200, (yo.amotionMs * amotionEst(yo.armaTipo, atr2).toDouble() / amotionEst(yo.armaTipo, a)).toInt()),
+            amotionMs = max(200, (yo.amotionMs * amotionEst(yo.clase, yo.armaTipo, atr2).toDouble() / amotionEst(yo.clase, yo.armaTipo, a)).toInt()),
         )
     }
 
@@ -74,12 +74,21 @@ object Proyeccion {
             val tipo = e.armaTipo.ifBlank { "Fist" }
             // Dos manos: también se quita el escudo.
             val escudo = if (e.donde and 32 != 0) equipado.firstOrNull { it.equipado && it.puesto.toInt() and 32 != 0 && it.indice != arma?.indice } else null
+            val distancia = tipo in Luchador.DISTANCIA
+            // De cuerpo a cuerpo a distancia (o al revés) el ATK de tus atributos sale de otra cuenta (DEX en vez de FUE).
+            val atkStatus = if (distancia == yo.aDistancia) yo.atkStatus
+                else max(0, yo.atkStatus + atkEst(yo.atributos, distancia) - atkEst(yo.atributos, yo.aDistancia))
+            // La munición puesta sirve igual si el arma nueva usa la misma (bala con revólver y rifle); si no, no se cuenta.
+            val familia = Municion.familia(tipo)
+            val municion = if (tipo in Luchador.CON_MUNICION && familia != null && familia == Municion.familia(tipoAntes)) yo.atkMunicion else 0
             return yo.copy(
+                atkStatus = atkStatus,
                 atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
                 atkRefino = 0,
                 armaTipo = tipo, armaNivel = e.nivel,
-                aDistancia = tipo in Luchador.DISTANCIA,
-                amotionMs = max(200, (yo.amotionMs * (Luchador.AMOTION_BASE[tipo] ?: 700).toDouble() / (Luchador.AMOTION_BASE[tipoAntes] ?: 700)).toInt()),
+                aDistancia = distancia,
+                amotionMs = max(200, (yo.amotionMs * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
+                atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
             )
         }

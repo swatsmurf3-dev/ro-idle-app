@@ -183,25 +183,36 @@ class Sesion(
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false
-    fun iniciarPurificacion(): Boolean {
+    /** [cerca]: dónde buscar a Dietrich si al llegar no se ve (la plaza de Prontera, junto al refinador). */
+    fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
             pruebaCanalPase || botLigado != true || PlanDeRefino.purificar(mochila.todo()) == null) return false
-        purificacionActiva = MandadoDePurificacion(mapaConCanal)
+        purificacionActiva = MandadoDePurificacion(mapaConCanal, cerca?.first ?: 163, cerca?.second ?: 193)
         purificacionActiva?.tic(manos,botLigado)
         return true
     }
-    fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long): Boolean {
+    /**
+     * Una visita a la forja para [plan] (y los niveles seguros siguientes que diga [siguiente]). [refinador]: dónde está
+     * Hollgrehenn en la plaza de Prontera.
+     */
+    fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long,
+                      siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
+                      refinador: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
             pruebaCanalPase || botLigado != true || plan.estado != PlanDeRefino.Estado.LISTO) return false
         val pieza = mochila.objeto(plan.indice) ?: return false
+        // Una sola pieza igual (mismo objeto y cartas): si se reconecta a mitad, se reconoce sin dudar cuál era.
         if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura ||
             pieza.cantidad != 1 || mochila.todo().count { it.itemId == pieza.itemId && it.cartas == pieza.cartas } != 1) return false
-        refinoActivo = MandadoDeRefino(plan,pieza,reserva,mapaConCanal)
+        refinoActivo = MandadoDeRefino(plan, pieza, reserva, mapaConCanal, siguiente, refinador?.first ?: 163, refinador?.second ?: 193)
         refinoActivo?.tic(manos,botLigado)
         return true
     }
+    /** Lo que hace la forja ahora (para la pantalla); null si no hay visita en curso. */
+    val refinoEnCurso: String? get() = refinoActivo?.takeIf { !it.terminado }?.let { "Refino: ${it.fase.name.lowercase()} (+${it.actual.paso.de} → +${it.actual.paso.a})" }
+        ?: purificacionActiva?.takeIf { !it.terminado }?.let { "Purificación: ${it.fase.name.lowercase()}" }
     /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
     val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
 
@@ -1095,7 +1106,7 @@ class Sesion(
                 val gid = r.u32()
                 purificacionActiva?.menu(manos,gid,r.restoNombre())
             }
-            0x00b5 -> purificacionActiva?.siguiente(manos,p.lector(false).u32())
+            0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid) }
             0x00b6 -> purificacionActiva?.cerrado(manos,p.lector(false).u32())
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
