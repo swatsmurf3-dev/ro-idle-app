@@ -36,6 +36,10 @@ data class PerfilDeCombate(
     val ataquesDelJuego: Set<Int> = emptySet(),
     /** Apoyos que el juego solo deja usar en otro del grupo (`soGrupo`). */
     val soloGrupo: Set<Int> = emptySet(),
+    /** Buffs en los que el juego deja elegir a quién del grupo dárselos (`escolheDestinatario`). */
+    val eligeDestinatario: Set<Int> = emptySet(),
+    /** Lo que dice el servidor de cada habilidad (arma que pide, combo, costo…), por id. */
+    val delJuego: Map<Int, SkillDelBot> = emptyMap(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -46,7 +50,65 @@ data class PerfilDeCombate(
 /** Una habilidad de apoyo: qué es y si llega al grupo. */
 data class HabilidadDeApoyo(val id: Int, val nombre: String, val tipo: String, val alGrupo: Boolean, val paraTanque: Boolean = false)
 
+/** El grupo como lo ve el bot de quien apoya, con el papel de cada uno (null = no es de tus cuentas: no se sabe). */
+data class GrupoDeApoyo(val miembros: List<Miembro>, val liderExterno: Boolean = false) {
+    data class Miembro(val id: Long, val nombre: String, val yo: Boolean, val lider: Boolean, val rol: Rol?)
+    fun nombres(ids: List<Long>): String = ids.map { id -> miembros.firstOrNull { it.id == id }?.nombre?.ifBlank { null } ?: "#$id" }.joinToString(" y ")
+}
+
 object CatalogoDeApoyo {
+    /**
+     * El bot recorre la lista de apoyo en orden (1, 2, 3…) y usa lo primero que toque: lo de arriba manda. Primero
+     * curar, luego revivir y quitar estados, y al final los buffs, de más a menos importante.
+     */
+    private val ORDEN_BUFFS = listOf(34, 29, 74, 33, 73, 361, 66, 75, 67)
+    fun prioridad(tipo: String, id: Int): Int = when (tipo) {
+        "cura" -> if (id == 28) 0 else 1
+        "ressurreicao" -> 10
+        "limpeza" -> 20
+        else -> 30 + (ORDEN_BUFFS.indexOf(id).takeIf { it >= 0 } ?: ORDEN_BUFFS.size)
+    }
+    /** Buffs que se pueden dejar de dar un rato si el SP está por acabarse (curar y Magnificat, nunca). */
+    val PRESCINDIBLES = setOf(73, 361, 66, 75, 67, 33)
+
+    /** A quién se le da un buff. */
+    sealed class Destino {
+        object Todos : Destino()
+        object Nadie : Destino()
+        object Lider : Destino()
+        data class Nominal(val ids: List<Long>) : Destino()
+    }
+
+    /**
+     * A quién le sirve cada buff: Kyrie al tanque (o al líder que juegas tú); Aumentar Agilidad a los que pelean;
+     * Impositio a los que pegan con arma; Suffragium solo a magos. Lo demás, a todo el grupo.
+     */
+    fun destinoDe(id: Int, g: GrupoDeApoyo?): Destino {
+        val m = g?.miembros.orEmpty()
+        if (m.count { !it.yo } == 0) return Destino.Todos
+        fun nominal(l: List<GrupoDeApoyo.Miembro>): Destino = when {
+            l.isEmpty() -> Destino.Nadie
+            l.size == m.size -> Destino.Todos
+            else -> Destino.Nominal(l.map { it.id }.sorted())
+        }
+        return when (id) {
+            73, 361 -> {
+                val tanques = m.filter { it.rol == Rol.TANQUE && !it.yo }
+                val cuerpo = m.filter { it.rol == Rol.CUERPO && !it.yo }
+                when {
+                    tanques.isNotEmpty() -> nominal(tanques)
+                    g!!.liderExterno && m.any { it.lider && !it.yo } -> Destino.Lider
+                    cuerpo.isNotEmpty() -> nominal(cuerpo)
+                    else -> Destino.Todos
+                }
+            }
+            29 -> nominal(m.filter { it.rol != Rol.APOYO })
+            66 -> nominal(m.filter { it.rol != Rol.APOYO && it.rol != Rol.MAGO })
+            67 -> nominal(m.filter { !it.yo && it.rol == Rol.MAGO })
+            else -> Destino.Todos
+        }
+    }
+
     /** tipo: «cura» (gatillo hp), «buff» (mantener), «limpeza» (estados), «ressurreicao» (caídos). */
     val TABLA: Map<Int, HabilidadDeApoyo> = listOf(
         HabilidadDeApoyo(28, "Curar", "cura", true),
@@ -173,32 +235,65 @@ object DecisorDeRoles {
  * o donde no conviene, con golpe normal.
  */
 object HabilidadesPorMonstruo {
-    data class Plan(val porMonstruo: Map<Int, HabilidadOfensiva?>, val ahorroPct: Double, val razon: String)
+    data class Plan(
+        val porMonstruo: Map<Int, HabilidadOfensiva?>, val ahorroPct: Double, val razon: String,
+        /** Para la lista general del bot (monstruos que no están en el plan): las que más tiempo ahorran en el mapa, en orden. */
+        val general: List<HabilidadOfensiva> = emptyList(),
+    )
+
+    /**
+     * ¿Puede el bot usar [h] de verdad? Lo dice el servidor de cada habilidad: el arma que pide, si tiene costo (esas
+     * solo salen con su opción encendida a mano), si es un combo que nace de otra habilidad, si pide un estado activo, y
+     * las de moneda del pistolero sin «Cara o Cruz» al nivel 4. Configurar una que no puede salir deja al personaje
+     * «con habilidades» que nunca gastan SP.
+     */
+    fun permitida(h: HabilidadOfensiva, arma: String, perfil: PerfilDeCombate?, apagadas: Set<Int> = emptySet()): Boolean {
+        if (h.id in apagadas) return false
+        if (h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4) return false
+        val sk = perfil?.delJuego?.get(h.id) ?: return true
+        if (!sk.saleConArmaConocida(arma) || sk.opcional.isNotBlank() || sk.pideEstado.isNotBlank()) return false
+        // Combos: solo los que nacen del golpe básico (los demás piden la habilidad anterior en la lista).
+        if (sk.comboPide.isNotEmpty() && "MO_TRIPLEATTACK" !in sk.comboPide) return false
+        return true
+    }
 
     fun elegir(
         mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?, evitar: Set<Int>,
         habilidades: List<HabilidadOfensiva>, spMax: Int, calibracion: Double = 1.0, spReservadoPct: Double = 0.0,
+        /** Lo que dice el servidor de sus habilidades (null = no se sabe: no se filtra). */
+        perfil: PerfilDeCombate? = null,
+        /** Las que el jugador apagó en el bot («Por habilidad»): el bot las salta, no se eligen. */
+        apagadas: Set<Int> = emptySet(),
     ): Plan? {
         val t = datos.combate ?: return null
         val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, corregir = false) ?: return null
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val total = r.peleas.sumOf { (cuantos[it.monstruo.id] ?: 1).toDouble() }.coerceAtLeast(1.0)
         val abatesHora = r.abatesHora
-        val usables = habilidades.filter { EstrategiaDeHabilidades.utilizable(yo, it, spMax) }
+        val simulables = habilidades.filter { EstrategiaDeHabilidades.utilizable(yo, it, spMax) }
+        val usables = simulables.filter { permitida(it, yo.armaTipo, perfil, apagadas) }
         // Presupuesto de SP por hora: lo que regeneras, menos lo que se guarda para apoyo.
         var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 * (1 - spReservadoPct)
-        data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double)
+        /** [h]: la que más ahorra por punto de SP; [rapida]: la que más rápido mata (si es otra). */
+        data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double,
+            val rapida: HabilidadOfensiva, val ahorroRapida: Double, val spRapida: Double)
         val opciones = ArrayList<Opcion>()
+        val ahorroPorHabilidad = HashMap<Int, Double>()
         var segBasicoHora = 0.0
         for (p in r.peleas) {
             val frac = (cuantos[p.monstruo.id] ?: 1) / total
             val porHora = abatesHora * frac
             segBasicoHora += p.segundos * porHora
             if (p.golpes <= 2.2) continue
-            val mejor = usables.map { h -> val (seg, sp) = EstrategiaDeHabilidades.pelea(yo, p, h, t); Triple(h, seg, sp) }
+            val evals = usables.filter { h -> ReglasHabilidades.sirveContra(perfil?.delJuego?.get(h.id)?.soloContra.orEmpty(), p.monstruo) }
+                .map { h -> val (seg, sp) = EstrategiaDeHabilidades.pelea(yo, p, h, t); Triple(h, seg, sp) }
                 .filter { it.second < p.segundos * 0.97 }
-                .maxByOrNull { (p.segundos - it.second) / max(1.0, it.third) } ?: continue
-            opciones += Opcion(p.monstruo.id, mejor.first, (p.segundos - mejor.second) * porHora, mejor.third * porHora)
+            if (evals.isEmpty()) continue
+            evals.forEach { (h, seg, _) -> ahorroPorHabilidad[h.id] = (ahorroPorHabilidad[h.id] ?: 0.0) + (p.segundos - seg) * porHora }
+            val mejor = evals.maxBy { (p.segundos - it.second) / max(1.0, it.third) }
+            val rapida = evals.minBy { it.second }
+            opciones += Opcion(p.monstruo.id, mejor.first, (p.segundos - mejor.second) * porHora, mejor.third * porHora,
+                rapida.first, (p.segundos - rapida.second) * porHora, rapida.third * porHora)
         }
         val elegido = HashMap<Int, HabilidadOfensiva?>()
         r.peleas.forEach { elegido[it.monstruo.id] = null }
@@ -207,45 +302,85 @@ object HabilidadesPorMonstruo {
         // todos sus encuentros: con «skills-e-basico» el bot usa la habilidad mientras tenga SP y si no, golpea normal.
         // (Sin esto, si la mejor opción ya costaba más que lo que regenera, ningún monstruo tenía habilidad y el
         // personaje quedaba en solo golpe básico: un espadachín de INT baja nunca usaba Golpe Fuerte.)
+        val dadas = ArrayList<Opcion>()
         for (o in opciones.sortedByDescending { it.ahorroHora / max(1.0, it.spHora) }) {
             if (presupuesto <= 0) break
             elegido[o.mob] = o.h
             ahorro += o.ahorroHora * min(1.0, presupuesto / max(1.0, o.spHora))
             presupuesto -= o.spHora
+            dadas += o
         }
+        // Si sobra SP, se cambia a la que más rápido mata donde la diferencia de SP todavía cabe (el SP sin usar se pierde).
+        for (o in dadas.filter { it.rapida.id != it.h.id && it.ahorroRapida > it.ahorroHora }.sortedByDescending { it.ahorroRapida - it.ahorroHora }) {
+            val extra = o.spRapida - o.spHora
+            if (presupuesto <= 0 || extra > presupuesto) continue
+            elegido[o.mob] = o.rapida
+            ahorro += o.ahorroRapida - o.ahorroHora
+            presupuesto -= extra
+        }
+        // La lista general (monstruos que no están en el plan): primero la más usada del plan, luego las que más ahorran.
+        val usadas = elegido.values.filterNotNull().groupingBy { it.id }.eachCount()
+        val general = if (usadas.isEmpty()) emptyList() else usables.filter { (ahorroPorHabilidad[it.id] ?: 0.0) > 0 }
+            .sortedWith(compareBy<HabilidadOfensiva>({ -(usadas[it.id] ?: 0) }, { -(ahorroPorHabilidad[it.id] ?: 0.0) })).take(5)
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
         val razon = if (elegido.values.all { it == null })
             when {
                 habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
-                usables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATK"
+                simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATK"
+                usables.isEmpty() -> "golpe normal: el bot no puede usar sus ataques ahora (" + simulables.joinToString(", ") { "${it.nombre}: ${porQueNo(it, yo.armaTipo, perfil, apagadas)}" } + ")"
                 opciones.isEmpty() -> "golpe normal: las habilidades no ahorran tiempo en este mapa"
                 else -> "golpe normal: no queda presupuesto de SP para atacar"
             }
         else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
             " (reducción estimada del tiempo de combate ${"%.0f".format(pct)}%)"
-        return Plan(elegido, pct, razon)
+        return Plan(elegido, pct, razon, general)
+    }
+
+    /** Por qué el bot no puede usar [h] (para el Registro). */
+    fun porQueNo(h: HabilidadOfensiva, arma: String, perfil: PerfilDeCombate?, apagadas: Set<Int> = emptySet()): String {
+        val sk = perfil?.delJuego?.get(h.id)
+        return when {
+            h.id in apagadas -> "la apagaste en el bot"
+            h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4 -> "gasta monedas y Cara o Cruz está bajo el nivel 4"
+            sk != null && !sk.saleConArmaConocida(arma) -> "pide ${sk.armas.joinToString(" o ")} y lleva $arma"
+            sk != null && sk.opcional.isNotBlank() -> "tiene costo: se enciende a mano en el bot"
+            sk != null && sk.pideEstado.isNotBlank() -> "pide el estado ${sk.pideEstado} activo"
+            sk != null && sk.comboPide.isNotEmpty() -> "es un combo que sale después de ${sk.comboPide.joinToString(" o ")}"
+            else -> "sin motivo conocido"
+        }
     }
 }
 
 /** Arma la config del bot para un papel: postura, lista de apoyo, habilidad por monstruo y curar como ataque. */
 object ConfigDeRol {
     /** Resumen legible de la lista de apoyo armada (para el Registro). */
-    fun resumenApoyo(lista: List<JSONObject>, p: PerfilDeCombate): String = lista.joinToString(", ") { o ->
+    fun resumenApoyo(lista: List<JSONObject>, p: PerfilDeCombate, grupo: GrupoDeApoyo? = null): String = lista.joinToString(", ") { o ->
         val id = o.optInt("skillId")
         val n = p.nombres[id] ?: CatalogoDeApoyo.TABLA[id]?.nombre ?: "#$id"
-        n + " → " + (if (o.optString("destino") == "grupo") "grupo" else "él mismo") + when (o.optString("gatilho")) {
+        val d = o.optJSONObject("destinatarios")
+        val quien = when {
+            o.optString("destino") != "grupo" -> "él mismo"
+            d?.optString("modo") == "lider" -> "el líder"
+            d?.optString("modo") == "ambos" -> "él y el líder"
+            d?.optString("modo") == "nominal" -> d.optJSONArray("membros")?.let { a -> (0 until a.length()).map { a.optLong(it) } }?.let { ids -> grupo?.nombres(ids) ?: "${ids.size} elegidos" } ?: "elegidos"
+            else -> "grupo"
+        }
+        n + " → " + quien + (if (!o.optBoolean("ativa", true)) " [en pausa por SP]" else "") + when (o.optString("gatilho")) {
             "hp" -> " al ${o.optInt("limiar")}% de HP"; "status" -> " (estados)"; "morto" -> " (caídos)"; else -> " (mantener)"
         }
     }
 
     /** Las habilidades de apoyo aprendidas que convienen para [rol]. */
-    fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean): List<JSONObject> {
-        val out = ArrayList<JSONObject>()
+    fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean, grupo: GrupoDeApoyo? = null): List<JSONObject> {
+        val out = ArrayList<Pair<Int, JSONObject>>()
         for ((id, nivel) in p.habilidades) {
             if (nivel <= 0) continue
             // No automatizar un buff exclusivo de otra arma ni Resistência Final, que puede inmovilizar.
             if (!ReglasHabilidades.compatibleArma(id, p.armaTipo) || id == 504) continue
+            // Lo que el servidor dice que no sale con esta arma, o que tiene costo (se enciende a mano), tampoco.
+            val delJuego = p.delJuego[id]
+            if (delJuego != null && (!delJuego.saleConArmaConocida(p.armaTipo) || delJuego.opcional.isNotBlank())) continue
             if (id in ReglasHabilidades.duos || id in ReglasHabilidades.control) continue
             // El servidor rechazó suporte.lista del pistolero en v109. Monedas y precisión
             // pertenecen a la gestión especial nativa, no a la lista genérica de buffs.
@@ -272,10 +407,39 @@ object ConfigDeRol {
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
                 // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
                 .put("limiar", if (h.tipo == "cura") limiarDeCura(rol, enGrupo && hayTanque) else 0)
-            // «Todo el grupo» lo da el destino «grupo»: el juego solo acepta destinatarios lider/ambos/nominal.
-            out += o
+            // «Todo el grupo» lo da el destino «grupo»; con «destinatarios» el juego deja elegir líder, ambos o por nombre
+            // (solo en los buffs que él marca): así no se gasta SP ni tiempo en quien no lo aprovecha.
+            if (destino == "grupo" && h.tipo == "buff" && id in p.eligeDestinatario) {
+                when (val d = CatalogoDeApoyo.destinoDe(id, grupo)) {
+                    CatalogoDeApoyo.Destino.Nadie -> continue
+                    CatalogoDeApoyo.Destino.Lider -> o.put("destinatarios", JSONObject().put("modo", "lider"))
+                    is CatalogoDeApoyo.Destino.Nominal -> o.put("destinatarios", JSONObject().put("modo", "nominal").put("membros", JSONArray(d.ids)))
+                    CatalogoDeApoyo.Destino.Todos -> Unit
+                }
+            }
+            out += CatalogoDeApoyo.prioridad(h.tipo, id) to o
         }
-        return out
+        // En el orden en que el bot debe usarlas (sortedBy es estable: a igual prioridad, el orden del servidor).
+        return out.sortedBy { it.first }.map { it.second }
+    }
+
+    /**
+     * Reserva de SP de quien apoya: con 25 % o menos deja en pausa los buffs prescindibles (Kyrie, Impositio, Gloria,
+     * Suffragium, Angelus) para que el SP alcance para curar; vuelven al pasar de 50 %. Devuelve si quedó en pausa.
+     */
+    fun reservarApoyo(c: JSONObject, anterior: JSONObject?, sp: Int?, max: Int): Boolean {
+        val lista = c.optJSONObject("suporte")?.optJSONArray("lista") ?: return false
+        val entradas = (0 until lista.length()).mapNotNull { lista.optJSONObject(it) }
+        val curo = entradas.any { it.optString("gatilho") == "hp" && it.optString("destino") == "grupo" }
+        val prescindibles = entradas.filter { it.optString("gatilho") == "manter" && it.optInt("skillId") in CatalogoDeApoyo.PRESCINDIBLES }
+        if (!curo || prescindibles.isEmpty() || sp == null || max <= 0 || sp < 0 || sp > max) return false
+        val pct = 100.0 * sp / max
+        val estabaEnPausa = anterior?.optJSONObject("suporte")?.optJSONArray("lista")?.let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.any { it.optInt("skillId") in CatalogoDeApoyo.PRESCINDIBLES && !it.optBoolean("ativa", true) }
+        } == true
+        val pausa = pct <= 25 || (pct < 50 && estabaEnPausa)
+        if (pausa) prescindibles.forEach { it.put("ativa", false) }
+        return pausa
     }
 
     /** A qué % de HP cura el apoyo: antes con un tanque que proteger. */
@@ -381,13 +545,19 @@ object ConfigDeRol {
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
+        /** El grupo como lo ve su bot, para dirigir los buffs (null = a todo el grupo, como antes). */
+        grupo: GrupoDeApoyo? = null,
+        /** Cuántas habilidades admite el servidor en la lista general de ataque. */
+        topeGeneral: Int = 5,
     ): JSONObject {
         val c = EditarConfig.copiar(base)
         c.put("postura", (c.optJSONObject("postura") ?: JSONObject()).put("tipo", rol.postura).put("fallbackMelee", rol in setOf(Rol.MAGO, Rol.APOYO_ATAQUE, Rol.DISTANCIA)))
-        // Apoyo: lo nuestro reemplaza lo de las mismas habilidades; lo demás que pusiste se queda.
-        val nuevos = apoyos(p, rol, enGrupo, hayTanque)
+        // Apoyo: lo nuestro reemplaza lo de las mismas habilidades; lo demás que pusiste se queda (al final: lo nuestro
+        // va en orden de prioridad y el bot recorre la lista de arriba abajo).
+        val nuevos = apoyos(p, rol, enGrupo, hayTanque, grupo)
         val ids = nuevos.map { it.getInt("skillId") }.toSet()
         val lista = JSONArray()
+        nuevos.forEach { lista.put(it) }
         c.optJSONObject("suporte")?.optJSONArray("lista")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
                 val id = o.optInt("skillId")
@@ -396,7 +566,6 @@ object ConfigDeRol {
                 if (id !in ids && !gestionada && ReglasHabilidades.compatibleArma(id, p.armaTipo)) lista.put(o)
             }
         }
-        nuevos.forEach { lista.put(it) }
         c.put("suporte", (c.optJSONObject("suporte") ?: JSONObject()).put("lista", lista))
         // Curar como ataque es atacar: solo para el que apoya y también pega. El apoyo puro nunca se expone.
         c.put("curaComoAtaque", p.tiene(28) && rol == Rol.APOYO_ATAQUE && mapaConNoMuertos)
@@ -416,9 +585,18 @@ object ConfigDeRol {
                 por.put(mob.toString(), JSONObject().put("herdar", false).put("lista", JSONArray().apply { h?.let { put(JSONObject().put("skillId", it.id).put("nivel", "aprendido")) } }))
             }
             skills.put("porMonstro", por)
-            // La lista general: la habilidad que más se usa en el plan (para monstruos nuevos que aparezcan).
-            val general = plan.porMonstruo.values.filterNotNull().groupingBy { it.id }.eachCount().maxByOrNull { it.value }?.key
-            skills.put("geral", JSONArray().apply { general?.let { put(JSONObject().put("skillId", it).put("nivel", "aprendido")) } })
+            // La lista general (monstruos que no están en el plan): el bot rota por ella en orden. Primero la que más se
+            // usa en el plan y luego las demás que ahorran tiempo en el mapa, hasta el tope del servidor.
+            val general = plan.general.map { it.id }.ifEmpty {
+                listOfNotNull(plan.porMonstruo.values.filterNotNull().groupingBy { it.id }.eachCount().maxByOrNull { it.value }?.key)
+            }.distinct().take(topeGeneral.coerceIn(1, 5))
+            skills.put("geral", JSONArray().apply { general.forEach { put(JSONObject().put("skillId", it).put("nivel", "aprendido")) } })
+            // Una regla vieja «solo en estos monstruos» de una habilidad que ahora maneja la app la dejaría sin salir.
+            skills.optJSONObject("porSkill")?.let { ps ->
+                (general + plan.porMonstruo.values.filterNotNull().map { it.id }).distinct().forEach { id ->
+                    ps.optJSONObject(id.toString())?.let { regla -> if (regla.has("especies") && !regla.isNull("especies")) regla.put("especies", JSONObject.NULL) }
+                }
+            }
             c.put("skills", skills)
             c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
         }
@@ -426,12 +604,16 @@ object ConfigDeRol {
         // separada de suporte.lista. No activar posturas que compitan por monedas durante Ataque Triple.
         if (p.tiene(500) && p.armaTipo in setOf("Revolver","Rifle","Gatling","Shotgun","Grenade")) {
             val j = c.optJSONObject("justiceiro") ?: JSONObject()
-            val listo = tripleNativo(p,rol)
+            val triple = tripleNativo(p,rol)
+            // Cualquier ataque de moneda que quedó en las listas (Bala Mágica…) necesita «Cara o Cruz» encendido: antes solo
+            // se encendía con Ataque Triple y esos ataques quedaban configurados sin poder salir nunca.
+            val conMoneda = LecturaCombate.ataques(c, incluirPausados = true).any { it in ReglasHabilidades.gastanMoneda } && (p.habilidades[500] ?: 0) >= 4
+            val listo = triple || conMoneda
             j.put("caraOuCoroa",listo).put("moedasMinimas",if(listo) 4 else 0)
             if(listo) j.put("aumentarPrecisao",false).put("panico",false).put("resistenciaFinal",false).put("ataqueGatling",false)
             c.put("justiceiro",j)
             // Con monedas no disponibles, no conservar un ataque que depende de ellas.
-            if(!listo) {
+            if(!triple) {
                 val sk = c.optJSONObject("skills")
                 fun quitar(l:JSONArray?):JSONArray = JSONArray().apply {
                     if(l!=null) for(i in 0 until l.length()) l.optJSONObject(i)?.takeIf{it.optInt("skillId")!=502}?.let{put(it)}
@@ -456,6 +638,13 @@ object ConfigDeRol {
             skills.put("porMonstro", por)
             c.put("skills", skills).put("modoDeAtaque", "skills-e-basico")
         }
+        // Con dos o más ataques en alguna lista: que el bot use el que más hiere a cada monstruo (prueba cada uno una
+        // vez) en vez de rotarlos a ciegas. Es una opción del propio bot del juego («Preferir a habilidade que dá mais dano»).
+        c.optJSONObject("skills")?.let { sk ->
+            val largos = listOfNotNull(sk.optJSONArray("geral")?.length()) +
+                (sk.optJSONObject("porMonstro")?.let { por -> por.keys().asSequence().mapNotNull { k -> por.optJSONObject(k)?.optJSONArray("lista")?.length() }.toList() } ?: emptyList())
+            if (largos.any { it >= 2 }) c.put("preferirMaisDano", true)
+        }
         return c
     }
 
@@ -465,14 +654,19 @@ object ConfigDeRol {
      */
     fun distinta(a: JSONObject?, b: JSONObject): Boolean {
         a ?: return true
+        // En su orden (el bot recorre la lista de arriba abajo), con a quién va cada buff y si está en pausa.
         fun apoyo(c: JSONObject) = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { l ->
-            (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { "${it.optInt("skillId")}:${it.optString("destino")}:${it.optString("gatilho")}:${it.optInt("limiar")}" }.sorted()
+            (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { o ->
+                val d = o.optJSONObject("destinatarios")
+                val quien = d?.let { it.optString("modo") + (it.optJSONArray("membros")?.let { a -> (0 until a.length()).map { i -> a.optLong(i) }.sorted() } ?: "") } ?: ""
+                "${o.optInt("skillId")}:${o.optString("destino")}:${o.optString("gatilho")}:${o.optInt("limiar")}:$quien:${o.optBoolean("ativa", true)}"
+            }
         } ?: emptyList()
         fun porMonstruo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { pm ->
             pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject) = listOf(c.optBoolean("cacar",false), c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>(), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), vetados(c), EditarConfig.recogerDe(c).first,
+        fun parte(c: JSONObject) = listOf(c.optBoolean("cacar",false), c.optJSONObject("postura")?.optString("tipo"), c.optJSONObject("postura")?.optBoolean("fallbackMelee"), c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>(), apoyo(c), porMonstruo(c), c.optString("modoDeAtaque"), c.optBoolean("curaComoAtaque"), c.optBoolean("preferirMaisDano"), vetados(c), EditarConfig.recogerDe(c).first,
             c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(a) != parte(b)
     }

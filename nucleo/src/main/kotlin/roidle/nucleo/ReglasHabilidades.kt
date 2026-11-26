@@ -27,6 +27,16 @@ object ReglasHabilidades {
         else -> true
     }
 
+    /** Ataques del pistolero que gastan una moneda: sin «Cara o Cruz» encendido (nivel 4 o más) el bot no los puede usar. */
+    val gastanMoneda = setOf(501, 502, 503, 507, 508)
+
+    /** Lo que el servidor dice que solo sirve contra cierta clase de monstruo (`soContra`). */
+    fun sirveContra(soloContra: String, m: MonstruoInfo): Boolean = when (soloContra) {
+        "morto-vivo" -> m.elemento == 9
+        "impuro" -> m.elemento == 9 || m.raza.equals("Demon", true)
+        else -> true
+    }
+
     /** No inventar daño para habilidades de control, dúos, monedas o minas sin datos de ejecución. */
     fun ataqueSimulable(id: Int): Boolean =
         id !in control && id !in canciones && id !in duos && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)

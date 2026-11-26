@@ -17,7 +17,33 @@ data class SkillDelBot(
     val alGrupo: Boolean = false,
     /** Solo se puede usar en otro del grupo (`soGrupo`: el juego no deja ponerla en «eu»). */
     val soloGrupo: Boolean = false,
-)
+    /** Tipos de arma con los que sale (`armas`; vacío = cualquiera). Lo dice el servidor, no una tabla propia. */
+    val armas: List<String> = emptyList(),
+    /** Solo contra cierta clase de monstruo (`soContra`): «morto-vivo» o «impuro» (no-muertos y demonios). */
+    val soloContra: String = "",
+    /** Con costo (`opcional`: zeny, HP…): el bot solo la usa si su opción está encendida; la app no la enciende. */
+    val opcional: String = "",
+    /** Combo (`comboPede`): nace del golpe básico o después de una de estas habilidades (claves del juego). */
+    val comboPide: List<String> = emptyList(),
+    /** Estado que necesita activo (`pedeStatus`: Hiding, Cartboost, Explosionspirits): su habilidad va en el apoyo. */
+    val pideEstado: String = "",
+    /** Canción o danza (`apresentacao`): solo suena en las posturas de apoyo y con alguien del grupo cerca. */
+    val cancion: Boolean = false,
+    /** El juego deja elegir a quién del grupo se le da (`escolheDestinatario`): líder, ambos o miembros por nombre. */
+    val eligeDestinatario: Boolean = false,
+) {
+    /** ¿Sale con [arma]? (sin lista del servidor, sí). */
+    fun saleCon(arma: String): Boolean = armas.isEmpty() || arma in armas
+    /** Igual, pero si la app no sabe qué arma lleva («Unknown» o vacío) no la descarta. */
+    fun saleConArmaConocida(arma: String): Boolean = arma.isBlank() || arma == "Unknown" || saleCon(arma)
+}
+/** Un miembro del grupo como lo ve el bot (`grupo.membros`): su id de personaje sirve para darle buffs por nombre. */
+data class MiembroDelBot(val personajeId: Long, val nombre: String, val yo: Boolean, val lider: Boolean)
+/**
+ * Lo que le falta al bot para una habilidad (`status.faltas`: [habilidad, objeto, cantidad, nivel usado, nivel querido]):
+ * sin el objeto no la usa, o la usa a un nivel menor que no lo gasta.
+ */
+data class FaltaDelBot(val skillId: Int, val itemId: Int, val cantidad: Int, val nivelUsado: Int? = null, val nivelQuerido: Int? = null)
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
 
@@ -40,6 +66,14 @@ data class EstadoBot(
     val pociones: List<PocionDelBot>?,
     val monstruos: List<MonstruoDelBot>?,
     val abatesSesion: Int?,
+    /** El grupo según el bot (null = no vino en este mensaje). */
+    val grupo: List<MiembroDelBot>? = null,
+    /** Lo que le falta para sus habilidades (null = no vino; vacío = no falta nada). */
+    val faltas: List<FaltaDelBot>? = null,
+    /** Avisos del servidor al guardar una config que sí aceptó. */
+    val avisos: List<String> = emptyList(),
+    /** Topes del servidor (`capacidades.limites`): skillsNaListaGeral, skillsPorMonstro, skillsDeSuporte, pocoesPorLista. */
+    val limites: Map<String, Int>? = null,
 ) {
     /** Una línea para la pantalla: «Atacando Lunático», «Buscando objetivo»… */
     fun frase(): String {
@@ -49,6 +83,21 @@ data class EstadoBot(
             "atacando" -> "Atacando"
             "procurando-alvo", "procurando" -> "Buscando objetivo"
             "sem-alvo-valido" -> "Sin objetivo válido"
+            "sem-acao-viavel" -> "Sin ataque posible (falta SP o munición)"
+            "sem-sp-para-habilidade" -> "Sin SP para la habilidad"
+            "habilidade-em-recarga" -> "Habilidad en recarga"
+            "alvo-imune" -> "Objetivo inmune a su ataque"
+            "sem-municao-compativel" -> "Sin munición que hiera al objetivo"
+            "curando" -> "Curando"
+            "mantendo-buffs" -> "Renovando buffs"
+            "apoiando" -> "Apoyando al grupo"
+            "seguindo-lider" -> "Siguiendo al líder"
+            "patrulhando" -> "Recorriendo el mapa"
+            "recuperando-hp" -> "Tomando poción de HP"
+            "recuperando-sp" -> "Tomando poción de SP"
+            "caca-desligada" -> "Caza apagada en la config"
+            "alvo-inalcancavel" -> "Objetivo fuera de alcance"
+            "mapa-sem-bot" -> "Ciudad: aquí no hay bot"
             "coletando" -> "Recogiendo"
             "indo-ate-alvo", "andando" -> "Yendo al objetivo"
             "controle-manual" -> "Control manual"
@@ -80,9 +129,13 @@ data class EstadoBot(
                 revision = if (j.has("revisao")) j.optInt("revisao") else null,
                 config = j.optJSONObject("config"),
                 skills = j.optJSONArray("skills")?.let { a ->
+                    fun textos(o: JSONObject, k: String) = o.optJSONArray(k)?.let { l -> (0 until l.length()).map { i -> l.optString(i) }.filter { t -> t.isNotBlank() && t != "null" } } ?: emptyList()
+                    fun texto(o: JSONObject, k: String) = o.optString(k).takeIf { t -> t != "null" && !o.isNull(k) } ?: ""
                     (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
                         SkillDelBot(it.optInt("skillId"), it.optString("chave"), it.optString("nome"), it.optInt("aprendido"), it.optBoolean("aceita"),
-                            it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"), it.optBoolean("soGrupo"))
+                            it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"), it.optBoolean("soGrupo"),
+                            textos(it, "armas"), texto(it, "soContra"), texto(it, "opcional"), textos(it, "comboPede"), texto(it, "pedeStatus"),
+                            it.optBoolean("apresentacao"), it.optBoolean("escolheDestinatario"))
                     }
                 },
                 pociones = j.optJSONArray("pocoes")?.let { a ->
@@ -96,6 +149,22 @@ data class EstadoBot(
                     }
                 },
                 abatesSesion = j.optJSONObject("diagnostico")?.optJSONObject("sessao")?.let { if (it.has("abates")) it.optInt("abates") else null },
+                grupo = j.optJSONObject("grupo")?.let { g ->
+                    val a = g.optJSONArray("membros") ?: JSONArray()
+                    (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { m ->
+                        val id = m.optLong("personagemId", 0).takeIf { it > 0 } ?: return@mapNotNull null
+                        MiembroDelBot(id, m.optString("nome").takeIf { it != "null" } ?: "", m.optBoolean("eu"), m.optBoolean("lider"))
+                    }
+                },
+                faltas = status?.optJSONArray("faltas")?.let { a ->
+                    (0 until a.length()).mapNotNull { a.optJSONArray(it) }.mapNotNull { f ->
+                        val skill = f.optInt(0, 0).takeIf { it > 0 } ?: return@mapNotNull null
+                        val usado = f.optInt(3, 0); val querido = f.optInt(4, 0)
+                        FaltaDelBot(skill, f.optInt(1, 0), f.optInt(2, 0), usado.takeIf { f.length() >= 5 && it in 1 until querido }, querido.takeIf { f.length() >= 5 && usado in 1 until it })
+                    }
+                },
+                avisos = j.optJSONArray("avisos")?.let { a -> (0 until a.length()).map { problema(a.get(it)) }.filter { it.isNotBlank() } } ?: emptyList(),
+                limites = j.optJSONObject("capacidades")?.optJSONObject("limites")?.let { l -> l.keys().asSequence().filter { k -> l.opt(k) is Number }.associateWith { k -> l.optInt(k) } },
             )
         }
 
@@ -155,6 +224,11 @@ object EditarConfig {
     fun skillsDe(c: JSONObject): List<Int> = c.optJSONObject("skills")?.optJSONArray("geral")?.let { a ->
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("skillId") }
     } ?: emptyList()
+    /** Ataques que el jugador apagó en «Por habilidad» del bot (`skills.porSkill[id].ativa = false`): el bot los salta. */
+    fun skillsApagadas(c: JSONObject): Set<Int> = c.optJSONObject("skills")?.optJSONObject("porSkill")?.let { ps ->
+        ps.keys().asSequence().filter { k -> ps.optJSONObject(k)?.let { it.has("ativa") && !it.optBoolean("ativa", true) } == true }.mapNotNull { it.toIntOrNull() }.toSet()
+    } ?: emptySet()
+
     fun evitadosDe(c: JSONObject): List<Int> = c.optJSONArray("especiesVetadas")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
 }
 

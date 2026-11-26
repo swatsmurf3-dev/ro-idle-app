@@ -30,7 +30,8 @@ class MotorDeCazaTest {
     fun `los números del servidor mandan sobre la estimación`() {
         val srv = mapOf("ATK" to 40L, "ATK arma" to 25L, "DEF" to 3L, "DEF VIT" to 5L, "HIT" to 30L, "FLEE" to 20L, "Crítico" to 2L, "ASPD" to 600L)
         val yo = Luchador.armar(16, Atributos(31, 1, 1, 1, 3, 1), 239, srv, listOf(espada), datos)
-        assertEquals("servidor", yo.fuente); assertEquals(40, yo.atkStatus); assertEquals(25, yo.atkArma); assertEquals(1.2, yo.intervaloSeg, 1e-9)
+        // El ATK de la izquierda trae atributos + arma (Espada: 25) y el de la derecha es el refino; el golpe lleva el 10 % de velocidad del juego.
+        assertEquals("servidor", yo.fuente); assertEquals(15, yo.atkStatus); assertEquals(25, yo.atkArma); assertEquals(25, yo.atkRefino); assertEquals(1.08, yo.intervaloSeg, 1e-9)
         assertEquals(30, yo.hit)
     }
 
@@ -136,9 +137,10 @@ class HabilidadesWikiTest {
         val bash = datos.habilidad(5, 10, "Golpe")!!
         assertEquals(4.0, bash.multiplicador, 1e-9); assertEquals(15, bash.sp); assertEquals(50, bash.hitExtra)
         val ds = datos.habilidad(46, 1, "")!!
-        assertEquals(1.6, ds.multiplicador, 1e-9) // 80% ×2 en este servidor
+        assertEquals(1.7, ds.multiplicador, 1e-9) // 100 % ×2 golpes y el ajuste final ×0,85 de este juego
+        assertEquals(2.0, ds.ajuste("Hunter"), 1e-9); assertEquals(1.0, ds.ajuste("Archer"), 1e-9)
         val cb = datos.habilidad(14, 5, "")!!
-        assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(3.5, cb.lanzamiento, 1e-9)
+        assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(2.5, cb.lanzamiento, 1e-9); assertEquals(1.5, cb.espera, 1e-9)
         assertTrue(datos.habilidad(7, 10, "")!!.area) // Magnum Break
         assertEquals(12.0, datos.habilidad(84, 10, "")!!.multiplicador, 1e-9) // Júpiter: 12 choques
         listOf("KN_PIERCE", "AS_SONICBLOW", "WZ_STORMGUST", "NJ_KUNAI", "GS_DESPERADO", "TK_JUMPKICK", "PR_MAGNUS")

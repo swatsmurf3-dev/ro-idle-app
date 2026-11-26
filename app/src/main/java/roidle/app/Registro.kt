@@ -39,6 +39,10 @@ object Registro {
     @Volatile var configOriginal: JSONObject? = null
     @Volatile var pociones: List<PocionDelBot> = emptyList()
     @Volatile var skills: List<SkillDelBot> = emptyList()
+    /** El grupo como lo ve el bot de la principal (ids de personaje, para dirigir buffs) y lo que le falta a sus habilidades. */
+    @Volatile var grupoDelBot: List<roidle.nucleo.MiembroDelBot> = emptyList()
+    @Volatile var faltas: List<roidle.nucleo.FaltaDelBot> = emptyList()
+    @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
     // Contador local de avisos propios, separado del diagnóstico acumulado del servidor.
@@ -159,7 +163,7 @@ object Registro {
         val hp = parametro("HP máximo")?.toInt() ?: return null
         val extra = roidle.nucleo.Atributos.NOMBRES.map { parametro("$it extra")?.toInt() ?: 0 }
         val atr = roidle.nucleo.Atributos(base.str + extra[0], base.agi + extra[1], base.vit + extra[2], base.int + extra[3], base.dex + extra[4], base.luk + extra[5])
-        val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos)
+        val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
     }
@@ -221,6 +225,10 @@ object Registro {
     }
 
     fun spMax(): Int = parametro("SP máximo")?.toInt() ?: 0
+
+    /** Lo que el bot dice que le falta para sus habilidades, en español. */
+    fun textoFaltas(l: List<roidle.nucleo.FaltaDelBot>, skills: List<SkillDelBot>): List<String> =
+        roidle.nucleo.AvisosDelBot.faltas(l, { id -> skills.firstOrNull { it.id == id }?.nombre }, { id -> datos.objeto(id)?.nombre })
     fun habilidadesConfiguradas(): List<roidle.nucleo.HabilidadOfensiva>? =
         habilidades()?.filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
     fun resumenObservado(): roidle.nucleo.LecturaCombate.Medida? = roidle.nucleo.LecturaCombate.total(combateObservado,mapaActual)
@@ -595,6 +603,15 @@ object Registro {
                 b.pociones?.let { pociones = it }
                 b.skills?.let { skills = it }
                 b.monstruos?.let { monstruos = it }
+                b.grupo?.let { grupoDelBot = it }
+                b.limites?.let { limitesDelBot = it }
+                b.faltas?.let { nuevas ->
+                    if (nuevas != faltas) {
+                        faltas = nuevas
+                        if (nuevas.isNotEmpty()) anotar("El bot avisa: " + textoFaltas(nuevas, skills).joinToString("; ") + ".")
+                    }
+                }
+                if (b.avisos.isNotEmpty()) anotar("El bot guardó la config con avisos: " + b.avisos.joinToString(" · ") { tr.texto(it) })
                 b.abatesSesion?.let { abatesSesion = maxOf(abatesSesion ?: 0, it) }
                 medir()
             }
@@ -679,6 +696,8 @@ object Registro {
         resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
         roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"]).forEach { appendLine("Aviso: $it") }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
+        if (faltas.isNotEmpty()) appendLine("El bot avisa que le falta: " + textoFaltas(faltas, skills).joinToString("; "))
+        config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, skills, l?.armaTipo ?: "Unknown", grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         grupo?.takeIf { it.enGrupo }?.let { g ->
             val n = g.elegibles
@@ -697,6 +716,8 @@ object Registro {
             appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
             if (a.soloApoyo) appendLine("Preferencia explícita: solo apoyo (desactivar para permitir ataques de una build ofensiva).")
+            if (a.faltas.isNotEmpty()) appendLine("Su bot avisa que le falta: " + textoFaltas(a.faltas, a.skills).joinToString("; "))
+            a.config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, a.skills, a.luchador(datos)?.armaTipo ?: "Unknown", a.grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }
             Autopiloto.planesEquipo[a.nombre]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
             if (a.skills.any { it.id == 500 && it.nivel > 0 }) {
                 appendLine("Monedas: ataque #502 anunciado por servidor ${a.skills.any { it.id == 502 && it.sirveParaAtacar }}; #500/#506 gestión nativa sin contador confirmado.")

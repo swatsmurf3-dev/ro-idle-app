@@ -28,7 +28,8 @@ class ReglasHabilidadesTest {
         assertFalse(ReglasHabilidades.ataqueSimulable(328))
         assertFalse(ReglasHabilidades.ataqueSimulable(521))
         val h = HabilidadOfensiva(515, "Ráfaga", 10, 40, 10.0, false, null, 0.0, 0.2, recarga = 3.0)
-        assertTrue(EstrategiaDeHabilidades.tiempoUso(luchador("Revolver"), h) >= 3.0)
+        // La recarga propia dura el 80 % en este juego: 2,4 s.
+        assertTrue(EstrategiaDeHabilidades.tiempoUso(luchador("Revolver"), h) >= 2.4)
     }
     @Test fun rolRespetaEspecializacionYApoyoExplicito() {
         val p = PerfilDeCombate("p", 8, 70, Atributos(1, 1, 40, 80, 60, 10), 2000, "Staff", mapOf(28 to 10, 77 to 10), buildId = "sacerdote-tu")

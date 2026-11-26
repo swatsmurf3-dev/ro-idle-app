@@ -36,6 +36,10 @@ class Acompanante(val ranura: Int) {
     @Volatile var atributos: roidle.nucleo.Atributos? = null
     @Volatile var config: org.json.JSONObject? = null
     @Volatile var skills: List<roidle.nucleo.SkillDelBot> = emptyList()
+    /** El grupo como lo ve su bot (ids de personaje, para dirigir buffs) y lo que le falta a sus habilidades. */
+    @Volatile var grupoDelBot: List<roidle.nucleo.MiembroDelBot> = emptyList()
+    @Volatile var faltas: List<roidle.nucleo.FaltaDelBot> = emptyList()
+    @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     private val parametros = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Lo último que la app decidió para él (para mostrarlo). */
@@ -84,7 +88,7 @@ class Acompanante(val ranura: Int) {
         // Con lo que suma el equipo (y los buffs puestos), como la principal: «STR extra»…
         val ex = roidle.nucleo.Atributos.NOMBRES.map { parametros["$it extra"]?.toInt() ?: 0 }
         val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
-        val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos)
+        val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
     }
 
@@ -178,6 +182,15 @@ class Acompanante(val ranura: Int) {
                 val b = Registro.tr.bot(e.estado)
                 bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it }
+                e.estado.grupo?.let { grupoDelBot = it }
+                e.estado.limites?.let { limitesDelBot = it }
+                e.estado.faltas?.let { nuevas ->
+                    if (nuevas != faltas) {
+                        faltas = nuevas
+                        if (nuevas.isNotEmpty()) Registro.anotar("[${quien()}] Su bot avisa: " + Registro.textoFaltas(nuevas, b.skills ?: skills).joinToString("; ") + ".")
+                    }
+                }
+                if (e.estado.avisos.isNotEmpty()) Registro.anotar("[${quien()}] Su bot guardó la config con avisos: " + e.estado.avisos.joinToString(" · ") { Registro.tr.texto(it) })
                 b.abatesSesion?.let { abatesSesion = maxOf(abatesSesion ?: 0, it) }
             }
             is Evento.Grupo -> { grupo = e.estado; avisoEntrada = e.avisoEntrada }

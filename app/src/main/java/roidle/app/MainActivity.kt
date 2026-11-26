@@ -140,7 +140,7 @@ class MainActivity : Activity() {
     private fun firmaEstado(): String = buildString {
         append(Registro.paso); append(ServicioCaza.ranurasIndividuales); append(Registro.activo); append(vistaEstado)
         listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(Registro.parametro(it)); append('|') }
-        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto)
+        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto); append(Registro.faltas.size)
         append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
         append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
         append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
@@ -312,6 +312,7 @@ class MainActivity : Activity() {
         val dp = k.columna(4)
         k.poner(dp, k.titulo(a.nombre.ifBlank { "Acompañante" }, 24f))
         if (a.avisoEntrada.isNotBlank()) k.poner(dp, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
+        if (a.faltas.isNotEmpty()) k.poner(dp, k.texto("Le falta: " + Registro.textoFaltas(a.faltas, a.skills).joinToString("; "), Hud.AMBAR, 12f))
         val nb = a.nivel; val nc = a.parametro("Nivel de clase")
         k.poner(dp, k.rotulo(listOfNotNull(a.claseId?.let { Registro.claseNombre(it) }, nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (a.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
         ponerProgresoExp(dp, nb, nc, a::parametro)
@@ -540,6 +541,7 @@ class MainActivity : Activity() {
         val mapa = listOfNotNull(Registro.mapaActual.ifBlank { null }, b?.mapaNombre).distinct().joinToString(" · ")
         if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.rotulo("MISIÓN · ${Registro.pilotoTexto}", Hud.CIAN, 11f))
         if (Registro.paseTexto.isNotBlank() && Preferencias.paseActivo(this)) k.poner(p, k.rotulo("PASE · ${Registro.paseTexto}", Hud.CIAN, 11f))
+        if (Registro.faltas.isNotEmpty()) k.poner(p, k.texto("Le falta: " + Registro.textoFaltas(Registro.faltas, Registro.skills).joinToString("; "), Hud.AMBAR, 12f))
         if (mapa.isNotEmpty()) {
             val gente = Registro.catalogo?.jugadores?.get(Registro.mapaActual)
             k.poner(p, k.rotulo(mapa + (gente?.let { " · $it JUGADORES" } ?: ""), Hud.TENUE, 11.5f))

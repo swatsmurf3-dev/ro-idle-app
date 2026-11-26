@@ -46,6 +46,8 @@ class ServicioCaza : Service() {
         var ultimaFalta = ""
         var firmaArma = ""
         var ultimoEncender = 0L
+        var firmaConfigEnviada = 0
+        var vecesMismaConfig = 0
         var claveAtaquePase = ""
         var desdeAtaquePase = 0L
         var impactosPase = -1L
@@ -554,9 +556,18 @@ class ServicioCaza : Service() {
         s2.puestoDeApoyo = a.ranura.takeIf { a.esApoyoPuro() }
         val cfg = r.config
         if (cfg != null) {
-            Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
-            s2.guardarConfig(cfg)
-        } else if (r.texto != c.ultimoTexto) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
+            // Si el servidor acepta la config pero no conserva algo de ella, se pediría lo mismo cada minuto para siempre:
+            // a la tercera vez seguida con la misma config se deja de insistir (hasta que cambie lo que se quiere).
+            val firma = cfg.toString().hashCode()
+            if (firma == c.firmaConfigEnviada) c.vecesMismaConfig++ else { c.firmaConfigEnviada = firma; c.vecesMismaConfig = 1 }
+            if (c.vecesMismaConfig <= 3) {
+                Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
+                s2.guardarConfig(cfg)
+            } else if (c.vecesMismaConfig == 4) Registro.anotar("[$quien] El servidor guarda su config pero no la deja igual a la pedida; dejo de insistir con esta misma. Mándame el diagnóstico para ver qué cambia.")
+        } else {
+            c.firmaConfigEnviada = 0; c.vecesMismaConfig = 0
+            if (r.texto != c.ultimoTexto) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
+        }
         // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante. Se manda al cambiar la config o
         // el grupo (al salir y volver a entrar, el juego la pierde).
         val firma = firmaDe(a.grupo, r.avanza)

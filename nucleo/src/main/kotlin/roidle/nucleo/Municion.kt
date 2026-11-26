@@ -17,13 +17,15 @@ object Municion {
     /** Una munición: elemento (0 neutro, 1 agua, 2 tierra, 3 fuego, 4 viento, 5 veneno, 6 sagrado, 7 sombra, 8 fantasma) y ATK. */
     data class Tipo(val id: Int, val elemento: Int, val atk: Int)
 
+    // El ATK es el de los datos del motor del juego (contenido v236): la Flecha de Caza da 35 (no 50), la Bala 10
+    // (no 25), las esferas 50 (no 10), y las flechas de estado (Congelante, Venenosa) solo 1.
     val FLECHAS = listOf(
-        Tipo(1750, 0, 25), Tipo(1770, 0, 30), Tipo(1753, 0, 40), Tipo(1774, 0, 50),
-        Tipo(1751, 6, 30), Tipo(1772, 6, 50), Tipo(1752, 3, 30), Tipo(1754, 1, 30), Tipo(1759, 1, 30),
-        Tipo(1755, 4, 30), Tipo(1756, 2, 30), Tipo(1757, 8, 30), Tipo(1762, 5, 30), Tipo(1763, 5, 50), Tipo(1767, 7, 30),
+        Tipo(1750, 0, 25), Tipo(1770, 0, 30), Tipo(1753, 0, 40), Tipo(1774, 0, 35),
+        Tipo(1751, 6, 30), Tipo(1772, 6, 50), Tipo(1752, 3, 30), Tipo(1754, 1, 30), Tipo(1759, 1, 1),
+        Tipo(1755, 4, 30), Tipo(1756, 2, 30), Tipo(1757, 8, 30), Tipo(1762, 5, 30), Tipo(1763, 5, 1), Tipo(1767, 7, 30),
     ).associateBy { it.id }
-    val BALAS = listOf(Tipo(13200, 0, 25), Tipo(13201, 6, 15)).associateBy { it.id }
-    val ESFERAS = listOf(Tipo(13203, 3, 10), Tipo(13204, 4, 10), Tipo(13205, 5, 10), Tipo(13206, 7, 10), Tipo(13207, 1, 10)).associateBy { it.id }
+    val BALAS = listOf(Tipo(13200, 0, 10), Tipo(13201, 6, 15)).associateBy { it.id }
+    val ESFERAS = listOf(Tipo(13203, 3, 50), Tipo(13204, 4, 50), Tipo(13205, 5, 50), Tipo(13206, 7, 50), Tipo(13207, 1, 50)).associateBy { it.id }
 
     private val ARMAS_DE_FUEGO = setOf("Revolver", "Rifle", "Gatling", "Shotgun")
 

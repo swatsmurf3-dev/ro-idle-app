@@ -53,7 +53,7 @@ object SimuladorDeRiesgo {
             val crudo = m.atkMin + rnd.nextDouble() * max(0, m.atkMax - m.atkMin)
             return max(1.0, crudo * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - MotorDeCaza.defensaVit(yo.defVit) * (0.7 + 0.6 * rnd.nextDouble()))
         }
-        fun teAcierta(m: MonstruoInfo) = ((80.0 + m.nivel + m.dex - yo.flee).coerceIn(5.0, 95.0)) / 100.0 * (1 - yo.bloqueo)
+        fun teAcierta(m: MonstruoInfo) = ((80.0 + m.nivel + m.dex - yo.flee).coerceIn(5.0, 100.0)) / 100.0 * (1 - yo.bloqueo)
 
         var hp = yo.hpMax.toDouble()
         var t = 0.0

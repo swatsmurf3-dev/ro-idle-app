@@ -67,6 +67,50 @@ class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: 
     }
 }
 
+/**
+ * Las reglas propias de RO Classic Idle, sacadas del motor de combate del juego (el de su calculadora oficial) y
+ * comprobadas contra él: no son las del Ragnarok clásico y antes la app las ignoraba.
+ */
+object AjustesDelJuego {
+    private fun n(clase: String) = clase.replace("_", "").lowercase()
+    private val SIN_BONO = setOf("gunslinger", "ninja", "soullinker")
+    private val PATADA = setOf("taekwon", "stargladiator")
+    private val LADRONES = setOf("thief", "thiefhigh", "babythief", "assassin", "assassincross", "babyassassin", "rogue", "stalker", "babyrogue")
+
+    /**
+     * Milésimas que el juego le quita al retraso de cada golpe (la ventana de estado no lo muestra): 10 % más rápido
+     * para casi todos, 30 % para Taekwon y Gladiador Estelar, nada para Pistolero, Ninja y Espiritualista.
+     */
+    fun bonoVelocidad(clase: String): Int = n(clase).let { if (it in PATADA) 300 else if (it in SIN_BONO) 0 else 100 }
+
+    /** El lanzamiento dura el 60 % del clásico (y menos para Sacerdote, Sumo Sacerdote y Sabio). */
+    fun factorLanzamiento(clase: String): Double = 0.6 * when (n(clase)) { "priest" -> 0.7; "highpriest" -> 0.8; "sage" -> 0.9; else -> 1.0 }
+    /** Con esta DEX el lanzamiento es instantáneo (150 en el clásico). */
+    const val DEX_SIN_LANZAMIENTO = 130.0
+    /** La espera tras usar una habilidad (el Sabio espera un 10 % menos). */
+    fun factorEspera(clase: String): Double = if (n(clase) == "sage") 0.9 else 1.0
+    /** La recarga propia de cada habilidad dura el 80 %. */
+    const val FACTOR_RECARGA = 0.8
+    /** Lo mínimo entre dos acciones además del retraso del golpe (ms). */
+    const val ACCION_MINIMA_MS = 100
+    /** El crítico de la rama del Ladrón pega ×1,5. */
+    fun criticoMult(clase: String): Double = if (n(clase) in LADRONES) 1.5 else 1.0
+    /** El Aprendiz pega el doble. */
+    fun danoMult(clase: String): Double = if (n(clase) == "novice") 2.0 else 1.0
+    /** Para buscar la clase en el balance de una habilidad. */
+    fun clave(clase: String): String = n(clase)
+
+    /** Las clases transcendidas y montadas que [SeguirBuild.CLASES] no trae (ids del juego). */
+    private val OTRAS = mapOf(
+        13 to "Knight", 21 to "Crusader", 4001 to "Novice_High", 4002 to "Swordman_High", 4003 to "Mage_High", 4004 to "Archer_High",
+        4005 to "Acolyte_High", 4006 to "Merchant_High", 4007 to "Thief_High", 4008 to "Lord_Knight", 4009 to "High_Priest",
+        4010 to "High_Wizard", 4011 to "Whitesmith", 4012 to "Sniper", 4013 to "Assassin_Cross", 4014 to "Lord_Knight", 4015 to "Paladin",
+        4016 to "Champion", 4017 to "Professor", 4018 to "Stalker", 4019 to "Creator", 4020 to "Clown", 4021 to "Gypsy", 4022 to "Paladin",
+    )
+    /** El nombre de la clase [id] como lo usa el juego en sus tablas ("" si no se sabe). */
+    fun clase(id: Int?): String = id?.let { SeguirBuild.CLASES[it] ?: OTRAS[it] } ?: ""
+}
+
 /** Tus números de combate. [fuente]: «servidor» si vienen del juego, «estimado» si se calcularon. */
 data class Luchador(
     val nivel: Int,
@@ -103,13 +147,26 @@ data class Luchador(
     val regenSpMult: Double = 1.0,
     /** Golpes que bloquea (Guardia automática con escudo). */
     val bloqueo: Double = 0.0,
+    /** Tu clase (nombre del juego en inglés: Knight, Assassin_Cross…); vacío = sin dato. De ella salen los ajustes del juego. */
+    val clase: String = "",
+    /** ATK de la flecha o bala puesta (solo cuenta con arco y armas de fuego; el juego no la muestra en tu ATK). */
+    val atkMunicion: Int = 0,
 ) {
-    /** Segundos entre golpes: el retraso de ataque del juego es 2 × amotion. */
-    val intervaloSeg: Double get() = 2.0 * amotionMs / 1000.0
+    /**
+     * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
+     * ([AjustesDelJuego.bonoVelocidad]); nunca por debajo de ASPD 195.
+     */
+    val amotionGolpeMs: Int get() = max(50, amotionMs * (1000 - AjustesDelJuego.bonoVelocidad(clase)) / 1000)
+    /** Segundos entre golpes: 2 × el retraso real del golpe. */
+    val intervaloSeg: Double get() = 2.0 * amotionGolpeMs / 1000.0
+    /** Segundos que tarda una acción (un golpe o una habilidad sin espera) antes de poder usar una habilidad. */
+    val accionSeg: Double get() = (max(amotionGolpeMs, AjustesDelJuego.ACCION_MINIMA_MS) + AjustesDelJuego.ACCION_MINIMA_MS) / 1000.0
     val aspd: Int get() = (200 - amotionMs / 10).coerceIn(0, 199)
 
     companion object {
         val DISTANCIA = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
+        /** Las que gastan munición en cada golpe normal (el instrumento y el látigo solo en sus habilidades). */
+        val CON_MUNICION = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
 
         /** Retraso base aproximado por tipo de arma (para estimar ASPD cuando el servidor no lo dijo). */
         val AMOTION_BASE = mapOf(
@@ -126,7 +183,7 @@ data class Luchador(
          * HIT, FLEE, Crítico, ASPD — nombres de [Textos.parametro]) y estima lo que falte con tus
          * atributos, nivel y el equipo puesto.
          */
-        fun armar(nivel: Int, atr: Atributos, hpMax: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego): Luchador {
+        fun armar(nivel: Int, atr: Atributos, hpMax: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = ""): Luchador {
             val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
             val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
             val tipo = infoArma?.armaTipo?.ifBlank { null } ?: if (arma != null) "Unknown" else "Fist"
@@ -148,12 +205,15 @@ data class Luchador(
             fun sv(n: String) = servidor[n]?.toInt()
             val atk2 = sv("ATK arma")
             val delServidor = sv("ATK") != null && sv("HIT") != null && sv("ASPD") != null
+            // El juego da a la izquierda el ATK de tus atributos MÁS el del arma, y a la derecha solo lo del refino
+            // (comprobado con su motor: 206 + 20 con un Sable +4). Hay que separar el arma porque solo ella varía de
+            // golpe a golpe y sufre el castigo de tamaño; antes todo se tomaba como ATK fijo y el golpe salía de más.
+            val armaServidor = sv("ATK")?.let { min(armaEst, it) }
             return Luchador(
                 nivel = nivel, atributos = atr, hpMax = max(1, hpMax),
-                atkStatus = sv("ATK") ?: atkStatusEst,
-                // El servidor da arma + refino juntos (lado derecho del ATK); el refino lo separamos con el equipo.
-                atkArma = atk2?.let { max(0, it - refinoEst) } ?: armaEst,
-                atkRefino = refinoEst,
+                atkStatus = sv("ATK")?.let { it - (armaServidor ?: 0) } ?: atkStatusEst,
+                atkArma = armaServidor ?: armaEst,
+                atkRefino = atk2 ?: refinoEst,
                 armaTipo = tipo, armaNivel = wlv,
                 defEquipo = sv("DEF") ?: Math.round(defEst).toInt(),
                 defVit = sv("DEF VIT") ?: s.vit,
@@ -165,6 +225,8 @@ data class Luchador(
                 fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
                 matkMin = sv("MATK mín") ?: (s.int + (s.int / 7) * (s.int / 7)),
                 matkMax = sv("MATK máx") ?: (s.int + (s.int / 5) * (s.int / 5)),
+                clase = clase,
+                atkMunicion = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.atk } } ?: 0 else 0,
             )
         }
     }
@@ -277,22 +339,51 @@ object MotorDeCaza {
 
     private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
 
-    /** Defensa por VIT promedio (pre-renovación): VIT/2 + la mitad de VIT·(VIT−15)/150 si es positivo. */
+    /** Defensa por VIT promedio de un jugador (pre-renovación): VIT/2 + la mitad de VIT·(VIT−15)/150 si es positivo. */
     fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
+
+    /**
+     * Defensa por VIT promedio de un MONSTRUO: VIT + al azar entre 0 y (VIT/20)² − 1. No es la del jugador: antes la
+     * app usaba aquella y el golpe salía de un 10 a un 35 % más alto que en el juego.
+     */
+    fun defensaVitMonstruo(vit: Int): Double = vit + max(0, (vit / 20) * (vit / 20) - 1) / 2.0
+
+    /**
+     * El daño promedio de UN golpe tuyo que entra y no es crítico, con [razon] (1 = golpe normal; una habilidad, su %
+     * por golpe) y [elemento] del ataque: la % va antes de la DEF; el refino y la maestría, después y sin multiplicar.
+     */
+    fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = 0): Double {
+        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        var wMax = yo.atkArma.toDouble()
+        var wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
+        var municion = 0.0
+        if (yo.armaTipo in Luchador.CON_MUNICION) {
+            // Con arco y armas de fuego el mínimo del arma es mínimo × máximo / 100 (un arma floja varía mucho) y cada
+            // golpe suma al azar entre 0 y el ATK de la munición − 1.
+            wMin = wMin * wMax / 100.0
+            if (wMin > wMax) wMax = wMin
+            municion = max(0, yo.atkMunicion - 1) / 2.0
+        }
+        val base = yo.atkStatus + ((wMin + wMax) / 2 + municion) * tamano
+        val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
+        return (max(1.0, base * razon * yo.multDano * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino) + yo.atkMaestria) *
+            elem * AjustesDelJuego.danoMult(yo.clase)
+    }
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
         val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
         val elem = t.elemento(0, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
-        val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
-        val base = yo.atkStatus + (wMin + wMax) / 2 * tamano
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
-        val normalUno = (max(1.0, base * yo.multDano * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVit(m.vit) + yo.atkRefino) * elem + yo.atkMaestria)
+        val normalUno = golpe(yo, m, t)
         // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
         val normal = normalUno * (1 + yo.dobleGolpe)
-        val critico = max(1.0, (yo.atkStatus + wMax * tamano) * yo.multDano + yo.atkRefino) * elem + yo.atkMaestria
+        // El crítico pega con el arma al máximo y se salta la DEF (y la rama del Ladrón, ×1,5).
+        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano) * yo.multDano + yo.atkRefino) + yo.atkMaestria) * elem *
+            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase)
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
-        val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 95.0) / 100.0
+        // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %.
+        val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 100.0) / 100.0
         val porGolpe = pCrit * critico + (1 - pCrit) * pAcierto * normal
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
         val pEntra = pCrit + (1 - pCrit) * pAcierto
@@ -300,7 +391,7 @@ object MotorDeCaza {
         val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
-        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 95.0) / 100.0 * (1 - yo.bloqueo)
+        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
         val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
         val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
         val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0

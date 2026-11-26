@@ -481,3 +481,34 @@ Para jugar tu principal en el navegador y dejar en la app, por ejemplo, a tu sac
 - Tabla de tamaños regenerada con `herramientas/generar-tamanos.py` sobre el cliente actual (1709 paquetes).
 - Un paquete propio del juego (0x0FA0–0x10FF) que la tabla aún no traiga se salta por su largo (`[id][largo][JSON]`), sin interpretarlo, si trae un JSON completo o si el largo cuadra con el paquete que sigue. Así la próxima actualización no tumba la conexión.
 - Un paquete desconocido de verdad hace lo del cliente (`processarPacotes`): se descarta el resto del bloque y se sigue. Lo económico (tienda, equipo, munición) espera 60 s de flujo confiable. Solo con 10 desconocidos en un minuto se reconecta, como mucho cada 10 min.
+
+## El bot del juego bien usado y los cálculos del motor oficial (26-nov-2026)
+
+Pedido: «Necesito que mejores todo, los cálculos, automatización, que las habilidades funcionen correctamente».
+
+**Habilidades y apoyo: se usa todo lo que el servidor dice de cada habilidad**
+- Del estado del bot ahora se leen: las armas con las que sale cada habilidad, contra qué sirve (solo no-muertos…), si es opcional, qué combo o estado pide, si deja elegir destinatario; los miembros del grupo, los límites (5 de ataque, 64 de apoyo), lo que le falta para usarla (`faltas`: gema, SP, nivel) y los avisos al aplicar la config.
+- Apoyo: el bot recorre la lista en orden, así que va por prioridad (curar, revivir, limpiar y después los buffs del más al menos importante), lo nuestro primero y lo que puso el jugador a mano después. Los buffs que dejan elegir destinatario van dirigidos: Kyrie y Assumptio al tanque (o al líder si juega en el navegador), Agilidad a los que pegan, Impositio a los físicos, Suffragium solo a magos.
+- Reserva de SP: con el SP al 25 % o menos apaga los buffs prescindibles para no quedarse sin curar; los vuelve a prender al 50 %.
+- Ataque: una rotación de hasta 5 habilidades con «preferir la que más daña» (el bot prueba cada una y se queda con la que más hiere a ese monstruo), además de la lista por monstruo. No pone una habilidad que el servidor dice que no sale con el arma puesta. Pistolero: Cara o Cruz se prende si alguna habilidad de la lista gasta monedas.
+- Avisos en Estado y en el diagnóstico: «Le falta: …» y «No va a salir: …». La misma config no se reenvía más de 3 veces seguidas.
+
+**Datos oficiales** (`herramientas/wiki-oficial.py CARPETA`, con los JSON que sirve el propio juego)
+- 89 monstruos corregidos (el ATK con separador de miles «1.145 ~ 1.585» se leía 1–585), 37 monstruos, 87 objetos y 20 mapas de caza nuevos.
+- 117 habilidades de ataque con la % y los golpes oficiales por nivel, el ajuste final del juego (Ráfaga de Flechas ×0,85, Acorde Arrollador ×1,3), la espera y la recarga de la tabla del motor, y el **balance por clase** del juego (74 habilidades: Crux Divinum ×2 con Cruzado, Hojas Destructoras ×2 con Asesino, Golpe Fulminante ×1,75 con Caballero, Lanzas ×1,25 con Brujo…). Impacto de Tyr pega dos veces.
+
+**Fórmulas: las del motor de combate del juego** (el de su calculadora oficial, que corre aquí en Node; `MotorRealTest` compara la app contra sus resultados con 3 % de margen)
+- ATK: el juego manda a la izquierda atributos + arma y a la derecha solo el refino. Antes todo lo de la izquierda se tomaba como fijo: ahora se separa el arma, que es la que varía de golpe a golpe y sufre el castigo de tamaño. De paso el asesor de equipo compara bien un arma contra otra.
+- Defensa por VIT de un monstruo: VIT + azar (0 a (VIT/20)² − 1), no la de un jugador. La app sobrestimaba el golpe del 10 al 35 %.
+- Precisión: llega al 100 % (antes se cortaba en 95 %).
+- Velocidad: cada golpe lleva un bono del juego que la ventana de estado no muestra (10 % más rápido; 30 % Taekwon y Gladiador Estelar; nada Pistolero, Ninja y Espiritualista). Intervalo = 2 × retraso × 0,9.
+- A distancia (arco y armas de fuego): el mínimo del arma es mínimo × máximo / 100 y cada golpe suma la munición (0 a ATK − 1). ATK de munición corregido: Bala 10, Flecha de Caza 35, esferas 50, flechas de estado 1.
+- Crítico de la rama del Ladrón ×1,5; el Aprendiz pega el doble.
+- Habilidades: la % va antes de la DEF, y el refino y la maestría se suman una vez por golpe. Magia: MDEF en % y luego INT + VIT/2.
+- Tiempo de una habilidad: el lanzamiento es el 60 % del clásico y se anula con DEX 130 (Sacerdote ×0,7, Sumo Sacerdote ×0,8, Sabio ×0,9); la recarga propia dura el 80 %; sin espera se usa cada «retraso del golpe + 0,1 s» (Golpe Fulminante 0,53 s, antes 0,96); y mientras espera, el bot mete golpes normales (Lanzas de Fuego 10: un uso cada 2,31 s con 2 golpes en medio). Coincide al centésimo con el motor en 13 de las 14 habilidades medidas (la otra, Blitz Beat, está abajo).
+- Lo aprendido cazando (correcciones por mapa y la calibración general) se borra una vez: eran correcciones sobre las fórmulas viejas.
+
+**Qué no se pudo comprobar aquí**
+- Todo lo anterior está comprobado contra el motor de la calculadora del juego, no contra el servidor en vivo. Las formas nuevas de la config del bot (destinatarios, «preferir la que más daña», apagar buffs con poco SP) salen del cliente del 25-nov y no se han visto funcionar en vivo.
+- Con buffs de velocidad puestos el bono real es algo mayor que el 10 % (no se modela). Blitz Beat da 1,07 s por uso en el motor y 1,13 en la app.
+- El refino automático sigue apagado (`forjaAutomaticaValidada = false`) hasta hacer una prueba supervisada.

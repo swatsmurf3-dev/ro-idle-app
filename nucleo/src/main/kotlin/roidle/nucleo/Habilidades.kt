@@ -29,10 +29,31 @@ data class HabilidadOfensiva(
     val fijo: Double = 0.0,
     /** Recarga propia de la habilidad, distinta de espera global. */
     val recarga: Double = 0.0,
-)
+    /** Golpes según el tamaño del monstruo [pequeño, mediano, grande] (Perforar: 1, 2, 3); [multiplicador] es con el mediano. */
+    val golpesPorTamano: List<Int>? = null,
+    /** Golpes: positivo = cada uno se calcula aparte (la DEF por VIT y el refino cuentan en cada uno); negativo = un solo daño repartido en pantalla. */
+    val golpes: Int = 1,
+    /** Balance del juego: % del daño final en general ("*") y por clase (la clase manda). Vacío = 100 %. */
+    val ajustes: Map<String, Int> = emptyMap(),
+) {
+    /** Cuánto multiplica el juego el daño final de esta habilidad para [clase] (Crux Divinum ×2 con Cruzado…). */
+    fun ajuste(clase: String): Double {
+        if (ajustes.isEmpty()) return 1.0
+        val k = AjustesDelJuego.clave(clase)
+        val pct = ajustes.entries.firstOrNull { it.key != "*" && AjustesDelJuego.clave(it.key) == k }?.value ?: ajustes["*"] ?: 100
+        return pct.coerceIn(25, 200) / 100.0
+    }
+
+    /** El multiplicador contra un monstruo de [tamano] (0 pequeño, 1 mediano, 2 grande). */
+    fun multiplicadorContra(tamano: Int): Double {
+        val g = golpesPorTamano?.takeIf { it.size == 3 && it[1] > 0 } ?: return multiplicador
+        return multiplicador * g[tamano.coerceIn(0, 2)] / g[1]
+    }
+}
 
 /** Una habilidad de ataque de la wiki (juego.json `habilidades`): números por nivel con los ajustes del servidor. */
-class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magica: Boolean, val area: Boolean, val elemento: Int?, val niveles: List<IntArray>, val multiplicadores: List<Double>) {
+class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magica: Boolean, val area: Boolean, val elemento: Int?, val niveles: List<IntArray>, val multiplicadores: List<Double>,
+    val golpesPorTamano: List<Int>? = null, val ajustes: Map<String, Int> = emptyMap()) {
     fun en(nivel: Int): HabilidadOfensiva? {
         if (niveles.isEmpty()) return null
         val i = (nivel - 1).coerceIn(0, niveles.lastIndex)
@@ -43,7 +64,7 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val original = multiplicadores[i]
         val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
-            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0)
+            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes)
     }
 
     companion object {
@@ -54,6 +75,8 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
                 id, a.optString(0), a.optString(1), a.optString(2) == "M", a.optInt(3) == 1, a.optInt(4, -1).takeIf { it >= 0 },
                 filas.map { f -> intArrayOf(f.optInt(0), f.optInt(2), f.optInt(3), f.optInt(4), f.optInt(5), f.optInt(6), f.optInt(7)) },
                 filas.map { it.optDouble(1, 1.0) },
+                a.optJSONArray(6)?.let { g -> (0 until g.length()).map { g.optInt(it, 1) } }?.takeIf { it.size == 3 },
+                a.optJSONObject(7)?.let { o -> o.keys().asSequence().associateWith { k -> o.optInt(k, 100) } } ?: emptyMap(),
             )
         }
     }
@@ -126,37 +149,69 @@ object EstrategiaDeHabilidades {
         compatible(yo, h) && ReglasHabilidades.ataqueSimulable(h.id) && h.sp <= spMax &&
             (h.id == 77 || !h.magica || yo.matkMax > 0)
 
-    fun tiempoUso(yo: Luchador, h: HabilidadOfensiva): Double =
-        max(yo.intervaloSeg, h.lanzamiento * max(0.0, 1 - yo.atributos.dex / 150.0) + h.fijo + max(h.espera, h.recarga))
+    /** Cómo se reparte el tiempo al usar una habilidad una y otra vez: [basicos] golpes normales caben en cada [ciclo]. */
+    data class Ritmo(val lanzamiento: Double, val ciclo: Double, val basicos: Int)
 
-    /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s). */
-    fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100.0 + int / 6.0) / 8.0
+    /**
+     * El ritmo real de una habilidad en este juego (medido con su motor, coincide al centésimo): el lanzamiento es el
+     * 60 % del clásico y se anula con DEX 130; después hay que esperar lo que diga la habilidad (o al menos lo que
+     * tarda una acción), y mientras espera el bot NO se queda quieto: mete golpes normales cada vez que su ataque está
+     * listo. Tras cada golpe normal tiene que pasar una acción antes de volver a usar la habilidad.
+     * Golpe Fulminante: 0,53 s por uso (antes la app contaba 0,96). Lanzas de Fuego 10: 2,31 s con 2 golpes en medio.
+     */
+    fun ritmo(yo: Luchador, h: HabilidadOfensiva): Ritmo {
+        val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) + h.fijo
+        val accion = yo.accionSeg
+        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase), h.recarga * AjustesDelJuego.FACTOR_RECARGA), accion)
+        val i = max(0.05, yo.intervaloSeg)
+        var n = 0; var ultimo = 0.0; var k = 1
+        while (k * i < lista - 1e-6 && k <= 60) { if (k * i >= lanza - 1e-6) { n++; ultimo = k * i }; k++ }
+        return Ritmo(lanza, if (n > 0) max(lista, ultimo + accion) else lista, n)
+    }
+
+    /** Segundos entre un uso y el siguiente. */
+    fun tiempoUso(yo: Luchador, h: HabilidadOfensiva): Double = ritmo(yo, h).ciclo
+
+    /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s, cada parte sin decimales, como en el juego). */
+    fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100 + int / 6) / 8.0
 
     /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP). */
     fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> {
         val m = p.monstruo
         if (!compatible(yo, h) || !ReglasHabilidades.ataqueSimulable(h.id) || !ReglasHabilidades.objetivoValido(h.id, m))
             return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
-        val tiempoUso = tiempoUso(yo, h)
+        val ritmo = ritmo(yo, h)
         if (h.id == 77) {
             val usos = ReglasHabilidades.usosEsconjurar(yo, m, h.nivel, t)
-            return usos * tiempoUso to usos * h.sp
+            return usos * ritmo.ciclo to usos * h.sp
         }
+        val porUso = danoPorUso(yo, p, h, t)
+        if (porUso <= 0.0) return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
+        // En cada ciclo entran además los golpes normales que el bot mete mientras la habilidad espera.
+        val porCiclo = porUso + ritmo.basicos * p.danoPorGolpe
+        val usos = ceil(m.hp / porCiclo)
+        // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico).
+        val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento, yo.intervaloSeg))
+        return (usos - 1) * ritmo.ciclo + ultimo to usos * h.sp
+    }
+
+    /** El daño promedio de un uso de [h] contra el monstruo de [p], ya con la probabilidad de acertar y el balance de tu clase. */
+    fun danoPorUso(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Double {
+        val m = p.monstruo
         val porUso: Double
         if (h.magica) {
             val matk = (yo.matkMin + yo.matkMax) / 2.0
             val elem = (h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) } ?: 100) / 100.0
-            porUso = max(1.0, matk * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - m.int) * elem * h.multiplicador
+            // La defensa mágica de un monstruo: su MDEF en % y luego INT + VIT/2 (antes solo se restaba la INT).
+            porUso = max(1.0, matk * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem * h.multiplicador * h.ajuste(yo.clase)
         } else {
-            // Reacción en Cadena mejora golpes normales, no multiplica Ráfaga/Desperado.
-            val base = p.danoPorGolpe / max(0.05, p.aciertoPct / 100) / (if (yo.armaTipo == "Revolver") 1 + yo.dobleGolpe else 1.0)
-            val acierto = min(0.95, p.aciertoPct / 100 + h.hitExtra / 100.0)
-            val elemExtra = h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) / max(1.0, t.elemento(0, m.elemento, m.elementoNivel).toDouble()) } ?: 1.0
-            porUso = base * h.multiplicador * elemExtra * acierto
+            // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
+            val total = h.multiplicadorContra(m.tamano)
+            val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
+            val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
+            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g, h.elemento ?: 0) * h.ajuste(yo.clase) * acierto
         }
-        if (porUso <= 0.0) return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
-        val usos = ceil(m.hp / porUso)
-        return usos * tiempoUso to usos * h.sp
+        return porUso
     }
 
     /**
