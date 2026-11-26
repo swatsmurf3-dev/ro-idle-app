@@ -392,7 +392,7 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - Quién: arco → flechas (Arquero, Cazador; Bardo o Bailarina solo si usan arco), revólver/rifle/metralladora/escopeta → balas, lanzagranadas → esferas (`Municion.familia`).
 - El bot del juego no compra munición, y cambiar de flecha por elemento es de VIP (sin VIP usa la puesta e ignora al monstruo que no hiere).
 - Cada 30 s, para el principal y cada acompañante: elige la que más hiere a los monstruos del mapa (ATK propio + ATK de la munición × tabla de elementos, por cuántos hay; entre las de hasta 8 z) y se la pone si la lleva (CZ_REQ_WEAR_EQUIP en la ranura 0x8000; ZC_EQUIP_ARROW 316 confirma).
-- Compra cuando le queda para menos de 20 min (tiros/h = abates/h × golpes, mínimo 50) o cuando lo que lleva hiere menos del 80 % que la buena: lo de 2 h (mínimo 100), sin pasar de un tercio del zeny ni de un cuarto del peso libre. Va a la tienda de munición (la de la plaza de Prontera), vende su botín de paso, compra y se la pone. Como mucho una compra cada 10 min.
+- Compra cuando le queda para menos de 20 min (tiros/h = abates/h × golpes, mínimo 50) o cuando lo que lleva hiere menos del 80 % que la buena: lo de 2 h (mínimo 100), sin pasar de un tercio del zeny ni de un cuarto del peso libre. Va a la tienda de munición (la de la plaza de Prontera), vende su botín de paso, compra y se la pone. Como mucho una compra cada 10 min. (v1.148 cambia el zeny, el peso, el ritmo y la espera: ver «El arquero que pasó la noche sin flechas».)
 
 ## Recogida del botín (v72)
 
@@ -793,3 +793,26 @@ Pedido: «usa varios agentes para diseñar builds para cada profesión, detallad
 **En la app**: `juego.json › buildsCalculadas` (de `herramientas/builds-calculadas.py`): una calculada reemplaza a la de su mismo id (quien la seguía sigue con la nueva) y trae su propio orden por etapas, su equipo completo por fase y los números del motor, que la guía muestra en «Cálculos del motor del juego». Las demás clases se pueden calcular con la misma caja cuando haya uso.
 
 **Comprobado**: 428 pruebas del núcleo (nuevas: cada fase cabe en los puntos de su nivel y no baja nada; la app aprende todas sus habilidades en su orden, empezando por la primera etapa; el equipo existe, va en su ranura y lo usa la clase; la de rifle no se toca).
+
+## El arquero que pasó la noche sin flechas (v1.148, 26-nov-2026)
+
+**Lo que pasó**: STRILE (Arquero 25, build de bardo de apoyo) estuvo 7 h 22 min conectada y solo hizo 293 abates; en la última ventana, ya con flechas, hacía 5 en 32 s. Sin flechas el bot del juego se queda parado («falta SP o flecha»). La app tenía la compra de flechas, pero había cuatro trabas que, juntas, la dejaban casi siempre sin nada:
+- **Zeny y peso de ese momento.** Antes de salir calculaba cuántas podía pagar y cargar con el zeny y el peso actuales, sin contar el botín que vende en el mismo viaje. Con la mochila arriba del 60 % daba 0 y no iba nunca (la tienda normal espera al 70 %), y sin flechas no caza, así que la mochila no cambiaba. Con poco zeny pasaba lo mismo (empezó la noche con 8 z).
+- **Tope de gasto chico.** El viaje se armaba con un tope de un tercio del zeny de antes de vender: con 600 z, 200 z de flechas (≈ 30 de fuego, medio minuto de caza).
+- **Ritmo calculado.** «Lo de 2 horas» salía del simulador; un arquero con ASPD 145 suelta más de una flecha por segundo mientras pelea y lo comprado alcanzaba minutos.
+- **10 min entre compras**, aunque no le quedara ninguna.
+
+**Lo que hace ahora** (`ServicioCaza.revisarMunicion`, `Municion`):
+- Suma lo que vendería en el viaje (precio de venta al NPC de lo vendible) al zeny, y el peso que libera al peso libre.
+- Sin munición que hiera puede gastar hasta 3/4 de ese zeny (antes un tercio), compra desde 10 (antes 30) y vuelve a intentar a los 2 min (antes 10). Con munición, como antes: un tercio y 10 min.
+- El tope de gasto del viaje es lo planeado (cantidad × precio), con la reserva de siempre aparte.
+- Mide lo que gasta de verdad (`Municion.Consumo`: la cuenta de la mochila entre revisiones mientras tiene con qué disparar; las compras y los tramos de mandado no cuentan; lo de hace más de una hora pesa la mitad) y usa lo que sea mayor, lo medido o lo calculado.
+- Con poco zeny elige la flecha que más daño compra en total (`Municion.elegir` con presupuesto): 150 de 2 z antes que 50 de 6 z; con zeny de sobra, la que más hiere, como antes.
+- El diagnóstico trae una línea «Munición · nombre:» con cuántas lleva, la puesta, para cuánto alcanza y su ritmo (medido o calculado), o por qué no compra (mandado, viaje, fuera de un mapa de caza, sin zeny ni peso aun vendiendo, cuándo vuelve a intentar). En el registro se anota una vez cada causa.
+
+**La reserva de SP ya no frena al que solo se da un buff a sí mismo.** STRILE estaba en «Só ataque básico» con la Ráfaga de Flechas configurada: la reserva pausa los ataques al 20 % de SP para guardar para los apoyos, y su único apoyo era Concentrar sobre sí. Con 67 de SP pasaba minutos sin Ráfaga (el motor estimaba 17 % menos de tiempo por pelea con ella). Ahora la reserva solo cuenta los apoyos para otros o las curas (también la propia); un buff propio de quien pega no la activa (`ConfigDeRol.reservarSp`).
+
+**Aviso de arma.** De Arquero con arco ya no dice «Build y arma no coinciden: Bow; objetivo Musical»: hasta ser Bardo (o Bailarina) no puede usar instrumento ni látigo, y su build pide arco en esa fase.
+
+**Comprobado**: pruebas de la elección con poco y mucho zeny, el tope de gasto, el gasto medido (compras, tiempo sin flechas y mandados fuera de la cuenta), la reserva con Concentrar, con Curar sobre sí y con apoyo al grupo, y el aviso por clase (434 pruebas). **No visto en vivo**: el viaje completo con los números nuevos.
+

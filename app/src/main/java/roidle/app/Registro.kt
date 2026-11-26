@@ -723,6 +723,7 @@ object Registro {
         if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
+        ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
@@ -734,7 +735,7 @@ object Registro {
         }
         appendLine(combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra (se actualiza cada 15 s).")
         resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
-        roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"]).forEach { appendLine("Aviso: $it") }
+        roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"], clase).forEach { appendLine("Aviso: $it") }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
         if (faltas.isNotEmpty()) appendLine("El bot avisa que le falta: " + textoFaltas(faltas, skills).joinToString("; "))
         config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, skills, l?.armaTipo ?: "Unknown", grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }
@@ -771,7 +772,7 @@ object Registro {
             a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
             appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
             a.resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
-            roidle.nucleo.LecturaCombate.avisos(a.build,a.luchador(datos)?.armaTipo,a.soloApoyo,a.telemetria.ultimo(),a.parametro("SP"),a.parametro("SP máximo")).forEach { appendLine("Aviso: $it") }
+            roidle.nucleo.LecturaCombate.avisos(a.build,a.luchador(datos)?.armaTipo,a.soloApoyo,a.telemetria.ultimo(),a.parametro("SP"),a.parametro("SP máximo"),a.claseId).forEach { appendLine("Aviso: $it") }
             if (a.falta.isNotBlank()) appendLine("Pendiente: ${a.falta}")
             if (a.avisoEntrada.isNotBlank()) appendLine("Grupo: ${a.avisoEntrada}")
             if (a.motivo.isNotBlank()) appendLine("Detenida: ${a.motivo}")

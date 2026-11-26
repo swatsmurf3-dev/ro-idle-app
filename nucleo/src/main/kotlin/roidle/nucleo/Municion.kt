@@ -74,14 +74,21 @@ object Municion {
     /**
      * La munición que conviene comprar en [tienda] para [mapa]: la que más hiere entre las baratas (hasta 8 z; las caras
      * solo si no hay otra). Null si la tienda no vende la de su arma.
+     * Con [presupuesto] y [objetivo] (cuántas quiere): la que más daño compra en total. Si alcanza para [objetivo] de
+     * cualquiera, es la que más hiere; si no, una de 6 z que hiere 40 % más da menos tiros que tres de 2 z.
      */
-    fun elegir(tienda: Tienda, armaTipo: String, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Eleccion? {
+    fun elegir(tienda: Tienda, armaTipo: String, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet(),
+               presupuesto: Long? = null, objetivo: Int = 0): Eleccion? {
         val fam = familia(armaTipo) ?: return null
         val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.takeIf { it > 0 }?.let { p -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar)) } }
             .filter { it.third > 0.0 }
         if (venta.isEmpty()) return null
         val puntos = venta.filter { it.second <= 8 }.ifEmpty { venta }
-        val mejor = puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third }, { -it.second }))
+        val porDano = puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third }, { -it.second }))
+        val mejor = if (presupuesto == null || objetivo <= 0) porDano
+        else puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third * minOf(objetivo.toLong(), maxOf(0L, presupuesto) / it.second) }, { it.third }, { -it.second }))
+        if (mejor !== porDano) return Eleccion(mejor.first, mejor.second, mejor.third,
+            "con ${maxOf(0L, presupuesto ?: 0L)} z no alcanza para $objetivo de las que más hieren (${porDano.second} z): estas dan más tiros")
         val neutra = puntos.filter { it.first.elemento == 0 }.maxByOrNull { it.third }
         val razon = if (neutra != null && mejor.first.elemento != 0 && neutra.third > 0)
             "hiere ${"%.0f".format((mejor.third / neutra.third - 1) * 100)}% más que una neutra a los monstruos de aquí"
@@ -91,15 +98,42 @@ object Municion {
     }
 
     /**
-     * Cuánta comprar: lo de [horas] de caza (un tiro por golpe), mínimo 100, sin pasar de un tercio del zeny ni del
-     * peso libre que quede para el botín (un cuarto).
+     * Cuánta comprar: lo de [horas] de caza (un tiro por golpe), mínimo 100, sin gastar más de [gastoMax] (un tercio del
+     * zeny si no se dice otra cosa) ni pasar del peso libre que quede para el botín (un cuarto).
      */
-    fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0): Int {
+    fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0, gastoMax: Long = zeny / 3): Int {
         if (precio <= 0 || pesoUno < 0 || zeny <= 0 || !tirosHora.isFinite() || tirosHora < 0 || !horas.isFinite() || horas <= 0) return 0
         var n = max(100.0, tirosHora * horas).toLong().coerceAtMost(Int.MAX_VALUE.toLong())
-        n = minOf(n, zeny / 3 / precio)
+        n = minOf(n, minOf(gastoMax, zeny).coerceAtLeast(0) / precio)
         if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, max(0L, pesoLibre) / 4 / pesoUno)
         return max(0L, n).toInt()
+    }
+
+    /**
+     * Lo que gasta de verdad: la cuenta de la mochila entre revisiones mientras tiene con qué disparar (las compras y lo que
+     * recoge no cuentan). El cálculo de [tirosHora] sale del simulador y puede quedarse corto varias veces: un arquero con
+     * ASPD 145 suelta más de 1 flecha por segundo mientras pelea, y comprar «2 horas» con el ritmo simulado alcanzaba minutos.
+     */
+    class Consumo {
+        private var cuenta = -1
+        private var desde = 0L
+        private var gastadas = 0.0
+        private var ms = 0.0
+
+        /** Sin revisar (mandado, viaje, muerta): el tramo que sigue no se mide con el de antes. */
+        fun reiniciar() { cuenta = -1 }
+
+        fun observar(n: Int, ahoraMs: Long) {
+            val dt = (ahoraMs - desde).toDouble()
+            // Solo el tiempo en que tenía con qué disparar; un tramo largo (más de 15 min sin revisar) no se mide.
+            if (cuenta > 0 && dt > 0 && dt <= 15 * 60_000.0 && n <= cuenta) { gastadas += cuenta - n; ms += dt }
+            // Lo de hace más de una hora pesa la mitad (cambia de mapa, de arma, de ASPD).
+            if (ms > 3_600_000.0) { gastadas /= 2; ms /= 2 }
+            cuenta = n; desde = ahoraMs
+        }
+
+        /** Tiros por hora medidos; null con menos de 5 min de muestra. */
+        fun porHora(): Double? = if (ms < 5 * 60_000.0) null else gastadas * 3_600_000.0 / ms
     }
 
     /** Tiros por hora en [r] (golpes por abate × abates por hora). */

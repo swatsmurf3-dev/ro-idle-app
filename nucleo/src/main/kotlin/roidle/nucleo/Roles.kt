@@ -594,7 +594,11 @@ object ConfigDeRol {
     fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int, reanudar: Boolean = true): Boolean {
         if (sp == null || max <= 0 || sp < 0 || sp > max) return false
         val pct = 100.0 * sp / max
-        val guardaPara = (c.optJSONObject("suporte")?.optJSONArray("lista")?.length() ?: 0) > 0 || c.optBoolean("curaComoAtaque")
+        // Solo lo que sostiene a otros (o cura): un buff propio de quien pega (Concentrar del arquero) no vale frenar sus
+        // ataques; con la pausa, el arquero de 67 de SP pasaba minutos sin Ráfaga de Flechas por guardar para Concentrar.
+        val lista = c.optJSONObject("suporte")?.optJSONArray("lista")
+        val guardaPara = (0 until (lista?.length() ?: 0)).any { i -> lista!!.optJSONObject(i)?.let { o ->
+            o.optString("destino") != "eu" || o.optString("gatilho") in setOf("hp", "status", "morto") } == true } || c.optBoolean("curaComoAtaque")
         val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
         if (!ataqueActivo) {
             // Una pausa de la reserva la levanta [aplicar] al reescribir el modo con el plan; sin plan (mapa fuera de los datos,
