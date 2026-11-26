@@ -220,12 +220,13 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({
             for (c in companeros) {
                 try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
-                    abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] ") } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                    abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
                 sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
+                    soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
             } catch (e: Exception) {
                 Registro.anotar("Error en el reloj de la sesión: ${e.javaClass.simpleName} · ${e.message}")
@@ -555,7 +556,9 @@ class ServicioCaza : Service() {
         Preferencias.guardarPracaPendiente(this, nombre, null)
         val k = "$nombre:${v.praca.id}"
         val espera = when (v.resultado) {
-            null, roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); 0L }
+            // Quedó en la fila: sin espera, y sin borrar la cuenta de visitas que no cazaron (no hubo visita).
+            null -> { if (v.fase != roidle.nucleo.MandadoDePraca.Fase.FILA) { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k) }; 0L }
+            roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); 0L }
             roidle.nucleo.MandadoDePraca.Resultado.LLENA, roidle.nucleo.MandadoDePraca.Resultado.CORTE,
             roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> 10 * 60_000L
             // Dejó de cazar adentro: 10 min, luego 30 min y 2 h si se repite (cada vuelta gastaba 3 min del día sin cazar).
@@ -669,6 +672,23 @@ class ServicioCaza : Service() {
 
     private val pracaAvisoMunicion = HashMap<String, String>()
 
+    private val pausaConBotEncendido = HashMap<String, Long>()
+
+    /**
+     * El bot que apagaste tú, pero encendido un minuto seguido (lo encendiste en el juego, jugando a mano): la pausa se quita.
+     * Si no, la app seguía sin comprarle pociones ni munición ni llevarlo a la praça, y la pantalla decía «EN CAZA».
+     */
+    private fun soltarPausaSiCaza(s: Sesion, nombre: String, encendido: Boolean) {
+        if (nombre.isBlank() || !s.pausadoPorTi || !encendido || s.paso != Paso.CAZANDO) { pausaConBotEncendido.remove(nombre); return }
+        val ahora = System.currentTimeMillis()
+        val desde = pausaConBotEncendido.getOrPut(nombre) { ahora }
+        if (ahora - desde < 60_000) return
+        pausaConBotEncendido.remove(nombre)
+        s.pausadoPorTi = false
+        Preferencias.guardarPausado(this, nombre, false)
+        Registro.anotar("$nombre: su bot está encendido desde hace un minuto (lo encendiste en el juego): la app vuelve a manejarlo.")
+    }
+
     private var botPrincipalApagadoDesde = 0L
     private var ultimoEncenderPrincipal = 0L
 
@@ -679,7 +699,8 @@ class ServicioCaza : Service() {
      */
     private fun vigilarBotPrincipal(s: Sesion) {
         val ahora = System.currentTimeMillis()
-        val quieta = Registro.bot?.ligado == false && s.paso == Paso.CAZANDO && s.protocoloEstable && !s.pausadoPorTi && !s.enMandado &&
+        // (Nunca con una config sin guardar: cazaría con la vieja, p. ej. la de adentro de la praça sin tus ignorados.)
+        val quieta = Registro.bot?.ligado == false && s.configSinGuardar == null && s.paso == Paso.CAZANDO && s.protocoloEstable && !s.pausadoPorTi && !s.enMandado &&
             !s.viajando && !s.muerto && !s.configuracionPendiente && !s.pruebaCanalPase && ensayoManual == null && pruebaCanal == null &&
             Registro.esMapaDeCaza(Registro.mapaActual) == true
         if (!quieta) { botPrincipalApagadoDesde = 0L; return }
@@ -840,8 +861,8 @@ class ServicioCaza : Service() {
         // miraba solo el zeny y el peso de ese momento: con la mochila arriba del 60 % (o casi sin zeny) daba 0, no iba
         // nunca, y sin munición no caza, así que nada cambiaba (la tienda normal espera al 70 %).
         val vendible = mochila.filter { !it.equipado && it.cantidad > 0 && vender(it) }
-        val zenyVenta = vendible.sumOf { (d.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
-        val pesoVenta = vendible.sumOf { (d.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+        val zenyVenta = vendible.sumOf { (d.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
+        val pesoVenta = vendible.sumOf { (d.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
         val medido = st.consumo.porHora()
         // Con instrumento o látigo solo gastan las habilidades (el cálculo cuenta cada golpe): se usa lo medido o 120/h.
         val conHabilidad = l.armaTipo in setOf("Musical", "Whip")
@@ -1815,7 +1836,7 @@ class ServicioCaza : Service() {
             val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
             // El mismo viaje vende primero el botín: el peso que libera cuenta (antes, arriba del 60 % no avanzaba la build).
             val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
-            val pesoVenta = Registro.pesoVendible(mo, vender)
+            val pesoVenta = Registro.pesoVendible(mo, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
             if (peso == null || pesoMax == null || pesoMax <= 0 || peso - pesoVenta + aComprar.sumOf { it.objeto.peso } > pesoMax*60/100) { motivos += "${plan.personaje}: lleva demasiado peso"; continue }
             // Dos iguales de la build (dos Cinturones): se pide tener lo que ya hay más las que se compran (la tienda cuenta también
             // el puesto: con «tener 1» el segundo nunca se compraba).
@@ -1957,13 +1978,13 @@ class ServicioCaza : Service() {
             val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
             // Con lo que vende primero en el mismo viaje; sin zeny ni nada que vender no va (iba cada 10 min y volvía sin nada).
             // (Lo vendible se calcula solo si hace falta: esto corre con cada evento.)
-            val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila) { Registro.sePuedeVender(it) } >= 400 }
+            val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } >= 400 }
             val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty() && alcanza
             val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-            val faltaSp = Registro.mochila.isNotEmpty() && alcanza &&
-                roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila)
+            val faltaSp = Registro.mochila.isNotEmpty() &&
+                roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila) && alcanza
             // Llena de lo que guardas (cartas, materiales, lo del álbum): ir a la tienda no la vacía y se repetía cada 10 min.
-            val vendible = if (lleno) Registro.pesoVendible(Registro.mochila) { Registro.sePuedeVender(it) } else 0L
+            val vendible = if (lleno) Registro.pesoVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } else 0L
             val llenoUtil = lleno && vendible * 100 / max!! >= 10
             // Las monedas de la Praça de Zeny pesan 0: sin esto se quedaban en la mochila (la noche de STRILE: 38.750 z en
             // monedas y 0 zeny para flechas).

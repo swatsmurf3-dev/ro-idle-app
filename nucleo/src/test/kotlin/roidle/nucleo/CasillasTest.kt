@@ -56,7 +56,8 @@ class CasillasTest {
         override fun enviar(b: ByteArray) { enviados += b }
         override fun viajar(mapa: String) {}
         override fun apagarBot() {}
-        override fun volverACazar(mapa: String, config: org.json.JSONObject?) {}
+        var alVolver: (() -> Unit)? = null
+        override fun volverACazar(mapa: String, config: org.json.JSONObject?) { alVolver?.invoke() }
         override fun linea(t: String) { lineas += t }
         override fun casillas(mapa: String) = cas
         override fun sinCasillas(mapa: String) = cas == null
@@ -129,6 +130,25 @@ class CasillasTest {
         assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
         m.tic(manos)
         assertTrue(manos.lineas.any { it.startsWith("Tienda: listo") && "compré 10" in it }, manos.lineas.joinToString("\n"))
+    }
+
+    @Test
+    fun `al volver a cazar la compra ya está terminada (la vuelta es un viaje nuevo y no la suelta)`() {
+        val tienda = Tienda("s", "Consumibles", "Mestre", "prontera", 30, 10, mapOf(501 to 15))
+        val m = MandadoDeTienda(tienda, { false }, emptyList(), 500, "pay_fild02", null)
+        val manos = ManosFalsas(conPared)
+        manos.posicion = 29 to 12
+        manos.mo.poner(listOf(EnMochila(5, 909, 3, 30, 0L, 0)))
+        manos.ents += Entidad(77, 6, "Mestre dos Consumíveis", 30, 10)
+        var terminadaAlVolver: Boolean? = null
+        manos.alVolver = { terminadaAlVolver = m.terminado }
+        manos.ahora = 1000; m.tic(manos); manos.ahora += 1000; m.tic(manos)
+        m.alElegirTrato(manos, 77)
+        m.alListaDeVenta(manos, listOf(5 to 3))   // nada que vender y nada que comprar: a VOLVER
+        assertEquals(MandadoDeTienda.Fase.VOLVER, m.fase)
+        manos.ahora += 1000; m.tic(manos)
+        assertEquals(true, terminadaAlVolver, manos.lineas.joinToString("\n"))
+        assertEquals(MandadoDeTienda.Fase.LISTO, m.fase)
     }
 
     @Test

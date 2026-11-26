@@ -543,7 +543,9 @@ class SesionTest {
         val aplicar = ultimaOrden()!!
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${aplicar.getInt("requestId")},"ok":false,"erro":"conflito","problemas":[]}"""))
         assertEquals("aplicar", ultimaOrden()!!.getString("verbo"))
-        assertTrue(lineas().contains("No encendí el bot: la config nueva no se guardó y cazaría con la anterior."))
+        // No enciende; y la config que no se guardó se reintenta (v1.153: «la reintento en 1 min»).
+        assertTrue("No encendí el bot: la config nueva no se guardó y cazaría con la anterior" in lineas(), lineas().takeLast(600))
+        assertTrue(sesion.configSinGuardar != null, "configSinGuardar")
     }
 
     @Test

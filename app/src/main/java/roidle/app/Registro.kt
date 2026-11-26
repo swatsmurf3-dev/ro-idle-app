@@ -400,19 +400,26 @@ object Registro {
      */
     fun clasesParaVenta(): List<String> = clasesParaVenta(clase, Autopiloto.build)
     fun clasesParaVenta(claseId: Int?, build: roidle.nucleo.Build?): List<String> {
-        val actual = claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] } ?: return emptyList()
+        // Las transclases usan el equipo de su clase base (Lorde → Caballero, Criador → Alquimista…).
+        val actual = claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] ?: TRANSCLASES[it] } ?: return emptyList()
         val camino = build?.camino.orEmpty()
         val i = camino.indexOf(actual)
         return (if (i >= 0) camino.drop(i) else listOf(actual)).distinct()
     }
 
-    /** Lo que pagaría el NPC por lo que se vende de [mochila] (el viaje vende primero: ese zeny cuenta para comprar). */
-    fun valorVendible(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
-        mochila.filter { !it.equipado && it.cantidad > 0 && vender(it) }.sumOf { (datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
+    /** Los ids de transclase del juego y la clase base cuyo equipo usan. */
+    private val TRANSCLASES = mapOf(4001 to "Novice", 4002 to "Swordman", 4003 to "Mage", 4004 to "Archer", 4005 to "Acolyte", 4006 to "Merchant",
+        4007 to "Thief", 4008 to "Knight", 4009 to "Priest", 4010 to "Wizard", 4011 to "Blacksmith", 4012 to "Hunter", 4013 to "Assassin",
+        4014 to "Knight", 4015 to "Crusader", 4016 to "Monk", 4017 to "Sage", 4018 to "Rogue", 4019 to "Alchemist", 4020 to "Bard",
+        4021 to "Dancer", 4022 to "Crusader")
+
+    /** Lo que pagaría el NPC por lo que se vende de [mochila] (el viaje vende primero: ese zeny cuenta para comprar). [cuanto]: cuántos de cada pila. */
+    fun valorVendible(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int = { it.cantidad }, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
+        mochila.filter { !it.equipado && it.cantidad > 0 && vender(it) }.sumOf { (datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
 
     /** Cuánto pesa (como lo cuenta el servidor) lo que la tienda compraría de [mochila]. */
-    fun pesoVendible(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
-        mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+    fun pesoVendible(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int = { it.cantidad }, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
+        mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
 
     /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
@@ -441,7 +448,7 @@ object Registro {
             if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) })) return false
         }
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
-        if (id in COMIDA_HOMUNCULO && clases.any { it in CLASES_CON_HOMUNCULO }) return false
+        if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
         // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
@@ -516,7 +523,7 @@ object Registro {
         // Con su canal: al volver sin él, el viaje elegía el canal más vacío y podía separarlo del grupo.
         val mapa = (volverA?.takeIf { it.isNotBlank() } ?: mapaActual).ifBlank { null }?.takeIf { it.substringBefore('@') != tienda.mapa }
         // Con lo que vende primero en el mismo viaje (antes, con 200 z vendía 20.000 y gastaba 500: 2 pociones de 30).
-        val dinero = zeny + valorVendible(mochila) { sePuedeVender(it) }
+        val dinero = zeny + valorVendible(mochila, { cuantoVender(it, misiones) }) { sePuedeVender(it) }
         val pocionesTope = if (extra == null) maxOf(500L, dinero / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
         val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + compras.map { it.id to it.cantidad }
         return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, lista, pocionesTope + gastoExtra, mapa, c,
@@ -567,7 +574,7 @@ object Registro {
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
-        val dinero = zeny + valorVendible(acomp.mochila) { acomp.sePuedeVender(it) }
+        val dinero = zeny + valorVendible(acomp.mochila, { cuantoVender(it, acomp.misiones) }) { acomp.sePuedeVender(it) }
         return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre) },

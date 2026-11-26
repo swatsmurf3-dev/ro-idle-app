@@ -132,7 +132,7 @@ class Acompanante(val ranura: Int) {
         val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
         // Llena, y con algo que vender de verdad (si es todo lo que guarda, ir a la tienda no la vacía).
         if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70 &&
-            Registro.pesoVendible(mochila) { sePuedeVender(it) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
+            Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
         if (mochila.isEmpty()) return null
         // Las monedas de la Praça de Zeny pesan 0 (nunca llenan la mochila): se venden cuando valen el viaje.
         val monedas = roidle.nucleo.Praca.valorMonedas(mochila, Registro.datos)
@@ -146,7 +146,7 @@ class Acompanante(val ranura: Int) {
         val gasta = pocionesMax > quedan || porHora >= 3
         // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones. (Solo si hace
         // falta: esto corre cada segundo.)
-        val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila) { sePuedeVender(it) } }
+        val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } }
         // Antes de quedarse sin nada: con menos de lo de 20 min de caza (mínimo 8).
         val umbral = maxOf(8, (porHora / 3).toInt())
         if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"

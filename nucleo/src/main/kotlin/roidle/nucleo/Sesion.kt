@@ -282,7 +282,7 @@ class Sesion(
         v.entroDesdeLaFila(manos, m)
     }
 
-    /** Cuándo llegó el último aviso de la fila (4124): si en 30 min no llega ninguno, la fila se da por terminada. */
+    /** Cuándo llegó el último aviso de la fila (4124): si en 90 min no llega ninguno, la fila se da por terminada. */
     private var filaActualizadaEn = 0L
 
     /** Sale de la fila de la Praça de EXP (CZ 4125), p. ej. si apagaste las praças o el bot. */
@@ -320,7 +320,7 @@ class Sesion(
     /** [cerca]: dónde buscar a Dietrich si al llegar no se ve (la plaza de Prontera, junto al refinador). */
     fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
-        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente ||
+        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente || turnoDePraca != null ||
             pruebaCanalPase || botLigado != true || PlanDeRefino.purificar(mochila.todo()) == null) return false
         purificacionActiva = MandadoDePurificacion(mapaParaVolver, cerca?.first ?: 163, cerca?.second ?: 193)
         purificacionActiva?.tic(manos,botLigado)
@@ -339,6 +339,7 @@ class Sesion(
         if (muerto) return "está muerto"
         if (configuracionPendiente) return "su config aún no se confirma"
         if (pruebaCanalPase) return "está en una prueba del pase"
+        if (turnoDePraca != null) return "tiene turno en la fila de la praça"
         if (botLigado != true) return "su bot está apagado"
         if (plan.estado != PlanDeRefino.Estado.LISTO) return "le faltan material o zeny"
         val pieza = mochila.objeto(plan.indice) ?: return "la pieza ya no está donde estaba (se recalcula)"
@@ -722,7 +723,7 @@ class Sesion(
 
     private fun ticGrupo() {
         grupo.config = configEfectiva()
-        val ocupado = enMandado || canalPedido != null || muerteMapa != null
+        val ocupado = enMandado || canalPedido != null || muerteMapa != null || turnoDePraca != null
         for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado)) {
             if (pruebaCanalPase && (a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider || a == CoordinadorDeGrupo.Accion.Llamar)) continue
             // El líder está en su praça (solo suya): no se le sigue; se sigue cazando aquí hasta que salga.
@@ -1094,8 +1095,9 @@ class Sesion(
                 }
                 if (refrescoConfigId != null && ahora - refrescoConfigDesde > 10_000) {
                     refrescoConfigId?.let { pedidos.remove(it) }
+                    recordarConfigSinGuardar(configEnCola ?: configEnviada)
                     refrescoConfigId = null; configEnCola = null; encenderTrasGuardar = false
-                    linea("Config: no llegó la revisión actual; cancelo el guardado pendiente.")
+                    linea("Config: no llegó la revisión actual; cancelo el guardado pendiente (la reintento en 1 min).")
                 }
                 // Un viaje que no llegó en 60 s (mapa lleno, nivel, teletransporte rechazado): se deja de esperar; si no,
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
@@ -1110,8 +1112,10 @@ class Sesion(
                 revisarRegreso()
                 // Una fila sin avisos en 30 min se da por terminada: si el servidor la metió sola mientras compraba (la app no
                 // podía tomarla) o la sacó sin avisar, quedaba «en fila» para siempre y no volvía a ninguna praça ese día.
-                if (filaDePraca != null && filaActualizadaEn > 0 && ahora - filaActualizadaEn > 30 * 60_000L) {
-                    linea("Praça de EXP: la fila no dio señales en 30 min; la doy por terminada (si sigo en ella, el servidor lo dirá).")
+                reintentarConfigSinGuardar()
+                // 90 min: con la praça llena el lugar puede quedarse quieto más de media hora (las visitas duran 30–60 min).
+                if (filaDePraca != null && filaActualizadaEn > 0 && ahora - filaActualizadaEn > 90 * 60_000L) {
+                    linea("Praça de EXP: la fila no dio señales en 90 min; la doy por terminada (si sigo en ella, el servidor lo dirá).")
                     filaDePraca = null
                 }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
@@ -1417,6 +1421,7 @@ class Sesion(
                     val motivoNo = when {
                         pruebaCanalPase -> "prueba de canal del pase"
                         enMandado -> "estoy ${ocupacion() ?: "en un mandado"}"
+                        turnoDePraca != null -> "tengo turno en la fila de mi praça (dura 1 min)"
                         CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider) -> "el líder está en su praça (solo suya)"
                         muerteMapa != null -> "estoy volviendo de morir"
                         !configDeGrupo.liderExterno && destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
@@ -1642,8 +1647,36 @@ class Sesion(
     private var aplicarId: Int? = null
     private var refrescoConfigId: Int? = null
     private var refrescoConfigDesde = 0L
-    /** Guardados que chocaron seguidos por revisión (se reintenta hasta 2). */
+    /** Guardados que chocaron seguidos por revisión (se reintenta hasta 2; la cuenta vuelve a cero a los 10 min). */
     private var conflictosSeguidos = 0
+    private var ultimoConflictoEn = 0L
+
+    /**
+     * La config que no se pudo guardar (al llegar a un mapa, al salir de la praça…): se reintenta cada minuto, hasta 3 veces,
+     * y mientras tanto nada enciende el bot (cazaría con la config vieja: la de adentro de la praça no trae tus ignorados).
+     */
+    @Volatile var configSinGuardar: org.json.JSONObject? = null
+        private set
+    private var configSinGuardarIntentos = 0
+    private var configSinGuardarEn = 0L
+    private var encenderAlGuardarla = false
+
+    private fun recordarConfigSinGuardar(c: org.json.JSONObject?) {
+        c ?: return
+        if (configSinGuardar !== c) { configSinGuardar = c; configSinGuardarIntentos = 0 }
+        configSinGuardarEn = ahora
+        encenderAlGuardarla = encenderAlGuardarla || encenderTrasGuardar
+    }
+
+    private fun reintentarConfigSinGuardar() {
+        val c = configSinGuardar ?: return
+        if (configuracionPendiente || enMandado || viajando || muerto || !protocoloEstable || ahora - configSinGuardarEn < 60_000) return
+        if (configSinGuardarIntentos >= 3) return
+        configSinGuardarIntentos++; configSinGuardarEn = ahora
+        linea("Config: reintento guardar la que no se guardó ($configSinGuardarIntentos de 3).")
+        encenderTrasGuardar = encenderAlGuardarla && !pausadoPorTi
+        guardarConfig(c)
+    }
     val configuracionPendiente: Boolean get() = aplicarEnCurso != 0L || refrescoConfigId != null || configEnCola != null
 
     private fun refrescarRevisionConfig() {
@@ -1655,6 +1688,8 @@ class Sesion(
 
     fun guardarConfig(config: org.json.JSONObject) {
         if (paso != Paso.CAZANDO) return
+        // Una config nueva (no el reintento de la que no se guardó) manda sobre aquella.
+        if (configSinGuardar != null && config !== configSinGuardar) { configSinGuardar = null; configSinGuardarIntentos = 0; encenderAlGuardarla = false }
         if (aplicarEnCurso != 0L || refrescoConfigId != null) {
             // Espera la respuesta del anterior y sale con la revisión nueva (si llegan varios, va el último).
             configEnCola = config
@@ -1948,7 +1983,8 @@ class Sesion(
         // Solo si hay un líder que lo vaya a mover (conectado, vivo y cazando): con tu principal en el navegador cerrado,
         // desconectada o muerta, nadie lo traía y se quedaba en la ciudad con el bot apagado. Si no, vuelve sola.
         val lider = estadoGrupo?.takeIf { it.enGrupo }?.miembros?.firstOrNull { it.lider && !it.yo }
-        val loMueveElGrupo = lider != null && lider.online && lider.vivo && esMapaDeCaza?.invoke(Lugar.base(lider.mapa)) != false
+        val loMueveElGrupo = lider != null && lider.online && lider.vivo && lider.nombre.equals(cg.lider, ignoreCase = true) &&
+            esMapaDeCaza?.invoke(Lugar.base(lider.mapa)) != false
         if (cg.activo && !cg.soyLider(miNombre) && loMueveElGrupo) {
             // La config que llevaba (p. ej. la de antes de una praça) sí se devuelve; el viaje lo decide el grupo.
             regresoPendiente = null; regresoIntentos = 0
@@ -2021,8 +2057,9 @@ class Sesion(
             if (refrescoConfigId != null && e.requestId == refrescoConfigId) {
                 refrescoConfigId = null
                 if (!e.ok || e.error != null || e.problemas.isNotEmpty() || e.revision == null) {
+                    recordarConfigSinGuardar(configEnCola ?: configEnviada)
                     configEnCola = null; encenderTrasGuardar = false
-                    linea("Config: no pude recuperar una revisión válida; cancelo el guardado pendiente.")
+                    linea("Config: no pude recuperar una revisión válida; cancelo el guardado pendiente (la reintento en 1 min).")
                 }
             }
             val enviada = configEnviada
@@ -2041,14 +2078,18 @@ class Sesion(
                     }
                     // Chocó con otra revisión: se vuelve a mandar con la nueva (como mucho 2 veces seguidas). Antes se perdía:
                     // la principal quedaba con la config de adentro de la praça (sin tus ignorados) y con el bot apagado.
+                    if (verbo == "aplicar" && e.error == "conflito-de-revisao" && ahora - ultimoConflictoEn > 600_000) conflictosSeguidos = 0
+                    if (verbo == "aplicar" && e.error == "conflito-de-revisao") ultimoConflictoEn = ahora
                     if (verbo == "aplicar" && e.error == "conflito-de-revisao" && enviada != null && configEnCola == null && conflictosSeguidos < 2) {
                         conflictosSeguidos++
                         configEnCola = enviada; reintento = true
                         linea("Config: chocó con otra revisión; la vuelvo a mandar con la nueva.")
                     }
                     if (verbo == "aplicar" && encenderTrasGuardar && !reintento && configEnCola == null) {
+                        if (e.error != "config-invalida") recordarConfigSinGuardar(enviada)
                         encenderTrasGuardar = false
-                        linea("No encendí el bot: la config nueva no se guardó y cazaría con la anterior.")
+                        linea("No encendí el bot: la config nueva no se guardó y cazaría con la anterior" +
+                            (if (configSinGuardar != null) " (la reintento en 1 min)." else "."))
                     }
                 }
                 verbo == "aplicar" && encenderTrasGuardar && configEnCola == null -> {
@@ -2065,7 +2106,7 @@ class Sesion(
             }
             if (verbo == "aplicar") {
                 aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
-                if (e.ok && e.error == null && e.problemas.isEmpty()) { rechazosConfig.aceptada(); conflictosSeguidos = 0 }
+                if (e.ok && e.error == null && e.problemas.isEmpty()) { rechazosConfig.aceptada(); conflictosSeguidos = 0; configSinGuardar = null; configSinGuardarIntentos = 0 }
                 if (e.error == "conflito-de-revisao") refrescarRevisionConfig()
             }
         }
@@ -2158,8 +2199,6 @@ class Sesion(
         // Desconectada no está «viajando»: si no, un acompañante caído frenaba para siempre al autopiloto de la principal
         // (esperaba a que terminara un viaje que ya no iba a terminar). Lo pendiente quedó en [regresoPendiente].
         cazarAlLlegar = null; configAlLlegar = null; canalPedido = null
-        // La muerte se vuelve a ver al reconectar (si sigue caída, el servidor manda HP 0): con lo de antes quedaba «muerta» para siempre.
-        muerteMapa = null; hp = -1; reinicioEnviado = false; volverEn = 0
         refinoActivo?.interrumpir()
         purificacionActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null

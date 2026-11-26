@@ -899,3 +899,21 @@ Una revisión del cambio de la v1.150 encontró errores propios del arreglo. Lo 
 - **Batería**: lo vendible se calcula solo cuando hace falta (antes, cada segundo por acompañante).
 
 **Comprobado**: 446 pruebas (nuevas: venta parcial por misión, olvidar lo medido al cambiar de arma, ciudades). **No visto en vivo.**
+
+### Tercera ronda: revisar los arreglos de la segunda (v1.153)
+
+Una revisión del diff de la segunda ronda. Lo corregido:
+- **Muerte**: se revierte que un corte borrara la muerte (si al reconectar seguía caída, contaba dos muertes y el pase soltaba la misión; si aparecía viva en la ciudad, se quedaba ahí). Queda el pedido de revivir cada 30 s, que ya cubría el pedido perdido.
+- **Config sin guardar**: la que no se pudo guardar (al llegar a un mapa, al salir de la praça) se reintenta cada minuto, hasta 3 veces (`Sesion.configSinGuardar`), y mientras tanto el vigía no enciende el bot (cazaría con la de adentro de la praça, sin tus ignorados). Los choques por revisión vuelven a contarse desde cero a los 10 min.
+- **Pausa guardada**: si el bot está encendido un minuto seguido estando en pausa (lo encendiste en el juego), la pausa se quita sola (antes la app no le compraba nada y la pantalla decía «EN CAZA»). Se guarda solo si la orden llegó a la sesión.
+- **Fila sin avisos**: 90 min en vez de 30 (con la praça llena el lugar puede quedarse quieto más de media hora).
+- **Transclases** (4001–4022): se nombran por su clase base para la venta (el Creador guarda la comida del homúnculo y el equipo de Alquimista); sin clase conocida, la comida del homúnculo se guarda.
+- **Misiones**: lo vendible (peso y zeny) cuenta solo lo que sobra, como la venta.
+- **Turno de 1 min**: el coordinador del grupo, la llamada del líder, el refino y la purificación tampoco lo mueven.
+- **Esperas de praça**: quedar en la fila ya no reinicia la escalada de «no caza» y «dejó de cazar».
+- `revisarRegreso` exige que el líder del juego sea tu líder.
+- La prueba de «la compra termina antes de volver» ahora llega de verdad a VOLVER (antes pasaba siempre).
+
+**Comprobado**: 447 pruebas. **No visto en vivo.**
+
+**Quedan anotados sin cambiar** (bajos o dudosos): la entrada sola desde la fila usa la config de cuando entró a la fila; la config de vuelta de la praça pisa lo que cambies durante la visita; las esperas tras un fallo de praça viven en memoria; los materiales de «mejora de equipo» se guardan sin tope; el líder puede invitar a quien está en su praça.
