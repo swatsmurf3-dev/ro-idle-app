@@ -28,6 +28,12 @@
 
         <activity android:name=".MotorWikiActivity" android:exported="false" />
 
+        <activity
+            android:name=".JuegoActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" />
+
         <service
             android:name=".ServicioCaza"
             android:exported="false"

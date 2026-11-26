@@ -173,7 +173,9 @@ object Armar {
         json(Id.CZ_RAGIDLE_BOT_ACAO, """{"v":1,"requestId":$requestId,"verbo":"pedir"}""")
 }
 
-data class ServidorDePersonajes(val ip: String, val puerto: Int, val nombre: String, val usuarios: Int)
+/** [ipEntero] y [puertoLista]: tal cual vienen en la lista (lo que guarda el cliente del juego para retomar la sesión). */
+data class ServidorDePersonajes(val ip: String, val puerto: Int, val nombre: String, val usuarios: Int,
+                                val ipEntero: Long = 0, val puertoLista: Int = puerto)
 
 data class LoginAceptado(
     val authCode: Long,
@@ -181,6 +183,8 @@ data class LoginAceptado(
     val userLevel: Long,
     val sexo: Int,
     val servidores: List<ServidorDePersonajes>,
+    /** El token web de la cuenta (el cliente lo guarda junto con la sesión). */
+    val webToken: String = "",
 )
 
 data class Personaje(
@@ -208,7 +212,7 @@ object Leer {
         r.saltar(4) // lastLoginIP
         r.saltar(26) // lastLoginTime
         val sexo = r.u8()
-        r.saltar(17) // webAuthToken
+        val webToken = r.cadena(17)
         val servidores = ArrayList<ServidorDePersonajes>()
         while (r.restante >= 160) {
             val ip = r.u32()
@@ -219,12 +223,12 @@ object Leer {
             val direccion = r.cadena(128)
             servidores += if (direccion.contains(':')) {
                 val (host, port) = direccion.split(':', limit = 2)
-                ServidorDePersonajes(host, port.toIntOrNull() ?: puerto, nombre, usuarios)
+                ServidorDePersonajes(host, port.toIntOrNull() ?: puerto, nombre, usuarios, ip, puerto)
             } else {
-                ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios)
+                ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios, ip, puerto)
             }
         }
-        return LoginAceptado(authCode, aid, userLevel, sexo, servidores)
+        return LoginAceptado(authCode, aid, userLevel, sexo, servidores, webToken)
     }
 
     /** AC_ACCEPT_LOGIN (0x0069), por si el servidor manda el viejo: servidores de 32 bytes. */
@@ -242,7 +246,7 @@ object Leer {
             val nombre = r.cadena(20)
             val usuarios = r.u16()
             r.saltar(4)
-            servidores += ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios)
+            servidores += ServidorDePersonajes(ipDesdeEntero(ip), puerto, nombre, usuarios, ip, puerto)
         }
         return LoginAceptado(authCode, aid, userLevel, sexo, servidores)
     }

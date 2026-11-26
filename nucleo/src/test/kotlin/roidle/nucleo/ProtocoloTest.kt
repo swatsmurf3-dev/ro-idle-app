@@ -172,7 +172,8 @@ class ProtocoloTest {
         assertEquals(2000001L, l.aid)
         assertEquals(99L, l.authCode)
         assertEquals(1, l.sexo)
-        assertEquals(ServidorDePersonajes("127.0.0.1", 6121, "Rag Idle", 321), l.servidores.single())
+        // También el número de la dirección tal cual viene (lo que guarda el cliente del juego para retomar la sesión).
+        assertEquals(ServidorDePersonajes("127.0.0.1", 6121, "Rag Idle", 321, ServidorFalso.ip("127.0.0.1"), 6121), l.servidores.single())
     }
 
     @Test

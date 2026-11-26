@@ -724,23 +724,34 @@ class MainActivity : Activity() {
         catch (e: Exception) { aviso("No encontré un navegador para abrir $URL_JUEGO.") }
     }
 
-    /** Confirma y suelta a [nombre] para jugarlo en el navegador. [ranura] null = la principal. */
+    /**
+     * Confirma y suelta a [nombre] ([ranura] null = la principal) para jugarlo a mano: en la pantalla del juego de la app
+     * entra directo a ese personaje con su misma sesión; en el navegador del teléfono hay que entrar con la cuenta.
+     */
     private fun jugarAMano(nombre: String, ranura: Int?) {
         val usuario = if (ranura == null) Credenciales.leer(this).usuario else Credenciales.leerAcompanante(this, ranura).usuario
         val demas = if (ranura == null) {
             if (Acompanantes.conectados().isNotEmpty()) "Tus acompañantes siguen con la app y te siguen como líder: los verás a tu lado, apoyando y cazando."
-            else "No hay acompañantes conectados: la app se detiene hasta que toques «Conectar»."
+            else "No hay acompañantes conectados: la app se detiene hasta que vuelvas."
         } else "Tu principal y los demás acompañantes siguen con la app."
         android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
             .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
-                "Su bot del servidor sigue cazando con lo que le dejó la app. En el navegador puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
-                "Entra con la cuenta: ${usuario.ifBlank { "(la de $nombre)" }}")
+                "Su bot del servidor sigue cazando con lo que le dejó la app. Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
+                "«Entrar al juego» abre el juego aquí y entra directo a $nombre. «En el navegador» abre tu navegador; ahí entras con la cuenta ${usuario.ifBlank { "de $nombre" }}.")
             .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Abrir el navegador") { _, _ ->
+            .setNeutralButton("En el navegador") { _, _ ->
                 val ok = if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
                 if (!ok) aviso("La app no está conectada; abro el juego igual.")
                 abrirJuego()
                 mostrar(Pestana.ESTADO)
+            }
+            .setPositiveButton("Entrar al juego") { _, _ ->
+                val ok = ServicioCaza.soltarParaJugar(ranura) { retomada ->
+                    if (retomada == null) aviso("No tengo su sesión para entrar directo: el juego te pedirá la cuenta.")
+                    JuegoActivity.abrir(this, nombre, ranura, retomada)
+                    mostrar(Pestana.ESTADO)
+                }
+                if (!ok) { aviso("La app no está conectada: el juego te pedirá la cuenta."); JuegoActivity.abrir(this, nombre, ranura, null) }
             }.show()
     }
 

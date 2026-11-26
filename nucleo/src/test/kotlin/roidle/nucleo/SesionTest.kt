@@ -283,6 +283,33 @@ class SesionTest {
     }
 
     @Test
+    fun `la retomada lleva la sesión y el personaje como la guarda el cliente del juego`() {
+        entrarHastaElMapa()
+        val r = org.json.JSONObject(sesion.retomada(123L)!!)
+        assertEquals(aid, r.getLong("AID"))
+        assertEquals(99L, r.getLong("AuthCode"))
+        assertEquals(1, r.getInt("Sex"))
+        assertEquals(gid, r.getLong("gid"))
+        assertEquals(123L, r.getLong("guardadaEm"))
+        val s = r.getJSONObject("servidorDeChar")
+        assertEquals(6121, s.getInt("port"))
+        // El cliente arma la dirección con los 4 bytes del número en orden (utilsLongToIP): 127.0.0.1.
+        val ip = s.getLong("ip")
+        assertEquals("127.0.0.1", listOf(ip and 0xff, (ip shr 8) and 0xff, (ip shr 16) and 0xff, (ip shr 24) and 0xff).joinToString("."))
+        assertEquals("Rag Idle", r.getString("ServerName"))
+    }
+
+    @Test
+    fun `soltar para el juego no avisa que sale, así el juego retoma la sesión`() {
+        entrarHastaElMapa()
+        val c = red.ultima
+        sesion.soltarParaRetomar("A mano en el juego.")
+        assertTrue(c in red.cerradas)
+        assertTrue(Id.CZ_REQ_DISCONNECT !in red.idsEnviados(c))
+        assertEquals(Paso.DETENIDO, sesion.paso)
+    }
+
+    @Test
     fun `sin estado de PIN elige a los 3 s de tener la lista`() {
         sesion.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
         sesion.alAbrir(red.ultima)

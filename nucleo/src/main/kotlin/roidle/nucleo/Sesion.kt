@@ -692,6 +692,32 @@ class Sesion(
         entrarALaCuenta()
     }
 
+    /**
+     * Lo que el cliente del juego guarda para volver a entrar tras recargar la página (`ragidle:retomada`, vale 5 min):
+     * la sesión de la cuenta, su servidor de personajes y el personaje. Con esto la pantalla del juego dentro de la app
+     * entra directo a este mismo personaje, sin pedir cuenta ni elegir. null si todavía no entró al juego.
+     */
+    fun retomada(ahoraMs: Long): String? {
+        val l = login ?: return null
+        val s = l.servidores.firstOrNull() ?: return null
+        val g = (elegido?.gid ?: gid).takeIf { it > 0 } ?: return null
+        return org.json.JSONObject().put("AID", l.aid).put("AuthCode", l.authCode).put("UserLevel", l.userLevel).put("Sex", l.sexo)
+            .put("WebToken", l.webToken).put("ServerName", s.nombre)
+            .put("servidorDeChar", org.json.JSONObject().put("ip", s.ipEntero).put("port", s.puertoLista).put("name", s.nombre)
+                .put("usercount", s.usuarios).put("state", 0).put("property", 0))
+            .put("gid", g).put("guardadaEm", ahoraMs).toString()
+    }
+
+    /**
+     * Suelta la conexión SIN avisar que sale, como cuando se cierra la pestaña del juego: así el servidor deja que la
+     * pantalla del juego retome esta misma sesión (ver [retomada]) en vez de pedir cuenta y contraseña.
+     */
+    fun soltarParaRetomar(motivo: String) {
+        cerrarConexion()
+        cambiarPaso(Paso.DETENIDO)
+        alEvento(Evento.Detenida(motivo))
+    }
+
     /** El servidor la sacó porque alguien entró con esta cuenta desde otro lugar (código 2): la juegas tú en el navegador. */
     var expulsadaDesdeOtroLugar = false
         private set

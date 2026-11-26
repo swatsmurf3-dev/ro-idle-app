@@ -620,3 +620,17 @@ Pedido: «al parecer ya no es necesario ponerlas en armas o armaduras» (anuncio
 **Pendiente**: sumar a los cálculos de daño los bonos del álbum que la ventana de estado no muestra (daño contra raza, tamaño o elemento, a distancia, crítico); ATK, HIT, FLEE, DEF y HP ya vienen sumados en los números del servidor. Se hará con los valores reales que muestre el diagnóstico.
 
 **Sin comprobar en vivo**: que el servidor mande el `oi` solo al entrar (el cliente solo pide después de recibirlo) y el primer registro real.
+
+### Entrar directo al personaje (26-nov-2026)
+
+Pedido: «el abrir a mano solo es un acceso directo a la página, ¿no es posible que entre directamente al personaje ya conectado?».
+
+El cliente del juego tiene tres formas de entrar sin la pantalla de cuenta (Online.js 2.0.0-20261125):
+- `#entrada=usuario.passe` en la dirección (o `window.RAGIDLE_ENTRADA`): el «passe» no es la contraseña sino una ficha de 22 caracteres que da la web al registrarse (`/^([A-Za-z0-9_]{4,23})\.([A-Za-z0-9_-]{22})$/`); la app no la tiene.
+- `Configs.autoLogin` (usuario y contraseña en la configuración del cliente): no se usa, para no poner la contraseña en ningún lado.
+- **La retomada** (`sessionStorage` `ragidle:retomada`, o `Configs.retomada` desde una «casca»): lo que el juego guarda al cerrar o recargar la pestaña para volver a entrar — `{AID, AuthCode, UserLevel, Sex, WebToken, ServerName, servidorDeChar:{ip, port…}, gid, guardadaEm}` —, válida 5 min; con ella reconecta al servidor de personajes con esa sesión (CH_ENTER) y elige solo el personaje del `gid` (`armarSelecao`).
+
+**Lo que hace la app**: «Jugar a mano» › «Entrar al juego» abre `JuegoActivity` (el juego oficial en una pantalla de la app, con WebView). La sesión del personaje (`Sesion.retomada`: la del login de la app, el servidor de personajes con su IP tal cual viene en la lista, que el cliente convierte con `utilsLongToIP`, y el personaje) se escribe en el `sessionStorage` con una página mínima del mismo origen (`loadDataWithBaseURL`) y luego se abre el juego en esa misma pestaña. La app suelta al personaje **sin** `CZ_REQ_DISCONNECT` (`soltarParaRetomar`), como cuando se cierra la pestaña, para que el servidor deje retomarla. Atrás pregunta: «Volver al automático» (cierra el juego y la app lo reconecta; si el juego aún tenía la cuenta, el código 8 se reintenta), «Salir (sigue a mano)» o «Seguir jugando». «En el navegador» queda como respaldo (ahí hay que entrar con la cuenta).
+- `AC_ACCEPT_LOGIN3`: ahora se guardan el token web y la IP y el puerto de la lista tal cual.
+
+**Sin comprobar en vivo**: que el servidor acepte retomar la sesión que soltó la app (si no, el juego muestra su pantalla de entrada de siempre y se entra con la cuenta) y cómo corre el juego dentro de la app.
