@@ -132,17 +132,19 @@ class Acompanante(val ranura: Int) {
         val p = parametros["Peso"]; val pm = parametros["Peso máximo"]
         // Llena, y con algo que vender de verdad (si es todo lo que guarda, ir a la tienda no la vacía).
         if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70 &&
-            Registro.pesoVendible(mochila) { Registro.sePuedeVender(it, config, null, album) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
+            Registro.pesoVendible(mochila) { sePuedeVender(it) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
         if (mochila.isEmpty()) return null
         // Las monedas de la Praça de Zeny pesan 0 (nunca llenan la mochila): se venden cuando valen el viaje.
         val monedas = roidle.nucleo.Praca.valorMonedas(mochila, Registro.datos)
         if (monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE) return "lleva ≈ ${"%,d".format(monedas)} z en monedas de la Praça de Zeny"
-        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && it.itemId < 9_000_000 }.sumOf { it.cantidad }
+        // Las de la cuenta (Roja 9000120, Blanca 9000112) también cuentan: el bot las bebe.
+        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
         val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
         val gasta = pocionesMax > quedan || porHora >= 3
-        val zeny = parametros["Zeny"] ?: 0
+        // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones.
+        val zeny = (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila) { sePuedeVender(it) }
         // Antes de quedarse sin nada: con menos de lo de 20 min de caza (mínimo 8).
         val umbral = maxOf(8, (porHora / 3).toInt())
         if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"
@@ -154,6 +156,12 @@ class Acompanante(val ranura: Int) {
     }
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
+
+    /** Sus misiones (lo que piden las aceptadas no se vende hasta entregarlas). */
+    @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
+
+    /** ¿Se vende este objeto suyo? Con su config, sus misiones, su álbum y su clase. */
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = Registro.sePuedeVender(o, config, misiones, album, Registro.clasesParaVenta(claseId, build))
 
     @Volatile var combateObservado: org.json.JSONObject? = null
     val telemetria = roidle.nucleo.TelemetriaCombate()
@@ -174,6 +182,7 @@ class Acompanante(val ranura: Int) {
                 mapa = e.mapa
             }
             is Evento.Pase -> pase = e.estado
+            is Evento.Misiones -> if (!e.nuevas) roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = Registro.tr.misiones(it) }
             is Evento.Parametro -> {
                 if (e.nombre == "EXP base") {
                     val antes = ultimaExp; ultimaExp = e.valor

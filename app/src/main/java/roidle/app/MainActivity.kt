@@ -608,7 +608,7 @@ class MainActivity : Activity() {
             Registro.tiendaDelMandado()?.let { t ->
                 Registro.comprasDePociones(t).forEach { cp -> k.poner(tp, k.texto("Comprará hasta ${cp.cantidad} · ${cp.razon}", Hud.TENUE, 12f)) }
             }
-            k.poner(tp, k.rotulo("SIN PASAR DEL 60 % DE PESO NI DE LA MITAD DE TU ZENY", Hud.APAGADO, 9.5f))
+            k.poner(tp, k.rotulo("SIN PASAR DEL 68 % DE PESO NI DE LA MITAD DE TU ZENY (CONTANDO LO QUE VENDE EN EL VIAJE)", Hud.APAGADO, 9.5f))
             k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
             val rv = Registro.reglasDeVenta
             fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); mostrar(Pestana.ESTADO) }
@@ -620,7 +620,7 @@ class MainActivity : Activity() {
                 Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
                 Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
             ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
-            k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, POCIONES, MUNICIÓN Y LO QUE PIDEN TUS MISIONES", Hud.APAGADO, 9.5f))
+            k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, LAS POCIONES DEL BOT, MUNICIÓN, GEMAS Y CATALIZADORES, Y LO QUE PIDEN TUS MISIONES ACEPTADAS HASTA ENTREGARLAS. CON LA PROGRESIÓN DE EQUIPO, EL EQUIPO DE TU CLASE", Hud.APAGADO, 9.5f))
             if (!Registro.tiendaEnCurso) k.poner(tp, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
                 if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else aviso("Voy a la tienda; lo ves en el Registro.")
             })

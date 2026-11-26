@@ -818,3 +818,52 @@ Pedido: «usa varios agentes para diseñar builds para cada profesión, detallad
 
 **Comprobado**: pruebas de la elección con poco y mucho zeny, el tope de gasto, el gasto medido (compras, tiempo sin flechas y mandados fuera de la cuenta), la reserva con Concentrar, con Curar sobre sí y con apoyo al grupo, el aviso por clase y el valor de las monedas (435 pruebas). **No visto en vivo**: el viaje completo con los números nuevos ni la venta de las monedas al NPC.
 
+
+## Cuatro revisiones del comercio, los ítems y las praças (v1.150, 26-nov-2026)
+
+Cuatro revisiones independientes (la tienda, los ítems y el equipo, las praças, y qué se vende) contra el código, el cliente oficial (Online.js) y los datos del motor del juego. Lo que se corrigió:
+
+**Qué se vende** (`Registro.sePuedeVender`, `ReglasDeVenta`):
+- Por omisión ya no se guardan los materiales de 200 z o más: eran casi la mitad del valor del botín de los mapas de nivel 20–70 (la venta al NPC es la renta principal del juego) y llenaban la mochila. El chip «Materiales ≥ 200 z» sigue para guardarlos.
+- Equipo: por omisión se vende el que no es de una build; con la progresión de equipo se guarda el que puede usar su clase o la que sigue en su build (un Arquero de bardo guarda lo de Arquero y lo de Bardo). Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y el chip «Equipo sin build» no hacía nada.
+- Nuevas claves de preferencias (`_v150`) para que el cambio de omisión valga también si nunca tocaste esos chips.
+- Lo que pide una misión aceptada se guarda hasta entregarla (antes, al juntar el número se vendía y la misión volvía a cero). Las no aceptadas, solo con «Lo que piden misiones». Los acompañantes ahora leen sus misiones (antes vendían lo de las suyas).
+- Catalizadores nunca se venden: gemas (715–717), frascos del Alquimista (7135–7139), Trampa (1065) y piedras del Ninja (7521–7524).
+- De curación se guarda lo que bebe el bot y lo caro (500 z o más); la comida barata (carne, raciones, pan) se vende.
+- Sin el álbum todavía no se vende ninguna carta (no se sabe cuáles faltan). El accesorio de mascota («mascote») ya no se vende.
+- Pesos de `juego.json` corregidos con el motor del juego (`herramientas/pesos-del-motor.py`, 48 objetos): flechas y balas 1 (no 2), esferas y shurikens 1 (no 5), kunai 1 (no 20), Garleta y Scell 1 (no 10), pociones de la cuenta 0.
+
+**Tienda y pociones**:
+- El zeny para decidir y el tope de gasto cuentan lo que el mismo viaje vende primero (como la munición en v1.148): un acompañante con 350 z y 8.000 de botín no iba; la principal con 200 z vendía 20.000 y gastaba 500. Sin zeny ni nada que vender, no va.
+- Pociones de SP: se compra lo mayor entre la estrategia de ataque y la reserva (de apoyo o de reanudar habilidades). Si la estrategia pedía 4 y la reserva manda a la tienda con menos de 10, iba cada 10 min sin comprar nada y el director de equipo quedaba en «primero repone pociones de SP» (lo de SWATSKN). El plan del acompañante usa sus habilidades configuradas, no todas las aprendidas.
+- Las pociones de la cuenta (Roja 9000120, Blanca 9000112, que ahora cura 365) cuentan como pociones que ya tiene.
+- El acompañante vuelve solo a su mapa y canal tras la tienda o la munición: sin líder en la app (principal en el navegador, desconectada o muerta) se quedaba en Prontera con el bot apagado. Con el grupo apagado o con otro líder, los acompañantes también van solos a la tienda (antes nunca).
+- La tienda no sale desde una ciudad (si el bot del juego va a la ciudad, no le corta la ida) ni con turno en la fila de la praça.
+- Al terminar en la tienda se cierra el trato (CZ_NPC_TRADE_QUIT 0x09d4), como el cliente.
+
+**Munición**:
+- Se reconocen las Balas de la Cuenta (9000136, 9000137), el Proyectil Sanguinario (13202), la Flecha de Oridecon (1765, ATK 50) y las flechas de estado: antes compraba otras y les ponía encima las compradas.
+- Peso libre hasta el 85 % (antes 60 %) y, sin munición, todo ese peso (antes un cuarto): una mochila llena de lo que guardas no compraba nunca. Toda la munición pesa 1.
+- Con instrumento o látigo, la principal compra flechas solo si alguna habilidad suya las gasta (Flecha Melódica, Lanzar Flecha, Vulcão de Flechas), con lo medido o 120/h.
+- Al cambiar de familia de munición (rifle → lanzagranadas) lo medido se reinicia.
+
+**Praças**:
+- Antes de entrar, quien usa munición necesita munición para todo el tiempo que le queda (+5 min); si no, espera a comprar para la visita (la revisión de munición compra para eso y reintenta a los 2 min). Adentro, sin munición dos revisiones seguidas, sale a comprar y vuelve (el tiempo de hoy solo corre adentro).
+- El vigía de abates se reinicia con cada abate: si cazaba y paró 3 min, sale y vuelve en 10 min («dejó de cazar»); si nunca cazó, como antes («no sirve para el bot»).
+- En la fila, si el servidor la mete sola al abrir una vaga, la visita sigue como adentro (con su config). Antes al acompañante el grupo lo sacaba al segundo.
+- El turno de la fila (1 min) ya no exige la conexión asentada 60 s ni la lista de praças recién llegada.
+- La de mortos-vivos con Curar como ataque, solo el apoyo puro de la línea del Acólito; un Monje o un sacerdote que pega caza con sus ataques.
+- Una pausa de la reserva de SP no entra a la praça (adentro nadie toca la config).
+- Con la principal en su praça, los acompañantes conservan tus monstruos ignorados (los de antes de entrar) y los papeles se reparten entre los de afuera.
+- El Baú Secreto do Rei Poring se abre solo mientras caza (da zeny; el NPC paga 0).
+
+**Equipo de la build**:
+- Bardo y Odalisca se ponen el instrumento o el látigo de su fase (`DirectorDeEquipo.armaDeLaFase`): antes la regla de «misma ranura» impedía pasar del arco (dos manos) al instrumento (una) y el apoyo puro ni miraba armas, así que nunca cantaban. El cambio entre una y dos manos se permite solo cuando lo pide la build.
+- Dos accesorios iguales (dos Cinturones) se compran juntos: el pedido es «tener lo que hay más las que se compran» y la espera de 24 h es por ranura.
+- Lo que ya se intentó hoy (una pieza que el servidor no deja poner, o ya comprada) el plan no lo vuelve a proponer: pasa a lo siguiente (`Autopiloto.intentosEquipo`).
+- El tope de compra del apoyo usa la misma definición que el plan (apoyo puro).
+- El viaje de equipo vende el botín de paso (y ese peso cuenta) y vuelve con su canal.
+
+**Comprobado**: 441 pruebas (las nuevas: la entrada sola desde la fila, salir sin munición, el vigía que distingue «dejó de cazar», el bardo del arco a la guitarra, los dos Cinturones, la munición de la cuenta y los pesos del motor). **No visto en vivo**: ninguna de estas conductas en el juego.
+
+**Quedan anotados sin cambiar**: la config de antes de entrar a la praça puede perderse si la app muere justo tras un corte adentro; la config de vuelta pisa lo que cambies durante la visita; las esperas tras un fallo de praça viven solo en memoria; los materiales de «mejora de equipo» se guardan sin tope; el asesor cuenta como vendida la pieza que se quita.

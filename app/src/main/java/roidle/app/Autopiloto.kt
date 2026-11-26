@@ -154,7 +154,9 @@ object Autopiloto {
         val (pa, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
         acomp.falta = ""
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
-        val yo = if (liderExterno) null else Registro.luchador()
+        // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
+        // quedaba esa media hora apoyando a quien no está.
+        val yo = if (liderExterno || ServicioCaza.principalEnPraca()) null else Registro.luchador()
         val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno)
         val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
@@ -162,7 +164,10 @@ object Autopiloto {
         val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
-        val vetados = filtroPase ?: Registro.config?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+        // Con la principal en su praça, sus ignorados son los de antes de entrar (la config de adentro va sin ellos y los
+        // acompañantes de afuera atacaban lo que ignorabas).
+        val cfgPrincipal = ServicioCaza.configDeAntesDePraca() ?: Registro.config
+        val vetados = filtroPase ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val grupoA = grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
@@ -270,6 +275,19 @@ object Autopiloto {
             razon = plan.razon + " · Ataque Triple: rotación nativa por monedas, sin estimación de DPS"
         ) else plan
         return cfg to informe
+    }
+
+    /**
+     * Piezas de equipo ya intentadas (personaje|pieza → cuándo), para que el plan pase a la siguiente en vez de proponer cada
+     * vuelta la misma que el servidor no dejó poner o que ya se compró hoy. Vale 24 h; se olvida al cerrar la app.
+     */
+    val intentosEquipo = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun anotarIntento(personaje: String, objeto: Int, ponerEn: Int, ahora: Long) {
+        intentosEquipo[personaje.lowercase() + "|" + roidle.nucleo.DirectorDeEquipo.claveDeIntento(objeto, ponerEn)] = ahora
+    }
+    fun intentadasDe(personaje: String, ahora: Long = System.currentTimeMillis()): Set<String> {
+        val pre = personaje.lowercase() + "|"
+        return intentosEquipo.filter { (k, t) -> k.startsWith(pre) && ahora - t < 24 * 60 * 60_000L }.keys.map { it.removePrefix(pre) }.toSet()
     }
 
     // Lo último calculado (lo lee la pantalla).
@@ -528,14 +546,14 @@ object Autopiloto {
         if (progresionEquipo) {
             val nombre = Registro.nombrePersonaje
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
-                aprendidas = Registro.habilidades())
+                aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre))
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
-                    aprendidas = todas)
+                    aprendidas = todas, intentadas = intentadasDe(a.nombre))
             }
         }
         planesEquipo = planes

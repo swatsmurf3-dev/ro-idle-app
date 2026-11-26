@@ -19,12 +19,21 @@ object Municion {
 
     // El ATK es el de los datos del motor del juego (contenido v236): la Flecha de Caza da 35 (no 50), la Bala 10
     // (no 25), las esferas 50 (no 10), y las flechas de estado (Congelante, Venenosa) solo 1.
+    // Con las que caen de monstruos o da la cuenta (motor del juego): sin ellas la app no las veía, compraba otras y les
+    // ponía encima las compradas (el Pistolero recibe 1.000 Balas de la Cuenta y 500 de Plata de la Cuenta al cambiar de clase).
     val FLECHAS = listOf(
-        Tipo(1750, 0, 25), Tipo(1770, 0, 30), Tipo(1753, 0, 40), Tipo(1774, 0, 35),
+        Tipo(1750, 0, 25), Tipo(1770, 0, 30), Tipo(1753, 0, 40), Tipo(1774, 0, 35), Tipo(1765, 0, 50), Tipo(1764, 0, 10),
         Tipo(1751, 6, 30), Tipo(1772, 6, 50), Tipo(1752, 3, 30), Tipo(1754, 1, 30), Tipo(1759, 1, 1),
         Tipo(1755, 4, 30), Tipo(1756, 2, 30), Tipo(1757, 8, 30), Tipo(1762, 5, 30), Tipo(1763, 5, 1), Tipo(1767, 7, 30),
+        Tipo(1758, 0, 1), Tipo(1760, 0, 1), Tipo(1761, 0, 1), Tipo(1768, 0, 1), Tipo(1769, 0, 1),
     ).associateBy { it.id }
-    val BALAS = listOf(Tipo(13200, 0, 10), Tipo(13201, 6, 15)).associateBy { it.id }
+    val BALAS = listOf(Tipo(13200, 0, 10), Tipo(13201, 6, 15), Tipo(13202, 0, 30), Tipo(9000136, 0, 10), Tipo(9000137, 6, 15)).associateBy { it.id }
+
+    /** Toda la munición pesa 1 (0,1) en el motor del juego; los datos de la wiki decían 2 o 5 y la compra salía a la mitad. */
+    const val PESO = 1
+
+    /** Las habilidades que gastan flecha con instrumento o látigo (con ellos el golpe normal no gasta): Flecha Melódica, Lanzar Flecha y Vulcão de Flechas. */
+    val HABILIDADES_CON_FLECHA = setOf(316, 324, 394)
     val ESFERAS = listOf(Tipo(13203, 3, 50), Tipo(13204, 4, 50), Tipo(13205, 5, 50), Tipo(13206, 7, 50), Tipo(13207, 1, 50)).associateBy { it.id }
 
     private val ARMAS_DE_FUEGO = setOf("Revolver", "Rifle", "Gatling", "Shotgun")
@@ -101,11 +110,11 @@ object Municion {
      * Cuánta comprar: lo de [horas] de caza (un tiro por golpe), mínimo 100, sin gastar más de [gastoMax] (un tercio del
      * zeny si no se dice otra cosa) ni pasar del peso libre que quede para el botín (un cuarto).
      */
-    fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0, gastoMax: Long = zeny / 3): Int {
+    fun cantidad(tirosHora: Double, precio: Int, pesoUno: Int, zeny: Long, pesoLibre: Long, horas: Double = 2.0, gastoMax: Long = zeny / 3, partePeso: Int = 4): Int {
         if (precio <= 0 || pesoUno < 0 || zeny <= 0 || !tirosHora.isFinite() || tirosHora < 0 || !horas.isFinite() || horas <= 0) return 0
         var n = max(100.0, tirosHora * horas).toLong().coerceAtMost(Int.MAX_VALUE.toLong())
         n = minOf(n, minOf(gastoMax, zeny).coerceAtLeast(0) / precio)
-        if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, max(0L, pesoLibre) / 4 / pesoUno)
+        if (pesoUno > 0 && pesoLibre < Long.MAX_VALUE) n = minOf(n, max(0L, pesoLibre) / partePeso.coerceAtLeast(1) / pesoUno)
         return max(0L, n).toInt()
     }
 

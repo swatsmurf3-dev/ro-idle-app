@@ -230,8 +230,9 @@ class Sesion(
      * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí).
      */
     fun irAPraca(p: Praca, mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                 aunqueNoEsteLibre: Boolean = false, romano: String? = null): Boolean {
-        if (paso != Paso.CAZANDO || !protocoloEstable || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
+                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false): Boolean {
+        // Con turno de la fila (dura 1 min) basta estar conectada: la red «asentada» pide 60 s y el lugar se perdía.
+        if (paso != Paso.CAZANDO || !(protocoloEstable || (conTurno && conectada)) || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
         if (regresoPendiente != null || esMapaDeCaza?.invoke(mapaSinExtension()) == false || pausadoPorTi) return false
         if (!p.libre && !aunqueNoEsteLibre) return false
         val regreso = mapaParaVolver.ifBlank { return false }
@@ -253,9 +254,31 @@ class Sesion(
             linea("Praça de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
             salirDeLaFilaDePraca(); return false
         }
-        if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa))) return false
+        if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true)) return false
         turnoDePraca = null
         return true
+    }
+
+    /** Adentro de una praça sin munición: sale a comprar (el tiempo de hoy solo corre adentro). true si estaba adentro. */
+    fun salirDePracaSinMunicion(): Boolean {
+        val v = pracaActiva?.takeIf { it.fase == MandadoDePraca.Fase.DENTRO } ?: return false
+        v.sinMunicion(manos)
+        return true
+    }
+
+    /**
+     * En la fila de la Praça de EXP el servidor la puede meter solo cuando abre una vaga: un cambio a un mapa que no es de
+     * caza sin que la app lo pidiera (ni muerta, ni viajando, ni en un mandado) es la praça; la visita de la fila sigue como
+     * adentro. Va antes de [llegue] (que limpia el viaje pedido).
+     */
+    private fun entradaSolaDesdeLaFila() {
+        val v = pracaActiva ?: return
+        if (v.fase != MandadoDePraca.Fase.FILA || (filaDePraca == null && turnoDePraca == null)) return
+        if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false) return
+        val m = mapaSinExtension()
+        if (esMapaDeCaza?.invoke(m) != false) return
+        filaDePraca = null; turnoDePraca = null
+        v.entroDesdeLaFila(manos, m)
     }
 
     /** Sale de la fila de la Praça de EXP (CZ 4125), p. ej. si apagaste las praças o el bot. */
@@ -800,6 +823,14 @@ class Sesion(
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
     fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
 
+    /** Usa el objeto de la mochila [indice] (CZ_USE_ITEM2, como el cliente: índice y el id del personaje), p. ej. abrir un baú. */
+    fun usarObjeto(indice: Int): Boolean {
+        val aid = login?.aid ?: return false
+        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando) return false
+        enviar(TiendaPaquetes.usarObjeto(indice, aid))
+        return true
+    }
+
     /** Empieza un mandado de tienda (vender y comprar). Si ya hay uno en curso, no hace nada. */
     fun irDeCompras(m: MandadoDeTienda) {
         if (paso != Paso.CAZANDO || enMandado || muerto || viajando) return
@@ -1167,6 +1198,7 @@ class Sesion(
                 enviar(Armar.czPedirCatalogo()); ultimoPedidoDeCatalogo = ahora
                 pedirMisiones()
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                entradaSolaDesdeLaFila()
                 llegue()
             }
             Id.ZC_REFUSE_ENTER -> {
@@ -1189,6 +1221,7 @@ class Sesion(
                 enviar(Armar.czNotifyActorInit())
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                entradaSolaDesdeLaFila()
                 llegue()
             }
             Id.ZC_NPCACK_SERVERMOVE, Id.ZC_NPCACK_SERVERMOVE2 -> {

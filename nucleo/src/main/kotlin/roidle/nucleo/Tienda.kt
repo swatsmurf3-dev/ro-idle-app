@@ -98,6 +98,8 @@ object TiendaPaquetes {
     fun atacar(gid: Long): ByteArray = Escritor(7).u16(0x0437).u32(gid).u8(7).bytes()
     fun habilidad(gid: Long, id: Int, nivel: Int): ByteArray = Escritor(10).u16(0x0438).u16(nivel).u16(id).u32(gid).bytes()
     fun usarObjeto(indice: Int, aid: Long): ByteArray = Escritor(8).u16(0x0439).u16(indice).u32(aid).bytes()
+    /** CZ_NPC_TRADE_QUIT (0x09d4): cerrar el trato con la tienda, como el cliente al cerrar su ventana. */
+    fun cerrarTrato(): ByteArray = Escritor(2).u16(0x09d4).bytes()
     fun recoger(gid: Long): ByteArray = Escritor(6).u16(0x0362).u32(gid).bytes()
     fun mover(x: Int, y: Int): ByteArray = escribirPos(Escritor(5).u16(CZ_REQUEST_MOVE2), x, y).bytes()
     fun hablar(gid: Long): ByteArray = Escritor(7).u16(CZ_CONTACTNPC).u32(gid).u8(1).bytes()
@@ -224,6 +226,7 @@ class MandadoDeTienda(
         compraPendiente=emptyMap();ventaPendiente=emptyMap();costePendiente=0L }
 
     private fun fallar(m: ManosDelMandado, motivo: String) {
+        if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
         fase = Fase.FALLO
         volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
@@ -262,6 +265,7 @@ class MandadoDeTienda(
             }
             Fase.EQUIPAR -> equiparTic(m)
             Fase.VOLVER -> {
+                if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
                 volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
                 fase = Fase.LISTO

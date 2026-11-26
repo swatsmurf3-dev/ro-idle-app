@@ -299,14 +299,26 @@ object Registro {
         val guardarRefino: Boolean = true,
         /** Lo que pide cualquier misión, aunque no la tengas aceptada. */
         val guardarParaMisiones: Boolean = false,
-        val guardarValiosos: Boolean = true,
-        val venderEquipoSinBuild: Boolean = false,
+        /**
+         * Materiales de [PRECIO_VALIOSO] z o más. Por omisión se venden (v1.150): son casi la mitad del valor del botín
+         * de los mapas de nivel 20–70 (la venta al NPC es la renta principal del juego) y guardarlos llenaba la mochila.
+         */
+        val guardarValiosos: Boolean = false,
+        /** Por omisión (v1.150) se vende el equipo que no es de una build ni lo puede usar su clase (con la progresión). */
+        val venderEquipoSinBuild: Boolean = true,
     )
 
     @Volatile var reglasDeVenta = ReglasDeVenta()
 
     /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
+    /**
+     * Lo que gastan las habilidades (el servidor lo cobra de la mochila): gemas (Santuario, Magnus, Maldición Pétrea),
+     * frascos del Alquimista (Terror Ácido, Fuego Griego), trampas del Cazador y piedras del Ninja. Nunca se venden.
+     */
+    val CATALIZADORES = setOf(715, 716, 717, 1065, 7135, 7136, 7137, 7138, 7139, 7521, 7522, 7523, 7524)
+    /** De curación se guarda lo que usa el bot y lo caro (Yggdrasil, jalea real…); la comida barata se vende. */
+    private const val CURACION_VALIOSA = 500
     const val PRECIO_VALIOSO = 200
 
     /** Lo que respondió el juego al último cupón, por personaje. */
@@ -335,10 +347,11 @@ object Registro {
      */
     fun seVendeId(id: Int): Boolean {
         // Se guarda mientras no cambien tus reglas, la config (pociones del bot) ni las misiones (el ranking lo pide miles de veces).
-        val firma = "$reglasDeVenta|${System.identityHashCode(config)}|${System.identityHashCode(misiones)}"
+        val clases = clasesParaVenta()
+        val firma = "$reglasDeVenta|${System.identityHashCode(config)}|${System.identityHashCode(misiones)}|${Autopiloto.progresionEquipo}|$clases|${albumPrincipal?.registradas?.size}"
         synchronized(cacheVende) {
             if (firma != firmaVende) { cacheVende.clear(); firmaVende = firma }
-            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones) }
+            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones, albumPrincipal, clases) }
         }
     }
     private val cacheVende = HashMap<Int, Boolean>()
@@ -347,28 +360,56 @@ object Registro {
     init { roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) } }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal)
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta())
+
+    /**
+     * Las clases cuyo equipo se guarda con la progresión de equipo: la de ahora y las que le siguen en su build (un Arquero
+     * de bardo guarda lo de Arquero y lo de Bardo; lo de otras clases se vende). Sin build, la de ahora.
+     */
+    fun clasesParaVenta(): List<String> = clasesParaVenta(clase, Autopiloto.build)
+    fun clasesParaVenta(claseId: Int?, build: roidle.nucleo.Build?): List<String> {
+        val actual = claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] } ?: return emptyList()
+        val camino = build?.camino.orEmpty()
+        val i = camino.indexOf(actual)
+        return (if (i >= 0) camino.drop(i) else listOf(actual)).distinct()
+    }
+
+    /** Lo que pagaría el NPC por lo que se vende de [mochila] (el viaje vende primero: ese zeny cuenta para comprar). */
+    fun valorVendible(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
+        mochila.filter { !it.equipado && it.cantidad > 0 && vender(it) }.sumOf { (datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
 
     /** Cuánto pesa (como lo cuenta el servidor) lo que la tienda compraría de [mochila]. */
     fun pesoVendible(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
         mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
 
     /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null): Boolean {
+    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
+                      clases: Collection<String> = emptyList()): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
+        if (id in CATALIZADORES) return false
         val obj = datos.objeto(id) ?: return false
         val tipo = sinAcentos(obj.tipo)
         val esCarta = id in 4001..4999 || "carta" in tipo
         if (esCarta && r.guardarCartas) return false
-        // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida.
-        if (esCarta && album != null && album.disponible && id !in album.registradas) return false
+        // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida; sin el
+        // álbum todavía (no llegó), no se sabe cuáles faltan: no se vende ninguna.
+        if (esCarta && (album == null || !album.disponible || id !in album.registradas)) return false
         if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
-        if (obj.equipo != null && (Autopiloto.progresionEquipo || !r.venderEquipoSinBuild)) return false
-        if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota").any { it in tipo }) return false
+        val equipo = obj.equipo
+        if (equipo != null) {
+            // «Equipo sin build» marcado (✓): se guarda todo el equipo.
+            if (!r.venderEquipoSinBuild) return false
+            // Con la progresión de equipo, lo que puede usar su clase (o la que sigue en su build) se guarda: se lo puede
+            // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
+            if (Autopiloto.progresionEquipo && clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) return false
+        }
+        // De curación se guarda lo que bebe el bot y lo caro; la comida barata (carne, raciones, pan) se vende.
+        if ("cura" in tipo && (id in roidle.nucleo.Pociones.CURA || id in roidle.nucleo.Pociones.SP || obj.ventaNpc >= CURACION_VALIOSA)) return false
+        if (listOf("usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
             (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
@@ -376,7 +417,9 @@ object Registro {
         if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         val pocionesBot = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first + roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp").first } ?: emptyList()
         if (id in pocionesBot) return false
-        if (misiones?.misiones?.any { m -> (m.aceptada || m.sePuedeAceptar) && m.objetivos.any { it.itemId == id && !it.completo } } == true) return false
+        // Lo que pide una misión aceptada se guarda hasta entregarla: el servidor cuenta lo que hay en la mochila y, al juntar
+        // el número, el viaje siguiente lo vendía y la misión volvía a cero. Las no aceptadas, solo con «Lo que piden misiones».
+        if (misiones?.misiones?.any { m -> m.aceptada && m.objetivos.any { it.itemId == id } } == true) return false
         return true
     }
 
@@ -392,12 +435,14 @@ object Registro {
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         // Quien apoya (cura y buffs) gasta SP aunque no use habilidades de ataque.
         val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+        // De SP, lo mayor entre lo que pide su estrategia de ataque y la reserva (la de apoyo, o la de reanudar habilidades si le
+        // faltan): si la estrategia pedía 4 y la reserva manda a la tienda con menos de 10, iba cada 10 min sin comprar nada.
+        val spMinimo = if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre)
+            else if (roidle.nucleo.CompraDePociones.faltaSp(config,false,parametro("SP"),spMax(),mochila))
+                roidle.nucleo.CompraDePociones.spReserva(tienda,spMax(),nombre) else null
         return listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, nombre),
-            roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre, spMax())
-                ?: if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre)
-                else if (roidle.nucleo.CompraDePociones.faltaSp(config,false,parametro("SP"),spMax(),mochila))
-                    roidle.nucleo.CompraDePociones.spReserva(tienda,spMax(),nombre) else null,
+            listOfNotNull(roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre, spMax()), spMinimo).maxByOrNull { it.cantidad },
         )
     }
 
@@ -435,7 +480,9 @@ object Registro {
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
         // Con su canal: al volver sin él, el viaje elegía el canal más vacío y podía separarlo del grupo.
         val mapa = (volverA?.takeIf { it.isNotBlank() } ?: mapaActual).ifBlank { null }?.takeIf { it.substringBefore('@') != tienda.mapa }
-        val pocionesTope = if (extra == null) maxOf(500L, zeny / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
+        // Con lo que vende primero en el mismo viaje (antes, con 200 z vendía 20.000 y gastaba 500: 2 pociones de 30).
+        val dinero = zeny + valorVendible(mochila) { sePuedeVender(it) }
+        val pocionesTope = if (extra == null) maxOf(500L, dinero / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
         val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + compras.map { it.id to it.cantidad }
         return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, lista, pocionesTope + gastoExtra, mapa, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
@@ -458,17 +505,21 @@ object Registro {
         val cfgA = acomp.config
         val evitar = cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val pocA = roidle.nucleo.Pociones.de(cfgA?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
-        val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null, acomp.habilidades(datos), acomp.spMax()) }
+        // Con las habilidades que su bot usa (las configuradas), no todas las aprendidas: si no, la estrategia de SP era otra.
+        val configuradas = roidle.nucleo.LecturaCombate.ataques(cfgA)
+        val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null,
+            acomp.habilidades(datos).filter { h -> h.id in configuradas }, acomp.spMax()) }
         val cura = pocA.curaProm * (1 + yo.atributos.vit * 0.02)
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         // El mismo daño por segundo en el plan y al elegir en la tienda (con 0 en la tienda compraba una más chica).
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
+        // De SP, lo mayor entre su estrategia y la reserva (ver [comprasDePociones]).
+        val spMinimo = if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
+            else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
+                roidle.nucleo.CompraDePociones.spReserva(t,acomp.spMax(),nombre) else null
         val compras = listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre),
-            roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax())
-                ?: if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
-                else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
-                    roidle.nucleo.CompraDePociones.spReserva(t,acomp.spMax(),nombre) else null,
+            listOfNotNull(roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax()), spMinimo).maxByOrNull { it.cantidad },
         )
         var c = cfgA
         compras.forEach { cp ->
@@ -480,7 +531,8 @@ object Registro {
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
         val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
-        return roidle.nucleo.MandadoDeTienda(t, { sePuedeVender(it, cfgA, null, acomp.album) }, compras.map { it.id to it.cantidad }, maxOf(500L, zeny / 2), volverA, c,
+        val dinero = zeny + valorVendible(acomp.mochila) { acomp.sePuedeVender(it) }
+        return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny))
@@ -490,7 +542,9 @@ object Registro {
     fun pocionesQuedan(): Pair<Int, Int> {
         val hp = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
         val ids = hp.filter { it < 9_000_000 }.ifEmpty { listOf(501) }
-        return ids.first() to mochila.filter { it.itemId in ids }.sumOf { it.cantidad }
+        // Las de la cuenta (Roja 9000120, Blanca 9000112) también cuentan: el bot las bebe y no se compran.
+        val cuentan = (hp + ids).toSet()
+        return ids.first() to mochila.filter { it.itemId in cuentan }.sumOf { it.cantidad }
     }
 
     /** La poción de HP que usa el bot (la primera de su config que se conozca). */

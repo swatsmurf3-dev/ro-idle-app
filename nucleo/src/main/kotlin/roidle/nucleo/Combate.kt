@@ -301,7 +301,7 @@ data class Pocion(val id: Int, val nombre: String, val curaProm: Int, val precio
 object Pociones {
     /** HP promedio que cura cada poción (pre-renovación), antes del bono de VIT. Las condensadas curan igual y pesan menos. */
     val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 545 to 55, 546 to 205, 547 to 365, 507 to 23, 508 to 45, 509 to 145,
-        512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55)
+        512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55, 9000112 to 365)
     /** SP promedio que devuelve cada poción de SP. */
     val SP = mapOf(505 to 50, 533 to 20, 9000111 to 50)
 

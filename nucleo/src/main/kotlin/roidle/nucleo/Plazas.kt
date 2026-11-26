@@ -68,6 +68,8 @@ data class Praca(
          * El Baú Secreto do Rei Poring (9003003) no va aquí: se abre, no se vende (el NPC no da nada por él).
          */
         val MONEDAS = setOf(9003000, 9003001, 9003002)
+        /** El Baú Secreto do Rei Poring: «Use para abrir e ganhar zeny» (la app lo abre; el NPC paga 0). */
+        const val BAUL = 9003003
 
         /** Lo que el NPC daría por las monedas de la praça que lleva en [mochila]. */
         fun valorMonedas(mochila: List<EnMochila>, datos: DatosDelJuego): Long =
@@ -181,7 +183,11 @@ class MandadoDePraca(
 ) {
     enum class Fase { PAUSAR, IR, CHEGOU, CONVERSA, ENTRAR, DENTRO, FILA, LISTO }
     /** Cómo terminó: decide cuándo se vuelve a intentar (llena, un corte o tu pausa: pronto; si no sirve para el bot: horas). */
-    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA }
+    /**
+     * [SIN_MUNICION]: se le acabó adentro y salió a comprar (el tiempo de hoy solo corre adentro: vuelve enseguida).
+     * [SE_DETUVO]: cazaba y dejó de cazar 3 min (no es que la praça no sirva: se reintenta pronto).
+     */
+    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA, SIN_MUNICION, SE_DETUVO }
     var fase = Fase.PAUSAR
         private set
     val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FILA
@@ -218,6 +224,8 @@ class MandadoDePraca(
     private var abatesAlReloj = 0
     private var pausadoDesde = 0L
     private var murio = false
+    /** Ya cazó algo adentro (para distinguir «la praça no sirve» de «dejó de cazar»). */
+    private var cazo = false
 
     private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora }
     private val conversando: Boolean get() = fase == Fase.CHEGOU || fase == Fase.CONVERSA || fase == Fase.ENTRAR
@@ -238,6 +246,27 @@ class MandadoDePraca(
 
     /** Murió adentro (los monstruos de la praça casi no atacan, pero por si acaso): al salir se dice así, no «se acabó el tiempo». */
     fun alMorir() { if (fase == Fase.DENTRO) murio = true }
+
+    /**
+     * Se le acabó la munición adentro: el bot del juego se queda parado («falta flecha») y el tiempo de hoy corre. Sale (el
+     * tiempo solo cuenta adentro), compra y vuelve. Adentro no se compra: la praça es un mandado.
+     */
+    fun sinMunicion(m: ManosDelMandado) {
+        if (fase != Fase.DENTRO) return
+        terminar(m, "se me acabó la munición adentro: salgo a comprar y vuelvo (el tiempo de hoy solo corre adentro)", Resultado.SIN_MUNICION)
+    }
+
+    /**
+     * En la fila, el servidor la metió solo al abrir una vaga («Quando abrir uma vaga, você entra sozinho»): sigue como
+     * adentro, con su config de adentro y la de volver. Antes la app no se enteraba: al acompañante el grupo lo sacaba al
+     * segundo para llevarlo con el líder, y la principal cazaba con la config de afuera.
+     */
+    fun entroDesdeLaFila(m: ManosDelMandado, mapa: String) {
+        if (fase != Fase.FILA) return
+        m.linea("${praca.nombre}: abrió una vaga y el servidor me metió desde la fila ($mapa).")
+        enFila = null
+        entrar(m, mapa)
+    }
 
     /** [pausado]: lo apagaste tú (adentro no se cuenta como que el bot no enciende). */
     fun tic(m: ManosDelMandado, botLigado: Boolean?, pausado: Boolean = false) {
@@ -273,21 +302,28 @@ class MandadoDePraca(
                     return
                 }
                 if (pausadoDesde != 0L) { pausadoDesde = 0L; relojAbates = m.ahora; abatesAlReloj = abates; encendidos = 0; ultimoEncender = 0L }
+                // Cada abate reinicia el reloj: antes solo contaba hasta el primero, y uno que dejaba de cazar a mitad de la
+                // visita (sin munición, sin SP) se quedaba parado hasta que el servidor lo sacaba.
+                if (abates > 0 && abates != abatesAlReloj) { abatesAlReloj = abates; relojAbates = m.ahora; cazo = true }
                 // El bot adentro: se enciende (hasta 3 veces); si no prende, la praça no sirve para el bot.
                 if (botLigado != true && m.ahora - ultimoEncender > 12_000) {
                     if (encendidos >= 3) { terminar(m, "el bot no enciende adentro (no caza solo ahí)", Resultado.NO_CAZA); return }
                     encendidos++; ultimoEncender = m.ahora
                     m.encenderBot()
                 }
-                // Tres minutos sin un solo abate: no está cazando (p. ej. apoyo puro sin ataques): se sale y no se gasta el tiempo.
-                if (abates == abatesAlReloj && m.ahora - relojAbates > 180_000) terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy", Resultado.NO_CAZA)
+                // Tres minutos sin un abate: si nunca cazó, la praça no sirve para su bot (p. ej. apoyo puro sin ataques); si cazaba
+                // y paró, algo le falta ahora: sale para no gastar el tiempo de hoy y vuelve pronto.
+                if (abates == abatesAlReloj && m.ahora - relojAbates > 180_000) {
+                    if (cazo) terminar(m, "dejé de cazar adentro (3 min sin abates tras $abates); salgo para no gastar el tiempo de hoy", Resultado.SE_DETUVO)
+                    else terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy", Resultado.NO_CAZA)
+                }
             }
             Fase.FILA, Fase.LISTO -> Unit
         }
     }
 
     private fun entrar(m: ManosDelMandado, mapa: String) {
-        mapaPraca = mapa; adentroDesde = m.ahora; abates = 0; relojAbates = m.ahora; abatesAlReloj = 0
+        mapaPraca = mapa; adentroDesde = m.ahora; abates = 0; relojAbates = m.ahora; abatesAlReloj = 0; cazo = false
         pasar(m, Fase.DENTRO)
         m.linea("${praca.nombre}: adentro ($mapa). Enciendo el bot; salgo cuando el servidor termine mi tiempo de hoy.")
         configAdentro?.let { m.guardarConfig(it) }
