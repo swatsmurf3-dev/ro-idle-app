@@ -13,8 +13,10 @@ data class SkillDelBot(
     val id: Int, val clave: String, val nombre: String, val nivel: Int, val sirveParaAtacar: Boolean,
     /** Si es de apoyo, qué tipo según el juego: «buff», «cura», «limpeza», «ressurreicao» (vacío = no es de apoyo). */
     val suporte: String = "",
-    /** Si el apoyo llega al grupo. */
+    /** Si el apoyo llega al grupo (el juego deja elegir «grupo»: `alcancaGrupo` o `soGrupo`). */
     val alGrupo: Boolean = false,
+    /** Solo se puede usar en otro del grupo (`soGrupo`: el juego no deja ponerla en «eu»). */
+    val soloGrupo: Boolean = false,
 )
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
@@ -80,7 +82,7 @@ data class EstadoBot(
                 skills = j.optJSONArray("skills")?.let { a ->
                     (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
                         SkillDelBot(it.optInt("skillId"), it.optString("chave"), it.optString("nome"), it.optInt("aprendido"), it.optBoolean("aceita"),
-                            it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"))
+                            it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"), it.optBoolean("soGrupo"))
                     }
                 },
                 pociones = j.optJSONArray("pocoes")?.let { a ->
@@ -159,6 +161,8 @@ object EditarConfig {
 /** Aprendizaje por sesión: solo elimina la entrada exacta que rechazó el servidor. */
 class RechazosConfig {
     private val apoyos = linkedSetOf<Int>()
+    /** Apoyos cuyo destino «grupo» rechazó el servidor: van al propio personaje («eu»). */
+    private val soloEu = linkedSetOf<Int>()
     private var ultima: String? = null
     fun limpiar(c: JSONObject): JSONObject {
         val n = EditarConfig.copiar(c)
@@ -166,7 +170,9 @@ class RechazosConfig {
         val a = sup.optJSONArray("lista") ?: return n
         sup.put("lista", JSONArray().apply { for (i in 0 until a.length()) {
             val o = a.opt(i)
-            if (o !is JSONObject || o.optInt("skillId") !in apoyos) put(o)
+            if (o is JSONObject && o.optInt("skillId") in apoyos) continue
+            if (o is JSONObject && o.optInt("skillId") in soloEu && o.optString("destino") == "grupo") { o.put("destino", "eu"); o.remove("destinatarios") }
+            put(o)
         } })
         return n
     }
@@ -175,9 +181,12 @@ class RechazosConfig {
         val nuevos = ArrayList<Int>()
         for (problema in problemas) {
             val i = Regex("""(?:^|\s)suporte\.lista\[(\d+)]""").find(problema)?.groupValues?.get(1)?.toIntOrNull() ?: continue
-            // No interpretar un error de destino/nivel como rechazo de la habilidad completa.
+            val o = a.optJSONObject(i) ?: continue
+            val id = o.optInt("skillId")
+            // Un destino rechazado no es rechazar la habilidad: si iba al grupo, se manda al propio personaje.
+            if (problema.contains("destin", true) && o.optString("destino") == "grupo") { if (id > 0 && soloEu.add(id)) nuevos += id; continue }
+            // No interpretar un error de nivel como rechazo de la habilidad completa.
             if (!problema.contains("habilidade", true) || !problema.contains("suporte", true) || !problema.contains("não pode", true)) continue
-            val id = a.optJSONObject(i)?.optInt("skillId") ?: continue
             if (id > 0 && apoyos.add(id)) nuevos += id
         }
         return nuevos

@@ -1236,6 +1236,7 @@ class MainActivity : Activity() {
             Autopiloto.progresionEquipo = i == 1; Preferencias.guardarAutopiloto(this); mostrar(Pestana.BOT)
         })
         k.poner(prog,k.texto("Mejora mínima estimada (%). Reserva por cuenta: el mayor entre la reserva configurada y 25% del saldo. Solo actúa con Autopiloto automático.",Hud.TENUE,12f))
+        if (Autopiloto.estadoProgresion.isNotBlank()) k.poner(prog,k.texto(Autopiloto.estadoProgresion, if (Autopiloto.estadoProgresion.startsWith("Última acción")) Hud.CIAN else Hud.AMBAR, 12.5f))
         k.poner(prog,k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2,30); Preferencias.guardarAutopiloto(this) })
         Autopiloto.planesEquipo.forEach { (nombre,informe) ->
             k.poner(prog,k.rotulo(nombre))

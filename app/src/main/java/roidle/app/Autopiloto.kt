@@ -40,6 +40,8 @@ object Autopiloto {
     @Volatile var progresionEquipo = true
     @Volatile var mejoraEquipoPct = 5
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
+    /** Por qué la progresión de equipo actuó o no en la última revisión (lo lee la pantalla). */
+    @Volatile var estadoProgresion: String = ""
     @Volatile var memoria = MemoriaDeMapas()
     /** Piezas que el servidor no dejó ponerse: no se vuelven a recomendar. */
     @Volatile var descartadas: Set<Int> = emptySet()
@@ -68,13 +70,15 @@ object Autopiloto {
     private fun apoyosDe(l: List<roidle.nucleo.SkillDelBot>) = l.filter { it.suporte.isNotBlank() }.associate { it.id to (it.suporte to it.alGrupo) }
 
     private fun perfilPrincipal(yo: roidle.nucleo.Luchador) = roidle.nucleo.PerfilDeCombate(nombrePrincipal().ifBlank { "principal" }, Registro.clase, yo.nivel, yo.atributos, yo.hpMax, yo.armaTipo,
-        Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre }, buildId = build?.id, ataquesDelJuego = Registro.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet())
+        Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre }, buildId = build?.id, ataquesDelJuego = Registro.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
+        soloGrupo = Registro.skills.filter { it.soloGrupo }.map { it.id }.toSet())
 
     private fun perfilAcompanante(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
         if (a.paso != roidle.nucleo.Paso.CAZANDO) return null
         val l = a.luchador(d) ?: return null
         return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
-            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet()) to l
+            a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
+            a.skills.filter { it.soloGrupo }.map { it.id }.toSet()) to l
     }
 
     /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */

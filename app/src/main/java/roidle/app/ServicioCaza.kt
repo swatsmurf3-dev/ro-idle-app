@@ -1171,32 +1171,47 @@ class ServicioCaza : Service() {
     }
 
     /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
+    /** Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). */
+    private fun porQueNoProgresa(s: Sesion): String? = when {
+        !Autopiloto.progresionEquipo -> "Desactivada."
+        Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
+        Registro.piloto.activo -> "En espera: el piloto de misiones está activo."
+        Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
+        Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
+        !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
+        s.enMandado || s.viajando || s.muerto -> "En espera: tu principal está comprando, viajando o muerta."
+        s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
+        companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente } ->
+            "En espera: un acompañante está comprando, viajando, muerto o con la config pendiente."
+        else -> null
+    }
+
     private fun progresarEquipo(s: Sesion): Boolean {
-        if (!s.protocoloEstable || !Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO ||
-            Registro.piloto.activo || Registro.paseObjetivo != null || Registro.grupoMiembro ||
-            s.enMandado || s.muerto || s.viajando || s.configuracionPendiente || companeros.any { it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente }) return false
+        porQueNoProgresa(s)?.let { Autopiloto.estadoProgresion = it; return false }
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.sortedWith(compareBy({it.precio != 0},{-it.mejora}))
+        if (planes.isEmpty()) Autopiloto.estadoProgresion = "Revisado: ninguna mejora cumple las reglas (mira las notas de cada personaje)."
+        val motivos = ArrayList<String>()
         for (plan in planes) {
             val principal = plan.personaje == Registro.nombrePersonaje
-            val c = if (principal) null else companeros.firstOrNull { it.a.nombre == plan.personaje } ?: continue
+            val c = if (principal) null else companeros.firstOrNull { it.a.nombre == plan.personaje } ?: run { motivos += "${plan.personaje}: no está conectado"; null } ?: continue
             val a = c?.a
             val ss = c?.sesion ?: s
-            if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) continue
-            if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) continue
-            if (principal && Registro.bot?.ligado != true) continue
+            if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) { motivos += "${plan.personaje}: ocupado o conexión aún no estable"; continue }
+            if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) { motivos += "${plan.personaje}: no está en tu mapa y canal con el bot encendido"; continue }
+            if (principal && Registro.bot?.ligado != true) { motivos += "${plan.personaje}: su bot está apagado"; continue }
             val hp = (if (a != null) a.parametro("HP") else Registro.parametro("HP")) ?: continue
             val hpMax = (if (a != null) a.parametro("HP máximo") else Registro.parametro("HP máximo")) ?: continue
-            if (hpMax <= 0 || hp*100 < hpMax*70) continue
+            if (hpMax <= 0 || hp*100 < hpMax*70) { motivos += "${plan.personaje}: HP bajo el 70 %"; continue }
             val mo = a?.mochila ?: Registro.mochila
             val cfg = if (a != null) a.config else Registro.config
             val sp = if (a != null) a.parametro("SP") else Registro.parametro("SP")
             val spMax = if (a != null) a.spMax() else Registro.spMax()
             val apoya = if (a != null) a.esApoyoPuro() || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
                 else Autopiloto.roles[plan.personaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-            if (plan.precio > 0 && roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,sp,spMax,mo)) continue
-            if (plan.precio > 0 && a?.necesitaTienda() != null) continue
+            if (plan.precio > 0 && roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,sp,spMax,mo)) { motivos += "${plan.personaje}: primero repone pociones de SP"; continue }
+            if (plan.precio > 0 && a?.necesitaTienda() != null) { motivos += "${plan.personaje}: primero va a la tienda"; continue }
             val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: continue
             val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val build = if (a != null) a.build else Autopiloto.build
@@ -1205,36 +1220,39 @@ class ServicioCaza : Service() {
             val e = plan.objeto.equipo ?: continue
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
                 !roidle.nucleo.DirectorDeEquipo.claseValida(e,clase,nivel) ||
-                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice)) continue
+                !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice)) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
             val clave = "${plan.personaje}:${plan.objeto.id}"
-            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000 ||
-                ahora - pref.getLong(clave,0) < 24*60*60_000) continue
+            if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < 30*60_000) { motivos += "${plan.personaje}: espera 30 min entre mejoras"; continue }
+            if (ahora - pref.getLong(clave,0) < 24*60*60_000) { motivos += "${plan.personaje}: ya intentó ${plan.objeto.nombre} hoy (una vez cada 24 h)"; continue }
             val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
             val indice = plan.indice
             if (indice != null) {
                 if (mo.none { it.indice == indice && it.itemId == plan.objeto.id && !it.equipado && it.cartas.none { c -> c > 0 } }) continue
                 pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+                Autopiloto.estadoProgresion = "Última acción: equipar a ${plan.personaje} — ${plan.razon}."
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
                 ss.ponerse(indice,e.donde)
                 return true
             }
             val t = plan.tienda ?: continue
             val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva)
-            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny/4 || mo.any { it.itemId == plan.objeto.id }) continue
-            if (apoya && plan.precio > minOf(25_000L,zeny/10)) continue
+            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny/4 || mo.any { it.itemId == plan.objeto.id }) { motivos += "${plan.personaje}: no le alcanza sin tocar su reserva de zeny"; continue }
+            if (apoya && plan.precio > minOf(25_000L,zeny/10)) { motivos += "${plan.personaje}: apoyo: compra máx. 10 % del zeny"; continue }
             val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
             val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
-            if (peso == null || pesoMax == null || pesoMax <= 0 || peso + plan.objeto.peso > pesoMax*60/100) continue
+            if (peso == null || pesoMax == null || pesoMax <= 0 || peso + plan.objeto.peso > pesoMax*60/100) { motivos += "${plan.personaje}: lleva demasiado peso"; continue }
             val mandado = roidle.nucleo.MandadoDeTienda(t,{ false },listOf(plan.objeto.id to 1),plan.precio.toLong(),
                 if (principal) mapa else null,if (principal) Registro.config else a?.config,
                 { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
                 nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },equipar = listOf(plan.objeto.id to e.donde),
                 reservaZeny = reserva,preciosMaximos = mapOf(plan.objeto.id to plan.precio))
             pref.edit().putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
+            Autopiloto.estadoProgresion = "Última acción: comprar para ${plan.personaje} — ${plan.razon}."
             Registro.anotar("Progresión [${plan.personaje}]: compro solo si el NPC confirma precio y reserva — ${plan.razon}.")
             ss.irDeCompras(mandado)
             return true
         }
+        if (planes.isNotEmpty()) Autopiloto.estadoProgresion = "Revisado, sin actuar: " + motivos.distinct().take(4).joinToString("; ") + "."
         // No habilitar la forja hasta verificar el protocolo en vivo.
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
         for ((nombre,informe) in Autopiloto.planesEquipo) {
@@ -1281,14 +1299,22 @@ class ServicioCaza : Service() {
         Autopiloto.calcular {
             ejecutar { s ->
                 if (Autopiloto.modo == Autopiloto.Modo.AUTO) {
-                    if (!Autopiloto.decisionVigente() || s.configuracionPendiente || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) return@ejecutar
+                    if (!Autopiloto.decisionVigente() || s.configuracionPendiente || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) {
+                        Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está ocupada; se revisa en la siguiente vuelta (5 min)."
+                        return@ejecutar
+                    }
                     // La configuración de combate precede a equipo y a cambios de mapa.
-                    if (!Autopiloto.automatico(s, soloCombate = true) && !progresarEquipo(s) &&
+                    val combate = Autopiloto.automatico(s, soloCombate = true)
+                    if (combate) Autopiloto.estadoProgresion = "Esta vuelta aplicó primero la config de combate; el equipo se revisa en la siguiente (5 min)."
+                    if (!combate && !progresarEquipo(s) &&
                         companeros.none { it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente })
                         Autopiloto.automatico(s)
                 }
-                else Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
+                else {
+                    Autopiloto.estadoProgresion = porQueNoProgresa(s) ?: ""
+                    Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
                     avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
+                    }
                 }
             }
         }

@@ -34,6 +34,8 @@ data class PerfilDeCombate(
     val buildId: String? = null,
     /** Ataques que el servidor admite en el bot, separados de los que el simulador conoce. */
     val ataquesDelJuego: Set<Int> = emptySet(),
+    /** Apoyos que el juego solo deja usar en otro del grupo (`soGrupo`). */
+    val soloGrupo: Set<Int> = emptySet(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -201,10 +203,15 @@ object HabilidadesPorMonstruo {
         val elegido = HashMap<Int, HabilidadOfensiva?>()
         r.peleas.forEach { elegido[it.monstruo.id] = null }
         var ahorro = 0.0
+        // Del más rentable al menos rentable, hasta gastar el SP que regenera. El último entra aunque no alcance para
+        // todos sus encuentros: con «skills-e-basico» el bot usa la habilidad mientras tenga SP y si no, golpea normal.
+        // (Sin esto, si la mejor opción ya costaba más que lo que regenera, ningún monstruo tenía habilidad y el
+        // personaje quedaba en solo golpe básico: un espadachín de INT baja nunca usaba Golpe Fuerte.)
         for (o in opciones.sortedByDescending { it.ahorroHora / max(1.0, it.spHora) }) {
-            if (o.spHora <= presupuesto) { elegido[o.mob] = o.h; presupuesto -= o.spHora; ahorro += o.ahorroHora }
-            // La config del servidor no admite una fracción de los encuentros de una especie.
-            // Si no alcanza el presupuesto, no habilitar esa habilidad; probar las opciones restantes.
+            if (presupuesto <= 0) break
+            elegido[o.mob] = o.h
+            ahorro += o.ahorroHora * min(1.0, presupuesto / max(1.0, o.spHora))
+            presupuesto -= o.spHora
         }
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
@@ -248,15 +255,19 @@ object ConfigDeRol {
             // Lo que dice el juego de la habilidad manda; la tabla propia completa lo que no diga (p. ej. si es para el tanque).
             val propia = CatalogoDeApoyo.TABLA[id]
             val juego = p.apoyosDelJuego[id]?.takeIf { it.first in setOf("buff", "cura", "limpeza", "ressurreicao") }
+            // A quién se puede dar la decide el juego, como el cliente (`destinosDaSkill`): «grupo» solo si la anuncia
+            // para el grupo. Antes la tabla propia podía forzar «grupo» y el servidor rechazaba la config entera.
             val h = when {
-                juego != null -> HabilidadDeApoyo(id, p.nombres[id] ?: propia?.nombre ?: "#$id", juego.first, juego.second || (propia?.alGrupo ?: false), propia?.paraTanque ?: false)
+                juego != null -> HabilidadDeApoyo(id, p.nombres[id] ?: propia?.nombre ?: "#$id", juego.first, juego.second, propia?.paraTanque ?: false)
                 propia != null -> propia
                 else -> continue
             }
+            val soloGrupo = id in p.soloGrupo
+            if (soloGrupo && !enGrupo) continue
             // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
             if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
             if (h.tipo == "ressurreicao" && !enGrupo) continue
-            val destino = if (h.alGrupo && enGrupo) "grupo" else "eu"
+            val destino = if (soloGrupo || (h.alGrupo && enGrupo)) "grupo" else "eu"
             val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
                 // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
