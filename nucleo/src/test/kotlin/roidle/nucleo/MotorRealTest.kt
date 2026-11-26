@@ -18,21 +18,23 @@ class MotorRealTest {
         assertTrue(kotlin.math.abs(real - esperado) <= esperado * margen, "$que: el juego da $esperado y la app $real")
 
     /**
-     * Lo que manda el SERVIDOR: a la izquierda el ATK de los atributos y a la derecha el arma con su refino (visto en
-     * vivo: un Cruzado 65 llega con «116 + 160»), además del HIT, el crítico y el retraso de la ventana.
+     * Lo que manda el servidor: a la izquierda el ATK de los atributos MÁS el del arma y a la derecha solo el refino
+     * (visto en vivo: el Cruzado 65 llega con 276 = 116 de atributos + 160 de su espada), además del HIT, el crítico y
+     * el retraso de la ventana.
      */
-    private fun srv(estado: Int, armaYRefino: Int, hit: Int, amotion: Int, crit: Int = 0, matk: Pair<Int, Int>? = null) =
-        mapOf("ATK" to estado.toLong(), "ATK arma" to armaYRefino.toLong(), "HIT" to hit.toLong(), "FLEE" to 100L, "Crítico" to crit.toLong(), "ASPD" to amotion.toLong()) +
+    private fun srv(izquierda: Int, refino: Int, hit: Int, amotion: Int, crit: Int = 0, matk: Pair<Int, Int>? = null) =
+        mapOf("ATK" to izquierda.toLong(), "ATK arma" to refino.toLong(), "HIT" to hit.toLong(), "FLEE" to 100L, "Crítico" to crit.toLong(), "ASPD" to amotion.toLong()) +
             (matk?.let { mapOf("MATK mín" to it.first.toLong(), "MATK máx" to it.second.toLong()) } ?: emptyMap())
 
-    // Cruzado 65 con Sable +4 (ATK 115, refino 20): ATK de atributos 91, HIT 138, ASPD 152 y un golpe cada 852 ms.
-    private val cruzado = Luchador.armar(65, Atributos(57, 3, 55, 39, 41, 6), 4419, srv(91, 135, 138, 474, 3), listOf(EnMochila(1, 1126, 4, 1, 0x02, 4)), datos, "Crusader")
+    // Cruzado 65 con Sable +4: el juego muestra ATK 206 + 20, HIT 138, ASPD 152 y un golpe cada 852 ms.
+    private val cruzado = Luchador.armar(65, Atributos(57, 3, 55, 39, 41, 6), 4419, srv(206, 20, 138, 474, 3), listOf(EnMochila(1, 1126, 4, 1, 0x02, 4)), datos, "Crusader")
 
     @Test fun elAtkDelServidorSeSeparaEnAtributosArmaYRefino() {
         assertEquals(91, cruzado.atkStatus); assertEquals(115, cruzado.atkArma); assertEquals(20, cruzado.atkRefino)
-        // Como llegó en vivo: «116 + 160» con una espada +5 de nivel 3 → 116 de atributos, 135 de arma y 25 de refino.
-        val vivo = Luchador.armar(65, Atributos(57, 3, 55, 39, 41, 6), 6613, srv(116, 160, 138, 430), listOf(EnMochila(1, 1126, 4, 1, 0x02, 5)), datos, "Crusader")
-        assertEquals(116, vivo.atkStatus); assertEquals(135, vivo.atkArma); assertEquals(25, vivo.atkRefino)
+        // Si llegara al revés (izquierda solo atributos, derecha arma + refino), se nota porque al quitar el arma no
+        // queda nada parecido al ATK de los atributos, y se separa igual.
+        val alReves = Luchador.armar(65, Atributos(57, 3, 55, 39, 41, 6), 4419, srv(91, 135, 138, 474, 3), listOf(EnMochila(1, 1126, 4, 1, 0x02, 4)), datos, "Crusader")
+        assertEquals(91, alReves.atkStatus); assertEquals(115, alReves.atkArma); assertEquals(20, alReves.atkRefino)
         // Sin lo del servidor se estima igual: arma del catálogo y refino por nivel de arma.
         val est = Luchador.armar(65, Atributos(57, 3, 55, 39, 41, 6), 4419, emptyMap(), listOf(EnMochila(1, 1126, 4, 1, 0x02, 4)), datos, "Crusader")
         assertEquals(91, est.atkStatus); assertEquals(115, est.atkArma); assertEquals(20, est.atkRefino)
@@ -70,7 +72,7 @@ class MotorRealTest {
 
     @Test fun elCaballeroPegaMasConSusHabilidades() {
         // Caballero con Pica +0 contra un Poring: ATK 171, golpe medio 147,86.
-        val k = Luchador.armar(65, Atributos(64, 3, 33, 2, 42, 4), 3000, srv(111, 60, 250, 600), listOf(EnMochila(1, 1408, 4, 1, 0x02, 0)), datos, "Knight")
+        val k = Luchador.armar(65, Atributos(64, 3, 33, 2, 42, 4), 3000, srv(171, 0, 250, 600), listOf(EnMochila(1, 1408, 4, 1, 0x02, 0)), datos, "Knight")
         val p = pelea(k, 1002)
         cerca(147.86, p.danoPorGolpe, que = "golpe del caballero al Poring")
         cerca(1037.5, EstrategiaDeHabilidades.danoPorUso(k, p, datos.habilidad(5, 10, "")!!, t), que = "Golpe Fulminante 10 de Caballero (×1,75)")
@@ -79,7 +81,7 @@ class MotorRealTest {
     }
 
     @Test fun elAsesinoPegaElDobleConHojasDestructoras() {
-        val a = Luchador.armar(63, Atributos(74, 66, 12, 2, 34, 3), 2500, srv(129, 125, 250, 500), listOf(EnMochila(1, 1251, 4, 1, 0x22, 0)), datos, "Assassin")
+        val a = Luchador.armar(63, Atributos(74, 66, 12, 2, 34, 3), 2500, srv(254, 0, 250, 500), listOf(EnMochila(1, 1251, 4, 1, 0x22, 0)), datos, "Assassin")
         val p = pelea(a, 1002)
         cerca(210.13, p.danoPorGolpe, que = "golpe del asesino al Poring")
         cerca(3360.0, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Hojas Destructoras 10 (×2 con Asesino)")
@@ -88,13 +90,13 @@ class MotorRealTest {
     @Test fun aDistanciaCuentaLaMunicionYElArmaVariaMas() {
         // Arquero 40 con Arco (ATK 15) y Flechas (25): el juego muestra ATK 96 y pega 100,44 de media a un Poring.
         val arco = listOf(EnMochila(1, 1701, 4, 1, 0x22, 0), EnMochila(2, 1750, 10, 500, Municion.RANURA.toLong(), 0))
-        val a = Luchador.armar(40, Atributos(11, 44, 11, 2, 54, 2), 900, srv(81, 15, 250, 548), arco, datos, "Archer")
+        val a = Luchador.armar(40, Atributos(11, 44, 11, 2, 54, 2), 900, srv(96, 0, 250, 548), arco, datos, "Archer")
         assertEquals(25, a.atkMunicion); assertEquals(81, a.atkStatus)
         cerca(100.44, pelea(a, 1002).danoPorGolpe, que = "flechazo al Poring")
         cerca(45.67, pelea(a, 1023).danoPorGolpe, 0.04, "flechazo al Guerrero Orc")
         // Pistolero 55 con Six Shooter (ATK 30) y Balas (10): ATK 133, 123,95 de media; y su golpe no lleva el bono de velocidad.
         val rev = datos.objetos.first { it.equipo?.armaTipo == "Revolver" && it.equipo?.atk == 30 }.id
-        val g = Luchador.armar(55, Atributos(2, 55, 12, 2, 66, 6), 1500, srv(103, 30, 250, 514), listOf(EnMochila(1, rev, 4, 1, 0x22, 0), EnMochila(2, 13200, 10, 500, Municion.RANURA.toLong(), 0)), datos, "Gunslinger")
+        val g = Luchador.armar(55, Atributos(2, 55, 12, 2, 66, 6), 1500, srv(133, 0, 250, 514), listOf(EnMochila(1, rev, 4, 1, 0x22, 0), EnMochila(2, 13200, 10, 500, Municion.RANURA.toLong(), 0)), datos, "Gunslinger")
         assertEquals(10, g.atkMunicion); assertEquals(1.028, g.intervaloSeg, 1e-9)
         cerca(123.95, pelea(g, 1002).danoPorGolpe, que = "balazo al Poring")
     }

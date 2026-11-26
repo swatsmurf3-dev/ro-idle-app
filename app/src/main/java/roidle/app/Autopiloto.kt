@@ -123,7 +123,21 @@ object Autopiloto {
     }
 
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
-    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true 
+    private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
+
+    /**
+     * El nivel del que menos tiene entre los que cazan contigo: tus acompañantes conectados (estén donde estén en este
+     * momento) y los del grupo del juego en línea. Ningún mapa que abra por encima se propone ni se elige.
+     */
+    fun nivelDeAcceso(propio: Int): Int =
+        roidle.nucleo.AccesoDelGrupo.nivel(propio, Acompanantes.conectados().mapNotNull { it.nivel?.toInt() }, Registro.grupo)
+
+    /** Quién es el de menor nivel (para decirlo en pantalla); null si eres tú o no hay grupo. */
+    fun elMenorDelGrupo(propio: Int): Pair<String, Int>? =
+        (Acompanantes.conectados().mapNotNull { a -> a.nivel?.toInt()?.let { a.quien() to it } } +
+            (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online && it.nivel > 0 }?.map { it.nombre to it.nivel } ?: emptyList()))
+            .minByOrNull { it.second }?.takeIf { it.second < propio }
+
 
     /** Lo que se decidió para el bot del acompañante. */
     data class ParaAcompanante(val config: org.json.JSONObject?, val avanza: Boolean, val texto: String, val aviso: String?)
@@ -412,7 +426,9 @@ object Autopiloto {
 
         // 2) Mapa: lo calculado × lo aprendido, con la gente de cada mapa y su riesgo simulado.
         val pocion = Registro.pocion()
-        val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
+        // Con gente cazando contigo, solo mapas donde entran todos (aunque alguno esté ahora en otro mapa o reconectando).
+        val acceso = nivelDeAcceso(yo.nivel)
+        val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat).filter { roidle.nucleo.AccesoDelGrupo.entran(it, acceso, d, cat) }
         val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
@@ -427,7 +443,7 @@ object Autopiloto {
             val niveles = miembrosGrupo.map { it.yo.nivel }
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
-                .filter { m -> (cat?.mapa(m)?.nivelQueAbre ?: d.mapas[m]?.abre ?: 1) <= niveles.min() }
+                .filter { m -> roidle.nucleo.AccesoDelGrupo.entran(m, minOf(acceso, niveles.min()), d, cat) }
             val perfilMedido = Registro.perfilGrupoHistorial()
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
@@ -446,8 +462,11 @@ object Autopiloto {
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
         // En grupo como miembro, el mapa lo decide el líder.
         // Con el piloto del pase de batalla, el mapa lo decide él.
-        if (dm != null && dm.mapa != mapa && !enPiloto && !explorandoTodavia && !Registro.grupoMiembro && Registro.paseObjetivo == null)
-            nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — ${dm.razon}")
+        // Si alguien del grupo no puede entrar al mapa donde estás (abre por encima de su nivel), no se espera a terminar de explorarlo.
+        val cerradoParaAlguien = mapa.isNotBlank() && !roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)
+        if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
+            nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
+                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon)
 
         // 3) Equipo: probado en tus mejores mapas de hoy.
         val mejoresMapas = rends.take(6).map { it.mapa }.ifEmpty { listOfNotNull(mapa.ifBlank { null }) }

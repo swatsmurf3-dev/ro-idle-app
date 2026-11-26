@@ -685,7 +685,7 @@ object Registro {
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
-        l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus}+${it.atkArma} · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
+        l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
         val aprendidas = skills.filter { it.nivel > 0 }
         if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
         appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))

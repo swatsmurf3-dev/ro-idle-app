@@ -22,6 +22,8 @@ class DatosDelJuego(
     val expBase: List<Long> = emptyList(),
     /** Puntos de atributo que da cada nivel (índice = nivel; el 1 son los iniciales). */
     val puntosPorNivel: List<Int> = emptyList(),
+    /** Habilidades pasivas según el motor del juego: funcionan siempre, no se configuran en el bot. */
+    val pasivas: Set<Int> = emptySet(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades()[id]
@@ -145,7 +147,8 @@ class DatosDelJuego(
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 j.optJSONArray("expBase")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
-                j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList())
+                j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
+                j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
         }
     }
 }
@@ -244,12 +247,15 @@ object Recomendador {
         grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
         /** Los monstruos que ignoras en BOT: el bot no los ataca, no cuentan. */
         evitarBase: Set<Int> = emptySet(),
+        /** El nivel del que menos tiene en tu grupo ([AccesoDelGrupo.nivel]): no se proponen mapas que abran por encima. */
+        nivelDeAcceso: Int = nivel,
     ): List<Sugerencia> {
+        val tope = minOf(nivel, nivelDeAcceso)
         if (yo != null && datos.combate != null && datos.monstruos.isNotEmpty()) {
-            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida, evitarBase)
+            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida, evitarBase, tope)
             if (l.isNotEmpty()) return l.take(max)
         }
-        val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
+        val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= tope && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         val lista = when (meta) {
             Meta.EXP, Meta.ZENY -> abiertos.mapNotNull { m ->
                 val info = datos.mapas[m.id] ?: return@mapNotNull null
@@ -273,7 +279,7 @@ object Recomendador {
                 val obj = datos.objetos.firstOrNull { it.id == objetoId } ?: return emptyList()
                 obj.dondeCae.mapNotNull { dc ->
                     val m = catalogo.mapa(dc.mapa) ?: return@mapNotNull null
-                    if (m.nivelQueAbre > nivel) return@mapNotNull null
+                    if (m.nivelQueAbre > tope) return@mapNotNull null
                     val gente = catalogo.jugadores[m.id] ?: 0
                     val base = if (dc.legendario) dc.partePct / 1000.0 else dc.por100
                     Sugerencia(
@@ -301,8 +307,8 @@ object Recomendador {
 
     private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double,
                         habilidades: List<HabilidadOfensiva>?, spMax: Int, grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
-                        evitarBase: Set<Int> = emptySet()): List<Sugerencia> {
-        val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
+                        evitarBase: Set<Int> = emptySet(), tope: Int = nivel): List<Sugerencia> {
+        val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= tope && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         return abiertos.mapNotNull { m ->
             val info = datos.mapas[m.id] ?: return@mapNotNull null
             val evitar = if (meta == Meta.OBJETO && objetoId != null) {

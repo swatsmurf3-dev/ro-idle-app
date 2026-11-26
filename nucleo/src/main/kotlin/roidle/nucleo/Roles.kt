@@ -97,6 +97,22 @@ object CatalogoDeApoyo {
     val NO_AUTOMATICOS = setOf(51, 135, 389, 24, 10, 70)
 
     /**
+     * Por qué una habilidad aprendida NO está en el bot a propósito (null = no hay una razón fija: mirar el mapa o el rol).
+     * Es lo que se muestra en pantalla, para que no parezca un olvido.
+     */
+    fun porQueNoVa(id: Int): String? = when (id) {
+        51, 135, 389 -> "no se usa sola: escondido no pelea ni sigue al grupo"
+        24, 10 -> "no se usa sola: gasta SP sin nada que revelar"
+        70 -> "no se usa sola: gasta una Gema Azul cada vez"
+        137 -> "no se usa sola: solo sale estando escondido"
+        67 -> "solo para magos: se da si hay uno en el grupo"
+        500 -> "monedas: se enciende sola si un ataque las gasta"
+        504, 505, 506 -> "gasta monedas: se enciende a mano en el bot"
+        in Encantos.ELEMENTO.keys -> "encanto de arma: solo en mapas donde ayuda"
+        else -> null
+    }
+
+    /**
      * El bot recorre la lista de apoyo en orden (1, 2, 3…) y usa lo primero que toque: lo de arriba manda. Primero
      * curar, luego revivir y quitar estados, y al final los buffs, de más a menos importante.
      */
@@ -359,8 +375,15 @@ object HabilidadesPorMonstruo {
         }
         // La lista general (monstruos que no están en el plan): primero la más usada del plan, luego las que más ahorran.
         val usadas = elegido.values.filterNotNull().groupingBy { it.id }.eachCount()
-        val general = if (usadas.isEmpty()) emptyList() else usables.filter { (ahorroPorHabilidad[it.id] ?: 0.0) > 0 }
-            .sortedWith(compareBy<HabilidadOfensiva>({ -(usadas[it.id] ?: 0) }, { -(ahorroPorHabilidad[it.id] ?: 0.0) })).take(5)
+        val orden = usables.filter { (ahorroPorHabilidad[it.id] ?: 0.0) > 0 }
+            .sortedWith(compareBy<HabilidadOfensiva>({ -(usadas[it.id] ?: 0) }, { -(ahorroPorHabilidad[it.id] ?: 0.0) }))
+        // Sin recarga propia, la mejor está siempre lista: meter más en la lista solo hace que el bot las «pruebe» contra
+        // cada monstruo y se quede sin SP (en vivo el Cruzado gastó SP en 8 Escudos Bumerán de 250 de daño teniendo Crux
+        // Divinum de 2.200, y quedó en 3 de SP). Entran más solo para llenar la recarga de la primera, y una de otro
+        // elemento por si la primera no hiere a un monstruo que no estaba en el plan.
+        val general = if (usadas.isEmpty()) emptyList() else orden.firstOrNull()?.let { p ->
+            (listOf(p) + if (p.recarga > 0) orden.drop(1) else orden.drop(1).filter { it.elemento != p.elemento }.take(1)).take(5)
+        } ?: emptyList()
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
         val razon = if (elegido.values.all { it == null })

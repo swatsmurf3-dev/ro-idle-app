@@ -130,10 +130,10 @@ object Preferencias {
         }
         // Las fórmulas pasaron a ser las del motor del juego (golpe, velocidad, habilidades): lo aprendido cazando eran
         // correcciones sobre las fórmulas viejas y ya no valen. Se borra una vez y se vuelve a aprender.
-        // (La v129 separó mal el ATK del servidor: lo que aprendió con ella tampoco vale; por eso la marca es nueva.)
-        if (!x.getBoolean("ap_motor_real2", false)) {
+        // (La v131 separó mal el ATK del servidor durante unas horas: lo que aprendió con ella tampoco vale; por eso la marca es nueva.)
+        if (!x.getBoolean("ap_motor_real3", false)) {
             Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas()
-            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_real2", true).apply()
+            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_real3", true).apply()
         }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

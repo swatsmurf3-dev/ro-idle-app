@@ -408,9 +408,11 @@ class MainActivity : Activity() {
                         !a.soloApoyo && a.rol == null -> "rol pendiente" to Hud.AMBAR
                         else -> "buff pendiente de configurar" to Hud.AMBAR
                     }
+                    // Lo que está fuera del bot a propósito lleva su porqué, para que no parezca un olvido.
+                    roidle.nucleo.CatalogoDeApoyo.porQueNoVa(h.id) != null -> roidle.nucleo.CatalogoDeApoyo.porQueNoVa(h.id)!! to Hud.TENUE
+                    h.id in pasivas || h.id in d.pasivas -> "pasiva: funciona siempre, sin configurar" to Hud.TENUE
                     h.suporte.isNotBlank() -> "apoyo (${h.suporte}) no configurado" to Hud.AMBAR
                     h.sirveParaAtacar -> "de ataque; no conviene en este mapa" to Hud.TENUE
-                    h.id in pasivas -> "pasiva: funciona siempre, sin configurar" to Hud.TENUE
                     else -> "sin uso en el bot" to Hud.APAGADO
                 }
                 val f = k.fila(8)
@@ -717,8 +719,13 @@ class MainActivity : Activity() {
         firmaCazarPintada = firmaCazar()
         val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
         val cat = Registro.catalogo
-        val abiertos = if (cat != null && nivel != null) cat.mapas.count { it.nivelQueAbre <= nivel && it.monstruos.isNotEmpty() } else 0
+        // Con el grupo, solo cuentan los mapas donde entran todos: manda el de menor nivel.
+        val acceso = nivel?.let { Autopiloto.nivelDeAcceso(it) }
+        val abiertos = if (cat != null && acceso != null) cat.mapas.count { it.nivelQueAbre <= acceso && it.monstruos.isNotEmpty() } else 0
         cabecera(col, if (cat != null) "SIMULACIÓN · $abiertos MAPAS ABIERTOS" else "SIMULACIÓN", "Elegir zona de caza")
+        if (nivel != null) Autopiloto.elMenorDelGrupo(nivel)?.let { (quien, nv) ->
+            k.poner(col, k.texto("Solo mapas donde entra todo el grupo: $quien es nivel $nv y los mapas abren por nivel.", Hud.TENUE, 12f))
+        }
         val metas = listOf(Recomendador.Meta.EXP, Recomendador.Meta.ZENY, Recomendador.Meta.OBJETO, Recomendador.Meta.MEJORA)
         k.poner(col, k.segmentos(listOf("EXP", "ZENY", "OBJETO", "MEJORA"), metas.indexOf(meta)) { meta = metas[it]; mapaAbierto = null; mostrar(Pestana.CAZAR) })
         if (meta == Recomendador.Meta.MEJORA) k.poner(col, k.texto("Materiales para mejorar equipo: refino (Elunium, Oridecon y sus minerales, Fracon, Emveretarcon), Eden y forja (piedras elementales, hierro, acero, carbón, fragmentos estelares…). Ordenados por lo que valen al NPC por hora.", Hud.TENUE, 12f))
@@ -741,7 +748,7 @@ class MainActivity : Activity() {
         // Con acompañantes conectados en el grupo: los mapas se ordenan por lo que rinde el grupo junto.
         val grupoCaza = yo?.let { Autopiloto.miembrosDelGrupo(it) }
         // El cálculo de todos los mapas va en segundo plano (con el grupo pesa); se guarda mientras nada cambie.
-        val clave = "${firmaCazarPintada}|$meta|$objetoElegido|${grupoCaza?.joinToString { it.nombre + it.yo.nivel + it.tanque }}"
+        val clave = "${firmaCazarPintada}|$meta|$objetoElegido|$acceso|${grupoCaza?.joinToString { it.nombre + it.yo.nivel + it.tanque }}"
         val listo = cazarCalculado?.takeIf { it.first == clave }?.second
         if (listo == null) {
             if (cazarCalculando != clave) {
@@ -750,7 +757,7 @@ class MainActivity : Activity() {
                 val hab = Registro.habilidades(); val sp = Registro.spMax(); val cal = Registro.calibracion; val obj = objetoElegido; val m = meta
                 calculador.execute {
                     val l = try { Recomendador.sugerir(m, nivel, cat, Registro.datos, obj, 10, yo, pocion, cal, hab, sp, grupoCaza, expRep,
-                        Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()) } catch (e: Exception) { emptyList() }
+                        Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(), acceso ?: nivel) } catch (e: Exception) { emptyList() }
                     manejador.post { cazarCalculado = clave to l; if (cazarCalculando == clave) cazarCalculando = null; if (pestana == Pestana.CAZAR) mostrar(Pestana.CAZAR) }
                 }
             }

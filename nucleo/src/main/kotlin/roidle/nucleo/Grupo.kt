@@ -81,6 +81,27 @@ data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Bool
     val lugar: String get() = Lugar.de(mapa, canal)
 }
 
+/**
+ * Quién tiene que poder entrar a un mapa para ir a cazarlo en grupo. Los mapas abren por nivel de base y el juego no
+ * deja pasar al que no llega: el líder se iba (Santuario de Rachel 3 abre en el 65) y los demás se quedaban atrás.
+ */
+object AccesoDelGrupo {
+    /**
+     * El nivel del que menos tiene entre tú, tus acompañantes conectados ([companeros]: su nivel aunque en este momento
+     * estén en otro mapa, caídos o reconectando) y los del grupo del juego que están en línea. Antes solo contaban los
+     * que estaban en tu mismo mapa en ese instante, y bastaba que uno se atrasara para que se eligiera un mapa cerrado para él.
+     */
+    fun nivel(propio: Int, companeros: Collection<Int>, grupo: EstadoDeGrupo?): Int =
+        (listOf(propio) + companeros + (grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online }?.map { it.nivel } ?: emptyList()))
+            .filter { it > 0 }.minOrNull() ?: propio
+
+    /** En qué nivel abre [mapa]: lo que diga el catálogo del servidor; si no, la wiki; si nadie lo sabe, 1. */
+    fun abre(mapa: String, datos: DatosDelJuego, catalogo: Catalogo?): Int =
+        catalogo?.mapa(mapa)?.nivelQueAbre?.takeIf { it > 0 } ?: datos.mapas[mapa]?.abre ?: 1
+
+    fun entran(mapa: String, nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?): Boolean = abre(mapa, datos, catalogo) <= nivel
+}
+
 /** El lugar de un personaje es mapa + canal: el juego escribe el canal en el mapa («@c2») o en un campo aparte. */
 object Lugar {
     fun base(mapa: String) = mapa.removeSuffix(".gat").substringBefore('@').lowercase()

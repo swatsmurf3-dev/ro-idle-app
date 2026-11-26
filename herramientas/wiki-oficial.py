@@ -229,6 +229,11 @@ cambios.append(f"habilidades: {rehechas} corregidas, {agregadas} nuevas ({len(ha
                + (f" · tiempos del motor: {len(tabla_motor)}" if tabla_motor else " · sin motor-dados.json: la espera queda como estaba")
                + (f" · balance por clase: {len(balance)}" if balance else " · sin motor.js: sin balance por clase"))
 
+# Las pasivas (funcionan siempre, no se configuran): para decirlo en pantalla en vez de «sin uso en el bot».
+if tabla_motor:
+    juego["pasivas"] = sorted(h["id"] for h in tabla_motor.values() if h.get("tipoAlvo") == "Passive")
+    cambios.append(f"pasivas: {len(juego['pasivas'])}")
+
 destino.write_text(json.dumps(juego, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print("\n".join(cambios))
 print(f"→ {destino} ({destino.stat().st_size // 1024} KB)")

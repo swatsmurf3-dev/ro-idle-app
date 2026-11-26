@@ -531,3 +531,16 @@ Diagnóstico del grupo (Cruzado, Sacerdote, Asesino, Pistolero) cazando para el 
 **Sin tocar, para mirar con el próximo diagnóstico**
 - El Asesino no pegó en gef_fild04: los Chonchon mueren de un golpe a distancia antes de que llegue, y venía escondido de la config anterior. Hay que ver si pega ya sin Furtividade ni Tocaia.
 - El golpe real del Cruzado contra Chonchon (353 de media con los buffs del Sacerdote y el veneno del Asesino) no se puede comparar con el cálculo sin saber qué buffs tenía cuando el servidor mandó su ATK.
+
+## Mapas donde entra todo el grupo, y el ATK del servidor bien leído (26-nov-2026)
+
+Diagnóstico de la v1.131: el líder (Nv 65) solo en Santuario de Rachel 3 con 3 de SP y gastando pociones, el Sacerdote (64) en gl_step, «elegibles 1 de 4». Y el aviso «en la ventana Cazar propone mapas donde algunos no pueden entrar».
+
+- **Los mapas abren por nivel de base** (ra_san03 en el 65, gl_sew02 en el 56) y el juego no deja pasar al que no llega. La app filtraba por «el de menor nivel», pero solo entre los acompañantes que en ese instante estaban en el mismo mapa que el líder, vivos y en línea: bastaba que uno se atrasara para que dejara de contar y se eligiera un mapa cerrado para él; después ya nunca volvía a contar. La pestaña Cazar ni siquiera eso: usaba el nivel del líder.
+  - `AccesoDelGrupo.nivel`: el menor entre el líder, los acompañantes conectados (estén donde estén) y los del grupo del juego en línea. Lo usan el autopiloto (solo y en grupo) y la pestaña Cazar (`Recomendador.sugerir(nivelDeAcceso)`), que además dice quién limita: «Solo mapas donde entra todo el grupo: Stravline es nivel 55…».
+  - Si el líder ya está en un mapa cerrado para alguien, cambia sin esperar los 15 min de exploración.
+- **ATK del servidor: la v129 tenía razón y la v131 lo dio vuelta por error.** La línea «ATK 116+160» del diagnóstico no eran los dos números del servidor sino la separación ya hecha por la app (116 de atributos + 160 de arma); el servidor manda 276 a la izquierda (atributos + arma) y el refino a la derecha, como la calculadora. La v131 dejaba 276 como ATK fijo y el arma en 0: el golpe salía ~20 % de más y los mapas parecían más fáciles. Vuelve la separación de la v129, con una comprobación por si llegara al revés (quitada el arma tiene que quedar algo parecido al ATK de los atributos). El diagnóstico ahora escribe las tres partes y, aparte, lo que manda el servidor. Lo aprendido por mapa se borra una vez más.
+- **Lista general de ataque**: sin recarga propia, la mejor habilidad está siempre lista; con 5 en la lista y «preferir la que más daña» el bot las probaba todas contra cada monstruo (8 Escudos Bumerán de 250 teniendo Crux Divinum de 2.200) y se quedaba sin SP. Ahora lleva la mejor; más solo para llenar su recarga, y una de otro elemento por si la primera no hiere.
+- **Pantalla de habilidades del acompañante**: lo que está fuera del bot a propósito dice por qué (`CatalogoDeApoyo.porQueNoVa`: Santuario gasta gema, Revelación gasta SP, Suffragium solo para magos, monedas…) y las pasivas salen como pasivas con la lista del motor del juego (88; antes una lista corta a mano dejaba las del Pistolero como «sin uso en el bot»).
+
+**Confirmado en vivo**: la config del Pistolero ya se guarda (v131) y usa Ráfaga Certera contra la Señora Orc.
