@@ -318,23 +318,20 @@ class ServicioCaza : Service() {
      * No lo mueve mientras alguno compra, muere o el líder todavía viaja.
      */
     private fun sincronizarGrupo(c: Companero, forzar: Boolean = false) {
-        val s = sesion ?: return
         val s2 = c.sesion; val a = c.a
+        // Con tu principal en el navegador no hay sesión principal: a tu líder lo sigue su coordinador de grupo; aquí
+        // solo su tienda (si no, nunca reponía pociones: un sacerdote de apoyo se quedaba sin SP para curar).
+        if (ranurasExternas != null) {
+            if (a.paso == Paso.CAZANDO && !s2.pruebaCanalPase && !s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c)
+            return
+        }
+        val s = sesion ?: return
         if (!Preferencias.grupo(this).activo || Registro.grupoMiembro || s2.pruebaCanalPase) return
         if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
         if (s.enMandado || s2.enMandado || s.muerto || s2.muerto || s.viajando || s2.viajando) return
         // Si un acompañante necesita tienda, va él solo (vende, compra y vuelve con el líder); el grupo sigue cazando.
         val ahora = System.currentTimeMillis()
-        a.necesitaTienda()?.let { motivo ->
-            if (s2.protocoloEstable && a.botLigado == true && !s2.configuracionPendiente && ahora - c.ultimaTiendaPropia >= 600_000) {
-                // Se marca antes: si no hay tienda, no se repite cada segundo.
-                c.ultimaTiendaPropia = ahora
-                val plan = Registro.planDeTiendaAcompanante(a, null)
-                if (plan == null) Registro.anotar("[${a.quien()}] Necesita tienda ($motivo) pero no pude armar su viaje.")
-                else { Registro.anotar("[${a.quien()}] Necesita tienda ($motivo): va solo y vuelve con el líder."); s2.irDeCompras(plan) }
-                return
-            }
-        }
+        if (irATiendaSiHaceFalta(c)) return
         // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.
         val lugar = s.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
@@ -347,6 +344,21 @@ class ServicioCaza : Service() {
         // se pasa la corona), se viaja al mapa directamente.
         val liderDelJuego = (a.grupo ?: Registro.grupo)?.takeIf { it.enGrupo }?.lider?.nombre
         if (liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(lugar, null)
+    }
+
+    /** Si el acompañante necesita tienda (pociones, SP, peso), va él solo y vuelve; como mucho cada 10 min. */
+    private fun irATiendaSiHaceFalta(c: Companero): Boolean {
+        val a = c.a; val s2 = c.sesion
+        val ahora = System.currentTimeMillis()
+        // Lo barato primero: necesitaTienda() simula su mapa y esto corre cada segundo.
+        if (!s2.protocoloEstable || a.botLigado != true || s2.configuracionPendiente || ahora - c.ultimaTiendaPropia < 600_000) return false
+        val motivo = a.necesitaTienda() ?: return false
+        // Se marca antes: si no hay tienda, no se repite cada segundo.
+        c.ultimaTiendaPropia = ahora
+        val plan = Registro.planDeTiendaAcompanante(a, null)
+        if (plan == null) Registro.anotar("[${a.quien()}] Necesita tienda ($motivo) pero no pude armar su viaje.")
+        else { Registro.anotar("[${a.quien()}] Necesita tienda ($motivo): va solo y vuelve con el líder."); s2.irDeCompras(plan) }
+        return true
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }

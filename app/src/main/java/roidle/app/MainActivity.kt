@@ -678,7 +678,7 @@ class MainActivity : Activity() {
         val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT,
             sugerido.takeUnless { it.toIntOrNull() != null }.orEmpty())
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Líder del grupo")
-            .setMessage("Abre tu principal en el navegador e invita a los personajes seleccionados a tu grupo.")
+            .setMessage("Abre tu principal en el navegador y crea tu grupo. Si es público, tus acompañantes entran solos; si es privado o cerrado, invítalos y aceptan (aunque el grupo se llame como sea).")
             .setView(campo).setNegativeButton("Cancelar", null).setPositiveButton("Conectar", null).show()
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val lider = campo.text.toString().trim()

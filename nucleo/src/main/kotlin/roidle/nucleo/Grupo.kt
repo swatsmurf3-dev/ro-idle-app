@@ -40,8 +40,9 @@ object GrupoPaquetes {
     fun contrasena(senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "privacidade").put("privado", true).put("senha", senha))
     /** Pedir la lista de grupos (trae «meu.grupoId»). */
     fun listarGrupos(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "listar"))
-    /** Entrar a un grupo con su número y su contraseña, como «Entrar» en la ventana de grupos. */
-    fun entrar(grupoId: Long, senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "entrar").put("grupoId", grupoId).put("senha", senha))
+    /** Entrar a un grupo con su número y su contraseña, como «Entrar» en la ventana de grupos (sin contraseña si es público). */
+    fun entrar(grupoId: Long, senha: String): ByteArray =
+        json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "entrar").put("grupoId", grupoId).apply { if (senha.isNotEmpty()) put("senha", senha) })
     /** Crear grupo: nombre (24), recoger cada quien (0) y reparto de objetos (0 = cada quien). */
     fun crear(nombre: String): ByteArray = Escritor(28).u16(CZ_MAKE_GROUP2).cadena(nombre.take(23), 24).u8(0).u8(0).bytes()
     /** Pasar la corona del grupo a la cuenta [aid] (CZ_CHANGE_GROUP_MASTER). */
@@ -51,6 +52,28 @@ object GrupoPaquetes {
     /** Salir del grupo (CZ_REQ_LEAVE_GROUP), como el botón «Sair» del juego. */
     fun salir(): ByteArray = Escritor(2).u16(256).bytes()
     fun aceptar(grid: Long, si: Boolean): ByteArray = Escritor(7).u16(CZ_PARTY_JOIN_REQ_ACK).u32(grid).u8(if (si) 1 else 0).bytes()
+}
+
+/**
+ * Un grupo de la ventana de grupos del juego (ZC_RAGIDLE_LFG_LISTA 4073: `grupos[]`, como la lista del cliente):
+ * número, nombre (vacío = el juego usa el del líder), líder, si pide contraseña, si está cerrado y quiénes están.
+ */
+data class GrupoDeLaLista(val grupoId: Long, val nombre: String, val lider: String, val privado: Boolean, val cerrado: Boolean, val miembros: List<String>) {
+    fun esDe(personaje: String) = personaje.isNotBlank() && (lider.equals(personaje.trim(), true) || miembros.any { it.equals(personaje.trim(), true) })
+
+    companion object {
+        fun leer(t: String): List<GrupoDeLaLista> = try {
+            val a = JSONObject(t).optJSONArray("grupos")
+            fun texto(o: JSONObject, k: String) = o.optString(k).takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }.mapNotNull { g ->
+                val id = g.optLong("grupoId", 0).takeIf { it > 0 } ?: return@mapNotNull null
+                val ms = g.optJSONArray("membros")
+                GrupoDeLaLista(id, texto(g, "nome"), texto(g, "liderNome"), g.optBoolean("privado", false),
+                    g.has("anunciado") && !g.optBoolean("anunciado", true),
+                    (0 until (ms?.length() ?: 0)).mapNotNull { ms!!.optJSONObject(it)?.let { m -> texto(m, "nome").ifBlank { null } } })
+            }
+        } catch (e: Exception) { emptyList() }
+    }
 }
 
 data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0, val nivel: Int = 0, val canal: Int = 0) {
@@ -190,6 +213,22 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     }
     private var faltanDesde = 0L
     private var diferenciaSolicitada: Int? = null
+
+    /** El grupo de tu líder en el navegador según la última lista de grupos del juego, y cuándo se vio. */
+    var grupoDelLider: GrupoDeLaLista? = null
+        private set
+    private var grupoDelLiderVisto = Long.MIN_VALUE / 2
+    private var ultimaListaExterna = Long.MIN_VALUE / 2
+    private var intentosEntradaExterna = 0
+    private var ultimoAvisoPrivado = Long.MIN_VALUE / 2
+
+    /** Llegó la lista de grupos: con tu líder en el navegador, se busca su grupo (por su líder o porque él está dentro). */
+    fun alVerGrupos(grupos: List<GrupoDeLaLista>, ahora: Long) {
+        val c = config
+        if (!c.liderExterno || c.lider.isBlank()) return
+        grupoDelLider = grupos.firstOrNull { it.lider.equals(c.lider.trim(), true) } ?: grupos.firstOrNull { it.esDe(c.lider) }
+        grupoDelLiderVisto = ahora
+    }
 
     /** El líder creó su grupo con esta contraseña. */
     fun creadoConContrasena(senha: String) { senhaPropia = senha }
@@ -410,7 +449,24 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 out += Accion.SalirDelGrupo("estoy en el grupo$de y tu líder ${c.lider} no está ahí")
                 return out
             }
-            if (c.liderExterno) return out
+            if (c.liderExterno) {
+                if (estado.enGrupo) { intentosEntradaExterna = 0; return out }
+                if (ocupado) return out
+                // Sin grupo: buscar el de tu líder en la lista de grupos del juego (cada 30 s). Si es público se entra
+                // directo, como «Entrar no grupo»; si pide contraseña o está cerrado, que te invite (se acepta su grupo
+                // aunque se llame como sea). Tras 3 intentos sin entrar (p. ej. el nivel no le alcanza), cada 5 min.
+                val g = grupoDelLider?.takeIf { ahora - grupoDelLiderVisto < 60_000 }
+                if (g != null && !g.privado && !g.cerrado && ahora >= reintentarEntradaDesde &&
+                    ahora - ultimaEntrada >= (if (intentosEntradaExterna >= 3) 300_000L else 30_000L)) {
+                    ultimaEntrada = ahora; intentosEntradaExterna++
+                    out += Accion.EntrarAlGrupo(g.grupoId, "", c.lider)
+                } else if (g != null && (g.privado || g.cerrado) && ahora - ultimoAvisoPrivado >= 600_000) {
+                    ultimoAvisoPrivado = ahora
+                    out += Accion.Aviso("el grupo de ${c.lider} es ${if (g.cerrado) "cerrado" else "privado"}: invítame desde el navegador (acepto la invitación de su grupo).")
+                }
+                if (ahora - ultimaListaExterna >= 30_000) { ultimaListaExterna = ahora; out += Accion.PedirListaDeGrupos }
+                return out
+            }
             val l = estado.lider ?: return out
             // Solo se teletransporta al líder del juego si es el líder elegido (si no, iría con el equivocado).
             if (estado.enGrupo && c.esMio(l.nombre) && l.nombre.equals(c.lider, ignoreCase = true) && l.online && !l.yo) {
@@ -438,6 +494,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val n = nombreGrupo.trim()
         // Tu líder me acaba de invitar desde esta misma app (el grupo puede llamarse como sea).
         if (meInvitoTuLider(miNombre, ahora)) return true
+        // Tu líder juega en el navegador: su grupo se reconoce por la lista de grupos del juego (su nombre puede ser cualquiera).
+        if (c.liderExterno && grupoDelLider?.let { g -> g.nombre.isNotBlank() && g.nombre.trim().equals(n, true) } == true) return true
         return (c.lider.isNotBlank() && n.contains(c.lider, ignoreCase = true)) || c.misPersonajes.any { it.isNotBlank() && !it.equals(miNombre, true) && n.contains(it, ignoreCase = true) }
     }
 

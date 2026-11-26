@@ -273,6 +273,19 @@ class Sesion(
     val miNombre: String get() = elegido?.nombre ?: ""
 
     private var avisoEntradaGrupo = ""
+    /**
+     * Con tu líder en el navegador, una invitación de un grupo cuyo nombre no lleva el de tu líder no se contesta
+     * enseguida: se pide la lista de grupos del juego y se acepta si es el suyo (hasta 5 s; si no, se rechaza).
+     */
+    private data class InvitacionPendiente(val grid: Long, val nombre: String, val desde: Long)
+    private var invitacionPendiente: InvitacionPendiente? = null
+
+    private fun contestarInvitacion(inv: InvitacionPendiente, si: Boolean, porque: String) {
+        invitacionPendiente = null
+        linea("Grupo: me invitan a «${inv.nombre}»; $porque")
+        enviar(GrupoPaquetes.aceptar(inv.grid, si))
+        if (si) enviar(GrupoPaquetes.pedirEstado())
+    }
 
     private fun configEfectiva(): ConfigDeGrupo {
         val c = configDeGrupo
@@ -459,7 +472,7 @@ class Sesion(
             }
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
-                linea("Grupo: entro directo al grupo de ${a.lider} (con su contraseña).")
+                linea("Grupo: entro directo al grupo de ${a.lider} (" + (if (a.senha.isEmpty()) "es público" else "con su contraseña") + ").")
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
@@ -693,6 +706,9 @@ class Sesion(
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 revisarMuerte()
                 if (configDeGrupo.activo) { ticGrupo(); guardarDistancia() }
+                invitacionPendiente?.takeIf { ahora - it.desde > 5_000 }?.let {
+                    contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")
+                }
                 diagnosticoBotin()
                 if (quierePase && ahora - cazandoDesde > 5_000 && ahora - ultimoPedidoPase > 60_000) pedirPase()
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
@@ -965,6 +981,15 @@ class Sesion(
                     grupo.config = configEfectiva()
                     grupo.alSaberMiGrupo(id, miNombre, estadoGrupo?.soyLider == true, ahora)
                 }
+                // Con tu líder en el navegador: dónde está su grupo (para entrar o reconocer su invitación).
+                if (configDeGrupo.liderExterno) {
+                    grupo.config = configEfectiva()
+                    grupo.alVerGrupos(GrupoDeLaLista.leer(t), ahora)
+                    invitacionPendiente?.let { inv ->
+                        if (grupo.aceptarInvitacion(inv.nombre, miNombre, System.currentTimeMillis())) contestarInvitacion(inv, true, "acepto (es el grupo de ${configDeGrupo.lider}).")
+                        else contestarInvitacion(inv, false, "no acepto: no es el grupo de ${configDeGrupo.lider}.")
+                    }
+                }
             }
             4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
@@ -1013,9 +1038,17 @@ class Sesion(
                 val grid = r.u32(); val nombre = r.cadena(24)
                 grupo.config = configEfectiva()
                 val si = grupo.aceptarInvitacion(nombre, miNombre, System.currentTimeMillis())
-                linea("Grupo: me invitan a «$nombre»; " + if (si) "acepto (es tu grupo)." else "no acepto (no es de tus personajes).")
-                enviar(GrupoPaquetes.aceptar(grid, si))
-                if (si) enviar(GrupoPaquetes.pedirEstado())
+                if (!si && configDeGrupo.liderExterno && estadoGrupo?.enGrupo != true) {
+                    // El grupo de tu líder en el navegador puede llamarse como sea: se mira en la lista de grupos antes de contestar.
+                    invitacionPendiente?.let { contestarInvitacion(it, false, "no acepto: llegó otra invitación.") }
+                    invitacionPendiente = InvitacionPendiente(grid, nombre, ahora)
+                    linea("Grupo: me invitan a «$nombre»; busco en la lista de grupos del juego si es el de ${configDeGrupo.lider}.")
+                    enviar(GrupoPaquetes.listarGrupos())
+                } else {
+                    linea("Grupo: me invitan a «$nombre»; " + if (si) "acepto (es tu grupo)." else "no acepto (no es de tus personajes).")
+                    enviar(GrupoPaquetes.aceptar(grid, si))
+                    if (si) enviar(GrupoPaquetes.pedirEstado())
+                }
             }
             Id.ZC_RAGIDLE_MONSTROS -> recibirCanales(Leer.json(p))
             TiendaPaquetes.ZC_NOTIFY_STANDENTRY11, TiendaPaquetes.ZC_NOTIFY_NEWENTRY11 -> TiendaPaquetes.entidad(p).let { entidades[it.gid] = it; recordarPosicion(it.gid, it.x to it.y) }

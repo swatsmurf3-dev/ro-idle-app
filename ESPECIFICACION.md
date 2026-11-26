@@ -457,3 +457,13 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 - El líder viaja con su config de papel y los demás monstruos ignorados (los acompañantes copian los ignorados de la principal y lo siguen). Mientras tanto el autopiloto no cambia de mapa, y sus cambios de papel conservan los ignorados de ese momento.
 - Al terminar (o al apagarlo), los monstruos ignorados vuelven a como estaban antes (`pase_evitar`), aviso, y el autopiloto vuelve a elegir mapa. Si estás en el grupo de otro líder o con el piloto de misiones encendido, espera.
 - La pantalla muestra, por personaje, el nivel del pase, las misiones con su avance y los premios listos para recoger en el juego.
+
+## Líder en el navegador: el acompañante entra solo y repone pociones (26-nov-2026)
+
+Para jugar tu principal en el navegador y dejar en la app, por ejemplo, a tu sacerdote de apoyo («Conectar acompañantes · líder en navegador» en Estado; «Solo apoyo» en BOT).
+
+- **Entrar al grupo de tu líder.** El juego no dice quién invita, solo el nombre del grupo (ZC_PARTY_JOIN_REQ 0x02c6). Antes solo se aceptaba si el nombre llevaba el de tu líder (es lo que pone el juego si el grupo se crea sin nombre). Ahora, sin grupo, el acompañante pide cada 30 s la lista de grupos del juego (CZ 4074 `{acao: listar}` → ZC 4073 `grupos[]`: `grupoId`, `nome`, `liderNome`, `privado`, `anunciado`, `membros[].nome`, comprobado con el cliente 2.0.0-20261124) y busca el de tu líder (`GrupoDeLaLista`, `CoordinadorDeGrupo.alVerGrupos`):
+  - Público: entra directo, como «Entrar no grupo» (`{acao: entrar, grupoId}`, sin contraseña). Cada 30 s; tras 3 intentos sin entrar, cada 5 min; si el juego lo rechaza por nivel, espera 5 min.
+  - Privado o cerrado: avisa (cada 10 min) que lo invites. Su invitación se acepta aunque el grupo se llame como sea, porque su nombre está en la lista.
+  - Una invitación de un grupo cuyo nombre no lleva el de tu líder no se contesta enseguida: se pide la lista y se acepta si es la del grupo de tu líder; si no llega en 5 s o no es la suya, se rechaza. Si entra a un grupo donde no está tu líder, sale (como antes).
+- **Tienda.** Sin la principal en la app, la revisión de tienda de los acompañantes no corría (dependía de la sesión principal): un sacerdote de apoyo se quedaba sin pociones de SP. Ahora cada acompañante va solo a la tienda cuando le hace falta (como mucho cada 10 min, con su bot encendido) y su coordinador lo devuelve con tu líder.
