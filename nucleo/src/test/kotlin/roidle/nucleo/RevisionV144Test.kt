@@ -173,6 +173,17 @@ class RevisionV144Test {
         assertEquals(1, Praca.opcion(listOf("Praça de EXP I", "Usar ticket"), "exp", "I", false, conversa = "Cada ticket soma 30 minutos."))
     }
 
+    @Test fun `el menú real de la Praça de EXP (piso al principio, color y «sua») elige tu piso`() {
+        val swatskn = listOf("Praça III · ^2E7D32+50% de EXP (sua)", "Praça II · ^B3611C+25% de EXP (inferior)", "Praça I · ^B3611C+25% de EXP (inferior)", "Agora não")
+        assertEquals(1, Praca.opcion(swatskn, "exp", "III", false))
+        val nimbe = listOf("Praça II · ^2E7D32+50% de EXP (sua)", "Praça I · ^B3611C+25% de EXP (inferior)", "Agora não")
+        assertEquals(1, Praca.opcion(nimbe, "exp", "II", false))
+        // Sin la marca, por el piso (I no confunde con II ni III).
+        assertEquals(3, Praca.opcion(listOf("Praça III · +50% de EXP", "Praça II · +25% de EXP", "Praça I · +25% de EXP", "Agora não"), "exp", "I", false))
+        // Con el tiempo acabado, nada (sería con ticket).
+        assertNull(Praca.opcion(swatskn, "exp", "III", false, conversa = "Seu tempo de hoje acabou."))
+    }
+
     @Test fun `para salir nunca elige Sair da fila`() {
         assertNull(Praca.opcion(listOf("Continuar na fila", "Sair da fila"), "exp", "I", false))
         assertNull(Praca.opcionSalir(listOf("Continuar na fila", "Sair da fila")))

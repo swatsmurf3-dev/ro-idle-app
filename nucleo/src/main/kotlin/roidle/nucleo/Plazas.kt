@@ -99,7 +99,8 @@ data class Praca(
          */
         fun opcion(opciones: List<String>, praca: String, romano: String?, mortosVivos: Boolean, conversa: String = "", primerMenu: Boolean = true): Int? {
             if (tiempoAcabado(conversa)) return null
-            val ops = opciones.map { sinAcentos(it).lowercase().trim() }
+            // Sin los códigos de color del juego («^2E7D32»): el menú real es «Praça III · ^2E7D32+50% de EXP (sua)».
+            val ops = opciones.map { sinAcentos(it).replace(Regex("\\^[0-9a-fA-F]{6}"), "").lowercase().trim() }
             fun conTicket(o: String) = "ticket" in o || "bilhete" in o
             fun cual(p: (String) -> Boolean): Int? = ops.indexOfFirst { !conTicket(it) && p(it) }.takeIf { it >= 0 }?.plus(1)
             if (praca == "zeny") {
@@ -108,7 +109,9 @@ data class Praca(
             }
             if (praca == "exp") {
                 if (mortosVivos) cual { "exp" in it && "mortos" in it }?.let { return it }
-                romano?.lowercase()?.let { r -> cual { "exp" in it && Regex("(^|\\s)$r$").containsMatchIn(it) }?.let { return it } }
+                // La Guardiã marca tu piso con «(sua)»; si no, el piso que te toca («Praça III …», en cualquier lugar del texto).
+                cual { "(sua)" in it && "mortos" !in it && ("exp" in it || "praca" in it) }?.let { return it }
+                romano?.lowercase()?.let { r -> cual { "mortos" !in it && ("exp" in it || "praca" in it) && Regex("(^|\\s)$r(\\s|$|·|,)").containsMatchIn(it) }?.let { return it } }
                 // Un solo «Praça de EXP» sin piso.
                 ops.withIndex().filter { (_, o) -> "exp" in o && "mortos" !in o && !conTicket(o) }.singleOrNull()?.let { return it.index + 1 }
             }
