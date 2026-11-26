@@ -737,7 +737,7 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
             .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
                 "Su bot del servidor sigue cazando con lo que le dejó la app. Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
-                "«Entrar al juego» abre el juego aquí y entra directo a $nombre. «En el navegador» abre tu navegador; ahí entras con la cuenta ${usuario.ifBlank { "de $nombre" }}.")
+                "«Entrar al juego» abre el juego aquí, entra solo con la cuenta de $nombre, lo elige y te lo muestra ya en el mapa. «En el navegador» abre tu navegador; ahí entras tú con la cuenta ${usuario.ifBlank { "de $nombre" }}.")
             .setNegativeButton("Cancelar", null)
             .setNeutralButton("En el navegador") { _, _ ->
                 val ok = if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
@@ -746,12 +746,10 @@ class MainActivity : Activity() {
                 mostrar(Pestana.ESTADO)
             }
             .setPositiveButton("Entrar al juego") { _, _ ->
-                val ok = ServicioCaza.soltarParaJugar(ranura) { retomada ->
-                    if (retomada == null) aviso("No tengo su sesión para entrar directo: el juego te pedirá la cuenta.")
-                    JuegoActivity.abrir(this, nombre, ranura, retomada)
-                    mostrar(Pestana.ESTADO)
-                }
-                if (!ok) { aviso("La app no está conectada: el juego te pedirá la cuenta."); JuegoActivity.abrir(this, nombre, ranura, null) }
+                // La app lo suelta (avisando al servidor) y la pantalla del juego entra sola con su cuenta y lo elige.
+                if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
+                JuegoActivity.abrir(this, nombre, ranura)
+                mostrar(Pestana.ESTADO)
             }.show()
     }
 

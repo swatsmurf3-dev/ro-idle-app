@@ -5,39 +5,62 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
 import org.json.JSONObject
 
 /**
  * El juego oficial (play.roclassicidle.com.br) dentro de la app, para jugar a mano un personaje que la app soltó.
  *
- * Entra directo al personaje con la «retomada» del propio cliente: lo que el juego guarda en `sessionStorage`
- * (`ragidle:retomada`) para volver a entrar tras recargar la página —la sesión de la cuenta, su servidor de personajes y
- * el personaje; vale 5 min—. Se escribe con una página mínima del mismo origen y luego se abre el juego en la misma
- * pestaña, que la consume y entra sin pedir cuenta ni elegir personaje. Si el servidor no la acepta, el juego muestra su
- * pantalla de entrada de siempre.
+ * Entra solo, como lo haría el jugador: con el usuario y la contraseña de esa cuenta (los que ya usa la app) llena la
+ * ventana «Entrar» del juego (`#WinLogin`: `input.user`, `input.pass`, `.connect`), en la lista de personajes toca al
+ * personaje por su nombre (`.char_canvas` › `.name`; `mousedown` en su lienzo lo elige) y «Entrar em Midgard»
+ * (`.btn.ok`). Mientras tanto tapa la pantalla con «Entrando…» y la muestra cuando el personaje ya está en el mapa
+ * (aparece su ventana de estado, `#BasicInfo…`). Las ventanas del juego están en «shadow DOM» y a veces en un iframe del
+ * mismo sitio: el vigía las busca en los dos. La contraseña queda solo dentro de ese vigía (no en variables del juego).
  */
 class JuegoActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var cortina: TextView
     private var ranura: Int? = null
     private var nombre = ""
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ranura = intent.getIntExtra(EXTRA_RANURA, -1).takeIf { it >= 0 }
         nombre = intent.getStringExtra(EXTRA_NOMBRE).orEmpty()
+        val cuenta = ranura?.let { Credenciales.leerAcompanante(this, it) } ?: Credenciales.leer(this)
+        val personaje = nombre.ifBlank { cuenta.personaje }.trim()
+
         web = WebView(this)
-        setContentView(web)
+        cortina = TextView(this).apply {
+            text = "Entrando con ${personaje.ifBlank { "tu personaje" }}…\n\n(toca para ver el juego ya)"
+            setTextColor(Color.WHITE); setBackgroundColor(Color.BLACK); textSize = 18f; gravity = Gravity.CENTER
+            setOnClickListener { visibility = View.GONE }
+        }
+        setContentView(FrameLayout(this).apply {
+            addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(cortina, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        })
+        // Por si algo del camino cambia en el juego: a los 90 s se muestra igual.
+        Handler(Looper.getMainLooper()).postDelayed({ cortina.visibility = View.GONE }, 90_000)
+
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -47,7 +70,11 @@ class JuegoActivity : Activity() {
             loadWithOverviewMode = true
             setSupportZoom(false)
         }
+        web.addJavascriptInterface(object {
+            @JavascriptInterface fun enMapa() { runOnUiThread { cortina.visibility = View.GONE } }
+        }, "RoIdleApp")
         web.webChromeClient = WebChromeClient()
+        val vigia = vigia(cuenta.usuario, cuenta.contrasena, personaje)
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 // El juego se queda aquí; los enlaces de afuera (tienda, redes) van al navegador.
@@ -55,14 +82,12 @@ class JuegoActivity : Activity() {
                 if (host.endsWith("roclassicidle.com.br") || request.url.scheme == "about") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); true } catch (e: Exception) { true }
             }
+            override fun onPageFinished(view: WebView, url: String) {
+                if (Uri.parse(url).host.orEmpty().endsWith("roclassicidle.com.br")) view.evaluateJavascript(vigia, null)
+            }
         }
-        if (savedInstanceState != null) { web.restoreState(savedInstanceState); return }
-        val retomada = intent.getStringExtra(EXTRA_RETOMADA)
-        if (retomada != null) {
-            val js = "try{sessionStorage.setItem('ragidle:retomada'," + JSONObject.quote(retomada) + ")}catch(e){}" +
-                ";location.replace(" + JSONObject.quote(URL) + ")"
-            web.loadDataWithBaseURL(URL, "<html><body style=\"background:#000\"><script>$js</script></body></html>", "text/html", "utf-8", null)
-        } else web.loadUrl(URL)
+        if (savedInstanceState != null) { web.restoreState(savedInstanceState); cortina.visibility = View.GONE; return }
+        web.loadUrl(URL)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -99,20 +124,77 @@ class JuegoActivity : Activity() {
 
     companion object {
         const val URL = "https://play.roclassicidle.com.br/"
-        private const val EXTRA_RETOMADA = "retomada"
         private const val EXTRA_RANURA = "ranura"
         private const val EXTRA_NOMBRE = "nombre"
 
-        /** Abre el juego para [nombre] ([ranura] null = la principal), entrando directo con [retomada] si la hay. */
-        fun abrir(c: Context, nombre: String, ranura: Int?, retomada: String?) {
-            c.startActivity(Intent(c, JuegoActivity::class.java)
-                .putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1)
-                .apply { retomada?.let { putExtra(EXTRA_RETOMADA, it) } })
+        /** Abre el juego para [nombre] ([ranura] null = la principal; sus credenciales las lee de lo guardado). */
+        fun abrir(c: Context, nombre: String, ranura: Int?) {
+            c.startActivity(Intent(c, JuegoActivity::class.java).putExtra(EXTRA_NOMBRE, nombre).putExtra(EXTRA_RANURA, ranura ?: -1))
         }
 
-        /** Por si no hay pantalla del juego: el navegador del teléfono. */
-        fun enNavegador(c: Context) {
-            c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL)))
-        }
+        /**
+         * El vigía que corre en la página del juego cada segundo, hasta 2 min: entra con la cuenta (como mucho 2 veces,
+         * por si la contraseña no es), elige al personaje y avisa cuando está en el mapa.
+         */
+        fun vigia(usuario: String, contrasena: String, personaje: String): String = """
+            (function(){
+              if (window.__roidleVigia) return; window.__roidleVigia = 1;
+              var U = ${JSONObject.quote(usuario)}, P = ${JSONObject.quote(contrasena)}, alvo = ${JSONObject.quote(personaje.lowercase())};
+              var inicio = Date.now(), entradas = 0, fase = 0, ciclos = 0, espera = 0;
+              function raices(){
+                var out = [], pila = [document];
+                while (pila.length) {
+                  var r = pila.pop(); out.push(r);
+                  try {
+                    var t = r.querySelectorAll('*');
+                    for (var i = 0; i < t.length; i++) {
+                      if (t[i].shadowRoot) pila.push(t[i].shadowRoot);
+                      if (t[i].tagName === 'IFRAME') { try { if (t[i].contentDocument) pila.push(t[i].contentDocument); } catch (e) {} }
+                    }
+                  } catch (e) {}
+                }
+                return out;
+              }
+              function buscar(sel){
+                var rs = raices(), out = [];
+                for (var i = 0; i < rs.length; i++) { try { var l = rs[i].querySelectorAll(sel); for (var j = 0; j < l.length; j++) out.push(l[j]); } catch (e) {} }
+                return out;
+              }
+              function visible(e){ try { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (e) { return false; } }
+              function primero(sel){ var l = buscar(sel); for (var i = 0; i < l.length; i++) if (visible(l[i])) return l[i]; return null; }
+              function listo(){ clearInterval(reloj); try { window.RoIdleApp && RoIdleApp.enMapa(); } catch (e) {} }
+              var reloj = setInterval(function(){
+                if (Date.now() - inicio > 120000) { listo(); return; }
+                if (primero('[id^="BasicInfo"]')) { listo(); return; }
+                var cs = primero('#CharSelectV4,#CharSelectV3,#CharSelectV2,#CharSelect');
+                if (cs) {
+                  var cajas = cs.querySelectorAll('.char_canvas'), elegido = null, llenos = [];
+                  for (var i = 0; i < cajas.length; i++) {
+                    var n = cajas[i].querySelector('.name'), tx = n ? (n.textContent || '').trim() : '';
+                    if (tx) { llenos.push(cajas[i]); if (alvo && tx.toLowerCase() === alvo) elegido = cajas[i]; }
+                  }
+                  if (!elegido && llenos.length === 1) elegido = llenos[0];
+                  if (!elegido) return;
+                  if (fase === 0) {
+                    var cv = elegido.querySelector('canvas');
+                    if (cv) { cv.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); try { cv.focus(); } catch (e) {} }
+                    fase = 1; return;
+                  }
+                  if (fase === 1) { var b = cs.querySelector('.btn.ok'); if (b) b.click(); fase = 2; espera = Date.now() + 6000; return; }
+                  if (fase === 2 && Date.now() > espera && ciclos < 2) { ciclos++; fase = 0; }
+                  return;
+                }
+                var wl = primero('#WinLogin');
+                if (wl && entradas < 2 && U && P) {
+                  var u = wl.querySelector('input.user'), p = wl.querySelector('input.pass'), c = wl.querySelector('.connect');
+                  if (u && p && c) {
+                    u.value = U; p.value = P;
+                    u.dispatchEvent(new Event('input', { bubbles: true })); p.dispatchEvent(new Event('input', { bubbles: true }));
+                    c.click(); entradas++;
+                  }
+                }
+              }, 1000);
+            })();
+        """.trimIndent()
     }
 }

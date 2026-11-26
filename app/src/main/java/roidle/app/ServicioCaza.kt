@@ -647,28 +647,23 @@ class ServicioCaza : Service() {
      * Suelta a la principal. Con acompañantes conectados, siguen con la app y la siguen como líder (el modo «líder en
      * navegador»); sin ellos, la app se detiene. [yaDesconectada]: el servidor ya la sacó (entraste desde el navegador).
      */
-    private fun soltarPrincipal(yaDesconectada: Boolean = false, paraRetomar: Boolean = false): String? {
+    private fun soltarPrincipal(yaDesconectada: Boolean = false) {
         val s = sesion
         val nombre = nombrePrincipal.ifBlank { Registro.nombrePersonaje }.trim()
         aMano = aMano.copy(principal = nombre.ifBlank { "Tu principal" })
         guardarAMano()
         sesion = null
-        // Para la pantalla del juego en la app: su sesión, y se suelta sin «salir» para que el juego la retome.
-        val retomada = if (paraRetomar) s?.retomada(System.currentTimeMillis()) else null
-        if (!yaDesconectada && s != null && s.paso != Paso.DETENIDO) {
-            if (retomada != null) s.soltarParaRetomar("A mano en el juego: la app la soltó.") else s.detener("A mano en el navegador: la app la soltó.")
-        }
+        if (!yaDesconectada && s != null && s.paso != Paso.DETENIDO) s.detener("A mano en el juego: la app la soltó.")
         val siguen = companeros.filter { it.a.ranura !in aMano.acompanantes }
         if (siguen.isEmpty() || nombre.isBlank() || nombre.toIntOrNull() != null) {
             detenerTodo("${aMano.principal} está a mano en el navegador; toca «Conectar» para que la app la retome.")
-            return retomada
+            return
         }
         liderExterno = nombre
         ranurasExternas = siguen.map { it.a.ranura }.toSet()
         aplicarGrupo()
         Registro.anotar("A mano: $nombre se juega en el navegador; ${siguen.size} acompañante(s) siguen con la app y lo siguen como líder.")
         ponerEnPrimerPlano("${siguen.size} acompañante(s) · $nombre a mano en el navegador")
-        return retomada
     }
 
     /** La principal vuelve al automático: la app la reconecta (si sigue abierta en el navegador, el juego la saca de allí). */
@@ -686,25 +681,17 @@ class ServicioCaza : Service() {
     }
 
     /** Suelta a un acompañante (los demás y la principal siguen con la app). */
-    private fun soltarAcompanante(ranura: Int, paraRetomar: Boolean = false): String? {
+    private fun soltarAcompanante(ranura: Int) {
         aMano = aMano.copy(acompanantes = aMano.acompanantes + ranura)
         guardarAMano()
-        var retomada: String? = null
         companeros.firstOrNull { it.a.ranura == ranura }?.let { c ->
             val quien = c.a.quien()
-            retomada = if (paraRetomar && c.sesion.paso != Paso.DETENIDO) c.sesion.retomada(System.currentTimeMillis()) else null
-            if (retomada != null) {
-                companeros.remove(c)
-                c.sesion.soltarParaRetomar("A mano en el juego: la app la soltó.")
-                c.a.paso = Paso.DETENIDO
-                Acompanantes.lista.remove(c.a)
-            } else detenerAcompanante(c, "A mano en el navegador: la app la soltó.")
-            Registro.anotar("A mano: $quien se juega en el navegador; la app no la reconecta hasta «Volver al automático».")
+            detenerAcompanante(c, "A mano en el juego: la app la soltó.")
+            Registro.anotar("A mano: $quien se juega en el juego; la app no la reconecta hasta «Volver al automático».")
         }
         ranurasExternas?.let { ranurasExternas = it - ranura }
         aplicarGrupo()
         if (sesion == null && companeros.isEmpty()) detenerTodo("Todos tus personajes están a mano en el navegador; toca «Conectar» para que la app los retome.")
-        return retomada
     }
 
     /** Un acompañante vuelve al automático. */
@@ -1820,14 +1807,6 @@ class ServicioCaza : Service() {
         /** Quién se juega a mano en el navegador ahora (con el servicio parado, lo guardado). */
         fun aMano(c: Context): Preferencias.AMano = instancia?.aMano ?: Preferencias.aMano(c)
 
-        /**
-         * Desde la pantalla: soltar a un personaje ([ranura] null = la principal) para jugarlo en la pantalla del juego de
-         * la app; [alListo] recibe (en el hilo de la pantalla) su sesión para entrar directo, o null si no la hay.
-         */
-        fun soltarParaJugar(ranura: Int?, alListo: (String?) -> Unit): Boolean = enServicio { i ->
-            val r = if (ranura == null) { if (i.sesion != null) i.soltarPrincipal(paraRetomar = true) else null } else i.soltarAcompanante(ranura, paraRetomar = true)
-            android.os.Handler(android.os.Looper.getMainLooper()).post { alListo(r) }
-        }
         /** Desde la pantalla: soltar a la principal para jugarla a mano. */
         fun soltarPrincipal(): Boolean = enServicio { i -> if (i.sesion != null) i.soltarPrincipal() }
         /** Desde la pantalla: la principal vuelve al automático. */
