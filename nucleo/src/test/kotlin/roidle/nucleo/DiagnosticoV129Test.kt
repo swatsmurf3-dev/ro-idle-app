@@ -51,6 +51,15 @@ class DiagnosticoV129Test {
         assertEquals(1, ConfigDeRol.apoyos(asesino.copy(sinEncantar = Encantos.queNoConvienen("gef_fild04", datos)), Rol.CUERPO, true, true).size)
     }
 
+    @Test fun tocaiaNoSeEligeSolaYElMomentoQuePoneElServidorNoEsDiferencia() {
+        assertFalse(ReglasHabilidades.ataqueSimulable(137))
+        assertTrue(ReglasHabilidades.ataqueSimulable(136)) // Hojas Destructoras sí
+        // Se pidió Envenenar Arma en «mantener» y el servidor lo guardó como «entre-alvos»: no hay nada que reenviar.
+        fun cfg(gatillo: String) = JSONObject().put("suporte", JSONObject().put("lista", JSONArray().put(JSONObject().put("skillId", 138).put("destino", "grupo").put("gatilho", gatillo))))
+        assertFalse(ConfigDeRol.distinta(cfg("entre-alvos"), cfg("manter")))
+        assertTrue(ConfigDeRol.distinta(cfg("hp"), cfg("manter")))
+    }
+
     @Test fun diceQuePartesNoQuedaronComoSePidio() {
         val pedida = JSONObject().put("cacar", true).put("modoDeAtaque", "apenas-basico")
         val guardada = JSONObject().put("cacar", false).put("modoDeAtaque", "apenas-basico")

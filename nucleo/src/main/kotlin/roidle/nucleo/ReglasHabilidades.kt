@@ -37,9 +37,16 @@ object ReglasHabilidades {
         else -> true
     }
 
+    /**
+     * Ataques que solo salen estando escondido (Tocaia): el bot se esconde para usarlos y un personaje escondido no
+     * camina ni sigue al grupo. En vivo el Asesino dio 40 Tocaias de nivel 2 (cien de daño) en vez de pegar o usar
+     * Hojas Destructoras, y pasó 185 s escondido. No se eligen solos; se pueden poner a mano en el bot.
+     */
+    val pidenEsconderse = setOf(137)
+
     /** No inventar daño para habilidades de control, dúos, monedas o minas sin datos de ejecución. */
     fun ataqueSimulable(id: Int): Boolean =
-        id !in control && id !in canciones && id !in duos && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
+        id !in control && id !in canciones && id !in duos && id !in pidenEsconderse && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
 
     fun objetivoValido(id: Int, m: MonstruoInfo): Boolean = when (id) {
         77 -> m.elemento == 9 && !m.jefe

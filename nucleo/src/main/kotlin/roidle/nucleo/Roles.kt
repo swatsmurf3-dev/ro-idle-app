@@ -705,7 +705,10 @@ object ConfigDeRol {
             (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { o ->
                 val d = o.optJSONObject("destinatarios")
                 val quien = d?.let { it.optString("modo") + (it.optJSONArray("membros")?.let { a -> (0 until a.length()).map { i -> a.optLong(i) }.sorted() } ?: "") } ?: ""
-                "${o.optInt("skillId")}:${o.optString("destino")}:${o.optString("gatilho")}:${o.optInt("limiar")}:$quien:${o.optBoolean("ativa", true)}"
+                // El servidor cambia «mantener» por el momento que le toca a ciertas habilidades (guardó Furtividade como
+                // «entre-alvos»): es lo mismo que se pidió, no una diferencia que haya que volver a mandar cada minuto.
+                val cuando = o.optString("gatilho").let { if (it in setOf("entre-alvos", "parado-lutando", "contra-mvp")) "manter" else it }
+                "${o.optInt("skillId")}:${o.optString("destino")}:$cuando:${o.optInt("limiar")}:$quien:${o.optBoolean("ativa", true)}"
             }
         } ?: emptyList()
         fun porMonstruo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { pm ->
