@@ -44,7 +44,7 @@ sealed class Fragmento {
 
     /** Bytes sin cabecera que el servidor manda una vez (el AID al entrar al servidor de personajes). */
     class Crudo(val datos: ByteArray) : Fragmento()
-    /** Extensión no registrada: solo se acepta un JSON completo; jamás se interpreta como comando. */
+    /** Paquete propio del juego que la tabla no trae: se salta por su largo; jamás se interpreta como comando. */
     class ExtensionJson(val id:Int,val largo:Int):Fragmento()
 
     /** Un id que no está en la tabla: como el cliente, se toma el resto del bloque y se sigue. */
@@ -57,6 +57,11 @@ sealed class Fragmento {
  * cliente del juego.
  */
 class Fragmentador(private val tabla: TablaDeTamanos) {
+    companion object {
+        /** Los paquetes propios de RO Classic Idle (RAGIDLE_*: 0x0FA0 en adelante). */
+        val PROPIOS = 0x0FA0..0x10FF
+    }
+
     private var pendiente: ByteArray = ByteArray(0)
     private var crudoPorLeer = 0
     private var anterior: Int? = null
@@ -95,9 +100,10 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                 break
             }
             val id = (b[pos].toInt() and 0xFF) or ((b[pos + 1].toInt() and 0xFF) shl 8)
-            // 0x1019 aparece en las capturas recientes, no en el JS disponible.
-            // Solo se ensaya el encuadre variable; se valida el JSON íntegro antes de consumirlo.
-            val extension = id == 4121 && tabla.de(id) == null
+            // Un paquete propio del juego que la tabla aún no trae (el juego agrega varios en cada actualización:
+            // el 25-nov llegaron 0x1018–0x101b y la app reconectaba en ciclo). Los del servidor son [id][largo][JSON]:
+            // se salta por su largo, sin interpretarlo, en vez de perder el resto del bloque.
+            val extension = id in PROPIOS && tabla.de(id) == null
             val conocido = if(extension) -1 else tabla.de(id)
             val largo: Int = when {
                 conocido == null || conocido == 0 -> {
@@ -125,8 +131,10 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                 break
             }
             if(extension){
-                val texto = Lector(b,pos+4,pos+largo).resto().trim()
-                val valido = runCatching {
+                // Se acepta si trae un JSON completo o si lo que sigue empieza con un paquete que existe (el largo cuadra).
+                val fin = pos + largo
+                val texto = Lector(b,pos+4,fin).resto().trim()
+                val json = runCatching {
                     if(!texto.startsWith("{") && !texto.startsWith("[")) false
                     else {
                         val tok=org.json.JSONTokener(texto)
@@ -134,7 +142,9 @@ class Fragmentador(private val tabla: TablaDeTamanos) {
                         (valor is org.json.JSONObject || valor is org.json.JSONArray) && tok.nextClean() == '\u0000'
                     }
                 }.getOrDefault(false)
-                if(!valido){
+                val siguienteCuadra = fin + 2 <= b.size && ((b[fin].toInt() and 0xFF) or ((b[fin + 1].toInt() and 0xFF) shl 8)).let { sig ->
+                    tabla.de(sig)?.let { it != 0 } == true || sig in PROPIOS }
+                if(!json && !siguienteCuadra){
                     salida += Fragmento.Desconocido(id,b.size-pos,anterior,largoAnterior,pos)
                     break
                 }

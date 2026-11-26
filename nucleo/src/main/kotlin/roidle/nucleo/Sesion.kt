@@ -175,6 +175,9 @@ class Sesion(
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
     private var redConfiableDesde = 0L
+    private val desconocidosAnotados = HashSet<Int>()
+    private val desconocidosRecientes = ArrayDeque<Long>()
+    private var ultimaReconexionPorProtocolo = Long.MIN_VALUE / 2
     val protocoloEstable: Boolean get() = paso == Paso.CAZANDO && conectada && redConfiableDesde > 0 && ahora-redConfiableDesde >= 60_000
     private val extensionAnotada = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
@@ -638,10 +641,19 @@ class Sesion(
                     is Fragmento.Crudo -> linea("El servidor de personajes confirmó la cuenta (AID ${Lector(f.datos).u32()}).")
                     is Fragmento.ExtensionJson -> if(extensionAnotada.add(f.id)) linea("Extensión ${hex(f.id)}: JSON completo de ${f.largo} bytes, omitido sin perder el encuadre.")
                     is Fragmento.Desconocido -> {
-                        linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; flujo no confiable.")
-                        redConfiableDesde=0
-                        if(paso==Paso.CAZANDO || paso==Paso.MAPA){
-                            falla("Protocolo: encuadre perdido; reconecto sin interpretar los fragmentos restantes.",reintentar=true)
+                        // Como el cliente del juego (`processarPacotes`): un paquete sin tamaño conocido se lleva el resto
+                        // del bloque y se sigue. Antes se reconectaba en cada uno: si el servidor manda uno nuevo al
+                        // entrar al mapa (0x101b el 25-nov), la app reconectaba para siempre. Lo económico espera 60 s
+                        // de flujo confiable; solo si se repite mucho (10 en 1 min) se reconecta, como mucho cada 10 min.
+                        if (desconocidosAnotados.add(f.id))
+                            linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; descarto el resto del bloque y sigo, como el cliente.")
+                        redConfiableDesde = ahora
+                        desconocidosRecientes.addLast(ahora)
+                        while (desconocidosRecientes.isNotEmpty() && ahora - desconocidosRecientes.first() > 60_000) desconocidosRecientes.removeFirst()
+                        if ((paso == Paso.CAZANDO || paso == Paso.MAPA) && desconocidosRecientes.size >= 10 && ahora - ultimaReconexionPorProtocolo > 600_000) {
+                            ultimaReconexionPorProtocolo = ahora
+                            desconocidosRecientes.clear()
+                            falla("Protocolo: 10 paquetes desconocidos en 1 min; reconecto para recuperar el encuadre.", reintentar = true)
                             return
                         }
                     }

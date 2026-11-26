@@ -22,7 +22,9 @@ class ProtocoloTest {
 
     @Test
     fun `la tabla trae los tamaños del cliente`() {
-        assertEquals(1705, tabla.cantidad)
+        assertEquals(1709, tabla.cantidad)
+        assertEquals(-1, tabla.de(4121)) // ZC_RAGIDLE_FAMILIA (cliente del 25-nov)
+        assertEquals(-1, tabla.de(4123)) // ZC_RAGIDLE_ALBUM (cliente del 25-nov)
         assertEquals(-1, tabla.de(4124)) // ZC_RAGIDLE_FILA_DA_PRACA
         assertEquals(-1, tabla.de(4125)) // CZ_RAGIDLE_FILA_DA_PRACA
         assertEquals(55, tabla.de(Id.CA_LOGIN))
