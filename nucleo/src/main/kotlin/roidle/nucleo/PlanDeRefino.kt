@@ -29,7 +29,10 @@ object PlanDeRefino {
                 Estado.FALTA_MATERIAL -> "faltan materiales"
                 Estado.FALTA_ZENY -> "reserva de zeny protegida"
             }
-            return "Refino $nombre +${paso.de} → +${paso.a}: ${paso.porIntento} × $material ($puros puros, $brutos brutos), ${paso.zeny} z · 100% · $situacion"
+            val chance = RefinoServidor.tasaVista(itemId, paso.de)?.let { it / 100.0 } ?: paso.chancePct
+            val riesgo = if (chance >= 100.0) "100%" else "%.0f%%".format(chance) +
+                (if (paso.bajaPct > 0) " (si falla, ${"%.0f".format(paso.bajaPct)}% de bajar un nivel)" else "")
+            return "Refino $nombre +${paso.de} → +${paso.a}: ${paso.porIntento} × $material ($puros puros, $brutos brutos), ${paso.zeny} z · $riesgo · $situacion"
         }
     }
     private fun cantidad(mochila: List<EnMochila>, id: Int): Int =
@@ -59,9 +62,10 @@ object PlanDeRefino {
         if (equipo.grupo !in setOf("Armor", "Weapon") || equipo.donde.toLong() != ranura) return null
         if (apoyo && equipo.grupo == "Weapon") return null
         val p = tabla.siguiente(equipo, pieza.refino) ?: return null
-        if (!p.esSeguro || p.chancePct != 100.0 || p.bajaPct != 0.0 || p.zeny < 0 || p.porIntento <= 0) return null
-        // Si el servidor ya dijo que ese paso no es seguro (su ficha manda sobre la guía), no se planea.
-        RefinoServidor.tasaVista(pieza.itemId, pieza.refino)?.let { if (it < 10000) return null }
+        // Por encima del nivel seguro también (Angel: «no destruye, solo puede bajar de nivel»), hasta el tope del juego.
+        // La probabilidad que vale es la del servidor si ya la dio (su ficha manda sobre la guía); nunca 0 %.
+        if (p.zeny < 0 || p.porIntento <= 0) return null
+        if ((RefinoServidor.tasaVista(pieza.itemId, pieza.refino) ?: 1) <= 0 || p.chancePct <= 0.0) return null
         val brutoId = tabla.brutos[p.material]
         val puros = puros(mochila, p.material)
         val brutos = brutoId?.let { cantidad(mochila, it) } ?: 0
@@ -77,13 +81,14 @@ object PlanDeRefino {
     fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): List<Paso> {
         val tope = presupuesto(zeny, reserva, apoyo)
         return mochila.mapNotNull { pieza -> if (!pieza.equipado) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope, apoyo) }
-            .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 },
-                { it.paso.zeny }, { it.indice }))
+            // Primero lo que se puede hacer, después lo más probable (los pasos seguros antes que los arriesgados) y el arma.
+            .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { -(RefinoServidor.tasaVista(it.itemId, it.paso.de)?.div(100.0) ?: it.paso.chancePct) },
+                { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 }, { it.paso.zeny }, { it.indice }))
     }
 
     /**
-     * En la forja, tras un refino logrado: el siguiente paso de la misma pieza (quitada, va en [ranura]) si sigue siendo
-     * seguro y alcanzan el material y el zeny que quedan; null si hay que parar ahí.
+     * En la forja, tras cada intento (logrado o no): el siguiente paso de la misma pieza (quitada, va en [ranura]) si
+     * alcanzan el material y el zeny que quedan; null si hay que parar ahí.
      */
     fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): Paso? =
         pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva, apoyo), apoyo)?.takeIf { it.estado == Estado.LISTO }

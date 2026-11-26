@@ -70,10 +70,9 @@ object RefinoServidor {
             pieza.refino != plan.paso.de || pieza.cantidad != 1 || pieza.equipado) return "instancia no confirmada o equipada"
         if (f.indice != pieza.indice || f.itemId != pieza.itemId || f.refino != pieza.refino) return "ficha de otra pieza"
         if (f.motivo != "pode" || f.balcao) return "refinador no autorizado o rechazo"
-        if (!plan.paso.esSeguro || f.tasa != 10000 || (f.pierde ?: 0) != 0 || (f.retroceso ?: 0) != 0)
-            return "el servidor da ${"%.0f".format(f.tasa / 100.0)} % de éxito para +${f.refino} → +${f.refino + 1}" +
-                (if ((f.pierde ?: 0) > 0) " y baja ${f.pierde} nivel(es) si falla" else if ((f.retroceso ?: 0) > 0) " y puede bajar si falla" else "") +
-                " (la guía decía 100 %): no lo arriesgo"
+        // Por encima del nivel seguro también: en este juego fallar nunca rompe la pieza, como mucho baja un nivel (Angel lo
+        // aceptó). Solo no se intenta lo que el servidor da en 0 %.
+        if (f.tasa <= 0) return "el servidor da 0 % de éxito para +${f.refino} → +${f.refino + 1}"
         // El servidor gasta primero el Oridecon/Elunium «de la Cuenta» si lo tienes: vale como el común.
         val material = f.material == plan.paso.material || f.material == PlanDeRefino.deLaCuenta(plan.paso.material)
         if (!material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"

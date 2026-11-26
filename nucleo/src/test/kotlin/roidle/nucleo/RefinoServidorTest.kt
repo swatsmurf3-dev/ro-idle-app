@@ -23,26 +23,28 @@ class RefinoServidorTest {
         val mo = listOf(pieza,minerales)
         assertNull(RefinoServidor.impedimento(f,p,pieza,mo,10000,5000))
         assertNotNull(RefinoServidor.impedimento(f,p,puesta,mo,10000,5000))
-        assertNotNull(RefinoServidor.impedimento(f.copy(tasa=9999),p,pieza,mo,10000,5000))
+        // Por debajo de 100 % también se refina (no rompe); en 0 % no.
+        assertNull(RefinoServidor.impedimento(f.copy(tasa=9999),p,pieza,mo,10000,5000))
+        assertNotNull(RefinoServidor.impedimento(f.copy(tasa=0),p,pieza,mo,10000,5000))
         assertNotNull(RefinoServidor.impedimento(f.copy(precio=2001),p,pieza,mo,10000,5000))
         assertNotNull(RefinoServidor.impedimento(f.copy(indice=8),p,pieza,mo,10000,5000))
         assertNotNull(RefinoServidor.impedimento(f,p,pieza,mo,6000,5000))
         assertNotNull(RefinoServidor.impedimento(f,p,pieza,listOf(pieza),10000,5000))
         assertNull(RefinoServidor.leer("{}"))
     }
-    @Test fun siElServidorNoGarantizaElPasoNoSeArriesgaNiSeVuelveAPlanear() {
+    @Test fun conLaProbabilidadDelServidorSeRefinaIgualYLaNotaLaMuestra() {
         val d = DatosDelJuego.delRecurso()
         try {
-            // El Branch (rifle nivel 1): la guía dice 100 % de +4 a +5; si el servidor da 48 %, manda el servidor.
+            // El Branch (rifle nivel 1): la guía dice 100 % de +4 a +5; el servidor dio 48 %. Se refina igual (no rompe)
+            // y la nota muestra el 48 % del servidor.
             val branch = EnMochila(5, 13150, 5, 1, 34, 4)
             val fracon = EnMochila(6, 1010, 3, 3, 0, 0)
             val p = PlanDeRefino.evaluar(listOf(branch, fracon), d, 100_000, 25_000, false).single { it.itemId == 13150 }
-            assertEquals(PlanDeRefino.Estado.LISTO, p.estado)
-            val f = assertNotNull(RefinoServidor.leer("""{"v":1,"indice":5,"itemId":13150,"refino":4,"motivo":"pode","zeny":100000,"degrau":{"materialId":1010,"materialPrecisa":1,"materialTem":3,"preco":50,"taxa":4800,"niveisPerdidosNaFalha":0,"chanceDeRegredir":0}}"""))
-            val motivo = assertNotNull(RefinoServidor.impedimento(f, p, branch.copy(puesto = 0), listOf(branch.copy(puesto = 0), fracon), 100_000, 25_000))
-            assertTrue("48 %" in motivo, motivo)
+            val f = assertNotNull(RefinoServidor.leer("""{"v":1,"indice":5,"itemId":13150,"refino":4,"motivo":"pode","zeny":100000,"degrau":{"materialId":1010,"materialPrecisa":1,"materialTem":3,"preco":50,"taxa":4800,"niveisPerdidosNaFalha":0,"chanceDeRegredir":3500}}"""))
+            assertNull(RefinoServidor.impedimento(f, p, branch.copy(puesto = 0), listOf(branch.copy(puesto = 0), fracon), 100_000, 25_000))
             RefinoServidor.anotarTasa(f)
-            assertTrue(PlanDeRefino.evaluar(listOf(branch, fracon), d, 100_000, 25_000, false).none { it.itemId == 13150 })
+            val otra = PlanDeRefino.evaluar(listOf(branch, fracon), d, 100_000, 25_000, false).single { it.itemId == 13150 }
+            assertTrue("48%" in otra.texto(d), otra.texto(d))
         } finally { RefinoServidor.olvidarTasas() }
     }
 }

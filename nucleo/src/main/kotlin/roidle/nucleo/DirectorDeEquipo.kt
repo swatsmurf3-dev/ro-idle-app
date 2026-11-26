@@ -5,7 +5,7 @@ object DirectorDeEquipo {
     // Refino seguro y purificación automáticos. Protocolo comprobado contra el cliente 2.0.0-20261125 (Online.js): la forja
     // de Hollgrehenn (plaza de Prontera 163,193) abre con 2720, se elige la pieza con 2721, el servidor manda la lista
     // (2722) y su ficha (4051: motivo «pode», tasa 10000 = 100 %), se refina con 2723 y el resultado llega en 392. La pieza
-    // puesta no entra (motivo «esta-vestida»): se quita antes y se vuelve a poner. Solo pasos de 100 % sin pérdida.
+    // puesta no entra (motivo «esta-vestida»): se quita antes y se vuelve a poner. Hasta +10: fallar no rompe, puede bajar un nivel.
     const val forjaAutomaticaValidada = true
     /** [cambioDeBuild]: un arma de otro tipo, el que pide la build (por ejemplo, del revólver al rifle). */
     data class Plan(val personaje: String, val firma: String, val objeto: DatosDelJuego.Objeto,
@@ -42,8 +42,10 @@ object DirectorDeEquipo {
         val sale = Proyeccion.quita(puestos,e.donde)
         val nueva = indiceNuevo?.let { i -> mochila.firstOrNull { it.indice == i && it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } } }
         if (indiceNuevo != null && nueva == null) return false
-        // Una copia idéntica ya poseída y con mayor refino sí puede sustituir a la anterior; no se compra ni vende nada.
-        if (sale.any { (it.refino > 0 && !(nueva != null && nueva.itemId == it.itemId && nueva.refino > it.refino)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
+        // Una pieza refinada sí se puede reemplazar por otra mejor: la proyección ya descuenta el refino que se pierde y la
+        // vieja se guarda (nunca se vende, por refinada). Antes no se reemplazaba nunca: un Branch +4 frenaba un Ciclón que
+        // rinde +22 % EXP/h. Con cartas, no (sus efectos no se modelan); y una copia igual solo si tiene más refino.
+        if (sale.any { (nueva != null && nueva.itemId == it.itemId && nueva.refino <= it.refino) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
                     (datos.armaEsReferencia(it.itemId) && !(cambioDeBuild && e.donde and 2 != 0)) || it.puesto.toInt() != e.donde }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         if (e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false
@@ -83,7 +85,7 @@ object DirectorDeEquipo {
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
-        if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino y purificación: solos, solo lo seguro (100 %, sin bajar de nivel) y con materiales que ya tengas." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
+        if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino y purificación: solos, hasta +10, con materiales que ya tengas y sin tocar la reserva de zeny; arriba del nivel seguro puede fallar y bajar un nivel (nunca se rompe)." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
             return Informe(null,listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion)
         val candidatos = ArrayList<Plan>()
@@ -109,7 +111,9 @@ object DirectorDeEquipo {
             val compra = if (propia == null) AsesorDeEquipo.dondeComprar(o.id,datos) ?: run { sinFuente++; null } else null
             if (propia == null && compra == null) continue
             val precio = compra?.second ?: 0
-            if (compra != null && (precio <= 0 || zeny-precio < reserva || precio > zeny/4 ||
+            // La reserva (la mayor entre la configurada y el 25 % del saldo) queda siempre; una sola compra hasta el 60 % del
+            // saldo (antes el 25 %: con 104 mil no compraba un Ciclón de 35 mil que se paga en 8 h).
+            if (compra != null && (precio <= 0 || zeny-precio < reserva || precio > zeny * 6 / 10 ||
                     compra.first.mapa != "prontera" || compra.first.npc.isBlank() || compra.first.x <= 0 || compra.first.y <= 0)) { fueraPresupuesto++; continue }
             // La proyección existente no modela cartas, runas ni todos los scripts.
             val l0 = Proyeccion.conPieza(yo,mochila,o,datos) ?: continue

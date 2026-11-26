@@ -83,6 +83,25 @@ class AutomatizacionTest {
         assertFalse(DirectorDeEquipo.reemplazoSeguro(plan.objeto, mochila, d, null))
     }
 
+    @Test fun nimbeCompraElCiclonAunqueSuBranchEsteRefinadoYCueste33PorCientoDelZeny() {
+        // Lo que mostró el diagnóstico: Nimbe nivel 27 con un Branch +4, 104 763 z; el asesor decía Ciclón (35 000 z,
+        // +22 % EXP/h, se paga en 7,8 h) y el director no lo compraba (tope de 1/4 del saldo y no tocar piezas refinadas).
+        val build = d.builds.first { it.id == "justiceiro-rifle" }
+        val branch = EnMochila(1, 13150, 4, 1, 34, 4)
+        val balas = EnMochila(2, 13200, 10, 1500, 32768, 0)
+        val mochila = listOf(branch, balas)
+        val yo = Luchador.armar(27, Atributos(1, 1, 4, 13, 43, 1), 457, emptyMap(), mochila, d, "Gunslinger")
+        val rastrear = assertNotNull(d.habilidad(512, 7, "Rastrear el Objetivo", "GS_TRACKING"))
+        val informe = DirectorDeEquipo.evaluar("Nimbe", yo, "Gunslinger", build, false, "prt_fild09", mochila, d, null, 104_763,
+            DirectorDeEquipo.reservaReal(104_763, 0), 24.0, 5, emptySet(), Pociones.de(emptyList(), d), 1.0, listOf(rastrear), 114,
+            aprendidas = listOf(rastrear))
+        val plan = assertNotNull(informe.plan, informe.notas.joinToString(" | "))
+        assertEquals("Rifle", plan.objeto.equipo?.armaTipo)
+        assertTrue(plan.precio in 1..62_857, "precio ${plan.precio}")
+        assertTrue(104_763 - plan.precio >= DirectorDeEquipo.reservaReal(104_763, 0))
+        assertTrue("conserva lo reemplazado" in plan.razon)
+    }
+
     // ── Refino: material de la cuenta y varios niveles por visita ───────────────────────────────
 
     private val armadura = d.objetos.first { it.equipo?.grupo == "Armor" && it.equipo.refinable && it.equipo.donde == 16 }
@@ -142,7 +161,7 @@ class AutomatizacionTest {
             m.bolsa.quitar(8, 2); m.dinero -= 2000; m.bolsa.refinado(7, nivel + 1)
             r.resultado(m, 7, 0, nivel + 1)
         }
-        // La armadura es segura hasta +4: ahí para, cierra la forja y se la vuelve a poner.
+        // Sin Elunium para el +5 (arriba del nivel seguro también se intentaría): ahí para, cierra la forja y se la pone.
         assertEquals(4, m.enviados.count { it == 2723 })
         assertEquals(4, r.subidos)
         assertEquals(1, m.enviados.count { it == 2724 })
@@ -153,6 +172,27 @@ class AutomatizacionTest {
         m.bolsa.puesto(7, 16); r.tic(m, false)
         assertTrue(r.terminado); assertEquals("pay_fild04", m.regreso)
         assertEquals(4, m.bolsa.objeto(7)!!.refino)
+    }
+
+    @Test fun arribaDelNivelSeguroSiFallaSigueIntentandoMientrasAlcance() {
+        val m = Manos()
+        m.bolsa.poner(listOf(EnMochila(7, armadura.id, 4, 1, 16, 4), EnMochila(8, 985, 3, 4, 0, 0)))
+        val plan = PlanDeRefino.evaluar(m.bolsa.todo(), d, m.zeny, 50_000, false).single()
+        assertEquals(4, plan.paso.de)
+        val siguiente: (EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso? = { p, mo, z -> PlanDeRefino.siguiente(p, 16, mo, d, z, 50_000, false) }
+        val r = MandadoDeRefino(plan, m.bolsa.objeto(7)!!, 50_000, "pay_fild04", siguiente)
+        enLaForja(m, r)
+        r.ficha(m, ficha(4, 4, m.zeny).copy(tasa = 6000))
+        assertEquals(MandadoDeRefino.Fase.RESULTADO, r.fase)
+        m.bolsa.quitar(8, 2); m.dinero -= 2000
+        r.resultado(m, 7, 1, 4) // falló: no se rompe, quedó en +4
+        assertEquals(MandadoDeRefino.Fase.FICHA, r.fase, "con material, lo intenta otra vez")
+        r.ficha(m, ficha(4, 2, m.zeny).copy(tasa = 6000))
+        m.bolsa.quitar(8, 2); m.dinero -= 2000; m.bolsa.refinado(7, 5)
+        r.resultado(m, 7, 0, 5)
+        assertEquals(1, r.subidos)
+        assertEquals(2, m.enviados.count { it == 2723 })
+        assertEquals(MandadoDeRefino.Fase.RESTAURAR, r.fase, "sin material para el +6: se pone la pieza")
     }
 
     @Test fun unaFichaAtrasadaNoGastaYSinMaterialSePara() {

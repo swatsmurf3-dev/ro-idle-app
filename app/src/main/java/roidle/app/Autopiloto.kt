@@ -300,7 +300,7 @@ object Autopiloto {
             Modo.AUTO -> {
                 val falta = 30 * 60_000 - (System.currentTimeMillis() - ultimoCambioDeMapa)
                 if (falta > 0) "Mapa: cambio solo a $nombre en ~${falta / 60_000 + 1} min (cambio de mapa como mucho cada 30 min)."
-                else "Mapa: cambio solo a $nombre en la próxima revisión (cada 5 min, después de la config de combate y del equipo)."
+                else "Mapa: cambio solo a $nombre en la próxima revisión (cada 3 min, después de la config de combate y del equipo)."
             }
         }
     }

@@ -15,11 +15,12 @@ class DirectorDeEquipoTest {
         assertFalse(DirectorDeEquipo.claseValida(e,"Bard",59))
         assertFalse(DirectorDeEquipo.claseValida(e.copy(clases=emptyList()),"Bard",99))
     }
-    @Test fun protegeRefinoCartasYReferencias() {
+    @Test fun protegeCartasYReferenciasYReemplazaRefinadasConCalculo() {
         val o = d.objeto(2305)!!
         val viejo = EnMochila(1,2306,4,1,16,0)
         assertTrue(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo),d))
-        assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(refino=1)),d))
+        // Refinada: se puede reemplazar (la proyección descuenta el refino y la vieja se guarda).
+        assertTrue(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(refino=1)),d))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(cartas=listOf(4001))),d))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(o,listOf(viejo.copy(itemId=999999)),d))
         val actual = viejo.copy(itemId=o.id,refino=1)

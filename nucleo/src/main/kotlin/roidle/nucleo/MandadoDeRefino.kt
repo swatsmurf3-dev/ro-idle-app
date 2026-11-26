@@ -143,26 +143,34 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         if(fase!=Fase.FICHA||gasto||f.indice!=indice||f.refino!=actual.paso.de)return
         val error=RefinoServidor.impedimento(f,actual,pieza(m),m.mochila().todo(),m.zeny,reserva)
         if(error!=null){restaurar(m,if(subidos>0) "paro aquí ($error)" else error);return}
-        gasto=true;pasar(m,Fase.RESULTADO)
+        gasto=true;intentos++;pasar(m,Fase.RESULTADO)
+        if(f.tasa<10000)m.linea("Refino: +${f.refino} → +${f.refino+1} al ${"%.0f".format(f.tasa/100.0)} %" + (if((f.pierde ?: 0)>0 || (f.retroceso ?: 0)>0) " (si falla puede bajar un nivel; nunca se rompe)" else "") + ".")
         m.enviar(Escritor(9).u16(2723).u16(indice).u32(f.material.toLong()).u8(0).bytes())
     }
     fun resultado(m:ManosDelMandado,i:Int,res:Int,nivel:Int){
         if(fase!=Fase.RESULTADO||i!=indice)return
-        if(res!=0 || nivel!=actual.paso.a){restaurar(m,"respuesta $res, la pieza quedó en +$nivel");return}
-        subidos++
-        m.linea("Refino: +${actual.paso.de} → +$nivel logrado.")
-        // ¿Otro nivel seguro con lo que queda? Se elige de nuevo la pieza y se espera su ficha nueva.
+        if(res==0 && nivel==actual.paso.a){
+            subidos++
+            m.linea("Refino: +${actual.paso.de} → +$nivel logrado.")
+        } else if(res!=0 && nivel in (actual.paso.de-1)..actual.paso.de){
+            // Falló: en este juego no se rompe; queda igual o baja un nivel. Se sigue si alcanza.
+            m.linea("Refino: +${actual.paso.de} → +${actual.paso.a} falló; la pieza quedó en +$nivel.")
+        } else {restaurar(m,"respuesta $res, la pieza quedó en +$nivel");return}
+        // ¿Otro intento con lo que queda? Se elige de nuevo la pieza y se espera su ficha nueva.
         val o=pieza(m)
-        val otro=if(o!=null && subidos<MAX_NIVELES) siguiente?.invoke(o,m.mochila().todo(),m.zeny) else null
+        val otro=if(o!=null && subidos<MAX_NIVELES && intentos<MAX_INTENTOS) siguiente?.invoke(o,m.mochila().todo(),m.zeny) else null
         if(otro!=null && otro.indice==indice && otro.paso.de==nivel){
             actual=otro;gasto=false;pasar(m,Fase.FICHA)
             m.enviar(Escritor(4).u16(2721).u16(indice).bytes())
             return
         }
-        restaurar(m,"listo, +$nivel")
+        restaurar(m,if(intentos>=MAX_INTENTOS) "listo por esta visita ($intentos intentos), +$nivel" else "listo, +$nivel")
     }
+    private var intentos = 0
     companion object {
-        /** Tope de niveles por visita (el seguro más alto es +7). */
+        /** Tope de niveles por visita (el tope del juego es +10). */
         const val MAX_NIVELES = 10
+        /** Tope de intentos por visita (logrados o no): lo demás, en la siguiente (10 min). */
+        const val MAX_INTENTOS = 12
     }
 }

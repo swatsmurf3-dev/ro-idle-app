@@ -191,9 +191,9 @@ class ServicioCaza : Service() {
                     getSharedPreferences("historial-combate",Context.MODE_PRIVATE).edit().putString("datos",Registro.historial.aTexto()).apply()
             } catch (e: Exception) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
-        // El autopiloto: el primer cálculo a los 90 s y luego cada 5 min.
-        // Siempre programado: si la principal vuelve de jugarse a mano, el autopiloto retoma solo (sin ella, no hace nada).
-        h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 90, 300, TimeUnit.SECONDS)
+        // El autopiloto: el primer cálculo al minuto y luego cada 3 min (antes 90 s y 5 min: las decisiones tardaban en
+        // aplicarse). Siempre programado: si la principal vuelve de jugarse a mano, el autopiloto retoma solo.
+        h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
                 try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
@@ -1465,7 +1465,7 @@ class ServicioCaza : Service() {
             }
             val t = plan.tienda ?: continue
             val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva)
-            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny/4 || mo.any { it.itemId == plan.objeto.id }) { motivos += "${plan.personaje}: no le alcanza sin tocar su reserva de zeny"; continue }
+            if (plan.precio <= 0 || zeny - plan.precio < reserva || plan.precio > zeny * 6 / 10 || mo.any { it.itemId == plan.objeto.id }) { motivos += "${plan.personaje}: no le alcanza sin tocar su reserva de zeny"; continue }
             if (apoya && plan.precio > minOf(25_000L,zeny/10)) { motivos += "${plan.personaje}: apoyo: compra máx. 10 % del zeny"; continue }
             val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
             val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
@@ -1485,9 +1485,9 @@ class ServicioCaza : Service() {
             else "compras sin actuar: " + motivos.distinct().take(4).joinToString("; ")
         Autopiloto.estadoProgresion = "Revisado: $compras."
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
-        // Refino seguro (y antes, si hace falta, purificar minerales): una visita a la forja sube todos los niveles de 100 %
-        // que alcancen con el material y el zeny de la cuenta. Entre visitas, 10 min; el mismo nivel de la misma pieza, una
-        // vez al día (si algo falló, no se insiste). Lo que lo impide se dice en la pantalla (antes callaba).
+        // Refino (y antes, si hace falta, purificar minerales): una visita a la forja sube todos los niveles que alcancen con
+        // el material y el zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel).
+        // Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por hora. Lo que lo impide se dice en la pantalla.
         val refinador = Registro.datos.refino?.refinadorPos
         val motivosRefino = ArrayList<String>()
         val d = Registro.datos
@@ -1520,7 +1520,7 @@ class ServicioCaza : Service() {
             val visita = "forja:$nombre"
             val desdeVisita = ahora-pref.getLong(visita,0)
             if(desdeVisita<10*60_000) { no("espera ${(10*60_000-desdeVisita)/60_000+1} min entre visitas a la forja"); continue }
-            val paso = listos.firstOrNull { ahora-pref.getLong("refino:$nombre:${it.itemId}:${it.paso.de}",0)>=24*60*60_000 }
+            val paso = listos.firstOrNull { ahora-pref.getLong("refino:$nombre:${it.itemId}:${it.paso.de}",0)>=60*60_000 }
             if(paso==null){
                 val clave = "purificar:$nombre"
                 if(purificar && ahora-pref.getLong(clave,0)>=24*60*60_000 && ss.iniciarPurificacion(refinador)){
@@ -1530,8 +1530,8 @@ class ServicioCaza : Service() {
                     return true
                 }
                 listos.firstOrNull()?.let { p ->
-                    val falta = 24*60*60_000 - (ahora - pref.getLong("refino:$nombre:${p.itemId}:${p.paso.de}",0))
-                    no("ya se intentó en las últimas 24 h; vuelve a intentarlo en ${falta/3_600_000} h ${(falta/60_000)%60} min (mira «Refino:» en el registro)")
+                    val falta = 60*60_000 - (ahora - pref.getLong("refino:$nombre:${p.itemId}:${p.paso.de}",0))
+                    no("ya se intentó hace poco; vuelve a intentarlo en ${falta/60_000 + 1} min (mira «Refino:» en el registro)")
                 } ?: no(if(ahora-pref.getLong(clave,0)<24*60*60_000) "purificar ya se intentó hoy" else "no pude empezar la purificación (ocupado o conexión aún no estable)")
                 continue
             }
@@ -1545,7 +1545,7 @@ class ServicioCaza : Service() {
             if(ss.iniciarRefino(paso,res,siguiente,refinador)){
                 pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
                 Autopiloto.estadoProgresion = "Última acción: refinar ${pieza(paso)} de $nombre (y los niveles seguros que alcancen)."
-                Registro.anotar("Progresión [$nombre]: voy a la forja: ${pieza(paso)}, solo pasos de 100 %.")
+                Registro.anotar("Progresión [$nombre]: voy a la forja: ${pieza(paso)} (y los niveles que alcancen con el material y el zeny).")
                 return true
             }
             motivosRefino += "$nombre: ${pieza(paso)} listo, pero no pude empezar la visita"
@@ -1560,12 +1560,16 @@ class ServicioCaza : Service() {
             ejecutar { s ->
                 if (Autopiloto.modo == Autopiloto.Modo.AUTO) {
                     if (!Autopiloto.decisionVigente() || s.configuracionPendiente || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase) {
-                        Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está ocupada; se revisa en la siguiente vuelta (5 min)."
+                        Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está ocupada; se revisa en la siguiente vuelta (3 min)."
                         return@ejecutar
                     }
                     // La configuración de combate precede a equipo y a cambios de mapa.
                     val combate = Autopiloto.automatico(s, soloCombate = true)
-                    if (combate) Autopiloto.estadoProgresion = "Esta vuelta aplicó primero la config de combate; el equipo se revisa en la siguiente (5 min)."
+                    if (combate) {
+                        // El equipo y el mapa no esperan la vuelta entera: otra revisión en 45 s (cuando la config ya se confirmó).
+                        Autopiloto.estadoProgresion = "Esta vuelta aplicó primero la config de combate; el equipo y el mapa se revisan en 45 s."
+                        hilo?.schedule({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 45, TimeUnit.SECONDS)
+                    }
                     if (!combate && !progresarEquipo(s) &&
                         companeros.none { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) })
                         Autopiloto.automatico(s)

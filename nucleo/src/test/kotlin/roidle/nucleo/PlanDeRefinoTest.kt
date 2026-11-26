@@ -23,8 +23,14 @@ class PlanDeRefinoTest {
         assertEquals(PlanDeRefino.Estado.LISTO, estado(mineral(2,985,2)))
         assertEquals(PlanDeRefino.Estado.FALTA_ZENY, estado(mineral(2,985,2), saldo=3000, reserva=2500))
     }
-    @Test fun excluyeRiesgoYEquipoQuitado() {
-        assertTrue(PlanDeRefino.evaluar(listOf(pieza(4)),datos,500000,125000,false).isEmpty())
+    @Test fun arribaDelNivelSeguroTambienYSinEquipoQuitado() {
+        // Angel: «no destruye, solo puede bajar de nivel». La armadura +4 → +5 (60 %, puede bajar) también se planea.
+        val p = PlanDeRefino.evaluar(listOf(pieza(4), mineral(2,985,2)),datos,500000,125000,false).single()
+        assertEquals(4, p.paso.de); assertEquals(60.0, p.paso.chancePct)
+        assertTrue("60%" in p.texto(datos) && "bajar un nivel" in p.texto(datos), p.texto(datos))
+        // Lo seguro va primero.
         assertTrue(PlanDeRefino.evaluar(listOf(pieza().copy(puesto=0)),datos,500000,125000,false).isEmpty())
+        // Y nunca pasa el tope del juego (+10).
+        assertTrue(PlanDeRefino.evaluar(listOf(pieza(10), mineral(2,985,2)),datos,500000,125000,false).isEmpty())
     }
 }
