@@ -131,7 +131,12 @@ data class Praca(
                 cual { "zeny" in it && "mortos" !in it }?.let { return it }
             }
             if (praca == "exp") {
-                if (mortosVivos) cual { "exp" in it && "mortos" in it }?.let { return it }
+                if (mortosVivos) {
+                    cual { "exp" in it && "mortos" in it }?.let { return it }
+                    // En el primer menú sin la de mortos-vivos, el apoyo puro no entra a la común (Curar no hiere ahí: salía a
+                    // los 3 min «sin cazar» y esperaba horas). En el menú de pisos que sigue a elegirla, sí elige su piso.
+                    if (primerMenu) return null
+                }
                 // La Guardiã marca tu piso con «(sua)»; si no, el piso que te toca («Praça III …», en cualquier lugar del texto).
                 cual { "(sua)" in it && "mortos" !in it && ("exp" in it || "praca" in it) }?.let { return it }
                 romano?.lowercase()?.let { r -> cual { "mortos" !in it && ("exp" in it || "praca" in it) && Regex("(^|\\s)$r(\\s|$|·|,)").containsMatchIn(it) }?.let { return it } }
@@ -191,9 +196,10 @@ class MandadoDePraca(
     /** Cómo terminó: decide cuándo se vuelve a intentar (llena, un corte o tu pausa: pronto; si no sirve para el bot: horas). */
     /**
      * [SIN_MUNICION]: se le acabó adentro y salió a comprar (el tiempo de hoy solo corre adentro: vuelve enseguida).
-     * [SE_DETUVO]: cazaba y dejó de cazar 3 min (no es que la praça no sirva: se reintenta pronto).
+     * [SE_DETUVO]: cazaba y dejó de cazar (no es que la praça no sirva: se reintenta pronto).
+     * [SIN_VARIANTE]: el apoyo puro pidió la de mortos-vivos y la Guardiã no la ofrece (se reintenta mañana).
      */
-    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA, SIN_MUNICION, SE_DETUVO }
+    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA, SIN_MUNICION, SE_DETUVO, SIN_VARIANTE }
     var fase = Fase.PAUSAR
         private set
     val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FILA
@@ -403,7 +409,9 @@ class MandadoDePraca(
         if (i == null || i > 254) {
             val salir = Praca.opcionSalir(opciones)
             m.enviar(Escritor(7).u16(184).u32(gid).u8(salir ?: 255).bytes())
-            terminar(m, "el menú de la Guardiã no tiene una opción segura para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})", Resultado.NO_ENTRO)
+            if (mortosVivos && praca.id == "exp" && !elegida && opciones.none { "mortos" in Praca.sinAcentos(it).lowercase() })
+                terminar(m, "la Guardiã no ofrece la de mortos-vivos (un apoyo puro no caza en la común: Curar no hiere ahí); pruebo la de Zeny y esta mañana", Resultado.SIN_VARIANTE)
+            else terminar(m, "el menú de la Guardiã no tiene una opción segura para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})", Resultado.NO_ENTRO)
             return
         }
         m.linea("${praca.nombre}: elijo «${opciones[i - 1]}».")

@@ -917,3 +917,16 @@ Una revisión del diff de la segunda ronda. Lo corregido:
 **Comprobado**: 447 pruebas. **No visto en vivo.**
 
 **Quedan anotados sin cambiar** (bajos o dudosos): la entrada sola desde la fila usa la config de cuando entró a la fila; la config de vuelta de la praça pisa lo que cambies durante la visita; las esperas tras un fallo de praça viven en memoria; los materiales de «mejora de equipo» se guardan sin tope; el líder puede invitar a quien está en su praça.
+
+### El apoyo puro también va a su praça (v1.154)
+
+Un acompañante marcado «solo apoyo» (SWATSKN, sacerdote) se quedaba cazando mientras la principal iba a su praça, y cuando iba a la de EXP se equivocaba:
+- Solo iba a la de EXP, por la variante de mortos-vivos (Curar hiere a los no-muertos). Si la Guardiã no la ofrecía (en su menú no aparecía), entraba igual a la común, donde Curar no hiere nada: salía a los 3 min «sin cazar» y esperaba 2, 6, 18 y 24 h. A la de Zeny no iba nunca.
+
+Ahora:
+- **Cuándo**: un apoyo puro va a su praça cuando nadie necesita su apoyo: con la principal en la suya (el momento natural: la principal se fue 30–60 min), sin principal cazando en la app (en el navegador o desconectada) o con el grupo apagado. Si la principal está cazando, se queda apoyando (y suelta un turno de la fila).
+- **La de Zeny**: cualquier apoyo puro. Adentro caza los Porings a golpes (son débiles): postura cuerpo a cuerpo, solo ataque básico, sin Curar como ataque.
+- **La de EXP**: solo el apoyo puro de la línea del Acólito con Curar, y solo en la de mortos-vivos. Si en el primer menú la Guardiã no la ofrece, no entra a la común: la de EXP espera hasta mañana (`Resultado.SIN_VARIANTE`) y va a la de Zeny.
+- Los demás acompañantes (los que pegan) van solos a la suya como siempre, cada uno con su cuenta y su tiempo.
+
+**Comprobado**: 447 pruebas (la elección del menú sin la de mortos-vivos). **No visto en vivo.**

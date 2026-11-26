@@ -63,8 +63,10 @@ class PracasTest {
         assertEquals(3, Praca.opcion(pisos, "exp", "III", false))
         assertEquals(1, Praca.opcion(pisos, "exp", "I", false))
         assertEquals(4, Praca.opcion(pisos, "exp", "II", true))
-        // Tras elegir la de mortos-vivos, el menú de pisos.
-        assertEquals(2, Praca.opcion(listOf("Praça de EXP I", "Praça de EXP II", "Cancelar"), "exp", "II", true))
+        // Tras elegir la de mortos-vivos, el menú de pisos (ya no es el primero).
+        assertEquals(2, Praca.opcion(listOf("Praça de EXP I", "Praça de EXP II", "Cancelar"), "exp", "II", true, primerMenu = false))
+        // v1.154: en el primer menú sin la de mortos-vivos, el apoyo puro no entra a la común (ahí Curar no hiere).
+        assertEquals(null, Praca.opcion(listOf("Praça III · ^2E7D32+50% de EXP (sua)", "Praça II · +25% de EXP", "Agora não"), "exp", "III", true))
         // La conversación de «chegou» ya es de esa praça: una confirmación genérica también vale.
         assertEquals(1, Praca.opcion(listOf("Entrar", "Agora não"), "zeny", null, false))
         assertEquals(1, Praca.opcion(listOf("Sim", "Não"), "exp", "II", false))

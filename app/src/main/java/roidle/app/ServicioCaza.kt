@@ -539,8 +539,11 @@ class ServicioCaza : Service() {
             if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero el pase de batalla tiene al grupo cazando; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
             return
         }
+        // Un apoyo puro va a su praça cuando nadie necesita su apoyo: con la principal en la suya, sin principal cazando en la
+        // app (en el navegador o desconectada) o con el grupo apagado.
+        val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo
         revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro(), a.skills.any { it.id == 28 && it.nivel > 0 },
-            a.parametro("HP"), a.parametro("HP máximo")) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
+            a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }
 
     /**
@@ -548,6 +551,8 @@ class ServicioCaza : Service() {
      * tu pausa o una muerte: 10 min; no entró: 2 h; el bot no cazó adentro: 2 h, 6 h, 18 h y luego 24 h, para no gastar
      * 3 min del tiempo de hoy en cada intento), y la visita a medias guardada se borra.
      */
+    private fun principalEnPracaAhora(): Boolean = sesion?.pracaActiva?.let { !it.terminado } == true
+
     private fun alTerminarPraca(s: Sesion, nombre: String, quien: String) {
         if (nombre.isBlank()) return
         // La misma visita vuelve a terminar si el servidor la metió desde la fila (estaba en FILA y salió en LISTO).
@@ -569,6 +574,8 @@ class ServicioCaza : Service() {
             }
             // Salió a comprar munición: vuelve apenas la tenga (la revisión de praças no entra sin munición para la visita).
             roidle.nucleo.MandadoDePraca.Resultado.SIN_MUNICION -> 2 * 60_000L
+            // La Guardiã no ofrece la de mortos-vivos al apoyo puro: la de EXP, mañana (la de Zeny sí la puede hacer).
+            roidle.nucleo.MandadoDePraca.Resultado.SIN_VARIANTE -> 24 * 60 * 60_000L
             roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> 2 * 60 * 60_000L
             roidle.nucleo.MandadoDePraca.Resultado.NO_CAZA -> {
                 val n = (pracaSinCazar[k] ?: 0) + 1
@@ -603,7 +610,7 @@ class ServicioCaza : Service() {
      * guarda poco tiempo) con las mismas reglas y la config de ahora; si apagaste las praças o el bot, sale de la fila.
      */
     private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?,
-                             municion: ((Long) -> String?)? = null) {
+                             apoyoLibre: Boolean = true, municion: ((Long) -> String?)? = null) {
         if (nombre.isBlank()) return
         if (!Preferencias.usarPracas(this) || s.pausadoPorTi) {
             if (s.filaDePraca != null || s.turnoDePraca != null) {
@@ -625,20 +632,29 @@ class ServicioCaza : Service() {
         // La de mortos-vivos con Curar como ataque, solo el apoyo puro de la línea del Acólito: un Monje o un sacerdote que pega
         // caza con sus ataques en la común (con Curar 1 gastaba SP en curas débiles).
         val acolito = roidle.nucleo.MandadoDePraca.lineaAcolito(claseId) && tieneCurar && apoyoPuro
-        if (apoyoPuro && !acolito) {
-            if (turno) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero como apoyo puro no caza sola; suelto el lugar."); s.salirDeLaFilaDePraca() }
-            return
+        if (apoyoPuro) {
+            // Mientras el grupo lo necesita (la principal cazando), un apoyo puro no se va: sin él no hay curas ni buffs.
+            if (!apoyoLibre) {
+                if (turno) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero la principal está cazando y necesita mi apoyo; suelto el lugar."); s.salirDeLaFilaDePraca() }
+                return
+            }
+            // Con turno de la de EXP: solo la de mortos-vivos sirve a un apoyo puro.
+            if (turno && !acolito) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero como apoyo puro no caza en la común; suelto el lugar."); s.salirDeLaFilaDePraca(); return }
         }
         // Adentro: sin los monstruos ignorados de este mapa (la praça tiene otros: en la de Zeny son Porings) y, en la de
         // mortos-vivos, Curar como ataque; al volver, la config de ahora.
-        val adentro = config?.let { c ->
+        fun adentroPara(id: String) = config?.let { c ->
             roidle.nucleo.EditarConfig.evitar(roidle.nucleo.EditarConfig.copiar(c), emptyList()).put("cacar", true).also { x ->
                 // Una pausa de la reserva de SP no entra a la praça: adentro nadie toca la config y pasaba la visita a golpes.
                 if (roidle.nucleo.EditarConfig.modo(x) == "apenas-basico" && !apoyoPuro && roidle.nucleo.LecturaCombate.ataques(x, incluirPausados = true).isNotEmpty())
                     x.put("modoDeAtaque", "skills-e-basico")
-                if (acolito) {
+                if (acolito && id == "exp") {
                     x.put("curaComoAtaque", true)
                     x.optJSONObject("postura")?.takeIf { it.optString("tipo") == roidle.nucleo.Rol.APOYO.postura }?.put("tipo", roidle.nucleo.Rol.APOYO_ATAQUE.postura)
+                } else if (apoyoPuro) {
+                    // En la de Zeny un apoyo puro caza los Porings a golpes (son débiles): cuerpo a cuerpo y solo ataque básico.
+                    x.put("curaComoAtaque", false).put("modoDeAtaque", "apenas-basico")
+                    x.put("postura", (x.optJSONObject("postura") ?: org.json.JSONObject()).put("tipo", roidle.nucleo.Rol.CUERPO.postura))
                 }
             }
         }
@@ -647,14 +663,16 @@ class ServicioCaza : Service() {
             Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, alVolver?.toString(), ahora))
         }
         if (turno) {
-            if (s.irAPracaConTurno(acolito, adentro, alVolver)) {
+            if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver)) {
                 guardarVisita()
                 Registro.anotar("${quien}Praça de EXP: me tocó en la fila; entro${if (acolito) " (la de mortos-vivos, con Curar)" else ""}.")
             }
             return
         }
         val lista = s.pracas ?: return
-        val p = listOf("exp", "zeny").mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
+        // Un apoyo puro: la de EXP solo si es de la línea del Acólito con Curar (la de mortos-vivos); la de Zeny, todos.
+        val cuales = if (apoyoPuro && !acolito) listOf("zeny") else listOf("exp", "zeny")
+        val p = cuales.mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
             p.libre && (p.restanteMs ?: Long.MAX_VALUE) > 120_000 && ahora >= (pracaEsperaHasta["$nombre:${p.id}"] ?: 0L) &&
                 (p.tesouro?.let { (v, t) -> v < t } ?: true)
         } ?: return
@@ -664,9 +682,12 @@ class ServicioCaza : Service() {
             return
         }
         pracaAvisoMunicion.remove(nombre)
-        if (s.irAPraca(p, mortosVivos = acolito, configAdentro = adentro, configAlVolver = alVolver)) {
+        val mortos = acolito && p.id == "exp"
+        if (s.irAPraca(p, mortosVivos = mortos, configAdentro = adentroPara(p.id), configAlVolver = alVolver)) {
             guardarVisita()
-            Registro.anotar("${quien}${p.nombre}: tiene tiempo libre hoy (${p.texto()}); voy sola${if (acolito) " (la de mortos-vivos, con Curar)" else ""}. El grupo no entra: los demás siguen cazando.")
+            Registro.anotar("${quien}${p.nombre}: tiene tiempo libre hoy (${p.texto()}); voy sola" +
+                (if (mortos) " (la de mortos-vivos, con Curar)" else if (apoyoPuro) " (como apoyo puro, a golpes contra los Porings)" else "") +
+                ". El grupo no entra: los demás siguen cazando.")
         }
     }
 
