@@ -201,7 +201,7 @@ object Autopiloto {
             }
         }
         // La prueba ofensiva del pase tampoco debe saltarse la reserva de SP.
-        roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax())
+        roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax(), reanudar = false)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
@@ -262,7 +262,7 @@ object Autopiloto {
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1),
             perfil, roidle.nucleo.EditarConfig.skillsApagadas(base)) else null
         val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral)
-        val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax)
+        val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax, reanudar = plan == null)
         // Quien cura: con poco SP, los buffs prescindibles esperan (el SP es para curar).
         roidle.nucleo.ConfigDeRol.reservarApoyo(cfg, base, spActual, spMax)
         val informe = if (reserva) plan?.copy(razon = "Reserva de SP: ataques activos en pausa hasta recuperar 45% (apoyos conservados)")

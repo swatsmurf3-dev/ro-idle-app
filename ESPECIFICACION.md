@@ -692,9 +692,10 @@ Pedido: «des las revisadas que hagan falta para que corrobores que el modo auto
 - La principal y los acompañantes reparten los papeles con el mismo grupo (antes podían ser dos tanques o ninguno).
 - «Hazlo» y el automático no actúan con un cálculo viejo ni con tu principal ocupada; una compra que ya no corresponde se quita de la lista. Tus viajes a mano (CAZAR, misiones, objetos) reinician la pausa de 30 min del autopiloto.
 - Los acompañantes desconectados ya no frenan al autopiloto ni al equipo.
+- **La reserva de SP ya no pausa a quien solo ataca** (el diagnóstico de la v1.138 lo mostró: Nimbe en «apenas-basico» con el SP lleno, 12 Rastrear el Objetivo contra 303 golpes; la habilidad pega unas 17 veces más). La pausa solo protege el SP de los apoyos que se mantienen o de curar como ataque; sin eso, el bot del juego ya golpea normal cuando se le acaba el SP, y una pausa vieja se levanta sola.
 - Sigue lo de la sesión anterior: la config de combate de la principal que el servidor no deja igual va como mucho 2 veces (antes nunca llegaba el turno del equipo ni del mapa); la reserva de SP se reanuda sola con el SP lleno; las monedas del Pistolero y sus interruptores manuales.
 
-**Comprobado**: 390 pruebas del núcleo (las nuevas cubren el vigía de conexión, la vuelta tras un mandado cortado, el bot apagado por ti, el atributo rechazado, la habilidad que no sube, el piloto que solo espera, los rechazos, el NPC de la tienda, el precio con Overcharge, la memoria con NaN y las muertes que se olvidan, el perfil sin lo del mapa y las plazas).
+**Comprobado**: 391 pruebas del núcleo (las nuevas cubren el vigía de conexión, la vuelta tras un mandado cortado, el bot apagado por ti, el atributo rechazado, la habilidad que no sube, el piloto que solo espera, los rechazos, el NPC de la tienda, el precio con Overcharge, la memoria con NaN y las muertes que se olvidan, el perfil sin lo del mapa y las plazas).
 
 ## Praças de EXP y Zeny, solas (26-nov-2026)
 

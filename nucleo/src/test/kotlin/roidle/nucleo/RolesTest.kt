@@ -19,6 +19,21 @@ class RolesTest {
         val listo = EditarConfig.modoDeAtaque(deseado, "skills-e-basico")
         assertTrue(!ConfigDeRol.reservarSp(listo, deseado, 220, 459))
     }
+    @Test fun quienSoloAtacaNoPausaSusAtaquesPorElSp() {
+        // Un pistolero con Rastrear el Objetivo y sin apoyos: con el SP en 0 sigue en «skills-e-basico» (el bot del juego
+        // golpea normal mientras recupera); antes quedaba hasta 5 min a golpes con el SP lleno.
+        val c = JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":512}]}}""")
+        assertTrue(!ConfigDeRol.reservarSp(c, JSONObject(), 0, 114))
+        assertEquals("skills-e-basico", EditarConfig.modo(c))
+        // Y una pausa vieja se levanta aunque el SP esté bajo (no hay apoyos para los que guardarlo).
+        val pausado = JSONObject("""{"modoDeAtaque":"apenas-basico","skills":{"geral":[{"skillId":512}]}}""")
+        assertTrue(!ConfigDeRol.reservarSp(pausado, pausado, 10, 114))
+        assertEquals("skills-e-basico", EditarConfig.modo(pausado))
+        // Salvo que el plan haya decidido golpes (reanudar = false).
+        val porPlan = JSONObject("""{"modoDeAtaque":"apenas-basico","skills":{"geral":[{"skillId":512}]}}""")
+        assertTrue(!ConfigDeRol.reservarSp(porPlan, porPlan, 100, 114, reanudar = false))
+        assertEquals("apenas-basico", EditarConfig.modo(porPlan))
+    }
     @Test fun pocionesSpSiguenDisponiblesConAtaquesEnPausa() {
         val c = JSONObject("""{"modoDeAtaque":"skills-e-basico","skills":{"geral":[{"skillId":502}]},"curaComoAtaque":true}""")
         assertTrue(ConfigDeRol.reservarSp(c, JSONObject(), 0, 459))

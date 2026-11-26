@@ -585,18 +585,25 @@ object ConfigDeRol {
         return EditarConfig.pociones(c, "pocoesSp", items, u)
     }
 
-    /** Reserva de SP: parar ataques activos al 20%, reanudar al 45%; no quitar buffs ni curación. */
-    fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int): Boolean {
+    /**
+     * Reserva de SP: parar ataques activos al 20%, reanudar al 45%; no quitar buffs ni curación. Solo si hay para qué guardar
+     * SP (apoyos que mantener o curar como ataque): quien solo ataca no la necesita —el bot del juego ya golpea normal cuando
+     * se le acaba el SP— y la pausa lo dejaba hasta 5 min a golpes con el SP lleno (un pistolero con Rastrear el Objetivo
+     * pega 17 veces más con la habilidad). [reanudar]: levantar una pausa vieja (cuando no hubo plan que reescribiera el modo).
+     */
+    fun reservarSp(c: JSONObject, anterior: JSONObject, sp: Int?, max: Int, reanudar: Boolean = true): Boolean {
         if (sp == null || max <= 0 || sp < 0 || sp > max) return false
         val pct = 100.0 * sp / max
+        val guardaPara = (c.optJSONObject("suporte")?.optJSONArray("lista")?.length() ?: 0) > 0 || c.optBoolean("curaComoAtaque")
         val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
         if (!ataqueActivo) {
             // Una pausa de la reserva la levanta [aplicar] al reescribir el modo con el plan; sin plan (mapa fuera de los datos,
             // todos ignorados) el modo pausado quedaba para siempre aunque el SP se llenara. Con las listas de ataque intactas
-            // y SP de sobra, se vuelve a atacar.
-            if (pct >= 45 && LecturaCombate.ataques(c, incluirPausados = true).isNotEmpty()) c.put("modoDeAtaque", "skills-e-basico")
+            // y SP de sobra (o sin nada para qué guardarlo), se vuelve a atacar.
+            if (reanudar && (pct >= 45 || !guardaPara) && LecturaCombate.ataques(c, incluirPausados = true).isNotEmpty()) c.put("modoDeAtaque", "skills-e-basico")
             return false
         }
+        if (!guardaPara) return false
         val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico" && !anterior.optBoolean("curaComoAtaque"))
         if (pausa) c.put("modoDeAtaque", "apenas-basico").put("curaComoAtaque", false)
         return pausa
