@@ -154,7 +154,7 @@ class RutaTest {
 
     @Test
     fun `los atributos siguen la build o se reparten como hoy`() {
-        val b = datos.builds.first { it.id == "cavaleiro-tyr" }
+        val b = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         val a = PlanificadorDeRuta.atributosEn(Atributos(42, 10, 25, 1, 25, 1), 40, 49, b, datos)
         assertEquals(52, a.str); assertEquals(30, a.vit)
         val sin = PlanificadorDeRuta.atributosEn(Atributos(40, 1, 20, 1, 20, 1), 40, 60, null, datos)
@@ -165,7 +165,7 @@ class RutaTest {
     fun `planea la ruta al 99 por tramos`() {
         val yo = Luchador.armar(40, Atributos(45, 10, 25, 1, 25, 1), 1100, emptyMap(), listOf(EnMochila(1, 1116, 5, 1, 34, 0)), datos)
         val r = PlanificadorDeRuta.planear(yo, "Swordman", null, listOf(EnMochila(1, 1116, 5, 1, 34, 0)), 200_000, 50_000, datos, null,
-            datos.builds.first { it.id == "cavaleiro-tyr" }, 1.0, Pociones.de(listOf(501), datos), paso = 5)
+            BuildsDePrueba.deLaComunidad("cavaleiro-tyr"), 1.0, Pociones.de(listOf(501), datos), paso = 5)
         println("Ruta: ${"%.0f".format(r.horasTotal)} h · " + r.tramos.joinToString(" | ") { "${it.desde}-${it.hasta}: ${it.mapa} ${"%.1f".format(it.horas)}h ${it.compras}" })
         assertTrue(r.tramos.isNotEmpty())
         assertEquals(40, r.tramos.first().desde)

@@ -44,7 +44,7 @@ class ConocimientoTelemetriaTest {
     }
     @Test fun asesorNoReiniciaPuntos() {
         val d=DatosDelJuego.delRecurso()
-        val b=d.builds.first { it.id == "justiceiro-pistola" }
+        val b=BuildsDePrueba.delPistolero("justiceiro-pistola")
         val e=AsesorDeBuild.evaluar(b,42,Atributos(40,31,18,13,43,10),mapOf(1 to 9,999 to 4))
         assertTrue(e.puntosFuera>0); assertEquals(4,e.puntosSkillFuera)
         assertTrue(AsesorDeBuild.ordenar(d.builds,24,42,Atributos(1,31,18,13,43,10),emptyMap()).all { "Gunslinger" in it.build.camino })

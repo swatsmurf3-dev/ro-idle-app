@@ -25,6 +25,12 @@ data class Build(
      */
     val equipoCompleto: List<EquipoDeFase> = emptyList(),
     val buildOficial: String? = null,
+    /** Calculada con el motor de combate del juego (herramientas/builds-calculadas.py): trae su propio orden por etapas. */
+    val calculada: Boolean = false,
+    /** Niveles parciales que se suben antes de la lista (id, nivel), en orden. */
+    val etapas: List<Pair<Int, Int>> = emptyList(),
+    /** Lo que calculó el motor, en palabras («Nv 70 · Raydric · …»). */
+    val calculos: List<String> = emptyList(),
 ) {
     /** La fase del equipo completo para [nivel] (si se pasó de todas, la última). */
     fun equipoEn(nivel: Int): EquipoDeFase? = equipoCompleto.firstOrNull { nivel in it.desde..it.hasta }
@@ -55,6 +61,35 @@ data class Build(
             val cartas = o.optJSONArray("cartas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { CartaDeBuild(it.optInt(0), it.optString(1), it.optString(2)) } } ?: emptyList()
             fun textos(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
             return Build(o.getString("id"), o.optString("nome"), camino, o.optString("resumo"), fases, hab, equipo, cartas, textos("cuidados"), textos("porque"))
+        }
+
+        /**
+         * Una build calculada (formato de herramientas/builds-calculadas.py): fases [desde, hasta, STR…LUK], habilidades
+         * [id, nivel, nombre, código], etapas [id, nivel], equipo por fase con sus piezas por ranura y cartas, y los cálculos.
+         */
+        fun leerCalculada(o: JSONObject): Build {
+            fun lista(k: String) = o.optJSONArray(k) ?: org.json.JSONArray()
+            val fases = lista("fases").let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { f ->
+                Fase(f.getInt(0), f.getInt(1), Atributos(f.getInt(2), f.getInt(3), f.getInt(4), f.getInt(5), f.getInt(6), f.getInt(7))) } } }
+            val hab = lista("habilidades").let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { HabilidadDeBuild(it.getInt(0), it.getInt(1), it.optString(2), it.optString(3)) } } }
+            val etapas = lista("etapas").let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { it.getInt(0) to it.getInt(1) } } }
+            val equipo = lista("equipo").let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { f ->
+                val piezas = (f.optJSONArray("piezas") ?: org.json.JSONArray()).let { p -> (0 until p.length()).mapNotNull { p.optJSONArray(it) }.mapNotNull { x ->
+                    val r = RanuraDeBuild.de(x.optString(0)) ?: return@mapNotNull null
+                    PiezaDeBuild(r, x.getInt(1), x.optJSONArray(2)?.let { al -> (0 until al.length()).map { al.getInt(it) } } ?: emptyList(), x.optString(3))
+                } }
+                val cartas = (f.optJSONArray("cartas") ?: org.json.JSONArray()).let { c -> (0 until c.length()).mapNotNull { c.optJSONArray(it) }.mapNotNull { x ->
+                    RanuraDeBuild.de(x.optString(0))?.let { r -> CartaDeRanura(r, x.getInt(1), x.optString(2)) }
+                } }
+                EquipoDeFase(f.optString("nombre"), f.optInt("desde", 1), f.optInt("hasta", 99), piezas, cartas)
+            } }
+            fun textos(k: String) = lista(k).let { a -> (0 until a.length()).map { a.optString(it) } }
+            // Lo de siempre (las piezas por fase, para lo que todavía las lee así): todas las de cada fase, el arma primero.
+            val guia = equipo.map { f -> FaseDeEquipo("${f.desde}–${f.hasta}: ${f.nombre.lowercase()}", f.piezas.sortedBy { if (it.ranura == RanuraDeBuild.ARMA) 0 else 1 }.flatMap { it.todas }.distinct(), "") }
+            val cartas = equipo.flatMap { f -> f.cartas.map { CartaDeBuild(it.item, it.ranura.nombre, it.porque) } }.distinctBy { it.id to it.ranura }
+            val camino = lista("camino").let { a -> (0 until a.length()).map { a.getString(it) } }
+            return Build(o.getString("id"), o.optString("nombre"), camino, o.optString("resumen"), fases, hab, guia, cartas, textos("cuidados"), textos("porque"),
+                equipoCompleto = equipo, calculada = true, etapas = etapas, calculos = textos("calculos"))
         }
     }
 }
@@ -129,10 +164,20 @@ object SeguirBuild {
     fun siguienteHabilidad(build: Build, niveles: Map<Int, Int>, saltar: Set<Int> = emptySet()): Build.HabilidadDeBuild? {
         // En pistola, desbloquear ataques útiles antes de maximizar todas las pasivas.
         // Son etapas, no puntos adicionales: el árbol y los rechazos del servidor siguen mandando.
-        val etapas = BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
+        // Las calculadas traen sus etapas (las viejas del mismo id eran para otra lista de habilidades).
+        val etapas = if (build.calculada) build.etapas else BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
         val porId = build.habilidades.associateBy { it.id }
         val orden = etapas.mapNotNull { (id, meta) -> porId[id]?.let { it.copy(nivel = minOf(meta, it.nivel)) } } + build.habilidades
         return orden.firstOrNull { h -> h.id !in saltar && niveles.containsKey(h.id) && (niveles[h.id] ?: 0) < h.nivel }
+    }
+
+    /** El orden en que la app aprende las habilidades de [build]: cada paso (habilidad, hasta qué nivel), sin repetir lo ya alcanzado. */
+    fun ordenDeAprendizaje(build: Build): List<Pair<Build.HabilidadDeBuild, Int>> {
+        val porId = build.habilidades.associateBy { it.id }
+        val etapas = if (build.calculada) build.etapas else BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
+        val pasos = etapas.mapNotNull { (id, nv) -> porId[id]?.let { it to minOf(nv, it.nivel) } } + build.habilidades.map { it to it.nivel }
+        val niveles = HashMap<Int, Int>()
+        return pasos.filter { (h, nv) -> nv > (niveles[h.id] ?: 0) && run { niveles[h.id] = nv; true } }
     }
 
     /**

@@ -25,8 +25,8 @@ class RutaDeGrupoTest {
     fun `planea la ruta del grupo y dice cuándo llega cada uno`() {
         val t0 = System.currentTimeMillis()
         val r = RutaDeGrupo.planear(listOf(
-            RutaDeGrupo.Integrante("Spacing", kn, "Swordman", datos.builds.first { it.id == "cavaleiro-tyr" }, tanque = true),
-            RutaDeGrupo.Integrante("Herrero", bs, "Merchant", datos.builds.first { it.id == "ferreiro-zeny" }),
+            RutaDeGrupo.Integrante("Spacing", kn, "Swordman", BuildsDePrueba.deLaComunidad("cavaleiro-tyr"), tanque = true),
+            RutaDeGrupo.Integrante("Herrero", bs, "Merchant", BuildsDePrueba.deLaComunidad("ferreiro-zeny")),
         ), datos, null, expRepartida = true, calibracion = 1.0)
         val ms = System.currentTimeMillis() - t0
         println("Ruta de grupo en $ms ms: ${"%.0f".format(r.horasTotal)} h · llegan: ${r.horasAl99} · " + r.tramos.take(6).joinToString(" | ") { "${it.niveles} ${it.mapa} ${"%.1f".format(it.horas)}h" } + " · ${r.notas}")

@@ -45,7 +45,7 @@ class BuildPropiaTest {
 
     @Test
     fun `pistolero desbloquea rafaga y desperado antes de maximizar pasivas`() {
-        val b = datos.builds.first { it.id == "justiceiro-pistola" }
+        val b = BuildsDePrueba.delPistolero("justiceiro-pistola")
         val niveles = b.habilidades.associate { it.id to 0 }.toMutableMap()
         niveles[1] = 9
         assertEquals(509, SeguirBuild.siguienteHabilidad(b, niveles)?.id)

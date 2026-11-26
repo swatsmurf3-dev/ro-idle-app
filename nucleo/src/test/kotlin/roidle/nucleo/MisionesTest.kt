@@ -107,7 +107,7 @@ class MisionesV2Test {
 
 class BuildTest {
     private val datos = DatosDelJuego.delRecurso()
-    private val tyr = datos.builds.first { it.id == "cavaleiro-tyr" }
+    private val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
 
     @Test
     fun `trae el catalogo ampliado con sus fases y habilidades`() {

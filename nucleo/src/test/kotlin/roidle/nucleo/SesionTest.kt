@@ -596,7 +596,7 @@ class SesionTest {
     @Test
     fun `seguir una build sube atributos de a uno con confirmación y luego habilidades`() {
         entrarHastaElMapa()
-        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         sesion.seguirBuild(tyr)
         llega(ServidorFalso.parametro(11, 5), ServidorFalso.estado(4, Atributos(1, 1, 1, 1, 1, 1)), ServidorFalso.habilidades(1 to 0))
         llega(ServidorFalso.parametro(12, 1))
@@ -619,7 +619,7 @@ class SesionTest {
     @Test
     fun `sin ZC_STATUS ni nivel del servidor, la build parte de la ficha del personaje`() {
         entrarHastaElMapa() // Angelito: nivel 12, atributos 9/8/7/6/5/4 en la lista de personajes
-        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         sesion.seguirBuild(tyr)
         llega(ServidorFalso.parametro(9, 40)) // solo llegan los puntos libres
         pasar(1_000)
@@ -629,7 +629,7 @@ class SesionTest {
     @Test
     fun `una habilidad que el servidor no sube se salta`() {
         entrarHastaElMapa()
-        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         sesion.seguirBuild(tyr)
         llega(ServidorFalso.habilidades(1 to 9, 2 to 0, 3 to 0), ServidorFalso.parametro(12, 3))
         pasar(1_000)
@@ -753,7 +753,7 @@ class SesionTest {
     @Test
     fun `un atributo que el servidor rechaza no se pide cada segundo`() {
         entrarHastaElMapa()
-        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         sesion.seguirBuild(tyr)
         llega(ServidorFalso.parametro(11, 5), ServidorFalso.estado(20, Atributos(1, 1, 1, 1, 1, 1)))
         pasar(1_000)
@@ -769,7 +769,7 @@ class SesionTest {
     @Test
     fun `una habilidad solo cuenta como subida si su nivel sube`() {
         entrarHastaElMapa()
-        val tyr = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-tyr" }
+        val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")
         sesion.seguirBuild(tyr)
         llega(ServidorFalso.habilidades(1 to 0), ServidorFalso.parametro(12, 1))
         pasar(1_000)
