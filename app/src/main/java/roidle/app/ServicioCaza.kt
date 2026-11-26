@@ -1797,12 +1797,17 @@ class ServicioCaza : Service() {
             // Llena de lo que guardas (cartas, materiales, lo del álbum): ir a la tienda no la vacía y se repetía cada 10 min.
             val vendible = if (lleno) Registro.pesoVendible(Registro.mochila) { Registro.sePuedeVender(it) } else 0L
             val llenoUtil = lleno && vendible * 100 / max!! >= 10
+            // Las monedas de la Praça de Zeny pesan 0: sin esto se quedaban en la mochila (la noche de STRILE: 38.750 z en
+            // monedas y 0 zeny para flechas).
+            val monedas = roidle.nucleo.Praca.valorMonedas(Registro.mochila, Registro.datos)
+            val vendeMonedas = monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE
             if (lleno && !llenoUtil && ahora - avisoMochilaGuardada > 1_800_000) {
                 avisoMochilaGuardada = ahora
                 Registro.anotar("Mochila al ${peso!! * 100 / max!!}%, pero lo que se puede vender pesa solo el ${vendible * 100 / max}%: no voy a la tienda por eso (lo demás lo guardas; revisa en BOT qué guardar).")
             }
-            if (!llenoUtil && !pocas && !faltaSp) return
-            Registro.anotar(if (llenoUtil) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer." else "Reserva SP baja: voy a reponer.")
+            if (!llenoUtil && !pocas && !faltaSp && !vendeMonedas) return
+            Registro.anotar(if (llenoUtil) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer."
+                else if (faltaSp) "Reserva SP baja: voy a reponer." else "Llevo ≈ ${"%,d".format(monedas)} z en monedas de la Praça de Zeny: voy a venderlas (y a reponer pociones).")
         }
         val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora

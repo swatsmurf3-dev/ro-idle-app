@@ -134,6 +134,9 @@ class Acompanante(val ranura: Int) {
         if (p != null && pm != null && pm > 0 && p * 100 / pm >= 70 &&
             Registro.pesoVendible(mochila) { Registro.sePuedeVender(it, config, null, album) } * 100 / pm >= 10) return "mochila al ${p * 100 / pm}%"
         if (mochila.isEmpty()) return null
+        // Las monedas de la Praça de Zeny pesan 0 (nunca llenan la mochila): se venden cuando valen el viaje.
+        val monedas = roidle.nucleo.Praca.valorMonedas(mochila, Registro.datos)
+        if (monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE) return "lleva ≈ ${"%,d".format(monedas)} z en monedas de la Praça de Zeny"
         val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && it.itemId < 9_000_000 }.sumOf { it.cantidad }
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).

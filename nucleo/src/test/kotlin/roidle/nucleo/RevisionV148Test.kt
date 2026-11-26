@@ -72,6 +72,16 @@ class RevisionV148Test {
         assertTrue(ConfigDeRol.reservarSp(grupo, JSONObject(), 0, 300))
     }
 
+    @Test fun `las monedas de la Praça de Zeny valen lo que paga el NPC y pesan 0`() {
+        // 10 Monedas de Poring (50 z), 3 Bolsas (500 z) y 2 Barras de Midgard (5.000 z); el Baú no cuenta (se abre, no se vende).
+        val m = listOf(EnMochila(2, 9003000, 3, 10, 0, 0), EnMochila(3, 9003001, 3, 3, 0, 0), EnMochila(4, 9003002, 3, 2, 0, 0),
+            EnMochila(5, 9003003, 2, 1, 0, 0), EnMochila(6, 920, 3, 40, 0, 0))
+        assertEquals(500L + 1_500 + 10_000, Praca.valorMonedas(m, datos))
+        assertTrue(Praca.MONEDAS.all { (datos.objeto(it)?.peso ?: -1) == 0 && (datos.objeto(it)?.ventaNpc ?: 0) > 0 })
+        assertTrue(Praca.valorMonedas(m, datos) >= Praca.VENDER_MONEDAS_DESDE)
+        assertEquals(0L, Praca.valorMonedas(listOf(EnMochila(6, 920, 3, 40, 0, 0)), datos))
+    }
+
     @Test fun `de Arquero con arco no avisa que la build de bardo pide instrumento`() {
         val bardo = datos.builds.first { it.id == "bardo-suporte" }
         assertTrue(LecturaCombate.avisos(bardo, "Bow", false, null, 60, 67, clase = 3).none { "no coinciden" in it })

@@ -357,6 +357,8 @@ object Registro {
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
+        // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
+        if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
         val obj = datos.objeto(id) ?: return false
         val tipo = sinAcentos(obj.tipo)

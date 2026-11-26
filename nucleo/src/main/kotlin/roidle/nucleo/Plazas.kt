@@ -61,6 +61,21 @@ data class Praca(
         private fun natural(o: JSONObject, k: String): Long? =
             if (!o.has(k) || o.isNull(k)) null else o.optDouble(k, Double.NaN).takeIf { it.isFinite() && it >= 0 }?.toLong()
 
+        /**
+         * Lo que suelta la Praça de Zeny: Moneda de Poring (50 z), Bolsa de Monedas de Poring (500 z) y Barra de Midgard
+         * (5.000 z). La wiki del juego: «servem só para vender ao NPC». Pesan 0, así que nunca llenan la mochila y la
+         * tienda normal (al 70 %) no iba a venderlas: STRILE pasó la noche con 38.750 z en monedas y 0 zeny para flechas.
+         * El Baú Secreto do Rei Poring (9003003) no va aquí: se abre, no se vende (el NPC no da nada por él).
+         */
+        val MONEDAS = setOf(9003000, 9003001, 9003002)
+
+        /** Lo que el NPC daría por las monedas de la praça que lleva en [mochila]. */
+        fun valorMonedas(mochila: List<EnMochila>, datos: DatosDelJuego): Long =
+            mochila.filter { it.itemId in MONEDAS && !it.equipado && it.cantidad > 0 }.sumOf { (datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
+
+        /** Desde cuánto en monedas vale el viaje a venderlas (una visita da hasta 100.000 z). */
+        const val VENDER_MONEDAS_DESDE = 5_000L
+
         /** Como `lerPracas` del cliente: ids conocidos, sin repetidos; null si no vino la lista. */
         fun leer(a: JSONArray?): List<Praca>? {
             a ?: return null
