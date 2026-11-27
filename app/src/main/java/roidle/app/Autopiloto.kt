@@ -155,20 +155,26 @@ object Autopiloto {
      * prueba ([ignorarPrueba]). Antes iba a su prueba con la config del grupo, sin atacar, y nunca mataba a los de la prueba.
      */
     fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null, ensayoNormal:Boolean=false,
-                            enPrueba: Boolean = false, ignorarPrueba: List<Int>? = null): ParaAcompanante? {
+                            enPrueba: Boolean = false, ignorarPrueba: List<Int>? = null,
+                            /** El grupo caza su prueba de clase con él: sigue en el grupo (cura a todos) pero también ataca. */
+                            atacaEnGrupo: Boolean = false): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
         val (pa0, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
         acomp.falta = ""
-        val pa = if (enPrueba) pa0.copy(soloApoyo = false) else pa0
+        val pa = if (enPrueba || atacaEnGrupo) pa0.copy(soloApoyo = false) else pa0
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
         // quedaba esa media hora apoyando a quien no está.
         val yo = if (liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
         val perfiles = if (enPrueba) listOf(pa) else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno && !enPrueba)
-        val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
+        val a0 = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
+        // Con el grupo cazando su prueba: el que solo apoya también ataca (los objetos que pide la prueba caen de lo que mata él) y
+        // sigue curando al grupo.
+        val a = if (atacaEnGrupo && a0.rol == roidle.nucleo.Rol.APOYO)
+            roidle.nucleo.DecisorDeRoles.Asignacion(roidle.nucleo.Rol.APOYO_ATAQUE, "el grupo caza su prueba de clase: también ataca y sigue curando") else a0
         acomp.rol = a
         val hayTanque = !enPrueba && asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
@@ -182,7 +188,8 @@ object Autopiloto {
         val conGrupo = if (enPrueba) la else yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val grupoA = if (enPrueba) null else grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
         val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot))
-        if (enPrueba) c0.put("cacar", true)
+        // En su prueba (sola o con el grupo) caza: el que solo apoya trae «cacar» apagado y así no mataba a ninguno de la prueba.
+        if (enPrueba || atacaEnGrupo) c0.put("cacar", true)
         if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
             c0.put("cacar",true)
             // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.

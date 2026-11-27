@@ -9,6 +9,18 @@ enum class Semaforo { BIEN, ATENCION, DETENIDO }
 data class AvisoDePersonaje(val nivel: Semaforo, val texto: String)
 
 /**
+ * Lo que caza el piloto de la principal para un acompañante («grupo:ranura:misión»): su ranura y si es su prueba de clase (una
+ * misión del Marco de Classe); si no, es su curso del Eden. null si el piloto caza otra cosa.
+ */
+fun delGrupoEnElPiloto(actual: String?): Pair<Int, Boolean>? {
+    if (actual == null || !actual.startsWith("grupo:")) return null
+    val partes = actual.split(':', limit = 3)
+    val ranura = partes.getOrNull(1)?.toIntOrNull() ?: return null
+    val id = partes.getOrNull(2)
+    return ranura to (Acompanantes.de(ranura)?.misiones?.misiones?.firstOrNull { it.id == id }?.origen == "marco")
+}
+
+/**
  * Un personaje tuyo (la principal o un acompañante) leído igual para la pantalla: el resumen del grupo y la ficha de Estado, y las
  * tarjetas de BOT, lo usan sin saber cuál es. Solo lee: no cambia nada del personaje.
  */
@@ -124,13 +136,14 @@ abstract class Personaje {
         else -> "Cazando" + (mapa.ifBlank { null }?.let { " · " + (Registro.datos.mapas[roidle.nucleo.Lugar.base(it)]?.nombre ?: it) } ?: "") + paraQue() to Semaforo.BIEN
     }
 
-    /** Si caza para un curso del Eden o una misión (lo que lleva el piloto de la principal): « · su curso del Eden». */
+    /** Si caza para un curso del Eden, su prueba de clase o una misión (lo que lleva el piloto de la principal): « · su curso del Eden». */
     private fun paraQue(): String {
         // Sin la principal cazando en la app (desconectada, a mano o líder en el navegador) el piloto no lleva a nadie.
         if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return ""
         val actual = Registro.pilotoMision ?: return ""
         return when {
-            actual.startsWith("grupo:") -> if (actual.split(':').getOrNull(1)?.toIntOrNull() == ranura) " · su curso del Eden" else ""
+            actual.startsWith("grupo:") -> delGrupoEnElPiloto(actual)?.takeIf { it.first == ranura }
+                ?.let { if (it.second) " · su prueba de clase" else " · su curso del Eden" } ?: ""
             ranura == null -> if (misiones?.misiones?.firstOrNull { it.id == actual }?.origen == "eden") " · su curso del Eden" else " · una misión"
             else -> ""
         }

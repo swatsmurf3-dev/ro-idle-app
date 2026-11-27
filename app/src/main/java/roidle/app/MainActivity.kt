@@ -394,15 +394,19 @@ class MainActivity : Activity() {
     /** Sus objetivos: cambio de clase, cursos del Eden, pase de batalla, praças y álbum (solo lo que tenga). */
     private fun bloqueObjetivos(col: LinearLayout, x: Personaje) {
         val lineas = ArrayList<Triple<String, String, Int>>()
-        // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: un curso del grupo es «grupo:ranura:curso».
+        // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: lo de un acompañante es «grupo:ranura:misión»
+        // (su curso del Eden o su prueba de clase).
         val actual = Registro.pilotoMision?.takeIf { Registro.paso == Paso.CAZANDO && ServicioCaza.ranurasIndividuales == null }
-        val deRanura = actual?.takeIf { it.startsWith("grupo:") }?.split(':')?.getOrNull(1)?.toIntOrNull()
+        val delGrupo = delGrupoEnElPiloto(actual)
+        val deRanura = delGrupo?.first
+        val esPrueba = delGrupo?.second == true
         val queCaza = Registro.pilotoTexto
         val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
         when {
             x.ranura == null && deRanura != null && queCaza.isNotBlank() ->
-                lineas += Triple("EL GRUPO CAZA EL CURSO DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
-            x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() -> lineas += Triple("EL GRUPO CAZA SU CURSO AHORA", queCaza, Hud.CIAN)
+                lineas += Triple("EL GRUPO CAZA ${if (esPrueba) "LA PRUEBA DE CLASE" else "EL CURSO"} DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
+            x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() ->
+                lineas += Triple(if (esPrueba) "EL GRUPO CAZA SU PRUEBA DE CLASE AHORA" else "EL GRUPO CAZA SU CURSO AHORA", queCaza, Hud.CIAN)
             x.ranura != null && x.eden().first.isNotEmpty() && actual != null ->
                 lineas += Triple("SU CURSO ESPERA TURNO", "Ahora el grupo hace " + (nombreActual?.let { "«$it»" } ?: "otra misión") + "; después sigue el suyo.", Hud.TENUE)
         }

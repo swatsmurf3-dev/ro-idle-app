@@ -1672,3 +1672,49 @@ vuelve con el grupo y lo reintenta cada 10 min.
   como si cazara solo durante la prueba) está en la app.
 - **APK:** compila.
 - **No visto en vivo.**
+
+### El grupo caza junto la prueba de clase del acompañante (v1.171)
+
+Pedido: «Necesito que los del grupo lo ayuden, se ayuden entre sí».
+
+**Antes.** Desde la v1.170 el acompañante hacía su prueba de clase solo: se separaba del grupo, iba al mapa de la prueba y cazaba
+hasta terminarla. El grupo seguía en lo suyo sin él.
+
+**Ahora** la caza el grupo junto, como los cursos del Eden de los acompañantes (`ServicioCaza.pruebasDelGrupo`,
+`pilotearPruebaAcompanante`, `PilotoDeMisiones.delGrupo`):
+- Con el grupo de la app (tu principal líder en la app, el grupo encendido, el piloto sin pausa), su prueba entra al piloto de
+  misiones de la principal como «grupo:ranura:prueba» (tipo «prueba-grupo»):
+  - va primero en la cola; si la principal tiene su propia prueba de clase, después de esa;
+  - si el objetivo no trae mapa, el más bajo donde vive el monstruo y que abre para el de menor nivel del grupo;
+  - la principal lleva al grupo ahí y todos cazan juntos;
+  - el acompañante sigue al líder como siempre, y acepta y entrega su prueba él.
+- En el grupo, el de apoyo también ataca: un Acólito o Sacerdote (o uno marcado «solo apoyo») pasa a apoyo y ataque mientras el
+  grupo caza su prueba. Sus curas y buffs siguen yendo al grupo.
+- Con la prueba pendiente no acepta un curso del Eden nuevo (el que ya está listo sí lo entrega).
+- La hace solo, como en la v1.170:
+  - sin grupo de la app (otro líder, el grupo apagado o tu principal en el navegador);
+  - con el piloto en pausa, o con la principal en su praça;
+  - si en 20 min cazándola con el grupo (en ese mapa y con él ahí) la prueba no sube nada: el grupo no le suma, y esa prueba la
+    termina solo.
+- Al salir de la prueba, su config de siempre vuelve aunque el autopiloto esté apagado. Antes se quedaba con la de la prueba,
+  ignorando todo menos el monstruo de la prueba.
+- La pantalla dice «El grupo caza la prueba de clase de …» (antes decía «el curso»). En el acompañante dice «en su prueba de
+  clase, con el grupo».
+
+**Lo que no se sabe todavía:** si el servidor le cuenta al acompañante lo que matan los demás del grupo. Con los cursos del Eden
+el grupo ya caza así. Si no le cuenta, a los 20 min sin avance la hace solo.
+
+### Comprobado
+
+- **Pruebas:** 524, 4 nuevas (`PruebaConElGrupoV171Test`):
+  - la prueba del grupo se caza en el mapa que trae, ignorando a los demás;
+  - sin un mapa que abra para todo el grupo, espera: no la manda a un mapa que solo abre para la principal ni dice «hazlo dentro
+    del juego»;
+  - cuando queda lista sale enseguida de la cola de la principal;
+  - con apoyo y ataque en el grupo, su postura ataca y su Curar sigue yendo al grupo.
+- **Prueba negativa:** con el piloto de antes falla la de «sin un mapa, espera». El tipo «prueba-grupo» no se conocía: el piloto
+  buscaba el mapa por su cuenta (la mandaba a Payon 04) en vez de esperar uno que abra para todo el grupo. Las otras tres ya
+  pasaban y quedan de guardia.
+- **Sin prueba de unidad:** la cola de la principal, el cambio de papel y el vigilante de 20 min están en la app; compila.
+- **APK:** compila.
+- **No visto en vivo.**

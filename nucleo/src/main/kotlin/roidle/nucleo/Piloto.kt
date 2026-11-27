@@ -92,6 +92,12 @@ class PilotoDeMisiones {
 
     private fun esEspera(p: PasoPiloto) = p is PasoPiloto.Esperar || p is PasoPiloto.Npc || p is PasoPiloto.Elegir || p is PasoPiloto.ElegirArma
 
+    /**
+     * Una misión de un acompañante que caza el grupo junto: su curso del Eden («eden-grupo») o su prueba de clase
+     * («prueba-grupo»). Ya trae el mapa que abre para todos.
+     */
+    private fun delGrupo(m: Mision) = m.tipo == "eden-grupo" || m.tipo == "prueba-grupo"
+
     fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
                 ahora: Long = System.currentTimeMillis()): PasoPiloto {
         if (pausado) return PasoPiloto.Esperar("En pausa.")
@@ -192,7 +198,7 @@ class PilotoDeMisiones {
         // Un monstruo sin mapa (los cursos del Eden y las pruebas suelen traer solo `mob`): el mapa más tranquilo del catálogo
         // donde vive y que abre para su nivel. Antes eso salía como «hazlo dentro del juego» y el curso se quedaba esperando. Los
         // del grupo («eden-grupo») ya traen el mapa que abre para todos: no se cambia por uno que solo abre para la principal.
-        if (m.tipo != "eden-grupo") m.objetivos.firstOrNull { !it.completo && it.monstruo != null && it.mapa.isNullOrBlank() }?.let { o ->
+        if (!delGrupo(m)) m.objetivos.firstOrNull { !it.completo && it.monstruo != null && it.mapa.isNullOrBlank() }?.let { o ->
             val mob = o.monstruo!!
             val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
                 ?.minByOrNull { it.nivelMedio }
@@ -213,8 +219,8 @@ class PilotoDeMisiones {
             }
         }
         val sinMapa = m.objetivos.firstOrNull { !it.completo }
-        // El curso de un acompañante sin un mapa que abra para todo el grupo: espera (no es «hazlo dentro del juego»).
-        if (sinMapa != null && m.tipo == "eden-grupo")
+        // El curso o la prueba de un acompañante sin un mapa que abra para todo el grupo: espera (no es «hazlo dentro del juego»).
+        if (sinMapa != null && delGrupo(m))
             return PasoPiloto.Esperar("«${m.nombre}»: no encuentro un mapa con «${sinMapa.texto}» que abra para todo el grupo.")
         return if (sinMapa != null) PasoPiloto.Npc(m.id, "Falta «${sinMapa.texto}» en «${m.nombre}»: eso no es cazar; hazlo dentro del juego.")
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")
