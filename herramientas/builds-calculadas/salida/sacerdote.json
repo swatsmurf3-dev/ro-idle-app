@@ -1,0 +1,4635 @@
+{
+ "grupo": "sacerdote",
+ "builds": [
+  {
+   "id": "sacerdote-suporte",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Apoyo de grupo (Curar, Kyrie, Magnificat y Gloria)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Sacerdote de apoyo puro para grupo: cura, Bendición, Aumentar Agilidad, Kyrie Eleison al tanque, Magnificat, Gloria e Impositio, y revive con Resurrección 4. INT para curar y para el SP, VIT para aguantar si la atacan y DEX 30–40, la misma que ya tiene quien seguía la build anterior.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     12,
+     35,
+     1,
+     1
+    ],
+    [
+     21,
+     40,
+     1,
+     1,
+     25,
+     54,
+     10,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     40,
+     62,
+     25,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     53,
+     77,
+     30,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     65,
+     95,
+     30,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     88,
+     99,
+     40,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     22,
+     5,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     24,
+     1,
+     "Revelación",
+     "AL_RUWACH"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     31,
+     1,
+     "Aqua Benedicta",
+     "AL_HOLYWATER"
+    ],
+    [
+     26,
+     2,
+     "Teletransporte",
+     "AL_TELEPORT"
+    ],
+    [
+     27,
+     4,
+     "Portal",
+     "AL_WARP"
+    ],
+    [
+     25,
+     1,
+     "Pneuma",
+     "AL_PNEUMA"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     73,
+     10,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ],
+    [
+     54,
+     4,
+     "Resurrección",
+     "ALL_RESURRECTION"
+    ],
+    [
+     75,
+     5,
+     "Gloria",
+     "PR_GLORIA"
+    ],
+    [
+     66,
+     5,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ],
+    [
+     33,
+     10,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     67,
+     3,
+     "Suffragium",
+     "PR_SUFFRAGIUM"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     28,
+     10
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     33,
+     4
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     31,
+     1
+    ],
+    [
+     26,
+     2
+    ],
+    [
+     27,
+     4
+    ],
+    [
+     25,
+     1
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     73,
+     4
+    ],
+    [
+     66,
+     3
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     73,
+     10
+    ],
+    [
+     54,
+     4
+    ],
+    [
+     75,
+     5
+    ],
+    [
+     66,
+     5
+    ],
+    [
+     33,
+     10
+    ],
+    [
+     67,
+     3
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 23,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607,
+        1604
+       ],
+       "Bastón de la plaza (100 z) hasta el 12; desde el 12, Báculo (INT +2, 19.000 z). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z): el casco con más DEF que vende la plaza para un Acólito."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z): la misma DEF que el Escapulario (13.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z); Vembrasa (DEF 3, 1.000 z) mientras tanto. El bastón es de una mano: el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z); Sandalias (800 z) lo primero."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] (SP +10) si cae; desde el 20, Rosario de la plaza (SUERTE +2, DEFM +5, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera (abre al 1); con VIT baja es casi doblar la vida al principio."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Broche [1]: Esgotos de Prontera 2 (abre al 13)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con bastón",
+     "desde": 24,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1619,
+       [
+        1610,
+        1607
+       ],
+       "Bastón del Superviviente de la plaza (170.000 z, desde el 24): INT +2 y HP +300; quien cura no necesita MATK y el HP le sirve más. Cetro (INT +3, 90.000 z) si falta zeny."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339,
+        2323
+       ],
+       "Manto Sagrado de la plaza (108.000 z): DEF 6 y DEFM 5, la mejor armadura que vende la plaza."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); el Cinturón (40.000 z, desde el 25) solo si tienes carta para su ranura."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en un Manto Sagrado [1] (cae del Obeaune, Túnel Submarino 2, abre al 31)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación de SP +3 %): Caverna de Payon F3 (abre al 36). Para un Sacerdote el SP es lo que se acaba."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en un Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1619,
+       [
+        1610
+       ],
+       "Bastón del Superviviente (INT +2, HP +300)."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        2216
+       ],
+       "Solideo [1] (cae del Druida Maligno, Cementerio de Glast Heim, abre al 55) para la Carta Sauce Anciano; si no, el de la plaza."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z): la única pieza de en medio con DEF que vende la plaza."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] (Obeaune, abre al 31) para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] (Goblin de Viento, Arredores de Geffen 11, abre al 26) para su carta; si no, el de la plaza."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] (Sohee, Caverna de Payon F3) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón [1] de la plaza si ya tienes la carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Deserto de Sograt 03 (abre al 24)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4013,
+       "Carta Huevo de Andre (HP +5 %): Esgoto de Prontera F4 (abre al 8)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro, el más común): Cavalaria de Glastheim 2 (abre al 52)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación +3 %)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1572,
+       [
+        1619,
+        1610
+       ],
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Para curar cuenta la INT y el SP; si no cae, el Bastón del Superviviente."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        5019,
+        2216
+       ],
+       "Solideo [1] con la Carta Sauce Anciano; el Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %) si no hay carta."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae (Covil dos Chefes III, abre al 80)."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con su carta."
+      ],
+      [
+       "capa",
+       2518,
+       [
+        2504,
+        2503
+       ],
+       "Velo de Morpheu (SP +10 %, DEFM 3; Aliza, Fábrica de Robots 2, abre al 75): más SP es más curación sostenida; si no, Sobrepeliz [1] con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Anillo Espiritual (INT +2, DEX +1; Obispo Decadente, Abadía Maldita 2, abre al 77, 5 %); si no, Cinturón con carta o Rosario."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Segundo Anillo Espiritual o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4013,
+       "Carta Huevo de Andre (HP +5 %)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % Neutro) si usas la Sobrepeliz [1]."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee en unos Zapatos [1] solo hasta tener las Botas de Vidar (no tienen ranura)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Cinturón."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Es para grupo: en grupo la app la deja solo curando y dando buffs (no ataca). Sola, la app la pone a pegar con el bastón y lo único que mata son Porings de la Praça de Zeny.",
+    "Quien ya la sigue (SWATSKN, nivel 65) no pierde atributos: el Acólito es el mismo, la DEX es la misma (25 al 55, 30 al 70) y la VIT que ya tenga (47–59) se absorbe en la fase 71–85 (VIT 65). En Sacerdote la lista empieza igual (Recuperación de SP 4, Recuperar Estado, Magnificat 5, Kyrie 4, Impositio 3); los 7 puntos que ya tenga en Santuario no se devuelven, así que al final le faltarán los 7 últimos de la lista (Suffragium 3 y 4 niveles de Angelus), que son los que menos rinden.",
+    "Si un monstruo la elige cae rápido: al 70 Kavach Icarus la tumba en 5 s y Dullahan en 10,8 s; al 99, Zakudam en 28,4 s. Depende de que el tanque tenga el aggro (Kyrie 10 va al tanque) y de su poción.",
+    "Con 25 % de SP o menos la app pausa Kyrie, Impositio, Gloria, Suffragium y Angelus para que alcance para curar (vuelven al 50 %); Curar y Magnificat nunca se pausan.",
+    "Teletransporte, Portal y Pneuma están por compatibilidad con la build anterior (ya los tiene quien la seguía); la app no los usa sola. Santuario no va porque la app no lo automatiza.",
+    "Guía calculada con el motor de combate del juego (curación sostenida con el SP de un grupo de 4); no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "En grupo lo que se acaba es el SP, no el tiempo: al 70 el bot ocupa 22,1 s de cada minuto en buffs y el SP solo alcanza para 17,1 Curar por minuto. Por eso, tras lo que ya tenía la build anterior, sube primero Aumentar Recuperación de SP 10 (en este juego recupera el doble: 612 SP/min al 70) y deja Magnificat a 5 (dobla la recuperación natural, 390 SP/min). Curación sostenida: 479 HP/s al 70 y 704 al 85, contra 211 y 304 de la build anterior (+127 % y +132 %).",
+    "Gloria 5 y Magnificat 5 cuestan lo mismo que su nivel 1 (20 y 40 SP) pero duran el triple (30 s y 90 s): el mantenimiento baja de 120 a 40 SP/min (Gloria) y de 80 a 27 (Magnificat). La anterior tenía Gloria 1, Santuario 7 y Lex Divina/Aeterna: Santuario la app no lo usa sola y Lex son ataques que un apoyo en grupo nunca lanza; al 99 eso le costaba 86 SP/min de mantenimiento y un 9 % de curación.",
+    "INT antes que VIT: al 70, INT 81/VIT 58 sostiene 508 HP/s y VIT 65/INT 70 solo 445 (−12 %), y la VIT apenas cambia el aguante si un monstruo la elige (Kavach Icarus: 5,2 s contra 5,5 s). Esta build lleva DEX 30 al 70 en vez de 10 (−6 %: 479 HP/s) porque es la DEX que ya tiene quien la seguía; al 99 las dos dan lo mismo (872 HP/s).",
+    "Al 99: Curar 10 cura 2184 (54,6 HP por SP), recupera 1323 SP/min (555 natural con Magnificat + 768 de la habilidad), mantiene los 7 buffs del grupo con 364 SP/min y le quedan 24 Curar/min: 872 HP/s sostenidos (2184 en ráfaga). HP 8510.",
+    "Sola no caza: el bot la manda a la Praça de Zeny y pega Porings con el bastón (61,9 por minuto según el motor, sin contar lo que camina)."
+   ],
+   "calculos": [
+    {
+     "nivel": 55,
+     "objetivo": "Grupo de 4: tanque, cuerpo a cuerpo, a distancia y ella",
+     "skill": "AL_HEAL 10",
+     "arma": "Bastón del Superviviente",
+     "danoPorUso": 1344,
+     "dps": 166,
+     "abatesPorMinuto": 61.9,
+     "curaPorUso": 1344,
+     "curaPorSegundoSostenida": 166,
+     "curaPorSegundoMaxima": 1344,
+     "curasPorMinuto": 7.4,
+     "spRecuperadoPorMinuto": 516,
+     "spBuffsPorMinuto": 220,
+     "segundosDeBuffsPorMinuto": 16.4,
+     "hp": 2374,
+     "sp": 794,
+     "supervivencia": "Múmia (1041): cae en 39,9 s (117 por golpe); Sohee (1170): cae en 97,4 s (64 por golpe)",
+     "notas": "atributos 1/1/40/62/25/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 13; habilidades SRECOVERY 4, STRECOVERY 1, MAGNIFICAT 5, KYRIE 2; INT total 76; el SP limita (SP); «abates» = Porings por minuto sola en la Praça de Zeny (golpe de 70 × 1/s); buffs: Bendición ×4, Aumentar Agilidad ×3, Angelus, Magnificat, Gloria, Impositio ×2, Kyrie al tanque cada 15 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Grupo de 4: tanque, cuerpo a cuerpo, a distancia y ella",
+     "skill": "AL_HEAL 10",
+     "arma": "Bastón del Superviviente",
+     "danoPorUso": 1680,
+     "dps": 479,
+     "abatesPorMinuto": 61.9,
+     "curaPorUso": 1680,
+     "curaPorSegundoSostenida": 479,
+     "curaPorSegundoMaxima": 1680,
+     "curasPorMinuto": 17.1,
+     "spRecuperadoPorMinuto": 1002,
+     "spBuffsPorMinuto": 318,
+     "segundosDeBuffsPorMinuto": 22.1,
+     "hp": 3798,
+     "sp": 1096,
+     "supervivencia": "Dullahan (1504): cae en 10,8 s (385 por golpe); Kavach Icarus (1656): cae en 5 s (379 por golpe)",
+     "notas": "atributos 1/1/53/77/30/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades SRECOVERY 10, STRECOVERY 1, MAGNIFICAT 5, KYRIE 10, IMPOSITIO 3; INT total 92; el SP limita (SP); «abates» = Porings por minuto sola en la Praça de Zeny (golpe de 74 × 1/s); buffs: Bendición ×4, Aumentar Agilidad ×3, Angelus, Magnificat, Gloria, Impositio ×2, Kyrie al tanque cada 15 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Grupo de 4: tanque, cuerpo a cuerpo, a distancia y ella",
+     "skill": "AL_HEAL 10",
+     "arma": "Bastón del Superviviente",
+     "danoPorUso": 2016,
+     "dps": 704,
+     "abatesPorMinuto": 63.2,
+     "curaPorUso": 2016,
+     "curaPorSegundoSostenida": 704,
+     "curaPorSegundoMaxima": 2016,
+     "curasPorMinuto": 20.9,
+     "spRecuperadoPorMinuto": 1203,
+     "spBuffsPorMinuto": 365,
+     "segundosDeBuffsPorMinuto": 25.2,
+     "hp": 5758,
+     "sp": 1464,
+     "supervivencia": "Kavach Icarus (1656): cae en 7,8 s (360 por golpe); Zumbi Dilacerado (1865): cae en 24,3 s (632 por golpe)",
+     "notas": "atributos 1/1/65/95/30/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades SRECOVERY 10, STRECOVERY 1, MAGNIFICAT 5, KYRIE 10, IMPOSITIO 5, RESURRECTION 4, GLORIA 5; INT total 112; el SP limita (SP); «abates» = Porings por minuto sola en la Praça de Zeny (golpe de 76 × 1/s); buffs: Bendición ×4, Aumentar Agilidad ×3, Angelus, Magnificat, Gloria, Impositio ×2, Kyrie al tanque cada 15 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Grupo de 4: tanque, cuerpo a cuerpo, a distancia y ella",
+     "skill": "AL_HEAL 10",
+     "arma": "Bastón del Superviviente",
+     "danoPorUso": 2184,
+     "dps": 872,
+     "abatesPorMinuto": 63.8,
+     "curaPorUso": 2184,
+     "curaPorSegundoSostenida": 872,
+     "curaPorSegundoMaxima": 2184,
+     "curasPorMinuto": 24,
+     "spRecuperadoPorMinuto": 1323,
+     "spBuffsPorMinuto": 364,
+     "segundosDeBuffsPorMinuto": 24.6,
+     "hp": 8510,
+     "sp": 1734,
+     "supervivencia": "Zakudam (1979): cae en 28,4 s (194 por golpe); Necromante (1870): cae en 54,3 s (45 por golpe)",
+     "notas": "atributos 1/1/88/99/40/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades SRECOVERY 10, STRECOVERY 1, MAGNIFICAT 5, KYRIE 10, IMPOSITIO 5, RESURRECTION 4, GLORIA 5, SUFFRAGIUM 3; INT total 116; el SP limita (SP); «abates» = Porings por minuto sola en la Praça de Zeny (golpe de 78 × 1,1/s); buffs: Bendición ×4, Aumentar Agilidad ×3, Angelus, Magnificat, Gloria, Impositio ×2, Kyrie al tanque cada 15 s"
+    }
+   ]
+  },
+  {
+   "id": "sacerdote-tu",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Esconjurar (muertos vivientes de mucho HP, sola y en grupo)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Esconjurar 10 a los 19 puntos de Sacerdote para exorcizar muertos vivientes de mucho HP sin importar cuánto aguantan, y después el apoyo completo (Magnificat, Kyrie 10, Gloria 5, Resurrección 4). INT y SUERTE suben la probabilidad; VIT para aguantar.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     12,
+     35,
+     1,
+     1
+    ],
+    [
+     21,
+     40,
+     1,
+     1,
+     25,
+     53,
+     1,
+     12
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     35,
+     65,
+     1,
+     25
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     45,
+     78,
+     1,
+     38
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     59,
+     90,
+     1,
+     50
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     91,
+     90,
+     1,
+     50
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     24,
+     1,
+     "Revelación",
+     "AL_RUWACH"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     33,
+     7,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     76,
+     3,
+     "Lex Divina",
+     "PR_LEXDIVINA"
+    ],
+    [
+     77,
+     10,
+     "Esconjurar",
+     "PR_TURNUNDEAD"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     73,
+     10,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ],
+    [
+     75,
+     5,
+     "Gloria",
+     "PR_GLORIA"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     54,
+     4,
+     "Resurrección",
+     "ALL_RESURRECTION"
+    ],
+    [
+     66,
+     1,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     28,
+     10
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     33,
+     2
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     33,
+     7
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     54,
+     1
+    ],
+    [
+     76,
+     3
+    ],
+    [
+     77,
+     10
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     73,
+     10
+    ],
+    [
+     75,
+     5
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     54,
+     4
+    ],
+    [
+     66,
+     1
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 23,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607,
+        1604
+       ],
+       "Bastón de la plaza (100 z) hasta el 12; desde el 12, Báculo (INT +2, 19.000 z). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z): el casco con más DEF que vende la plaza para un Acólito."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z): la misma DEF que el Escapulario (13.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z); Vembrasa (DEF 3, 1.000 z) mientras tanto. El bastón es de una mano: el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z); Sandalias (800 z) lo primero."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] (SP +10) si cae; desde el 20, Rosario de la plaza (SUERTE +2, DEFM +5, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera (abre al 1); con VIT baja es casi doblar la vida al principio."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Broche [1]: Esgotos de Prontera 2 (abre al 13)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con bastón",
+     "desde": 24,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, desde el 24): INT +3 y MATK +15 %, lo mejor que se compra para Curar y para la probabilidad de Esconjurar (la INT cuenta). Báculo (INT +2) mientras tanto."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339,
+        2323
+       ],
+       "Manto Sagrado de la plaza (108.000 z): DEF 6 y DEFM 5, la mejor armadura que vende la plaza."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); el Cinturón (40.000 z, desde el 25) solo si tienes carta para su ranura."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en un Manto Sagrado [1] (cae del Obeaune, Túnel Submarino 2, abre al 31)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación de SP +3 %): Caverna de Payon F3 (abre al 36). Para un Sacerdote el SP es lo que se acaba."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en un Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1551
+       ],
+       "Cetro (INT +3, MATK +15 %); con el motor rinde igual que el Bastón del Superviviente (±2 % de abates) y da 1 INT más."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        2216
+       ],
+       "Solideo [1] (cae del Druida Maligno, Cementerio de Glast Heim, abre al 55) para la Carta Sauce Anciano; si no, el de la plaza."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z): la única pieza de en medio con DEF que vende la plaza."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] (Obeaune, abre al 31) para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] (Goblin de Viento, Arredores de Geffen 11, abre al 26) para su carta; si no, el de la plaza."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] (Sohee, Caverna de Payon F3) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón [1] de la plaza si ya tienes la carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Deserto de Sograt 03 (abre al 24)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): lo que más pega en los laboratorios y en el Calabozo de Schwarzwald."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro, el más común): Cavalaria de Glastheim 2 (abre al 52)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación +3 %)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1572,
+       [
+        1610,
+        1619
+       ],
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        5019,
+        2216
+       ],
+       "Solideo [1] con la Carta Sauce Anciano; el Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %) si no hay carta."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae (Covil dos Chefes III, abre al 80)."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con su carta."
+      ],
+      [
+       "capa",
+       2518,
+       [
+        2504,
+        2503
+       ],
+       "Velo de Morpheu (SP +10 %, DEFM 3; Aliza, Fábrica de Robots 2, abre al 75): más SP es más curación sostenida; si no, Sobrepeliz [1] con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Anillo Espiritual (INT +2, DEX +1; Obispo Decadente, Abadía Maldita 2, abre al 77, 5 %); si no, Cinturón con carta o Rosario."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Segundo Anillo Espiritual o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % Neutro) si usas la Sobrepeliz [1]."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee en unos Zapatos [1] solo hasta tener las Botas de Vidar (no tienen ranura)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Cinturón."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "El Necromante (Abadía Maldita 3) es inmune a estados: Esconjurar nunca lo exorciza y solo le hace el daño de fallo. Al 88+ mejor la Abadía 2 (Zumbi Dilacerado, Massacre).",
+    "Solo funciona contra muertos vivientes (elemento No-muerto): contra lo demás el bot pega con el bastón o usa Curar donde sirve.",
+    "La caza sostenida del motor se traba con Esconjurar (tras el primer exorcismo no sigue); los abates por minuto salen de sus fórmulas: probabilidad por uso, daño de fallo y el ciclo de simularSkill.",
+    "Al 85 en la Abadía 2 el Massacre la tumba en 4 s si se queda pegando sin curarse: depende de su Curar y de las pociones.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Cada Esconjurar exorciza con probabilidad (20·nivel + nivel base + INT + SUERTE)/1000, tope 70 %, sin importar el HP: al 85 es 48,2 % y mata en 2,1 usos (12 s) tanto al Zumbi Dilacerado (20.000 HP) como al Massacre (34.400): 5 abates/min. Curar, que depende del HP y del SP, mata unos 5,9/min al Zumbi Dilacerado pero solo 3,2 al Massacre (caza sostenida del motor): Esconjurar rinde más cuanto más HP tiene el muerto viviente.",
+    "INT y SUERTE valen igual para la probabilidad, pero cada punto cuesta más cuanto más alto está el atributo: INT 90 / SUERTE 50 llega al 48,2 % al 85 contra 44,2 % con INT 99 y la misma VIT (5 contra 4,8 abates/min; al 99, 5,2 contra 5). El precio: un 9–10 % menos de curación para el grupo (808 contra 893 HP/s al 99). Gloria suma SUERTE +30 (+3 % de probabilidad).",
+    "DEX no sirve aquí: Esconjurar conjura 1 s × 0,42 y espera 3 s; con DEX 1 o 65 el ciclo cambia menos de un 5 %. La anterior (DEX 65, SUERTE 40) dejaba 112 puntos sin gastar al 99.",
+    "Esconjurar gasta 20 SP por uso: 216 SP/min, que su recuperación (645 SP/min al 70) paga sin pociones. Y en grupo da todo el apoyo: al 99 sostiene 808 HP/s de curación."
+   ],
+   "calculos": [
+    {
+     "nivel": 60,
+     "objetivo": "Múmia (1041), Zumbi Prisioneiro (1197)",
+     "skill": "PR_TURNUNDEAD 10",
+     "arma": "Cetro",
+     "danoPorUso": 252,
+     "dps": 307,
+     "abatesPorMinuto": 4.4,
+     "probabilidad": 39.7,
+     "usosPorAbate": 2.4,
+     "segundosPorAbate": 13.5,
+     "hp": 2819,
+     "sp": 942,
+     "curaGrupoHPS": 204,
+     "notas": "atributos 1/1/45/78/1/38 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 20; habilidades SRECOVERY 4, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 3, TURNUNDEAD 10; INT 92 y SUERTE 45 totales (Bendición); «daño por uso» = daño de fallo; «dps» = HP del monstruo / segundos por abate; Múmia (1041): 2,4 usos × 5,6 s = 13,5 s (4,4/min), cae en 77 s sin curarse; Zumbi Prisioneiro (1197): 2,5 usos × 5,6 s = 13,8 s (4,4/min), cae en 13 s sin curarse"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Dullahan (1504), Druida Maligno (1117)",
+     "skill": "PR_TURNUNDEAD 10",
+     "arma": "Cetro",
+     "danoPorUso": 263,
+     "dps": 748,
+     "abatesPorMinuto": 4.5,
+     "probabilidad": 40.9,
+     "usosPorAbate": 2.4,
+     "segundosPorAbate": 13.3,
+     "hp": 3617,
+     "sp": 1102,
+     "curaGrupoHPS": 286,
+     "notas": "atributos 1/1/45/78/1/38 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades SRECOVERY 4, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 3, TURNUNDEAD 10, MAGNIFICAT 5, KYRIE 5; INT 93 y SUERTE 46 totales (Bendición); «daño por uso» = daño de fallo; «dps» = HP del monstruo / segundos por abate; Dullahan (1504): 2,4 usos × 5,6 s = 13,3 s (4,5/min), cae en 11,1 s sin curarse; Druida Maligno (1117): 2,4 usos × 5,6 s = 13,4 s (4,5/min), cae en 40,9 s sin curarse"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Zumbi Dilacerado (1865), Massacre (1864)",
+     "skill": "PR_TURNUNDEAD 10",
+     "arma": "Cetro",
+     "danoPorUso": 292,
+     "dps": 1667,
+     "abatesPorMinuto": 5,
+     "probabilidad": 48.2,
+     "usosPorAbate": 2.1,
+     "segundosPorAbate": 12,
+     "hp": 5566,
+     "sp": 1430,
+     "curaGrupoHPS": 662,
+     "notas": "atributos 1/1/59/90/1/50 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades SRECOVERY 9, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 3, TURNUNDEAD 10, MAGNIFICAT 5, KYRIE 10, GLORIA 5; INT 107 y SUERTE 90 totales (Bendición, Gloria); «daño por uso» = daño de fallo; «dps» = HP del monstruo / segundos por abate; Zumbi Dilacerado (1865): 2,1 usos × 5,8 s = 12 s (5/min), cae en 26 s sin curarse; Massacre (1864): 2,1 usos × 5,8 s = 12 s (5/min), cae en 4 s sin curarse"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Massacre (1864), Zumbi Dilacerado (1865)",
+     "skill": "PR_TURNUNDEAD 10",
+     "arma": "Cetro",
+     "danoPorUso": 306,
+     "dps": 2966,
+     "abatesPorMinuto": 5.2,
+     "probabilidad": 49.7,
+     "usosPorAbate": 2,
+     "segundosPorAbate": 11.6,
+     "hp": 8637,
+     "sp": 1662,
+     "curaGrupoHPS": 808,
+     "notas": "atributos 1/1/91/90/1/50 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades SRECOVERY 10, STRECOVERY 1, RESURRECTION 4, LEXDIVINA 3, TURNUNDEAD 10, MAGNIFICAT 5, KYRIE 10, GLORIA 5, IMPOSITIO 1; INT 107 y SUERTE 91 totales (Bendición, Gloria); «daño por uso» = daño de fallo; «dps» = HP del monstruo / segundos por abate; Massacre (1864): 2 usos × 5,8 s = 11,6 s (5,2/min), cae en 12 s sin curarse; Zumbi Dilacerado (1865): 2 usos × 5,8 s = 11,6 s (5,2/min), cae en 42,3 s sin curarse"
+    }
+   ]
+  },
+  {
+   "id": "sacerdote-magnus",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Exorcista (Magnus Exorcismus y Curar)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Caza muertos vivientes y demonios: con Curar como ataque hasta el ~75 (Magnificat y Recuperación de SP primero) y con Magnus Exorcismus 10 después. INT 99, DEX 60 y toda la VIT que sobra para aguantar mientras conjura.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     12,
+     35,
+     1,
+     1
+    ],
+    [
+     21,
+     40,
+     1,
+     1,
+     22,
+     58,
+     1,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     30,
+     66,
+     30,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     36,
+     76,
+     50,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     56,
+     85,
+     60,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     74,
+     99,
+     60,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     24,
+     1,
+     "Revelación",
+     "AL_RUWACH"
+    ],
+    [
+     31,
+     1,
+     "Aqua Benedicta",
+     "AL_HOLYWATER"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     33,
+     6,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     54,
+     1,
+     "Resurrección",
+     "ALL_RESURRECTION"
+    ],
+    [
+     77,
+     3,
+     "Esconjurar",
+     "PR_TURNUNDEAD"
+    ],
+    [
+     66,
+     3,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ],
+    [
+     68,
+     4,
+     "Aspersio",
+     "PR_ASPERSIO"
+    ],
+    [
+     70,
+     3,
+     "Santuario",
+     "PR_SANCTUARY"
+    ],
+    [
+     12,
+     1,
+     "Escudo Mágico",
+     "MG_SAFETYWALL"
+    ],
+    [
+     76,
+     5,
+     "Lex Divina",
+     "PR_LEXDIVINA"
+    ],
+    [
+     78,
+     1,
+     "Lex Aeterna",
+     "PR_LEXAETERNA"
+    ],
+    [
+     79,
+     10,
+     "Magnus Exorcismus",
+     "PR_MAGNUS"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     73,
+     2,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     28,
+     10
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     33,
+     2
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     31,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     33,
+     6
+    ],
+    [
+     9,
+     7
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     54,
+     1
+    ],
+    [
+     76,
+     3
+    ],
+    [
+     77,
+     3
+    ],
+    [
+     66,
+     3
+    ],
+    [
+     68,
+     4
+    ],
+    [
+     70,
+     3
+    ],
+    [
+     12,
+     1
+    ],
+    [
+     76,
+     5
+    ],
+    [
+     78,
+     1
+    ],
+    [
+     79,
+     10
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     73,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 23,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607,
+        1604
+       ],
+       "Bastón de la plaza (100 z) hasta el 12; desde el 12, Báculo (INT +2, 19.000 z). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z): el casco con más DEF que vende la plaza para un Acólito."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z): la misma DEF que el Escapulario (13.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z); Vembrasa (DEF 3, 1.000 z) mientras tanto. El bastón es de una mano: el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z); Sandalias (800 z) lo primero."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] (SP +10) si cae; desde el 20, Rosario de la plaza (SUERTE +2, DEFM +5, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera (abre al 1); con VIT baja es casi doblar la vida al principio."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Broche [1]: Esgotos de Prontera 2 (abre al 13)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con bastón",
+     "desde": 24,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, desde el 24): INT +3 y MATK +15 %, lo mejor que se compra para Curar y Magnus. Báculo (INT +2) mientras tanto."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339,
+        2323
+       ],
+       "Manto Sagrado de la plaza (108.000 z): DEF 6 y DEFM 5, la mejor armadura que vende la plaza."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); el Cinturón (40.000 z, desde el 25) solo si tienes carta para su ranura."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en un Manto Sagrado [1] (cae del Obeaune, Túnel Submarino 2, abre al 31)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación de SP +3 %): Caverna de Payon F3 (abre al 36). Para un Sacerdote el SP es lo que se acaba."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en un Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1551
+       ],
+       "Cetro (INT +3, MATK +15 %); con el motor rinde igual que el Bastón del Superviviente (±2 % de abates) y da 1 INT más."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        2216
+       ],
+       "Solideo [1] (cae del Druida Maligno, Cementerio de Glast Heim, abre al 55) para la Carta Sauce Anciano; si no, el de la plaza."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z): la única pieza de en medio con DEF que vende la plaza."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] (Obeaune, abre al 31) para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] (Goblin de Viento, Arredores de Geffen 11, abre al 26) para su carta; si no, el de la plaza."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] (Sohee, Caverna de Payon F3) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón [1] de la plaza si ya tienes la carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Deserto de Sograt 03 (abre al 24)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): lo que más pega en los laboratorios y en el Calabozo de Schwarzwald."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro, el más común): Cavalaria de Glastheim 2 (abre al 52)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación +3 %)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1572,
+       [
+        2001,
+        1610,
+        1619
+       ],
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro. La Cruz Divina (dos manos, desde el 70; Skeggiold, Templo de Odin 3, abre al 89, 0,75 %) da al 99 un 2 % más que el Cetro y cae en 2 de 16 corridas contra 4 (sin escudo); si no cae nada, el Cetro."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        5019,
+        2216
+       ],
+       "Solideo [1] con la Carta Sauce Anciano; el Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %) si no hay carta."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae (Covil dos Chefes III, abre al 80)."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con su carta."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2518,
+        2503
+       ],
+       "Sobrepeliz [1] con Raydric: a Magnus lo matan los golpes, no el SP; el Velo de Morpheu (SP +10 %) es la alternativa."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Anillo Espiritual (INT +2, DEX +1; Obispo Decadente, Abadía Maldita 2, abre al 77, 5 %); si no, Cinturón con carta o Rosario."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Segundo Anillo Espiritual o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % Neutro) si usas la Sobrepeliz [1]."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee en unos Zapatos [1] solo hasta tener las Botas de Vidar (no tienen ranura)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Cinturón."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Magnus y Curar solo hieren a muertos vivientes (y Magnus también a demonios): en otros mapas el bot pega con el bastón. Que la app elija cementerios, Niflheim y la Abadía.",
+    "Dullahan (Niflheim, desde el 62) es lo que más la castiga: con poción al 50 % no cae al 70 en las corridas del motor, pero bebe 26,3 pociones/min. En la Abadía 2 al 85 bebe 15,5 Pociones Blancas/min contra el Zumbi Dilacerado. Al 99 la Banshee la tumba aun con Poción Blanca al 50 % (4 de 4 corridas) y el Massacre 2 de 4: el motor no cuenta el Curar que el bot se echa a sí mismo, pero mejor que la app prefiera Zumbi Dilacerado, Druida Maligno y Necromante.",
+    "Magnus no gasta Gema Azul en este juego. Escudo Mágico, Santuario 3, Aspersio 4, Lex Divina 5, Lex Aeterna y Esconjurar 3 son prerrequisitos: la app no los usa sola.",
+    "En grupo la app la deja atacar y dar buffs (Bendición, Aumentar Agilidad, Magnificat, Kyrie 2): no es un apoyo de curación.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Magnus Exorcismus 10 (58 SP) deja ondas sagradas 14 s y en este juego el Sacerdote lo pega al doble: al 85 son 88.717 por uso contra el Zumbi Dilacerado (5 ondas) (la suma de sus ondas) y 10,7 abates/min de media entre la Abadía 2, el Cementerio de Glast Heim y Niflheim; al 99, 7,6/min en la Abadía (Banshee, Massacre y el Necromante de 39.200 HP).",
+    "Hasta tener Magnus (35 puntos de Sacerdote, ~76) caza con Curar, que a los muertos vivientes les pega el 100 % de la cura (el juego no la parte a la mitad para Acólito y Sacerdote): 2499 por uso al 55 y 9 abates/min sostenidos. Magnificat 5 y Recuperación de SP 7 antes del camino dan un 4 % más de abates sumados del 50 al 85 que ir directo a Magnus (95,9 contra 92,5).",
+    "DEX 60 y no 80–99: al 99 la DEX 60 (VIT 72) mata igual o más (20 / 14,7 / 20 / 19,7 / 20 por min en cinco mapas) y no cae en 4 de 5; la DEX 90 (VIT 41) cae en 3 de 5 por lo mismo. Al 85, DEX 60 y VIT 56 es el único reparto que no cae en dos mapas y el que más mata.",
+    "Con DEX 60 + Bendición (74 total) el Magnus conjura en 1,8 s y el ciclo completo es de 6,1 s; el SP lo paga la recuperación (639 SP/min que vuelven contra 580 que gasta en una hora)."
+   ],
+   "calculos": [
+    {
+     "nivel": 55,
+     "objetivo": "Múmia (1041), Carniçal (1036)",
+     "skill": "AL_HEAL 10",
+     "arma": "Cetro",
+     "danoPorUso": 2499,
+     "dps": 792.3,
+     "abatesPorMinuto": 9,
+     "abatesPrimerMinuto": 17.7,
+     "hp": 1927,
+     "sp": 817,
+     "caidas": "0 de 8",
+     "notas": "atributos 1/1/30/66/30/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 13; habilidades SRECOVERY 7, MAGNIFICAT 5; MATQ 232–387; Múmia (1041): 9/min, 2499 por uso, ciclo 1,6 s, no cae (6,3 Pociones Amarillas/min); Carniçal (1036): 9/min, 2499 por uso, ciclo 1,6 s, no cae (6,3 Pociones Amarillas/min)"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Dullahan (1504), Alma Penada (1192)",
+     "skill": "AL_HEAL 10",
+     "arma": "Cetro",
+     "danoPorUso": 2940,
+     "dps": 1146.7,
+     "abatesPorMinuto": 6.2,
+     "abatesPrimerMinuto": 11.7,
+     "hp": 3114,
+     "sp": 1097,
+     "caidas": "0 de 8",
+     "notas": "atributos 1/1/36/76/50/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades SRECOVERY 7, MAGNIFICAT 5, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 3, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 2; MATQ 300–478; Dullahan (1504): 5,3/min, 2940 por uso, ciclo 1,5 s, no cae (26,3 Pociones Blancas/min); Alma Penada (1192): 7,1/min, 3360 por uso, ciclo 1,5 s, no cae (11,3 Pociones Blancas/min)"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Zumbi Dilacerado (1865), Druida Maligno (1117), Loli Ruri (1505)",
+     "skill": "PR_MAGNUS 10",
+     "arma": "Cetro",
+     "danoPorUso": 88717.1,
+     "dps": 4587.1,
+     "abatesPorMinuto": 10.7,
+     "abatesPrimerMinuto": 10.7,
+     "hp": 5169,
+     "sp": 1403,
+     "caidas": "0 de 12",
+     "notas": "atributos 1/1/56/85/60/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades SRECOVERY 7, MAGNIFICAT 5, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 5, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 3, SAFETYWALL 1, LEXAETERNA 1, MAGNUS 10; MATQ 343–578; Zumbi Dilacerado (1865): 11,9/min, 88.717 por uso, ciclo 6,1 s, no cae (15,5 Pociones Blancas/min); Druida Maligno (1117): 10,2/min, 51.003 por uso, ciclo 6,1 s, no cae (1,3 Pociones Blancas/min); Loli Ruri (1505): 10/min, 65.745 por uso, ciclo 6,1 s, no cae (31,8 Pociones Blancas/min)"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Banshee (1867), Massacre (1864), Necromante (1870)",
+     "skill": "PR_MAGNUS 10",
+     "arma": "Cetro",
+     "danoPorUso": 55943.8,
+     "dps": 5266.5,
+     "abatesPorMinuto": 7.6,
+     "abatesPrimerMinuto": 7.6,
+     "hp": 7614,
+     "sp": 1743,
+     "caidas": "6 de 12",
+     "notas": "atributos 1/1/74/99/60/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades SRECOVERY 10, MAGNIFICAT 5, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 5, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 3, SAFETYWALL 1, LEXAETERNA 1, MAGNUS 10, KYRIE 2; MATQ 428–742; Banshee (1867): 6,8/min, 55.944 por uso, ciclo 6,1 s, cae (10,5 Pociones Blancas/min); Massacre (1864): 9,5/min, 102.536 por uso, ciclo 6,1 s, cae (31,5 Pociones Blancas/min); Necromante (1870): 6,6/min, 74.293 por uso, ciclo 6,1 s, no cae (5,8 Pociones Blancas/min)"
+    }
+   ]
+  },
+  {
+   "id": "sacerdote-batalha",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Batalla con maza (Atordoador)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Sacerdote cuerpo a cuerpo con maza: FUE para el daño, AGI para la velocidad y la esquiva, DEX 45 para acertar y VIT 35 para no caer. Pericia con Maza e Impositio primero; Kyrie, Magnificat y Gloria después. El golpe normal no gasta SP: caza horas sin pociones de SP.",
+   "fases": [
+    [
+     1,
+     20,
+     29,
+     15,
+     1,
+     1,
+     10,
+     1
+    ],
+    [
+     21,
+     40,
+     43,
+     30,
+     10,
+     1,
+     20,
+     1
+    ],
+    [
+     41,
+     55,
+     55,
+     42,
+     24,
+     1,
+     20,
+     1
+    ],
+    [
+     56,
+     70,
+     70,
+     53,
+     25,
+     1,
+     30,
+     1
+    ],
+    [
+     71,
+     85,
+     85,
+     63,
+     30,
+     1,
+     38,
+     1
+    ],
+    [
+     86,
+     99,
+     95,
+     78,
+     35,
+     1,
+     45,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     23,
+     10,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ],
+    [
+     33,
+     2,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     65,
+     10,
+     "Pericia con Maza",
+     "PR_MACEMASTERY"
+    ],
+    [
+     66,
+     5,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ],
+    [
+     73,
+     10,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     75,
+     5,
+     "Gloria",
+     "PR_GLORIA"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     23,
+     10
+    ],
+    [
+     33,
+     2
+    ],
+    [
+     28,
+     7
+    ],
+    [
+     65,
+     10
+    ],
+    [
+     66,
+     5
+    ],
+    [
+     73,
+     10
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     75,
+     5
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     28,
+     10
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 26,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1519,
+       [
+        1504,
+        1501
+       ],
+       "Mangual Pesado de la plaza (ATQ 84, 2 ranuras, 46.000 z, desde el 14); antes, Maza (ATQ 37, 3.200 z) o Clava. Ninguna maza se usa desde el nivel 1. El arma la termina de elegir el cálculo de armas."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z)."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z): la maza es de una mano."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] si cae; desde el 20, Rosario (SUERTE +2, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4025,
+       "Carta Esqueleto (ATQ +10) en el Mangual Pesado [2]: Floresta de Payon 04 (abre al 10)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): Campo de Prontera."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con maza",
+     "desde": 27,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1522,
+       [
+        1513,
+        1519
+       ],
+       "Atordoador de la plaza (ATQ 140, 120.000 z, desde el 27), refinado a +5 en Prontera sin riesgo: la maza de tienda con más ATQ. Maza de Guerra [1] (ATQ 110, 82.000 z) solo con carta."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339
+       ],
+       "Manto Sagrado de la plaza (DEF 6, DEFM 5, 108.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); Cinturón (40.000 z) cuando tengas la carta."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos) en la Maza de Guerra [1]: el motor le da +6 % de abates sobre el Atordoador sin carta al 70."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (FUE +3) en el Cinturón."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1) en unos Zapatos [1]."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1522,
+       [
+        1514,
+        1513
+       ],
+       "Atordoador +5 de la plaza. Maza de Guerra [2] (Errende Ebecee, Laboratorio Biológico 1, abre al 61, 1,5 %) con dos Esqueleto Obrero: +20 % de abates al 70."
+      ],
+      [
+       "topo",
+       5019,
+       [
+        2216
+       ],
+       "Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %); si no, Solideo."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] para la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos) en la Maza de Guerra."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): los del Laboratorio Biológico y Zakudam lo son."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (FUE +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1522,
+       [
+        1514,
+        1513
+       ],
+       "Atordoador +5 (ATQ 140): el motor lo deja por delante de la Maza Espada (ATQ 130) y de la Maza de Guerra sin carta; con dos Esqueleto Obrero, la Maza de Guerra [2] gana un 10 % al 99."
+      ],
+      [
+       "topo",
+       5122,
+       [
+        5019,
+        2216
+       ],
+       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1,5 %); si no, Sombrero de Corsario o Solideo."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con Sapo de Thara."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides) en la Maza de Guerra [2]: Egnigem Cenia, Kavach Icarus, Errende Ebecee y Zakudam son Humanoides."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr en unos Zapatos [1] solo hasta las Botas de Vidar."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (FUE +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "El Laboratorio Biológico 2 (abre al 64) la tumba al 70: con Poción Blanca al 50 % cae en 7 de 12 corridas (Egnigem Cenia la mata siempre). Del 64 al ~80 mejor la Prisión de Glast Heim o Niflheim; al 85 ya no cae (0 de 12).",
+    "Al 99 en el Calabozo de Schwarzwald los monstruos tienen 17–26 mil HP: 1,4 abates/min, pero no cae y casi no bebe (2,5 pociones/min).",
+    "Los 3 últimos puntos suben Curar de 7 a 10: cura un 40 % más por uso (84 contra 60 por cada 8 de nivel base + INT) por 9 SP más, y cuando caza sola el bot se cura a sí mismo al 50 % de HP. La anterior los ponía en Suffragium 3, que solo sirve a los magos del grupo; Aspersio no se eligió porque gasta Agua Bendita y el motor no le mide ganancia.",
+    "Refinar el Atordoador a +5 en el refinador de Prontera no tiene riesgo; los cálculos lo suponen.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "El golpe normal es todo su daño: al 85 pega 280 × 1,5/s contra Egnigem Cenia y 363 contra Kavach Icarus, 3,7 abates/min de media en el Laboratorio Biológico 2 (la anterior 3,4 y la oficial 3,4: +8 %). Al 99: 1,4/min contra Zakudam y Hell Apocalypse (anterior 1,3, oficial 1,2).",
+    "FUE antes que AGI y DEX justa: la FUE sube el daño de cada golpe y la AGI le da la esquiva (al 99 esquiva el 95 % de Zakudam con FLEE 242). Con VIT 15 mataría un 3–8 % más, pero cae en 11 de 12 corridas al 70 y 1 de 12 al 55; con esta VIT (24 al 55, 25 al 70, 30 al 85) no cae al 55 ni al 85 y en el Laboratorio Biológico 2 al 70 cae en 7 de 12.",
+    "Pericia con Maza 10 e Impositio 5 primero: son daño fijo sobre cada golpe y no gastan SP (Impositio se mantiene 60 s por 25 SP). Kyrie 10 después absorbe golpes, Magnificat y Recuperación de SP 10 pagan Curar sobre ella misma, y Gloria (SUERTE +30) suma crítico.",
+    "El Atordoador +5 (120.000 z en la plaza) es la maza de tienda que más rinde; con una Maza de Guerra y cartas Esqueleto Obrero se gana un 6–20 % según las cartas (res-t-bat-armas)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Munak (1026), Bongun (1188), Esqueleto Soldado (1028)",
+     "skill": "golpe normal",
+     "arma": "Atordoador +5",
+     "danoPorUso": 234.5,
+     "dps": 261.8,
+     "abatesPorMinuto": 6.8,
+     "hp": 636,
+     "flee": 104,
+     "hit": 92,
+     "caidas": "0 de 12",
+     "pocionesPorMinuto": 2.4,
+     "notas": "atributos 43/30/10/1/20/1 (FUE/AGI/VIT/INT/DEX/SUE), Acólito job 45; habilidades de Acólito; ASPD 1.17/s, ATQ 252; Munak (1026): 235 × 1,2/s, acierto 100 %, 7/min, esquiva 49 %, no cae; Bongun (1188): 219 × 1,2/s, acierto 100 %, 5,4/min, esquiva 45 %, no cae; Esqueleto Soldado (1028): 221 × 1,2/s, acierto 100 %, 8,1/min, esquiva 56 %, no cae; poción Amarilla al 50 %"
+    },
+    {
+     "nivel": 55,
+     "objetivo": "Múmia (1041), Ísis (1029), Zumbi Prisioneiro (1197)",
+     "skill": "golpe normal",
+     "arma": "Atordoador +5",
+     "danoPorUso": 284.4,
+     "dps": 314.7,
+     "abatesPorMinuto": 3.3,
+     "hp": 1838,
+     "flee": 137,
+     "hit": 112,
+     "caidas": "0 de 12",
+     "pocionesPorMinuto": 12.7,
+     "notas": "atributos 55/42/24/1/20/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 13; habilidades MACEMASTERY 10, IMPOSITIO 2; ASPD 1.23/s, ATQ 285; Múmia (1041): 284 × 1,2/s, acierto 100 %, 5/min, esquiva 57 %, no cae; Ísis (1029): 260 × 1,2/s, acierto 83 %, 2,8/min, esquiva 45 %, no cae; Zumbi Prisioneiro (1197): 265 × 1,2/s, acierto 100 %, 2,2/min, esquiva 33 %, no cae; poción Amarilla al 50 %"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652), Kavach Icarus (1656), Errende Ebecee (1655)",
+     "skill": "golpe normal",
+     "arma": "Atordoador +5",
+     "danoPorUso": 215,
+     "dps": 346.8,
+     "abatesPorMinuto": 3.1,
+     "hp": 2866,
+     "flee": 172,
+     "hit": 148,
+     "caidas": "7 de 12",
+     "pocionesPorMinuto": 27.2,
+     "notas": "atributos 70/53/25/1/30/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades MACEMASTERY 10, IMPOSITIO 5, KYRIE 10, MAGNIFICAT 4; ASPD 1.34/s, ATQ 347; Egnigem Cenia (1652): 215 × 1,3/s, acierto 100 %, 1,9/min, esquiva 56 %, cae 4/4; Kavach Icarus (1656): 296 × 1,3/s, acierto 100 %, 3,7/min, esquiva 15 %, cae 2/4; Errende Ebecee (1655): 262 × 1,3/s, acierto 100 %, 3,7/min, esquiva 66 %, cae 1/4; poción Blanca al 50 %"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Egnigem Cenia (1652), Kavach Icarus (1656), Raydric (1163)",
+     "skill": "golpe normal",
+     "arma": "Atordoador +5",
+     "danoPorUso": 279.6,
+     "dps": 443.5,
+     "abatesPorMinuto": 3.7,
+     "hp": 4334,
+     "flee": 205,
+     "hit": 179,
+     "caidas": "0 de 12",
+     "pocionesPorMinuto": 11.8,
+     "notas": "atributos 85/63/30/1/38/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades MACEMASTERY 10, IMPOSITIO 5, KYRIE 10, MAGNIFICAT 5, SRECOVERY 10, GLORIA 4; ASPD 1.46/s, ATQ 408; Egnigem Cenia (1652): 280 × 1,5/s, acierto 100 %, 2,7/min, esquiva 89 %, no cae; Kavach Icarus (1656): 363 × 1,5/s, acierto 100 %, 4,9/min, esquiva 50 %, no cae; Raydric (1163): 273 × 1,5/s, acierto 100 %, 3,4/min, esquiva 95 %, no cae; poción Blanca al 50 %"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979), Hell Apocalypse (1978)",
+     "skill": "golpe normal",
+     "arma": "Atordoador +5",
+     "danoPorUso": 337.2,
+     "dps": 479.7,
+     "abatesPorMinuto": 1.4,
+     "hp": 5955,
+     "flee": 242,
+     "hit": 207,
+     "caidas": "0 de 8",
+     "pocionesPorMinuto": 2.5,
+     "notas": "atributos 95/78/35/1/45/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades MACEMASTERY 10, IMPOSITIO 5, KYRIE 10, MAGNIFICAT 5, SRECOVERY 10, GLORIA 5, STRECOVERY 1; ASPD 1.64/s, ATQ 440; Zakudam (1979): 337 × 1,6/s, acierto 100 %, 1,9/min, esquiva 95 %, no cae; Hell Apocalypse (1978): 247 × 1,6/s, acierto 100 %, 0,9/min, esquiva 68 %, no cae; poción Blanca al 50 %"
+    }
+   ]
+  },
+  {
+   "id": "sacerdote-critico",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Batalla crítica (Gloria y SUERTE)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Variante de batalla que cambia DEX y algo de VIT por SUERTE 45 y pone Gloria (SUERTE +30 para ella y el grupo) a los 13 puntos de Sacerdote: un 18–23 % de críticos contra los monstruos de su nivel, que siempre aciertan. Con la Clava con Espetos (CRIT +40) llega al 54 %.",
+   "fases": [
+    [
+     1,
+     20,
+     29,
+     15,
+     1,
+     1,
+     1,
+     10
+    ],
+    [
+     21,
+     40,
+     42,
+     30,
+     1,
+     1,
+     15,
+     18
+    ],
+    [
+     41,
+     55,
+     55,
+     45,
+     1,
+     1,
+     15,
+     23
+    ],
+    [
+     56,
+     70,
+     70,
+     53,
+     15,
+     1,
+     20,
+     26
+    ],
+    [
+     71,
+     85,
+     82,
+     60,
+     30,
+     1,
+     25,
+     35
+    ],
+    [
+     86,
+     99,
+     93,
+     76,
+     30,
+     1,
+     25,
+     45
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     23,
+     10,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ],
+    [
+     33,
+     2,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     65,
+     10,
+     "Pericia con Maza",
+     "PR_MACEMASTERY"
+    ],
+    [
+     75,
+     5,
+     "Gloria",
+     "PR_GLORIA"
+    ],
+    [
+     66,
+     5,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ],
+    [
+     73,
+     10,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     23,
+     10
+    ],
+    [
+     33,
+     2
+    ],
+    [
+     28,
+     7
+    ],
+    [
+     65,
+     10
+    ],
+    [
+     74,
+     3
+    ],
+    [
+     73,
+     4
+    ],
+    [
+     75,
+     5
+    ],
+    [
+     66,
+     5
+    ],
+    [
+     73,
+     10
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     28,
+     10
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 26,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1519,
+       [
+        1504,
+        1501
+       ],
+       "Mangual Pesado de la plaza (ATQ 84, 2 ranuras, 46.000 z, desde el 14); antes, Maza (ATQ 37, 3.200 z) o Clava. Ninguna maza se usa desde el nivel 1. El arma la termina de elegir el cálculo de armas."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z)."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z): la maza es de una mano."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] si cae; desde el 20, Rosario (SUERTE +2, que en esta build es crítico, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4025,
+       "Carta Esqueleto (ATQ +10) en el Mangual Pesado [2]: Floresta de Payon 04 (abre al 10)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): Campo de Prontera."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con maza",
+     "desde": 27,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1522,
+       [
+        1513,
+        1519
+       ],
+       "Atordoador de la plaza (ATQ 140, 120.000 z, desde el 27), refinado a +5 en Prontera sin riesgo: la maza de tienda con más ATQ. Maza de Guerra [1] (ATQ 110, 82.000 z) solo con carta."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339
+       ],
+       "Manto Sagrado de la plaza (DEF 6, DEFM 5, 108.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); Cinturón (40.000 z) cuando tengas la carta."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos) en la Maza de Guerra [1]: el motor le da +6 % de abates sobre el Atordoador sin carta al 70."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3): esta build va justa de HIT."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1) en unos Zapatos [1]."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1523,
+       [
+        1522,
+        1513
+       ],
+       "Clava con Espetos (CRIT +40, desde el 40; Jing Guai en la Tumba Real 1, abre al 51, o Errende Ebecee, 0,03 %): +9 % de abates al 85 sobre el Atordoador +5. Si no cae, Atordoador +5."
+      ],
+      [
+       "topo",
+       5019,
+       [
+        2216
+       ],
+       "Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %); si no, Solideo."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] para la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos) en la Maza de Guerra."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): los del Laboratorio Biológico y Zakudam lo son."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1523,
+       [
+        1522,
+        1514
+       ],
+       "Clava con Espetos (CRIT +40): con ella el crítico llega al 55 % y la build mata un 7–9 % más que con el Atordoador +5 (motor, 85 y 99)."
+      ],
+      [
+       "topo",
+       5122,
+       [
+        5019,
+        2216
+       ],
+       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1,5 %); si no, Sombrero de Corsario o Solideo."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con Sapo de Thara."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides) en la Maza de Guerra [2]: Egnigem Cenia, Kavach Icarus, Errende Ebecee y Zakudam son Humanoides."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr en unos Zapatos [1] solo hasta las Botas de Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con maza de tienda rinde un poco menos que la de batalla (al 85 3,5 contra 3,7 abates/min): elígela por la Clava con Espetos o por dar Gloria al grupo. La Clava cae al 0,03 %: es objetivo, no se compra.",
+    "Lleva menos DEX: al 70 acierta el 93 % de los golpes normales a Kavach Icarus (los críticos siempre aciertan).",
+    "Al 70 el Laboratorio Biológico 2 la tumba (11 de 12 corridas con Poción Blanca): igual que la de batalla, mejor otros mapas hasta el ~80.",
+    "Gloria 5 cuesta 20 SP cada 30 s; si el SP baja del 25 % en grupo la app la pausa.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Con Gloria (SUERTE +30) y SUERTE 45 el crítico llega al 21 % al 85 y al 18 % al 99 contra Zakudam y Hell Apocalypse (su SUERTE resta) y cada crítico entra aunque el monstruo esquive. Con el Atordoador +5 mata 3,5/min al 85 y 1,4/min al 99; con la Clava con Espetos +4 el crítico sube al 54 % y mata 3,8/min al 85 (+8 %) y 1,5/min al 99.",
+    "SUERTE 45 es el punto óptimo de los tres repartos medidos: SUERTE 60 y 80 matan lo mismo o menos (3,5 / 3,5 al 85; 1,4 / 1,3 al 99) con menos HP, y la anterior (SUERTE 60, DEX 35) 3,4 y 1,3 con 30 puntos sin gastar al 99.",
+    "Gloria a los 13 puntos de Sacerdote (Magnificat 3 y Kyrie 4 son sus prerrequisitos): es el buff que define la build; después lo mismo que la de batalla (Impositio 5, Kyrie 10, Magnificat 5, Recuperación de SP 10 y Curar 10 al final).",
+    "Contra DEF alta el crítico ayuda: al 99 pega 254 por golpe al Hell Apocalypse (DEF 40) contra 247 de la de batalla."
+   ],
+   "calculos": [
+    {
+     "nivel": 55,
+     "objetivo": "Múmia (1041), Ísis (1029), Zumbi Prisioneiro (1197)",
+     "skill": "golpe normal (crítico con Gloria)",
+     "arma": "Atordoador +5",
+     "danoPorUso": 289,
+     "dps": 320.3,
+     "abatesPorMinuto": 3.3,
+     "critico": 11,
+     "hp": 1500,
+     "flee": 140,
+     "hit": 107,
+     "caidas": "1 de 12",
+     "pocionesPorMinuto": 17.7,
+     "notas": "atributos 55/45/1/1/15/23 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 13; habilidades MACEMASTERY 10, MAGNIFICAT 2; ASPD 1.25/s, ATQ 279; Múmia (1041): 289 × 1,2/s, crítico 5,8 %, acierto 100 %, 5/min, no cae; Ísis (1029): 268 × 1,2/s, crítico 6,7 %, acierto 81 %, 2,8/min, no cae; Zumbi Prisioneiro (1197): 268 × 1,2/s, crítico 4,8 %, acierto 100 %, 2,2/min, cae 1/4"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652), Kavach Icarus (1656), Errende Ebecee (1655)",
+     "skill": "golpe normal (crítico con Gloria)",
+     "arma": "Atordoador +5",
+     "danoPorUso": 244.4,
+     "dps": 355.6,
+     "abatesPorMinuto": 3.2,
+     "critico": 22,
+     "hp": 2640,
+     "flee": 172,
+     "hit": 138,
+     "caidas": "11 de 12",
+     "pocionesPorMinuto": 9.6,
+     "notas": "atributos 70/53/15/1/20/26 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades MACEMASTERY 10, MAGNIFICAT 3, KYRIE 6, GLORIA 5, IMPOSITIO 5; ASPD 1.32/s, ATQ 356; Egnigem Cenia (1652): 244 × 1,3/s, crítico 19,6 %, acierto 100 %, 2,2/min, cae 4/4; Kavach Icarus (1656): 307 × 1,3/s, crítico 15,2 %, acierto 93 %, 3,6/min, cae 4/4; Errende Ebecee (1655): 281 × 1,3/s, crítico 19,6 %, acierto 100 %, 3,9/min, cae 3/4"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Egnigem Cenia (1652), Kavach Icarus (1656), Raydric (1163)",
+     "skill": "golpe normal (crítico con Gloria)",
+     "arma": "Atordoador +5",
+     "danoPorUso": 283.1,
+     "dps": 425.6,
+     "abatesPorMinuto": 3.5,
+     "critico": 26,
+     "hp": 4334,
+     "flee": 202,
+     "hit": 166,
+     "caidas": "1 de 12",
+     "pocionesPorMinuto": 13,
+     "notas": "atributos 82/60/30/1/25/35 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades MACEMASTERY 10, MAGNIFICAT 5, KYRIE 10, GLORIA 5, IMPOSITIO 5, SRECOVERY 9; ASPD 1.4/s, ATQ 390; Egnigem Cenia (1652): 283 × 1,4/s, crítico 22,5 %, acierto 100 %, 2,6/min, cae 1/4; Kavach Icarus (1656): 352 × 1,4/s, crítico 19,2 %, acierto 100 %, 4,6/min, no cae; Raydric (1163): 276 × 1,4/s, crítico 20,8 %, acierto 100 %, 3,3/min, no cae"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979), Hell Apocalypse (1978)",
+     "skill": "golpe normal (crítico con Gloria)",
+     "arma": "Atordoador +5",
+     "danoPorUso": 332.5,
+     "dps": 459.4,
+     "abatesPorMinuto": 1.4,
+     "critico": 29,
+     "hp": 5742,
+     "flee": 240,
+     "hit": 187,
+     "caidas": "0 de 8",
+     "pocionesPorMinuto": 3.2,
+     "notas": "atributos 93/76/30/1/25/45 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades MACEMASTERY 10, MAGNIFICAT 5, KYRIE 10, GLORIA 5, IMPOSITIO 5, SRECOVERY 10, STRECOVERY 1; ASPD 1.56/s, ATQ 422; Zakudam (1979): 333 × 1,6/s, crítico 23,4 %, acierto 100 %, 1,8/min, no cae; Hell Apocalypse (1978): 254 × 1,6/s, crítico 11,7 %, acierto 100 %, 0,9/min, no cae"
+    }
+   ]
+  },
+  {
+   "id": "sacerdote-fastcast",
+   "reemplaza": true,
+   "nombre": "Sacerdote — Apoyo de lanzamiento rápido (cura en grupo, Magnus sola)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Priest"
+   ],
+   "resumen": "Apoyo con DEX alta: en grupo cura y da buffs con conjuraciones casi instantáneas (Kyrie, Magnificat, Resurrección) y, cuando está sola, caza muertos vivientes y demonios con Magnus Exorcismus 10 en vez de pegarle a Porings. INT para el SP, DEX para lanzar y la VIT que queda.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     12,
+     30,
+     12,
+     1
+    ],
+    [
+     21,
+     40,
+     1,
+     1,
+     12,
+     53,
+     25,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     25,
+     62,
+     40,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     25,
+     78,
+     55,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     37,
+     90,
+     68,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     58,
+     99,
+     76,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     24,
+     1,
+     "Revelación",
+     "AL_RUWACH"
+    ],
+    [
+     31,
+     1,
+     "Aqua Benedicta",
+     "AL_HOLYWATER"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     33,
+     6,
+     "Angelus",
+     "AL_ANGELUS"
+    ],
+    [
+     74,
+     5,
+     "Magnificat",
+     "PR_MAGNIFICAT"
+    ],
+    [
+     9,
+     4,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     72,
+     1,
+     "Recuperar Estado",
+     "PR_STRECOVERY"
+    ],
+    [
+     54,
+     1,
+     "Resurrección",
+     "ALL_RESURRECTION"
+    ],
+    [
+     77,
+     3,
+     "Esconjurar",
+     "PR_TURNUNDEAD"
+    ],
+    [
+     66,
+     3,
+     "Impositio Manus",
+     "PR_IMPOSITIO"
+    ],
+    [
+     68,
+     4,
+     "Aspersio",
+     "PR_ASPERSIO"
+    ],
+    [
+     70,
+     3,
+     "Santuario",
+     "PR_SANCTUARY"
+    ],
+    [
+     12,
+     1,
+     "Escudo Mágico",
+     "MG_SAFETYWALL"
+    ],
+    [
+     76,
+     5,
+     "Lex Divina",
+     "PR_LEXDIVINA"
+    ],
+    [
+     78,
+     1,
+     "Lex Aeterna",
+     "PR_LEXAETERNA"
+    ],
+    [
+     79,
+     10,
+     "Magnus Exorcismus",
+     "PR_MAGNUS"
+    ],
+    [
+     73,
+     8,
+     "Kyrie Eleison",
+     "PR_KYRIE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     28,
+     10
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     33,
+     2
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     31,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     33,
+     6
+    ],
+    [
+     74,
+     5
+    ],
+    [
+     73,
+     4
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     72,
+     1
+    ],
+    [
+     54,
+     1
+    ],
+    [
+     76,
+     3
+    ],
+    [
+     77,
+     3
+    ],
+    [
+     66,
+     3
+    ],
+    [
+     68,
+     4
+    ],
+    [
+     70,
+     3
+    ],
+    [
+     12,
+     1
+    ],
+    [
+     76,
+     5
+    ],
+    [
+     78,
+     1
+    ],
+    [
+     79,
+     10
+    ],
+    [
+     73,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Acólito",
+     "desde": 1,
+     "hasta": 23,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607,
+        1604
+       ],
+       "Bastón de la plaza (100 z) hasta el 12; desde el 12, Báculo (INT +2, 19.000 z). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4, 18.000 z): el casco con más DEF que vende la plaza para un Acólito."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2323,
+        2305
+       ],
+       "Ropa de Baño (DEF 4 por 2.000 z): la misma DEF que el Escapulario (13.000 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4, 28.000 z); Vembrasa (DEF 3, 1.000 z) mientras tanto. El bastón es de una mano: el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2, 7.000 z); Sandalias (800 z) lo primero."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche [1] (SP +10) si cae; desde el 20, Rosario de la plaza (SUERTE +2, DEFM +5, 30.000 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera (abre al 1); con VIT baja es casi doblar la vida al principio."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Broche [1]: Esgotos de Prontera 2 (abre al 13)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito con bastón",
+     "desde": 24,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, desde el 24): INT +3 y MATK +15 %, lo mejor que se compra para Curar y Magnus. Báculo (INT +2) mientras tanto."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2220
+       ],
+       "Solideo (DEF 4)."
+      ],
+      [
+       "armadura",
+       2325,
+       [
+        2339,
+        2323
+       ],
+       "Manto Sagrado de la plaza (108.000 z): DEF 6 y DEFM 5, la mejor armadura que vende la plaza."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (DEF 2)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (SUERTE +2, DEFM +5); el Cinturón (40.000 z, desde el 25) solo si tienes carta para su ranura."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en un Manto Sagrado [1] (cae del Obeaune, Túnel Submarino 2, abre al 31)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación de SP +3 %): Caverna de Payon F3 (abre al 36). Para un Sacerdote el SP es lo que se acaba."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en un Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sacerdote",
+     "desde": 46,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1551
+       ],
+       "Cetro (INT +3, MATK +15 %); con el motor rinde igual que el Bastón del Superviviente (±2 % de abates) y da 1 INT más."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        2216
+       ],
+       "Solideo [1] (cae del Druida Maligno, Cementerio de Glast Heim, abre al 55) para la Carta Sauce Anciano; si no, el de la plaza."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1, 40.000 z): la única pieza de en medio con DEF que vende la plaza."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325
+       ],
+       "Manto Sagrado [1] (Obeaune, abre al 31) para la Carta PecoPeco; si no, el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] (Goblin de Viento, Arredores de Geffen 11, abre al 26) para su carta; si no, el de la plaza."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz [1] (Sohee, Caverna de Payon F3) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón [1] de la plaza si ya tienes la carta; si no, Rosario."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Deserto de Sograt 03 (abre al 24)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4013,
+       "Carta Huevo de Andre (HP +5 %): Esgoto de Prontera F4 (abre al 8)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro, el más común): Cavalaria de Glastheim 2 (abre al 52)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación +3 %)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1572,
+       [
+        1610,
+        1619
+       ],
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
+      ],
+      [
+       "topo",
+       2217,
+       [
+        5019,
+        2216
+       ],
+       "Solideo [1] con la Carta Sauce Anciano; el Sombrero de Corsario (DEF 5, VIT +1; Drake, Navio Afundado F2, abre al 57, 3,5 %) si no hay carta."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2354,
+        2325
+       ],
+       "Manto Sagrado [1] con PecoPeco; la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae (Covil dos Chefes III, abre al 80)."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel [1] con su carta."
+      ],
+      [
+       "capa",
+       2518,
+       [
+        2504,
+        2503
+       ],
+       "Velo de Morpheu (SP +10 %, DEFM 3; Aliza, Fábrica de Robots 2, abre al 75): más SP es más curación sostenida; si no, Sobrepeliz [1] con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64)."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Anillo Espiritual (INT +2, DEX +1; Obispo Decadente, Abadía Maldita 2, abre al 77, 5 %); si no, Cinturón con carta o Rosario."
+      ],
+      [
+       "acessorio",
+       2677,
+       [
+        2627,
+        2608
+       ],
+       "Segundo Anillo Espiritual o Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4013,
+       "Carta Huevo de Andre (HP +5 %)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % Neutro) si usas la Sobrepeliz [1]."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee en unos Zapatos [1] solo hasta tener las Botas de Vidar (no tienen ranura)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en el Cinturón."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "En grupo la app no la deja atacar (solo cura y da buffs); el Magnus solo sale cuando caza sola. Si siempre va en grupo, la de apoyo puro cura casi el doble.",
+    "Magnus solo hiere a muertos vivientes y demonios: fuera de esos mapas, sola, pega con el bastón. Hasta el ~73 (Magnus 1) caza con Curar, que solo hiere a muertos vivientes.",
+    "Con VIT 25–58 aguanta poco si la eligen: al 85 Kavach Icarus la tumba en 6,2 s y el Zumbi Dilacerado en 20,5 s; sola, que la app use pociones y mapas de su nivel.",
+    "Escudo Mágico, Santuario, Aspersio, Lex Divina, Lex Aeterna y Esconjurar 3 son el camino obligatorio del Magnus (la app no los usa sola); por eso solo le queda Recuperación de SP 4.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Un apoyo puro, solo, no caza: la app lo manda a pegar Porings en la Praça de Zeny. Esta lleva Magnus Exorcismus 10: sola, al 85 mata 10,7 Zumbis Dilacerados y 9,6 Druidas Malignos por minuto, y al 99 8 por minuto en la Abadía (Banshee, Massacre), con 55.944 de daño por Magnus.",
+    "DEX 76 + Bendición + bono de clase = 90 de DEX: el Magnus conjura en 1,3 s en vez de 4,2 s con DEX 1 (el Sacerdote ya conjura ×0,42 en este juego); Kyrie, Magnificat y Aumentar Agilidad salen casi al instante (19,7 s/min de buffs contra 24,6 de la de apoyo puro).",
+    "El precio es el SP: con Recuperación de SP 4 sostiene 417 HP/s al 85 y 529 al 99 contra 704 y 872 de la de apoyo puro (61 %). La anterior (Escudo Mágico 7 y Santuario 7, que la app no usa, y Recuperación de SP 3) sostenía 90 y 357: esta cura +363 % al 85 y además caza.",
+    "DEX 76 y no 92: al 99 la de DEX 92 hace un 5 % más de Magnus pero tiene 6.085 de HP contra 7.234 y cae antes (Zakudam: 19,7 s contra 24,1 s; Necromante: 39,8 s contra 48 s).",
+    "Kyrie 8 en vez de Recuperación de SP 10: con 8 el escudo del tanque bloquea 9 golpes (hasta el 26 % de su HP) por 30 SP. La exorcista lleva Recuperación de SP 10 y Kyrie 2 porque en grupo ataca; esta cura y protege al tanque, y Magnus solo lo usa cuando caza sola."
+   ],
+   "calculos": [
+    {
+     "nivel": 55,
+     "objetivo": "Sola: Múmia (1041) y Carniçal (1036); en grupo de 4: curar",
+     "skill": "AL_HEAL 10",
+     "arma": "Cetro",
+     "danoPorUso": 2352,
+     "dps": 500.5,
+     "abatesPorMinuto": 5.8,
+     "abatesPrimerMinuto": 14.7,
+     "curaPorUso": 1344,
+     "curaPorSegundoSostenida": 123,
+     "spRecuperadoPorMinuto": 456,
+     "spBuffsPorMinuto": 237,
+     "hp": 1853,
+     "sp": 799,
+     "supervivencia": "Múmia (1041): cae en 35,1 s; Sohee (1170): cae en 95,1 s",
+     "notas": "atributos 1/1/25/62/40/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 13; habilidades MAGNIFICAT 5, KYRIE 4, SRECOVERY 3; DEX total 50; abates de una hora del motor (con el SP que recupera); Múmia (1041): 5,8/min, 2352 por uso; Carniçal (1036): 5,8/min, 2352 por uso"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Sola: Dullahan (1504) y Alma Penada (1192); en grupo de 4: curar",
+     "skill": "AL_HEAL 10",
+     "arma": "Cetro",
+     "danoPorUso": 2940,
+     "dps": 917.3,
+     "abatesPorMinuto": 4.8,
+     "abatesPrimerMinuto": 11.7,
+     "curaPorUso": 1680,
+     "curaPorSegundoSostenida": 259,
+     "spRecuperadoPorMinuto": 645,
+     "spBuffsPorMinuto": 275,
+     "hp": 2866,
+     "sp": 1108,
+     "supervivencia": "Dullahan (1504): cae en 7,8 s; Kavach Icarus (1656): cae en 3,7 s",
+     "notas": "atributos 1/1/25/78/55/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 30; habilidades MAGNIFICAT 5, KYRIE 4, SRECOVERY 4, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 3, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 1; DEX total 68; abates de una hora del motor (con el SP que recupera); Dullahan (1504): 4,1/min, 2940 por uso; Alma Penada (1192): 5,5/min, 3360 por uso"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Sola: Zumbi Dilacerado (1865) y Druida Maligno (1117); en grupo de 4: curar",
+     "skill": "PR_MAGNUS 9",
+     "arma": "Cetro",
+     "danoPorUso": 88240.1,
+     "dps": 4364.7,
+     "abatesPorMinuto": 10.1,
+     "abatesPrimerMinuto": 10.1,
+     "curaPorUso": 2016,
+     "curaPorSegundoSostenida": 417,
+     "spRecuperadoPorMinuto": 771,
+     "spBuffsPorMinuto": 275,
+     "hp": 4559,
+     "sp": 1438,
+     "supervivencia": "Kavach Icarus (1656): cae en 6,2 s; Zumbi Dilacerado (1865): cae en 20,5 s",
+     "notas": "atributos 1/1/37/90/68/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 45; habilidades MAGNIFICAT 5, KYRIE 4, SRECOVERY 4, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 5, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 3, SAFETYWALL 1, LEXAETERNA 1, MAGNUS 9; DEX total 82; abates de una hora del motor (con el SP que recupera); Zumbi Dilacerado (1865): 10,7/min, 88.240 por uso; Druida Maligno (1117): 9,6/min, 52.467 por uso"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Sola: Banshee (1867) y Massacre (1864); en grupo de 4: curar",
+     "skill": "PR_MAGNUS 10",
+     "arma": "Cetro",
+     "danoPorUso": 55943.8,
+     "dps": 5080.5,
+     "abatesPorMinuto": 8,
+     "abatesPrimerMinuto": 8,
+     "curaPorUso": 2268,
+     "curaPorSegundoSostenida": 529,
+     "spRecuperadoPorMinuto": 855,
+     "spBuffsPorMinuto": 295,
+     "hp": 6934,
+     "sp": 1743,
+     "supervivencia": "Zakudam (1979): cae en 23 s; Necromante (1870): cae en 46,2 s",
+     "notas": "atributos 1/1/58/99/76/1 (FUE/AGI/VIT/INT/DEX/SUE), Sacerdote job 50; habilidades MAGNIFICAT 5, KYRIE 8, SRECOVERY 4, STRECOVERY 1, RESURRECTION 1, LEXDIVINA 5, TURNUNDEAD 3, IMPOSITIO 3, ASPERSIO 4, SANCTUARY 3, SAFETYWALL 1, LEXAETERNA 1, MAGNUS 10; DEX total 90; abates de una hora del motor (con el SP que recupera); Banshee (1867): 6,5/min, 55.944 por uso; Massacre (1864): 9,4/min, 102.533 por uso"
+    }
+   ]
+  }
+ ]
+}

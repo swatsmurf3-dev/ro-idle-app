@@ -1,0 +1,1629 @@
+{
+ "grupo": "hechicero",
+ "builds": [
+  {
+   "id": "bruxo-aoe",
+   "reemplaza": true,
+   "nombre": "Hechicero — Ventisca / Meteoros (área)",
+   "camino": [
+    "Novice",
+    "Mage",
+    "Wizard"
+   ],
+   "resumen": "Hechicero de área: de Mago caza con las Lanzas (Fuego a 4 y Recuperación de SP 10 primero) y desde el ~50 (Ventisca 10 hacia el 54) limpia grupos con Ventisca, Lluvia de Meteoros (contra Tierra) e Ira de Thor (contra Agua). INT para el daño y el SP, DEX hasta 80 y VIT 53 al final para aguantar a tres encima.",
+   "fases": [
+    [
+     1,
+     12,
+     1,
+     1,
+     8,
+     20,
+     14,
+     1
+    ],
+    [
+     13,
+     25,
+     1,
+     1,
+     11,
+     32,
+     22,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     1,
+     15,
+     47,
+     32,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     19,
+     64,
+     42,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     24,
+     80,
+     53,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     29,
+     96,
+     65,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     53,
+     99,
+     80,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     19,
+     10,
+     "Lanzas de Fuego",
+     "MG_FIREBOLT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     14,
+     10,
+     "Lanzas de Hielo",
+     "MG_COLDBOLT"
+    ],
+    [
+     20,
+     10,
+     "Relámpago",
+     "MG_LIGHTNINGBOLT"
+    ],
+    [
+     11,
+     1,
+     "Ataque Espiritual",
+     "MG_NAPALMBEAT"
+    ],
+    [
+     15,
+     5,
+     "Ráfaga Congelante",
+     "MG_FROSTDIVER"
+    ],
+    [
+     21,
+     1,
+     "Tormenta de Rayos",
+     "MG_THUNDERSTORM"
+    ],
+    [
+     10,
+     1,
+     "Llama Reveladora",
+     "MG_SIGHT"
+    ],
+    [
+     16,
+     1,
+     "Petrificar",
+     "MG_STONECURSE"
+    ],
+    [
+     89,
+     10,
+     "Ventisca",
+     "WZ_STORMGUST"
+    ],
+    [
+     81,
+     2,
+     "Supernova",
+     "WZ_SIGHTRASHER"
+    ],
+    [
+     83,
+     10,
+     "Lluvia de Meteoros",
+     "WZ_METEOR"
+    ],
+    [
+     85,
+     10,
+     "Ira de Thor",
+     "WZ_VERMILION"
+    ],
+    [
+     84,
+     10,
+     "Trueno de Júpiter",
+     "WZ_JUPITEL"
+    ],
+    [
+     90,
+     5,
+     "Columna de Piedra",
+     "WZ_EARTHSPIKE"
+    ],
+    [
+     91,
+     2,
+     "Furia de la Tierra",
+     "WZ_HEAVENDRIVE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     19,
+     4
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     19,
+     10
+    ],
+    [
+     14,
+     10
+    ],
+    [
+     20,
+     10
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     21,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     16,
+     1
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     84,
+     3
+    ],
+    [
+     89,
+     10
+    ],
+    [
+     81,
+     2
+    ],
+    [
+     83,
+     10
+    ],
+    [
+     84,
+     5
+    ],
+    [
+     85,
+     10
+    ],
+    [
+     84,
+     10
+    ],
+    [
+     90,
+     5
+    ],
+    [
+     91,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 11,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [],
+       "Bastón de la plaza (100 z): MATK +15 % y 3 ranuras. Hasta el ~10 eres Aprendiz y pegas con él; de Mago ya lanza."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el bastón es de una mano y el escudo es DEF casi gratis."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2208
+       ],
+       "Sombrero (2.000 z, DEF 2); el Lazo (1.600 z) da DEFM 3 pero solo DEF 1, y lo que pega al principio es físico."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 2,4 %) es para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha (2.000 z, DEF 1)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias (800 z, DEF 1)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 45 %). Objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1): cae en el Campo de Prontera, el primer mapa; cada punto de DEX acorta el lanzamiento."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 8 es más que doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago",
+     "desde": 12,
+     "hasta": 24,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1607,
+       [
+        1601
+       ],
+       "Báculo de la plaza (19.000 z, desde el 12): INT +2 y 2 ranuras. En la caza del motor, sin INT de arma el Hechicero pierde los puntos de corte (al 99, Bastón 6,5 contra 7,6 abates/min con Báculo)."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (DEF 3)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2220,
+        2209
+       ],
+       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,45 %) es para la Carta Sauce."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306
+       ],
+       "Roupa de Bajo (DEF 4); la Túnica [1] con la Carta Pupa si cae."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche si lo tienes; desde el 20, Rosario de la plaza (30.000 z: SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Drops (DEX +1) en el Báculo [2]."
+      ],
+      [
+       "topo",
+       4010,
+       "Carta Sauce (SP +80) en el Lazo [1]: cae en el Bosque de Payon 03 (abre al 3); con 300–400 de SP es un 20–25 % más de barra."
+      ],
+      [
+       "armadura",
+       4003,
+       "Pupa (HP +700) en la Túnica [1]."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago avanzado",
+     "desde": 25,
+     "hasta": 49,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, desde el 24): INT +3 y 1 ranura. El Bastón del Superviviente INT (170.000 z: INT +2, HP +300) mata igual en el motor (al 70: 32,7 abates/min las dos en área; 29,3 las dos uno a uno) y aguanta un poco más."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (DEF 3)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2209
+       ],
+       "Tiara (DEF 3, DEFM 3); el Lazo [1] para la Carta Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2332,
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,15 %)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Raydric más adelante."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,9 %) son para la Carta Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4002,
+       "Carta Fabre (VIT +1, HP +100) en el Cetro [1]: cae en el Campo de Geffen 00 (abre al 2)."
+      ],
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Desierto de Sograt 03 (abre al 24). Al 99, +4 % de abates uno a uno (7,9 contra 7,6)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón: Esfinge F2 (abre al 31). Al 70 en área, 33,5 contra 32,7 abates/min."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %): Hormiguero 02 (abre al 19)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): Pirámides de Morocc F3 (abre al 37)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Hechicero",
+     "desde": 50,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1630,
+       [
+        1619,
+        1610
+       ],
+       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,3 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +4 % de abates en área al 99. Mientras no caiga, el Bastón del Superviviente INT de la plaza (HP +300, para cuando se juntan tres)."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,15 %) para la Carta Sapo de Thara."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2209
+       ],
+       "Tiara (DEF 3, DEFM 3); Lazo [1] con Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2311,
+        2333
+       ],
+       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,3 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,9 %)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1,5 %) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos; Sandalias [1] con Matyr o Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): todos los del Laboratorio Biológico 2 lo son; en el motor el margen con tres encima pasa de 1,0 a 1,5."
+      ],
+      [
+       "armadura",
+       4353,
+       "Carta Quitar (HP +800): Laboratorio Biológico 1 (abre al 61). Margen 1,3–1,4 contra 1,0 sin ella al 70; la Pupa (HP +700) rinde casi igual y cae en el primer mapa."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro): Caballería de Glast Heim 2 (abre al 52); casi todo lo que pega físico es Neutro."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1): Esfinge F2 (abre al 31)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1630,
+       [
+        1619,
+        1610
+       ],
+       "Apertura de la Sabiduría (objetivo; 38,6 contra 37,1 abates/min en área al 99). Los báculos de dos manos (Cabalístico, Esfíngico: 37,4–37,8) caen al 0,03–0,05 % de jefes y quitan el escudo: no compensan."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa (DEF 3); la de ranura con Sapo de Thara."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        5128,
+        2209
+       ],
+       "Tiara; el Yelmo de Goibne (VIT +3, DEF 5) cae del Pesar de Thanatos (Covil dos Chefes III, abre al 80, 15 %)."
+      ],
+      [
+       "armadura",
+       2311,
+       [
+        2354,
+        2309
+       ],
+       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 15 %); si no, el Abrigo de la plaza."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2518
+       ],
+       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,3 %)."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2403,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %); si no, Zapatos de la plaza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2677
+       ],
+       "Cinturón con Zerom; el Anillo Espiritual (INT +2, DEX +1) cae del Obispo Caído (Abadía Maldita 2, abre al 77, 5 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2648
+       ],
+       "Cinturón con Zerom; el Anillo de Morpheus (INT +1, SP +5 %) cae del Detardeurus (Lago del Abismo F3, abre al 80, 10 %)."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): al 99 en el Núcleo de Juperos sube el margen peor de 1,1 a 1,3."
+      ],
+      [
+       "armadura",
+       4353,
+       "Quitar (HP +800)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: el Archdan lo es)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %) si las botas tienen ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3): al 99, +4 % uno a uno (7,9 contra 7,6) y 41,5 contra 38,6 abates el primer minuto en área."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2) si el casco tiene ranura."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Ventisca, Meteoros e Ira de Thor rinden con 2–3 monstruos juntos; uno a uno, las Lanzas matan más por cada punto de SP. Si en un mapa lleno el bot sigue solo con Lanzas, pon Ventisca en su lista de ataques: la build ya la tiene a 10.",
+    "Poca vida para una caza de área: al 85 en el Núcleo de Juperos el Dimik (Agua) pide dos Iras de Thor y con tres encima el margen es 0,6 (caes antes de tumbarlos). Si muere ahí, que la app cambie de mapa; la VIT 53 del final y la Carta Raydric lo suben a 1,1–1,3.",
+    "Del 46 al ~49 (job 1–3 de Hechicero) caza con las Lanzas: la Ventisca pide Trueno de Júpiter 3 antes.",
+    "Sin SP no hace nada: la Ventisca cuesta 78 y la sostiene la Recuperación de SP 10 (851 SP/min de vuelta al 70, +66 % frente a la 5), no las pociones.",
+    "Las cartas caen al 0,005 % y la Apertura de la Sabiduría al 0,3 %: son objetivos, la build rinde con lo de la plaza.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Ventisca 10 pega unos 10 golpes de 500 % del MATK a todo el área: al 70 hace 23.381 por lanzamiento a la Egnigem Cenia y tumba de una vez a cualquiera de los cuatro del Laboratorio Biológico 2. Con 3 por lanzamiento son 32,7 abates/min sostenidos una hora: 10,9 lanzamientos/min por tiempo, y el SP (851 SP/min de vuelta más la barra de 1205) pagaría 11,2: lanzamiento y SP llegan casi juntos al límite.",
+    "INT primero porque es daño y SP; DEX hasta 80 porque recorta el lanzamiento (×0,6 × (1 − DEX/130)) y la espera de 2 s no baja; el resto, VIT. En el motor este reparto queda a menos de un 4 % del mejor reparto probado en cada nivel (55: 18,3 contra 18,7; 85: 31,6 contra 32,7) y llega al 99 con 5.311 de HP frente a 4.757 del reparto de la app.",
+    "Contra la oficial y la de la app (mismo equipo, mismos mapas, abates/min en una hora): 55 → 18,3 / 18,1 / 18,4; 70 → 32,7 / 31,0 / 32,7; 85 → 31,6 / 31,5 / 32,7; 99 → 37,1 / 33,8 / 37,1. La oficial lleva VIT 65 y pierde un 9 % al 99; la de la app mata igual pero con menos vida.",
+    "Orden del Mago: Lanzas de Fuego 4 → Recuperación de SP 10 → Lanzas de Fuego 10 → Hielo 10 → Relámpago 10 suma 99,6 abates/min en siete puntos del 14 al 40, contra 59,2 del orden oficial y 30,7 del de la app: con poco SP pesa más la recuperación que una Lanza alta (al 18: 13,3 contra 4,0 abates/min).",
+    "Equipo: lo que cambia es la supervivencia, no el daño (al 70 todas las varas dan 32,7). Sapo de Thara sube el margen con tres encima de 1,0 a 1,5 en el Laboratorio Biológico 2, Quitar o Pupa a 1,3; la Apertura de la Sabiduría da +4 % al 99 (38,6 contra 37,1) por el SP que devuelve."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Señora Orc (1273) en Villa de los Orcs (Geffen)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 2775.4,
+     "dps": 919.8,
+     "acierto": 100,
+     "abatesPorMinuto": 20,
+     "abatesPorHora": 1089.8,
+     "spAcabaAlos": 169.6,
+     "notas": "atributos 1/1/15/47/32/1 (STR/AGI/VIT/INT/DEX/LUK), Mago job 45; HP 555, SP 393, MATK 138-203 (INT 56, DEX 35 con bonos); Señora Orc: 1600 de HP, Earth; ciclo 3.09 s, 542 SP/min de vuelta; con el monstruo pegando: 12.94 % del HP por golpe, cae en 6.4 s si no lo mata antes"
+    },
+    {
+     "nivel": 55,
+     "objetivo": "Cobold Arquero (1282) y su grupo en Campo de Comodo 08",
+     "skill": "WZ_STORMGUST 10",
+     "arma": "Bastón del Superviviente +0",
+     "danoPorUso": 12987.7,
+     "dps": 1307.4,
+     "acierto": 100,
+     "abatesPorMinuto": 19.7,
+     "abatesPorHora": 1122,
+     "spAcabaAlos": 964,
+     "notas": "atributos 1/1/19/64/42/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 15; HP 1678, SP 855, MATK 172-273; 2 monstruos por lanzamiento (densidad del mapa), ciclo 6.1 s (lanzamiento + espera), 1 lanzamiento(s) por grupo, 9.3 lanzamientos/min (limita el SP), 714 SP/min de vuelta; promedio del mapa 19 → 18.3 abates/min (Cobold Arquero: Ventisca 12.988, 18.7/min; Tallo de Gusano: Meteoros 6307, 16.9/min; Arenoso: Ventisca 7330, 18.7/min; Sigiloso: Ventisca 8561, 18.7/min); margen (segundos para caer con 2 encima / segundos hasta congelarlos o tumbarlos): peor 1.1, promedio 2"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652) y su grupo en Laboratorio Biológico (2)",
+     "skill": "WZ_STORMGUST 10",
+     "arma": "Bastón del Superviviente +0",
+     "danoPorUso": 23381.4,
+     "dps": 4223.3,
+     "acierto": 100,
+     "abatesPorMinuto": 32.7,
+     "abatesPorHora": 1962,
+     "spAcabaAlos": 176733.3,
+     "notas": "atributos 1/1/24/80/53/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 30; HP 2473, SP 1205, MATK 266-433; 3 monstruos por lanzamiento (densidad del mapa), ciclo 5.5 s (lanzamiento + espera), 1 lanzamiento(s) por grupo, 10.9 lanzamientos/min, 851 SP/min de vuelta; promedio del mapa 32.7 → 32.7 abates/min (Egnigem Cenia: Ventisca 23.381, 32.7/min; Armeyer Dinze: Ventisca 14.043, 32.7/min; Laurell Weinder: Ventisca 9132, 32.7/min; Kavach Icarus: Ventisca 4177, 32.7/min); margen (segundos para caer con 3 encima / segundos hasta congelarlos o tumbarlos): peor 1, promedio 1.3"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Archdan (1668) y su grupo en Núcleo de Juperos",
+     "skill": "WZ_STORMGUST 10",
+     "arma": "Bastón del Superviviente +0",
+     "danoPorUso": 18757.6,
+     "dps": 3871.3,
+     "acierto": 100,
+     "abatesPorMinuto": 36.7,
+     "abatesPorHora": 2202,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/29/96/65/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 45; HP 3513, SP 1614, MATK 382-631; 3 monstruos por lanzamiento (densidad del mapa), ciclo 4.9 s (lanzamiento + espera), 1 lanzamiento(s) por grupo, 12.2 lanzamientos/min, 1007 SP/min de vuelta; promedio del mapa 32.5 → 31.6 abates/min (Archdan: Ventisca 18.758, 36.7/min; Dimik (Fuego): Ventisca 29.731, 36.7/min; Dimik (Tierra): Ventisca 17.078, 36.7/min; Dimik (Agua): Ira de Thor 6820, 16.1/min); margen (segundos para caer con 3 encima / segundos hasta congelarlos o tumbarlos): peor 0.6, promedio 1.2"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Archdan (1668) y su grupo en Núcleo de Juperos",
+     "skill": "WZ_STORMGUST 10",
+     "arma": "Bastón del Superviviente +0",
+     "danoPorUso": 20630.8,
+     "dps": 4406.7,
+     "acierto": 100,
+     "abatesPorMinuto": 43.9,
+     "abatesPorHora": 2616,
+     "spAcabaAlos": 2848.5,
+     "notas": "atributos 1/1/53/99/80/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 50; HP 5311, SP 1921, MATK 424-686; 3 monstruos por lanzamiento (densidad del mapa), ciclo 4.1 s (lanzamiento + espera), 1 lanzamiento(s) por grupo, 14.5 lanzamientos/min (limita el SP), 1101 SP/min de vuelta; promedio del mapa 38.6 → 37.1 abates/min (Archdan: Ventisca 20.631, 43.6/min; Dimik (Fuego): Ventisca 32.609, 43.6/min; Dimik (Tierra): Ventisca 18.763, 43.6/min; Dimik (Agua): Ira de Thor 7144, 17.7/min); margen (segundos para caer con 3 encima / segundos hasta congelarlos o tumbarlos): peor 1.1, promedio 3.3"
+    }
+   ]
+  },
+  {
+   "id": "bruxo-jupitel",
+   "reemplaza": true,
+   "nombre": "Hechicero — Trueno de Júpiter (objetivo único)",
+   "camino": [
+    "Novice",
+    "Mage",
+    "Wizard"
+   ],
+   "resumen": "Hechicero de un objetivo para mapas con monstruos sueltos: mata uno a uno con la Lanza del elemento contrario y el Trueno de Júpiter (sin espera tras lanzar), que la app usa donde mata de un lanzamiento. INT a 99 al 85, DEX alta y poca VIT; Ventisca y Meteoros quedan para cuando se juntan.",
+   "fases": [
+    [
+     1,
+     12,
+     1,
+     1,
+     5,
+     21,
+     15,
+     1
+    ],
+    [
+     13,
+     25,
+     1,
+     1,
+     7,
+     33,
+     23,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     1,
+     11,
+     49,
+     32,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     14,
+     65,
+     43,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     17,
+     82,
+     54,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     1,
+     21,
+     98,
+     66,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     1,
+     29,
+     99,
+     93,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     19,
+     10,
+     "Lanzas de Fuego",
+     "MG_FIREBOLT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     14,
+     10,
+     "Lanzas de Hielo",
+     "MG_COLDBOLT"
+    ],
+    [
+     20,
+     10,
+     "Relámpago",
+     "MG_LIGHTNINGBOLT"
+    ],
+    [
+     11,
+     1,
+     "Ataque Espiritual",
+     "MG_NAPALMBEAT"
+    ],
+    [
+     15,
+     5,
+     "Ráfaga Congelante",
+     "MG_FROSTDIVER"
+    ],
+    [
+     21,
+     1,
+     "Tormenta de Rayos",
+     "MG_THUNDERSTORM"
+    ],
+    [
+     10,
+     1,
+     "Llama Reveladora",
+     "MG_SIGHT"
+    ],
+    [
+     16,
+     1,
+     "Petrificar",
+     "MG_STONECURSE"
+    ],
+    [
+     84,
+     10,
+     "Trueno de Júpiter",
+     "WZ_JUPITEL"
+    ],
+    [
+     89,
+     10,
+     "Ventisca",
+     "WZ_STORMGUST"
+    ],
+    [
+     81,
+     2,
+     "Supernova",
+     "WZ_SIGHTRASHER"
+    ],
+    [
+     83,
+     10,
+     "Lluvia de Meteoros",
+     "WZ_METEOR"
+    ],
+    [
+     85,
+     10,
+     "Ira de Thor",
+     "WZ_VERMILION"
+    ],
+    [
+     90,
+     5,
+     "Columna de Piedra",
+     "WZ_EARTHSPIKE"
+    ],
+    [
+     91,
+     2,
+     "Furia de la Tierra",
+     "WZ_HEAVENDRIVE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     19,
+     4
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     19,
+     10
+    ],
+    [
+     14,
+     10
+    ],
+    [
+     20,
+     10
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     21,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     16,
+     1
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     84,
+     10
+    ],
+    [
+     89,
+     10
+    ],
+    [
+     81,
+     2
+    ],
+    [
+     83,
+     10
+    ],
+    [
+     85,
+     10
+    ],
+    [
+     90,
+     5
+    ],
+    [
+     91,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 11,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [],
+       "Bastón de la plaza (100 z): MATK +15 % y 3 ranuras. Hasta el ~10 eres Aprendiz y pegas con él; de Mago ya lanza."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el bastón es de una mano y el escudo es DEF casi gratis."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2208
+       ],
+       "Sombrero (2.000 z, DEF 2); el Lazo (1.600 z) da DEFM 3 pero solo DEF 1, y lo que pega al principio es físico."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 2,4 %) es para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha (2.000 z, DEF 1)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias (800 z, DEF 1)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 45 %). Objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1): cae en el Campo de Prontera, el primer mapa; cada punto de DEX acorta el lanzamiento."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 8 es más que doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago",
+     "desde": 12,
+     "hasta": 24,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1607,
+       [
+        1601
+       ],
+       "Báculo de la plaza (19.000 z, desde el 12): INT +2 y 2 ranuras. En la caza del motor, sin INT de arma el Hechicero pierde los puntos de corte (al 99, Bastón 6,5 contra 7,6 abates/min con Báculo)."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (DEF 3)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2220,
+        2209
+       ],
+       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,45 %) es para la Carta Sauce."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306
+       ],
+       "Roupa de Bajo (DEF 4); la Túnica [1] con la Carta Pupa si cae."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche si lo tienes; desde el 20, Rosario de la plaza (30.000 z: SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Drops (DEX +1) en el Báculo [2]."
+      ],
+      [
+       "topo",
+       4010,
+       "Carta Sauce (SP +80) en el Lazo [1]: cae en el Bosque de Payon 03 (abre al 3); con 300–400 de SP es un 20–25 % más de barra."
+      ],
+      [
+       "armadura",
+       4003,
+       "Pupa (HP +700) en la Túnica [1]."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago avanzado",
+     "desde": 25,
+     "hasta": 49,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1619,
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, desde el 24): INT +3 y 1 ranura. El Bastón del Superviviente INT (170.000 z: INT +2, HP +300) mata igual en el motor (al 70: 32,7 abates/min las dos en área; 29,3 las dos uno a uno) y aguanta un poco más."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (DEF 3)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2209
+       ],
+       "Tiara (DEF 3, DEFM 3); el Lazo [1] para la Carta Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2332,
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,15 %)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Raydric más adelante."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,9 %) son para la Carta Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Drops (DEX +1) en el Cetro [1]."
+      ],
+      [
+       "topo",
+       4052,
+       "Carta Sauce Anciano (INT +2): Desierto de Sograt 03 (abre al 24). Al 99, +4 % de abates uno a uno (7,9 contra 7,6)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón: Esfinge F2 (abre al 31). Al 70 en área, 33,5 contra 32,7 abates/min."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %): Hormiguero 02 (abre al 19)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %, recuperación +3 %): Cueva de Payon F3 (abre al 36). Al 70, +7,5 % de abates uno a uno (31,5 contra 29,3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Hechicero",
+     "desde": 50,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1630,
+       [
+        1610,
+        1619
+       ],
+       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,3 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +7 % de abates uno a uno al 70 (31,4 contra 29,3). Mientras no caiga, el Cetro de la plaza."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,15 %) para la Carta Sapo de Thara."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2209
+       ],
+       "Tiara (DEF 3, DEFM 3); Lazo [1] con Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2311,
+        2333
+       ],
+       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,3 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,9 %)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1,5 %) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos; Sandalias [1] con Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): todos los del Laboratorio Biológico 2 lo son; en el motor el margen en área pasa de 1,0 a 1,5 y uno a uno aguantas un golpe más."
+      ],
+      [
+       "armadura",
+       4353,
+       "Carta Quitar (HP +800): Laboratorio Biológico 1 (abre al 61). Margen 1,3–1,4 contra 1,0 sin ella al 70; la Pupa (HP +700) rinde casi igual y cae en el primer mapa."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro): Caballería de Glast Heim 2 (abre al 52); casi todo lo que pega físico es Neutro."
+      ],
+      [
+       "calcado",
+       4100,
+       "Sohee (SP +15 %): +7,5 % de abates al 70."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1630,
+       [
+        1610,
+        1619
+       ],
+       "Apertura de la Sabiduría (objetivo; al 99 rinde como el Cetro uno a uno, pero sostiene más SP en mapas llenos). Los báculos de dos manos (Cabalístico, Esfíngico: 8,0 contra 7,6) caen al 0,03–0,05 % de jefes y quitan el escudo: no compensan."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa (DEF 3); la de ranura con Sapo de Thara."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        5124,
+        2209
+       ],
+       "Tiara; la Diadema de Fricca (INT +2, SP +50, DEFM 10) cae del Hydrolancer (Templo de Odín 3, abre al 89, 15 %)."
+      ],
+      [
+       "armadura",
+       2311,
+       [
+        2354,
+        2309
+       ],
+       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 15 %); si no, el Abrigo de la plaza."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2518
+       ],
+       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,3 %)."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2403,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %); si no, Zapatos de la plaza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2677
+       ],
+       "Cinturón con Zerom; el Anillo Espiritual (INT +2, DEX +1) cae del Obispo Caído (Abadía Maldita 2, abre al 77, 5 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2648
+       ],
+       "Cinturón con Zerom; el Anillo de Morpheus (INT +1, SP +5 %) cae del Detardeurus (Lago del Abismo F3, abre al 80, 10 %)."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): Zakudan y los Venatu pegan Neutro."
+      ],
+      [
+       "armadura",
+       4353,
+       "Quitar (HP +800)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudan lo es)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Sohee si las botas tienen ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3): al 99, +4 % uno a uno (7,9 contra 7,6) y 41,5 contra 38,6 abates el primer minuto en área."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2) si el casco tiene ranura."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Poca vida a propósito: al 85 un golpe del Venatu (Agua) le quita 19,6 % del HP y lo tumba en 4,4 s; el Trueno lo mata de un lanzamiento antes. Si llegan dos a la vez o muere seguido, que la app cambie a un mapa menos poblado.",
+    "El Trueno cuesta 47 SP y las Lanzas 30: el primer minuto el Trueno mata más (al 99, 13,75 contra 7,5 abates), pero en una hora manda el SP y la app pasa a las Lanzas. Es normal ver más Lanzas que Truenos.",
+    "Del 46 al ~55 (job 1–10 de Hechicero) el Trueno sube de 1 a 10; hasta el 3–4 caza con las Lanzas.",
+    "Ventisca y Meteoros solo valen con 2–3 monstruos juntos; en este estilo son de reserva.",
+    "Las cartas caen al 0,005 % y la Apertura de la Sabiduría al 0,3 %: son objetivos, la build rinde con lo de la plaza.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Trueno de Júpiter 10: 12 golpes de MATK (×1,10 para el Hechicero) y sin espera después, solo el lanzamiento (×0,6 × (1 − DEX/130)). Al 85 hace 10.332 y tumba de un lanzamiento al Venatu (Agua) (9840 de HP): 22,75 abates el primer minuto; el Relámpago (9785) se queda corto por un pelo y pide dos.",
+    "En una hora manda el SP: al 70 las Lanzas de Hielo dan 1318,7 abates/hora a la Egnigem Cenia contra 704 del Trueno, y al 99 469,4 contra 352,8 a Zakudan. Por eso lleva las tres Lanzas a 10 y el Trueno a 10: la app elige por monstruo la que más rinde por SP.",
+    "INT a 99 al 85 y DEX después (INT:DEX 3:2, VIT poca). Con 0 s de búsqueda entre presas, contra la app y la oficial: 55 → 10,1 / 9,0 / 9,1; 70 → 29,3 / 28,1 / 29,0; 85 → 19,6 / 16,4 / 16,8 (con INT 98 el Trueno mata de un lanzamiento al Venatu (Agua); con 87–92 no); 99 → 7,6 / 7,6 / 5,3 abates/min.",
+    "Orden del Mago: Lanzas de Fuego 4 → Recuperación de SP 10 → Lanzas de Fuego 10 → Hielo 10 → Relámpago 10: 99,6 abates/min sumados del 14 al 40 contra 59,2 del orden oficial y 30,7 del de la app.",
+    "Equipo y cartas que suben la caza uno a uno: Carta Sohee (SP +15 %) +7,5 % al 70 (31,5 contra 29,3); Apertura de la Sabiduría +7 % al 70; Zerom y Sauce Anciano +4 % al 99 (7,9 contra 7,6). Sin INT en el arma se pierde el corte: el Bastón da 6,5 al 99."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Señora Orc (1273) en Villa de los Orcs (Geffen)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 2814.5,
+     "dps": 932,
+     "acierto": 100,
+     "abatesPorMinuto": 20,
+     "abatesPorHora": 1089.9,
+     "spAcabaAlos": 171.8,
+     "notas": "atributos 1/1/11/49/32/1 (STR/AGI/VIT/INT/DEX/LUK), Mago job 45; HP 536, SP 398, MATK 140-205 (INT 58, DEX 35 con bonos); Señora Orc: 1600 de HP, Earth; ciclo 3.09 s, 542 SP/min de vuelta; con el monstruo pegando: 13.96 % del HP por golpe, cae en 5.9 s si no lo mata antes"
+    },
+    {
+     "nivel": 55,
+     "objetivo": "Baba Yaga (1882) en Mazmorra de Moscovia (F1)",
+     "skill": "MG_LIGHTNINGBOLT 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 2299.6,
+     "dps": 862.2,
+     "acierto": 100,
+     "abatesPorMinuto": 7.25,
+     "abatesPorHora": 449.4,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/14/65/43/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 15; HP 1320, SP 866, MATK 196-307 (INT 71, DEX 46 con bonos); Baba Yaga: 5955 de HP, Water; ciclo 2.75 s, 714 SP/min de vuelta; con el monstruo pegando: 12.49 % del HP por golpe, cae en 13.9 s si no lo mata antes; WZ_JUPITEL 10: 2428 por uso, 7 abates el 1.er minuto y 322,4 por hora"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652) en Laboratorio Biológico (2)",
+     "skill": "MG_COLDBOLT 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 7075.7,
+     "dps": 2617.4,
+     "acierto": 100,
+     "abatesPorMinuto": 22,
+     "abatesPorHora": 1318.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/17/82/54/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 30; HP 2051, SP 1225, MATK 299-477 (INT 91, DEX 58 con bonos); Egnigem Cenia: 8960 de HP, Fire; ciclo 2.7 s, 858 SP/min de vuelta; con el monstruo pegando: 3.98 % del HP por golpe, cae en 12.2 s si no lo mata antes; WZ_JUPITEL 10: 4272 por uso, 17 abates el 1.er minuto y 704 por hora"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Venatu (Agua) (1679) en Ruinas de Juperos (2)",
+     "skill": "WZ_JUPITEL 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 10332,
+     "dps": 5516.6,
+     "acierto": 100,
+     "abatesPorMinuto": 22.75,
+     "abatesPorHora": 897.9,
+     "spAcabaAlos": 153.8,
+     "notas": "atributos 1/1/21/98/66/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 45; HP 3015, SP 1638, MATK 386-684 (INT 111, DEX 72 con bonos); Venatu (Agua): 9840 de HP, Water; ciclo 1.87 s, 1007 SP/min de vuelta; con el monstruo pegando: 19.56 % del HP por golpe, cae en 4.4 s si no lo mata antes; MG_LIGHTNINGBOLT 10: 9785 por uso, 15.25 abates el 1.er minuto y 920,7 por hora"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudan (1979) en Calabozo del Clan de Schwarzwald",
+     "skill": "MG_COLDBOLT 10",
+     "arma": "Cetro +0",
+     "danoPorUso": 4467.9,
+     "dps": 2422,
+     "acierto": 100,
+     "abatesPorMinuto": 7.5,
+     "abatesPorHora": 469.4,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/29/99/93/1 (STR/AGI/VIT/INT/DEX/LUK), Hechicero job 50; HP 4230, SP 1931, MATK 425-687 (INT 114, DEX 99 con bonos); Zakudan: 17.479 de HP, Neutral; ciclo 1.86 s, 1109 SP/min de vuelta; con el monstruo pegando: 5.02 % del HP por golpe, cae en 12.7 s si no lo mata antes; WZ_JUPITEL 10: 4718 por uso, 13.75 abates el 1.er minuto y 352,8 por hora"
+    }
+   ]
+  }
+ ]
+}

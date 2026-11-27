@@ -725,6 +725,2941 @@
      "notas": "atributos 1/72/30/50/99/4 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 359.8 × 1.9/s; HP 5394, SP 936, FLEE 236 (95 % de esquiva pide 237), HIT 291 (100 % pide 137); con el monstruo pegando: 3.89 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
     }
    ]
+  },
+  {
+   "id": "bardo-aspd",
+   "reemplaza": true,
+   "nombre": "Bardo — AGI/DEX (ASPD y farmeo con Flecha Melódica 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Bard"
+   ],
+   "resumen": "Bardo de instrumento con AGI y DEX parejas: golpe normal rápido entre Flechas Melódicas de nivel 1 (1 SP), INT 45 para sostenerlas y VIT 30. Mata un 7–16 % menos que bardo-suporte, pero con más FLEE bebe la mitad de pociones al 85 y al 99, y su Crepúsculo Sangriento y su Asovio salen un poco más fuertes.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     30,
+     18,
+     37,
+     62,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     52,
+     30,
+     45,
+     63,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     69,
+     30,
+     45,
+     78,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     86,
+     30,
+     45,
+     90,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     315,
+     10,
+     "Lecciones de Música",
+     "BA_MUSICALLESSON"
+    ],
+    [
+     316,
+     1,
+     "Flecha Melódica",
+     "BA_MUSICALSTRIKE"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     317,
+     3,
+     "Disonancia",
+     "BA_DISSONANCE"
+    ],
+    [
+     320,
+     10,
+     "Crepúsculo Sangriento",
+     "BA_ASSASSINCROSS"
+    ],
+    [
+     319,
+     10,
+     "Asovio",
+     "BA_WHISTLE"
+    ],
+    [
+     322,
+     10,
+     "Manzanas de Idun",
+     "BA_APPLEIDUN"
+    ],
+    [
+     321,
+     4,
+     "Poema de Bragi",
+     "BA_POEMBRAGI"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     315,
+     3
+    ],
+    [
+     316,
+     1
+    ],
+    [
+     315,
+     10
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     317,
+     3
+    ],
+    [
+     320,
+     10
+    ],
+    [
+     319,
+     10
+    ],
+    [
+     322,
+     10
+    ],
+    [
+     321,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4); desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100). El motor da al Gakkung +5 un 28 % más de abates/hora que a la Bestia +6 (mismo personaje con arco al 60, sin cartas)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bardo",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1907,
+       [
+        1911,
+        1905
+       ],
+       "Guitarra de la plaza (94.000 z, ATQ 142) a +5; con una Hidra, el Gumoongoh (108.000 z, 1 ranura) rinde +16 % con estos atributos (al 85: 993 contra 857 abates/h contra Egnigem Cenia, Errende Ebecee, Kavach Icarus y Raydric). El Laúd (49.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Flecha Melódica usa solo el elemento de la flecha (su ATQ no cuenta): Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento. El golpe normal con instrumento no gasta flechas. La app la elige por mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5 por 40 z): el casco con más DEF de la plaza; la Manzana de Guillermo Tell (DEX +3) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Susurro."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Gumoongoh: +20 % contra Humanoides (Grand Orc, Laboratorio Biológico, Raydric): +16 % de abates/hora al 85."
+      ],
+      [
+       "capa",
+       4102,
+       "Carta Susurro (FLEE +20): al 85 baja las Pociones Blancas de 12,5/min (sin carta) a 7,5; Raydric deja 9,9 y Cóndor 9,1. Recibe +50 % de daño Fantasma."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1918,
+       [
+        1911,
+        1907
+       ],
+       "Laúd Oriental (ATQ 150, desde el 65; Ninfa Perversa, Mazmorra de Kunlun F2, abre al 59) a +4: +13 % de abates/hora al 85 con estos atributos (970 contra 857 de la Guitarra +5). El Gumoongoh +5 con Hidra rinde igual o más contra Humanoides; la Guitarra +5 se queda si no cae nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Flecha Melódica gasta flecha."
+      ],
+      [
+       "topo",
+       5123,
+       [
+        2224
+       ],
+       "Sombrero de Ulle (AGI +1, DEX +2, 1 ranura; Atroce, Campo de Rachel 04, abre al 31, 1 %): las dos stats de la build; si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75): más FLEE es menos pociones; si no, la Sobrepeliz de la plaza."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2402
+       ],
+       "Botas (DEF 4); Botas de Vidar (HP y SP +9 %) si caen."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Gumoongoh."
+      ],
+      [
+       "topo",
+       4127,
+       "Carta Pesadilla (AGI +1 e inmune a Sueño) en el Sombrero de Ulle."
+      ],
+      [
+       "capa",
+       4102,
+       "Susurro (FLEE +20) en la Sobrepeliz con ranura; Raydric en mapas de fantasmas."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudam lo es)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1) en las Botas con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Flecha Melódica se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Con la 5 (la de la build anterior) mataba la mitad por hora.",
+    "Del 46 al ~49 (nivel de clase 1–4) solo hay golpe normal con instrumento: Flecha Melódica pide Lecciones de Música 3.",
+    "Al 70 cae en 5 de 12 corridas contra Grand Orc, Egnigem Cenia y Kavach Icarus, sobre todo con la Egnigem Cenia (Laboratorio Biológico 2), como los otros bardos (la VIT no lo arregla): si muere ahí, que la app cambie de mapa. Al 85 no cae en ninguna corrida contra los tres de ese mapa.",
+    "La Carta Susurro sube la FLEE 20 pero hace recibir +50 % de daño Fantasma: en mapas de fantasmas, Raydric.",
+    "Crepúsculo Sangriento no la acelera a ella y no sirve con arco ni pistola: es para los que pegan cuerpo a cuerpo. Las canciones solo suenan con instrumento y en grupo; sola, la app no deja canción puesta.",
+    "Concentrar 10 se supone siempre activo (70 SP cada 4 min). Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Con instrumento, la Flecha Melódica 1 casi duplica al golpe normal también con AGI alta: al 85 con AGI 80, DEX 83 e INT 1, el instrumento solo con golpe normal da 365 abates/hora y con la Flecha 1, 677; el arco con Ráfaga 10 da 626 y no deja cantar. Por eso aprende la Flecha 1 y el bot alterna golpe y Flecha.",
+    "INT 45 es lo que más rinde dentro del estilo: con la AGI de resto, al 85 la INT 1 da 586 abates/hora y la INT 45, 903 (+54 %); al 55 la INT 30 da 1.022 contra 654 de la INT 1. La VIT 30 desde el 70: con 15 caía en 5–11 de 16 corridas al 70; con 30, en 3–5.",
+    "AGI y DEX parejas en vez de DEX primero: al 85 mata el 84 % de bardo-suporte (933 contra 1.106 abates/hora contra Egnigem Cenia, Errende Ebecee y Kavach Icarus), pero con FLEE 207 contra 185 bebe 16 Pociones Blancas por minuto en vez de 33; al 62, 670 contra 773 y 14 contra 22,5 pociones; al 99, 199 contra 213 y 1,8 contra 3,8. Daño por disparo: 586 al 62 contra el Grand Orc, 967 al 85 contra Kavach Icarus y 539 al 99 contra Zakudam.",
+    "Contra la de la app (AGI/DEX con VIT 9–10 y Flecha Melódica 5): 702 contra 361 abates/hora al 70, 933 contra 500 al 85 y 199 contra 143 al 99 (+39–94 %), con un 18–19 % más de HP por la VIT 30; con la misma Flecha 1, sus atributos matarían un 3–9 % menos.",
+    "Para el grupo (ficha al 99: AGI 104, DEX 123, Lecciones 10): Crepúsculo Sangriento 10 +25 % de velocidad (un Asesino de katar pasa de 446 a 617 de dps), Asovio 10 +25 de FLEE y +7 de Esquiva Perfecta (las dos crecen con la AGI), Manzanas de Idun 10 +33 % de HP y 146 HP cada 6 s, y Poema de Bragi 4: −34 % de conjuración y −42 % de retraso."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s; HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 585.9,
+     "dps": 1238.8,
+     "acierto": 100,
+     "abatesPorMinuto": 12.7,
+     "abatesPorHora": 625.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/40/20/38/62/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Crepúsculo Sangriento 6; golpe normal 223.8 × 1.3/s; HP 2048, SP 538, FLEE 141 (95 % de esquiva pide 209), HIT 190 (100 % pide 98); con el monstruo pegando: 11.15 % del HP por golpe, 21.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 967,
+     "dps": 2435.8,
+     "acierto": 100,
+     "abatesPorMinuto": 21.7,
+     "abatesPorHora": 1159.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/66/30/45/78/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Crepúsculo Sangriento 10, Asovio 10, Manzanas de Idun 9; golpe normal 370 × 1.7/s; HP 4044, SP 774, FLEE 207 (95 % de esquiva pide 253), HIT 244 (100 % pide 148); con el monstruo pegando: 9.45 % del HP por golpe, 33 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Laúd Oriental +4",
+     "danoPorUso": 539,
+     "dps": 1590,
+     "acierto": 100,
+     "abatesPorMinuto": 5.4,
+     "abatesPorHora": 292.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/86/30/45/90/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Fuego; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Crepúsculo Sangriento 10, Asovio 10, Manzanas de Idun 10, Poema de Bragi 4; golpe normal 330 × 2.1/s; HP 5394, SP 906, FLEE 252 (95 % de esquiva pide 237), HIT 281 (100 % pide 137); con el monstruo pegando: 3.9 % del HP por golpe, 0.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "bardo-bragi",
+   "reemplaza": true,
+   "nombre": "Bardo — Full Bragi (Poema de Bragi 10 y Flecha Melódica 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Bard"
+   ],
+   "resumen": "Bardo de instrumento para grupos con magos: Poema de Bragi 10 justo después de la Flecha Melódica 1, DEX 99 para quitar conjuración e INT 65 al final para quitar retraso. Caza sola con la Flecha 1 (1 SP) y los atributos de bardo-suporte hasta el 72.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     40,
+     30,
+     50,
+     95,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     59,
+     30,
+     65,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     315,
+     10,
+     "Lecciones de Música",
+     "BA_MUSICALLESSON"
+    ],
+    [
+     316,
+     1,
+     "Flecha Melódica",
+     "BA_MUSICALSTRIKE"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     317,
+     3,
+     "Disonancia",
+     "BA_DISSONANCE"
+    ],
+    [
+     321,
+     10,
+     "Poema de Bragi",
+     "BA_POEMBRAGI"
+    ],
+    [
+     322,
+     10,
+     "Manzanas de Idun",
+     "BA_APPLEIDUN"
+    ],
+    [
+     320,
+     10,
+     "Crepúsculo Sangriento",
+     "BA_ASSASSINCROSS"
+    ],
+    [
+     319,
+     4,
+     "Asovio",
+     "BA_WHISTLE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     315,
+     3
+    ],
+    [
+     316,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     317,
+     3
+    ],
+    [
+     321,
+     10
+    ],
+    [
+     315,
+     10
+    ],
+    [
+     322,
+     10
+    ],
+    [
+     320,
+     10
+    ],
+    [
+     319,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4); desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100). El motor da al Gakkung +5 un 28 % más de abates/hora que a la Bestia +6 (mismo personaje con arco al 60, sin cartas)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bardo",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1907,
+       [
+        1911,
+        1905
+       ],
+       "Guitarra de la plaza (94.000 z, ATQ 142) a +5: hasta el 86 los atributos son los de bardo-suporte y vale su cálculo (756 abates/hora al 60; Gumoongoh con Hidra +7 %). El Arpa (INT +2) no compensa: al 99 rinde un 6 % menos que la Guitarra +5 por solo 0,4 % más de reducción de retraso."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Flecha Melódica usa solo el elemento de la flecha (su ATQ no cuenta): Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento. El golpe normal con instrumento no gasta flechas. La app la elige por mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2234,
+        2235
+       ],
+       "Gafas de Protección (DEF 5, plaza); la Diadema (INT +2, DEF 4; Maya, Formigueiro 02) o la Corona (INT +2; Osíris, Pirámides F4) si caen: más INT es más retraso quitado con Bragi."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1 (la DEX también quita conjuración con Bragi)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura para la Carta Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Gumoongoh: +7 % de abates/hora contra Humanoides."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): Bragi 10 cuesta 85 SP cada 3 min."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1918,
+       [
+        1911,
+        1907
+       ],
+       "Laúd Oriental (ATQ 150, desde el 65; Ninfa Perversa, Mazmorra de Kunlun F2, abre al 59) a +4: al 99 con estos atributos, 230 contra 205 abates/hora de la Guitarra +5 (+12 %)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Flecha Melódica gasta flecha."
+      ],
+      [
+       "topo",
+       2234,
+       [
+        2235,
+        2224
+       ],
+       "Diadema (INT +2, DEF 4) o Corona (INT +2); si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2516
+       ],
+       "Sobrepeliz (DEF 2) con Raydric; la del Halcón (FLEE +15) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): SP para cantar; si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Gumoongoh."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %) en las Botas con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Bragi va antes que Lecciones de Música 10: del nivel de clase 5 al 25 la Flecha Melódica pega con Lecciones 3–9 (al 62 contra el Grand Orc, con Lecciones 6, 706 abates/hora en vez de 729: −3 %).",
+    "Flecha Melódica se queda en nivel 1 a propósito (1 SP); la build anterior no la aprendía y solo daba golpe normal: 4–5 veces menos abates.",
+    "Poema de Bragi no la afecta a ella y solo suena con instrumento y en grupo; al Trueno de Júpiter le sirve la conjuración (DEX) y al Pico de Tierra o al Impacto Celestial el retraso (INT).",
+    "Con FLEE bajo hasta el 86 vive de la VIT 30 y las pociones: al 85 Kavach Icarus le quita el 9,4 % del HP por golpe y bebe 53 Pociones Blancas/min contra él. Al 70 la Egnigem Cenia la tumba: que la app cambie de mapa.",
+    "La INT sube de 50 a 65 solo en la última fase: antes cuesta demasiado (−12 % de abates al 85).",
+    "Concentrar 10 se supone siempre activo. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Poema de Bragi 10 con la ficha al 99 (DEX 133, INT 70, Lecciones 10): −53 % de conjuración y −84 % de retraso tras la habilidad. Un Bruxo de nivel 80 pasa de 2.471 a 5.262 de dps con Trueno de Júpiter 10, de 153 a 583 con Pico de Tierra 5 y de 181 a 545 con Impacto Celestial 5; cazando con Júpiter, de 13,5 a 18 abates por minuto.",
+    "El nivel 10 vale el doble que el 9: el retraso quitado salta de 27 % a 50 % (más INT/5 y 2 por nivel de Lecciones; la conjuración, 3 por nivel más DEX/10 y Lecciones). Por eso Bragi 10 va justo después de Flecha 1, Calentamiento y Disonancia 3: llega en el nivel de clase 19 en vez del 26, y Lecciones 10 después (también suma a Bragi).",
+    "INT 65 al final y no más: al 99 cuesta un 4 % de abates/hora (205 contra 213 con INT 50) y le suma al Bruxo un 8 % en el Pico de Tierra (583 contra 542 de dps) y un 4 % en el Impacto Celestial (545 contra 525); al Júpiter no, lo limita la conjuración; INT 80 costaría un 14 % y al 85 la INT 65 ya cuesta un 12 %, por eso entra en la última fase, cuando el SP ya no limita.",
+    "Hasta el 72 los atributos son los de bardo-suporte (DEX > INT > VIT 30 > AGI), los que más cazan; del 73 al 86, DEX 95 antes que AGI (la DEX también quita conjuración): 631 por disparo al 62 contra el Grand Orc y 1116 al 85 contra Kavach Icarus; al 85, 1.075 abates/hora contra los tres del Laboratorio Biológico 2.",
+    "Contra la de la app (1/1/60/85/90/1, sin Flecha Melódica: solo golpe normal): 788 contra 149 abates/hora al 70, 1.075 contra 195 al 85 y 205 contra 58 al 99; aun dándole la Flecha 1, sus atributos sin AGI matan un 21–32 % menos."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s; HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 630.6,
+     "dps": 1224.4,
+     "acierto": 100,
+     "abatesPorMinuto": 13,
+     "abatesPorHora": 705.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/20/18/42/71/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de bardo tiene Lecciones de Música 6, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Poema de Bragi 10; golpe normal 241.5 × 1.2/s; HP 2014, SP 553, FLEE 118 (95 % de esquiva pide 209), HIT 200 (100 % pide 98); con el monstruo pegando: 11.43 % del HP por golpe, 29.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s; con Lecciones 10 serían 729.2 abates/h"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 1116,
+     "dps": 2491.1,
+     "acierto": 100,
+     "abatesPorMinuto": 22.4,
+     "abatesPorHora": 1343.3,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/40/30/50/93/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Poema de Bragi 10, Manzanas de Idun 10, Crepúsculo Sangriento 9; golpe normal 427 × 1.4/s; HP 4044, SP 800, FLEE 178 (95 % de esquiva pide 253), HIT 261 (100 % pide 148); con el monstruo pegando: 9.43 % del HP por golpe, 53.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Laúd Oriental +4",
+     "danoPorUso": 585,
+     "dps": 1473.6,
+     "acierto": 100,
+     "abatesPorMinuto": 5.1,
+     "abatesPorHora": 304.1,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/59/30/65/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Fuego; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Poema de Bragi 10, Manzanas de Idun 10, Crepúsculo Sangriento 10, Asovio 4; golpe normal 359 × 1.7/s; HP 5394, SP 1026, FLEE 221 (95 % de esquiva pide 237), HIT 291 (100 % pide 137); con el monstruo pegando: 3.65 % del HP por golpe, 4.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "bardo-defensivo",
+   "reemplaza": true,
+   "nombre": "Bardo — Full Support defensivo (Idun, Asovio y Flecha Melódica 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Bard"
+   ],
+   "resumen": "Bardo de instrumento que protege al grupo con Manzanas de Idun 10 y Asovio 10 (después Poema de Bragi 10) y que aguanta él mismo con VIT 45–50 y AGI 60: al 85 bebe la mitad de pociones que bardo-suporte (16,8 contra 33,3 por minuto) con un 11 % más de HP, por un 5–16 % menos de abates. Caza con Flecha Melódica 1.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     27,
+     20,
+     38,
+     62,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     40,
+     40,
+     42,
+     68,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     60,
+     45,
+     45,
+     77,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     63,
+     50,
+     45,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     315,
+     10,
+     "Lecciones de Música",
+     "BA_MUSICALLESSON"
+    ],
+    [
+     316,
+     1,
+     "Flecha Melódica",
+     "BA_MUSICALSTRIKE"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     317,
+     3,
+     "Disonancia",
+     "BA_DISSONANCE"
+    ],
+    [
+     322,
+     10,
+     "Manzanas de Idun",
+     "BA_APPLEIDUN"
+    ],
+    [
+     319,
+     10,
+     "Asovio",
+     "BA_WHISTLE"
+    ],
+    [
+     321,
+     10,
+     "Poema de Bragi",
+     "BA_POEMBRAGI"
+    ],
+    [
+     320,
+     4,
+     "Crepúsculo Sangriento",
+     "BA_ASSASSINCROSS"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     315,
+     3
+    ],
+    [
+     316,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     317,
+     3
+    ],
+    [
+     322,
+     10
+    ],
+    [
+     315,
+     10
+    ],
+    [
+     319,
+     10
+    ],
+    [
+     321,
+     10
+    ],
+    [
+     320,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4); desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100). El motor da al Gakkung +5 un 28 % más de abates/hora que a la Bestia +6 (mismo personaje con arco al 60, sin cartas)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bardo",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1907,
+       [
+        1911,
+        1905
+       ],
+       "Guitarra de la plaza (94.000 z, ATQ 142) a +5; el Gumoongoh con Hidra +7 % contra Humanoides; el Laúd (49.000 z) si no alcanza."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Flecha Melódica usa solo el elemento de la flecha (su ATQ no cuenta): Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento. El golpe normal con instrumento no gasta flechas. La app la elige por mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        5019
+       ],
+       "Gafas de Protección (DEF 5, plaza); el Sombrero de Corsario (DEF 5, VIT +1; Drake, Navío Hundido F2, abre al 57) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): crece con la VIT."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides: Grand Orc y Laboratorio Biológico)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "arma",
+       4035,
+       "Hidra en el Gumoongoh: +7 % de abates/hora contra Humanoides."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1918,
+       [
+        1911,
+        1907
+       ],
+       "Laúd Oriental (ATQ 150, desde el 65; Ninfa Perversa, Mazmorra de Kunlun F2, abre al 59) a +4; la Guitarra +5 se queda si no cae."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Flecha Melódica gasta flecha."
+      ],
+      [
+       "topo",
+       5128,
+       [
+        5019,
+        2224
+       ],
+       "Yelmo de Goibne (DEF 5, VIT +3; Pesar de Thanatos, Covil dos Chefes III, abre al 80); antes el Sombrero de Corsario o las Gafas."
+      ],
+      [
+       "armadura",
+       2354,
+       [
+        2330
+       ],
+       "Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Maero de Thanatos, abre al 80): con el Yelmo y las Grevas, al 99 sube el HP de 6.205 a 7.375 y baja las pociones de 4,9 a 3,9 por minuto sin perder abates. Antes, la Malla."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, abre al 75): la FLEE protege más que la VIT en este motor; si no, la Sobrepeliz con Raydric."
+      ],
+      [
+       "calcado",
+       2419,
+       [
+        2418,
+        2405
+       ],
+       "Grevas de Goibne (HP y SP +5 %; Despero de Thanatos, abre al 80) o Botas de Vidar (HP y SP +9 %); si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudam lo es)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro) si usas la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr en las Botas con ranura si no hay Goibne ni Vidar."
+      ],
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Gumoongoh."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "La VIT protege menos de lo que parece: sube el HP pero quita AGI y FLEE; por eso esta build no pasa de VIT 50. Con VIT 80 (la build anterior) bebía más pociones, no menos.",
+    "Idun va antes que Lecciones de Música 10: del nivel de clase 5 al 25 la Flecha pega con Lecciones 3–9 (al 62 contra el Grand Orc, con Lecciones 6, 598 abates/hora en vez de 623: −4 %).",
+    "Al 70 la Egnigem Cenia la tumba en las 4 corridas aun con VIT 36–60: que la app cambie de mapa.",
+    "El equipo de Goibne (Yelmo, Armadura y Grevas) cae en el Covil dos Chefes III (abre al 80): es objetivo, la app no lo compra.",
+    "Las canciones no la afectan a ella y solo suenan con instrumento y en grupo; sola, la app no deja canción puesta.",
+    "Concentrar 10 se supone siempre activo. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "La FLEE protege más que la VIT en el motor: al 85 (DEX 85), pasar la VIT de 30 a 60 sube el HP de 4.044 a 4.956 pero las Pociones Blancas de 17 a 30 por minuto, porque se pierde AGI. Por eso VIT 45 con AGI 60: al 85 bebe 16,8 pociones/min contra 33,3 de bardo-suporte, con 4.500 de HP en vez de 4.044.",
+    "Manzanas de Idun crece poco con la VIT (+1 % de HP por cada 10 de VIT, +5 de curación): con la ficha al 99 (VIT 53) da +35 % de HP (un Asesino pasa de 4.882 a 6.590) y 156 HP cada 6 s; con VIT 93 serían +39 % y 176. Asovio 10 suma +22 de FLEE y +7 de Esquiva Perfecta (AGI 78 en la ficha), y Poema de Bragi 10 le quita al sanador un 53 % de conjuración y un 80 % de retraso.",
+    "Mata el 84–95 % de bardo-suporte: 718 contra 788 abates/hora al 70, 927 contra 1.106 al 85 y 201 contra 213 al 99. Daño por disparo: 558 al 62 contra el Grand Orc, 959 al 85 contra Kavach Icarus, 585 al 99 contra Zakudam.",
+    "Contra la de la app (VIT 60–80, sin Flecha Melódica): 147, 196 y 55 abates/hora al 70, 85 y 99, una cuarta o quinta parte; aun con la Flecha 1, sus atributos matan un 16–36 % menos y beben más pociones (28,7 contra 16,8 al 85).",
+    "Orden: Manzanas de Idun 10 primero (la canción que define la build), luego Lecciones 10, Asovio 10, Poema de Bragi 10 y Crepúsculo 4. Equipo de Goibne al 80+: al 99, 7.375 de HP en vez de 6.205 y 3,9 pociones/min en vez de 4,9, sin perder abates."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s; HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 558.3,
+     "dps": 1123.3,
+     "acierto": 100,
+     "abatesPorMinuto": 12.1,
+     "abatesPorHora": 598.4,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/30/30/38/63/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de bardo tiene Lecciones de Música 6, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10; golpe normal 213.7 × 1.3/s; HP 2217, SP 538, FLEE 129 (95 % de esquiva pide 209), HIT 191 (100 % pide 98); con el monstruo pegando: 9.93 % del HP por golpe, 22 Pociones Amarillas/min, no cae en 4 corridas de 60 s; con Lecciones 10 serían 623 abates/h"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 959,
+     "dps": 2322,
+     "acierto": 100,
+     "abatesPorMinuto": 20.9,
+     "abatesPorHora": 1152.9,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/60/45/45/75/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10, Asovio 10, Poema de Bragi 9; golpe normal 367 × 1.6/s; HP 4500, SP 774, FLEE 200 (95 % de esquiva pide 253), HIT 241 (100 % pide 148); con el monstruo pegando: 8.2 % del HP por golpe, 29.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Laúd Oriental +4",
+     "danoPorUso": 585,
+     "dps": 1507.7,
+     "acierto": 100,
+     "abatesPorMinuto": 5.2,
+     "abatesPorHora": 295.5,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/63/50/45/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Fuego; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10, Asovio 10, Poema de Bragi 10, Crepúsculo Sangriento 4; golpe normal 359 × 1.7/s; HP 6205, SP 906, FLEE 226 (95 % de esquiva pide 237), HIT 291 (100 % pide 137); con el monstruo pegando: 3.19 % del HP por golpe, 1.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "bardo-ensemble",
+   "reemplaza": true,
+   "nombre": "Bardo — Ensemble (dúos: Tambores de Guerra y Nibelungos)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Bard"
+   ],
+   "resumen": "Bardo de instrumento para tocar dúos con una odalisca: Tambores de Guerra 5 y Anillo de Nibelungos 5, después Asovio 10, Canción de Cuna y Hacia el Abismo. Los dúos no dependen de atributos, así que caza con los de bardo-suporte (Flecha Melódica 1, DEX, INT 50, VIT 30) y al final sube la VIT a 40.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     46,
+     30,
+     50,
+     91,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     66,
+     40,
+     50,
+     99,
+     4
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     315,
+     10,
+     "Lecciones de Música",
+     "BA_MUSICALLESSON"
+    ],
+    [
+     316,
+     1,
+     "Flecha Melódica",
+     "BA_MUSICALSTRIKE"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     317,
+     3,
+     "Disonancia",
+     "BA_DISSONANCE"
+    ],
+    [
+     322,
+     10,
+     "Manzanas de Idun",
+     "BA_APPLEIDUN"
+    ],
+    [
+     309,
+     5,
+     "Tambores de Guerra",
+     "BD_DRUMBATTLEFIELD"
+    ],
+    [
+     310,
+     5,
+     "Anillo de Nibelungos",
+     "BD_RINGNIBELUNGEN"
+    ],
+    [
+     319,
+     10,
+     "Asovio",
+     "BA_WHISTLE"
+    ],
+    [
+     306,
+     1,
+     "Canción de Cuna",
+     "BD_LULLABY"
+    ],
+    [
+     312,
+     1,
+     "Hacia el Abismo",
+     "BD_INTOABYSS"
+    ],
+    [
+     320,
+     2,
+     "Crepúsculo Sangriento",
+     "BA_ASSASSINCROSS"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     315,
+     3
+    ],
+    [
+     316,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     317,
+     3
+    ],
+    [
+     322,
+     10
+    ],
+    [
+     309,
+     5
+    ],
+    [
+     315,
+     10
+    ],
+    [
+     310,
+     5
+    ],
+    [
+     319,
+     10
+    ],
+    [
+     306,
+     1
+    ],
+    [
+     312,
+     1
+    ],
+    [
+     320,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4); desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100). El motor da al Gakkung +5 un 28 % más de abates/hora que a la Bestia +6 (mismo personaje con arco al 60, sin cartas)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bardo",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1907,
+       [
+        1911,
+        1905
+       ],
+       "Guitarra de la plaza (94.000 z, ATQ 142) a +5: 756 abates/hora al 60. El Gumoongoh (108.000 z) rinde igual sin carta y +7 % con una Hidra; el Laúd (49.000 z) +6, un 11 % menos. Sin refinar, la Guitarra pierde un 10 %."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Flecha Melódica usa solo el elemento de la flecha (su ATQ no cuenta): Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento. La app la elige por mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5): con FLEE bajo, la DEF es la que más baja el daño."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Gumoongoh: +7 % de abates/hora contra Humanoides."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): el Grand Orc y los del Laboratorio Biológico lo son."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1918,
+       [
+        1911,
+        1907
+       ],
+       "Laúd Oriental (ATQ 150, desde el 65; cae de la Ninfa Perversa en la Mazmorra de Kunlun F2, abre al 59, 0,3 %) a +4: +8 % de abates/hora al 85 y +12 % al 99 frente a la Guitarra +5. Gumoongoh con Hidra rinde casi igual; la Guitarra +5 se queda si no cae nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5123
+       ],
+       "Gafas de Protección (DEF 5); Manzana de Guillermo Tell o Sombrero de Ulle si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2331
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) cae en el Covil dos Chefes III (abre al 80)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75); si no, la Sobrepeliz de la plaza."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP es más Flecha Melódica."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Gumoongoh."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudam lo es)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro: los dos del Calabozo del Clan de Schwarzwald pegan Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Los dúos piden una odalisca con el mismo dúo, las dos con instrumento o látigo y juntas; la app no los programa sola: se ponen a mano en el bot. Sin pareja, el bardo caza igual que bardo-suporte.",
+    "Idun 10 y Tambores 5 van antes que Lecciones de Música 10: del nivel de clase 5 al 25 la Flecha pega con Lecciones 3 (al 62 contra el Grand Orc, 657 abates/hora en vez de 729: −10 %).",
+    "Anillo de Nibelungos solo suma con armas de nivel 4; Canción de Cuna duerme a los monstruos de alrededor (control, no se simula) y Hacia el Abismo quita el costo de gemas.",
+    "Al 70 la Egnigem Cenia la tumba como a los otros bardos: que la app cambie de mapa.",
+    "Flecha Melódica se queda en nivel 1 a propósito (1 SP). La build anterior no la aprendía: solo golpe normal, 4–5 veces menos abates.",
+    "Concentrar 10 se supone siempre activo. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Tambores de Guerra 5: ATQ +150 y DEF +12 a todo el grupo; un Asesino de katar de nivel 80 pasa de 446 a 586 de dps (+31 %). Anillo de Nibelungos 5 suma solo con armas de nivel 4: el mismo Asesino con Escama Invertida pasa de 439 a 590, y con los dos dúos a 741 (+69 %).",
+    "Ningún dúo depende de los atributos de quien toca (el valor sale del nivel), así que los atributos son los que más cazan: los de bardo-suporte hasta el 86 (al 85, 1.106 abates/hora contra Egnigem Cenia, Errende Ebecee y Kavach Icarus; 1106 por disparo contra Kavach Icarus). Al final, VIT 40 en vez de AGI 72: −2,5 % de abates al 99 (207 contra 213) por +7,5 % de HP, porque en el dúo no se mueve.",
+    "Orden: Manzanas de Idun 10 (requisito de Tambores) → Tambores 5 → Lecciones 10 → Nibelungos 5 → Asovio 10 (requisito) → Canción de Cuna → Hacia el Abismo. Los 2 últimos puntos van a Crepúsculo Sangriento 2: +16 % de velocidad al grupo (el nivel 1 ya trae la parte de Lecciones y AGI), casi dos tercios del +24 % del nivel 10.",
+    "Contra la de la app (VIT 60–80, sin Flecha Melódica: solo golpe normal): 788 contra 147 abates/hora al 70, 1.106 contra 196 al 85 y 207 contra 55 al 99; aun con la Flecha 1, sus atributos matan un 23–39 % menos.",
+    "Lo que no depende de dúos: Manzanas de Idun 10 da +34 % de HP y 151 HP cada 6 s, y Asovio 10 +23 de FLEE y +7 de Esquiva Perfecta (ficha al 99: AGI 81, VIT 43)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s; HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 607.2,
+     "dps": 1179,
+     "acierto": 100,
+     "abatesPorMinuto": 11.8,
+     "abatesPorHora": 657.2,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/20/18/42/71/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de bardo tiene Lecciones de Música 3, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10, Tambores de Guerra 3; golpe normal 232.5 × 1.2/s; HP 2014, SP 553, FLEE 118 (95 % de esquiva pide 209), HIT 200 (100 % pide 98); con el monstruo pegando: 11.43 % del HP por golpe, 29.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s; con Lecciones 10 serían 729.2 abates/h"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 1106,
+     "dps": 2542.5,
+     "acierto": 100,
+     "abatesPorMinuto": 23,
+     "abatesPorHora": 1379.3,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/46/30/50/90/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10, Tambores de Guerra 5, Anillo de Nibelungos 5, Asovio 9; golpe normal 423 × 1.5/s; HP 4044, SP 800, FLEE 185 (95 % de esquiva pide 253), HIT 257 (100 % pide 148); con el monstruo pegando: 9.45 % del HP por golpe, 47.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Laúd Oriental +4",
+     "danoPorUso": 585,
+     "dps": 1535.4,
+     "acierto": 100,
+     "abatesPorMinuto": 5.3,
+     "abatesPorHora": 306.5,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/66/40/50/99/4 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Fuego; Concentrar 10 activo; de bardo tiene Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Manzanas de Idun 10, Tambores de Guerra 5, Anillo de Nibelungos 5, Asovio 10, Canción de Cuna 1, Hacia el Abismo 1, Crepúsculo Sangriento 2; golpe normal 359.8 × 1.8/s; HP 5800, SP 936, FLEE 229 (95 % de esquiva pide 237), HIT 291 (100 % pide 137); con el monstruo pegando: 3.45 % del HP por golpe, 0.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
   }
  ]
 }

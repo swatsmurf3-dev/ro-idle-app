@@ -173,7 +173,10 @@ class BotinEspecialTest {
     fun `sabe qué tan raro es un objeto y si sale en alguna build`() {
         assertEquals(0.65, datos.mejorProbabilidad(705)!!, 0.2) // Trébol: común
         assertTrue(datos.mejorProbabilidad(2262)!! < 0.01) // Nariz de Payaso: rara
-        assertTrue(1116 in datos.objetosDeBuilds && 4133 in datos.objetosDeBuilds)
+        // Todo el equipo de una build calculada (piezas y alternativas) y sus cartas (Raydric).
+        val crux = datos.builds.first { it.id == "templario-crux" }
+        assertTrue(crux.equipoCompleto.flatMap { f -> f.piezas.flatMap { it.todas } + f.cartas.map { it.item } }.all { it in datos.objetosDeBuilds })
+        assertTrue(4133 in datos.objetosDeBuilds)
         assertTrue(909 !in datos.objetosDeBuilds)
     }
 }

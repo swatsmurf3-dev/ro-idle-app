@@ -937,3 +937,43 @@ Ahora:
 - **Flechas del bardo**: con instrumento la app suponía 120 flechas/h hasta medir; STRILE dispara la Flecha Melódica sin parar y gasta ~4.500/h (lo medido), así que la primera compra trajo 240 (3 min). Ahora, hasta medir, usa el cálculo de golpes por hora del motor (con instrumento solo se compra si una habilidad con flecha está configurada, y el plan la usa contra casi todo).
 - **Pilas chicas**: no se cambia a una pila de menos de 30 si ya lleva otra puesta («me pongo Flecha Envenenada (3)» duraba un segundo).
 - **Peso**: el diagnóstico muestra el peso de cada acompañante y cuánto de eso se vende; «lleva demasiado peso» dice las cifras (cuánto lleva, cuánto libera lo que vendería, cuánto pesan las piezas, tope 60 %). SWATSKN no compraba su build (183.000 z) por eso.
+
+## Builds calculadas: Sacerdote, Bardo, Caballero, Cruzado y Hechicero (v1.156, 27-nov-2026)
+
+Pedido: «Continúa con las builds de ayer donde se quedaron». Un agente por grupo retomó lo que quedó a medias el 26 en su carpeta de trabajo (misma caja: `herramientas/builds-calculadas/`). Cada grupo entregó su JSON validado (0 errores en `validar.mjs`) y su informe en `herramientas/builds-calculadas/salida/`. Los 19 reemplazan a las builds de su mismo id: quien seguía una, sigue con la nueva.
+
+**Sacerdote** (6): apoyo de grupo, Esconjurar, Exorcista (Magnus), batalla con maza, batalla crítica y apoyo de lanzamiento rápido.
+- El apoyo cura más del doble al 70–85 que la build anterior (479 y 704 HP/s contra 211 y 304), sobre todo por el orden: primero Aumentar Recuperación de SP 10, Gloria y Magnificat a 5, sin Santuario ni Lex (la app no los usa).
+- SWATSKN (65) no pierde atributos. Si ya gastó puntos en Santuario, al final le faltan los últimos de la lista (Suffragium y parte de Angelus).
+- Fallos del motor del juego que vio el agente y que no se usaron en los cálculos: Esconjurar se traba en la caza sostenida (se calculó con sus fórmulas); el golpe básico ×10 y Aspersio no se aplican al Sacerdote.
+
+**Bardo** (4 nuevas; `bardo-suporte` intacta): AGI/DEX, Full Bragi, defensivo e Ensemble.
+- Las cuatro cazan con Flecha Melódica 1 e instrumento. Del 70 al 99 matan entre 1,4 y 5 veces más que las anteriores, que no aprendían la Flecha y solo daban golpe normal.
+- La VIT no ahorra pociones (quita AGI y esquiva): ninguna pasa de VIT 50.
+- Los dúos del Ensemble los pone el jugador en el bot con la odalisca al lado; la app no los programa.
+
+**Caballero** (3): Tyr, AGI y Lanza.
+- Las de habilidad llevan INT para tener SP durante horas (Tyr: INT 35 al 70 y 55 desde el 85).
+- Aumentar Recuperación de HP 10 va temprano: reduce a la mitad las pociones.
+- La de lanza va a pie (la app no alquila el Peco Peco).
+- La anterior, con el mismo equipo y los mismos monstruos, mataba entre el 43 % y el 89 % de lo que mata la nueva.
+
+**Cruzado** (3): Crux Divinum con espada y escudo, Crux Magnum (INT/VIT) y lanza de dos manos.
+- Matan +47 %, +42 % y +35 % frente a las anteriores.
+- El Espadachín no puede usar la Flamberge: Tsurugi +5 hasta el 46.
+- La de lanza muere contra Massacre al 77–80 (va en sus cuidados).
+
+**Hechicero** (2): área (Ventisca / Meteoros) y objetivo único (Trueno de Júpiter).
+- Orden de Mago: Lanzas de Fuego 4, Recuperación de SP 10 y luego las tres Lanzas a 10: 99,6 abates/min sumando del 14 al 40, contra 30,7 del orden anterior.
+- En una hora las Lanzas ganan a Trueno (47 SP contra 30); Trueno solo gana cuando mata de un lanzamiento.
+
+**Pendiente: la app aún no cuenta las habilidades de área como área.** El plan de habilidades (`HabilidadesPorMonstruo`) mide un monstruo a la vez, y `juego.json` da la Ventisca 10 como un golpe de 500 % del MATK. El motor del juego cuenta ~10 golpes a cada monstruo del área. Así la app elige Lanzas casi siempre y la build de área no rinde lo calculado; lo mismo pasa con la Ira de Thor y los Meteoros. Su primer cuidado dice que la Ventisca se pone a mano en el bot.
+
+**Pruebas que cambiaron** (esperaban las builds anteriores):
+- La del Cruzado ya no es la oficial «Crusader/fe»: es calculada, con escudo y cartas en cada fase.
+- La Katana ya no sale en ninguna build: ahora se comprueba que todo el equipo de una build calculada cuenta como «de build».
+- El Caballero sin INT ya no se parece más a Tyr que a AGI: ahora se prueba con INT → Tyr, con AGI → AGI y con mucha INT → Lanza.
+
+**Comprobado**: 447 pruebas del núcleo, entre ellas las de las builds calculadas (fases que caben en sus puntos sin bajar, todas sus habilidades en su orden, equipo que existe, va en su ranura y lo usa la clase), y la compilación del APK. **No visto en vivo.**
+
+**En curso**: Pistolero (sin tocar `justiceiro-rifle`), Sabio, Cazador, Monje, Odalisca, Herrero y Alquimista, Asesino y Pícaro, Superaprendiz y Ninja, y Taekwon.

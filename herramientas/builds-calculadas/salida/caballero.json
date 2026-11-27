@@ -1,0 +1,1908 @@
+{
+ "grupo": "caballero",
+ "builds": [
+  {
+   "id": "cavaleiro-tyr",
+   "reemplaza": true,
+   "nombre": "Caballero — Impacto de Tyr (espada de dos manos)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Knight"
+   ],
+   "resumen": "Caballero de espada de dos manos que caza con Impacto de Tyr (2 golpes, 22 SP) sobre golpe normal acelerado por Rapidez con Dos Manos. STR para el daño, DEX 35–40 para acertar, INT 35–55 para pagar el SP de Tyr durante horas y VIT 20–40 con Aumentar Recuperación para no caer.",
+   "fases": [
+    [
+     1,
+     20,
+     30,
+     1,
+     8,
+     1,
+     16,
+     1
+    ],
+    [
+     21,
+     40,
+     39,
+     10,
+     20,
+     1,
+     35,
+     1
+    ],
+    [
+     41,
+     55,
+     58,
+     15,
+     20,
+     20,
+     35,
+     1
+    ],
+    [
+     56,
+     70,
+     66,
+     25,
+     30,
+     35,
+     40,
+     1
+    ],
+    [
+     71,
+     85,
+     78,
+     30,
+     35,
+     55,
+     40,
+     1
+    ],
+    [
+     86,
+     99,
+     94,
+     50,
+     40,
+     55,
+     40,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     5,
+     10,
+     "Golpe Fulminante",
+     "SM_BASH"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     7,
+     3,
+     "Impacto Explosivo",
+     "SM_MAGNUM"
+    ],
+    [
+     3,
+     10,
+     "Pericia con Espada de Dos Manos",
+     "SM_TWOHAND"
+    ],
+    [
+     6,
+     6,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     60,
+     10,
+     "Rapidez con Dos Manos",
+     "KN_TWOHANDQUICKEN"
+    ],
+    [
+     61,
+     5,
+     "Contraataque",
+     "KN_AUTOCOUNTER"
+    ],
+    [
+     62,
+     10,
+     "Impacto de Tyr",
+     "KN_BOWLINGBASH"
+    ],
+    [
+     55,
+     10,
+     "Pericia con Lanza",
+     "KN_SPEARMASTERY"
+    ],
+    [
+     56,
+     10,
+     "Perforar",
+     "KN_PIERCE"
+    ],
+    [
+     59,
+     4,
+     "Lanza Bumerán",
+     "KN_SPEARBOOMERANG"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     7,
+     3
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     60,
+     10
+    ],
+    [
+     61,
+     5
+    ],
+    [
+     62,
+     10
+    ],
+    [
+     55,
+     10
+    ],
+    [
+     56,
+     10
+    ],
+    [
+     59,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 29,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1107,
+       [
+        1110,
+        1122
+       ],
+       "Hoja de la plaza (5.800 z, ATQ 53, 3 ranuras): Pericia con Espada va primero y suma +4 de ATQ por nivel. Desde el 14, Florete (20.000 z) o Sable de Impacto (48.000 z, ATQ 100). Pide nivel 2 (también la usa el Aprendiz): ninguna espada se puede usar al nivel 1."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2103
+       ],
+       "Vembrasa (1.000 z, DEF 3); el Broquel (28.000 z, DEF 4) en cuanto haya zeny. Con escudo, al 40 se gastan un 13 % menos de pociones que con espada de dos manos."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF por zeny de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2307,
+        2309
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, lo mismo que el Capote (20.000 z). Abrigo (DEF 5) si sobra zeny."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) cuando se pueda."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z); Zapatos (7.000 z, DEF 2) después."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes (cae de la Libélula); si no, Rosario de la plaza (30.000 z, desde el 20). La app no compra accesorios sin build: son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (+20 de ATQ fijo): cae en el Hormiguero Infernal (abre al 19). Al principio 20 de ATQ es casi un 20 % más de daño."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera; con poca VIT es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 30,
+     "hasta": 45,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, desde el 27) a +5. Al 40, con Pericia con Espada 10 y Broquel, da 561 abates/hora (Soldadinho de Plomo + Niebla) contra 545 de la Espada de Dos Manos +5 con Pericia en Dos Manos y 462 de la Bastarda +6. Sable (98.000 z) 541; Sable de Impacto +6 496."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2105
+       ],
+       "Broquel (28.000 z, DEF 4); el Escudo (112.000 z, DEF 6) si sobra. Con escudo la VIT 15–20 ya no cae contra la Niebla (Mina de Carbón 3) en ninguna corrida."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2312
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8); Abrigo o Armadura Acolchada mientras tanto."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2503
+       ],
+       "Manteau (64.000 z, DEF 4); Sobrepeliz mientras tanto."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25): su ranura es para una carta de atributo."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2607
+       ],
+       "Segundo Cinturón."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos, ATQ +5) en el Tsurugi: casi todo lo de esta fase es Mediano. Cae en la Mina de Carbón 3 (abre al 38)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides) en un escudo con ranura: Orcos y Kobolds de esta fase lo son."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) si consigues una armadura con ranura (Abrigo [1] del Caramelo)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (STR +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Caballero",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1157,
+       [
+        1160,
+        1154
+       ],
+       "Espada de Dos Manos de la plaza (120.000 z, ATQ 160, 1 ranura) a +5: es la base de todos los cálculos (585,6 abates/hora al 70 contra Grand Orc + Kaho). Espada Ancha +5 (130.000 z, DEF 5) 95 % y un 13 % menos de pociones; Bastarda +6 (45.000 z) 86 %, solo mientras se junta el zeny."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6); con las Gafas Ultravioleta suman DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (48.000 z, DEF 1): la pieza de en medio que deja libre el Yelmo."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2314,
+        2315
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la Cota de Malla [1] (Raydric o Tamruan, abren al 52) si quieres la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau (64.000 z, DEF 4); el Manteau [1] (cae del Apocalipsis en Gefenia 1, abre al 67) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias [1] (Kavach Icarus en el Laboratorio Biológico 1 o Cookie) para la Carta Eggyra."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con carta de STR."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con carta de STR."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides) en la Espada de Dos Manos: +7 % de abates/hora al 70 (Grand Orc) y +19 % al 99 (Zakudam y Archdam son Humanoides). Esqueleto Obrero da lo mismo al 70 (+7 %, por el Kaho Mediano) pero casi nada al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro) en un Manteau [1]: 8,9 → 6,8 Pociones Blancas/min al 70 (−21 %)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en la Cota de Malla [1]."
+      ],
+      [
+       "calcado",
+       4070,
+       "Carta Eggyra (+15 % de recuperación de SP): más Impactos de Tyr por hora, +4 % de abates al 85 y al 99."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (STR +3) en cada Cinturón: +5 % al 85 (con dos)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1158,
+       [
+        1163,
+        1157
+       ],
+       "Espada de Dos Manos [2] (cae de la Egnigem Cenia, Laboratorio Biológico 1, abre al 61, 0,6 %): mismo ATQ que la de la plaza y una ranura más. Con Hidra + Minorous rinde +19 % al 70, +15 % al 85 y +28 % al 99. Claymore +5 (Seyren Windsor, Laboratorio Biológico 3, abre al 91) da +1–3 % sin cartas; si no cae nada, la de la plaza."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        5122,
+        2229
+       ],
+       "Yelmo (DEF 6); el Sombrero de Magni (STR +2, DEF 5; Ferus Escarlate en el Lago Abismo 1, abre al 70) o el Yelmo [1] si caen."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2315,
+        2354
+       ],
+       "Armadura Metálica (DEF 10); Cota de Malla [1] para la Carta PecoPeco, o la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau [1] (Apocalipsis, Gefenia 1, abre al 67) para la Carta Raydric; si no, el de la plaza."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2402
+       ],
+       "Botas (DEF 4); Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64) o Sandalias [1] para la Eggyra."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Louva-a-Dios."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Louva-a-Dios."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra en la primera ranura de la Espada de Dos Manos [2]."
+      ],
+      [
+       "arma",
+       4126,
+       "Carta Minorous (+15 % contra Grandes) en la segunda: Grand Orc, Archdam, Zakudam y Hell Apocalypse son Grandes. Hidra + Minorous: +28 % al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric: −21 % de pociones (12 → 9,5 al 85)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4070,
+       "Eggyra (+15 % de recuperación de SP): +4 % de abates al 85 y al 99."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Louva-a-Dios (STR +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Rapidez con Dos Manos cuesta 50 SP cada 300 s (10 SP/min) y el motor no la cobra: los abates/hora de aquí ya la descuentan. La app no reserva SP para un buff propio; si el SP se va siempre en Impacto de Tyr y la Rapidez se cae, se pierde un 30 % al 70, 24 % al 85 y 17 % al 99.",
+    "Sin pociones de SP, Impacto de Tyr sale lo que regenera el SP: 2,8 usos/min al 70 (60 SP/min con INT 35) y 4,9 al 85 (INT 55). Con Pociones Azules (50 z, la app compra hasta 200 cada 1,5 h si el SP no alcanza) el motor estima +75–80 % de abates/hora con ese tope; sin tope bebería 13–16 por minuto.",
+    "Del 46 al ~66 (job 1–26 de Caballero) aún no hay Impacto de Tyr: caza con Golpe Fulminante (el juego lo multiplica ×1,75 para el Caballero) y la Rapidez. La espada de dos manos entra al cambiar de clase; antes, espada de una mano y escudo.",
+    "Con las armaduras de la plaza gasta 4,9 Pociones Blancas/min contra el Grand Orc al 70 y 5,6 contra el Archdam al 85. El Laboratorio Biológico 2 (Kavach Icarus, Egnigem Cenia) gasta mucho más: si la app ve que muere ahí, que cambie de mapa. Raydric en la capa baja las pociones un 21 %.",
+    "No aprende Vigor a propósito: la app lo mantiene si el personaje queda de tanque en un grupo, y a nivel 1 cuesta 10 SP cada 10 s (60 SP/min), justo el SP de Tyr. Los 24 puntos de lanza (Pericia, Perforar, Bumerán) son relleno: con espada el bot no puede usarlos y no gastan nada.",
+    "El motor pelea 1 contra 1: no cuenta los monstruos de alrededor que también golpea Impacto de Tyr, así que con monstruos juntos rinde más de lo que dicen estos números. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Impacto de Tyr pega 3794 por uso (2 golpes) contra el Grand Orc al 70, 4354 contra el Archdam al 85 y 4688 contra Zakudam al 99, unas 17 veces el golpe normal, por 22 SP. En horas manda el SP: cada 6 de INT es +1 SP cada 8 s (+7,5 SP/min ≈ +0,34 Impactos/min).",
+    "La rejilla de repartos (con el SP de Rapidez cobrado) da el máximo con INT 20 al 55, 35 al 70 y 55 al 85–99: al 70, INT 1 rinde 96 %, INT 20 98 %, INT 35 100 % y INT 50 98 %; al 85, INT 35 92 % e INT 65 96 %. Lo demás va a STR, con DEX 35–40 para acertar y lanzar más rápido y AGI 25–50 para el golpe normal entre Impactos.",
+    "Contra la oficial y la que tenía la app (mismo equipo, habilidades y objetivos): al 40, 561 contra 516 y 506 abates/hora; al 70, 586 contra 513 (88 %) y 500 (85 %); al 85, 539 contra 415 (77 %); al 99, 528 contra 365 (69 %) y 387 (73 %). Ellas no ponen INT y su Tyr sale una vez por minuto.",
+    "Aumentar Recuperación de HP 10 temprano: con ella 9,1 Pociones Blancas/min al 70, sin ella 18 (mismos abates). Pericia con Espada antes que Golpe Fulminante: al 15 (job 12) rinde +31 % de abates/hora; la espada de una mano con Broquel hasta el cambio da +3 % y −13 % de pociones al 40 frente a la de dos manos.",
+    "VIT 20 al 40 (con 15 caía contra la Niebla sin escudo) y 30–40 desde el 70: dentro de un 3–5 % del máximo, los repartos con más VIT y AGI gastan un 10–25 % menos de pociones, y la app vuelve menos a la ciudad."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Soldadinho de Chumbo (1248)",
+     "skill": "SM_BASH 10",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 663.7,
+     "golpes": 1,
+     "dps": 1197.9,
+     "acierto": 100,
+     "abatesPorMinuto": 7.3,
+     "abatesPorHora": 352.7,
+     "spAcabaAlos": 2.8,
+     "notas": "atributos 39/10/20/1/35/1 (STR/AGI/VIT/INT/DEX/LUK), Espadachín job 40; golpe normal 207,6 × 1,1/s; HP 996, SP 90 (recupera 7,5/min), FLEE 71 (95 % de esquiva pide 200), HIT 98 (100 % pide 95); 0,5 usos/min en la hora; con el monstruo pegando: 6,3 % del HP por golpe, 4,6 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "KN_BOWLINGBASH 10",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 3793.6,
+     "golpes": 2,
+     "dps": 4246.1,
+     "acierto": 100,
+     "abatesPorMinuto": 12,
+     "abatesPorHora": 313.1,
+     "spAcabaAlos": 11.7,
+     "notas": "atributos 66/25/30/35/40/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 30; golpe normal 226 × 1,8/s; HP 5696, SP 297 (recupera 60/min), FLEE 131 (95 % de esquiva pide 209), HIT 147 (100 % pide 98); 2,8 usos/min en la hora; con el monstruo pegando: 3 % del HP por golpe, 4,9 Pociones Blancas/min en régimen estable, no cae en 4 corridas; Rapidez con Dos Manos cobrada (10 SP/min: el motor no la cobra)"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Archdam (1668)",
+     "skill": "KN_BOWLINGBASH 10",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 4354.5,
+     "golpes": 2,
+     "dps": 5034.8,
+     "acierto": 100,
+     "abatesPorMinuto": 10.6,
+     "abatesPorHora": 279,
+     "spAcabaAlos": 16.9,
+     "notas": "atributos 78/30/35/55/40/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 45; golpe normal 273,5 × 1,8/s; HP 8644, SP 410 (recupera 105/min), FLEE 159 (95 % de esquiva pide 229), HIT 171 (100 % pide 135); 4,9 usos/min en la hora; con el monstruo pegando: 1 % del HP por golpe, 5,6 Pociones Blancas/min en régimen estable, no cae en 4 corridas; Rapidez con Dos Manos cobrada (10 SP/min: el motor no la cobra)"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "KN_BOWLINGBASH 10",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 4688.4,
+     "golpes": 2,
+     "dps": 5942.7,
+     "acierto": 100,
+     "abatesPorMinuto": 8,
+     "abatesPorHora": 178.1,
+     "spAcabaAlos": 17.9,
+     "notas": "atributos 94/50/40/55/40/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 50; golpe normal 291 × 2/s; HP 11967, SP 475 (recupera 105/min), FLEE 200 (95 % de esquiva pide 237), HIT 194 (100 % pide 137); 4,9 usos/min en la hora; con el monstruo pegando: 1,3 % del HP por golpe, 5,5 Pociones Blancas/min en régimen estable, no cae en 4 corridas; Rapidez con Dos Manos cobrada (10 SP/min: el motor no la cobra)"
+    }
+   ]
+  },
+  {
+   "id": "cavaleiro-agi",
+   "reemplaza": true,
+   "nombre": "Caballero — AGI y golpe normal con Rapidez (sin gastar SP)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Knight"
+   ],
+   "resumen": "Caballero de espada de dos manos que solo pega golpe normal con Rapidez con Dos Manos siempre puesta: no tiene ataques que gasten SP, así que el SP alcanza para la Rapidez durante horas. STR y AGI para el daño y la velocidad, DEX 35–45 para acertar y AGI alta para esquivar.",
+   "fases": [
+    [
+     1,
+     20,
+     30,
+     1,
+     8,
+     1,
+     16,
+     1
+    ],
+    [
+     21,
+     40,
+     39,
+     15,
+     15,
+     1,
+     35,
+     1
+    ],
+    [
+     41,
+     55,
+     57,
+     30,
+     20,
+     1,
+     35,
+     1
+    ],
+    [
+     56,
+     70,
+     75,
+     45,
+     20,
+     1,
+     35,
+     1
+    ],
+    [
+     71,
+     85,
+     85,
+     65,
+     30,
+     1,
+     35,
+     1
+    ],
+    [
+     86,
+     99,
+     95,
+     80,
+     30,
+     1,
+     45,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     3,
+     10,
+     "Pericia con Espada de Dos Manos",
+     "SM_TWOHAND"
+    ],
+    [
+     6,
+     10,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     8,
+     9,
+     "Vigor",
+     "SM_ENDURE"
+    ],
+    [
+     60,
+     10,
+     "Rapidez con Dos Manos",
+     "KN_TWOHANDQUICKEN"
+    ],
+    [
+     61,
+     5,
+     "Contraataque",
+     "KN_AUTOCOUNTER"
+    ],
+    [
+     55,
+     10,
+     "Pericia con Lanza",
+     "KN_SPEARMASTERY"
+    ],
+    [
+     56,
+     10,
+     "Perforar",
+     "KN_PIERCE"
+    ],
+    [
+     59,
+     5,
+     "Lanza Bumerán",
+     "KN_SPEARBOOMERANG"
+    ],
+    [
+     58,
+     9,
+     "Estocada",
+     "KN_SPEARSTAB"
+    ]
+   ],
+   "etapas": [],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 29,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1107,
+       [
+        1110,
+        1122
+       ],
+       "Hoja de la plaza (5.800 z, ATQ 53, 3 ranuras): Pericia con Espada va primero y suma +4 de ATQ por nivel. Desde el 14, Florete (20.000 z) o Sable de Impacto (48.000 z, ATQ 100). Pide nivel 2 (también la usa el Aprendiz): ninguna espada se puede usar al nivel 1."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2103
+       ],
+       "Vembrasa (1.000 z, DEF 3); el Broquel (28.000 z, DEF 4) en cuanto haya zeny. Con escudo, al 40 se gastan un 13 % menos de pociones que con espada de dos manos."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF por zeny de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2307,
+        2309
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, lo mismo que el Capote (20.000 z). Abrigo (DEF 5) si sobra zeny."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) cuando se pueda."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z); Zapatos (7.000 z, DEF 2) después."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes (cae de la Libélula); si no, Rosario de la plaza (30.000 z, desde el 20). La app no compra accesorios sin build: son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (+20 de ATQ fijo): cae en el Hormiguero Infernal (abre al 19). Al principio 20 de ATQ es casi un 20 % más de daño."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera; con poca VIT es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 30,
+     "hasta": 45,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, desde el 27) a +5. Al 40, con Pericia con Espada 10 y Broquel, da 561 abates/hora (Soldadinho de Plomo + Niebla) contra 545 de la Espada de Dos Manos +5 con Pericia en Dos Manos y 462 de la Bastarda +6. Sable (98.000 z) 541; Sable de Impacto +6 496."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2105
+       ],
+       "Broquel (28.000 z, DEF 4); el Escudo (112.000 z, DEF 6) si sobra. Con escudo la VIT 15–20 ya no cae contra la Niebla (Mina de Carbón 3) en ninguna corrida."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2312
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8); Abrigo o Armadura Acolchada mientras tanto."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2503
+       ],
+       "Manteau (64.000 z, DEF 4); Sobrepeliz mientras tanto."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25): su ranura es para una carta de atributo."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2607
+       ],
+       "Segundo Cinturón."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos) en el Tsurugi."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides) en un escudo con ranura."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) si consigues una armadura con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Caballero",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1157,
+       [
+        1160,
+        1154
+       ],
+       "Espada de Dos Manos de la plaza (120.000 z, ATQ 160) a +5: 547 abates/hora al 70 (Grand Orc + Kaho). Espada Ancha +5 97 % con un 12 % menos de pociones; Bastarda +6 89 %."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6); con las Gafas Ultravioleta suman DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (48.000 z, DEF 1): la pieza de en medio que deja libre el Yelmo."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2314,
+        2315
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la Cota de Malla [1] (Raydric o Tamruan, abren al 52) si quieres la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau (64.000 z, DEF 4); el Manteau [1] (cae del Apocalipsis en Gefenia 1, abre al 67) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias [1] para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra en la Espada de Dos Manos: +11 % al 70, +9 % al 85, +19 % al 99. Minorous casi igual (+10/+8/+16 %)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric: las Pociones Blancas al 70 bajan de 7 a 3,2 por minuto."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3): +3 % al 70 con dos."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1158,
+       [
+        1164,
+        1163,
+        1157
+       ],
+       "Espada de Dos Manos [2] (Egnigem Cenia, Laboratorio Biológico 1, abre al 61): con Hidra + Minorous +23 % al 70, +19 % al 85 y +39 % al 99. Muramasa +4 (CRIT +30, velocidad +8 %; Andarilho, Palacio de la Tortuga 4, 0,03 %) da +8–15 % sin cartas; Claymore +2–3 %."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        5122,
+        2229
+       ],
+       "Yelmo (DEF 6); Sombrero de Magni (STR +2) si cae."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2315
+       ],
+       "Armadura Metálica (DEF 10); Cota de Malla [1] para la PecoPeco."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau [1] para la Carta Raydric; si no, el de la plaza."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); Sandalias [1] para la Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en la primera ranura."
+      ],
+      [
+       "arma",
+       4126,
+       "Minorous en la segunda (Grandes): Hidra + Minorous +39 % al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric: −20 % de pociones al 85."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3): +2 % con dos."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "No aprende Golpe Fulminante ni ningún ataque que gaste SP, a propósito: la app no reserva SP para la Rapidez, y con un ataque de SP el bot lo gastaría y dejaría caer la Rapidez (−33 % de velocidad de ataque). Con INT 1 regenera unos 22 SP/min al 70 y la Rapidez pide 10.",
+    "Vigor 9 está de relleno (el Espadachín tiene que gastar sus 49 puntos y lo demás eran ataques de SP): si la app lo deja de tanque en un grupo, lo mantiene (10 SP cada 34 s) y puede quitarle SP a la Rapidez. Solo no se usa. Los 34 puntos de lanza del Caballero son relleno: con espada el bot no los usa.",
+    "Vive de la esquiva: al 70 gasta 3,9 Pociones Blancas/min contra el Grand Orc (FLEE 151, el 95 % pide 209); al 85, 5,3 contra Dimik; al 99 casi ninguna. Hasta el 70 la VIT 20 es justa: el Laboratorio Biológico 2 le pega fuerte.",
+    "Pega menos por monstruo que la de Impacto de Tyr cuando esta tiene SP (547 contra 586 abates/hora al 70) y no tiene golpe en área; a cambio no depende de INT, de pociones de SP ni de que la Rapidez sobreviva al gasto de SP.",
+    "La espada de dos manos entra al cambiar de clase (46): hasta comprar la Espada de Dos Manos (120.000 z), la Bastarda (45.000 z) rinde un 11 % menos. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Rapidez con Dos Manos sube el golpe normal un 49 % (357 contra 240 de dps al 60 con la misma espada). Al 70 el golpe normal hace 240 × 1,9/s contra el Grand Orc; al 99, 296 × 2,4/s contra Zakudam.",
+    "En la rejilla del 70, STR y AGI rinden casi lo mismo por punto (AGI 30–60: 96–100 %), pero la AGI esquiva: con AGI 30 se van 9,1 Pociones Blancas/min, con 45 6,7 y con 60 5,4. Por eso la AGI sube por tramos: 45 al 70, 65 al 85 (99 % del máximo con 5,3 pociones contra 11,8) y 80 al 99 (el máximo de la rejilla).",
+    "Contra la oficial de dos manos (mismo equipo y objetivos): 586 contra 511 abates/hora al 40, 547 contra 490 (89 %) al 70, 469 contra 386 (82 %) al 85 y 436 contra 324 (74 %) al 99. Contra la que tenía la app (80/90/30/1/51/3) al 99: 436 contra 408 (94 %).",
+    "DEX 35 desde el 40 (45 al final) basta para acertar a lo de su rango; la LUK no gana (LUK 20 rinde 96 % al 70). Aumentar Recuperación de HP 10 temprano: la mitad de pociones."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Soldadinho de Chumbo (1248)",
+     "skill": "golpe normal",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 207.6,
+     "golpes": 1,
+     "dps": 233.9,
+     "acierto": 100,
+     "abatesPorMinuto": 6,
+     "abatesPorHora": 360,
+     "spAcabaAlos": null,
+     "notas": "atributos 39/15/15/1/35/1 (STR/AGI/VIT/INT/DEX/LUK), Espadachín job 40; golpe normal 207,6 × 1,1/s; HP 955, SP 90 (solo para la Rapidez), FLEE 76 (95 % de esquiva pide 200), HIT 98 (100 % pide 95); con el monstruo pegando: 6,8 % del HP por golpe, 5 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "golpe normal",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 240.5,
+     "golpes": 1,
+     "dps": 467.7,
+     "acierto": 100,
+     "abatesPorMinuto": 5,
+     "abatesPorHora": 298.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 75/45/20/1/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 30; golpe normal 240,5 × 1,9/s; HP 5283, SP 222 (solo para la Rapidez), FLEE 151 (95 % de esquiva pide 209), HIT 142 (100 % pide 98); con el monstruo pegando: 3,3 % del HP por golpe, 3,9 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Dimik (Vento) (1670)",
+     "skill": "golpe normal",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 226.4,
+     "golpes": 1,
+     "dps": 494.7,
+     "acierto": 100,
+     "abatesPorMinuto": 4,
+     "abatesPorHora": 241,
+     "spAcabaAlos": null,
+     "notas": "atributos 85/65/30/1/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 45; golpe normal 226,4 × 2,2/s; HP 8346, SP 267 (solo para la Rapidez), FLEE 194 (95 % de esquiva pide 274), HIT 166 (100 % pide 153); con el monstruo pegando: 1,1 % del HP por golpe, 5,3 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "golpe normal",
+     "arma": "Espada de Dos Manos +5",
+     "danoPorUso": 296,
+     "golpes": 1,
+     "dps": 722.5,
+     "acierto": 100,
+     "abatesPorMinuto": 2.5,
+     "abatesPorHora": 148.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 95/80/30/1/45/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 50; golpe normal 296 × 2,4/s; HP 11169, SP 310 (solo para la Rapidez), FLEE 230 (95 % de esquiva pide 237), HIT 199 (100 % pide 137); con el monstruo pegando: 1,5 % del HP por golpe, 0 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    }
+   ]
+  },
+  {
+   "id": "cavaleiro-lanca",
+   "reemplaza": true,
+   "nombre": "Caballero — Lanza y Perforar con INT (a pie)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Knight"
+   ],
+   "resumen": "Caballero de lanza de dos manos que caza con Perforar (7 SP, 3 golpes contra Grandes) y sube INT hasta 90 para usarlo sin parar: cada punto de SP en Perforar hace casi el doble de daño que en Impacto de Tyr. A pie, porque la app no alquila el Peco Peco.",
+   "fases": [
+    [
+     1,
+     20,
+     30,
+     1,
+     8,
+     1,
+     16,
+     1
+    ],
+    [
+     21,
+     40,
+     36,
+     1,
+     15,
+     20,
+     35,
+     1
+    ],
+    [
+     41,
+     55,
+     49,
+     1,
+     20,
+     40,
+     35,
+     1
+    ],
+    [
+     56,
+     70,
+     58,
+     1,
+     30,
+     60,
+     35,
+     1
+    ],
+    [
+     71,
+     85,
+     65,
+     20,
+     30,
+     80,
+     35,
+     1
+    ],
+    [
+     86,
+     99,
+     74,
+     45,
+     30,
+     90,
+     35,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     5,
+     10,
+     "Golpe Fulminante",
+     "SM_BASH"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     7,
+     10,
+     "Impacto Explosivo",
+     "SM_MAGNUM"
+    ],
+    [
+     3,
+     1,
+     "Pericia con Espada de Dos Manos",
+     "SM_TWOHAND"
+    ],
+    [
+     6,
+     8,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     55,
+     10,
+     "Pericia con Lanza",
+     "KN_SPEARMASTERY"
+    ],
+    [
+     56,
+     10,
+     "Perforar",
+     "KN_PIERCE"
+    ],
+    [
+     59,
+     5,
+     "Lanza Bumerán",
+     "KN_SPEARBOOMERANG"
+    ],
+    [
+     61,
+     5,
+     "Contraataque",
+     "KN_AUTOCOUNTER"
+    ],
+    [
+     60,
+     10,
+     "Rapidez con Dos Manos",
+     "KN_TWOHANDQUICKEN"
+    ],
+    [
+     58,
+     9,
+     "Estocada",
+     "KN_SPEARSTAB"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     55,
+     1
+    ],
+    [
+     56,
+     10
+    ],
+    [
+     55,
+     10
+    ],
+    [
+     59,
+     5
+    ],
+    [
+     61,
+     5
+    ],
+    [
+     60,
+     10
+    ],
+    [
+     58,
+     9
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 29,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1107,
+       [
+        1110,
+        1122
+       ],
+       "Hoja de la plaza (5.800 z, ATQ 53, 3 ranuras): Pericia con Espada va primero y suma +4 de ATQ por nivel. Desde el 14, Florete (20.000 z) o Sable de Impacto (48.000 z, ATQ 100). Pide nivel 2 (también la usa el Aprendiz): ninguna espada se puede usar al nivel 1."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2103
+       ],
+       "Vembrasa (1.000 z, DEF 3); el Broquel (28.000 z, DEF 4) en cuanto haya zeny. Con escudo, al 40 se gastan un 13 % menos de pociones que con espada de dos manos."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF por zeny de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2307,
+        2309
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, lo mismo que el Capote (20.000 z). Abrigo (DEF 5) si sobra zeny."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) cuando se pueda."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z); Zapatos (7.000 z, DEF 2) después."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes (cae de la Libélula); si no, Rosario de la plaza (30.000 z, desde el 20). La app no compra accesorios sin build: son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (+20 de ATQ fijo): cae en el Hormiguero Infernal (abre al 19). Al principio 20 de ATQ es casi un 20 % más de daño."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): cae en el Campo de Prontera; con poca VIT es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 30,
+     "hasta": 45,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, desde el 27) a +5. Al 40, con Pericia con Espada 10 y Broquel, da 561 abates/hora (Soldadinho de Plomo + Niebla) contra 545 de la Espada de Dos Manos +5 con Pericia en Dos Manos y 462 de la Bastarda +6. Sable (98.000 z) 541; Sable de Impacto +6 496."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2105
+       ],
+       "Broquel (28.000 z, DEF 4); el Escudo (112.000 z, DEF 6) si sobra. Con escudo la VIT 15–20 ya no cae contra la Niebla (Mina de Carbón 3) en ninguna corrida."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2312
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8); Abrigo o Armadura Acolchada mientras tanto."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2503
+       ],
+       "Manteau (64.000 z, DEF 4); Sobrepeliz mientras tanto."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25): su ranura es para una carta de atributo."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2607
+       ],
+       "Segundo Cinturón."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra Medianos, ATQ +5) en el Tsurugi: casi todo lo de esta fase es Mediano. Cae en la Mina de Carbón 3 (abre al 38)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides) en un escudo con ranura: Orcos y Kobolds de esta fase lo son."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) si consigues una armadura con ranura (Abrigo [1] del Caramelo)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (STR +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Caballero",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1463,
+       [
+        1410,
+        1460,
+        1457
+       ],
+       "Alabarda de la plaza (108.000 z, ATQ 165, 1 ranura) a +5: 722,6 abates/hora al 70 (Grand Orc + Kaho). Lanza +5 (120.000 z, ATQ 185, sin ranura) +1 %; Tridente +5 (102.000 z, 2 ranuras) −5 % sin cartas; Guerrillera +6 (54.000 z) −18 %, solo mientras se junta el zeny."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6); con las Gafas Ultravioleta suman DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (48.000 z, DEF 1): la pieza de en medio que deja libre el Yelmo."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2314,
+        2315
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la Cota de Malla [1] (Raydric o Tamruan, abren al 52) si quieres la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau (64.000 z, DEF 4); el Manteau [1] (cae del Apocalipsis en Gefenia 1, abre al 67) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias [1] para la Carta Eggyra."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero en la Alabarda: +6 % al 70 (el Kaho es Mediano); Hidra empata al 70 y gana desde el 85."
+      ],
+      [
+       "calcado",
+       4070,
+       "Carta Eggyra (+15 % de recuperación de SP = +15 % de Perforar): +3 % al 70, +6 % al 85, +8 % al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric: −20 % de pociones (10,5 → 8,3 al 70)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1463,
+       [
+        1460,
+        1410,
+        1474
+       ],
+       "Alabarda +5 (1 ranura para la Hidra: +9 % al 85, +11 % al 99). El Tridente de la plaza (2 ranuras) con Hidra + Minorous rinde +16 % al 85 y +32 % al 99, pero sin cartas un 1–5 % menos: cámbialo cuando tengas las dos. Gae Bolg +4 (Serpiente Suprema, Mazmorra de Kunlun 3, abre al 65, 5 %) empata con la Alabarda."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2229
+       ],
+       "Yelmo (DEF 6)."
+      ],
+      [
+       "meio",
+       2242,
+       [],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2315,
+        2354
+       ],
+       "Armadura Metálica (DEF 10); Cota de Malla [1] para la PecoPeco o Armadura de Goibne (VIT +2, HP +10 %)."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506
+       ],
+       "Manteau [1] para la Raydric; si no, el de la plaza."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2402
+       ],
+       "Botas; Botas de Vidar (SP +9 %: +4 % de abates como la Carta Verit) o Sandalias [1] para la Eggyra."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Archdam y Zakudam lo son (+9 % al 85, +11 % al 99)."
+      ],
+      [
+       "arma",
+       4126,
+       "Carta Minorous (+15 % contra Grandes) en la segunda ranura si usas el Tridente."
+      ],
+      [
+       "calcado",
+       4070,
+       "Eggyra: +6 % al 85, +8 % al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric: −20 % de pociones."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Todo depende del SP: Perforar sale lo que regenera la INT, 15,5 usos/min al 70 (INT 60, 105 SP/min) y 23,7 al 99 (INT 90). Sin INT es un Caballero de golpe normal flojo: la oficial (INT 1) mata entre el 43 % (al 99) y el 59 % (al 55) de lo que mata esta. Con Pociones Azules (la app compra hasta 200 cada 1,5 h si el SP no alcanza) el motor estima +140 % de abates con ese tope.",
+    "A pie: la app no alquila el Peco Peco, y Montura pide Vigor 1, que la app mantiene si el personaje es tanque (60 SP/min a nivel 1). Montado, Perforar haría +16 % contra Medianos (1265 → 1465 contra el Raydric Arquero al 70) y +2 % contra Grandes; no compensa ese riesgo.",
+    "Perforar pega 3 veces contra Grandes y la lanza hace 75 % a Pequeños y Medianos: rinde más en mapas de Grandes (Grand Orc, Archdam, Zakudam, Hell Apocalypse). Contra Pequeños casi no gana al golpe normal.",
+    "Con AGI 1 hasta el 70 casi no esquiva (FLEE 107 al 70; el 95 % contra el Grand Orc pide 209): gasta 5,8 Pociones Blancas/min contra el Grand Orc al 70 y 7,1 contra el Archdam al 85. Raydric en la capa baja un 20 %. El Laboratorio Biológico 2 la castiga más que a las otras dos.",
+    "Estocada (9) y Lanza Bumerán son relleno con ataque: la app elige Perforar porque rinde más por SP, pero no pongas Estocada a mano (empuja al monstruo y el bot tiene que caminar). Contraataque y Rapidez con Dos Manos también son relleno (la Rapidez no sale con lanza). Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Perforar (el juego lo multiplica ×1,9 para el Caballero) pega 2260 por uso contra el Grand Orc al 70, 2626 contra el Archdam al 85 y 2619 contra Zakudam al 99, por 7 SP: unos 323 de daño por SP contra 172 del Impacto de Tyr. Por eso aquí la INT vale todavía más que en Tyr.",
+    "En la rejilla del 70, INT 60 gana (100 %) a INT 45 (96 %), 75 (91 %) y 30–1 (menos); al 85 el máximo está en INT 80–90 y al 99 en 90–99. La STR va detrás (cada punto sube el daño por uso) y DEX 35 basta para acertar.",
+    "Contra la oficial de lanza (mismo equipo y objetivos): 571 contra 494 abates/hora al 40, 464 contra 273 (59 %) al 55, 723 contra 393 (54 %) al 70, 611 contra 299 (49 %) al 85 y 710 contra 303 (43 %) al 99. La que tenía la app hace 365 al 99 (51 %).",
+    "Al 99, 74/45/30/90/35/1 rinde el 96 % del mejor con DEX 35 (72/30/30/99/35/1) y el 93 % del máximo de la rejilla (72/15/30/99/45/1), con 7,8 Pociones Blancas/min en vez de 12,6 y 16,7: con la AGI 45 el Archdam casi no le pega (0,6 pociones/min contra 2,8).",
+    "Fase de Espadachín con espada de una mano y escudo (la Pericia en Espada da +31 % de abates al 15 frente a Golpe Fulminante primero) y la lanza al cambiar de clase; INT 20 desde el 40 no cuesta nada (100 % de la rejilla del 40) y prepara la de Perforar."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Soldadinho de Chumbo (1248)",
+     "skill": "SM_BASH 10",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 652.1,
+     "golpes": 1,
+     "dps": 1140,
+     "acierto": 100,
+     "abatesPorMinuto": 7.2,
+     "abatesPorHora": 356.5,
+     "spAcabaAlos": 3.5,
+     "notas": "atributos 36/1/15/20/35/1 (STR/AGI/VIT/INT/DEX/LUK), Espadachín job 40; golpe normal 204,7 × 1,1/s; HP 955, SP 108 (recupera 37,5/min), FLEE 62 (95 % de esquiva pide 200), HIT 98 (100 % pide 95); 2,5 usos/min en la hora; con el monstruo pegando: 6,8 % del HP por golpe, 5 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "KN_PIERCE 10",
+     "arma": "Alabarda +5",
+     "danoPorUso": 2260.1,
+     "golpes": 3,
+     "dps": 3675.1,
+     "acierto": 100,
+     "abatesPorMinuto": 22.2,
+     "abatesPorHora": 457,
+     "spAcabaAlos": 35.1,
+     "notas": "atributos 58/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 30; golpe normal 206 × 1/s; HP 5696, SP 352 (recupera 105/min), FLEE 107 (95 % de esquiva pide 209), HIT 142 (100 % pide 98); 15,5 usos/min en la hora; con el monstruo pegando: 3 % del HP por golpe, 5,8 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Archdam (1668)",
+     "skill": "KN_PIERCE 10",
+     "arma": "Alabarda +5",
+     "danoPorUso": 2626.4,
+     "golpes": 3,
+     "dps": 4599.6,
+     "acierto": 100,
+     "abatesPorMinuto": 20.3,
+     "abatesPorHora": 365,
+     "spAcabaAlos": 45.7,
+     "notas": "atributos 65/20/30/80/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 45; golpe normal 243,4 × 1,1/s; HP 8346, SP 477 (recupera 135/min), FLEE 149 (95 % de esquiva pide 229), HIT 166 (100 % pide 135); 20,1 usos/min en la hora; con el monstruo pegando: 1,1 % del HP por golpe, 7,1 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "KN_PIERCE 10",
+     "arma": "Alabarda +5",
+     "danoPorUso": 2619.5,
+     "golpes": 3,
+     "dps": 5076.4,
+     "acierto": 100,
+     "abatesPorMinuto": 14.6,
+     "abatesPorHora": 243.7,
+     "spAcabaAlos": 51.6,
+     "notas": "atributos 74/45/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 50; golpe normal 243,7 × 1,2/s; HP 11169, SP 583 (recupera 157,5/min), FLEE 195 (95 % de esquiva pide 237), HIT 189 (100 % pide 137); 23,7 usos/min en la hora; con el monstruo pegando: 1,4 % del HP por golpe, 7,2 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+    }
+   ]
+  }
+ ]
+}

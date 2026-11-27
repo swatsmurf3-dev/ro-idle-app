@@ -27,8 +27,9 @@ class EquipoDeBuildTest {
             assertEquals("Rifle", datos.objeto(arma.item)?.equipo?.armaTipo, f.nombre)
             assertTrue(f.piezas.none { it.ranura == RanuraDeBuild.MUNICION })
         }
+        // Calculada con el motor del juego: su equipo es el suyo (ya no el de la oficial Crusader/fe), con escudo y cartas en cada fase.
         val cruzado = build("templario-crux")
-        assertEquals("Crusader/fe", cruzado.buildOficial)
+        assertTrue(cruzado.calculada && cruzado.buildOficial == null)
         assertTrue(cruzado.equipoCompleto.all { f -> f.piezas.any { it.ranura == RanuraDeBuild.ESCUDO } })
         assertTrue(cruzado.equipoCompleto.all { f -> f.cartas.isNotEmpty() })
         // Los bonos del juego llegan a cada objeto: Guantes DES +2, Rosario SOR +2 y DEF mágica +5.

@@ -1,0 +1,2437 @@
+{
+ "grupo": "cruzado",
+ "builds": [
+  {
+   "id": "templario-crux",
+   "reemplaza": true,
+   "nombre": "Cruzado — Crux Divinum (espada y escudo)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Crusader"
+   ],
+   "resumen": "Cruzado de espada y escudo que caza con Crux Divinum 10 (daño sagrado, fuerte contra no-muertos y demonios) y aguanta con Bloqueo 10, Fe 10 y Curar 10. STR para el daño, DEX e INT para acertar y sostener el SP de Crux Divinum, y la VIT que queda.",
+   "fases": [
+    [
+     1,
+     20,
+     19,
+     1,
+     19,
+     13,
+     11,
+     1
+    ],
+    [
+     21,
+     35,
+     33,
+     1,
+     21,
+     23,
+     19,
+     1
+    ],
+    [
+     36,
+     46,
+     44,
+     1,
+     24,
+     30,
+     25,
+     1
+    ],
+    [
+     47,
+     60,
+     57,
+     1,
+     29,
+     39,
+     33,
+     1
+    ],
+    [
+     61,
+     75,
+     71,
+     1,
+     36,
+     49,
+     41,
+     1
+    ],
+    [
+     76,
+     89,
+     85,
+     1,
+     41,
+     58,
+     49,
+     1
+    ],
+    [
+     90,
+     99,
+     94,
+     1,
+     48,
+     64,
+     54,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     5,
+     10,
+     "Golpe Fulminante",
+     "SM_BASH"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     7,
+     10,
+     "Impacto Explosivo",
+     "SM_MAGNUM"
+    ],
+    [
+     6,
+     5,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     8,
+     4,
+     "Vigor",
+     "SM_ENDURE"
+    ],
+    [
+     248,
+     10,
+     "Fe",
+     "CR_TRUST"
+    ],
+    [
+     253,
+     10,
+     "Crux Divinum",
+     "CR_HOLYCROSS"
+    ],
+    [
+     249,
+     10,
+     "Bloqueo",
+     "CR_AUTOGUARD"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     3,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     23,
+     5,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     248,
+     7
+    ],
+    [
+     253,
+     10
+    ],
+    [
+     248,
+     10
+    ],
+    [
+     249,
+     10
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     3
+    ],
+    [
+     23,
+     5
+    ],
+    [
+     28,
+     10
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 13,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1207,
+       [
+        1204,
+        1201
+       ],
+       "Main Gauche de la plaza (4.800 z, ATQ 43): la más fuerte que se usa desde el nivel 1; el Sable de Impacto pide el 14."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el escudo es DEF gratis con arma de una mano."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio); el casco con más DEF de la plaza por casi nada."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño (2.000 z, DEF 4); la Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (cae de la Libélula); la app no compra accesorios a este nivel."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el primer mapa (Campo de Prontera); con VIT baja es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 14,
+     "hasta": 26,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1122,
+       [
+        1113,
+        1107
+       ],
+       "Sable de Impacto de la plaza (48.000 z, ATQ 100, 2 ranuras) desde el 14: el de más ATQ de los que piden nivel 14; si no alcanza el dinero, Cimitarra (34.000 z) u Hoja (5.800 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (28.000 z, DEF 4)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección (DEF 5 por 40 z)."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2309,
+        2306
+       ],
+       "Ropa de Baño (DEF 4); el Abrigo (44.000 z, DEF 5) solo da 1 de DEF más."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608,
+        2627
+       ],
+       "Broche con ranura si cayó; si no, Rosario (30.000 z, desde el 20) o el Cinturón con ranura (40.000 z, desde el 25)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20) en el Sable de Impacto: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín II",
+     "desde": 27,
+     "hasta": 46,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, 1 ranura, desde el 27) a +5: con Golpe Fulminante 10 da 273 abates/hora al 40 (Zenorc, Orco Esqueleto, Presente), +14 % frente al Sable de Impacto +6 (239). La Flamberge (ATQ 150) pide ser Cruzado."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4): el Escudo de 112.000 z no cambia los abates en esta fase y baja apenas un 3 % las pociones; el dinero va al Tsurugi."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2339
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8): la de más DEF sin pedir nivel 40."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con ranura (40.000 z, desde el 25) por su ranura para la Carta Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Mantis; Rosario (MDEF +5) si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Andre (ATQ +20) en el Tsurugi: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Mantis (STR +3): cae del Mantis del Campo de Louyang (abre al 25)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cruzado",
+     "desde": 47,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1129,
+       [
+        1126,
+        1119
+       ],
+       "Flamberge de la plaza (120.000 z, ATQ 150, sin ranura) a +5 desde que es Cruzado (el Espadachín no la puede usar). Entre las de la plaza es la que más mata con Crux Divinum: 571 abates/hora sumando 55, 70, 85 y 99, contra 546 del Tsurugi +5, 542 del Haedonggum +5 y 536 del Sable +5; con cartas, el Sable [2] con dos Andre (628)."
+      ],
+      [
+       "escudo",
+       2105,
+       [
+        2106,
+        2103
+       ],
+       "Escudo de la plaza (112.000 z, DEF 6): el de más DEF que se compra, y Bloqueo solo funciona con escudo. El Escudo con ranura cae del Cornutus (Playa Kokomo)."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6) con las Gafas Ultravioleta en medio: DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (48.000 z, DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2317,
+        2314
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la de ranura cae del Doppelganger."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506,
+        2503
+       ],
+       "Manteau de la plaza (64.000 z, DEF 4); el de ranura es para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura (Cookie, abre al 35) solo valen con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Dos Andre (ATQ +20) en el Sable [2] de la plaza: 628 abates/hora sumando 55, 70, 85 y 99, +10 % sobre la Flamberge sin carta (571). Con una sola ranura (Tsurugi), Esqueleto Obrero 604 o Andre 597."
+      ],
+      [
+       "escudo",
+       4413,
+       "Carta Hodremlin (−15 % de daño de monstruos pequeños, medianos y grandes): −14 % de daño recibido al 70 y al 99."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro): −21 % de daño y −25 % de pociones al 70; la mejor carta defensiva para él."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Mantis (STR +3): dos dan +4 % de abates/hora al 70 (153 contra 147); Zerom (DEX +3) rinde casi igual."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1129,
+       [
+        1127,
+        1126
+       ],
+       "Flamberge +5 de la plaza sigue siendo la mejor sin cartas. El Sable [3] cae del Drake (Barco Hundido 2, abre al 57, 6 %): con tres Andre pasa a la Flamberge."
+      ],
+      [
+       "escudo",
+       2105,
+       [
+        2106
+       ],
+       "Escudo (DEF 6); el de ranura para la Carta Hodremlin."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo (DEF 6)."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2354,
+        2317
+       ],
+       "Armadura Metálica (DEF 10); la Armadura de Goibne (VIT +2, HP +10 %) cae en la Guarida de los Jefes III (abre al 80)."
+      ],
+      [
+       "capa",
+       2506,
+       [
+        2505
+       ],
+       "Manteau con ranura para la Carta Raydric: cae del Apocalipsis (Gefenia 1, abre al 67) y del Hell Apocalypse (Calabozo del Clan de Schwarzwald, abre al 86); si no, el Manteau de la plaza."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %): caen de la Palabra Muerta (Torre de Thanatos 2, abre al 64); más SP es más Crux Divinum. Si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Andre en el Sable con ranuras (el de tres cae del Drake): cada Andre suma ~5 % sobre la Flamberge."
+      ],
+      [
+       "escudo",
+       4413,
+       "Hodremlin (−14 % de daño al 99); el Sapo de Thara (−30 % de Humanoides) baja un 10 % (Zakudam es Humanoide)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric: −15 % de daño al 99 (Zakudam, Hell Apocalypse y Necromante pegan Neutro)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Mantis (STR +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Crux Divinum 10 cuesta 20 SP: con el SP lleno mata 8 por minuto, pero en pelea seguida el SP se acaba a los 13 s (70) y a los 23 s (99); en horas alterna con golpe normal (144 abates/hora contra el Druida Maligno al 70, 114 contra el Necromante al 99). Poción Azul (50 z) lo estira si la app la compra.",
+    "Bebe pociones: con Bloqueo 10 y el monstruo pegando gasta 5,8 Pociones Blancas/min contra Glast Heim al 70 y 20,6 al 85 (Massacre, Kavach Icarus y Duque Búho; solo contra Massacre, 36). La Iglesia y la Prisión de Glast Heim y la Abadía 3 (Necromante, 5 por minuto al 99) son sus mapas.",
+    "Rinde menos contra lo que no es no-muerto ni demonio, y contra monstruos Sagrados (Errende Ebecee del Laboratorio) Crux Divinum casi no hace daño: que la app prefiera Glast Heim, la Pirámide, la Abadía y el Laboratorio solo con Kavach Icarus.",
+    "Del 47 al ~52 (nivel de clase 1–8) no hay Crux Divinum: pide Fe 7. Son Golpe Fulminante con espada y escudo.",
+    "Curar 10 no entra en el cálculo del motor: la app lo pone en apoyo (cura bajo el 50 % de HP) y cada uso gasta 40 SP que salen del Crux Divinum; a cambio ahorra Pociones Blancas.",
+    "Las cartas las pone el jugador (son objetivo). Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Crux Divinum 10 (20 SP, dos golpes sagrados) pega 3.631 por uso al 70 contra el Druida Maligno y 6.297 al 99 contra el Necromante. El nivel 10 gana también en horas: +7,5 % de abates/hora sobre el 5 al 70 y +7 % al 99, porque el daño crece más que el costo de SP.",
+    "Reparto STR 0,95 × nivel, DEX 0,55, INT 0,65 y VIT con lo que sobra (94/1/48/64/54/1 al 99). INT no sube el daño de Crux Divinum (3.267 por uso al 70 con INT 1 o 39) pero paga su SP: con STR/VIT e INT 1 mata 70,8 por hora al 70 contra 98,3 con INT (+39 %). En la cuadrícula del motor gana a la oficial por un 47 % (397 contra 270 abates/hora sumando 70, 85 y 99, con Bloqueo) y a una con VIT 0,6 × nivel por un 8 %, sin caer en ninguna corrida.",
+    "A cambio gasta más pociones: 32,3 Pociones Blancas/min sumadas a 70, 85 y 99, contra 29,6 con más VIT y 18 de la oficial. Con el monstruo pegando la ventaja queda en +5 % y +40 % (347 contra 329 y 248).",
+    "Bloqueo 10 baja el daño recibido un 25–31 % (Druida Maligno 4.980 → 3.750 por minuto; Khalitzburg 16.521 → 11.362) y las pociones un 35–45 %. Flagelo del Mal 5 suma +9 % de abates/hora contra no-muertos y demonios al 70 (156 contra 144 con el Druida). Escudo Reflector 10 en lugar de Curar quedó empatado (±2 %): Curar sostiene sin pociones, que el motor no cuenta.",
+    "Equipo: Flamberge +5 de la plaza (sin ranura, solo Cruzado) da 571 abates/hora sumando 55–99, +5 % sobre el Tsurugi +5 y +17 % sobre el Sable de Impacto +6; con cartas manda el Sable [2] con dos Andre (628). Raydric en la capa corta el daño un 21 % al 70 y Hodremlin en el escudo un 14 %."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Zenorc (1177)",
+     "skill": "SM_BASH 10",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 630,
+     "golpesPorUso": 1,
+     "dps": 135.3,
+     "dpsPrimerMinuto": 189.7,
+     "acierto": 85,
+     "abatesPorMinuto": 4.75,
+     "abatesPorHora": 219.73,
+     "spAcabaAlos": 3.5,
+     "notas": "atributos 38/1/22/26/22/1 (STR/AGI/VIT/INT/DEX/LUK), job 43 (Espadachín); equipo Tsurugi +5, Broquel +4, Gafas de Protección, Cota de Malla +4, Sobrepeliz, Botas, Cinturón, Cinturón; golpe normal 189 × 1,05/s; HP 1020, SP 113, FLEE 62 (95 % de esquiva pide 182), HIT 85 (100 % pide 128); con el monstruo pegando: 11,6 Pociones Naranjas/min, no cae en 4 corridas de 60 s; media contra Zenorc, Orc Esqueleto, Presente: 273 abates/hora (272,3 con el monstruo pegando, 9,9 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 55,
+     "objetivo": "Esqueleto Prisioneiro (1196)",
+     "skill": "CR_HOLYCROSS 5",
+     "arma": "Flamberge +5",
+     "danoPorUso": 1989.4,
+     "golpesPorUso": 2,
+     "dps": 394.5,
+     "dpsPrimerMinuto": 1129.6,
+     "acierto": 100,
+     "abatesPorMinuto": 8,
+     "abatesPorHora": 184.69,
+     "spAcabaAlos": 12.9,
+     "notas": "atributos 52/1/27/36/30/1 (STR/AGI/VIT/INT/DEX/LUK), job 13 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; golpe normal 199,2 × 1,15/s; HP 4107, SP 367, FLEE 83 (95 % de esquiva pide 203), HIT 112 (100 % pide 77); con el monstruo pegando: 9,5 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Esqueleto Prisioneiro, Injustiçado, Ísis: 173,6 abates/hora (170,9 con el monstruo pegando, 11,9 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Druida Maligno (1117)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 3631.3,
+     "golpesPorUso": 2,
+     "dps": 557.6,
+     "dpsPrimerMinuto": 2000.2,
+     "acierto": 100,
+     "abatesPorMinuto": 8,
+     "abatesPorHora": 143.88,
+     "spAcabaAlos": 12.7,
+     "notas": "atributos 67/1/31/46/39/1 (STR/AGI/VIT/INT/DEX/LUK), job 30 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; status que mantiene la app: Bloqueo 9; golpe normal 202,9 × 1,17/s; HP 6369, SP 505, FLEE 107 (95 % de esquiva pide 201), HIT 146 (100 % pide 89); con el monstruo pegando: 2,1 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Druida Maligno, Khalitzburg, Alma Penada: 146,9 abates/hora (133,2 con el monstruo pegando, 5,8 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Massacre (1864)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 4006.8,
+     "golpesPorUso": 2,
+     "dps": 749.3,
+     "dpsPrimerMinuto": 3011.4,
+     "acierto": 100,
+     "abatesPorMinuto": 5,
+     "abatesPorHora": 76.48,
+     "spAcabaAlos": 18.8,
+     "notas": "atributos 81/1/40/55/47/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Bloqueo 10; golpe normal 260,4 × 1,19/s; HP 9534, SP 717, FLEE 130 (95 % de esquiva pide 227), HIT 177 (100 % pide 105); con el monstruo pegando: 36,2 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Massacre, Kavach Icarus, Duque Coruja: 159 abates/hora (148,5 con el monstruo pegando, 20,6 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Necromante (1870)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 6297.1,
+     "golpesPorUso": 2,
+     "dps": 1286.8,
+     "dpsPrimerMinuto": 5621.7,
+     "acierto": 100,
+     "abatesPorMinuto": 7.25,
+     "abatesPorHora": 114.04,
+     "spAcabaAlos": 23.4,
+     "notas": "atributos 94/1/48/64/54/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Bloqueo 10; golpe normal 427 × 1,19/s; HP 12616, SP 880, FLEE 151 (95 % de esquiva pide 329), HIT 205 (100 % pide 130); con el monstruo pegando: 5,1 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Zakudam, Hell Apocalypse, Necromante: 96,2 abates/hora (69,8 con el monstruo pegando, 5,8 pociones/min, 0 caídas en 12 corridas)"
+    }
+   ]
+  },
+  {
+   "id": "templario-gc",
+   "reemplaza": true,
+   "nombre": "Cruzado — Crux Magnum (INT/VIT)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Crusader"
+   ],
+   "resumen": "Cruzado de escudo que caza con Crux Magnum 10 desde el ~67: área sagrada que mezcla ATQ y MATQ y golpea a todos los que lo rodean. INT para el daño y el SP, VIT para la vida que gasta cada uso, STR 35 para el comienzo; antes, Golpe Fulminante y Crux Divinum 6.",
+   "fases": [
+    [
+     1,
+     20,
+     20,
+     1,
+     18,
+     15,
+     8,
+     1
+    ],
+    [
+     21,
+     35,
+     35,
+     1,
+     28,
+     17,
+     14,
+     1
+    ],
+    [
+     36,
+     46,
+     35,
+     1,
+     37,
+     33,
+     18,
+     1
+    ],
+    [
+     47,
+     60,
+     35,
+     1,
+     54,
+     46,
+     21,
+     1
+    ],
+    [
+     61,
+     75,
+     35,
+     1,
+     68,
+     63,
+     26,
+     1
+    ],
+    [
+     76,
+     89,
+     35,
+     1,
+     80,
+     79,
+     31,
+     1
+    ],
+    [
+     90,
+     99,
+     35,
+     1,
+     89,
+     90,
+     35,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     5,
+     10,
+     "Golpe Fulminante",
+     "SM_BASH"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     7,
+     10,
+     "Impacto Explosivo",
+     "SM_MAGNUM"
+    ],
+    [
+     6,
+     5,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     8,
+     4,
+     "Vigor",
+     "SM_ENDURE"
+    ],
+    [
+     248,
+     10,
+     "Fe",
+     "CR_TRUST"
+    ],
+    [
+     253,
+     6,
+     "Crux Divinum",
+     "CR_HOLYCROSS"
+    ],
+    [
+     254,
+     10,
+     "Crux Magnum",
+     "CR_GRANDCROSS"
+    ],
+    [
+     249,
+     4,
+     "Bloqueo",
+     "CR_AUTOGUARD"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     3,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     23,
+     5,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     248,
+     7
+    ],
+    [
+     253,
+     6
+    ],
+    [
+     248,
+     10
+    ],
+    [
+     254,
+     10
+    ],
+    [
+     249,
+     4
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     3
+    ],
+    [
+     23,
+     5
+    ],
+    [
+     28,
+     10
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 13,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1207,
+       [
+        1204,
+        1201
+       ],
+       "Main Gauche de la plaza (4.800 z, ATQ 43): la más fuerte que se usa desde el nivel 1; el Sable de Impacto pide el 14."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el escudo es DEF gratis con arma de una mano."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio); el casco con más DEF de la plaza por casi nada."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño (2.000 z, DEF 4); la Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (cae de la Libélula); la app no compra accesorios a este nivel."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el primer mapa (Campo de Prontera); con VIT baja es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 14,
+     "hasta": 26,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1122,
+       [
+        1113,
+        1107
+       ],
+       "Sable de Impacto de la plaza (48.000 z, ATQ 100, 2 ranuras) desde el 14: el de más ATQ de los que piden nivel 14; si no alcanza el dinero, Cimitarra (34.000 z) u Hoja (5.800 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (28.000 z, DEF 4)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección (DEF 5 por 40 z)."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2309,
+        2306
+       ],
+       "Ropa de Baño (DEF 4); el Abrigo (44.000 z, DEF 5) solo da 1 de DEF más."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608,
+        2627
+       ],
+       "Broche con ranura si cayó; si no, Rosario (30.000 z, desde el 20) o el Cinturón con ranura (40.000 z, desde el 25)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20) en el Sable de Impacto: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín II",
+     "desde": 27,
+     "hasta": 46,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, 1 ranura, desde el 27) a +5: con Golpe Fulminante 10 da 273 abates/hora al 40 (Zenorc, Orco Esqueleto, Presente), +14 % frente al Sable de Impacto +6 (239). La Flamberge (ATQ 150) pide ser Cruzado."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4): el Escudo de 112.000 z no cambia los abates en esta fase y baja apenas un 3 % las pociones; el dinero va al Tsurugi."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2339
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8): la de más DEF sin pedir nivel 40."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con ranura (40.000 z, desde el 25) por su ranura para la Carta Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Mantis; Rosario (MDEF +5) si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Andre (ATQ +20) en el Tsurugi: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Mantis (STR +3): cae del Mantis del Campo de Louyang (abre al 25)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cruzado",
+     "desde": 47,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1129,
+       [
+        1123,
+        1128
+       ],
+       "Flamberge de la plaza (120.000 z, ATQ 150, sin ranura) a +5 desde que es Cruzado (el Espadachín no la puede usar). Con Crux Magnum rinde un 1–1,5 % más que el Haedonggum +5 (INT +3) al 70 y al 85; el Haedonggum (y el de dos ranuras del Drake) queda de alternativa."
+      ],
+      [
+       "escudo",
+       2105,
+       [
+        2106,
+        2103
+       ],
+       "Escudo de la plaza (112.000 z, DEF 6): el de más DEF que se compra, y Bloqueo solo funciona con escudo. El Escudo con ranura cae del Cornutus (Playa Kokomo)."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6) con las Gafas Ultravioleta en medio: DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (48.000 z, DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2317,
+        2314
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la de ranura cae del Doppelganger."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506,
+        2503
+       ],
+       "Manteau de la plaza (64.000 z, DEF 4); el de ranura es para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura (Cookie, abre al 35) solo valen con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4413,
+       "Hodremlin: −14 % de daño recibido al 85."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric: −21 % de daño recibido al 85 (28.418 → 22.327 por minuto) y −19 % de pociones."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): más vida para pagar el Crux Magnum."
+      ],
+      [
+       "calcado",
+       4100,
+       "Carta Sohee (SP +15 %) en las Sandalias con ranura: +5,6 % de abates/hora al 85 (190 contra 180)."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Carta Espora (VIT +2) en los dos Cinturones: +4,4 % de abates/hora con el monstruo pegando y −5 % de pociones al 85."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1129,
+       [
+        1123,
+        1128
+       ],
+       "Flamberge +5: el arma pesa poco en el Crux Magnum (±1,5 % entre las de la plaza); el Haedonggum da INT +3."
+      ],
+      [
+       "escudo",
+       2105,
+       [
+        2106
+       ],
+       "Escudo (DEF 6); el de ranura para la Carta Hodremlin."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo (DEF 6)."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2354,
+        2317
+       ],
+       "Armadura Metálica (DEF 10); la Armadura de Goibne (VIT +2, HP +10 %) cae en la Guarida de los Jefes III (abre al 80)."
+      ],
+      [
+       "capa",
+       2506,
+       [
+        2505
+       ],
+       "Manteau con ranura para la Carta Raydric: cae del Apocalipsis (Gefenia 1, abre al 67) y del Hell Apocalypse (Calabozo del Clan de Schwarzwald, abre al 86); si no, el Manteau de la plaza."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %, Palabra Muerta en la Torre de Thanatos 2): las dos cosas que gasta el Crux Magnum. Si no, Botas o las Sandalias con Sohee."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4413,
+       "Hodremlin (−15 % de daño de todo tamaño)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4100,
+       "Sohee si usas las Sandalias con ranura en lugar de las Botas de Vidar."
+      ],
+      [
+       "acessorio",
+       4022,
+       "Espora (VIT +2)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Cada Crux Magnum gasta el 20 % del HP más el golpe sagrado que se da a sí mismo: al 85 son unos 3.640 HP por uso de 10.468 (35 %). Sin pociones salen 4 por minuto; con Pociones Blancas bebe 20 por minuto contra la Abadía y el Laboratorio al 85 (33 solo contra Massacre).",
+    "Gasta 100 SP por uso: en caza seguida el SP se acaba a los ~2 minutos y sigue a ~2,4 usos por minuto con lo que regenera.",
+    "Del 47 al ~59 no hay Crux Magnum (pide Fe 10 y Crux Divinum 6) y con STR 35 Crux Divinum 6 es lento: al 62, 92 abates/hora con Crux Divinum 6 contra 140 con Crux Magnum 5. Crux Magnum 10 llega al ~67 (nivel de clase 27).",
+    "Más INT mata más pero cae: con VIT 0,75 × nivel e INT 0,9 × nivel da 611 abates/hora sumando 70, 85 y 99 (+32 %) pero cae en 4 de 12 corridas al 85; el reparto elegido no cae en ninguna.",
+    "No lo uses contra monstruos Sagrados (Errende Ebecee del Laboratorio): el daño sagrado casi no les hace nada.",
+    "Curar no lo cuenta el motor: la app lo pone en apoyo (cura bajo el 50 % de HP) y con INT 90 cura unos 2.000 HP por 40 SP. Las cartas las pone el jugador."
+   ],
+   "porque": [
+    "Crux Magnum 10 golpea a todos los que lo rodean con daño sagrado de ATQ y MATQ: 12.959 por uso al 70 contra el Druida Maligno y 35.074 al 85 contra Massacre (6 golpes). Por eso INT y no STR: STR se queda en 35 desde el 35.",
+    "Reparto VIT 0,9 × nivel, INT 0,75 × nivel y DEX 0,35 × nivel (35/1/89/90/35/1 al 99): 464 abates/hora sumando 70, 85 y 99 (380 con el monstruo pegando), +42 % sobre la oficial (326) y +33 % sobre la de la app (348), sin caer en ninguna corrida.",
+    "Crux Magnum mata más que Crux Divinum 6 desde que se aprende: al 62, con nivel 5, 140 abates/hora contra 92; al 85, 188 contra 107; al 99, 128 contra 58.",
+    "La VIT es su combustible: cada uso cuesta un tercio del HP y la VIT sube el HP y la curación de las pociones. Bloqueo 4 va justo después de Crux Magnum (desde el ~71) para que bloquee golpes 20 niveles antes que en la oficial.",
+    "Equipo: Sohee en las Sandalias con ranura (SP +15 %) da +5,6 % de abates/hora al 85; dos Cinturones con Espora, +4,4 % con el monstruo pegando y −5 % de pociones; Raydric en la capa, −21 % de daño, y Hodremlin en el escudo, −14 %."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Zenorc (1177)",
+     "skill": "SM_BASH 10",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 564,
+     "golpesPorUso": 1,
+     "dps": 110.5,
+     "dpsPrimerMinuto": 162.1,
+     "acierto": 76,
+     "abatesPorMinuto": 4,
+     "abatesPorHora": 180.81,
+     "spAcabaAlos": 3.5,
+     "notas": "atributos 35/1/32/24/16/1 (STR/AGI/VIT/INT/DEX/LUK), job 43 (Espadachín); equipo Tsurugi +5, Broquel +4, Gafas de Protección, Cota de Malla +4, Sobrepeliz, Botas, Cinturón, Cinturón; golpe normal 176,6 × 1,04/s; HP 1101, SP 111, FLEE 62 (95 % de esquiva pide 182), HIT 79 (100 % pide 128); con el monstruo pegando: 8,9 Pociones Naranjas/min, no cae en 4 corridas de 60 s; media contra Zenorc, Orc Esqueleto, Presente: 237,5 abates/hora (237,5 con el monstruo pegando, 8,1 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Druida Maligno (1117)",
+     "skill": "CR_GRANDCROSS 5",
+     "arma": "Flamberge +5",
+     "danoPorUso": 5142.3,
+     "golpesPorUso": 6,
+     "dps": 301.1,
+     "dpsPrimerMinuto": 1687.2,
+     "acierto": 100,
+     "abatesPorMinuto": 1.25,
+     "abatesPorHora": 78.31,
+     "spAcabaAlos": null,
+     "notas": "atributos 35/1/56/48/22/1 (STR/AGI/VIT/INT/DEX/LUK), job 22 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; golpe normal 125,9 × 1,14/s; HP 6164, SP 454, FLEE 94 (95 % de esquiva pide 201), HIT 116 (100 % pide 89); con el monstruo pegando: 5 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Druida Maligno, Alma Penada, Raydric: 139,7 abates/hora (117,2 con el monstruo pegando, 10,8 pociones/min, 0 caídas en 12 corridas); con Crux Divinum 6 serían 92,4 abates/hora en la media"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Druida Maligno (1117)",
+     "skill": "CR_GRANDCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 12958.7,
+     "golpesPorUso": 6,
+     "dps": 501.6,
+     "dpsPrimerMinuto": 4626.1,
+     "acierto": 100,
+     "abatesPorMinuto": 2.75,
+     "abatesPorHora": 122.35,
+     "spAcabaAlos": null,
+     "notas": "atributos 35/1/63/57/25/1 (STR/AGI/VIT/INT/DEX/LUK), job 30 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; status que mantiene la app: Bloqueo 3; golpe normal 135,8 × 1,15/s; HP 7413, SP 542, FLEE 107 (95 % de esquiva pide 201), HIT 132 (100 % pide 89); con el monstruo pegando: 3,9 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Druida Maligno, Khalitzburg, Alma Penada: 155,9 abates/hora (129,2 con el monstruo pegando, 7 pociones/min, 0 caídas en 12 corridas); con Crux Divinum 6 serían 93,6 abates/hora en la media"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Massacre (1864)",
+     "skill": "CR_GRANDCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 35073.6,
+     "golpesPorUso": 6,
+     "dps": 1614.6,
+     "dpsPrimerMinuto": 13531.1,
+     "acierto": 100,
+     "abatesPorMinuto": 3,
+     "abatesPorHora": 140.71,
+     "spAcabaAlos": null,
+     "notas": "atributos 35/1/77/74/30/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Bloqueo 4; golpe normal 179 × 1,16/s; HP 11410, SP 802, FLEE 130 (95 % de esquiva pide 227), HIT 160 (100 % pide 105); con el monstruo pegando: 32,7 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Massacre, Kavach Icarus, Duque Coruja: 187,5 abates/hora (143,7 con el monstruo pegando, 20,1 pociones/min, 0 caídas en 12 corridas); con Crux Divinum 6 serían 106,5 abates/hora en la media"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Necromante (1870)",
+     "skill": "CR_GRANDCROSS 10",
+     "arma": "Flamberge +5",
+     "danoPorUso": 36389.5,
+     "golpesPorUso": 6,
+     "dps": 1951.9,
+     "dpsPrimerMinuto": 13150.3,
+     "acierto": 100,
+     "abatesPorMinuto": 3.25,
+     "abatesPorHora": 155.21,
+     "spAcabaAlos": null,
+     "notas": "atributos 35/1/89/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Bloqueo 4; golpe normal 267,9 × 1,17/s; HP 15376, SP 1014, FLEE 151 (95 % de esquiva pide 329), HIT 186 (100 % pide 130); con el monstruo pegando: 9,4 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Zakudam, Hell Apocalypse, Necromante: 127,8 abates/hora (109,8 con el monstruo pegando, 10,8 pociones/min, 0 caídas en 12 corridas); con Crux Divinum 6 serían 58 abates/hora en la media"
+    }
+   ]
+  },
+  {
+   "id": "templario-lanca",
+   "reemplaza": true,
+   "nombre": "Cruzado — Lanza de dos manos (Rapidez con Lanza y Crux Divinum)",
+   "camino": [
+    "Novice",
+    "Swordman",
+    "Crusader"
+   ],
+   "resumen": "Cruzado de Lanza de dos manos desde el 60: Rapidez con Lanza 10 sube la velocidad de ataque y Crux Divinum 10 remata mientras hay SP; cuando se acaba, el golpe normal sigue rápido. STR, AGI, DEX e INT y la VIT que queda; espada y escudo hasta el 59.",
+   "fases": [
+    [
+     1,
+     20,
+     18,
+     12,
+     17,
+     9,
+     9,
+     1
+    ],
+    [
+     21,
+     35,
+     32,
+     21,
+     17,
+     16,
+     16,
+     1
+    ],
+    [
+     36,
+     46,
+     41,
+     28,
+     22,
+     21,
+     21,
+     1
+    ],
+    [
+     47,
+     60,
+     54,
+     36,
+     26,
+     27,
+     27,
+     1
+    ],
+    [
+     61,
+     75,
+     68,
+     45,
+     32,
+     34,
+     34,
+     1
+    ],
+    [
+     76,
+     89,
+     80,
+     53,
+     41,
+     40,
+     40,
+     1
+    ],
+    [
+     90,
+     99,
+     89,
+     59,
+     45,
+     45,
+     45,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     5,
+     10,
+     "Golpe Fulminante",
+     "SM_BASH"
+    ],
+    [
+     2,
+     10,
+     "Pericia con Espada",
+     "SM_SWORD"
+    ],
+    [
+     4,
+     10,
+     "Aumentar Recuperación de HP",
+     "SM_RECOVERY"
+    ],
+    [
+     7,
+     10,
+     "Impacto Explosivo",
+     "SM_MAGNUM"
+    ],
+    [
+     6,
+     5,
+     "Provocar",
+     "SM_PROVOKE"
+    ],
+    [
+     8,
+     4,
+     "Vigor",
+     "SM_ENDURE"
+    ],
+    [
+     248,
+     10,
+     "Fe",
+     "CR_TRUST"
+    ],
+    [
+     253,
+     10,
+     "Crux Divinum",
+     "CR_HOLYCROSS"
+    ],
+    [
+     55,
+     10,
+     "Pericia con Lanza",
+     "KN_SPEARMASTERY"
+    ],
+    [
+     258,
+     10,
+     "Rapidez con Lanza",
+     "CR_SPEARQUICKEN"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     22,
+     3,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     23,
+     5,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     248,
+     7
+    ],
+    [
+     253,
+     10
+    ],
+    [
+     55,
+     10
+    ],
+    [
+     258,
+     10
+    ],
+    [
+     248,
+     10
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     22,
+     3
+    ],
+    [
+     23,
+     5
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 13,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1207,
+       [
+        1204,
+        1201
+       ],
+       "Main Gauche de la plaza (4.800 z, ATQ 43): la más fuerte que se usa desde el nivel 1; el Sable de Impacto pide el 14."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el escudo es DEF gratis con arma de una mano."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio); el casco con más DEF de la plaza por casi nada."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño (2.000 z, DEF 4); la Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (cae de la Libélula); la app no compra accesorios a este nivel."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el primer mapa (Campo de Prontera); con VIT baja es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín",
+     "desde": 14,
+     "hasta": 26,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1122,
+       [
+        1113,
+        1107
+       ],
+       "Sable de Impacto de la plaza (48.000 z, ATQ 100, 2 ranuras) desde el 14: el de más ATQ de los que piden nivel 14; si no alcanza el dinero, Cimitarra (34.000 z) u Hoja (5.800 z)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (28.000 z, DEF 4)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2222
+       ],
+       "Gafas de Protección (DEF 5 por 40 z)."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2309,
+        2306
+       ],
+       "Ropa de Baño (DEF 4); el Abrigo (44.000 z, DEF 5) solo da 1 de DEF más."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608,
+        2627
+       ],
+       "Broche con ranura si cayó; si no, Rosario (30.000 z, desde el 20) o el Cinturón con ranura (40.000 z, desde el 25)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20) en el Sable de Impacto: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Espadachín II",
+     "desde": 27,
+     "hasta": 46,
+     "clase": "Swordman",
+     "piezas": [
+      [
+       "arma",
+       1119,
+       [
+        1126,
+        1122
+       ],
+       "Tsurugi de la plaza (102.000 z, ATQ 130, 1 ranura, desde el 27) a +5: con Golpe Fulminante 10 da 273 abates/hora al 40 (Zenorc, Orco Esqueleto, Presente), +14 % frente al Sable de Impacto +6 (239). La Flamberge (ATQ 150) pide ser Cruzado."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel (DEF 4): el Escudo de 112.000 z no cambia los abates en esta fase y baja apenas un 3 % las pociones; el dinero va al Tsurugi."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2228
+       ],
+       "Gafas de Protección (DEF 5); el Yelmo (88.000 z, DEF 6) entra en la fase siguiente con las Gafas Ultravioleta."
+      ],
+      [
+       "armadura",
+       2314,
+       [
+        2309,
+        2339
+       ],
+       "Cota de Malla de la plaza (130.000 z, DEF 8): la de más DEF sin pedir nivel 40."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2403
+       ],
+       "Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con ranura (40.000 z, desde el 25) por su ranura para la Carta Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Mantis; Rosario (MDEF +5) si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Andre (ATQ +20) en el Tsurugi: cae en el Hormiguero Infernal (abre al 19)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Mantis (STR +3): cae del Mantis del Campo de Louyang (abre al 25)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cruzado",
+     "desde": 47,
+     "hasta": 59,
+     "piezas": [
+      [
+       "arma",
+       1129,
+       [
+        1119,
+        1126
+       ],
+       "Flamberge de la plaza (120.000 z, ATQ 150, sin ranura) a +5 desde que es Cruzado (el Espadachín no la puede usar). Hasta el 59 la espada con escudo gana: sin Pericia ni Rapidez con Lanza, al 58 la Flamberge con escudo da 164 abates/hora y la Lanza 161."
+      ],
+      [
+       "escudo",
+       2105,
+       [
+        2106,
+        2103
+       ],
+       "Escudo de la plaza (112.000 z, DEF 6): el de más DEF que se compra, y Bloqueo solo funciona con escudo. El Escudo con ranura cae del Cornutus (Playa Kokomo)."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo de la plaza (88.000 z, DEF 6) con las Gafas Ultravioleta en medio: DEF 7 contra 5 de las Gafas de Protección."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (48.000 z, DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2317,
+        2314
+       ],
+       "Armadura Metálica de la plaza (160.000 z, DEF 10, desde el 40); la de ranura cae del Doppelganger."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506,
+        2503
+       ],
+       "Manteau de la plaza (64.000 z, DEF 4); el de ranura es para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura (Cookie, abre al 35) solo valen con carta."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Andre si usas el Tsurugi o el Sable (la Flamberge no tiene ranura)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Mantis (STR +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Lanza",
+     "desde": 60,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1410,
+       [
+        1463,
+        1460
+       ],
+       "Lanza de la plaza (120.000 z, ATQ 185, dos manos) a +5: desde el 60 gana a la Flamberge con escudo (+15 % de abates/hora al 62, +39 % al 66) y sumando 70, 85 y 99 da 538, contra 518 de la Alabarda +5 sin carta."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo (DEF 6)."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2317,
+        2314
+       ],
+       "Armadura Metálica (DEF 10): sin escudo, la DEF de la armadura pesa más."
+      ],
+      [
+       "capa",
+       2505,
+       [
+        2506,
+        2503
+       ],
+       "Manteau (DEF 4)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4126,
+       "Carta Minorous en la Alabarda [1] de la plaza (108.000 z): 565 abates/hora sumando 70, 85 y 99, +5 % sobre la Lanza sin ranura (+6 % con el monstruo pegando). Con el Tridente [2], dos Andre dan lo mismo."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): sin escudo es la carta que más protege."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Mantis (STR +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final de lanza",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1410,
+       [
+        1463,
+        1460
+       ],
+       "Lanza +5 sigue; la Alabarda [1] con Minorous la supera (+5 %)."
+      ],
+      [
+       "topo",
+       2228,
+       [
+        2224
+       ],
+       "Yelmo (DEF 6)."
+      ],
+      [
+       "meio",
+       2242,
+       [
+        2243
+       ],
+       "Gafas Ultravioleta (DEF 1)."
+      ],
+      [
+       "armadura",
+       2316,
+       [
+        2354,
+        2317
+       ],
+       "Armadura Metálica (DEF 10): sin escudo, la DEF de la armadura pesa más."
+      ],
+      [
+       "capa",
+       2506,
+       [
+        2505
+       ],
+       "Manteau con ranura (Apocalipsis en Gefenia 1, Hell Apocalypse en Schwarzwald) para la Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %, Palabra Muerta en la Torre de Thanatos 2); si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Mantis."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4126,
+       "Carta Minorous en la Alabarda [1] de la plaza (108.000 z): 565 abates/hora sumando 70, 85 y 99, +5 % sobre la Lanza sin ranura (+6 % con el monstruo pegando). Con el Tridente [2], dos Andre dan lo mismo."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): sin escudo es la carta que más protege."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Mantis (STR +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Sin escudo no hay Bloqueo: al 77–80, Massacre (Abadía Maldita 2, abre al 77) la tumba en 3 de 4 corridas; desde el 85 ya no cae. Con VIT 0,55 × nivel no caería al 78, pero mataría un 7–9 % menos al 85 y un 11–12 % menos al 99: mejor que la app espere al 82 para la Abadía.",
+    "Hasta el 59 usa espada y escudo (Flamberge + Escudo); la Lanza entra en el 60, cuando empieza Pericia con Lanza. Rapidez con Lanza llega tarde: nivel 1 al ~69 y 10 al ~78 (nivel de clase 38); pide lanza de dos manos y la app la mantiene sola.",
+    "Crux Divinum gasta 20 SP: en pelea seguida el SP se acaba a los 9–14 s; en horas casi todo es golpe normal (1,5 golpes/s al 70 y 2 al 99 con Rapidez con Lanza).",
+    "Sin Curar ni Bloqueo depende de las pociones: al 85 bebe 20 Pociones Blancas/min de media contra Massacre, Kavach Icarus y Duque Búho (34 solo contra Massacre).",
+    "Las cartas las pone el jugador: la Lanza no tiene ranura; la Alabarda [1] con Minorous es la mejora (+5 %)."
+   ],
+   "porque": [
+    "La Lanza +5 (ATQ 185) con Pericia con Lanza sube el Crux Divinum a 7.051 por uso al 70 (el de espada y escudo, 3.631) y Rapidez con Lanza 10 lleva el golpe normal a 1,86 golpes/s al 85 y 1,96 al 99. Contra los mismos monstruos que el Crux Divinum de escudo (70, 85 y 99) mata un 35 % más por hora (538 contra 397) y un 40 % más con el monstruo pegando (485 contra 347).",
+    "Reparto STR 0,9 × nivel, AGI 0,6, DEX 0,45, INT 0,45 y la VIT que queda (89/59/45/45/45/1 al 99): en la cuadrícula del motor (55, 70, 85 y 99) los repartos con INT 0,4–0,45 dan 605–641 abates/hora, +4–11 % sobre el de la app (580, STR/AGI sin INT) y +6–12 % sobre STR/AGI sin INT (573): el SP extra son más Crux Divinum.",
+    "Orden: Crux Divinum 10 antes que la lanza. Del 55 al 66 mata un 35–60 % más (135 contra 100 al 55; 198 contra 135 al 66) que poner primero Pericia y Rapidez con Lanza; al 70 el otro orden gana un 12 % por unos niveles y desde el ~78 los dos tienen lo mismo.",
+    "Lanzas (sumando 70, 85 y 99): Lanza +5 de la plaza 538; Alabarda +5 sin carta 518 (−4 %), con Minorous 565 (+5 %); Tridente +5 con dos Andre 564.",
+    "Fe 10 al final: con la lanza ya no hay Bloqueo ni Curar, y Fe solo da HP (+600 de 7 a 10); Flagelo del Mal 5 cierra los puntos con daño contra no-muertos y demonios."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Zenorc (1177)",
+     "skill": "SM_BASH 10",
+     "arma": "Tsurugi +5",
+     "danoPorUso": 606,
+     "golpesPorUso": 1,
+     "dps": 131.9,
+     "dpsPrimerMinuto": 183.3,
+     "acierto": 79,
+     "abatesPorMinuto": 4.5,
+     "abatesPorHora": 218.38,
+     "spAcabaAlos": 3.3,
+     "notas": "atributos 36/24/19/18/18/1 (STR/AGI/VIT/INT/DEX/LUK), job 43 (Espadachín); equipo Tsurugi +5, Broquel +4, Gafas de Protección, Cota de Malla +4, Sobrepeliz, Botas, Cinturón, Cinturón; golpe normal 188,1 × 1,15/s; HP 996, SP 106, FLEE 85 (95 % de esquiva pide 182), HIT 81 (100 % pide 128); con el monstruo pegando: 12,2 Pociones Naranjas/min, no cae en 4 corridas de 60 s; media contra Zenorc, Orc Esqueleto, Presente: 280 abates/hora (278,2 con el monstruo pegando, 9,1 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 55,
+     "objetivo": "Esqueleto Prisioneiro (1196)",
+     "skill": "CR_HOLYCROSS 5",
+     "arma": "Flamberge +5",
+     "danoPorUso": 1922.1,
+     "golpesPorUso": 2,
+     "dps": 374,
+     "dpsPrimerMinuto": 1027.4,
+     "acierto": 100,
+     "abatesPorMinuto": 7.5,
+     "abatesPorHora": 181.96,
+     "spAcabaAlos": 10.6,
+     "notas": "atributos 50/33/23/25/25/1 (STR/AGI/VIT/INT/DEX/LUK), job 13 (Cruzado); equipo Flamberge +5, Escudo +4, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; golpe normal 193,7 × 1,32/s; HP 4022, SP 337, FLEE 115 (95 % de esquiva pide 203), HIT 107 (100 % pide 77); con el monstruo pegando: 9,1 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Esqueleto Prisioneiro, Injustiçado, Ísis: 172,9 abates/hora (170 con el monstruo pegando, 10,9 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Druida Maligno (1117)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Lanza +5",
+     "danoPorUso": 7050.6,
+     "golpesPorUso": 2,
+     "dps": 787.4,
+     "dpsPrimerMinuto": 3301.1,
+     "acierto": 100,
+     "abatesPorMinuto": 12.5,
+     "abatesPorHora": 200.14,
+     "spAcabaAlos": 9.4,
+     "notas": "atributos 63/42/30/32/32/1 (STR/AGI/VIT/INT/DEX/LUK), job 30 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 2; golpe normal 224,8 × 1,54/s; HP 5737, SP 457, FLEE 148 (95 % de esquiva pide 201), HIT 139 (100 % pide 89); con el monstruo pegando: 3,2 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Druida Maligno, Khalitzburg, Alma Penada: 176,8 abates/hora (172,1 con el monstruo pegando, 7,6 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Massacre (1864)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Lanza +5",
+     "danoPorUso": 6192.2,
+     "golpesPorUso": 2,
+     "dps": 914.6,
+     "dpsPrimerMinuto": 3992.3,
+     "acierto": 100,
+     "abatesPorMinuto": 6,
+     "abatesPorHora": 90.27,
+     "spAcabaAlos": 11.5,
+     "notas": "atributos 77/51/38/38/38/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 205,1 × 1,86/s; HP 9432, SP 641, FLEE 180 (95 % de esquiva pide 227), HIT 168 (100 % pide 105); con el monstruo pegando: 33,6 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Massacre, Kavach Icarus, Duque Coruja: 223,2 abates/hora (213,2 con el monstruo pegando, 20,2 pociones/min, 0 caídas en 12 corridas)"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Necromante (1870)",
+     "skill": "CR_HOLYCROSS 10",
+     "arma": "Lanza +5",
+     "danoPorUso": 9396.3,
+     "golpesPorUso": 2,
+     "dps": 1692.7,
+     "dpsPrimerMinuto": 7344.3,
+     "acierto": 100,
+     "abatesPorMinuto": 9.25,
+     "abatesPorHora": 148.19,
+     "spAcabaAlos": 13.5,
+     "notas": "atributos 89/59/45/45/45/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 386,7 × 1,96/s; HP 12414, SP 781, FLEE 209 (95 % de esquiva pide 329), HIT 196 (100 % pide 130); con el monstruo pegando: 8,5 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Zakudam, Hell Apocalypse, Necromante: 143 abates/hora (105,5 con el monstruo pegando, 5,9 pociones/min, 0 caídas en 12 corridas)"
+    }
+   ]
+  }
+ ]
+}
