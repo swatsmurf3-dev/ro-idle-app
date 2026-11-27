@@ -12,7 +12,9 @@ object DirectorDeEquipo {
         val indice: Int?, val tienda: Tienda?, val precio: Int, val mejora: Double,
         val reserva: Long, val retorno: Double?, val razon: String, val cambioDeBuild: Boolean = false,
         /** Del equipo de la build: otras piezas de la misma tienda en el mismo viaje, y la ranura exacta (accesorios). */
-        val lote: List<Compra> = emptyList(), val ponerEn: Int = 0, val deLaBuild: Boolean = false) {
+        val lote: List<Compra> = emptyList(), val ponerEn: Int = 0, val deLaBuild: Boolean = false,
+        /** La firma sin el mapa: un plan de ponerse algo de la mochila sigue valiendo aunque cambie de mapa. */
+        val firmaSinMapa: String = "") {
         val total: Int get() = precio + lote.sumOf { it.precio }
     }
     /** Una pieza más de un viaje a la tienda: [ponerEn] 0 = su lugar de siempre. */
@@ -153,6 +155,8 @@ object DirectorDeEquipo {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
+        val firmaSinMapa = firma(nombre,yo.nivel,clase,build,"",mochila)
+        fun conFirma(p: Plan?) = p?.copy(firmaSinMapa = firmaSinMapa)
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
         val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora)
@@ -186,7 +190,7 @@ object DirectorDeEquipo {
         if (purificacion != null) notasRefino += purificacion.texto()
         if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino y purificación: solos, hasta +10, con materiales que ya tengas y sin tocar la reserva de zeny; arriba del nivel seguro puede fallar y bajar un nivel (nunca se rompe)." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
-            return Informe((planArma ?: planBuild)?.takeIf { clase != null && mochila.isNotEmpty() },listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion, revision)
+            return Informe(conFirma((planArma ?: planBuild)?.takeIf { clase != null && mochila.isNotEmpty() }),listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion, revision)
         val candidatos = ArrayList<Plan>()
         fun propia(o: DatosDelJuego.Objeto) = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }.maxByOrNull { it.refino }
         var sinFuente = 0; var sinRetorno = 0; var sinMejora = 0; var fueraPresupuesto = 0
@@ -251,6 +255,6 @@ object DirectorDeEquipo {
         // El arma que necesita la build para su papel (instrumento del bardo) va antes que todo lo demás.
         val mejor = planArma?.takeIf { it.indice != null } ?: planBuild?.takeIf { it.indice != null } ?: generico?.takeIf { it.precio == 0 }
             ?: planArma ?: planBuild?.takeIf { it.total <= zeny * 15 / 100 } ?: generico ?: planBuild
-        return Informe(mejor,listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion, revision)
+        return Informe(conFirma(mejor),listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion, revision)
     }
 }

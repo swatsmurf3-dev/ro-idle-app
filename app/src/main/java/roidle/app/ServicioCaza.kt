@@ -232,13 +232,13 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
-                try { c.sesion.tic(System.currentTimeMillis()); c.a.ocupacion = ocupacionDe(c.sesion, c); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
+                try { c.sesion.tic(System.currentTimeMillis()); c.a.ocupacion = ocupacionDe(c.sesion, c); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c); ponerseDeLaMochila(c.sesion, c.a)
                     abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
                 // Sin los ensayos del pase que separaban al grupo (formación 2+2, otro canal, cacería independiente): siempre juntos.
-                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it)
+                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it); ponerseDeLaMochila(it, null)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
@@ -802,6 +802,52 @@ class ServicioCaza : Service() {
         s.claseActiva?.terminado == false -> "con el Mestre"
         c?.pruebaDeClase != null && c.pruebaDeClase != "mestre" -> "en su prueba de clase"
         else -> s.ocupacion().orEmpty()
+    }
+
+    // ── Ponerse lo de la mochila (en paralelo con todo) ─────────────────────────────────────────
+
+    /** Cuándo se revisó la mochila de cada personaje y los intentos de ponerse cada pieza («nombre:objeto:ranura» → veces y cuándo). */
+    private val mochilaRevisadaEn = HashMap<String, Long>()
+    private val intentosDePonerse = HashMap<String, Pair<Int, Long>>()
+
+    /**
+     * Lo que ya está en la mochila y rinde más que lo puesto se lo pone en el momento, también en plena misión o con el pase:
+     * ponérselo no lo mueve ni interrumpe la caza. Cada 8 s por personaje (antes pasaba por la vuelta de 3 min del autopiloto, que
+     * se posponía con cada cambio de mapa, viaje, HP bajo o compañero ocupado). La misma pieza se reintenta a los 2 min si el
+     * servidor no la puso, y tras 3 intentos, a la hora.
+     */
+    private fun ponerseDeLaMochila(s: Sesion, a: Acompanante?) {
+        if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO) return
+        val nombre = a?.nombre ?: Registro.nombrePersonaje
+        if (nombre.isBlank()) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - (mochilaRevisadaEn[nombre] ?: 0L) < 8_000) return
+        mochilaRevisadaEn[nombre] = ahora
+        // Solo lo que de verdad lo impide: no estar en el mapa, muerto, viajando o en un mandado con NPC (tienda, forja, praça, Mestre).
+        if (s.paso != Paso.CAZANDO || !s.protocoloEstable || s.muerto || s.viajando || s.enMandado || s.pausadoPorTi) return
+        val mo = a?.mochila ?: Registro.mochila
+        if (mo.isEmpty()) return
+        val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: return
+        val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val build = if (a != null) a.build else Autopiloto.build
+        val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: 0L
+        // Lo que ya quedó puesto deja de contar como intento.
+        val puestos = mo.filter { it.equipado }.map { it.itemId }.toSet()
+        intentosDePonerse.keys.removeAll { k -> k.startsWith("$nombre:") && k.split(':').getOrNull(1)?.toIntOrNull() in puestos }
+        fun reciente(id: Int, ponerEn: Int): Boolean {
+            val (n, en) = intentosDePonerse["$nombre:$id:$ponerEn"] ?: return false
+            return ahora - en < (if (n >= 3) 3_600_000L else 120_000L)
+        }
+        val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, mo, Registro.datos, zeny,
+            roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), !(Registro.piloto.activo || Registro.paseObjetivo != null),
+            Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), ::reciente) ?: return
+        val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
+        val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
+        intentosDePonerse[k] = (n + 1) to ahora
+        val o = Registro.datos.objeto(p.objeto)?.nombre ?: "objeto ${p.objeto}"
+        Registro.anotar((if (a != null) "[${a.quien()}] " else "") + "Equipo: me pongo $o — ${p.texto.trimEnd('.')}.")
+        Autopiloto.estadoProgresion = "Última acción: $nombre se puso $o (estaba en su mochila)."
+        s.ponerse(p.indice, p.donde)
     }
 
     // ── Munición (flechas, balas, esferas) ──────────────────────────────────────────────────────
@@ -1842,7 +1888,9 @@ class ServicioCaza : Service() {
         porQueNoProgresa(s, conMisiones)?.let { Autopiloto.estadoProgresion = it; return false }
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
-        val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.filter { !conMisiones || it.indice != null }
+        // Lo de la mochila (piezas de la build y lo que rinde más) lo pone [ponerseDeLaMochila] en el momento: aquí, compras y armas.
+        val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.filter { !(it.deLaBuild && it.indice != null && !it.cambioDeBuild) }
+            .filter { !conMisiones || it.indice != null }
             .sortedWith(compareBy({it.precio != 0},{-it.mejora}))
         if (conMisiones && planes.isEmpty()) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila; ahora no hay nada mejor que ponerse."; return false }
         val motivos = ArrayList<String>()

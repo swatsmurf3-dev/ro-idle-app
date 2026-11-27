@@ -1449,3 +1449,36 @@ te da la opción de teletransportarte al NPC; busca las causas a detalle de todo
 - **Prueba negativa:** con el código de antes, la del casco reproduce el pone-y-quita y la del tanque en grupo falla.
 - **APK:** compila.
 - **No visto en vivo.**
+
+### Ponerse lo de la mochila en el momento, en paralelo con todo (v1.167)
+
+Pedido: «sigue tardando demasiado en ponerse el equipo; da prioridad a las misiones o lo que sea que esté haciendo, ¿no puede
+hacer varias cosas a la vez?».
+
+**Por qué tardaba.** Ponerse algo de la mochila pasaba por la progresión de equipo, y esta solo actuaba en la vuelta del
+autopiloto (cada 3 min). Además la vuelta se posponía:
+- si el cálculo había quedado viejo (cambió el mapa, cosa constante con los cursos del Eden);
+- si la principal o un acompañante estaba viajando, comprando o con la config pendiente;
+- si alguien tenía menos del 70 % de HP;
+- si el plan ya no coincidía con el mapa de ahora.
+
+Entre una pieza y otra esperaba además 30 s y la siguiente vuelta. Con varias piezas del Eden podían pasar muchos minutos.
+
+**Ahora** (`DeLaMochila`, `ServicioCaza.ponerseDeLaMochila`):
+- Cada 8 s, cada personaje mira su mochila y se pone ya lo que rinde más que lo puesto:
+  - la pieza de la build;
+  - el equipo del Eden y lo que cayó, con las reglas de la v1.166 (sin cartas, sin pisar ranuras de la build ni el pone y quita);
+  - el arma que el cálculo de EXP por hora del autopiloto ya eligió, si ese plan sigue valiendo con lo que lleva puesto, aunque
+    haya cambiado de mapa (firma sin el mapa).
+- Va en paralelo con las misiones, el pase y la caza: ponérselo no lo mueve ni interrumpe al bot.
+- Solo lo frenan:
+  - no estar en el mapa o tener la conexión aún inestable;
+  - estar muerto o viajando;
+  - un mandado con NPC (tienda, forja, praça, Mestre);
+  - su bot apagado por ti.
+- Necesita la progresión de equipo encendida y el autopiloto en Automático.
+- Una pieza que el servidor no pone se reintenta a los 2 min; tras 3 intentos, a la hora.
+- La progresión de antes queda para las compras, el refino y las armas.
+
+**Comprobado**: 495 pruebas (nuevas: el equipo del Eden se pone de a una pieza y sin repetir lo recién intentado; el arma del
+autopiloto se pone aunque cambie el mapa, pero no si cambió lo que lleva puesto) y la compilación. **No visto en vivo.**
