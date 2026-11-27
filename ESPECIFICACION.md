@@ -976,4 +976,46 @@ Pedido: «Continúa con las builds de ayer donde se quedaron». Un agente por gr
 
 **Comprobado**: 447 pruebas del núcleo, entre ellas las de las builds calculadas (fases que caben en sus puntos sin bajar, todas sus habilidades en su orden, equipo que existe, va en su ranura y lo usa la clase), y la compilación del APK. **No visto en vivo.**
 
-**En curso**: Pistolero (sin tocar `justiceiro-rifle`), Sabio, Cazador, Monje, Odalisca, Herrero y Alquimista, Asesino y Pícaro, Superaprendiz y Ninja, y Taekwon.
+
+### Pistolero, Sabio, Cazador, Odalisca y Monje (v1.157)
+
+Dieciocho builds más con el mismo método (37 en total). Todas reemplazan a la de su mismo id.
+
+**Pistolero** (7; `justiceiro-rifle` no se tocó): revólver híbrido, revólver AGI/DEX, Desperado de área, rifle de ataque sostenido, ametralladora, escopeta y lanzagranadas.
+- Rinden de +5 % a +150 % más EXP por hora que las anteriores con el mismo equipo. En una caza de horas casi todo el daño es golpe normal: DEX y AGI ganan en casi todos los estilos.
+- Desperado rinde más que Ráfaga Certera incluso contra un solo monstruo.
+- `justiceiro-rifle-crit` pasa a «Rifle de ataque sostenido» (AGI en vez de LUK): el crítico no compensa con rifle.
+- Ninguna aprende las habilidades que gastan monedas (la app apaga Aumentar Precisión cuando una entra en la lista del bot).
+- Disparo Espalhado no sale con lanzagranadas, así que esa build caza con golpe normal.
+
+**Sabio** (2): Lanzas de objetivo único y encantador de grupo.
+- Recuperación de SP 10 temprano y una fase de DEX 60 del 71 al 79 (+28–30 % de abates).
+- Columna de Piedra, Furia de la Tierra, Espíritus Ancianos, Lanzamiento Libre y Deseo Arcano no suman en el motor.
+
+**Cazador** (3): DEX con Ráfaga y halcón, halcón automático (LUK) y trampero.
+- Con INT baja la Ráfaga gasta el SP en 10–15 s: lo que pega el resto de la hora es el halcón automático, que sale según la LUK.
+- Las tres llevan el halcón primero y algo de LUK. La de DEX hace al 99 un 59 % más que la oficial.
+- Disparo Violento y Flecha Ilusoria son de misión y salen de las listas.
+
+**Odalisca** (5): híbrida, battle AGI/DEX, Full SP, control y ensemble.
+- Las cinco cazan con Tirachinas 1 (1 SP) y látigo. La battle deja el arco en el 45: con látigo mata un 23–34 % más por hora.
+- Tres de las anteriores no aprendían la Tirachinas y solo daban golpe normal.
+- Los dúos son los de `bardo-ensemble`, para que toquen juntas.
+
+**Monje** (1): combo.
+- Con la reserva de SP de la app (pausa al 20 %, reanuda al 45 %), +10 % a +27 % de abates frente a la oficial.
+- Furia Interior queda fuera: en este juego corta el SP natural mientras dura.
+
+**Lo que la app todavía no aprovecha** (lo encontraron los agentes; va en los cuidados de cada build):
+- Las habilidades de área cuentan como un golpe a un monstruo (Ventisca, Meteoros, Ira de Thor; ver arriba).
+- No usa las trampas de daño ni el Ataque Aéreo del halcón (faltan en su tabla de habilidades), y su estimación no cuenta el halcón automático.
+- No pone El Último Dragón tras el Combo Encadenado (`permitida` descarta los combos que no nacen del golpe básico).
+- No enciende Ataque Gatling ni programa los dúos, el control de la Odalisca ni los campos del Sabio.
+
+**Pruebas que cambiaron**:
+- Equipo de una calculada: hasta el nivel 10 cuenta también el Aprendiz (el Pistolero pasa directo de Aprendiz y usa Cuchillo del 1 al 9).
+- Las etapas de un pistolero calculado son las suyas, no las de `BuildsPistolero`.
+
+**Comprobado**: 447 pruebas del núcleo y la compilación del APK. **No visto en vivo.**
+
+**En curso**: Herrero y Alquimista, Asesino y Pícaro, Superaprendiz y Ninja, y Taekwon.

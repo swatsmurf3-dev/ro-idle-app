@@ -1,0 +1,3999 @@
+{
+ "grupo": "odalisca",
+ "builds": [
+  {
+   "id": "odalisca-suporte",
+   "reemplaza": true,
+   "nombre": "Odalisca — Híbrida (látigo, Tirachinas 1 y danzas)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Odalisca de látigo que caza sola con Tirachinas a nivel 1 (1 SP por disparo, se sostiene horas) y en grupo baila Danza Gitana, Beso de la Suerte y Sibilo. DEX para el daño y la conjuración, INT 50 para el SP y VIT 30 para no caer.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     53,
+     30,
+     50,
+     87,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     72,
+     30,
+     50,
+     99,
+     4
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Danza",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Tirachinas",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Danza del Vientre",
+     "DC_UGLYDANCE"
+    ],
+    [
+     330,
+     10,
+     "Danza Gitana",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     329,
+     10,
+     "Beso de la Suerte",
+     "DC_FORTUNEKISS"
+    ],
+    [
+     327,
+     10,
+     "Sibilo",
+     "DC_HUMMING"
+    ],
+    [
+     328,
+     4,
+     "No Me Abandones",
+     "DC_DONTFORGETME"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     329,
+     10
+    ],
+    [
+     327,
+     10
+    ],
+    [
+     328,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la odalisca caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y la Ráfaga gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Odalisca",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Tirachinas usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5 por 40 z): el casco con más DEF de la plaza; con FLEE baja, la DEF es lo que más baja el daño. La Manzana de Guillermo Tell (DEX +3) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % de abates/hora al 62, +10 % al 85: Grand Orc, Raydric, Laboratorio Biológico y Zakudam son Humanoides). Sin Hidras, la Carta Esqueleto Arquero (+10 % a distancia) da +6–7 % contra todo."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro) en la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina (ATQ 150 y Tirachinas +10 %, desde el 65; cae de Jirtas en el Covil dos Chefes III, abre al 80, 1,5 %) a +4: +10 % de abates/hora al 85 (1.234 contra 1.120) y +11 % al 99 (239 contra 215) frente al Azorrague +5. El Látigo +5 con Hidra rinde igual y el Azoite +6 con dos Hidras más (+19 % y +15 %); el Azorrague +5 se queda si no hay nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Tirachinas gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5123
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell o el Sombrero de Ulle (AGI +1, DEX +2) si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2331
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (DEF 7, VIT +2, HP +10 %) si cae en el Covil dos Chefes III (abre al 80)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2504,
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75): al 85 baja las Pociones Blancas de 13,1 a 8,0 por minuto; si no, la Sobrepeliz con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP para bailar; si no, las Botas de la plaza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo o el Azoite (dos Hidras: +15–19 %)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudam lo es)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro: los dos del Calabozo del Clan de Schwarzwald pegan Neutro) si usas la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr en las Sandalias con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
+    "Con FLEE baja vive de la VIT 30, la DEF y las pociones: al 85 Kavach Icarus le quita 9,45 % del HP por golpe y bebe 40 Pociones Blancas/min. La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
+    "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta. No Me Abandones (4) es de control: la app no la programa; se usa a mano.",
+    "La Tirachinas gasta una flecha por disparo y solo toma su elemento: con la flecha equivocada pega 0 (fuego contra el Grand Orc). Que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Tirachinas 1 pega el 180 % del ATQ (la odalisca la multiplica por 1,8 en este juego) por 1 SP; la 5 pega 2,6 veces más por 9 SP. En horas manda el SP: con DEX/INT, la 1 da 875 abates/hora al 70 y 1.320 al 85, contra 387 y 602 con la 5 (al 55, 1.298 contra 579); en el primer minuto con el SP lleno gana la 5 (24–42 contra 16–27 abates/min).",
+    "El látigo con Tirachinas 1 gana al arco con Ráfaga 10 en todos los niveles: con DEX/INT, 1.298 contra 619 abates/hora al 55, 875 contra 442 al 70, 1.320 contra 700 al 85 y 239 contra 155 al 99; con AGI/DEX, 741 contra 601, 465 contra 347, 757 contra 599 y 172 contra 136. Por eso el arco se deja en el 45.",
+    "INT 45–50 paga el SP de la Tirachinas 1 y la DEX es su daño y su conjuración: 694 por disparo al 62 contra el Grand Orc, 1224 al 85 contra Kavach Icarus y 599 al 99 contra Zakudam. En la cuadrícula del motor, INT 45 da 1.333 abates/hora al 55 contra 1.140 con INT 25 (+17 %); al 85, DEX 85 con AGI 53 da 1.120 sin caídas y DEX 90 con AGI 46, 1.085 con 2 caídas en 16 corridas.",
+    "VIT 30 desde el 70 y no 15: con VIT 15 cae en 10–11 de 16 corridas (Kavach Icarus la tumba en las 4); con 30, en 4 (solo la Egnigem Cenia), por un 3 % menos de abates. Contra la de la app (Tirachinas 5): 875 contra 374 abates/hora al 70, 1.235 contra 517 al 85 y 239 contra 127 al 99; con su reparto y Tirachinas 1 serían 837, 1.083 y 197.",
+    "En grupo (ficha al 99: DEX 128, INT 55, LUK 12, Lecciones 10; status del motor): Beso de la Suerte 10, +26 de crítico (un Asesino de katar de nivel 80 pasa de 446 a 789 de dps contra la Egnigem Cenia); Danza Gitana 10, SP máximo +35 % y −60 % de SP por habilidad (un Bruxo con Trueno de Júpiter pasa de 435 a 831 abates/hora); Sibilo 10, +43 de HIT (solo sirve si el aliado falla: en estos mapas los aliados ya aciertan el 100 %)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s (el látigo no gasta flechas); HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 693.5,
+     "dps": 1344,
+     "acierto": 100,
+     "abatesPorMinuto": 14.5,
+     "abatesPorHora": 782.5,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/20/18/42/71/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 6; golpe normal 220.4 × 1.2/s (el látigo no gasta flechas); HP 2014, SP 553, FLEE 118 (95 % de esquiva pide 209), HIT 199 (100 % pide 98); con el monstruo pegando: 11.43 % del HP por golpe, 29.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 1224,
+     "dps": 2893.6,
+     "acierto": 100,
+     "abatesPorMinuto": 23.8,
+     "abatesPorHora": 1428.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/53/30/50/85/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Beso de la Suerte 10, Sibilo 9; golpe normal 389 × 1.5/s (el látigo no gasta flechas); HP 4044, SP 800, FLEE 193 (95 % de esquiva pide 253), HIT 250 (100 % pide 148); con el monstruo pegando: 9.45 % del HP por golpe, 40 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 599,
+     "dps": 1623.3,
+     "acierto": 100,
+     "abatesPorMinuto": 5.4,
+     "abatesPorHora": 313.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/72/30/50/99/4 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha Sagrada; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Beso de la Suerte 10, Sibilo 10, No Me Abandones 4; golpe normal 307.7 × 1.9/s (el látigo no gasta flechas); HP 5394, SP 936, FLEE 236 (95 % de esquiva pide 237), HIT 286 (100 % pide 137); con el monstruo pegando: 3.89 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "odalisca-battle",
+   "reemplaza": true,
+   "nombre": "Odalisca — Battle AGI/DEX (látigo y Tirachinas 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Odalisca de caza en solitario con AGI y DEX parejas: látigo, golpe normal rápido y Tirachinas 1 en medio, INT 45 para el SP y VIT 30. Antes usaba arco: con látigo mata un 23–34 % más por hora con el mismo reparto (un 37–95 % más que la build de arco de la app) y bebe un 35 % menos de pociones que la de DEX primero al 85 (un 65 % menos al 99).",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     30,
+     18,
+     37,
+     62,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     52,
+     30,
+     45,
+     63,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     69,
+     30,
+     45,
+     78,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     86,
+     30,
+     45,
+     90,
+     2
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Danza",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Tirachinas",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Danza del Vientre",
+     "DC_UGLYDANCE"
+    ],
+    [
+     329,
+     10,
+     "Beso de la Suerte",
+     "DC_FORTUNEKISS"
+    ],
+    [
+     327,
+     10,
+     "Sibilo",
+     "DC_HUMMING"
+    ],
+    [
+     330,
+     10,
+     "Danza Gitana",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     328,
+     4,
+     "No Me Abandones",
+     "DC_DONTFORGETME"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     329,
+     10
+    ],
+    [
+     327,
+     10
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     328,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la odalisca caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y la Ráfaga gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Odalisca",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Tirachinas usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5 por 40 z): el casco con más DEF de la plaza; con FLEE baja, la DEF es lo que más baja el daño. La Manzana de Guillermo Tell (DEX +3) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Susurro (FLEE +20)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % al 62, +10 % al 85 contra Humanoides); sin Hidras, Esqueleto Arquero (+10 % a distancia, +6–7 % contra todo)."
+      ],
+      [
+       "capa",
+       4102,
+       "Carta Susurro (FLEE +20): al 85 baja las Pociones Blancas de 13,1 a 7,5 por minuto con los mismos abates (Raydric deja 10,3). Hace recibir +50 % de daño Fantasma: en mapas de fantasmas, Raydric."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1964,
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina +4 (cae de Jirtas, Covil dos Chefes III, abre al 80): con este reparto mata un 14 % más al 85 (1.117 contra 978 abates/hora). El Chemeti +4 (FLEE +10; Dríade, Floresta de Luluka, abre al 50) mata lo mismo que el Azorrague y baja las pociones de 13,1 a 9,3 por minuto. Si no cae nada, el Látigo con Hidra o el Azorrague +5."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Tirachinas gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       5123,
+       [
+        2224
+       ],
+       "Sombrero de Ulle (AGI +1, DEX +2, 1 ranura; Atroce, Campo de Rachel 04, abre al 31, 1 %): las dos stats de la build; si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2504,
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15; Aliot, Fábrica de Robots 2, abre al 75): al 85, 8,0 pociones/min contra 13,1 sin nada; la Sobrepeliz con Susurro deja 7,5."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2402
+       ],
+       "Botas (DEF 4); Botas de Vidar (HP y SP +9 %) si caen."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo."
+      ],
+      [
+       "topo",
+       4127,
+       "Carta Pesadilla (AGI +1 e inmune a Sueño) en el Sombrero de Ulle."
+      ],
+      [
+       "capa",
+       4102,
+       "Susurro (FLEE +20) en la Sobrepeliz con ranura; Raydric en mapas de fantasmas."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides: Zakudam lo es)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
+    "Después del 45 ya no usa arco: con arco no salen la Tirachinas ni las danzas y mata menos. La app cambia al látigo porque la build lo pide.",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
+    "Con AGI alta recibe menos golpes, pero al 85 Kavach Icarus le sigue quitando 9,44 % del HP por golpe (33 Pociones Blancas/min con el equipo de la plaza). La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
+    "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta. No Me Abandones (4) es de control: la app no la programa.",
+    "La Tirachinas gasta una flecha por disparo y solo toma su elemento: con la flecha equivocada pega 0 (fuego contra el Grand Orc). Que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Látigo contra arco con el mismo reparto AGI/DEX: 741 contra 601 abates/hora al 55, 465 contra 347 al 70, 757 contra 599 al 85 y 172 contra 136 al 99 (Tirachinas 1 contra Ráfaga 10). Contra la build de la app con arco: 777 contra 398 al 70, 1.081 contra 788 al 85 y 223 contra 154 al 99. Tirachinas 1 pega el 180 % del ATQ (la odalisca la multiplica por 1,8 en este juego) por 1 SP; la 5 pega 2,6 veces más por 9 SP.",
+    "La INT es la palanca también con AGI ≈ DEX, porque paga la Tirachinas: al 70, INT 45 da 750 abates/hora, INT 30 630, INT 15 556 e INT 1 425; al 85, INT 45 973 contra 590 con INT 1; al 99, 212 contra 160.",
+    "AGI ≈ DEX en vez de DEX primero: al 85 (1/66/30/45/78/1) mata un 13 % menos que suporte (978 contra 1.120 abates/hora) y bebe un 35 % menos (13,1 contra 20,2 Pociones Blancas/min; con la Carta Susurro, 7,5), sin caídas; al 99, 198 contra 215 abates/hora y 1,3 contra 3,7 pociones/min, con FLEE 252.",
+    "VIT 30 desde el 70: la de la app (VIT 1) con Tirachinas 1 mataría lo mismo (739 y 1.086 abates/hora) pero cae en 8 de 12 corridas al 70 y en 7 de 12 al 85; esta, en 4 y en 0. Por disparo: 607 al 62 (Grand Orc), 1139 al 85 (Kavach Icarus), 547 al 99 (Zakudam).",
+    "Equipo de FLEE al 85: Carta Susurro en la capa baja las pociones de 13,1 a 7,5 por minuto, la Sobrepeliz del Halcón a 8,0 y el Chemeti +4 a 9,3 con los mismos abates; el Látigo de la Reina +4 mata un 14 % más."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s (el látigo no gasta flechas); HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 606.5,
+     "dps": 1279.6,
+     "acierto": 100,
+     "abatesPorMinuto": 12.7,
+     "abatesPorHora": 634.1,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/40/20/38/62/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Beso de la Suerte 6; golpe normal 192.8 × 1.3/s (el látigo no gasta flechas); HP 2048, SP 538, FLEE 141 (95 % de esquiva pide 209), HIT 189 (100 % pide 98); con el monstruo pegando: 11.15 % del HP por golpe, 21.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 1139,
+     "dps": 2869,
+     "acierto": 100,
+     "abatesPorMinuto": 25.2,
+     "abatesPorHora": 1354.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/66/30/45/78/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Beso de la Suerte 10, Sibilo 10, Danza Gitana 9; golpe normal 362 × 1.7/s (el látigo no gasta flechas); HP 4044, SP 774, FLEE 207 (95 % de esquiva pide 253), HIT 242 (100 % pide 148); con el monstruo pegando: 9.44 % del HP por golpe, 33 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 547,
+     "dps": 1604.1,
+     "acierto": 100,
+     "abatesPorMinuto": 5.5,
+     "abatesPorHora": 294,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/86/30/45/90/2 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha Sagrada; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Beso de la Suerte 10, Sibilo 10, Danza Gitana 10, No Me Abandones 4; golpe normal 279.1 × 2.1/s (el látigo no gasta flechas); HP 5394, SP 906, FLEE 252 (95 % de esquiva pide 237), HIT 276 (100 % pide 137); con el monstruo pegando: 3.91 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "odalisca-sp",
+   "reemplaza": true,
+   "nombre": "Odalisca — Full SP (Danza Gitana 10 y Tirachinas 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Odalisca de apoyo de SP: Danza Gitana 10 lo primero (SP máximo +37 % y −62 % de SP por habilidad para el grupo con su ficha al 99), caza sola con Tirachinas 1 y sube la INT a 65 en la última fase. Atributos de suporte hasta el 86.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     53,
+     30,
+     50,
+     87,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     59,
+     30,
+     65,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Danza",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Tirachinas",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Danza del Vientre",
+     "DC_UGLYDANCE"
+    ],
+    [
+     330,
+     10,
+     "Danza Gitana",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     329,
+     10,
+     "Beso de la Suerte",
+     "DC_FORTUNEKISS"
+    ],
+    [
+     327,
+     10,
+     "Sibilo",
+     "DC_HUMMING"
+    ],
+    [
+     305,
+     1,
+     "Bis",
+     "BD_ENCORE"
+    ],
+    [
+     328,
+     3,
+     "No Me Abandones",
+     "DC_DONTFORGETME"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     329,
+     10
+    ],
+    [
+     327,
+     10
+    ],
+    [
+     305,
+     1
+    ],
+    [
+     328,
+     3
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la odalisca caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y la Ráfaga gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Odalisca",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Tirachinas usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2234,
+        2235,
+        2285
+       ],
+       "Gafas de Protección (DEF 5, plaza); la Diadema (INT +2; Maya, Formigueiro 02, abre al 19, 2 %) o la Corona (INT +2; Osíris, Pirámides F4) desde el 45 si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % al 62, +10 % al 85 contra Humanoides)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): la Danza Gitana 10 cuesta 85 SP cada 3 min; al 99 sube el SP de 1.026 a 1.108."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina (ATQ 150 y Tirachinas +10 %, desde el 65; cae de Jirtas en el Covil dos Chefes III, abre al 80, 1,5 %) a +4: +10 % de abates/hora al 85 (1.234 contra 1.120) y +11 % al 99 (239 contra 215) frente al Azorrague +5. El Látigo +5 con Hidra rinde igual y el Azoite +6 con dos Hidras más (+19 % y +15 %); el Azorrague +5 se queda si no hay nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Tirachinas gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       2234,
+       [
+        2235,
+        2224
+       ],
+       "Diadema (INT +2, desde el 45) o Corona (INT +2); si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2516
+       ],
+       "Sobrepeliz (DEF 2) con Raydric; la del Halcón (FLEE +15) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402,
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): con la Diadema, el SP al 99 pasa de 1.026 a 1.134 con los mismos abates; si no, Sandalias con Verit o Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo o el Azoite."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %) en las Sandalias con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
+    "En grupo la app la trata como apoyo puro (baila y no ataca); sola caza con Tirachinas 1. Bis y No Me Abandones no los programa la app: se usan a mano.",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
+    "Con FLEE baja: al 85 Kavach Icarus le quita 9,45 % del HP por golpe y bebe 40 Pociones Blancas/min. La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
+    "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta.",
+    "La Tirachinas gasta una flecha por disparo y solo toma su elemento: con la flecha equivocada pega 0 (fuego contra el Grand Orc). Que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Danza Gitana (fórmula del motor): SP máximo +(15 + nivel + INT/10 + Lecciones/2) % y −(20 + 3 × nivel + INT/10 + Lecciones/2) % de SP por habilidad; con la ficha al 99 (INT 70): +37 % y −62 %. Un Bruxo de nivel 80 cazando con Trueno de Júpiter pasa de 435 a 831 abates/hora contra la Egnigem Cenia (SP 1.416 → 1.939).",
+    "La INT pesa poco en la danza: de INT 55 a 104 en la ficha solo suma 5 puntos (de +35/−60 % a +40/−65 %) y el Bruxo mata lo mismo. Por eso no INT 99 como la de la app: la INT 65 entra en la última fase, cuando cuesta un 4 % de abates (207 contra 215 al 99); al 85 costaría un 9–11 % (1.016–1.020 contra 1.120–1.150).",
+    "Danza Gitana 10 va antes de Lecciones de Danza 10: llega en el nivel de clase 19 en vez del 26. Con Lecciones 6 al 62 caza 708 contra 783 abates/hora con Lecciones 10 (-10 %).",
+    "Contra la de la app (INT 99, sin Tirachinas: solo golpe normal): 875 contra 107 abates/hora al 70, 1.235 contra 139 al 85 y 229 contra 35 al 99; con su reparto y Tirachinas 1 serían 524, 643 y 111, con el doble de pociones (50 contra 26 por minuto al 85).",
+    "Diadema (INT +2) y Botas de Vidar (HP y SP +9 %) suben el SP al 99 de 1.026 a 1.134 con los mismos abates; la Carta Verit en las Sandalias, a 1.108. Bis repite la última danza a mitad de SP (a mano)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s (el látigo no gasta flechas); HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 655.7,
+     "dps": 1270.8,
+     "acierto": 100,
+     "abatesPorMinuto": 13,
+     "abatesPorHora": 707.5,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/20/18/42/71/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 6, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10; golpe normal 208.4 × 1.2/s (el látigo no gasta flechas); HP 2014, SP 553, FLEE 118 (95 % de esquiva pide 209), HIT 199 (100 % pide 98); con el monstruo pegando: 11.43 % del HP por golpe, 29.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s; con Lecciones de Danza 10 serían 782.5 abates/h"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 1224,
+     "dps": 2893.6,
+     "acierto": 100,
+     "abatesPorMinuto": 23.8,
+     "abatesPorHora": 1428.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/53/30/50/85/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Beso de la Suerte 10, Sibilo 9; golpe normal 389 × 1.5/s (el látigo no gasta flechas); HP 4044, SP 800, FLEE 193 (95 % de esquiva pide 253), HIT 250 (100 % pide 148); con el monstruo pegando: 9.45 % del HP por golpe, 40 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 597,
+     "dps": 1492.5,
+     "acierto": 100,
+     "abatesPorMinuto": 5,
+     "abatesPorHora": 300,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/59/30/65/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha Sagrada; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Beso de la Suerte 10, Sibilo 10, Bis 1, No Me Abandones 3; golpe normal 305.5 × 1.7/s (el látigo no gasta flechas); HP 5394, SP 1026, FLEE 221 (95 % de esquiva pide 237), HIT 286 (100 % pide 137); con el monstruo pegando: 3.68 % del HP por golpe, 4.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "odalisca-control",
+   "reemplaza": true,
+   "nombre": "Odalisca — Control y resistencia (VIT 45–50, AGI 60 y Tirachinas 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Odalisca que aguanta: VIT 45–50 con AGI 60 para beber la mitad de pociones, No Me Abandones 10 y Grito 5 para controlar a mano, y Tirachinas 1 para cazar. Al 85 mata un 13 % menos que la de DEX primero con la mitad de pociones.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     27,
+     20,
+     38,
+     62,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     40,
+     40,
+     42,
+     68,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     60,
+     45,
+     45,
+     77,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     63,
+     50,
+     45,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Danza",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Tirachinas",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Danza del Vientre",
+     "DC_UGLYDANCE"
+    ],
+    [
+     328,
+     10,
+     "No Me Abandones",
+     "DC_DONTFORGETME"
+    ],
+    [
+     305,
+     1,
+     "Bis",
+     "BD_ENCORE"
+    ],
+    [
+     326,
+     5,
+     "Grito",
+     "DC_SCREAM"
+    ],
+    [
+     330,
+     10,
+     "Danza Gitana",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     329,
+     8,
+     "Beso de la Suerte",
+     "DC_FORTUNEKISS"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     328,
+     10
+    ],
+    [
+     305,
+     1
+    ],
+    [
+     326,
+     5
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     329,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la odalisca caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y la Ráfaga gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Odalisca",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Tirachinas usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5 por 40 z): el casco con más DEF de la plaza; con FLEE baja, la DEF es lo que más baja el daño. La Manzana de Guillermo Tell (DEX +3) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % de abates/hora al 62, +10 % al 85: Grand Orc, Raydric, Laboratorio Biológico y Zakudam son Humanoides). Sin Hidras, la Carta Esqueleto Arquero (+10 % a distancia) da +6–7 % contra todo."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro) en la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina (ATQ 150 y Tirachinas +10 %, desde el 65; cae de Jirtas en el Covil dos Chefes III, abre al 80, 1,5 %) a +4: +10 % de abates/hora al 85 (1.234 contra 1.120) y +11 % al 99 (239 contra 215) frente al Azorrague +5. El Látigo +5 con Hidra rinde igual y el Azoite +6 con dos Hidras más (+19 % y +15 %); el Azorrague +5 se queda si no hay nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Tirachinas gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       5128,
+       [
+        5019,
+        2224
+       ],
+       "Yelmo de Goibne (DEF 5, VIT +3; Pesar de Thanatos, Covil dos Chefes III, abre al 80, 15 %); antes el Sombrero de Corsario (VIT +1) o las Gafas."
+      ],
+      [
+       "armadura",
+       2354,
+       [
+        2331,
+        2330
+       ],
+       "Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Maero de Thanatos, abre al 80): con el Yelmo y las Grevas, al 99 sube el HP de 6.205 a 7.375 y baja las pociones de 4,6 a 3,2 por minuto; antes la Malla con PecoPeco."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2516,
+        2503
+       ],
+       "Sobrepeliz con ranura para la Carta Raydric (cae del Sohee, Caverna de Payon F3); la del Halcón (FLEE +15) si cae."
+      ],
+      [
+       "calcado",
+       2419,
+       [
+        2418,
+        2405
+       ],
+       "Grevas de Goibne (HP y SP +5 %; Despero de Thanatos, abre al 80) o Botas de Vidar (HP y SP +9 %); si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides) en el Broquel con ranura: con Raydric y PecoPeco, al 99 las pociones bajan de 4,6 a 2,5 por minuto (con Goibne, a 2,2)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %) en la Malla con ranura si no hay Goibne."
+      ],
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo o el Azoite."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr en las Sandalias con ranura si no hay Goibne ni Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
+    "Aun con VIT 45, al 85 Kavach Icarus le quita 8,2 % del HP por golpe (30,3 Pociones Blancas/min con el equipo de la plaza). La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
+    "No Me Abandones, Grito y Bis son de control: la app no los programa ni los simula como daño. En grupo la app la trata como apoyo puro (baila Danza Gitana y Beso de la Suerte y no ataca).",
+    "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta.",
+    "La Tirachinas gasta una flecha por disparo y solo toma su elemento: con la flecha equivocada pega 0 (fuego contra el Grand Orc). Que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "VIT contra FLEE al 85 (INT 45, Tirachinas 1): VIT 30 · DEX 92, 1.107 abates/hora con 24,6 Pociones Blancas/min; VIT 45 · DEX 75 · AGI 60, 958 con 12,0; VIT 60 · DEX 75, 923 con 18,0; VIT 75 · DEX 75, 847 con 28,7. Subir la VIT quitando AGI hace recibir más golpes: VIT 45 con AGI 60 es el punto que menos bebe.",
+    "Al 99: VIT 50 (6.205 de HP) da 204 abates/hora con 4,6 pociones/min, contra 212 y 3,5 con VIT 30; VIT 70, 188 y 8,7; VIT 90, 157 y 12,2. Con Raydric, Sapo de Thara y PecoPeco baja a 2,5 pociones/min; con el equipo de Goibne y esas cartas, a 2,2 (HP 7.375).",
+    "No Me Abandones 10 (fórmula del motor, ficha al 99: DEX 128, AGI 78, Lecciones 10): −57 % de velocidad de ataque y −52 % de movimiento a los monstruos de su área; Grito 5 aturde alrededor. Son de control: la app no las programa, se usan a mano.",
+    "Contra la de la app (VIT 80, sin Tirachinas: solo golpe normal): 785 contra 127 abates/hora al 70, 1.068 contra 172 al 85 y 227 contra 44 al 99; con su reparto y Tirachinas 1 serían 591, 760 y 132, con más pociones (24 contra 16 por minuto al 85). Por disparo: 610 al 62, 1126 al 85 y 597 al 99.",
+    "La Egnigem Cenia tumba igual a VIT 30, 40, 50 o 60 al 70 (4 de 4 corridas; 3 con VIT 60): la VIT no arregla ese mapa, el cambio de mapa sí. En grupo baila Danza Gitana 10 y Beso de la Suerte 8 (+23 de crítico)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s (el látigo no gasta flechas); HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 609.9,
+     "dps": 1224.8,
+     "acierto": 100,
+     "abatesPorMinuto": 12.3,
+     "abatesPorHora": 633.9,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/30/30/38/63/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, No Me Abandones 6; golpe normal 194.1 × 1.3/s (el látigo no gasta flechas); HP 2217, SP 538, FLEE 129 (95 % de esquiva pide 209), HIT 190 (100 % pide 98); con el monstruo pegando: 9.93 % del HP por golpe, 22 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 1126,
+     "dps": 2713.3,
+     "acierto": 100,
+     "abatesPorMinuto": 24.2,
+     "abatesPorHora": 1345,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/60/45/45/75/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, No Me Abandones 10, Bis 1, Grito 5, Danza Gitana 10, Beso de la Suerte 3; golpe normal 358 × 1.6/s (el látigo no gasta flechas); HP 4500, SP 774, FLEE 200 (95 % de esquiva pide 253), HIT 238 (100 % pide 148); con el monstruo pegando: 8.2 % del HP por golpe, 30.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 597,
+     "dps": 1534.7,
+     "acierto": 100,
+     "abatesPorMinuto": 5.2,
+     "abatesPorHora": 298.3,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/63/50/45/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha Sagrada; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, No Me Abandones 10, Bis 1, Grito 5, Danza Gitana 10, Beso de la Suerte 8; golpe normal 305.4 × 1.7/s (el látigo no gasta flechas); HP 6205, SP 906, FLEE 226 (95 % de esquiva pide 237), HIT 286 (100 % pide 137); con el monstruo pegando: 3.16 % del HP por golpe, 1.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "odalisca-ensemble",
+   "reemplaza": true,
+   "nombre": "Odalisca — Ensemble (dúos: Tambores de Guerra y Nibelungos)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Odalisca para tocar dúos con un bardo de bardo-ensemble: Tambores de Guerra 5 y Anillo de Nibelungos 5, más Canción de Cuna y Hacia el Abismo, los mismos dúos que él. Caza sola con Tirachinas 1 y los atributos de suporte; VIT 40 en la última fase.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     53,
+     30,
+     50,
+     87,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     66,
+     40,
+     50,
+     99,
+     4
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Danza",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Tirachinas",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Calentamiento",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Danza del Vientre",
+     "DC_UGLYDANCE"
+    ],
+    [
+     330,
+     10,
+     "Danza Gitana",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     309,
+     5,
+     "Tambores de Guerra",
+     "BD_DRUMBATTLEFIELD"
+    ],
+    [
+     310,
+     5,
+     "Anillo de Nibelungos",
+     "BD_RINGNIBELUNGEN"
+    ],
+    [
+     327,
+     10,
+     "Sibilo",
+     "DC_HUMMING"
+    ],
+    [
+     306,
+     1,
+     "Canción de Cuna",
+     "BD_LULLABY"
+    ],
+    [
+     312,
+     1,
+     "Hacia el Abismo",
+     "BD_INTOABYSS"
+    ],
+    [
+     329,
+     2,
+     "Beso de la Suerte",
+     "DC_FORTUNEKISS"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     309,
+     5
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     310,
+     5
+    ],
+    [
+     327,
+     10
+    ],
+    [
+     306,
+     1
+    ],
+    [
+     312,
+     1
+    ],
+    [
+     329,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la odalisca caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y la Ráfaga gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Odalisca",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Tirachinas usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5 por 40 z): el casco con más DEF de la plaza; con FLEE baja, la DEF es lo que más baja el daño. La Manzana de Guillermo Tell (DEX +3) si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % de abates/hora al 62, +10 % al 85: Grand Orc, Raydric, Laboratorio Biológico y Zakudam son Humanoides). Sin Hidras, la Carta Esqueleto Arquero (+10 % a distancia) da +6–7 % contra todo."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro) en la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3) en cada Cinturón."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina (ATQ 150 y Tirachinas +10 %, desde el 65; cae de Jirtas en el Covil dos Chefes III, abre al 80, 1,5 %) a +4: +10 % de abates/hora al 85 (1.234 contra 1.120) y +11 % al 99 (239 contra 215) frente al Azorrague +5. El Látigo +5 con Hidra rinde igual y el Azoite +6 con dos Hidras más (+19 % y +15 %); el Azorrague +5 se queda si no hay nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Tirachinas gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5123
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell o el Sombrero de Ulle si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2331
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (VIT +2, HP +10 %) si cae: en el dúo no se mueve."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2504,
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15) si cae; si no, la Sobrepeliz con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405,
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %): los dúos cuestan 50–65 SP; si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo o el Azoite."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr en las Sandalias con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
+    "Los dúos solo suenan con un bardo al lado que tenga el mismo dúo (los de bardo-ensemble), cada uno con su instrumento o látigo, y la app no los programa: se tocan a mano. Mientras dura el dúo ninguno de los dos se mueve. Canción de Cuna y Hacia el Abismo no tienen número en el motor.",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
+    "Al 85 Kavach Icarus le quita 9,45 % del HP por golpe y bebe 40 Pociones Blancas/min. La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
+    "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta.",
+    "La Tirachinas gasta una flecha por disparo y solo toma su elemento: con la flecha equivocada pega 0 (fuego contra el Grand Orc). Que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Los dúos (status del motor, medidos con bardo-ensemble; dependen solo del nivel): Tambores de Guerra 5, ATQ +150 y DEF +12 para el grupo (un Asesino de katar de nivel 80 pasa de 446 a 586 de dps, +31 %); Anillo de Nibelungos 5, ATQ +175 con armas de nivel 4 (katar de nivel 4: de 439 a 590; con los dos dúos, 741).",
+    "Como los dúos no dependen de atributos, la build usa los que más cazan, los de suporte: 875 abates/hora al 70 y 1.235 al 85 contra Egnigem Cenia, Errende Ebecee y Kavach Icarus. Del 87 al 99, VIT 40 en vez de AGI: 211 contra 215 abates/hora (−2 %) y 5.800 de HP contra 5.394; quien toca un dúo no se mueve.",
+    "Orden: Danza Gitana 10 (requisito de Tambores) → Tambores 5 → Lecciones de Danza 10 → Nibelungos 5 → Sibilo 10 (requisito de Canción de Cuna) → Canción de Cuna → Hacia el Abismo → Beso de la Suerte 2. Con Lecciones 3 al 62 caza 694 contra 783 abates/hora con Lecciones 10 (-11 %). Beso de la Suerte 2 da +18 de crítico (el Asesino pasa de 446 a 696 de dps): dos tercios del Beso 10 por 2 puntos.",
+    "Contra la de la app (VIT 80, sin Tirachinas: solo golpe normal): 875 contra 136 abates/hora al 70, 1.235 contra 185 al 85 y 234 contra 47 al 99; con su reparto y Tirachinas 1 serían 662, 842 y 143.",
+    "La Danza Gitana 10 (requisito de Tambores) también le da al grupo SP máximo +35 % y −60 % de SP por habilidad cuando no hay dúo."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.3,
+     "dps": 1936.3,
+     "acierto": 100,
+     "abatesPorMinuto": 15.6,
+     "abatesPorHora": 750.2,
+     "spAcabaAlos": 4.4,
+     "notas": "atributos 1/18/8/11/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo; golpe normal 354.8 × 1/s (el látigo no gasta flechas); HP 706, SP 100, FLEE 82 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando: 10.71 % del HP por golpe, 18 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 627.2,
+     "dps": 1215.5,
+     "acierto": 100,
+     "abatesPorMinuto": 12.9,
+     "abatesPorHora": 694.2,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/20/18/42/71/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 3, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Tambores de Guerra 3; golpe normal 199.4 × 1.2/s (el látigo no gasta flechas); HP 2014, SP 553, FLEE 118 (95 % de esquiva pide 209), HIT 199 (100 % pide 98); con el monstruo pegando: 11.43 % del HP por golpe, 29.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s; con Lecciones de Danza 10 serían 782.5 abates/h"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Azorrague +5",
+     "danoPorUso": 1224,
+     "dps": 2893.6,
+     "acierto": 100,
+     "abatesPorMinuto": 23.8,
+     "abatesPorHora": 1428.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/53/30/50/85/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Tambores de Guerra 5, Anillo de Nibelungos 5, Sibilo 9; golpe normal 389 × 1.5/s (el látigo no gasta flechas); HP 4044, SP 800, FLEE 193 (95 % de esquiva pide 253), HIT 250 (100 % pide 148); con el monstruo pegando: 9.45 % del HP por golpe, 40 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 599,
+     "dps": 1559.9,
+     "acierto": 100,
+     "abatesPorMinuto": 5.2,
+     "abatesPorHora": 307.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/66/40/50/99/4 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha Sagrada; Concentrar 10 activo; de odalisca tiene Lecciones de Danza 10, Tirachinas 1, Calentamiento 1, Danza del Vientre 3, Danza Gitana 10, Tambores de Guerra 5, Anillo de Nibelungos 5, Sibilo 10, Canción de Cuna 1, Hacia el Abismo 1, Beso de la Suerte 2; golpe normal 307.8 × 1.8/s (el látigo no gasta flechas); HP 5800, SP 936, FLEE 229 (95 % de esquiva pide 237), HIT 286 (100 % pide 137); con el monstruo pegando: 3.45 % del HP por golpe, 0.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  }
+ ]
+}

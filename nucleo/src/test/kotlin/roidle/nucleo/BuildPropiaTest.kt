@@ -20,7 +20,8 @@ class BuildPropiaTest {
             }
             b.equipo.flatMap { it.objetos }.forEach { id -> kotlin.test.assertNotNull(datos.objeto(id), "${b.id} equipo $id") }
             val habilidades = b.habilidades.associateBy { it.id }
-            BuildsPistolero.etapas(b.id).forEach { (id, nv) ->
+            // Las calculadas traen sus etapas (las de BuildsPistolero eran de las listas anteriores).
+            (if (b.calculada) b.etapas else BuildsPistolero.etapas(b.id)).forEach { (id, nv) ->
                 kotlin.test.assertTrue(nv <= (habilidades[id]?.nivel ?: 0), "${b.id} habilidad $id")
             }
         }

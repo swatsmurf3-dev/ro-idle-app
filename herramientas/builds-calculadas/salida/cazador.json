@@ -1,0 +1,2473 @@
+{
+ "grupo": "cazador",
+ "builds": [
+  {
+   "id": "cacador-dex",
+   "reemplaza": true,
+   "nombre": "Cazador — DEX/AGI con Ráfaga de Flechas y halcón",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Hunter"
+   ],
+   "resumen": "Cazador de arco que abre cada pelea con Ráfaga de Flechas y, cuando se le acaba el SP, sigue a golpe normal con el halcón automático. DEX 99 y AGI 78 para el daño y la velocidad, LUK 36 para que el halcón salga solo, INT 14 para algo de SP y VIT 30 para no caer.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     8,
+     1,
+     1,
+     37,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     5,
+     4,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     32,
+     15,
+     7,
+     54,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     41,
+     15,
+     12,
+     59,
+     27
+    ],
+    [
+     59,
+     72,
+     1,
+     62,
+     25,
+     14,
+     59,
+     36
+    ],
+    [
+     73,
+     86,
+     1,
+     73,
+     25,
+     14,
+     79,
+     36
+    ],
+    [
+     87,
+     99,
+     1,
+     78,
+     30,
+     14,
+     99,
+     36
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     126,
+     10,
+     "Flagelo de las Fieras",
+     "HT_BEASTBANE"
+    ],
+    [
+     127,
+     1,
+     "Adiestrar Ave",
+     "HT_FALCON"
+    ],
+    [
+     129,
+     5,
+     "Ataque Aéreo",
+     "HT_BLITZBEAT"
+    ],
+    [
+     128,
+     10,
+     "Garras de Acero",
+     "HT_STEELCROW"
+    ],
+    [
+     116,
+     5,
+     "Trampa Aturdidora",
+     "HT_LANDMINE"
+    ],
+    [
+     115,
+     3,
+     "Trampa Resbaladiza",
+     "HT_SKIDTRAP"
+    ],
+    [
+     120,
+     1,
+     "Trampa Luminosa",
+     "HT_FLASHER"
+    ],
+    [
+     119,
+     1,
+     "Trampa Sonífera",
+     "HT_SANDMAN"
+    ],
+    [
+     121,
+     1,
+     "Trampa Congelante",
+     "HT_FREEZINGTRAP"
+    ],
+    [
+     122,
+     5,
+     "Instalar Mina",
+     "HT_BLASTMINE"
+    ],
+    [
+     117,
+     1,
+     "Instalar Trampa",
+     "HT_ANKLESNARE"
+    ],
+    [
+     118,
+     1,
+     "Trampa Extenuante",
+     "HT_SHOCKWAVE"
+    ],
+    [
+     123,
+     5,
+     "Trampa Explosiva",
+     "HT_CLAYMORETRAP"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     126,
+     1
+    ],
+    [
+     127,
+     1
+    ],
+    [
+     129,
+     5
+    ],
+    [
+     128,
+     10
+    ],
+    [
+     126,
+     10
+    ],
+    [
+     116,
+     5
+    ],
+    [
+     115,
+     1
+    ],
+    [
+     120,
+     1
+    ],
+    [
+     119,
+     1
+    ],
+    [
+     121,
+     1
+    ],
+    [
+     122,
+     5
+    ],
+    [
+     117,
+     1
+    ],
+    [
+     118,
+     1
+    ],
+    [
+     123,
+     5
+    ],
+    [
+     115,
+     3
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 19,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4): al 20 rinde el 71 % de la Bestia, pero es lo primero que se paga."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño (DEF 4, 2.000 z): casi el Abrigo (DEF 5) por 22 veces menos. La Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8)."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura (SP +10) si lo tienes: el Rosario y el Cinturón piden nivel 20 y 25. La app no lo compra."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3) en el Arco Compuesto (3 ranuras): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 es más que doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 20,
+     "hasta": 32,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1707,
+        1704
+       ],
+       "Bestia de la plaza (34.000 z, ATQ 65, desde el 18): al 20 da el 97 % de lo mejor medido (Bestia +6) y el Arco Grande (20.000 z) el 86 %."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3, desde el 30) solo si cae del Esqueleto Arquero (Cueva de Payon 1, 0,09 %)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2339,
+        2310
+       ],
+       "Abrigo de la plaza (DEF 5, 44.000 z); el Abrigo con ranura cae del Caramelo (Monte Mjolnir, abre al 20) para la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2401
+       ],
+       "Botas (DEF 4, 36.000 z)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (LUK +2, 30.000 z, desde el 20): lo que se compra antes del Cinturón (25)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; desde el 25, Cinturón si tienes Carta Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops en la Bestia (2 ranuras): +1 % de abates/h por carta, lo que caiga."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en el Abrigo con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Gakkung",
+     "desde": 33,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1714,
+       [
+        1710,
+        1713
+       ],
+       "Gakkung de la plaza (84.000 z, ATQ 100, 1 ranura, desde el 33): al 45 rinde +15 % sobre la Bestia +6 sin refinar y +26 % a +5. El Arbaleste (DEX +2, 96.000 z) rinde un 5–8 % menos con el mismo refino."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección; Manzana de Guillermo Tell si cae."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo (DEF 5); el de ranura para la PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura caen del Cookie (Depósito de la Fábrica de Juguetes, abre al 35) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): sin cartas rinde lo mismo que un Cinturón con Zerom y más que un Cinturón vacío. Con dos Cartas Zerom, dos Cinturones (40.000 z) dan +3–5 % de abates/h al 72 y al 99."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; cámbialo por un Cinturón con Zerom cuando tengas la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4094,
+       "Carta Esqueleto Arquero (+10 % a distancia; Cueva de Payon 1, abre al 30): +8 % de abates/h al 45 contra Gato de Hoja, Encouraçado, Nereida y Presente; la Hidra solo rinde contra los Orcos."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3; Zerom, Esfinge F2, abre al 31) en un Cinturón que reemplaza al Rosario: con dos, +3–5 %."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cazador",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1713
+       ],
+       "Arco de Caza de la plaza (128.000 z, ATQ 125, solo Cazador): al 72 da 468 abates/h (+0) y 493 (+5); el Gakkung necesita la Carta Hidra para igualarlo (500 a +5 con Hidra, 442 sin carta). Solo un Gakkung de 2 ranuras con dos Hidras (MVP Lady Tanee) lo supera."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5 % de abates/h al 72 a cambio de 1 punto más de daño recibido."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2309,
+        2310
+       ],
+       "Malla de la plaza (142.000 z, DEF 6, DEX +1, desde el 45)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (DEF 2); la Capucha con ranura (Mascarado, Skellington, abre al 62) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); Sandalias con ranura para la carta de zapatos."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): sin cartas rinde lo mismo que un Cinturón con Zerom y más que un Cinturón vacío. Con dos Cartas Zerom, dos Cinturones (40.000 z) dan +3–5 % de abates/h al 72 y al 99."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; cámbialo por un Cinturón con Zerom cuando tengas la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro; Cavalaria de Glastheim 2, abre al 52): baja el daño por golpe un 19–20 % sin perder abates."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3; Zerom, Esfinge F2, abre al 31) en un Cinturón que reemplaza al Rosario: con dos, +3–5 %."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1): +2 % de abates/h al 72 y 7 % menos de daño por golpe."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %): 8–9 % menos de daño por golpe en proporción al HP."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1734
+       ],
+       "Arco de Caza (+4 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (403 contra 398 a +0); el Arco de Orc (Orc Arquero, 0,06 %) da 388."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5123
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5–6 % al 99 si cae; Sombrero de Ulle si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2311
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Covil de los Jefes III, abre al 80) si cae."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2516,
+        2502
+       ],
+       "Sobrepeliz; la Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2417
+       ],
+       "Botas (DEF 4); las Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64) dan más SP para la Ráfaga."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): sin cartas rinde lo mismo que un Cinturón con Zerom y más que un Cinturón vacío. Con dos Cartas Zerom, dos Cinturones (40.000 z) dan +3–5 % de abates/h al 72 y al 99."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; cámbialo por un Cinturón con Zerom cuando tengas la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): Zakudam y Hell Apocalypse pegan Neutro."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3; Zerom, Esfinge F2, abre al 31) en un Cinturón que reemplaza al Rosario: con dos, +3–5 %."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): +2 % de abates/h al 99."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "La Ráfaga sale casi solo al empezar: con 300–480 de SP y 12 SP por uso, el SP se acaba en 10–15 s y el resto de la hora es golpe normal + halcón. Sin la LUK de la build, el halcón casi no sale.",
+    "Concentrar 10 se renueva cada 4 min (70 SP): el motor no lo cobra y estos cálculos sí (lo restan del SP de la Ráfaga).",
+    "Del 64 al 85, en el Laboratorio Biológico 2, la Egnigem Cenia (y el Agressor de la Isla de las Tortugas, 71+) tumban a cualquier reparto si te pegan desde el primer segundo (16–17 % del HP por golpe; también a la oficial con VIT 34): que la app prefiera otros mapas o lleve Pociones Blancas.",
+    "El halcón automático lo aplica el juego, pero la estimación propia de la app no lo cuenta: la app ve las peleas más lentas de lo que son (no cambia lo que mata).",
+    "Flecha de Caza (20 z) solo suma con el Arco de Caza; contra elementos rinde más la del elemento (Cristal contra Fuego, Piedra contra Viento): que la app compre la del mapa.",
+    "Las cartas (Zerom, Raydric, Matyr, Esqueleto Arquero) son objetivo de drop: la app no las inserta. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "La Ráfaga pega fuerte (2623 por uso al 99 contra Zakudam, 2486 al 62 contra el Grand Orc) pero cuesta 12 SP: con INT baja el SP se acaba a los 14.2 s y después sale 5 veces por minuto con lo que regenera (Concentrar se come 17,5 SP/min). En una hora manda el golpe normal (405.1 × 1.9/s) con el halcón automático: 2024 por salida, 5 golpes, ignora DEF y FLEE. Por eso la LUK 36 entra antes que el resto de la DEX.",
+    "Búsqueda local con el motor hacia atrás (99 → 86 → 72 → 58 → 45 → 33 → 20, cada nivel con topes del siguiente para que nada baje), por abates/h con Concentrar cobrado y penalizando las caídas: el óptimo al 99 es 1/78/30/14/99/36 (294 abates/h contra Zakudam frente a 177 de la DEX/AGI oficial 1/80/53/1/99/1, con el mismo equipo).",
+    "Contra la oficial y la de la app (mismo equipo, objetivos y cálculo): al 60, 408 contra 341 (oficial) y 388 (app); al 70, 418 contra 325 (oficial) y 366 (app); al 90, 511 contra 351 (oficial) y 423 (app); al 99, 398 contra 250 (oficial) y 326 (app) abates/h de media geométrica (+20 %, +29 %, +46 % y +59 % sobre la oficial).",
+    "Habilidades: Búho 10 → Águila 1 → Concentrar 10 → Ráfaga 10 rinde +18 % al 10, +10 % al 15 y +7 % al 27 frente a Ráfaga primero (con poco SP casi todo es golpe normal). En el Cazador, halcón primero (Flagelo 1 → Adiestrar Ave → Ataque Aéreo 5 → Garras 10): +2 % al 60 frente a Flagelo 10 primero.",
+    "Equipo: Arco de Caza con Flecha de Caza (+20 % a distancia) es lo mejor que vende la plaza (al 99, 398 abates/h a +0 y 413 a +5; Gakkung +5 con Hidra 403). Dos Cinturones con Zerom suman +3–5 %; la Raydric baja un 19 % el daño recibido sin perder abates."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1194.5,
+     "dps": 1977.6,
+     "acierto": 100,
+     "abatesPorMinuto": 15.2,
+     "abatesPorHora": 718.4,
+     "abatesPorHoraMotor": 754.9,
+     "spAcabaAlos": 4.3,
+     "notas": "atributos 1/26/11/6/51/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 349.8 × 1/s; sin SP la habilidad sale 1.3 veces/min; HP 725, SP 96, FLEE 91 (95 % de esquiva pide 175), HIT 145 (100 % pide 93); con el monstruo pegando desde el primer segundo: 10.17 % del HP por golpe, 24.5 Pociones Naranjas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 2486,
+     "dps": 5244.5,
+     "acierto": 100,
+     "abatesPorMinuto": 14.4,
+     "abatesPorHora": 432.9,
+     "abatesPorHoraMotor": 464.5,
+     "spAcabaAlos": 11,
+     "notas": "atributos 1/47/18/13/59/30 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 343.8 × 1.3/s; halcón automático 1122 por salida (3 golpes); sin SP la habilidad sale 3.1 veces/min; HP 2387, SP 294, FLEE 149 (95 % de esquiva pide 209), HIT 187 (100 % pide 98); con el monstruo pegando desde el primer segundo: 10.17 % del HP por golpe, 19.3 Pociones Amarillas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 4006.7,
+     "dps": 10118,
+     "acierto": 100,
+     "abatesPorMinuto": 29,
+     "abatesPorHora": 864.6,
+     "abatesPorHoraMotor": 892,
+     "spAcabaAlos": 13.1,
+     "notas": "atributos 1/72/25/14/77/36 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 619.3 × 1.7/s; halcón automático 1936 por salida (5 golpes); sin SP la habilidad sale 4.4 veces/min; HP 4531, SP 409, FLEE 213 (95 % de esquiva pide 253), HIT 245 (100 % pide 148); con el monstruo pegando desde el primer segundo: 8.95 % del HP por golpe, 30.5 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 2622.6,
+     "dps": 7205,
+     "acierto": 100,
+     "abatesPorMinuto": 9.6,
+     "abatesPorHora": 299.3,
+     "abatesPorHoraMotor": 304.6,
+     "spAcabaAlos": 14.2,
+     "notas": "atributos 1/78/30/14/99/36 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Caza; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 405.1 × 1.9/s; halcón automático 2024 por salida (5 golpes); sin SP la habilidad sale 5 veces/min; HP 6255, SP 479, FLEE 242 (95 % de esquiva pide 237), HIT 292 (100 % pide 137); con el monstruo pegando desde el primer segundo: 3.55 % del HP por golpe, 0 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "cacador-falcao",
+   "reemplaza": true,
+   "nombre": "Cazador — Halcón automático (LUK/INT/AGI)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Hunter"
+   ],
+   "resumen": "Cazador de halcón: el halcón sale solo en el golpe normal (más cuanto más LUK) y pega según INT, DEX y Garras de Acero, sin gastar SP; la Ráfaga queda para el SP que sobra. Al 99, LUK 70, INT 44, AGI 79, DEX 60 y VIT 30.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     8,
+     1,
+     1,
+     37,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     3,
+     3,
+     49,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     27,
+     6,
+     5,
+     57,
+     13
+    ],
+    [
+     46,
+     58,
+     1,
+     27,
+     12,
+     30,
+     58,
+     32
+    ],
+    [
+     59,
+     72,
+     1,
+     42,
+     25,
+     41,
+     59,
+     40
+    ],
+    [
+     73,
+     86,
+     1,
+     55,
+     25,
+     41,
+     60,
+     65
+    ],
+    [
+     87,
+     99,
+     1,
+     79,
+     30,
+     44,
+     60,
+     70
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     126,
+     10,
+     "Flagelo de las Fieras",
+     "HT_BEASTBANE"
+    ],
+    [
+     127,
+     1,
+     "Adiestrar Ave",
+     "HT_FALCON"
+    ],
+    [
+     129,
+     5,
+     "Ataque Aéreo",
+     "HT_BLITZBEAT"
+    ],
+    [
+     128,
+     10,
+     "Garras de Acero",
+     "HT_STEELCROW"
+    ],
+    [
+     116,
+     5,
+     "Trampa Aturdidora",
+     "HT_LANDMINE"
+    ],
+    [
+     115,
+     3,
+     "Trampa Resbaladiza",
+     "HT_SKIDTRAP"
+    ],
+    [
+     120,
+     1,
+     "Trampa Luminosa",
+     "HT_FLASHER"
+    ],
+    [
+     119,
+     1,
+     "Trampa Sonífera",
+     "HT_SANDMAN"
+    ],
+    [
+     121,
+     1,
+     "Trampa Congelante",
+     "HT_FREEZINGTRAP"
+    ],
+    [
+     122,
+     5,
+     "Instalar Mina",
+     "HT_BLASTMINE"
+    ],
+    [
+     117,
+     1,
+     "Instalar Trampa",
+     "HT_ANKLESNARE"
+    ],
+    [
+     118,
+     1,
+     "Trampa Extenuante",
+     "HT_SHOCKWAVE"
+    ],
+    [
+     123,
+     5,
+     "Trampa Explosiva",
+     "HT_CLAYMORETRAP"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     126,
+     1
+    ],
+    [
+     127,
+     1
+    ],
+    [
+     129,
+     5
+    ],
+    [
+     128,
+     10
+    ],
+    [
+     126,
+     10
+    ],
+    [
+     116,
+     5
+    ],
+    [
+     115,
+     1
+    ],
+    [
+     120,
+     1
+    ],
+    [
+     119,
+     1
+    ],
+    [
+     121,
+     1
+    ],
+    [
+     122,
+     5
+    ],
+    [
+     117,
+     1
+    ],
+    [
+     118,
+     1
+    ],
+    [
+     123,
+     5
+    ],
+    [
+     115,
+     3
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 19,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4): al 20 rinde el 71 % de la Bestia, pero es lo primero que se paga."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño (DEF 4, 2.000 z): casi el Abrigo (DEF 5) por 22 veces menos. La Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8)."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura (SP +10) si lo tienes: el Rosario y el Cinturón piden nivel 20 y 25. La app no lo compra."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3) en el Arco Compuesto (3 ranuras): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 es más que doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 20,
+     "hasta": 32,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1707,
+        1704
+       ],
+       "Bestia de la plaza (34.000 z, ATQ 65, desde el 18): al 20 da el 97 % de lo mejor medido (Bestia +6) y el Arco Grande (20.000 z) el 86 %."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3, desde el 30) solo si cae del Esqueleto Arquero (Cueva de Payon 1, 0,09 %)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2339,
+        2310
+       ],
+       "Abrigo de la plaza (DEF 5, 44.000 z); el Abrigo con ranura cae del Caramelo (Monte Mjolnir, abre al 20) para la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2401
+       ],
+       "Botas (DEF 4, 36.000 z)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (LUK +2, 30.000 z, desde el 20)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops en la Bestia (2 ranuras): +1 % de abates/h por carta, lo que caiga."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en el Abrigo con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Gakkung",
+     "desde": 33,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1714,
+       [
+        1710,
+        1713
+       ],
+       "Gakkung de la plaza (84.000 z, ATQ 100, 1 ranura, desde el 33): al 45 rinde +11 % sobre la Bestia +6 sin refinar y +26 % a +5. El Arbaleste (DEX +2, 96.000 z) rinde un 5–8 % menos con el mismo refino."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección; Manzana de Guillermo Tell si cae."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo (DEF 5); el de ranura para la PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura caen del Cookie (Depósito de la Fábrica de Juguetes, abre al 35) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z, desde el 20): más LUK es más halcón. Al 99, dos Rosarios dan +1 % sobre Rosario + Cinturón con Zerom y +2 % sobre dos Cinturones con Zerom."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario. Al 72, dos Cinturones con Zerom rinden un 3 % más si caen las cartas."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4094,
+       "Carta Esqueleto Arquero (+10 % a distancia; Cueva de Payon 1, abre al 30): +8 % de abates/h al 45 contra Gato de Hoja, Encouraçado, Nereida y Presente; la Hidra solo rinde contra los Orcos."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cazador",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1713
+       ],
+       "Arco de Caza de la plaza (128.000 z, ATQ 125, solo Cazador): al 72 da 501 abates/h (+0) y 520 (+5); el Gakkung necesita la Carta Hidra para igualarlo (529 a +5 con Hidra, 474 sin carta). Solo un Gakkung de 2 ranuras con dos Hidras (MVP Lady Tanee) lo supera."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5 % de abates/h al 72 a cambio de 1 punto más de daño recibido."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2309,
+        2310
+       ],
+       "Malla de la plaza (142.000 z, DEF 6, DEX +1, desde el 45)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (DEF 2); la Capucha con ranura (Mascarado, Skellington, abre al 62) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); Sandalias con ranura para la carta de zapatos."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z, desde el 20): más LUK es más halcón. Al 99, dos Rosarios dan +1 % sobre Rosario + Cinturón con Zerom y +2 % sobre dos Cinturones con Zerom."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario. Al 72, dos Cinturones con Zerom rinden un 3 % más si caen las cartas."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro; Cavalaria de Glastheim 2, abre al 52): baja el daño por golpe un 19–20 % sin perder abates."
+      ],
+      [
+       "calcado",
+       4070,
+       "Carta Eggyra (SP +15 % de regeneración): +2 % de abates/h; la Matyr (HP +10 %) rinde +1 % y aguanta más."
+      ],
+      [
+       "armadura",
+       4001,
+       "Carta Poring (LUK +2) en el Abrigo con ranura: +1 % de abates/h; la PecoPeco (HP +10 %) si te falta vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1734
+       ],
+       "Arco de Caza (+4 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (451 contra 454 a +0); el Arco de Orc (Orc Arquero, 0,06 %) da 454."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5003
+       ],
+       "Gafas de Protección (DEF 5); Manzana de Guillermo Tell o Sombrero de Bufón (LUK +2) si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2311
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Covil de los Jefes III, abre al 80) si cae."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2516,
+        2519,
+        2502
+       ],
+       "Sobrepeliz; la Sobrepeliz del Halcón (FLEE +15; Aliot, Fábrica de Robots 2, abre al 75) o el Manto de Morrigane (LUK +2) si caen."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2417
+       ],
+       "Botas (DEF 4); las Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64) dan más SP para la Ráfaga."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z, desde el 20): más LUK es más halcón. Al 99, dos Rosarios dan +1 % sobre Rosario + Cinturón con Zerom y +2 % sobre dos Cinturones con Zerom."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario. Al 72, dos Cinturones con Zerom rinden un 3 % más si caen las cartas."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): Zakudam y Hell Apocalypse pegan Neutro."
+      ],
+      [
+       "calcado",
+       4070,
+       "Eggyra (+2 %)."
+      ],
+      [
+       "armadura",
+       4001,
+       "Poring (LUK +2): +1 %."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Del 46 al ~50 el halcón da 1–2 golpes por salida (nivel de clase bajo: golpes = (nivel de clase + 9) / 10, hasta 5): esos niveles rinde como un arquero normal.",
+    "La app no sabe del halcón (su estimación no lo cuenta) y pondrá Ráfaga con el SP que regenera: no pasa nada, en la hora rinde igual (±2 %) y el halcón sigue saliendo en los golpes normales.",
+    "Del 64 al 85, en el Laboratorio Biológico 2, la Egnigem Cenia y el Agressor (71+) tumban a cualquier reparto si te pegan desde el primer segundo: que la app prefiera otros mapas o lleve Pociones Blancas.",
+    "El halcón solo ataca con arco en la mano; el falcón se pierde si cambias a otra arma.",
+    "Las cartas son objetivo de drop: la app no las inserta. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Cada salida del halcón pega (DEX/10 + INT/2 + Garras×3 + 40) × 2 por golpe, por 2,2 en el Cazador de este juego, con hasta 5 golpes (nivel de clase 41+), e ignora DEF y FLEE: 2266 por salida al 99 (5 golpes de 453), 2200 al 85. Cada 2 de INT es +1 por golpe y 10 de DEX lo mismo, por eso INT 44 y DEX 60. La LUK decide cuántos golpes normales la sacan.",
+    "Al 99 hace 347 abates/h contra Zakudam y 454 de media; el golpe normal con halcón da 1767 de dps sin gastar SP. LUK 70 es el óptimo: con LUK 80, 90 y 99 (quitando AGI e INT para que quepa) baja a 443, 410 y 395; con INT 60, 424; con AGI 90, 437.",
+    "Contra la oficial y la de la app (mismo equipo, objetivos y cálculo): al 40, 376 contra 286 (oficial) y 339 (app); al 60, 445 contra 390 (oficial) y 431 (app); al 90, 569 contra 567 (oficial) y 562 (app); al 99, 454 contra 427 (oficial) y 428 (app) abates/h. Al 70 la de la app (DEX 74) rinde un 5 % más porque esta lleva ya VIT 23 para el 86+.",
+    "Hasta el 45 caza como Arquero de Ráfaga (DEX 57, AGI 27): el halcón llega con el Cazador. Del 46 al ~58 el reparto pasa a INT 30 y LUK 32, y del 72 al 99 la LUK sube a 70 y la AGI a 79.",
+    "Equipo: Arco de Caza con Flecha de Caza (al 99, 454 abates/h a +0 y 470 a +5); dos Rosarios (LUK +4) son lo mejor al 99 (+1 %), Bafomé Jr. en la capa +3 %, Eggyra +2 %."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1210.2,
+     "dps": 1182,
+     "acierto": 100,
+     "abatesPorMinuto": 15.5,
+     "abatesPorHora": 714.1,
+     "abatesPorHoraMotor": 750.2,
+     "spAcabaAlos": 3.7,
+     "notas": "atributos 1/23/5/5/53/7 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 354.8 × 1/s; sin SP la habilidad sale 1.3 veces/min; HP 686, SP 95, FLEE 88 (95 % de esquiva pide 175), HIT 147 (100 % pide 93); con el monstruo pegando desde el primer segundo: 11.5 % del HP por golpe, 29.5 Pociones Naranjas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 2495.5,
+     "dps": 4864.6,
+     "acierto": 100,
+     "abatesPorMinuto": 16.2,
+     "abatesPorHora": 478,
+     "abatesPorHoraMotor": 507.5,
+     "spAcabaAlos": 14.4,
+     "notas": "atributos 1/31/15/33/59/34 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 348.1 × 1.2/s; halcón automático 1254 por salida (3 golpes); sin SP la habilidad sale 5.6 veces/min; HP 2326, SP 345, FLEE 131 (95 % de esquiva pide 209), HIT 187 (100 % pide 98); con el monstruo pegando desde el primer segundo: 10.5 % del HP por golpe, 28 Pociones Amarillas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 3481.1,
+     "dps": 7735.8,
+     "acierto": 100,
+     "abatesPorMinuto": 33,
+     "abatesPorHora": 928.8,
+     "abatesPorHoraMotor": 952.9,
+     "spAcabaAlos": 19.4,
+     "notas": "atributos 1/54/25/41/60/63 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 547.2 × 1.4/s; halcón automático 2200 por salida (5 golpes); sin SP la habilidad sale 8.1 veces/min; HP 4531, SP 504, FLEE 193 (95 % de esquiva pide 253), HIT 226 (100 % pide 148); con el monstruo pegando desde el primer segundo: 8.98 % del HP por golpe, 45.5 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 1838.1,
+     "dps": 4762.1,
+     "acierto": 100,
+     "abatesPorMinuto": 9.2,
+     "abatesPorHora": 346.8,
+     "abatesPorHoraMotor": 347.3,
+     "spAcabaAlos": 19.7,
+     "notas": "atributos 1/79/30/44/60/70 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Caza; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 295.3 × 1.7/s; halcón automático 2266 por salida (5 golpes); sin SP la habilidad sale 9.4 veces/min; HP 6255, SP 600, FLEE 243 (95 % de esquiva pide 237), HIT 248 (100 % pide 137); con el monstruo pegando desde el primer segundo: 3.46 % del HP por golpe, 0 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "cacador-armadilha",
+   "reemplaza": true,
+   "nombre": "Cazador — Trampero (INT/DEX, trampas y halcón)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Hunter"
+   ],
+   "resumen": "Cazador de trampas: Trampa Aturdidora, Instalar Mina y Trampa Explosiva ignoran DEF y FLEE y en el Cazador pegan el doble; suben con DEX e INT (DEX 98, INT 86 al 99). El halcón con Garras 10 llega antes que las trampas porque rinde con ellas y sin ellas. Hoy la app no pone trampas de daño en el bot (ver cuidados): mientras tanto caza con Ráfaga y halcón.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     1,
+     6,
+     1,
+     52,
+     11
+    ],
+    [
+     34,
+     45,
+     1,
+     1,
+     6,
+     28,
+     57,
+     14
+    ],
+    [
+     46,
+     58,
+     1,
+     2,
+     16,
+     42,
+     64,
+     21
+    ],
+    [
+     59,
+     72,
+     1,
+     2,
+     20,
+     71,
+     64,
+     21
+    ],
+    [
+     73,
+     86,
+     1,
+     14,
+     30,
+     76,
+     81,
+     21
+    ],
+    [
+     87,
+     99,
+     1,
+     14,
+     30,
+     86,
+     98,
+     21
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojos de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojos de Águila",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Concentrar",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Ráfaga de Flechas",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     126,
+     10,
+     "Flagelo de las Fieras",
+     "HT_BEASTBANE"
+    ],
+    [
+     127,
+     1,
+     "Adiestrar Ave",
+     "HT_FALCON"
+    ],
+    [
+     129,
+     5,
+     "Ataque Aéreo",
+     "HT_BLITZBEAT"
+    ],
+    [
+     128,
+     10,
+     "Garras de Acero",
+     "HT_STEELCROW"
+    ],
+    [
+     116,
+     5,
+     "Trampa Aturdidora",
+     "HT_LANDMINE"
+    ],
+    [
+     115,
+     3,
+     "Trampa Resbaladiza",
+     "HT_SKIDTRAP"
+    ],
+    [
+     120,
+     1,
+     "Trampa Luminosa",
+     "HT_FLASHER"
+    ],
+    [
+     119,
+     1,
+     "Trampa Sonífera",
+     "HT_SANDMAN"
+    ],
+    [
+     121,
+     1,
+     "Trampa Congelante",
+     "HT_FREEZINGTRAP"
+    ],
+    [
+     122,
+     5,
+     "Instalar Mina",
+     "HT_BLASTMINE"
+    ],
+    [
+     117,
+     1,
+     "Instalar Trampa",
+     "HT_ANKLESNARE"
+    ],
+    [
+     118,
+     1,
+     "Trampa Extenuante",
+     "HT_SHOCKWAVE"
+    ],
+    [
+     123,
+     5,
+     "Trampa Explosiva",
+     "HT_CLAYMORETRAP"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     126,
+     1
+    ],
+    [
+     127,
+     1
+    ],
+    [
+     129,
+     5
+    ],
+    [
+     128,
+     10
+    ],
+    [
+     116,
+     5
+    ],
+    [
+     115,
+     1
+    ],
+    [
+     120,
+     1
+    ],
+    [
+     119,
+     1
+    ],
+    [
+     121,
+     1
+    ],
+    [
+     122,
+     5
+    ],
+    [
+     117,
+     1
+    ],
+    [
+     118,
+     1
+    ],
+    [
+     123,
+     5
+    ],
+    [
+     126,
+     10
+    ],
+    [
+     115,
+     3
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 19,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z, desde el 4): al 20 rinde el 71 % de la Bestia, pero es lo primero que se paga."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z (ocupan arriba y en medio). El casco con más DEF de la plaza."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño (DEF 4, 2.000 z): casi el Abrigo (DEF 5) por 22 veces menos. La Túnica con ranura cae del Bebé Lobo del Desierto (Campo de Prontera, abre al 8)."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura (SP +10) si lo tienes: el Rosario y el Cinturón piden nivel 20 y 25. La app no lo compra."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3) en el Arco Compuesto (3 ranuras): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 es más que doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 20,
+     "hasta": 32,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1707,
+        1704
+       ],
+       "Bestia de la plaza (34.000 z, ATQ 65, desde el 18): al 20 da el 97 % de lo mejor medido (Bestia +6) y el Arco Grande (20.000 z) el 86 %."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3, desde el 30) solo si cae del Esqueleto Arquero (Cueva de Payon 1, 0,09 %)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2339,
+        2310
+       ],
+       "Abrigo de la plaza (DEF 5, 44.000 z); el Abrigo con ranura cae del Caramelo (Monte Mjolnir, abre al 20) para la Carta PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2, 10.000 z)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2401
+       ],
+       "Botas (DEF 4, 36.000 z)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario (LUK +2, 30.000 z, desde el 20): lo que se compra antes del Cinturón (25)."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; desde el 25, Cinturón si tienes Carta Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops en la Bestia (2 ranuras): +1 % de abates/h por carta, lo que caiga."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %) en el Abrigo con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Gakkung",
+     "desde": 33,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1714,
+       [
+        1710,
+        1713
+       ],
+       "Gakkung de la plaza (84.000 z, ATQ 100, 1 ranura, desde el 33): al 45 rinde +10 % sobre la Bestia +6 sin refinar y +24 % a +5. El Arbaleste (DEX +2, 96.000 z) rinde un 5–8 % menos con el mismo refino."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1755,
+        1772,
+        1754,
+        1756
+       ],
+       "Flecha de Fuego (6 z): casi todo lo del 1 al 45 es de Tierra (Orcos, Gato de Hoja, Nereida). Viento contra Agua (Esporo), Sagrada (ATQ 50) contra lo neutro. La app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección; Manzana de Guillermo Tell si cae."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo (DEF 5); el de ranura para la PecoPeco."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2501
+       ],
+       "Sobrepeliz (DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura caen del Cookie (Depósito de la Fábrica de Juguetes, abre al 35) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): al 72 dos Rosarios rinden un 1 % más que dos Cinturones con Zerom. Al 99, dos Cinturones con Carta Zerom (DEX +3, daño de trampa y de arco) dan +4 %."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; desde el 86, Cinturón con Zerom si tienes la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4094,
+       "Carta Esqueleto Arquero (+10 % a distancia; Cueva de Payon 1, abre al 30): +8 % de abates/h al 45 contra Gato de Hoja, Encouraçado, Nereida y Presente; la Hidra solo rinde contra los Orcos."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en un Cinturón que reemplaza al Rosario desde el 86: con dos, +4 % al 99."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1) en las Sandalias con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Cazador",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1713
+       ],
+       "Arco de Caza de la plaza (128.000 z, ATQ 125, solo Cazador): al 72 da 467 abates/h (+0) y 489 (+5) sin trampas; el Gakkung necesita la Carta Hidra para igualarlo (491 a +5 con Hidra, 434 sin carta). Solo un Gakkung de 2 ranuras con dos Hidras (MVP Lady Tanee) lo supera."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5 % de abates/h al 72 a cambio de 1 punto más de daño recibido."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2309,
+        2310
+       ],
+       "Malla de la plaza (142.000 z, DEF 6, DEX +1, desde el 45)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (DEF 2); la Capucha con ranura (Mascarado, Skellington, abre al 62) para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); Sandalias con ranura para la carta de zapatos."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): al 72 dos Rosarios rinden un 1 % más que dos Cinturones con Zerom. Al 99, dos Cinturones con Carta Zerom (DEX +3, daño de trampa y de arco) dan +4 %."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; desde el 86, Cinturón con Zerom si tienes la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro; Cavalaria de Glastheim 2, abre al 52): baja el daño por golpe un 19–20 % sin perder abates."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en un Cinturón que reemplaza al Rosario desde el 86: con dos, +4 % al 99."
+      ],
+      [
+       "calcado",
+       4070,
+       "Carta Eggyra (regeneración de SP +15 %): +6 % de abates/h al 72 y al 99, porque el SP es el límite de las trampas."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %): 8–9 % menos de daño por golpe en proporción al HP."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1718,
+       [
+        1714,
+        1734
+       ],
+       "Arco de Caza (+6 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (342 contra 337 a +0), medido sin trampas: el arco no cambia el daño de la trampa."
+      ],
+      [
+       "municao",
+       1774,
+       [
+        1754,
+        1756,
+        1755,
+        1752
+       ],
+       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285,
+        5123
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5–6 % al 99 si cae; Sombrero de Ulle si cae."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2354,
+        2311
+       ],
+       "Malla (DEF 6, DEX +1); la Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Covil de los Jefes III, abre al 80) si cae."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2516,
+        2502
+       ],
+       "Sobrepeliz; la Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2418,
+        2417
+       ],
+       "Botas (DEF 4); las Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64) dan más SP para la Ráfaga."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Rosario de la plaza (LUK +2, 30.000 z): al 72 dos Rosarios rinden un 1 % más que dos Cinturones con Zerom. Al 99, dos Cinturones con Carta Zerom (DEX +3, daño de trampa y de arco) dan +4 %."
+      ],
+      [
+       "acessorio",
+       2608,
+       [
+        2627
+       ],
+       "Segundo Rosario; desde el 86, Cinturón con Zerom si tienes la carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro): Zakudam y Hell Apocalypse pegan Neutro."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en un Cinturón que reemplaza al Rosario desde el 86: con dos, +4 % al 99."
+      ],
+      [
+       "calcado",
+       4070,
+       "Eggyra (+6 % de abates/h al 99: más SP es más trampas)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "IMPORTANTE: la tabla de habilidades de la app (juego.json) no tiene Trampa Aturdidora, Instalar Mina, Trampa Explosiva ni Ataque Aéreo, y su plan por monstruo solo elige lo que puede simular: hoy el bot nunca pone trampas de daño. Hasta que se agreguen, esta build caza con Ráfaga y el halcón automático (al 99, el 79 % de media de lo que haría con trampas).",
+    "Cada trampa es de un elemento (Aturdidora Tierra, Mina Viento, Explosiva Fuego) y contra el mismo elemento casi no hiere: con trampas, la lista del bot tiene que ser por monstruo (Mina contra Fuego como la Egnigem Cenia o el Grand Orc; Aturdidora contra Viento y Neutro).",
+    "AGI muy baja: FLEE 95–110 entre el 60 y el 72; vive de la VIT, la DEF y las pociones. Del 64 al 85, la Egnigem Cenia y el Agressor la tumban (como a todas): que la app prefiera otros mapas.",
+    "Concentrar 10 se renueva cada 4 min (70 SP) y estos cálculos lo cobran del SP de las trampas.",
+    "Las cartas son objetivo de drop: la app no las inserta. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Las trampas suben con DEX e INT: la Trampa Aturdidora 5 pega 3952 por uso al 99 contra Zakudam y 5792 al 85 contra Kavach Icarus (Tierra contra Viento), una cada ~1,8 s por 10 SP. En una hora el límite es el SP: por eso INT 86 (más SP y regeneración) y la Carta Eggyra (+6 %).",
+    "Con trampas: al 60, 403 contra 368 (oficial) y 382 (app); al 70, 475 contra 406 (oficial) y 417 (app); al 90, 466 contra 396 (oficial) y 404 (app); al 99, 426 contra 366 (oficial) y 363 (app) abates/h (+16–18 % sobre la oficial del 70 en adelante).",
+    "Sin trampas (Ráfaga y halcón, lo que hace hoy la app) el mismo reparto sigue ganando: al 60 418 contra 389 y 398; al 90 444 contra 375 y 397; al 99 337 contra 274 y 286. La INT alta paga más Ráfagas por hora y sube el halcón.",
+    "AGI 1–14: las trampas no dependen de la velocidad; la AGI que entra al 86 es para no quedarse sin FLEE contra los del 86+. LUK 21 desde el 58: más salidas del halcón entre trampa y trampa.",
+    "Orden: halcón y Garras 10 antes que las trampas: con trampas 314 contra 303 al 50 y 431 contra 422 al 65; sin trampas, 385 contra 369."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Gakkung +0",
+     "danoPorUso": 1226.2,
+     "dps": 1291.9,
+     "acierto": 100,
+     "abatesPorMinuto": 14.4,
+     "abatesPorHora": 658.2,
+     "abatesPorHoraMotor": 692.5,
+     "spAcabaAlos": 4.8,
+     "notas": "atributos 1/1/6/18/55/13 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Arquero); flecha Flecha de Fuego; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 359.9 × 0.9/s; sin SP la habilidad sale 3.1 veces/min; HP 693, SP 107, FLEE 63 (95 % de esquiva pide 175), HIT 149 (100 % pide 93); con el monstruo pegando desde el primer segundo: 11.2 % del HP por golpe, 31.5 Pociones Naranjas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 2586.2,
+     "dps": 4451.5,
+     "acierto": 100,
+     "abatesPorMinuto": 16.5,
+     "abatesPorHora": 434.1,
+     "abatesPorHoraMotor": 462,
+     "spAcabaAlos": 19.2,
+     "notas": "atributos 1/2/18/50/64/21 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de Cristal; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 356.8 × 1/s; halcón automático 1358 por salida (3 golpes); sin SP la habilidad sale 7.5 veces/min; HP 2387, SP 389, FLEE 98 (95 % de esquiva pide 209), HIT 192 (100 % pide 98); con el monstruo pegando desde el primer segundo: 10.15 % del HP por golpe, 32 Pociones Amarillas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "HT_LANDMINE 5",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 5792,
+     "dps": 3910.1,
+     "acierto": 100,
+     "abatesPorMinuto": 34.9,
+     "abatesPorHora": 1078.6,
+     "abatesPorHoraMotor": 1143.9,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/13/29/76/79/21 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de Piedra; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 647.6 × 1.1/s; halcón automático 2640 por salida (5 golpes); sin SP la habilidad sale 15 veces/min; sin trampas (Ráfaga y halcón, lo que hace hoy la app) 792.9 abates/h; HP 4674, SP 626, FLEE 147 (95 % de esquiva pide 253), HIT 247 (100 % pide 148); con el monstruo pegando desde el primer segundo: 8.65 % del HP por golpe, 56.5 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "HT_LANDMINE 5",
+     "arma": "Arco de Caza +0",
+     "danoPorUso": 3952,
+     "dps": 2831.6,
+     "acierto": 100,
+     "abatesPorMinuto": 8.7,
+     "abatesPorHora": 339.4,
+     "abatesPorHoraMotor": 357.1,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/14/30/86/98/21 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Caza; Concentrar 10 activo y cobrado (17,5 SP/min); golpe normal 393.3 × 1.2/s; halcón automático 2816 por salida (5 golpes); sin SP la habilidad sale 17.3 veces/min; sin trampas (Ráfaga y halcón, lo que hace hoy la app) 249.8 abates/h; HP 6255, SP 771, FLEE 170 (95 % de esquiva pide 237), HIT 291 (100 % pide 137); con el monstruo pegando desde el primer segundo: 3.33 % del HP por golpe, 19.8 Pociones Blancas/min, no cae en ninguna de 4 corridas de 60 s"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,827 @@
+{
+ "grupo": "monje",
+ "builds": [
+  {
+   "id": "monge-combo",
+   "reemplaza": true,
+   "nombre": "Monje — Combo (Combo Triple y combos con el SP que sobra)",
+   "camino": [
+    "Novice",
+    "Acolyte",
+    "Monk"
+   ],
+   "resumen": "Monje de puños para cazar horas solo: mata con el golpe normal y su Combo Triple (que no gasta SP) y usa Combo Cuádruple › El Último Dragón con el SP que le sobra. FUE y AGI para el daño y la esquiva, DES 31–45, VIT 10 e INT 15 desde el 73 para el combo; sin Furia Interior, que en este juego corta la regeneración de SP.",
+   "fases": [
+    [
+     1,
+     12,
+     23,
+     1,
+     1,
+     1,
+     15,
+     1
+    ],
+    [
+     13,
+     25,
+     26,
+     16,
+     1,
+     1,
+     24,
+     1
+    ],
+    [
+     26,
+     45,
+     49,
+     30,
+     10,
+     1,
+     25,
+     1
+    ],
+    [
+     46,
+     58,
+     61,
+     42,
+     10,
+     1,
+     31,
+     1
+    ],
+    [
+     59,
+     72,
+     75,
+     58,
+     10,
+     1,
+     31,
+     1
+    ],
+    [
+     73,
+     86,
+     88,
+     70,
+     10,
+     15,
+     32,
+     1
+    ],
+    [
+     87,
+     99,
+     99,
+     80,
+     10,
+     15,
+     45,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     22,
+     10,
+     "Protección Divina",
+     "AL_DP"
+    ],
+    [
+     34,
+     10,
+     "Bendición",
+     "AL_BLESSING"
+    ],
+    [
+     28,
+     10,
+     "Curar",
+     "AL_HEAL"
+    ],
+    [
+     29,
+     10,
+     "Aumentar Agilidad",
+     "AL_INCAGI"
+    ],
+    [
+     23,
+     10,
+     "Flagelo del Mal",
+     "AL_DEMONBANE"
+    ],
+    [
+     259,
+     10,
+     "Puños de Hierro",
+     "MO_IRONHAND"
+    ],
+    [
+     261,
+     5,
+     "Invocar Esfera Espiritual",
+     "MO_CALLSPIRITS"
+    ],
+    [
+     265,
+     10,
+     "Caer de las Pétalos",
+     "MO_DODGE"
+    ],
+    [
+     263,
+     10,
+     "Combo Triple",
+     "MO_TRIPLEATTACK"
+    ],
+    [
+     272,
+     5,
+     "Combo Cuádruple",
+     "MO_CHAINCOMBO"
+    ],
+    [
+     273,
+     5,
+     "El Último Dragón",
+     "MO_COMBOFINISH"
+    ],
+    [
+     35,
+     1,
+     "Medicar",
+     "AL_CURE"
+    ],
+    [
+     24,
+     1,
+     "Revelación",
+     "AL_RUWACH"
+    ],
+    [
+     26,
+     1,
+     "Teletransporte",
+     "AL_TELEPORT"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     34,
+     10
+    ],
+    [
+     28,
+     3
+    ],
+    [
+     29,
+     10
+    ],
+    [
+     22,
+     10
+    ],
+    [
+     23,
+     10
+    ],
+    [
+     28,
+     9
+    ],
+    [
+     259,
+     5
+    ],
+    [
+     261,
+     5
+    ],
+    [
+     265,
+     5
+    ],
+    [
+     263,
+     10
+    ],
+    [
+     259,
+     10
+    ],
+    [
+     272,
+     5
+    ],
+    [
+     273,
+     5
+    ],
+    [
+     265,
+     10
+    ],
+    [
+     28,
+     10
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     26,
+     1
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204,
+        1207
+       ],
+       "Cuchillo de la plaza (100 z); Puñal (2.500 z) o Main Gauche (4.800 z) si alcanza. La maza llega con el Acólito, al 10."
+      ],
+      [
+       "topo",
+       2211,
+       [
+        2220
+       ],
+       "Bandana (800 z, DEF 1); Sombrero (2.000 z, DEF 2) después."
+      ],
+      [
+       "armadura",
+       2303,
+       [
+        2339
+       ],
+       "Jubón (400 z, DEF 2); la Ropa de Baño (2.000 z, DEF 4) en cuanto alcance."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el arma es de una mano."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha (2.000 z, DEF 1)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias (800 z, DEF 1)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DES +1, HIT +3): Campo de Prontera, el primer mapa."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; casi dobla la vida al principio."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito",
+     "desde": 10,
+     "hasta": 26,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1504,
+       [
+        1519,
+        1501
+       ],
+       "Maza de la plaza (3.200 z, ATQ 37, 3 ranuras); desde el 14, Mangual Pesado (46.000 z, ATQ 84). El arma la termina de elegir el cálculo de armas de la app (tipo maza)."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2216
+       ],
+       "Sombrero (2.000 z, DEF 2); el Solideo (18.000 z, DEF 4) entra en la fase siguiente."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2310,
+        2309
+       ],
+       "Ropa de Baño (2.000 z, DEF 4): casi la DEF del Abrigo por mucho menos. El Abrigo con ranura (Caramelo, Monte Mjolnir) para la Carta Pupa."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2103
+       ],
+       "Vembrasa (DEF 3); el Broquel (28.000 z, DEF 4) cuando sobre."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (DEF 1); Sobrepeliz (10.000 z, DEF 2) después."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (DEF 1); Zapatos (7.000 z, DEF 2) después."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2627
+       ],
+       "Broche con ranura; desde el 25, Cinturón (40.000 z) para la Carta Louva-a-Dios."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19) en la Maza o el Mangual: dos Andre en el Mangual +6 rinden el 98 % del Atordoador al 40."
+      ],
+      [
+       "arma",
+       4025,
+       "Carta Esqueleto (ATQ +10; Bosque de Payon 4, abre al 10) mientras no hay Andre."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en el Abrigo con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Acólito de maza",
+     "desde": 27,
+     "hasta": 45,
+     "clase": "Acolyte",
+     "piezas": [
+      [
+       "arma",
+       1522,
+       [
+        1516,
+        1513,
+        1519
+       ],
+       "Atordoador de la plaza (120.000 z, ATQ 140) a +5: la mejor maza al 40 (16,2 abates/min contra Munak, Bongun y Zenorc). Maza Espada +5 da el 95 %, Maza de Guerra +5 con Andre el 99 % y Mangual Pesado +6 el 80 % (98 % con dos Andre)."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2264,
+        2220
+       ],
+       "Solideo de la plaza (18.000 z, DEF 4); el Sombrero de Munak (DEF 5) cae en la Cueva de Payon 2, donde está la prueba del Monje."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2325
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); con ranura (drop) para la PecoPeco; el Manto Sagrado (108.000 z, DEF 6) si sobra."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel (28.000 z, DEF 4); el de ranura (Goblin de Viento, Afueras de Geffen 11) para el Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2501
+       ],
+       "Sobrepeliz (10.000 z, DEF 2); la de ranura cae de la Sohee (Cueva de Payon F3)."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2404,
+        2401
+       ],
+       "Zapatos (7.000 z, DEF 2); los de ranura caen del Munak (0,45 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón (40.000 z, ranura) para la Louva-a-Dios; Rosario si no."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %; Hormiguero 2, abre al 19)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides; Mão, abre al 24): el Zenorc y los Orcos lo son."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Carta Louva-a-Dios (FUE +3; Campo de Louyang, abre al 25) en cada Cinturón."
+      ],
+      [
+       "capa",
+       4375,
+       "Carta Cría de Orc (FLEE +10; Calabozo de Geffen F0, abre al 21)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge F2, abre al 31)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Monje",
+     "desde": 46,
+     "hasta": 70,
+     "piezas": [
+      [
+       "arma",
+       1807,
+       [
+        1811,
+        1805
+       ],
+       "Puño de la plaza (106.000 z, ATQ 115) a +5: Puños de Hierro solo suma con puños. Los Dedos Afilados (116.000 z, ATQ 97, 1 ranura) rinden el 98 % vacíos y el 110 % con una Hidra; el Soco Inglés +6 (64.000 z), el 92 %."
+      ],
+      [
+       "topo",
+       2216,
+       [
+        2264
+       ],
+       "Solideo (DEF 4); Sombrero de Munak (DEF 5) si cayó."
+      ],
+      [
+       "armadura",
+       2326,
+       [
+        2325,
+        2309
+       ],
+       "Manto Sagrado con ranura (Obeaune, Túnel Submarino 2, 0,3 %) para la PecoPeco; si no, el de la plaza (108.000 z, DEF 6, DEF mágica 5)."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel con ranura para el Sapo de Thara; si no, el de la plaza (DEF 4). Los puños son de una mano."
+      ],
+      [
+       "capa",
+       2504,
+       [
+        2503
+       ],
+       "Sobrepeliz con ranura para la Raydric; si no, la de la plaza."
+      ],
+      [
+       "calcado",
+       2404,
+       [
+        2403
+       ],
+       "Zapatos con ranura para la Matyr; si no, los de la plaza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Louva-a-Dios."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Louva-a-Dios."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides; Túnel Submarino de Byalan F1, abre al 16) en los Dedos Afilados: Orcos, Raydric, Vanberk, Agressor y Zakudam lo son; +10 % de abates al 86."
+      ],
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra tamaño mediano; Mina de Carbón F3, abre al 38): +9 % al 86, mejor contra el Solidificador y la Medusa."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: la mejor carta de defensa sola al 86 (el Agressor pasa de 12,8 % a 8,9 % del HP por golpe)."
+      ],
+      [
+       "capa",
+       4133,
+       "Carta Raydric (−20 % de daño Neutro; Caballería de Glast Heim 2, abre al 52)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Louva-a-Dios (FUE +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 71,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1811,
+       [
+        1807,
+        1818
+       ],
+       "Dedos Afilados +5 con Carta Hidra: 29,6 contra 26,9 abates/min del Puño +5 al 86 (SP natural; 64 contra 58,5 con azul). Sin carta, mejor el Puño. El Puño de Magma +4 (Golem de Lava, Karu, abre al 79) gana contra los de Tierra (Solidificador 12.2 contra 8.3)."
+      ],
+      [
+       "topo",
+       5122,
+       [
+        2264,
+        2216
+       ],
+       "Sombrero de Magni (FUE +2, DEF 5, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1,5 %); si no, Munak o Solideo."
+      ],
+      [
+       "armadura",
+       2354,
+       [
+        2326,
+        2325
+       ],
+       "Armadura de Goibne (DEF 7, VIT +2, HP +10 %; Covil dos Chefes III, abre al 80) si cae; si no, el Manto Sagrado con PecoPeco o el de la plaza."
+      ],
+      [
+       "escudo",
+       2104,
+       [
+        2103
+       ],
+       "Broquel con Sapo de Thara (Zakudam y Agressor son Humanoides)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2504,
+        2503
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75): con el resto de cartas, el Agressor al 86 pasa de 4 a 0 Pociones Blancas por minuto frente a la Sobrepeliz con Raydric."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP es más combo. Si no, Zapatos con Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Louva-a-Dios."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Louva-a-Dios."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en los Dedos Afilados (Zakudam, Agressor y Vanberk son Humanoides)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco en el Manto Sagrado con ranura."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: con las cuatro de defensa el Agressor ya no la tumba (0 de 4) y el Kavach Icarus pasa de 17,3 a 6,3 Pociones Blancas/min."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric si usas la Sobrepeliz con ranura."
+      ],
+      [
+       "calcado",
+       4097,
+       "Matyr si usas los Zapatos con ranura."
+      ],
+      [
+       "acessorio",
+       4079,
+       "Louva-a-Dios (FUE +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "El Último Dragón solo sale si el bot lo tiene en su lista justo después del Combo Cuádruple. Hoy la app no lo pone (Roles.kt, `permitida`: descarta los combos que no nacen del golpe normal). Sin él, con SP natural se pierde poco (26 contra 26,9 abates/min al 86); con Poción Azul pierde un tercio (27,1 contra 18,5 abates/min al 85 contra el Agressor).",
+    "Furia Interior queda fuera a propósito: en este juego corta la regeneración natural de SP mientras dura y la app la pondría en el apoyo del bot. Al 86 baja los abates de 26,9 a 24,2 con SP natural (−10 %) y con Poción Azul no suma (58,5 contra 58,8).",
+    "Vive de la esquiva (FLEE 178 al 72, 221 al 86, 250 al 99), no de la VIT. El Laboratorio Biológico 2 (Egnigem Cenia, Kavach Icarus) la tumba al 70 con cualquier reparto probado. El Agressor (Isla de las Tortugas 3) la tumba en 1 de 4 corridas al 86 con el equipo de la plaza; con Sapo de Thara, PecoPeco, Raydric y Matyr, en ninguna (5,8 % del HP por golpe en vez de 12,8 %). Si cae ahí, que la app cambie de mapa.",
+    "Con SP natural el combo sale unas 2,5 veces por minuto. Con Poción Azul al 30 % sale ~36 veces por minuto y los abates suben ×2,2, pero bebe 14,2–15,3 azules por minuto: las 200 que compra la app por viaje duran unos 14 minutos. La build está calculada para no depender de ellas.",
+    "Del 46 al ~61 (job 1–15) todavía no hay Combo Triple: Les (Mazmorra de Moscovia, abre al 49) es el objetivo que rinde (18,4 abates/min al 58), y el Grand Orc cuesta 13 Pociones Blancas por minuto.",
+    "Curar 10 y Medicar van al apoyo del bot (Curar es lo que activa la reserva de SP de la app). Revelación y Teletransporte (los 2 puntos que sobran) no los usa el bot. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "El Combo Triple sale solo del golpe normal y no gasta SP: al 72 pega 1490 por golpe contra el Grand Orc y sale 55,1 veces por minuto (el golpe normal, 171). Por eso Triple 10 va antes que todo lo demás del Monje: al 62, con Triple 6 mata 28,9 abates/min contra 19,2 con Triple 1 y Puños de Hierro 10 (+51 %).",
+    "Con la reserva de SP que pone la app (pausa los ataques al 20 % de SP y los reanuda al 45 %; los buffs siguen), al job 30 Puños de Hierro 9 sin combos mata 38,0 abates/min contra 35,9–36,3 con los combos antes; al job 40 los combos ya ganan (32,0 contra 31,6) y con Poción Azul casi doblan (65,9 contra 52,9). Al 86 el Combo Cuádruple pega 2045 y El Último Dragón 2757 por uso contra Zakudam.",
+    "AGI 58–80 en vez de VIT: al 70, los repartos con AGI 50–60 dan el 95–96 % de los abates del mejor (AGI 40) con menos Pociones Blancas contra el Raydric (16,5 por minuto con AGI 50 y 7 con AGI 60, contra 19,5); al 85 la VIT 25–40 no evita que el Agressor la tumbe (3 de 4 corridas) y la AGI 75 lo baja a 1 de 4. INT 15 desde el 73 paga el combo (+2,4 % de abates al 85 frente a INT 1); al 99, 99/80/10/15/45 es el mejor reparto con SP natural (22,5) y con Poción Azul (50,2).",
+    "Contra la oficial (mismas armas, mismos objetivos, SP natural con la reserva de la app): 17,2 contra 15,6 abates/min al 45, 32,2 contra 28 al 58, 36,9 contra 32,6 al 72, 26,9 contra 21,2 al 86 y 22,5 contra 18,1 al 99 (suma de 3 objetivos; +10 a +27 %). Con Poción Azul: 58,5 contra 50,6 al 86 y 50,2 contra 42,2 al 99. La de la app hoy (82/82/32/10/56, Furia y Angelus en el bot) hace 19,4 al 99.",
+    "Acólito: Bendición 10 antes que Aumentar Agilidad da +18 % de abates al 20 (64,2 contra 54,2 con el orden oficial); el Atordoador +5 es la mejor maza al 40 (Maza Espada +5 95 %, Mangual Pesado +6 80 %). Monje: Dedos Afilados +5 con Carta Hidra da +10 % sobre el Puño +5 al 86 (vacío, 98 %)."
+   ],
+   "calculos": [
+    {
+     "nivel": 45,
+     "objetivo": "Munak (1026)",
+     "skill": "golpe normal (Bendición 10 y Aumentar Agilidad 10 en el apoyo)",
+     "arma": "Atordoador +5",
+     "danoPorUso": 236,
+     "dps": 304.8,
+     "acierto": 100,
+     "abatesPorMinuto": 7.6,
+     "abatesPorMinutoAppHoy": 7.6,
+     "abatesPorMinutoConAzul": 7.6,
+     "azulesPorMinuto": 0,
+     "notas": "atributos 49/30/10/1/25/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Acólito); golpe normal 236 × 1,1/s; HP 761, SP 244, FLEE 99 (95 % de esquiva pide 151), HIT 95 (100 % pide 65); con Zenorc pegando: 13,2 % del HP por golpe, esquiva 12,9 %, 12,3 Pociones Amarillas/min, cae en 0 de 4 corridas de 60 s; abatesPorMinuto = SP natural con la reserva de la app (min 2–10, 3 semillas); «AppHoy» sin El Último Dragón en el bot; «ConAzul» con Poción Azul al 30 %"
+    },
+    {
+     "nivel": 58,
+     "objetivo": "Les (1881)",
+     "skill": "MO_TRIPLEATTACK 2 (sale del golpe normal)",
+     "arma": "Puño +5",
+     "danoPorUso": 744,
+     "dps": 856.7,
+     "acierto": 100,
+     "abatesPorMinuto": 18.4,
+     "abatesPorMinutoAppHoy": 18.4,
+     "abatesPorMinutoConAzul": 18.4,
+     "azulesPorMinuto": 0,
+     "notas": "atributos 61/42/10/1/31/1 (STR/AGI/VIT/INT/DEX/LUK), job 18; Combo Triple 744 por golpe (56,5/min); golpe normal 192,6 × 0,6/s; HP 2168, SP 287, FLEE 139 (95 % de esquiva pide 166), HIT 119 (100 % pide 92); con Grand Orc pegando: 11,3 % del HP por golpe, esquiva 25,8 %, 13 Pociones Blancas/min, cae en 0 de 4 corridas de 60 s; abatesPorMinuto = SP natural con la reserva de la app (min 2–10, 3 semillas); «AppHoy» sin El Último Dragón en el bot; «ConAzul» con Poción Azul al 30 %"
+    },
+    {
+     "nivel": 72,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "MO_TRIPLEATTACK 10 (sale del golpe normal) + MO_CHAINCOMBO 1",
+     "arma": "Puño +5",
+     "danoPorUso": 1490,
+     "dps": 1560.6,
+     "acierto": 100,
+     "abatesPorMinuto": 15,
+     "abatesPorMinutoAppHoy": 15,
+     "abatesPorMinutoConAzul": 19.1,
+     "azulesPorMinuto": 7.5,
+     "notas": "atributos 75/58/10/1/31/1 (STR/AGI/VIT/INT/DEX/LUK), job 32; Combo Triple 1490 por golpe (55,1/min); Combo Cuádruple 1000 por uso, aún sin El Último Dragón (3,3 combos/min con SP natural); golpe normal 170,9 × 0,7/s; HP 3244, SP 354, FLEE 178 (95 % de esquiva pide 209), HIT 142 (100 % pide 98); con Grand Orc pegando: 7,7 % del HP por golpe, esquiva 64,4 %, 1,5 Pociones Blancas/min, cae en 0 de 4 corridas de 60 s; abatesPorMinuto = SP natural con la reserva de la app (min 2–10, 3 semillas); «AppHoy» sin El Último Dragón en el bot; «ConAzul» con Poción Azul al 30 %"
+    },
+    {
+     "nivel": 86,
+     "objetivo": "Zakudam (1979)",
+     "skill": "MO_TRIPLEATTACK 10 (sale del golpe normal) + MO_CHAINCOMBO 5 › MO_COMBOFINISH 5",
+     "arma": "Puño +5",
+     "danoPorUso": 1567,
+     "dps": 1863.3,
+     "acierto": 100,
+     "abatesPorMinuto": 6.1,
+     "abatesPorMinutoAppHoy": 5.9,
+     "abatesPorMinutoConAzul": 13,
+     "azulesPorMinuto": 14.2,
+     "notas": "atributos 88/70/10/15/32/1 (STR/AGI/VIT/INT/DEX/LUK), job 46; Combo Triple 1567 por golpe (57,6/min); Combo Cuádruple 2045 y El Último Dragón 2757 por uso (2,5 combos/min con SP natural); golpe normal 200,1 × 0,7/s; HP 4599, SP 484, FLEE 221 (95 % de esquiva pide 237), HIT 165 (100 % pide 137); con Zakudam pegando: 4,6 % del HP por golpe, esquiva 79,2 %, 1,8 Pociones Blancas/min, cae en 0 de 4 corridas de 60 s; abatesPorMinuto = SP natural con la reserva de la app (min 2–10, 3 semillas); «AppHoy» sin El Último Dragón en el bot; «ConAzul» con Poción Azul al 30 %"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "MO_TRIPLEATTACK 10 (sale del golpe normal) + MO_CHAINCOMBO 5 › MO_COMBOFINISH 5",
+     "arma": "Puño +5",
+     "danoPorUso": 1804,
+     "dps": 2250.7,
+     "acierto": 100,
+     "abatesPorMinuto": 7.4,
+     "abatesPorMinutoAppHoy": 7.2,
+     "abatesPorMinutoConAzul": 16.7,
+     "azulesPorMinuto": 15.3,
+     "notas": "atributos 99/80/10/15/45/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; Combo Triple 1804 por golpe (60,8/min); Combo Cuádruple 2386 y El Último Dragón 3196 por uso (2,5 combos/min con SP natural); golpe normal 231,5 × 0,8/s; HP 5958, SP 555, FLEE 250 (95 % de esquiva pide 237), HIT 197 (100 % pide 137); con Zakudam pegando: 3,7 % del HP por golpe, esquiva 95,1 %, 0 Pociones Blancas/min, cae en 0 de 4 corridas de 60 s; abatesPorMinuto = SP natural con la reserva de la app (min 2–10, 3 semillas); «AppHoy» sin El Último Dragón en el bot; «ConAzul» con Poción Azul al 30 %"
+    }
+   ]
+  }
+ ]
+}

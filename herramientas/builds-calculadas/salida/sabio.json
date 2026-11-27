@@ -1,0 +1,1568 @@
+{
+ "grupo": "sabio",
+ "builds": [
+  {
+   "id": "sabio-bolt",
+   "reemplaza": true,
+   "nombre": "Sabio — Lanzas de objetivo único (INT y DES)",
+   "camino": [
+    "Novice",
+    "Mage",
+    "Sage"
+   ],
+   "resumen": "Sabio que caza a distancia con las tres Lanzas a nivel 10 (en el Sabio de este juego pegan el doble que en el original) y Aumentar Recuperación de SP 10 para sostenerlas horas; INT para matar de un lanzamiento, DES 60 desde el 79 (el ciclo baja de 2,7 a 2 s) y VIT 30–45 para no caer. Los puntos del Sabio van a Dragonología y a los campos (Volcán, Diluvio, Huracán), y lo que sobra a los encantos para el grupo.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     1,
+     1,
+     40,
+     14,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     1,
+     10,
+     56,
+     20,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     15,
+     72,
+     30,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     30,
+     88,
+     35,
+     1
+    ],
+    [
+     71,
+     79,
+     1,
+     1,
+     30,
+     88,
+     60,
+     1
+    ],
+    [
+     80,
+     86,
+     1,
+     1,
+     35,
+     97,
+     62,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     1,
+     45,
+     99,
+     85,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     19,
+     10,
+     "Lanzas de Fuego",
+     "MG_FIREBOLT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     20,
+     10,
+     "Relámpago",
+     "MG_LIGHTNINGBOLT"
+    ],
+    [
+     14,
+     10,
+     "Lanzas de Hielo",
+     "MG_COLDBOLT"
+    ],
+    [
+     16,
+     1,
+     "Petrificar",
+     "MG_STONECURSE"
+    ],
+    [
+     15,
+     1,
+     "Ráfaga Congelante",
+     "MG_FROSTDIVER"
+    ],
+    [
+     21,
+     7,
+     "Tormenta de Rayos",
+     "MG_THUNDERSTORM"
+    ],
+    [
+     274,
+     10,
+     "Estudio de Libros",
+     "SA_ADVANCEDBOOK"
+    ],
+    [
+     284,
+     5,
+     "Dragonología",
+     "SA_DRAGONOLOGY"
+    ],
+    [
+     280,
+     5,
+     "Encantar con Llama",
+     "SA_FLAMELAUNCHER"
+    ],
+    [
+     285,
+     5,
+     "Volcán",
+     "SA_VOLCANO"
+    ],
+    [
+     281,
+     5,
+     "Encantar con Escarcha",
+     "SA_FROSTWEAPON"
+    ],
+    [
+     286,
+     5,
+     "Diluvio",
+     "SA_DELUGE"
+    ],
+    [
+     282,
+     5,
+     "Encantar con Vendaval",
+     "SA_LIGHTNINGLOADER"
+    ],
+    [
+     287,
+     5,
+     "Huracán",
+     "SA_VIOLENTGALE"
+    ],
+    [
+     283,
+     4,
+     "Encantar con Terremoto",
+     "SA_SEISMICWEAPON"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     19,
+     3
+    ],
+    [
+     9,
+     5
+    ],
+    [
+     19,
+     5
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     19,
+     10
+    ],
+    [
+     20,
+     10
+    ],
+    [
+     14,
+     10
+    ],
+    [
+     16,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     21,
+     7
+    ],
+    [
+     274,
+     9
+    ],
+    [
+     284,
+     5
+    ],
+    [
+     280,
+     2
+    ],
+    [
+     285,
+     5
+    ],
+    [
+     281,
+     2
+    ],
+    [
+     286,
+     5
+    ],
+    [
+     282,
+     2
+    ],
+    [
+     287,
+     5
+    ],
+    [
+     274,
+     10
+    ],
+    [
+     280,
+     5
+    ],
+    [
+     281,
+     5
+    ],
+    [
+     282,
+     5
+    ],
+    [
+     283,
+     4
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607
+       ],
+       "Bastón de la plaza (100 z, MATQ +15 %) hasta el 12; desde el 12, Báculo (19.000 z, INT +2, MATQ +15 %). Con el Báculo el Mago mata un 4 % más que con el Bastón (motor, nivel 30). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2220,
+        2221
+       ],
+       "Tiara (15.000 z, DEF 3, DEFM 3); el Sombrero (2.000 z, DEF 2) mientras no alcance. El Sombrero con ranura (Esporo Venenoso, Monte Mjolnir 07) sirve para la Carta Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305
+       ],
+       "Ropa Interior: DEF 4 por 2.000 z en la plaza, lo mismo que el Manto Plateado (14.000 z)."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el báculo es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z, DEF 1); la Sobrepeliz (DEF 2) en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; desde el 20, Rosario (30.000 z, SOR +2, DEFM +5). La app no compra accesorios: son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DES +1): cae en el primer mapa (Campo de Prontera); la conjuración baja con la DES."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, INT +3, MATQ +15 %, 1 ranura): +8 % de abates/hora sobre el Báculo al 30 (16,3 contra 15,1 por minuto contra Lobo y Pie Grande). Sin dinero, el Báculo."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        2221
+       ],
+       "Tiara (DEF 3, DEFM 3); la Tiara con ranura (Isis, Pirámides 4, abre al 47) para la Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2339
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir 06, abre al 20)."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa (DEF 3); la de ranura para la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (10.000 z, DEF 2); la Capucha con ranura (Koko, Monte Mjolnir 04) para la Carta Cría de Orc."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos (7.000 z, DEF 2); las Sandalias con ranura (Koko o Cookie) para la Carta Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Segundo Cinturón para otra Zerom; Guantes (DES +2) si caen de la Momia."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en el Cetro."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3) en cada Cinturón (Esfinge 2, abre al 31)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %; Hormiguero 02, abre al 19)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): los Orcos de la Villa de los Orcs lo son (Cueva del Este, abre al 24)."
+      ],
+      [
+       "capa",
+       4375,
+       "Carta Cría de Orc (FLEE +10; Mazmorra de Geffen 0, abre al 21)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %; Pirámides 3, abre al 37)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sabio",
+     "desde": 46,
+     "hasta": 78,
+     "piezas": [
+      [
+       "arma",
+       1551,
+       [
+        1572,
+        1610
+       ],
+       "Biblia de la plaza (120.000 z, INT +2): mientras los del Laboratorio caen de un lanzamiento y la DES no llega a 60, el libro tiene un ciclo más corto que el báculo: +14 % al 62 (25 contra 22 abates/min) y +5 % al 70. Principios de la Magia (Mavka, Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %) +16 % al 70. Cetro si no hay libro."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        2252
+       ],
+       "Tiara (DEF 3, DEFM 3); Tiara con ranura para la Sauce Anciano o Sombrero de Bathory (SP +100; Subsuelo de la Torre del Reloj 4, abre al 44) si caen."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2311,
+        2310
+       ],
+       "Abrigo (DEF 5); el Abrigo de Piel (DEF 6, 1 ranura) cae del Armeyer Dinze en el propio Laboratorio Biológico 2 (abre al 64, 0,3 %)."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1) para la Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2518
+       ],
+       "Sobrepeliz (DEF 2); la de ranura (Sohee, Cueva de Payon 3) para la Carta Raydric; el Velo de Morpheu (SP +10 %, Aliza, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2404,
+        2402
+       ],
+       "Zapatos (DEF 2); los de ranura (Munak, Cueva de Payon 2) para la Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: con ella sola, al 70 las caídas bajan de 7 a 3 de 16 corridas en el Laboratorio Biológico 2 (todos Humanoides) y al 85 de 4 a 0; Zakudam también es Humanoide."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro; Caballería de Glast Heim 2, abre al 52): al 70, caídas de 7 a 4 de 16."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): al 70, caídas de 7 a 5. Las cuatro de defensa juntas (Thara, Raydric, PecoPeco, Verit): 0 caídas de 16 al 70 y al 85."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DES +3): al 85, dos Zerom dan +3 % de abates/hora (26,6 → 27,5 por minuto)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2; Desierto de Sograt 03, abre al 24) si tienes un casco con ranura; Carat (INT +2, Glast Heim 01) igual."
+      ],
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en la Biblia o el Cetro."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 79,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1611,
+        1607
+       ],
+       "Cetro (INT +3, MATQ +15 %): con DES 60 el ciclo ya no lo marcan los golpes y vuelve a mandar el MATQ: +3 % al 80, +1 % al 85 y +7 % al 99 sobre el Báculo; la Biblia queda un 10–26 % por debajo y Principios un 3–14 %. El Cetro de 2 ranuras cae del Chamán del Viento (Glast Heim, abre al 52)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        5045
+       ],
+       "Tiara (DEF 3, DEFM 3); Chistera (AGI +1, DES +1, SP +50; Barón Búho, Mazmorra de Amatsu 3, abre al 73) si cae."
+      ],
+      [
+       "armadura",
+       2311,
+       [
+        2309
+       ],
+       "Abrigo de Piel (DEF 6, 1 ranura) del Armeyer Dinze para la PecoPeco; si no, el Abrigo de la plaza."
+      ],
+      [
+       "escudo",
+       2102,
+       [
+        2101
+       ],
+       "Vembrasa con ranura para la Sapo de Thara; si no cayó, la de la plaza."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2518
+       ],
+       "Sobrepeliz (DEF 2); la de ranura (Sohee, Cueva de Payon 3) para la Carta Raydric; el Velo de Morpheu (SP +10 %, Aliza, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP es más Lanzas por hora."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: con ella sola, al 70 las caídas bajan de 7 a 3 de 16 corridas en el Laboratorio Biológico 2 (todos Humanoides) y al 85 de 4 a 0; Zakudam también es Humanoide."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro; Caballería de Glast Heim 2, abre al 52): al 70, caídas de 7 a 4 de 16."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): al 70, caídas de 7 a 5. Las cuatro de defensa juntas (Thara, Raydric, PecoPeco, Verit): 0 caídas de 16 al 70 y al 85."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DES +3): al 85, dos Zerom dan +3 % de abates/hora (26,6 → 27,5 por minuto)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2; Desierto de Sograt 03, abre al 24) si tienes un casco con ranura; Carat (INT +2, Glast Heim 01) igual."
+      ],
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en el Cetro."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Columna de Piedra, Furia de la Tierra y Espíritus Ancianos no van a propósito: con el ajuste ×2 de las Lanzas del Sabio, Lanzas de Fuego 10 mata 22 por minuto al Kavach Icarus (Viento) y la Columna de Piedra 5, 9,9; contra la Laurell Weinder (Fantasma) las Lanzas dan 11,9 y Espíritus Ancianos 10, 9,8.",
+    "Deseo Arcano y Lanzamiento Libre tampoco: Lanzamiento Libre no cambia el ciclo en el motor, y las Lanzas que suelta el Deseo gastan el SP que necesitan las de verdad (al 70, 20,6 contra 24 abates en el primer minuto, con el SP acabándose a los 255 s).",
+    "Con poco FLEE vive de la VIT, la DEF y las pociones: en el Laboratorio Biológico 2 todos atacan primero y el motor los pone pegando desde el principio. Al 70 cae en 4 de 4 corridas contra la Egnigem Cenia (18.68 % del HP por golpe) y en 7 de 16 contra los cuatro del mapa; la Carta Sapo de Thara las baja a 3. Si muere ahí, que la app cambie de mapa.",
+    "Los campos (Volcán, Diluvio, Huracán) quedan en el suelo (7×7) donde se lanzan: solo suman si el bot pelea encima. Los encantos de arma no suben la magia: son para el grupo (la app los mantiene solo en mapas donde ayudan).",
+    "Al pasar a Sabio (46) no hay habilidad nueva que sume hasta Dragonología (job 15, base ~56): Estudio de Libros 9 va antes porque la pide. Mientras tanto caza como el Mago, ya con la Biblia.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "En el Sabio de este juego las Lanzas pegan el doble que en el original (con las mismas estadísticas, Lanzas de Fuego 10 de un Sabio job 1 pega un 34 % más que la de un Mago job 50: 7.403 contra 5.518 a la Señora Orc) y desde el nivel 4 todas tardan lo mismo (2,5 s de conjuración y 1,5 s de espera): la 10 es la mejor por SP y por segundo. 3406 por Lanzas de Fuego 10 al 40 contra la Señora Orc (Mago, sin el ×2), 10.939 por Lanzas de Hielo 10 al 70 contra la Egnigem Cenia y 7149 al 99 contra Zakudam.",
+    "Aumentar Recuperación de SP 10 antes que las otras Lanzas: al 40 da 18,2 abates/min en la hora contra 10,7 con el nivel 5 y 3,4 sin ella. El orden Lanzas de Fuego 3 → Recuperación 5 → Lanzas de Fuego 5 → Recuperación 10 → Lanzas de Fuego 10 es el que más mata del 14 al 35 (14,9 de media contra 14,4 y 11,1 de los otros órdenes).",
+    "INT primero y DES baja hasta el 70 (mata de un lanzamiento casi todo lo del rango), y DES 60 en una fase propia del 71 al 79: con DES 60 entra un golpe normal menos entre lanzamiento y lanzamiento y el ciclo baja de 2,68 a 2,02 s (+30 % de abates contra lo que cae de un lanzamiento). Al 78, DES 60 e INT 90 dan 28,2 abates/min contra 22 de DES 35 e INT 99.",
+    "Contra la oficial y la build que tiene hoy la app (mismo equipo, habilidades y objetivos): al 30, 15,1 contra 13,8 y 12,4 abates/min; al 50, 15,5 contra 13,2 y 12,6; al 70, 21,9 contra 19,9 y 17,7; al 80, 28,6 contra 27,7 y 25,2; al 99, 17,9 contra 16,4 y 17,9. VIT 30 al 70 sale gratis (21,9 con VIT 20 o 30) y baja las caídas en el Laboratorio de 12 a 7 de 16.",
+    "Dragonología 5 (INT +3) da +1 % de abates al 85 y +13 % al 99; el campo del elemento de la Lanza (Volcán, Diluvio o Huracán 5: +20 % a ese elemento) da +3 % al 85 y +14 % al 99 cuando el bot pelea encima."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 3405.8,
+     "dps": 1093.6,
+     "usosPorSegundo": 0.3,
+     "abatesPorMinuto": 19,
+     "abatesPorHora": 1140,
+     "abatesPorMinutoSpLleno": 19,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/10/56/20/1 (STR/AGI/VIT/INT/DEX/LUK), Mago job 43; Earth 2, 1600 HP; 10 golpes por lanzamiento, 19 lanzamientos/min; SP 413 (gasta 570/min y recupera 485/min, no se acaba en la hora); HP 531, MATQ 166–239; con el monstruo pegando: 14.06 % del HP por golpe, 17.8 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Muscipular (1780)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Bíblia",
+     "danoPorUso": 7058.3,
+     "dps": 2960.2,
+     "usosPorSegundo": 0.4,
+     "abatesPorMinuto": 25,
+     "abatesPorHora": 1500,
+     "abatesPorMinutoSpLleno": 25,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/28/77/33/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 22; Earth 1, 3465 HP; 10 golpes por lanzamiento, 25 lanzamientos/min; SP 823 (gasta 750/min y recupera 621/min, no se acaba en la hora); HP 2380, MATQ 229–374; con el monstruo pegando: 13.46 % del HP por golpe, 46.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652)",
+     "skill": "MG_COLDBOLT 10",
+     "arma": "Bíblia",
+     "danoPorUso": 10939,
+     "dps": 4628.2,
+     "usosPorSegundo": 0.4,
+     "abatesPorMinuto": 23.7,
+     "abatesPorHora": 1422,
+     "abatesPorMinutoSpLleno": 23.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/30/88/35/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 30; Fire 2, 8960 HP; 10 golpes por lanzamiento, 25 lanzamientos/min; SP 992 (gasta 750/min y recupera 660/min, no se acaba en la hora); HP 3001, MATQ 294–459; con el monstruo pegando: 18.68 % del HP por golpe, 3.3 Pociones Blancas/min, cae en 4 de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 9940,
+     "dps": 4965.2,
+     "usosPorSegundo": 0.5,
+     "abatesPorMinuto": 30,
+     "abatesPorHora": 1800,
+     "abatesPorMinutoSpLleno": 30,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/35/96/61/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 45; Wind 2, 6319 HP; 10 golpes por lanzamiento, 30 lanzamientos/min; SP 1273 (gasta 900/min y recupera 767/min, no se acaba en la hora); HP 4431, MATQ 385–683; con el monstruo pegando: 9.23 % del HP por golpe, 63.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 7149,
+     "dps": 4071.3,
+     "usosPorSegundo": 0.6,
+     "abatesPorMinuto": 11.5,
+     "abatesPorHora": 690,
+     "abatesPorMinutoSpLleno": 11,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/45/99/85/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 50; Neutral 3, 17.479 HP; 10 golpes por lanzamiento, 34 lanzamientos/min; SP 1507 (gasta 1020/min y recupera 965/min, no se acaba en la hora); HP 6295, MATQ 425–687; con el monstruo pegando: 3.33 % del HP por golpe, 24.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "sabio-suporte",
+   "reemplaza": true,
+   "nombre": "Sabio — Encantador de grupo (Lanzas, encantos y campos)",
+   "camino": [
+    "Novice",
+    "Mage",
+    "Sage"
+   ],
+   "resumen": "Sabio de apoyo que caza solo con las tres Lanzas 10 como el de Lanzas, pero que gasta el Sabio primero en el grupo: los cuatro encantos de arma a nivel 4–5 (100 % de acierto) desde el job 10 y los tres campos a 5. VIT más alta (35 al 70, 52 al 99) para no dejar al grupo sin encantos, por un 3–9 % menos de abates.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     1,
+     5,
+     39,
+     13,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     1,
+     15,
+     54,
+     20,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     1,
+     25,
+     68,
+     30,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     1,
+     35,
+     86,
+     35,
+     1
+    ],
+    [
+     71,
+     79,
+     1,
+     1,
+     35,
+     86,
+     60,
+     1
+    ],
+    [
+     80,
+     86,
+     1,
+     1,
+     40,
+     95,
+     62,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     1,
+     52,
+     99,
+     80,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades Básicas",
+     "NV_BASIC"
+    ],
+    [
+     19,
+     10,
+     "Lanzas de Fuego",
+     "MG_FIREBOLT"
+    ],
+    [
+     9,
+     10,
+     "Aumentar Recuperación de SP",
+     "MG_SRECOVERY"
+    ],
+    [
+     20,
+     10,
+     "Relámpago",
+     "MG_LIGHTNINGBOLT"
+    ],
+    [
+     14,
+     10,
+     "Lanzas de Hielo",
+     "MG_COLDBOLT"
+    ],
+    [
+     16,
+     1,
+     "Petrificar",
+     "MG_STONECURSE"
+    ],
+    [
+     15,
+     1,
+     "Ráfaga Congelante",
+     "MG_FROSTDIVER"
+    ],
+    [
+     21,
+     7,
+     "Tormenta de Rayos",
+     "MG_THUNDERSTORM"
+    ],
+    [
+     274,
+     9,
+     "Estudio de Libros",
+     "SA_ADVANCEDBOOK"
+    ],
+    [
+     280,
+     5,
+     "Encantar con Llama",
+     "SA_FLAMELAUNCHER"
+    ],
+    [
+     281,
+     5,
+     "Encantar con Escarcha",
+     "SA_FROSTWEAPON"
+    ],
+    [
+     283,
+     5,
+     "Encantar con Terremoto",
+     "SA_SEISMICWEAPON"
+    ],
+    [
+     282,
+     5,
+     "Encantar con Vendaval",
+     "SA_LIGHTNINGLOADER"
+    ],
+    [
+     285,
+     5,
+     "Volcán",
+     "SA_VOLCANO"
+    ],
+    [
+     286,
+     5,
+     "Diluvio",
+     "SA_DELUGE"
+    ],
+    [
+     287,
+     5,
+     "Huracán",
+     "SA_VIOLENTGALE"
+    ],
+    [
+     284,
+     5,
+     "Dragonología",
+     "SA_DRAGONOLOGY"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     19,
+     3
+    ],
+    [
+     9,
+     5
+    ],
+    [
+     19,
+     5
+    ],
+    [
+     9,
+     10
+    ],
+    [
+     19,
+     10
+    ],
+    [
+     20,
+     10
+    ],
+    [
+     14,
+     10
+    ],
+    [
+     16,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     21,
+     7
+    ],
+    [
+     274,
+     5
+    ],
+    [
+     280,
+     4
+    ],
+    [
+     281,
+     4
+    ],
+    [
+     283,
+     4
+    ],
+    [
+     282,
+     4
+    ],
+    [
+     285,
+     5
+    ],
+    [
+     286,
+     5
+    ],
+    [
+     287,
+     5
+    ],
+    [
+     280,
+     5
+    ],
+    [
+     281,
+     5
+    ],
+    [
+     283,
+     5
+    ],
+    [
+     282,
+     5
+    ],
+    [
+     274,
+     9
+    ],
+    [
+     284,
+     5
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Inicio",
+     "desde": 1,
+     "hasta": 24,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1601,
+       [
+        1607
+       ],
+       "Bastón de la plaza (100 z, MATQ +15 %) hasta el 12; desde el 12, Báculo (19.000 z, INT +2, MATQ +15 %). Con el Báculo el Mago mata un 4 % más que con el Bastón (motor, nivel 30). El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2220,
+        2221
+       ],
+       "Tiara (15.000 z, DEF 3, DEFM 3); el Sombrero (2.000 z, DEF 2) mientras no alcance. El Sombrero con ranura (Esporo Venenoso, Monte Mjolnir 07) sirve para la Carta Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305
+       ],
+       "Ropa Interior: DEF 4 por 2.000 z en la plaza, lo mismo que el Manto Plateado (14.000 z)."
+      ],
+      [
+       "escudo",
+       2101,
+       [],
+       "Vembrasa (1.000 z, DEF 3): el báculo es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z, DEF 1); la Sobrepeliz (DEF 2) en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; desde el 20, Rosario (30.000 z, SOR +2, DEFM +5). La app no compra accesorios: son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DES +1): cae en el primer mapa (Campo de Prontera); la conjuración baja con la DES."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Mago",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Mage",
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1607
+       ],
+       "Cetro de la plaza (90.000 z, INT +3, MATQ +15 %, 1 ranura): +8 % de abates/hora sobre el Báculo al 30 (16,3 contra 15,1 por minuto contra Lobo y Pie Grande). Sin dinero, el Báculo."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        2221
+       ],
+       "Tiara (DEF 3, DEFM 3); la Tiara con ranura (Isis, Pirámides 4, abre al 47) para la Sauce Anciano."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2339
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir 06, abre al 20)."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa (DEF 3); la de ranura para la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502
+       ],
+       "Sobrepeliz (10.000 z, DEF 2); la Capucha con ranura (Koko, Monte Mjolnir 04) para la Carta Cría de Orc."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2402
+       ],
+       "Zapatos (7.000 z, DEF 2); las Sandalias con ranura (Koko o Cookie) para la Carta Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Segundo Cinturón para otra Zerom; Guantes (DES +2) si caen de la Momia."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en el Cetro."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3) en cada Cinturón (Esfinge 2, abre al 31)."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %; Hormiguero 02, abre al 19)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Carta Sapo de Thara (−30 % de daño de Humanoides): los Orcos de la Villa de los Orcs lo son (Cueva del Este, abre al 24)."
+      ],
+      [
+       "capa",
+       4375,
+       "Carta Cría de Orc (FLEE +10; Mazmorra de Geffen 0, abre al 21)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %; Pirámides 3, abre al 37)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Sabio",
+     "desde": 46,
+     "hasta": 78,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1572,
+        1607
+       ],
+       "Cetro de la plaza (INT +3, MATQ +15 %): con la INT algo más baja de esta build la Biblia ya no compensa (99 % del Báculo al 70); Principios de la Magia (Mavka, abre al 63) sí: +17 % al 70."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        2252
+       ],
+       "Tiara (DEF 3, DEFM 3); Tiara con ranura para la Sauce Anciano o Sombrero de Bathory (SP +100; Subsuelo de la Torre del Reloj 4, abre al 44) si caen."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2311,
+        2310
+       ],
+       "Abrigo (DEF 5); el Abrigo de Piel (DEF 6, 1 ranura) cae del Armeyer Dinze en el propio Laboratorio Biológico 2 (abre al 64, 0,3 %)."
+      ],
+      [
+       "escudo",
+       2101,
+       [
+        2102
+       ],
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1) para la Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2518
+       ],
+       "Sobrepeliz (DEF 2); la de ranura (Sohee, Cueva de Payon 3) para la Carta Raydric; el Velo de Morpheu (SP +10 %, Aliza, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2403,
+       [
+        2404,
+        2402
+       ],
+       "Zapatos (DEF 2); los de ranura (Munak, Cueva de Payon 2) para la Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: con ella sola, al 70 las caídas bajan de 7 a 3 de 16 corridas en el Laboratorio Biológico 2 (todos Humanoides) y al 85 de 4 a 0; Zakudam también es Humanoide."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro; Caballería de Glast Heim 2, abre al 52): al 70, caídas de 7 a 4 de 16."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): al 70, caídas de 7 a 5. Las cuatro de defensa juntas (Thara, Raydric, PecoPeco, Verit): 0 caídas de 16 al 70 y al 85."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DES +3): al 85, dos Zerom dan +3 % de abates/hora (26,6 → 27,5 por minuto)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2; Desierto de Sograt 03, abre al 24) si tienes un casco con ranura; Carat (INT +2, Glast Heim 01) igual."
+      ],
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en el Cetro."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 79,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1610,
+       [
+        1611,
+        1607
+       ],
+       "Cetro (INT +3, MATQ +15 %): con DES 60 el ciclo ya no lo marcan los golpes y vuelve a mandar el MATQ: +3 % al 80, +1 % al 85 y +7 % al 99 sobre el Báculo; la Biblia queda un 10–26 % por debajo y Principios un 3–14 %. El Cetro de 2 ranuras cae del Chamán del Viento (Glast Heim, abre al 52)."
+      ],
+      [
+       "topo",
+       2232,
+       [
+        2233,
+        5045
+       ],
+       "Tiara (DEF 3, DEFM 3); Chistera (AGI +1, DES +1, SP +50; Barón Búho, Mazmorra de Amatsu 3, abre al 73) si cae."
+      ],
+      [
+       "armadura",
+       2311,
+       [
+        2309
+       ],
+       "Abrigo de Piel (DEF 6, 1 ranura) del Armeyer Dinze para la PecoPeco; si no, el Abrigo de la plaza."
+      ],
+      [
+       "escudo",
+       2102,
+       [
+        2101
+       ],
+       "Vembrasa con ranura para la Sapo de Thara; si no cayó, la de la plaza."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2518
+       ],
+       "Sobrepeliz (DEF 2); la de ranura (Sohee, Cueva de Payon 3) para la Carta Raydric; el Velo de Morpheu (SP +10 %, Aliza, Fábrica de Robots 2, abre al 75) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2404,
+        2403
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP es más Lanzas por hora."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara: con ella sola, al 70 las caídas bajan de 7 a 3 de 16 corridas en el Laboratorio Biológico 2 (todos Humanoides) y al 85 de 4 a 0; Zakudam también es Humanoide."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro; Caballería de Glast Heim 2, abre al 52): al 70, caídas de 7 a 4 de 16."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %): al 70, caídas de 7 a 5. Las cuatro de defensa juntas (Thara, Raydric, PecoPeco, Verit): 0 caídas de 16 al 70 y al 85."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DES +3): al 85, dos Zerom dan +3 % de abates/hora (26,6 → 27,5 por minuto)."
+      ],
+      [
+       "topo",
+       4052,
+       "Sauce Anciano (INT +2; Desierto de Sograt 03, abre al 24) si tienes un casco con ranura; Carat (INT +2, Glast Heim 01) igual."
+      ],
+      [
+       "arma",
+       4004,
+       "Drops (DES +1) en el Cetro."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Los encantos solo sirven a quien pega con arma (no suben la magia, ni la suya): la app los mantiene en el grupo solo en mapas donde ganan al menos un 5 %. Sola, esta build caza igual que una de Lanzas con un poco menos de INT.",
+    "Los campos quedan en el suelo (7×7) donde se lanzan: rinden en peleas quietas del grupo (un jefe, un montón de monstruos), no en una caza que camina de monstruo en monstruo.",
+    "Igual que el de Lanzas, vive de la VIT y las pociones en el Laboratorio Biológico 2: al 70 cae en 5 de 16 corridas contra los cuatro del mapa (el de Lanzas, en 7). La Carta Sapo de Thara es la que más baja las caídas.",
+    "Columna de Piedra, Furia de la Tierra, Deseo Arcano y Lanzamiento Libre no van: en el motor las Lanzas les ganan o no cambian nada (ver la build de Lanzas).",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Encantar con Llama/Escarcha/Vendaval/Terremoto cambian el elemento del arma de los compañeros: en el motor, un Caballero de lanza pasa de 318 a 636 de dps contra el Wood Goblin (Tierra 3) con Llama (+100 %) y a 762 si además pelea en el Volcán (+140 %); contra la Egnigem Cenia (Fuego 2), con Escarcha, de 361 a 632 (+75 %) y 757 con Diluvio (+110 %). Un Asesino de katar, +50–100 %; un Cazador de arco, +42–81 % (menos contra Tierra 1, más contra Tierra 3).",
+    "Por eso los encantos van primero (Estudio de Libros 5 → Llama, Escarcha, Terremoto y Vendaval a 4: nivel 4 ya no falla), luego los campos a 5 y los encantos a 5 (30 minutos en vez de 20); Dragonología al final.",
+    "Sola mata casi como la de Lanzas: 22 abates/min al 62 (Muscipular), 20.5 al 70 (Egnigem Cenia), 30 al 85 (Kavach Icarus) y 11.1 al 99 (Zakudam); la media contra los cuatro del Laboratorio al 70 es 19,9 (la de Lanzas 21,9, la oficial 19,9) y al 99, 17,4 (17,9 y 16,4).",
+    "Las Lanzas 10 y Recuperación de SP 10 son las mismas que en la de Lanzas: el apoyo tiene que matar cuando caza solo, que es casi siempre en el modo idle. La VIT de más (35 contra 30 al 70, 52 contra 45 al 99) cuesta un 9 % de abates al 70 y un 3 % al 99, y baja las caídas al 70 de 7 a 5 de 16.",
+    "DES 60 en una fase propia del 71 al 79, como la de Lanzas (al 78, DES 60 da un 28 % más de abates que DES 35 contra lo que cae de un lanzamiento): 9339 por Lanzas de Fuego 10 al 85 contra el Kavach Icarus y 7149 al 99 contra Zakudam."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 3159.3,
+     "dps": 1015.3,
+     "usosPorSegundo": 0.3,
+     "abatesPorMinuto": 19,
+     "abatesPorHora": 1140,
+     "abatesPorMinutoSpLleno": 19,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/15/54/20/1 (STR/AGI/VIT/INT/DEX/LUK), Mago job 43; Earth 2, 1600 HP; 10 golpes por lanzamiento, 19 lanzamientos/min; SP 408 (gasta 570/min y recupera 485/min, no se acaba en la hora); HP 555, MATQ 144–236; con el monstruo pegando: 12.91 % del HP por golpe, 15.8 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Muscipular (1780)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 7339.8,
+     "dps": 2665,
+     "usosPorSegundo": 0.4,
+     "abatesPorMinuto": 22,
+     "abatesPorHora": 1320,
+     "abatesPorMinutoSpLleno": 22,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/31/77/31/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 22; Earth 1, 3465 HP; 10 golpes por lanzamiento, 22 lanzamientos/min; SP 815 (gasta 660/min y recupera 586/min, no se acaba en la hora); HP 2434, MATQ 234–389; con el monstruo pegando: 13.04 % del HP por golpe, 44.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Egnigem Cenia (1652)",
+     "skill": "MG_COLDBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 11420,
+     "dps": 4153.5,
+     "usosPorSegundo": 0.4,
+     "abatesPorMinuto": 20.5,
+     "abatesPorHora": 1230,
+     "abatesPorMinutoSpLleno": 20,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/35/86/35/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 30; Fire 2, 8960 HP; 10 golpes por lanzamiento, 22 lanzamientos/min; SP 973 (gasta 660/min y recupera 625/min, no se acaba en la hora); HP 3114, MATQ 302–480; con el monstruo pegando: 17.5 % del HP por golpe, 6 Pociones Blancas/min, cae en 4 de 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 9339.2,
+     "dps": 4666.8,
+     "usosPorSegundo": 0.5,
+     "abatesPorMinuto": 30,
+     "abatesPorHora": 1800,
+     "abatesPorMinutoSpLleno": 30,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/40/94/61/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 45; Wind 2, 6319 HP; 10 golpes por lanzamiento, 30 lanzamientos/min; SP 1243 (gasta 900/min y recupera 750/min, no se acaba en la hora); HP 4591, MATQ 379–627; con el monstruo pegando: 8.84 % del HP por golpe, 59.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "MG_FIREBOLT 10",
+     "arma": "Cetro",
+     "danoPorUso": 7149,
+     "dps": 3952,
+     "usosPorSegundo": 0.6,
+     "abatesPorMinuto": 11.1,
+     "abatesPorHora": 666,
+     "abatesPorMinutoSpLleno": 11,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/1/52/99/80/1 (STR/AGI/VIT/INT/DEX/LUK), Sabio job 50; Neutral 3, 17.479 HP; 10 golpes por lanzamiento, 33 lanzamientos/min; SP 1507 (gasta 990/min y recupera 965/min, no se acaba en la hora); HP 6593, MATQ 425–687; con el monstruo pegando: 3.17 % del HP por golpe, 22.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  }
+ ]
+}

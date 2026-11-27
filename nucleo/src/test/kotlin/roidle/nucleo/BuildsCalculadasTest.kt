@@ -50,9 +50,10 @@ class BuildsCalculadasTest {
         for (b in calculadas) {
             assertTrue(b.equipoCompleto.isNotEmpty(), b.id)
             assertEquals(1, b.equipoCompleto.first().desde, b.id); assertEquals(99, b.equipoCompleto.last().hasta, b.id)
-            val clases = b.camino.drop(1)
             // La munición la elige la app con su propia tabla (flechas, balas): no es equipo de la mochila.
             for (f in b.equipoCompleto) for (p in f.piezas.filter { it.ranura != RanuraDeBuild.MUNICION }) for (id in p.todas) {
+                // Hasta el 10 todavía puede ser Aprendiz (el Pistolero pasa directo de Aprendiz: su Cuchillo del 1 al 9).
+                val clases = if (f.hasta <= 10) b.camino else b.camino.drop(1)
                 val e = datos.objeto(id)?.equipo
                 assertTrue(e != null, "${b.id}: objeto $id no está en los datos")
                 assertTrue(e!!.donde and p.ranura.mascara != 0, "${b.id}: $id no va en ${p.ranura}")

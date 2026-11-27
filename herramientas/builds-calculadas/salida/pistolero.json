@@ -1,0 +1,4567 @@
+{
+ "grupo": "pistolero",
+ "builds": [
+  {
+   "id": "justiceiro-pistola",
+   "reemplaza": true,
+   "nombre": "Pistolero — Revólver híbrido (Desperado y golpe normal)",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Revólver con Reacción en Cadena para el golpe normal y Desperado como ataque principal (el motor lo da mejor que la Ráfaga Certera también contra un solo monstruo). DEX y AGI primero; desde el 56, VIT 11 e INT 11–31 para sostener el Desperado sin caer.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     8,
+     3,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     14,
+     7,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     28,
+     11,
+     1,
+     75,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     49,
+     11,
+     11,
+     85,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     64,
+     11,
+     16,
+     99,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     90,
+     11,
+     31,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     511,
+     10,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     515,
+     10,
+     "Ráfaga Certera",
+     "GS_RAPIDSHOWER"
+    ],
+    [
+     516,
+     10,
+     "Desperado",
+     "GS_DESPERADO"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     512,
+     8,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ],
+    [
+     514,
+     5,
+     "Herir Objetivo",
+     "GS_PIERCINGSHOT"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     1
+    ],
+    [
+     511,
+     10
+    ],
+    [
+     515,
+     5
+    ],
+    [
+     516,
+     10
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     515,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     512,
+     5
+    ],
+    [
+     514,
+     5
+    ],
+    [
+     512,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [],
+       "Pistola de Seis Tiros de la plaza (9.000 z), desde el nivel de clase 10 del Aprendiz. Con Reacción en Cadena 10 (lo primero que aprende) la mitad de los disparos salen dobles."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Medio",
+     "desde": 25,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13102,
+        13103,
+        13104
+       ],
+       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z): la Pistola rinde un 6,4 % menos al 55. Garrison (Goblin a Vapor, Glast Heim 1, abre al 35, 0,15 %) desde el 55: +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre en el revólver: +14,6 % de EXP/h al 55 (Esqueleto Arquero +11,1 %, Lobo del Desierto +8,9 %, Esqueleto Obrero +8,7 %, Hidra +6,8 %)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13102,
+       [
+        13104,
+        13107,
+        13103
+       ],
+       "Rayo Rojo de la plaza con Esqueleto Obrero; al 85 la Garrison da +14,7 % sin carta y +30,8 % con Esqueleto Obrero, y la Desbravadora (Zombi Despedazado, Abadía Maldita 2, abre al 77, 0,3 %) con dos Esqueleto Obrero, +70 % sobre el Rayo Rojo sin carta."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero: al 85 da +15,4 % (Andre +9,8 %, Hidra +9,1 %, Esqueleto Arquero +8,8 %, Zipper −3,2 % porque gasta SP); dos en la Desbravadora."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (3 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (2 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (2 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "Sin INT hasta el 56 el Desperado solo sale con el SP lleno (se gasta en 1–10 s) y luego pega golpe normal: en la hora manda el golpe normal con Reacción en Cadena, por eso DEX y AGI van primero.",
+    "El Desperado gasta 10 balas por uso y la Ráfaga 5: que la app tenga Proyectiles de sobra (unos 3.600 disparos por hora).",
+    "Con VIT 11 vive del FLEE (154 al 70, el 95 % de esquiva pide 161 contra el Guerrero Wootan): los mapas donde se le pegan 3 o más (o que pegan con habilidades, como el Lago Abismo 3 al 99, con 2,5 monstruos por barra de vida sin pociones) son el riesgo.",
+    "Ataque Triple, Bala Mágica, Tiro Bombiña y Atirar Moedas no se aprenden a propósito: gastan monedas y la app apaga Aumentar Precisión si uno de ellos entra en la lista del bot.",
+    "Rastrear el Objetivo 8 y Herir Objetivo 5 van al final como relleno: con revólver la app casi nunca los elige (gastan más SP por daño que el Desperado).",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Contra un solo monstruo el Desperado 10 (6.479 de daño medio por uso contra el Guerrero Wootan al 70, 3,6 ondas) rinde un 3–14 % más por hora que la Ráfaga Certera 10, y la app elige por monstruo la que más tiempo ahorra por SP: por eso el Desperado va antes que la Ráfaga 10.",
+    "Reacción en Cadena 10 antes que todo: con 13 puntos de clase (nivel 20) da +30 % de EXP/h frente a subir antes la Ráfaga, porque sin INT casi todo es golpe normal (215 de daño × 1,1 golpes/s al 70).",
+    "El INT entra al 56: al 70, 1/49/11/11/85/1 da 553 mil de EXP/h efectivos, +20 % frente al mismo reparto sin INT ni VIT (1/55/1/1/85/1) y +35 % frente al AGI/DEX puro de la otra sesión (1/62/1/1/80/1). Al 85, INT 16: +18 %; al 99, INT 31 con VIT 11 da 1,50 millones, +11 % sobre la misma sin VIT y +28 % sobre la de INT 1.",
+    "Contra las otras, con el mismo equipo y las mismas habilidades: al 70 553 mil frente a 433 mil de la build de la app (+28 %) y 306 mil de la oficial (+81 %); al 99, 1,50 millones frente a 1,00 millones (la de la app deja 55 puntos sin gastar) y 674 mil.",
+    "Equipo: el Rayo Rojo de la plaza basta hasta conseguir la Garrison; las cartas que más suben son Andre hasta el 69 y Esqueleto Obrero después, y todo el equipo de drops junto (2 Zerom, Manzana, Pupa, Halcón, Matyr) suma +25,8 % al 70."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 5000,
+     "dps": 4618.8,
+     "acierto": 100,
+     "abatesPorMinuto": 18.6,
+     "abatesPorHora": 628.4,
+     "spAcabaAlos": 1,
+     "notas": "atributos 1/14/7/1/60/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; munición Proyectil; equipo de la plaza +0; golpe normal 175.5 × 0.9/s; HP 888, SP 142, FLEE 74 (95 % de esquiva pide 132), HIT 134 (100 % pide 65); con el monstruo pegando: 1.86 % del HP por golpe, 1 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 6479.1,
+     "dps": 4158,
+     "acierto": 100,
+     "abatesPorMinuto": 14.1,
+     "abatesPorHora": 342,
+     "spAcabaAlos": 7.6,
+     "notas": "atributos 1/49/11/11/85/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Proyectil; equipo de la plaza +0; golpe normal 215.2 × 1.1/s; HP 2597, SP 314, FLEE 154 (95 % de esquiva pide 161), HIT 218 (100 % pide 85); con el monstruo pegando: 9.13 % del HP por golpe, 0.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 7167.3,
+     "dps": 5319.7,
+     "acierto": 100,
+     "abatesPorMinuto": 10.7,
+     "abatesPorHora": 224.2,
+     "spAcabaAlos": 9.6,
+     "notas": "atributos 1/64/11/16/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Proyectil; equipo de la plaza +0; golpe normal 228.9 × 1.2/s; HP 3824, SP 438, FLEE 192 (95 % de esquiva pide 195), HIT 255 (100 % pide 127); con el monstruo pegando: 8.51 % del HP por golpe, 3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 7773,
+     "dps": 6772.7,
+     "acierto": 100,
+     "abatesPorMinuto": 11.3,
+     "abatesPorHora": 210.2,
+     "spAcabaAlos": 12.7,
+     "notas": "atributos 1/90/11/31/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Proyectil; equipo de la plaza +0; golpe normal 271.8 × 1.4/s (crítico 1.7 %); HP 5051, SP 606, FLEE 239 (95 % de esquiva pide 241), HIT 276 (100 % pide 102); con el monstruo pegando: 7.02 % del HP por golpe, 0.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-autoataque",
+   "reemplaza": true,
+   "nombre": "Pistolero — Revólver AGI/DEX (golpe normal)",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Revólver de golpe normal: primero todas las pasivas (Reacción en Cadena, Ataque Concentrado, Ojos de Serpiente, monedas) y AGI casi a la par de la DEX, con VIT 1 e INT 8–12. Gasta menos SP y balas que la híbrida y esquiva más; el Desperado llega tarde y sale solo con el SP que sobra.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     10,
+     1,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     18,
+     1,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     29,
+     1,
+     8,
+     75,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     59,
+     1,
+     11,
+     80,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     73,
+     1,
+     11,
+     95,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     98,
+     1,
+     12,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     511,
+     10,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     515,
+     10,
+     "Ráfaga Certera",
+     "GS_RAPIDSHOWER"
+    ],
+    [
+     516,
+     10,
+     "Desperado",
+     "GS_DESPERADO"
+    ],
+    [
+     512,
+     8,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ],
+    [
+     514,
+     5,
+     "Herir Objetivo",
+     "GS_PIERCINGSHOT"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     1
+    ],
+    [
+     511,
+     10
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     515,
+     5
+    ],
+    [
+     516,
+     10
+    ],
+    [
+     515,
+     10
+    ],
+    [
+     512,
+     5
+    ],
+    [
+     514,
+     5
+    ],
+    [
+     512,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [],
+       "Pistola de Seis Tiros de la plaza (9.000 z), desde el nivel de clase 10 del Aprendiz: con Reacción en Cadena 10 la mitad de los disparos salen dobles."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Medio",
+     "desde": 25,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13102,
+        13103,
+        13104
+       ],
+       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z); Garrison (Goblin a Vapor, Glast Heim 1, 0,15 %) desde el 55, +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre: +14,6 % de EXP/h con el Rayo Rojo al 55 (la mejor antes del 70)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13102,
+       [
+        13104,
+        13107,
+        13103
+       ],
+       "Rayo Rojo con Esqueleto Obrero; Garrison (+14,7 % al 85) o Desbravadora con dos Esqueleto Obrero (+70 % sobre el Rayo Rojo sin carta) si caen."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra medianos, ATQ +5; Mina de Carbón 3, abre al 38): la mejor desde el 70."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (4 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (3 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (4 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "Frente a la híbrida rinde −14 % al 70 y −13 % al 99 (al 85, +3 %): es la opción para gastar menos SP y balas (casi todo es golpe normal, 1 bala por disparo) y esquivar más, no la de más EXP.",
+    "VIT 1: vive del FLEE (201 al 85; el 95 % de esquiva contra la Pasana pide 195). Un grupo de 3 o más pegados le quita el 10 % de FLEE por cada uno desde el tercero: si cae seguido en un mapa, que la app cambie de mapa.",
+    "Hasta el ~45 no tiene ataques que gasten SP (las pasivas van primero a propósito): el bot pega golpe normal y no necesita pociones de SP.",
+    "Ataque Triple, Bala Mágica, Tiro Bombiña y Atirar Moedas no se aprenden: gastan monedas y la app apaga Aumentar Precisión (+4 AGI, +4 DES, +20 de precisión) si uno de ellos entra en la lista.",
+    "Rastrear el Objetivo y Herir Objetivo van al final como relleno: con revólver la app casi nunca los elige.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "El golpe normal con Reacción en Cadena 10 (187 de daño × 1,1 golpes/s al 70) es casi todo el daño de una hora de caza cuando el SP no alcanza: por eso las pasivas van antes que la Ráfaga y el Desperado, y la AGI sube casi a la par de la DEX.",
+    "Un poco de INT rinde aunque sea de golpe normal: al 70, el 1/59/1/11/80/1 da +4 % sobre el mejor reparto sin INT (1/55/1/1/85/1), porque el SP que vuelve alcanza para un Desperado cada pocos monstruos. La LUK no: al 85, el 1/69/1/1/90/36 rinde −21 % frente al 1/82/1/1/90/1.",
+    "Contra la build de la app (que ya era AGI/DEX con algo de INT), con el mismo equipo y las mismas habilidades: al 70 478 mil contra 453 mil (+5 %), al 85 833 mil contra 717 mil (+16 %) y al 99 1,31 millones contra 1,17 millones (+12 %); la oficial (DEX/AGI/VIT con STR y LUK) se queda en 306 mil al 70.",
+    "VIT 1 en vez de 11: la esquiva paga más que la vida en este estilo (al 70, el 1/55/1/1/85/1 da 459 mil y el 1/49/18/1/85/1, que cambia 6 de AGI por VIT 18, 425 mil). Con Poción Blanca al 50 % no cae en ninguna corrida contra los objetivos de los cálculos."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "golpe normal",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 175.5,
+     "dps": 154.9,
+     "acierto": 100,
+     "abatesPorMinuto": 10.8,
+     "abatesPorHora": 649.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/18/1/1/60/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; munición Proyectil; equipo de la plaza +0; golpe normal 175.5 × 0.9/s; HP 838, SP 142, FLEE 78 (95 % de esquiva pide 132), HIT 146 (100 % pide 65); con el monstruo pegando: 2.57 % del HP por golpe, 2 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 5781.6,
+     "dps": 3884.2,
+     "acierto": 100,
+     "abatesPorMinuto": 11.8,
+     "abatesPorHora": 285.4,
+     "spAcabaAlos": 7.3,
+     "notas": "atributos 1/59/1/11/80/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Proyectil; equipo de la plaza +0; golpe normal 187.2 × 1.1/s; HP 2363, SP 314, FLEE 164 (95 % de esquiva pide 161), HIT 213 (100 % pide 85); con el monstruo pegando: 10.43 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 7176.7,
+     "dps": 5478.1,
+     "acierto": 100,
+     "abatesPorMinuto": 10.5,
+     "abatesPorHora": 210.4,
+     "spAcabaAlos": 9.1,
+     "notas": "atributos 1/73/1/11/95/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Proyectil; equipo de la plaza +0; golpe normal 223.7 × 1.3/s; HP 3483, SP 420, FLEE 201 (95 % de esquiva pide 195), HIT 251 (100 % pide 127); con el monstruo pegando: 9.69 % del HP por golpe, 2.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 7575,
+     "dps": 7150.9,
+     "acierto": 100,
+     "abatesPorMinuto": 9.4,
+     "abatesPorHora": 183.7,
+     "spAcabaAlos": 9.9,
+     "notas": "atributos 1/98/1/12/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Proyectil; equipo de la plaza +0; golpe normal 272.9 × 1.5/s (crítico 1.6 %); HP 4600, SP 519, FLEE 247 (95 % de esquiva pide 241), HIT 276 (100 % pide 102); con el monstruo pegando: 7.82 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-desperado",
+   "reemplaza": true,
+   "nombre": "Pistolero — Desperado de área (VIT e INT a la par)",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Revólver para cazar con 3 o más monstruos pegados: Desperado 10 lo antes posible (al ~25) y VIT e INT a la par (24 al 70, 38 al 99) para aguantar a varios y lanzar más Desperados, con DEX y AGI para que cada onda pegue.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     4,
+     8,
+     7,
+     40,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     9,
+     15,
+     14,
+     55,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     38,
+     21,
+     20,
+     60,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     44,
+     24,
+     23,
+     80,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     68,
+     35,
+     35,
+     80,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     76,
+     38,
+     38,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     511,
+     10,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     515,
+     10,
+     "Ráfaga Certera",
+     "GS_RAPIDSHOWER"
+    ],
+    [
+     516,
+     10,
+     "Desperado",
+     "GS_DESPERADO"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     512,
+     8,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ],
+    [
+     514,
+     5,
+     "Herir Objetivo",
+     "GS_PIERCINGSHOT"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     1
+    ],
+    [
+     511,
+     3
+    ],
+    [
+     515,
+     5
+    ],
+    [
+     516,
+     10
+    ],
+    [
+     511,
+     10
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     515,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     512,
+     5
+    ],
+    [
+     514,
+     5
+    ],
+    [
+     512,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [],
+       "Pistola de Seis Tiros de la plaza (9.000 z) desde el nivel de clase 10 del Aprendiz; el Desperado sale con cualquier revólver."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Medio",
+     "desde": 25,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13102,
+        13103,
+        13104
+       ],
+       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z); Garrison si cae (Glast Heim 1). El daño del Desperado sale del ATQ del arma: el cálculo de armas de la app elige la que más da."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20): suma a cada onda del Desperado; +14,6 % con el Rayo Rojo al 55."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13102,
+       [
+        13104,
+        13107,
+        13103
+       ],
+       "Rayo Rojo con Esqueleto Obrero; Garrison o Desbravadora (dos ranuras, Abadía Maldita 2, abre al 77) si caen."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra medianos, ATQ +5; Mina de Carbón 3, abre al 38): la mejor desde el 70."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % no cae contra ninguno de los monstruos duros probados (Raydric, Baba Yaga, Wood Goblin, Kavach Icarus, Egnigem Cenia, Alice, Minorous, Acidus Dourado, Bode, Rybio, Draco): es la más segura del grupo.",
+    "El motor pelea uno contra uno: el escenario de área es un cálculo aparte (3 monstruos pegados, el daño del Desperado a cada uno y el daño de los 3 con la esquiva que baja un 10 % por cada atacante desde el tercero). Si los monstruos del mapa no se juntan, rinde como una híbrida un poco peor.",
+    "Con 3 pegados la vida baja rápido aun con VIT: los mejores mapas de área dan 1,2–2,8 grupos por barra de vida sin pociones. Deja la poción del bot al 50 % y Pociones Blancas desde el 70.",
+    "El Desperado gasta 10 balas por uso: es la build que más Proyectiles consume.",
+    "El bot del juego suelta el Desperado cuando 2 o más monstruos pelean contigo; la app, además, lo elige contra uno solo cuando ahorra más tiempo por SP que la Ráfaga.",
+    "Ataque Triple, Bala Mágica, Tiro Bombiña y Atirar Moedas no se aprenden (gastan monedas y apagan Aumentar Precisión). Rastrear el Objetivo y Herir Objetivo son relleno.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Desperado 10 con 19 puntos de clase (Reacción 3, Ráfaga 5, Desperado 10): pega 5.688 de media a cada monstruo pegado al 70 (3,5 ondas de 10) y con 3 pegados el motor da 468 mil de EXP/h efectivos al 70 y 1,56 millones al 99.",
+    "VIT e INT a la par y no solo INT: el reparto INT/VIT puro (1/1/32/61/70/1) da casi lo mismo con 3 pegados (451 mil contra 468 mil al 70; 1,55 millones contra 1,56 millones al 99) pero se derrumba contra uno solo (97 mil contra 348 mil al 70): con AGI y DEX cada onda pega y, cuando el mapa no junta monstruos, sigue matando.",
+    "Antes del 70 el INT puro gana con 3 pegados (al 40, 449 mil contra 335 mil; al 55, 662 mil contra 517 mil), pero obligaría a dejar AGI y DEX bajas para siempre: se elige el camino que gana desde el 70 hasta el 99.",
+    "Contra la build de la app (DEX/VIT/INT sin AGI) en el mismo escenario de 3 pegados: al 70 468 mil contra 412 mil (+14 %), al 85 727 mil contra 648 mil (+12 %), al 99 1,56 millones contra 1,13 millones (+37 %); la oficial da 196 mil al 70."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 4671.2,
+     "dps": 4580.3,
+     "acierto": 100,
+     "abatesPorMinuto": 18.9,
+     "abatesPorHora": 674.4,
+     "spAcabaAlos": 2,
+     "notas": "atributos 1/9/15/14/55/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; con 3 pegados el motor da 335.181 de EXP/h efectivos (Desperado a los 3); munición Proyectil; equipo de la plaza +0; golpe normal 167.7 × 0.8/s; HP 954, SP 160, FLEE 69 (95 % de esquiva pide 132), HIT 129 (100 % pide 65); con el monstruo pegando: 1.1 % del HP por golpe, 0 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 5687.8,
+     "dps": 3649.9,
+     "acierto": 100,
+     "abatesPorMinuto": 12.7,
+     "abatesPorHora": 266.4,
+     "spAcabaAlos": 7.9,
+     "notas": "atributos 1/44/24/23/80/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; con 3 pegados 467.904 de EXP/h efectivos; munición Proyectil; equipo de la plaza +0; golpe normal 187.9 × 1/s; HP 2901, SP 348, FLEE 149 (95 % de esquiva pide 161), HIT 213 (100 % pide 85); con el monstruo pegando: 7.75 % del HP por golpe, 1 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 5481.5,
+     "dps": 4039.5,
+     "acierto": 100,
+     "abatesPorMinuto": 9.9,
+     "abatesPorHora": 184.4,
+     "spAcabaAlos": 12.3,
+     "notas": "atributos 1/68/35/35/80/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; con 3 pegados 726.520 de EXP/h efectivos; munición Proyectil; equipo de la plaza +0; golpe normal 159.9 × 1.2/s; HP 4644, SP 509, FLEE 196 (95 % de esquiva pide 195), HIT 236 (100 % pide 127); con el monstruo pegando: 6.68 % del HP por golpe, 0.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "GS_DESPERADO 10",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 7669.4,
+     "dps": 6031.1,
+     "acierto": 100,
+     "abatesPorMinuto": 11.7,
+     "abatesPorHora": 192.6,
+     "spAcabaAlos": 15.2,
+     "notas": "atributos 1/76/38/38/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; con 3 pegados 1.557.099 de EXP/h efectivos; munición Proyectil; equipo de la plaza +0; golpe normal 271.6 × 1.3/s (crítico 1.9 %); HP 6268, SP 638, FLEE 225 (95 % de esquiva pide 241), HIT 276 (100 % pide 102); con el monstruo pegando: 5.23 % del HP por golpe, 3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-rifle-crit",
+   "reemplaza": true,
+   "nombre": "Pistolero — Rifle de ataque sostenido (AGI/DEX)",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Rifle de golpe normal con Rastrear el Objetivo cuando hay SP: Ciclón desde el 24 y Carabina desde el 70, AGI y DEX con algo de VIT. El crítico se probó con el motor y pierde: la LUK queda en 1 y los rifles de crítico no superan a la Carabina.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     8,
+     3,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     15,
+     6,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     26,
+     14,
+     1,
+     75,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     49,
+     18,
+     1,
+     85,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     64,
+     23,
+     1,
+     99,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     95,
+     23,
+     1,
+     99,
+     2
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     512,
+     10,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     514,
+     5,
+     "Herir Objetivo",
+     "GS_PIERCINGSHOT"
+    ],
+    [
+     511,
+     5,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     515,
+     7,
+     "Ráfaga Certera",
+     "GS_RAPIDSHOWER"
+    ],
+    [
+     516,
+     5,
+     "Desperado",
+     "GS_DESPERADO"
+    ],
+    [
+     517,
+     10,
+     "Ataque Gatling",
+     "GS_GATLINGFEVER"
+    ],
+    [
+     504,
+     1,
+     "Resistencia Final",
+     "GS_MADNESSCANCEL"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     512,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     514,
+     5
+    ],
+    [
+     511,
+     3
+    ],
+    [
+     515,
+     7
+    ],
+    [
+     516,
+     5
+    ],
+    [
+     517,
+     10
+    ],
+    [
+     504,
+     1
+    ],
+    [
+     511,
+     5
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13150,
+       [
+        13100,
+        13151
+       ],
+       "Branch de la plaza (6.000 z, ATQ 50) desde el nivel de clase 10; desde el 24, el Ciclón (35.000 z). La Branch rinde un 30 % menos que el Ciclón al 55."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4094,
+       "Carta Esqueleto Arquero (daño a distancia +10 %; Cueva de Payon 1, abre al 30): en el Ciclón, +14,7 % al 55."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Medio",
+     "desde": 25,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13151,
+       [
+        13152,
+        13153
+       ],
+       "Ciclón de la plaza (35.000 z, ATQ 120, crítico +10). Con Esqueleto Arquero +14,7 % de EXP/h al 55 (Andre +13,8 %, refinado a +5 +10,4 %); el de dos ranuras (Zombi Tirador, Calabozo de Amatsu 2, abre al 47) con Andre y Esqueleto Arquero, +23,3 %."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4094,
+       "Carta Esqueleto Arquero en el Ciclón: +14,7 % al 55, la mejor de las probadas."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13165,
+       [
+        13164,
+        13170,
+        13163
+       ],
+       "Carabina de la plaza (112.000 z, ATQ 170): la que más rinde al 85. El Rifle de Alcance con ranura y Esqueleto Obrero, +3,6 %; el Rifle Calibre 12 (crítico +50) con dos Esqueleto Obrero, −1,5 %; el Rifle de Alcance de tienda, −8,1 %. A +5, la Carabina sube +12,8 %."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero solo si usas el Rifle de Alcance con ranura o el Calibre 12: la Carabina no tiene ranura."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (2 de 4 corridas al 70) y la Egnigem Cenia del Laboratorio Biológico 2 (2 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "El crítico no paga en el motor: al 85, el Calibre 12 con dos Goblin a Vapor (daño crítico +10 %) rinde −14,8 % y con dos Esqueleto Soldado (crítico +9) −17,9 % frente a la Carabina sin carta; repartir en LUK cuesta un 10–14 % (abajo).",
+    "Rastrear el Objetivo carga 1,8 s y pide 60 SP: con INT 1 sale con el SP lleno y luego es golpe normal; si en grupo otro mata al monstruo antes, ese disparo se pierde.",
+    "Reacción en Cadena, Ráfaga Certera, Desperado y Ataque Gatling no sirven con rifle: van al final solo para llegar a Resistencia Final, que se enciende a mano en el bot (inmoviliza; ATQ +100 y velocidad +20 % por 4 monedas).",
+    "La Carabina cuesta 112.000 z y la app solo compra si cuesta menos del 25 % del zeny (448.000 z): hasta entonces sigue el Ciclón.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Golpe normal con rifle: la Carabina pega 293 × 1,1 golpes/s al 70 y Rastrear el Objetivo 7.723 por disparo (el juego lo duplica para el Pistolero); en la hora manda el golpe normal, así que la AGI sube con la DEX y el INT queda en 1.",
+    "La AGI gana a la LUK: al 85 el 1/68/24/1/90/24 rinde −10 % frente al 1/64/23/1/99/1, y al 99 el 1/92/32/1/90/32 −9 % frente al 1/92/31/1/99/1. VIT 14–23 cuesta menos de un 3 % y da margen contra varios monstruos.",
+    "Rinde más que el revólver desde el 85: 919 mil de EXP/h efectivos al 85 y 1,70 millones al 99, contra 807 mil y 1,50 millones de la híbrida.",
+    "Contra la build de la app (AGI con LUK 21–40), con el mismo equipo y las mismas habilidades: al 70 527 mil contra 450 mil (+17 %), al 85 919 mil contra 799 mil (+15 %), al 99 1,70 millones contra 1,17 millones (+46 %; la de la app deja 79 puntos sin gastar); la oficial, 417 mil al 70."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "GS_TRACKING 10",
+     "arma": "Ciclón +0",
+     "danoPorUso": 5080,
+     "dps": 2822.2,
+     "acierto": 100,
+     "abatesPorMinuto": 12.9,
+     "abatesPorHora": 685.8,
+     "spAcabaAlos": 3.6,
+     "notas": "atributos 1/15/6/1/60/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; munición Proyectil; equipo de la plaza +0; golpe normal 189.1 × 0.8/s (crítico 8.3 %); HP 879, SP 142, FLEE 75 (95 % de esquiva pide 132), HIT 166 (100 % pide 65); con el monstruo pegando: 2 % del HP por golpe, 1 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "GS_TRACKING 10",
+     "arma": "Carabina +0",
+     "danoPorUso": 7722.8,
+     "dps": 4290.4,
+     "acierto": 100,
+     "abatesPorMinuto": 8.5,
+     "abatesPorHora": 303.2,
+     "spAcabaAlos": 7.2,
+     "notas": "atributos 1/49/18/1/85/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Proyectil; equipo de la plaza +0; golpe normal 293.4 × 1.1/s (crítico 1 %); HP 2761, SP 286, FLEE 154 (95 % de esquiva pide 161), HIT 210 (100 % pide 85); con el monstruo pegando: 8.37 % del HP por golpe, 0.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "GS_TRACKING 10",
+     "arma": "Carabina +0",
+     "danoPorUso": 9135.9,
+     "dps": 5075.5,
+     "acierto": 100,
+     "abatesPorMinuto": 9,
+     "abatesPorHora": 236.5,
+     "spAcabaAlos": 10.8,
+     "notas": "atributos 1/64/23/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Proyectil; equipo de la plaza +0; golpe normal 332.8 × 1.2/s; HP 4234, SP 383, FLEE 192 (95 % de esquiva pide 195), HIT 242 (100 % pide 127); con el monstruo pegando: 7.45 % del HP por golpe, 2 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "GS_TRACKING 10",
+     "arma": "Carabina +0",
+     "danoPorUso": 9424.1,
+     "dps": 5235.6,
+     "acierto": 100,
+     "abatesPorMinuto": 6.7,
+     "abatesPorHora": 190.7,
+     "spAcabaAlos": 12.6,
+     "notas": "atributos 1/95/23/1/99/2 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Proyectil; equipo de la plaza +0; golpe normal 365.9 × 1.5/s (crítico 7.8 %); HP 5592, SP 469, FLEE 244 (95 % de esquiva pide 241), HIT 263 (100 % pide 102); con el monstruo pegando: 6.11 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-gatling",
+   "reemplaza": true,
+   "nombre": "Pistolero — Ametralladora con Ataque Gatling",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Sube con revólver hasta el 55 y desde ahí caza con la Errante de la plaza y Ataque Gatling 5 encendido a mano: AGI casi al máximo (91 al 85) porque el Gatling dobla el daño de cada disparo, DEX después. Rinde menos que el revólver en el motor; es para quien quiere jugar con ametralladora.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     10,
+     1,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     18,
+     1,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     41,
+     1,
+     1,
+     70,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     73,
+     1,
+     1,
+     70,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     91,
+     1,
+     1,
+     80,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     99,
+     9,
+     1,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     511,
+     10,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     515,
+     10,
+     "Ráfaga Certera",
+     "GS_RAPIDSHOWER"
+    ],
+    [
+     516,
+     10,
+     "Desperado",
+     "GS_DESPERADO"
+    ],
+    [
+     517,
+     5,
+     "Ataque Gatling",
+     "GS_GATLINGFEVER"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     512,
+     8,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     1
+    ],
+    [
+     511,
+     10
+    ],
+    [
+     515,
+     7
+    ],
+    [
+     516,
+     5
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     516,
+     10
+    ],
+    [
+     517,
+     5
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     515,
+     10
+    ],
+    [
+     512,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [],
+       "Pistola de Seis Tiros de la plaza (9.000 z) desde el nivel de clase 10 del Aprendiz: hasta el 55 caza como un pistolero de revólver."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Revólver",
+     "desde": 25,
+     "hasta": 54,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13102,
+        13103
+       ],
+       "Pistola de Seis Tiros y desde el 35 el Rayo Rojo de la plaza (40.000 z): Reacción en Cadena, Ráfaga 7 y Desperado 5 hasta tener la ametralladora."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre en el revólver (+14,6 % al 55)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Ametralladora",
+     "desde": 55,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13157,
+       [
+        13102
+       ],
+       "Errante de la plaza (160.000 z, desde el 55; la app la compra cuando tienes 640.000 z) con Ataque Gatling 5. Con Esqueleto Obrero +27 % al 70. Mientras no la tengas, sigue el Rayo Rojo."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero en la Errante: +27 % de EXP/h al 70 y +34 % al 85 (Esqueleto Arquero +17–19 %, Andre +15–16 %)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13159,
+       [
+        13157
+       ],
+       "Retalhadora con ranura (Gemini-S58, Templo de Odín 2, abre al 72, 0,15 %) con Esqueleto Obrero: +57 % al 70 y +59 % al 85 sobre la Errante sin carta. Si no cae, la Errante con Esqueleto Obrero."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero (+15 % contra medianos, ATQ +5; Mina de Carbón 3, abre al 38): la mejor desde el 70."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (4 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (3 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (4 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "Ataque Gatling se enciende A MANO en el bot (sección del Pistolero, «Ataque Gatling»): la app no lo enciende. Sin él la Errante rinde −32 % al 70 y −44 % al 85.",
+    "Rinde menos que el revólver con los mismos atributos: el Rayo Rojo sin carta da +17 % al 70 y +34 % al 85 sobre la Errante con Gatling 5 (el revólver suma Reacción en Cadena y Desperado; la ametralladora tiene la misma velocidad base en este juego).",
+    "Gatling 5 y no 10: con este reparto (mucha AGI) el 10 rinde −10 % al 70 y −24 % al 85 porque quita 50 de FLEE (el 5, 25).",
+    "VIT 1 y FLEE alto, que el Gatling baja: al 85 le quedan 194 de FLEE (el 95 % contra la Pasana pide 195). Si cae seguido, apaga el Gatling o que la app cambie de mapa.",
+    "La Errante cuesta 160.000 z y la app solo compra si cuesta menos del 25 % del zeny. Reacción en Cadena, Ráfaga, Desperado y Rastrear el Objetivo solo sirven antes del 55 (con revólver).",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Ataque Gatling 5 en el motor dobla el daño de cada disparo y sube la velocidad (al 70: 163 de daño × 1,3 golpes/s con la Errante); por eso la AGI va casi al máximo (73 al 70, 91 al 85) y la DEX después.",
+    "Antes del 55 sigue la build de revólver con Reacción en Cadena 10 primero, Ráfaga 7 y Desperado (lo que pide el Gatling); el Gatling 5 se aprende hacia el 51, justo antes de poder usar la Errante.",
+    "Contra la build de la app (AGI/DEX con VIT e INT), con el mismo equipo y las mismas habilidades: al 70 299 mil contra 232 mil (+29 %), al 85 394 mil contra 273 mil (+44 %), al 99 588 mil contra 371 mil (+58 %); la oficial, 182 mil al 70.",
+    "La carta que más sube es Esqueleto Obrero (+27 % al 70, +34 % al 85) y la Retalhadora con ranura suma otro tanto (+57–59 % con la carta)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "GS_DESPERADO 7",
+     "arma": "Rayo Rojo +0",
+     "danoPorUso": 3479.6,
+     "dps": 3411.9,
+     "acierto": 100,
+     "abatesPorMinuto": 19.6,
+     "abatesPorHora": 748.7,
+     "spAcabaAlos": 2,
+     "notas": "atributos 1/18/1/1/60/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; munición Proyectil; equipo de la plaza +0; golpe normal 175.5 × 0.9/s; HP 838, SP 142, FLEE 78 (95 % de esquiva pide 132), HIT 136 (100 % pide 65); con el monstruo pegando: 2.57 % del HP por golpe, 2 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "golpe normal con Ataque Gatling 5",
+     "arma": "Errante +0",
+     "danoPorUso": 162.8,
+     "dps": 217.8,
+     "acierto": 100,
+     "abatesPorMinuto": 3.6,
+     "abatesPorHora": 218.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/73/1/1/70/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Proyectil; equipo de la plaza +0; golpe normal 162.8 × 1.3/s; HP 2363, SP 286, FLEE 153 (95 % de esquiva pide 161), HIT 213 (100 % pide 85); con el monstruo pegando: 10.37 % del HP por golpe, 0.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "golpe normal con Ataque Gatling 5",
+     "arma": "Errante +0",
+     "danoPorUso": 166,
+     "dps": 257.1,
+     "acierto": 100,
+     "abatesPorMinuto": 2.3,
+     "abatesPorHora": 137.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/91/1/1/80/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Proyectil; equipo de la plaza +0; golpe normal 166 × 1.5/s; HP 3483, SP 383, FLEE 194 (95 % de esquiva pide 195), HIT 246 (100 % pide 127); con el monstruo pegando: 9.69 % del HP por golpe, 3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "golpe normal con Ataque Gatling 5",
+     "arma": "Errante +0",
+     "danoPorUso": 243,
+     "dps": 414.8,
+     "acierto": 100,
+     "abatesPorMinuto": 2.2,
+     "abatesPorHora": 134.7,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/99/9/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Proyectil; equipo de la plaza +0; golpe normal 243 × 1.7/s (crítico 3.5 %); HP 4961, SP 469, FLEE 223 (95 % de esquiva pide 241), HIT 286 (100 % pide 102); con el monstruo pegando: 7.04 % del HP por golpe, 8.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-escopeta",
+   "reemplaza": true,
+   "nombre": "Pistolero — Escopeta (Control de Multitud y Ataque Total)",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Escopeta desde el 14 (Rolling Stone) y Rosa Negra desde el 35, con Control de Multitud 10 y Ataque Total a nivel 5 (el que más rinde por SP). AGI y DEX como las demás: el reparto DEX/VIT/INT de la oficial muere demasiado. Es el estilo que menos rinde en el motor.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     10,
+     1,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     18,
+     1,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     48,
+     1,
+     1,
+     65,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     67,
+     1,
+     1,
+     75,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     71,
+     1,
+     1,
+     99,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     99,
+     9,
+     1,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     518,
+     10,
+     "Control de Multitud",
+     "GS_DUST"
+    ],
+    [
+     519,
+     5,
+     "Ataque Total",
+     "GS_FULLBUSTER"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     520,
+     10,
+     "Disparo Espalhado",
+     "GS_SPREADATTACK"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     511,
+     10,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ],
+    [
+     512,
+     8,
+     "Rastrear el Objetivo",
+     "GS_TRACKING"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     5
+    ],
+    [
+     518,
+     3
+    ],
+    [
+     519,
+     5
+    ],
+    [
+     518,
+     10
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     520,
+     10
+    ],
+    [
+     511,
+     10
+    ],
+    [
+     512,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13154
+       ],
+       "Pistola de Seis Tiros de la plaza (9.000 z) hasta el 13; desde el 14, la Rolling Stone (24.000 z): las habilidades de escopeta no salen con revólver."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Medio",
+     "desde": 25,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       13154,
+       [
+        13155
+       ],
+       "Rolling Stone hasta el 34; desde el 35, Rosa Negra de la plaza (64.000 z, ATQ 180): la Rolling Stone rinde un 18,5 % menos al 55."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero o Esqueleto Arquero en la Rosa Negra: +6,9 % al 55 (Andre +5,1 %)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13155,
+       [
+        13167,
+        13156
+       ],
+       "Rosa Negra con Esqueleto Obrero (+18,6 % al 85). El León de Chácara (Archdam, Núcleo de Juperos, abre al 85; Zakudam, abre al 86; 0,15 %) da +50,9 % y el Guardián del Pasaje +17,2 %; la Trovoada de la plaza −31,5 %: no se compra."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero en la Rosa Negra: +18,6 % al 85 (Esqueleto Arquero +12,9 %, Hidra +7,7 %, Andre +6,3 %)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (4 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (3 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (2 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "Es el estilo que menos rinde: las habilidades de escopeta solo tienen +10 % en este juego (la Ráfaga, el Desperado y Rastrear, +100 %). Al 85 da 332 mil de EXP/h efectivos contra 807 mil de la híbrida de revólver.",
+    "Ataque Total queda en 5 a propósito: el bot lo usa al nivel aprendido y el 10 gasta 65 SP por uso; el 5 (40 SP) mata más por hora (al 70 contra el Guerrero Wootan, 168 contra 124 abates/hora con INT 62). Ataque Total puede cegarte (2 % por nivel): deja algunas Pociones Verdes en el bot.",
+    "Disparo Espalhado 10 pega a todos los de alrededor del objetivo, pero el motor (y el plan de la app) es de uno contra uno y contra uno solo rinde menos que el Control de Multitud: la app casi no lo elige. Gasta 5 balas por uso.",
+    "AGI y no VIT/INT: al 70 el 1/45/1/44/75/1 rinde −25 % y al 85 el 1/55/1/54/90/1 −34 %; con VIT/INT y poca AGI cae antes de matar 2 monstruos por barra de vida.",
+    "Reacción en Cadena y Rastrear el Objetivo van al final como relleno (no salen con escopeta).",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Control de Multitud 10 (231.024 de EXP/h efectivos al 70) y Ataque Total 5 son los ataques que más rinden por SP: la app elige por monstruo entre los dos (al 70 contra el Guerrero Wootan, Control de Multitud 1.734 por uso).",
+    "El golpe normal de la escopeta es lento (237 × 0,5 golpes/s al 70): la AGI sube la velocidad y el FLEE, y eso pesa más que el SP extra del INT.",
+    "Contra la build de la app (DEX/VIT/INT, como la oficial), con el mismo equipo y las mismas habilidades: al 70 231 mil contra 92 mil (+150 %), al 85 332 mil contra 113 mil, al 99 564 mil contra 213 mil; la oficial, 102 mil al 70. Las de VIT/INT caen antes de matar 2 monstruos por barra de vida.",
+    "El arma manda más que los atributos: el León de Chácara da +50,9 % sobre la Rosa Negra al 85."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Lobo (1013)",
+     "skill": "GS_DUST 10",
+     "arma": "Rosa Negra +0",
+     "danoPorUso": 1737.6,
+     "dps": 1308.4,
+     "acierto": 100,
+     "abatesPorMinuto": 10.5,
+     "abatesPorHora": 406.6,
+     "spAcabaAlos": 4.3,
+     "notas": "atributos 1/18/1/1/60/1 (STR/AGI/VIT/INT/DEX/LUK), job 35; munición Proyectil; equipo de la plaza +0; golpe normal 242.1 × 0.4/s; HP 838, SP 142, FLEE 78 (95 % de esquiva pide 132), HIT 155 (100 % pide 65); con el monstruo pegando: 2.57 % del HP por golpe, 2 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "GS_DUST 10",
+     "arma": "Rosa Negra +0",
+     "danoPorUso": 1734.4,
+     "dps": 1426.3,
+     "acierto": 100,
+     "abatesPorMinuto": 5.1,
+     "abatesPorHora": 131,
+     "spAcabaAlos": 10,
+     "notas": "atributos 1/67/1/1/75/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Proyectil; equipo de la plaza +0; golpe normal 236.5 × 0.5/s; HP 2363, SP 286, FLEE 172 (95 % de esquiva pide 161), HIT 218 (100 % pide 85); con el monstruo pegando: 10.43 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "GS_DUST 10",
+     "arma": "Rosa Negra +0",
+     "danoPorUso": 2353.5,
+     "dps": 2137.6,
+     "acierto": 100,
+     "abatesPorMinuto": 5.6,
+     "abatesPorHora": 113.7,
+     "spAcabaAlos": 12.3,
+     "notas": "atributos 1/71/1/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Proyectil; equipo de la plaza +0; golpe normal 313.1 × 0.6/s; HP 3483, SP 383, FLEE 199 (95 % de esquiva pide 195), HIT 265 (100 % pide 127); con el monstruo pegando: 9.69 % del HP por golpe, 2.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "GS_DUST 10",
+     "arma": "Rosa Negra +0",
+     "danoPorUso": 2441.2,
+     "dps": 2217.2,
+     "acierto": 100,
+     "abatesPorMinuto": 4.2,
+     "abatesPorHora": 95.9,
+     "spAcabaAlos": 15.6,
+     "notas": "atributos 1/99/9/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Proyectil; equipo de la plaza +0; golpe normal 346.1 × 0.7/s (crítico 3.1 %); HP 4961, SP 469, FLEE 248 (95 % de esquiva pide 241), HIT 286 (100 % pide 102); con el monstruo pegando: 7.11 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  },
+  {
+   "id": "justiceiro-granadas",
+   "reemplaza": true,
+   "nombre": "Pistolero — Lanzagranadas con esferas elementales",
+   "camino": [
+    "Novice",
+    "Gunslinger"
+   ],
+   "resumen": "Sube con escopeta hasta el 51 y caza con la Destruidora de la plaza desde el 52 y el Inferno desde el 65, con la esfera del elemento que más hiere en cada mapa (la elige la app). AGI y DEX: todo el daño es golpe normal, porque Disparo Espalhado no sale con lanzagranadas y la app no pone la Mina en el bot.",
+   "fases": [
+    [
+     1,
+     25,
+     1,
+     10,
+     1,
+     1,
+     43,
+     1
+    ],
+    [
+     26,
+     40,
+     1,
+     18,
+     1,
+     1,
+     60,
+     1
+    ],
+    [
+     41,
+     55,
+     1,
+     48,
+     1,
+     1,
+     65,
+     1
+    ],
+    [
+     56,
+     70,
+     1,
+     67,
+     1,
+     1,
+     75,
+     1
+    ],
+    [
+     71,
+     85,
+     1,
+     71,
+     1,
+     1,
+     99,
+     1
+    ],
+    [
+     86,
+     99,
+     1,
+     99,
+     9,
+     1,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidades básicas",
+     "NV_BASIC"
+    ],
+    [
+     509,
+     10,
+     "Ataque Concentrado",
+     "GS_SINGLEACTION"
+    ],
+    [
+     518,
+     10,
+     "Control de Multitud",
+     "GS_DUST"
+    ],
+    [
+     519,
+     5,
+     "Ataque Total",
+     "GS_FULLBUSTER"
+    ],
+    [
+     510,
+     10,
+     "Ojos de Serpiente",
+     "GS_SNAKEEYE"
+    ],
+    [
+     500,
+     5,
+     "Cara o Cruz",
+     "GS_GLITTERING"
+    ],
+    [
+     506,
+     1,
+     "Aumentar Precisión",
+     "GS_INCREASING"
+    ],
+    [
+     520,
+     10,
+     "Disparo Espalhado",
+     "GS_SPREADATTACK"
+    ],
+    [
+     521,
+     10,
+     "Mina del Pistolero",
+     "GS_GROUNDDRIFT"
+    ],
+    [
+     511,
+     8,
+     "Reacción en Cadena",
+     "GS_CHAINACTION"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     509,
+     5
+    ],
+    [
+     518,
+     3
+    ],
+    [
+     519,
+     5
+    ],
+    [
+     518,
+     10
+    ],
+    [
+     509,
+     10
+    ],
+    [
+     510,
+     10
+    ],
+    [
+     500,
+     4
+    ],
+    [
+     506,
+     1
+    ],
+    [
+     500,
+     5
+    ],
+    [
+     520,
+     7
+    ],
+    [
+     521,
+     10
+    ],
+    [
+     520,
+     10
+    ],
+    [
+     511,
+     8
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo (100 z) o Puñal (2.500 z) de Prontera mientras eres Aprendiz: el Aprendiz no puede usar armas de fuego."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (2.000 z, DEF 2)."
+      ],
+      [
+       "armadura",
+       2339,
+       [],
+       "Roupa de Bajo de la plaza (2.000 z, DEF 4)."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura solo si cae: no hay accesorio de tienda para el Aprendiz."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): si cae, guárdala para la armadura con ranura."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "piezas": [
+      [
+       "arma",
+       13100,
+       [
+        13154
+       ],
+       "Pistola de Seis Tiros de la plaza (9.000 z) hasta el 13; desde el 14, la Rolling Stone (24.000 z)."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2220,
+       [
+        2222
+       ],
+       "Sombrero de la plaza (2.000 z, DEF 2); el Turbante (9.000 z, DEF 3) cuando sobre zeny."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos de la plaza (40.000 z, DEF 1): la app lo compra cuando cuesta menos del 25 % de tu zeny."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2309
+       ],
+       "Roupa de Bajo: DEF 4 por 2.000 z (el Abrigo da DEF 5 por 44.000). La Túnica con ranura cae al 2,4 % de la Cría de Lobo del Desierto (Campo de Prontera de las magnolias, abre al 8): ahí va la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha (2.000 z); la Sobrepeliz (10.000 z, DEF 2) en cuanto alcance."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403,
+        2405
+       ],
+       "Sandalias (800 z), después Zapatos (7.000 z, DEF 2) y Botas (36.000 z, DEF 4)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "El Broche con ranura si lo tienes; desde el 20, el Rosario de la plaza (30.000 z, SOR +2, DEFM 5)."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre (ATQ +20; Hormiguero Infernal 1, abre al 19): la mejor carta temprana del arma."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Escopeta",
+     "desde": 25,
+     "hasta": 51,
+     "piezas": [
+      [
+       "arma",
+       13154,
+       [
+        13155
+       ],
+       "Rolling Stone y desde el 35 la Rosa Negra (64.000 z): hasta el 51 es una escopeta con Control de Multitud y Ataque Total 5."
+      ],
+      [
+       "municao",
+       13200,
+       [
+        13201,
+        13202
+       ],
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero o Esqueleto Arquero en la Rosa Negra (+6,9 % al 55)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Destruidora",
+     "desde": 52,
+     "hasta": 64,
+     "piezas": [
+      [
+       "arma",
+       13160,
+       [
+        13161,
+        13155
+       ],
+       "Destruidora de la plaza (220.000 z; la app la compra cuando tienes 880.000 z): con la esfera del mapa da +79 % sobre la Rosa Negra al 55. La de ranura (Apocalipsis, Gefenia 1, 0,03 %) con Andre, +8,1 %."
+      ],
+      [
+       "municao",
+       13203,
+       [
+        13204,
+        13205,
+        13206,
+        13207
+       ],
+       "Esfera del elemento que más hiere en el mapa (160 z cada una; la app la elige y la compra): Llamas contra Tierra, Congelante contra Fuego, Relámpagos contra Agua, Venenosa y Cegante. El motor eligió Congelante en la Esfinge 4, Venenosa en la Esfinge 5 y Llamas en el Campo de Splendide. Todo el daño del lanzagranadas es el de la esfera: contra un monstruo de su mismo elemento no hace nada."
+      ],
+      [
+       "topo",
+       2222,
+       [
+        2285
+       ],
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom; el Rosario si aún no alcanza."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón: dos Zerom = DES +6, +4,1 % de EXP/h al 70."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4043,
+       "Carta Andre si consigues la Destruidora con ranura (+8,1 % al 55)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10; Campo de Juno 4, abre al 4) en una capa con ranura: +4,8 % de EXP/h al 70."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inferno",
+     "desde": 65,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       13162,
+       [
+        13160
+       ],
+       "Inferno de la plaza (460.000 z, ATQ 280; la app lo compra con 1,84 millones de zeny): +23 % sobre la Destruidora al 85; con Esqueleto Obrero +17,1 % (Esqueleto Arquero +15,3 %, Andre +11,1 %)."
+      ],
+      [
+       "municao",
+       13203,
+       [
+        13204,
+        13205,
+        13206,
+        13207
+       ],
+       "Esfera del elemento que más hiere en el mapa (160 z cada una; la app la elige y la compra): Llamas contra Tierra, Congelante contra Fuego, Relámpagos contra Agua, Venenosa y Cegante. El motor eligió Congelante en la Esfinge 4, Venenosa en la Esfinge 5 y Llamas en el Campo de Splendide. Todo el daño del lanzagranadas es el de la esfera: contra un monstruo de su mismo elemento no hace nada."
+      ],
+      [
+       "topo",
+       2285,
+       [],
+       "Manzana de Guillermo Tell (DES +3) si cae; si no, se queda el Turbante de la fase anterior (la app no cambia una pieza de la build por otra igual)."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2242
+       ],
+       "Cuatro-Ojos (DEF 1)."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310,
+        2311
+       ],
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+      ],
+      [
+       "capa",
+       2516,
+       [
+        2502,
+        2504
+       ],
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Cinturón con Zerom."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4092,
+       "Carta Esqueleto Obrero en el Inferno: +17,1 % al 85."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700; Campo de Prontera): con VIT baja da más vida que la PecoPeco (+10 %) mientras el HP sea menor de 7.000 (al 70: +1,9 % de EXP/h; la PecoPeco, 0 %)."
+      ],
+      [
+       "capa",
+       4351,
+       "Carta Kavach Icarus (FLEE +20 con la capa a +4 o menos; Laboratorio Biológico 1, abre al 61): el doble de FLEE que la Cóndor."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1; Esfinge 2, abre al 31) en las Sandalias con ranura: +0,8 %."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DES +3; Esfinge 2, abre al 31) en cada Cinturón: +4,1 % de EXP/h con dos al 70."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (3 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (4 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (4 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
+    "Las esferas cuestan 160 z cada una y el golpe normal gasta una por disparo: con 0,5–0,7 disparos por segundo son unas 1.800–2.500 por hora (290.000–400.000 z/h). Que la app tenga zeny para reponerlas antes de dejarlo horas.",
+    "Todo el daño es del elemento de la esfera: contra un monstruo del mismo elemento no hace nada (el motor da 0 contra el Guerrero Wootan, de Fuego, con Esfera de Llamas). La app tiene que cambiar la esfera por mapa.",
+    "Disparo Espalhado no sale con lanzagranadas (el juego lo pide con escopeta) y la app no configura la Mina del Pistolero (no la puede simular): con el Inferno el bot solo pega golpe normal. La Mina 10 queda aprendida para ponerla a mano si quieres.",
+    "Ataque Triple no se aprende: gasta monedas y la app apaga Aumentar Precisión cuando lo tiene; el motor no lo simula, así que su ganancia no se pudo medir.",
+    "Destruidora (220.000 z) e Inferno (460.000 z): la app compra solo si cuestan menos del 25 % del zeny; hasta entonces sigue la Rosa Negra.",
+    "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Con la esfera del elemento del mapa el lanzagranadas pega fuerte en cada disparo (Inferno con Esfera Congelante: 581 × 0,5 golpes/s contra el Guerrero Wootan al 70) y queda cerca del revólver: 497 mil de EXP/h efectivos al 70, 654 mil al 85 y 1,19 millones al 99.",
+    "Como todo es golpe normal, la AGI (velocidad y FLEE) y la DEX mandan; el INT no sirve después del 51 y por eso no se sube ni en la fase de escopeta.",
+    "Contra la build de la app (STR/LUK y VIT/INT a la par), con el mismo equipo y las mismas habilidades: al 70 497 mil contra 370 mil (+34 %), al 85 654 mil contra 319 mil, al 99 1,19 millones contra 275 mil (la de la app deja 243 puntos sin gastar); el reparto de la escopeta oficial, 230 mil al 70.",
+    "El salto de arma vale más que todo: Destruidora +79 % sobre la Rosa Negra al 55 e Inferno +23 % sobre la Destruidora al 85."
+   ],
+   "calculos": [
+    {
+     "nivel": 55,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "golpe normal",
+     "arma": "Destruidora +0",
+     "danoPorUso": 528,
+     "dps": 252.8,
+     "acierto": 100,
+     "abatesPorMinuto": 8.2,
+     "abatesPorHora": 489.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/48/1/1/65/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; munición Esfera de Llamas; equipo de la plaza +0; golpe normal 528 × 0.5/s; HP 1408, SP 208, FLEE 130 (95 % de esquiva pide 175), HIT 184 (100 % pide 93); con el monstruo pegando: 5.88 % del HP por golpe, 9.5 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 70,
+     "objetivo": "Guerreiro Wootan (1499)",
+     "skill": "golpe normal",
+     "arma": "Inferno +0",
+     "danoPorUso": 580.8,
+     "dps": 313.8,
+     "acierto": 100,
+     "abatesPorMinuto": 4.9,
+     "abatesPorHora": 293.4,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/67/1/1/75/1 (STR/AGI/VIT/INT/DEX/LUK), job 55; munición Esfera Congelante; equipo de la plaza +0; golpe normal 580.8 × 0.5/s; HP 2363, SP 286, FLEE 172 (95 % de esquiva pide 161), HIT 218 (100 % pide 85); con el monstruo pegando: 10.43 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Pasana (1154)",
+     "skill": "golpe normal",
+     "arma": "Inferno +0",
+     "danoPorUso": 761,
+     "dps": 442.7,
+     "acierto": 100,
+     "abatesPorMinuto": 3.9,
+     "abatesPorHora": 235.1,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/71/1/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 63; munición Esfera Congelante; equipo de la plaza +0; golpe normal 761 × 0.6/s; HP 3483, SP 383, FLEE 199 (95 % de esquiva pide 195), HIT 265 (100 % pide 127); con el monstruo pegando: 9.69 % del HP por golpe, 2.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Pinguicula (1995)",
+     "skill": "golpe normal",
+     "arma": "Inferno +0",
+     "danoPorUso": 940.2,
+     "dps": 670.3,
+     "acierto": 100,
+     "abatesPorMinuto": 3.6,
+     "abatesPorHora": 216.1,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/99/9/1/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 70; munición Esfera de Llamas; equipo de la plaza +0; golpe normal 940.2 × 0.7/s (crítico 3.1 %); HP 4961, SP 469, FLEE 248 (95 % de esquiva pide 241), HIT 286 (100 % pide 102); con el monstruo pegando: 7.11 % del HP por golpe, 0 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    }
+   ]
+  }
+ ]
+}
