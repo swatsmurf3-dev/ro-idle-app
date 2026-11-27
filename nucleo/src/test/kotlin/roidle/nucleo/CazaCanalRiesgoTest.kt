@@ -72,7 +72,9 @@ class CazaCanalRiesgoTest {
         assertEquals(0.2, m.parteDelCanal, 1e-9)
         repeat(20) { m.canal(5, 50) } // siempre el 10 %
         assertTrue(m.parteDelCanal < 0.13, "parte ${m.parteDelCanal}")
+        val antes = m.parteDelCanal
         m.canal(10, 5) // imposible (más en el canal que en el mapa): no cuenta
+        assertEquals(antes, m.parteDelCanal, 1e-12)
         val leida = MemoriaDeMapas.leer(m.aTexto())
         assertEquals(m.parteDelCanal, leida.parteDelCanal, 1e-9)
     }
@@ -157,5 +159,46 @@ class CazaCanalRiesgoTest {
         val sin = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, pasivo, null, true, evitar = evitar))
         val con = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, agresivo, null, true, evitar = evitar))
         assertTrue(con.riesgo.orden >= sin.riesgo.orden, "con ${con.riesgo} sin ${sin.riesgo}")
+    }
+
+    @Test
+    fun `la peor pelea con un agresivo encima sube el riesgo y lo dice`() {
+        // Pocos agresivos (en promedio suman poco) pero uno que pega fuerte: la peor pelea lo lleva y el riesgo lo dice.
+        val base = datos.monstruos.getValue(1002)
+        val fuerte = datos.monstruos.values.filter { it.ataca && !it.jefe && it.nivel in 40..60 && it.atkMax in 150..400 }.maxBy { it.atkMax }
+        val m = mapOf(base.id to base.copy(agresivo = false), 990001 to fuerte.copy(id = 990001, agresivo = true))
+        fun datosCon(nAgresivos: Int) = DatosDelJuego(mapOf("prueba" to DatosDelJuego.InfoMapa("Prueba", 100, 100, 1, listOf(base.id to 200, 990001 to nAgresivos))),
+            datos.objetos, monstruos = m, combate = datos.combate)
+        val yo = espadachin()
+        val sin = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, datosCon(0), null, setOf(990001)))
+        val con = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, datosCon(6), null, setOf(990001)))
+        assertTrue(con.riesgo.orden > sin.riesgo.orden, "con ${con.riesgo} sin ${sin.riesgo}")
+        assertTrue(con.notas.any { it.startsWith("Agresivos:") && "lo peor" in it }, con.notas.toString())
+    }
+
+    @Test
+    fun `en grupo el tanque cuenta a los agresivos aunque sin ellos esté seguro`() {
+        // Un objetivo que no ataca y tarda en morir (mucho HP): sin agresivos es seguro; con uno fuerte que se suma, no.
+        val base = datos.monstruos.values.filter { !it.jefe && !it.agresivo && !it.ataca && it.hp in 3000..9000 }.minBy { it.hp }
+        val fuerte = datos.monstruos.values.filter { it.ataca && !it.jefe && it.nivel in 40..60 && it.atkMax in 150..400 }.maxBy { it.atkMax }
+        fun mapa(ag: Boolean) = DatosDelJuego(mapOf("prueba" to DatosDelJuego.InfoMapa("Prueba", 100, 100, 1, listOf(base.id to 60, 990001 to 40))), datos.objetos,
+            monstruos = mapOf(base.id to base, 990001 to fuerte.copy(id = 990001, agresivo = ag)), combate = datos.combate)
+        val yo = espadachin(hp = 900, vit = 20)
+        val miembros = listOf(CazaEnGrupo.Miembro("A", yo, tanque = true), CazaEnGrupo.Miembro("B", yo))
+        val sin = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, mapa(false), null, true, evitar = setOf(990001)))
+        val con = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, mapa(true), null, true, evitar = setOf(990001)))
+        assertTrue(con.riesgo.orden > sin.riesgo.orden, "con ${con.riesgo} sin ${sin.riesgo}")
+    }
+
+    @Test
+    fun `cada personaje usa su propio peso para regenerar`() {
+        val yo = espadachin(hp = 700, vit = 1)
+        val (d, evitar) = mapaDePrueba(otroAgresivo = true)
+        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0) // la principal, pesada: no regenera
+        val principal = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
+        // Un acompañante con los mismos viajes pero sin peso de más (su mochila, no la de la principal): sí regenera.
+        val acompanante = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar, viajesPropios = Viajes(1500.0, 150.0)))
+        assertTrue(acompanante.pocionesHora < principal.pocionesHora, "acompañante ${acompanante.pocionesHora} principal ${principal.pocionesHora}")
+        assertTrue(acompanante.notas.none { "no regenera" in it })
     }
 }

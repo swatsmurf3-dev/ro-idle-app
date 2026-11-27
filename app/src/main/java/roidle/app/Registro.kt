@@ -226,11 +226,16 @@ object Registro {
 
     /** Lo que se puede cargar de botín antes de ir a vender: 70 % del máximo menos lo que no se vende. */
     fun actualizarViajes() {
-        val pm = parametros["Peso máximo"]?.takeIf { it > 0 } ?: return
-        val p = parametros["Peso"] ?: return
-        val vendible = mochila.filter { sePuedeVender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+        viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }?.let { roidle.nucleo.MotorDeCaza.viajes = it }
+    }
+
+    /** Los viajes a vender y el peso de un personaje (la principal o un acompañante); null si aún no se sabe su peso. */
+    fun viajesDe(peso: Long?, pesoMax: Long?, mo: List<roidle.nucleo.EnMochila>, vende: (roidle.nucleo.EnMochila) -> Boolean): roidle.nucleo.Viajes? {
+        val pm = pesoMax?.takeIf { it > 0 } ?: return null
+        val p = peso ?: return null
+        val vendible = mo.filter(vende).sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
         val libre = pm * 0.7 - (p - vendible)
-        roidle.nucleo.MotorDeCaza.viajes = roidle.nucleo.Viajes(maxOf(1.0, libre), Autopiloto.segundosPorViaje, pm.toDouble())
+        return roidle.nucleo.Viajes(maxOf(1.0, libre), Autopiloto.segundosPorViaje, pm.toDouble())
     }
 
     /** Tus habilidades de ataque que el motor sabe simular (null = el bot aún no las mandó). */

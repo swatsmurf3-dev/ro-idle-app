@@ -105,7 +105,9 @@ object DirectorDeEquipo {
         val cambioDeManos = cambioDeBuild && e.donde and 2 != 0
         // Un arma de referencia puesta solo se deja por el tipo que pide la build; la del Eden (de inicio), también por otra de su
         // mismo tipo que rinda más (la del curso siguiente o una de la tienda).
-        fun eden(o: EnMochila) = datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
+        // Solo por una de la mochila (la del curso siguiente): el ATK de referencia de algunas del Eden no es fiable (el Revlover I
+        // figura con 4) y cualquiera de la tienda parecía mejor.
+        fun eden(o: EnMochila) = indiceNuevo != null && datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
         if (sale.any { (nueva != null && nueva.itemId == it.itemId && nueva.refino <= it.refino) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
                     (datos.armaEsReferencia(it.itemId) && !cambioDeManos && !eden(it)) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
@@ -145,13 +147,15 @@ object DirectorDeEquipo {
         mapa: String, mochila: List<EnMochila>, datos: DatosDelJuego, cat: Catalogo?,
         zeny: Long, reservaMin: Long, topeHoras: Double, minimoPct: Int, evitar: Set<Int>,
         pocion: Pocion, calibracion: Double, habilidades: List<HabilidadOfensiva>?, spMax: Int,
-        aprendidas: List<HabilidadOfensiva>? = null, intentadas: Set<String> = emptySet()): Informe {
+        aprendidas: List<HabilidadOfensiva>? = null, intentadas: Set<String> = emptySet(),
+        /** false = ahora no hay viajes a la forja (misiones o el pase cazando): no se cuenta con refinar para superar al Eden. */
+        refinoAhora: Boolean = true): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
-        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos)
+        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora)
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }

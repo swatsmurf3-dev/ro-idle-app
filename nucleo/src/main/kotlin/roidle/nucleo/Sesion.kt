@@ -1862,6 +1862,8 @@ class Sesion(
         val c = Canales.elegir(lista)
         if (c == null || lista.size < 2) {
             if (lista.isNotEmpty() && c == null) linea("Todos los canales de $pedido están llenos; voy sin elegir.")
+            // Un solo canal: su gente es la de verdad (sin el total, para no torcer la parte que suele tocar en los mapas con varios).
+            if (lista.size == 1 && c != null) alEvento(Evento.Canal(pedido, c.jugadores, 0))
             viajarYa(pedido); return
         }
         linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } + ". Elijo el ${c.n}.")

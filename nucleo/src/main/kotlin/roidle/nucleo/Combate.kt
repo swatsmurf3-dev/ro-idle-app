@@ -555,8 +555,13 @@ object MotorDeCaza {
         evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
         calibracion: Double = 1.0, objetoId: Int? = null,
         habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
-        /** false = sin lo aprendido ni los viajes (para medir contra el cálculo puro). */
+        /** false = sin lo aprendido ni los viajes (para medir contra el cálculo puro). El peso sí cuenta siempre (regeneración). */
         corregir: Boolean = true,
+        /**
+         * Los viajes y el peso de ESTE personaje (la principal por omisión). Un acompañante pasa los suyos (o null): antes usaba el
+         * peso de la principal y calculaba su regeneración y sus pociones con una mochila que no era la suya.
+         */
+        viajesPropios: Viajes? = viajes,
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
@@ -615,7 +620,7 @@ object MotorDeCaza {
 
         // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
         // cada 6 s, solo bajo el 50 % de peso) y lo que te curan.
-        val regen = regenSeg(yo)
+        val regen = regenSeg(yo, viajesPropios)
         val pierde = prom { it.danoRecibido + it.extraAgresivos } - regen * ciclo
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
@@ -646,8 +651,11 @@ object MotorDeCaza {
         if (ag.pSuma >= 0.03 && extraProm >= yo.hpMax * 0.01)
             notas += "Agresivos: en ~%.0f%% de las peleas se te suma otro; cuenta ~%,.0f HP más por pelea en promedio".format(ag.pSuma * 100, extraProm) +
                 (peorConQuien?.let { " (lo peor: $it, ~%,.0f HP)".format(peor) } ?: "") + "."
+        // La peor pelea es con un agresivo encima: se dice aunque en promedio sumen poco (si no, el riesgo subía sin explicación).
+        else if (peorConQuien != null)
+            notas += "Agresivos: a veces se te suma uno; lo peor: $peorConQuien (~%,.0f HP en una pelea), y eso sube el riesgo.".format(peor)
         // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
-        viajes?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
+        viajesPropios?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
             notas += if (f <= 0.0) "Con lo que carga ya pasa del 50 % de peso: no regenera HP (solo pociones y curas)."
                 else "Arriba del 50 %% de peso no regenera HP: cuenta la regeneración solo el ~%.0f%% del tiempo (hasta que vende al 70 %%).".format(f * 100)
         }
@@ -671,7 +679,7 @@ object MotorDeCaza {
         var abates = abatesHora * fAbates
         // Viajes a vender: cada cuánto se llena la mochila con el botín y lo que tarda ir y volver.
         var fViaje = 1.0
-        val v = if (corregir) viajes else null
+        val v = if (corregir) viajesPropios else null
         if (v != null && v.pesoLibre > 0) {
             val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total
             val pesoHora = pesoPorAbate * abates

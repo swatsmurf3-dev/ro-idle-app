@@ -192,6 +192,9 @@ class PilotoDeMisiones {
             }
         }
         val sinMapa = m.objetivos.firstOrNull { !it.completo }
+        // El curso de un acompañante sin un mapa que abra para todo el grupo: espera (no es «hazlo dentro del juego»).
+        if (sinMapa != null && m.tipo == "eden-grupo")
+            return PasoPiloto.Esperar("«${m.nombre}»: no encuentro un mapa con «${sinMapa.texto}» que abra para todo el grupo.")
         return if (sinMapa != null) PasoPiloto.Npc(m.id, "Falta «${sinMapa.texto}» en «${m.nombre}»: eso no es cazar; hazlo dentro del juego.")
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")
     }

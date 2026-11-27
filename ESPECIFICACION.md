@@ -1361,3 +1361,91 @@ en la mochila, han pasado 5 u 8 minutos y no se lo han equipado».
 - el arma del Eden de la mochila se puede poner pero no comprar.
 
 También compila el APK. **No visto en vivo.**
+
+## Cambio de clase que no encontraba al Mestre, y la revisión a fondo de la v164 y la v165 (v1.166, 27-nov-2026)
+
+Pedido: «Revisa a fondo detallado para que no tenga errores; también no elige la clase, dice que no encuentra el NPC; la misión
+te da la opción de teletransportarte al NPC; busca las causas a detalle de todo y de la última actualización también».
+
+### El cambio de clase
+
+**Por qué no encontraba al Mestre.**
+- El botón «Ir até o NPC» del juego manda el pedido de viaje (CZ 4082) con la clave del Mestre (`viagem`, p. ej.
+  `mestre-espadachim`); visto en el cliente del juego. La app manda el mismo pedido.
+- Al llegar, la app buscaba al Mestre solo por su nombre de la enciclopedia o a 2 casillas de sus coordenadas. Si en este servidor
+  el NPC se llama distinto (el Capitán de la Caballería no tiene nombre «en el juego» en la enciclopedia), no lo reconocía y a los
+  60 s se rendía.
+- Además, si ya estaba en el mapa del Mestre, no usaba la clave de viaje (que deja al lado de él).
+
+**Ahora** (`MandadoDeClase`):
+- Usa la clave de viaje aunque ya esté en el mapa, y espera a que el viaje la mueva.
+- Reconoce al Mestre:
+  - por su nombre;
+  - si no, por pistas: palabras de su nombre o de la clase, las coordenadas de la enciclopedia (3 casillas) o el NPC más cercano
+    a donde la dejó el viaje (7 casillas).
+- No toma portales ni NPCs invisibles.
+- Con un NPC encontrado por pistas, no confirma un «Sim» que no hable de la clase o del cambio. Si no contesta en 8 s o no era
+  el Mestre, prueba otro (hasta 4).
+- Si en 60 s no lo ve, viaja una vez más con la clave.
+- Al rendirse, anota en el Registro los NPCs que veía, con su nombre y distancia, para saber cómo se llama en este servidor.
+- Tras un intento fallido reintenta a los 10 min (antes 30), luego 30, 60 y cada 6 h.
+
+**Los puntos de habilidad.**
+- Las segundas clases (y el Justiceiro y el Ninja) piden gastar todos los puntos de habilidad (`pontosGastos`).
+- Si la build ya no pedía más habilidades de esa clase, los puntos quedaban guardados y el Mestre nunca la cambiaba.
+- Ahora, con el nivel de clase listo y la build elegida por ti, la sesión gasta los que sobran en habilidades que el servidor deja
+  subir. Lee del árbol cuáles se pueden subir, con prioridad a las pasivas útiles (maestrías, recuperación, esquiva, Doble
+  Ataque…).
+
+### Lo que encontró la revisión de la v164 (Cazar)
+
+- **Peso de cada uno.** Cada acompañante calcula su regeneración y sus pociones con su propio peso. Antes usaba el de la
+  principal (`viajesPropios`).
+- **Calibración.** La calibración general del ritmo se pone en 1 una vez (`ap_calibracion_v166`): se aprendió con la competencia
+  vieja y en grupo no se vuelve a medir.
+- **Nota del peor caso.** Si la peor pelea es con un agresivo encima, el mapa lo dice aunque en promedio sumen poco. Antes el
+  riesgo podía subir sin explicación.
+- **Mapas de un solo canal.** Se anota la gente de verdad, sin torcer la parte aprendida de los mapas con varios canales.
+- **Simulador de riesgo.** El agresivo que se suma se elige según cuántos hay de cada uno, igual que en el motor.
+- **Pruebas.** Las que no fallaban al quitar lo que probaban ahora sí fallan: el tanque en grupo, la peor pelea y la parte
+  imposible del canal.
+
+### Lo que encontró la revisión de la v165 (Eden y equipo)
+
+- **Forja en plena misión.** Con misiones en curso ya no puede ir a la forja. Si lo de la mochila no actuaba, antes seguía hasta
+  el refino.
+- **Casco de dos ranuras.** Unas Gafas de la build (arriba y medio) se ponían y se quitaban sin fin. Ahora la pieza de la mochila
+  se compara con todo lo que saca de su lugar, las piezas de la build no entran por ahí y una ranura ocupada por la build no se
+  toca desde las ranuras que la fase no pide.
+- **Piezas con cartas.** Una pieza de la mochila con cartas no se pone sola: puesta, ya no se cambiaba nunca.
+- **Refinar para superar al Eden.** Solo se cuenta con eso si hay forja ahora (sin misiones) y el zeny alcanza dentro de lo que
+  el refino se permite gastar. Si no, se pone la del Eden.
+- **Mapa para un monstruo sin mapa.** Con el grupo, se elige uno que abra para el de menor nivel.
+- **Arma del Eden puesta.** Solo se cambia por otra de la mochila: el ATK de referencia de algunas no es fiable (el Revlover I
+  figura con 4).
+- **«Misiones terminadas».** Avisa cuando se acaban las que elegiste tú, aunque queden cursos del Eden. Un curso del grupo sin
+  mapa para todos espera, sin el aviso de «hazlo dentro del juego».
+
+### Lo que encontró la revisión de la pantalla (v164)
+
+- **«Todo automático».** La app lee lo guardado del autopiloto al abrir. Antes, tocarlo antes de conectar guardaba los valores de
+  fábrica encima de tu reserva, horas y mejora mínima.
+- **«Sin guardar» falso.** Ya no sale cuando el autopiloto cambió la config del bot.
+- **«No seguir build».** Ya no sale como aviso ni en ámbar.
+- **«Confirmar como mía».** En un acompañante se ve al momento.
+- **Textos viejos del piloto.** Se borran al desconectar y no se muestran sin la principal cazando.
+- **EXP por hora.** La misma regla en el resumen y en la ficha. A un apoyo puro no se le calcula la EXP de clase sin EXP real.
+- **Pestaña BOT.** Ya no se rearma cada 3 s con el líder en el navegador.
+- **Resumen del grupo.** Lee cada personaje una sola vez por repintado.
+
+### Comprobado
+
+- **Pruebas:** 493, 14 nuevas:
+  - el Mestre por coordenadas, por pistas y por cercanía, probar otro NPC y no confirmar un «Sim» ajeno, el segundo viaje y el
+    registro de NPCs;
+  - gastar los puntos antes del cambio;
+  - el casco de dos ranuras, la pieza con cartas, refinar sin forja o sin zeny, el arma del Eden;
+  - el peso de cada personaje, la peor pelea y el tanque en grupo.
+- **Prueba negativa:** con el código de antes, la del casco reproduce el pone-y-quita y la del tanque en grupo falla.
+- **APK:** compila.
+- **No visto en vivo.**

@@ -1955,6 +1955,9 @@ class ServicioCaza : Service() {
         val compras = if (planes.isEmpty()) "ninguna compra ni cambio de equipo cumple las reglas (mira las notas de cada personaje)"
             else "compras sin actuar: " + motivos.distinct().take(4).joinToString("; ")
         Autopiloto.estadoProgresion = "Revisado: $compras."
+        // Con misiones o el pase cazando, nada de viajes a la forja: solo se ponía lo de la mochila y, si eso no actuaba, se seguía
+        // hasta aquí y podía irse a refinar en plena misión.
+        if (conMisiones) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila: $compras."; return false }
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
         // Refino (y antes, si hace falta, purificar minerales): una visita a la forja sube todos los niveles que alcancen con
         // el material y el zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel).
@@ -2417,8 +2420,8 @@ class ServicioCaza : Service() {
     private var avisoNpc = ""
     private val intentosEscena = HashMap<String, Int>()
     private var pilotoEstabaActivo = false
-    /** La cola del piloto tuvo alguna misión que elegiste tú (no solo cursos del Eden o pruebas de clase que pone la app). */
-    private var colaConElegidas = false
+    /** Cuántas misiones que elegiste tú (no cursos del Eden ni pruebas de clase) había en la cola la última vez. */
+    private var elegidasEnCola = 0
 
     /** Las que pone la app sola: los cursos del Eden (de la principal y del grupo) y las pruebas de clase. */
     private fun esAutomatica(id: String, lista: roidle.nucleo.ListaDeMisiones): Boolean =
@@ -2438,13 +2441,19 @@ class ServicioCaza : Service() {
         if (p.cola.isEmpty() && !pilotoEstabaActivo) { devolverEvitadosDelPiloto(s); Registro.pilotoTexto = ""; Registro.pilotoMision = null; return }
         // ¿Hay en la cola algo que elegiste tú? Los cursos del Eden y las pruebas de clase los pone la app: al terminarlos no
         // hay aviso de «Misiones terminadas».
-        if (p.cola.isNotEmpty()) colaConElegidas = p.cola.any { id -> !esAutomatica(id, lista) }
+        // «Misiones terminadas» cuando se acaban las que elegiste tú, aunque queden cursos del Eden en la cola (antes, con un curso
+        // de un acompañante pendiente, casi nunca avisaba).
+        val elegidasAhora = p.cola.count { id -> !esAutomatica(id, lista) }
+        if (elegidasEnCola > 0 && elegidasAhora == 0) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó las misiones que elegiste. El bot sigue con lo suyo (cursos del Eden, si hay).")
+        elegidasEnCola = elegidasAhora
         val ahora = System.currentTimeMillis()
         fun una(clave: String, espera: Long, f: () -> Unit) {
             if (clave != ultimaAccion || ahora - ultimaAccionEn > espera) { ultimaAccion = clave; ultimaAccionEn = ahora; f() }
         }
         val nombre = { id: String -> lista.misiones.firstOrNull { it.id == id }?.nombre ?: id }
-        p.nivelPersonaje = Registro.luchador()?.nivel ?: 0
+        // Con el grupo, el nivel del menor (un mapa para un monstruo sin mapa tiene que abrir para todos los que van con ella).
+        p.nivelPersonaje = (listOfNotNull(Registro.luchador()?.nivel) + if (Preferencias.grupo(this).activo && ranurasExternas == null)
+            companeros.filter { it.a.paso == Paso.CAZANDO }.mapNotNull { it.a.nivel?.toInt() } else emptyList()).minOrNull() ?: 0
         val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena, ahora)
         // Sin nada que hacer (terminó, pausado o solo espera): lo que ignorabas vuelve a como estaba.
         if (!p.activo) devolverEvitadosDelPiloto(s)
@@ -2505,11 +2514,7 @@ class ServicioCaza : Service() {
             }
             is roidle.nucleo.PasoPiloto.Esperar -> paso.texto
             roidle.nucleo.PasoPiloto.Listo -> {
-                if (pilotoEstabaActivo) {
-                    if (colaConElegidas) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó todas las misiones que elegiste. El bot sigue cazando donde está.")
-                    else Registro.anotar("Eden: por ahora no queda curso por cazar; el bot sigue donde está y el siguiente entra solo.")
-                }
-                colaConElegidas = false
+                if (pilotoEstabaActivo) Registro.anotar("Piloto: por ahora no queda misión ni curso por cazar; el bot sigue donde está y el siguiente entra solo.")
                 ""
             }
         }

@@ -49,7 +49,9 @@ class EdenSinPausasTest {
         val m = Mision("grupo:0:eden-1-a", "Armas do Eden I (de Nimbe)", "", "eden-grupo", "em-andamento", true, false, true, false, 0, "", null,
             listOf(Objetivo("o1", "Caçar 30 Poporing", 0, 30, null, null, null, mob = 1031)), emptyList())
         val p = PilotoDeMisiones(); p.agregar(m.id); p.nivelPersonaje = 50
-        assertTrue(p.decidir(ListaDeMisiones(listOf(m), 1, 1), cat, null) is PasoPiloto.Npc)
+        // Espera (sin el aviso de «hazlo dentro del juego»): el único mapa con Poporing que abre para todos no está en el catálogo.
+        val paso = p.decidir(ListaDeMisiones(listOf(m), 1, 1), cat, null)
+        assertTrue(paso is PasoPiloto.Esperar, paso.toString())
     }
 
     @Test
@@ -100,5 +102,63 @@ class EdenSinPausasTest {
         val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 }
         val conEden = listOf(EnMochila(7, 1583, 4, 1, 2L, 0), EnMochila(8, libro.id, 4, 1, 0L, 0))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(libro, conEden, datos, indiceNuevo = 8))
+    }
+
+    // ── v1.166: lo que encontró la revisión ───────────────────────────────────────────────────────────────────────────────
+
+    /** Lo que haría el servidor al ponerse la pieza [indice]: queda en su lugar y lo que ocupaba esas ranuras sale a la mochila. */
+    private fun ponerse(m: List<EnMochila>, indice: Int): List<EnMochila> {
+        val o = m.first { it.indice == indice }
+        val donde = datos.objeto(o.itemId)!!.equipo!!.donde.toLong()
+        return m.map { x -> when {
+            x.indice == indice -> x.copy(puesto = donde)
+            x.equipado && (x.puesto and donde) != 0L -> x.copy(puesto = 0L)
+            else -> x } }
+    }
+
+    /** Vueltas de la progresión (lo gratis primero, como el plan): lo que se fue poniendo, hasta que no hay nada que cambiar. */
+    private fun vueltas(m0: List<EnMochila>, nivel: Int, clase: String, build: Build, maximo: Int = 8): Pair<List<Int>, List<EnMochila>> {
+        var m = m0; val puestas = ArrayList<Int>()
+        repeat(maximo) {
+            val l = EquipoDeBuild.revisar(build, nivel, clase, m, datos)!!.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null } ?: return puestas to m
+            puestas += l.objeto; m = ponerse(m, l.indice!!)
+        }
+        return puestas to m
+    }
+
+    @Test
+    fun `un casco de dos ranuras de la build no se pone y se quita una y otra vez`() {
+        val gafas = datos.objeto(2224)!!
+        assertTrue(gafas.equipo!!.donde and 512 != 0 && gafas.equipo!!.donde and 256 != 0, "las Gafas ocupan arriba y medio")
+        // Un casco de arriba que rinde más que las Gafas (para un Espadachín 25).
+        val casco = datos.objetos.filter { o -> o.equipo?.let { it.donde == 256 && it.nivelMinimo <= 25 && DirectorDeEquipo.claseValida(it, "Swordman", 25) } == true }
+            .filter { EquipoDeBuild.valor(it) > EquipoDeBuild.valor(gafas) + 0.5 }.maxBy { EquipoDeBuild.valor(it) }
+        val m = listOf(EnMochila(1, 2224, 5, 1, gafas.equipo!!.donde.toLong(), 0), EnMochila(2, casco.id, 5, 1, 0L, 0))
+        val (puestas, _) = vueltas(m, 25, "Swordman", tyr)
+        assertTrue(puestas.size <= 1 && puestas.distinct().size == puestas.size, "se puso: $puestas")
+    }
+
+    @Test
+    fun `una pieza con cartas de la mochila no se pone sola`() {
+        val m = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0, listOf(4097)))
+        val l = EquipoDeBuild.revisar(tyr, 20, "Swordman", m, datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
+        assertTrue(l.estado != EquipoDeBuild.Estado.EN_MOCHILA || l.objeto != 2456, l.texto)
+    }
+
+    @Test
+    fun `sin forja ahora o sin zeny para refinar se pone la del Eden`() {
+        val conElunium = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 4, 0L, 0))
+        fun calzado(zeny: Long?, posible: Boolean) = EquipoDeBuild.revisar(tyr, 20, "Swordman", conElunium, datos, zeny, 0, posible)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
+        assertEquals(EquipoDeBuild.Estado.PUESTO, calzado(1_000_000, true).estado)
+        assertEquals(2456, calzado(1_000_000, false).objeto, "con misiones no hay forja: la del Eden ya")
+        assertEquals(2456, calzado(100, true).objeto, "sin zeny para el refino: la del Eden ya")
+    }
+
+    @Test
+    fun `el arma del Eden puesta solo se cambia por otra de la mochila`() {
+        val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 }
+        val conEden = listOf(EnMochila(7, 1583, 4, 1, 2L, 0), EnMochila(8, libro.id, 4, 1, 0L, 0))
+        assertTrue(DirectorDeEquipo.reemplazoSeguro(libro, conEden, datos, indiceNuevo = 8))
+        assertFalse(DirectorDeEquipo.reemplazoSeguro(libro, listOf(EnMochila(7, 1583, 4, 1, 2L, 0)), datos), "comprarla para quitar la del Eden, no")
     }
 }

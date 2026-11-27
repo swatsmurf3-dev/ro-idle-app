@@ -557,15 +557,17 @@ object Autopiloto {
         val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
         if (progresionEquipo) {
             val nombre = Registro.nombrePersonaje
+            // Con misiones o el pase cazando no hay viajes a la forja: no se cuenta con refinar una pieza para superar a la del Eden.
+            val refinoAhora = !(Registro.piloto.activo || Registro.paseObjetivo != null)
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
-                aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre))
+                aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora)
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
-                    aprendidas = todas, intentadas = intentadasDe(a.nombre))
+                    aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora)
             }
         }
         planesEquipo = planes

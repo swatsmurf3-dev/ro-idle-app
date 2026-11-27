@@ -69,7 +69,11 @@ object SimuladorDeRiesgo {
             val dur = max(yo.intervaloSeg, p.segundos * (0.7 + 0.6 * rnd.nextDouble()))
             val atacantes = ArrayList<MonstruoInfo>()
             if (m.ataca) atacantes += m
-            if (agresivos.isNotEmpty() && rnd.nextDouble() < pSuma) atacantes += agresivos[rnd.nextInt(agresivos.size)].first
+            // El que se suma, según cuántos hay de cada uno (como el motor): uno fuerte entre 50 débiles casi nunca es él.
+            if (agresivos.isNotEmpty() && rnd.nextDouble() < pSuma) {
+                var x = rnd.nextDouble() * ag.cuantos
+                atacantes += (agresivos.firstOrNull { (_, n) -> x -= n; x <= 0 } ?: agresivos.last()).first
+            }
             // Se pelea en pasos de 0,5 s: golpes recibidos, regeneración y poción.
             var s = 0.0
             val proximos = atacantes.map { a -> rnd.nextDouble() * a.intervaloMs / 1000.0 }.toDoubleArray()

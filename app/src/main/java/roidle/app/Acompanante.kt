@@ -112,12 +112,15 @@ class Acompanante(val ranura: Int) {
     fun rendimiento(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? {
         val l = luchador(datos) ?: return null
         val m = mapa.ifBlank { return null }
-        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}|${System.identityHashCode(Registro.catalogo)}|${roidle.nucleo.DropsDelServidor.version}"
+        // Sus viajes y su peso (no los de la principal): su regeneración y sus pociones dependen de su mochila.
+        val vi = Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }
+        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}|${System.identityHashCode(Registro.catalogo)}|${roidle.nucleo.DropsDelServidor.version}|" +
+            "${vi?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) }}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
         val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
-        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax())
+        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
         cacheRend = clave to r
         return r
     }

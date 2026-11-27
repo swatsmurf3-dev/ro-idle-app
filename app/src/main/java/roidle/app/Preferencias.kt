@@ -207,6 +207,9 @@ object Preferencias {
             Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.POCIONES)
             x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putBoolean("ap_canal_v164", true).apply()
         }
+        // v166: la calibración general del ritmo también se aprendió con la competencia vieja (de todo el mapa) y en grupo no se
+        // vuelve a medir: se pone en 1 una vez (solo se reaprende en 3 a 5 medidas de 5 min).
+        if (!x.getBoolean("ap_calibracion_v166", false)) x.edit().putFloat("calibracion", 1f).putBoolean("ap_calibracion_v166", true).apply()
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

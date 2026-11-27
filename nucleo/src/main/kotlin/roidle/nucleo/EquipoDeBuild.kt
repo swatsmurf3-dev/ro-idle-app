@@ -67,7 +67,12 @@ object EquipoDeBuild {
         datos.tiendas.filter { it.mapa == "prontera" && it.npc.isNotBlank() && it.x > 0 && it.y > 0 }
             .mapNotNull { t -> t.items[id]?.takeIf { it > 0 }?.let { t to it } }.minByOrNull { it.second }
 
-    fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego): Revision? {
+    /**
+     * [zeny] y [reserva]: para saber si el refino automático podrá subir una pieza (null = no se sabe, se supone que sí);
+     * [refinoPosible] = false cuando ahora no hay viajes a la forja (con misiones o el pase cazando).
+     */
+    fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
+                zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true): Revision? {
         build ?: return null
         val fase = build.equipoEn(nivel) ?: return null
         val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
@@ -87,31 +92,43 @@ object EquipoDeBuild {
          * algo). Null si ninguna. Antes, con una build, solo se miraban sus piezas: el equipo del Eden se quedaba en la mochila.
          */
         fun mejorDeLaMochila(mascara: Int, puesta: EnMochila?, excluir: Set<Int>): EnMochila? {
-            val base = puesta?.let { valorDe(it) } ?: 0.0
-            return mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.indice !in usados && o.itemId !in excluir }
+            /** Lo que rinde todo lo que saca de su lugar (un casco de arriba y medio saca los dos): con eso se compara. */
+            fun loQueSaca(donde: Int) = puestos.filter { it.puesto.toInt() and donde != 0 }.sumOf { valorDe(it) }
+            return mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.indice !in usados && o.itemId !in excluir &&
+                    // Las piezas de la build (de cualquier ranura) las maneja la build; y una con cartas, puesta, ya no se cambia.
+                    o.itemId !in enLaBuild && o.cartas.none { it > 0 } }
                 .filter { o ->
                     val e = datos.objeto(o.itemId)?.equipo ?: return@filter false
                     e.donde and mascara != 0 && e.donde and 2 == 0 && e.donde and (protegidas and mascara.inv()) == 0 &&
                         e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel)
                 }
+                .filter { o -> valorDe(o) > loQueSaca(datos.objeto(o.itemId)!!.equipo!!.donde) + 0.01 }
                 .maxByOrNull { valorDe(it) }
-                ?.takeIf { valorDe(it) > base + 0.01 }
+                ?.takeIf { puesta == null || valorDe(it) > valorDe(puesta) + 0.01 }
         }
 
-        /** Si [puesta] llega a rendir más que [meta] refinándola con pasos seguros (100 %) y el material que ya tiene. */
+        /**
+         * Si [puesta] llega a rendir más que [meta] refinándola con pasos seguros (100 %), con el material que ya tiene y el zeny
+         * que el refino automático se permite gastar (lo que sobra sobre la reserva, hasta un cuarto del saldo). Si ahora no hay
+         * viajes a la forja ([refinoPosible] = false), no: se pone lo que rinde más ya.
+         */
         fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean {
+            if (!refinoPosible) return false
             val o = datos.objeto(puesta.itemId) ?: return false
             val e = o.equipo ?: return false
             val tabla = datos.refino ?: return false
             val material = HashMap<Int, Int>()
+            var costo = 0L
             var nivelR = puesta.refino
             var pasos = 0
             while (valor(o, nivelR) <= meta + 0.01) {
                 val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return false
                 material[p.material] = (material[p.material] ?: 0) + p.porIntento
+                costo += maxOf(0, p.zeny)
                 nivelR = maxOf(nivelR + 1, p.a)
                 if (++pasos > 20) return false
             }
+            if (zeny != null && costo > minOf((zeny - reserva).coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)) return false
             return PlanDeRefino.alcanza(mochila, material, datos)
         }
 
@@ -224,7 +241,8 @@ object EquipoDeBuild {
         for (r in listOf(RanuraDeBuild.ARMADURA, RanuraDeBuild.CALZADO, RanuraDeBuild.CAPA, RanuraDeBuild.ARRIBA, RanuraDeBuild.MEDIO, RanuraDeBuild.ABAJO, RanuraDeBuild.ESCUDO)) {
             if (r in cubiertas || (r == RanuraDeBuild.ESCUDO && dosManos)) continue
             val puesta = puestos.firstOrNull { it.puesto.toInt() and r.mascara != 0 }
-            if (puesta != null && puesta.cartas.any { it > 0 }) continue
+            // Lo que ocupa esta ranura es de la build (unas Gafas de arriba y medio) o tiene cartas: no se toca desde aquí.
+            if (puesta != null && (puesta.cartas.any { it > 0 } || puesta.itemId in enLaBuild)) continue
             val o = mejorDeLaMochila(r.mascara, puesta, emptySet()) ?: continue
             usados += o.indice
             lineas += lineaDeLaMochila(PiezaDeBuild(r, o.itemId, emptyList(), "fuera de la build"), o, puesta)
