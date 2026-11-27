@@ -930,3 +930,10 @@ Ahora:
 - Los demás acompañantes (los que pegan) van solos a la suya como siempre, cada uno con su cuenta y su tiempo.
 
 **Comprobado**: 447 pruebas (la elección del menú sin la de mortos-vivos). **No visto en vivo.**
+
+### Lo que mostró el diagnóstico de la v1.154 (v1.155)
+
+- **Las praças funcionaron**: STRILE hizo las dos; Nimbe entró a la de EXP (52 abates); SWATSKN probó la de EXP, la Guardiã no le ofreció la de mortos-vivos y quedó para mañana (su tesouro de Zeny ya estaba lleno ese día).
+- **Flechas del bardo**: con instrumento la app suponía 120 flechas/h hasta medir; STRILE dispara la Flecha Melódica sin parar y gasta ~4.500/h (lo medido), así que la primera compra trajo 240 (3 min). Ahora, hasta medir, usa el cálculo de golpes por hora del motor (con instrumento solo se compra si una habilidad con flecha está configurada, y el plan la usa contra casi todo).
+- **Pilas chicas**: no se cambia a una pila de menos de 30 si ya lleva otra puesta («me pongo Flecha Envenenada (3)» duraba un segundo).
+- **Peso**: el diagnóstico muestra el peso de cada acompañante y cuánto de eso se vende; «lleva demasiado peso» dice las cifras (cuánto lleva, cuánto libera lo que vendería, cuánto pesan las piezas, tope 60 %). SWATSKN no compraba su build (183.000 z) por eso.

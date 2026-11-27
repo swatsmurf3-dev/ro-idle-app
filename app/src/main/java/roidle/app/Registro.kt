@@ -855,7 +855,9 @@ object Registro {
             appendLine("Base ${a.nivel ?: "—"} / Job ${a.parametro("Nivel de clase") ?: "—"} · ${a.rol?.rol?.texto ?: if (a.soloApoyo) "solo apoyo" else "rol no asignado"} · ${a.paso.texto} · mapa ${a.mapa}")
             if (a.albumTexto.isNotBlank()) appendLine(a.albumTexto)
             appendLine(roidle.nucleo.BitacoraCompacta.atributos(a.atributos))
-            appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}")
+            val pesoA = a.parametro("Peso"); val pesoMaxA = a.parametro("Peso máximo")
+            appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}" +
+                (if (pesoA != null && pesoMaxA != null && pesoMaxA > 0) " · peso ${pesoA * 100 / pesoMaxA}% (vendible ${Registro.pesoVendible(a.mochila, { cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) } * 100 / pesoMaxA}%)" else ""))
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
             if (a.soloApoyo) appendLine("Preferencia explícita: solo apoyo (desactivar para permitir ataques de una build ofensiva).")
             if (a.faltas.isNotEmpty()) appendLine("Su bot avisa que le falta: " + textoFaltas(a.faltas, a.skills).joinToString("; "))

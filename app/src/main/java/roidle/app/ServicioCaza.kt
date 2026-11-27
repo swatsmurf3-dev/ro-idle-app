@@ -862,8 +862,9 @@ class ServicioCaza : Service() {
         val puntaje = { id: Int -> puntos[id] ?: 0.0 }
         val puntajePuesta = puesta?.let { puntaje(it.itemId) } ?: 0.0
         val mejorQueLleva = roidle.nucleo.Municion.mejorDisponible(mochila, ids, puntaje)
+        // A una pila chica (menos de 30) no se cambia si ya lleva otra puesta: «me pongo Flecha Envenenada (3)» duraba 1 s.
         val ponerse = mejorQueLleva?.takeIf {
-            !it.equipado && (puesta == null || puntajePuesta < puntaje(it.itemId) * 0.95)
+            !it.equipado && (puesta == null || (it.cantidad >= 30 && puntajePuesta < puntaje(it.itemId) * 0.95))
         }
         // La misma no se vuelve a pedir en 5 min (si el juego no contestó, no se insiste cada 20 s).
         if (ponerse != null && ahora - st.ultimoPonerse >= 20_000 && (ponerse.itemId != st.ultimoPonerseId || ahora - st.ultimoPonerse >= 300_000)) {
@@ -886,10 +887,12 @@ class ServicioCaza : Service() {
         val pesoVenta = vendible.sumOf { (d.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
         val medido = st.consumo.porHora()
         // Con instrumento o látigo solo gastan las habilidades (el cálculo cuenta cada golpe): se usa lo medido o 120/h.
-        val conHabilidad = l.armaTipo in setOf("Musical", "Whip")
-        val estimado = if (conHabilidad) null else roidle.nucleo.Municion.tirosHora(rend()).takeIf { it.isFinite() && it > 0 }
+        // Con instrumento o látigo solo se llega aquí si una habilidad con flecha está configurada (la Flecha Melódica del
+        // bardo, que el plan usa contra casi todo): el cálculo de golpes por hora vale. Antes se suponían 120/h hasta medir, y
+        // STRILE gasta ~4.500/h: la primera compra trajo 240 flechas (3 min).
+        val estimado = roidle.nucleo.Municion.tirosHora(rend()).takeIf { it.isFinite() && it > 0 }
         // Lo que gasta de verdad manda si es más (el simulador se quedaba corto varias veces con el arco).
-        val tiros = maxOf(medido ?: 0.0, estimado ?: 0.0).takeIf { it > 0 } ?: if (conHabilidad) 120.0 else 600.0
+        val tiros = maxOf(medido ?: 0.0, estimado ?: 0.0).takeIf { it > 0 } ?: 600.0
         st.ritmo = tiros
         // La revisión de praças pidió munición para la visita (adentro no se compra): para eso alcance, con 10 min de más.
         val paraPraca = st.paraPraca
@@ -1858,7 +1861,12 @@ class ServicioCaza : Service() {
             // El mismo viaje vende primero el botín: el peso que libera cuenta (antes, arriba del 60 % no avanzaba la build).
             val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
             val pesoVenta = Registro.pesoVendible(mo, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
-            if (peso == null || pesoMax == null || pesoMax <= 0 || peso - pesoVenta + aComprar.sumOf { it.objeto.peso } > pesoMax*60/100) { motivos += "${plan.personaje}: lleva demasiado peso"; continue }
+            if (peso == null || pesoMax == null || pesoMax <= 0 || peso - pesoVenta + aComprar.sumOf { it.objeto.peso } > pesoMax*60/100) {
+                // Con las cifras: cuánto lleva, cuánto libera lo que vendería y cuánto pesan las piezas (el tope es el 60 %).
+                motivos += if (peso == null || pesoMax == null || pesoMax <= 0) "${plan.personaje}: sin datos de su peso"
+                    else "${plan.personaje}: lleva demasiado peso (${peso * 100 / pesoMax} %; lo que vendería libera ${pesoVenta * 100 / pesoMax} % y las piezas pesan ${aComprar.sumOf { it.objeto.peso } * 100 / pesoMax} %: pasaría del 60 %)"
+                continue
+            }
             // Dos iguales de la build (dos Cinturones): se pide tener lo que ya hay más las que se compran (la tienda cuenta también
             // el puesto: con «tener 1» el segundo nunca se compraba).
             val pedido = aComprar.groupBy { it.objeto.id }.map { (id, ps) -> id to (mo.filter { it.itemId == id }.sumOf { it.cantidad } + ps.size) }
