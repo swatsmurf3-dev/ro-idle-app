@@ -1718,6 +1718,11 @@ class ServicioCaza : Service() {
 
     /** Intentos de dejar la config del pase en la principal, por mapa, monstruo y lo que se pide. */
     private val paseConfigIntentos = HashMap<String, Int>()
+    /** El monstruo del pase que se caza, cuánto faltaba y cuánto tiempo lleva en su mapa sin que baje (y la última revisión ahí). */
+    private var paseAvanceMob = -1
+    private var paseAvanceFaltan = Int.MAX_VALUE
+    private var paseSinAvanceMs = 0L
+    private var paseUltimoTic = 0L
 
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
         val ahora = System.currentTimeMillis()
@@ -1782,6 +1787,21 @@ class ServicioCaza : Service() {
             return
         }
         val m = paseMapa ?: return
+        // Sin avance: si cazando en su mapa no baja lo que falta en 20 min (el servidor no lo cuenta, o casi no sale), ese monstruo
+        // se deja y sigue con otra misión (o, si no hay, el autopiloto vuelve a elegir mapa). Antes se quedaba ahí para siempre.
+        val ahoraP = System.currentTimeMillis()
+        if (obj.mobId != paseAvanceMob || obj.faltan < paseAvanceFaltan) { paseAvanceMob = obj.mobId; paseAvanceFaltan = obj.faltan; paseSinAvanceMs = 0L }
+        val enSuMapa = Registro.mapaActual == m.mapa
+        if (enSuMapa && paseUltimoTic > 0L) paseSinAvanceMs += minOf(ahoraP - paseUltimoTic, 120_000L).coerceAtLeast(0L)
+        paseUltimoTic = if (enSuMapa) ahoraP else 0L
+        if (paseSinAvanceMs > 20 * 60_000L) {
+            val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
+            val mapaNombreP = d.mapas[m.mapa]?.nombre ?: m.mapa
+            paseDescartados[obj.mobId] = "$nombreMob: 20 min en $mapaNombreP sin que avance la misión"
+            Registro.anotar("Pase: 20 min cazando $nombreMob en $mapaNombreP sin que avance la misión; lo dejo y sigo con otra.")
+            paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
+            return
+        }
         val cambioObjetivo = Registro.paseObjetivo != obj.mobId
         Registro.paseObjetivo = obj.mobId
         paseEnCurso = true
@@ -1827,6 +1847,7 @@ class ServicioCaza : Service() {
         if (pruebaCanal != null) terminarPruebaCanal(s,"no concluyente: terminó el objetivo del pase")
         limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
+        paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
         Registro.paseObjetivo = null
         verificadorPase = null; verificadorAvisos = emptyMap(); Registro.paseVerificacion = ""
         companeros.forEach { it.configurarPronto = true }
@@ -2104,6 +2125,9 @@ class ServicioCaza : Service() {
         return false
     }
 
+    /** Vueltas seguidas del autopiloto que aplicaron config de combate (la siguiente le da el turno al mapa). */
+    private var vueltasConConfig = 0
+
     private fun revisarAutopiloto() {
         if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO || ranurasExternas != null || sesion == null) return
         Autopiloto.calcular {
@@ -2113,16 +2137,28 @@ class ServicioCaza : Service() {
                         Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está ocupada; se revisa en la siguiente vuelta (3 min)."
                         return@ejecutar
                     }
+                    fun grupoLibre() = companeros.none { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) }
+                    // La vuelta anterior aplicó config: si hay un cambio de mapa pendiente, ahora va él primero (el mapa nuevo trae su
+                    // propia config). Antes, una config que cambia en cada vuelta (un apoyo que pausa y reanuda sus ataques según el
+                    // SP, una poción que el servidor no conserva) se aplicaba siempre primero y el mapa no cambiaba nunca.
+                    if (vueltasConConfig > 0 && grupoLibre() && Autopiloto.mapaPendiente() && Autopiloto.automatico(s, soloMapa = true)) {
+                        vueltasConConfig = 0
+                        return@ejecutar
+                    }
                     // La configuración de combate precede a equipo y a cambios de mapa.
                     val combate = Autopiloto.automatico(s, soloCombate = true)
                     if (combate) {
+                        vueltasConConfig++
                         // El equipo y el mapa no esperan la vuelta entera: otra revisión en 45 s (cuando la config ya se confirmó).
                         Autopiloto.estadoProgresion = "Esta vuelta aplicó primero la config de combate; el equipo y el mapa se revisan en 45 s."
                         hilo?.schedule({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 45, TimeUnit.SECONDS)
+                    } else {
+                        vueltasConConfig = 0
+                        // El equipo ya no frena el mapa: ponerse algo no lo mueve, y un viaje a la tienda lo deja ocupado (entonces el
+                        // mapa espera solo). Antes, con compras o refinos de cuatro personajes, el mapa casi nunca tenía su vuelta.
+                        progresarEquipo(s)
+                        if (grupoLibre()) Autopiloto.automatico(s, soloMapa = true)
                     }
-                    if (!combate && !progresarEquipo(s) &&
-                        companeros.none { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) })
-                        Autopiloto.automatico(s)
                 }
                 else {
                     Autopiloto.estadoProgresion = porQueNoProgresa(s) ?: ""

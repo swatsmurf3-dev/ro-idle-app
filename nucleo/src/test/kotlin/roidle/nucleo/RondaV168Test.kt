@@ -217,8 +217,8 @@ class RondaV168Test {
     private val tyr = datos.builds.first { it.id == "cavaleiro-tyr" }
 
     @Test fun `con el calzado del Eden puesto no pide comprar otra vez las Sandalias que ya tiene`() {
-        // Botas del Eden puestas (se pusieron con misiones), las Sandalias de la build en la mochila y 4 Elunium.
-        val m = listOf(EnMochila(1, 2401, 5, 1, 0L, 0), EnMochila(2, 2456, 5, 1, 64L, 0), EnMochila(3, 985, 3, 4, 0L, 0))
+        // Botas del Eden puestas (se pusieron con misiones), las Sandalias de la build en la mochila y Elunium para +3.
+        val m = listOf(EnMochila(1, 2401, 5, 1, 0L, 0), EnMochila(2, 2456, 5, 1, 64L, 0), EnMochila(3, 985, 3, 10, 0L, 0))
         // Sin viajes a la forja (misiones): las del Eden se quedan; nada que comprar en esa ranura.
         val sin = EquipoDeBuild.revisar(tyr, 20, "Swordman", m, datos, 1_000_000, 250_000, refinoPosible = false)!!
         val l1 = sin.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
@@ -231,7 +231,7 @@ class RondaV168Test {
         val l2 = con.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
         assertEquals(EquipoDeBuild.Estado.EN_MOCHILA, l2.estado, l2.texto); assertEquals(2401, l2.objeto)
         // Ya puestas, se quedan (no vuelve a las del Eden: las mismas cuentas en los dos sentidos).
-        val puestas = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 4, 0L, 0))
+        val puestas = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 10, 0L, 0))
         val r3 = EquipoDeBuild.revisar(tyr, 20, "Swordman", puestas, datos, 1_000_000, 250_000, refinoPosible = true)!!
         assertEquals(EquipoDeBuild.Estado.PUESTO, r3.lineas.first { it.ranura == RanuraDeBuild.CALZADO }.estado)
     }

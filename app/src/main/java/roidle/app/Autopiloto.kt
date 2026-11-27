@@ -689,17 +689,47 @@ object Autopiloto {
         s.viajarYCazar(mapa, cfg)
     }
 
-    /** Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. */
-    fun automatico(s: roidle.nucleo.Sesion, soloCombate: Boolean = false): Boolean {
+    /**
+     * Qué hace solo en modo automático: una acción a la vez, con pausas para no ir y venir. [soloCombate]: la config (papel,
+     * habilidades y pociones); [soloMapa]: el cambio de mapa (va aparte para que una config que cambia en cada vuelta no lo deje
+     * sin turno para siempre).
+     */
+    fun automatico(s: roidle.nucleo.Sesion, soloCombate: Boolean = false, soloMapa: Boolean = false): Boolean {
         if (modo != Modo.AUTO || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
             s.pruebaCanalPase || s.turnoDePraca != null || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
-        val a = acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
-            ?: acciones.firstOrNull { it is Accion.Pociones }
+        val a = (if (soloMapa) null else acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
+            ?: acciones.firstOrNull { it is Accion.Pociones && pocionesSePuedenRepetir(it) })
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
                 !Registro.piloto.activo && ahora - ultimoCambioDeMapa > 30 * 60_000 }
             ?: return false
         return hacer(a, s)
+    }
+
+    /** ¿Hay un cambio de mapa que el modo automático haría ahora? (para que vaya antes que otra vuelta de config). */
+    fun mapaPendiente(): Boolean = modo == Modo.AUTO && !Registro.grupoMiembro && !Registro.piloto.activo && Registro.paseObjetivo == null &&
+        System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000 && acciones.any { it is Accion.Mapa }
+
+    // Las pociones de la principal que se mandaron y cuántas veces seguidas (las mismas).
+    @Volatile private var firmaPociones = ""
+    @Volatile private var vecesPociones = 0
+
+    /**
+     * Como con la config: las mismas pociones van como mucho 2 veces. Si el servidor no las deja en la config (una que no lleva en
+     * la mochila, p. ej.), se mandaban en cada vuelta y, como la config va antes que el mapa, nunca cambiaba de mapa.
+     */
+    private fun pocionesSePuedenRepetir(a: Accion): Boolean {
+        val p = a as? Accion.Pociones ?: return true
+        if (p.clave != firmaPociones) { firmaPociones = p.clave; vecesPociones = 0 }
+        if (vecesPociones >= 2) {
+            if (vecesPociones == 2) {
+                vecesPociones++
+                Registro.anotar("Autopiloto: la config no conserva la poción ${p.pocion.nombre} al ${p.umbral}% (2 intentos); dejo de insistir y sigo con equipo y mapa.")
+            }
+            return false
+        }
+        vecesPociones++
+        return true
     }
 
     // La config de la principal que se mandó y cuántas veces seguidas (la misma).

@@ -42,7 +42,10 @@ recorrer(motor)
 BONOS = {"maxHp": "hp", "maxSp": "sp", "maxHpEmPorcento": "hp%", "maxSpEmPorcento": "sp%", "mdef": "mdef", "def": "def",
          "flee": "flee", "hit": "hit", "critico": "crit", "eatk": "atk", "matkEmPorcento": "matk%", "taxaDeAspdDeItem": "aspd%",
          "str": "for", "agi": "agi", "vit": "vit", "int": "int", "dex": "des", "luk": "sor",
-         "forca": "for", "agilidade": "agi", "vitalidade": "vit", "inteligencia": "int", "destreza": "des", "sorte": "sor"}
+         "forca": "for", "agilidade": "agi", "vitalidade": "vit", "inteligencia": "int", "destreza": "des", "sorte": "sor",
+         # La regeneración de HP y SP: es lo único que separa las Botas Valhalla de Iniciante, Intermedias y Avanzadas (DEF 2
+         # las tres). Sin esto la app las veía iguales y nunca se ponía las de un curso más alto.
+         "regenDeHpEmPorcento": "hpreg%", "regenDeSpEmPorcento": "spreg%"}
 
 
 def nombre_es(pt):
@@ -61,6 +64,15 @@ for pid, o in sorted(piezas.items()):
     for k, v in efectos.items():
         if k in BONOS and isinstance(v, (int, float)) and v:
             bonus[BONOS[k]] = int(v)
+    # Los atributos vienen aparte ({"atributos": {"str": 1, ...}}): antes se perdían (la Armadura del Grupo Éden da STR, INT
+    # y DEX +1; las Botas IV, AGI y VIT +1).
+    for k, v in (efectos.get("atributos") or {}).items():
+        if k in BONOS and isinstance(v, (int, float)) and v:
+            bonus[BONOS[k]] = bonus.get(BONOS[k], 0) + int(v)
+    # Menos daño de golpes neutros (las capas del Eden: -10 %; casi todo golpe físico de monstruo es neutro).
+    for r in efectos.get("reducaoPorElementoDoGolpe") or []:
+        if isinstance(r, dict) and r.get("elemento") == "Neutral" and r.get("reducao"):
+            bonus["neutro%"] = bonus.get("neutro%", 0) + int(r["reducao"])
     if o.get("magicAttack"):
         bonus["matk"] = int(o["magicAttack"])
     arma = o["type"] == "Weapon"

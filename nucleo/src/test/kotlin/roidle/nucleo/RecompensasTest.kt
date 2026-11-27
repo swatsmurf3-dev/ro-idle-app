@@ -82,13 +82,14 @@ class EdenContraTiendaTest {
     }
 
     @Test fun `la de la tienda se compra y se refina si asi supera al Eden`() {
-        // Espadachín 20 con las Botas Valhalla de Iniciante (DEF 2, no se refinan); la build pide Sandalias (DEF 1).
-        val conElunium = listOf(EnMochila(1, 2456, 5, 1, 64L, 0), EnMochila(2, 985, 3, 4, 0L, 0))
+        // Espadachín 20 con las Botas Valhalla de Iniciante (DEF 2 y regeneración de HP y SP, no se refinan); la build pide
+        // Sandalias (DEF 1): +3 las superan (v1.169: con la regeneración, +2 ya no).
+        val conElunium = listOf(EnMochila(1, 2456, 5, 1, 64L, 0), EnMochila(2, 985, 3, 10, 0L, 0))
         val l = EquipoDeBuild.revisar(build("cavaleiro-tyr"), 20, "Swordman", conElunium, datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
         assertEquals(EquipoDeBuild.Estado.COMPRAR, l.estado, l.texto)
-        assertEquals(2401, l.objeto); kotlin.test.assertTrue("se refina a +2" in l.texto, l.texto)
-        // Sin el material, no compra la de menos: compra la que rinde igual (Zapatos, DEF 2) para refinarla después.
+        assertEquals(2401, l.objeto); kotlin.test.assertTrue("se refina a +3" in l.texto, l.texto)
+        // Sin el material, no compra nada que rinda menos que las del Eden (ni los Zapatos, DEF 2 a secas): se quedan.
         val sin = EquipoDeBuild.revisar(build("cavaleiro-tyr"), 20, "Swordman", listOf(EnMochila(1, 2456, 5, 1, 64L, 0)), datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
-        assertEquals(2403, sin.objeto, sin.texto); kotlin.test.assertTrue("refina" !in sin.texto, sin.texto)
+        assertEquals(EquipoDeBuild.Estado.SE_QUEDA, sin.estado, sin.texto); assertEquals(2456, sin.objeto, sin.texto)
     }
 }

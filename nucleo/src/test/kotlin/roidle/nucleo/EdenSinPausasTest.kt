@@ -79,8 +79,8 @@ class EdenSinPausasTest {
 
     @Test
     fun `la de la build puesta se queda si refinándola con lo que tiene supera a la del Eden`() {
-        // Sandalias (DEF 1) puestas y las Botas Valhalla (DEF 2) en la mochila: con Elunium, las Sandalias +2 la superan.
-        val conElunium = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 4, 0L, 0))
+        // Sandalias (DEF 1) puestas y las Botas Valhalla (DEF 2 y regeneración) en la mochila: con Elunium, las Sandalias +3 la superan.
+        val conElunium = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 10, 0L, 0))
         val l = EquipoDeBuild.revisar(tyr, 20, "Swordman", conElunium, datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
         assertEquals(EquipoDeBuild.Estado.PUESTO, l.estado, l.texto)
         // Sin el material, se pone las del Eden (rinden más ya).
@@ -147,7 +147,7 @@ class EdenSinPausasTest {
 
     @Test
     fun `sin forja ahora o sin zeny para refinar se pone la del Eden`() {
-        val conElunium = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 4, 0L, 0))
+        val conElunium = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 10, 0L, 0))
         fun calzado(zeny: Long?, posible: Boolean) = EquipoDeBuild.revisar(tyr, 20, "Swordman", conElunium, datos, zeny, 0, posible)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
         assertEquals(EquipoDeBuild.Estado.PUESTO, calzado(1_000_000, true).estado)
         assertEquals(2456, calzado(1_000_000, false).objeto, "con misiones no hay forja: la del Eden ya")

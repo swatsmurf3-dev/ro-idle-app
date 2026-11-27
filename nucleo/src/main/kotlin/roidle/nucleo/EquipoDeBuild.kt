@@ -35,8 +35,12 @@ object EquipoDeBuild {
         val b = o.bonus
         fun v(k: String) = (b[k] ?: 0).toDouble()
         val atributos = listOf("for", "agi", "vit", "int", "des", "sor").sumOf { v(it) }
+        // La regeneración de HP y SP (lo que separa las Botas Valhalla de Iniciante, Intermedias y Avanzadas, DEF 2 las tres) y
+        // el daño neutro que se quita (las capas del Eden: −10 %, casi todo golpe de monstruo es neutro; la mitad de lo que
+        // valdría en DEF, por prudencia). Antes no contaban y esas piezas parecían iguales o peores de lo que son.
         return (e?.def ?: 0) + refino * 0.7 + atributos + v("def") + v("hp%") * 0.5 + v("sp%") * 0.4 + v("mdef") * 0.3 +
-            (v("flee") + v("hit") + v("crit") + v("atk")) * 0.3 + v("hp") / 100 + v("sp") / 20 + v("aspd%") * 0.5 + (e?.huecos ?: 0) * 0.5
+            (v("flee") + v("hit") + v("crit") + v("atk")) * 0.3 + v("hp") / 100 + v("sp") / 20 + v("aspd%") * 0.5 + (e?.huecos ?: 0) * 0.5 +
+            (v("hpreg%") + v("spreg%")) * 0.05 + v("neutro%") * 0.5
     }
 
     /** El nombre con sus ranuras para cartas («Abrigo [1]»): hay piezas con el mismo nombre con y sin ranura. */
@@ -48,7 +52,8 @@ object EquipoDeBuild {
         val b = o?.bonus ?: return ""
         val nombres = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
             "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
-            "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %")
+            "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
+            "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %")
         return b.entries.joinToString(" · ") { (k, v) -> "${nombres[k] ?: k} ${if (v > 0) "+" else ""}$v" }
     }
 

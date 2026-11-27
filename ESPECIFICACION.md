@@ -1581,3 +1581,59 @@ comprobó en el código antes de corregirlo.
   material que «falta» y `ConcurrentModificationException`.
 - **APK:** compila.
 - **No visto en vivo.**
+
+### El equipo del Eden de los cursos más altos y el cambio de mapa (v1.169)
+
+Pedido: «no está cambiando de mapas automáticamente; aún hay equipo del Eden en la mochila: inicial, intermedio y más, y solo
+se equipó una parte del intermedio».
+
+**El equipo del Eden**
+- **Causa.** El catálogo trae todas las piezas Valhalla y del Grupo Éden, salidas del motor del juego. Pero la herramienta que
+  las agrega (`herramientas/eden-del-motor.py`) no leía tres cosas:
+  - la regeneración de HP y SP: lo único que separa las Botas Valhalla de Iniciante (10 % y 2 %), Intermedias (12 % y 4 %) y
+    Avanzadas (14 % y 6 %), las tres con DEF 2;
+  - los atributos, que el motor trae aparte: la Armadura del Grupo Éden da STR, INT y DEX +1, y las Botas IV dan AGI y VIT +1;
+  - el daño neutro que se quita: −10 % en las capas del Eden.
+- Para la app, las tres botas valían lo mismo (2.0) y nunca se ponía las de un curso más alto. El uniforme sí cambiaba, porque
+  su DEF y su HP ya se leían: por eso se puso «una parte del intermedio».
+- **Ahora:**
+  - la herramienta los lee y el catálogo los trae;
+  - `EquipoDeBuild.valor` cuenta la regeneración (0,05 por punto) y el daño neutro (0,5 por punto, la mitad de lo que valdría en
+    DEF, por prudencia);
+  - se ve en la pantalla: «regeneración de HP %», «menos daño neutro %».
+- Lo que pide más nivel sigue en la mochila hasta tenerlo: Intermedio desde el 26, Avanzado desde el 40 y el Grupo Éden desde el
+  60. Lo de un curso anterior queda guardado (no se vende: vale 0 en la tienda).
+- **Consecuencia:** unas Sandalias de la build superan a las Botas Valhalla de Iniciante a +3, ya no a +2. Con material y viajes
+  a la forja se ponen y se suben; si no, se quedan las del Eden.
+
+**El cambio de mapa**
+- **La config de combate le quitaba el turno al mapa.** El autopiloto aplica primero la config (papel, habilidades y pociones), y
+  ese mismo turno ya no cambia de mapa. Si la config cambiaba en cada vuelta, el mapa no cambiaba nunca. Pasaba con:
+  - un apoyo que pausa y reanuda sus ataques según el SP;
+  - una poción que el servidor no deja en la config (esa no tenía tope de reintentos).
+- **Ahora:**
+  - si la vuelta anterior aplicó config y hay un cambio de mapa pendiente, va primero el mapa (el mapa nuevo trae su config);
+  - las mismas pociones se mandan como mucho 2 veces;
+  - el equipo ya no frena el mapa: ponerse algo no lo mueve, y un viaje a la tienda lo deja ocupado (entonces el mapa espera
+    solo).
+- **El pase se quedaba para siempre en una misión que no avanza.** Si en 20 min cazando en su mapa no baja lo que falta (el
+  servidor no lo cuenta, o casi no sale), deja ese monstruo y sigue con otra misión. Si no queda ninguna, el autopiloto vuelve a
+  elegir el mapa. Al subir de nivel lo vuelve a probar.
+- **Quién decide el mapa.** Mientras el piloto de misiones (los cursos del Eden) o el pase cazan algo, el mapa lo eligen ellos:
+  el del objetivo, o el que más rápido mata a ese monstruo. El autopiloto elige el suyo cuando no hay ninguno de los dos. La
+  línea «Mapa:» de «Todo automático» dice cuál decide ahora.
+
+### Comprobado
+
+- **Pruebas:** 518, 5 nuevas (`EdenEquipoV169Test`):
+  - el catálogo con la regeneración, los atributos y el daño neutro;
+  - cada bota de un curso más alto rinde más;
+  - las Intermedias desde el nivel 26 y las Avanzadas desde el 40;
+  - el uniforme Avanzado desde el 40;
+  - la Capa Valhalla contra la capa de la tienda.
+- **Pruebas actualizadas:** 4, las de Sandalias contra las Botas Valhalla: ahora +3 y con más Elunium.
+- **Prueba negativa:** con el código y los datos de antes fallan las 3 de las botas (todas valían 2.0 y a nivel 30 no se ponía
+  las Intermedias). Las del uniforme y la capa ya pasaban y quedan de guardia.
+- **Sin prueba de unidad:** el orden del autopiloto y el vigilante del pase están en la app; compila.
+- **APK:** compila.
+- **No visto en vivo.**
