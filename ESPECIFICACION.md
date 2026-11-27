@@ -1154,3 +1154,19 @@ su build. Cada acompañante acepta su propio curso sugerido; nadie sale solo.
 **Comprobado**: 461 pruebas (nuevas: el Eden en el catálogo; la armadura del Eden se queda frente al Manto Sagrado; las Sandalias se
 compran para refinarlas a +2 si hay Elunium y, si no, se compran los Zapatos, que rinden igual) y la compilación.
 **No visto en vivo.**
+
+### El pase siempre en grupo (v1.162)
+
+Pedido: «ChatGPT hizo que se empezaran a separar automáticamente para ver si se hacían más rápido o si contaban los abates; quita
+eso, solo lo hace más lento: que siempre anden en grupo».
+
+Se quitaron los tres ensayos del piloto del pase que separaban al grupo:
+- **La formación 2+2**: era automática con cuatro cuentas; partía el grupo en dos pares y los movía para comparar el avance.
+- **La prueba de crédito en otro canal**: mandaba a un atacante a otro canal.
+- **La cacería independiente**: un tanque pausaba su bot y cazaba solo.
+
+Sus dos interruptores salieron de la pantalla del pase. Si alguno quedó a medias o con su interruptor encendido, se termina al arrancar
+y todos vuelven al grupo. La verificación de caza real (solo cuenta abates y crédito, sin dar órdenes) sigue. Detalle en
+`PASE_FORMACION.md`.
+
+**Comprobado**: 461 pruebas y la compilación. **No visto en vivo.**

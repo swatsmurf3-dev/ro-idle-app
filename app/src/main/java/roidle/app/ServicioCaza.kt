@@ -234,7 +234,8 @@ class ServicioCaza : Service() {
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
+                // Sin los ensayos del pase que separaban al grupo (formación 2+2, otro canal, cacería independiente): siempre juntos.
+                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
@@ -1506,6 +1507,21 @@ class ServicioCaza : Service() {
     }
 
     /** Conserva líder, grupo, mapa, canal y objetivo. No cambia filtros ni envía comandos de zona desconocidos. */
+    /**
+     * Los ensayos del pase que separaban al grupo para ver si avanzaba más rápido o si contaban los abates (la formación 2+2, la
+     * prueba en otro canal y la cacería independiente) se quitaron: solo lo hacían más lento. Si alguno quedó a medias o con su
+     * interruptor encendido de antes, se termina y vuelven todos al grupo.
+     */
+    private var ensayosQuitados = false
+    private fun quitarEnsayosDelPase(s: Sesion) {
+        if (pruebaCanal != null) terminarPruebaCanal(s, "los ensayos que separan al grupo se quitaron")
+        if (ensayoManual != null) terminarManualPase("los ensayos que separan al grupo se quitaron")
+        if (ensayosQuitados) return
+        ensayosQuitados = true
+        limpiarFormacionPase()
+        Preferencias.guardarPruebaCanalPase(this, false); Preferencias.guardarPruebaManualPase(this, false)
+    }
+
     private fun revisarFormacionPase(s: Sesion) {
         val ahora = System.currentTimeMillis()
         if (ahora-formacionUltimoTic < 5_000) return

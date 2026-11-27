@@ -1282,24 +1282,7 @@ class MainActivity : Activity() {
         k.poner(p, k.texto("Junta las misiones de matar monstruos de todos tus personajes conectados y las hace una por una: primero el monstruo que más personajes necesitan. " +
             "El grupo va al mapa donde más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. " +
             "Solo las misiones que suman XP. Al terminar, los monstruos ignorados vuelven a como estaban y el autopiloto elige mapa otra vez.", Hud.TENUE, 12f))
-        val prueba = k.fila(10)
-        k.poner(prueba,k.texto("Prueba de crédito en otro canal (una vez)",Hud.TINTA,14f),0,peso=1f)
-        k.poner(prueba,k.interruptor(Preferencias.pruebaCanalPase(this)) { si ->
-            Preferencias.guardarPruebaCanalPase(this,si)
-            mostrar(Pestana.BOT)
-        },ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p,prueba)
-        k.poner(p,k.texto("Experimental: un atacante prueba otro canal del mismo mapa, luego observa el crédito sin atacar y regresa. Puede reducir EXP temporalmente; no cambia de grupo.",Hud.TENUE,12f))
-        if (Registro.paseCanalDiagnostico.isNotBlank()) k.poner(p,k.texto(Registro.paseCanalDiagnostico,Hud.CIAN,12f))
-        val manual = k.fila(10)
-        k.poner(manual,k.texto("Cacería independiente (prueba única)",Hud.TINTA,14f),0,peso=1f)
-        k.poner(manual,k.interruptor(Preferencias.pruebaManualPase(this)) { si ->
-            Preferencias.guardarPruebaManualPase(this,si)
-            mostrar(Pestana.BOT)
-        },ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p,manual)
-        k.poner(p,k.texto("Un tanque pausa el bot nativo, ataca monstruos visibles del pase y vuelve al modo normal. Prueba de hasta 90 s; se cancela con HP bajo o cambio de contexto.",Hud.TENUE,12f))
-        if (Registro.paseManualDiagnostico.isNotBlank()) k.poner(p,k.texto(Registro.paseManualDiagnostico,Hud.CIAN,12f))
+        k.poner(p, k.texto("El grupo siempre caza junto: sin ensayos que lo separen.", Hud.TENUE, 12f))
         if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto(Registro.paseTexto, Hud.CIAN, 13f))
         val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
         for ((quien, e) in personajes) {

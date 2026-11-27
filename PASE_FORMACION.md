@@ -1,3 +1,8 @@
+> **Retirado en la v1.162 (27-nov-2026).** Por pedido tuyo («solo lo hace más lento, que siempre anden en grupo») ya no corren el
+> ensayo de formación 2+2, la prueba de crédito en otro canal ni la cacería independiente: el grupo siempre caza junto. Si alguno
+> quedó a medias o con su interruptor encendido, la app lo termina al arrancar. La verificación de caza real (solo cuenta abates y
+> crédito, sin órdenes) sigue. Lo de abajo queda como historia.
+
 # Ensayo de formación 2+2 del pase
 
 Se conserva el grupo real y su líder, mapa, canal y objetivo común. No se divide la party ni se viaja a otro mapa para el ensayo. Solo con cuatro cuentas vivas, salud >=75%, bots activos y grupo confirmado. El segundo dúo requiere dos atacantes no dedicados exclusivamente a apoyo; los apoyos puros permanecen con el líder. Con otra composición se conserva la caza normal.
