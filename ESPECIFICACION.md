@@ -1079,3 +1079,15 @@ Avisos: elige o confirma su build, empieza la prueba, va con el Mestre, ya cambi
 
 **No visto en vivo**: el Marco real, los objetivos de cada prueba y sobre todo **el diálogo del Mestre** (lo escribe el servidor). Si
 su menú no nombra la clase como espera la app, no elige nada y el diagnóstico trae sus textos para ajustarlo.
+
+### El apoyo que no compraba su equipo (v1.159)
+
+SWATSKN (sacerdote de apoyo) era el único que no compraba su equipo. Tenía zeny de sobra (1,4 millones contra 183.000), pero estaba
+en 69 % de peso, y casi todo lo que cargaba no se vende (seguramente sus pociones). Quedaba atorado entre dos topes:
+- **La compra de equipo** pedía quedar por debajo del 60 % después de vender: no compraba.
+- **La tienda** solo va a vender desde el 70 %, y con algo que vender: no iba.
+
+**Ahora** la compra de equipo y el límite de peso de su viaje usan el mismo 70 % que la tienda. Si aun así no alcanza, el aviso dice
+qué pesa más y no se vende, por ejemplo «Poción Azul ×120 (25 %)», para ajustar justo eso.
+
+**Comprobado**: 455 pruebas y la compilación. **No visto en vivo.**

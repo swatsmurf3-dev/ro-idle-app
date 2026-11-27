@@ -1873,10 +1873,18 @@ class ServicioCaza : Service() {
             // El mismo viaje vende primero el botín: el peso que libera cuenta (antes, arriba del 60 % no avanzaba la build).
             val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
             val pesoVenta = Registro.pesoVendible(mo, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
-            if (peso == null || pesoMax == null || pesoMax <= 0 || peso - pesoVenta + aComprar.sumOf { it.objeto.peso } > pesoMax*60/100) {
-                // Con las cifras: cuánto lleva, cuánto libera lo que vendería y cuánto pesan las piezas (el tope es el 60 %).
+            // El tope es el mismo 70 % con el que va a vender: con el 60 % de antes quedaba una franja muerta (SWATSKN, 69 % casi todo
+            // pociones: no compraba por pasar del 60 % y no iba a vender por no llegar al 70 % con algo que vender).
+            if (peso == null || pesoMax == null || pesoMax <= 0 || peso - pesoVenta + aComprar.sumOf { it.objeto.peso } > pesoMax*70/100) {
+                // Con las cifras: cuánto lleva, cuánto libera lo que vendería, cuánto pesan las piezas y lo que más pesa sin venderse.
                 motivos += if (peso == null || pesoMax == null || pesoMax <= 0) "${plan.personaje}: sin datos de su peso"
-                    else "${plan.personaje}: lleva demasiado peso (${peso * 100 / pesoMax} %; lo que vendería libera ${pesoVenta * 100 / pesoMax} % y las piezas pesan ${aComprar.sumOf { it.objeto.peso } * 100 / pesoMax} %: pasaría del 60 %)"
+                    else {
+                        val pesados = mo.filter { !it.equipado && !vender(it) }.map { it to (Registro.datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+                            .filter { it.second > 0 }.sortedByDescending { it.second }.take(3)
+                            .joinToString(", ") { (o, w) -> "${Registro.datos.objeto(o.itemId)?.nombre ?: o.itemId} ×${o.cantidad} (${w * 100 / pesoMax} %)" }
+                        "${plan.personaje}: lleva demasiado peso (${peso * 100 / pesoMax} %; lo que vendería libera ${pesoVenta * 100 / pesoMax} % y las piezas pesan ${aComprar.sumOf { it.objeto.peso } * 100 / pesoMax} %: pasaría del 70 %)" +
+                            (if (pesados.isNotEmpty()) "; lo que más pesa y no se vende: $pesados" else "")
+                    }
                 continue
             }
             // Dos iguales de la build (dos Cinturones): se pide tener lo que ya hay más las que se compran (la tienda cuenta también
@@ -1884,7 +1892,7 @@ class ServicioCaza : Service() {
             val pedido = aComprar.groupBy { it.objeto.id }.map { (id, ps) -> id to (mo.filter { it.itemId == id }.sumOf { it.cantidad } + ps.size) }
             val mandado = roidle.nucleo.MandadoDeTienda(t,vender,pedido,total.toLong(),
                 if (principal) s.mapaParaVolver.ifBlank { mapa } else c?.sesion?.mapaParaVolver?.ifBlank { null },if (principal) Registro.config else a?.config,
-                { id -> d.objeto(id)?.peso ?: 0 },pesoMax*60/100-peso,
+                { id -> d.objeto(id)?.peso ?: 0 },pesoMax*70/100-peso,
                 nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },
                 equipar = aComprar.map { p -> p.objeto.id to (p.ponerEn.takeIf { it != 0 } ?: p.objeto.equipo?.donde ?: e.donde) },
                 reservaZeny = reserva,preciosMaximos = aComprar.associate { it.objeto.id to it.precio },
