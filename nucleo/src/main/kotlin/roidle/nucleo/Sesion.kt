@@ -219,6 +219,30 @@ class Sesion(
     @Volatile var claseFallos = 0
         private set
 
+    /**
+     * El cambio de clase que espera (la app lo pone mientras hace la prueba o va con el Mestre): si el servidor abre solo el diálogo
+     * de un NPC (al entregar la prueba lleva al Mestre), la visita lo toma y lo contesta. [claseOtras]: las otras clases posibles.
+     */
+    @Volatile var claseEsperada: PasoDeClase.IrAlMestre? = null
+    @Volatile var claseOtras: List<String> = emptyList()
+
+    /** Un diálogo de NPC llegó sin mandado propio y se espera un cambio de clase: la visita al Mestre lo toma. */
+    private fun dialogoSinPedir(gid: Long) {
+        if (claseActiva?.terminado == false) { claseActiva?.adoptar(manos, gid); return }
+        val ir = claseEsperada ?: return
+        if (paso != Paso.CAZANDO || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
+            pracaActiva?.terminado == false) return
+        // Solo el Mestre: en su mapa, o un NPC con su nombre (otro diálogo que abra el servidor no se contesta).
+        val aqui = mapaSinExtension()
+        val nombres = listOfNotNull(ir.nombreMestre) + (ir.mestre?.nombres ?: emptyList())
+        val npc = manos.entidades().firstOrNull { it.gid == gid }
+        val esElMestre = PlanDeClase.igual(aqui, ir.mapa.substringBefore('@')) || PlanDeClase.igual(aqui, ir.mestre?.mapa) ||
+            (npc != null && nombres.any { PlanDeClase.igual(it, npc.nombre) })
+        if (!esElMestre) return
+        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, mapaParaVolver, claseOtras)
+        claseActiva?.adoptar(manos, gid)
+    }
+
     /** El nivel base ahora (PAR 11 o la ficha). */
     val nivelBaseActual: Int get() = nivelBase
     /** El Marco de Classe del servidor (la troca y sus pruebas); null si no llegó. */
@@ -1540,7 +1564,8 @@ class Sesion(
             TiendaPaquetes.ZC_SAY_DIALOG -> {
                 mandado?.alDialogo(manos)
                 pracaActiva?.takeIf { !it.terminado }?.let { pr -> try { val r = p.lector(true); val gid = r.u32(); pr.dialogo(manos, gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
-                claseActiva?.takeIf { !it.terminado }?.let { c -> try { val r = p.lector(true); val gid = r.u32(); c.dialogoTexto(gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
+                try { val r = p.lector(true); val gid = r.u32(); val texto = r.restoNombre()
+                    dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.dialogoTexto(gid, texto) } catch (e: FaltanBytes) {}
             }
             TiendaPaquetes.ZC_MENU_LIST -> {
                 mandado?.alDialogo(manos)
@@ -1549,10 +1574,11 @@ class Sesion(
                 val texto = r.restoNombre()
                 purificacionActiva?.menu(manos,gid,texto)
                 pracaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
+                dialogoSinPedir(gid)
                 claseActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
             }
             0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid)
-                claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
+                dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
             // ZC_SPRITE_CHANGE2: el tipo 0 es la clase. La propia (cuenta o personaje) = el cambio de clase se hizo.

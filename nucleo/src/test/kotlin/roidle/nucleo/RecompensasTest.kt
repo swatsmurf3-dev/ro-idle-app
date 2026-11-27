@@ -35,10 +35,12 @@ class RecompensasTest {
         assertEquals(900007, ArmaDeRecompensa.elegir(eden, build("sacerdote-suporte"), 50, datos))
         // Caballero de dos manos al 60: no hay espada de dos manos, la de la misma familia (sabre).
         assertEquals(900006, ArmaDeRecompensa.elegir(eden, build("cavaleiro-tyr"), 60, datos))
-        // Una sola arma: esa. Ninguna del tipo (ni de la familia) de la build: la elige el jugador.
+        // Una sola arma: esa. Sin armas: nada.
         assertEquals(900004, ArmaDeRecompensa.elegir(listOf(900004 to "Maça Valhalla Iniciante"), build("bardo-suporte"), 55, datos))
-        assertNull(ArmaDeRecompensa.elegir(listOf(900004 to "Maça Valhalla Iniciante", 900006 to "Sabre Valhalla Iniciante"), build("bardo-suporte"), 55, datos))
-        assertNull(ArmaDeRecompensa.elegir(eden, null, 55, datos))
+        assertNull(ArmaDeRecompensa.elegir(emptyList(), build("bardo-suporte"), 55, datos))
+        // Ninguna del tipo de la build: la que pueda usar su clase (nunca se queda esperando a que elijas tú).
+        assertEquals(1583, ArmaDeRecompensa.elegir(listOf(13423 to "Sabre Valhalla Iniciante", 1583 to "Dicionário I do Grupo Éden"), build("bardo-suporte"), 55, datos, listOf("Priest")))
+        kotlin.test.assertNotNull(ArmaDeRecompensa.elegir(eden, null, 55, datos))
     }
 
     private fun curso(id: String, estado: String, aceptada: Boolean = false, lista: Boolean = false, sugerido: Boolean = false, mapa: String? = "pay_fild04") =

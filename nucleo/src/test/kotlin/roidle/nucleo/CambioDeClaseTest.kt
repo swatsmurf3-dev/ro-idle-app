@@ -113,8 +113,10 @@ class CambioDeClaseTest {
         assertEquals(1, MandadoDeClase.opcion("^0000ffSim^000000:Não", obj, otras, listOf("Deseja se tornar um Espadachim?")))
         // El plural también cuenta («Mestre dos Espadachins»).
         assertEquals(1, MandadoDeClase.opcion("Sim:Não", obj, otras, listOf("Bem-vindo à guilda dos Espadachins. Pronto para a troca?")))
-        // Confirmar sin que nadie nombre la clase: no.
-        assertNull(MandadoDeClase.opcion("Sim:Não", obj, otras, listOf("Você está pronto?")))
+        // Confirmar sin que nadie nombre la clase: sí (es el Mestre de su clase; así preguntaba el del Espadachín).
+        assertEquals(1, MandadoDeClase.opcion("Sim:Não", obj, otras, listOf("Você está pronto?")))
+        assertEquals(2, MandadoDeClase.opcion("Conversar:Mudar de classe:Sair", obj, otras, listOf("Olá, aventureiro.")))
+        assertEquals(1, MandadoDeClase.opcion("Aceitar:Agora não", obj, otras, emptyList()))
         // Un menú que nombra otra clase y no la suya: no.
         assertNull(MandadoDeClase.opcion("Quero ser Mago:Sair", obj, otras, emptyList()))
         // Lo que dijo el Mestre habla de otra clase: no se confirma.
@@ -170,6 +172,25 @@ class CambioDeClaseTest {
         assertEquals(MandadoDeClase.Fase.CONFIRMAR, v.fase)
         m.t += 2_000; v.tic(m, null, 1)
         assertTrue(v.terminado && v.exito); assertEquals(listOf("prt_fild08"), m.vueltas)
+    }
+
+    @Test fun `toma el dialogo que el servidor abrio solo al llevarla con el Mestre`() {
+        val esp = datos.clases.getValue("Swordman")
+        val v = MandadoDeClase(esp, "Espadachim", esp.troca?.mestre, "Mestre dos Espadachins", "izlude_in", null, "prt_fild08",
+            PlanDeClase.otras("Novice", "Swordman", datos.clases))
+        val m = Manos(); m.mapaActual = "izlude_in"
+        v.adoptar(m, 7001)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        v.dialogoTexto(7001, "Parabéns! Você concluiu a prova.")
+        v.menu(m, 7001, "Aceitar:Agora não")
+        assertEquals(1, m.enviados.last { (it[0].toInt() and 0xff) == 184 }[6].toInt())
+        v.cerrado(m, 7001); m.t += 1_000; v.tic(m, null, 1)
+        assertTrue(v.terminado && v.exito)
+        // Otro NPC no lo cambia.
+        val v2 = MandadoDeClase(esp, "Espadachim", esp.troca?.mestre, null, "izlude_in", null, "prt_fild08", emptyList())
+        v2.adoptar(m, 1); v2.adoptar(m, 2)
+        v2.menu(m, 2, "Sim:Não")
+        assertTrue(m.enviados.count { (it[0].toInt() and 0xff) == 184 } == 1)
     }
 
     @Test fun `con un menu que no nombra su clase no elige nada y vuelve a cazar`() {

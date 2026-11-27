@@ -253,6 +253,16 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
 
     private fun exitoso(m: ManosDelMandado) = terminar(m, true, "ahora es $nombre")
 
+    /**
+     * El servidor abrió el diálogo de un NPC sin que la app le hablara (al entregar la prueba lleva al Mestre y puede abrirlo
+     * él): la visita lo toma y lo contesta con la misma regla. Antes ese diálogo se quedaba abierto y había que entrar a aceptar.
+     */
+    fun adoptar(m: ManosDelMandado, gid: Long) {
+        if (terminado || (npc != 0L && npc != gid)) return
+        if (npc == 0L) m.linea("Cambio de clase: el servidor abrió el diálogo de un NPC; lo contesto para ser $nombre.")
+        npc = gid; fase = Fase.DIALOGO; desde = m.ahora
+    }
+
     fun dialogoTexto(gid: Long, texto: String) { if (gid == npc && !terminado) limpiar(texto).takeIf { it.isNotBlank() }?.let { dialogo += it } }
 
     /** El NPC espera «siguiente» (hasta 20 veces en toda la charla). */
@@ -278,8 +288,11 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     }
 
     companion object {
-        private val AFIRMA = listOf("sim", "quero", "aceito", "aceitar", "confirm", "tornar", "pronto", "vamos", "claro", "mudar", "trocar", "evoluir", "desejo", "yes", "ok")
-        private val NIEGA = listOf("nao", "cancel", "sair", "depois", "desist", "voltar", "talvez", "nunca", "no")
+        /** Palabras que confirman (raíces: «Mudar de classe», «Troca», «Evoluir», «Quero», «Aceito», «Continuar»…). */
+        private val AFIRMA = listOf("sim", "si", "quer", "aceit", "confirm", "torn", "pront", "vamos", "claro", "mud", "troc", "evolu", "desej",
+            "continu", "prossegu", "avanc", "comecar", "iniciar", "yes", "ok")
+        private val NIEGA = listOf("nao", "no", "cancel", "sair", "depois", "desist", "voltar", "talvez", "nunca", "fechar", "adeus", "tchau",
+            "esquec", "outra hora", "agora nao", "ainda nao")
 
         fun limpiar(s: String): String = s.replace(Regex("\\^[0-9a-fA-F]{6}"), "").replace("\u0000", "").trim()
         fun opciones(menu: String): List<String> = menu.trimEnd('\u0000').split(':').map { limpiar(it) }
@@ -294,8 +307,11 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             }
         }
 
-        private fun niega(o: String): Boolean { val w = norm(o).split(' '); return NIEGA.any { n -> w.any { it == n || (n.length >= 4 && it.startsWith(n)) } } }
-        private fun afirma(o: String): Boolean { val w = norm(o).split(' '); return AFIRMA.any { a -> w.any { it == a || (a.length >= 4 && it.startsWith(a)) } } }
+        private fun niega(o: String): Boolean {
+            val t = norm(o); val w = t.split(' ')
+            return NIEGA.any { n -> if (' ' in n) " $n " in " $t " else w.any { it == n || (n.length >= 4 && it.startsWith(n)) } }
+        }
+        private fun afirma(o: String): Boolean { val w = norm(o).split(' '); return AFIRMA.any { a -> w.any { it == a || (a.length >= 3 && it.startsWith(a)) } } }
 
         /**
          * La opción (1..n) que lleva a [objetivo], o null si no es segura: la única que nombra a la clase de la build (y a
@@ -309,8 +325,11 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             if (conObjetivo.size > 1 || ops.any { nombra(it, otras) || nombra(it, objetivo) }) return null
             val si = ops.withIndex().filter { (_, o) -> afirma(o) && !niega(o) }
             if (si.size != 1) return null
+            // Ninguna opción nombra una clase: es el Mestre de esta (la oferta del servidor llevó con él), así que se confirma,
+            // salvo que lo que dijo hable de otra clase de las que se pueden elegir (el Mestre del Espadachín no preguntaba con
+            // el nombre de la clase y la app no confirmaba: había que entrar a aceptar).
             val dijo = dialogo.filterNot { it.startsWith("Menú: ") }.joinToString(" ")
-            return if (nombra(dijo, objetivo) && !nombra(dijo, otras)) si[0].index + 1 else null
+            return if (!nombra(dijo, otras)) si[0].index + 1 else null
         }
     }
 }

@@ -1170,3 +1170,30 @@ y todos vuelven al grupo. La verificación de caza real (solo cuenta abates y cr
 `PASE_FORMACION.md`.
 
 **Comprobado**: 461 pruebas y la compilación. **No visto en vivo.**
+
+### Cambio de clase y Eden sin tener que entrar a aceptar (v1.163)
+
+Pedido: «con Acólito funcionó automáticamente, pero con Espadachín tuve que entrar para aceptar al terminar la misión; que tampoco
+pase con las misiones del Eden».
+
+Lo que podía dejarlo esperando, y cómo queda:
+- **El diálogo que abre el servidor solo.** Al entregar la prueba, el servidor lleva al Mestre (`levaAoMestre`) y puede abrir su
+  diálogo él mismo. La app empezaba la visita hasta 30 s después, así que ese diálogo quedaba abierto y su «hablar» ya no respondía.
+  - Ahora, mientras hace la prueba o va con el Mestre, la sesión sabe a qué clase va (`claseEsperada`). Si llega un diálogo del
+    Mestre (en su mapa o con su nombre), la visita lo toma (`MandadoDeClase.adoptar`) y lo contesta con la misma regla.
+  - Un diálogo de otro NPC no se contesta.
+- **El menú del Mestre sin el nombre de la clase.** La app solo confirmaba si el Mestre nombraba la clase. Un «¿Estás listo? Sim/Não»
+  o un «Mudar de classe» no los contestaba.
+  - Ahora, si ninguna opción nombra una clase, confirma la única que dice que sí. Ya está con el Mestre de su clase, porque la oferta
+    del servidor la llevó ahí.
+  - Reconoce más formas: «Mudar», «Troca», «Evoluir», «Aceitar», «Continuar»…
+  - Sigue sin confirmar nunca si el menú o lo que dijo nombran otra clase de las que se pueden elegir, ni cuando dos opciones
+    dicen que sí.
+- **El arma de recompensa.**
+  - El piloto de la prueba de un acompañante no sabía elegir arma y se quedaba parado. Ahora la elige.
+  - Las pruebas que dejan elegir arma la traen a la app (`armas`).
+  - Si ninguna arma es del tipo de su build, elige la que pueda usar su clase (o las de su build) con más ATK; si ninguna, la de más
+    ATK. Ya no espera a que elijas tú (vale también para el Eden).
+
+**Comprobado**: 462 pruebas (nuevas: confirmar sin el nombre de la clase, «Mudar de classe», tomar el diálogo que abrió el servidor y
+no tomar el de otro NPC, el arma que puede usar su clase) y la compilación. **No visto en vivo.**

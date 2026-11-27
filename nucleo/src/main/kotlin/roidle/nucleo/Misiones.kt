@@ -395,6 +395,8 @@ class EstadoMisionesV2 {
         } }
         c.put("objetivos", ob)
         c.put("recompensas", JSONArray())
+        // Si la prueba deja elegir un arma de recompensa, se elige como en el Eden (por la build).
+        p.optJSONArray("armas")?.let { c.put("armas", it) }
         return c
     }
 

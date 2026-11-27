@@ -2155,6 +2155,14 @@ class ServicioCaza : Service() {
         val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual]
         val tuya = build != null && Preferencias.build(this, nombre) == build.id && Preferencias.buildElegidaPorTi(this, nombre)
         val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase)
+        // Mientras hace la prueba o va con el Mestre, la sesión sabe a qué clase va: si el servidor abre solo el diálogo del Mestre
+        // (al entregar la prueba lleva con él), lo contesta. Antes ese diálogo se quedaba abierto y había que entrar a aceptar.
+        s.claseEsperada = when (paso) {
+            is roidle.nucleo.PasoDeClase.IrAlMestre -> paso
+            is roidle.nucleo.PasoDeClase.Prueba -> esperadaDe(build, clase)
+            else -> null
+        }
+        s.claseOtras = if (clase != null && s.claseEsperada != null) roidle.nucleo.PlanDeClase.otras(clase, s.claseEsperada!!.destino.id, Registro.datos.clases) else emptyList()
         Registro.cambioDeClase[clave] = when (paso) {
             is roidle.nucleo.PasoDeClase.Nada -> if (Registro.cambioDeClase[clave]?.startsWith("Ya es ") == true) Registro.cambioDeClase[clave]!! else ""
             is roidle.nucleo.PasoDeClase.FaltaBuild -> paso.texto
@@ -2166,6 +2174,15 @@ class ServicioCaza : Service() {
             avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
         }
         return paso
+    }
+
+    /** El cambio que espera con la prueba en curso: la clase siguiente de la build, con su Mestre (de la enciclopedia del juego). */
+    private fun esperadaDe(build: roidle.nucleo.Build?, clase: String?): roidle.nucleo.PasoDeClase.IrAlMestre? {
+        build ?: return null; clase ?: return null
+        val sig = roidle.nucleo.PlanDeClase.siguiente(build, clase) ?: return null
+        val d = Registro.datos.clases.values.firstOrNull { roidle.nucleo.PlanDeClase.igual(it.id, sig) } ?: return null
+        val m = d.troca?.mestre ?: return null
+        return roidle.nucleo.PasoDeClase.IrAlMestre(d, d.nombre, m, m.nombre, m.mapa, null)
     }
 
     /**
@@ -2247,7 +2264,8 @@ class ServicioCaza : Service() {
         val eden = lista.misiones.filter { it.origen == "eden" }
         eden.firstOrNull { it.lista }?.let { m ->
             if (m.armas.size > 1) {
-                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos)
+                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos,
+                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build))
                 if (arma != null) {
                     Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
                     s.misionV2("receber", m.id, arma)
@@ -2337,6 +2355,14 @@ class ServicioCaza : Service() {
                 }
                 Registro.cambioDeClase[clave] = "Prueba: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}"
             }
+            is roidle.nucleo.PasoPiloto.ElegirArma -> {
+                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, a.build, s.nivelBaseActual, Registro.datos,
+                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build))
+                if (arma != null) una("ea:${paso.mision}", 60_000) {
+                    Registro.anotar("[${a.quien()}] Prueba de clase: la entrego con ${paso.armas.firstOrNull { it.first == arma }?.second ?: arma}.")
+                    s.misionV2("receber", paso.mision, arma)
+                }
+            }
             is roidle.nucleo.PasoPiloto.Npc -> Registro.cambioDeClase[clave] = "Prueba: ${paso.texto}"
             is roidle.nucleo.PasoPiloto.Esperar -> Registro.cambioDeClase[clave] = "Prueba: ${paso.texto}"
             else -> Unit
@@ -2383,7 +2409,8 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
                 // El arma del tipo de su build (Eden, misiones de arma); si ninguna lo es, la eliges tú.
                 val nivel = Registro.parametro("Nivel base")?.toInt() ?: 1
-                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, Autopiloto.build, nivel, Registro.datos)
+                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, Autopiloto.build, nivel, Registro.datos,
+                    roidle.nucleo.ArmaDeRecompensa.clases(Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, Autopiloto.build))
                 if (arma != null) {
                     val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
                     una("ea:${paso.mision}", 20_000) { Registro.anotar("«${nombre(paso.mision)}»: elijo $cual (el tipo de arma de su build)."); s.misionV2("receber", paso.mision, arma) }

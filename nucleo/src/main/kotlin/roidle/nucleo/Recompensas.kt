@@ -46,19 +46,26 @@ object ArmaDeRecompensa {
     /**
      * Cuál elegir de [armas] (id, nombre) para [build] a nivel [nivel]: la del tipo de arma de su build en la fase que le toca
      * (y si no, en las siguientes); primero el tipo exacto y luego la misma familia (una espada de una mano para una build de
-     * dos). Entre iguales, la de más ATK según el catálogo. Null si ninguna es del tipo de la build (lo elige el jugador).
+     * dos). Entre iguales, la de más ATK según el catálogo. Si ninguna es del tipo de la build, la que pueda usar [clases] (su
+     * clase y las de su build) con más ATK; si ninguna, la de más ATK. Nunca se queda esperando a que elijas tú (null solo sin armas).
      */
-    fun elegir(armas: List<Pair<Int, String>>, build: Build?, nivel: Int, datos: DatosDelJuego): Int? {
+    fun elegir(armas: List<Pair<Int, String>>, build: Build?, nivel: Int, datos: DatosDelJuego, clases: List<String> = emptyList()): Int? {
+        if (armas.isEmpty()) return null
         if (armas.size == 1) return armas[0].first
-        if (armas.isEmpty() || build == null) return null
-        val tipos = build.equipoCompleto.sortedBy { it.desde }.filter { it.hasta >= nivel }
-            .mapNotNull { f -> f.piezas.firstOrNull { it.ranura == RanuraDeBuild.ARMA }?.let { p -> datos.objeto(p.item)?.equipo?.armaTipo?.takeIf { it.isNotBlank() } } }
-            .distinct()
         val conTipo = armas.map { (id, n) -> Triple(id, tipo(id, n, datos), datos.objeto(id)?.equipo?.atk ?: 0) }
-        for (t in tipos) conTipo.filter { it.second == t }.maxByOrNull { it.third }?.let { return it.first }
-        for (t in tipos) conTipo.filter { it.second != null && familia(it.second!!) == familia(t) }.maxByOrNull { it.third }?.let { return it.first }
-        return null
+        if (build != null) {
+            val tipos = build.equipoCompleto.sortedBy { it.desde }.filter { it.hasta >= nivel }
+                .mapNotNull { f -> f.piezas.firstOrNull { it.ranura == RanuraDeBuild.ARMA }?.let { p -> datos.objeto(p.item)?.equipo?.armaTipo?.takeIf { it.isNotBlank() } } }
+                .distinct()
+            for (t in tipos) conTipo.filter { it.second == t }.maxByOrNull { it.third }?.let { return it.first }
+            for (t in tipos) conTipo.filter { it.second != null && familia(it.second!!) == familia(t) }.maxByOrNull { it.third }?.let { return it.first }
+        }
+        val usables = conTipo.filter { (id, _, _) -> datos.objeto(id)?.equipo?.let { e -> clases.any { c -> DirectorDeEquipo.claseValida(e, c, 99) } } == true }
+        return (usables.ifEmpty { conTipo }).maxByOrNull { it.third }?.first ?: armas.first().first
     }
+
+    /** Las clases que cuentan para el arma: la de ahora y las del camino de la build. */
+    fun clases(claseActual: String?, build: Build?): List<String> = (listOfNotNull(claseActual) + (build?.camino ?: emptyList())).distinct()
 }
 
 /**
