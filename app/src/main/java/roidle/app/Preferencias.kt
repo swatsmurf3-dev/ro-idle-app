@@ -210,7 +210,11 @@ object Preferencias {
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+        Autopiloto.cargado = true
     }
+
+    /** Si para [personaje] elegiste tú «No seguir build» (no es lo mismo que no haber elegido nada). */
+    fun sinBuildPorTi(c: Context, personaje: String): Boolean = personaje.isNotBlank() && buildGuardada(c, personaje) == SIN_BUILD
 
     fun guardarAutopiloto(c: Context) {
         p(c).edit().putString("ap_modo", Autopiloto.modo.name).putLong("ap_reserva", Autopiloto.reserva)

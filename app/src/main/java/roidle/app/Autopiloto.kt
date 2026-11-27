@@ -24,6 +24,8 @@ object Autopiloto {
     enum class Modo(val texto: String) { APAGADO("apagado"), CONFIRMAR("me pregunta (Hazlo)"), AUTO("automático") }
 
     @Volatile var modo = Modo.AUTO
+    /** Ya se leyó lo guardado (reserva, horas, mejora mínima, viajes…). Antes de eso los valores son los de fábrica. */
+    @Volatile var cargado = false
     /** Lo que tarda de verdad un viaje a vender y volver (se aprende de cada mandado). */
     @Volatile var segundosPorViaje = 150.0
 

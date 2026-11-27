@@ -774,6 +774,7 @@ object Registro {
         telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null
         abatesHoraReal = null; abatesHoraCalculado = null
         nivelInicial = null; zenyInicial = null; expGanada = 0.0
+        pilotoTexto = ""; pilotoMision = null
         conectadoDesde = 0; abatesSesion = null; abatesPropiosHistorial = 0
         motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
         botin.vaciar()

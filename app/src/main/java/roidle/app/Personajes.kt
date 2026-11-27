@@ -44,6 +44,8 @@ abstract class Personaje {
     abstract fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean
     abstract fun pausadoPorTi(c: Context): Boolean
     abstract fun buildPorTi(c: Context): Boolean
+    /** Elegiste tú «No seguir build» (repartes tú): no es un aviso de «sin build». */
+    abstract fun sinBuildPorTi(c: Context): Boolean
 
     val clave: String get() = ranura?.let { "a$it" } ?: "p"
     val quien: String get() = nombre.ifBlank { ranura?.let { "Cuenta ${it + 1}" } ?: "Principal" }
@@ -66,10 +68,12 @@ abstract class Personaje {
         return r?.expHora?.takeIf { it > 0 }?.let { it to false }
     }
 
-    /** EXP de clase por hora: la calculada, ajustada con lo real de la base cuando lo hay. */
+    /** EXP de clase por hora: la calculada, ajustada con lo real de la base cuando lo hay (un apoyo puro, solo con lo real). */
     fun expClaseHora(): Double? {
         val r = rendimiento() ?: return null
         val base = expHora()
+        // Quien solo apoya no pelea: el cálculo de caza no dice cuánta EXP gana (sin lo real, no se adivina).
+        if (esApoyoPuro() && base?.second != true) return null
         val f = if (base != null && base.second && r.expHora > 0) base.first / r.expHora else 1.0
         return (r.expClaseHora * f).takeIf { it > 0 }
     }
@@ -122,6 +126,8 @@ abstract class Personaje {
 
     /** Si caza para un curso del Eden o una misión (lo que lleva el piloto de la principal): « · su curso del Eden». */
     private fun paraQue(): String {
+        // Sin la principal cazando en la app (desconectada, a mano o líder en el navegador) el piloto no lleva a nadie.
+        if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return ""
         val actual = Registro.pilotoMision ?: return ""
         return when {
             actual.startsWith("grupo:") -> if (actual.split(':').getOrNull(1)?.toIntOrNull() == ranura) " · su curso del Eden" else ""
@@ -138,7 +144,8 @@ abstract class Personaje {
         if (!cazando) return l
         if (botLigado == false && ocupacion.isBlank()) l += AvisoDePersonaje(Semaforo.ATENCION, if (pausadoPorTi(c)) "Bot apagado por ti" else "Bot apagado")
         val clase = textoClase()
-        if (build == null) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en BOT")
+        val sinBuildAPropósito = build == null && sinBuildPorTi(c)
+        if (build == null && !sinBuildAPropósito) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en BOT")
         else if (clase.contains("confirma su build")) l += AvisoDePersonaje(Semaforo.ATENCION, clase)
         val porHora = if (esApoyoPuro()) 0.0 else rendimiento()?.pocionesHora ?: 0.0
         val quedan = pocionesHp()
@@ -149,7 +156,7 @@ abstract class Personaje {
         val peso = parametro("Peso"); val pm = parametro("Peso máximo")
         if (peso != null && pm != null && pm > 0 && peso * 100 / pm >= 80) l += AvisoDePersonaje(Semaforo.ATENCION, "Peso ${peso * 100 / pm} %: no regenera y casi no carga")
         if (faltas.isNotEmpty()) l += AvisoDePersonaje(Semaforo.ATENCION, "Le falta: " + Registro.textoFaltas(faltas, skills).joinToString("; "))
-        if (build == null && puntosAtributo + puntosHabilidad > 0) l += AvisoDePersonaje(Semaforo.ATENCION, "Puntos sin repartir: $puntosAtributo de atributo, $puntosHabilidad de habilidad")
+        if (build == null && !sinBuildAPropósito && puntosAtributo + puntosHabilidad > 0) l += AvisoDePersonaje(Semaforo.ATENCION, "Puntos sin repartir: $puntosAtributo de atributo, $puntosHabilidad de habilidad")
         return l.sortedByDescending { it.nivel.ordinal }
     }
 
@@ -187,6 +194,7 @@ class PersonajePrincipal(private val c: Context) : Personaje() {
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = Registro.sePuedeVender(o)
     override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, Registro.nombrePersonaje)
     override fun buildPorTi(c: Context) = Preferencias.buildElegidaPorTi(c, Registro.nombrePersonaje)
+    override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, Registro.nombrePersonaje)
 }
 
 /** Un acompañante. */
@@ -220,6 +228,7 @@ class PersonajeAcompanante(val a: Acompanante) : Personaje() {
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = a.sePuedeVender(o)
     override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, a.nombre)
     override fun buildPorTi(c: Context) = a.nombre.isNotBlank() && Preferencias.buildElegidaPorTi(c, a.nombre)
+    override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, a.nombre)
 }
 
 /** Tiempo corto para la pantalla: «35 min», «2 h 10 min», «más de 2 días». */

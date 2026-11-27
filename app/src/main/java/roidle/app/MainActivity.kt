@@ -96,6 +96,9 @@ class MainActivity : Activity() {
         Hud.cargar(this)
         k = Piezas(this)
         Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
+        // Lo guardado del autopiloto (reserva de zeny, horas, mejora mínima…) antes de la primera conexión: si no, un toque en BOT
+        // (como «Todo automático») guardaba los valores de fábrica encima de los tuyos.
+        if (!Autopiloto.cargado) try { Preferencias.cargarAutopiloto(this) } catch (e: Exception) { }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
@@ -325,12 +328,18 @@ class MainActivity : Activity() {
         val p = k.panel(pad = 0, gap = 0)
         val cab = k.fila(8).apply { setPadding(k.dp(12), k.dp(10), k.dp(12), k.dp(6)) }
         k.poner(cab, k.rotulo("TU GRUPO · ${lista.size} PERSONAJES · TOCA PARA VER SU FICHA"), peso = 1f)
-        val total = lista.mapNotNull { it.expHora()?.first }.sum()
+        // Una sola lectura por personaje y repintado (los avisos y la EXP por hora consultan la simulación de su mapa).
+        class Foto(val avisos: List<AvisoDePersonaje>, val actividad: Pair<String, Semaforo>, val expHora: Pair<Double, Boolean>?) {
+            val semaforo: Semaforo get() = (listOf(actividad.second) + avisos.map { it.nivel }).maxBy { it.ordinal }
+        }
+        val fotos = lista.map { x -> Foto(x.avisos(this), x.actividad(), x.expHora()) }
+        val total = fotos.mapNotNull { it.expHora?.first }.sum()
         if (total > 0) k.poner(cab, k.rotulo("${compacto(total)} EXP/H", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
         lista.forEachIndexed { i, x ->
+            val foto = fotos[i]
             val elegido = i == vistaEstado
-            val sem = x.semaforo(this)
+            val sem = foto.semaforo
             val color = colorSemaforo(sem)
             val fila = k.fila(10).apply {
                 setPadding(k.dp(12), k.dp(9), k.dp(12), k.dp(9)); minimumHeight = k.dp(60)
@@ -348,14 +357,14 @@ class MainActivity : Activity() {
             k.poner(barras, k.barra(fraccion(x.parametro("EXP base"), x.parametro("EXP base siguiente") ?: x.nivel?.toInt()?.let { Registro.datos.expBase.getOrNull(it) }), Hud.CIAN, 3), peso = 1f)
             k.poner(barras, k.barra(fraccion(x.parametro("EXP de clase"), x.parametro("EXP de clase siguiente")), Hud.AZUL, 3), peso = 1f)
             k.poner(centro, barras)
-            val (act, semAct) = x.actividad()
+            val (act, semAct) = foto.actividad
             k.poner(centro, k.texto(act, if (semAct == Semaforo.BIEN) Hud.TENUE else colorSemaforo(semAct), 12f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            x.avisos(this).firstOrNull { it.texto != act }?.let { av ->
+            foto.avisos.firstOrNull { it.texto != act }?.let { av ->
                 k.poner(centro, k.texto("⚠ " + av.texto, colorSemaforo(av.nivel), 11.5f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             }
             k.poner(fila, centro, peso = 1f)
             val der = k.columna(2).apply { gravity = Gravity.END }
-            val eh = x.expHora()
+            val eh = foto.expHora
             k.poner(der, k.texto(eh?.let { compacto(it.first) } ?: "—", Hud.TINTA, 16f, Hud.monoNegrita()).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(der, k.rotulo(when { eh == null -> "EXP/H"; eh.second -> "EXP/H REAL"; else -> "EXP/H CALC." }, Hud.TENUE, 9f).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(fila, der, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -386,7 +395,7 @@ class MainActivity : Activity() {
     private fun bloqueObjetivos(col: LinearLayout, x: Personaje) {
         val lineas = ArrayList<Triple<String, String, Int>>()
         // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: un curso del grupo es «grupo:ranura:curso».
-        val actual = Registro.pilotoMision
+        val actual = Registro.pilotoMision?.takeIf { Registro.paso == Paso.CAZANDO && ServicioCaza.ranurasIndividuales == null }
         val deRanura = actual?.takeIf { it.startsWith("grupo:") }?.split(':')?.getOrNull(1)?.toIntOrNull()
         val queCaza = Registro.pilotoTexto
         val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
@@ -478,10 +487,12 @@ class MainActivity : Activity() {
         val p = k.panel(gap = 6)
         val f = k.fila()
         k.poner(f, k.rotulo("SU BUILD"), peso = 1f)
-        k.poner(f, k.rotulo(if (b == null) "SIN ELEGIR" else if (x.buildPorTi(this)) "ELEGIDA POR TI" else "ELEGIDA POR LA APP", if (b == null) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
+        val sinAPropósito = b == null && x.sinBuildPorTi(this)
+        k.poner(f, k.rotulo(if (sinAPropósito) "NO SIGUE BUILD" else if (b == null) "SIN ELEGIR" else if (x.buildPorTi(this)) "ELEGIDA POR TI" else "ELEGIDA POR LA APP", if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, f)
         if (b == null) {
-            k.poner(p, k.texto("Sin build: elígela en BOT (sin ella no reparte puntos ni cambia de clase).", Hud.AMBAR, 12.5f))
+            k.poner(p, k.texto(if (sinAPropósito) "Elegiste que no siga build: repartes tú los puntos y el cambio de clase no se hace solo."
+                else "Sin build: elígela en BOT (sin ella no reparte puntos ni cambia de clase).", if (sinAPropósito) Hud.TENUE else Hud.AMBAR, 12.5f))
             k.poner(col, p); return
         }
         k.poner(p, k.texto(b.nombre, Hud.TINTA, 14f, Hud.titulo()))
@@ -567,8 +578,8 @@ class MainActivity : Activity() {
         val yo = a.luchador(d)
         val apoyoPuro = a.esApoyoPuro()
         val r = if (apoyoPuro) null else a.rendimiento(d)
-        val horas = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 3_600_000.0 else 0.0
-        val expReal = if (horas >= 0.05 && a.expGanada > 0) a.expGanada / horas else null
+        // La misma regla que el resumen del grupo (real desde los 10 min): antes eran 3 min aquí y 10 allá.
+        val expReal = x.expHora()?.takeIf { it.second }?.first
         val g1 = k.fila(8); val g2 = k.fila(8)
         k.poner(g1, k.dato("EXP/H", if (expReal != null || r != null) miles(expReal ?: r?.expHora ?: 0.0) else "—", if (expReal != null) "real" else if (apoyoPuro) "solo apoyo" else if (r != null) "calculado" else "—",
             colorSub = if (expReal != null) Hud.CIAN else Hud.TENUE), peso = 1f)
@@ -1663,10 +1674,13 @@ class MainActivity : Activity() {
             val abierta = buildAbiertaDe == x.clave
             val fb = k.fila(8)
             val cb = k.columna(2)
-            k.poner(cb, k.rotulo(if (b == null) "BUILD · SIN ELEGIR" else if (porTi) "BUILD" else "BUILD · LA ELIGIÓ LA APP", if (b == null || !porTi) Hud.AMBAR else Hud.TENUE, 9.5f))
-            k.poner(cb, k.texto(b?.nombre ?: "Elige una para que reparta puntos y cambie de clase", if (b == null) Hud.AMBAR else Hud.TINTA, 13.5f, if (b == null) Hud.medio() else Hud.titulo()))
+            val sinAPropósito = b == null && x.sinBuildPorTi(this)
+            k.poner(cb, k.rotulo(if (sinAPropósito) "BUILD · NO SIGUE (REPARTES TÚ)" else if (b == null) "BUILD · SIN ELEGIR" else if (porTi) "BUILD" else "BUILD · LA ELIGIÓ LA APP",
+                if ((b == null && !sinAPropósito) || (b != null && !porTi)) Hud.AMBAR else Hud.TENUE, 9.5f))
+            k.poner(cb, k.texto(b?.nombre ?: if (sinAPropósito) "Sin build: repartes tú" else "Elige una para que reparta puntos y cambie de clase",
+                if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TINTA, 13.5f, if (b == null) Hud.medio() else Hud.titulo()))
             k.poner(fb, cb, peso = 1f)
-            k.poner(fb, k.botonLinea(if (abierta) "Cerrar" else if (b == null) "Elegir" else "Cambiar", if (b == null) Hud.AMBAR else Hud.LINEA2, if (b == null) Hud.AMBAR else Hud.TINTA, 44) {
+            k.poner(fb, k.botonLinea(if (abierta) "Cerrar" else if (b == null && !sinAPropósito) "Elegir" else "Cambiar", if (b == null && !sinAPropósito) Hud.AMBAR else Hud.LINEA2, if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TINTA, 44) {
                 buildAbiertaDe = if (abierta) null else x.clave; mostrar(Pestana.BOT)
             }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, fb)
@@ -1702,7 +1716,12 @@ class MainActivity : Activity() {
     /** Elegir (o confirmar) la build de [x]: la principal por su preferencia, un acompañante por su sesión. */
     private fun elegirBuildDe(x: Personaje, b: roidle.nucleo.Build?) {
         when (x) {
-            is PersonajeAcompanante -> if (!ServicioCaza.elegirBuildAcompanante(x.a.ranura, b)) toast("Conéctate primero.")
+            // Se guarda aquí mismo (además de en el servicio) para que la tarjeta lo muestre al repintar: si no, «Confirmar» parecía
+            // no hacer nada hasta la siguiente vuelta.
+            is PersonajeAcompanante -> {
+                if (x.a.nombre.isNotBlank()) Preferencias.guardarBuild(this, x.a.nombre, b?.id)
+                if (!ServicioCaza.elegirBuildAcompanante(x.a.ranura, b)) toast("Conéctate primero.")
+            }
             else -> elegirBuild(b)
         }
     }
@@ -2082,7 +2101,8 @@ class MainActivity : Activity() {
     private fun armarBot(col: LinearLayout) {
         configPintada = Registro.versionConfig
         ServicioCaza.ranurasIndividuales?.let { seleccion ->
-            grupoPintado = grupoFirma()
+            // Todo lo que mira «refrescar» (si no, la pestaña se rearmaba cada 3 s en este modo).
+            grupoPintado = grupoFirma(); pasePintado = paseFirma(); autopilotoPintado = Autopiloto.calculadoEn
             for (ranura in seleccion.sorted()) {
                 val a = Acompanantes.de(ranura)
                 cabecera(col, "ACOMPAÑANTE", a?.quien() ?: "Cuenta ${ranura + 1}")
@@ -2104,7 +2124,9 @@ class MainActivity : Activity() {
         seccion(col, "grupo", "Cuentas y grupo", (if (guardadas == 0) "Sin cuentas acompañantes: agrega hasta ${Acompanantes.MAX}" else "$guardadas cuenta${if (guardadas == 1) "" else "s"} acompañante${if (guardadas == 1) "" else "s"}") +
             " · grupo " + (if (g.activo) "activo" else "apagado") + " · EXP " + (if (g.expRepartida) "en partes iguales" else "para quien mata")) { armarGrupo(it) }
         seccion(col, "cupon", "Cupón", if (Registro.cupones.isEmpty()) "Se canjea en todas las cuentas conectadas" else Registro.cupones.entries.joinToString(" · ") { "${it.key}: ${it.value}" }) { armarCupon(it) }
-        val sinGuardar = borrador?.let { b -> Registro.config?.let { b.toString() != it.toString() } } == true
+        // Solo cuenta si el borrador es de la config de ahora: si el autopiloto o el piloto la cambiaron después, ese borrador ya no
+        // vale (se reemplaza al abrir la sección) y no son cambios tuyos sin guardar.
+        val sinGuardar = borradorVersion == Registro.versionConfig && borrador?.let { b -> Registro.config?.let { b.toString() != it.toString() } } == true
         seccion(col, "avanzado", "Ajustes avanzados", if (sinGuardar) "● La config del juego tiene cambios sin guardar"
             else "Autopiloto, cada interruptor por separado, pase, config del bot del juego y lo que calcula el motor", if (sinGuardar) Hud.AMBAR else Hud.TENUE) { c ->
             armarAjustesAutopiloto(c)
