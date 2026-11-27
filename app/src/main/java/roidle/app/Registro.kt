@@ -78,6 +78,8 @@ object Registro {
     /** El piloto de misiones: las que eligió el jugador y qué está haciendo ahora. */
     val piloto = roidle.nucleo.PilotoDeMisiones()
     @Volatile var pilotoTexto: String = ""
+    /** El cambio de clase de cada personaje (nombre en minúsculas → qué está haciendo o qué espera). */
+    val cambioDeClase = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** El pase de batalla de la principal (sus misiones), lo que está haciendo el piloto del pase y su monstruo. */
     @Volatile var pase: roidle.nucleo.EstadoDelPase? = null
     @Volatile var paseTexto: String = ""
@@ -824,6 +826,7 @@ object Registro {
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
+        cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }

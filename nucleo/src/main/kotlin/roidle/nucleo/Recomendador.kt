@@ -24,6 +24,8 @@ class DatosDelJuego(
     val puntosPorNivel: List<Int> = emptyList(),
     /** Habilidades pasivas según el motor del juego: funcionan siempre, no se configuran en el bot. */
     val pasivas: Set<Int> = emptySet(),
+    /** El cambio a cada clase (Mestre, nivel, prueba), de la enciclopedia del juego; por id de clase (Swordman, Knight…). */
+    val clases: Map<String, ClaseDelJuego> = emptyMap(),
 ) {
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades()[id]
@@ -157,7 +159,8 @@ class DatosDelJuego(
                 j.optJSONArray("paraMisiones")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 j.optJSONArray("expBase")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
-                j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
+                j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+                ClaseDelJuego.leerTodas(j.optJSONArray("clases")))
         }
     }
 }

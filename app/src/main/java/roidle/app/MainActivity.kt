@@ -1660,6 +1660,9 @@ class MainActivity : Activity() {
                     if (!ServicioCaza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else mostrar(Pestana.BOT)
                 }
             }))
+            Registro.cambioDeClase[a.nombre.lowercase()]?.takeIf { it.isNotBlank() }?.let { t ->
+                k.poner(p, k.rotulo("CAMBIO DE CLASE", Hud.AMBAR, 10.5f)); k.poner(p, k.texto(t, Hud.TINTA, 12.5f))
+            }
         }
         if (a.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${a.planTexto}", Hud.TENUE, 12f))
         a.config?.let { cfgA ->
@@ -1863,6 +1866,9 @@ class MainActivity : Activity() {
             }
             k.poner(p, k.rotulo("LIBRES: ${Registro.puntosAtributo} ATRIBUTO · ${Registro.puntosHabilidad} HABILIDAD · SE REPARTEN SOLOS", Hud.TENUE, 10f))
         }
+        Registro.cambioDeClase[Registro.nombrePersonaje.lowercase()]?.takeIf { it.isNotBlank() }?.let { t ->
+            k.poner(p, k.rotulo("CAMBIO DE CLASE", Hud.AMBAR, 10.5f)); k.poner(p, k.texto(t, Hud.TINTA, 12.5f))
+        }
         if (buildsAbiertas) {
             k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
             val evaluadas = Registro.atributos?.let { atr -> roidle.nucleo.AsesorDeBuild.ordenar(builds, Registro.clase, Registro.parametro("Nivel base")?.toInt() ?: 1, atr, Registro.skills.associate { it.id to it.nivel }) }.orEmpty()
@@ -1888,7 +1894,8 @@ class MainActivity : Activity() {
     private fun elegirBuild(b: roidle.nucleo.Build?) {
         val yo = Registro.nombrePersonaje
         if (yo.isBlank()) { toast("Conéctate primero: la build se guarda para cada personaje."); return }
-        if (b?.id == Preferencias.build(this, yo) && b != null) return
+        // La misma build: si la había elegido la app sola, tocarla la confirma como tuya (el cambio de clase solo sigue la tuya).
+        if (b?.id == Preferencias.build(this, yo) && b != null && Preferencias.buildElegidaPorTi(this, yo)) return
         Preferencias.guardarBuild(this, yo, b?.id)
         ServicioCaza.orden { it.seguirBuild(b) }; Autopiloto.build = b
     }

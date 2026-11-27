@@ -98,6 +98,8 @@ object Id {
     const val CZ_RAGIDLE_CACA_ACAO = 4058
     /** La fila de la Praça de EXP (llena): tu lugar, tu turno o fuera. */
     const val ZC_RAGIDLE_FILA_DA_PRACA = 4124
+    /** «Você já pode evoluir de classe»: JSON v1 {destinos:[{nomePt, mestre, mapa, viagem}]} (ClassChangeNotice del cliente). */
+    const val ZC_RAGIDLE_MUDANCA_DE_CLASSE = 4078
     const val CZ_RAGIDLE_FILA_DA_PRACA = 4125
     const val ZC_RAGIDLE_ALBUM = 4123
 }

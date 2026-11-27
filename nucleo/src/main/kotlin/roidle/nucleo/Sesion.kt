@@ -197,7 +197,32 @@ class Sesion(
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-        pracaActiva?.terminado == false
+        pracaActiva?.terminado == false || claseActiva?.terminado == false
+
+    // ── Cambio de clase ──────────────────────────────────────────────────────────────────────────
+
+    /** El número de clase del juego (job) ahora: el de la ficha al entrar y el que manda el servidor al cambiar. */
+    @Volatile var claseActual = -1
+        private set
+    /** El nivel de clase ahora (PAR 55). */
+    @Volatile var nivelClase = 0
+        private set
+    /** El último aviso «Você já pode evoluir de classe» (ZC 4078): a qué clases y con qué Mestre. */
+    @Volatile var destinosDeClase: List<DestinoDeClase> = emptyList()
+        private set
+    /** La visita al Mestre en curso (o la última). */
+    @Volatile var claseActiva: MandadoDeClase? = null
+        private set
+    /** Cuándo falló la última visita al Mestre y cuántas van seguidas (para no insistir). */
+    @Volatile var claseFalloEn = 0L
+        private set
+    @Volatile var claseFallos = 0
+        private set
+
+    /** El nivel base ahora (PAR 11 o la ficha). */
+    val nivelBaseActual: Int get() = nivelBase
+    /** El Marco de Classe del servidor (la troca y sus pruebas); null si no llegó. */
+    fun marcoDeClase(): MarcoDeClase? = misionesV2.marco()
 
     // ── Praças (EXP y Zeny) ──────────────────────────────────────────────────────────────────────
 
@@ -318,6 +343,32 @@ class Sesion(
         pracaActiva?.fila(manos, posicion)
     }
     /** [cerca]: dónde buscar a Dietrich si al llegar no se ve (la plaza de Prontera, junto al refinador). */
+    /**
+     * La visita al Mestre de [paso] para escoger su clase. [otras]: los nombres de las otras clases a las que se puede ir
+     * desde la de ahora (un menú que nombre alguna de ellas nunca se confirma). Devuelve por qué no, o null si empezó.
+     */
+    fun iniciarCambioDeClase(ir: PasoDeClase.IrAlMestre, otras: List<String>): String? {
+        if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
+        if (enMandado) return "está en otro mandado"
+        if (muerto) return "está muerto"
+        if (viajando) return "está viajando"
+        if (turnoDePraca != null || pruebaCanalPase) return "tiene turno en su praça"
+        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, mapaParaVolver, otras)
+        linea("Cambio de clase: voy con ${ir.nombreMestre ?: ir.mestre?.nombre ?: "el Mestre"} (${ir.mapa}) para ser ${ir.nombre}.")
+        claseActiva?.tic(manos, botLigado, claseActual)
+        return null
+    }
+
+    /** El servidor cambió la clase del personaje: nueva ficha (clase y nivel de clase 1) para que la app siga con su build. */
+    private fun claseCambiada(job: Int) {
+        val antes = claseActual
+        claseActual = job; nivelClase = 1
+        linea("Clase nueva: ${SeguirBuild.CLASES[job] ?: job} (antes ${SeguirBuild.CLASES[antes] ?: antes}).")
+        elegido = elegido?.copy(clase = job, nivelClase = 1)
+        elegido?.let { alEvento(Evento.Ficha(it, mapaSinExtension())) }
+        habSaltadas.clear()
+    }
+
     fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente || turnoDePraca != null ||
@@ -1060,6 +1111,10 @@ class Sesion(
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
+                claseActiva?.takeIf { !it.terminado }?.let { c ->
+                    c.tic(manos, botLigado, claseActual)
+                    if (c.terminado) { if (c.exito) claseFallos = 0 else { claseFalloEn = ahora; claseFallos++ } }
+                }
                 // Desde que sale hacia la Guardiã (no solo adentro): si no, el grupo podía seguirla a la ciudad de la Guardiã.
                 CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true)
                 turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Praça de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
@@ -1188,6 +1243,7 @@ class Sesion(
                 mapa = m.mapa
                 linea("Personaje listo. Va al mapa ${m.mapa}.")
                 elegido?.let {
+                    claseActual = it.clase; nivelClase = it.nivelClase
                     alEvento(Evento.Ficha(it, m.mapa))
                     // El servidor no siempre manda ZC_STATUS ni el nivel (PAR 11) al entrar: parte de la ficha.
                     if (nivelBase == 0) nivelBase = it.nivelBase
@@ -1264,6 +1320,7 @@ class Sesion(
                         puntosHabilidad = par.valor.toInt(); avisarPuntos()
                     }
                     11 -> nivelBase = par.valor.toInt()
+                    55 -> nivelClase = par.valor.toInt()
                     20 -> zeny = par.valor
                     5 -> {
                         val antes = hp; hp = par.valor
@@ -1483,6 +1540,7 @@ class Sesion(
             TiendaPaquetes.ZC_SAY_DIALOG -> {
                 mandado?.alDialogo(manos)
                 pracaActiva?.takeIf { !it.terminado }?.let { pr -> try { val r = p.lector(true); val gid = r.u32(); pr.dialogo(manos, gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
+                claseActiva?.takeIf { !it.terminado }?.let { c -> try { val r = p.lector(true); val gid = r.u32(); c.dialogoTexto(gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
             }
             TiendaPaquetes.ZC_MENU_LIST -> {
                 mandado?.alDialogo(manos)
@@ -1491,9 +1549,22 @@ class Sesion(
                 val texto = r.restoNombre()
                 purificacionActiva?.menu(manos,gid,texto)
                 pracaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
+                claseActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
             }
-            0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
-            0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
+            0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid)
+                claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
+            0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
+                claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
+            // ZC_SPRITE_CHANGE2: el tipo 0 es la clase. La propia (cuenta o personaje) = el cambio de clase se hizo.
+            0x01d7 -> try {
+                val r = p.lector(false); val quien = r.u32(); val tipo = r.u8()
+                val valor = if (p.datos.size >= 15) r.u32().toInt() else r.u16()
+                if (tipo == 0 && valor >= 0 && valor != claseActual && (quien == gid || quien == (login?.aid ?: -1L) || quien == elegido?.gid)) claseCambiada(valor)
+            } catch (e: FaltanBytes) {}
+            Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
+                destinosDeClase = d
+                if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${it.nombre} (${it.mestre ?: "Mestre"} en ${it.mapa})" } + ".")
+            }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
@@ -1763,7 +1834,7 @@ class Sesion(
     fun mision(acao: String, id: String) {
         if (paso != Paso.CAZANDO) return
         linea("Misión: ${Textos.accionDeMision(acao)} «$id».")
-        if (misionesV2.listo && misionesV2.tiene(id)) {
+        if (misionesV2.listo && misionesV2.tiene(id) || misionesV2.esPrueba(id)) {
             val nueva = when (acao) { "iniciar" -> "aceitar"; "finalizar" -> "receber"; else -> acao }
             enviar(Armar.czMisionV2(nueva, id))
         } else enviar(Armar.czMision(acao, id))

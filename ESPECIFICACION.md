@@ -284,7 +284,7 @@ Pestaña **BOT › Autopiloto**, con tres modos: *Apagado*, *Me pregunta* (cada 
 | Comprar y ponerse | `nucleo/Tienda.kt` | Fase EQUIPAR: CZ_REQ_WEAR_EQUIP 0x0998 (índice, máscara u32); respuesta ZC_ACK_WEAR_EQUIP_V5 0x0999. Si no lo pone, se descarta para siempre. |
 | Volver tras morir | `nucleo/Sesion.kt` | HP 0 → a los 8 s CZ_RESTART 0x00b2 tipo 0 → al revivir, a cazar (a otro mapa si en ese se muere seguido). |
 
-Límites del automático: reserva de zeny, horas máximas para que una compra se pague, nunca quita piezas +5 o con cartas, no elige clase ni refina, cambia de mapa como mucho cada 30 min.
+Límites del automático: reserva de zeny, horas máximas para que una compra se pague, nunca quita piezas +5 o con cartas, no refina (luego se agregó el refino automático) ni cambia de clase por su cuenta (desde la v1.158 cambia a la clase de la build que elegiste tú), cambia de mapa como mucho cada 30 min.
 
 ## Motor que aprende (v37)
 
@@ -1018,4 +1018,64 @@ Dieciocho builds más con el mismo método (37 en total). Todas reemplazan a la 
 
 **Comprobado**: 447 pruebas del núcleo y la compilación del APK. **No visto en vivo.**
 
-**En curso**: Herrero y Alquimista, Asesino y Pícaro, Superaprendiz y Ninja, y Taekwon.
+**En pausa** (pedido tuyo, 27-nov): Herrero y Alquimista (sus 5 builds quedaron listas sin el informe), Asesino y Pícaro, Superaprendiz y Ninja, y Taekwon. Su trabajo quedó en la carpeta temporal de la sesión.
+
+## Cambio de clase automático (v1.158, 27-nov-2026)
+
+Pedido: «al crear un personaje nuevo, que seleccione su build, haga la misión correspondiente a la vocación, la entregue y
+seleccione la vocación». Antes la app no cambiaba de clase: la troca y la segunda profesión llegan como `executavel:false` y se
+terminan hablando con un NPC dentro del juego.
+
+**Quién elige la clase: tú.**
+- Un Aprendiz empieza con todo en 1, así que la app no puede adivinar la clase, y el juego avisa que «a escolha é definitiva».
+  La clase sale de la build que le elijas en BOT.
+- La app nunca cambia de clase con una build que escogió sola (`build_auto`). Te avisa: «elige su build» o «confirma su build».
+  Tocar la misma build la confirma; antes, tocar la que ya estaba no hacía nada.
+
+**De dónde sale cada cosa** (leído del cliente del juego):
+- **La tabla de cambios** viene de `classes.json`, la enciclopedia del cliente: nivel de clase (10 para la primera, 40 para la
+  segunda), nivel base, si hay que gastar todos los puntos, el Mestre (nombre, nombre dentro del juego, mapa y posición) y la
+  prueba. Se carga con `herramientas/clases-del-juego.py` en `juego.json › clases`.
+- **El Marco de Classe** llega por el canal nuevo de misiones (ZC 4111 `tipo:"marco"`) y trae:
+  - `troca`: id, estado (`disponivel` o `bloqueada`), recusa y faltas;
+  - `ofertas`: por clase, su Mestre, mapa, `viagem` y la prueba que la bloquea (`bloqueadaPorId`);
+  - `provas`: las pruebas de vocação o especialização, cada una con estado, acción, objetivos de cazar y juntar, y `levaAoMestre`.
+- **Las pruebas se manejan como misiones del canal nuevo**: se aceptan con `aceitar` y se entregan con `receber`, con su id. Al
+  entregarlas, el servidor te lleva al Mestre.
+- **El aviso «Você já pode evoluir de classe»** es ZC 4078 `{destinos:[{nomePt, mestre, mapa, viagem}]}`. El viaje se pide con
+  CZ 4082 `viagem` o `mapa`.
+
+**Cómo sigue cada personaje**: cada 30 s, la principal y cada acompañante (`PlanDeClase`):
+1. **La clase siguiente** sale del camino de su build. Si ya es la última, o si es un renacimiento, no hace nada (el renacimiento
+   se hace a mano).
+2. **Nivel de clase**: espera hasta tener el que pide el cambio (PAR 55; la ficha al entrar).
+3. **La prueba**: hace solo la de esa clase, aunque haya otras a medias (Bardo y Odalisca comparten la suya).
+   - La principal la pone primera en la cola del piloto de misiones, que la acepta, caza y la entrega. El autopiloto y el pase no
+     la mueven mientras tanto.
+   - Un acompañante la hace con su propio piloto. El grupo no lo mueve mientras tanto, salvo su tienda. Si el servidor tarda más de
+     3 min, vuelve con el grupo.
+4. **El Mestre** (`MandadoDeClase`), con la troca disponible:
+   - apaga el bot, viaja (repite cada 20 s) y busca al Mestre por su nombre o el NPC en su posición;
+   - camina hasta 3 casillas de él y le habla; pasa los «siguiente».
+   - **En el menú solo elige la única opción que nombra la clase de su build y ninguna otra.**
+   - Si ninguna opción nombra una clase, elige la única que confirma («Sim», «Quero»…), y solo si lo que dijo el Mestre habla de
+     esa clase y de ninguna otra.
+   - En cualquier otro caso no elige nada: cierra, avisa con lo que dijo el Mestre y su menú (va al registro y al diagnóstico) y
+     vuelve a cazar.
+   - Si falla, reintenta a los 30 min, 1 h y 2 h; tras tres fallos seguidos, cada 6 h.
+5. **Hecho**: el servidor cambia la clase (ZC_SPRITE_CHANGE2 0x01d7, tipo 0, del propio personaje). La sesión manda una ficha
+   nueva (clase nueva, nivel de clase 1), la build sigue y la app avisa «X ahora es Espadachim».
+
+**En pantalla**: «Cambio de clase» bajo la build (principal y cada acompañante) y en el diagnóstico (`Cambio de clase · nombre:`).
+Avisos: elige o confirma su build, empieza la prueba, va con el Mestre, ya cambió o no se pudo.
+
+**Comprobado**: 455 pruebas del núcleo, con 8 nuevas:
+- la tabla de clases;
+- la lectura del Marco y del aviso;
+- las pruebas como misiones del canal nuevo;
+- la decisión: solo la prueba de su clase, solo con tu build, Cruzado al 40;
+- el menú del Mestre con sus casos peligrosos;
+- la visita completa con un servidor simulado.
+
+**No visto en vivo**: el Marco real, los objetivos de cada prueba y sobre todo **el diálogo del Mestre** (lo escribe el servidor). Si
+su menú no nombra la clase como espera la app, no elige nada y el diagnóstico trae sus textos para ajustarlo.

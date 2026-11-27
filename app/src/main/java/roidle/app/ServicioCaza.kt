@@ -37,6 +37,13 @@ class ServicioCaza : Service() {
     // La segunda cuenta del grupo (acompañante): su propia conexión, en el mismo hilo.
     /** Una cuenta acompañante corriendo: su sesión, su conexión y lo que el servicio recuerda de ella. */
     private class Companero(val a: Acompanante, val sesion: Sesion, val red: RedOkHttp) {
+        /** Su prueba de cambio de clase (id) mientras la hace: el grupo no lo mueve. */
+        @Volatile var pruebaDeClase: String? = null
+        var pilotoClase: roidle.nucleo.PilotoDeMisiones? = null
+        var pruebaUltimo = 0L
+        var pruebaAccion = ""
+        var pruebaAccionEn = 0L
+        var esperaClaseDesde = 0L
         var ultimoSeguir = 0L
         var destinoSeguido = ""
         var ultimaConfig = 0L
@@ -219,12 +226,12 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
-                try { c.sesion.tic(System.currentTimeMillis()); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
+                try { c.sesion.tic(System.currentTimeMillis()); cambioDeClaseAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
                     abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
+                sesion?.let { cambioDeClasePrincipal(it); municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
@@ -414,6 +421,11 @@ class ServicioCaza : Service() {
      */
     private fun sincronizarGrupo(c: Companero, forzar: Boolean = false) {
         val s2 = c.sesion; val a = c.a
+        // Haciendo su prueba de cambio de clase (o con el Mestre): el grupo no lo mueve; solo su tienda.
+        if (c.pruebaDeClase != null || s2.claseActiva?.terminado == false) {
+            if (a.paso == Paso.CAZANDO && !s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c)
+            return
+        }
         // Con tu principal en el navegador no hay sesión principal: a tu líder lo sigue su coordinador de grupo; aquí
         // solo su tienda (si no, nunca reponía pociones: un sacerdote de apoyo se quedaba sin SP para curar).
         // Sin líder en la app (tu principal en el navegador, el grupo apagado o el líder es otro): aquí solo su tienda, y vuelve
@@ -2091,6 +2103,142 @@ class ServicioCaza : Service() {
         }
     }
 
+    // ── Cambio de clase ─────────────────────────────────────────────────────────────────────────
+
+    private val proximaRevisionClase = HashMap<String, Long>()
+    private val avisosDeClase = HashMap<String, String>()
+    private val mandadosDeClaseVistos = java.util.Collections.newSetFromMap(java.util.WeakHashMap<roidle.nucleo.MandadoDeClase, Boolean>())
+
+    /**
+     * Lo que toca para que [nombre] llegue a la clase siguiente de su build (solo la que elegiste tú: el cambio es definitivo).
+     * Se revisa cada 30 s; null si no tocaba revisar ahora o si ya está con el Mestre.
+     */
+    private fun pasoDeClase(s: Sesion, nombre: String, build: roidle.nucleo.Build?): roidle.nucleo.PasoDeClase? {
+        if (s.paso != Paso.CAZANDO || nombre.isBlank()) return null
+        val ahora = System.currentTimeMillis()
+        val clave = nombre.lowercase()
+        // Cómo terminó la visita al Mestre: se avisa una vez.
+        s.claseActiva?.takeIf { it.terminado && mandadosDeClaseVistos.add(it) }?.let { m ->
+            if (m.exito) { avisar(AVISO_CLASE, "$nombre ahora es ${m.nombre}", "Cambió de clase con el Mestre y sigue con su build."); Registro.cambioDeClase[clave] = "Ya es ${m.nombre}." }
+            else avisar(AVISO_CLASE, "$nombre no cambió de clase", m.motivo.replaceFirstChar { it.uppercase() } + ". Lo vuelvo a intentar más tarde; el diagnóstico trae lo que dijo el Mestre.")
+        }
+        s.claseActiva?.takeIf { !it.terminado }?.let { Registro.cambioDeClase[clave] = "Con el Mestre para ser ${it.nombre}."; return null }
+        if (ahora < (proximaRevisionClase[clave] ?: 0L)) return null
+        proximaRevisionClase[clave] = ahora + 30_000
+        val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual]
+        val tuya = build != null && Preferencias.build(this, nombre) == build.id && Preferencias.buildElegidaPorTi(this, nombre)
+        val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase)
+        Registro.cambioDeClase[clave] = when (paso) {
+            is roidle.nucleo.PasoDeClase.Nada -> if (Registro.cambioDeClase[clave]?.startsWith("Ya es ") == true) Registro.cambioDeClase[clave]!! else ""
+            is roidle.nucleo.PasoDeClase.FaltaBuild -> paso.texto
+            is roidle.nucleo.PasoDeClase.Esperar -> paso.texto
+            is roidle.nucleo.PasoDeClase.Prueba -> Registro.cambioDeClase[clave]?.takeIf { it.startsWith("Prueba") } ?: "Prueba para ${paso.destino}: «${paso.titulo}»."
+            is roidle.nucleo.PasoDeClase.IrAlMestre -> "Prueba lista: toca ir con el Mestre para ser ${paso.nombre}."
+        }
+        if (paso is roidle.nucleo.PasoDeClase.FaltaBuild && avisosDeClase[clave] != paso.texto) {
+            avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
+        }
+        return paso
+    }
+
+    /**
+     * Empieza la visita al Mestre (tras un intento fallido espera 30 min, 1 h, 2 h; tras tres seguidos, 6 h). Devuelve false
+     * mientras espera por un fallo (el acompañante vuelve con el grupo mientras tanto).
+     */
+    private fun irAlMestre(s: Sesion, nombre: String, paso: roidle.nucleo.PasoDeClase.IrAlMestre): Boolean {
+        val ahora = System.currentTimeMillis()
+        if (s.claseFallos > 0) {
+            val espera = if (s.claseFallos >= 3) 6 * 3_600_000L else (30 * 60_000L) shl (s.claseFallos - 1)
+            if (ahora - s.claseFalloEn < espera) {
+                Registro.cambioDeClase[nombre.lowercase()] = "El Mestre no salió (${s.claseActiva?.motivo ?: "sin motivo"}); lo vuelvo a intentar en ${(espera - (ahora - s.claseFalloEn)) / 60_000 + 1} min."
+                return false
+            }
+        }
+        val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual] ?: return true
+        val otras = roidle.nucleo.PlanDeClase.otras(clase, paso.destino.id, Registro.datos.clases)
+        val porQue = s.iniciarCambioDeClase(paso, otras)
+        if (porQue == null) { Registro.cambioDeClase[nombre.lowercase()] = "Con el Mestre para ser ${paso.nombre}."; avisar(AVISO_CLASE, "$nombre va con el Mestre", "Va a ser ${paso.nombre} (la clase de su build).") }
+        else Registro.cambioDeClase[nombre.lowercase()] = "Listo para ser ${paso.nombre}; espero ($porQue)."
+        return true
+    }
+
+    /** La principal: su prueba la hace el piloto de misiones (primera en su cola); el Mestre, la sesión. */
+    private fun cambioDeClasePrincipal(s: Sesion) {
+        val paso = pasoDeClase(s, Registro.nombrePersonaje, Autopiloto.build) ?: return
+        when (paso) {
+            is roidle.nucleo.PasoDeClase.Prueba -> {
+                val p = Registro.piloto
+                if (p.cola.firstOrNull() != paso.id) {
+                    p.cola.remove(paso.id); p.cola.add(0, paso.id)
+                    Registro.anotar("Cambio de clase: «${paso.titulo}» va primero en el piloto de misiones (para ser ${paso.destino}).")
+                    avisar(AVISO_CLASE, "${Registro.nombrePersonaje}: prueba de clase", "Hace «${paso.titulo}» para ser ${paso.destino}.")
+                    pilotear(s)
+                }
+            }
+            is roidle.nucleo.PasoDeClase.IrAlMestre -> if (!s.enMandado) irAlMestre(s, Registro.nombrePersonaje, paso)
+            else -> Unit
+        }
+    }
+
+    /** Un acompañante: hace su prueba él solo (el grupo no lo mueve mientras tanto) y luego va con el Mestre. */
+    private fun cambioDeClaseAcompanante(c: Companero) {
+        val a = c.a; val s = c.sesion
+        val paso = pasoDeClase(s, a.nombre, a.build)
+        if (paso is roidle.nucleo.PasoDeClase.Prueba || paso is roidle.nucleo.PasoDeClase.IrAlMestre) c.esperaClaseDesde = 0L
+        when (paso) {
+            null -> Unit
+            is roidle.nucleo.PasoDeClase.Prueba -> if (c.pruebaDeClase != paso.id) {
+                c.pruebaDeClase = paso.id; c.pilotoClase = roidle.nucleo.PilotoDeMisiones().also { it.agregar(paso.id) }; c.pruebaAccion = ""
+                Registro.anotar("[${a.quien()}] Cambio de clase: hago «${paso.titulo}» para ser ${paso.destino} (el grupo no me mueve mientras tanto).")
+                avisar(AVISO_CLASE, "${a.nombre}: prueba de clase", "Hace «${paso.titulo}» para ser ${paso.destino}.")
+            }
+            is roidle.nucleo.PasoDeClase.IrAlMestre -> {
+                c.pilotoClase = null
+                // Esperando tras un intento fallido: con el grupo mientras tanto (y la próxima vez sale de donde esté).
+                if (!s.enMandado && !irAlMestre(s, a.nombre, paso)) c.pruebaDeClase = null else if (c.pruebaDeClase == null) c.pruebaDeClase = "mestre"
+            }
+            // Espera al servidor (el Marco tras cambiar de mapa, la prueba bloqueada): sigue en lo suyo hasta 3 min y luego vuelve con el grupo.
+            is roidle.nucleo.PasoDeClase.Esperar -> if (c.pruebaDeClase != null) {
+                val ahora = System.currentTimeMillis()
+                if (c.esperaClaseDesde == 0L) c.esperaClaseDesde = ahora
+                else if (ahora - c.esperaClaseDesde > 180_000) { c.pruebaDeClase = null; c.pilotoClase = null; c.esperaClaseDesde = 0L; Registro.anotar("[${a.quien()}] Cambio de clase: ${paso.texto} Vuelvo con el grupo mientras tanto.") }
+            }
+            // Terminó o ya no toca: vuelve con el grupo.
+            else -> if (c.pruebaDeClase != null) { c.pruebaDeClase = null; c.pilotoClase = null; Registro.anotar("[${a.quien()}] Cambio de clase: vuelvo con el grupo.") }
+        }
+        if (c.pilotoClase != null) pilotearPruebaAcompanante(c)
+    }
+
+    /** La prueba del acompañante con su propio piloto (como el de misiones de la principal): aceptar, cazar y entregar. */
+    private fun pilotearPruebaAcompanante(c: Companero) {
+        val p = c.pilotoClase ?: return
+        val a = c.a; val s = c.sesion
+        val ahora = System.currentTimeMillis()
+        if (a.paso != Paso.CAZANDO || s.enMandado || s.muerto || s.viajando || ahora - c.pruebaUltimo < 10_000) return
+        c.pruebaUltimo = ahora
+        val lista = a.misiones ?: run { s.pedirMisiones(); return }
+        p.nivelPersonaje = s.nivelBaseActual
+        fun una(clave: String, espera: Long, f: () -> Unit) { if (clave != c.pruebaAccion || ahora - c.pruebaAccionEn > espera) { c.pruebaAccion = clave; c.pruebaAccionEn = ahora; f() } }
+        val clave = a.nombre.lowercase()
+        when (val paso = p.decidir(lista, Registro.catalogo, a.mapa, null, null, ahora)) {
+            is roidle.nucleo.PasoPiloto.Aceptar -> una("a:${paso.mision}", 60_000) { s.mision("iniciar", paso.mision) }
+            is roidle.nucleo.PasoPiloto.Entregar -> una("e:${paso.mision}", 60_000) { s.mision("finalizar", paso.mision) }
+            is roidle.nucleo.PasoPiloto.Cazar -> {
+                if (a.mapa != paso.mapa) una("c:${paso.objetivo.id}:${paso.mapa}", 90_000) {
+                    val base = a.config
+                    val ignorar = paso.ignorar ?: base?.let { cfg -> roidle.nucleo.EditarConfig.evitadosDe(cfg).filter { it != paso.objetivo.monstruo } }
+                    val config = base?.let { cfg -> if (ignorar != null) roidle.nucleo.EditarConfig.evitar(cfg, ignorar) else cfg }
+                    Registro.anotar("[${a.quien()}] Prueba de clase: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}.")
+                    s.viajarYCazar(paso.mapa, config)
+                }
+                Registro.cambioDeClase[clave] = "Prueba: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}"
+            }
+            is roidle.nucleo.PasoPiloto.Npc -> Registro.cambioDeClase[clave] = "Prueba: ${paso.texto}"
+            is roidle.nucleo.PasoPiloto.Esperar -> Registro.cambioDeClase[clave] = "Prueba: ${paso.texto}"
+            else -> Unit
+        }
+    }
+
     // ── Piloto de misiones ──────────────────────────────────────────────────────────────────────
     private var ultimaAccion = ""
     private var ultimaAccionEn = 0L
@@ -2521,6 +2669,7 @@ class ServicioCaza : Service() {
         private const val AVISO_MISION = 14
         private const val AVISO_AUTOPILOTO = 15
         private const val AVISO_PASE = 16
+        private const val AVISO_CLASE = 17
         private const val NOTIFICACION = 1
     }
 }

@@ -179,6 +179,14 @@ class EstadoMisionesV2 {
     private val idsV2 = HashSet<String>()
     private var historiaJson: JSONObject? = null
     private var cenaJson: JSONObject? = null
+    /** El Marco de Classe (`tipo:"marco"`): la troca de clase y sus pruebas. */
+    private var marcoJson: JSONObject? = null
+
+    /** El Marco de Classe tal como llegó (null si el servidor todavía no lo mandó). */
+    fun marco(): MarcoDeClase? = MarcoDeClase.leer(marcoJson)
+
+    /** Si [id] es una prueba de clase del Marco (sus acciones van por el canal nuevo aunque el estado no haya llegado). */
+    fun esPrueba(id: String): Boolean = marco()?.prueba(id) != null
 
     fun historia(): Historia? = LectorDeHistoria.historia(historiaJson)
     fun escena(): Escena? = LectorDeHistoria.escena(cenaJson)
@@ -188,7 +196,7 @@ class EstadoMisionesV2 {
 
     fun reiniciar() {
         listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null; historiaJson = null; cenaJson = null
-        edenJson = null; jornada.clear(); armasEsp = JSONArray(); taekwon = null; especialesArmando = null; idsV2.clear()
+        edenJson = null; jornada.clear(); armasEsp = JSONArray(); taekwon = null; especialesArmando = null; idsV2.clear(); marcoJson = null
     }
 
     /** Si [id] es del canal nuevo (tarjeta o misión del tablero «quadro-N»): sus acciones van por CZ 4110. */
@@ -283,6 +291,7 @@ class EstadoMisionesV2 {
                 return Resultado(cambio, false)
             }
             "recusa" -> { rechazos += j.optString("id") to j.optString("motivo"); return Resultado(true, false) }
+            "marco" -> { if (j.optJSONArray("provas") == null) return Resultado(false, false); marcoJson = j; return Resultado(true, false) }
             "quadro" -> { if (j.optJSONArray("missoes") == null) return Resultado(false, false); quadro = j; return Resultado(true, false) }
             "quadro-delta" -> {
                 val q = quadro ?: return Resultado(false, false)
@@ -319,6 +328,8 @@ class EstadoMisionesV2 {
                 for (c in 0 until cs.length()) cs.optJSONObject(c)?.let { lista.put(delEden(it, gr.optInt("grau"))) }
             }
         }
+        // Las pruebas de clase del Marco: como misiones del canal nuevo (el piloto solo hace la que le pongan en su cola).
+        marcoJson?.optJSONArray("provas")?.let { pr -> for (i in 0 until pr.length()) pr.optJSONObject(i)?.takeIf { it.optString("id").isNotBlank() }?.let { lista.put(delMarco(it)) } }
         // Especiales: Jornada de Midgard y misiones de arma (canal nuevo); Taekwon va por el viejo.
         jornada.values.forEach { lista.put(especial(it, "jornada", true)) }
         for (i in 0 until armasEsp.length()) armasEsp.optJSONObject(i)?.let { lista.put(especial(it, "arma", true)) }
@@ -352,6 +363,34 @@ class EstadoMisionesV2 {
         cu.optJSONObject("premio")?.let { p -> listOfNotNull(p.optString("titulo").ifBlank { null }, p.optString("extra").ifBlank { null }).forEach { rec.put(JSONObject().put("rotulo", it)) } }
         c.put("recompensas", rec)
         cu.optJSONArray("armas")?.let { c.put("armas", it) }
+        return c
+    }
+
+    /**
+     * Una prueba del Marco de Classe: `{id, titulo, tipo: vocacao|especializacao, estado: disponivel|em-andamento|pronta|
+     * concluida|bloqueada, acao:{acao: aceitar|receber}, objetivos:[{descricao, mob, mapa, progresso, alvo…}], recusa,
+     * levaAoMestre}`. Se acepta y se entrega con su id por el canal nuevo (al entregarla, el servidor lleva al Mestre).
+     */
+    private fun delMarco(p: JSONObject): JSONObject {
+        val id = p.optString("id"); idsV2 += id
+        val est = p.optString("estado")
+        val acao = p.optJSONObject("acao")?.optString("acao")
+        val c = JSONObject().put("id", id).put("tipo", "marco")
+            .put("titulo", p.optString("titulo", id)).put("descricao", if (p.optString("tipo") == "especializacao") "Prova de Especialização" else "Prova de Vocação")
+            .put("estado", when (est) { "em-andamento", "pronta" -> "em-andamento"; else -> est })
+            .put("aceita", est == "em-andamento" || est == "pronta").put("pronta", est == "pronta")
+            .put("executavel", est != "disponivel" || acao == "aceitar").put("repetivel", false)
+        p.optString("recusa").takeIf { it.isNotBlank() && it != "null" }?.let { c.put("npc", it) }
+        val ob = JSONArray()
+        p.optJSONArray("objetivos")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
+            val x = JSONObject(o.toString())
+            // Por si el objeto o el monstruo vienen con otro nombre de campo.
+            if (!x.has("itemId")) listOf("item", "itemID", "idItem").firstOrNull { k -> x.optInt(k, 0) > 0 }?.let { k -> x.put("itemId", x.optInt(k)) }
+            if (!x.has("mob")) listOf("mobId", "monstro", "monstroId").firstOrNull { k -> x.optInt(k, 0) > 0 }?.let { k -> x.put("mob", x.optInt(k)) }
+            ob.put(x)
+        } }
+        c.put("objetivos", ob)
+        c.put("recompensas", JSONArray())
         return c
     }
 

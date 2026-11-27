@@ -23,6 +23,16 @@ object Preferencias {
         return vieja
     }
 
+    /**
+     * Si la build guardada de [personaje] la elegiste tú (no la escogió la app sola): el cambio de clase solo sigue esa,
+     * porque es definitivo.
+     */
+    fun buildElegidaPorTi(c: Context, personaje: String): Boolean {
+        val g = buildGuardada(c, personaje) ?: return false
+        if (g == SIN_BUILD) return false
+        return !c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getBoolean("build_auto:" + personaje.trim().lowercase(), false)
+    }
+
     /** La build del personaje (null = ninguna o nada guardado). */
     fun build(c: Context, personaje: String): String? = buildGuardada(c, personaje)?.takeIf { it != SIN_BUILD }
 
