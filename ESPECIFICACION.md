@@ -1091,3 +1091,35 @@ en 69 % de peso, y casi todo lo que cargaba no se vende (seguramente sus pocione
 qué pesa más y no se vende, por ejemplo «Poción Azul ×120 (25 %)», para ajustar justo eso.
 
 **Comprobado**: 455 pruebas y la compilación. **No visto en vivo.**
+
+## Cursos del Eden solos y el arma de la build (v1.160, 27-nov-2026)
+
+Pedido: «hay misiones dependiendo del nivel que regalan equipamiento del Eden, y a veces dejan seleccionar un arma: que hagan esas
+misiones al tenerlas disponibles y seleccionen la mejor arma para su build».
+
+**Qué cursos hace** (`PlanDeEden`): el Eden llega por el canal nuevo (`graus` → `cursos`, cada uno con `sugerido`, que es el que
+el servidor recomienda para su nivel). Toma, en orden:
+1. los listos para entregar;
+2. los que ya están en curso;
+3. si no hay ninguno en curso y hay espacio, el primer curso sugerido.
+
+No toma los que no se pueden cazar (sin mapa, ni monstruo, ni objeto).
+- **La principal** los pone en la cola del piloto de misiones, detrás de la prueba de clase y de lo que tú elijas. El piloto acepta,
+  caza y entrega.
+- **Los acompañantes** aceptan el mismo curso que hace la principal y siguen con el grupo: el curso avanza con lo que cazan juntos en
+  ese mapa. No salen solos a cazar para el Eden, para no dejar al grupo sin su apoyo. Cuando el suyo queda listo, lo entregan.
+
+**El arma** (`ArmaDeRecompensa`): casi todas las armas del Eden faltan en el catálogo de la app, pero el nombre dice el tipo
+(«Guitarra I do Grupo Éden» → instrumento, «Dicionário…» → libro, «Revólver Valhalla…» → revólver).
+- Elige la del tipo de arma de su build en la fase que le toca y, si no hay, en las fases siguientes.
+- Primero busca el tipo exacto y luego la misma familia: una espada de una mano para una build de dos, por ejemplo.
+- Si ninguna sirve, no elige y te avisa, como antes.
+
+Ejemplos con las builds de la app:
+- bardo al 55 → guitarra; de arquero al 30 → arco;
+- sacerdote de apoyo al 65 → libro; antes del 65 → bastón;
+- caballero de dos manos → sabre, si no hay espada de dos manos.
+
+**Comprobado**: 458 pruebas, con 3 nuevas (tipo por nombre, la elección por build y fase, qué cursos toma), y la compilación.
+**No visto en vivo**: el Eden real del servidor y si los cursos de los acompañantes avanzan con lo que caza el grupo. Si no avanzan,
+se quedan aceptados sin estorbar (no salen solos) y lo ajusto con el diagnóstico.

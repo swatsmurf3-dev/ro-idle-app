@@ -45,6 +45,8 @@ data class Mision(
     val recompensas: List<String>,
     /** Al recibir, una de estas armas (id de objeto, nombre) a elegir (misiones del Eden y de arma). */
     val armas: List<Pair<Int, String>> = emptyList(),
+    /** Un curso del Eden que el servidor sugiere para su nivel (`sugerido`). */
+    val sugerido: Boolean = false,
 ) {
     /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
     val origen: String get() = tipo
@@ -124,6 +126,7 @@ object LectorDeMisiones {
             objetivos = objetivos,
             recompensas = recompensas,
             armas = (o.optJSONArray("armas") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optInt("item") > 0 }.map { it.optInt("item") to it.optString("nome", "Arma ${it.optInt("item")}") } },
+            sugerido = o.optBoolean("sugerido"),
         )
     }
 
@@ -357,6 +360,7 @@ class EstadoMisionesV2 {
             .put("estado", when (est) { "em-andamento", "pronta" -> "em-andamento"; "bloqueada" -> "bloqueada"; else -> est })
             .put("aceita", est == "em-andamento" || est == "pronta").put("pronta", est == "pronta")
             .put("executavel", est != "disponivel" || acao == "aceitar").put("repetivel", false)
+            .put("sugerido", cu.optBoolean("sugerido"))
         cu.optString("recusa").takeIf { it.isNotBlank() }?.let { c.put("npc", it) }
         c.put("objetivos", cu.optJSONArray("objetivos") ?: JSONArray())
         val rec = JSONArray()

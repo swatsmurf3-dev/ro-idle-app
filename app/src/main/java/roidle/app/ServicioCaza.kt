@@ -44,6 +44,9 @@ class ServicioCaza : Service() {
         var pruebaAccion = ""
         var pruebaAccionEn = 0L
         var esperaClaseDesde = 0L
+        /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
+        var edenRevisadoEn = 0L
+        var edenAviso = ""
         var ultimoSeguir = 0L
         var destinoSeguido = ""
         var ultimaConfig = 0L
@@ -226,12 +229,12 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
-                try { c.sesion.tic(System.currentTimeMillis()); cambioDeClaseAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
+                try { c.sesion.tic(System.currentTimeMillis()); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
                     abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
-                sesion?.let { cambioDeClasePrincipal(it); municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
+                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); revisarManualPase(it); revisarPruebaCanal(it); revisarVerificacionPase(it); revisarFormacionPase(it); pracaPrincipal(it)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
@@ -2170,6 +2173,54 @@ class ServicioCaza : Service() {
         return true
     }
 
+    // ── Cursos del Eden ─────────────────────────────────────────────────────────────────────────
+
+    private var edenRevisadoEn = 0L
+
+    /** La principal: los cursos del Eden que tocan (listos, en curso o el sugerido para su nivel) van al piloto de misiones. */
+    private fun edenPrincipal(s: Sesion) {
+        val ahora = System.currentTimeMillis()
+        if (s.paso != Paso.CAZANDO || ahora - edenRevisadoEn < 60_000) return
+        edenRevisadoEn = ahora
+        val lista = Registro.misiones ?: return
+        val p = Registro.piloto
+        for (id in roidle.nucleo.PlanDeEden.cola(lista)) if (id !in p.cola) {
+            p.agregar(id)
+            Registro.anotar("Eden: «${lista.misiones.firstOrNull { it.id == id }?.nombre ?: id}» va al piloto de misiones.")
+        }
+    }
+
+    /**
+     * Un acompañante: entrega su curso listo con el arma de su build y acepta el mismo curso que hace la principal (sigue con el
+     * grupo: el curso avanza con lo que cazan juntos en ese mapa). No sale solo a cazar para el Eden.
+     */
+    private fun edenAcompanante(c: Companero) {
+        val a = c.a; val s = c.sesion
+        val ahora = System.currentTimeMillis()
+        if (a.paso != Paso.CAZANDO || s.enMandado || ahora - c.edenRevisadoEn < 60_000) return
+        c.edenRevisadoEn = ahora
+        val lista = a.misiones ?: return
+        val eden = lista.misiones.filter { it.origen == "eden" }
+        eden.firstOrNull { it.lista }?.let { m ->
+            if (m.armas.size > 1) {
+                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos)
+                if (arma != null) {
+                    Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
+                    s.misionV2("receber", m.id, arma)
+                } else if (c.edenAviso != m.id) {
+                    c.edenAviso = m.id
+                    avisar(AVISO_MISION, "${a.nombre}: elige su arma", "«${m.nombre}» está lista y ninguna arma es del tipo de su build: elígela en el juego.")
+                }
+            } else { Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}»."); s.mision("finalizar", m.id) }
+            return
+        }
+        val dePrincipal = Registro.misiones?.misiones?.filter { it.origen == "eden" && it.id in Registro.piloto.cola }?.map { it.id }.orEmpty()
+        eden.firstOrNull { it.id in dePrincipal && it.sePuedeAceptar && !lista.sinVaga }?.let { m ->
+            Registro.anotar("[${a.quien()}] Eden: acepto «${m.nombre}», el mismo curso de la principal (sigue con el grupo).")
+            s.mision("iniciar", m.id)
+        }
+    }
+
     /** La principal: su prueba la hace el piloto de misiones (primera en su cola); el Mestre, la sesión. */
     private fun cambioDeClasePrincipal(s: Sesion) {
         val paso = pasoDeClase(s, Registro.nombrePersonaje, Autopiloto.build) ?: return
@@ -2282,8 +2333,17 @@ class ServicioCaza : Service() {
             }
             is roidle.nucleo.PasoPiloto.CerrarEscena -> { una("ce:${paso.cena}", 20_000) { s.verEscena(paso.cena, null) }; "Historia: escuchando la escena." }
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
-                if (avisoNpc != "a:" + paso.mision) { avisoNpc = "a:" + paso.mision; avisar(AVISO_MISION, "Elige tu arma de recompensa", "«${nombre(paso.mision)}» está lista: elige el arma en Misiones.") }
-                "«${nombre(paso.mision)}» lista: elige el arma de recompensa abajo."
+                // El arma del tipo de su build (Eden, misiones de arma); si ninguna lo es, la eliges tú.
+                val nivel = Registro.parametro("Nivel base")?.toInt() ?: 1
+                val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, Autopiloto.build, nivel, Registro.datos)
+                if (arma != null) {
+                    val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
+                    una("ea:${paso.mision}", 20_000) { Registro.anotar("«${nombre(paso.mision)}»: elijo $cual (el tipo de arma de su build)."); s.misionV2("receber", paso.mision, arma) }
+                    "Entregando «${nombre(paso.mision)}» con $cual (el arma de su build)."
+                } else {
+                    if (avisoNpc != "a:" + paso.mision) { avisoNpc = "a:" + paso.mision; avisar(AVISO_MISION, "Elige tu arma de recompensa", "«${nombre(paso.mision)}» está lista y ninguna arma es del tipo de su build: elígela en Misiones.") }
+                    "«${nombre(paso.mision)}» lista: elige el arma de recompensa abajo."
+                }
             }
             is roidle.nucleo.PasoPiloto.Elegir -> {
                 if (avisoNpc != "e:" + paso.escena.id) { avisoNpc = "e:" + paso.escena.id; avisar(AVISO_MISION, "La historia te pregunta algo", (paso.escena.pregunta ?: "Elige una opción") + " — elígelo en Misiones.") }
