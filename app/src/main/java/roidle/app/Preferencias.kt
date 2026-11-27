@@ -104,7 +104,8 @@ object Preferencias {
     fun guardarPausado(c: Context, nombre: String, v: Boolean) { if (nombre.isNotBlank()) p(c).edit().putBoolean("pausado:" + nombre.trim().lowercase(), v).apply() }
 
     /** Pase de batalla: hacer las misiones de cazar con el grupo. */
-    fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", false)
+    /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
+    fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
@@ -197,6 +198,14 @@ object Preferencias {
         if (!x.getBoolean("ap_motor_real3", false)) {
             Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas()
             x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_real3", true).apply()
+        }
+        // v164: la competencia pasó a ser la del canal al que entra (no la de todo el mapa) y el riesgo cuenta a los agresivos y
+        // el peso: el ritmo y las pociones medidas eran correcciones del cálculo viejo. Se olvidan una vez (las muertes, las
+        // horas, la EXP y el botín medidos se quedan).
+        if (!x.getBoolean("ap_canal_v164", false)) {
+            Autopiloto.memoria.olvidarRitmo()
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.POCIONES)
+            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putBoolean("ap_canal_v164", true).apply()
         }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }

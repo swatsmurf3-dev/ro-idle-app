@@ -178,8 +178,9 @@ object CazaEnGrupo {
             }
             zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w
             val pt = porId.first { it.first == tanque }.second[id]
-            // Lo que recibe el tanque en la pelea menos lo que le curan mientras (sacerdote, Kyrie, recuperación).
-            if (pt != null && pt.segundos > 0) peor = max(peor, max(0.0, pt.danoRecibido * seg / pt.segundos - tanque.yo.curaExtraSeg * seg))
+            // Lo que recibe el tanque en la pelea (el monstruo y, en promedio, los agresivos que se suman) menos lo que le curan
+            // mientras (sacerdote, Kyrie, recuperación).
+            if (pt != null && pt.segundos > 0) peor = max(peor, max(0.0, (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos - tanque.yo.curaExtraSeg * seg))
         }
         val abates = 3600.0 / ciclo
         val riesgo = when {

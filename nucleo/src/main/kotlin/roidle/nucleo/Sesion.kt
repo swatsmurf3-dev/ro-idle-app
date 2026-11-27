@@ -56,8 +56,8 @@ sealed class Evento {
     data class MisionRechazada(val id: String, val motivo: String) : Evento()
     /** El mapa en el que está el personaje cambió. */
     data class MapaActual(val mapa: String) : Evento()
-    /** Cuántos jugadores había en el canal elegido al viajar a [mapa]. */
-    data class Canal(val mapa: String, val jugadores: Int) : Evento()
+    /** Cuántos jugadores había en el canal elegido al viajar a [mapa] y en todos sus canales ([total]). */
+    data class Canal(val mapa: String, val jugadores: Int, val total: Int = 0) : Evento()
     /** El personaje murió en [mapa]. */
     data class Muerte(val mapa: String) : Evento()
     /** Lo que respondió el juego al canjear un cupón. */
@@ -1852,7 +1852,7 @@ class Sesion(
             viajarYa(pedido); return
         }
         linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } + ". Elijo el ${c.n}.")
-        alEvento(Evento.Canal(pedido, c.jugadores))
+        alEvento(Evento.Canal(pedido, c.jugadores, lista.sumOf { it.jugadores }))
         viajarYa("$pedido@c${c.n}")
     }
 

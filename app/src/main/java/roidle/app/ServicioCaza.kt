@@ -229,7 +229,7 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
-                try { c.sesion.tic(System.currentTimeMillis()); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
+                try { c.sesion.tic(System.currentTimeMillis()); c.a.ocupacion = ocupacionDe(c.sesion, c); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c)
                     abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
             }
             try {
@@ -786,6 +786,16 @@ class ServicioCaza : Service() {
         if (total >= necesita) return null
         st.paraPraca = minutos; st.paraPracaEn = System.currentTimeMillis()
         return "espero a comprar munición: llevo $total ${roidle.nucleo.Municion.nombreFamilia(l.armaTipo)} y para $minutos min a ≈ ${ritmo.toInt()}/h hacen falta $necesita (adentro no se compra)"
+    }
+
+    /**
+     * Lo que hace fuera de la caza, para la pantalla: con el Mestre, en su prueba de clase, en la tienda, el refinador o su praça,
+     * muerto o viajando (vacío = cazando o sin nada). [c] = el acompañante (null = la principal).
+     */
+    private fun ocupacionDe(s: Sesion, c: Companero?): String = when {
+        s.claseActiva?.terminado == false -> "con el Mestre"
+        c?.pruebaDeClase != null && c.pruebaDeClase != "mestre" -> "en su prueba de clase"
+        else -> s.ocupacion().orEmpty()
     }
 
     // ── Munición (flechas, balas, esferas) ──────────────────────────────────────────────────────
@@ -2082,7 +2092,7 @@ class ServicioCaza : Service() {
             if (s.tiendaDelMandado != null && viajeDesde == 0L) { viajeDesde = ahora; acompananteATienda(s) }
             if (!s.enMandado && Registro.tiendaEnCurso && viajeDesde > 0) { Autopiloto.registrarViaje((ahora - viajeDesde) / 1000.0); Preferencias.guardarAutopiloto(this); viajeDesde = 0 }
             Registro.tiendaEnCurso = s.enMandado
-            Registro.mandadoTexto = s.ocupacion().orEmpty()
+            Registro.mandadoTexto = ocupacionDe(s, null)
             if (e is Evento.Parametro || e is Evento.Mochila) revisarTienda(s)
         }
         when (e) {

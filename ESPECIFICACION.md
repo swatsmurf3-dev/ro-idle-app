@@ -1197,3 +1197,108 @@ Lo que podía dejarlo esperando, y cómo queda:
 
 **Comprobado**: 462 pruebas (nuevas: confirmar sin el nombre de la clase, «Mudar de classe», tomar el diálogo que abrió el servidor y
 no tomar el de otro NPC, el arma que puede usar su clase) y la compilación. **No visto en vivo.**
+
+## Cazar mejor calculado, y Estado y BOT rediseñados (v1.164, 27-nov-2026)
+
+Pedido: «Haz los dos en un arreglo»: los dos errores de Cazar que más mueven qué mapa elige el bot, y el rediseño de Estado y BOT
+que propuse.
+
+### Cazar: la gente del canal al que entra
+
+Antes, el tiempo para encontrar al siguiente monstruo contaba a **todos los jugadores del mapa** (el total del catálogo), aunque la
+app siempre entra al canal con menos gente. Un mapa con 300 jugadores repartidos en varios canales salía hasta 3 veces más lento, y
+a los mapas buenos que nunca había visitado casi no los elegía.
+
+Ahora (`Competencia.enCanal`, `MotorDeCaza.rendimiento`):
+- Si ya fue al mapa en esta sesión, usa los jugadores del canal que eligió.
+- Si no, estima el canal más vacío como una parte del total del mapa: el 20 % al empezar. Sale de los canales que el juego mostró
+  al viajar: 9 de 44, 6 de 47, 12 de 55, 5 de 15 y 2 de 5.
+- La parte se aprende sola: cada vez que elige canal, anota cuántos había en el elegido y en todos (`MemoriaDeMapas.canal`, se
+  guarda con lo aprendido).
+- La misma cuenta se usa para medir el ritmo y para consultarlo (si no, el ajuste por jugador se torcía).
+
+### Cazar: el riesgo con los agresivos y con el peso
+
+Antes, el riesgo solo contaba el daño del monstruo que mata, y la regeneración de HP aunque fuera arriba del 50 % de peso (en el
+juego, ahí ya no se regenera).
+
+Ahora:
+- **Agresivos** (`MotorDeCaza.agresivos`, la misma cuenta del simulador de riesgo):
+  - En promedio, cada pelea suma lo que pega un agresivo cualquiera del mapa, por la probabilidad de que se junte uno
+    (`Pelea.extraAgresivos`). Eso sube las pociones por hora.
+  - La peor pelea suma al agresivo que más pega, si esa combinación pasa al menos una vez por hora. Eso sube la etiqueta de
+    riesgo (seguro, con pociones, arriesgado, te puede matar) en los mapas con agresivos.
+  - En grupo, el tanque también los recibe.
+  - Nota nueva en el mapa: «Agresivos: en ~N % de las peleas se te suma otro…».
+- **Peso** (`Viajes.conRegen`, `MotorDeCaza.regenSeg`):
+  - El peso sube parejo desde lo que no vende hasta el 70 %, cuando va a vender. Solo regenera el tiempo bajo el 50 %.
+  - Si lo que no vende ya pasa del 50 %, no regenera nada. Las curas del sacerdote sí cuentan siempre.
+  - Vale para el motor, el simulador de riesgo y las pociones medidas.
+- Lo aprendido de ritmo y de pociones eran correcciones del cálculo viejo: se olvida una vez (marca `ap_canal_v164`). Las muertes, las
+  horas, la EXP y el botín medidos se quedan.
+
+Las habilidades de área (Ventisca, Magnus, Lluvia de Flechas…) siguen contando como un golpe a un monstruo. Es el siguiente arreglo
+de Cazar, más grande.
+
+### Estado: el resumen del grupo y la ficha de cada uno
+
+- **Resumen del grupo** (con 2 o más personajes): un renglón por personaje con:
+  - un color: cian si va bien, ámbar si necesita algo, rojo si está detenido;
+  - nombre, clase y nivel, con barras de base y de clase;
+  - qué hace: cazando en tal mapa, en la tienda, en su praça, con el Mestre, en su prueba de clase, muerto o con el bot apagado;
+  - su aviso más importante;
+  - su EXP por hora, real si ya lleva 10 min y, si no, la calculada.
+
+  Tocar un renglón abre su ficha debajo (antes eran pestañas con el nombre).
+- **La ficha**, en bloques:
+  - **Progreso**: cuánto falta y en cuánto tiempo sube de nivel base y de clase a su ritmo, y los niveles ganados en la sesión.
+  - **Necesita atención**: sin pociones o con pocas (con los minutos que le quedan), sin build o con la build que eligió la app
+    cuando ya puede cambiar de clase, peso del 80 % o más, bot apagado, lo que le falta a sus habilidades, puntos sin repartir.
+  - **Sus objetivos**: cambio de clase (en qué paso va), cursos del Eden (cuáles y cuánto llevan, y los listos para entregar),
+    pase de batalla (nivel, misiones por hacer, premios por recoger), praças y álbum.
+  - **Rendimiento**: lo de antes, con la EXP por hora real también para la principal.
+  - **Lo que tiene**:
+    - su equipo ranura por ranura contra la fase de su build: ✓ puesto o uno mejor, como el del Eden; → se lo pone o lo compra
+      solo; ○ pendiente;
+    - las pociones, con para cuánto tiempo alcanzan, y la munición;
+    - el zeny con lo ganado en la sesión, y el botín por vender.
+  - **Su build**: los atributos de la fase (tiene/objetivo) y la habilidad que sigue.
+- Las líneas técnicas («Combate/Apoyo observado») pasaron al Registro, con «Ver técnico».
+- La línea del mapa dice la gente de tu canal y la del mapa.
+
+### BOT: «Todo automático», una tarjeta por personaje y lo demás plegado
+
+- **«Todo automático»**: un interruptor que junta:
+  - el autopiloto en Automático;
+  - la progresión de equipo;
+  - el álbum;
+  - las praças;
+  - el pase de batalla.
+
+  Los cursos del Eden y el cambio de clase van siempre. Apagado deja el autopiloto en «Me pregunta». Dice en una línea cómo va el mapa
+  y el equipo. El pase viene encendido de entrada (si lo apagaste tú, se queda apagado).
+- **Una tarjeta por personaje** conectado:
+  - qué hace, qué sigue (cambio de clase o curso del Eden) y sus avisos;
+  - su build, con «Elegir/Cambiar» y «Confirmar como mía» (el cambio de clase solo sigue la que elijas tú), y la build más afín a
+    sus puntos;
+  - en los acompañantes, «Solo apoyo».
+
+  Tocar el nombre abre su ficha en Estado.
+- **«Lo que conviene ahora»**, solo si hay algo con «Hazlo».
+- **Plegados**:
+  - «Cuentas y grupo»: se abre solo si aún no hay cuentas.
+  - «Cupón».
+  - «Ajustes avanzados»: el autopiloto (modo, reserva, horas, mejora mínima, recalcular), cada interruptor por separado con
+    «¿Cómo funciona?», las misiones del pase, la config del bot del juego (con «Guardar en el juego» abajo) y «Lo que calcula el
+    motor».
+
+No cambia cómo juega el bot: solo se ordenó la pantalla.
+
+**Comprobado**: 472 pruebas, 10 nuevas:
+- el canal más vacío y la parte aprendida;
+- un mapa lleno ya no sale hasta 3 veces más lento;
+- olvidar el ritmo sin perder muertes ni EXP;
+- la regeneración con el peso;
+- los agresivos en el riesgo, las pociones, el simulador y el grupo.
+
+También compila el APK. **No visto en vivo**: el aspecto de las pantallas nuevas solo se ve en el teléfono.

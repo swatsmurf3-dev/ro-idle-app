@@ -31,6 +31,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var botLigado: Boolean? = null
     @Volatile var avisoEntrada: String = ""
     @Volatile var motivo: String = ""
+    /** Lo que hace fuera de la caza («en la tienda», «con el Mestre»…; vacío = nada): lo pone el servicio cada segundo. */
+    @Volatile var ocupacion: String = ""
     /** Su Álbum de Cartas en una línea (cada acompañante es otra cuenta, con su propio álbum). */
     @Volatile var albumTexto = ""
     /** Su álbum (lo pone el servicio): para no vender una carta que todavía no tiene. */
@@ -68,7 +70,7 @@ class Acompanante(val ranura: Int) {
 
     fun reiniciar() {
         combateObservado = null; telemetria.limpiar(); estados = emptyMap()
-        paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null
+        paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null; ocupacion = ""
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
         bot = null; abatesSesion = null; abatesPropiosHistorial = 0; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null

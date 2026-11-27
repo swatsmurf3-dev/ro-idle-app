@@ -1,0 +1,161 @@
+package roidle.nucleo
+
+import org.junit.After
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * v164 · Cazar: la competencia es la del canal al que entra la app (no la de todo el mapa) y el riesgo cuenta a los agresivos que
+ * se suman a la pelea y que con el 50 % de peso o más no se regenera HP.
+ */
+class CazaCanalRiesgoTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private val espada = EnMochila(1, 1101, 4, 1, 0x02, 0)
+    private val camisa = EnMochila(2, 2301, 4, 1, 0x10, 0)
+    private fun espadachin(nivel: Int = 30, hp: Int = 900, vit: Int = 20) =
+        Luchador.armar(nivel, Atributos(50, 20, vit, 1, 20, 1), hp, emptyMap(), listOf(espada, camisa), datos)
+
+    @After fun limpiar() { MotorDeCaza.jugadoresDe = null; MotorDeCaza.viajes = null }
+
+    /** Un mapa de prueba con [objetivo] (el que se caza) y [otro] (que el bot evita), cada uno con su agresividad. */
+    private fun mapaDePrueba(otroAgresivo: Boolean): Pair<DatosDelJuego, Set<Int>> {
+        val base = datos.monstruos.getValue(1002) // Poring: el que se caza
+        val fuerte = datos.monstruos.values.filter { it.ataca && !it.jefe && it.nivel in 40..60 && it.atkMax in 150..400 }.maxBy { it.atkMax }
+        val otro = fuerte.copy(id = 990001, agresivo = otroAgresivo)
+        val m = mapOf(base.id to base.copy(agresivo = false), otro.id to otro)
+        val info = DatosDelJuego.InfoMapa("Prueba", 100, 100, 1, listOf(base.id to 60, otro.id to 40))
+        return DatosDelJuego(mapOf("prueba" to info), datos.objetos, monstruos = m, combate = datos.combate) to setOf(otro.id)
+    }
+
+    @Test
+    fun `el canal más vacío lleva una parte de la gente del mapa`() {
+        assertEquals(0, Competencia.enCanal(0))
+        assertEquals(1, Competencia.enCanal(1))
+        assertEquals(2, Competencia.enCanal(5))   // visto: 3 y 2
+        assertEquals(9, Competencia.enCanal(44))  // visto: 19, 9 y 16
+        assertEquals(11, Competencia.enCanal(55)) // visto: 40, 3 (lleno) y 12
+        assertEquals(60, Competencia.enCanal(300))
+        assertEquals(30, Competencia.enCanal(300, 0.1))
+    }
+
+    @Test
+    fun `un mapa lleno de gente ya no sale hasta 3 veces más lento`() {
+        val yo = espadachin()
+        val mapa = "prt_fild08"
+        MotorDeCaza.jugadoresDe = { 300 } // como antes: todos los jugadores del mapa
+        val conTodos = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
+        MotorDeCaza.jugadoresDe = { Competencia.enCanal(300) } // ahora: los del canal más vacío
+        val conCanal = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
+        MotorDeCaza.jugadoresDe = { 0 }
+        val vacio = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
+        assertTrue(conCanal.abatesHora > conTodos.abatesHora * 1.3, "canal ${conCanal.abatesHora} contra todos ${conTodos.abatesHora}")
+        assertTrue(conCanal.abatesHora < vacio.abatesHora, "la gente del canal sigue contando")
+    }
+
+    @Test
+    fun `sin la cuenta de la app se estima el canal con el total del catálogo`() {
+        val yo = espadachin()
+        val cat = Catalogo(emptyList(), 0, emptyList(), mapOf("prt_fild08" to 300), null, null, null)
+        val sinCatalogo = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, null))
+        val conCatalogo = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, cat))
+        MotorDeCaza.jugadoresDe = { 60 }
+        val sesenta = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, null))
+        assertEquals(sesenta.abatesHora, conCatalogo.abatesHora, 1e-6) // 300 en el mapa → ~60 en el canal
+        assertTrue(conCatalogo.abatesHora < sinCatalogo.abatesHora)
+    }
+
+    @Test
+    fun `aprende qué parte del mapa toca en el canal y la guarda`() {
+        val m = MemoriaDeMapas()
+        assertEquals(0.2, m.parteDelCanal, 1e-9)
+        repeat(20) { m.canal(5, 50) } // siempre el 10 %
+        assertTrue(m.parteDelCanal < 0.13, "parte ${m.parteDelCanal}")
+        m.canal(10, 5) // imposible (más en el canal que en el mapa): no cuenta
+        val leida = MemoriaDeMapas.leer(m.aTexto())
+        assertEquals(m.parteDelCanal, leida.parteDelCanal, 1e-9)
+    }
+
+    @Test
+    fun `olvidar el ritmo deja las muertes y la EXP medidas`() {
+        val m = MemoriaDeMapas()
+        m.medir("prt_fild08", 300.0, 200.0, 10, 5.0)
+        m.medir("prt_fild08", 310.0, 200.0, 12, 5.0)
+        m.murio("prt_fild08")
+        m.medirExtra("prt_fild08", MemoriaDeMapas.Medida.EXP, 120.0, 100.0)
+        assertEquals(2, m.creencia("prt_fild08", 10, 1.0).muestras)
+        m.olvidarRitmo()
+        assertEquals(0, m.creencia("prt_fild08", 10, 1.0).muestras)
+        assertEquals(1.0, m.de("prt_fild08")!!.muertes, 0.01)
+        assertTrue(m.factor("prt_fild08", MemoriaDeMapas.Medida.EXP).second > 0)
+    }
+
+    @Test
+    fun `con el 50 por ciento de peso o más no regenera`() {
+        assertEquals(1.0, Viajes(1000.0).conRegen, 1e-9)                       // sin peso máximo: como antes
+        assertEquals(0.0, Viajes(1.0, pesoMax = 10000.0).conRegen, 1e-9)        // ya en el 70 %
+        assertEquals(0.0, Viajes(1500.0, pesoMax = 10000.0).conRegen, 1e-9)     // lo que no vende ya es el 55 %
+        assertEquals(2.0 / 3, Viajes(6000.0, pesoMax = 10000.0).conRegen, 1e-9) // de 10 % a 70 %: bajo 50 % dos tercios del tiempo
+        assertEquals(5.0 / 7, Viajes(7000.0, pesoMax = 10000.0).conRegen, 1e-9) // de 0 % a 70 %
+    }
+
+    @Test
+    fun `el peso alto sube las pociones y la regeneración baja`() {
+        val yo = espadachin(hp = 700, vit = 1)
+        val (d, evitar) = mapaDePrueba(otroAgresivo = true)
+        // Los mismos viajes a vender; solo cambia saber el peso máximo (lo que no vende ya es el 55 %: nunca baja del 50 %).
+        MotorDeCaza.viajes = Viajes(1500.0, 150.0)
+        val ligero = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
+        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0)
+        val pesado = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
+        assertTrue(MotorDeCaza.regenSeg(yo) < MotorDeCaza.regenSeg(yo, null))
+        assertEquals(ligero.abatesHora, pesado.abatesHora, 1e-6)
+        assertTrue(pesado.pocionesHora > ligero.pocionesHora, "pesado ${pesado.pocionesHora} ligero ${ligero.pocionesHora}")
+        assertTrue(pesado.notas.any { "no regenera" in it }, pesado.notas.toString())
+    }
+
+    @Test
+    fun `los agresivos que se suman cuentan en el riesgo y en las pociones`() {
+        val yo = espadachin()
+        val (pasivo, evitar) = mapaDePrueba(otroAgresivo = false)
+        val (agresivo, _) = mapaDePrueba(otroAgresivo = true)
+        assertEquals(0.0, MotorDeCaza.agresivos("prueba", pasivo).pSuma, 1e-9)
+        val ag = MotorDeCaza.agresivos("prueba", agresivo)
+        assertTrue(ag.pSuma > 0.1, "pSuma ${ag.pSuma}")
+        val sin = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, pasivo, null, evitar))
+        val con = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, agresivo, null, evitar))
+        assertTrue(sin.peleas.all { it.extraAgresivos == 0.0 })
+        assertTrue(con.peleas.all { it.extraAgresivos > 0.0 })
+        assertEquals(sin.abatesHora, con.abatesHora, 1e-6) // no cambia el ritmo, solo lo que te hacen
+        assertTrue(con.pocionesHora > sin.pocionesHora, "con ${con.pocionesHora} sin ${sin.pocionesHora}")
+        assertTrue(con.riesgo.orden > sin.riesgo.orden, "con ${con.riesgo} sin ${sin.riesgo}")
+        assertTrue(con.notas.any { it.startsWith("Agresivos:") }, con.notas.toString())
+    }
+
+    @Test
+    fun `el simulador de riesgo usa la misma cuenta de agresivos y de peso`() {
+        val yo = espadachin(hp = 700, vit = 1)
+        val (d, evitar) = mapaDePrueba(otroAgresivo = true)
+        val roja = Pociones.de(listOf(501), datos)
+        MotorDeCaza.viajes = Viajes(1500.0, 150.0)
+        val ligero = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
+        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0)
+        val pesado = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
+        println("simulador · ligero: ${ligero.pocionesHora} pociones/h, ${ligero.muertesPorHora} muertes/h · pesado: ${pesado.pocionesHora}, ${pesado.muertesPorHora}")
+        // Sin regenerar se gasta más o se muere más (cada muerte corta la pelea y no gasta pociones).
+        assertTrue(pesado.muertesPorHora > ligero.muertesPorHora || pesado.pocionesHora > ligero.pocionesHora,
+            "pesado ${pesado.pocionesHora}/${pesado.muertesPorHora} ligero ${ligero.pocionesHora}/${ligero.muertesPorHora}")
+    }
+
+    @Test
+    fun `en grupo el tanque también recibe a los agresivos`() {
+        val yo = espadachin()
+        val (pasivo, evitar) = mapaDePrueba(otroAgresivo = false)
+        val (agresivo, _) = mapaDePrueba(otroAgresivo = true)
+        val miembros = listOf(CazaEnGrupo.Miembro("A", yo, tanque = true), CazaEnGrupo.Miembro("B", yo))
+        val sin = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, pasivo, null, true, evitar = evitar))
+        val con = assertNotNull(CazaEnGrupo.rendimiento("prueba", miembros, agresivo, null, true, evitar = evitar))
+        assertTrue(con.riesgo.orden >= sin.riesgo.orden, "con ${con.riesgo} sin ${sin.riesgo}")
+    }
+}

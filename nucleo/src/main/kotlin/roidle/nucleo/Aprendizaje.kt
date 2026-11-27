@@ -31,6 +31,12 @@ class MemoriaDeMapas {
     /** Cuánto baja ln(ratio) por jugador (0 = la gente no afecta). */
     var porJugador = 0.004
         private set
+    /**
+     * Lo visto al elegir canal: jugadores del canal elegido y de todo el mapa (sumas que se van olvidando, la mitad en unas 14
+     * veces). Con eso se estima el canal de los mapas a los que aún no se ha ido ([parteDelCanal]).
+     */
+    private var canalElegido = 0.0
+    private var canalTotal = 0.0
 
     companion object {
         /** Duda del punto de partida (en ln): ±35 %. */
@@ -45,6 +51,10 @@ class MemoriaDeMapas {
             try {
                 val o = JSONObject(t)
                 m.porJugador = o.optDouble("k", m.porJugador).takeIf { it.isFinite() } ?: m.porJugador
+                o.optJSONArray("c")?.let { c ->
+                    val e = c.optDouble(0, 0.0); val t = c.optDouble(1, 0.0)
+                    if (e.isFinite() && t.isFinite() && e >= 0 && t >= e) { m.canalElegido = e; m.canalTotal = t }
+                }
                 o.optJSONObject("mapas")?.let { ms ->
                     ms.keys().forEach { k ->
                         val x = ms.getJSONObject(k)
@@ -74,7 +84,32 @@ class MemoriaDeMapas {
                 .put("m", JSONArray().apply { d.muestras.forEach { s -> put(JSONArray().put(s.ratio).put(s.jugadores).put(s.minutos)) } })
                 .put("x", JSONObject().apply { d.extra.forEach { (md, l) -> put(md.name, JSONArray().apply { l.forEach { put(it) } }) } }))
         }
-        return JSONObject().put("k", porJugador).put("mapas", ms).toString()
+        return JSONObject().put("k", porJugador).put("c", JSONArray().put(canalElegido).put(canalTotal)).put("mapas", ms).toString()
+    }
+
+    /** Al elegir canal: [elegido] jugadores en el canal al que fue, de [totalMapa] en todos los canales del mapa. */
+    @Synchronized
+    fun canal(elegido: Int, totalMapa: Int) {
+        if (totalMapa <= 0 || elegido < 0 || elegido > totalMapa) return
+        canalElegido = canalElegido * 0.95 + elegido
+        canalTotal = canalTotal * 0.95 + totalMapa
+    }
+
+    /**
+     * Qué parte de la gente de un mapa suele haber en el canal más vacío: lo visto al elegir canal, empezando por
+     * [Competencia.PARTE_INICIAL] como si se hubieran visto 40 jugadores así.
+     */
+    val parteDelCanal: Double
+        @Synchronized get() = ((canalElegido + Competencia.PARTE_INICIAL * 40) / (canalTotal + 40)).coerceIn(0.05, 1.0)
+
+    /**
+     * Olvida el ritmo medido de todos los mapas (y cuánto baja por jugador), sin tocar las muertes, las horas ni lo medido de EXP
+     * y botín. Para cuando cambia cómo se calcula el tiempo entre abates: las medidas eran correcciones del cálculo viejo.
+     */
+    @Synchronized
+    fun olvidarRitmo() {
+        mapas.values.forEach { it.muestras.clear() }
+        porJugador = 0.004
     }
 
     @Synchronized

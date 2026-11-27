@@ -39,13 +39,14 @@ object SimuladorDeRiesgo {
         val peleas = r.peleas
         val pesos = peleas.map { (cuantos[it.monstruo.id] ?: 1).toDouble() }
         val total = pesos.sum().takeIf { it > 0 } ?: return null
-        // Agresivos que no son el objetivo pero te atacan si pasan cerca: la probabilidad de que uno se sume a una pelea.
-        val spawnAll = info.spawn.mapNotNull { (id, n) -> datos.monstruos[id]?.let { it to n } }.filter { !it.first.jefe }
-        val agresivos = spawnAll.filter { it.first.agresivo && it.first.ataca }
-        val nTotal = spawnAll.sumOf { it.second }.coerceAtLeast(1)
-        val pSuma = min(0.45, agresivos.sumOf { it.second } / nTotal.toDouble() * min(1.0, nTotal / 60.0) * 0.5)
+        // Agresivos que no son el objetivo pero te atacan si pasan cerca: la probabilidad de que uno se sume a una pelea (la misma
+        // cuenta que usa el motor para el riesgo de cada mapa).
+        val ag = MotorDeCaza.agresivos(mapa, datos)
+        val agresivos = ag.lista
+        val pSuma = ag.pSuma
         val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total)
-        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 + yo.curaExtraSeg
+        // Lo natural solo bajo el 50 % de peso (como en el motor) y lo que te curan.
+        val regenSeg = MotorDeCaza.regenSeg(yo)
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val rnd = Random(semilla)
         fun elegir(): Int { var x = rnd.nextDouble() * total; for (i in pesos.indices) { x -= pesos[i]; if (x <= 0) return i }; return pesos.size - 1 }

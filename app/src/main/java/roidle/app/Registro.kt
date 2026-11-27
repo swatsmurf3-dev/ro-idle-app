@@ -103,8 +103,13 @@ object Registro {
     // Sesión
     @Volatile var conectadoDesde = 0L
     private val parametros = LinkedHashMap<String, Long>()
-    private var nivelInicial: Long? = null
-    private var zenyInicial: Long? = null
+    @Volatile var nivelInicial: Long? = null
+        private set
+    @Volatile var zenyInicial: Long? = null
+        private set
+    /** EXP base ganada desde que conectó (con las subidas de nivel): la EXP por hora real de la principal. */
+    @Volatile var expGanada = 0.0
+        private set
 
     val datos: DatosDelJuego by lazy { DatosDelJuego.delRecurso() }
     /** Lo que manda el servidor en portugués, en español. */
@@ -125,7 +130,7 @@ object Registro {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
         // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
-        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { (it.pesoLibre / 500).toInt() to it.segundosPorViaje.toInt() }}|${roidle.nucleo.DropsDelServidor.version}"
+        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) }}|${roidle.nucleo.DropsDelServidor.version}"
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
@@ -194,13 +199,15 @@ object Registro {
             "EXP base" -> {
                 val antes = ultimaExp; ultimaExp = valor
                 if (antes == null) return
-                expVentana += if (valor >= antes) (valor - antes).toDouble() else {
+                val ganada = if (valor >= antes) (valor - antes).toDouble() else {
                     // Subió de nivel: lo que faltaba del nivel anterior más lo de ahora.
                     val nv = (parametros["Nivel base"] ?: 1L).toInt()
                     val tabla = datos.expBase
                     val faltaba = (tabla.getOrNull(nv - 1) ?: tabla.getOrNull(nv) ?: 0L) - antes
                     (maxOf(0L, faltaba) + valor).toDouble()
                 }
+                expVentana += ganada
+                expGanada += ganada
             }
             "Zeny" -> {
                 val antes = ultimoZeny; ultimoZeny = valor
@@ -221,7 +228,7 @@ object Registro {
         val p = parametros["Peso"] ?: return
         val vendible = mochila.filter { sePuedeVender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
         val libre = pm * 0.7 - (p - vendible)
-        roidle.nucleo.MotorDeCaza.viajes = roidle.nucleo.Viajes(maxOf(1.0, libre), Autopiloto.segundosPorViaje)
+        roidle.nucleo.MotorDeCaza.viajes = roidle.nucleo.Viajes(maxOf(1.0, libre), Autopiloto.segundosPorViaje, pm.toDouble())
     }
 
     /** Tus habilidades de ataque que el motor sabe simular (null = el bot aún no las mandó). */
@@ -707,7 +714,7 @@ object Registro {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 mapaActual = e.mapa
             }
-            is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores)
+            is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total)
             is Evento.Muerte -> Autopiloto.murio(e.mapa)
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
@@ -764,7 +771,7 @@ object Registro {
         combateObservado = null
         telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null
         abatesHoraReal = null; abatesHoraCalculado = null
-        nivelInicial = null; zenyInicial = null
+        nivelInicial = null; zenyInicial = null; expGanada = 0.0
         conectadoDesde = 0; abatesSesion = null; abatesPropiosHistorial = 0
         motivoDeParada = ""; bot = null; mapaActual = ""; estados = emptyMap()
         botin.vaciar()

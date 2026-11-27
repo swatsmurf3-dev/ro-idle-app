@@ -325,8 +325,18 @@ object Autopiloto {
 
     private val hilo = Executors.newSingleThreadExecutor()
 
-    fun alCanal(mapa: String, jugadores: Int) { synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] = jugadores } }
-    fun jugadores(mapa: String): Int = synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] } ?: Registro.catalogo?.jugadores?.get(mapa) ?: 0
+    /** Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. */
+    fun alCanal(mapa: String, jugadores: Int, total: Int = 0) {
+        synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] = jugadores }
+        if (total > 0) { memoria.canal(jugadores, total); alGuardarMemoria?.invoke() }
+    }
+
+    /**
+     * Con cuántos compites en [mapa]: los del canal al que fue (si ya fue en esta sesión) o, si no, la parte del total del mapa
+     * que suele tener el canal más vacío (no el total: la app siempre entra al canal con menos gente).
+     */
+    fun jugadores(mapa: String): Int = synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] }
+        ?: roidle.nucleo.Competencia.enCanal(Registro.catalogo?.jugadores?.get(mapa) ?: 0, memoria.parteDelCanal)
 
     /** Una medida de 5 min (la llama Registro.medir): abates reales contra los calculados sin calibrar. */
     fun medir(mapa: String, abatesReales: Double, abatesCalculadosSinCalibrar: Double, minutos: Double) {

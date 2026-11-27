@@ -349,6 +349,11 @@ data class Pelea(
     val exp: Double,
     val expClase: Double,
     val zeny: Double,
+    /**
+     * Lo que en promedio te hacen además los agresivos que se suman a esta pelea (HP por pelea). [danoRecibido] es solo lo del
+     * monstruo que matas; esto lo pone [MotorDeCaza.rendimiento] con la probabilidad de que se sume uno.
+     */
+    val extraAgresivos: Double = 0.0,
 )
 
 data class Rendimiento(
@@ -380,8 +385,45 @@ enum class Riesgo(val texto: String, val orden: Int) {
     MORTAL("te puede matar", 3),
 }
 
-/** Cuánto botín cabe antes de ir a vender (peso como lo cuenta el servidor, ×10) y cuánto tarda cada viaje. */
-data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0)
+/**
+ * Cuánto botín cabe antes de ir a vender (peso como lo cuenta el servidor, ×10) y cuánto tarda cada viaje. [pesoMax] (el mismo
+ * ×10; 0 = no se sabe) sirve para el peso: con el 50 % o más no se regenera HP.
+ */
+data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0, val pesoMax: Double = 0.0) {
+    /**
+     * Parte del tiempo cazando con menos del 50 % de peso, que es cuando se regenera HP: el peso sube parejo desde lo que queda
+     * al vender (lo que no se vende) hasta el 70 %, cuando va a vender. 1 si no se sabe el peso máximo; 0 si lo que no se vende
+     * ya pasa de la mitad.
+     */
+    val conRegen: Double get() {
+        if (pesoMax <= 0) return 1.0
+        val tope = pesoMax * 0.7
+        val mitad = pesoMax * 0.5
+        val base = max(0.0, tope - pesoLibre)
+        if (base >= mitad) return 0.0
+        return ((mitad - base) / max(1.0, tope - base)).coerceIn(0.0, 1.0)
+    }
+}
+
+/**
+ * La gente con la que compites por los monstruos: la del canal al que entra la app (el más vacío de los que no están llenos), no
+ * la de todo el mapa, que es lo que da el catálogo.
+ */
+object Competencia {
+    /**
+     * Parte de la gente del mapa que hay en el canal más vacío cuando aún no se ha visto ninguno: en los canales que el juego
+     * mostró al viajar, 9 de 44, 6 de 47, 12 de 55, 5 de 15 y 2 de 5.
+     */
+    const val PARTE_INICIAL = 0.2
+
+    /** Cuántos habrá en el canal más vacío de un mapa con [totalMapa] jugadores, con [parte] (la aprendida o la inicial). */
+    fun enCanal(totalMapa: Int, parte: Double = PARTE_INICIAL): Int {
+        if (totalMapa <= 0) return 0
+        val estimado = Math.round(totalMapa * parte.coerceIn(0.01, 1.0)).toInt()
+        // Con muy poca gente casi siempre hay un solo canal o uno con casi todos: no menos de 2 (ni más que el mapa).
+        return max(min(totalMapa, 2), estimado).coerceAtMost(totalMapa)
+    }
+}
 
 object MotorDeCaza {
     /**
@@ -394,7 +436,10 @@ object MotorDeCaza {
      * las medidas en [correccion]. Si la medida y la consulta usaran cuentas distintas, el ajuste por jugador las torcía.
      */
     @Volatile var jugadoresDe: ((String) -> Int)? = null
-    /** Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver. */
+    /**
+     * Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver, y la regeneración cuenta solo
+     * el tiempo bajo el 50 % de peso.
+     */
     @Volatile var viajes: Viajes? = null
     /**
      * ¿Se vende este objeto al NPC? (lo pone la app con tus reglas de venta: el equipo, las cartas, el refino, lo valioso
@@ -409,6 +454,38 @@ object MotorDeCaza {
 
     /** Defensa por VIT promedio de un jugador (pre-renovación): VIT/2 + la mitad de VIT·(VIT−15)/150 si es positivo. */
     fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
+
+    /**
+     * HP por segundo que recuperas cazando: lo natural (1 + HPmáx/200 + VIT/5 cada 6 s) solo el tiempo bajo el 50 % de peso
+     * ([Viajes.conRegen]; con más peso el juego no regenera) y lo que te curan (sacerdote, recuperación), que no depende del peso.
+     */
+    fun regenSeg(yo: Luchador, v: Viajes? = viajes): Double =
+        (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 * (v?.conRegen ?: 1.0) + yo.curaExtraSeg
+
+    /** Daño por segundo que te hace [m] mientras te ataca (con lo que te acierta, tu DEF y tu bloqueo). */
+    fun dpsContra(yo: Luchador, m: MonstruoInfo): Double {
+        if (!m.ataca) return 0.0
+        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
+        val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
+        return teAcierta * golpeSuyo / (max(100, m.intervaloMs) / 1000.0)
+    }
+
+    /**
+     * Los agresivos de un mapa (los que te atacan solos al pasar cerca, sin jefes) con cuántos hay de cada uno, y la probabilidad
+     * de que uno se sume a una pelea: más probable con más agresivos entre todos y con el mapa más lleno (hasta 45 %).
+     */
+    data class Agresivos(val lista: List<Pair<MonstruoInfo, Int>>, val pSuma: Double) {
+        val cuantos: Int get() = lista.sumOf { it.second }
+    }
+
+    fun agresivos(mapa: String, datos: DatosDelJuego): Agresivos {
+        val info = datos.mapas[mapa] ?: return Agresivos(emptyList(), 0.0)
+        val todos = info.spawn.mapNotNull { (id, n) -> datos.monstruos[id]?.let { it to n } }.filter { !it.first.jefe }
+        val ag = todos.filter { it.first.agresivo && it.first.ataca }
+        val nTotal = todos.sumOf { it.second }.coerceAtLeast(1)
+        val p = min(0.45, ag.sumOf { it.second } / nTotal.toDouble() * min(1.0, nTotal / 60.0) * 0.5)
+        return Agresivos(ag, p)
+    }
 
     /**
      * Defensa por VIT promedio de un MONSTRUO: VIT + al azar entre 0 y (VIT/20)² − 1. No es la del jugador: antes la
@@ -508,8 +585,9 @@ object MotorDeCaza {
         val pesos = objetivos.map { it.second.toDouble() }
         val total = pesos.sum()
 
-        // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia.
-        val gente = catalogo?.jugadores?.get(mapa) ?: 0
+        // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia. La gente es la del canal al
+        // que entra la app (el más vacío): la que vio al elegir canal o, si no, la parte del total del mapa que suele tocar.
+        val gente = jugadoresDe?.invoke(mapa) ?: Competencia.enCanal(catalogo?.jugadores?.get(mapa) ?: 0)
         val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
 
         // Habilidades: ¿conviene usarlas aquí o basta el golpe normal? Si conviene, las peleas se acortan.
@@ -526,12 +604,30 @@ object MotorDeCaza {
         val abatesHora = 3600.0 / ciclo
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
-        // HP: lo que pierdes por abate contra lo que regeneras (1 + HPmáx/200 + VIT/5 cada 6 s).
-        val regenSeg = (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 + yo.curaExtraSeg
-        val pierde = prom { it.danoRecibido } - regenSeg * ciclo
+        // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
+        // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea.
+        val ag = agresivos(mapa, datos)
+        val nAg = ag.cuantos.coerceAtLeast(1)
+        val dpsAg = ag.lista.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
+        val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
+        fun expuesto(p: Pelea) = if (yo.aDistancia) max(0.0, p.segundos - yo.intervaloSeg) else p.segundos
+        peleas = peleas.map { p -> p.copy(extraAgresivos = ag.pSuma * dpsAgProm * expuesto(p)) }
+
+        // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
+        // cada 6 s, solo bajo el 50 % de peso) y lo que te curan.
+        val regen = regenSeg(yo)
+        val pierde = prom { it.danoRecibido + it.extraAgresivos } - regen * ciclo
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
-        val peor = peleas.maxOf { it.danoRecibido }
+        // La peor pelea: la del monstruo que más pega y, si pasa al menos una vez por hora, esa misma pelea con el agresivo que
+        // más pega encima (antes solo contaba al que matas, y un mapa con agresivos salía más seguro de lo que es).
+        var peor = peleas.maxOf { it.danoRecibido }
+        var peorConQuien: String? = null
+        for (i in peleas.indices) for ((m, n, dps) in dpsAg) {
+            val vecesHora = abatesHora * pesos[i] / total * ag.pSuma * n / nAg
+            val dano = peleas[i].danoRecibido + dps * expuesto(peleas[i])
+            if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}" }
+        }
         val riesgo = when {
             peor >= yo.hpMax * 0.9 -> Riesgo.MORTAL
             peor >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
@@ -546,6 +642,15 @@ object MotorDeCaza {
         }
         val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
         if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
+        val extraProm = prom { it.extraAgresivos }
+        if (ag.pSuma >= 0.03 && extraProm >= yo.hpMax * 0.01)
+            notas += "Agresivos: en ~%.0f%% de las peleas se te suma otro; cuenta ~%,.0f HP más por pelea en promedio".format(ag.pSuma * 100, extraProm) +
+                (peorConQuien?.let { " (lo peor: $it, ~%,.0f HP)".format(peor) } ?: "") + "."
+        // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
+        viajes?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
+            notas += if (f <= 0.0) "Con lo que carga ya pasa del 50 % de peso: no regenera HP (solo pociones y curas)."
+                else "Arriba del 50 %% de peso no regenera HP: cuenta la regeneración solo el ~%.0f%% del tiempo (hasta que vende al 70 %%).".format(f * 100)
+        }
 
         // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
         var fAbates = 1.0; var fExp = 1.0; var fBotin = 1.0; var fPociones = 1.0
