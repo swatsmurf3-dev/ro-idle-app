@@ -1302,3 +1302,62 @@ No cambia cómo juega el bot: solo se ordenó la pantalla.
 - los agresivos en el riesgo, las pociones, el simulador y el grupo.
 
 También compila el APK. **No visto en vivo**: el aspecto de las pantallas nuevas solo se ve en el teléfono.
+
+### Eden: sin pausas entre objetivos, de quién es la misión y el equipo del Eden puesto (v1.165)
+
+Pedido: «las misiones del Eden a veces tienen varios objetivos; cuando la acepta o termina un objetivo solo dice misiones
+entregadas, después de un rato continúa con el otro»; «no sé qué misiones del compañero esté haciendo»; «tienen el equipo del Eden
+en la mochila, han pasado 5 u 8 minutos y no se lo han equipado».
+
+**La pausa entre objetivos**. Tenía tres causas:
+- El avance del Eden (`eden-delta`) solo trae el progreso. El siguiente objetivo, o que el curso quedó listo, llega con el Eden
+  completo, que la app pedía cada 30 s a 2 min. Ahora, al cumplirse un objetivo, se pide enseguida (`EstadoMisionesV2`, y en la
+  sesión de cada acompañante también).
+- El curso de un acompañante desaparecía de la cola del piloto mientras no tenía un objetivo con mapa (entre un objetivo y el
+  siguiente). La cola quedaba vacía, el piloto avisaba «Misiones terminadas» y lo retomaba en la revisión del minuto siguiente.
+  - Ahora se queda en la cola mientras esté aceptado y sin entregar: el piloto espera en vez de darlo por terminado.
+  - El curso entra a la cola apenas aparece (desde el piloto mismo).
+  - Cuando cambia la lista de un acompañante, el piloto de la principal lo ve en ese momento.
+- Un objetivo con solo el monstruo (sin mapa) salía como «hazlo dentro del juego». Ahora se caza en el mapa más bajo del catálogo
+  donde vive ese monstruo y que abre para su nivel. Los cursos del grupo ya traen un mapa que abre para todos y ese no se cambia.
+- Las revisiones del Eden pasan de cada 60 s a cada 15 s, tanto en la principal como en los acompañantes. La misma acción sobre el
+  mismo curso (entregar o aceptar) no se repite en 45 s.
+- «Misiones terminadas» ya solo avisa cuando en la cola había misiones que elegiste tú. Si solo eran cursos del Eden o pruebas de
+  clase, queda una línea en el Registro.
+
+**De quién es la misión**:
+- La línea del piloto dice el nombre del curso: «Armas do Eden I (de Nimbe)»: Caçar 30 Poporing 12/30 · Payon 04.
+- En Estado, «Sus objetivos» dice:
+  - en la principal: «El grupo caza el curso de Nimbe»;
+  - en ese acompañante: «El grupo caza su curso ahora»;
+  - en otro acompañante con curso pendiente: «Su curso espera turno».
+- En el resumen del grupo, «Cazando · mapa · su curso del Eden».
+
+**El equipo del Eden de la mochila**. También tenía dos causas:
+- Con una build, la progresión de equipo solo miraba sus piezas y, de lo genérico, el arma: el Uniforme, la Capa, el Chapéu o las
+  Botas del Eden nunca entraban en la cuenta. Ahora `EquipoDeBuild.revisar` también se pone lo de la mochila que no es de la build,
+  si rinde más que lo puesto con la misma cuenta de siempre (DEF, refino y bonos):
+  - vale también en las ranuras que la fase no pide (el casco del medio, la capa…);
+  - no cambia una pieza con cartas;
+  - no pisa una ranura con una pieza de la build o con cartas, aunque sea un casco de varias ranuras;
+  - prefiere la pieza de la build si la tiene en la mochila y rinde igual o más;
+  - deja puesta la de la build si, refinándola con pasos seguros y el material que ya tiene, supera a la del Eden (el refino
+    automático la sube).
+- Mientras el piloto de misiones o el pase cazaban, la progresión no hacía nada, y con los cursos del Eden casi siempre estaba
+  activo. Ahora, con misiones en curso, se pone lo que ya está en la mochila, sin viajes a la tienda ni al refinador:
+  - entre piezas espera 30 s (antes 3 min) y revisa la siguiente a los 45 s;
+  - para un acompañante, ponerse lo suyo ya no exige que esté en tu mapa y canal.
+- Las armas del Eden de referencia que ya están en la mochila se prueban con el cálculo de EXP por hora y se ponen si rinden más.
+  No se compran a ciegas.
+- El arma del Eden puesta se puede cambiar por otra mejor de su mismo tipo o por el tipo de la build. Las demás armas de referencia,
+  solo por el tipo de la build, como antes.
+
+**Comprobado**: 479 pruebas, 7 nuevas:
+- pedir el estado al cumplir un objetivo;
+- el monstruo sin mapa;
+- el curso del grupo no va a un mapa que solo abre para la principal;
+- el equipo del Eden de la mochila se pone, también en una ranura que la build no pide;
+- la de la build se queda si refinándola la supera, y con cartas no se cambia;
+- el arma del Eden de la mochila se puede poner pero no comprar.
+
+También compila el APK. **No visto en vivo.**

@@ -78,6 +78,8 @@ object Registro {
     /** El piloto de misiones: las que eligió el jugador y qué está haciendo ahora. */
     val piloto = roidle.nucleo.PilotoDeMisiones()
     @Volatile var pilotoTexto: String = ""
+    /** La misión que el piloto atiende ahora (un curso del grupo es «grupo:ranura:curso»): para decir en Estado de quién es. */
+    @Volatile var pilotoMision: String? = null
     /** El cambio de clase de cada personaje (nombre en minúsculas → qué está haciendo o qué espera). */
     val cambioDeClase = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** El pase de batalla de la principal (sus misiones), lo que está haciendo el piloto del pase y su monstruo. */

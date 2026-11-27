@@ -18,7 +18,9 @@ object EquipoDeBuild {
      * dónde se compra; [ponerEn]: la ranura exacta (accesorios: 8 o 128); [vacia]: no lleva nada ahí.
      */
     data class Linea(val ranura: RanuraDeBuild, val pieza: PiezaDeBuild, val estado: Estado, val objeto: Int, val texto: String,
-                     val indice: Int? = null, val tienda: Tienda? = null, val precio: Int = 0, val ponerEn: Int = 0, val vacia: Boolean = false)
+                     val indice: Int? = null, val tienda: Tienda? = null, val precio: Int = 0, val ponerEn: Int = 0, val vacia: Boolean = false,
+                     /** Una pieza de la mochila que no es de la build (el equipo del Eden, lo que cayó) y rinde más que lo puesto. */
+                     val fueraDeBuild: Boolean = false)
 
     data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>) {
         val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
@@ -74,6 +76,50 @@ object EquipoDeBuild {
         val usados = HashSet<Int>()
         fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
         fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
+        fun valorDe(o: EnMochila) = valor(datos.objeto(o.itemId), o.refino)
+        // Las ranuras con una pieza de la build o con cartas: una pieza de varias ranuras (un casco de arriba y medio) no las pisa.
+        val enLaBuild = RanuraDeBuild.values().flatMap { deEstaFaseOSiguiente(it) }.toSet()
+        val protegidas = puestos.filter { it.itemId in enLaBuild || it.cartas.any { c -> c > 0 } }.fold(0) { m, o -> m or o.puesto.toInt() }
+
+        /**
+         * La mejor pieza de la mochila para la ranura [mascara] que no es de la build (el equipo del Eden, lo que cayó): de su clase
+         * y nivel, sin usar ya, que no pisa otra ranura protegida y que rinde más que [puesta] (con la ranura vacía, que rinda
+         * algo). Null si ninguna. Antes, con una build, solo se miraban sus piezas: el equipo del Eden se quedaba en la mochila.
+         */
+        fun mejorDeLaMochila(mascara: Int, puesta: EnMochila?, excluir: Set<Int>): EnMochila? {
+            val base = puesta?.let { valorDe(it) } ?: 0.0
+            return mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.indice !in usados && o.itemId !in excluir }
+                .filter { o ->
+                    val e = datos.objeto(o.itemId)?.equipo ?: return@filter false
+                    e.donde and mascara != 0 && e.donde and 2 == 0 && e.donde and (protegidas and mascara.inv()) == 0 &&
+                        e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel)
+                }
+                .maxByOrNull { valorDe(it) }
+                ?.takeIf { valorDe(it) > base + 0.01 }
+        }
+
+        /** Si [puesta] llega a rendir más que [meta] refinándola con pasos seguros (100 %) y el material que ya tiene. */
+        fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean {
+            val o = datos.objeto(puesta.itemId) ?: return false
+            val e = o.equipo ?: return false
+            val tabla = datos.refino ?: return false
+            val material = HashMap<Int, Int>()
+            var nivelR = puesta.refino
+            var pasos = 0
+            while (valor(o, nivelR) <= meta + 0.01) {
+                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return false
+                material[p.material] = (material[p.material] ?: 0) + p.porIntento
+                nivelR = maxOf(nivelR + 1, p.a)
+                if (++pasos > 20) return false
+            }
+            return PlanDeRefino.alcanza(mochila, material, datos)
+        }
+
+        fun lineaDeLaMochila(pieza: PiezaDeBuild, o: EnMochila, puesta: EnMochila?): Linea =
+            Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, o.itemId,
+                "${nombre(o.itemId)}${if (o.refino > 0) " +${o.refino}" else ""}: la tienes en la mochila y rinde más que " +
+                    (puesta?.let { nombre(it.itemId) + (if (it.refino > 0) " +${it.refino}" else "") } ?: "nada (ranura vacía)") + "; me la pongo (no es de la build).",
+                indice = o.indice, vacia = puesta == null, fueraDeBuild = true)
 
         /** La mejor forma de conseguir [pieza] para la ranura [mascara]: en la mochila, en tienda, o lo que falta. */
         fun conseguir(pieza: PiezaDeBuild, mascara: Int, vacia: Boolean, ponerEn: Int, puesta: EnMochila?): Linea {
@@ -150,15 +196,38 @@ object EquipoDeBuild {
                     }
                     val m = pieza.ranura.mascara
                     val puesta = puestos.firstOrNull { it.puesto.toInt() and m != 0 }
+                    val enBuild = puesta != null && puesta.itemId in deEstaFaseOSiguiente(pieza.ranura)
+                    val conCartas = puesta != null && puesta.cartas.any { it > 0 }
+                    // Lo de la mochila que no es de la build y rinde más que lo puesto (gratis y ya). No si lo puesto tiene cartas, ni si
+                    // la pieza de la build que tiene en la mochila rinde igual o más, ni si la de la build puesta lo supera refinándola
+                    // con pasos seguros y el material que ya tiene (el refino automático la sube).
+                    val fuera = if (conCartas) null else mejorDeLaMochila(m, puesta, pieza.todas.toSet())
+                    val deLaBuildEnMochila = mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.itemId in pieza.todas && o.indice !in usados &&
+                        datos.objeto(o.itemId)?.equipo?.let { e -> e.donde and m != 0 && e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel) } == true }
+                        .maxOfOrNull { valorDe(it) }
+                    val ponerFuera = fuera != null && (deLaBuildEnMochila == null || valorDe(fuera) > deLaBuildEnMochila + 0.01) &&
+                        !(enBuild && llegaRefinando(puesta!!, valorDe(fuera)))
                     lineas += when {
-                        puesta != null && puesta.itemId in deEstaFaseOSiguiente(pieza.ranura) ->
-                            Linea(pieza.ranura, pieza, Estado.PUESTO, puesta.itemId, "${nombre(puesta.itemId)}${if (puesta.refino > 0) " +${puesta.refino}" else ""}: puesta.")
-                        puesta != null && puesta.cartas.any { it > 0 } ->
-                            Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (tiene cartas).")
+                        ponerFuera -> { usados += fuera!!.indice; lineaDeLaMochila(pieza, fuera, puesta) }
+                        enBuild ->
+                            Linea(pieza.ranura, pieza, Estado.PUESTO, puesta!!.itemId, "${nombre(puesta.itemId)}${if (puesta.refino > 0) " +${puesta.refino}" else ""}: puesta.")
+                        conCartas ->
+                            Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta!!.itemId, "${nombre(puesta.itemId)}: se queda (tiene cartas).")
                         else -> conseguir(pieza, m, puesta == null, 0, puesta)
                     }
                 }
             }
+        }
+        // Las ranuras que la fase de la build no pide (un casco del medio, la capa…): lo mejor de la mochila si rinde más que lo
+        // puesto (el equipo del Eden casi siempre trae alguna).
+        val cubiertas = fase.piezas.map { it.ranura }.toSet()
+        for (r in listOf(RanuraDeBuild.ARMADURA, RanuraDeBuild.CALZADO, RanuraDeBuild.CAPA, RanuraDeBuild.ARRIBA, RanuraDeBuild.MEDIO, RanuraDeBuild.ABAJO, RanuraDeBuild.ESCUDO)) {
+            if (r in cubiertas || (r == RanuraDeBuild.ESCUDO && dosManos)) continue
+            val puesta = puestos.firstOrNull { it.puesto.toInt() and r.mascara != 0 }
+            if (puesta != null && puesta.cartas.any { it > 0 }) continue
+            val o = mejorDeLaMochila(r.mascara, puesta, emptySet()) ?: continue
+            usados += o.indice
+            lineas += lineaDeLaMochila(PiezaDeBuild(r, o.itemId, emptyList(), "fuera de la build"), o, puesta)
         }
         // Accesorios: dos ranuras (8 y 128). Lo que ya es de la build se queda; lo que falta va a una ranura libre o en lugar
         // de un accesorio que no es de la build (sin cartas y que rinda menos).

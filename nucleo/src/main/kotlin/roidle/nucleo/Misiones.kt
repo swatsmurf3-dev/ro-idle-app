@@ -261,12 +261,18 @@ class EstadoMisionesV2 {
                 val curso = j.optString("curso"); val pasos = j.optJSONArray("passos") ?: return Resultado(false, false)
                 val prog = HashMap<String, Long>(); for (i in 0 until pasos.length()) pasos.optJSONObject(i)?.let { prog[it.optString("id")] = it.optLong("progresso") }
                 var cambio = false
+                // Un objetivo que se acaba de cumplir: se pide el Eden completo enseguida. El siguiente objetivo (o que el curso
+                // quedó «pronta») llega con él; sin pedirlo, el piloto creía que no quedaba nada y esperaba la siguiente vuelta.
+                var cumplido = false
                 val graus = edenJson?.optJSONArray("graus") ?: return Resultado(false, false)
                 for (g in 0 until graus.length()) { val cs = graus.optJSONObject(g)?.optJSONArray("cursos") ?: continue
                     for (c in 0 until cs.length()) { val cu = cs.optJSONObject(c) ?: continue; if (cu.optString("id") != curso) continue
                         val ob = cu.optJSONArray("objetivos") ?: continue
-                        for (o in 0 until ob.length()) ob.optJSONObject(o)?.let { x -> prog[x.optString("id")]?.let { v -> if (x.optLong("progresso") != v) { x.put("progresso", v); cambio = true } } } } }
-                return Resultado(cambio, false)
+                        for (o in 0 until ob.length()) ob.optJSONObject(o)?.let { x -> prog[x.optString("id")]?.let { v -> if (x.optLong("progresso") != v) {
+                            val alvo = x.optLong("alvo", 0L)
+                            if (alvo > 0 && x.optLong("progresso") < alvo && v >= alvo) cumplido = true
+                            x.put("progresso", v); cambio = true } } } } }
+                return Resultado(cambio, cumplido)
             }
             "especiais" -> {
                 val jo = j.optJSONObject("jornada") ?: return Resultado(false, false)

@@ -47,6 +47,9 @@ class ServicioCaza : Service() {
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
         var edenAviso = ""
+        /** La última acción del Eden (entregar o aceptar, con el curso) y cuándo: no se repite mientras la lista no se actualiza. */
+        var edenAccion = ""
+        var edenAccionEn = 0L
         var ultimoSeguir = 0L
         var destinoSeguido = ""
         var ultimaConfig = 0L
@@ -379,6 +382,9 @@ class ServicioCaza : Service() {
                 }
                 is Evento.Abate -> c?.let { verificarEventoPase(a.nombre,it.sesion,e) }
                 is Evento.Pase -> { c?.let { verificarEventoPase(a.nombre,it.sesion,e) }; sesion?.let { pasear(it) } }
+                // Su curso del Eden avanzó o cambió: el piloto de la principal (que lleva al grupo) lo ve enseguida, sin esperar a
+                // que le llegue su propia lista (hasta 30 s o 2 min).
+                is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
                 // Entraste con este acompañante desde el navegador: queda a mano (la app no lo reconecta ni pelea la cuenta).
                 is Evento.Detenida -> if (c != null && c.sesion.expulsadaDesdeOtroLugar) h.execute {
                     Registro.anotar("[${a.quien()}] Entraste con esta cuenta desde otro lugar: la dejo a mano hasta «Volver al automático».")
@@ -1807,12 +1813,15 @@ class ServicioCaza : Service() {
     }
 
     /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
-    /** Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). */
-    private fun porQueNoProgresa(s: Sesion): String? = when {
+    /**
+     * Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). Con [conMisiones], el piloto de
+     * misiones o el pase cazando no la frenan: entonces solo se pone lo que ya tiene en la mochila (sin viajes).
+     */
+    private fun porQueNoProgresa(s: Sesion, conMisiones: Boolean = false): String? = when {
         !Autopiloto.progresionEquipo -> "Desactivada."
         Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
-        Registro.piloto.activo -> "En espera: el piloto de misiones está activo."
-        Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
+        !conMisiones && Registro.piloto.activo -> "En espera: el piloto de misiones está activo."
+        !conMisiones && Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
         Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
         s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
@@ -1826,10 +1835,16 @@ class ServicioCaza : Service() {
     }
 
     private fun progresarEquipo(s: Sesion): Boolean {
-        porQueNoProgresa(s)?.let { Autopiloto.estadoProgresion = it; return false }
+        // Con misiones o el pase cazando no hay viajes a la tienda ni al refinador, pero ponerse lo que ya está en la mochila (el
+        // equipo del Eden que dan los cursos) sí: es gratis y no lo mueve de su mapa. Antes esperaba a que no hubiera misiones, y
+        // con los cursos del Eden casi nunca dejaba de haber.
+        val conMisiones = Registro.piloto.activo || Registro.paseObjetivo != null
+        porQueNoProgresa(s, conMisiones)?.let { Autopiloto.estadoProgresion = it; return false }
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
-        val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.sortedWith(compareBy({it.precio != 0},{-it.mejora}))
+        val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.filter { !conMisiones || it.indice != null }
+            .sortedWith(compareBy({it.precio != 0},{-it.mejora}))
+        if (conMisiones && planes.isEmpty()) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila; ahora no hay nada mejor que ponerse."; return false }
         val motivos = ArrayList<String>()
         for (plan in planes) {
             val principal = plan.personaje == Registro.nombrePersonaje
@@ -1837,7 +1852,8 @@ class ServicioCaza : Service() {
             val a = c?.a
             val ss = c?.sesion ?: s
             if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando || ss.turnoDePraca != null) { motivos += "${plan.personaje}: ocupado, con turno de praça o conexión aún no estable"; continue }
-            if (a != null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) { motivos += "${plan.personaje}: no está en tu mapa y canal con el bot encendido"; continue }
+            // Para ponerse lo de su mochila no hace falta que esté contigo (no se mueve); para comprar o refinar, sí.
+            if (a != null && plan.indice == null && (Registro.grupo?.apoyoDisponible(a.nombre) != true || a.botLigado != true)) { motivos += "${plan.personaje}: no está en tu mapa y canal con el bot encendido"; continue }
             if (principal && Registro.bot?.ligado != true) { motivos += "${plan.personaje}: su bot está apagado"; continue }
             val hp = (if (a != null) a.parametro("HP") else Registro.parametro("HP")) ?: continue
             val hpMax = (if (a != null) a.parametro("HP máximo") else Registro.parametro("HP máximo")) ?: continue
@@ -1864,8 +1880,9 @@ class ServicioCaza : Service() {
             // La clave lleva la ranura del accesorio: dos iguales (dos Cinturones) son dos piezas, no una ya intentada.
             fun claveDe(p: roidle.nucleo.DirectorDeEquipo.Compra) = "${plan.personaje}:${p.objeto.id}" + (if (p.ponerEn == 8 || p.ponerEn == 128) ":${p.ponerEn}" else "")
             val clave = claveDe(piezas.first())
-            // Entre mejoras, 30 min; entre piezas de la build, 3 (son varias ranuras y cada una es poco gasto).
-            val esperaMejora = if (plan.deLaBuild) 3*60_000L else 30*60_000L
+            // Entre mejoras, 30 min; entre piezas de la build, 3 (son varias ranuras y cada una es poco gasto); entre piezas que ya
+            // están en la mochila, 30 s (ponérselas es gratis: el equipo del Eden son varias piezas juntas).
+            val esperaMejora = if (plan.indice != null) 30_000L else if (plan.deLaBuild) 3*60_000L else 30*60_000L
             if (ahora - pref.getLong("cuenta:${plan.personaje}",0) < esperaMejora) { motivos += "${plan.personaje}: espera ${esperaMejora/60_000} min entre mejoras"; continue }
             // Cada pieza, una vez cada 24 h (si un intento falló, no se repite en cada vuelta); del viaje se quitan las ya intentadas.
             val recientes = piezas.filter { p -> ahora - pref.getLong(claveDe(p),0) < 24*60*60_000 }
@@ -1885,6 +1902,8 @@ class ServicioCaza : Service() {
                 Autopiloto.estadoProgresion = "Última acción: equipar a ${plan.personaje} — ${plan.razon}."
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
                 ss.ponerse(indice,plan.ponerEn.takeIf { it != 0 } ?: e.donde)
+                // La siguiente pieza de la mochila (si hay) en 45 s, sin esperar la vuelta de 3 min del autopiloto.
+                hilo?.schedule({ try { revisarAutopiloto() } catch (x: Exception) { Registro.anotar("Autopiloto: ${x.message}") } }, 45, TimeUnit.SECONDS)
                 return true
             }
             val t = plan.tienda ?: continue
@@ -2223,7 +2242,8 @@ class ServicioCaza : Service() {
     /** La principal: los cursos del Eden que tocan (listos, en curso o el sugerido para su nivel) van al piloto de misiones. */
     private fun edenPrincipal(s: Sesion) {
         val ahora = System.currentTimeMillis()
-        if (s.paso != Paso.CAZANDO || ahora - edenRevisadoEn < 60_000) return
+        // Cada 15 s (antes 60): entre un curso y el siguiente no se pierde el minuto.
+        if (s.paso != Paso.CAZANDO || ahora - edenRevisadoEn < 15_000) return
         edenRevisadoEn = ahora
         val lista = Registro.misiones ?: return
         val p = Registro.piloto
@@ -2255,7 +2275,9 @@ class ServicioCaza : Service() {
                 else cat?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelMedio > 0 && mp.nivelQueAbre <= nivelMin }?.minByOrNull { it.nivelMedio }
                     ?.let { mp -> o.copy(mapa = mp.id, mapaNombre = mp.nombre) } ?: o
             }
-            if (obs.none { !it.completo && !it.mapa.isNullOrBlank() }) return@mapNotNull null
+            // Aunque ahora no tenga un objetivo con mapa (el siguiente aún no llega, o ya cumplió todos y falta que el servidor lo
+            // marque listo), se queda: el piloto espera en vez de darla por terminada, avisar «Misiones terminadas» y retomarla
+            // en la siguiente vuelta.
             m.copy(id = "grupo:${c.a.ranura}:${m.id}", nombre = "${m.nombre} (de ${c.a.quien()})", tipo = "eden-grupo", objetivos = obs,
                 armas = emptyList(), aceptada = true, lista = false, estado = "em-andamento")
         }
@@ -2268,29 +2290,35 @@ class ServicioCaza : Service() {
     private fun edenAcompanante(c: Companero) {
         val a = c.a; val s = c.sesion
         val ahora = System.currentTimeMillis()
-        if (a.paso != Paso.CAZANDO || s.enMandado || ahora - c.edenRevisadoEn < 60_000) return
+        if (a.paso != Paso.CAZANDO || s.enMandado || ahora - c.edenRevisadoEn < 15_000) return
         c.edenRevisadoEn = ahora
         val lista = a.misiones ?: return
         val eden = lista.misiones.filter { it.origen == "eden" }
+        // La misma acción sobre el mismo curso, una vez cada 45 s (la lista tarda en volver con el cambio).
+        fun una(clave: String): Boolean { if (clave == c.edenAccion && ahora - c.edenAccionEn < 45_000) return false; c.edenAccion = clave; c.edenAccionEn = ahora; return true }
         eden.firstOrNull { it.lista }?.let { m ->
             if (m.armas.size > 1) {
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos,
                     roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build))
                 if (arma != null) {
-                    Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
-                    s.misionV2("receber", m.id, arma)
+                    if (una("e:${m.id}")) {
+                        Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
+                        s.misionV2("receber", m.id, arma)
+                    }
                 } else if (c.edenAviso != m.id) {
                     c.edenAviso = m.id
                     avisar(AVISO_MISION, "${a.nombre}: elige su arma", "«${m.nombre}» está lista y ninguna arma es del tipo de su build: elígela en el juego.")
                 }
-            } else { Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}»."); s.mision("finalizar", m.id) }
+            } else if (una("e:${m.id}")) { Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}»."); s.mision("finalizar", m.id) }
             return
         }
         // Su curso sugerido (si no tiene otro en curso): lo acepta y el grupo lo caza con él cuando le toque.
         roidle.nucleo.PlanDeEden.cola(lista).firstOrNull { id -> eden.any { it.id == id && !it.aceptada } }?.let { id ->
             val m = eden.first { it.id == id }
-            Registro.anotar("[${a.quien()}] Eden: acepto «${m.nombre}»; el grupo lo caza junto cuando le toque.")
-            s.mision("iniciar", m.id)
+            if (una("a:${m.id}")) {
+                Registro.anotar("[${a.quien()}] Eden: acepto «${m.nombre}»; el grupo lo caza junto cuando le toque.")
+                s.mision("iniciar", m.id)
+            }
         }
     }
 
@@ -2385,6 +2413,12 @@ class ServicioCaza : Service() {
     private var avisoNpc = ""
     private val intentosEscena = HashMap<String, Int>()
     private var pilotoEstabaActivo = false
+    /** La cola del piloto tuvo alguna misión que elegiste tú (no solo cursos del Eden o pruebas de clase que pone la app). */
+    private var colaConElegidas = false
+
+    /** Las que pone la app sola: los cursos del Eden (de la principal y del grupo) y las pruebas de clase. */
+    private fun esAutomatica(id: String, lista: roidle.nucleo.ListaDeMisiones): Boolean =
+        id.startsWith("grupo:") || lista.misiones.firstOrNull { it.id == id }?.origen?.let { it == "eden" || it == "marco" || it == "eden-grupo" } == true
 
     /** Hace lo que decide el piloto (en el hilo de la sesión), sin repetir la misma orden seguido. */
     private fun pilotear(s: Sesion) {
@@ -2395,7 +2429,12 @@ class ServicioCaza : Service() {
         // Los cursos del Eden de los acompañantes, como misiones de la principal: el grupo los caza junto, uno tras otro.
         val delGrupo = edenDelGrupo()
         val lista = if (delGrupo.isEmpty()) base else roidle.nucleo.ListaDeMisiones(base.misiones + delGrupo, base.maximoAceptadas, base.aceptadas)
-        if (p.cola.isEmpty() && !pilotoEstabaActivo) { devolverEvitadosDelPiloto(s); Registro.pilotoTexto = ""; return }
+        // El curso de un acompañante entra a la cola apenas aparece (antes, solo en la revisión del Eden de cada minuto).
+        for (m in delGrupo) if (m.id !in p.cola) { p.agregar(m.id); Registro.anotar("Eden: el grupo caza «${m.nombre}».") }
+        if (p.cola.isEmpty() && !pilotoEstabaActivo) { devolverEvitadosDelPiloto(s); Registro.pilotoTexto = ""; Registro.pilotoMision = null; return }
+        // ¿Hay en la cola algo que elegiste tú? Los cursos del Eden y las pruebas de clase los pone la app: al terminarlos no
+        // hay aviso de «Misiones terminadas».
+        if (p.cola.isNotEmpty()) colaConElegidas = p.cola.any { id -> !esAutomatica(id, lista) }
         val ahora = System.currentTimeMillis()
         fun una(clave: String, espera: Long, f: () -> Unit) {
             if (clave != ultimaAccion || ahora - ultimaAccionEn > espera) { ultimaAccion = clave; ultimaAccionEn = ahora; f() }
@@ -2454,7 +2493,7 @@ class ServicioCaza : Service() {
                     Registro.anotar("Misión «${nombre(paso.mision)}»: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}.")
                     s.viajarYCazar(paso.mapa, config)
                 }
-                "${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: paso.mapa}"
+                "«${nombre(paso.mision)}»: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}"
             }
             is roidle.nucleo.PasoPiloto.Npc -> {
                 if (avisoNpc != paso.mision) { avisoNpc = paso.mision; avisar(AVISO_MISION, "Misión: falta algo dentro del juego", paso.texto) }
@@ -2462,11 +2501,24 @@ class ServicioCaza : Service() {
             }
             is roidle.nucleo.PasoPiloto.Esperar -> paso.texto
             roidle.nucleo.PasoPiloto.Listo -> {
-                if (pilotoEstabaActivo) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó todas las misiones que elegiste. El bot sigue cazando donde está.")
+                if (pilotoEstabaActivo) {
+                    if (colaConElegidas) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó todas las misiones que elegiste. El bot sigue cazando donde está.")
+                    else Registro.anotar("Eden: por ahora no queda curso por cazar; el bot sigue donde está y el siguiente entra solo.")
+                }
+                colaConElegidas = false
                 ""
             }
         }
         pilotoEstabaActivo = p.cola.isNotEmpty()
+        Registro.pilotoMision = when (paso) {
+            is roidle.nucleo.PasoPiloto.Cazar -> paso.mision
+            is roidle.nucleo.PasoPiloto.Aceptar -> paso.mision
+            is roidle.nucleo.PasoPiloto.Entregar -> paso.mision
+            is roidle.nucleo.PasoPiloto.ElegirArma -> paso.mision
+            is roidle.nucleo.PasoPiloto.Npc -> paso.mision
+            roidle.nucleo.PasoPiloto.Listo -> null
+            else -> p.actual
+        }
         Registro.pilotoTexto = texto
         Registro.avisarPantalla()
     }

@@ -385,6 +385,18 @@ class MainActivity : Activity() {
     /** Sus objetivos: cambio de clase, cursos del Eden, pase de batalla, praças y álbum (solo lo que tenga). */
     private fun bloqueObjetivos(col: LinearLayout, x: Personaje) {
         val lineas = ArrayList<Triple<String, String, Int>>()
+        // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: un curso del grupo es «grupo:ranura:curso».
+        val actual = Registro.pilotoMision
+        val deRanura = actual?.takeIf { it.startsWith("grupo:") }?.split(':')?.getOrNull(1)?.toIntOrNull()
+        val queCaza = Registro.pilotoTexto
+        val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
+        when {
+            x.ranura == null && deRanura != null && queCaza.isNotBlank() ->
+                lineas += Triple("EL GRUPO CAZA EL CURSO DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
+            x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() -> lineas += Triple("EL GRUPO CAZA SU CURSO AHORA", queCaza, Hud.CIAN)
+            x.ranura != null && x.eden().first.isNotEmpty() && actual != null ->
+                lineas += Triple("SU CURSO ESPERA TURNO", "Ahora el grupo hace " + (nombreActual?.let { "«$it»" } ?: "otra misión") + "; después sigue el suyo.", Hud.TENUE)
+        }
         x.textoClase().takeIf { it.isNotBlank() }?.let { t ->
             lineas += Triple("CAMBIO DE CLASE", t, if ("elige su build" in t || "confirma su build" in t) Hud.AMBAR else if (t.startsWith("Ya es")) Hud.CIAN else Hud.TINTA)
         }

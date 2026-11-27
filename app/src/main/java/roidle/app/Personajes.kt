@@ -117,7 +117,17 @@ abstract class Personaje {
         ocupacion == "muerta" -> "Muerto: esperando revivir" to Semaforo.DETENIDO
         ocupacion.isNotBlank() -> ocupacion.replaceFirstChar { it.uppercase() } to Semaforo.BIEN
         botLigado == false -> "Bot apagado" to Semaforo.ATENCION
-        else -> "Cazando" + (mapa.ifBlank { null }?.let { " · " + (Registro.datos.mapas[roidle.nucleo.Lugar.base(it)]?.nombre ?: it) } ?: "") to Semaforo.BIEN
+        else -> "Cazando" + (mapa.ifBlank { null }?.let { " · " + (Registro.datos.mapas[roidle.nucleo.Lugar.base(it)]?.nombre ?: it) } ?: "") + paraQue() to Semaforo.BIEN
+    }
+
+    /** Si caza para un curso del Eden o una misión (lo que lleva el piloto de la principal): « · su curso del Eden». */
+    private fun paraQue(): String {
+        val actual = Registro.pilotoMision ?: return ""
+        return when {
+            actual.startsWith("grupo:") -> if (actual.split(':').getOrNull(1)?.toIntOrNull() == ranura) " · su curso del Eden" else ""
+            ranura == null -> if (misiones?.misiones?.firstOrNull { it.id == actual }?.origen == "eden") " · su curso del Eden" else " · una misión"
+            else -> ""
+        }
     }
 
     /** Lo que necesita atención, lo más grave primero (vacío si va bien). */

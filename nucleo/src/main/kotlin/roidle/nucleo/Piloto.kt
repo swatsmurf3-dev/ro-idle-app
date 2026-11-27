@@ -168,6 +168,18 @@ class PilotoDeMisiones {
             // Sin el mapa en el catálogo no se sabe quién hay: null = no se toca lo que ignoras.
             return PasoPiloto.Cazar(m.id, obj, obj.mapa!!.substringBefore('@'), if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, obj.itemId)
         }
+        // Un monstruo sin mapa (los cursos del Eden y las pruebas suelen traer solo `mob`): el mapa más tranquilo del catálogo
+        // donde vive y que abre para su nivel. Antes eso salía como «hazlo dentro del juego» y el curso se quedaba esperando. Los
+        // del grupo («eden-grupo») ya traen el mapa que abre para todos: no se cambia por uno que solo abre para la principal.
+        if (m.tipo != "eden-grupo") m.objetivos.firstOrNull { !it.completo && it.monstruo != null && it.mapa.isNullOrBlank() }?.let { o ->
+            val mob = o.monstruo!!
+            val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
+                ?.minByOrNull { it.nivelMedio }
+            if (mapa != null) {
+                val ignorar = mapa.monstruos.filter { it.id != mob }.map { it.id }
+                return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, null)
+            }
+        }
         // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta (abierto
         // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre).
         m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->

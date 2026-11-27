@@ -37,7 +37,8 @@ object DirectorDeEquipo {
         r.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !intentada(it) }?.let { l ->
             val o = datos.objeto(l.objeto) ?: return@let
             return Plan(nombre, firma, o, l.indice, null, 0, 0.0, reserva, null,
-                "${o.nombre} (${l.ranura.nombre.lowercase()}) · de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila",
+                if (l.fueraDeBuild) "${o.nombre} (${l.ranura.nombre.lowercase()}) · rinde más que lo puesto (no es de la build ${r.build.nombre}) · la tienes en la mochila"
+                else "${o.nombre} (${l.ranura.nombre.lowercase()}) · de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila",
                 ponerEn = l.ponerEn, deLaBuild = true)
         }
         val compras = r.lineas.filter { it.estado == EquipoDeBuild.Estado.COMPRAR && it.tienda != null && it.precio > 0 && !intentada(it) }
@@ -80,13 +81,17 @@ object DirectorDeEquipo {
         return e.genero.isEmpty() || (clase == "Bard" && e.genero == "M") || (clase == "Dancer" && e.genero == "F")
     }
     private val ranuras = setOf(1,2,4,16,32,34,64,256,512)
+    /** Del Eden por su nombre («Espada III del Grupo Edén», «Eden Revlover I», «Guitarra I do Grupo Éden»). */
+    fun esDelEden(o: DatosDelJuego.Objeto?): Boolean = o != null && "eden" in sinAcentos(o.nombre).lowercase()
     /**
      * [cambioDeBuild]: el arma nueva es del tipo que pide la build. Solo entonces se puede dejar un arma identificada por
      * referencia externa (como los revólveres del Edén): el cálculo usa su ATK de referencia y la vieja queda en la mochila.
      */
     fun reemplazoSeguro(o: DatosDelJuego.Objeto, mochila: List<EnMochila>, datos: DatosDelJuego, indiceNuevo: Int? = null, cambioDeBuild: Boolean = false): Boolean {
         val e = o.equipo ?: return false
-        if (e.donde !in ranuras || datos.armaEsReferencia(o.id)) return false
+        // Un arma de referencia (no está en la wiki del servidor) no se compra a ciegas; la que ya está en la mochila (la del Eden
+        // que dio un curso) sí se puede poner, si el cálculo dice que rinde más.
+        if (e.donde !in ranuras || (datos.armaEsReferencia(o.id) && indiceNuevo == null)) return false
         val puestos = mochila.filter { it.equipado }
         val sale = Proyeccion.quita(puestos,e.donde)
         val nueva = indiceNuevo?.let { i -> mochila.firstOrNull { it.indice == i && it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } } }
@@ -98,8 +103,11 @@ object DirectorDeEquipo {
         // arma, o el escudo si la nueva es de dos manos) queda en la mochila. Antes se exigía la misma ranura exacta y el
         // bardo nunca dejaba el arco: sin instrumento no sale ninguna canción.
         val cambioDeManos = cambioDeBuild && e.donde and 2 != 0
+        // Un arma de referencia puesta solo se deja por el tipo que pide la build; la del Eden (de inicio), también por otra de su
+        // mismo tipo que rinda más (la del curso siguiente o una de la tienda).
+        fun eden(o: EnMochila) = datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
         if (sale.any { (nueva != null && nueva.itemId == it.itemId && nueva.refino <= it.refino) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
-                    (datos.armaEsReferencia(it.itemId) && !cambioDeManos) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
+                    (datos.armaEsReferencia(it.itemId) && !cambioDeManos && !eden(it)) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         if (!cambioDeManos && e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false
         return true
@@ -182,7 +190,11 @@ object DirectorDeEquipo {
         // Pistolero con build de rifle puede pasar del revólver al rifle cuando el cálculo dice que rinde más.
         val haciaLaBuild = !apoyo && preferidas.isNotEmpty() && yo.armaTipo !in preferidas
         fun deLaBuild(e: DatosDelJuego.Equipo) = haciaLaBuild && e.donde and 2 != 0 && e.armaTipo in preferidas
-        val opciones = datos.objetos.filter { o ->
+        // Las armas de referencia que ya tiene en la mochila (las del Eden que dan los cursos) también se prueban: se ponen si el
+        // cálculo dice que rinden más (comprarlas no se puede).
+        val referenciasPropias = mochila.filter { !it.equipado && it.cantidad > 0 && datos.armaEsReferencia(it.itemId) }
+            .mapNotNull { datos.objeto(it.itemId) }.distinctBy { it.id }
+        val opciones = (datos.objetos + referenciasPropias).filter { o ->
             val e = o.equipo ?: return@filter false
             e.grupo in setOf("Weapon","Armor") && (e.atk > 0 || e.def > 0) && claseValida(e,clase,yo.nivel) && (revision == null || e.donde and 2 != 0) &&
                 reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e)) && puestos.none { it.itemId == o.id && (propia(o)?.refino ?: -1) <= it.refino } &&
