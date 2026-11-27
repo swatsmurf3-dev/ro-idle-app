@@ -58,3 +58,35 @@ class RecompensasTest {
         assertEquals(emptyList(), PlanDeEden.cola(ListaDeMisiones(listOf(curso("b", "disponivel", sugerido = true).copy(tipo = "tablero")), null, 0)))
     }
 }
+
+/** El equipo del Eden frente al de la tienda (v1.161): se queda si rinde más; la de la tienda se compra y se refina para superarlo. */
+class EdenContraTiendaTest {
+    private val datos = DatosDelJuego.delRecurso()
+    private fun build(id: String) = datos.builds.first { it.id == id }
+
+    @Test fun `el equipo del Eden esta en el catalogo, no se refina y no se vende`() {
+        val armadura = datos.objeto(15031)!!
+        assertEquals(7, armadura.equipo?.def); assertEquals(60, armadura.equipo?.nivelMinimo)
+        assertEquals(false, armadura.equipo?.refinable); assertEquals(0, armadura.ventaNpc)
+        assertEquals(500, armadura.bonus["hp"])
+        assertEquals("Book", datos.objeto(1583)?.equipo?.armaTipo)
+    }
+
+    @Test fun `la armadura del Eden se queda frente al Manto Sagrado`() {
+        val m = listOf(EnMochila(1, 15031, 5, 1, 16L, 0))
+        val r = EquipoDeBuild.revisar(build("sacerdote-suporte"), 65, "Priest", m, datos)!!
+        val l = r.lineas.first { it.ranura == RanuraDeBuild.ARMADURA }
+        assertEquals(EquipoDeBuild.Estado.SE_QUEDA, l.estado, l.texto)
+    }
+
+    @Test fun `la de la tienda se compra y se refina si asi supera al Eden`() {
+        // Espadachín 20 con las Botas Valhalla de Iniciante (DEF 2, no se refinan); la build pide Sandalias (DEF 1).
+        val conElunium = listOf(EnMochila(1, 2456, 5, 1, 64L, 0), EnMochila(2, 985, 3, 4, 0L, 0))
+        val l = EquipoDeBuild.revisar(build("cavaleiro-tyr"), 20, "Swordman", conElunium, datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
+        assertEquals(EquipoDeBuild.Estado.COMPRAR, l.estado, l.texto)
+        assertEquals(2401, l.objeto); kotlin.test.assertTrue("se refina a +2" in l.texto, l.texto)
+        // Sin el material, no compra la de menos: compra la que rinde igual (Zapatos, DEF 2) para refinarla después.
+        val sin = EquipoDeBuild.revisar(build("cavaleiro-tyr"), 20, "Swordman", listOf(EnMochila(1, 2456, 5, 1, 64L, 0)), datos)!!.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
+        assertEquals(2403, sin.objeto, sin.texto); kotlin.test.assertTrue("refina" !in sin.texto, sin.texto)
+    }
+}

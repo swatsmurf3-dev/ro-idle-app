@@ -1123,3 +1123,34 @@ Ejemplos con las builds de la app:
 **Comprobado**: 458 pruebas, con 3 nuevas (tipo por nombre, la elección por build y fase, qué cursos toma), y la compilación.
 **No visto en vivo**: el Eden real del servidor y si los cursos de los acompañantes avanzan con lo que caza el grupo. Si no avanzan,
 se quedan aceptados sin estorbar (no salen solos) y lo ajusto con el diagnóstico.
+
+### El grupo hace los cursos por turnos, y el equipo del Eden contra el de la tienda (v1.161)
+
+Pedido: «si están en grupo, que ayuden primero a uno y luego al otro, para que no las hagan en solitario» y «si ese equipo es mejor
+que el de la tienda, que mejoren el de la tienda y se lo pongan hasta que sea mejor que el del Eden; que sea algo inteligente».
+
+**Turnos en grupo** (`edenDelGrupo`): el curso en curso de cada acompañante que caza con la principal entra al piloto de la principal
+como una misión más («grupo:ranura:curso»), después de los de ella y en orden de ranura. La principal lleva al grupo al mapa del
+objetivo (si el curso no dice el mapa, el más bajo del catálogo donde vive el monstruo y que abre para el nivel de todos) y caza a
+ese monstruo; el acompañante suma lo que cazan juntos. Cuando su curso queda listo, sale de la cola y él lo entrega con el arma de
+su build. Cada acompañante acepta su propio curso sugerido; nadie sale solo.
+
+**El equipo del Eden en el catálogo** (`herramientas/eden-del-motor.py`, del motor del juego):
+- Las 12 armaduras, capas, calzado y cascos del Eden, con su DEF, nivel, clases, ranuras y bonos. Por ejemplo, la Armadura do Grupo
+  Éden: DEF 7, nivel 60, +500 HP, +50 SP y +5 DEF mágica.
+- Antes no estaban, así que la app les daba valor 0 y las cambiaba por cualquier pieza de la tienda. Ahora se comparan con la misma
+  cuenta de siempre («rinde igual o más»).
+- No se refinan y no se venden (venta 0).
+- Las armas del Eden ya venían como armas de referencia, que solo se cambian por un arma del tipo de la build. Se quedan así.
+
+**Refinar la de la tienda para superar al Eden** (`EquipoDeBuild.refinoParaSuperar`): la pieza del Eden no crece, la de la tienda sí.
+- Si la pieza de la build rinde menos que la del Eden a +0, pero la supera refinada con pasos seguros (100 %) y el Elunium u
+  Oridecon ya está en la mochila (contando el de la cuenta y los brutos que purifica Dietrich), la compra y se la pone. El refino
+  automático la sube.
+- Si ni así la supera, la del Eden se queda.
+- Ejemplo: Botas Valhalla de Iniciante (DEF 2) contra Sandalias (DEF 1): las Sandalias +2 la superan.
+- Por ahora solo para armaduras, capas, calzado y cascos. El arma la sigue eligiendo el cálculo de EXP por hora.
+
+**Comprobado**: 461 pruebas (nuevas: el Eden en el catálogo; la armadura del Eden se queda frente al Manto Sagrado; las Sandalias se
+compran para refinarlas a +2 si hay Elunium y, si no, se compran los Zapatos, que rinden igual) y la compilación.
+**No visto en vivo.**

@@ -86,6 +86,26 @@ object EquipoDeBuild {
             }
             // No cambiar por algo que rinde menos que lo puesto (una pieza fuera de la build pero mejor, con refino o bonos).
             fun mejorQueLoPuesto(id: Int) = puesta == null || valor(datos.objeto(id)) + 0.01 >= valor(datos.objeto(puesta.itemId), puesta.refino)
+            /**
+             * Una de la tienda que rinde menos que lo puesto a +0 (el equipo del Eden: no se refina ni tiene ranuras) pero que
+             * lo supera refinada con pasos seguros (100 %), con el material ya en la mochila: el nivel al que hay que llevarla.
+             * Se compra, se pone y el refino automático la sube.
+             */
+            fun refinoParaSuperar(id: Int): Int? {
+                puesta ?: return null
+                val o = datos.objeto(id) ?: return null
+                val e = o.equipo ?: return null
+                val tabla = datos.refino ?: return null
+                val meta = valor(datos.objeto(puesta.itemId), puesta.refino)
+                val material = HashMap<Int, Int>()
+                var nivelR = 0
+                while (valor(o, nivelR) <= meta + 0.01) {
+                    val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return null
+                    material[p.material] = (material[p.material] ?: 0) + p.porIntento
+                    nivelR = p.a
+                }
+                return nivelR.takeIf { it > 0 && PlanDeRefino.alcanza(mochila, material, datos) }
+            }
             for (id in validas) {
                 val propia = mochila.filter { it.itemId == id && !it.equipado && it.cantidad > 0 && it.indice !in usados }.maxByOrNull { it.refino } ?: continue
                 if (puesta != null && valor(datos.objeto(id), propia.refino) + 0.01 < valor(datos.objeto(puesta.itemId), puesta.refino)) continue
@@ -94,9 +114,10 @@ object EquipoDeBuild {
                     indice = propia.indice, ponerEn = ponerEn, vacia = vacia)
             }
             for (id in validas) {
-                if (!mejorQueLoPuesto(id)) continue
+                val refinarA = if (mejorQueLoPuesto(id)) 0 else refinoParaSuperar(id) ?: continue
                 val (t, precio) = tiendaEnProntera(id, datos) ?: continue
-                return Linea(pieza.ranura, pieza, Estado.COMPRAR, id, "${nombre(id)}: se compra en ${t.nombre} por ${"%,d".format(precio)} z.",
+                return Linea(pieza.ranura, pieza, Estado.COMPRAR, id, "${nombre(id)}: se compra en ${t.nombre} por ${"%,d".format(precio)} z" +
+                    (if (refinarA > 0) " y se refina a +$refinarA (pasos seguros, con el material que ya tiene) para superar a ${nombre(puesta!!.itemId)}." else "."),
                     tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia)
             }
             if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) })

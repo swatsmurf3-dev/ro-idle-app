@@ -41,6 +41,12 @@ object PlanDeRefino {
     private fun puros(mochila: List<EnMochila>, material: Int): Int =
         cantidad(mochila, material) + (deLaCuenta(material)?.let { cantidad(mochila, it) } ?: 0)
 
+    /** Si alcanza el material para [necesita] (material → cantidad): el común, el de la cuenta y los brutos que Dietrich purifica. */
+    fun alcanza(mochila: List<EnMochila>, necesita: Map<Int, Int>, datos: DatosDelJuego): Boolean {
+        val brutos = datos.refino?.brutos ?: emptyMap()
+        return necesita.all { (m, n) -> puros(mochila, m) + (brutos[m]?.let { cantidad(mochila, it) } ?: 0) / PROPORCION >= n }
+    }
+
     fun purificar(mochila: List<EnMochila>): Purificacion? {
         val o = cantidad(mochila, 756)
         val e = cantidad(mochila, 757)

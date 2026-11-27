@@ -2188,6 +2188,34 @@ class ServicioCaza : Service() {
             p.agregar(id)
             Registro.anotar("Eden: «${lista.misiones.firstOrNull { it.id == id }?.nombre ?: id}» va al piloto de misiones.")
         }
+        // Después, el de cada acompañante (en orden): la principal lleva al grupo a cazarlo; nadie lo hace solo.
+        for (m in edenDelGrupo()) if (m.id !in p.cola) { p.agregar(m.id); Registro.anotar("Eden: el grupo caza «${m.nombre}».") }
+    }
+
+    /**
+     * El curso del Eden en curso de cada acompañante que caza con la principal (en el grupo del juego), como una misión de la
+     * principal («grupo:ranura:curso»): su piloto lleva al grupo al mapa del objetivo y el acompañante suma lo que cazan juntos.
+     * Uno tras otro, después de los de la principal. Si el objetivo no dice el mapa, el más bajo del catálogo donde vive el monstruo
+     * y que abre para el nivel de todos. Cuando el curso queda listo, sale de aquí y lo entrega el acompañante.
+     */
+    private fun edenDelGrupo(): List<roidle.nucleo.Mision> {
+        if (!Preferencias.grupo(this).activo || ranurasExternas != null || Registro.grupoMiembro) return emptyList()
+        val comps = companeros.filter { it.a.paso == Paso.CAZANDO && it.a.misiones != null }.sortedBy { it.a.ranura }
+        if (comps.isEmpty()) return emptyList()
+        val nivelMin = (listOf(Registro.parametro("Nivel base")?.toInt() ?: 1) + comps.mapNotNull { it.a.nivel?.toInt() }).min()
+        val cat = Registro.catalogo
+        return comps.mapNotNull { c ->
+            val m = c.a.misiones?.misiones?.firstOrNull { it.origen == "eden" && it.aceptada && !it.lista } ?: return@mapNotNull null
+            val obs = m.objetivos.map { o ->
+                val mob = o.monstruo
+                if (!o.mapa.isNullOrBlank() || mob == null) o
+                else cat?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelMedio > 0 && mp.nivelQueAbre <= nivelMin }?.minByOrNull { it.nivelMedio }
+                    ?.let { mp -> o.copy(mapa = mp.id, mapaNombre = mp.nombre) } ?: o
+            }
+            if (obs.none { !it.completo && !it.mapa.isNullOrBlank() }) return@mapNotNull null
+            m.copy(id = "grupo:${c.a.ranura}:${m.id}", nombre = "${m.nombre} (de ${c.a.quien()})", tipo = "eden-grupo", objetivos = obs,
+                armas = emptyList(), aceptada = true, lista = false, estado = "em-andamento")
+        }
     }
 
     /**
@@ -2214,9 +2242,10 @@ class ServicioCaza : Service() {
             } else { Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}»."); s.mision("finalizar", m.id) }
             return
         }
-        val dePrincipal = Registro.misiones?.misiones?.filter { it.origen == "eden" && it.id in Registro.piloto.cola }?.map { it.id }.orEmpty()
-        eden.firstOrNull { it.id in dePrincipal && it.sePuedeAceptar && !lista.sinVaga }?.let { m ->
-            Registro.anotar("[${a.quien()}] Eden: acepto «${m.nombre}», el mismo curso de la principal (sigue con el grupo).")
+        // Su curso sugerido (si no tiene otro en curso): lo acepta y el grupo lo caza con él cuando le toque.
+        roidle.nucleo.PlanDeEden.cola(lista).firstOrNull { id -> eden.any { it.id == id && !it.aceptada } }?.let { id ->
+            val m = eden.first { it.id == id }
+            Registro.anotar("[${a.quien()}] Eden: acepto «${m.nombre}»; el grupo lo caza junto cuando le toque.")
             s.mision("iniciar", m.id)
         }
     }
@@ -2310,7 +2339,10 @@ class ServicioCaza : Service() {
         val p = Registro.piloto
         s.intervaloMisiones = if (p.activo) 30_000L else 120_000L
         if (Registro.paso != Paso.CAZANDO || s.enMandado) return
-        val lista = Registro.misiones ?: return
+        val base = Registro.misiones ?: return
+        // Los cursos del Eden de los acompañantes, como misiones de la principal: el grupo los caza junto, uno tras otro.
+        val delGrupo = edenDelGrupo()
+        val lista = if (delGrupo.isEmpty()) base else roidle.nucleo.ListaDeMisiones(base.misiones + delGrupo, base.maximoAceptadas, base.aceptadas)
         if (p.cola.isEmpty() && !pilotoEstabaActivo) { devolverEvitadosDelPiloto(s); Registro.pilotoTexto = ""; return }
         val ahora = System.currentTimeMillis()
         fun una(clave: String, espera: Long, f: () -> Unit) {
