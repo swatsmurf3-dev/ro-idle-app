@@ -33,10 +33,15 @@ object DirectorDeEquipo {
 
     /** [intentadas]: piezas ([claveDeIntento]) ya intentadas en las últimas 24 h: se pasa a la siguiente (antes una que el
      * servidor no dejaba poner frenaba todo el equipo de ese personaje). */
+    /**
+     * [conMochila] false: solo compras. Lo de la mochila lo pone [DeLaMochila] en el momento, con sus propios reintentos; si el
+     * plan del autopiloto era esa pieza y el servidor no la dejaba poner, el plan se quedaba en ella y ese personaje no compraba
+     * nada ni cambiaba de arma (lo que esté en la mochila no pasa por [progresarEquipo] desde la v1.167).
+     */
     fun planDeLaBuild(nombre: String, firma: String, r: EquipoDeBuild.Revision, zeny: Long, reserva: Long, datos: DatosDelJuego,
-                      intentadas: Set<String> = emptySet()): Plan? {
+                      intentadas: Set<String> = emptySet(), conMochila: Boolean = true): Plan? {
         fun intentada(l: EquipoDeBuild.Linea) = claveDeIntento(l.objeto, l.ponerEn) in intentadas
-        r.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !intentada(it) }?.let { l ->
+        if (conMochila) r.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !intentada(it) }?.let { l ->
             val o = datos.objeto(l.objeto) ?: return@let
             return Plan(nombre, firma, o, l.indice, null, 0, 0.0, reserva, null,
                 if (l.fueraDeBuild) "${o.nombre} (${l.ranura.nombre.lowercase()}) · rinde más que lo puesto (no es de la build ${r.build.nombre}) · la tienes en la mochila"
@@ -160,7 +165,7 @@ object DirectorDeEquipo {
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
         val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora)
-        val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas) }
+        val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
         val preferidas = LecturaCombate.armasPreferidas(build,apoyo)

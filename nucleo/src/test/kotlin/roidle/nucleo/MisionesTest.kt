@@ -253,10 +253,48 @@ class PilotoTest {
     }
 
     @Test
-    fun `una misión que ya no existe se salta`() {
+    fun `una misión que ya no existe se salta tras esperar un minuto por si la lista llegó a medias`() {
         val p = PilotoDeMisiones(); p.agregar("no-existe"); p.agregar("geleia")
-        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null))
+        var t = 1_000_000L
+        // v1.168: tras un viaje la lista llega por partes; una que falta no se quita enseguida.
+        assertTrue(p.decidir(lista("disponivel", false, false, 0), cat, null, ahora = t) is PasoPiloto.Esperar)
+        assertEquals(listOf("no-existe", "geleia"), p.cola.toList())
+        t += PilotoDeMisiones.FALTA_MAX
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null, ahora = t))
         assertEquals(listOf("geleia"), p.cola)
+    }
+
+    @Test
+    fun `una lista a medias no vacía la cola del piloto (v1_168)`() {
+        val p = PilotoDeMisiones(); p.agregar("geleia")
+        val t = 1_000_000L
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null, ahora = t))
+        // La lista del canal viejo (sin las del canal nuevo) llega al cambiar de servidor de mapa.
+        val vacia = LectorDeMisiones.leer("""{"v":1,"fioNovo":1,"missoes":[]}""")!!
+        assertTrue(p.decidir(vacia, cat, null, ahora = t + 1_000) is PasoPiloto.Esperar)
+        assertEquals(listOf("geleia"), p.cola.toList())
+        // Vuelve la completa: sigue donde iba, sin perderla.
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null, ahora = t + 5_000))
+        assertEquals(listOf("geleia"), p.cola.toList())
+    }
+
+    @Test
+    fun `una entregada que deja de venir sale enseguida, sin esperar`() {
+        val p = PilotoDeMisiones(); p.agregar("geleia"); p.agregar("otra")
+        val t = 1_000_000L
+        assertEquals(PasoPiloto.Entregar("geleia"), p.decidir(lista("em-andamento", true, true, 5), cat, null, ahora = t))
+        // El servidor la quita de la lista al entregarla (el tablero, la Jornada): la siguiente avanza ya.
+        val sinElla = LectorDeMisiones.leer("""{"v":1,"missoes":[{"id":"otra","titulo":"Otra","estado":"disponivel","executavel":true,"aceita":false,"pronta":false,"objetivos":[],"recompensas":[]}],"execucao":{"maximo":3,"aceitas":[]}}""")!!
+        assertEquals(PasoPiloto.Aceptar("otra"), p.decidir(sinElla, cat, null, ahora = t + 1_000))
+        assertEquals(listOf("otra"), p.cola.toList())
+    }
+
+    @Test
+    fun `el curso de un acompañante que ya quedó listo sale enseguida`() {
+        val p = PilotoDeMisiones(); p.agregar("grupo:0:curso"); p.agregar("geleia")
+        // Ya no viene entre los cursos del grupo (lo entrega el acompañante): no se espera.
+        assertEquals(PasoPiloto.Aceptar("geleia"), p.decidir(lista("disponivel", false, false, 0), cat, null, ahora = 1_000_000L))
+        assertEquals(listOf("geleia"), p.cola.toList())
     }
 
     private val historiaJson = """{"v":1,"tipo":"historia","capitulos":[{"numero":1}],"vaga":{},"atual":{"numero":1,"titulo":"O Chamado","passos":[

@@ -38,6 +38,11 @@ class PilotoDeMisiones {
         /** Rechazos del servidor a aceptar o entregar la misma misión antes de dejar de insistir (durante [RECHAZOS_MS]). */
         const val RECHAZOS_MAX = 2
         const val RECHAZOS_MS = 600_000L
+        /**
+         * Una misión de la cola que deja de venir en la lista (y que el piloto no mandó entregar) se espera esto antes de
+         * quitarla: tras un viaje o una reconexión la lista llega por partes y una lista a medias vaciaba la cola.
+         */
+        const val FALTA_MAX = 60_000L
     }
 
     // La pantalla la cambia desde su hilo y el servicio desde el suyo: listas seguras entre hilos.
@@ -51,6 +56,10 @@ class PilotoDeMisiones {
     /** Rechazos del servidor por misión: cuántos y el último. */
     private val rechazos = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
     private val motivoRechazo = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Desde cuándo falta en la lista cada misión de la cola ([FALTA_MAX]). */
+    private val faltaDesde = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Las que el piloto mandó entregar: si dejan de venir en la lista, ya se entregaron (se quitan enseguida). */
+    private val entregando = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /**
      * Todo lo que queda en la cola solo espera hace más de 2 min (una misión de NPC, una que el servidor rechaza, elegir
@@ -63,8 +72,11 @@ class PilotoDeMisiones {
     @Volatile var nivelPersonaje = 0
 
     fun agregar(id: String) { if (id !in cola) cola += id }
-    fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id }
-    fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); soloEspera = false }
+    fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id }
+    fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); faltaDesde.clear(); entregando.clear(); soloEspera = false }
+    /** Si lo último que dio [id] fue esperar (un NPC, que el servidor la marque lista, un rechazo…). */
+    fun esperando(id: String): Boolean = esperaDesde.containsKey(id)
+    private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id }
     val activo: Boolean get() = cola.isNotEmpty() && !pausado && !soloEspera
     val actual: String? get() = cola.firstOrNull()
 
@@ -109,9 +121,18 @@ class PilotoDeMisiones {
             return r
         }
         val m = lista.misiones.firstOrNull { it.id == id }
-        if (m == null) { cola.remove(id); tocadas -= id; esperaDesde -= id; return null }
+        if (m == null) {
+            // Entregada (o el curso de un acompañante que ya quedó listo): se quita. Si no, puede ser una lista a medias (tras un
+            // viaje llega por partes): se espera [FALTA_MAX] antes de darla por ida.
+            val desde = faltaDesde.getOrPut(id) { ahora }
+            if (id !in entregando && !id.startsWith("grupo:") && ahora - desde < FALTA_MAX)
+                return PasoPiloto.Esperar("Esperando que el servidor vuelva a mandar la lista de misiones…")
+            olvidar(id); return null
+        }
+        // Volvió: lo que esperó mientras faltaba no cuenta para su turno.
+        if (faltaDesde.remove(id) != null) esperaDesde -= id
         val terminada = m.estado == "concluida" && !m.aceptada && !m.lista
-        if (terminada && (id in tocadas || !m.repetible)) { cola.remove(id); tocadas -= id; esperaDesde -= id; return null }
+        if (terminada && (id in tocadas || !m.repetible)) { olvidar(id); return null }
         return decidirUna(m, lista, catalogo, mapaActual, ahora)
     }
 
@@ -150,7 +171,7 @@ class PilotoDeMisiones {
     private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto {
         if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora))
             return PasoPiloto.Esperar("El servidor no deja ${if (m.lista) "entregar" else "aceptar"} «${m.nombre}» (${motivoRechazo[m.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
-        if (m.lista) return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id)
+        if (m.lista) { entregando += m.id; return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id) }
         if (!m.aceptada) {
             return when {
                 m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía.")

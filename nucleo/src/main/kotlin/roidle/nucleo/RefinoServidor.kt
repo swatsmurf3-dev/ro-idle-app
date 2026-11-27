@@ -76,7 +76,10 @@ object RefinoServidor {
         // El servidor gasta primero el Oridecon/Elunium «de la Cuenta» si lo tienes: vale como el común.
         val material = f.material == plan.paso.material || f.material == PlanDeRefino.deLaCuenta(plan.paso.material)
         if (!material || f.cantidad != plan.paso.porIntento || f.precio > plan.paso.zeny.toLong()) return "coste o material distinto"
-        val propios = mochila.filter { it.itemId == f.material && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0).toLong() }
+        // El común y el de la cuenta, como los cuenta el plan (antes solo el que nombraba el servidor: con uno de cada, el plan decía
+        // «listo» y aquí siempre faltaba; un viaje a la forja por hora para nada). Lo que diga el servidor ([Ficha.disponibles]) manda.
+        val validos = setOfNotNull(plan.paso.material, PlanDeRefino.deLaCuenta(plan.paso.material))
+        val propios = mochila.filter { it.itemId in validos && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0).toLong() }
         if (propios < f.cantidad || f.disponibles < f.cantidad) return "material insuficiente"
         val saldo = minOf(zeny, f.zeny ?: return "saldo del servidor no confirmado")
         if (saldo < 0 || f.precio > (saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0)) return "reserva protegida"

@@ -507,7 +507,9 @@ object Leer {
                 Id.ZC_SPLIT_ITEMLIST_EQUIP -> {
                     e.saltar(4); val puesto = e.u32(); val refino = e.u8()
                     val cartas = List(4) { e.u32().toInt() }
-                    e.saltar(4 + 2 + 2 + 1 + 25 + 1 + 1)
+                    // Vencimiento 4, bindOnEquip 2, sprite 2, opciones 1 + 25 y las marcas 1: 67 en total (antes saltaba 36 y
+                    // leía un byte de más por objeto: la lista entera se perdía).
+                    e.saltar(4 + 2 + 2 + 1 + 25 + 1)
                     EnMochila(indice, item, tipo, 1, puesto, refino, cartas)
                 }
                 else -> {

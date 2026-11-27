@@ -119,16 +119,20 @@ class EquipoDeBuildTest {
         assertEquals(EquipoDeBuild.Estado.PIDE_NIVEL, linea(r10, RanuraDeBuild.ACCESORIO).estado)
     }
 
-    @Test fun `el director prefiere ponerse lo de la build y deja lo genérico solo para el arma`() {
+    @Test fun `lo de la build en la mochila se lo pone DeLaMochila y el plan del director queda para comprar`() {
         val rifle = build("justiceiro-rifle")
         val mochila = listOf(EnMochila(1, 13152, 4, 1, 34L, 4), EnMochila(2, 2220, 5, 1, 256L, 0), EnMochila(3, 2608, 5, 1, 0L, 0))
         val yo = Luchador(27, Atributos(1, 1, 4, 20, 50, 1), 1200, 60, 120, 16, "Rifle", 2, 1, 4, 77, 28, 1.0, 900, true, "prueba", clase = "Gunslinger")
         val inf = DirectorDeEquipo.evaluar("Nimbe", yo, "Gunslinger", rifle, false, "pay_fild01", mochila, datos, null,
             100_000, 0, 10.0, 5, emptySet(), Pociones.de(emptyList(), datos), 1.0, null, 100)
         assertNotNull(inf.build)
+        // v1.168: el plan ya no es el Rosario de la mochila (si el servidor no lo dejaba poner, el plan se quedaba en él y ese
+        // personaje no compraba nada): es lo que falta comprar de la build.
         val plan = assertNotNull(inf.plan)
-        assertTrue(plan.deLaBuild); assertEquals(2608, plan.objeto.id)
-        assertTrue(inf.notas.first().startsWith("Rosario"), inf.notas.first())
+        assertTrue(plan.deLaBuild); assertNull(plan.indice); assertTrue(plan.objeto.id != 2608, plan.razon)
+        // El Rosario se lo pone DeLaMochila en el momento.
+        val p = assertNotNull(DeLaMochila.siguiente(rifle, 27, "Gunslinger", mochila, datos, 100_000, 25_000, true, inf.plan, "", { _, _ -> false }))
+        assertEquals(2608, p.objeto)
         assertTrue(inf.notas.any { it.startsWith("Build ") }, inf.notas.joinToString("\n"))
     }
 }

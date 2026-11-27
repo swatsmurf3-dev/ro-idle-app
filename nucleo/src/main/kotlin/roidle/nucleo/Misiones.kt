@@ -202,6 +202,16 @@ class EstadoMisionesV2 {
         edenJson = null; jornada.clear(); armasEsp = JSONArray(); taekwon = null; especialesArmando = null; idsV2.clear(); marcoJson = null
     }
 
+    /**
+     * Otro servidor de mapa (viaje o reconexión): el cliente se vuelve a declarar y el servidor manda todo de nuevo, por
+     * partes (primero las tarjetas, después el Eden, el tablero, la historia y las pruebas). Mientras llega, se queda lo que
+     * ya se sabía: con [reiniciar] la lista salía a medias (sin el Eden ni el tablero ni las pruebas) y el piloto quitaba de
+     * su cola todo lo que no venía. Los deltas no se aplican hasta que llegue el estado nuevo ([listo] en false).
+     */
+    fun nuevoServidor() {
+        listo = false; armando = null; especialesArmando = null
+    }
+
     /** Si [id] es del canal nuevo (tarjeta o misión del tablero «quadro-N»): sus acciones van por CZ 4110. */
     fun tiene(id: String) = tarjetas.containsKey(id) || id.startsWith("quadro-") || id in idsV2
 

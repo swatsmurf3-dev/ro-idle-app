@@ -154,13 +154,25 @@ class Acompanante(val ranura: Int) {
         val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } }
         // Antes de quedarse sin nada: con menos de lo de 20 min de caza (mínimo 8).
         val umbral = maxOf(8, (porHora / 3).toInt())
-        if (quedan < umbral && gasta && zeny >= 400) return "le quedan $quedan pociones"
+        // Sin lugar para una tanda útil ni vendiendo lo vendible, no va por pociones: volvía sin nada cada 10 min, y mientras
+        // «necesitaba tienda» no compraba equipo ni refinaba.
+        val caben by lazy {
+            Registro.cabenPociones(p, pm, Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) }, suLista.firstOrNull { it < 9_000_000 } ?: 501)
+        }
+        fun sinLugar(): Boolean {
+            if (caben) return false
+            val ahora = System.currentTimeMillis()
+            if (ahora - avisoSinLugar > 1_800_000) { avisoSinLugar = ahora; Registro.anotar("[${quien()}] Le quedan pocas pociones, pero con la mochila al ${if (p != null && pm != null && pm > 0) p * 100 / pm else 0}% (casi todo lo que guarda) no cabe una tanda: no va a la tienda por eso.") }
+            return true
+        }
+        if (quedan < umbral && gasta && zeny >= 400 && !sinLugar()) return "le quedan $quedan pociones"
         // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo).
         val apoya = esApoyoPuro() || rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-        if (roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila) && zeny >= 400)
+        if (roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila) && zeny >= 400 && !sinLugar())
             return "necesita reserva de SP"
         return null
     }
+    @Volatile private var avisoSinLugar = 0L
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 

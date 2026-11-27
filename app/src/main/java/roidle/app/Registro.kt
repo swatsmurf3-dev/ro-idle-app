@@ -522,7 +522,10 @@ object Registro {
     /** [volverA]: el mapa (con su canal, «mapa@c2») al que vuelve a cazar; null = el mapa actual. */
     fun planDeTienda(extra: Triple<roidle.nucleo.Tienda, Int, Int>? = null, gastoExtra: Long = 0, volverA: String? = null): roidle.nucleo.MandadoDeTienda? {
         val tienda = extra?.first ?: tiendaDelMandado() ?: return null
-        val compras = comprasDePociones(tienda)
+        // Si el viaje es por SP (y de HP le quedan), primero las de SP: con poco lugar, las de HP se lo llevaban todo.
+        val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+        val spPrimero = pocionesQuedan().second >= 8 && roidle.nucleo.CompraDePociones.faltaSp(config, apoya, parametro("SP"), spMax(), mochila)
+        val compras = comprasDePociones(tienda).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
         compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
         // El bot solo toma lo que tiene en su config: se agrega lo que se compra.
         var c = config
@@ -534,8 +537,9 @@ object Registro {
         }
         val zeny = parametro("Zeny") ?: 0
         val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
-        // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
-        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
+        // Con una pieza de equipo en el mismo viaje, el 68 % de siempre; solo pociones, también una tanda mínima hasta el 75 %.
+        val libre = if (extra != null) { if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE }
+            else libreParaPociones(peso, pesoMax, compras.firstOrNull()?.id)
         // Con su canal: al volver sin él, el viaje elegía el canal más vacío y podía separarlo del grupo.
         val mapa = (volverA?.takeIf { it.isNotBlank() } ?: mapaActual).ifBlank { null }?.takeIf { it.substringBefore('@') != tienda.mapa }
         // Con lo que vende primero en el mismo viaje (antes, con 200 z vendía 20.000 y gastaba 500: 2 pociones de 30).
@@ -551,6 +555,29 @@ object Registro {
             reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
             preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty(),
             cuantoVender = { cuantoVender(it, misiones) })
+    }
+
+    /** Una tanda útil de pociones: 8 de [pocion], en peso (×10). */
+    private fun tandaMinima(pocion: Int?): Long = 8L * ((pocion?.let { datos.objeto(it)?.peso } ?: 0).toLong().takeIf { it > 0 } ?: 70L)
+
+    /**
+     * El peso libre para comprar pociones: hasta el 68 % (por debajo del 70 % que vuelve a mandar a vender), y si con eso no
+     * entra ni una tanda útil (la mochila al 69 % de lo que guardas), esa tanda hasta el 75 %. Antes con el 68 % solo no compraba
+     * nada y el viaje se repetía cada 10 min. Más alto no: con el botín que junta hasta el siguiente viaje (10 % vendible)
+     * podría pasar del 90 %, donde ya no ataca.
+     */
+    fun libreParaPociones(peso: Long?, pesoMax: Long?, pocion: Int?): Long {
+        if (peso == null || pesoMax == null || pesoMax <= 0) return Long.MAX_VALUE
+        return maxOf(pesoMax * 68 / 100 - peso, minOf(tandaMinima(pocion), pesoMax * 75 / 100 - peso))
+    }
+
+    /**
+     * ¿Cabe una tanda útil de pociones (8 de [pocion], hasta el 75 %) después de vender lo vendible? Si no, no se va a la tienda
+     * por pociones: volvería sin nada y lo repetía cada 10 min.
+     */
+    fun cabenPociones(peso: Long?, pesoMax: Long?, vendible: Long, pocion: Int): Boolean {
+        if (peso == null || pesoMax == null || pesoMax <= 0) return true
+        return pesoMax * 75 / 100 - peso + vendible >= tandaMinima(pocion)
     }
 
     /**
@@ -576,10 +603,14 @@ object Registro {
         val spMinimo = if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
             else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
                 roidle.nucleo.CompraDePociones.spReserva(t,acomp.spMax(),nombre) else null
+        // Si el viaje es por SP (y de HP le quedan), primero las de SP (con poco lugar, las de HP se lo llevaban todo).
+        val apoyaA = acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()
+        val hpQuedan = acomp.mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
+        val spPrimero = hpQuedan >= 8 && roidle.nucleo.CompraDePociones.faltaSp(cfgA, apoyaA, acomp.parametro("SP"), acomp.spMax(), acomp.mochila)
         val compras = listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre),
             listOfNotNull(roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax()), spMinimo).maxByOrNull { it.cantidad },
-        )
+        ).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
         var c = cfgA
         compras.forEach { cp ->
             val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
@@ -588,8 +619,7 @@ object Registro {
         }
         val zeny = acomp.parametro("Zeny") ?: 0
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
-        // Hasta el 68 %: por debajo del 70 % que vuelve a mandar a la tienda, y con lugar para las pociones aunque cargue lo que guardas.
-        val libre = if (peso != null && pesoMax != null && pesoMax > 0) pesoMax * 68 / 100 - peso else Long.MAX_VALUE
+        val libre = libreParaPociones(peso, pesoMax, compras.firstOrNull()?.id)
         val dinero = zeny + valorVendible(acomp.mochila, { cuantoVender(it, acomp.misiones) }) { acomp.sePuedeVender(it) }
         return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,

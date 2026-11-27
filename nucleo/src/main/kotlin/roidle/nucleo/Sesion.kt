@@ -226,9 +226,33 @@ class Sesion(
     @Volatile var claseEsperada: PasoDeClase.IrAlMestre? = null
     @Volatile var claseOtras: List<String> = emptyList()
 
+    /** La última visita al Mestre ya contada en [claseFallos]. */
+    private var claseContada: MandadoDeClase? = null
+
+    /**
+     * Cuenta cómo terminó la visita al Mestre, termine donde termine: antes solo se contaba si terminaba dentro de su tic, y
+     * la que terminaba al leer el menú o un diálogo (un paquete) no sumaba un fallo: sin espera, la app volvía a ir cada 30 s.
+     */
+    private fun contarVisitaDeClase() {
+        val c = claseActiva?.takeIf { it.terminado && it !== claseContada } ?: return
+        claseContada = c
+        if (c.exito) claseFallos = 0 else { claseFalloEn = ahora; claseFallos++ }
+    }
+
+    /**
+     * El último lugar de caza donde estuvo (con su canal). Tras entregar la prueba, el servidor la lleva con el Mestre (una ciudad
+     * sin bot): la vuelta del cambio de clase va aquí, no a esa ciudad.
+     */
+    private var ultimoLugarDeCaza = ""
+
+    /** Adónde vuelve tras el Mestre: aquí si es un mapa de caza; si no, el último donde cazó. */
+    private fun regresoDeClase(): String =
+        if (esMapaDeCaza?.invoke(mapaSinExtension()) == false) ultimoLugarDeCaza.ifBlank { mapaParaVolver } else mapaParaVolver
+
     /** Un diálogo de NPC llegó sin mandado propio y se espera un cambio de clase: la visita al Mestre lo toma. */
     private fun dialogoSinPedir(gid: Long) {
         if (claseActiva?.terminado == false) { claseActiva?.adoptar(manos, gid); return }
+        contarVisitaDeClase()
         val ir = claseEsperada ?: return
         if (paso != Paso.CAZANDO || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
             pracaActiva?.terminado == false) return
@@ -239,8 +263,9 @@ class Sesion(
         val esElMestre = PlanDeClase.igual(aqui, ir.mapa.substringBefore('@')) || PlanDeClase.igual(aqui, ir.mestre?.mapa) ||
             (npc != null && nombres.any { PlanDeClase.igual(it, npc.nombre) })
         if (!esElMestre) return
-        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, mapaParaVolver, claseOtras)
+        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, regresoDeClase(), claseOtras)
         claseActiva?.adoptar(manos, gid)
+        contarVisitaDeClase()
     }
 
     /** El nivel base ahora (PAR 11 o la ficha). */
@@ -372,14 +397,16 @@ class Sesion(
      * desde la de ahora (un menú que nombre alguna de ellas nunca se confirma). Devuelve por qué no, o null si empezó.
      */
     fun iniciarCambioDeClase(ir: PasoDeClase.IrAlMestre, otras: List<String>): String? {
+        contarVisitaDeClase()
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (enMandado) return "está en otro mandado"
         if (muerto) return "está muerto"
         if (viajando) return "está viajando"
         if (turnoDePraca != null || pruebaCanalPase) return "tiene turno en su praça"
-        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, mapaParaVolver, otras)
+        claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, regresoDeClase(), otras)
         linea("Cambio de clase: voy con ${ir.nombreMestre ?: ir.mestre?.nombre ?: "el Mestre"} (${ir.mapa}) para ser ${ir.nombre}.")
         claseActiva?.tic(manos, botLigado, claseActual)
+        contarVisitaDeClase()
         return null
     }
 
@@ -390,7 +417,7 @@ class Sesion(
         linea("Clase nueva: ${SeguirBuild.CLASES[job] ?: job} (antes ${SeguirBuild.CLASES[antes] ?: antes}).")
         elegido = elegido?.copy(clase = job, nivelClase = 1)
         elegido?.let { alEvento(Evento.Ficha(it, mapaSinExtension())) }
-        habSaltadas.clear()
+        habSaltadas.clear(); habSaltadasVeces.clear()
     }
 
     fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
@@ -928,6 +955,8 @@ class Sesion(
     private var v2Pedido = false
     private var v2Probado = false
     private var v2Anotado = false
+    /** Cuándo se pidió el canal nuevo por última vez (para no esperarlo para siempre si el servidor no contesta). */
+    private var v2PedidoEn = 0L
     private var puntosAtributo = 0
     private var puntosHabilidad = 0
     private var nivelBase = 0
@@ -941,6 +970,8 @@ class Sesion(
      */
     @Volatile var gastarPuntosParaCambio = false
     private val habSaltadas = HashSet<Int>()
+    /** Cuántas veces seguidas no subió cada habilidad pedida (una respuesta lenta también la saltaba). */
+    private val habSaltadasVeces = HashMap<Int, Int>()
     private var esperarBuildHasta = 0L
     private var habPedida: Build.HabilidadDeBuild? = null
     /** El nivel que tenía la habilidad pedida: solo cuenta como subida si el servidor la manda con más. */
@@ -1076,6 +1107,9 @@ class Sesion(
                             combateObservado.observar(f, login?.aid ?: 0L, mapa, ahora)
                         }
                         procesar(f)
+                        // La visita al Mestre puede terminar al leer un paquete (su menú, un diálogo): se cuenta ya, antes de que
+                        // la app decida si vuelve a ir.
+                        contarVisitaDeClase()
                     }
                 }
             } catch (e: FaltanBytes) {
@@ -1128,6 +1162,7 @@ class Sesion(
             }
             Paso.CAZANDO -> {
                 publicarCombate()
+                if (!viajando && esMapaDeCaza?.invoke(mapaSinExtension()) == true) ultimoLugarDeCaza = mapaParaVolver
                 if (ahora - ultimoRecibido > 35_000) {
                     // Como la «vigia de silêncio» del cliente: conexión callada = muerta.
                     falla("El servidor de mapa lleva 35 s sin mandar nada.", reintentar = true)
@@ -1143,10 +1178,8 @@ class Sesion(
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
-                claseActiva?.takeIf { !it.terminado }?.let { c ->
-                    c.tic(manos, botLigado, claseActual)
-                    if (c.terminado) { if (c.exito) claseFallos = 0 else { claseFalloEn = ahora; claseFallos++ } }
-                }
+                claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
+                contarVisitaDeClase()
                 // Desde que sale hacia la Guardiã (no solo adentro): si no, el grupo podía seguirla a la ciudad de la Guardiã.
                 CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true)
                 turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Praça de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
@@ -1291,7 +1324,7 @@ class Sesion(
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
                 entidades.clear(); celdaLider = null; posicion = null; posicionPaseEn = -1L
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
-                misionesV2.reiniciar(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
+                misionesV2.nuevoServidor(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
@@ -1348,7 +1381,7 @@ class Sesion(
                     9 -> { puntosAtributo = par.valor.toInt(); avisarPuntos() }
                     12 -> {
                         // Más puntos de habilidad (subió de nivel de clase): lo que no se pudo puede abrirse ahora.
-                        if (par.valor.toInt() > puntosHabilidad) habSaltadas.clear()
+                        if (par.valor.toInt() > puntosHabilidad) { habSaltadas.clear(); habSaltadasVeces.clear() }
                         puntosHabilidad = par.valor.toInt(); avisarPuntos()
                     }
                     11 -> nivelBase = par.valor.toInt()
@@ -1406,7 +1439,7 @@ class Sesion(
                 val antes = nivelesHab[id] ?: 0
                 nivelesHab[id] = nivel
                 // Subió tarde (después de darla por no permitida): vuelve a contar.
-                if (id in habSaltadas && nivel > antes) habSaltadas -= id
+                if (nivel > antes) { habSaltadas -= id; habSaltadasVeces -= id }
                 habPedida?.takeIf { it.id == id && nivel > habPedidaNivel }?.let {
                     linea("Build: subí ${it.nombre} a nivel $nivel.")
                     habPedida = null
@@ -1673,8 +1706,12 @@ class Sesion(
             Id.ZC_RAGIDLE_MISSOES -> {
                 val t = Leer.json(p)
                 // El servidor anuncia el canal nuevo (fioNovo) en el viejo; ahí vienen todas las misiones.
-                if (!v2Pedido && (t.contains("\"fioNovo\":1") || !v2Probado)) { v2Probado = true; v2Pedido = t.contains("\"fioNovo\":1"); enviar(Armar.czPedirMisionesV2()) }
-                if (!misionesV2.listo) alEvento(Evento.Misiones(t, nuevas = false))
+                val anunciaV2 = t.contains("\"fioNovo\":1")
+                if (!v2Pedido && (anunciaV2 || !v2Probado)) { v2Probado = true; v2Pedido = anunciaV2; v2PedidoEn = ahora; enviar(Armar.czPedirMisionesV2()) }
+                // Con el canal nuevo anunciado, la lista vieja no trae el Eden, el tablero ni las pruebas: no reemplaza a la del canal
+                // nuevo mientras éste llega (al cambiar de servidor de mapa, la vieja llegaba primero y el piloto quitaba de su cola
+                // todo lo que no venía). Solo si el canal nuevo no contesta en 1 min se usa la vieja.
+                if (!misionesV2.listo && (!anunciaV2 || ahora - v2PedidoEn > 60_000)) alEvento(Evento.Misiones(t, nuevas = false))
             }
             Id.ZC_RAGIDLE_MISSOES_V2 -> {
                 val t = Leer.json(p)
@@ -1770,10 +1807,15 @@ class Sesion(
     private var configSinGuardarIntentos = 0
     private var configSinGuardarEn = 0L
     private var encenderAlGuardarla = false
+    /** Lo que se está mandando es el reintento de [configSinGuardar]: si falla, cuenta como otro intento de la misma. */
+    private var reintentandoSinGuardar = false
 
     private fun recordarConfigSinGuardar(c: org.json.JSONObject?) {
         c ?: return
-        if (configSinGuardar !== c) { configSinGuardar = c; configSinGuardarIntentos = 0 }
+        // Lo que falla es el reintento (una copia: [RechazosConfig.limpiar] siempre arma otra): sigue la misma cuenta. Antes, por
+        // ser otro objeto, la cuenta volvía a cero y se reintentaba cada minuto para siempre con el bot apagado.
+        if (reintentandoSinGuardar && configSinGuardar != null) reintentandoSinGuardar = false
+        else if (configSinGuardar !== c) { configSinGuardar = c; configSinGuardarIntentos = 0 }
         configSinGuardarEn = ahora
         encenderAlGuardarla = encenderAlGuardarla || encenderTrasGuardar
     }
@@ -1781,10 +1823,17 @@ class Sesion(
     private fun reintentarConfigSinGuardar() {
         val c = configSinGuardar ?: return
         if (configuracionPendiente || enMandado || viajando || muerto || !protocoloEstable || ahora - configSinGuardarEn < 60_000) return
-        if (configSinGuardarIntentos >= 3) return
+        if (configSinGuardarIntentos >= 3) {
+            // Tres reintentos sin guardarla: se deja (sigue con la config que tiene el servidor). Si no, el bot se quedaba
+            // apagado para siempre: mientras haya una config sin guardar, nada lo enciende.
+            linea("Config: no se guardó en 3 reintentos; sigo con la que tiene el servidor.")
+            configSinGuardar = null; configSinGuardarIntentos = 0; encenderAlGuardarla = false; reintentandoSinGuardar = false
+            return
+        }
         configSinGuardarIntentos++; configSinGuardarEn = ahora
         linea("Config: reintento guardar la que no se guardó ($configSinGuardarIntentos de 3).")
         encenderTrasGuardar = encenderAlGuardarla && !pausadoPorTi
+        reintentandoSinGuardar = true
         guardarConfig(c)
     }
     val configuracionPendiente: Boolean get() = aplicarEnCurso != 0L || refrescoConfigId != null || configEnCola != null
@@ -1799,7 +1848,7 @@ class Sesion(
     fun guardarConfig(config: org.json.JSONObject) {
         if (paso != Paso.CAZANDO) return
         // Una config nueva (no el reintento de la que no se guardó) manda sobre aquella.
-        if (configSinGuardar != null && config !== configSinGuardar) { configSinGuardar = null; configSinGuardarIntentos = 0; encenderAlGuardarla = false }
+        if (configSinGuardar != null && config !== configSinGuardar) { configSinGuardar = null; configSinGuardarIntentos = 0; encenderAlGuardarla = false; reintentandoSinGuardar = false }
         if (aplicarEnCurso != 0L || refrescoConfigId != null) {
             // Espera la respuesta del anterior y sale con la revisión nueva (si llegan varios, va el último).
             configEnCola = config
@@ -1911,7 +1960,9 @@ class Sesion(
     /** Sigue [b] con los puntos libres (null = dejar de seguir). */
     fun seguirBuild(b: Build?) {
         build = b
-        habSaltadas.clear(); habPedida = null; atrPedido = null; atrSaltados.clear()
+        habSaltadas.clear(); habSaltadasVeces.clear(); habPedida = null; atrPedido = null; atrSaltados.clear()
+        // Si gastar los puntos para el cambio sigue valiendo con la build nueva lo vuelve a decir la app (cada 30 s); mientras, no.
+        gastarPuntosParaCambio = false
         linea(if (b == null) "Build: ya no reparto puntos." else "Build: sigo «${b.nombre}» con los puntos libres.")
     }
 
@@ -1931,6 +1982,7 @@ class Sesion(
         habPedida?.let {
             // Pasaron 4 s sin que el servidor la subiera: no se puede (falta requisito o nivel de clase).
             habSaltadas += it.id
+            habSaltadasVeces[it.id] = (habSaltadasVeces[it.id] ?: 0) + 1
             linea("Build: el servidor no dejó subir ${it.nombre}; sigo con la siguiente.")
             habPedida = null
         }
@@ -1972,6 +2024,11 @@ class Sesion(
      */
     private fun rellenoParaElCambio(): Build.HabilidadDeBuild? {
         if (!gastarPuntosParaCambio) return null
+        // Una de la build que quedó saltada pero el servidor dice que se puede subir (su respuesta tardó más de 4 s): se reintenta
+        // ella, hasta 3 veces, antes de gastar en otra (los puntos no vuelven: un relleno de más le quitaba uno a la build).
+        build?.let { b -> SeguirBuild.siguienteHabilidad(b, nivelesHab) }
+            ?.takeIf { it.id in habSaltadas && it.id in habSubibles && (habSaltadasVeces[it.id] ?: 0) < 3 }
+            ?.let { h -> habSaltadas -= h.id; return h }
         val id = (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas }
         if (id == null) { avisoBuild("Build: el cambio de clase pide gastar los $puntosHabilidad puntos de habilidad y el servidor no deja subir ninguna."); return null }
         avisoBuild("Build: la build ya no pide más habilidades de esta clase y el cambio de clase pide gastar los $puntosHabilidad puntos: los pongo en las que se pueden subir.")
@@ -2230,7 +2287,7 @@ class Sesion(
             }
             if (verbo == "aplicar") {
                 aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
-                if (e.ok && e.error == null && e.problemas.isEmpty()) { rechazosConfig.aceptada(); conflictosSeguidos = 0; configSinGuardar = null; configSinGuardarIntentos = 0 }
+                if (e.ok && e.error == null && e.problemas.isEmpty()) { rechazosConfig.aceptada(); conflictosSeguidos = 0; configSinGuardar = null; configSinGuardarIntentos = 0; reintentandoSinGuardar = false }
                 if (e.error == "conflito-de-revisao") refrescarRevisionConfig()
             }
         }

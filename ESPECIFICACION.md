@@ -1482,3 +1482,102 @@ Entre una pieza y otra esperaba además 30 s y la siguiente vuelta. Con varias p
 
 **Comprobado**: 495 pruebas (nuevas: el equipo del Eden se pone de a una pieza y sin repetir lo recién intentado; el arma del
 autopiloto se pone aunque cambie el mapa, pero no si cambió lo que lleva puesto) y la compilación. **No visto en vivo.**
+
+### Ronda de errores (v1.168)
+
+Pedido: «por ahora céntrate en buscar y corregir errores». Hubo cuatro revisiones en paralelo:
+- el código de la v1.166 y la v1.167;
+- la sesión y la conexión;
+- la orquestación del servicio;
+- la tienda, la venta, el refino y la munición.
+
+Además hubo una propia (misiones, piloto, roles, fragmentador, lectura del bot, casillas y juego a mano). Cada hallazgo se
+comprobó en el código antes de corregirlo.
+
+**Misiones**
+- **La cola del piloto se vaciaba en cada viaje o reconexión.** Al entrar a otro servidor de mapa se borraba lo del canal nuevo.
+  La lista del canal viejo (sin el Eden, el tablero ni las pruebas) llegaba primero, y el piloto quitaba de su cola lo que no
+  venía. Ahora:
+  - lo del canal nuevo se queda hasta que llega el estado nuevo;
+  - la lista vieja no reemplaza a la nueva si el servidor anuncia el canal nuevo (solo si este no contesta en 1 min);
+  - una misión que falta en la lista, y que el piloto no mandó entregar, se espera 1 min antes de quitarla.
+- **«Misiones terminadas» falso.** Se contaba antes de decidir, y una misión que faltaba de la lista contaba como tuya. Ahora se
+  cuenta después, y lo que puso la app (Eden y pruebas) se recuerda aparte.
+- **Aviso de prueba de clase cada 30 s.** El piloto manda al final lo que solo espera más de 2 min, y la app la volvía a poner
+  primera con otro aviso. Ahora hay un aviso por prueba, y solo se adelanta si puede avanzar.
+- **Acompañante fuera del grupo para siempre por su prueba.** Si su piloto se quedaba sin la prueba o solo esperaba, no volvía
+  con el grupo: un apoyo dejaba al grupo sin curas. Ahora la prueba se vuelve a poner. Si solo espera más de 2 min, vuelve con el
+  grupo 10 min y lo reintenta.
+- **Rechazos de los acompañantes.** Su Eden y su prueba dejan de insistir tras dos rechazos en 10 min (antes, cada 45–60 s).
+- **«¡Cayó…!» para siempre.** El objeto de una misión de juntar seguía buscado tras entregarla, y avisaba de cada uno que recogía.
+  Ahora se quita al terminar, y como mucho hay un aviso cada 5 min por objeto.
+- **El pase en el grupo de otro líder.** Ahora se termina: devuelve tus ignorados y suelta al autopiloto. También si quedó puesto
+  de antes de reiniciar el servicio.
+
+**Cambio de clase**
+- **Una visita fallida al Mestre no contaba.** Si fallaba al leer su menú (un paquete), no sumaba el fallo y la app volvía a ir
+  cada 30 s. Ahora cuenta, termine donde termine: espera 10 min, 30 min, 1 h y luego 6 h.
+- **Tras cambiar de clase se quedaba en la ciudad del Mestre.** Al entregar la prueba el servidor la lleva con el Mestre, y la
+  vuelta era esa ciudad sin bot. Ahora vuelve al último mapa donde cazó.
+- **Búsqueda del Mestre.**
+  - El orden es: su nombre, el NPC de las coordenadas de la enciclopedia, el más cercano con palabras de su nombre o de la clase,
+    y el más cercano a donde dejó el viaje. Antes cuatro guardias «Cavaleiro de Prontera» tapaban al Capitão y se gastaban los
+    intentos.
+  - Un NPC al que no llega en 25 s se deja, y no cuenta entre los 4 intentos.
+  - Si sale del mapa del Mestre, vuelve con la clave de viaje.
+  - La llegada cuenta solo con un salto real, no con un paso del bot que se acaba de apagar.
+- **Nunca un «Sim» para desistir.** Con un NPC encontrado por pistas, el diálogo tiene que hablar del cambio de clase con frases
+  («mudar de classe», «tornar-se»…), ya no con «prova» o «troca» sueltas. A una pregunta para desistir, cancelar o perder algo no
+  se le contesta con un «Sim» a secas, ni siquiera al Mestre.
+- **Puntos de habilidad.** Si la respuesta del servidor tardaba más de 4 s, la habilidad de la build quedaba saltada y el punto se
+  gastaba en un relleno (no vuelve). Ahora se reintenta la de la build hasta 3 veces antes del relleno. Al cambiar de build no se
+  rellena hasta que la app lo vuelva a confirmar.
+
+**Equipo y refino**
+- **Una pieza de la mochila que no se pone frenaba todo.** El plan del autopiloto se quedaba en ella, y ese personaje no compraba
+  nada ni cambiaba de arma. Ahora lo de la mochila lo pone solo `DeLaMochila`, y el plan queda para comprar y para el arma.
+- **Pedía comprar otra vez lo que ya tenía.** Con el equipo del Eden puesto y la pieza de la build en la mochila, pedía comprarla
+  de nuevo y se rechazaba el viaje entero. Ahora:
+  - nunca se compra una pieza que ya está en la mochila;
+  - la de la mochila se pone si el refino automático la sube por encima (con material, zeny y viajes a la forja); si no, lo
+    puesto se queda;
+  - en la tienda, lo que ya tiene sale del viaje y lo demás se compra.
+- **Una copia de repuesto bloqueaba todo el refino del personaje.** Ahora se refina la siguiente pieza lista. Con otra igual en la
+  mochila, no se cuenta con refinarla.
+- **Material de la cuenta.** El Elunium y el Oridecon «de la Cuenta» se suman al común también al revisar la ficha de la forja.
+  Lo que diga el servidor manda.
+
+**Tienda y pociones**
+- **Viajes que no podían comprar.** Con la mochila al 68 % o más de lo que guardas, iba por pociones cada 10 min y volvía sin
+  nada. Mientras tanto, el acompañante no compraba equipo ni refinaba. Ahora:
+  - una tanda mínima de 8 se compra hasta el 75 %; más no, porque con el botín que junta hasta el siguiente viaje podría pasar
+    del 90 %, donde ya no ataca;
+  - si ni así cabe, no va y lo anota en el registro (cada 30 min);
+  - si el viaje es por SP, compra primero las de SP.
+
+**Sesión**
+- **Config que no se guarda.** El tope de 3 reintentos nunca aplicaba, porque la cuenta volvía a cero con cada copia, y el bot
+  quedaba apagado. Ahora hay 3 reintentos y después sigue con la config que tiene el servidor.
+- **Lectura de la config del juego.** Una lectura fallida ya no sale vencida. Antes se repetía al instante y paraba el hilo de
+  las sesiones otros 24 s por cuenta.
+- **Lista de equipo 0x0b0a.** Leía un byte de más por objeto. Hoy el servidor manda la otra lista.
+
+**Pantalla**
+- **Cierre de la app.** El botín se escribía en un hilo y la pantalla lo leía en otro sin candado. Al recoger algo nuevo mientras
+  repintaba, la app se cerraba.
+
+**Anotado, sin cambiar**
+- El cálculo del grupo, los roles y la tienda del acompañante siguen con el peso de la principal.
+- Los relojes de la sesión van con la hora del teléfono.
+
+### Comprobado
+
+- **Pruebas:** 513, 18 nuevas:
+  - 15 en `RondaV168Test`;
+  - 3 del piloto, que también comprueban que lo entregado y los cursos del grupo salen sin esperar.
+- **Pruebas actualizadas:** 2, la de la misión que ya no existe y la del plan del director.
+- **Prueba negativa:** con el código de antes fallan las 15 de `RondaV168Test` y las dos de la cola del piloto. Cada una falla con
+  su síntoma: la cola vacía, los fallos del Mestre en 0, la vuelta a la ciudad, el «1 de 3» para siempre, la compra repetida, el
+  material que «falta» y `ConcurrentModificationException`.
+- **APK:** compila.
+- **No visto en vivo.**

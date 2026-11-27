@@ -108,29 +108,35 @@ object EquipoDeBuild {
         }
 
         /**
-         * Si [puesta] llega a rendir más que [meta] refinándola con pasos seguros (100 %), con el material que ya tiene y el zeny
-         * que el refino automático se permite gastar (lo que sobra sobre la reserva, hasta un cuarto del saldo). Si ahora no hay
-         * viajes a la forja ([refinoPosible] = false), no: se pone lo que rinde más ya.
+         * El nivel al que [itemId] (ahora a +[desde]) rinde más que [meta] refinándolo con pasos seguros (100 %), con el material
+         * que ya tiene y el zeny que el refino automático se permite gastar (lo que sobra sobre la reserva, hasta un cuarto del
+         * saldo). Null si no llega, o si ahora no hay viajes a la forja ([refinoPosible] = false): entonces se pone lo que rinde
+         * más ya. Lo usan las tres decisiones (dejar la puesta, ponerse la de la mochila, comprarla) para que no se contradigan.
          */
-        fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean {
-            if (!refinoPosible) return false
-            val o = datos.objeto(puesta.itemId) ?: return false
-            val e = o.equipo ?: return false
-            val tabla = datos.refino ?: return false
+        fun nivelParaSuperar(itemId: Int, desde: Int, meta: Double): Int? {
+            if (!refinoPosible) return null
+            // Con otra igual en la mochila el refino automático no sabe cuál subir y no la refina (Sesion.porQueNoRefina): no llega.
+            if (mochila.count { it.itemId == itemId && it.cartas.none { c -> c > 0 } } > 1) return null
+            val o = datos.objeto(itemId) ?: return null
+            val e = o.equipo ?: return null
+            val tabla = datos.refino ?: return null
             val material = HashMap<Int, Int>()
             var costo = 0L
-            var nivelR = puesta.refino
+            var nivelR = desde
             var pasos = 0
             while (valor(o, nivelR) <= meta + 0.01) {
-                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return false
+                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return null
                 material[p.material] = (material[p.material] ?: 0) + p.porIntento
                 costo += maxOf(0, p.zeny)
                 nivelR = maxOf(nivelR + 1, p.a)
-                if (++pasos > 20) return false
+                if (++pasos > 20) return null
             }
-            if (zeny != null && costo > minOf((zeny - reserva).coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)) return false
-            return PlanDeRefino.alcanza(mochila, material, datos)
+            if (zeny != null && costo > minOf((zeny - reserva).coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)) return null
+            return nivelR.takeIf { PlanDeRefino.alcanza(mochila, material, datos) }
         }
+
+        /** Si [puesta] llega a rendir más que [meta] refinándola ([nivelParaSuperar]). */
+        fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean = nivelParaSuperar(puesta.itemId, puesta.refino, meta) != null
 
         fun lineaDeLaMochila(pieza: PiezaDeBuild, o: EnMochila, puesta: EnMochila?): Linea =
             Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, o.itemId,
@@ -152,31 +158,33 @@ object EquipoDeBuild {
             /**
              * Una de la tienda que rinde menos que lo puesto a +0 (el equipo del Eden: no se refina ni tiene ranuras) pero que
              * lo supera refinada con pasos seguros (100 %), con el material ya en la mochila: el nivel al que hay que llevarla.
-             * Se compra, se pone y el refino automático la sube.
+             * Se compra, se pone y el refino automático la sube. Con las mismas condiciones que [llegaRefinando] (viajes a la
+             * forja ahora y zeny): antes no las miraba y pedía comprarla con misiones en curso.
              */
             fun refinoParaSuperar(id: Int): Int? {
                 puesta ?: return null
-                val o = datos.objeto(id) ?: return null
-                val e = o.equipo ?: return null
-                val tabla = datos.refino ?: return null
-                val meta = valor(datos.objeto(puesta.itemId), puesta.refino)
-                val material = HashMap<Int, Int>()
-                var nivelR = 0
-                while (valor(o, nivelR) <= meta + 0.01) {
-                    val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return null
-                    material[p.material] = (material[p.material] ?: 0) + p.porIntento
-                    nivelR = p.a
-                }
-                return nivelR.takeIf { it > 0 && PlanDeRefino.alcanza(mochila, material, datos) }
+                return nivelParaSuperar(id, 0, valor(datos.objeto(puesta.itemId), puesta.refino))?.takeIf { it > 0 }
             }
             for (id in validas) {
                 val propia = mochila.filter { it.itemId == id && !it.equipado && it.cantidad > 0 && it.indice !in usados }.maxByOrNull { it.refino } ?: continue
-                if (puesta != null && valor(datos.objeto(id), propia.refino) + 0.01 < valor(datos.objeto(puesta.itemId), puesta.refino)) continue
+                val metaPuesta = puesta?.let { valor(datos.objeto(it.itemId), it.refino) }
+                if (metaPuesta != null && valor(datos.objeto(id), propia.refino) + 0.01 < metaPuesta) {
+                    // Rinde menos que lo puesto (el equipo del Eden que se puso con misiones): se la pone solo si el refino automático
+                    // la sube por encima; si no, lo puesto se queda (y no se compra otra igual: ya la tiene).
+                    val a = nivelParaSuperar(id, propia.refino, metaPuesta) ?: continue
+                    usados += propia.indice
+                    return Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; " +
+                        "me la pongo y el refino la sube a +$a (pasos seguros, con el material que ya tiene) para superar a ${nombre(puesta.itemId)}.",
+                        indice = propia.indice, ponerEn = ponerEn, vacia = vacia)
+                }
                 usados += propia.indice
                 return Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; me la pongo.",
                     indice = propia.indice, ponerEn = ponerEn, vacia = vacia)
             }
             for (id in validas) {
+                // Ya tiene una (en la mochila, sin poner): no se compra otra igual. Antes, con el equipo del Eden puesto, pedía
+                // comprarla de nuevo y el viaje entero (todas las piezas de la tienda) se rechazaba por «ya la tiene».
+                if (mochila.any { it.itemId == id && !it.equipado && it.cantidad > 0 && it.indice !in usados }) continue
                 val refinarA = if (mejorQueLoPuesto(id)) 0 else refinoParaSuperar(id) ?: continue
                 val (t, precio) = tiendaEnProntera(id, datos) ?: continue
                 return Linea(pieza.ranura, pieza, Estado.COMPRAR, id, "${nombre(id)}: se compra en ${t.nombre} por ${"%,d".format(precio)} z" +
