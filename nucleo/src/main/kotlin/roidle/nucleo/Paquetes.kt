@@ -422,15 +422,18 @@ object Leer {
     }
 
     /** ZC_SKILLINFO_LIST (0x010f): las habilidades del árbol del personaje, con su nivel (bloques de 37). */
-    fun habilidades(p: Fragmento.Paquete): Map<Int, Int> {
+    fun habilidades(p: Fragmento.Paquete): Map<Int, Int> = habilidadesConSubible(p).mapValues { it.value.first }
+
+    /** Lo mismo con si ahora se puede subir (el último byte de cada bloque). */
+    fun habilidadesConSubible(p: Fragmento.Paquete): Map<Int, Pair<Int, Boolean>> {
         val r = p.lector(variable = true)
-        val m = LinkedHashMap<Int, Int>()
+        val m = LinkedHashMap<Int, Pair<Int, Boolean>>()
         while (r.restante >= 37) {
             val id = r.u16()
             r.saltar(4) // tipo
             val nivel = r.u16()
-            r.saltar(2 + 2 + 24 + 1) // sp, alcance, nombre, se puede subir
-            m[id] = nivel
+            r.saltar(2 + 2 + 24) // sp, alcance, nombre
+            m[id] = nivel to (r.u8() != 0)
         }
         return m
     }
@@ -442,6 +445,16 @@ object Leer {
         if (p.id == Id.ZC_ADD_SKILL) r.saltar(4)
         return id to r.u16()
     }
+
+    /** Si la habilidad se puede subir todavía (último byte de ZC_SKILLINFO_UPDATE y de ZC_ADD_SKILL); null si no vino. */
+    fun habilidadSubible(p: Fragmento.Paquete): Boolean? = try {
+        val r = p.lector(variable = false)
+        r.saltar(2)
+        if (p.id == Id.ZC_ADD_SKILL) r.saltar(4)
+        r.saltar(2 + 2 + 2)
+        if (p.id == Id.ZC_ADD_SKILL) r.saltar(24)
+        r.u8() != 0
+    } catch (e: FaltanBytes) { null }
 
     data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int, val indice: Int = 0, val tipo: Int = 0, val refino: Int = 0)
 

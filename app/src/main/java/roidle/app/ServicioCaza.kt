@@ -2184,6 +2184,9 @@ class ServicioCaza : Service() {
         val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual]
         val tuya = build != null && Preferencias.build(this, nombre) == build.id && Preferencias.buildElegidaPorTi(this, nombre)
         val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase)
+        // Las segundas clases (y el Justiceiro y el Ninja) piden gastar todos los puntos de habilidad: con el nivel de clase listo,
+        // la sesión gasta los que la build ya no pide (si no, el Mestre no la cambiaba y se esperaba para siempre).
+        s.gastarPuntosParaCambio = tuya && roidle.nucleo.PlanDeClase.pideGastarPuntos(build, clase, s.nivelClase, Registro.datos.clases)
         // Mientras hace la prueba o va con el Mestre, la sesión sabe a qué clase va: si el servidor abre solo el diálogo del Mestre
         // (al entregar la prueba lleva con él), lo contesta. Antes ese diálogo se quedaba abierto y había que entrar a aceptar.
         s.claseEsperada = when (paso) {
@@ -2221,7 +2224,8 @@ class ServicioCaza : Service() {
     private fun irAlMestre(s: Sesion, nombre: String, paso: roidle.nucleo.PasoDeClase.IrAlMestre): Boolean {
         val ahora = System.currentTimeMillis()
         if (s.claseFallos > 0) {
-            val espera = if (s.claseFallos >= 3) 6 * 3_600_000L else (30 * 60_000L) shl (s.claseFallos - 1)
+            // 10 min tras el primer intento fallido (antes 30), luego 30 y 60; desde el cuarto, cada 6 h.
+            val espera = when (s.claseFallos) { 1 -> 10 * 60_000L; 2 -> 30 * 60_000L; 3 -> 60 * 60_000L; else -> 6 * 3_600_000L }
             if (ahora - s.claseFalloEn < espera) {
                 Registro.cambioDeClase[nombre.lowercase()] = "El Mestre no salió (${s.claseActiva?.motivo ?: "sin motivo"}); lo vuelvo a intentar en ${(espera - (ahora - s.claseFalloEn)) / 60_000 + 1} min."
                 return false

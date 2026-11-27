@@ -206,4 +206,98 @@ class CambioDeClaseTest {
         m2.t += 21_000; v2.tic(m2, null, 0)
         assertTrue(v2.terminado); assertFalse(v2.exito)
     }
+
+    // ── v1.166: el Mestre por pistas y el «Ir até o NPC» del juego ────────────────────────────────────────────────────────
+
+    private fun mandado(clase: String, nombreMestre: String?, mapa: String, viagem: String?, desde: String = "Swordman") =
+        datos.clases.getValue(clase).let { c -> MandadoDeClase(c, c.nombre, c.troca?.mestre, nombreMestre, mapa, viagem, "prt_fild08",
+            PlanDeClase.otras(desde, c.id, datos.clases)) }
+
+    /** Lo que eligió en un menú (paquete 184) para el NPC [gid]; null si no eligió nada. */
+    private fun elegidoPara(m: Manos, gid: Long): Int? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) == 184 &&
+        ((it[2].toLong() and 0xff) or ((it[3].toLong() and 0xff) shl 8) or ((it[4].toLong() and 0xff) shl 16) or ((it[5].toLong() and 0xff) shl 24)) == gid }?.get(6)?.toInt()
+
+    @Test fun `usa la clave de viaje del Mestre aunque ya este en su mapa`() {
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); m.mapaActual = "izlude_in"; m.posicion = 30 to 30
+        v.tic(m, false, 0)
+        assertEquals(listOf("mestre-espadachim"), m.viajes)
+        // Hasta que la clave de viaje la mueva (o pasen 6 s) no empieza a buscar.
+        m.t += 1_000; v.tic(m, false, 0); assertEquals(MandadoDeClase.Fase.VIAJAR, v.fase)
+        m.posicion = 74 to 170; m.npcs = listOf(Entidad(5001, 6, "Swordman", 74, 172))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+    }
+
+    @Test fun `encuentra al Mestre por las coordenadas aunque su nombre no sea el de la enciclopedia`() {
+        // El Capitão da Cavalaria se llama «Chivalry Captain» en este servidor: por las coordenadas de la enciclopedia (prt_in 88,101).
+        val v = mandado("Knight", "Capitão da Cavalaria", "prt_in", "mestre-cavaleiro")
+        val m = Manos()
+        v.tic(m, false, 0)
+        m.mapaActual = "prt_in"; m.posicion = 88 to 99
+        m.npcs = listOf(Entidad(6001, 6, "Chivalry Captain", 88, 101), Entidad(6002, 6, "Kafra", 95, 101))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        assertTrue(m.lineas.any { "Chivalry Captain" in it && "por pistas" in it }, m.lineas.toString())
+        v.dialogoTexto(6001, "Você concluiu a prova. Deseja se tornar um Cavaleiro?")
+        v.menu(m, 6001, "Sim:Não")
+        assertEquals(1, elegidoPara(m, 6001))
+    }
+
+    @Test fun `si el NPC por pistas no era el Mestre prueba otro y no confirma lo que no habla de la clase`() {
+        // Nada se llama como el Mestre ni está en sus coordenadas: el más cercano a donde dejó la clave de viaje.
+        val v = mandado("Swordman", null, "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos()
+        v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 20 to 20
+        m.npcs = listOf(Entidad(1, 6, "izlude warp", 20, 21, especie = 45), Entidad(2, 6, "Kafra Funcionária", 21, 20), Entidad(3, 6, "Instrutor Lucas", 23, 20))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        // El portal no cuenta: la Kafra primero. Pregunta «Sim:Não» por un teletransporte: no se confirma, se prueba otro.
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        v.dialogoTexto(2, "Deseja ser teletransportado para Prontera?")
+        v.menu(m, 2, "Sim:Não")
+        assertNull(elegidoPara(m, 2)); assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        m.t += 3_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        v.dialogoTexto(3, "Muito bem, você terminou a prova. Deseja mudar de classe?")
+        v.menu(m, 3, "Sim:Não")
+        assertEquals(1, elegidoPara(m, 3))
+        v.cerrado(m, 3); m.t += 1_000; v.tic(m, null, 1)
+        assertTrue(v.terminado && v.exito)
+    }
+
+    @Test fun `un NPC por pistas que no contesta se cambia por otro a los 8 s`() {
+        val v = mandado("Swordman", null, "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 20 to 20
+        m.npcs = listOf(Entidad(2, 6, "Estátua", 21, 20), Entidad(3, 6, "Instrutor Lucas", 22, 20))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        m.t += 9_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        m.t += 3_000; v.tic(m, false, 0)
+        assertTrue(m.lineas.any { "Instrutor Lucas" in it })
+    }
+
+    @Test fun `sin encontrarlo viaja otra vez y al rendirse dice que NPCs vio`() {
+        val v = mandado("Swordman", null, "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 20 to 20
+        m.npcs = listOf(Entidad(1, 6, "izlude warp", 20, 21, especie = 45), Entidad(9, 6, "Guarda de Izlude", 60, 60))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        m.t += 61_000; v.tic(m, false, 0)
+        assertEquals(2, m.viajes.size, "viaja otra vez con la clave de viaje"); assertEquals(MandadoDeClase.Fase.VIAJAR, v.fase)
+        m.t += 7_000; v.tic(m, false, 0); m.t += 61_000; v.tic(m, false, 0)
+        assertTrue(v.terminado); assertFalse(v.exito)
+        assertTrue("NPCs a la vista" in v.motivo && "Guarda de Izlude" in v.motivo, v.motivo)
+    }
+
+    @Test fun `las segundas clases piden gastar todos los puntos de habilidad`() {
+        val tyr = build("cavaleiro-tyr")
+        assertFalse(PlanDeClase.pideGastarPuntos(tyr, "Swordman", 39, datos.clases))
+        assertTrue(PlanDeClase.pideGastarPuntos(tyr, "Swordman", 40, datos.clases))
+        assertFalse(PlanDeClase.pideGastarPuntos(tyr, "Novice", 10, datos.clases)) // al Espadachim no se le pide
+        assertFalse(PlanDeClase.pideGastarPuntos(null, "Swordman", 50, datos.clases))
+    }
 }

@@ -629,6 +629,21 @@ class SesionTest {
     }
 
     @Test
+    fun `antes de un cambio de clase que pide gastar los puntos gasta los que la build ya no pide`() {
+        entrarHastaElMapa()
+        sesion.seguirBuild(BuildsDePrueba.deLaComunidad("cavaleiro-tyr"))
+        // Habilidades Básicas al máximo (ya no se puede subir) y otra que no es de la build: con 2 puntos libres.
+        llega(ServidorFalso.habilidadesSubibles(Triple(1, 9, false), Triple(49, 0, true)), ServidorFalso.parametro(12, 2))
+        pasar(1_000)
+        assertTrue(Id.CZ_UPGRADE_SKILLLEVEL !in red.idsEnviados(), "sin cambio de clase que lo pida, los guarda")
+        sesion.gastarPuntosParaCambio = true
+        pasar(1_000)
+        val ultimo = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_UPGRADE_SKILLLEVEL }
+        assertEquals(49, Lector(ultimo, 2).u16())
+        assertTrue(lineas().lines().any { "cambio de clase pide gastar" in it })
+    }
+
+    @Test
     fun `una habilidad que el servidor no sube se salta`() {
         entrarHastaElMapa()
         val tyr = BuildsDePrueba.deLaComunidad("cavaleiro-tyr")

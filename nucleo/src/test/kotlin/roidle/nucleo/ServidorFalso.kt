@@ -92,6 +92,13 @@ object ServidorFalso {
         return variable(Id.ZC_SKILLINFO_LIST, e.bytes())
     }
 
+    /** La lista de habilidades con si cada una se puede subir ahora (id, nivel, subible). */
+    fun habilidadesSubibles(vararg h: Triple<Int, Int, Boolean>): ByteArray {
+        val e = Escritor(37 * h.size)
+        h.forEach { (id, nv, sube) -> e.u16(id).u32(0).u16(nv).u16(0).u16(1).cadena("x", 24).u8(if (sube) 1 else 0) }
+        return variable(Id.ZC_SKILLINFO_LIST, e.bytes())
+    }
+
     fun habilidadSubida(id: Int, nivel: Int): ByteArray = fijo(Id.ZC_SKILLINFO_UPDATE, Escritor(9).u16(id).u16(nivel).u16(0).u16(1).u8(1).bytes())
 
     fun expulsion(codigo: Int): ByteArray = fijo(Id.SC_NOTIFY_BAN, Escritor(1).u8(codigo).bytes())

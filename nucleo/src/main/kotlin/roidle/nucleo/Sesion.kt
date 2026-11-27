@@ -932,6 +932,14 @@ class Sesion(
     private var puntosHabilidad = 0
     private var nivelBase = 0
     private val nivelesHab = LinkedHashMap<Int, Int>()
+    /** Las habilidades que el servidor dice que ahora se pueden subir (el árbol y los requisitos los sabe él). */
+    private val habSubibles = LinkedHashSet<Int>()
+    /**
+     * Lo pone la app: el siguiente cambio de clase pide gastar todos los puntos de habilidad y ya tiene el nivel de clase. Si la
+     * build ya no pide más habilidades de esta clase, los que sobran van a otras que se puedan subir (si no, el Mestre no la
+     * cambia y la app esperaba para siempre).
+     */
+    @Volatile var gastarPuntosParaCambio = false
     private val habSaltadas = HashSet<Int>()
     private var esperarBuildHasta = 0L
     private var habPedida: Build.HabilidadDeBuild? = null
@@ -1387,9 +1395,14 @@ class Sesion(
                     avisarPuntos()
                 }
             }
-            Id.ZC_SKILLINFO_LIST -> { nivelesHab.clear(); nivelesHab.putAll(Leer.habilidades(p)) }
+            Id.ZC_SKILLINFO_LIST -> {
+                val l = Leer.habilidadesConSubible(p)
+                nivelesHab.clear(); nivelesHab.putAll(l.mapValues { it.value.first })
+                habSubibles.clear(); habSubibles.addAll(l.filterValues { it.second }.keys)
+            }
             Id.ZC_SKILLINFO_UPDATE, Id.ZC_ADD_SKILL -> {
                 val (id, nivel) = Leer.habilidad(p)
+                Leer.habilidadSubible(p)?.let { if (it) habSubibles += id else habSubibles -= id }
                 val antes = nivelesHab[id] ?: 0
                 nivelesHab[id] = nivel
                 // Subió tarde (después de darla por no permitida): vuelve a contar.
@@ -1943,12 +1956,24 @@ class Sesion(
             }
         }
         if (puntosHabilidad > 0) {
-            val h = SeguirBuild.siguienteHabilidad(b, nivelesHab, habSaltadas) ?: return
+            val h = SeguirBuild.siguienteHabilidad(b, nivelesHab, habSaltadas) ?: rellenoParaElCambio() ?: return
             habPedida = h
             habPedidaNivel = nivelesHab[h.id] ?: 0
             enviar(Armar.czSubirHabilidad(h.id))
             esperarBuildHasta = ahora + 4_000
         }
+    }
+
+    /**
+     * Con la build ya completa en esta clase y un cambio de clase que pide gastar todos los puntos: una habilidad que el servidor
+     * deja subir, primero las pasivas útiles (maestrías, recuperación, esquiva, Doble Ataque…). Null si no toca o no hay ninguna.
+     */
+    private fun rellenoParaElCambio(): Build.HabilidadDeBuild? {
+        if (!gastarPuntosParaCambio) return null
+        val id = (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas }
+        if (id == null) { avisoBuild("Build: el cambio de clase pide gastar los $puntosHabilidad puntos de habilidad y el servidor no deja subir ninguna."); return null }
+        avisoBuild("Build: la build ya no pide más habilidades de esta clase y el cambio de clase pide gastar los $puntosHabilidad puntos: los pongo en las que se pueden subir.")
+        return Build.HabilidadDeBuild(id, (nivelesHab[id] ?: 0) + 1, "la habilidad $id", "")
     }
 
     fun pedirMisiones() {
@@ -2331,6 +2356,13 @@ class Sesion(
     companion object {
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
+
+        /**
+         * Para gastar los puntos que sobran antes de un cambio de clase: maestrías de arma (2, 3, 55, 65), recuperación de HP y SP
+         * (4, 9), Doble Ataque (48), Esquiva (49), Ojo de Búho y Ojo de Águila (43, 44), Protección Divina y Azote Divino (22, 23),
+         * Aumentar Capacidad (36) y Habilidad Básica (1).
+         */
+        val UTILES_PARA_RELLENO = listOf(1, 2, 3, 55, 65, 4, 9, 48, 49, 43, 44, 23, 22, 36)
 
         /** Cuántos paquetes del servidor de mapa se anotan en la bitácora por conexión. */
         const val MAX_ANOTADOS = 12
