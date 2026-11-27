@@ -1637,3 +1637,38 @@ se equipó una parte del intermedio».
 - **Sin prueba de unidad:** el orden del autopiloto y el vigilante del pase están en la app; compila.
 - **APK:** compila.
 - **No visto en vivo.**
+
+### La prueba de clase del acompañante de apoyo (v1.170)
+
+Pedido: «el acompañante tiene su misión de cambio de clase y solo se queda apoyando; no van a hacer la misión».
+
+**Causa.** El acompañante hace su prueba solo: el grupo no lo mueve mientras tanto. Pero su config seguía siendo la del grupo, y
+ahí un Acólito o un Sacerdote (o uno marcado «solo apoyo») solo cura y da buffs: postura de apoyo, sin ataques. Iba al mapa de su
+prueba, o se quedaba, y nunca mataba a los monstruos de la prueba. Además:
+- con el pase cazando en otro mapa, su config ni se recalculaba;
+- cada minuto, la config del grupo le ponía los ignorados de la principal encima de los de la prueba;
+- marcado «solo apoyo», su bot solo se encendía con la postura de solo apoyo.
+
+**Ahora** (`Autopiloto.calcularAcompanante(enPrueba)`, `ServicioCaza.configurarAcompanante`):
+- En su prueba, su papel es el de alguien que caza solo:
+  - el Acólito o Sacerdote de apoyo pasa a apoyo y ataque, con su Curar para sí mismo;
+  - la marca «solo apoyo» no cuenta mientras dura la prueba.
+- Viaja a la prueba ya con esa config y con los ignorados de la prueba (todos menos los que pide), y la conserva aunque el pase
+  esté en otro mapa.
+- Su bot se enciende aunque esté marcado «solo apoyo».
+- Al terminar la prueba (o si vuelve con el grupo porque solo espera), su config de grupo vuelve enseguida.
+
+**Lo que tiene que estar:** la build del acompañante confirmada por ti («Confirmar como mía»). El cambio de clase es definitivo,
+y con una build elegida por la app solo avisa. Si un paso de la prueba es hablar con un NPC, ese lo haces tú; mientras tanto
+vuelve con el grupo y lo reintenta cada 10 min.
+
+### Comprobado
+
+- **Pruebas:** 520, 2 nuevas (`PruebaDelApoyoV170Test`):
+  - en el grupo el Acólito de apoyo solo apoya; marcado «solo apoyo», ni solo ataca; en su prueba (solo y sin la marca) apoya y
+    ataca;
+  - con ese papel su postura ataca y su Curar va para sí mismo.
+- **Prueba negativa:** no aplica. Esas dos pruebas describen la regla del núcleo, que no cambió. El arreglo (calcular su config
+  como si cazara solo durante la prueba) está en la app.
+- **APK:** compila.
+- **No visto en vivo.**

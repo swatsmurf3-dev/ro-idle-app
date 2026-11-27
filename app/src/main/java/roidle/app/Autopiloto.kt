@@ -149,31 +149,40 @@ object Autopiloto {
      * juego de sus habilidades, y su habilidad contra cada monstruo. [ParaAcompanante.config] es null si
      * ya lo tiene así. Null si aún faltan sus datos (lo dice [faltaAcompanante]).
      */
-    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null, ensayoNormal:Boolean=false): ParaAcompanante? {
+    /**
+     * [enPrueba]: está haciendo su prueba de cambio de clase, solo (el grupo no lo mueve): su papel es el de alguien solo (un
+     * Acólito o Sacerdote que en el grupo solo apoya, o uno marcado «solo apoyo», también ataca) y los ignorados son los de la
+     * prueba ([ignorarPrueba]). Antes iba a su prueba con la config del grupo, sin atacar, y nunca mataba a los de la prueba.
+     */
+    fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null, ensayoNormal:Boolean=false,
+                            enPrueba: Boolean = false, ignorarPrueba: List<Int>? = null): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
-        val (pa, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
+        val (pa0, la) = perfilAcompanante(acomp, d) ?: run { acomp.falta = "faltan su nivel, atributos o HP"; return null }
         acomp.falta = ""
+        val pa = if (enPrueba) pa0.copy(soloApoyo = false) else pa0
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
         // quedaba esa media hora apoyando a quien no está.
-        val yo = if (liderExterno || ServicioCaza.principalEnPraca()) null else Registro.luchador()
-        val perfiles = listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
-        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno)
+        val yo = if (liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
+        val perfiles = if (enPrueba) listOf(pa) else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
+        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno && !enPrueba)
         val a = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
         acomp.rol = a
-        val hayTanque = asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
+        val hayTanque = !enPrueba && asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
         // Con la principal en su praça, sus ignorados son los de antes de entrar (la config de adentro va sin ellos y los
-        // acompañantes de afuera atacaban lo que ignorabas).
+        // acompañantes de afuera atacaban lo que ignorabas). En su prueba, los de la prueba.
         val cfgPrincipal = ServicioCaza.configDeAntesDePraca() ?: Registro.config
-        val vetados = filtroPase ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+        val vetados = (if (enPrueba) ignorarPrueba ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null) ?: filtroPase
+            ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
-        val conGrupo = yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
-        val grupoA = grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
-        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, true, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot))
+        val conGrupo = if (enPrueba) la else yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
+        val grupoA = if (enPrueba) null else grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
+        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot))
+        if (enPrueba) c0.put("cacar", true)
         if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
             c0.put("cacar",true)
             // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.

@@ -50,6 +50,10 @@ class ServicioCaza : Service() {
         var pruebaAvisada = ""
         /** Rechazos del servidor a sus acciones de misión (id → cuántos y el último): no insistir con lo que no deja. */
         val rechazosMision = HashMap<String, Pair<Int, Long>>()
+        /** Los monstruos que ignora en su prueba (todos menos los de la prueba): su config de prueba los conserva. */
+        var ignorarPrueba: List<Int>? = null
+        /** Si su config se armó para la prueba (al entrar o salir de ella se vuelve a armar ya). */
+        var configEnPrueba = false
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
         var edenAviso = ""
@@ -370,7 +374,9 @@ class ServicioCaza : Service() {
                     // sin estar viajando (al llegar se enciende solo) y como mucho cada 20 s.
                     val ahoraB = System.currentTimeMillis()
                     val deCaza = Registro.esMapaDeCaza(a.mapa) == true
-                    val listoParaApoyar = !a.soloApoyo || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
+                    // En su prueba de clase caza solo (con otra postura): su bot se enciende igual.
+                    val enSuPrueba = c != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pilotoClase != null
+                    val listoParaApoyar = !a.soloApoyo || enSuPrueba || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
                     if (listoParaApoyar && ensayoManual?.ranura != a.ranura && ! (pruebaCanal?.let { it.ranura == a.ranura && it.fase >= 2 } == true) && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && !c.sesion.pausadoPorTi && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
@@ -1046,11 +1052,15 @@ class ServicioCaza : Service() {
         val apoya = a.esApoyoPuro()
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.configuracionPendiente) return
+        // Haciendo su prueba de cambio de clase (solo, el grupo no lo mueve): su config es la de alguien que caza solo, aunque en el
+        // grupo solo apoye. Al entrar o salir de la prueba se vuelve a armar enseguida.
+        val enPrueba = c.pilotoClase != null && c.pruebaDeClase != null && c.pruebaDeClase != "mestre"
+        if (enPrueba != c.configEnPrueba) { c.configEnPrueba = enPrueba; c.configurarPronto = true; if (!enPrueba) c.ignorarPrueba = null }
         val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
             !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
-        val filtroPase = paseMapa?.takeIf { paseActivo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
+        val filtroPase = paseMapa?.takeIf { paseActivo && !enPrueba && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
         val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
-        if (!paseActivo && original != null && a.config != null) {
+        if (!paseActivo && original != null && a.config != null && !enPrueba) {
             if (EditarConfig.evitadosDe(a.config!!).toSet() == original.toSet()) {
                 Preferencias.guardarEvitarAntesDelPase(this,a.nombre,null)
                 c.configurarPronto = true
@@ -1060,8 +1070,9 @@ class ServicioCaza : Service() {
             }
             return
         }
-        if (paseActivo && filtroPase == null) return
-        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol) return
+        // (Con el pase en otro mapa no se tocaba su config, tampoco en su prueba: se quedaba con la de apoyo y no mataba nada.)
+        if (paseActivo && filtroPase == null && !enPrueba) return
+        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol && !enPrueba) return
         if (filtroPase != null && original == null && a.nombre.isNotBlank() && a.config != null)
             Preferencias.guardarEvitarAntesDelPase(this,a.nombre,EditarConfig.evitadosDe(a.config!!))
         val ahora = System.currentTimeMillis()
@@ -1107,7 +1118,8 @@ class ServicioCaza : Service() {
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
+            enPrueba = enPrueba, ignorarPrueba = c.ignorarPrueba) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
@@ -2550,11 +2562,17 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.Aceptar -> una("a:${paso.mision}", 60_000) { s.mision("iniciar", paso.mision) }
             is roidle.nucleo.PasoPiloto.Entregar -> una("e:${paso.mision}", 60_000) { s.mision("finalizar", paso.mision) }
             is roidle.nucleo.PasoPiloto.Cazar -> {
+                val base = a.config
+                val ignorar = paso.ignorar ?: base?.let { cfg -> roidle.nucleo.EditarConfig.evitadosDe(cfg).filter { it != paso.objetivo.monstruo } }
+                // Su config de prueba los conserva (antes la del grupo, cada minuto, ponía los ignorados de la principal).
+                if (ignorar != null && ignorar != c.ignorarPrueba) { c.ignorarPrueba = ignorar; c.configurarPronto = true }
                 if (a.mapa != paso.mapa) una("c:${paso.objetivo.id}:${paso.mapa}", 90_000) {
-                    val base = a.config
-                    val ignorar = paso.ignorar ?: base?.let { cfg -> roidle.nucleo.EditarConfig.evitadosDe(cfg).filter { it != paso.objetivo.monstruo } }
-                    val config = base?.let { cfg -> if (ignorar != null) roidle.nucleo.EditarConfig.evitar(cfg, ignorar) else cfg }
-                    Registro.anotar("[${a.quien()}] Prueba de clase: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}.")
+                    // Con una config que caza: en su prueba va solo, y con la del grupo (un Acólito o Sacerdote solo apoya) no
+                    // mataba a ninguno de la prueba. Si ya está así (o no se puede armar), la que tiene con los ignorados de la prueba.
+                    val dePrueba = try { Autopiloto.calcularAcompanante(a, enPrueba = true, ignorarPrueba = ignorar)?.config } catch (e: Exception) { null }
+                    val config = dePrueba ?: base?.let { cfg -> if (ignorar != null) roidle.nucleo.EditarConfig.evitar(cfg, ignorar) else cfg }
+                    Registro.anotar("[${a.quien()}] Prueba de clase: ${paso.objetivo.texto} en ${Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}" +
+                        (a.rol?.let { " (como ${it.rol.texto}: en su prueba caza solo)" } ?: "") + ".")
                     s.viajarYCazar(paso.mapa, config)
                 }
                 Registro.cambioDeClase[clave] = "Prueba: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}"
