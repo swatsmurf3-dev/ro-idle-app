@@ -174,6 +174,25 @@ data class Praca(
 }
 
 /**
+ * Un acompañante y su praça con el pase de batalla cazando (v1.173, lo pidió Angel: «uno a la vez»). Antes ninguno iba y, como el
+ * pase casi nunca para, sus praças se perdían cada día (30 min de la de EXP con +50 % y la de Zeny, hasta 100 mil).
+ */
+object PracaDuranteElPase {
+    /**
+     * Por qué [quien] no va ahora a su praça con el pase cazando (null = puede ir): cuando el monstruo del pase es de su misión
+     * ([necesitanElMonstruo], como los nombra el pase; null = todavía no se sabe) o cuando otro acompañante ya está en la suya o en su
+     * fila ([otroEnSuPraca]): de a uno, y los demás siguen con el pase. El de apoyo puro, además, no se va mientras la principal caza
+     * (esa regla es de siempre y la revisa la visita).
+     */
+    fun motivo(quien: String, necesitanElMonstruo: Set<String>?, otroEnSuPraca: Boolean): String? = when {
+        necesitanElMonstruo == null -> "el pase todavía no dice para quién es el monstruo"
+        necesitanElMonstruo.any { it.equals(quien, ignoreCase = true) } -> "el pase está cazando un monstruo de mi misión"
+        otroEnSuPraca -> "otro acompañante está en su praça (durante el pase, de a uno)"
+        else -> null
+    }
+}
+
+/**
  * Una visita a una praça, como la haría el jugador con el botón «Viajar»: pausa el bot, pide ir (la Guardiã de la ciudad
  * guardada), al llegar avisa «chegou» (se abre la conversación de esa praça), elige entrar (el piso que le toca; nunca
  * con ticket), y adentro enciende el bot hasta que el servidor lo saque (se acabó el tiempo de hoy o el tesouro). Al salir

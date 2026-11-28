@@ -666,9 +666,16 @@ class ServicioCaza : Service() {
         alTerminarPraca(c.sesion, a.nombre, "[${a.quien()}] ")
         retomarPracaPendiente(c.sesion, a.nombre, "[${a.quien()}] ")
         if (a.paso != Paso.CAZANDO) return
+        // Con el pase cazando: de a uno y solo si el monstruo no es de su misión; los demás siguen con el pase (que recalcula su mapa
+        // sin él). Antes ninguno iba y, como el pase casi nunca para, sus praças se perdían cada día.
         if (ranurasExternas == null && Registro.paseObjetivo != null) {
-            if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero el pase de batalla tiene al grupo cazando; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
-            return
+            val otroEnSuPraca = companeros.any { o -> o !== c &&
+                (o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null) }
+            val motivo = roidle.nucleo.PracaDuranteElPase.motivo(a.quien(), paseQuienes, otroEnSuPraca)
+            if (motivo != null) {
+                if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero $motivo; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
+                return
+            }
         }
         // En su prueba de clase (sola o con el grupo cazándola) no entra a su praça: el cambio de clase va primero. Antes podía irse
         // 30–60 min a mitad de la prueba, con el grupo esperándolo en el mapa de la prueba (y sin curas).
@@ -1371,7 +1378,10 @@ class ServicioCaza : Service() {
 
     private var paseMob: Int? = null
     private var paseMapa: roidle.nucleo.PilotoDelPase.Mapa? = null
-    private var paseMapaDe: Pair<Int, Int>? = null
+    /** Para qué se calculó [paseMapa]: el monstruo, el nivel menor y quiénes van (si uno se va a su praça, se recalcula sin él). */
+    private var paseMapaDe: Triple<Int, Int, String>? = null
+    /** Quiénes necesitan el monstruo que caza el pase (como los nombra el pase); null = todavía no se sabe. */
+    @Volatile private var paseQuienes: Set<String>? = null
     /** Monstruos que no se pueden cazar ahora (sin mapa seguro y abierto para todos), con el motivo. */
     private val paseDescartados = LinkedHashMap<Int, String>()
     private var paseNivelDescartes = 0
@@ -1885,15 +1895,18 @@ class ServicioCaza : Service() {
         if (nivelMin > paseNivelDescartes) paseDescartados.clear()
         paseNivelDescartes = nivelMin
         var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d)
+        // Quiénes cazan: si uno se va a su praça (de a uno, durante el pase), el mapa se recalcula para los que quedan (sin el tanque
+        // puede convenir otro) y al volver, con él.
+        val firmaGrupo = comps.map { it.a.ranura }.sorted().joinToString(",")
         while (obj != null) {
             if (obj.mobId != paseMob) { paseMob = obj.mobId; paseMapa = null }
-            if (paseMapa != null && paseMapaDe == obj.mobId to nivelMin) break
+            if (paseMapa != null && paseMapaDe == Triple(obj.mobId, nivelMin, firmaGrupo)) break
             val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
             val m = roidle.nucleo.PilotoDelPase.mapaPara(obj.mobId, nivelMin, d, Registro.catalogo) { mapa, ignorar ->
                 if (grupo != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
                 else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
             }
-            if (m != null) { paseMapa = m; paseMapaDe = obj.mobId to nivelMin; break }
+            if (m != null) { paseMapa = m; paseMapaDe = Triple(obj.mobId, nivelMin, firmaGrupo); break }
             val motivo = "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"}: ningún mapa abierto para nivel $nivelMin donde ${if (grupo != null) "el grupo lo cace" else "lo caces"} sin riesgo"
             paseDescartados[obj.mobId] = motivo
             Registro.anotar("Pase: $motivo; sigo con otra misión.")
@@ -1925,6 +1938,7 @@ class ServicioCaza : Service() {
         }
         val cambioObjetivo = Registro.paseObjetivo != obj.mobId
         Registro.paseObjetivo = obj.mobId
+        paseQuienes = obj.pendientes.map { it.quien }.toSet()
         paseEnCurso = true
         if (cambioObjetivo) { if (pruebaCanal != null) terminarPruebaCanal(s,"no concluyente: cambió la misión"); limpiarFormacionPase(); comps.forEach { it.configurarPronto = true } }
         val nombre = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
@@ -1969,7 +1983,7 @@ class ServicioCaza : Service() {
         limpiarFormacionPase()
         paseEnCurso = false; paseMob = null; paseMapa = null; paseMapaDe = null
         paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
-        Registro.paseObjetivo = null
+        Registro.paseObjetivo = null; paseQuienes = null
         verificadorPase = null; verificadorAvisos = emptyMap(); Registro.paseVerificacion = ""
         companeros.forEach { it.configurarPronto = true }
         paseConfigIntentos.clear()

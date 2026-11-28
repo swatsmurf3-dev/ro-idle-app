@@ -88,6 +88,20 @@ class DiagnosticoV173Test {
         }
     }
 
+    // ── Las praças de los acompañantes durante el pase ──────────────────────────────────────────────────────────────────────
+
+    @Test fun `durante el pase va a su praca de a uno y solo si el monstruo no es de su mision`() {
+        // La Pesadilla era de la misión de Stravline: Redingo puede ir, Stravline no.
+        assertEquals(null, PracaDuranteElPase.motivo("Redingo", setOf("Stravline"), otroEnSuPraca = false))
+        assertTrue(PracaDuranteElPase.motivo("Stravline", setOf("Stravline"), otroEnSuPraca = false)!!.contains("mi misión"))
+        // Con otro adentro de la suya (o en su fila), espera su turno.
+        assertTrue(PracaDuranteElPase.motivo("Redingo", setOf("Stravline"), otroEnSuPraca = true)!!.contains("de a uno"))
+        // Mientras el pase no dice para quién es el monstruo (recién arrancado), nadie se va.
+        assertTrue(PracaDuranteElPase.motivo("Redingo", null, otroEnSuPraca = false) != null)
+        // El nombre, sin importar mayúsculas.
+        assertTrue(PracaDuranteElPase.motivo("stravline", setOf("Stravline"), otroEnSuPraca = false) != null)
+    }
+
     @Test fun `con la lanza y la espada medidas igual no se infla la ganancia`() {
         // Sin Perforar entre lo aprendido, la lanza se mide con Golpe Fulminante, igual que la espada: su ganancia es la del arma sola,
         // menor que con Perforar.

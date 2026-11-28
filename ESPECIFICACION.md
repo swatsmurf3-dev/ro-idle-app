@@ -2025,7 +2025,7 @@ Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazg
 ## Lo que mostró el diagnóstico de la v1.171 (v1.173, 28-nov-2026)
 
 Diagnóstico técnico de la v1.171: el grupo (KnightSkuner, SarenixX, Redingo y Stravline) cazando la Pesadilla del pase en el
-Calabozo de Geffen 2. Tres errores, comprobados en el código actual, y una decisión que queda para Angel.
+Calabozo de Geffen 2. Tres errores, comprobados en el código actual, y las praças durante el pase, que Angel preguntó y decidió.
 
 **1. Con misiones o el pase, nunca se compraba ni se refinaba.**
 - **Antes:** con el piloto de misiones o el pase cazando, la progresión de equipo solo se ponía lo de la mochila: ningún viaje a la
@@ -2059,11 +2059,19 @@ Calabozo de Geffen 2. Tres errores, comprobados en el código actual, y una deci
 - **Ahora:** el golpe normal y esas habilidades usan el elemento de la flecha o bala puesta, como en el juego. La munición ya se
   elegía por elemento (por eso compró Plata); ahora el cálculo de daño también lo cuenta.
 
-**Queda para Angel: las praças de los acompañantes durante el pase.** Mientras el pase caza, ningún acompañante va a su praça, y la
-principal tampoco. Se decidió así para que el grupo no se separe en el pase. Como el pase casi nunca para, Redingo y Stravline tenían
-sus 30 min de la de EXP (+50 %) y la de Zeny (hasta 100 mil) sin usar. No se cambió sin preguntar.
+**4. Las praças de los acompañantes durante el pase** (Angel: «Rendingo y strav no están usando plazas porque tengo las misiones de
+pase activadas, ¿es un error?»; eligió «uno a la vez»).
+- **Antes:** mientras el pase cazaba, ningún acompañante iba a su praça, para que el grupo no se separara. Como el pase casi nunca para,
+  Redingo y Stravline tenían sus 30 min de la de EXP (+50 %) y la de Zeny (hasta 100 mil) sin usar.
+- **Ahora** (`PracaDuranteElPase`):
+  - Con el pase cazando, un acompañante va a su praça solo si el monstruo que se caza no es de su misión.
+  - Va de a uno: si otro ya está en la suya o en su fila, espera.
+  - El de apoyo puro sigue sin irse mientras la principal caza (sin él no hay curas ni buffs).
+  - Los demás siguen con el pase. Su mapa se recalcula para los que quedan (sin el tanque puede convenir otro) y otra vez cuando vuelve.
+  - La principal no cambia: su praça sigue esperando a que el pase no tenga nada que cazar.
 
-**Comprobado:** 587 pruebas, todas bien (4 nuevas en `DiagnosticoV173Test`).
+**Comprobado:** 588 pruebas, todas bien (5 nuevas en `DiagnosticoV173Test`).
 - Con el código de antes fallan las tres de cálculo: la bala, la lanza medida con Perforar y la ganancia sin inflar.
-- Lo de los viajes con misiones vive en la app: se comprobó compilando el APK.
+- La regla de las praças durante el pase tiene su prueba.
+- Los viajes con misiones y la praça durante el pase viven en la app: se comprobaron compilando el APK.
 - No visto en vivo.
