@@ -319,7 +319,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
 
-    fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean): List<Accion> {
+    /**
+     * [seguirAlLider] = false: no se va con el líder (ni con el teletransporte ni viajando), p. ej. mientras hace sola su prueba
+     * de clase; lo demás del grupo sigue igual. Así sus cuentas (intentos, esperas) no cambian y al volver lo sigue enseguida.
+     */
+    fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean, seguirAlLider: Boolean = true): List<Accion> {
         val c = config
         if (!c.activo || miNombre.isBlank()) return emptyList()
         val out = ArrayList<Accion>()
@@ -337,7 +341,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 siguienteViajeExterno = 0
             }
             if (destino.isNotEmpty() && mapa.isNotBlank() && destino != Lugar.de(mapa)) {
-                if (!ocupado && ahora >= siguienteViajeExterno) {
+                if (seguirAlLider && !ocupado && ahora >= siguienteViajeExterno) {
                     val usarTraslado = jefe?.lider == true && intentosExternos == 0
                     out += if (usarTraslado) Accion.IrAlLider(Lugar.base(destino)) else Accion.ViajarAlLider(destino)
                     intentosExternos++
@@ -514,7 +518,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
                 // Otro mapa u otro canal: el teletransporte al líder lleva a su canal (aunque esté lleno). Si falla dos veces,
                 // se viaja directo a su mapa y canal; si sigue sin llegar, se espera 5 min.
-                if (suMapa.isNotBlank() && l.lugar != aqui && !ocupado && l.vivo && ahora >= esperarIrHasta && ahora - ultimoIr >= 25_000) {
+                if (seguirAlLider && suMapa.isNotBlank() && l.lugar != aqui && !ocupado && l.vivo && ahora >= esperarIrHasta && ahora - ultimoIr >= 25_000) {
                     ultimoIr = ahora
                     out += if (fallosIr >= 2) { fallosIr++; if (fallosIr >= 4) { fallosIr = 0; esperarIrHasta = ahora + 300_000; avisoIr = true }; Accion.ViajarAlLider(l.lugar) } else Accion.IrAlLider(suMapa)
                 }

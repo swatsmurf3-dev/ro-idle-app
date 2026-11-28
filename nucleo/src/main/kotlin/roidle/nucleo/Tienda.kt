@@ -166,6 +166,8 @@ interface ManosDelMandado {
     fun guardarConfig(config: JSONObject) {}
     /** Encender el bot (adentro de una praça). */
     fun encenderBot() {}
+    /** ¿Se caza en [mapa]? (lo que diga la app; null = no se sabe). */
+    fun esMapaDeCaza(mapa: String): Boolean? = null
 }
 
 /**

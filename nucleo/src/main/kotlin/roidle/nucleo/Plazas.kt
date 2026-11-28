@@ -356,8 +356,14 @@ class MandadoDePraca(
                 pasar(m, Fase.CHEGOU)
                 m.enviar(Armar.czCacaAcao(Praca.pedido(praca.id, "chegou")))
             }
-            // Adentro: tras elegir en el menú, o directo si el servidor la lleva sin preguntar (si no, a los 25 s salía).
-            Fase.CHEGOU, Fase.CONVERSA, Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) entrar(m, mapa)
+            // Adentro: tras elegir en el menú, o directo si el servidor la lleva sin preguntar (si no, a los 25 s salía). Solo si el
+            // mapa nuevo puede ser la praça: ni de caza, ni una ciudad, ni su mapa de vuelta. Antes contaba cualquiera: si el servidor
+            // la devolvía a cazar (la praça llena), la visita quedaba «adentro» en un mapa de caza y, como los abates seguían
+            // llegando, nunca salía sola y la dejaba ocupada en el mandado por horas.
+            Fase.CHEGOU, Fase.CONVERSA, Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) {
+                if (m.esMapaDeCaza(mapa) != true && Lugar.base(mapa) !in Praca.CIUDADES && Lugar.base(mapa) != Lugar.base(regreso)) entrar(m, mapa)
+                else terminar(m, "el servidor me llevó a $mapa y no a la praça" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
+            }
             Fase.DENTRO -> if (mapa != mapaPraca) {
                 val min = (m.ahora - adentroDesde) / 60_000
                 if (murio) terminar(m, "morí adentro (el servidor me llevó a $mapa tras $min min y $abates abates)", Resultado.MUERTE)

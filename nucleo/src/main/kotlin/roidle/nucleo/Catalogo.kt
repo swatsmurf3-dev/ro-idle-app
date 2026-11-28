@@ -53,12 +53,15 @@ class ArmadorDeCatalogo {
     fun agregar(texto: String): Catalogo? {
         val j = try { JSONObject(texto) } catch (e: Exception) { return null }
         val f = j.optString("fixo")
-        if (f != fixo) { fixo = f; partes.clear() }
         val parte = j.optInt("parte", 1)
+        // Como el cliente del juego: la parte 1 empieza un catálogo nuevo y el completo ya no guarda sus partes. Antes, con la
+        // misma `fixo`, las del catálogo anterior seguían ahí y la parte 1 de una actualización ya «completaba» uno mezclado con
+        // las viejas 2..N (sus mapas y su gente por mapa, de antes).
+        if (f != fixo || parte == 1) { fixo = f; partes.clear() }
         total = j.optInt("partes", 1)
         partes[parte] = j
         if (partes.size < total) return null
-        return armar(partes.values.toList())
+        return armar(partes.values.toList()).also { partes.clear() }
     }
 
     companion object {

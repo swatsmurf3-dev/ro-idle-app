@@ -201,6 +201,9 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         private set
     var motivo = ""
         private set
+    /** Terminó porque se cortó la conexión (no porque el Mestre no saliera): no cuenta como intento fallido. */
+    var interrumpida = false
+        private set
     /** Lo que dijo el Mestre y lo que ofreció (para el registro si no se pudo). */
     val dialogo = ArrayList<String>()
     private var desde = -1L
@@ -357,6 +360,16 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     }
 
     private fun exitoso(m: ManosDelMandado) = terminar(m, true, "ahora es $nombre")
+
+    /**
+     * Se cortó la conexión a mitad de la visita: termina sin contar como intento fallido (la sesión retoma la vuelta a cazar).
+     * Antes seguía «en curso» y, al reconectar, sus relojes y su NPC de antes la daban por fallida (el diálogo o la confirmación
+     * vencidos): sumaba un fallo y la app esperaba 10 min para volver con el Mestre.
+     */
+    fun interrumpir() {
+        if (terminado) return
+        interrumpida = true; motivo = "se cortó la conexión"; fase = Fase.LISTO
+    }
 
     /**
      * El servidor abrió el diálogo de un NPC sin que la app le hablara (al entregar la prueba lleva al Mestre y puede abrirlo
