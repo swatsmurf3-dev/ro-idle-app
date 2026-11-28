@@ -44,6 +44,8 @@ object Autopiloto {
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
     /** Por qué la progresión de equipo actuó o no en la última revisión (lo lee la pantalla). */
     @Volatile var estadoProgresion: String = ""
+    /** Lo que hizo o lo que frena el refino y la purificación (su propio reloj, cada minuto; lo lee la pantalla). */
+    @Volatile var estadoForja: String = ""
     @Volatile var memoria = MemoriaDeMapas()
     /** Piezas que el servidor no dejó ponerse: no se vuelven a recomendar. */
     @Volatile var descartadas: Set<Int> = emptySet()

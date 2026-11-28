@@ -440,17 +440,24 @@ class Sesion(
         return true
     }
 
-    /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
-    fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
+    /** Por qué no puede ir ahora a Prontera, a la forja o con Dietrich (null = puede). En palabras, para la pantalla. */
+    fun porQueNoVaALaForja(): String? {
         if (!DirectorDeEquipo.forjaAutomaticaValidada) return "el refino automático está desactivado"
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
+        if (pracaActiva?.terminado == false) return "está en su praça"
         if (enMandado || viajando) return "está en otro mandado o viajando"
         if (muerto) return "está muerto"
         if (configuracionPendiente) return "su config aún no se confirma"
         if (pruebaCanalPase) return "está en una prueba del pase"
         if (turnoDePraca != null) return "tiene turno en la fila de la praça"
         if (botLigado != true) return "su bot está apagado"
+        return null
+    }
+
+    /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
+    fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
+        porQueNoVaALaForja()?.let { return it }
         if (plan.estado != PlanDeRefino.Estado.LISTO) return "le faltan material o zeny"
         val pieza = mochila.objeto(plan.indice) ?: return "la pieza ya no está donde estaba (se recalcula)"
         if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura || pieza.cantidad != 1)

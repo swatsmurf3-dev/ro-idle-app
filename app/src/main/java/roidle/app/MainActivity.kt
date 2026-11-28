@@ -1621,6 +1621,7 @@ class MainActivity : Activity() {
         val estado = listOfNotNull(
             Autopiloto.estadoMapa?.takeIf { it.isNotBlank() } ?: Autopiloto.textoMapa().takeIf { Autopiloto.modo != Autopiloto.Modo.APAGADO && it.isNotBlank() },
             Autopiloto.estadoProgresion.takeIf { it.isNotBlank() }?.let { "Equipo: $it" },
+            Autopiloto.estadoForja.takeIf { it.isNotBlank() }?.let { "Forja: $it" },
         )
         if (estado.isNotEmpty() || Autopiloto.ultimoError.isNotEmpty()) k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
         estado.forEach { k.poner(p, k.texto(it, Hud.TENUE, 12f).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }) }

@@ -280,6 +280,8 @@ class ServicioCaza : Service() {
         // El autopiloto: el primer cálculo al minuto y luego cada 3 min (antes 90 s y 5 min: las decisiones tardaban en
         // aplicarse). Siempre programado: si la principal vuelve de jugarse a mano, el autopiloto retoma solo.
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
+        // La forja (refino y purificación), cada minuto y por personaje: ya no espera la vuelta del autopiloto (v1.181).
+        h.scheduleWithFixedDelay({ try { sesion?.let { revisarForja(it) } } catch (e: Exception) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
         // También con una carta todavía puesta de objetivo tras apagarlo: si el pase no avanza, sus avisos no llegan y quedaba puesta.
         h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta) sesion?.let { pasear(it) } } catch (e: Exception) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
@@ -2455,15 +2457,39 @@ class ServicioCaza : Service() {
         val compras = if (planes.isEmpty()) "ninguna compra ni cambio de equipo cumple las reglas (mira las notas de cada personaje)"
             else "compras sin actuar: " + motivos.distinct().take(4).joinToString("; ")
         Autopiloto.estadoProgresion = "Revisado: $compras."
-        if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
-        // Refino (y antes, si hace falta, purificar minerales): todo lo puesto hasta +10, por igual. Una visita a la forja empieza por
-        // la pieza que más abajo está (los pasos seguros, primero) y sube lo que alcance con el material y el zeny de la cuenta,
-        // también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel); un paso arriesgado no sigue si otra pieza quedó
-        // más abajo. Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por hora. Lo que lo impide se dice en la pantalla.
+        return false
+    }
+
+    /**
+     * El refino y la purificación, con su propio reloj (cada minuto) y por personaje (v1.181). Antes iban al final de la vuelta del
+     * autopiloto (cada 3 min), después de la config de combate y de las compras, y con la principal y todo el grupo libres a la vez:
+     * una vuelta que aplicaba config, un acompañante con la config pendiente o una compra se lo saltaban, y una purificación fallida
+     * esperaba 24 h. La noche de KnightSkuner, la Lanza +4 → +5 lista («primero Dietrich») no se refinó nunca. Ahora cada personaje va a
+     * la forja en cuanto él está libre, sin esperar a los demás.
+     *
+     * Todo lo puesto hasta +10, por igual: una visita empieza por la pieza que más abajo está (los pasos seguros, primero) y sube lo
+     * que alcance con el material y el zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel);
+     * un paso arriesgado no sigue si otra pieza quedó más abajo. Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por
+     * hora; purificar, en 1 h (3 seguidas sin purificar, 24 h). Lo que lo impide se dice en «Forja:».
+     */
+    private fun revisarForja(s: Sesion) {
+        if (ranurasExternas != null || Registro.paso != Paso.CAZANDO) return
+        val global = when {
+            !roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada -> "El refino automático está desactivado."
+            !Autopiloto.progresionEquipo -> "La progresión de equipo está desactivada."
+            Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
+            Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
+            else -> null
+        }
+        if (global != null) { Autopiloto.estadoForja = global; return }
+        val ahora = System.currentTimeMillis()
+        val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         val refinador = Registro.datos.refino?.refinadorPos
         val motivosRefino = ArrayList<String>()
         val d = Registro.datos
-        for ((nombre,_) in Autopiloto.planesEquipo) {
+        // La principal y los acompañantes conectados (antes, solo los que tenían plan de equipo calculado).
+        val nombres = listOf(Registro.nombrePersonaje) + companeros.map { it.a.nombre }
+        for (nombre in nombres.filter { it.isNotBlank() }.distinct()) {
             val principal = nombre == Registro.nombrePersonaje
             val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
             val ss = c?.sesion ?: s
@@ -2499,16 +2525,28 @@ class ServicioCaza : Service() {
             val paso = noIntentados.firstOrNull { ss.porQueNoRefina(it) == null } ?: noIntentados.firstOrNull()
             if(paso==null){
                 val clave = "purificar:$nombre"
-                if(purificar && ahora-pref.getLong(clave,0)>=24*60*60_000 && ss.iniciarPurificacion(refinador)){
-                    pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
-                    Autopiloto.estadoProgresion = "Última acción: purificar minerales de $nombre con Dietrich (5 brutos → 1 puro) para refinar."
-                    Registro.anotar("Progresión [$nombre]: voy a purificar minerales con Dietrich para el refino.")
-                    return true
+                // En 1 h si la anterior no purificó; tras 3 seguidas así, en 24 h. Si ya hay menos brutos que al intentar, purificó.
+                val brutos = roidle.nucleo.EsperaDePurificacion.brutos(mo)
+                val seguidos = roidle.nucleo.EsperaDePurificacion.seguidos(brutos, pref.getInt("purificarBrutos:$nombre", -1), pref.getInt("purificarSeguidos:$nombre", 0))
+                val espera = roidle.nucleo.EsperaDePurificacion.espera(seguidos)
+                val desdePurificar = ahora - pref.getLong(clave,0)
+                if(purificar && desdePurificar >= espera){
+                    val impide = ss.porQueNoVaALaForja()
+                    if (impide != null) { no(impide); continue }
+                    if (ss.iniciarPurificacion(refinador)) {
+                        // No cuenta como visita a la forja: el refino que esperaba este mineral sale en cuanto vuelve (antes, 10 min después).
+                        pref.edit().putLong(clave,ahora).putInt("purificarBrutos:$nombre", brutos).putInt("purificarSeguidos:$nombre", seguidos + 1).apply()
+                        Autopiloto.estadoForja = "Última acción: purificar minerales de $nombre con Dietrich (5 brutos → 1 puro) para refinar."
+                        Registro.anotar("Forja [$nombre]: voy a purificar minerales con Dietrich para el refino.")
+                        return
+                    }
+                    no("no pude empezar la purificación (ocupado o conexión aún no estable)"); continue
                 }
                 listos.firstOrNull()?.let { p ->
                     val falta = 60*60_000 - (ahora - pref.getLong("refino:$nombre:${p.itemId}:${p.paso.de}",0))
-                    no("ya se intentó hace poco; vuelve a intentarlo en ${falta/60_000 + 1} min (mira «Refino:» en el registro)")
-                } ?: no(if(ahora-pref.getLong(clave,0)<24*60*60_000) "purificar ya se intentó hoy" else "no pude empezar la purificación (ocupado o conexión aún no estable)")
+                    no("ya se intentó hace poco; vuelve a intentarlo en ${falta/60_000 + 1} min (mira «Forja» en el registro)")
+                } ?: no("la purificación ya se intentó hace poco; vuelve a intentarlo en ${(espera - desdePurificar)/60_000 + 1} min" +
+                    (if (seguidos >= roidle.nucleo.EsperaDePurificacion.SEGUIDOS_PARA_LARGA) " ($seguidos intentos seguidos sin purificar; mira «Purificación:» en el registro)" else ""))
                 continue
             }
             val impide = ss.porQueNoRefina(paso)
@@ -2520,14 +2558,15 @@ class ServicioCaza : Service() {
             }
             if(ss.iniciarRefino(paso,res,siguiente,refinador)){
                 pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
-                Autopiloto.estadoProgresion = "Última acción: refinar ${pieza(paso)} de $nombre (y los niveles seguros que alcancen)."
-                Registro.anotar("Progresión [$nombre]: voy a la forja: ${pieza(paso)} (y los niveles que alcancen con el material y el zeny).")
-                return true
+                Autopiloto.estadoForja = "Última acción: refinar ${pieza(paso)} de $nombre (y los niveles que alcancen)."
+                Registro.anotar("Forja [$nombre]: voy a refinar ${pieza(paso)} (y los niveles que alcancen con el material y el zeny).")
+                return
             }
             motivosRefino += "$nombre: ${pieza(paso)} listo, pero no pude empezar la visita"
         }
-        if (motivosRefino.isNotEmpty()) Autopiloto.estadoProgresion = "Revisado: $compras. Refino: " + motivosRefino.distinct().take(4).joinToString("; ") + "."
-        return false
+        Autopiloto.estadoForja = if (motivosRefino.isNotEmpty()) motivosRefino.distinct().take(4).joinToString("; ") + "."
+            else if (Autopiloto.estadoForja.startsWith("Última acción")) Autopiloto.estadoForja
+            else "Nada que refinar ni purificar con lo que hay en las mochilas."
     }
 
     /** Vueltas seguidas del autopiloto que aplicaron config de combate (la siguiente le da el turno al mapa). */
@@ -2553,6 +2592,10 @@ class ServicioCaza : Service() {
                         vueltasConConfig = 0
                         return@ejecutar
                     }
+                    // Lo mismo con el equipo (compras y ponerse piezas): la vuelta siguiente a una que aplicó config le da su turno antes de
+                    // otra config. Con el piloto de misiones activo el mapa no cambia, y una config que cambiaba en cada vuelta dejaba las
+                    // compras sin turno toda la noche (v1.181).
+                    if (vueltasConConfig > 0 && progresarEquipo(s)) { vueltasConConfig = 0; return@ejecutar }
                     // La configuración de combate precede a equipo y a cambios de mapa.
                     val combate = Autopiloto.automatico(s, soloCombate = true)
                     if (combate) {

@@ -118,3 +118,27 @@ object PlanDeRefino {
         return p
     }
 }
+
+/**
+ * Cuándo se vuelve a intentar purificar con Dietrich (v1.181). Antes, una vez cada 24 h pasara lo que pasara: si la visita fallaba
+ * (no llegó, no vio a Dietrich, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse (la Lanza +4
+ * de KnightSkuner, toda la noche con 11 Oridecon brutos). Ahora, en 1 h; tras 3 intentos seguidos que no purificaron, en 24 h.
+ */
+object EsperaDePurificacion {
+    const val CORTA = 60 * 60_000L
+    const val LARGA = 24 * 60 * 60_000L
+    const val SEGUIDOS_PARA_LARGA = 3
+
+    /** Los minerales brutos (Oridecon y Elunium) en la [mochila]: bajan solo al purificar (cazando, suben). */
+    fun brutos(mochila: List<EnMochila>): Int = mochila.filter { it.itemId == 756 || it.itemId == 757 }.sumOf { it.cantidad }
+
+    /**
+     * Los intentos seguidos que no purificaron, contando hasta el anterior: [brutosAntes] eran los brutos al intentar (-1 = nunca se
+     * intentó); si ahora hay menos, el anterior purificó y la cuenta vuelve a 0.
+     */
+    fun seguidos(brutosAhora: Int, brutosAntes: Int, seguidosAntes: Int): Int =
+        if (brutosAntes >= 0 && brutosAhora >= brutosAntes) seguidosAntes else 0
+
+    /** Cuánto esperar desde el último intento, según los [seguidos] que no purificaron. */
+    fun espera(seguidos: Int): Long = if (seguidos >= SEGUIDOS_PARA_LARGA) LARGA else CORTA
+}

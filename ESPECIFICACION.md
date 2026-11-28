@@ -2226,3 +2226,31 @@ la carta antes que el pase, la etiqueta) se comprobó compilando el APK. No vist
   decía «no queda carta que farmear (…)» también mientras esperaba el álbum al conectar.
 
 **Comprobado:** 604 pruebas, todas bien; compilando el APK. No visto en vivo.
+
+### El refino ya no espera la vuelta del autopiloto (v1.181)
+
+Pedido: «toda la noche y no ha refinado; debería refinar más seguido, no solo cuando va a la tienda». En el diagnóstico de la v1.180,
+KnightSkuner tenía listo «Refino Lanza +4 → +5 … primero Dietrich» (1 Oridecon puro y 11 brutos) y la última vuelta decía «aplicó
+primero la config de combate; el equipo y el mapa se revisan en 45 s».
+
+**Por qué no refinaba:**
+- El refino iba al final de la vuelta del autopiloto (cada 3 min), después de la config de combate y de las compras, y solo con la
+  principal y todo el grupo libres a la vez. Una vuelta que aplicaba config, un acompañante con la config pendiente o una compra se lo
+  saltaban. Con el piloto de misiones activo el mapa no cambia, así que nada le daba el turno al equipo después de una config.
+- La purificación con Dietrich se intentaba una vez cada 24 h, pasara lo que pasara: si esa visita fallaba (no llegó a Prontera, no vio a
+  Dietrich, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse.
+
+**Ahora:**
+- **La forja tiene su propio reloj:** cada minuto, por personaje (la principal y cada acompañante conectado). Cada uno va en cuanto
+  él está libre (en su mapa, sin otro mandado, sin turno ni praça, con la config confirmada, bot encendido, HP sobre el 70 %), sin esperar
+  a los demás ni la vuelta del autopiloto. Siguen igual: solo con el autopiloto en «Automático» y la progresión de equipo activa, 10 min
+  entre visitas, el mismo nivel de la misma pieza una vez por hora, todo lo puesto hasta +10.
+- **La purificación se reintenta en 1 h** (`EsperaDePurificacion`); tras 3 intentos seguidos que no purificaron, en 24 h. Se sabe que
+  purificó porque bajan los brutos. Ya no cuenta como visita a la forja: el refino que esperaba ese mineral sale en cuanto vuelve.
+- **Las compras también tienen su turno:** la vuelta siguiente a una que aplicó config revisa primero el equipo.
+- **En pantalla y en el diagnóstico, una línea «Forja:»** con la última acción o lo que la frena por personaje («KnightSkuner: Lanza +4 →
+  +5 listo, pero …»). El registro dice «Forja [nombre]: voy a refinar …» o «… a purificar …».
+
+**Comprobado:** 606 pruebas, todas bien; 2 nuevas de `EsperaDePurificacionTest` (qué brutos cuentan; 1 h tras un intento que no purificó,
+24 h tras tres, y vuelta a 1 h cuando purifica). Con la regla de antes (24 h siempre), la segunda falla. Lo del reloj de la forja vive en
+la app: se comprobó compilando el APK. No visto en vivo.

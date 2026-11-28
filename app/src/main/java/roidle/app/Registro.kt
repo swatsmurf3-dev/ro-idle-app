@@ -876,6 +876,7 @@ object Registro {
         appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
         appendLine(Autopiloto.textoMapa())
         if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
+        if (Autopiloto.estadoForja.isNotBlank()) appendLine("Forja: ${Autopiloto.estadoForja}")
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
