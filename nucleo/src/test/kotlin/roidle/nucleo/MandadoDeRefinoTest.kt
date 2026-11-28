@@ -45,6 +45,27 @@ class MandadoDeRefinoTest {
         m.bolsa.puesto(7,16);r.tic(m,false)
         assertTrue(r.terminado);assertEquals("pay_fild04",m.regreso)
     }
+    @Test fun laPiezaRecibidaSeReconoceCuandoLlegaLaListaDeLaMochila(){
+        // Recibida de a uno: sin lista de cartas ([]). Al entrar a Prontera llega la lista con [0, 0, 0, 0]: es la misma pieza.
+        // Antes la forja no la reconocía («la pieza cambió antes de refinar») y el viaje se perdía.
+        val m=Manos();m.bolsa.poner(listOf(pieza,mineral))
+        val p=PlanDeRefino.evaluar(m.bolsa.todo(),datos,10000,5000,false).single()
+        val r=MandadoDeRefino(p,pieza,5000,"pay_fild04")
+        r.tic(m,true);r.tic(m,false);r.tic(m,false);r.tic(m,false)
+        m.bolsa.poner(listOf(pieza.copy(cartas=listOf(0,0,0,0))))
+        r.abierta(m);r.tic(m,false)
+        assertEquals(1,m.enviados.count{it==171}, "pidió quitarse la pieza")
+        m.bolsa.puesto(7,0);r.tic(m,false)
+        assertEquals(MandadoDeRefino.Fase.FICHA,r.fase)
+    }
+    @Test fun siLaForjaDiceOtroRefinoSeCorrigeYNoSeGasta(){
+        // La app creía +0 y la forja manda la ficha de +5: se corrige la mochila y se vuelve sin pedir el refino.
+        val (r,m)=listo()
+        r.ficha(m,ficha().copy(refino=5))
+        assertEquals(0,m.enviados.count{it==2723})
+        assertEquals(5,m.bolsa.objeto(7)?.refino)
+        assertEquals(MandadoDeRefino.Fase.RESTAURAR,r.fase)
+    }
     @Test fun respuestaPerdidaNoRepiteYRecuperaInstanciaUnica(){
         val (r,m)=listo()
         r.ficha(m,ficha());r.interrumpir();r.tic(m,true)

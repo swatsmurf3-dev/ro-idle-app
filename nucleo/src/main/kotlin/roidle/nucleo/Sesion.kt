@@ -448,7 +448,7 @@ class Sesion(
         if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura || pieza.cantidad != 1)
             return "la pieza cambió (se recalcula)"
         // Una sola pieza igual (mismo objeto y cartas): si se reconecta a mitad, se reconoce sin dudar cuál era.
-        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartas == pieza.cartas } != 1)
+        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartasPuestas == pieza.cartasPuestas } != 1)
             return "lleva otra pieza igual en la mochila (véndela o guárdala para que sepa cuál refinar)"
         return null
     }
@@ -1650,7 +1650,7 @@ class Sesion(
                 // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín.
                 if (r.resultado == 0 && r.cantidad > 0) {
                     if (!enMandado) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
-                    mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino); avisarMochila()
+                    mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas); avisarMochila()
                 }
             }
             Id.ZC_SPLIT_ITEMLIST_NORMAL, Id.ZC_SPLIT_ITEMLIST_EQUIP, Id.ZC_SPLIT_ITEMLIST_EQUIP2 -> {

@@ -456,11 +456,15 @@ object Leer {
         r.u8() != 0
     } catch (e: FaltanBytes) { null }
 
-    data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int, val indice: Int = 0, val tipo: Int = 0, val refino: Int = 0)
+    /** [cartas]: las que trae (vacío si ninguna). */
+    data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int, val indice: Int = 0, val tipo: Int = 0, val refino: Int = 0,
+                        val cartas: List<Int> = emptyList())
 
     /**
-     * ZC_ITEM_PICKUP_ACK7 (0x0a37) y ACK8 (0x0b41): «recogiste X». El 7 lleva un byte de refino
-     * antes de las cartas; el 8 no. Resultado 0 = se guardó en la mochila.
+     * ZC_ITEM_PICKUP_ACK7 (0x0a37) y ACK8 (0x0b41): «recogiste X» (también lo que da una misión o un curso). El 7 lleva el
+     * refino antes de las cartas; el 8, al final (tras el vencimiento 4, el ligado 2, las 5 opciones de 5, favorito 1 y aspecto 2;
+     * después va el grado), como lee el cliente del juego. Antes el del 8 se leía siempre 0: lo que llegaba refinado (el equipo del
+     * Eden viene refinado de fábrica) quedaba en +0 hasta la siguiente lista completa de la mochila. Resultado 0 = se guardó.
      */
     fun recogido(p: Fragmento.Paquete): Recogido {
         val r = p.lector(variable = false)
@@ -468,10 +472,14 @@ object Leer {
         val cantidad = r.u16()
         val item = r.u32().toInt()
         r.saltar(2) // identificado, dañado
-        val refino = if (p.id == Id.ZC_ITEM_PICKUP_ACK7) r.u8() else 0
-        r.saltar(16 + 4) // cartas, ubicación
+        val refino7 = if (p.id == Id.ZC_ITEM_PICKUP_ACK7) r.u8() else 0
+        // Las cartas (antes se saltaban: una pieza con cartas recibida así parecía sin cartas y se podía cambiar).
+        val cartas = List(4) { r.u32().toInt() }.takeIf { c -> c.any { it > 0 } } ?: emptyList()
+        r.saltar(4) // ubicación
         val tipo = r.u8()
-        return Recogido(item, cantidad, r.u8(), indice, tipo, refino)
+        val resultado = r.u8()
+        val refino = if (p.id == Id.ZC_ITEM_PICKUP_ACK8 && r.restante >= 35) { r.saltar(4 + 2 + 25 + 1 + 2); r.u8() } else refino7
+        return Recogido(item, cantidad, resultado, indice, tipo, refino, cartas)
     }
 
     data class Abate(val gid: Long, val mobId: Long, val compartido: Boolean = false)

@@ -40,4 +40,21 @@ class BotinTest {
         assertEquals(Leer.Recogido(909, 7, 0, 3, 3, 0), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK7, true, 909, 7, 0)))
         assertEquals(Leer.Recogido(705, 2, 1, 3, 3, 0), Leer.recogido(ack(Id.ZC_ITEM_PICKUP_ACK8, false, 705, 2, 1)))
     }
+
+    @Test
+    fun `el aviso de recogida del 8 trae el refino al final, completo como lo manda el servidor`() {
+        // ZC_ITEM_PICKUP_ACK8 entero (70 bytes): la Guitarra I del Eden, que llega a +5. Antes se leía +0.
+        val e = Escritor(70).u16(Id.ZC_ITEM_PICKUP_ACK8).u16(12).u16(1).u32(1931).u8(1).u8(0)
+            .u32(0).u32(0).u32(0).u32(0).u32(2).u8(5).u8(0) // cartas, ubicación, tipo, resultado
+            .u32(0).u16(0)                                    // vencimiento, ligado
+        repeat(5) { e.u16(0).u16(0).u8(0) }                  // opciones
+        val b = e.u8(0).u16(0).u8(5).u8(0).bytes()            // favorito, aspecto, refino, grado
+        assertEquals(70, b.size)
+        assertEquals(Leer.Recogido(1931, 1, 0, 12, 5, 5), Leer.recogido(Fragmento.Paquete(Id.ZC_ITEM_PICKUP_ACK8, b)))
+        // El 7 entero (69 bytes) con su refino antes de las cartas.
+        val e7 = Escritor(69).u16(Id.ZC_ITEM_PICKUP_ACK7).u16(12).u16(1).u32(1931).u8(1).u8(0).u8(4)
+            .u32(0).u32(0).u32(0).u32(0).u32(2).u8(5).u8(0).u32(0).u16(0)
+        repeat(5) { e7.u16(0).u16(0).u8(0) }
+        assertEquals(4, Leer.recogido(Fragmento.Paquete(Id.ZC_ITEM_PICKUP_ACK7, e7.u8(0).u16(0).bytes())).refino)
+    }
 }

@@ -13,6 +13,12 @@ data class EnMochila(
     val cartas: List<Int> = emptyList(),
 ) {
     val equipado: Boolean get() = puesto != 0L
+    /**
+     * Las cartas que de verdad lleva, sin los huecos vacíos: «sin cartas» llega como [] (lo recibido de a uno) o como [0, 0, 0, 0]
+     * (la lista de la mochila). Para reconocer una pieza se compara esto: con la lista exacta, la forja dejaba de reconocer una
+     * pieza recibida en cuanto llegaba la lista al entrar a Prontera, y el viaje se perdía.
+     */
+    val cartasPuestas: List<Int> get() = cartas.filter { it > 0 }
 }
 
 /**
@@ -30,10 +36,10 @@ class Mochila {
 
     fun poner(lista: List<EnMochila>) = lista.forEach { porIndice[it.indice] = it }
 
-    fun recogido(indice: Int, itemId: Int, cantidad: Int, tipo: Int, refino: Int) {
+    fun recogido(indice: Int, itemId: Int, cantidad: Int, tipo: Int, refino: Int, cartas: List<Int> = emptyList()) {
         val ya = porIndice[indice]
         porIndice[indice] = if (ya != null && ya.itemId == itemId) ya.copy(cantidad = ya.cantidad + cantidad)
-        else EnMochila(indice, itemId, tipo, cantidad, 0, refino)
+        else EnMochila(indice, itemId, tipo, cantidad, 0, refino, cartas)
     }
 
     /** Quedan [restante] (uso de objeto) o se quitaron [menos] (tirar, borrar). */

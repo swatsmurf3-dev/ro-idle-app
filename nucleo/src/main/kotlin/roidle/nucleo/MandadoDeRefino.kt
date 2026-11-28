@@ -40,8 +40,10 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private fun puesta(o:EnMochila?) = o!=null && (o.puesto==original.puesto || (o.equipado && (o.puesto and original.puesto)!=0L))
     /** La pieza: por su índice si sigue ahí; si no (reconexión), la única igual en la mochila. */
     private fun pieza(m:ManosDelMandado):EnMochila? {
-        m.mochila().objeto(indice)?.takeIf { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }?.let { return it }
-        return m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartas==original.cartas && it.cantidad==1 }
+        // Por las cartas de verdad ([EnMochila.cartasPuestas]): al llegar a Prontera llega la lista de la mochila y una pieza recibida de
+        // a uno pasa de [] a [0, 0, 0, 0]; con la lista exacta la pieza «desaparecía» y el viaje se perdía.
+        m.mochila().objeto(indice)?.takeIf { it.itemId==original.itemId && it.cartasPuestas==original.cartasPuestas && it.cantidad==1 }?.let { return it }
+        return m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartasPuestas==original.cartasPuestas && it.cantidad==1 }
             ?.also { indice = it.indice }
     }
     private fun distancia(p:Pair<Int,Int>,x:Int,y:Int)=maxOf(kotlin.math.abs(p.first-x),kotlin.math.abs(p.second-y))
@@ -139,6 +141,14 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         ventana=true;pasar(m,Fase.QUITAR)
     }
     fun ficha(m:ManosDelMandado,f:RefinoServidor.Ficha){
+        // La primera ficha de la visita con otro refino: lo que la app creía de la pieza estaba viejo (la forja manda). Se corrige la
+        // mochila y se vuelve sin gastar; la próxima vez se planea desde el refino de verdad. Antes se esperaba 10 s y salía «la forja
+        // no mandó la ficha».
+        if(fase==Fase.FICHA && !gasto && intentos==0 && f.indice==indice && f.itemId==original.itemId && f.refino!=actual.paso.de){
+            m.mochila().refinado(indice,f.refino)
+            restaurar(m,"la forja dice que la pieza está a +${f.refino} (la app creía +${actual.paso.de}); lo corrijo y lo recalculo")
+            return
+        }
         // Una ficha atrasada (de antes del último refino) no cuenta: se espera la del nivel que toca.
         if(fase!=Fase.FICHA||gasto||f.indice!=indice||f.refino!=actual.paso.de)return
         val error=RefinoServidor.impedimento(f,actual,pieza(m),m.mochila().todo(),m.zeny,reserva)
