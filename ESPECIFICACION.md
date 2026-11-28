@@ -1982,3 +1982,42 @@ Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazg
   encendía y nada lo volvía a apagar).
 - **Los papeles se reparten sin los que no están:** los acompañantes adentro de su praça o en su prueba de clase solos no cuentan
   (como la principal en su praça). Antes, con el tanque en su praça, Kyrie y Assumptio iban solo a él.
+
+**Sesión y mandados:**
+- **Mochila:** la poción que usa otro jugador cerca ya no borra ni cambia lo que tengas en el mismo índice. El aviso de «usó un
+  objeto» llega a todos los de alrededor; ahora solo cuenta el tuyo, como en el cliente del juego.
+- **Config sin respuesta:**
+  - un guardado que no tuvo respuesta se conserva mientras se pide la revisión actual;
+  - si el servidor ya la tiene, se da por guardada y se enciende el bot;
+  - si no, o si la revisión no llega, se reintenta en 1 min con la orden de encender. Antes se soltaba y la bitácora decía «la
+    reintento en 1 min» sin que quedara nada que reintentar.
+- **Config pendiente:** una caída o un cambio de servidor con un guardado pendiente lo deja para reintentar al volver al mapa; antes
+  se perdía y el bot podía volver a cazar con la vieja.
+- **Praças: solo cuenta como adentro un mapa que puede ser la praça.** Ni uno de caza, ni una ciudad, ni su mapa de vuelta; si no,
+  la visita termina como «no entró». Antes, si el servidor la devolvía a cazar (la praça llena), la visita quedaba «adentro» en el
+  campo y no terminaba nunca. Un mapa «praca…» (como praca_exp01) cuenta siempre: la app da por mapa de caza lo que todavía no
+  conoce (antes de que llegue el catálogo).
+- **Praças:** tras entrar sola desde la fila, al salir se vuelven a pedir las praças (antes quedaba la lista de antes de entrar).
+- **Catálogo:** la parte 1 empieza uno nuevo; ya no se mezcla con las partes del anterior.
+- **Botín:** lo recogido adentro de una praça cuenta. Lo comprado y lo que dan la forja, Dietrich o el Mestre, no.
+- **Estados:** se sueltan al volver a entrar al mapa (antes quedaban como activos los que vencieron mientras estaba desconectada).
+- **Personajes:** uno que está en otra página de la lista ya no detiene la sesión; espera las páginas anunciadas o 3 s sin otra.
+- **Apagar el bot** suelta la orden de encender al guardar y el viaje que aún preguntaba los canales (antes el bot podía encenderse
+  en la ciudad al llegar la respuesta del guardado).
+- **Red:** un paquete corto que se repite se anota una vez y ya no frena la automatización (antes cada uno volvía a contar el minuto
+  de red estable y se frenaban la forja, las praças y los reintentos).
+- **Mestre:** una caída a mitad de la visita no cuenta como intento fallido (antes sumaba un fallo y esperaba 10 min), y vuelve a
+  cazar.
+- **Grupo, en su prueba de clase sola:** el acompañante no se va con el líder: ni con el teletransporte del grupo del juego, ni con su
+  llamada, ni al revivir. Antes su coordinador lo sacaba del mapa de la prueba a los 25 s y la prueba no terminaba nunca.
+- **Grupo:** seguir al líder ya no tira la config de un viaje en curso. El viaje de vuelta de la tienda o de la praça llega primero y
+  guarda su config (antes las pociones compradas no llegaban a las listas del bot); después el grupo lo lleva con el líder.
+
+**Comprobado:** 583 pruebas, todas bien (551 antes de esta ronda).
+- 32 nuevas: 21 de la sesión (`SesionRevisionV172Test`), 7 del autopiloto (`AutopilotoRevisionV172Test`), 2 del Eden y la cola del
+  piloto (`RecompensasTest`, `PilotoAlFrenteTest`), 1 de la praça que cuenta aunque la app crea que todo es de caza, y 1 más del
+  piloto.
+- Prueba negativa: con el código de antes fallan las 21 de la sesión, las 5 del autopiloto que cubren un arreglo de lógica pura, la
+  del Eden y la de la praça.
+- Lo que solo vive en la app (los acompañantes, el servicio, el autopiloto de la pantalla) se comprobó compilando el APK. No se vio
+  funcionar en vivo.
