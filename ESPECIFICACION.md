@@ -1825,3 +1825,47 @@ ATK 130 a +0».
   funcionaba.
 - **APK:** compila.
 - **No visto en vivo.**
+
+### El refino, revisado a detalle (v1.172)
+
+Pedido: «revisa a detalle si hay problemas con los refinamientos, todo debe estar correcto».
+
+**Revisado y bien:**
+- **La tabla:** seguro hasta +4 en armadura y +7, +6, +5 y +4 en armas de nivel 1 a 4; Phracon, Emveretarcon, Oridecon y Elunium
+  según la pieza; 2 Oridecon o Elunium por intento; el costo en zeny y la probabilidad de cada nivel; arriba del nivel seguro puede
+  bajar un nivel y nunca se rompe.
+- **El plan** (`PlanDeRefino`):
+  - solo lo puesto;
+  - el de apoyo no refina su arma;
+  - el Oridecon y el Elunium de la cuenta cuentan como los comunes;
+  - un cuarto del saldo como tope (el de apoyo, el 10 % y hasta 25 000);
+  - lo que el servidor dio en 0 % no se vuelve a planear.
+- **La forja** (`MandadoDeRefino`):
+  - va a Prontera, se quita la pieza y pide la ficha;
+  - gasta solo si la ficha coincide con lo planeado (material, cantidad, precio y la reserva de zeny);
+  - sigue con el nivel siguiente si alcanza;
+  - se vuelve a poner la pieza y regresa a cazar.
+
+  La mochila se actualiza con el nivel nuevo antes de decidir el siguiente paso.
+- **La purificación** con Dietrich (5 brutos → 1 puro).
+- **Las cuentas:** el ATK por refino según el nivel del arma (+2, +3, +5 y +7 por nivel) y ~0,7 de DEF por nivel en armadura.
+- **La lectura del refino** en las dos listas de la mochila.
+
+**Encontrado y corregido:**
+1. **Lo recibido llegaba en +0.** El aviso de «recibiste un objeto» que usa este servidor (ZC_ITEM_PICKUP_ACK8) trae el refino al final,
+   y la app lo leía siempre como +0. Un premio del Eden refinado de fábrica quedaba en +0 hasta la siguiente lista de la mochila:
+   mientras tanto se comparaba mal, y si se planeaba refinarlo, el viaje a la forja salía perdido. Ahora se lee, y también sus
+   cartas (una pieza con cartas recibida así parecía no tenerlas).
+2. **La forja perdía la pieza.** Reconocía la pieza por la lista exacta de cartas: una pieza recibida de a uno no tenía lista y al
+   entrar a Prontera llegaba con [0, 0, 0, 0]. La forja decía «la pieza cambió antes de refinar» y el viaje se perdía. Ahora compara
+   solo las cartas de verdad (`EnMochila.cartasPuestas`).
+3. **Refino viejo en la app.** Si la primera ficha de la forja trae otro refino del que creía la app, se corrige la mochila y se
+   vuelve sin gastar. Antes esperaba 10 s y decía «la forja no mandó la ficha».
+4. Antes, en esta misma versión: nada del Eden va a la forja, y «no acepta refino» y «ya está en el tope» se recuerdan como 0 %.
+
+**Comprobado:**
+- 4 pruebas nuevas (543 en total):
+  - el aviso nuevo con el refino al final, y el viejo con el refino antes de las cartas;
+  - la pieza recibida se reconoce cuando llega la lista;
+  - con otro refino en la ficha, se corrige la mochila y no se gasta.
+- Prueba negativa: con la lectura vieja y la comparación vieja de cartas fallan las dos primeras.
