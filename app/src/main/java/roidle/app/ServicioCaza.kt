@@ -364,12 +364,14 @@ class ServicioCaza : Service() {
         val g = Preferencias.grupo(this)
         val nombres = companeros.map { c -> c.a.nombre.ifBlank { Credenciales.leerAcompanante(this, c.a.ranura).personaje } } +
             Credenciales.acompanantes(this).map { it.second.personaje }
-        // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
-        val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
-        val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
-        // Los que juegas a mano: el líder no los invita ni los llama (siguen siendo tuyos).
-        val aManoNombres = (listOf(aMano.principal) + aMano.acompanantes.map { Credenciales.leerAcompanante(this, it).personaje })
+        // Los que juegas a mano: el líder no los invita ni los llama, y siguen siendo tuyos (nunca se les saca del grupo). Con el nombre
+        // que tenían al soltarlos: si la ranura está guardada con número o vacía, el de la ranura no sirve (antes, al soltar a uno así,
+        // el líder lo veía desconectado y «no tuyo» y lo sacaba del grupo).
+        val aManoNombres = (listOf(aMano.principal) + aMano.acompanantes.flatMap { r -> listOf(Credenciales.leerAcompanante(this, r).personaje, Preferencias.nombreAMano(this, r)) })
             .map { it.trim() }.filter { it.isNotBlank() && it.toIntOrNull() == null }.toSet()
+        // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
+        val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres + aManoNombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
+        val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
         companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun, liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider) }
@@ -1344,6 +1346,9 @@ class ServicioCaza : Service() {
     private fun soltarAcompanante(ranura: Int) {
         if (ensayoManual?.ranura == ranura) terminarManualPase("se soltó a ese acompañante para jugarlo a mano")
         if (pruebaCanal?.ranura == ranura) sesion?.let { terminarPruebaCanal(it, "se soltó a ese acompañante para jugarlo a mano") }
+        // Su nombre de ahora, antes de soltarlo: sigue siendo tuyo en el grupo aunque la ranura esté guardada con número o vacía.
+        companeros.firstOrNull { it.a.ranura == ranura }?.a?.nombre?.trim()?.takeIf { it.isNotBlank() && it.toIntOrNull() == null }
+            ?.let { Preferencias.guardarNombreAMano(this, ranura, it) }
         aMano = aMano.copy(acompanantes = aMano.acompanantes + ranura)
         guardarAMano()
         companeros.firstOrNull { it.a.ranura == ranura }?.let { c ->
@@ -1361,6 +1366,7 @@ class ServicioCaza : Service() {
         if (ranura !in aMano.acompanantes) return
         aMano = aMano.copy(acompanantes = aMano.acompanantes - ranura)
         guardarAMano()
+        Preferencias.guardarNombreAMano(this, ranura, "")
         val cuenta = Credenciales.acompanantes(this).firstOrNull { it.first == ranura }?.second ?: return
         val config = red?.let { configReciente(it) } ?: return
         ranurasExternas?.let { ranurasExternas = it + ranura }

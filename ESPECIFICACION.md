@@ -2075,3 +2075,22 @@ pase activadas, ¿es un error?»; eligió «uno a la vez»).
 - La regla de las praças durante el pase tiene su prueba.
 - Los viajes con misiones y la praça durante el pase viven en la app: se comprobaron compilando el APK.
 - No visto en vivo.
+
+### Jugar a mano con un acompañante ya no lo saca del grupo (v1.175)
+
+Pedido: «si uso la opción de jugar manualmente con el líder, todo bien; pero si la uso con otro personaje del grupo, al entrar se
+sale del grupo y deja de moverse».
+
+- **Por qué pasaba:** al soltar a un acompañante para jugarlo en el navegador, la app guardaba solo su ranura. Su nombre salía del
+  nombre guardado en la ranura, y si estaba guardada con número o vacía (se elige el personaje por su lugar), no había nombre. Además
+  ya no estaba entre los que la app tiene conectados. Así dejaba de figurar entre «los tuyos». Entre que la app lo suelta y entras
+  con él en el navegador queda unos segundos desconectado, y el líder saca cada 30 s del grupo a quien está desconectado y «no es
+  tuyo». Con la principal no pasaba porque su nombre siempre figura.
+- **Ahora:**
+  - Al soltarlo se guarda el nombre que tiene en ese momento. Con él sigue siendo tuyo y figura como «a mano»: el líder no lo saca,
+    no lo invita y no lo llama (lo mueves tú). El nombre se borra al «Volver al automático».
+  - Además, el líder nunca saca del grupo a uno que juegas a mano, aunque no figure entre los tuyos.
+- Si ya quedó fuera del grupo, «Volver al automático» lo reconecta y el líder lo invita de nuevo.
+
+**Comprobado:** 589 pruebas, todas bien. La nueva (el líder no saca ni invita al que juegas a mano) falla con el código de antes. Lo
+de guardar el nombre al soltarlo vive en la app: se comprobó compilando el APK. No visto en vivo.

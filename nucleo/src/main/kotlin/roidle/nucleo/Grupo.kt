@@ -404,7 +404,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // mientras siga dentro, aunque esté desconectado, el juego no deja la EXP repartida.
             if (estado.soyLider) {
                 val niveles = estado.miembros.filter { c.esMio(it.nombre) || it.yo }.map { it.nivel }.filter { it > 0 }
-                estado.miembros.filter { !it.yo && !it.lider && !c.esMio(it.nombre) && it.cuenta > 0 }.forEach { m ->
+                // Al que juegas a mano tampoco: al soltarlo queda unos segundos desconectado (hasta que entras con él en el navegador)
+                // y antes el líder lo sacaba del grupo ahí mismo si no figuraba entre los tuyos.
+                estado.miembros.filter { !it.yo && !it.lider && !c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.cuenta > 0 }.forEach { m ->
                     val fueraDeRango = m.nivel > 0 && niveles.isNotEmpty() && (niveles.any { kotlin.math.abs(it - m.nivel) > DIFERENCIA_MAX })
                     val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
                     if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }

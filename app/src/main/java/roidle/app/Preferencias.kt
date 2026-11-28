@@ -258,6 +258,13 @@ object Preferencias {
         p(c).edit().putString("externo_lider", lider).putString("externo_ranuras", ranuras.sorted().joinToString(",")).apply()
     }
 
+    /**
+     * El nombre del acompañante de [ranura] al soltarlo para jugarlo a mano. La ranura puede estar guardada con número o vacía (el
+     * personaje se elige por su lugar): sin esto, al soltarlo su nombre dejaba de figurar entre los tuyos y el líder lo sacaba del grupo.
+     */
+    fun nombreAMano(c: Context, ranura: Int): String = p(c).getString("a_mano_nombre_$ranura", "")!!
+    fun guardarNombreAMano(c: Context, ranura: Int, nombre: String) { p(c).edit().putString("a_mano_nombre_$ranura", nombre.trim()).apply() }
+
     fun aMano(c: Context): AMano = p(c).let { x ->
         AMano(x.getString("a_mano_principal", "")!!, x.getString("a_mano_acompanantes", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet())
     }

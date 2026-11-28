@@ -26,6 +26,19 @@ class ExpulsarTest {
         assertTrue(a.any { it is CoordinadorDeGrupo.Accion.AvisoNivel })
     }
 
+    @Test fun noSacaAlQueJuegasAMano() {
+        // v1.175: Redingo soltado para jugarlo en el navegador, desconectado unos segundos hasta que entras. Antes, si su ranura estaba
+        // guardada con número (su nombre no figuraba entre los tuyos), el líder lo sacaba del grupo ahí mismo.
+        val conAMano = ConfigDeGrupo(true, "Jefe", setOf("Jefe", "Cura"), expRepartida = true, aMano = setOf("Redingo"))
+        val c = CoordinadorDeGrupo(conAMano)
+        val e = EstadoDeGrupo(true, true, listOf(m("Jefe", lider = true, yo = true, cuenta = 1, nivel = 40), m("Cura", cuenta = 2, nivel = 38),
+            m("Redingo", online = false, cuenta = 3, nivel = 41)), 0, 1)
+        val a = c.tic(100_000, "Jefe", "prt_fild08", e, false)
+        assertTrue(a.none { it is CoordinadorDeGrupo.Accion.Expulsar }, a.toString())
+        // Y tampoco lo invita ni lo llama (lo mueves tú).
+        assertTrue(a.none { it is CoordinadorDeGrupo.Accion.Invitar && it.nombre.equals("Redingo", true) }, a.toString())
+    }
+
     @Test fun alSalirAlguienPideLaReglaOtraVezSinEsperar() {
         val c = CoordinadorDeGrupo(cfg)
         val tres = EstadoDeGrupo(true, true, listOf(m("Jefe", lider = true, yo = true, cuenta = 1), m("Cura", cuenta = 2), m("Cura", cuenta = 2)), 0, 1)
