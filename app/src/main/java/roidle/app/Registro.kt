@@ -276,7 +276,7 @@ object Registro {
             if (grupoKey != null) {
                 val comps = Acompanantes.cazando().filter { grupo?.apoyoDisponible(it.nombre) == true }
                 val cs = comps.mapNotNull { a -> a.resumenObservado()?.let { captura(it,a.abatesPropiosHistorial,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP")) } }
-                if (cs.size == comps.size) cambio = historial.capturar("grupo",grupoKey,"Grupo",mapa,ahora,(listOf(c)+cs).reduce { x,y -> x+y }) || cambio
+                if (cs.size == comps.size) cambio = historial.capturar("grupo",grupoKey,roidle.nucleo.HistorialRendimiento.GRUPO,mapa,ahora,(listOf(c)+cs).reduce { x,y -> x+y }) || cambio
                 else historial.interrumpir("grupo")
             } else historial.interrumpir("grupo")
         } else { historial.interrumpir("principal"); historial.interrumpir("grupo") }
@@ -641,6 +641,12 @@ object Registro {
     fun pocion(): roidle.nucleo.Pocion =
         roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
 
+    /**
+     * En el grupo del juego con alguien más en línea (sea o no de tus acompañantes, esté donde esté) no se mide el ritmo de cazar
+     * solo ([medir]); el autopiloto lo usa para no proponer probar mapas que así nunca se medirían.
+     */
+    fun sinMedidaSolo(): Boolean = grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
+
     /** Mide abates reales en el mapa actual (con el bot encendido) y ajusta la calibración cada 5 min. */
     private var horasGrupoMapa = ""
     private var horasGrupoDesde = 0L
@@ -652,7 +658,7 @@ object Registro {
         if (paso != Paso.CAZANDO || bot?.ligado != true || tiendaEnCurso || mapa.isBlank()) { medidaMapa = null; horasGrupoMapa = ""; return }
         // En grupo no se mide: los demás también matan (menos abates tuyos) y la EXP se reparte; compararlo con el
         // cálculo de cazar solo enseñaría al motor que el mapa es peor (o mejor) de lo que es.
-        val enGrupo = grupo?.let { g -> g.enGrupo && g.miembros.count { it.online } > 1 } == true
+        val enGrupo = sinMedidaSolo()
         if (enGrupo) {
             if (medidaMapa != null) ritmoReal = "En grupo no se mide el ritmo (los demás también matan y la EXP se reparte)."
             medidaMapa = null

@@ -521,6 +521,13 @@ object ConfigDeRol {
     }
 
     /**
+     * ¿Se cambia el % de HP de la poción de [actual] a [objetivo]? Subirlo, siempre (aunque sea 5); bajarlo, solo con 10 o más de
+     * diferencia (para no ir y venir). Antes los dos pedían 10 o más, y como los mínimos de cada papel son 35 y 45 % y la
+     * simulación va de 10 en 10, una subida necesaria de 35 a 40 (o de 45 a 50) nunca se hacía.
+     */
+    fun cambiarUmbral(actual: Int, objetivo: Int): Boolean = objetivo > actual || actual - objetivo >= 10
+
+    /**
      * Pociones de HP del bot: las que ya tiene la config más las que lleva en la mochila (si se acaba una, toma
      * otra), y el % mínimo de su papel. Null si ya está así o no tiene pociones.
      */
@@ -761,6 +768,15 @@ object ConfigDeRol {
      * agregue campos (para contar los intentos de guardar una config por lo que pide, no por su texto).
      */
     fun firma(c: JSONObject): String = partes(c).joinToString("|") { "${it.first}=${it.second}" }
+
+    /**
+     * [firma] más las pociones de HP y de SP (cuáles, en su orden, y a qué %): para contar los reenvíos de la config de la
+     * principal, que también lleva las pociones. Antes se contaban con [firma], que no las mira: tras 2 reenvíos de una config
+     * que el servidor reescribe, toda subida de pociones posterior tenía la misma firma y se descartaba sin aviso.
+     */
+    fun firmaConPociones(c: JSONObject): String = firma(c) + "|" + listOf("pocoesHp", "pocoesSp").joinToString("|") { k ->
+        EditarConfig.pocionesDe(c, k).let { (items, umbral) -> "$k=$items@$umbral" }
+    }
 
     private fun partes(c: JSONObject): List<Pair<String, Any?>> {
         // En su orden (el bot recorre la lista de arriba abajo), con a quién va cada buff y si está en pausa.

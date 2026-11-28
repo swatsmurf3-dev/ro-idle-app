@@ -237,7 +237,12 @@ class Acompanante(val ranura: Int) {
                 abatesSesion = maxOf(abatesSesion ?: 0, e.total)
                 if (!e.compartido) abatesPropiosHistorial++
             }
-            is Evento.Muerte -> Registro.anotar("[${quien()}] murió en ${e.mapa}.")
+            is Evento.Muerte -> {
+                Registro.anotar("[${quien()}] murió en ${e.mapa}.")
+                // Murió en el mapa donde caza tu principal (con el grupo): cuenta como muerte de ese mapa al elegir mapa. Antes
+                // solo se anotaba y las muertes de los acompañantes nunca llegaban a la elección de mapa del grupo.
+                if (e.mapa.isNotBlank() && Registro.paso == Paso.CAZANDO && e.mapa == Registro.mapaActual) Autopiloto.murio(e.mapa)
+            }
             is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto
             else -> Unit

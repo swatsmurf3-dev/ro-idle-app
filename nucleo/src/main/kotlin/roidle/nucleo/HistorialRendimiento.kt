@@ -47,10 +47,17 @@ class HistorialRendimiento {
         val peso=(s/(s+600)).coerceAtMost(0.8)
         return 1+(ratio-1)*peso
     }
-    /** Confianza de este perfil, no de otro personaje o de una sesión en solitario. */
-    @Synchronized fun creencia(perfil:String?,mapa:String,calculado:Double):MemoriaDeMapas.Creencia {
+    /**
+     * Confianza de este perfil, no de otro personaje o de una sesión en solitario. Con [corriente] (el nombre de las muestras, p. ej.
+     * [GRUPO]), las ventanas medidas —lo que decide si el mapa ya se probó— son las de esa corriente en el mapa con cualquier perfil,
+     * entre las que quedan en el historial (las últimas 1500); el ajuste ([factor]) sigue siendo solo del perfil exacto. Antes
+     * contaban solo las del perfil exacto, que cambia al subir de nivel o al pasar a un mapa con otros ataques por monstruo: los
+     * demás mapas quedaban «sin medir», parecían rendir un 42 % más (contra un margen de 10 %) y el grupo exploraba otro mapa cada
+     * 30 min (A y B se exploraban uno al otro).
+     */
+    @Synchronized fun creencia(perfil:String?,mapa:String,calculado:Double,corriente:String?=null):MemoriaDeMapas.Creencia {
         val segundos = if (perfil == null) 0.0 else muestras.filter {
-            it.perfil == perfil && it.mapa == normalizarMapa(mapa) && it.abates != null
+            (if (corriente != null) it.nombre == corriente else it.perfil == perfil) && it.mapa == normalizarMapa(mapa) && it.abates != null
         }.sumOf { it.s }
         val ventanas = (segundos / 300.0).toInt()
         val duda = kotlin.math.sqrt(1.0 / (1.0 / (MemoriaDeMapas.SIGMA_PREVIA * MemoriaDeMapas.SIGMA_PREVIA) +
@@ -83,6 +90,8 @@ class HistorialRendimiento {
         }
     }
     companion object {
+        /** El nombre de las muestras del grupo cazando junto (la suma de todos). */
+        const val GRUPO = "Grupo"
         private fun normalizarMapa(mapa:String) = mapa.substringBefore('@').removeSuffix(".gat")
         fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
             val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}

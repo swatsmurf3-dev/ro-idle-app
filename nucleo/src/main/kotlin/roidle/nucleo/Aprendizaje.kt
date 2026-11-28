@@ -19,6 +19,7 @@ class MemoriaDeMapas {
         val muestras = ArrayList<Muestra>()
         /** Muertes en el mapa, que se olvidan solas con las horas cazando (en cualquier mapa: la mitad cada 6 h). */
         var muertes = 0.0
+        /** Horas cazando en el mapa, que se olvidan al mismo ritmo que las muertes (como mucho [HORAS_MAX]). */
         var horas = 0.0
         /** ln(real/calculado) de EXP por abate, botín por abate y pociones por hora. */
         val extra = HashMap<Medida, ArrayList<Double>>()
@@ -44,6 +45,8 @@ class MemoriaDeMapas {
         /** Ruido de cada medida de 5 min (en ln). */
         const val SIGMA_MEDIDA = 0.25
         const val MAX_MUESTRAS = 40
+        /** Lo más que suman las horas de un mapa, que se olvidan la mitad cada 6 h (cazando ahí sin parar): 6 / ln 2 ≈ 8,7 h. */
+        val HORAS_MAX = 6.0 / ln(2.0)
 
         fun leer(t: String?): MemoriaDeMapas {
             val m = MemoriaDeMapas()
@@ -60,6 +63,8 @@ class MemoriaDeMapas {
                         val x = ms.getJSONObject(k)
                         val d = DeMapa()
                         d.muertes = x.optDouble("muertes", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0; d.horas = x.optDouble("horas", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0
+                        // Lo guardado por una versión de antes son horas de siempre (no se olvidaban): hasta lo más que suman ahora.
+                        d.horas = d.horas.coerceAtMost(HORAS_MAX)
                         // Lo guardado por una versión vieja con un NaN se descarta (no se arrastra).
                         x.optJSONArray("m")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let {
                             val r = it.optDouble(0); val min = it.optDouble(2, 5.0)
@@ -142,11 +147,25 @@ class MemoriaDeMapas {
     /**
      * Las horas en ese mapa y, en todos, las muertes se olvidan un poco: un mapa descartado por una muerte no se vuelve a
      * cazar, así que si solo se olvidaran cazando ahí, quedaría descartado para siempre (aunque subas de nivel).
+     * Las horas de cada mapa se olvidan igual que sus muertes (la mitad cada 6 h cazando): antes eran el total de siempre y las
+     * muertes de ahora se repartían entre cientos de horas (dos muertes en la última hora, en un mapa de 100 h, daban menos de
+     * 0,02 por hora y el mapa seguía «seguro»).
      */
     private fun sumarHoras(d: DeMapa, minutos: Double) {
-        d.horas += minutos / 60.0
         val f = Math.pow(0.5, minutos / 360.0)
-        mapas.values.forEach { it.muertes *= f }
+        mapas.values.forEach { it.muertes *= f; it.horas *= f }
+        d.horas += minutos / 60.0
+    }
+
+    /**
+     * Tras morir en [mapa]: ¿se muere seguido ahí? Dos muertes recientes y más muertes por hora que [EleccionDeMapa.TOPE_MUERTES],
+     * el mismo tope con que [EleccionDeMapa.decidir] descarta un mapa. Antes pedía 0,05 por hora: entre 0,02 y 0,05 la elección
+     * de mapa lo descartaba, pero al revivir se volvía a él.
+     */
+    @Synchronized
+    fun peligroso(mapa: String, simuladas: Double): Boolean {
+        val d = mapas[mapa] ?: return false
+        return d.muertes >= 1.5 && muertesPorHora(mapa, simuladas) > EleccionDeMapa.TOPE_MUERTES
     }
 
     /** Borra lo aprendido de [medida] en todos los mapas (p. ej. si cambió cómo se calcula). */
@@ -237,7 +256,10 @@ object EleccionDeMapa {
 
     data class Decision(val mapa: String, val explorar: Boolean, val razon: String, val opciones: List<Opcion>)
 
-    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = 0.02): Decision? {
+    /** Muertes por hora por encima de las que un mapa no se elige (y tras morir dos veces en él, se cambia: [MemoriaDeMapas.peligroso]). */
+    const val TOPE_MUERTES = 0.02
+
+    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = TOPE_MUERTES): Decision? {
         val validas = opciones.filter { it.muertesHora <= topeMuertes && it.valor > 0 }.ifEmpty { return null }
         val mejor = validas.maxBy { it.esperado }
         val actualOp = validas.firstOrNull { it.mapa == actual }

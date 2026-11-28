@@ -245,7 +245,7 @@ class ServicioCaza : Service() {
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
         // El pase solo manda mientras tiene mapa: si al morir lo dejó (2 muertes ahí), el autopiloto elige uno más seguro en vez
         // de volver a donde murió.
-        s.destinoTrasMorir = { m -> if (Registro.piloto.activo || paseEnCurso && paseMapa != null) null else Autopiloto.destinoTrasMorir(m) }
+        s.destinoTrasMorir = { m -> if (Registro.piloto.activo || paseEnCurso && paseMapa != null) null else Autopiloto.destinoTrasMorir(m, s) }
         aplicarGrupo()
         arrancarAcompanantes(config)
     }
@@ -2254,7 +2254,10 @@ class ServicioCaza : Service() {
                         Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está ocupada; se revisa en la siguiente vuelta (3 min)."
                         return@ejecutar
                     }
-                    fun grupoLibre() = companeros.none { it.sesion.paso == Paso.CAZANDO && (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) }
+                    // Uno adentro de su praça (30–60 min) no frena el cambio de mapa: está aparte (como en porQueNoProgresa). Antes
+                    // la praça contaba como «ocupado» y frenaba el mapa de la principal toda la visita.
+                    fun grupoLibre() = companeros.none { it.sesion.paso == Paso.CAZANDO && it.sesion.pracaActiva?.let { v -> !v.terminado } != true &&
+                        (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) }
                     // La vuelta anterior aplicó config: si hay un cambio de mapa pendiente, ahora va él primero (el mapa nuevo trae su
                     // propia config). Antes, una config que cambia en cada vuelta (un apoyo que pausa y reanuda sus ataques según el
                     // SP, una poción que el servidor no conserva) se aplicaba siempre primero y el mapa no cambiaba nunca.
@@ -2279,7 +2282,10 @@ class ServicioCaza : Service() {
                 }
                 else {
                     Autopiloto.estadoProgresion = porQueNoProgresa(s) ?: ""
-                    Autopiloto.acciones.filter { sugeridas.add(it.clave) }.firstOrNull()?.let { a ->
+                    // Una sugerencia nueva por vuelta, y solo esa queda como avisada: antes `filter { sugeridas.add(…) }` marcaba todas
+                    // como avisadas y solo avisaba la primera (las demás no se avisaban nunca).
+                    Autopiloto.acciones.firstOrNull { it.clave !in sugeridas }?.let { a ->
+                    sugeridas.add(a.clave)
                     avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
                     }
                 }
@@ -3325,5 +3331,13 @@ class ServicioCaza : Service() {
         private const val AVISO_PASE = 16
         private const val AVISO_CLASE = 17
         private const val NOTIFICACION = 1
+
+        /** El acompañante de [ranura] está fuera del grupo: adentro (o yendo) a su praça, o haciendo su prueba de clase solo. */
+        fun acompananteFuera(ranura: Int): Boolean = try {
+            instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c ->
+                c.sesion.pracaActiva?.let { !it.terminado } == true ||
+                    (c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null)
+            } == true
+        } catch (e: Exception) { false }
     }
 }

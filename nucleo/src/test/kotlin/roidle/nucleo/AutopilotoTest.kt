@@ -256,7 +256,9 @@ class MaestriasTest {
         val m = MemoriaDeMapas()
         m.murio("g")
         assertTrue(m.muertesPorHora("g", 0.0) > 0.02) // recién muerto: se evita
-        repeat(12 * 12) { m.horasCazando("g", 5.0) } // 12 h cazando ahí en grupo (sin medir el ritmo)
+        // 16 h cazando ahí en grupo (sin medir el ritmo). Eran 12 h; desde la v1.172 las horas también se olvidan (la mitad cada
+        // 6 h, como las muertes) y una muerte pesa contra las horas recientes: se olvida tras unas 15 h cazando ahí.
+        repeat(16 * 12) { m.horasCazando("g", 5.0) }
         assertTrue(m.muertesPorHora("g", 0.0) < 0.02, "${m.muertesPorHora("g", 0.0)}")
         // Y uno descartado por morir ahí se vuelve a considerar tras cazar un día y pico en otro lado.
         m.murio("h")

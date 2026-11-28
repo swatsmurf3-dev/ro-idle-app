@@ -55,11 +55,20 @@ object Autopiloto {
     /** Algo que el autopiloto quiere hacer. */
     sealed class Accion(val clave: String, val texto: String) {
         class Pociones(val pocion: Pocion, val umbral: Int, texto: String) : Accion("p:${pocion.id}:$umbral", texto)
-        class Mapa(val mapa: String, val explorar: Boolean, texto: String) : Accion("m:$mapa", texto)
+        /**
+         * [urgente]: alguien del grupo no puede entrar al mapa donde estás; el modo automático no espera la pausa de 30 min entre
+         * cambios de mapa. Antes solo se saltaba la espera de 15 min de la exploración, que siempre cae dentro de esa pausa: nunca
+         * adelantaba nada.
+         */
+        class Mapa(val mapa: String, val explorar: Boolean, texto: String, val urgente: Boolean = false) : Accion("m:$mapa", texto)
         class Comprar(val rec: AsesorDeEquipo.Recomendacion) : Accion("c:${rec.objeto.id}", rec.razon)
         class Farmear(val rec: AsesorDeEquipo.Recomendacion) : Accion("f:${rec.objeto.id}", rec.razon)
-        /** Rol y habilidades por situación: la config nueva de la principal y/o del acompañante. */
-        class Rol(val principal: org.json.JSONObject?, val acompanante: org.json.JSONObject?, val avanzaPrincipal: Boolean, val avanzaAcompanante: Boolean, texto: String) : Accion("r:" + texto.hashCode(), texto)
+        /**
+         * Rol y habilidades por situación: la config nueva de la principal y/o del acompañante. Su clave sale de lo que pide la config
+         * (antes, del texto, que cambia en casi cada cálculo: «Me pregunta» la volvía a avisar como nueva).
+         */
+        class Rol(val principal: org.json.JSONObject?, val acompanante: org.json.JSONObject?, val avanzaPrincipal: Boolean, val avanzaAcompanante: Boolean, texto: String) :
+            Accion("r:" + (principal?.let { roidle.nucleo.ConfigDeRol.firmaConPociones(it) } ?: texto).hashCode(), texto)
     }
 
     // Roles (lo lee la pantalla).
@@ -94,9 +103,14 @@ object Autopiloto {
             a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id }) to l
     }
 
-    /** Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). */
-    private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego, confirmados: Boolean = true): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
-        Acompanantes.cazando().filter { a -> !confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true }.mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
+    /**
+     * Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). Sin los que están fuera del grupo (adentro
+     * de su praça o haciendo su prueba de clase solos), como la principal en su praça: antes contaban al repartir los papeles y,
+     * con el tanque en su praça, Kyrie y Assumptio iban solo a él. [aparte]: el que se está configurando, que cuenta igual.
+     */
+    private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego, confirmados: Boolean = true, aparte: Acompanante? = null): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
+        Acompanantes.cazando().filter { a -> (!confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true) && (a === aparte || !ServicioCaza.acompananteFuera(a.ranura)) }
+            .mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** Un miembro para los cálculos de grupo: el tanque marcado, y el que solo apoya no suma daño. */
     private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?, habilidades: List<roidle.nucleo.HabilidadOfensiva> = emptyList(), spMax: Int = 0) =
@@ -168,7 +182,7 @@ object Autopiloto {
         // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
         // quedaba esa media hora apoyando a quien no está.
         val yo = if (liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
-        val perfiles = if (enPrueba) listOf(pa) else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false).map { it.second }.ifEmpty { listOf(pa) }
+        val perfiles = if (enPrueba) listOf(pa) else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false, aparte = acomp).map { it.second }.ifEmpty { listOf(pa) }
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno && !enPrueba)
         val a0 = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
         // Con el grupo cazando su prueba: el que solo apoya también ataca (los objetos que pide la prueba caen de lo que mata él) y
@@ -189,7 +203,10 @@ object Autopiloto {
         val grupoA = if (enPrueba) null else grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
         val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot))
         // En su prueba (sola o con el grupo) caza: el que solo apoya trae «cacar» apagado y así no mataba a ninguno de la prueba.
+        // Fuera de la prueba, el que solo apoya vuelve a «cacar» apagado: la prueba lo encendía y nada lo volvía a apagar (la config
+        // de después se arma con la copia del servidor, que lo seguía teniendo encendido), y el apoyo puro seguía cazando.
         if (enPrueba || atacaEnGrupo) c0.put("cacar", true)
+        else if (a.rol == roidle.nucleo.Rol.APOYO) c0.put("cacar", false)
         if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
             c0.put("cacar",true)
             // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.
@@ -334,7 +351,7 @@ object Autopiloto {
             Modo.APAGADO -> "Mapa: convendría $nombre (el autopiloto está apagado)."
             Modo.CONFIRMAR -> "Mapa: conviene $nombre — tócalo en «Hazlo» (modo «Me pregunta»)."
             Modo.AUTO -> {
-                val falta = 30 * 60_000 - (System.currentTimeMillis() - ultimoCambioDeMapa)
+                val falta = if (a.urgente) 0 else 30 * 60_000 - (System.currentTimeMillis() - ultimoCambioDeMapa)
                 if (falta > 0) "Mapa: cambio solo a $nombre en ~${falta / 60_000 + 1} min (cambio de mapa como mucho cada 30 min)."
                 else "Mapa: cambio solo a $nombre en la próxima revisión (cada 3 min, después de la config de combate y del equipo)."
             }
@@ -366,14 +383,20 @@ object Autopiloto {
 
     @Volatile var alGuardarMemoria: (() -> Unit)? = null
 
-    /** A dónde volver tras morir en [mapa]: si ahí se muere seguido, al mejor mapa seguro calculado. */
-    fun destinoTrasMorir(mapa: String): String? {
-        val d = memoria.de(mapa) ?: return null
+    /**
+     * A dónde volver tras morir en [mapa]: si ahí se muere seguido, al mejor mapa seguro calculado. Solo en «Automático», con el bot
+     * de [s] sin apagar por ti y sin estar en el grupo de otro líder (antes se movía también con el autopiloto apagado o en «Me
+     * pregunta», con el bot que apagaste o siguiendo a otro), y el cambio cuenta para la pausa de 30 min entre cambios de mapa
+     * (antes no: el autopiloto lo podía volver a mover enseguida).
+     */
+    fun destinoTrasMorir(mapa: String, s: roidle.nucleo.Sesion): String? {
+        if (modo != Modo.AUTO || s.pausadoPorTi || Registro.grupoMiembro) return null
         val simulado = if (riesgoMapa == mapa) riesgo?.mejor?.muertesPorHora ?: 0.0 else 0.0
-        val porHora = memoria.muertesPorHora(mapa, simulado)
-        // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2.
-        if (d.muertes < 1.5 || porHora < 0.05) return null
-        return decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa
+        // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2. El tope por hora es el de la elección de mapa.
+        if (!memoria.peligroso(mapa, simulado)) return null
+        val destino = decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa ?: return null
+        ultimoCambioDeMapa = System.currentTimeMillis(); explorandoDesde = 0
+        return destino
     }
 
     /** Pociones que se pueden usar: las que vende la tienda de pociones y las que trae la mochila. */
@@ -457,8 +480,9 @@ object Autopiloto {
             val piso = roidle.nucleo.ConfigDeRol.umbralMinimoDePocion(rol0, enGrupoConMas())
             if (e != null) {
                 val objetivo = maxOf(e.mejor.umbral, piso)
-                // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones).
-                if (kotlin.math.abs(objetivo - umbralActual) >= 10 || e.mejor.pocion.id !in actuales)
+                // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones). Subir
+                // el % va siempre; bajarlo, con 10 o más de diferencia (antes los dos pedían 10: de 35 a 40 no subía nunca).
+                if (roidle.nucleo.ConfigDeRol.cambiarUmbral(umbralActual, objetivo) || e.mejor.pocion.id !in actuales)
                     nuevas += Accion.Pociones(e.mejor.pocion, objetivo, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
             }
         }
@@ -533,13 +557,22 @@ object Autopiloto {
                 .map { g ->
                     // Sin un perfil de grupo medible (alguien en otro mapa, reconectando…) no hay con qué comparar: sin la
                     // duda de «sin medir», que hacía explorar otro mapa en cada vuelta.
+                    // Si el mapa ya se probó lo dicen las ventanas del grupo en ese mapa con cualquier perfil (subir de nivel o
+                    // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora.
                     val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
-                        else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora)
+                        else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora,corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
                     EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
                 }
-        } else rends.map { r ->
-            val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
-            EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, memoria.creencia(r.mapa, jugadores(r.mapa), cal), jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+        } else {
+            // Sin acompañantes cazando contigo pero con alguien más en línea en el grupo del juego, el ritmo no se mide
+            // (Registro.medir): como en grupo sin perfil medible, sin la duda de «sin medir». Antes dos mapas que nunca se iban a
+            // medir se exploraban uno al otro cada 30 min. Lo ya aprendido de cada mapa vale igual.
+            val sinMedir = Registro.sinMedidaSolo()
+            rends.map { r ->
+                val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
+                val creencia = memoria.creencia(r.mapa, jugadores(r.mapa), cal).let { c -> if (sinMedir) roidle.nucleo.MemoriaDeMapas.Creencia(c.ratio, 0.0, 2) else c }
+                EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, creencia, jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+            }
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
         decisionMapa = dm
@@ -551,7 +584,8 @@ object Autopiloto {
         val cerradoParaAlguien = mapa.isNotBlank() && !roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)
         if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
-                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon)
+                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon,
+                urgente = cerradoParaAlguien)
         // Por qué cambia o no de mapa (lo lee la pantalla); null = hay un cambio en la lista (textoMapa dice cuándo).
         val conviene = dm?.let { d.mapas[it.mapa]?.nombre ?: it.mapa }
         estadoMapa = when {
@@ -696,11 +730,15 @@ object Autopiloto {
         var cfg = Registro.configPara(Registro.config, ignorar, estrategia)
         if (cfg != null && yo != null) {
             val p = perfilPrincipal(yo)
-            val rol = roles[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
+            // Los papeles ya calculados; si aún no los hay (recién conectado, o el piloto o el pase viajan antes del primer
+            // cálculo), se reparten aquí como en [rolesDelPase]. Antes caía en su papel natural: una build de apoyo (un Bardo de
+            // Bragi) quedaba «solo apoyo» aunque cazara sola y viajaba sin atacar.
+            val asign = roles.takeIf { p.nombre in it } ?: rolesDelPase()
+            val rol = asign[p.nombre]?.rol ?: roidle.nucleo.DecisorDeRoles.rolNatural(p).first
             val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
             cfg = configDeRol(cfg, p, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
-                enGrupoConMas(), roles.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
-                grupoPrincipal(), topeGeneral(Registro.limitesDelBot)).first
+                enGrupoConMas(), asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
+                grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot)).first
         }
         s.viajarYCazar(mapa, cfg)
     }
@@ -711,20 +749,21 @@ object Autopiloto {
      * sin turno para siempre).
      */
     fun automatico(s: roidle.nucleo.Sesion, soloCombate: Boolean = false, soloMapa: Boolean = false): Boolean {
-        if (modo != Modo.AUTO || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
+        // Con el bot que apagaste tú, nada (como la tienda, la mochila y las praças): antes lo cambiaba de mapa igual.
+        if (modo != Modo.AUTO || s.pausadoPorTi || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
             s.pruebaCanalPase || s.turnoDePraca != null || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
         val a = (if (soloMapa) null else acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
             ?: acciones.firstOrNull { it is Accion.Pociones && pocionesSePuedenRepetir(it) })
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
-                !Registro.piloto.activo && ahora - ultimoCambioDeMapa > 30 * 60_000 }
+                !Registro.piloto.activo && (it.urgente || ahora - ultimoCambioDeMapa > 30 * 60_000) }
             ?: return false
         return hacer(a, s)
     }
 
     /** ¿Hay un cambio de mapa que el modo automático haría ahora? (para que vaya antes que otra vuelta de config). */
     fun mapaPendiente(): Boolean = modo == Modo.AUTO && !Registro.grupoMiembro && !Registro.piloto.activo && Registro.paseObjetivo == null &&
-        System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000 && acciones.any { it is Accion.Mapa }
+        acciones.any { it is Accion.Mapa && (it.urgente || System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000) }
 
     // Las pociones de la principal que se mandaron y cuántas veces seguidas (las mismas).
     @Volatile private var firmaPociones = ""
@@ -756,11 +795,12 @@ object Autopiloto {
      * Si el servidor guarda la config de la principal pero no la deja igual a la pedida (quita un apoyo que rechaza, cambia
      * «grupo» por «eu»…), se pediría lo mismo cada 5 min para siempre, y como la config de combate va primero, nunca llegaba
      * el turno del equipo ni del mapa. Como con los acompañantes: la misma config va como mucho 2 veces; después se avisa
-     * una vez qué queda distinto y se sigue con lo demás.
+     * una vez qué queda distinto y se sigue con lo demás. «La misma» incluye sus pociones: antes no, y una subida de pociones
+     * (que viaja en esta config) llegaba con la firma de la config ya descartada y no se mandaba nunca.
      */
     private fun rolSePuedeRepetir(a: Accion): Boolean {
         val r = a as? Accion.Rol ?: return true
-        val firma = r.principal?.let { roidle.nucleo.ConfigDeRol.firma(it) }.orEmpty()
+        val firma = r.principal?.let { roidle.nucleo.ConfigDeRol.firmaConPociones(it) }.orEmpty()
         if (firma != firmaRolPrincipal) { firmaRolPrincipal = firma; vecesRolPrincipal = 0 }
         if (vecesRolPrincipal >= 2) {
             if (vecesRolPrincipal == 2) {
