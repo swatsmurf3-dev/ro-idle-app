@@ -1754,8 +1754,10 @@ con los ítems de build, necesito un sistema inteligente en todo aspecto».
 - la precisión −5 de los revólveres;
 - nivel (26, 40 o 60), clases, dónde va y género (la Guitarra I es de bardo y el Látigo I de odalisca).
 
-No se venden, no se compran y no se refinan: en el juego no da la opción. Tampoco los dos sombreros del Eden, que el motor marca como
-refinables y que antes la app podía llevar a la forja.
+No se venden ni se compran. Vienen refinadas de fábrica (la Guitarra I, a +5) y no se pueden refinar más: en el juego no da la opción.
+La app lee de la mochila el refino que trae cada pieza y lo cuenta al compararla (la Guitarra I a +5 da 150 de ATK, más que la
+Guitarra de la tienda a +0). Tampoco van a la forja los dos sombreros del Eden, que el motor marca como refinables y que antes la app
+podía llevar.
 
 **El premio** (`ArmaDeRecompensa.elegir`), en este orden:
 1. el tipo de la fase que le toca (cualquiera de las armas que acepta) y el de las siguientes, primero exacto y luego de la familia;
@@ -1793,7 +1795,7 @@ ATK 130 a +0».
 - la Rapidez a Dos Manos y la Adrenalina se quitan o se ponen según el tipo de arma (`Luchador.aceleraCon`).
 
 **La forja:**
-- Nada del Eden va a la forja (no se refina).
+- Nada del Eden va a la forja: ya viene refinado y no se puede subir más.
 - `RefinoServidor.anotarTasa`: «no acepta refino» y «ya está en el tope» quedan como 0 %, y no se vuelve por esa pieza (antes, un
   viaje a Prontera cada hora). «Quítate la pieza» no cuenta: la app se la quita antes.
 

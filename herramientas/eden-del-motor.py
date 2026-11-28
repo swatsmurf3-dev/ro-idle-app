@@ -11,8 +11,9 @@ ranuras y los bonos de su script (HP, SP, DEF mágica…). Sin esto la app le da
 tienda. No se vende al NPC (venta 0). Se puede correr las veces que haga falta (agrega o actualiza esas piezas).
 
 Las armas (v1.172): antes solo iban 15 de las 32, como «armas de referencia» y sin el ataque mágico; faltaban las de Iniciante e
-Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. Nada del
-Eden se refina (confirmado en el juego: no da la opción), aunque el motor marque como refinables los dos sombreros.
+Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. Lo del
+Eden viene refinado de fábrica y no se puede refinar más (confirmado en el juego: no da la opción), aunque el motor marque como
+refinables los dos sombreros. El refino que trae cada pieza lo lee la app de la mochila.
 """
 import json
 import pathlib
@@ -87,8 +88,9 @@ for pid, o in sorted(piezas.items()):
         bonus["matk"] = int(o["magicAttack"])
     arma = o["type"] == "Weapon"
     genero = {"Male": "M", "Female": "F"}.get(o.get("gender") or "", "")
-    # Nada del Eden se refina: en el juego no da la opción (confirmado). El motor marca como refinables los dos sombreros (Chapéu
-    # Valhalla y Chapéu II): no se le hace caso, para que la app no vaya a la forja por ellos.
+    # Nada del Eden se refina: viene refinado de fábrica (la Guitarra I a +5) y en el juego no da la opción de subirlo (confirmado).
+    # El refino que trae lo lee la app de la mochila. El motor marca como refinables los dos sombreros (Chapéu Valhalla y Chapéu II):
+    # no se le hace caso, para que la app no vaya a la forja por ellos.
     refinable = False
     equipo = ["Weapon" if arma else "Armor", max(1, int(o.get("weaponLevel") or o.get("armorLevel") or 1)), 1 if refinable else 0,
               int(o.get("attack") or 0), int(o.get("defense") or 0), (o.get("weaponType") or "") if arma else "", int(o.get("locationMask") or 0),

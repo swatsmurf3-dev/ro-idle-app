@@ -167,9 +167,19 @@ class EquipoDelEdenV172Test {
     }
 
     @Test fun `el arma del Eden puesta nunca va a la forja`() {
-        // La Guitarra I puesta, con Oridecon y zeny de sobra: no se planea refinarla (en el juego no da la opción).
-        val mochila = listOf(EnMochila(1, 1931, 4, 1, 2, 0), EnMochila(2, 984, 3, 20, 0, 0))
+        // La Guitarra I puesta (viene a +5), con Oridecon y zeny de sobra: no se planea refinarla (en el juego no da la opción).
+        val mochila = listOf(EnMochila(1, 1931, 4, 1, 2, 5), EnMochila(2, 984, 3, 20, 0, 0))
         assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).none { it.itemId == 1931 })
+    }
+
+    @Test fun `el arma del Eden viene refinada de fabrica y se compara con ese refino`() {
+        // La Guitarra I a +5: 125 + 5 × 5 = 150 de ATK, más que la Guitarra de la tienda (142) a +0.
+        val yo = Luchador.armar(64, Atributos(1, 59, 9, 28, 60, 1), 2510, emptyMap(), listOf(EnMochila(1, 1907, 4, 1, 2, 0)), d, "Bard")
+        val a5 = listOf(EnMochila(1, 1907, 4, 1, 2, 0), EnMochila(2, 1931, 4, 1, 0, 5))
+        assertEquals(1931, DirectorDeEquipo.armaSinPerder("B", "f", yo, "Bard", a5, d, setOf("Musical"), 0)?.objeto?.id)
+        // La misma a +0 rendiría menos (125): se queda la de la tienda.
+        val a0 = listOf(EnMochila(1, 1907, 4, 1, 2, 0), EnMochila(2, 1931, 4, 1, 0, 0))
+        assertNull(DirectorDeEquipo.armaSinPerder("B", "f", yo, "Bard", a0, d, setOf("Musical"), 0))
     }
 
     @Test fun `si la forja dice que una pieza no acepta refino, no se vuelve por ella`() {

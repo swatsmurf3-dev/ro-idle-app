@@ -44,12 +44,12 @@ class ReglasHabilidadesTest {
         val objeto = datos.objeto(1931)!!
         assertEquals("Musical", objeto.equipo?.armaTipo)
         assertEquals(125, objeto.equipo?.atk)
-        // Sin refino: nada del Eden se refina (en el juego no da la opción; esta prueba la tenía a +5).
+        // Lo del Eden viene refinado de fábrica (esta Guitarra I, a +5) y no se puede refinar más: el refino que trae cuenta.
         assertFalse(objeto.equipo!!.refinable)
-        val mochila = listOf(EnMochila(4, 1931, 4, 1, 2L, 0))
+        val mochila = listOf(EnMochila(4, 1931, 4, 1, 2L, 5))
         val l = Luchador.armar(64, Atributos(1, 59, 9, 28, 60, 1), 2510, emptyMap(), mochila, datos)
         assertEquals("Musical", l.armaTipo)
-        assertEquals(0, l.atkRefino)
+        assertEquals(25, l.atkRefino)
         val p = PerfilDeCombate("ThomasLuk", 19, 64, l.atributos, 2510, l.armaTipo,
             mapOf(45 to 10, 320 to 10, 321 to 1), mapOf(45 to ("buff" to false), 320 to ("buff" to true), 321 to ("buff" to true)), soloApoyo = true)
         val config = ConfigDeRol.aplicar(JSONObject(), p, Rol.APOYO, true, false, null, false)
