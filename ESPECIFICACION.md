@@ -2021,3 +2021,49 @@ Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazg
   del Eden y la de la praça.
 - Lo que solo vive en la app (los acompañantes, el servicio, el autopiloto de la pantalla) se comprobó compilando el APK. No se vio
   funcionar en vivo.
+
+## Lo que mostró el diagnóstico de la v1.171 (v1.173, 28-nov-2026)
+
+Diagnóstico técnico de la v1.171: el grupo (KnightSkuner, SarenixX, Redingo y Stravline) cazando la Pesadilla del pase en el
+Calabozo de Geffen 2. Tres errores, comprobados en el código actual, y una decisión que queda para Angel.
+
+**1. Con misiones o el pase, nunca se compraba ni se refinaba.**
+- **Antes:** con el piloto de misiones o el pase cazando, la progresión de equipo solo se ponía lo de la mochila: ningún viaje a la
+  tienda ni a la forja. Como el pase y los cursos del Eden casi nunca paran, eso era casi siempre. En el diagnóstico:
+  - el refino estaba listo y no se hacía (Broquel +0 → +1 al 100 %, con material y zeny);
+  - Stravline no compraba sus tres piezas de la build (120 mil zeny, con 391 mil);
+  - KnightSkuner seguía con la Flamberge con 899 mil zeny.
+- **Ahora:** las misiones y el pase ya no frenan las compras ni la forja. Son viajes de segundos a la plaza de Prontera, como los de
+  la munición (que ya iban en pleno pase), y vuelven al mapa de la misión. Siguen las esperas entre viajes: 3 min entre piezas de la
+  build, 30 min entre mejoras y 10 min entre visitas a la forja.
+
+**2. El Caballero de build de lanza se quedaba con la espada.**
+- **Antes:** un arma del tipo que pide la fase de la build (la lanza de dos manos) se medía con las habilidades configuradas ahora
+  (Golpe Fulminante, que sirve con cualquier arma). Perforar no contaba, y con la lanza no llegaba al mínimo de mejora. Además
+  Perforar figuraba como usable con cualquier arma.
+- **Ahora:**
+  - Un arma de otro tipo que pide la build se mide con todas las aprendidas, contra lo puesto también con todas. Así se ve lo que da
+    su tipo (Perforar con lanza) sin inflar la ganancia: antes, cuando el papel fijaba el tipo (pistolero, bardo, odalisca), la nueva
+    iba con todas y la puesta solo con las de ahora.
+  - Perforar, Blandir Lanza, Estocada, Lanza Bumerangue y Perforar en Espiral valen solo con lanza. Hojas Destructoras y Emboscada,
+    solo con katar; Disparo Violento, Tiro Necesario y Flecha Ilusoria, con arco; Volcán de Flechas, con instrumento o látigo;
+    Lanzar Huuma, con huuma.
+- Con lo de KnightSkuner al 61 (Flamberge +1 y Broquel, Golpe Fulminante, Perforar 10), el cálculo ya propone una lanza del Maestro
+  Espada y Lanca de la plaza: según el mapa, de +6 % a +73 % de EXP por hora. En un mapa de fantasmas (la Pesadilla) no: ahí Perforar
+  es neutro y no hiere, e Impacto Explosivo (fuego) sí.
+
+**3. El cálculo daba todo el daño como neutro (Rajada Certeira «no ahorraba tiempo»).**
+- **Antes:** el golpe normal y las habilidades «con el elemento del arma» salían siempre neutros. Con el Proyectil de Plata (sagrado)
+  contra la Pesadilla (fantasma 3) el cálculo daba casi 0 de daño, y decía «las habilidades no ahorran tiempo en este mapa». En el
+  juego, una Rajada Certeira ahí hizo 2.690 de daño, 9 veces un disparo normal, y Stravline cazaba con el SP lleno sin usarla.
+- **Ahora:** el golpe normal y esas habilidades usan el elemento de la flecha o bala puesta, como en el juego. La munición ya se
+  elegía por elemento (por eso compró Plata); ahora el cálculo de daño también lo cuenta.
+
+**Queda para Angel: las praças de los acompañantes durante el pase.** Mientras el pase caza, ningún acompañante va a su praça, y la
+principal tampoco. Se decidió así para que el grupo no se separe en el pase. Como el pase casi nunca para, Redingo y Stravline tenían
+sus 30 min de la de EXP (+50 %) y la de Zeny (hasta 100 mil) sin usar. No se cambió sin preguntar.
+
+**Comprobado:** 587 pruebas, todas bien (4 nuevas en `DiagnosticoV173Test`).
+- Con el código de antes fallan las tres de cálculo: la bala, la lanza medida con Perforar y la ganancia sin inflar.
+- Lo de los viajes con misiones vive en la app: se comprobó compilando el APK.
+- No visto en vivo.

@@ -607,8 +607,9 @@ object Autopiloto {
         val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
         if (progresionEquipo) {
             val nombre = Registro.nombrePersonaje
-            // Con misiones o el pase cazando no hay viajes a la forja: no se cuenta con refinar una pieza para superar a la del Eden.
-            val refinoAhora = !(Registro.piloto.activo || Registro.paseObjetivo != null)
+            // La forja también va con misiones o el pase cazando (viajes de segundos): se cuenta con refinar una pieza para superar a
+            // la del Eden siempre que el refino automático esté encendido.
+            val refinoAhora = roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora)
             for ((a,pa,la) in comps) {

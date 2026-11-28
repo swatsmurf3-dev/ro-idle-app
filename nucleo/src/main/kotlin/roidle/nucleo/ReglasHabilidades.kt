@@ -17,7 +17,13 @@ object ReglasHabilidades {
     private val fuego = setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
 
     fun compatibleArma(id: Int, arma: String): Boolean = if (arma.isBlank() || arma == "Unknown") true else when (id) {
-        46, 47 -> arma == "Bow"
+        46, 47, 148, 382, 1009 -> arma == "Bow"
+        // Perforar, Blandir Lanza, Estocada, Lanza Bumerangue y Perforar en Espiral: solo con lanza. Antes valían con cualquier arma:
+        // un Caballero de espada «podía» usar Perforar, y al probar una lanza de su build no se veía lo que ganaba con ella.
+        56, 57, 58, 59, 397 -> arma == "1hSpear" || arma == "2hSpear"
+        136, 137 -> arma == "Katar"
+        394 -> arma in setOf("Musical", "Whip")
+        525 -> arma == "Huuma"
         316, 317, 319, 320, 321, 322 -> arma == "Musical"
         324, 325, 327, 328, 329, 330 -> arma == "Whip"
         in 306..314 -> arma in setOf("Musical", "Whip")

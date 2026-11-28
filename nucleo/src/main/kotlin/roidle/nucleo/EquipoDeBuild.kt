@@ -81,7 +81,8 @@ object EquipoDeBuild {
 
     /**
      * [zeny] y [reserva]: para saber si el refino automático podrá subir una pieza (null = no se sabe, se supone que sí);
-     * [refinoPosible] = false cuando ahora no hay viajes a la forja (con misiones o el pase cazando).
+     * [refinoPosible] = false cuando no hay viajes a la forja (el refino automático apagado; desde la v1.173 las misiones y el pase
+     * ya no los frenan).
      */
     fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
                 zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true): Revision? {

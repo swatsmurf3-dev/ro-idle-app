@@ -157,6 +157,12 @@ data class Luchador(
     val clase: String = "",
     /** ATK de la flecha o bala puesta (solo cuenta con arco y armas de fuego; el juego no la muestra en tu ATK). */
     val atkMunicion: Int = 0,
+    /**
+     * Elemento del golpe normal y de las habilidades «con el elemento del arma»: el de la flecha o bala puesta (0 = neutro). Antes
+     * todo salía neutro: con el Proyectil de Plata (sagrado) contra la Pesadilla (fantasma 3) el cálculo daba casi 0 de daño y
+     * decía que Rajada Certeira no ahorraba tiempo, aunque en el juego hacía 9 veces un disparo normal.
+     */
+    val elementoAtaque: Int = 0,
     /** La parte de [atkMaestria] que depende del tipo de arma (para probar otra arma sin arrastrarla). */
     val atkMaestriaArma: Int = 0,
     /** Niveles de las pasivas que dependen del arma (maestrías, Ataque Doble): para recalcularlas con otra arma. */
@@ -295,6 +301,7 @@ data class Luchador(
                 matkMax = sv("MATK máx") ?: (s.int + (s.int / 5) * (s.int / 5)),
                 clase = clase,
                 atkMunicion = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.atk } } ?: 0 else 0,
+                elementoAtaque = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.elemento } } ?: 0 else 0,
             )
         }
     }
@@ -502,7 +509,7 @@ object MotorDeCaza {
      * El daño promedio de UN golpe tuyo que entra y no es crítico, con [razon] (1 = golpe normal; una habilidad, su %
      * por golpe) y [elemento] del ataque: la % va antes de la DEF; el refino y la maestría, después y sin multiplicar.
      */
-    fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = 0): Double {
+    fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = yo.elementoAtaque): Double {
         val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
         var wMax = yo.atkArma.toDouble()
         var wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
@@ -522,7 +529,7 @@ object MotorDeCaza {
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
         val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
-        val elem = t.elemento(0, m.elemento, m.elementoNivel) / 100.0
+        val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
         val normalUno = golpe(yo, m, t)

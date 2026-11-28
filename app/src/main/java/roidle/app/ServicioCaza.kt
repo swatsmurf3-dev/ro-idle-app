@@ -954,7 +954,7 @@ class ServicioCaza : Service() {
             return ahora - en < (if (n >= 3) 3_600_000L else 120_000L)
         }
         val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, mo, Registro.datos, zeny,
-            roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), !(Registro.piloto.activo || Registro.paseObjetivo != null),
+            roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada,
             Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), ::reciente) ?: return
         val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
         val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
@@ -2022,16 +2022,13 @@ class ServicioCaza : Service() {
         if (cambio) revisarAutopiloto()
     }
 
-    /** Ejecuta una sola mejora por ciclo en cuentas confirmadas, nunca durante viajes o misiones. */
     /**
-     * Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). Con [conMisiones], el piloto de
-     * misiones o el pase cazando no la frenan: entonces solo se pone lo que ya tiene en la mochila (sin viajes).
+     * Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). El piloto de misiones y el pase no la
+     * frenan: sus viajes (la tienda, la forja) duran segundos, como los de la munición, y vuelven al mapa de la misión.
      */
-    private fun porQueNoProgresa(s: Sesion, conMisiones: Boolean = false): String? = when {
+    private fun porQueNoProgresa(s: Sesion): String? = when {
         !Autopiloto.progresionEquipo -> "Desactivada."
         Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
-        !conMisiones && Registro.piloto.activo -> "En espera: el piloto de misiones está activo."
-        !conMisiones && Registro.paseObjetivo != null -> "En espera: el pase de batalla está cazando una misión."
         Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
         s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
@@ -2045,18 +2042,16 @@ class ServicioCaza : Service() {
     }
 
     private fun progresarEquipo(s: Sesion): Boolean {
-        // Con misiones o el pase cazando no hay viajes a la tienda ni al refinador, pero ponerse lo que ya está en la mochila (el
-        // equipo del Eden que dan los cursos) sí: es gratis y no lo mueve de su mapa. Antes esperaba a que no hubiera misiones, y
-        // con los cursos del Eden casi nunca dejaba de haber.
-        val conMisiones = Registro.piloto.activo || Registro.paseObjetivo != null
-        porQueNoProgresa(s, conMisiones)?.let { Autopiloto.estadoProgresion = it; return false }
+        // Con misiones o el pase cazando también: comprar y refinar son viajes de segundos a la plaza de Prontera (como los de la
+        // munición, que ya iban) y vuelven al mapa de la misión. Antes, con misiones o el pase, solo se ponía lo de la mochila; como
+        // el pase y los cursos del Eden casi nunca paran, el refino a +10 y las piezas de la build no llegaban nunca (el Broquel listo
+        // para +1 al 100 % sin refinar; Stravline sin sus tres piezas de la build, con zeny de sobra).
+        porQueNoProgresa(s)?.let { Autopiloto.estadoProgresion = it; return false }
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         // Lo de la mochila (piezas de la build y lo que rinde más) lo pone [ponerseDeLaMochila] en el momento: aquí, compras y armas.
         val planes = Autopiloto.planesEquipo.values.mapNotNull { it.plan }.filter { !(it.deLaBuild && it.indice != null && !it.cambioDeBuild) }
-            .filter { !conMisiones || it.indice != null }
             .sortedWith(compareBy({it.precio != 0},{-it.mejora}))
-        if (conMisiones && planes.isEmpty()) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila; ahora no hay nada mejor que ponerse."; return false }
         val motivos = ArrayList<String>()
         for (plan in planes) {
             val principal = plan.personaje == Registro.nombrePersonaje
@@ -2169,9 +2164,6 @@ class ServicioCaza : Service() {
         val compras = if (planes.isEmpty()) "ninguna compra ni cambio de equipo cumple las reglas (mira las notas de cada personaje)"
             else "compras sin actuar: " + motivos.distinct().take(4).joinToString("; ")
         Autopiloto.estadoProgresion = "Revisado: $compras."
-        // Con misiones o el pase cazando, nada de viajes a la forja: solo se ponía lo de la mochila y, si eso no actuaba, se seguía
-        // hasta aquí y podía irse a refinar en plena misión.
-        if (conMisiones) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila: $compras."; return false }
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
         // Refino (y antes, si hace falta, purificar minerales): todo lo puesto hasta +10, por igual. Una visita a la forja empieza por
         // la pieza que más abajo está (los pasos seguros, primero) y sube lo que alcance con el material y el zeny de la cuenta,

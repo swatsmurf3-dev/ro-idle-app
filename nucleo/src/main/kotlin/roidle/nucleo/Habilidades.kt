@@ -209,7 +209,8 @@ object EstrategiaDeHabilidades {
             val total = h.multiplicadorContra(m.tamano)
             val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
             val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
-            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g, h.elemento ?: 0) * h.ajuste(yo.clase) * acierto
+            // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).
+            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g, h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
         }
         return porUso
     }

@@ -150,9 +150,10 @@ object DirectorDeEquipo {
         usables(LecturaCombate.armasPreferidas(build, apoyo), clase, datos)
 
     /**
-     * Los tipos de todas las armas que acepta la fase que le toca. No son estrictos: se prueban junto con las de su mismo tipo y con
-     * las mismas habilidades configuradas. Con solo los de la fase, un espadachín al 47 dejaba de mejorar su espada de una mano
-     * cuando ninguna de dos manos convenía todavía; y probándolas con todas las aprendidas la ganancia salía inflada.
+     * Los tipos de todas las armas que acepta la fase que le toca. No son estrictos: se prueban junto con las de su mismo tipo. Con
+     * solo los de la fase, un espadachín al 47 dejaba de mejorar su espada de una mano cuando ninguna de dos manos convenía todavía.
+     * Una de estas (de otro tipo que la puesta) se mide con todas las aprendidas contra la puesta también con todas las aprendidas:
+     * probar solo la nueva con todas inflaba la ganancia, y probarla con las de ahora no veía lo que da su tipo (Perforar con lanza).
      */
     fun armasDeLaFase(build: Build?, nivel: Int, clase: String?, datos: DatosDelJuego): Set<String> =
         usables(build?.equipoEn(nivel)?.piezas.orEmpty().filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas }
@@ -260,7 +261,7 @@ object DirectorDeEquipo {
         zeny: Long, reservaMin: Long, topeHoras: Double, minimoPct: Int, evitar: Set<Int>,
         pocion: Pocion, calibracion: Double, habilidades: List<HabilidadOfensiva>?, spMax: Int,
         aprendidas: List<HabilidadOfensiva>? = null, intentadas: Set<String> = emptySet(),
-        /** false = ahora no hay viajes a la forja (misiones o el pase cazando): no se cuenta con refinar para superar al Eden. */
+        /** false = no hay viajes a la forja (el refino automático apagado): no se cuenta con refinar para superar al Eden. */
         refinoAhora: Boolean = true): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
@@ -279,6 +280,8 @@ object DirectorDeEquipo {
         val tengo = mochila.map { it.itemId }.toSet()
         val puestos = mochila.filter { it.equipado }
         val antes = if (apoyo) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax)
+        // Lo puesto con todas sus aprendidas (el motor usa solo las que esa arma permite): contra esto se mide un arma de otro tipo.
+        val antesConAprendidas by lazy { if (apoyo || aprendidas == null) antes else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,aprendidas,spMax) }
         val meta = if (revision != null) emptyList() else build?.equipo.orEmpty().flatMap { it.objetos }.distinct()
         for (id in meta.filter { it !in tengo }.take(12)) {
             val o = datos.objeto(id) ?: continue
@@ -354,15 +357,19 @@ object DirectorDeEquipo {
             // (eso se mira abajo). Antes nunca: un espadachín de build de dos manos no dejaba el escudo nunca.
             if (l.defEquipo < yo.defEquipo && !cambio) continue
             val defensa = (l.defEquipo-yo.defEquipo).coerceAtLeast(0)
-            // Con un arma de otro tipo que fija el papel de la build cambian las habilidades que sirven (Rastrear con rifle, Lluvia
-            // de Balas solo con revolver): se prueba con todas las aprendidas y el motor usa solo las que esa arma permite. Después
-            // del cambio, la config de combate se recalcula sola con el arma nueva. Hacia el tipo de la fase, con las mismas de antes.
+            // Con un arma de otro tipo que pide la build cambian las habilidades que sirven (Perforar solo con lanza, Rastrear con
+            // rifle, Lluvia de Balas solo con revolver): se prueban las dos, la puesta y la nueva, con todas las aprendidas, y el motor
+            // usa en cada una solo las que esa arma permite. Después del cambio, la config de combate se recalcula sola con el arma
+            // nueva. Antes la nueva iba con las de ahora (un Caballero de build de lanza se quedaba con la espada: la Alabarda se medía
+            // con Golpe Fulminante, sin Perforar) o, si el papel fijaba el tipo, con todas contra la puesta con las de ahora (inflado).
+            val conAprendidas = cambio && aprendidas != null
+            val base = if (conAprendidas) antesConAprendidas else antes
             val despues = if (apoyo) null else MotorDeCaza.rendimiento(mapa,l,datos,cat,evitar,pocion,calibracion,null,
-                if (cambio && e.armaTipo in fijas) aprendidas ?: habilidades else habilidades,spMax)
-            if (!apoyo && (despues == null || antes == null || despues.riesgo.orden > antes.riesgo.orden)) continue
-            val exp = if (antes != null && despues != null && antes.expHora > 0) 100*(despues.expHora/antes.expHora-1) else 0.0
+                if (conAprendidas) aprendidas else habilidades,spMax)
+            if (!apoyo && (despues == null || base == null || despues.riesgo.orden > base.riesgo.orden)) continue
+            val exp = if (base != null && despues != null && base.expHora > 0) 100*(despues.expHora/base.expHora-1) else 0.0
             if (propia != null && e.donde and 2 != 0) expDeLaMochila[o.id] = exp
-            val ahorro = if (antes != null && despues != null) despues.zenyHora-antes.zenyHora else 0.0
+            val ahorro = if (base != null && despues != null) despues.zenyHora-base.zenyHora else 0.0
             val mejora = maxOf(exp, defensa * 100.0 / (100-yo.defEquipo.coerceIn(0,90)))
             // El mínimo de mejora es para comprar; lo de la mochila (el arma del Eden) es gratis: basta con que rinda algo más (1 %).
             if (mejora < (if (propia != null) 1.0 else minimoPct.toDouble()) || exp < -0.01) { sinMejora++; continue }
