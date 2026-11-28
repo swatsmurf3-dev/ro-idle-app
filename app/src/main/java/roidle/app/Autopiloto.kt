@@ -596,7 +596,7 @@ object Autopiloto {
             dm == null -> "Mapa: no encontré un mapa seguro que convenga con tus números de ahora; sigues donde estás."
             dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}."
             enPiloto -> "Mapa: convendría $conviene, pero el piloto de misiones decide el mapa mientras está activo."
-            Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero el pase de batalla está cazando una misión."
+            Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero " + (if (Registro.objetivoDeCarta) "el farmeo de cartas está cazando una carta del álbum." else "el pase de batalla está cazando una misión.")
             Registro.grupoMiembro -> "Mapa: lo decide el líder de tu grupo."
             explorandoTodavia && !cerradoParaAlguien -> "Mapa: estoy midiendo este mapa (15 min) antes de decidir otra vez."
             else -> null

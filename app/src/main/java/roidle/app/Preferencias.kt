@@ -107,6 +107,9 @@ object Preferencias {
     /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
     fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
+    /** Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase y antes que el pase (por omisión, no). */
+    fun farmearCartas(c: Context): Boolean = p(c).getBoolean("farmear_cartas", false)
+    fun guardarFarmearCartas(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
     fun pruebaCanalPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_canal",false)

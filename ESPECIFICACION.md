@@ -2182,3 +2182,37 @@ atrás». Angel eligió «mantenerlos juntos».
 
 **Comprobado:** 600 pruebas, todas bien (la regla tiene su prueba). Lo de la praça vive en la app: se comprobó compilando el APK. No
 visto en vivo.
+
+### Farmear cartas del álbum (v1.179)
+
+Pedido: «añade una opción para que farmen automáticamente las cartas, así como las misiones de pase, ya que ahorita hay evento y
+dropean más rápido».
+
+- **Dónde:** «Ajustes avanzados», interruptor «Farmear cartas del álbum», debajo del del pase. Viene apagado y no entra en «Todo
+  automático» (es para el evento; se prende y se apaga a mano).
+- **Qué carta** (`PilotoDeCartas`, en `Album.kt`):
+  - las comunes del catálogo del álbum que a alguno del grupo le faltan: ni registradas en su cuenta ni en su mochila; solo cuentan las
+    cuentas con el estado del álbum ya leído (sin él parecería que les faltan todas);
+  - por cada carta, el monstruo que más la suelta, sin jefes, que vive en un mapa que abre para el de menor nivel del grupo;
+  - para cada una, el piloto del pase busca el mapa donde el grupo mata más de ese monstruo por hora sin riesgo
+    (`PilotoDelPase.mapaPara`, la misma simulación del pase);
+  - gana la que da más cartas útiles por hora: probabilidad (la del Codex del servidor si llegó) × abates por hora × la parte del grupo
+    que la necesita. Casi todas caen al 0,01 %, así que en la práctica gana el monstruo que el grupo mata más rápido; por eso se simulan
+    todas (unos 50 ms en la PC) y no solo las primeras de la lista;
+  - se sigue con esa carta mientras alguien la necesite; cada 15 min se vuelve a mirar y solo se cambia si otra rinde 1,5 veces más
+    (las cartas caen sin memoria: insistir no acerca la siguiente).
+- **Cómo caza:** igual que el pase (se reusa su parte de viajar y configurar, `cazarObjetivo`): el grupo va al mapa, el bot caza solo a
+  ese monstruo, los acompañantes copian el filtro, el autopiloto no cambia el mapa y los demás pueden ir a su praça de a uno. Dos muertes
+  ahí cazando lo mismo descartan ese monstruo.
+- **Con el pase:** las cartas van primero. Con los dos encendidos, el pase sigue cuando no queda carta que farmear; con el pase apagado,
+  el piloto se detiene, avisa por qué y los monstruos ignorados vuelven a como estaban. Como el piloto del pase se movía solo con los
+  avisos del pase y los cambios de mapa, ahora también corre cada 30 s mientras el farmeo está encendido.
+  Apagar el pase mientras se farmea una carta no corta el farmeo; apagar el farmeo devuelve el mando al pase (o al autopiloto) enseguida.
+- **En pantalla:** «CARTAS · Carta de Monstruo en Mapa · la necesitan: …» en Estado (en vez de «PASE · …»), y el registro dice
+  «Cartas: farmeo …» con su probabilidad, cuántas útiles por hora y quiénes la necesitan.
+- Con «Álbum de cartas» encendido, cada carta que cae se registra sola (eso ya existía).
+
+**Comprobado:** 604 pruebas, todas bien. Nuevas, 4 de `PilotoDeCartasTest`: qué le falta a cada uno, los candidatos (sin jefes, en
+mapas que abren, quiénes la necesitan, sin descartados), lo que rinde y, de punta a punta con los datos del juego, que elige una carta
+con mapa seguro que abre, con su monstruo sin ignorar, y que gana el monstruo que más rápido se mata. Lo del servicio (el reloj de 30 s,
+la carta antes que el pase, la etiqueta) se comprobó compilando el APK. No visto en vivo.

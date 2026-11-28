@@ -175,3 +175,54 @@ class AlbumDeCartas {
         }
     }
 }
+
+/**
+ * Farmear cartas para el Álbum (v1.179, Angel: «añade una opción para que farmen automáticamente las cartas, así como las misiones de
+ * pase, ya que ahorita hay evento y dropean más rápido»). Como el pase: un monstruo a la vez con todo el grupo, en el mapa donde más
+ * rápido lo matan sin riesgo y cazando solo a ese. Las cartas son las comunes del Álbum que a alguno del grupo le faltan: ni registradas
+ * en su cuenta ni en su mochila (las comunes se registran solas al caer). Las de MVP y mini jefe no: son de jefes (el bot no los caza) y
+ * no se registran solas.
+ */
+object PilotoDeCartas {
+    /** Una carta que farmear: el monstruo que más la suelta, su probabilidad (por 10 000) y quiénes del grupo la necesitan. */
+    data class Objetivo(val carta: Int, val mobId: Int, val chance: Int, val quienes: List<String>)
+
+    /** Las comunes del [catalogo] del álbum que a uno le faltan: ni en sus [registradas] ni en su [mochila]. */
+    fun faltan(catalogo: Map<Int, AlbumDeCartas.Carta>, registradas: Set<Int>, mochila: List<EnMochila>): Set<Int> {
+        val tiene = mochila.filter { it.cantidad > 0 }.map { it.itemId }.toSet()
+        return catalogo.values.filter { it.comun && it.id !in registradas && it.id !in tiene }.map { it.id }.toSet()
+    }
+
+    /**
+     * Las cartas que se pueden farmear ahora: por cada una que le falta a alguien de [porPersonaje] (quien → las que le faltan), el monstruo
+     * que más la suelta, sin jefes ni [descartados], que viva en algún mapa que ya abre para [nivelMin]. Ordenadas por cuántos la necesitan
+     * por su probabilidad (casi todas caen al 0,01 %: lo que decide es cuántos de su monstruo se matan por hora, y eso lo simula quien
+     * la elige para cada una; este orden solo desempata).
+     */
+    fun candidatos(porPersonaje: Map<String, Set<Int>>, nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, descartados: Set<Int>): List<Objetivo> {
+        val quienesPorCarta = HashMap<Int, MutableList<String>>()
+        porPersonaje.forEach { (q, cs) -> cs.forEach { quienesPorCarta.getOrPut(it) { ArrayList() } += q } }
+        if (quienesPorCarta.isEmpty()) return emptyList()
+        val abiertos = HashMap<Int, Boolean>()
+        fun vive(mob: Int): Boolean = abiertos.getOrPut(mob) {
+            datos.mapas.any { (id, i) -> i.spawn.any { it.first == mob } && AccesoDelGrupo.entran(id, nivelMin, datos, catalogo) } ||
+                catalogo?.mapas?.any { mp -> mp.nivelQueAbre <= nivelMin && mp.monstruos.any { it.id == mob } } == true
+        }
+        val porCarta = HashMap<Int, Objetivo>()
+        for ((mid, m) in datos.monstruos) {
+            if (m.jefe || mid in descartados) continue
+            for ((item, ch) in m.drops) {
+                val quienes = quienesPorCarta[item] ?: continue
+                if (ch <= 0 || (porCarta[item]?.chance ?: 0) >= ch || !vive(mid)) continue
+                porCarta[item] = Objetivo(item, mid, ch, quienes.distinct())
+            }
+        }
+        return porCarta.values.sortedWith(compareByDescending<Objetivo> { it.quienes.size.toDouble() * it.chance }.thenBy { it.carta })
+    }
+
+    /**
+     * Cartas útiles por hora: probabilidad × abates por hora de su monstruo × la parte del grupo ([enGrupo] personajes) que la necesita (la que
+     * cae le toca a uno: si ya la tiene, no sirve; no se puede pasar a otro).
+     */
+    fun rinde(o: Objetivo, abatesHora: Double, enGrupo: Int): Double = o.chance / 10000.0 * abatesHora * o.quienes.size / enGrupo.coerceAtLeast(1)
+}

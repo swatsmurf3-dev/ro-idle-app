@@ -91,6 +91,8 @@ object Registro {
     @Volatile var paseManualDiagnostico: String = ""
     /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
     @Volatile var paseObjetivo: Int? = null
+    /** El objetivo del piloto es una carta del Álbum (farmear cartas), no una misión del pase: cambia la etiqueta en pantalla. */
+    @Volatile var objetivoDeCarta: Boolean = false
     /** La Historia del juego y la escena abierta, ya traducidas. */
     @Volatile var historia: roidle.nucleo.Historia? = null
     @Volatile var escena: roidle.nucleo.Escena? = null
@@ -898,7 +900,7 @@ object Registro {
             val n = g.elegibles
             appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
         }
-        if (paseTexto.isNotBlank()) appendLine("Pase: $paseTexto")
+        if (paseTexto.isNotBlank()) appendLine("${if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
         if (paseCanalDiagnostico.isNotBlank()) appendLine("Prueba otro canal: $paseCanalDiagnostico")

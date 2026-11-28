@@ -787,7 +787,8 @@ class MainActivity : Activity() {
         k.poner(p, k.texto(sb, Hud.TINTA, 26f, Hud.titulo()))
         val mapa = listOfNotNull(Registro.mapaActual.ifBlank { null }, b?.mapaNombre).distinct().joinToString(" · ")
         if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.rotulo("MISIÓN · ${Registro.pilotoTexto}", Hud.CIAN, 11f))
-        if (Registro.paseTexto.isNotBlank() && Preferencias.paseActivo(this)) k.poner(p, k.rotulo("PASE · ${Registro.paseTexto}", Hud.CIAN, 11f))
+        if (Registro.paseTexto.isNotBlank() && (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this)))
+            k.poner(p, k.rotulo("${if (Registro.objetivoDeCarta) "CARTAS" else "PASE"} · ${Registro.paseTexto}", Hud.CIAN, 11f))
         if (mapa.isNotEmpty()) {
             // La gente con la que compite: la de su canal (la que vio al elegirlo o la parte que suele tocar) y la de todo el mapa.
             val gente = Registro.catalogo?.jugadores?.get(Registro.mapaActual)
@@ -1511,7 +1512,7 @@ class MainActivity : Activity() {
         k.poner(cab, k.rotulo("PASE DE BATALLA · SUS MISIONES"), peso = 1f)
         k.poner(cab, k.rotulo(if (activo) "● LAS HACE EL GRUPO" else "● APAGADO", if (activo) Hud.CIAN else Hud.APAGADO, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
-        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto(Registro.paseTexto, Hud.CIAN, 13f))
+        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto((if (Registro.objetivoDeCarta) "Ahora, cartas del álbum: " else "") + Registro.paseTexto, Hud.CIAN, 13f))
         for ((quien, e) in personajes) {
             e ?: continue
             k.poner(p, k.rotulo("${quien.uppercase()} · NIVEL DEL PASE ${e.nivel}/${e.niveles}" +
@@ -1805,6 +1806,11 @@ class MainActivity : Activity() {
             "Junta las misiones de matar monstruos de todos tus personajes conectados y las hace una por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Solo las misiones que suman XP. Al terminar, los monstruos ignorados vuelven a como estaban y el autopiloto elige mapa otra vez. El grupo siempre caza junto.") { si ->
             Preferencias.guardarPaseActivo(this, si)
             if (!ServicioCaza.aplicarPaseYa() && si) toast("Se empieza al conectar.")
+        }
+        interruptor("Farmear cartas del álbum", Preferencias.farmearCartas(this), "cartas",
+            "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados (ni registradas en su cuenta ni en su mochila) y elige la que más cartas útiles da por hora: la probabilidad de la carta con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el mapa más rápido y seguro donde entran todos, y cuántos la necesitan. El grupo va a ese mapa y el bot caza solo a ese monstruo. Sigue con esa carta hasta que ya nadie la necesite; cada 15 min mira si otra rinde al menos 1,5 veces más. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta. Con «Álbum de cartas» encendido, cada carta que cae se registra sola.") { si ->
+            Preferencias.guardarFarmearCartas(this, si)
+            if (!ServicioCaza.aplicarCartasYa() && si) toast("Se empieza al conectar.")
         }
         k.poner(pi, k.texto("Los cursos del Eden y el cambio de clase siempre van solos (el cambio de clase, con la build que elijas tú).", Hud.APAGADO, 11f))
         k.poner(col, pi)
