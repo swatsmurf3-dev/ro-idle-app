@@ -1900,3 +1900,51 @@ Pedido: «necesito que los refinamientos por igual todo sea a +10, es el objetiv
 - el de apoyo tiene el mismo presupuesto;
 - primero los seguros y después la pieza de menor refino;
 - en la forja, el paso arriesgado no sigue si otra pieza quedó más abajo, y el seguro sí.
+
+### Ronda de errores del bot automático (v1.172)
+
+Pedido: «después vuelve a pasar por el bot automático para detectar y corregir errores». Cuatro revisiones en paralelo: misiones,
+Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazgo se verificó en el código antes de corregirlo.
+
+**Misiones, Eden y cambio de clase:**
+- **Dos cursos del Eden a la vez.** Con un curso aceptado que ya cumplió todo y faltaba que el servidor lo marcara listo, se aceptaba
+  el siguiente en ese rato. Ahora, con uno aceptado sin entregar, no se acepta otro (`PlanDeEden`).
+- **La prueba de la principal se quedaba detrás de todo.** La marca de espera solo se borraba cuando le tocaba por la cola. Ahora
+  vuelve al frente en cuanto puede avanzar (`PilotoDeMisiones.alFrente`). Si solo espera (un NPC, que la marquen lista), las demás
+  tienen su turno y cada 10 min se le da otro.
+- **Morir en la prueba sin tope.** El acompañante revivía, volvía al mismo mapa y volvía a morir, perdiendo EXP cada vez. Ahora, a la
+  tercera muerte en una hora, la deja 1 h, sigue con el grupo y avisa.
+- **Cursos del Eden con la prueba pendiente.** Mientras la prueba estaba en pausa (10 min) sí aceptaba cursos, y le quitaban el lugar
+  para aceptarla. Ahora, con una prueba pendiente, no acepta cursos nuevos.
+- **Pruebas que el grupo no puede cazar.** Una de juntar objetos (lo que cae es de quien mata) o sin mapa que abra para el de menor
+  nivel dejaba al acompañante siguiendo al grupo para siempre. Ahora esas las hace solo. Si el grupo la caza pero no le toca el turno
+  en el piloto de la principal en 30 min (otras misiones delante), también la hace solo.
+- **Al entregar la prueba** deja el modo grupo: antes el grupo lo llevaba con el líder antes de ir con el Mestre.
+- **Su praça a mitad de la prueba.** Podía irse 30–60 min con el grupo esperándolo en el mapa de la prueba. Ahora en su prueba no entra
+  a su praça; si le toca el turno, suelta el lugar.
+- **Su papel en la prueba.** Fuera de la prueba, el de apoyo se queda atrás («mantener distancia»). En la prueba, su config lo manda
+  adelante. Antes las dos órdenes se peleaban cada pocos segundos; ahora en la prueba manda su config.
+
+**Acompañantes y grupo:**
+- **Un error cortaba todo lo demás.** Los pasos de cada acompañante iban en un solo `try`. Un error en el cambio de clase o el Eden
+  se saltaba cada segundo seguir al líder, su config y lo demás. Ahora cada paso tiene el suyo, y el error se anota con su nombre.
+- **Un salto de servidor lo sacaba del grupo.** Unos segundos fuera del mapa cambiaban el nivel mínimo, borraban los descartes del
+  pase y sacaban su prueba o su curso del piloto. Ahora cuenta con el grupo si estuvo en el mapa hace menos de un minuto; la principal
+  igual. Su praça, el Mestre o su prueba hecha solo, sí lo sacan.
+- **El nivel del grupo** es el del menor de los que van a cazar. La principal toma su nivel del servidor y, si aún no llega, el
+  estimado (antes «1»).
+- **Los descartes del pase** se vuelven a probar solo al subir de nivel; al bajar (entra uno de menor nivel), siguen descartados. Y
+  cualquier cambio en lo que falta reinicia la cuenta sin avance: antes, al volver un acompañante con lo suyo pendiente, el pase
+  parecía estancado y se dejaba.
+- **Seguir al líder sin fin.** Se reintentaba cada 20 s para siempre (un mapa que su nivel no abre, un canal lleno). Ahora, tras 4
+  intentos sin llegar al mismo lugar, cada 5 min, con un aviso en el registro.
+- **Pociones con la principal reconectando.** Antes se volvía antes de mirar la tienda y nadie reponía. Ahora repone igual.
+- **La recogida:**
+  - solo en mapas de caza: en una ciudad la lista de lo que sueltan salía vacía y se guardaba igual;
+  - lo mismo 3 veces seguidas sin que el servidor lo deje así, y deja de insistir hasta que cambie (antes, cada 15 s para siempre).
+- **Su config cada minuto.** Se comparaba por el texto: si el servidor reordenaba campos, el tope de 3 envíos nunca llegaba. Ahora se
+  compara por lo que importa (la firma de la config y sus pociones). Y la preferencia de grupo (adelante o atrás) solo se manda con la
+  config o cuando cambia el grupo.
+- **Cambiar la cuenta de una ranura no se aplicaba,** y un acompañante detenido del todo (contraseña, PIN, personaje que no está) no
+  volvía hasta reiniciar todo. Ahora, al guardar el grupo, se reconecta la ranura que cambió y se vuelve a intentar la detenida. Sola
+  no se reintenta: con los mismos datos fallaría igual, y repetir una contraseña mala puede bloquear la cuenta.
