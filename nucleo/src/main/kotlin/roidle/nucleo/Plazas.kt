@@ -174,6 +174,24 @@ data class Praca(
 }
 
 /**
+ * La praça de EXP en grupo (v1.178; Angel eligió «mantenerlos juntos»: «se supone que se deben ayudar entre sí para no dejarlos
+ * atrás»). Adentro cada uno caza solo y el de apoyo casi no gana (KnightFire 687 mil EXP por hora ahí, el acólito unos 44 mil): ahí se
+ * abría la brecha que lo dejaba fuera del reparto de EXP del grupo (más de 15 niveles). Dentro del reparto, el reparto parejo sube rápido
+ * al de abajo (necesita mucha menos EXP por nivel).
+ */
+object PracaDeExpEnGrupo {
+    /** Desde esta diferencia con el de menor nivel del grupo, la praça de EXP espera (la de Zeny no cambia). */
+    const val DIFERENCIA = 10
+
+    /** Por qué quien tiene [nivelPropio] no entra a la de EXP (null = puede): va [DIFERENCIA] o más arriba del menor de [delGrupo]. */
+    fun motivo(nivelPropio: Int, delGrupo: List<Int>): String? {
+        val menor = delGrupo.filter { it > 0 }.minOrNull() ?: return null
+        val dif = nivelPropio - menor
+        return if (nivelPropio > 0 && dif >= DIFERENCIA) "voy $dif niveles arriba del de menor nivel del grupo (Nv $menor)" else null
+    }
+}
+
+/**
  * Un acompañante y su praça con el pase de batalla cazando (v1.173, lo pidió Angel: «uno a la vez»). Antes ninguno iba y, como el
  * pase casi nunca para, sus praças se perdían cada día (30 min de la de EXP con +50 % y la de Zeny, hasta 100 mil).
  */

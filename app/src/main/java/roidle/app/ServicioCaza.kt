@@ -794,7 +794,7 @@ class ServicioCaza : Service() {
         }
         val apoya = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
         revisarPraca(s, nombre, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
-            Registro.parametro("HP"), Registro.parametro("HP máximo")) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
+            Registro.parametro("HP"), Registro.parametro("HP máximo"), nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
     }
 
     private fun pracaAcompanante(c: Companero) {
@@ -826,7 +826,7 @@ class ServicioCaza : Service() {
         val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
             c.atrasado || c.mapaCerrado != null
         revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro() || c.atrasado, a.skills.any { it.id == 28 && it.nivel > 0 },
-            a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
+            a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre, nivel = a.nivel?.toInt()) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }
 
     /**
@@ -893,7 +893,7 @@ class ServicioCaza : Service() {
      * guarda poco tiempo) con las mismas reglas y la config de ahora; si apagaste las praças o el bot, sale de la fila.
      */
     private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?,
-                             apoyoLibre: Boolean = true, municion: ((Long) -> String?)? = null) {
+                             apoyoLibre: Boolean = true, nivel: Int? = null, municion: ((Long) -> String?)? = null) {
         if (nombre.isBlank()) return
         if (!Preferencias.usarPracas(this) || s.pausadoPorTi) {
             if (s.filaDePraca != null || s.turnoDePraca != null) {
@@ -945,6 +945,14 @@ class ServicioCaza : Service() {
         fun guardarVisita() = s.pracaActiva?.let { v ->
             Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, alVolver?.toString(), ahora))
         }
+        // En grupo, el que va 10 niveles o más arriba del de menor nivel no entra a la de EXP (la de Zeny sí): ahí cada uno caza solo y se
+        // abría la brecha que dejaba al de apoyo fuera del reparto de EXP. Angel: «se deben ayudar entre sí para no dejarlos atrás».
+        val esperaExp = if (Preferencias.grupo(this).activo && nivel != null) roidle.nucleo.PracaDeExpEnGrupo.motivo(nivel, nivelesDelGrupo()) else null
+        if (esperaExp == null) pracaAvisoGrupo.remove(nombre)
+        if (turno && esperaExp != null) {
+            Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero $esperaExp; suelto el lugar para no dejarlo fuera del reparto de EXP.")
+            s.salirDeLaFilaDePraca(); return
+        }
         if (turno) {
             if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver)) {
                 guardarVisita()
@@ -954,7 +962,12 @@ class ServicioCaza : Service() {
         }
         val lista = s.pracas ?: return
         // Un apoyo puro: la de EXP solo si es de la línea del Acólito con Curar (la de mortos-vivos); la de Zeny, todos.
-        val cuales = if (apoyoPuro && !acolito) listOf("zeny") else listOf("exp", "zeny")
+        val cuales = (if (apoyoPuro && !acolito) listOf("zeny") else listOf("exp", "zeny")).filter { it != "exp" || esperaExp == null }
+        // La de EXP espera por la diferencia con el de menor nivel: se dice una vez (mientras siga igual).
+        if (esperaExp != null && lista.any { it.id == "exp" && it.libre && (it.restanteMs ?: Long.MAX_VALUE) > 120_000 } && pracaAvisoGrupo[nombre] != esperaExp) {
+            pracaAvisoGrupo[nombre] = esperaExp
+            Registro.anotar("${quien}Praça de EXP: espero, $esperaExp; adentro cada uno caza solo y lo dejaría fuera del reparto de EXP. La de Zeny sí.")
+        }
         val p = cuales.mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
             p.libre && (p.restanteMs ?: Long.MAX_VALUE) > 120_000 && ahora >= (pracaEsperaHasta["$nombre:${p.id}"] ?: 0L) &&
                 (p.tesouro?.let { (v, t) -> v < t } ?: true)
@@ -975,6 +988,17 @@ class ServicioCaza : Service() {
     }
 
     private val pracaAvisoMunicion = HashMap<String, String>()
+    /** La espera por la diferencia de niveles de la que ya se avisó (por personaje). */
+    private val pracaAvisoGrupo = HashMap<String, String>()
+
+    /**
+     * Los niveles de todos los del grupo: la principal (si está en la app y se sabe su nivel), cada acompañante conectado (también el que
+     * caza por su cuenta: hay que esperarlo) y los del grupo del juego en línea (los que juegas a mano).
+     */
+    private fun nivelesDelGrupo(): List<Int> =
+        (if (sesion != null) listOfNotNull(Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel) else emptyList()) +
+            companeros.mapNotNull { it.a.nivel?.toInt() } +
+            (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online }?.map { it.nivel } ?: emptyList())
 
     private val pausaConBotEncendido = HashMap<String, Long>()
 

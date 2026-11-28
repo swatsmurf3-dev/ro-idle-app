@@ -26,6 +26,17 @@ class ApoyoAtrasadoTest {
         assertFalse(ApoyoAtrasado.atrasado(false, true, 25, emptyList()))
     }
 
+    @Test fun `la praca de EXP espera para el que va 10 niveles o mas arriba del de menor nivel`() {
+        // Espadachín 50, magos 34 y 31, acólito 27: los tres de arriba esperan; el acólito sí entra.
+        val grupo = listOf(50, 34, 31, 27)
+        assertTrue(PracaDeExpEnGrupo.motivo(50, grupo) != null)
+        assertTrue(PracaDeExpEnGrupo.motivo(37, grupo) != null)
+        assertEquals(null, PracaDeExpEnGrupo.motivo(36, grupo))
+        assertEquals(null, PracaDeExpEnGrupo.motivo(27, grupo))
+        // Sin datos del grupo, nada cambia.
+        assertEquals(null, PracaDeExpEnGrupo.motivo(50, emptyList()))
+    }
+
     @Test fun `todo papel que ataca caza y el que solo apoya no salvo en su prueba`() {
         // MageSmu solo en la Alcantarilla: «apoyo y ataque» con la caza apagada. Ahora caza.
         assertTrue(ConfigDeRol.caza(Rol.APOYO_ATAQUE, enPrueba = false, atacaEnGrupo = false))

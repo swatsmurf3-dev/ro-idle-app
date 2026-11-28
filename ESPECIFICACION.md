@@ -2161,3 +2161,24 @@ ataque» y «caza apagada en la config».
 - 3 de `ApoyoAtrasadoTest` (cuándo sale y vuelve, el mapa con no muertos, y que todo papel que ataca caza).
 
 Lo del servicio (separarse, cazar donde puede, la config de quien caza solo) se comprobó compilando el APK. No visto en vivo.
+
+### La praça de EXP espera para no dejar a nadie fuera del reparto (v1.178)
+
+Pedido: «¿cómo se te escapó esa brecha de niveles que dejaría atrás al soporte? Se supone que se deben ayudar entre sí para no dejarlos
+atrás». Angel eligió «mantenerlos juntos».
+
+- **Qué se escapó:** el grupo se diseñó para moverse y pelear junto, dando por hecho que el reparto de EXP los mantendría parejos. No se
+  miró que en las praças cada uno caza solo, ni qué pasa al pasar de 15 niveles, cuando el juego deja de repartir. Había un aviso de la
+  diferencia («saca a uno del grupo o sube al bajo»), pero no hacía nada. La v1.177 corrigió lo urgente; esto evita que la brecha se abra.
+- **Qué abre la brecha:** la praça de EXP. En la captura de Angel, KnightFire hacía 687 mil EXP por hora ahí y el acólito unos 44 mil.
+  Dentro de los 15 niveles, el reparto parejo sube rápido al de abajo: el acólito necesitaba 3.934 de EXP para pasar del 27 al 28.
+- **Ahora** (`PracaDeExpEnGrupo`):
+  - En grupo, el que va 10 niveles o más arriba del de menor nivel no entra a la praça de EXP: ni sola ni con turno de la fila, que suelta.
+  - Espera a que el de abajo se acerque. La de Zeny no cambia (no da EXP).
+  - El de menor nivel cuenta aunque esté cazando por su cuenta para alcanzar al grupo: justo a ese hay que esperarlo.
+  - El de abajo sí entra a la suya.
+  - Lo dice una vez en el registro: «Praça de EXP: espero, voy N niveles arriba del de menor nivel del grupo (Nv X)…».
+- Sin grupo, nada cambia.
+
+**Comprobado:** 600 pruebas, todas bien (la regla tiene su prueba). Lo de la praça vive en la app: se comprobó compilando el APK. No
+visto en vivo.
