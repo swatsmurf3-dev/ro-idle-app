@@ -50,7 +50,10 @@ object EquipoDeBuild {
     private val NOMBRES_DE_BONOS = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
         "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
         "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk" to "ATK mágico", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
-        "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %")
+        "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
+        "esquivaPerfeita" to "esquiva perfecta", "cura%" to "curación %", "regenSp%" to "regeneración de SP %", "regenHp%" to "regeneración de HP %",
+        "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
+        "custoSp%" to "costo de SP %")
 
     /** El nombre de un bono para la pantalla («des» → «DEX»). */
     fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k

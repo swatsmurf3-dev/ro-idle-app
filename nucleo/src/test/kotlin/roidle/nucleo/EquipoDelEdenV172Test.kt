@@ -92,8 +92,10 @@ class EquipoDelEdenV172Test {
         val bardo = build("bardo-suporte")
         val mochila = listOf(EnMochila(1, 1704, 4, 1, 34, 0), EnMochila(2, 1747, 4, 1, 0, 0), EnMochila(3, 1750, 10, 1000, 32768, 0))
         val yo = Luchador.armar(30, Atributos(1, 18, 8, 10, 45, 1), 800, emptyMap(), mochila, d, "Archer")
-        // Antes la build pedía instrumento (un Arquero no lo puede usar) y por eso tampoco se cambiaba de arco.
-        assertTrue(DirectorDeEquipo.armasDeLaBuild(bardo, false, 30, "Archer", d).isEmpty())
+        // Antes la build pedía instrumento (un Arquero no lo puede usar) y por eso tampoco se cambiaba de arco: el instrumento que fija
+        // el papel no cuenta para un Arquero, y la fase de Arquero pide arco.
+        assertTrue(DirectorDeEquipo.armasFijas(bardo, false, "Archer", d).isEmpty())
+        assertEquals(setOf("Bow"), DirectorDeEquipo.armasDeLaBuild(bardo, false, 30, "Archer", d))
         assertEquals(setOf("Musical"), DirectorDeEquipo.armasDeLaBuild(bardo, false, 50, "Bard", d))
         val inf = DirectorDeEquipo.evaluar("Arquero", yo, "Archer", bardo, false, mapaPara(30, yo), mochila, d, null, 50_000, 10_000, 24.0, 5,
             emptySet(), Pociones.de(emptyList(), d), 1.0, null, 100)
@@ -164,6 +166,62 @@ class EquipoDelEdenV172Test {
         val r = assertNotNull(EquipoDeBuild.revisar(tyr, 30, "Swordman", listOf(EnMochila(1, 13423, 4, 1, 2, 0)), d))
         val arma = r.lineas.first { it.ranura == RanuraDeBuild.ARMA }
         assertTrue("del Eden, ATK 147" in arma.texto, arma.texto)
+    }
+
+    // ── Lo que encontró la revisión de la v1.172 ─────────────────────────────────────────────────────────────────────────────
+
+    private fun informe(nombre: String, b: Build, nivel: Int, clase: String, atr: Atributos, hp: Int, mochila: List<EnMochila>, mapa: String,
+                        zeny: Long = 100_000, habilidades: List<HabilidadOfensiva>? = null, apoyo: Boolean = false): DirectorDeEquipo.Informe {
+        val yo = Luchador.armar(nivel, atr, hp, emptyMap(), mochila, d, clase)
+        return DirectorDeEquipo.evaluar(nombre, yo, clase, b, apoyo, mapa, mochila, d, null, zeny, 10_000, 24.0, 5,
+            emptySet(), Pociones.de(emptyList(), d), 1.0, habilidades, 200)
+    }
+
+    @Test fun `el arma no se cambia de ida y vuelta entre la Tsurugi refinada y el sable del Eden`() {
+        // La Tsurugi +3 (130 + 15) «pierde» con el sable del Eden (147) en la suma de ATK, pero su refino pega después de la DEF y del
+        // tamaño: el cálculo de EXP la da mejor. Antes una vuelta se ponía el sable (por no perder nada) y la siguiente la Tsurugi.
+        val tyr = build("cavaleiro-tyr")
+        val atr = Atributos(40, 10, 20, 1, 25, 1)
+        val conTsurugi = listOf(EnMochila(1, 1119, 4, 1, 2, 3), EnMochila(2, 13423, 4, 1, 0, 0))
+        val conSable = listOf(EnMochila(1, 1119, 4, 1, 0, 3), EnMochila(2, 13423, 4, 1, 2, 0))
+        val yo = Luchador.armar(30, atr, 1200, emptyMap(), conTsurugi, d, "Swordman")
+        val mapas = PlanificadorDeRuta.mapasPara(30, d, null).filter { MotorDeCaza.rendimiento(it, yo, d, null) != null }.take(6)
+        assertTrue(mapas.isNotEmpty())
+        for (mapa in mapas) {
+            val a = informe("Espada", tyr, 30, "Swordman", atr, 1200, conTsurugi, mapa).plan
+            val b = informe("Espada", tyr, 30, "Swordman", atr, 1200, conSable, mapa).plan
+            assertFalse(a?.objeto?.id == 13423 && b?.objeto?.id == 1119, "en $mapa: «${a?.razon}» y luego «${b?.razon}»")
+        }
+    }
+
+    @Test fun `sin un arma del tipo de su fase que convenga, sigue mejorando la de su tipo`() {
+        // Espadachín al 47 (la fase pide espada de dos manos) con la Cimitarra y escudo: antes no compraba ninguna espada de una mano.
+        val tyr = build("cavaleiro-tyr")
+        val mochila = listOf(EnMochila(1, 1113, 4, 1, 2, 0), EnMochila(2, 2101, 5, 1, 32, 0))
+        val yo = Luchador.armar(47, Atributos(55, 10, 30, 1, 35, 1), 2400, emptyMap(), mochila, d, "Swordman")
+        val inf = informe("Espada", tyr, 47, "Swordman", Atributos(55, 10, 30, 1, 35, 1), 2400, mochila, mapaPara(47, yo), zeny = 400_000)
+        val plan = assertNotNull(inf.plan, inf.notas.joinToString(" | "))
+        assertEquals("1hSword", plan.objeto.equipo?.armaTipo, plan.razon)
+    }
+
+    @Test fun `el Acolito de maza con Luz Divina se pone la maza del Eden`() {
+        // Una habilidad de magia no lo vuelve «de magia»: su build es de maza. Antes la maza no entraba (tenía menos magia que el Bastón).
+        val batalla = build("sacerdote-batalha")
+        val luz = assertNotNull(d.habilidad(156, 1, "Luz Divina", "AL_HOLYLIGHT"))
+        assertTrue(luz.magica)
+        val mochila = listOf(EnMochila(1, 1601, 4, 1, 2, 0), EnMochila(2, 16004, 4, 1, 0, 0))
+        val yo = Luchador.armar(30, Atributos(40, 10, 20, 20, 25, 1), 1300, emptyMap(), mochila, d, "Acolyte")
+        val inf = informe("Batalla", batalla, 30, "Acolyte", Atributos(40, 10, 20, 20, 25, 1), 1300, mochila, mapaPara(30, yo), habilidades = listOf(luz))
+        val plan = assertNotNull(inf.plan, inf.notas.joinToString(" | "))
+        assertEquals(16004, plan.objeto.id, plan.razon)
+    }
+
+    @Test fun `el de apoyo no deja un arma con mas curacion por el baston del Eden`() {
+        // Apertura de la Sabiduría (INT +3, ATK mágico +15 %, curación +5 %) contra el Bastón III del Eden (INT +4, ATK mágico +170):
+        // la curación no estaba en la cuenta y se cambiaba; ahora un bono que la nueva no tiene la deja donde está.
+        val yo = Luchador.armar(60, Atributos(1, 1, 30, 80, 40, 1), 3000, emptyMap(), listOf(EnMochila(1, 1630, 4, 1, 2, 0)), d, "Priest")
+        val mochila = listOf(EnMochila(1, 1630, 4, 1, 2, 0), EnMochila(2, 1658, 4, 1, 0, 0))
+        assertNull(DirectorDeEquipo.armaSinPerder("Apoyo", "f", yo, "Priest", mochila, d, setOf("Staff"), 0))
     }
 
     @Test fun `el arma del Eden puesta nunca va a la forja`() {

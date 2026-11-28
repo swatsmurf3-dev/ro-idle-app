@@ -123,7 +123,8 @@ object Proyeccion {
             ), listOfNotNull(arma, escudo), obj, datos)
         }
         if (e.donde and 32 != 0 && arma != null && arma.puesto.toInt() and 32 != 0) return null
-        val salen = quita(equipado, e.donde)
+        // Un accesorio (va en cualquiera de las dos ranuras) saca uno solo, el de menos DEF; antes se restaban los dos.
+        val salen = quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
         val sale = salen.sumOf { defDe(it, datos) }
         return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def).toInt().coerceAtLeast(0)), salen, obj, datos)
     }
