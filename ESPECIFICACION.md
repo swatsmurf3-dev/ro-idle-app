@@ -2014,9 +2014,9 @@ Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazg
   guarda su config (antes las pociones compradas no llegaban a las listas del bot); después el grupo lo lleva con el líder.
 
 **Comprobado:** 583 pruebas, todas bien (551 antes de esta ronda).
-- 32 nuevas: 21 de la sesión (`SesionRevisionV172Test`), 7 del autopiloto (`AutopilotoRevisionV172Test`), 2 del Eden y la cola del
-  piloto (`RecompensasTest`, `PilotoAlFrenteTest`), 1 de la praça que cuenta aunque la app crea que todo es de caza, y 1 más del
-  piloto.
+- 32 nuevas: 21 de la sesión (`SesionRevisionV172Test`), 7 del autopiloto (`AutopilotoRevisionV172Test`), 1 del Eden
+  (`RecompensasTest`), 2 de la cola del piloto (`PilotoAlFrenteTest`) y 1 de la praça que cuenta aunque la app crea que todo es de
+  caza.
 - Prueba negativa: con el código de antes fallan las 21 de la sesión, las 5 del autopiloto que cubren un arreglo de lógica pura, la
   del Eden y la de la praça.
 - Lo que solo vive en la app (los acompañantes, el servicio, el autopiloto de la pantalla) se comprobó compilando el APK. No se vio
