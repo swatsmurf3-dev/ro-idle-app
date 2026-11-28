@@ -1582,6 +1582,7 @@ class MainActivity : Activity() {
         "Elegir mapa, habilidades y pociones (autopiloto en Automático)" to (Autopiloto.modo == Autopiloto.Modo.AUTO),
         "Comprar, refinar y comparar el equipo con el del Eden" to Autopiloto.progresionEquipo,
         "Registrar las cartas del álbum" to Preferencias.albumAutomatico(this),
+        "Gastar los puntos del Codex" to Preferencias.codexAutomatico(this),
         "Usar las praças de EXP y Zeny" to Preferencias.usarPracas(this),
         "Hacer el pase de batalla, siempre en grupo" to Preferencias.paseActivo(this),
     )
@@ -1592,6 +1593,7 @@ class MainActivity : Activity() {
         Autopiloto.progresionEquipo = si
         Preferencias.guardarAutopiloto(this)
         Preferencias.guardarAlbumAutomatico(this, si); ServicioCaza.aplicarAlbum(si)
+        Preferencias.guardarCodexAutomatico(this, si); ServicioCaza.aplicarCodex(si)
         Preferencias.guardarUsarPracas(this, si)
         Preferencias.guardarPaseActivo(this, si); ServicioCaza.aplicarPaseYa()
     }
@@ -1798,6 +1800,10 @@ class MainActivity : Activity() {
         interruptor("Álbum de cartas", Preferencias.albumAutomatico(this), "album",
             "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú.") { si ->
             Preferencias.guardarAlbumAutomatico(this, si); ServicioCaza.aplicarAlbum(si)
+        }
+        interruptor("Puntos del Codex", Preferencias.codexAutomatico(this), "codex",
+            "Cada 20 min, cada personaje abre su Codex y gasta los puntos que ganó (entradas cumplidas, nivel, desafíos) en los atributos que sirven a su papel: el que pega con armas, Ataque físico y Velocidad de ataque; el de magia, Ataque mágico, Reducción de recarga y SP máximo; el tanque, HP máximo y Defensa física; el de apoyo, SP y HP máximos, defensas y Reducción de recarga. Cada punto va donde más rinde: como cada nivel cuesta más que el anterior, reparte entre esos atributos en vez de subir uno solo al 20, y si el que más conviene cuesta más de lo que tiene, guarda los puntos. Lo gastado no se recupera.") { si ->
+            Preferencias.guardarCodexAutomatico(this, si); ServicioCaza.aplicarCodex(si)
         }
         interruptor("Praças de EXP y Zeny", Preferencias.usarPracas(this), "pracas",
             "Cuando un personaje tiene tiempo libre hoy en su Praça de EXP (primero) o en la de Zeny, va solo (cada uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás siguen cazando. Nunca usa tickets. La principal, solo con el autopiloto en Automático; un apoyo puro solo si es de la línea del Acólito (va a la de mortos-vivos y cura como ataque).") { si ->

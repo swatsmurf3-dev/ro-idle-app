@@ -1215,6 +1215,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
                 revisarAlbum()
+                revisarPuntosDelCodex()
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 mandado?.takeIf { !it.terminado }?.tic(manos)
@@ -1548,9 +1549,11 @@ class Sesion(
                 alEvento(Evento.Grupo(e, avisoEntradaGrupo))
             }
             4027 -> recibirTemporada(Leer.json(p)) // ZC_RAGIDLE_TEMPORADA: la temporada (pase de batalla y sus misiones)
-            4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo)
+            4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo) y el retrato
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
-                o?.let { paginasCodex.agregar(it) }?.let { todas -> codexRecibido = true; alEvento(Evento.Codex(todas)) }
+                // El retrato (v: 2) y sus parciales (v: 3): los puntos y los atributos del Codex (v1.182).
+                if (o != null && (PuntosDelCodex.esRetrato(o) || PuntosDelCodex.esParcial(o))) recibirPuntosDelCodex(o)
+                else o?.let { paginasCodex.agregar(it) }?.let { todas -> codexRecibido = true; alEvento(Evento.Codex(todas)) }
             }
             4073 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_LISTA: «meu.grupoId» es el número de mi grupo
                 val id = try { org.json.JSONObject(t).optJSONObject("meu")?.optLong("grupoId", 0) ?: 0 } catch (e: Exception) { 0L }
@@ -2275,6 +2278,104 @@ class Sesion(
             codex(org.json.JSONObject().put("acao", "fechar"))
         }
     }
+    // ── Puntos del Codex (v1.182) ──────────────────────────────────────────────────────────────────
+
+    /** Lo pone la app: gastar solo los puntos del Codex en sus atributos. */
+    @Volatile var codexAutomatico = false
+    /** Lo pone la app: cuánto vale cada atributo para este personaje (según su papel; ver [PuntosDelCodex.pesos]). */
+    @Volatile var pesosCodex: () -> Map<String, Double> = { PuntosDelCodex.pesos(null, false) }
+    /** Lo último que dijo el Codex de sus puntos y atributos (para la pantalla y el diagnóstico). */
+    @Volatile var puntosDelCodex: PuntosDelCodex.Estado? = null
+        private set
+    private var codexAbiertoEn = 0L
+    private var codexRetratoEnLaVuelta = false
+    private var codexRevisadoEn = Long.MIN_VALUE / 2
+    private var codexGasto: Pair<String, Int>? = null
+    private var codexGastoEn = 0L
+    private var codexGastosEnLaVuelta = 0
+    private var codexRetratoPedidoEn = 0L
+    private var codexGuardaAnotado = ""
+
+    private fun accionDelCodex(o: org.json.JSONObject) = enviar(Armar.json(4068, o.toString()))
+    private fun pedirRetratoDelCodex() = accionDelCodex(org.json.JSONObject().put("acao", "pedir").put("aberta", true).put("porCampo", true)
+        .put("base", org.json.JSONObject.NULL))
+
+    /**
+     * Cazando, cada 20 min (la primera, a los 2 min de entrar): abre el Codex como el cliente, lee los puntos y los gasta de a un nivel,
+     * esperando la confirmación de cada uno; al terminar lo cierra. Sin retrato en 15 s o sin confirmación en 10 s, lo cierra y vuelve a
+     * mirar en 20 min.
+     */
+    private fun revisarPuntosDelCodex() {
+        if (!codexAutomatico) { if (codexAbiertoEn != 0L) cerrarCodex(null); return }
+        if (codexAbiertoEn != 0L) {
+            val g = codexGasto
+            if (!codexRetratoEnLaVuelta && ahora - codexAbiertoEn > 15_000) cerrarCodex("el Codex no mandó sus puntos")
+            else if (g != null && ahora - codexGastoEn > 10_000) cerrarCodex("el servidor no confirmó el punto en ${PuntosDelCodex.nombre(g.first)}")
+            return
+        }
+        // El botín del Codex (la principal, una vez por conexión) va antes: su respaldo también abre y cierra el Codex.
+        if (quiereCodex && !codexRecibido && codexIntentos < 3) return
+        if (ahora - cazandoDesde < 120_000 || ahora - codexRevisadoEn < 20 * 60_000) return
+        codexAbiertoEn = ahora; codexRetratoEnLaVuelta = false; codexGasto = null; codexGastosEnLaVuelta = 0
+        pedirRetratoDelCodex()
+    }
+
+    private fun recibirPuntosDelCodex(j: org.json.JSONObject) {
+        val retrato = PuntosDelCodex.esRetrato(j)
+        val nuevo = if (retrato) PuntosDelCodex.leer(j) else puntosDelCodex?.let { PuntosDelCodex.aplicar(it, j) }
+        if (nuevo == null) {
+            // Un parcial fuera de orden (o antes del retrato): se pide el retrato entero, como el cliente.
+            if (!retrato && codexAbiertoEn != 0L && ahora - codexRetratoPedidoEn > 5_000) { codexRetratoPedidoEn = ahora; pedirRetratoDelCodex() }
+            return
+        }
+        puntosDelCodex = nuevo
+        if (codexAbiertoEn == 0L) return
+        if (retrato) codexRetratoEnLaVuelta = true
+        if (!codexRetratoEnLaVuelta) return
+        codexGasto?.let { (eje, antes) ->
+            val nivel = nuevo.ejes.firstOrNull { it.eje == eje }?.nivel ?: 0
+            val rechazo = PuntosDelCodex.rechazo(j)
+            when {
+                nivel > antes -> {
+                    linea("Codex: subo ${PuntosDelCodex.nombre(eje)} a Nv $nivel (quedan ${nuevo.disponibles} puntos).")
+                    codexGasto = null; codexGastosEnLaVuelta++
+                }
+                rechazo != null || retrato -> { cerrarCodex("el servidor no aceptó el punto en ${PuntosDelCodex.nombre(eje)} (${rechazo ?: "sin motivo"})"); return }
+                // Un parcial que no es la respuesta (otro cambio del Codex): se sigue esperando.
+                else -> return
+            }
+        }
+        gastarSiguienteDelCodex()
+    }
+
+    private fun gastarSiguienteDelCodex() {
+        val e = puntosDelCodex ?: return
+        if (codexGastosEnLaVuelta >= 60) { cerrarCodex(null); return }
+        val eje = PuntosDelCodex.siguiente(e, pesosCodex())
+        if (eje == null) {
+            // Quedan puntos pero el que más conviene cuesta más: se guardan (se dice una vez por cada situación nueva).
+            val pesos = pesosCodex()
+            val mejor = e.ejes.filter { PuntosDelCodex.rinde(it, pesos) > 0 }.maxByOrNull { PuntosDelCodex.rinde(it, pesos) }
+            if (e.disponibles > 0 && mejor != null) {
+                val guarda = "${e.disponibles}:${mejor.eje}:${mejor.nivel}"
+                if (guarda != codexGuardaAnotado) {
+                    codexGuardaAnotado = guarda
+                    linea("Codex: ${e.disponibles} punto${if (e.disponibles == 1) "" else "s"} libre${if (e.disponibles == 1) "" else "s"}; el siguiente que más conviene, " +
+                        "${PuntosDelCodex.nombre(mejor.eje)} Nv ${mejor.nivel + 1}, cuesta ${mejor.costo}: los guardo.")
+                }
+            }
+            cerrarCodex(null); return
+        }
+        codexGasto = eje.eje to eje.nivel; codexGastoEn = ahora
+        accionDelCodex(org.json.JSONObject().put("acao", "gastar").put("eixo", eje.eje))
+    }
+
+    private fun cerrarCodex(motivo: String?) {
+        if (codexAbiertoEn != 0L) accionDelCodex(org.json.JSONObject().put("acao", "fechar"))
+        codexAbiertoEn = 0L; codexGasto = null; codexRevisadoEn = ahora
+        motivo?.let { linea("Codex: $it; vuelvo a mirar en 20 min.") }
+    }
+
     /** Diagnóstico del botín en grupo: objetos que cayeron al suelo a la vista y los que me llegaron, cada 5 min. */
     private var caidosAlSuelo = 0
     private var meLlegaron = 0

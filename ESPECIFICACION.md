@@ -2254,3 +2254,47 @@ primero la config de combate; el equipo y el mapa se revisan en 45 s».
 **Comprobado:** 606 pruebas, todas bien; 2 nuevas de `EsperaDePurificacionTest` (qué brutos cuentan; 1 h tras un intento que no purificó,
 24 h tras tres, y vuelta a 1 h cuando purifica). Con la regla de antes (24 h siempre), la segunda falla. Lo del reloj de la forja vive en
 la app: se comprobó compilando el APK. No visto en vivo.
+
+### Los puntos del Codex se gastan solos (v1.182)
+
+Pedido: «en el Codex hay puntos que te van dando cuando haces los requisitos; esos puntos puedes asignarlos también».
+
+**Cómo es en el juego** (guía oficial): cada personaje gana puntos del Codex (6 por entrada cumplida, 2 por nivel base desde el 20, 4 cada
+3.000 abates del desafío del día y 5 cada 35.000 del de la semana) y los gasta en atributos permanentes, cada uno hasta el nivel 20; cada
+nivel cuesta más que el anterior (1, 2, 4, 6, 8… 436 puntos para llegar al 20). El Codex es de cada personaje y no se reinicia.
+
+**El protocolo** (leído del cliente 2.0.0-20261125, igual en el del 20-nov): CZ 4068 `{acao: pedir, aberta: true, porCampo: true, base:
+null}` abre el Codex y el servidor manda el retrato (ZC 4067, `v: 2`): `pontos.disponiveis`, `tetoDeNivel` y `eixos` (`eixo`, `nivel`,
+`custoDoProximo`, `recusa` —null si se puede subir, «sem-ponto» o «eixo-no-teto»— y `porNivel` en centésimas de %). Los cambios llegan
+en parciales (`v: 3`, `de`/`rev`, `campos`); uno fuera de orden se resuelve pidiendo el retrato. Un nivel se compra con `{acao: gastar,
+eixo}`; el servidor contesta con el eje un nivel más arriba o lo rechaza (`avisoDeMarcacao`/`recusa`, o un retrato sin el nivel nuevo).
+Se cierra con `{acao: fechar}`. Los ejes que conoce el cliente: Ataque físico y mágico, Defensa física y mágica, Recuperación de HP y SP,
+HP y SP máximos, Velocidad de ataque, Reducción de recarga, Esquiva y Acierto (se usan los que mande el servidor).
+
+**Ahora** (`PuntosDelCodex` y la sesión de cada personaje, la principal y cada acompañante):
+- Cazando, cada 20 min (la primera, a los 2 min de entrar), abre el Codex, lee los puntos y gasta de a un nivel, esperando la
+  confirmación de cada uno (hasta 60 por vuelta); al terminar lo cierra. Sin retrato en 15 s o sin confirmación en 10 s, lo cierra y
+  vuelve en 20 min. La principal espera a tener el botín del Codex (que también lo abre y cierra).
+- **Qué sube:** el nivel que más da por punto: el peso del atributo para su papel × lo que da por nivel ÷ lo que cuesta. Si el que más
+  conviene cuesta más de lo que tiene, guarda los puntos (no compra otro que rinde menos). Como cada nivel cuesta más, reparte entre los
+  atributos de su papel. Pesos por 1 % (o por punto de Acierto/Esquiva):
+  - pega con armas (cuerpo a cuerpo o a distancia): Ataque físico 1, Velocidad de ataque 0,8, HP máximo y Defensa física 0,35, Reducción
+    de recarga 0,25, Esquiva 0,2, Acierto y Defensa mágica 0,15, SP máximo 0,1, recuperaciones 0,03, Ataque mágico 0;
+  - magia: Ataque mágico 1, Reducción de recarga 0,5, SP y HP máximos 0,35, defensas 0,3, Esquiva 0,15, Recuperación de SP 0,08;
+  - tanque: HP máximo y Defensa física 1, Defensa mágica 0,5, Esquiva 0,4, Ataque físico 0,35, Velocidad de ataque 0,3;
+  - apoyo: SP y HP máximos 0,8, Defensa física 0,6, Defensa mágica y Reducción de recarga 0,5, Esquiva 0,3, Recuperación de SP 0,15;
+  - apoyo y ataque: mitad apoyo y mitad magia (línea del Mago, Acólito, Sacerdote y Soul Linker) o armas (las demás, el Monje incluido).
+  El papel es el que decide el autopiloto para cada uno.
+- Registro: «Codex: subo Ataque físico a Nv 3 (quedan 7 puntos).»; si guarda, «Codex: 5 puntos libres; el siguiente que más conviene,
+  … Nv 6, cuesta 10: los guardo.» (una vez por situación). Diagnóstico: «Codex · nombre: 7 puntos libres · Ataque físico Nv 3 · …».
+- Interruptor «Puntos del Codex» en Ajustes avanzados (por omisión, encendido) y en «Todo automático». Lo gastado no se recupera.
+- No se reclaman las recompensas de EXP o Zeny de algunas entradas («Resgatar» en la guía): en el cliente no hay una acción del Codex para
+  eso.
+
+**Comprobado:** 612 pruebas, todas bien; 6 nuevas:
+- 3 de `PuntosDelCodexTest`: leer el retrato y los parciales (y el fuera de orden); qué elige cada papel y que guarda si no alcanza; con
+  120 puntos, el que pega con armas reparte en 4 atributos o más, con Ataque físico adelante y nada en Ataque mágico;
+- 3 de `SesionCodexPuntosTest`: abre, gasta de a un nivel con su confirmación, guarda y cierra, y vuelve a los 20 min; cierra si el
+  servidor rechaza el punto o no manda el retrato; apagado no abre el Codex.
+
+Lo del servicio y la pantalla se comprobó compilando el APK. El protocolo sale del cliente; no se vio contra el servidor en vivo.

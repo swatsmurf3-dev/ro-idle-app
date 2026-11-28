@@ -879,6 +879,7 @@ object Registro {
         if (Autopiloto.estadoForja.isNotBlank()) appendLine("Forja: ${Autopiloto.estadoForja}")
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
+        ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }

@@ -251,6 +251,9 @@ class ServicioCaza : Service() {
         s.quierePase = Preferencias.paseActivo(this)
         s.albumAutomatico = Preferencias.albumAutomatico(this)
         Registro.albumPrincipal = s.album
+        // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
+        s.codexAutomatico = Preferencias.codexAutomatico(this)
+        s.pesosCodex = { roidle.nucleo.PuntosDelCodex.pesos(Autopiloto.roles[Registro.nombrePersonaje]?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(Registro.clase)) }
         s.fuenteDeCasillas = casillas
         val cuenta = Credenciales.leer(this)
         if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
@@ -531,6 +534,8 @@ class ServicioCaza : Service() {
         s2.quierePase = Preferencias.paseActivo(this)
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
         a.album = s2.album
+        s2.codexAutomatico = Preferencias.codexAutomatico(this)
+        s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)) }
         // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
         // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
         s2.fuenteDeCasillas = casillas
@@ -3609,6 +3614,18 @@ class ServicioCaza : Service() {
             i.sesion?.albumAutomatico = activo
             i.companeros.forEach { it.sesion.albumAutomatico = activo }
         }
+        /** Desde la pantalla: gastar solos (o no) los puntos del Codex de cada personaje. */
+        fun aplicarCodex(activo: Boolean): Boolean = enServicio { i ->
+            i.sesion?.codexAutomatico = activo
+            i.companeros.forEach { it.sesion.codexAutomatico = activo }
+        }
+        /** Los puntos y los atributos del Codex de cada personaje conectado (para el diagnóstico). */
+        fun estadoCodex(): List<Pair<String, String>> = try {
+            val i = instancia
+            if (i == null) emptyList() else
+                listOfNotNull(i.sesion?.let { s -> Registro.nombrePersonaje.ifBlank { "Principal" } to (s.puntosDelCodex?.let { roidle.nucleo.PuntosDelCodex.resumen(it) } ?: "todavía sin leer") }) +
+                    i.companeros.toList().map { c -> c.a.quien() to (c.sesion.puntosDelCodex?.let { roidle.nucleo.PuntosDelCodex.resumen(it) } ?: "todavía sin leer") }
+        } catch (e: Exception) { emptyList() }
         /** Cómo están las praças de cada personaje conectado (para BOT y el diagnóstico). */
         /** La config de la principal de antes de entrar a su praça (adentro la suya no tiene tus ignorados); null = no está en una. */
         fun configDeAntesDePraca(): org.json.JSONObject? = try { instancia?.sesion?.pracaActiva?.takeIf { !it.terminado }?.configAlVolver } catch (e: Exception) { null }
