@@ -2216,3 +2216,13 @@ dropean más rápido».
 mapas que abren, quiénes la necesitan, sin descartados), lo que rinde y, de punta a punta con los datos del juego, que elige una carta
 con mapa seguro que abre, con su monstruo sin ignorar, y que gana el monstruo que más rápido se mata. Lo del servicio (el reloj de 30 s,
 la carta antes que el pase, la etiqueta) se comprobó compilando el APK. No visto en vivo.
+
+### Farmear cartas: ajustes (v1.180)
+
+- Con el pase también encendido, la verificación real del pase y la formación 2+2 ya no miden la carta como si fuera una misión (sus
+  abates no cuentan para el pase): solo corren con una misión del pase de objetivo.
+- Lo que dice cuando no hay carta va en una frase propia: «Esperando el estado del Álbum de las cuentas.» (al conectar), «Ya no le falta
+  ninguna carta común a nadie del grupo.» o «Ninguna de las cartas que faltan tiene un mapa seguro que abra para todo el grupo.». Antes
+  decía «no queda carta que farmear (…)» también mientras esperaba el álbum al conectar.
+
+**Comprobado:** 604 pruebas, todas bien; compilando el APK. No visto en vivo.

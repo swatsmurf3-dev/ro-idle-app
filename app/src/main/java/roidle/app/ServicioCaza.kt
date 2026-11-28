@@ -1794,7 +1794,8 @@ class ServicioCaza : Service() {
     private fun verificarContextoPase(s: Sesion): roidle.nucleo.VerificadorDelPase? {
         val mob = Registro.paseObjetivo
         val lugar = s.mapaConCanal
-        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
+        // Con una carta del álbum de objetivo no hay misión que verificar (sus abates no cuentan para el pase).
+        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.objetivoDeCarta || Registro.piloto.activo ||
             s.paso != Paso.CAZANDO || s.muerto || s.enMandado || s.viajando ||
             roidle.nucleo.Lugar.base(lugar) != paseMapa?.mapa) return null
         val anterior = verificadorPase
@@ -1905,7 +1906,7 @@ class ServicioCaza : Service() {
         formacionUltimoTic = ahora
         if (pruebaCanal != null || ensayoManual != null) return
         val mob = Registro.paseObjetivo
-        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
+        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.objetivoDeCarta || Registro.piloto.activo ||
             Registro.grupoMiembro || !Preferencias.grupo(this).activo) {
             limpiarFormacionPase(); return
         }
@@ -2095,7 +2096,7 @@ class ServicioCaza : Service() {
             }
         }
         if (!conPase) {
-            val aviso = "no queda carta que farmear ($cartaMotivo)."
+            val aviso = cartaMotivo.ifBlank { "Sin carta que farmear." }
             if (paseEnCurso || Registro.paseObjetivo != null || Preferencias.evitarAntesDelPase(this) != null) terminarPase(s, aviso, "Cartas")
             else if (Registro.paseTexto != aviso) { Registro.objetivoDeCarta = true; Registro.paseTexto = aviso; Registro.avisarPantalla() }
             return
@@ -2214,13 +2215,13 @@ class ServicioCaza : Service() {
         val d = Registro.datos
         val principal = Registro.albumPrincipal
         val catalogoAlbum = (listOfNotNull(principal) + comps.mapNotNull { it.a.album }).firstOrNull { it.catalogo.isNotEmpty() }?.catalogo
-        if (catalogoAlbum == null) { cartaMotivo = "todavía no llega el catálogo del Álbum de Cartas"; return null }
+        if (catalogoAlbum == null) { cartaMotivo = "Esperando el catálogo del Álbum de Cartas."; return null }
         val porPersonaje = LinkedHashMap<String, Set<Int>>()
         // Solo con el estado de su cuenta ya leído: sin él, sus registradas vienen vacías y parecería que le faltan todas.
         principal?.takeIf { it.disponible && it.conEstado }?.let { porPersonaje[nombrePrincipal.ifBlank { "Principal" }] = roidle.nucleo.PilotoDeCartas.faltan(catalogoAlbum, it.registradas, Registro.mochila) }
         comps.forEach { c -> c.a.album?.takeIf { it.disponible && it.conEstado }?.let { porPersonaje[c.a.quien()] = roidle.nucleo.PilotoDeCartas.faltan(catalogoAlbum, it.registradas, c.a.mochila) } }
-        if (porPersonaje.isEmpty()) { cartaMotivo = "todavía no llega el estado del Álbum de ninguna cuenta"; return null }
-        if (porPersonaje.values.all { it.isEmpty() }) { cartaMotivo = "a nadie del grupo le falta una común"; cartaActual = null; return null }
+        if (porPersonaje.isEmpty()) { cartaMotivo = "Esperando el estado del Álbum de las cuentas."; return null }
+        if (porPersonaje.values.all { it.isEmpty() }) { cartaMotivo = "Ya no le falta ninguna carta común a nadie del grupo."; cartaActual = null; return null }
         val ahora = System.currentTimeMillis()
         cartaActual?.let { (o, m) ->
             val quienes = porPersonaje.filterValues { o.carta in it }.keys.toList()
@@ -2237,7 +2238,7 @@ class ServicioCaza : Service() {
         }
         cartaEvaluadaEn = ahora
         val mejor = evaluadas.maxByOrNull { it.third }
-        if (mejor == null) { cartaActual = null; cartaMotivo = "ninguna de las que faltan tiene un mapa seguro y abierto para todo el grupo"; return null }
+        if (mejor == null) { cartaActual = null; cartaMotivo = "Ninguna de las cartas que faltan tiene un mapa seguro que abra para todo el grupo."; return null }
         val actual = cartaActual?.let { (o, _) -> evaluadas.firstOrNull { it.first.carta == o.carta } }
         val elegida = if (actual != null && mejor.third < actual.third * 1.5) actual else mejor
         if (cartaActual?.first?.carta != elegida.first.carta) {
