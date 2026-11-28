@@ -76,6 +76,13 @@ class PilotoDeMisiones {
     fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); faltaDesde.clear(); entregando.clear(); soloEspera = false }
     /** Si lo último que dio [id] fue esperar (un NPC, que el servidor la marque lista, un rechazo…). */
     fun esperando(id: String): Boolean = esperaDesde.containsKey(id)
+
+    /**
+     * [id] vuelve al frente de la cola y se olvida lo que llevaba esperando: se le da otro turno ya. La marca de espera solo se borraba
+     * cuando le tocaba por la cola, así que una prueba que había quedado atrás por esperar se quedaba detrás de todo aunque ya pudiera
+     * avanzar.
+     */
+    fun alFrente(id: String) { if (cola.remove(id)) { cola.add(0, id); esperaDesde -= id } }
     private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id }
     val activo: Boolean get() = cola.isNotEmpty() && !pausado && !soloEspera
     val actual: String? get() = cola.firstOrNull()

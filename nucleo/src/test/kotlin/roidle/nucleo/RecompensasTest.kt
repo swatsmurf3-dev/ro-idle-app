@@ -59,6 +59,43 @@ class RecompensasTest {
         // Lo que no es del Eden no entra.
         assertEquals(emptyList(), PlanDeEden.cola(ListaDeMisiones(listOf(curso("b", "disponivel", sugerido = true).copy(tipo = "tablero")), null, 0)))
     }
+
+    @Test fun `con un curso aceptado que ya cumplio todo y falta que lo marquen listo no acepta otro`() {
+        // v1.172: el curso «b» ya no tiene nada que cazar (20/20) y el servidor todavía no lo marca listo: antes en ese rato se
+        // aceptaba el sugerido «c» (dos cursos a la vez).
+        val cumplido = curso("b", "em-andamento", aceptada = true).let { m -> m.copy(objetivos = m.objetivos.map { it.copy(actual = 20) }) }
+        assertEquals(emptyList(), PlanDeEden.cola(ListaDeMisiones(listOf(cumplido, curso("c", "disponivel", sugerido = true)), null, 0)))
+        // Ya listo: primero se entrega y después se acepta el sugerido (en ese orden en la cola).
+        assertEquals(listOf("b", "c"), PlanDeEden.cola(ListaDeMisiones(listOf(cumplido.copy(lista = true), curso("c", "disponivel", sugerido = true)), null, 0)))
+    }
+}
+
+/** v1.172: [PilotoDeMisiones.alFrente] le da otro turno ya a una misión que había quedado atrás por esperar. */
+class PilotoAlFrenteTest {
+    @Test fun `alFrente la pone primera y olvida su espera`() {
+        val p = PilotoDeMisiones()
+        p.agregar("a"); p.agregar("prueba"); p.agregar("c")
+        p.alFrente("prueba")
+        assertEquals(listOf("prueba", "a", "c"), p.cola.toList())
+        assertEquals("prueba", p.actual)
+        kotlin.test.assertFalse(p.esperando("prueba"))
+        // Una que no está en la cola no se agrega.
+        p.alFrente("otra")
+        assertEquals(listOf("prueba", "a", "c"), p.cola.toList())
+    }
+
+    @Test fun `alFrente borra la marca de espera de una que solo esperaba`() {
+        val p = PilotoDeMisiones()
+        p.agregar("prueba")
+        // Una misión que no viene en la lista (falta) da una espera: queda marcada.
+        p.decidir(ListaDeMisiones(emptyList(), null, 0), null, null, ahora = 1_000L)
+        kotlin.test.assertTrue(p.esperando("prueba"))
+        // Quedó detrás de otra; alFrente la pone primera y sin la marca.
+        p.cola.add(0, "a")
+        p.alFrente("prueba")
+        kotlin.test.assertFalse(p.esperando("prueba"))
+        assertEquals(listOf("prueba", "a"), p.cola.toList())
+    }
 }
 
 /** El equipo del Eden frente al de la tienda (v1.161): se queda si rinde más; la de la tienda se compra y se refina para superarlo. */

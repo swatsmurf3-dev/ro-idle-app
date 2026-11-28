@@ -104,7 +104,10 @@ object PlanDeEden {
         val eden = lista.misiones.filter { it.origen == "eden" }
         val listos = eden.filter { it.lista }.map { it.id }
         val enCurso = eden.filter { it.aceptada && !it.lista && cazable(it) }.map { it.id }
-        val nuevo = if (enCurso.isEmpty() && !lista.sinVaga) eden.firstOrNull { it.sugerido && it.sePuedeAceptar && cazable(it) }?.id else null
+        // Con uno aceptado y sin entregar no se acepta otro, aunque ya no le quede nada que cazar (cumplió todo y falta que el servidor
+        // lo marque listo): antes se aceptaba otro en ese rato.
+        val ocupado = eden.any { it.aceptada && !it.lista }
+        val nuevo = if (!ocupado && !lista.sinVaga) eden.firstOrNull { it.sugerido && it.sePuedeAceptar && cazable(it) }?.id else null
         return listos + enCurso + listOfNotNull(nuevo)
     }
 }

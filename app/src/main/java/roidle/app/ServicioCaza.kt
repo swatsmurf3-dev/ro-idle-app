@@ -36,7 +36,7 @@ class ServicioCaza : Service() {
     private var casillas: CasillasDelJuego? = null
     // La segunda cuenta del grupo (acompañante): su propia conexión, en el mismo hilo.
     /** Una cuenta acompañante corriendo: su sesión, su conexión y lo que el servicio recuerda de ella. */
-    private class Companero(val a: Acompanante, val sesion: Sesion, val red: RedOkHttp) {
+    private class Companero(val a: Acompanante, val sesion: Sesion, val red: RedOkHttp, val cuenta: roidle.nucleo.Cuenta) {
         /** Su prueba de cambio de clase (id) mientras la hace: el grupo no lo mueve. */
         @Volatile var pruebaDeClase: String? = null
         var pilotoClase: roidle.nucleo.PilotoDeMisiones? = null
@@ -62,6 +62,14 @@ class ServicioCaza : Service() {
         var progresoPrueba = -1L
         var pruebaSinAvanceMs = 0L
         var pruebaUltimaRevision = 0L
+        /** El tiempo con el grupo «cazando» su prueba sin que le toque el turno en el piloto de la principal. */
+        var pruebaSinTurnoMs = 0L
+        /** La prueba que le toca (aunque ahora esté en pausa o esperando): mientras haya una, no acepta cursos del Eden nuevos. */
+        var pruebaPendiente: String? = null
+        /** Sus muertes en su prueba de clase (hora de cada una): a las 3 en una hora, la deja un rato. */
+        val muertesPrueba = ArrayList<Long>()
+        /** La última vez que se le vio en el mapa (CAZANDO): un salto de servidor de unos segundos no lo saca del grupo. */
+        var vistoCazandoEn = 0L
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
         var edenAviso = ""
@@ -70,6 +78,11 @@ class ServicioCaza : Service() {
         var edenAccionEn = 0L
         var ultimoSeguir = 0L
         var destinoSeguido = ""
+        /** Intentos seguidos de llegar con el líder al mismo lugar sin lograrlo. */
+        var intentosSeguir = 0
+        /** La última recogida pedida (firma) y cuántas veces seguidas: a la tercera igual, se deja de insistir. */
+        var firmaRecogida = 0
+        var vecesRecogida = 0
         var ultimaConfig = 0L
         var restaurarRol = false
         @Volatile var configurarPronto = false
@@ -250,11 +263,25 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
-                try { c.sesion.tic(System.currentTimeMillis()); c.a.ocupacion = ocupacionDe(c.sesion, c); cambioDeClaseAcompanante(c); edenAcompanante(c); sincronizarGrupo(c); configurarAcompanante(c); recogidaAcompanante(c); municionAcompanante(c); pracaAcompanante(c); ponerseDeLaMochila(c.sesion, c.a)
-                    abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] "); soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en el reloj: ${e.javaClass.simpleName} · ${e.message}") }
+                // Cada paso con su propio try: antes uno solo para todos, y un error en uno de los primeros (el cambio de clase, el
+                // Eden) se saltaba cada segundo seguir al líder, su config y lo demás de ese acompañante.
+                fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en $que: ${e.javaClass.simpleName} · ${e.message}") }
+                paso("su sesión") { c.sesion.tic(System.currentTimeMillis()); if (c.a.paso == Paso.CAZANDO) c.vistoCazandoEn = System.currentTimeMillis() }
+                paso("su estado") { c.a.ocupacion = ocupacionDe(c.sesion, c) }
+                paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
+                paso("el Eden") { edenAcompanante(c) }
+                paso("seguir al líder") { sincronizarGrupo(c) }
+                paso("su config") { configurarAcompanante(c) }
+                paso("la recogida") { recogidaAcompanante(c) }
+                paso("la munición") { municionAcompanante(c) }
+                paso("la praça") { pracaAcompanante(c) }
+                paso("ponerse lo de la mochila") { ponerseDeLaMochila(c.sesion, c.a) }
+                paso("el baúl") { abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] ") }
+                paso("soltar la pausa") { soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) }
             }
             try {
                 sesion?.tic(System.currentTimeMillis())
+                if (Registro.paso == Paso.CAZANDO) principalVistaCazandoEn = System.currentTimeMillis()
                 // Sin los ensayos del pase que separaban al grupo (formación 2+2, otro canal, cacería independiente): siempre juntos.
                 sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it); ponerseDeLaMochila(it, null)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
@@ -346,13 +373,26 @@ class ServicioCaza : Service() {
         companeros.forEach { it.configurarPronto = true }
     }
 
-    /** Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). */
-    private fun arrancarAcompanantes(config: roidle.nucleo.ConfigServidor) {
+    /**
+     * Conecta las cuentas acompañantes guardadas que aún no están corriendo (y suelta las que ya no están). Si cambiaste la cuenta
+     * o el personaje de una ranura, la reconecta con la nueva; y con [reintentarDetenidas] (desde la pantalla), vuelve a intentar
+     * la que se detuvo del todo (contraseña, PIN, personaje que no está). Antes las dos seguían igual hasta reiniciar todo. Sola no
+     * se reintenta: con los mismos datos fallaría igual, y repetir una contraseña mala puede bloquear la cuenta.
+     */
+    private fun arrancarAcompanantes(config: roidle.nucleo.ConfigServidor, reintentarDetenidas: Boolean = false) {
         val g = Preferencias.grupo(this)
         val guardadas = Credenciales.acompanantes(this).filter { (ranura, _) ->
             ranura !in aMano.acompanantes && (ranurasExternas?.let { ranura in it } ?: g.activo)
         }
         companeros.filter { c -> guardadas.none { it.first == c.a.ranura } }.forEach { detenerAcompanante(it, "Ya no está en el grupo.") }
+        for ((ranura, cuenta) in guardadas) {
+            val c = companeros.firstOrNull { it.a.ranura == ranura } ?: continue
+            val cambio = c.cuenta != cuenta
+            if (!cambio && !(reintentarDetenidas && c.sesion.paso == Paso.DETENIDO && !c.sesion.expulsadaDesdeOtroLugar)) continue
+            Registro.anotar("Grupo: " + (if (cambio) "cambió la cuenta acompañante ${ranura + 1}; la reconecto con la nueva."
+                else "la cuenta acompañante ${ranura + 1} estaba detenida; la vuelvo a intentar."))
+            detenerAcompanante(c, if (cambio) "Cambió la cuenta de esta ranura." else "Se vuelve a intentar.")
+        }
         for ((ranura, cuenta) in guardadas) if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
         aplicarGrupo()
     }
@@ -398,7 +438,9 @@ class ServicioCaza : Service() {
                 is Evento.MapaActual -> c?.let { it.configurarPronto = true; it.firmaPreferencia = "" }
                 is Evento.Grupo -> c?.let {
                     if (!e.estado.enGrupo) it.firmaPreferencia = ""
-                    if (a.soloApoyo && e.estado.enGrupo && it.firmaPreferencia != firmaDe(e.estado, false) && a.paso == Paso.CAZANDO) {
+                    // Fuera de su prueba de clase (en ella su papel puede adelantarse y lo manda su config; antes esto la devolvía a
+                    // «mantener distancia» cada pocos segundos y la config la volvía a «adelantarse» cada minuto).
+                    if (a.soloApoyo && it.modoConfigPrueba.isEmpty() && e.estado.enGrupo && it.firmaPreferencia != firmaDe(e.estado, false) && a.paso == Paso.CAZANDO) {
                         it.sesion.preferenciaDeGrupo(false)
                         it.firmaPreferencia = firmaDe(e.estado, false)
                     }
@@ -414,6 +456,20 @@ class ServicioCaza : Service() {
                     val (n, ultimo) = it.rechazosMision[e.id] ?: (0 to 0L)
                     it.rechazosMision[e.id] = (if (ahoraR - ultimo > roidle.nucleo.PilotoDeMisiones.RECHAZOS_MS) 1 else n + 1) to ahoraR
                     it.pilotoClase?.rechazada(e.id, e.motivo, ahoraR)
+                }
+                // Murió en su prueba de clase: a la tercera en una hora la deja 1 h y avisa. Antes no había tope: revivía, el piloto de
+                // la prueba lo mandaba otra vez al mismo mapa y volvía a morir (perdiendo EXP cada vez).
+                is Evento.Muerte -> c?.takeIf { it.pruebaDeClase != null && it.pruebaDeClase != "mestre" && it.pilotoClase != null }?.let {
+                    val ahoraM = System.currentTimeMillis()
+                    it.muertesPrueba.removeAll { t -> ahoraM - t > 60 * 60_000L }
+                    it.muertesPrueba += ahoraM
+                    if (it.muertesPrueba.size >= 3) {
+                        it.muertesPrueba.clear()
+                        soltarPrueba(it); it.pruebaPausadaHasta = ahoraM + 60 * 60_000L
+                        val mapaNombre = Registro.datos.mapas[e.mapa]?.nombre ?: e.mapa
+                        Registro.anotar("[${a.quien()}] Cambio de clase: murió 3 veces en una hora en su prueba ($mapaNombre); la dejo 1 h y sigue con el grupo.")
+                        avisar(AVISO_CLASE, "${a.nombre}: prueba en pausa", "Murió 3 veces en una hora en $mapaNombre haciendo su prueba de clase. La retoma en 1 h.")
+                    }
                 }
                 // Entraste con este acompañante desde el navegador: queda a mano (la app no lo reconecta ni pelea la cuenta).
                 is Evento.Detenida -> if (c != null && c.sesion.expulsadaDesdeOtroLugar) h.execute {
@@ -431,7 +487,7 @@ class ServicioCaza : Service() {
         // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
         // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
         s2.fuenteDeCasillas = casillas
-        val comp = Companero(a, s2, r)
+        val comp = Companero(a, s2, r, cuenta)
         yo = comp
         companeros += comp
         Registro.anotar("Grupo: conecto también la cuenta acompañante ${ranura + 1} (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
@@ -478,7 +534,9 @@ class ServicioCaza : Service() {
         }
         // Con turno en la fila de su praça (dura 1 min), el grupo no lo mueve.
         if (s2.pruebaCanalPase || s2.turnoDePraca != null) return
-        if (s.paso != Paso.CAZANDO || a.paso != Paso.CAZANDO) return
+        if (a.paso != Paso.CAZANDO) return
+        // Con la principal reconectando, igual repone (antes se volvía aquí antes de mirar la tienda y nadie compraba pociones).
+        if (s.paso != Paso.CAZANDO) { if (!s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c); return }
         // Con el líder en su praça (30–60 min; el grupo no entra), los acompañantes siguen con lo suyo: tienda, munición y
         // volver a cazar adonde vuelve el líder (antes todo esto esperaba a que saliera, y uno que fue a comprar se quedaba
         // en la ciudad con el bot apagado).
@@ -493,10 +551,15 @@ class ServicioCaza : Service() {
         // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.
         val lugar = liderEnPraca?.regreso ?: s.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
-        if (destino.isBlank() || lugar == s2.mapaConCanal || '@' !in lugar && roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) return
+        if (destino.isBlank() || lugar == s2.mapaConCanal || '@' !in lugar && roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) { c.intentosSeguir = 0; return }
         // Solo a un mapa de caza: en una ciudad su bot no se puede encender.
         if (Registro.esMapaDeCaza(destino) == false) return
-        if (!forzar && lugar == c.destinoSeguido && ahora - c.ultimoSeguir < 20_000) return
+        // Tras 4 intentos sin llegar al mismo lugar (un mapa que su nivel no abre, un canal lleno), cada 5 min en vez de cada 20 s, como
+        // el coordinador del grupo de la sesión (antes se reintentaba cada 20 s para siempre).
+        if (lugar != c.destinoSeguido) c.intentosSeguir = 0
+        if (!forzar && lugar == c.destinoSeguido && ahora - c.ultimoSeguir < (if (c.intentosSeguir >= 4) 300_000L else 20_000L)) return
+        c.intentosSeguir++
+        if (c.intentosSeguir == 4) Registro.anotar("[${a.quien()}] No logro llegar con el líder a ${Registro.datos.mapas[destino]?.nombre ?: destino} (4 intentos); lo reintento cada 5 min.")
         c.ultimoSeguir = ahora; c.destinoSeguido = lugar
         // El teletransporte lleva al líder del juego: solo sirve si ese es tu personaje principal; si no (p. ej. aún no
         // se pasa la corona), se viaja al mapa directamente.
@@ -535,7 +598,9 @@ class ServicioCaza : Service() {
         val cfg = a.config ?: return
         val ahora = System.currentTimeMillis()
         // Con otra config en camino se armaría sobre la vieja y, al llegar después, desharía la nueva (ataques, apoyo, pociones).
-        if (a.paso != Paso.CAZANDO || c.sesion.pruebaCanalPase || c.sesion.enMandado || c.sesion.configuracionPendiente || ahora - c.ultimaRecogida < 15_000) return
+        if (a.paso != Paso.CAZANDO || c.sesion.muerto || c.sesion.pruebaCanalPase || c.sesion.enMandado || c.sesion.configuracionPendiente || ahora - c.ultimaRecogida < 15_000) return
+        // Solo en un mapa de caza: en una ciudad o un mapa sin datos la lista de lo que sueltan salía vacía y se guardaba igual.
+        if (Registro.esMapaDeCaza(a.mapa) != true) return
         c.ultimaRecogida = ahora
         var nueva: org.json.JSONObject? = null
         roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva = it; Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida.") }
@@ -547,7 +612,15 @@ class ServicioCaza : Service() {
             Registro.anotar("[${a.quien()}] " + (if (ids.isEmpty()) "Con bolsa común: no ignora ningún objeto al recoger."
                 else "Sin bolsa común: ignora al recoger lo que sueltan los monstruos de ${a.mapa} (${ids.size} objetos), para que lo recoja tu principal (prueba)."))
         }
-        nueva?.let { c.sesion.guardarConfig(it) }
+        nueva?.let {
+            // Lo mismo, 3 veces seguidas, y el servidor no lo deja así: se deja de insistir hasta que cambie (antes, cada 15 s para siempre).
+            val ignorar = it.optJSONObject("coleta")?.optJSONArray("ignorar")?.let { l -> (0 until l.length()).map { i -> l.opt(i).toString() }.sorted() }
+            val firma = (roidle.nucleo.EditarConfig.recogerDe(it).toString() + ignorar).hashCode()
+            if (firma != c.firmaRecogida) { c.firmaRecogida = firma; c.vecesRecogida = 0 }
+            if (c.vecesRecogida >= 3) return
+            c.vecesRecogida++
+            c.sesion.guardarConfig(it)
+        }
     }
 
     // ── Praças de EXP y Zeny ────────────────────────────────────────────────────────────────────
@@ -590,6 +663,12 @@ class ServicioCaza : Service() {
         if (a.paso != Paso.CAZANDO) return
         if (ranurasExternas == null && Registro.paseObjetivo != null) {
             if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero el pase de batalla tiene al grupo cazando; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
+            return
+        }
+        // En su prueba de clase (sola o con el grupo cazándola) no entra a su praça: el cambio de clase va primero. Antes podía irse
+        // 30–60 min a mitad de la prueba, con el grupo esperándolo en el mapa de la prueba (y sin curas).
+        if (c.pruebaDeClase != null && c.pruebaDeClase != "mestre") {
+            if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Praça de EXP: me tocó en la fila, pero estoy en mi prueba de clase; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
             return
         }
         // Un apoyo puro va a su praça cuando nadie necesita su apoyo: con la principal en la suya, sin principal cazando en la
@@ -1141,10 +1220,14 @@ class ServicioCaza : Service() {
         r.aviso?.let { if (it != c.ultimaFalta) { c.ultimaFalta = it; Registro.anotar("[$quien] $it") } }
         s2.puestoDeApoyo = a.ranura.takeIf { a.esApoyoPuro() }
         val cfg = r.config
+        var enviada = false
         if (cfg != null) {
             // Si el servidor acepta la config pero no conserva algo de ella, se pediría lo mismo cada minuto para siempre:
             // a la tercera vez seguida con la misma config se deja de insistir (hasta que cambie lo que se quiere).
-            val firma = cfg.toString().hashCode()
+            // Por lo que importa (la firma de la config y sus pociones), no por el texto: si el servidor reordena o agrega campos, con
+            // el texto el tope de 3 no llegaba nunca y se volvía a mandar cada minuto.
+            val firma = (roidle.nucleo.ConfigDeRol.firma(cfg) + "|" + roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") + "|" +
+                roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp")).hashCode()
             if (firma != c.firmaConfigEnviada) { c.firmaConfigEnviada = firma; c.vecesMismaConfig = 0; c.ultimoEnvioConfig = 0 }
             when {
                 // Recién enviada: el servidor todavía no contestó con ella puesta. En la v129 esto contaba como un
@@ -1154,6 +1237,7 @@ class ServicioCaza : Service() {
                     c.vecesMismaConfig++; c.ultimoEnvioConfig = ahora
                     Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
                     s2.guardarConfig(cfg)
+                    enviada = true
                 }
                 c.vecesMismaConfig == 3 -> {
                     c.vecesMismaConfig = 4
@@ -1165,10 +1249,10 @@ class ServicioCaza : Service() {
             c.firmaConfigEnviada = 0; c.vecesMismaConfig = 0; c.ultimoEnvioConfig = 0
             if (r.texto != c.ultimoTexto) Registro.anotar("[$quien] Su bot ya está así: ${r.texto}.")
         }
-        // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante. Se manda al cambiar la config o
-        // el grupo (al salir y volver a entrar, el juego la pierde).
+        // En grupo: el apoyo se queda atrás (mantener distancia); el que pega, adelante. Se manda al mandar la config o al cambiar
+        // el grupo (al salir y volver a entrar, el juego la pierde). Antes también cada minuto con una config que ya no se mandaba.
         val firma = firmaDe(a.grupo, r.avanza)
-        if (a.grupo?.enGrupo == true && (cfg != null || firma != c.firmaPreferencia)) { c.firmaPreferencia = firma; s2.preferenciaDeGrupo(r.avanza) }
+        if (a.grupo?.enGrupo == true && (enviada || firma != c.firmaPreferencia)) { c.firmaPreferencia = firma; s2.preferenciaDeGrupo(r.avanza) }
         c.restaurarRol = false
         c.ultimoTexto = r.texto
         Registro.avisarPantalla()
@@ -1782,15 +1866,19 @@ class ServicioCaza : Service() {
         }
         if (Registro.piloto.activo) { Registro.paseTexto = "Espero a que termine el piloto de misiones."; return }
         val d = Registro.datos
-        val comps = if (Preferencias.grupo(this).activo) companeros.filter { it.a.paso == Paso.CAZANDO } else emptyList()
+        // Los que están con el grupo: un salto de servidor de mapa de unos segundos no los saca (antes cambiaba el nivel mínimo, se
+        // borraban los descartes y el grupo podía ir a un mapa donde ese acompañante no entra).
+        val comps = if (Preferencias.grupo(this).activo) companeros.filter { conElGrupo(it) } else emptyList()
         val porPersonaje = LinkedHashMap<String, roidle.nucleo.EstadoDelPase?>()
         porPersonaje[nombrePrincipal.ifBlank { "Principal" }] = Registro.pase
         comps.forEach { porPersonaje[it.a.quien()] = it.a.pase }
         if (porPersonaje.values.all { it == null }) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.avisarPantalla(); return }
         val yo = Registro.luchador() ?: return
         val nivelMin = (listOf(yo.nivel) + comps.mapNotNull { it.a.nivel?.toInt() }).min()
-        // Al subir de nivel se abren mapas: lo descartado se vuelve a probar.
-        if (nivelMin != paseNivelDescartes) { paseDescartados.clear(); paseNivelDescartes = nivelMin }
+        // Al subir de nivel se abren mapas: lo descartado se vuelve a probar. Solo al subir: al bajar (entra uno de menor nivel) lo
+        // descartado sigue descartado (antes se borraba también, y un monstruo dejado por 2 muertes se volvía a probar).
+        if (nivelMin > paseNivelDescartes) paseDescartados.clear()
+        paseNivelDescartes = nivelMin
         var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d)
         while (obj != null) {
             if (obj.mobId != paseMob) { paseMob = obj.mobId; paseMapa = null }
@@ -1816,7 +1904,9 @@ class ServicioCaza : Service() {
         // Sin avance: si cazando en su mapa no baja lo que falta en 20 min (el servidor no lo cuenta, o casi no sale), ese monstruo
         // se deja y sigue con otra misión (o, si no hay, el autopiloto vuelve a elegir mapa). Antes se quedaba ahí para siempre.
         val ahoraP = System.currentTimeMillis()
-        if (obj.mobId != paseAvanceMob || obj.faltan < paseAvanceFaltan) { paseAvanceMob = obj.mobId; paseAvanceFaltan = obj.faltan; paseSinAvanceMs = 0L }
+        // Cualquier cambio en lo que falta cuenta como un punto de partida nuevo: si baja, avanzó; si sube, volvió alguien con lo suyo
+        // pendiente (antes solo contaba si bajaba del mínimo visto: al volver un acompañante parecía que no avanzaba y se dejaba).
+        if (obj.mobId != paseAvanceMob || obj.faltan != paseAvanceFaltan) { paseAvanceMob = obj.mobId; paseAvanceFaltan = obj.faltan; paseSinAvanceMs = 0L }
         val enSuMapa = Registro.mapaActual == m.mapa
         if (enSuMapa && paseUltimoTic > 0L) paseSinAvanceMs += minOf(ahoraP - paseUltimoTic, 120_000L).coerceAtLeast(0L)
         paseUltimoTic = if (enSuMapa) ahoraP else 0L
@@ -2425,9 +2515,10 @@ class ServicioCaza : Service() {
      */
     private fun edenDelGrupo(): List<roidle.nucleo.Mision> {
         if (!Preferencias.grupo(this).activo || ranurasExternas != null || Registro.grupoMiembro) return emptyList()
-        val comps = companeros.filter { it.a.paso == Paso.CAZANDO && it.a.misiones != null }.sortedBy { it.a.ranura }
+        // Los que están con el grupo (un salto de servidor de mapa no los saca; su praça, el Mestre o su prueba hecha solo, sí).
+        val comps = companeros.filter { conElGrupo(it) && it.a.misiones != null }.sortedBy { it.a.ranura }
         if (comps.isEmpty()) return emptyList()
-        val nivelMin = (listOf(Registro.parametro("Nivel base")?.toInt() ?: 1) + comps.mapNotNull { it.a.nivel?.toInt() }).min()
+        val nivelMin = nivelMinimoDelGrupo()
         val cat = Registro.catalogo
         return comps.mapNotNull { c ->
             val m = c.a.misiones?.misiones?.firstOrNull { it.origen == "eden" && it.aceptada && !it.lista } ?: return@mapNotNull null
@@ -2477,8 +2568,9 @@ class ServicioCaza : Service() {
             } else if (una("e:${m.id}")) { Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}»."); s.mision("finalizar", m.id) }
             return
         }
-        // Con su prueba de clase pendiente no acepta un curso nuevo: le quitaría el lugar para aceptarla (y la prueba va primero).
-        if (c.pruebaDeClase != null) return
+        // Con su prueba de clase pendiente no acepta un curso nuevo: le quitaría el lugar para aceptarla (y la prueba va primero). También
+        // mientras la prueba está en pausa (antes, en esos 10 min sí aceptaba).
+        if (c.pruebaDeClase != null || c.pruebaPendiente != null) return
         // Su curso sugerido (si no tiene otro en curso): lo acepta y el grupo lo caza con él cuando le toque.
         roidle.nucleo.PlanDeEden.cola(lista).firstOrNull { id -> !rechazado(id) && eden.any { it.id == id && !it.aceptada } }?.let { id ->
             val m = eden.first { it.id == id }
@@ -2488,6 +2580,9 @@ class ServicioCaza : Service() {
             }
         }
     }
+
+    /** La última vez que la prueba de la principal volvió al frente de la cola tras quedar atrás por esperar. */
+    private var pruebaAlFrenteEn = 0L
 
     /** La principal: su prueba la hace el piloto de misiones (primera en su cola); el Mestre, la sesión. */
     private fun cambioDeClasePrincipal(s: Sesion) {
@@ -2506,10 +2601,12 @@ class ServicioCaza : Service() {
                         avisar(AVISO_CLASE, "${Registro.nombrePersonaje}: prueba de clase", "Hace «${paso.titulo}» para ser ${paso.destino}.")
                     }
                     pilotear(s)
-                } else if (p.cola.firstOrNull() != paso.id && !p.esperando(paso.id)) {
-                    // Primera otra vez, sin aviso, solo si puede avanzar: si solo espera (un NPC, que el servidor la marque lista),
-                    // las demás de la cola tienen su turno mientras tanto.
-                    p.cola.remove(paso.id); p.cola.add(0, paso.id)
+                } else if (p.cola.firstOrNull() != paso.id && (!p.esperando(paso.id) || System.currentTimeMillis() - pruebaAlFrenteEn >= 10 * 60_000L)) {
+                    // Primera otra vez, sin aviso, si puede avanzar: si solo espera (un NPC, que el servidor la marque lista), las demás
+                    // de la cola tienen su turno mientras tanto, y cada 10 min se le da otro (antes la marca de espera no se borraba y
+                    // se quedaba detrás de todo aunque ya pudiera avanzar).
+                    pruebaAlFrenteEn = System.currentTimeMillis()
+                    p.alFrente(paso.id)
                     pilotear(s)
                 }
             }
@@ -2521,8 +2618,35 @@ class ServicioCaza : Service() {
     /** Deja la prueba del acompañante (terminó, solo espera o va con el Mestre): vuelve con el grupo y a su config de siempre. */
     private fun soltarPrueba(c: Companero, mestre: Boolean = false) {
         c.pruebaDeClase = if (mestre) "mestre" else null; c.pilotoClase = null; c.pruebaEnGrupo = null
-        c.ignorarPrueba = null; c.progresoPrueba = -1L; c.pruebaSinAvanceMs = 0L; c.pruebaUltimaRevision = 0L
+        c.ignorarPrueba = null; c.progresoPrueba = -1L; c.pruebaSinAvanceMs = 0L; c.pruebaUltimaRevision = 0L; c.pruebaSinTurnoMs = 0L
     }
+
+    /** La última vez que se vio a la principal en el mapa (CAZANDO). */
+    @Volatile private var principalVistaCazandoEn = 0L
+    /** Cuánto se tolera que no esté en el mapa (un salto de servidor de mapa, una reconexión corta) sin sacarla del grupo. */
+    private val TOLERANCIA_FUERA_MS = 60_000L
+
+    /** La principal está (o estuvo hace menos de un minuto) en el mapa. */
+    private fun principalPresente(): Boolean =
+        Registro.paso == Paso.CAZANDO || System.currentTimeMillis() - principalVistaCazandoEn < TOLERANCIA_FUERA_MS
+
+    /**
+     * El acompañante está con el grupo para cazar lo suyo: en el mapa (o hace menos de un minuto: un salto de servidor de mapa no
+     * lo saca; antes su prueba o su curso salían del piloto de la principal y perdían el turno) y no está en otra cosa larga: su
+     * praça, el Mestre o su prueba hecha solo (antes el grupo seguía cazando para él sin que estuviera).
+     */
+    private fun conElGrupo(c: Companero): Boolean {
+        val enElMapa = c.a.paso == Paso.CAZANDO || (c.a.paso != Paso.DETENIDO && System.currentTimeMillis() - c.vistoCazandoEn < TOLERANCIA_FUERA_MS)
+        val fuera = c.sesion.pracaActiva?.terminado == false || c.sesion.claseActiva?.terminado == false ||
+            (c.pruebaDeClase != null && c.pruebaDeClase != "mestre" && c.pruebaEnGrupo == null)
+        return enElMapa && !fuera
+    }
+
+    /** El nivel de la principal: el que se lee del servidor y, si aún no llega, el estimado (antes «1» si faltaba el dato). */
+    private fun nivelPrincipal(): Int = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel ?: 1
+
+    /** El menor nivel del grupo que va a cazar: la principal y los acompañantes con el grupo. */
+    private fun nivelMinimoDelGrupo(): Int = (listOf(nivelPrincipal()) + companeros.filter { conElGrupo(it) }.mapNotNull { it.a.nivel?.toInt() }).min()
 
     /**
      * El grupo de la app caza junto la prueba de clase de cada acompañante, como sus cursos del Eden: la principal lleva al grupo
@@ -2530,7 +2654,7 @@ class ServicioCaza : Service() {
      * líder, el grupo apagado, tu principal en el navegador) o con el piloto en pausa, la hace solo.
      */
     private fun grupoAyudaPruebas(): Boolean = sesion != null && Preferencias.grupo(this).activo && ranurasExternas == null &&
-        !Registro.grupoMiembro && !Registro.piloto.pausado && Registro.paso == Paso.CAZANDO &&
+        !Registro.grupoMiembro && !Registro.piloto.pausado && principalPresente() &&
         // Con la principal en su praça (30–60 min) el grupo no caza: mientras tanto la hace solo.
         !principalEnPracaAhora()
 
@@ -2548,9 +2672,9 @@ class ServicioCaza : Service() {
      */
     private fun pruebasDelGrupo(): List<roidle.nucleo.Mision> {
         if (!grupoAyudaPruebas()) return emptyList()
-        val comps = companeros.filter { it.a.paso == Paso.CAZANDO && it.pruebaEnGrupo != null && it.a.misiones != null }.sortedBy { it.a.ranura }
+        val comps = companeros.filter { conElGrupo(it) && it.pruebaEnGrupo != null && it.a.misiones != null }.sortedBy { it.a.ranura }
         if (comps.isEmpty()) return emptyList()
-        val nivelMin = (listOf(Registro.parametro("Nivel base")?.toInt() ?: 1) + companeros.filter { it.a.paso == Paso.CAZANDO }.mapNotNull { it.a.nivel?.toInt() }).min()
+        val nivelMin = nivelMinimoDelGrupo()
         return comps.mapNotNull { c ->
             val m = c.a.misiones?.misiones?.firstOrNull { it.id == c.pruebaEnGrupo && it.aceptada && !it.lista } ?: return@mapNotNull null
             m.copy(id = "grupo:${c.a.ranura}:${m.id}", nombre = "${m.nombre} (de ${c.a.quien()})", tipo = "prueba-grupo",
@@ -2566,6 +2690,12 @@ class ServicioCaza : Service() {
         val a = c.a; val s = c.sesion
         val paso = pasoDeClase(s, a.nombre, a.build)
         if (paso is roidle.nucleo.PasoDeClase.Prueba || paso is roidle.nucleo.PasoDeClase.IrAlMestre) c.esperaClaseDesde = 0L
+        // La prueba que le toca, aunque ahora esté en pausa (para no aceptar cursos del Eden nuevos mientras tanto).
+        when (paso) {
+            is roidle.nucleo.PasoDeClase.Prueba -> c.pruebaPendiente = paso.id
+            null, is roidle.nucleo.PasoDeClase.Esperar -> Unit
+            else -> c.pruebaPendiente = null
+        }
         when (paso) {
             null -> Unit
             is roidle.nucleo.PasoDeClase.Prueba -> {
@@ -2619,29 +2749,49 @@ class ServicioCaza : Service() {
         p.nivelPersonaje = s.nivelBaseActual
         fun una(clave: String, espera: Long, f: () -> Unit) { if (clave != c.pruebaAccion || ahora - c.pruebaAccionEn > espera) { c.pruebaAccion = clave; c.pruebaAccionEn = ahora; f() } }
         val clave = a.nombre.lowercase()
+        /** Al entregar: deja el modo grupo (si no, el grupo lo llevaba con el líder antes de ir con el Mestre) y revisa ya lo que sigue. */
+        fun alEntregar() {
+            if (c.pruebaEnGrupo != null) { c.pruebaEnGrupo = null; c.configurarPronto = true }
+            proximaRevisionClase.remove(clave)
+        }
         when (val paso = p.decidir(lista, Registro.catalogo, a.mapa, null, null, ahora)) {
             is roidle.nucleo.PasoPiloto.Aceptar -> una("a:${paso.mision}", 60_000) { s.mision("iniciar", paso.mision) }
-            is roidle.nucleo.PasoPiloto.Entregar -> una("e:${paso.mision}", 60_000) { s.mision("finalizar", paso.mision) }
+            is roidle.nucleo.PasoPiloto.Entregar -> { alEntregar(); una("e:${paso.mision}", 60_000) { s.mision("finalizar", paso.mision) } }
             is roidle.nucleo.PasoPiloto.Cazar -> {
                 // Con el grupo de la app, la caza el grupo junto (como sus cursos del Eden): el acompañante sigue al líder y la
                 // principal la pone en su piloto. Si con el grupo cazándola en su mapa no sube en 20 min, el grupo no le suma: la
                 // hace solo (lo de abajo).
-                if (grupoAyudaPruebas() && c.pruebaSinAyuda != paso.mision) {
+                // El grupo solo la puede cazar si es de cazar (lo que cae es de quien mata: juntar objetos lo hace solo) y si hay un
+                // mapa con su monstruo que abra para el de menor nivel. Si no, la hace solo: antes se quedaba siguiendo al grupo para
+                // siempre (la principal no encontraba mapa, la dejaba esperando y los 20 min nunca empezaban a contar).
+                val nivelMin = nivelMinimoDelGrupo()
+                val objetivo = lista.misiones.firstOrNull { it.id == paso.mision }?.objetivos?.firstOrNull { it.id == paso.objetivo.id } ?: paso.objetivo
+                val mapaGrupo = conMapaParaElGrupo(objetivo, nivelMin).mapa?.substringBefore('@')
+                val elGrupoPuede = paso.itemId == null && !mapaGrupo.isNullOrBlank() &&
+                    (Registro.catalogo?.mapas?.firstOrNull { it.id == mapaGrupo }?.nivelQueAbre ?: 0) <= nivelMin
+                if (grupoAyudaPruebas() && elGrupoPuede && c.pruebaSinAyuda != paso.mision) {
                     if (c.pruebaEnGrupo != paso.mision) {
-                        c.pruebaEnGrupo = paso.mision; c.progresoPrueba = -1L; c.pruebaSinAvanceMs = 0L; c.pruebaUltimaRevision = 0L
+                        c.pruebaEnGrupo = paso.mision; c.progresoPrueba = -1L; c.pruebaSinAvanceMs = 0L; c.pruebaUltimaRevision = 0L; c.pruebaSinTurnoMs = 0L
                         c.ignorarPrueba = null; c.configurarPronto = true
                         Registro.anotar("[${a.quien()}] Prueba de clase: la cazamos con el grupo (${paso.objetivo.texto}).")
                         sesion?.let { pilotear(it) }
                     }
                     val prog = lista.misiones.firstOrNull { it.id == paso.mision }?.objetivos?.sumOf { it.actual ?: 0L } ?: -1L
                     if (prog != c.progresoPrueba) { c.progresoPrueba = prog; c.pruebaSinAvanceMs = 0L }
-                    // El tiempo cuenta solo con el grupo cazando la suya y él en ese mismo mapa.
+                    // Con el grupo cazando la suya y él en ese mismo mapa, cuenta el tiempo sin avance; si no, el tiempo esperando su turno.
                     val cazandoLaSuya = Registro.pilotoMision == "grupo:${a.ranura}:${paso.mision}" && a.mapa.isNotBlank() && a.mapa == Registro.mapaActual
-                    if (cazandoLaSuya && c.pruebaUltimaRevision > 0L) c.pruebaSinAvanceMs += minOf(ahora - c.pruebaUltimaRevision, 60_000L).coerceAtLeast(0L)
-                    c.pruebaUltimaRevision = if (cazandoLaSuya) ahora else 0L
+                    val dt = if (c.pruebaUltimaRevision > 0L) minOf(ahora - c.pruebaUltimaRevision, 60_000L).coerceAtLeast(0L) else 0L
+                    if (cazandoLaSuya) { c.pruebaSinAvanceMs += dt; c.pruebaSinTurnoMs = 0L } else c.pruebaSinTurnoMs += dt
+                    c.pruebaUltimaRevision = ahora
                     if (c.pruebaSinAvanceMs > 20 * 60_000L) {
                         c.pruebaSinAyuda = paso.mision; c.pruebaEnGrupo = null; c.configurarPronto = true
                         Registro.anotar("[${a.quien()}] Prueba de clase: 20 min cazándola con el grupo sin que me sume; la hago solo.")
+                        return
+                    }
+                    // 30 min sin que le toque en el piloto de la principal (otras misiones delante): la hace solo.
+                    if (c.pruebaSinTurnoMs > 30 * 60_000L) {
+                        c.pruebaSinAyuda = paso.mision; c.pruebaEnGrupo = null; c.configurarPronto = true
+                        Registro.anotar("[${a.quien()}] Prueba de clase: 30 min esperando que el grupo la cace; la hago solo.")
                         return
                     }
                     Registro.cambioDeClase[clave] = "Prueba con el grupo: ${paso.objetivo.texto} ${paso.objetivo.progreso()}" +
@@ -3029,7 +3179,7 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: aplicar los cambios del grupo (conecta las cuentas nuevas y suelta las quitadas). */
         fun aplicarGrupoYa(): Boolean = enServicio { i ->
-            i.arrancarAcompanantes(i.configReciente(i.red ?: return@enServicio))
+            i.arrancarAcompanantes(i.configReciente(i.red ?: return@enServicio), reintentarDetenidas = true)
             i.companeros.forEach { c ->
                 val elegido = Credenciales.soloApoyo(i, c.a.ranura)
                 if (c.a.soloApoyo && !elegido) c.restaurarRol = true
