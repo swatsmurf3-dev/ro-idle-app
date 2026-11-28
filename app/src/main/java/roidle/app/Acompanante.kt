@@ -18,6 +18,11 @@ object Acompanantes {
  */
 class Acompanante(val ranura: Int) {
     @Volatile var soloApoyo = false
+    /**
+     * Caza por su cuenta, fuera del grupo: el apoyo atrasado que quedó fuera del reparto de EXP. Mientras tanto no limita los mapas del grupo
+     * (no va con él) y vuelve cuando queda a 12 niveles o menos del más alto.
+     */
+    @Volatile var porSuCuenta = false
     /** Por qué aún no se configuró su bot (para mostrarlo). */
     @Volatile var falta: String = ""
     @Volatile var paso: Paso = Paso.DETENIDO

@@ -102,6 +102,43 @@ object AccesoDelGrupo {
     fun entran(mapa: String, nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?): Boolean = abre(mapa, datos, catalogo) <= nivel
 }
 
+/**
+ * El apoyo puro que quedó fuera del reparto de EXP del grupo (v1.177, Angel: «el soporte no puede subir nivel como los demás en la plaza
+ * de exp porque no hace daño, los demás lo dejan muy atrás»). Como no mata, con el grupo y sin reparto no gana nada y se atrasa cada vez
+ * más (espadachín 49, magos 33 y 30, acólito 25). Caza por su cuenta, con Curar contra no muertos si lo tiene, hasta volver al rango.
+ */
+object ApoyoAtrasado {
+    /** Vuelve con el grupo al quedar a esto o menos del más alto (menos que [CoordinadorDeGrupo.DIFERENCIA_MAX], para no ir y venir). */
+    const val VUELVE_A = 12
+
+    /**
+     * Si [nivel] quedó fuera del reparto: más de [CoordinadorDeGrupo.DIFERENCIA_MAX] por debajo del más alto de [delGrupo]. Entra solo
+     * el apoyo puro ([apoyoPuro]); el que ya estaba ([estaba]) sigue hasta quedar a [VUELVE_A] o menos (al cazar solo su papel cambia).
+     */
+    fun atrasado(estaba: Boolean, apoyoPuro: Boolean, nivel: Int, delGrupo: List<Int>): Boolean {
+        if (nivel <= 0) return estaba
+        val mayor = delGrupo.filter { it > 0 }.maxOrNull() ?: return false
+        val dif = mayor - nivel
+        return if (estaba) dif > VUELVE_A else apoyoPuro && dif > CoordinadorDeGrupo.DIFERENCIA_MAX
+    }
+
+    /** Qué parte de los monstruos de [mapa] (sin jefes, por cuántos hay) son no muertos: 0..1. Curar como ataque los hiere. */
+    fun parteNoMuertos(mapa: String, datos: DatosDelJuego): Double {
+        val sp = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe }?.let { it to n } }
+        val total = sp.sumOf { it.second }
+        return if (total <= 0) 0.0 else sp.filter { it.first.elemento == 9 }.sumOf { it.second }.toDouble() / total
+    }
+
+    /**
+     * Dónde caza para subir, de [candidatos] (los mapas de su nivel que le abren y son seguros, en su orden): con Curar ([curar]) el que más
+     * no muertos tiene, si al menos el 40 % lo son (ahí su bot usa Curar como ataque); si no, el primero.
+     */
+    fun mapaParaSubir(candidatos: List<String>, curar: Boolean, datos: DatosDelJuego): String? {
+        if (curar) candidatos.filter { parteNoMuertos(it, datos) >= 0.4 }.maxByOrNull { parteNoMuertos(it, datos) }?.let { return it }
+        return candidatos.firstOrNull()
+    }
+}
+
 /** El lugar de un personaje es mapa + canal: el juego escribe el canal en el mapa («@c2») o en un campo aparte. */
 object Lugar {
     fun base(mapa: String) = mapa.removeSuffix(".gat").substringBefore('@').lowercase()

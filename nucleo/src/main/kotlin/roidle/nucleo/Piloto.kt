@@ -43,6 +43,8 @@ class PilotoDeMisiones {
          * quitarla: tras un viaje o una reconexión la lista llega por partes y una lista a medias vaciaba la cola.
          */
         const val FALTA_MAX = 60_000L
+        /** Cazando en otro mapa porque el de la misión no abre para todos: si el objetivo no sube en esto, vuelve al de la misión. */
+        const val SIN_AVANCE_EN_OTRO_MS = 10 * 60_000L
     }
 
     // La pantalla la cambia desde su hilo y el servicio desde el suyo: listas seguras entre hilos.
@@ -70,6 +72,43 @@ class PilotoDeMisiones {
 
     /** Nivel del personaje (lo pone el servicio) para no mandar a juntar objetos a un mapa que todavía no abre. */
     @Volatile var nivelPersonaje = 0
+
+    /**
+     * Las misiones (con su objetivo) que se cazan en otro mapa porque el suyo no abre para el de menor nivel del grupo: el mapa, lo
+     * que llevaba el objetivo y desde cuándo está ahí sin que suba (0 = todavía no llega). Las que ahí no avanzaron se descartan.
+     */
+    private val alternativos = java.util.concurrent.ConcurrentHashMap<String, Triple<String, Long, Long>>()
+    private val alternativoNoCuenta = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * El mapa donde cazar [obj] de [mision] si su mapa ([mapa]) no abre para el de menor nivel ([nivelPersonaje]): el más tranquilo del
+     * catálogo donde vive el mismo monstruo (o, si es de juntar, donde lo suelta alguno) y que abre para todos. Antes se iba igual al de la
+     * misión y el que no entraba (un sacerdote atrasado) se quedaba parado y sin EXP. Si ahí el objetivo no sube en [SIN_AVANCE_EN_OTRO_MS]
+     * (sus abates no cuentan fuera de su mapa), vuelve al de la misión. Null = el suyo.
+     */
+    private fun mapaParaTodos(mision: String, obj: Objetivo, mapa: String, catalogo: Catalogo?, mapaActual: String?, ahora: Long): MapaDelCatalogo? {
+        val clave = "$mision:${obj.id}"
+        if (nivelPersonaje <= 0 || catalogo == null || clave in alternativoNoCuenta) return null
+        val abre = catalogo.mapa(mapa)?.nivelQueAbre ?: return null
+        if (abre <= nivelPersonaje) { alternativos.remove(clave); return null }
+        val mob = obj.monstruo
+        val item = obj.itemId
+        if (mob == null && item == null) return null
+        val alt = catalogo.mapas.filter { mp -> mp.id != mapa && mp.nivelMedio > 0 && mp.nivelQueAbre <= nivelPersonaje &&
+                (if (mob != null) mp.monstruos.any { it.id == mob } else mp.monstruos.any { item in it.drops }) }
+            .minByOrNull { it.nivelMedio } ?: return null
+        val progreso = obj.actual ?: 0L
+        val (mapaAlt, inicial, desde) = alternativos[clave]?.takeIf { it.first == alt.id } ?: Triple(alt.id, progreso, 0L)
+        val ahi = mapaActual?.substringBefore('@') == mapaAlt
+        alternativos[clave] = when {
+            progreso > inicial -> Triple(mapaAlt, progreso, if (ahi) ahora else 0L)
+            !ahi -> Triple(mapaAlt, inicial, 0L)
+            desde == 0L -> Triple(mapaAlt, inicial, ahora)
+            ahora - desde > SIN_AVANCE_EN_OTRO_MS -> { alternativos.remove(clave); alternativoNoCuenta += clave; return null }
+            else -> Triple(mapaAlt, inicial, desde)
+        }
+        return alt
+    }
 
     fun agregar(id: String) { if (id !in cola) cola += id }
     fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id }
@@ -198,9 +237,15 @@ class PilotoDeMisiones {
         tocadas += m.id
         val obj = m.destino
         if (obj != null) {
+            val mapa = obj.mapa!!.substringBefore('@')
+            // Su mapa no abre para el de menor nivel del grupo: se caza en otro donde vive el mismo monstruo (o cae el objeto) que sí abre.
+            mapaParaTodos(m.id, obj, mapa, catalogo, mapaActual, ahora)?.let { alt ->
+                val ignorar = alt.monstruos.filter { mo -> if (obj.monstruo != null) mo.id != obj.monstruo else obj.itemId !in mo.drops }.map { it.id }
+                return PasoPiloto.Cazar(m.id, obj.copy(mapa = alt.id, mapaNombre = alt.nombre), alt.id, ignorar, obj.itemId)
+            }
             val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
             // Sin el mapa en el catálogo no se sabe quién hay: null = no se toca lo que ignoras.
-            return PasoPiloto.Cazar(m.id, obj, obj.mapa!!.substringBefore('@'), if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, obj.itemId)
+            return PasoPiloto.Cazar(m.id, obj, mapa, if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, obj.itemId)
         }
         // Un monstruo sin mapa (los cursos del Eden y las pruebas suelen traer solo `mob`): el mapa más tranquilo del catálogo
         // donde vive y que abre para su nivel. Antes eso salía como «hazlo dentro del juego» y el curso se quedaba esperando. Los

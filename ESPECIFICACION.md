@@ -2119,3 +2119,45 @@ entrar, «sí, y quiero que funcione en todos aspectos, es decir haciendo mision
 
 **Comprobado:** 593 pruebas, todas bien (4 nuevas en `CanalPeriodicoTest`). Con la revisión apagada fallan 3; la cuarta comprueba
 que no se mueve con el bot apagado. No visto en vivo.
+
+### El apoyo que se quedaba atrás (v1.177)
+
+Pedido: «el grupo dejó muy abajo de nivel al sacerdote, entraron a mapas de nivel más alto y ya no pudo ingresar y se quedó parado»;
+«todos empezaron al mismo tiempo… el soporte no puede subir nivel como los demás en la plaza de exp porque no hace daño» (espadachín
+49, magos 33 y 30, acólito 25). En la captura, MageSmu (acólito) estaba solo en la Alcantarilla de Prontera con el papel «apoyo y
+ataque» y «caza apagada en la config».
+
+**Por qué pasaba:**
+- En la praça de EXP cada uno caza solo: el apoyo casi no hace daño y los demás suben mucho más.
+- Con más de 15 niveles de diferencia el juego ya no le reparte EXP del grupo, y como apoyo puro no mata: en el grupo gana casi 0.
+- Al quedarse solo (los demás en sus praças, o fuera del grupo) su papel pasaba a «apoyo y ataque», pero la caza seguía apagada: desde la
+  v1.172 se apagaba al de apoyo y nada la volvía a encender. Se quedaba parado.
+- El grupo podía ir a mapas que no le abren:
+  - las misiones de la principal iban al mapa de la misión aunque no abriera para el de menor nivel;
+  - el pase y las misiones del grupo contaban solo a los que estaban con el grupo en ese momento.
+- El que no podía entrar intentaba seguir al líder y se quedaba quieto.
+
+**Ahora:**
+- **Todo papel que ataca caza** (`ConfigDeRol.caza`): solo el que solo apoya va sin cazar, y en su prueba de clase también caza.
+- **El apoyo fuera del reparto sube por su cuenta** (`ApoyoAtrasado`):
+  - Cuando el apoyo puro queda más de 15 niveles por debajo del más alto del grupo (con la EXP repartida), caza solo, con la config de
+    quien caza solo.
+  - Elige un mapa de su nivel que le abre y es seguro. Si tiene Curar, el que más no muertos tiene (40 % o más), donde su bot usa Curar
+    como ataque.
+  - Vuelve con el grupo al quedar a 12 niveles o menos. Mientras tanto el grupo no baja sus mapas por él, y él puede ir a su praça (la de
+    mortos-vivos con Curar).
+- **El grupo va solo a mapas que abren para todos:**
+  - el nivel de acceso cuenta a todos los acompañantes conectados (también el que está en su praça u otro mapa) y a los del grupo en
+    línea;
+  - la misión de la principal cuyo mapa no abre para el de menor nivel se caza en otro donde vive el mismo monstruo (o cae el objeto) que
+    sí abre;
+  - si ahí la misión no avanza en 10 min (sus abates no cuentan fuera de su mapa), vuelve al de la misión.
+- **El que igual no puede entrar no se queda parado:** sigue cazando donde está si le abre; si no, va al último mapa de caza donde estuvo
+  o al más seguro de su nivel. Vuelve con el grupo cuando el líder pasa a un mapa que le abre, y lo dice en el registro.
+
+**Comprobado:** 599 pruebas, todas bien. Nuevas:
+- 3 de `MapaParaTodosTest` (el mapa que abre para todos, la vuelta a los 10 min sin avance y sin otro mapa); con el código de antes fallan
+  2, y la tercera (sin otro mapa, el de la misión) vale igual.
+- 3 de `ApoyoAtrasadoTest` (cuándo sale y vuelve, el mapa con no muertos, y que todo papel que ataca caza).
+
+Lo del servicio (separarse, cazar donde puede, la config de quien caza solo) se comprobó compilando el APK. No visto en vivo.

@@ -528,6 +528,13 @@ object ConfigDeRol {
     fun cambiarUmbral(actual: Int, objetivo: Int): Boolean = objetivo > actual || actual - objetivo >= 10
 
     /**
+     * Si el bot de un acompañante con papel [rol] caza («cacar»): todos menos el que solo apoya; en su prueba de clase (sola o con el
+     * grupo cazándola) también ese. Antes solo se apagaba al de apoyo y nada lo volvía a encender: al quedarse solo (el líder en su praça,
+     * o fuera del grupo) su papel pasaba a «apoyo y ataque» pero seguía con la caza apagada, parado y sin EXP (MageSmu en la Alcantarilla).
+     */
+    fun caza(rol: Rol?, enPrueba: Boolean, atacaEnGrupo: Boolean): Boolean = enPrueba || atacaEnGrupo || rol != Rol.APOYO
+
+    /**
      * Pociones de HP del bot: las que ya tiene la config más las que lleva en la mochila (si se acaba una, toma
      * otra), y el % mínimo de su papel. Null si ya está así o no tiene pociones.
      */

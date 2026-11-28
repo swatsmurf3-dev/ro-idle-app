@@ -70,6 +70,22 @@ class ServicioCaza : Service() {
         val muertesPrueba = ArrayList<Long>()
         /** La última vez que se le vio en el mapa (CAZANDO): un salto de servidor de unos segundos no lo saca del grupo. */
         var vistoCazandoEn = 0L
+        /**
+         * El mapa del líder cuando no le abre (su nivel no alcanza): mientras tanto caza por su cuenta, como en su prueba de clase sola,
+         * y vuelve con el grupo cuando el líder vuelve a un mapa que le abra. Antes intentaba seguirlo y se quedaba parado.
+         */
+        @Volatile var mapaCerrado: String? = null
+        /** El último mapa de caza donde estuvo (para volver a cazar ahí si el del líder no le abre). */
+        var ultimoMapaDeCaza: String? = null
+        /** El mapa cerrado del que ya se avisó (un aviso por mapa). */
+        var avisoCerrado = ""
+        /**
+         * Apoyo puro fuera del reparto de EXP del grupo (más de 15 niveles por debajo del más alto): caza por su cuenta para subir, con
+         * Curar contra no muertos si lo tiene, hasta quedar a 12 o menos (ver [roidle.nucleo.ApoyoAtrasado]).
+         */
+        @Volatile var atrasado = false
+        /** Dónde caza para subir, calculado para su nivel (se rehace al subir). */
+        var mapaParaSubir: Pair<Int, String?>? = null
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
         var edenAviso = ""
@@ -269,14 +285,27 @@ class ServicioCaza : Service() {
                 // Cada paso con su propio try: antes uno solo para todos, y un error en uno de los primeros (el cambio de clase, el
                 // Eden) se saltaba cada segundo seguir al líder, su config y lo demás de ese acompañante.
                 fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { Registro.anotar("[${c.a.quien()}] Error en $que: ${e.javaClass.simpleName} · ${e.message}") }
-                paso("su sesión") { c.sesion.tic(System.currentTimeMillis()); if (c.a.paso == Paso.CAZANDO) c.vistoCazandoEn = System.currentTimeMillis() }
+                paso("su sesión") {
+                    c.sesion.tic(System.currentTimeMillis())
+                    if (c.a.paso == Paso.CAZANDO) {
+                        c.vistoCazandoEn = System.currentTimeMillis()
+                        if (!c.sesion.viajando && !c.sesion.enMandado) roidle.nucleo.Lugar.base(c.sesion.mapaConCanal).takeIf { Registro.esMapaDeCaza(it) == true }?.let { c.ultimoMapaDeCaza = it }
+                    }
+                }
                 paso("su estado") { c.a.ocupacion = ocupacionDe(c.sesion, c) }
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 paso("el Eden") { edenAcompanante(c) }
                 paso("seguir al líder") {
-                    // En su prueba de clase sola, su sesión tampoco se va con el líder (el teletransporte del grupo del juego, su
-                    // llamada, al revivir): antes la sacaba del mapa de la prueba a los 25 s. Con el Mestre no hace falta: va en un mandado.
-                    c.sesion.noSeguirAlLider = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
+                    // Apoyo que quedó fuera del reparto de EXP: caza por su cuenta para alcanzar al grupo.
+                    c.atrasado = atrasadoParaElReparto(c)
+                    c.a.porSuCuenta = c.atrasado
+                    // El mapa del líder no le abre (su nivel no alcanza): caza por su cuenta hasta que el líder vuelva a uno que le abra.
+                    c.mapaCerrado = if (c.atrasado) null else mapaDelLiderCerrado(c)
+                    // En su prueba de clase sola, o con el mapa del líder cerrado para él, su sesión tampoco se va con el líder (el
+                    // teletransporte del grupo del juego, su llamada, al revivir): antes la sacaba del mapa de la prueba a los 25 s, o
+                    // intentaba entrar a un mapa que no le abre y se quedaba parado. Con el Mestre no hace falta: va en un mandado.
+                    c.sesion.noSeguirAlLider = (c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null) ||
+                        c.mapaCerrado != null || c.atrasado
                     sincronizarGrupo(c)
                 }
                 paso("su config") { configurarAcompanante(c) }
@@ -434,7 +463,8 @@ class ServicioCaza : Service() {
                     val deCaza = Registro.esMapaDeCaza(a.mapa) == true
                     // En su prueba de clase caza solo (con otra postura): su bot se enciende igual.
                     val enSuPrueba = c != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pilotoClase != null
-                    val listoParaApoyar = !a.soloApoyo || enSuPrueba || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
+                    // Igual con el mapa del líder cerrado para él: caza por su cuenta (con la config de quien caza solo).
+                    val listoParaApoyar = !a.soloApoyo || enSuPrueba || c?.mapaCerrado != null || c?.atrasado == true || a.config?.optJSONObject("postura")?.optString("tipo") == roidle.nucleo.Rol.APOYO.postura
                     if (listoParaApoyar && ensayoManual?.ranura != a.ranura && ! (pruebaCanal?.let { it.ranura == a.ranura && it.fase >= 2 } == true) && e.estado.ligado == false && a.paso == Paso.CAZANDO && c != null && !c.sesion.pausadoPorTi && deCaza && !c.sesion.viajando && !c.sesion.enMandado &&
                         !c.sesion.muerto && ahoraB - c.ultimoEncender >= 20_000) { c.ultimoEncender = ahoraB; c.sesion.encenderBot() }
                     // Llegaron sus habilidades o su config por primera vez: configurar enseguida.
@@ -531,6 +561,16 @@ class ServicioCaza : Service() {
         val s2 = c.sesion; val a = c.a
         // Haciendo su prueba de cambio de clase solo (o con el Mestre): el grupo no lo mueve; solo su tienda. Si el grupo la caza
         // con él, va con el grupo como siempre.
+        // Fuera del reparto de EXP: caza por su cuenta para subir (y repone).
+        if (c.atrasado) {
+            if (a.paso == Paso.CAZANDO && !s2.enMandado && !s2.muerto && !s2.viajando && !irATiendaSiHaceFalta(c)) cazarParaSubir(c)
+            return
+        }
+        // El mapa del líder no le abre: caza por su cuenta (sigue ahí si es de caza y le abre; si no, va a uno que le abra) y repone.
+        c.mapaCerrado?.let { cerrado ->
+            if (a.paso == Paso.CAZANDO && !s2.enMandado && !s2.muerto && !s2.viajando && !irATiendaSiHaceFalta(c)) cazarDondePueda(c, cerrado)
+            return
+        }
         if ((c.pruebaDeClase != null && c.pruebaEnGrupo == null) || s2.claseActiva?.terminado == false) {
             if (a.paso == Paso.CAZANDO && !s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c)
             return
@@ -577,6 +617,95 @@ class ServicioCaza : Service() {
         // se pasa la corona), se viaja al mapa directamente.
         val liderDelJuego = (a.grupo ?: Registro.grupo)?.takeIf { it.enGrupo }?.lider?.nombre
         if (liderEnPraca == null && liderDelJuego != null && liderDelJuego.equals(nombrePrincipal, ignoreCase = true)) s2.irAlLiderYa(destino) else s2.viajarYCazar(lugar, null)
+    }
+
+    /**
+     * Si [c] es el apoyo que quedó fuera del reparto de EXP del grupo (ver [roidle.nucleo.ApoyoAtrasado]): más de 15 niveles por debajo del
+     * más alto de los que van con el grupo, con la EXP repartida. Lo dice en el registro al entrar y al volver.
+     */
+    private fun atrasadoParaElReparto(c: Companero): Boolean {
+        val g = Preferencias.grupo(this)
+        if (sesion == null || ranurasExternas != null || !g.activo || !g.expRepartida || Registro.grupoMiembro) return false
+        val nivel = c.a.nivel?.toInt() ?: return c.atrasado
+        val delGrupo = listOf(nivelPrincipal()) + companeros.filter { it !== c && !it.atrasado }.mapNotNull { it.a.nivel?.toInt() }
+        val ahora = roidle.nucleo.ApoyoAtrasado.atrasado(c.atrasado, c.a.esApoyoPuro(), nivel, delGrupo)
+        if (ahora != c.atrasado) {
+            val mayor = delGrupo.max()
+            Registro.anotar("[${c.a.quien()}] " + if (ahora)
+                "Quedó ${mayor - nivel} niveles por debajo del más alto del grupo (Nv $mayor): fuera del reparto de EXP, y como apoyo no mata. Cazo por mi cuenta para subir hasta quedar a ${roidle.nucleo.ApoyoAtrasado.VUELVE_A} o menos."
+            else "Ya estoy a ${mayor - nivel} niveles del más alto del grupo: vuelvo con el grupo.")
+            c.mapaParaSubir = null
+        }
+        return ahora
+    }
+
+    /**
+     * El apoyo atrasado caza por su cuenta para subir: en el mapa de su nivel que le abre y es seguro, con Curar contra no muertos si lo
+     * tiene (su config es la de quien caza solo: el que solo apoya también ataca, y con no muertos usa Curar como ataque). Se elige de nuevo
+     * al subir de nivel.
+     */
+    private fun cazarParaSubir(c: Companero) {
+        val a = c.a; val s2 = c.sesion
+        val nivel = a.nivel?.toInt() ?: return
+        val d = Registro.datos; val cat = Registro.catalogo
+        val curar = a.skills.any { it.id == 28 && it.nivel > 0 }
+        val destino = c.mapaParaSubir?.takeIf { it.first == nivel }?.second ?: run {
+            val yo = a.luchador(d)
+            val seguros = if (yo == null) emptyList() else roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat)
+                .filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true }
+                .filter { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat)?.riesgo?.let { it.orden <= roidle.nucleo.Riesgo.POCIONES.orden } == true }
+            roidle.nucleo.ApoyoAtrasado.mapaParaSubir(seguros, curar, d).also { c.mapaParaSubir = nivel to it }
+        } ?: return
+        if (roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - c.ultimoSeguir < 60_000) return
+        c.ultimoSeguir = ahora
+        val conCurar = curar && roidle.nucleo.ApoyoAtrasado.parteNoMuertos(destino, d) >= 0.4
+        Registro.anotar("[${a.quien()}] Para alcanzar al grupo cazo en ${d.mapas[destino]?.nombre ?: destino}" + (if (conCurar) " (Curar como ataque contra los no muertos)." else "."))
+        s2.viajarYCazar(destino, null)
+    }
+
+    /**
+     * El mapa donde está el grupo (el del líder, o adonde vuelve si está en su praça) cuando no abre para el nivel de [c]; null si le abre
+     * o si el grupo no lo lleva la app (otro líder, tu principal en el navegador, el grupo apagado).
+     */
+    private fun mapaDelLiderCerrado(c: Companero): String? {
+        val s = sesion ?: return null
+        if (ranurasExternas != null || !Preferencias.grupo(this).activo || Registro.grupoMiembro) return null
+        val nivel = c.a.nivel?.toInt() ?: return null
+        val lugar = s.pracaActiva?.takeIf { !it.terminado }?.regreso ?: s.mapaConCanal
+        val base = roidle.nucleo.Lugar.base(lugar)
+        if (base.isBlank() || Registro.esMapaDeCaza(base) != true) return null
+        return base.takeIf { roidle.nucleo.AccesoDelGrupo.abre(it, Registro.datos, Registro.catalogo) > nivel }
+    }
+
+    /**
+     * El mapa del líder no le abre a [c]: caza por su cuenta. Si ya está en un mapa de caza que le abre, sigue ahí (su bot caza solo, con la
+     * config de quien caza solo); si no (en la ciudad, tras revivir o un viaje que no llegó), va al último mapa de caza donde estuvo si le
+     * abre, o al más seguro para su nivel. Antes intentaba seguir al líder, no entraba y se quedaba parado (sin EXP: así se atrasaba más).
+     */
+    private fun cazarDondePueda(c: Companero, cerrado: String) {
+        val a = c.a; val s2 = c.sesion
+        val nivel = a.nivel?.toInt() ?: return
+        val d = Registro.datos; val cat = Registro.catalogo
+        val aqui = roidle.nucleo.Lugar.base(s2.mapaConCanal)
+        val cazaAqui = Registro.esMapaDeCaza(aqui) == true && roidle.nucleo.AccesoDelGrupo.entran(aqui, nivel, d, cat)
+        if (c.avisoCerrado != cerrado) {
+            c.avisoCerrado = cerrado
+            Registro.anotar("[${a.quien()}] No entro a ${d.mapas[cerrado]?.nombre ?: cerrado} con el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(cerrado, d, cat)} y tengo $nivel): " +
+                (if (cazaAqui) "sigo cazando aquí" else "voy a cazar donde puedo") + " hasta que el grupo vuelva a un mapa que me abra.")
+        }
+        if (cazaAqui) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - c.ultimoSeguir < 60_000) return
+        c.ultimoSeguir = ahora
+        val ir = c.ultimoMapaDeCaza?.takeIf { it != cerrado && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) }
+            ?: a.luchador(d)?.let { yo ->
+                roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat).filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true }
+                    .firstOrNull { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat)?.riesgo?.let { it.orden <= roidle.nucleo.Riesgo.POCIONES.orden } == true }
+            } ?: return
+        Registro.anotar("[${a.quien()}] Voy a cazar a ${d.mapas[ir]?.nombre ?: ir} mientras el grupo está en un mapa que no me abre.")
+        s2.viajarYCazar(ir, null)
     }
 
     /** Si el acompañante necesita tienda (pociones, SP, peso), va él solo y vuelve; como mucho cada 10 min. */
@@ -692,8 +821,11 @@ class ServicioCaza : Service() {
         }
         // Un apoyo puro va a su praça cuando nadie necesita su apoyo: con la principal en la suya, sin principal cazando en la
         // app (en el navegador o desconectada) o con el grupo apagado.
-        val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo
-        revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro(), a.skills.any { it.id == 28 && it.nivel > 0 },
+        // Igual cuando caza por su cuenta (fuera del reparto o con el mapa del líder cerrado): el grupo no cuenta con él. Y el apoyo
+        // atrasado sigue entrando a la de mortos-vivos con Curar (en la común no hace daño), aunque al cazar solo su papel cambie.
+        val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
+            c.atrasado || c.mapaCerrado != null
+        revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro() || c.atrasado, a.skills.any { it.id == 28 && it.nivel > 0 },
             a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }
 
@@ -1164,15 +1296,19 @@ class ServicioCaza : Service() {
         // Con el grupo cazando su prueba, sigue en el grupo pero también ataca (para sus objetos y lo que pida matar él).
         val pruebaConGrupo = c.pruebaEnGrupo != null && c.pilotoClase != null
         val enPrueba = c.pilotoClase != null && c.pruebaDeClase != null && c.pruebaDeClase != "mestre" && !pruebaConGrupo
-        val modoPrueba = if (enPrueba) "solo" else if (pruebaConGrupo) "grupo" else ""
+        // Con el mapa del líder cerrado para él (su nivel no alcanza) caza por su cuenta: su config es la de quien caza solo, como en su
+        // prueba sola (el que solo apoya también ataca). Al volver con el grupo, la de siempre.
+        val separado = (c.mapaCerrado != null || c.atrasado) && !enPrueba && !pruebaConGrupo
+        val solo = enPrueba || separado
+        val modoPrueba = if (solo) "solo" else if (pruebaConGrupo) "grupo" else ""
         // Al salir de la prueba se vuelve a armar su config de siempre una vez aunque el autopiloto esté apagado (si no, se quedaba
         // con la de la prueba: ignorando todo menos el monstruo de la prueba).
         if (modoPrueba != c.modoConfigPrueba) { if (modoPrueba.isEmpty()) c.restaurarRol = true; c.modoConfigPrueba = modoPrueba; c.configurarPronto = true; if (!enPrueba) c.ignorarPrueba = null }
         val paseActivo = Preferencias.paseActivo(this) && paseEnCurso && Registro.paseObjetivo != null &&
             !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
-        val filtroPase = paseMapa?.takeIf { paseActivo && !enPrueba && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
+        val filtroPase = paseMapa?.takeIf { paseActivo && !solo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
         val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
-        if (!paseActivo && original != null && a.config != null && !enPrueba) {
+        if (!paseActivo && original != null && a.config != null && !solo) {
             if (EditarConfig.evitadosDe(a.config!!).toSet() == original.toSet()) {
                 Preferencias.guardarEvitarAntesDelPase(this,a.nombre,null)
                 c.configurarPronto = true
@@ -1183,8 +1319,8 @@ class ServicioCaza : Service() {
             return
         }
         // (Con el pase en otro mapa no se tocaba su config, tampoco en su prueba: se quedaba con la de apoyo y no mataba nada.)
-        if (paseActivo && filtroPase == null && !enPrueba) return
-        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol && !enPrueba && !pruebaConGrupo) return
+        if (paseActivo && filtroPase == null && !solo) return
+        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol && !solo && !pruebaConGrupo) return
         if (filtroPase != null && original == null && a.nombre.isNotBlank() && a.config != null)
             Preferencias.guardarEvitarAntesDelPase(this,a.nombre,EditarConfig.evitadosDe(a.config!!))
         val ahora = System.currentTimeMillis()
@@ -1231,7 +1367,7 @@ class ServicioCaza : Service() {
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
         val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
-            enPrueba = enPrueba, ignorarPrueba = c.ignorarPrueba, atacaEnGrupo = pruebaConGrupo) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+            enPrueba = solo, ignorarPrueba = if (enPrueba) c.ignorarPrueba else null, atacaEnGrupo = pruebaConGrupo) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
@@ -1900,7 +2036,9 @@ class ServicioCaza : Service() {
         comps.forEach { porPersonaje[it.a.quien()] = it.a.pase }
         if (porPersonaje.values.all { it == null }) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.avisarPantalla(); return }
         val yo = Registro.luchador() ?: return
-        val nivelMin = (listOf(yo.nivel) + comps.mapNotNull { it.a.nivel?.toInt() }).min()
+        // El mapa tiene que abrir para todos los que van a cazar con el grupo, también el que ahora está aparte (su praça, otro mapa): al
+        // volver tiene que poder entrar. Antes solo contaban los que estaban con el grupo y el de menor nivel podía quedarse afuera.
+        val nivelMin = Autopiloto.nivelDeAcceso(yo.nivel)
         // Al subir de nivel se abren mapas: lo descartado se vuelve a probar. Solo al subir: al bajar (entra uno de menor nivel) lo
         // descartado sigue descartado (antes se borraba también, y un monstruo dejado por 2 muertes se volvía a probar).
         if (nivelMin > paseNivelDescartes) paseDescartados.clear()
@@ -2666,7 +2804,7 @@ class ServicioCaza : Service() {
     private fun conElGrupo(c: Companero): Boolean {
         val enElMapa = c.a.paso == Paso.CAZANDO || (c.a.paso != Paso.DETENIDO && System.currentTimeMillis() - c.vistoCazandoEn < TOLERANCIA_FUERA_MS)
         val fuera = c.sesion.pracaActiva?.terminado == false || c.sesion.claseActiva?.terminado == false ||
-            (c.pruebaDeClase != null && c.pruebaDeClase != "mestre" && c.pruebaEnGrupo == null)
+            (c.pruebaDeClase != null && c.pruebaDeClase != "mestre" && c.pruebaEnGrupo == null) || c.mapaCerrado != null || c.atrasado
         return enElMapa && !fuera
     }
 
@@ -2674,7 +2812,12 @@ class ServicioCaza : Service() {
     private fun nivelPrincipal(): Int = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel ?: 1
 
     /** El menor nivel del grupo que va a cazar: la principal y los acompañantes con el grupo. */
-    private fun nivelMinimoDelGrupo(): Int = (listOf(nivelPrincipal()) + companeros.filter { conElGrupo(it) }.mapNotNull { it.a.nivel?.toInt() }).min()
+    /**
+     * El menor nivel de los que tienen que poder entrar al mapa: la principal, todos los acompañantes conectados (también el que ahora
+     * está en su praça o en otro mapa: va a volver) y los del grupo del juego en línea. Antes solo contaban los que estaban con el grupo
+     * en ese momento: si el sacerdote se apartaba un rato, el mapa siguiente podía no abrirle y al volver se quedaba afuera.
+     */
+    private fun nivelMinimoDelGrupo(): Int = Autopiloto.nivelDeAcceso(nivelPrincipal())
 
     /**
      * El grupo de la app caza junto la prueba de clase de cada acompañante, como sus cursos del Eden: la principal lleva al grupo
@@ -2906,9 +3049,11 @@ class ServicioCaza : Service() {
             if (clave != ultimaAccion || ahora - ultimaAccionEn > espera) { ultimaAccion = clave; ultimaAccionEn = ahora; f() }
         }
         val nombre = { id: String -> lista.misiones.firstOrNull { it.id == id }?.nombre ?: id }
-        // Con el grupo, el nivel del menor (un mapa para un monstruo sin mapa tiene que abrir para todos los que van con ella).
-        p.nivelPersonaje = (listOfNotNull(Registro.luchador()?.nivel) + if (Preferencias.grupo(this).activo && ranurasExternas == null)
-            companeros.filter { it.a.paso == Paso.CAZANDO }.mapNotNull { it.a.nivel?.toInt() } else emptyList()).minOrNull() ?: 0
+        // Con el grupo, el nivel del menor de todos los conectados: el mapa de cada misión tiene que abrirles (si el suyo no, el piloto
+        // caza en otro donde vive el mismo monstruo). Antes solo para los monstruos sin mapa, y con los que estaban cazando en ese momento.
+        p.nivelPersonaje = Registro.luchador()?.nivel?.let { yo ->
+            if (Preferencias.grupo(this).activo && ranurasExternas == null) Autopiloto.nivelDeAcceso(yo) else yo
+        } ?: 0
         val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena, ahora)
         // ¿Queda en la cola algo que elegiste tú? Los cursos del Eden y las pruebas de clase los pone la app: al terminarlos no
         // hay aviso de «Misiones terminadas», aunque queden cursos en la cola. Se cuenta después de decidir (lo entregado ya
@@ -3357,7 +3502,7 @@ class ServicioCaza : Service() {
         /** El acompañante de [ranura] está fuera del grupo: adentro (o yendo) a su praça, o haciendo su prueba de clase solo. */
         fun acompananteFuera(ranura: Int): Boolean = try {
             instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c ->
-                c.sesion.pracaActiva?.let { !it.terminado } == true ||
+                c.sesion.pracaActiva?.let { !it.terminado } == true || c.mapaCerrado != null || c.atrasado ||
                     (c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null)
             } == true
         } catch (e: Exception) { false }

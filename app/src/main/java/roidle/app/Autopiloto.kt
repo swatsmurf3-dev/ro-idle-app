@@ -145,8 +145,12 @@ object Autopiloto {
      * El nivel del que menos tiene entre los que cazan contigo: tus acompañantes conectados (estén donde estén en este
      * momento) y los del grupo del juego en línea. Ningún mapa que abra por encima se propone ni se elige.
      */
-    fun nivelDeAcceso(propio: Int): Int =
-        roidle.nucleo.AccesoDelGrupo.nivel(propio, Acompanantes.conectados().mapNotNull { it.nivel?.toInt() }, Registro.grupo)
+    fun nivelDeAcceso(propio: Int): Int {
+        // Sin el apoyo atrasado que caza por su cuenta (no va con el grupo hasta alcanzarlo): si no, el grupo bajaba a sus mapas.
+        val aparte = Acompanantes.conectados().filter { it.porSuCuenta }.map { it.nombre.lowercase() }.filter { it.isNotBlank() }.toSet()
+        val grupo = Registro.grupo?.let { g -> if (aparte.isEmpty()) g else g.copy(miembros = g.miembros.filter { it.nombre.lowercase() !in aparte }) }
+        return roidle.nucleo.AccesoDelGrupo.nivel(propio, Acompanantes.conectados().filter { !it.porSuCuenta }.mapNotNull { it.nivel?.toInt() }, grupo)
+    }
 
     /** Quién es el de menor nivel (para decirlo en pantalla); null si eres tú o no hay grupo. */
     fun elMenorDelGrupo(propio: Int): Pair<String, Int>? =
@@ -205,8 +209,8 @@ object Autopiloto {
         // En su prueba (sola o con el grupo) caza: el que solo apoya trae «cacar» apagado y así no mataba a ninguno de la prueba.
         // Fuera de la prueba, el que solo apoya vuelve a «cacar» apagado: la prueba lo encendía y nada lo volvía a apagar (la config
         // de después se arma con la copia del servidor, que lo seguía teniendo encendido), y el apoyo puro seguía cazando.
-        if (enPrueba || atacaEnGrupo) c0.put("cacar", true)
-        else if (a.rol == roidle.nucleo.Rol.APOYO) c0.put("cacar", false)
+        // Y todo papel que ataca caza: antes, el apoyo que se quedaba solo pasaba a «apoyo y ataque» con la caza todavía apagada (parado).
+        c0.put("cacar", roidle.nucleo.ConfigDeRol.caza(a.rol, enPrueba, atacaEnGrupo))
         if (filtroPase != null && a.rol != roidle.nucleo.Rol.APOYO) {
             c0.put("cacar",true)
             // Ensayo conservador del híbrido con habilidad ya aprendida y compatible. No cambia arma ni build.
