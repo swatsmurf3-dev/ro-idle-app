@@ -1718,3 +1718,106 @@ el grupo ya caza así. Si no le cuenta, a los 20 min sin avance la hace solo.
 - **Sin prueba de unidad:** la cola de la principal, el cambio de papel y el vigilante de 20 min están en la app; compila.
 - **APK:** compila.
 - **No visto en vivo.**
+
+## Las armas del Eden: datos, premio, cuándo ponérselas y la build (v1.172, 28-nov-2026)
+
+Pedido: «revisa a fondo los ítems del eden, que seleccione correctamente las armas, que se las ponga si son mejores etc que compare
+con los ítems de build, necesito un sistema inteligente en todo aspecto».
+
+### Lo que encontró la revisión
+
+1. **Faltaban las armas.** De las 32 armas del Eden que trae el motor del juego, a la app le faltaban 17: las de Iniciante (nivel 26)
+   e Intermedio (nivel 40) de casi todos los tipos (espada, sable, maza, bastón, arco, daga, revólver) y la Guitarra I. Las otras 15
+   iban como «armas de referencia», sin el ATK mágico ni la INT de los bastones. Por eso:
+   - nunca las comparaba ni se las ponía;
+   - con una puesta, el tipo de arma salía «Unknown»: sin habilidades de arma, sin maestrías y sin cálculo de armas, y para elegir
+     mapa contaba como un arma de 0 ATK.
+2. **El premio.** Miraba solo el arma principal de cada fase de la build, no sus alternativas. Si el premio no traía el tipo de su
+   build, tomaba la de más ATK conocido: al bardo le podía tocar el revólver, el único con ATK en los datos.
+3. **Ponérsela.**
+   - El de apoyo nunca cambiaba de arma.
+   - El mínimo de mejora (5 %) valía también para lo gratis de la mochila.
+   - La regla de tipos solo seguía a la build del pistolero, el bardo y la odalisca. Un Arquero con build de bardo no mejoraba ni su
+     arco (la build pedía instrumento, que un Arquero no puede usar); un espadachín de build de dos manos no pasaba nunca a la espada
+     de dos manos, ni dejaba el escudo.
+4. **El cálculo.**
+   - Los bonos del equipo no contaban: un arma con DEX +2 rendía igual que una sin nada, y no se veía la precisión −5 o −10 de los
+     revólveres.
+   - Al probar una espada de dos manos no contaba la Rapidez a Dos Manos del Caballero (30 % más rápido), así que salía peor que la
+     de una mano.
+5. **La forja.** Un rechazo permanente («esta pieza no acepta refino», «ya está en el tope») se reintentaba cada hora.
+
+### Ahora
+
+**Los datos** (`herramientas/eden-del-motor.py`): las 32 armas en el catálogo, con los números del motor:
+- ATK, ATK mágico y la INT de los bastones (+2, +3 y +4);
+- la precisión −5 de los revólveres;
+- nivel (26, 40 o 60), clases, dónde va y género (la Guitarra I es de bardo y el Látigo I de odalisca).
+
+No se venden ni se compran. Se tratan como refinables, porque en el servidor se vio la Guitarra I a +5 (el motor dice que no); la forja
+tiene la última palabra.
+
+**El premio** (`ArmaDeRecompensa.elegir`), en este orden:
+1. el tipo de la fase que le toca (cualquiera de las armas que acepta) y el de las siguientes, primero exacto y luego de la familia;
+2. el tipo del arma que lleva puesta;
+3. el de sus fases de antes, de la más cercana;
+4. una que pueda usar su clase, con su género;
+5. cualquiera.
+
+Entre las del mismo paso, la de más ATK; bastón y libro, por su ATK mágico e INT. Con las armas de Iniciante:
+- espadachín al 30 → sable; caballero de dos manos al 50 → espada de dos manos;
+- sacerdote de apoyo → bastón; sacerdote de batalla → maza;
+- bardo al 50 (el premio no trae instrumento) → arco, no la daga de más ATK.
+
+**Ponérsela** (`DirectorDeEquipo`):
+- **El que caza:** decide el cálculo de EXP por hora, como antes.
+  - Si es de la mochila (gratis), basta con que rinda 1 % más; el 5 % es para comprar.
+  - Si es de su mismo tipo y no pierde nada (ATK, magia y bonos iguales o más), se la pone aunque en ese mapa rinda igual: en uno más
+    difícil rinde más.
+- **El de apoyo y el que caza con magia** (`armaSinPerder`): el arma de la mochila que rinde igual o más en todo y más en algo. Cuenta
+  el ATK con refino, el ATK mágico (el fijo y el porcentaje en una sola cuenta), los atributos, HP, SP y los demás bonos. Va de su tipo
+  o del que pide la build, y sin quitar un escudo. Por ejemplo, para el Acólito de apoyo:
+  - con el Bastón se pone el Bastón Valhalla (ATK 15 → 60, ATK mágico +125, INT +2);
+  - con el Bastón del Superviviente (DEX +2, HP +300) se queda con el suyo: el del Eden no tiene esos bonos.
+- **El que caza con magia** no cambia a un arma de menos ATK mágico o INT (el cálculo de EXP no lo ve).
+- **La regla de tipos sigue a la build en todas** (`armasDeLaBuild`), con los tipos que su clase ya puede usar. El Arquero de build de
+  bardo mejora su arco hasta ser Bardo. La espada de dos manos que pide la build puede quitar el escudo si el riesgo no sube.
+- **El arma del Eden nunca se compra.** La puesta se cambia por una de la tienda solo si el cálculo dice que rinde más. Antes no se
+  cambiaba nunca, y el revólver de Iniciante tiene ATK 4: una Pistola de Seis Tiros rinde más.
+
+**Contra la build:** con el arma del Eden puesta, la revisión de la build muestra las dos cuentas: «del Eden, ATK 147; la de la build,
+ATK 130 a +0».
+
+**El cálculo** (`Proyeccion.conPieza`):
+- los bonos de la pieza que entra contra los de la que sale (STR, AGI, DEX, INT, LUK, precisión, esquiva, crítico, ATK y HP);
+- la Rapidez a Dos Manos y la Adrenalina se quitan o se ponen según el tipo de arma (`Luchador.aceleraCon`).
+
+**La forja** (`RefinoServidor.anotarTasa`): «no acepta refino» y «ya está en el tope» quedan como 0 %, y no se vuelve por esa pieza.
+«Quítate la pieza» no cuenta: la app se la quita antes.
+
+**Lo que hay que saber:**
+- A veces más ATK casi no cambia la EXP por hora: el arma no es lo que limita. De ahí la regla de «no pierde nada».
+- El revólver de Iniciante sale con ATK 4 porque así lo dice el motor del juego.
+
+### Comprobado
+
+- **Medido con el cálculo de la app:**
+  - espadachín al 30, de la Tsurugi (ATK 130) al Sable del Eden (147): de +1 a +4 % de EXP por hora, 0 % en mapas fáciles;
+  - Caballero al 50, de la Tsurugi a la espada de dos manos del Eden, con sus maestrías y la Rapidez: de +34 a +42 %. Sin contar la
+    Rapidez (como antes) habría salido apenas entre +5 y +10 %.
+- **Pruebas:** 538, 14 nuevas (`EquipoDelEdenV172Test`):
+  - las 32 armas con los números del motor; ninguna se compra; esDelEden reconoce las Valhalla;
+  - con una puesta, el tipo y el ATK ya se saben;
+  - el premio por la fase, por las fases de antes, por el arma puesta y por el género;
+  - el espadachín se pone el sable del Eden; el Arquero de build de bardo mejora su arco; el Caballero pasa a la espada de dos manos;
+  - el de apoyo se pone el bastón del Eden si no pierde nada, y no si pierde;
+  - el revólver de Iniciante se deja por uno de la tienda y el Intermedio no;
+  - los bonos cuentan al comparar; la revisión de la build muestra las dos cuentas;
+  - la forja que dice «no acepta refino» ya no se vuelve a planear;
+  - armaSinPerder no cambia un arma desconocida ni una con cartas.
+- **Pruebas actualizadas:** 4, que daban por hecho que las armas del Eden eran de referencia. Ahora: se pueden poner de la mochila pero
+  no comprar, y cambiarlas por una de la tienda lo decide el cálculo.
+- **Prueba negativa:** con el código y los datos de antes fallan 11 de las 12 que se pueden correr allá. La que pasa, la del género, ya
+  funcionaba.
+- **APK:** compila.
+- **No visto en vivo.**

@@ -78,9 +78,11 @@ class AutomatizacionTest {
         assertTrue(plan.cambioDeBuild)
         assertTrue("como pide la build" in plan.razon, plan.razon)
         assertNotNull(plan.tienda)
-        // El revólver del Edén (referencia externa) solo se deja por un arma del tipo de la build.
+        // v1.172: el revólver del Edén ya no es una referencia sin datos fiables (viene del motor del juego: ATK 60, precisión −5).
+        // Que solo se deje por el tipo de la build lo decide la regla de tipos del director (sin la build, arriba, no hay rifle),
+        // no la seguridad del cambio.
+        assertFalse(d.armaEsReferencia(13113))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(plan.objeto, mochila, d, null, cambioDeBuild = true))
-        assertFalse(DirectorDeEquipo.reemplazoSeguro(plan.objeto, mochila, d, null))
     }
 
     @Test fun nimbeCompraElCiclonAunqueSuBranchEsteRefinadoYCueste33PorCientoDelZeny() {

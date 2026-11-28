@@ -94,12 +94,14 @@ class EdenSinPausasTest {
     @Test
     fun `un arma del Eden de la mochila se puede poner, pero no comprar a ciegas`() {
         val diccionario = datos.objeto(1583)!!
-        assertTrue(datos.armaEsReferencia(1583) && DirectorDeEquipo.esDelEden(diccionario))
+        // v1.172: ya no es una referencia: viene del motor del juego, con su ATK mágico.
+        assertTrue(!datos.armaEsReferencia(1583) && DirectorDeEquipo.esDelEden(diccionario))
+        assertEquals(135, diccionario.equipo?.atk); assertEquals(110, diccionario.bonus["matk"])
         val mochila = listOf(EnMochila(7, 1583, 4, 1, 0L, 0))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(diccionario, mochila, datos, indiceNuevo = 7))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(diccionario, mochila, datos))
         // Y la del Eden puesta se puede cambiar por otra del mismo tipo que rinda más.
-        val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 }
+        val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 && !DirectorDeEquipo.esDelEden(it) }
         val conEden = listOf(EnMochila(7, 1583, 4, 1, 2L, 0), EnMochila(8, libro.id, 4, 1, 0L, 0))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(libro, conEden, datos, indiceNuevo = 8))
     }
@@ -155,10 +157,12 @@ class EdenSinPausasTest {
     }
 
     @Test
-    fun `el arma del Eden puesta solo se cambia por otra de la mochila`() {
-        val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 }
+    fun `el arma del Eden se pone de la mochila pero nunca se compra`() {
+        val libro = datos.objetos.first { it.equipo?.armaTipo == "Book" && it.equipo?.donde == 2 && !DirectorDeEquipo.esDelEden(it) }
         val conEden = listOf(EnMochila(7, 1583, 4, 1, 2L, 0), EnMochila(8, libro.id, 4, 1, 0L, 0))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(libro, conEden, datos, indiceNuevo = 8))
-        assertFalse(DirectorDeEquipo.reemplazoSeguro(libro, listOf(EnMochila(7, 1583, 4, 1, 2L, 0)), datos), "comprarla para quitar la del Eden, no")
+        // v1.172: con los números del motor, cambiar la del Eden puesta por una de la tienda lo decide el cálculo de EXP (antes no se
+        // podía nunca: su ATK de referencia no era fiable). Lo que no se puede es comprar la del Eden: la dan sus cursos.
+        assertFalse(DirectorDeEquipo.reemplazoSeguro(datos.objeto(1583)!!, listOf(EnMochila(8, libro.id, 4, 1, 2L, 0)), datos), "la del Eden no se compra")
     }
 }

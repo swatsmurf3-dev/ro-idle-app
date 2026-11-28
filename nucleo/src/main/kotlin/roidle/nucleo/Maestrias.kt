@@ -106,6 +106,8 @@ object Maestrias {
             atkMaestria = yo.atkMaestria + atk, multDano = yo.multDano * mult,
             atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles),
             nivelesPasivos = yo.nivelesPasivos + niveles.filterKeys { it in DE_ARMA },
+            aceleraCon = yo.aceleraCon + (if (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot) setOf("2hSword") else emptySet()) +
+                (if (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot) CON_HACHA_O_MAZA else emptySet()),
             sinCastigoDeTamano = yo.sinCastigoDeTamano || perfecto, dobleGolpe = max(yo.dobleGolpe, doble),
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
         )

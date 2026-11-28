@@ -49,7 +49,17 @@ object RefinoServidor {
     private val tasasVistas = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, Int>()
     /** La app guarda lo visto (para no volver a la forja por un paso que el servidor ya dijo que no es seguro). */
     @Volatile var alAnotar: (() -> Unit)? = null
-    fun anotarTasa(f: Ficha) { if (tasasVistas.put(f.itemId to f.refino, f.tasa) != f.tasa) alAnotar?.invoke() }
+    /**
+     * Los rechazos que no cambian con el tiempo (`recusaDoRefino` del cliente: «nao-refinavel», la pieza no acepta refino; «no-teto»,
+     * ya está en el tope) se guardan como 0 %: así no se vuelve a la forja por esa pieza. Antes se reintentaba cada hora; pesa más
+     * desde la v1.172, que trata las armas del Eden como refinables (en el servidor se vio la Guitarra I a +5) y deja que la forja
+     * diga la última palabra. «esta-vestida» no cuenta: la app se la quita antes.
+     */
+    private val RECHAZO_FIJO = setOf("nao-refinavel", "no-teto")
+    fun anotarTasa(f: Ficha) {
+        val tasa = if (f.motivo in RECHAZO_FIJO) 0 else f.tasa
+        if (tasasVistas.put(f.itemId to f.refino, tasa) != tasa) alAnotar?.invoke()
+    }
     fun tasaVista(itemId: Int, refino: Int): Int? = tasasVistas[itemId to refino]
     fun olvidarTasas() = tasasVistas.clear()
     /** «objeto:refino=tasa» separados por comas. */

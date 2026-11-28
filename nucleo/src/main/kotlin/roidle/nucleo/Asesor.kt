@@ -61,6 +61,18 @@ object Proyeccion {
     fun quita(equipado: List<EnMochila>, donde: Int): List<EnMochila> = equipado.filter { it.equipado && it.puesto.toInt() and donde != 0 }
 
     /**
+     * Los bonos de [entra] contra los de lo que sale ([sale]): STR, AGI, DEX, INT, LUK (con todo lo que sale de ellos), precisión,
+     * esquiva, crítico, ATK y HP. Lo que dan las que salen ya está en tus números del servidor: se quita y se suma lo de la nueva.
+     * Antes no se contaban: un arco con DEX +2 rendía igual que uno sin nada, y el revólver del Eden (precisión −5) parecía mejor.
+     */
+    private fun conBonos(yo: Luchador, sale: List<EnMochila>, entra: DatosDelJuego.Objeto, datos: DatosDelJuego): Luchador {
+        fun cambio(k: String) = (entra.bonus[k] ?: 0) - sale.sumOf { datos.objeto(it.itemId)?.bonus?.get(k) ?: 0 }
+        val l = Buffs.atributos(yo, str = cambio("for"), agi = cambio("agi"), dex = cambio("des"), int = cambio("int"), luk = cambio("sor"))
+        return l.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
+            atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, l.hpMax + cambio("hp")))
+    }
+
+    /**
      * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
      * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
      */
@@ -91,21 +103,29 @@ object Proyeccion {
             val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos) else yo.atkMaestriaArma
             val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos) else yo.dobleGolpe
             val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo
-            return yo.copy(
+            // Rapidez a Dos Manos o Adrenalina (30 % más rápido) solo con su tipo de arma: se quita al dejarlo y se pone al tomarlo.
+            // Antes una espada de dos manos se probaba sin la Rapidez del Caballero y siempre salía peor que la de una mano.
+            val velocidad = when {
+                tipoAntes in yo.aceleraCon && tipo !in yo.aceleraCon -> 1 / 0.7
+                tipoAntes !in yo.aceleraCon && tipo in yo.aceleraCon -> 0.7
+                else -> 1.0
+            }
+            return conBonos(yo.copy(
                 atkMaestria = atkMaestria, atkMaestriaArma = atkMaestriaArma, dobleGolpe = doble, bloqueo = bloqueo,
                 atkStatus = atkStatus,
                 atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
                 atkRefino = 0,
                 armaTipo = tipo, armaNivel = e.nivel,
                 aDistancia = distancia,
-                amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
+                amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * velocidad * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
                 atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
-            )
+            ), listOfNotNull(arma, escudo), obj, datos)
         }
         if (e.donde and 32 != 0 && arma != null && arma.puesto.toInt() and 32 != 0) return null
-        val sale = quita(equipado, e.donde).sumOf { defDe(it, datos) }
-        return yo.copy(defEquipo = (yo.defEquipo - sale + e.def).toInt().coerceAtLeast(0))
+        val salen = quita(equipado, e.donde)
+        val sale = salen.sumOf { defDe(it, datos) }
+        return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def).toInt().coerceAtLeast(0)), salen, obj, datos)
     }
 }
 

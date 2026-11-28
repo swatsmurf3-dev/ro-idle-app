@@ -88,14 +88,20 @@ object DirectorDeEquipo {
         return e.genero.isEmpty() || (clase == "Bard" && e.genero == "M") || (clase == "Dancer" && e.genero == "F")
     }
     private val ranuras = setOf(1,2,4,16,32,34,64,256,512)
-    /** Del Eden por su nombre («Espada III del Grupo Edén», «Eden Revlover I», «Guitarra I do Grupo Éden»). */
-    fun esDelEden(o: DatosDelJuego.Objeto?): Boolean = o != null && "eden" in sinAcentos(o.nombre).lowercase()
+    /**
+     * Del Eden por su nombre («Espada III del Grupo Edén», «Eden Revlover I», «Guitarra I do Grupo Éden») o por ser Valhalla (las
+     * de Iniciante e Intermedio: «Maza Valhalla de Iniciante» no dice «Eden»). Solo equipo (la Flor de Valhalla no cuenta).
+     */
+    fun esDelEden(o: DatosDelJuego.Objeto?): Boolean = o?.equipo != null &&
+        sinAcentos(o.nombre + " " + o.nombrePt).lowercase().let { "eden" in it || "valhalla" in it }
     /**
      * [cambioDeBuild]: el arma nueva es del tipo que pide la build. Solo entonces se puede dejar un arma identificada por
      * referencia externa (como los revólveres del Edén): el cálculo usa su ATK de referencia y la vieja queda en la mochila.
      */
     fun reemplazoSeguro(o: DatosDelJuego.Objeto, mochila: List<EnMochila>, datos: DatosDelJuego, indiceNuevo: Int? = null, cambioDeBuild: Boolean = false): Boolean {
         val e = o.equipo ?: return false
+        // El equipo del Eden lo dan sus cursos: no se compra (solo se pone el de la mochila).
+        if (indiceNuevo == null && esDelEden(o)) return false
         // Un arma de referencia (no está en la wiki del servidor) no se compra a ciegas; la que ya está en la mochila (la del Eden
         // que dio un curso) sí se puede poner, si el cálculo dice que rinde más.
         if (e.donde !in ranuras || (datos.armaEsReferencia(o.id) && indiceNuevo == null)) return false
@@ -121,6 +127,81 @@ object DirectorDeEquipo {
         if (!cambioDeManos && e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false
         return true
     }
+    /**
+     * Los tipos de arma hacia los que va la build ahora: los que fija su papel ([LecturaCombate.armasPreferidas]: pistolero,
+     * bardo, odalisca) o, si no, los de todas las armas que acepta la fase que le toca (antes nada: un espadachín de build de dos
+     * manos nunca pasaba a la espada de dos manos, ni un monje al puño). Solo los que su clase ya puede usar, con su género: un
+     * Arquero de build de bardo sigue mejorando su arco hasta ser Bardo (antes, con el instrumento como preferido, no cambiaba ni
+     * de arco). Vacío = la regla de siempre: un arma de su mismo tipo.
+     */
+    fun armasDeLaBuild(build: Build?, apoyo: Boolean, nivel: Int, clase: String?, datos: DatosDelJuego): Set<String> {
+        val tipos = LecturaCombate.armasPreferidas(build, apoyo).ifEmpty {
+            build?.equipoEn(nivel)?.piezas.orEmpty().filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas }
+                .mapNotNull { datos.objeto(it)?.equipo?.armaTipo?.takeIf { t -> t.isNotBlank() } }.toSet()
+        }
+        return tipos.filter { t -> datos.objetos.any { o -> o.equipo?.let { e -> e.armaTipo == t && e.donde and 2 != 0 && claseValida(e, clase, 99) } == true } }.toSet()
+    }
+
+    /** Lo que cuenta de un arma para compararla sin simular: además de su ATK y su magia ([magiaDeArma]), estos bonos (ninguno puede bajar). */
+    private val BONOS_DE_ARMA = listOf("for", "agi", "vit", "int", "des", "sor", "hp", "sp", "hp%", "sp%", "def", "mdef",
+        "hit", "flee", "crit", "atk", "aspd%")
+
+    /** El ATK de [o] con [refino] (el refino da más ATK según el nivel del arma). */
+    private fun atkCon(o: DatosDelJuego.Objeto, refino: Int): Int = (o.equipo?.atk ?: 0) + refino * Luchador.refinoArma(o.equipo?.nivel ?: 0)
+
+    /**
+     * El ATK mágico que da un arma, en una sola cuenta: el fijo (los bastones del Eden: +125) más el porcentaje (los de la tienda:
+     * +15 %) sobre el ATK mágico de sus atributos ([baseMatk]). Por separado, el bastón de la tienda «ganaba» siempre en el
+     * porcentaje y el del Eden nunca se ponía.
+     */
+    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int): Double =
+        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0
+
+    /**
+     * El arma de la mochila que rinde igual o más en todo que la puesta (ATK con refino, ATK mágico, atributos, HP, SP…) y más en
+     * algo, para quien no se puede simular: el que solo apoya (no se simulan sus abates) y el que caza con magia (el cálculo de
+     * EXP no ve el ATK mágico del arma). Del tipo que lleva, o del que pide su build si lo que lleva no lo es; sin quitar un escudo.
+     * Así el Acólito de apoyo se pone el bastón o la maza del Eden (en su prueba de clase también caza) sin perder nada de lo que
+     * le da el que tiene; si la puesta tiene algo que la nueva no (DEX, HP, ATK mágico %), se queda.
+     */
+    fun armaSinPerder(nombre: String, firma: String, yo: Luchador, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
+                      preferidas: Set<String>, reserva: Long): Plan? {
+        val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }
+        val vieja = puesta?.let { datos.objeto(it.itemId) }
+        // Una puesta que la app no conoce o con cartas no se cambia (sus efectos no se pueden comparar).
+        if (puesta != null && (vieja?.equipo == null || puesta.cartas.any { it > 0 })) return null
+        val tipoPuesta = vieja?.equipo?.armaTipo
+        val conEscudo = mochila.any { it.equipado && it.puesto and 32L != 0L && it.puesto and 2L == 0L }
+        val baseMatk = (yo.matkMin + yo.matkMax) / 2
+        fun b(o: DatosDelJuego.Objeto?, k: String) = o?.bonus?.get(k) ?: 0
+        fun magia(o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk)
+        val mejores = mochila.filter { !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
+            .mapNotNull { m -> datos.objeto(m.itemId)?.let { m to it } }
+            .filter { (m, o) ->
+                val e = o.equipo ?: return@filter false
+                val otroTipo = e.armaTipo != tipoPuesta
+                e.grupo == "Weapon" && e.donde and 2 != 0 && claseValida(e, clase, yo.nivel) &&
+                    (!otroTipo || (tipoPuesta !in preferidas && e.armaTipo in preferidas)) &&
+                    (e.donde and 32 == 0 || !conEscudo) && reemplazoSeguro(o, mochila, datos, m.indice, otroTipo) &&
+                    (vieja == null || run {
+                        val atk = atkCon(o, m.refino) - atkCon(vieja, puesta!!.refino)
+                        val mag = magia(o) - magia(vieja)
+                        atk >= 0 && mag >= -0.01 && BONOS_DE_ARMA.all { k -> b(o, k) >= b(vieja, k) } &&
+                            (atk > 0 || mag > 0.01 || BONOS_DE_ARMA.any { k -> b(o, k) > b(vieja, k) })
+                    })
+            }
+        val (m, o) = mejores.maxWithOrNull(compareBy({ magia(it.second) + b(it.second, "int") * 5 }, { atkCon(it.second, it.first.refino) })) ?: return null
+        val cambios = (listOf(Triple("ATK", vieja?.let { atkCon(it, puesta!!.refino) } ?: 0, atkCon(o, m.refino)),
+                Triple("ATK mágico", magia(vieja).toInt(), magia(o).toInt())) +
+            BONOS_DE_ARMA.map { k -> Triple(EquipoDeBuild.nombreDeBono(k), b(vieja, k), b(o, k)) }).filter { it.second != it.third }
+        val mejora = vieja?.let { v -> atkCon(v, puesta!!.refino).takeIf { it > 0 }?.let { 100.0 * (atkCon(o, m.refino) - it) / it } } ?: 100.0
+        val razon = "${o.nombre} · mochila · " + (if (vieja != null) "rinde igual o más en todo que ${vieja.nombre}" else "no llevaba arma") + " (" +
+            cambios.joinToString(", ") { (n, a, d) -> "$n $a → $d" } + ")" +
+            (if (tipoPuesta != null && o.equipo?.armaTipo != tipoPuesta) " · pasa de $tipoPuesta a ${o.equipo?.armaTipo}, como pide la build" else "") +
+            " · conserva lo reemplazado"
+        return Plan(nombre, firma, o, m.indice, null, 0, mejora.coerceAtLeast(0.1), reserva, null, razon, cambioDeBuild = tipoPuesta != null && o.equipo?.armaTipo != tipoPuesta)
+    }
+
     /**
      * El arma que pide la fase de la build cuando la puesta es de otro tipo y la clase ya puede usarla, para el bardo y la
      * odalisca: cantan y bailan solo con instrumento o látigo (con el arco no sale ninguna canción). No pasa por el cálculo de
@@ -168,7 +249,7 @@ object DirectorDeEquipo {
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
-        val preferidas = LecturaCombate.armasPreferidas(build,apoyo)
+        val preferidas = armasDeLaBuild(build, apoyo, yo.nivel, clase, datos)
         val tengo = mochila.map { it.itemId }.toSet()
         val puestos = mochila.filter { it.equipado }
         val antes = if (apoyo) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax)
@@ -214,10 +295,16 @@ object DirectorDeEquipo {
                 (e.donde and 2 == 0 || (!apoyo && yo.armaTipo != "Unknown" &&
                     (deLaBuild(e) || e.armaTipo == yo.armaTipo && (preferidas.isEmpty() || e.armaTipo in preferidas))))
         }
+        // El que caza con magia: el cálculo de EXP no ve el ATK mágico ni la INT del arma; una que tenga menos de eso que la puesta
+        // no se toma por rendir más (el bastón del Eden por uno de más ATK y nada de magia).
+        val usaMagia = habilidades.orEmpty().any { it.magica }
+        val armaPuesta = puestos.firstOrNull { it.puesto and 2L != 0L }?.let { datos.objeto(it.itemId) }
+        fun magiaDe(o: DatosDelJuego.Objeto?) = magiaDeArma(o, (yo.matkMin + yo.matkMax) / 2) + (o?.bonus?.get("int") ?: 0) * 5
         for (o in opciones) {
             val e = o.equipo!!
             val propia = propia(o)
             val cambio = deLaBuild(e) && e.armaTipo != yo.armaTipo
+            if (usaMagia && e.donde and 2 != 0 && magiaDe(o) < magiaDe(armaPuesta)) { sinMejora++; continue }
             // No comprar duplicados, ni piezas cuyo precio/fuente solo es una referencia.
             if (propia == null && o.id in tengo) continue
             val compra = if (propia == null) AsesorDeEquipo.dondeComprar(o.id,datos) ?: run { sinFuente++; null } else null
@@ -232,7 +319,9 @@ object DirectorDeEquipo {
             val ref = propia?.refino ?: 0
             val l = if (e.donde and 2 != 0) l0.copy(atkRefino = ref * Luchador.refinoArma(e.nivel))
                 else l0.copy(defEquipo = l0.defEquipo + (ref * 0.7).toInt())
-            if (l.defEquipo < yo.defEquipo) continue
+            // Menos DEF solo si es el arma de dos manos que pide la build (sale el escudo; «VIT compensa») y el riesgo no sube
+            // (eso se mira abajo). Antes nunca: un espadachín de build de dos manos no dejaba el escudo nunca.
+            if (l.defEquipo < yo.defEquipo && !cambio) continue
             val defensa = (l.defEquipo-yo.defEquipo).coerceAtLeast(0)
             // Con un arma de otro tipo cambian las habilidades que sirven (Rastrear con rifle, Lluvia de Balas solo con
             // revolver): se prueba con todas las aprendidas y el motor usa solo las que esa arma permite. Después del cambio,
@@ -243,7 +332,8 @@ object DirectorDeEquipo {
             val exp = if (antes != null && despues != null && antes.expHora > 0) 100*(despues.expHora/antes.expHora-1) else 0.0
             val ahorro = if (antes != null && despues != null) despues.zenyHora-antes.zenyHora else 0.0
             val mejora = maxOf(exp, defensa * 100.0 / (100-yo.defEquipo.coerceIn(0,90)))
-            if (mejora < minimoPct || exp < -0.01) { sinMejora++; continue }
+            // El mínimo de mejora es para comprar; lo de la mochila (el arma del Eden) es gratis: basta con que rinda algo más (1 %).
+            if (mejora < (if (propia != null) 1.0 else minimoPct.toDouble()) || exp < -0.01) { sinMejora++; continue }
             val retorno = if (precio == 0) 0.0 else if (ahorro > 0) precio / ahorro else null
             // Apoyo: no simular abates ficticios. Compra defensiva pequeña; conserva armas/instrumentos.
             if (precio > 0 && (if (apoyo) defensa < 3 || precio > minOf(25_000L,zeny/10) else retorno == null || retorno > topeHoras)) { sinRetorno++; continue }
@@ -254,6 +344,13 @@ object DirectorDeEquipo {
                 " · conserva lo reemplazado"
             candidatos += Plan(nombre,firma,o,propia?.indice,compra?.first,precio,mejora,reserva,retorno,razon,cambio)
         }
+        // El arma de la mochila que rinde igual o más en todo que la puesta. El de apoyo (no se simulan sus abates) y el que caza con
+        // magia (el cálculo no ve el ATK mágico): también hacia el tipo de la build; antes el de apoyo nunca cambiaba de arma y el
+        // bastón o la maza del Eden se quedaban en la mochila. El que caza: de su mismo tipo, para el mapa donde el arma no es lo que
+        // limita (aquí rinde lo mismo, en uno más difícil más); va detrás de lo que el cálculo dice que rinde más.
+        armaSinPerder(nombre, firma, yo, clase, mochila, datos, if (apoyo || usaMagia) preferidas else emptySet(), reserva)
+            ?.let { p -> if (apoyo || usaMagia) p else p.copy(mejora = 0.1) }
+            ?.takeIf { p -> candidatos.none { it.objeto.id == p.objeto.id && it.indice == p.indice } }?.let { candidatos += it }
         val generico = candidatos.sortedWith(compareBy<Plan>({ it.precio != 0 }, { -(it.mejora / (1 + it.precio/10000.0)) }, { it.precio })).firstOrNull()
         // Primero lo gratis (ponerse lo de la mochila: la build antes que el arma); después, las piezas baratas de la build (hasta
         // el 15 % del saldo en el viaje) antes que un arma; si no, el arma que más rinde y luego lo demás de la build.

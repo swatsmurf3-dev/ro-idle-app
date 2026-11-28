@@ -6,7 +6,9 @@ import kotlin.test.*
 class ArmasReferenciaTest {
     private val d = DatosDelJuego.delRecurso()
     @Test fun ampliaSinInventarTiendasNiDrops() {
-        assertTrue(d.armasDeReferencia >= 350)
+        // v1.172: las 15 armas del Eden que estaban aquí van en el catálogo con los datos del motor del juego (352 → 337).
+        assertTrue(d.armasDeReferencia >= 335)
+        assertFalse(d.armaEsReferencia(1583)); assertFalse(d.armaEsReferencia(13112))
         assertTrue(d.armasReconocidas >= 700)
         assertEquals(d.armasDeReferencia, ArmasReferencia.objetos.keys.count { d.armaEsReferencia(it) })
         for ((id,o) in ArmasReferencia.objetos) {

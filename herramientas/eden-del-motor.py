@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Agrega a nucleo/src/main/resources/roidle/nucleo/juego.json las armaduras del Grupo Éden (Valhalla) con los datos del motor del juego.
+"""Agrega a nucleo/src/main/resources/roidle/nucleo/juego.json el equipo del Grupo Éden (Valhalla) con los datos del motor del juego:
+armaduras, capas, calzado, cascos y armas.
 
 Uso:
     python3 herramientas/eden-del-motor.py RUTA/motor-dados.json
 
 El catálogo de la wiki no trae el equipo del Eden (las recompensas de sus cursos). El motor del juego (motor-dados.json del
-cliente web, la calculadora del propio juego) sí: ataque, defensa, nivel, clases que lo usan, dónde va, ranuras, si se refina
-(no se refina) y los bonos de su script (HP, SP, DEF mágica…). Sin esto la app le daba valor 0 y lo cambiaba por cualquier
-pieza de la tienda. No se vende al NPC (venta 0). Se puede correr las veces que haga falta (agrega o actualiza esas piezas).
+cliente web, la calculadora del propio juego) sí: ataque, ataque mágico, defensa, nivel, clases que lo usan, género, dónde va,
+ranuras y los bonos de su script (HP, SP, DEF mágica…). Sin esto la app le daba valor 0 y lo cambiaba por cualquier pieza de la
+tienda. No se vende al NPC (venta 0). Se puede correr las veces que haga falta (agrega o actualiza esas piezas).
+
+Las armas (v1.172): antes solo iban 15 de las 32, como «armas de referencia» y sin el ataque mágico; faltaban las de Iniciante e
+Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. El
+motor dice que no se refinan, pero en este servidor se vio la Guitarra I a +5: las armas van como refinables (la forja del servidor
+tiene la última palabra). Las armaduras siguen como dice el motor.
 """
 import json
 import pathlib
@@ -25,9 +31,8 @@ piezas = {}
 def recorrer(o):
     if isinstance(o, dict):
         n = o.get("name")
-        # Solo armaduras, capas, calzado y cascos: las armas del Eden ya vienen como armas de referencia (armas-referencia.json),
-        # con su regla de que solo se dejan por un arma del tipo de la build.
-        if "aegisName" in o and isinstance(n, str) and ("Éden" in n or "Valhalla" in n) and o.get("type") == "Armor":
+        # Armaduras, capas, calzado, cascos y armas (las armas del Grupo Éden se llaman también «Eden Group Foxtail…»).
+        if "aegisName" in o and isinstance(n, str) and ("Éden" in n or "Valhalla" in n or "Eden" in n) and o.get("type") in ("Armor", "Weapon"):
             piezas.setdefault(o["id"], o)
         for v in o.values():
             recorrer(v)
@@ -48,14 +53,20 @@ BONOS = {"maxHp": "hp", "maxSp": "sp", "maxHpEmPorcento": "hp%", "maxSpEmPorcent
          "regenDeHpEmPorcento": "hpreg%", "regenDeSpEmPorcento": "spreg%"}
 
 
+#: Primera palabra del arma en portugués → en español (como las nombraba armas-referencia.json: «Maza III del Grupo Edén»).
+ARMAS_ES = [("Machado de 2 Mãos", "Hacha de dos manos"), ("Maça", "Maza"), ("Cajado", "Bastón"), ("Adaga", "Daga"), ("Sabre", "Sable"),
+            ("Lança", "Lanza"), ("Garra", "Puño"), ("Chicote", "Látigo"), ("Dicionário", "Diccionario")]
+
+
 def nombre_es(pt):
+    for a, b in ARMAS_ES:
+        if pt.startswith(a + " "):
+            pt = b + pt[len(a):]
     return (pt.replace("do Grupo Éden", "del Grupo Edén").replace("do Éden", "del Edén").replace("Valhalla Iniciantes", "Valhalla de Iniciante")
             .replace("Valhalla Iniciante", "Valhalla de Iniciante").replace("Intermediárias", "Intermedias").replace("Intermediária", "Intermedia")
             .replace("Intermediário", "Intermedio").replace("Avançadas", "Avanzadas").replace("Avançado", "Avanzado"))
 
 
-# Las armas del Eden que una versión anterior de esta herramienta agregó al catálogo se quitan (van como referencia).
-juego["objetos"] = [o for o in juego["objetos"] if not (("Éden" in str(o[2]) or "Valhalla" in str(o[2])) and o[6] and o[6][0] == "Weapon")]
 por_id = {o[0]: i for i, o in enumerate(juego["objetos"])}
 agregadas, actualizadas = [], []
 for pid, o in sorted(piezas.items()):
@@ -77,7 +88,9 @@ for pid, o in sorted(piezas.items()):
         bonus["matk"] = int(o["magicAttack"])
     arma = o["type"] == "Weapon"
     genero = {"Male": "M", "Female": "F"}.get(o.get("gender") or "", "")
-    equipo = ["Weapon" if arma else "Armor", max(1, int(o.get("weaponLevel") or o.get("armorLevel") or 1)), 1 if o.get("refineable") else 0,
+    # Las armas, refinables (en el servidor se vio la Guitarra I a +5 aunque el motor diga que no); las armaduras, como el motor.
+    refinable = arma or bool(o.get("refineable"))
+    equipo = ["Weapon" if arma else "Armor", max(1, int(o.get("weaponLevel") or o.get("armorLevel") or 1)), 1 if refinable else 0,
               int(o.get("attack") or 0), int(o.get("defense") or 0), (o.get("weaponType") or "") if arma else "", int(o.get("locationMask") or 0),
               list(o.get("jobs") or []), int(o.get("slots") or 0), int(o.get("equipLevelMin") or 0), genero]
     fila = [pid, nombre_es(o["name"]), o["name"], "Arma" if arma else "Armadura", [], 0, equipo, [], 0, int(o.get("weight") or 0), bonus]

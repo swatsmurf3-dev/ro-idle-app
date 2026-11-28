@@ -161,6 +161,11 @@ data class Luchador(
     val atkMaestriaArma: Int = 0,
     /** Niveles de las pasivas que dependen del arma (maestrías, Ataque Doble): para recalcularlas con otra arma. */
     val nivelesPasivos: Map<Int, Int> = emptyMap(),
+    /**
+     * Los tipos de arma con los que pega un 30 % más rápido por un buff que su bot usa (Rapidez a Dos Manos con espada de dos manos,
+     * Adrenalina con hacha o maza): para probar otra arma con o sin ese buff.
+     */
+    val aceleraCon: Set<String> = emptySet(),
 ) {
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego

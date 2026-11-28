@@ -43,25 +43,50 @@ object ArmaDeRecompensa {
     /** La familia de un tipo: espada, lanza, hacha y bastón de una o dos manos son la misma. */
     private fun familia(t: String) = t.removePrefix("1h").removePrefix("2h")
 
+    /** Los tipos de arma de magia: entre dos de estos manda el ATK mágico (y la INT), no el ATK. */
+    val MAGIA = setOf("Staff", "2hStaff", "Book")
+
+    /** Los tipos de arma de [fases] en su orden: todas las armas que acepta cada fase (la principal y sus alternativas). */
+    private fun tiposDe(fases: List<EquipoDeFase>, datos: DatosDelJuego): List<String> =
+        fases.flatMap { f -> f.piezas.filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas } }
+            .mapNotNull { datos.objeto(it)?.equipo?.armaTipo?.takeIf { t -> t.isNotBlank() } }.distinct()
+
     /**
-     * Cuál elegir de [armas] (id, nombre) para [build] a nivel [nivel]: la del tipo de arma de su build en la fase que le toca
-     * (y si no, en las siguientes); primero el tipo exacto y luego la misma familia (una espada de una mano para una build de
-     * dos). Entre iguales, la de más ATK según el catálogo. Si ninguna es del tipo de la build, la que pueda usar [clases] (su
-     * clase y las de su build) con más ATK; si ninguna, la de más ATK. Nunca se queda esperando a que elijas tú (null solo sin armas).
+     * Cuál elegir de [armas] (id, nombre) para [build] a nivel [nivel], en este orden:
+     * 1. el tipo de arma de la fase que le toca (cualquiera de las armas que acepta: antes solo miraba la principal) y, si no hay,
+     *    el de las fases siguientes; primero el tipo exacto y luego la misma familia (una espada de una mano para una build de dos);
+     * 2. el tipo del arma que lleva puesta (de [mochila]): se la puede poner y sus habilidades siguen sirviendo;
+     * 3. el de las fases de antes, de la más cercana (el arco para un bardo cuando el premio no trae instrumento);
+     * 4. una que puedan usar [clases] (su clase y las de su build, con su género);
+     * 5. cualquiera.
+     * En los pasos 1 a 3 no entra una que sus clases no pueden usar (la guitarra, que es de bardo, para una odalisca). Entre las
+     * del mismo paso, la que más rinde: ATK, o ATK mágico e INT si es de magia (bastón, libro). Nunca se queda esperando a que
+     * elijas tú (null solo sin armas).
      */
-    fun elegir(armas: List<Pair<Int, String>>, build: Build?, nivel: Int, datos: DatosDelJuego, clases: List<String> = emptyList()): Int? {
+    fun elegir(armas: List<Pair<Int, String>>, build: Build?, nivel: Int, datos: DatosDelJuego, clases: List<String> = emptyList(),
+               mochila: List<EnMochila> = emptyList()): Int? {
         if (armas.isEmpty()) return null
         if (armas.size == 1) return armas[0].first
-        val conTipo = armas.map { (id, n) -> Triple(id, tipo(id, n, datos), datos.objeto(id)?.equipo?.atk ?: 0) }
-        if (build != null) {
-            val tipos = build.equipoCompleto.sortedBy { it.desde }.filter { it.hasta >= nivel }
-                .mapNotNull { f -> f.piezas.firstOrNull { it.ranura == RanuraDeBuild.ARMA }?.let { p -> datos.objeto(p.item)?.equipo?.armaTipo?.takeIf { it.isNotBlank() } } }
-                .distinct()
-            for (t in tipos) conTipo.filter { it.second == t }.maxByOrNull { it.third }?.let { return it.first }
-            for (t in tipos) conTipo.filter { it.second != null && familia(it.second!!) == familia(t) }.maxByOrNull { it.third }?.let { return it.first }
+        class Opcion(val id: Int, val tipo: String?, val e: DatosDelJuego.Equipo?, val bonus: Map<String, Int>)
+        val ops = armas.map { (id, n) -> datos.objeto(id).let { o -> Opcion(id, tipo(id, n, datos), o?.equipo, o?.bonus ?: emptyMap()) } }
+        // Sin clases conocidas no se descarta ninguna; sin datos del arma, se supone que sí la puede usar.
+        fun puede(o: Opcion): Boolean = clases.isEmpty() || o.e.let { e -> e == null || clases.any { c -> DirectorDeEquipo.claseValida(e, c, 99) } }
+        fun valor(o: Opcion): Double {
+            val atk = (o.e?.atk ?: 0).toDouble()
+            val magia = (o.bonus["matk"] ?: 0) + (o.bonus["int"] ?: 0) * 5.0
+            return if (o.tipo in MAGIA) magia + atk * 0.1 else atk + magia * 0.1
         }
-        val usables = conTipo.filter { (id, _, _) -> datos.objeto(id)?.equipo?.let { e -> clases.any { c -> DirectorDeEquipo.claseValida(e, c, 99) } } == true }
-        return (usables.ifEmpty { conTipo }).maxByOrNull { it.third }?.first ?: armas.first().first
+        fun mejor(cond: (Opcion) -> Boolean): Int? = ops.filter { puede(it) && cond(it) }.maxByOrNull { valor(it) }?.id
+        val fases = build?.equipoCompleto.orEmpty().sortedBy { it.desde }
+        val desdeAhora = tiposDe(fases.filter { it.hasta >= nivel }, datos)
+        val deAntes = tiposDe(fases.filter { it.hasta < nivel }.reversed(), datos)
+        val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }?.let { datos.objeto(it.itemId)?.equipo?.armaTipo?.ifBlank { null } }
+        for (t in desdeAhora) mejor { it.tipo == t }?.let { return it }
+        for (t in desdeAhora) mejor { it.tipo != null && familia(it.tipo) == familia(t) }?.let { return it }
+        if (puesta != null) mejor { it.tipo == puesta }?.let { return it }
+        for (t in deAntes) mejor { it.tipo == t }?.let { return it }
+        mejor { it.e != null }?.let { return it }
+        return ops.maxByOrNull { valor(it) }?.id ?: armas.first().first
     }
 
     /** Las clases que cuentan para el arma: la de ahora y las del camino de la build. */

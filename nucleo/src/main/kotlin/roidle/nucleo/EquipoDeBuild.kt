@@ -47,14 +47,18 @@ object EquipoDeBuild {
     fun nombreConRanuras(o: DatosDelJuego.Objeto?, id: Int = 0): String =
         (o?.nombre ?: "objeto $id") + (o?.equipo?.huecos?.takeIf { it > 0 }?.let { " [$it]" } ?: "")
 
+    private val NOMBRES_DE_BONOS = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
+        "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
+        "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk" to "ATK mágico", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
+        "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %")
+
+    /** El nombre de un bono para la pantalla («des» → «DEX»). */
+    fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k
+
     /** Los bonos en palabras («DES +2 · SOR +2»), para la pantalla. */
     fun bonosTexto(o: DatosDelJuego.Objeto?): String {
         val b = o?.bonus ?: return ""
-        val nombres = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
-            "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
-            "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
-            "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %")
-        return b.entries.joinToString(" · ") { (k, v) -> "${nombres[k] ?: k} ${if (v > 0) "+" else ""}$v" }
+        return b.entries.joinToString(" · ") { (k, v) -> "${nombreDeBono(k)} ${if (v > 0) "+" else ""}$v" }
     }
 
     private fun dondeCae(o: DatosDelJuego.Objeto, nivel: Int, datos: DatosDelJuego): String? {
@@ -213,10 +217,14 @@ object EquipoDeBuild {
             when (pieza.ranura) {
                 RanuraDeBuild.ARMA, RanuraDeBuild.MUNICION -> {
                     val lleva = puestos.firstOrNull { it.puesto.toInt() and pieza.ranura.mascara != 0 }
+                    fun atk(id: Int, refino: Int) = datos.objeto(id)?.equipo?.let { e -> e.atk + refino * Luchador.refinoArma(e.nivel) }
+                    // Con el arma del Eden puesta, las dos cuentas a la vista (la del Eden no se compra; la de la build sí se refina).
+                    val delEden = pieza.ranura == RanuraDeBuild.ARMA && lleva != null && DirectorDeEquipo.esDelEden(datos.objeto(lleva.itemId))
                     lineas += Linea(pieza.ranura, pieza, if (lleva != null && lleva.itemId in pieza.todas) Estado.PUESTO else Estado.LO_DECIDE_EL_ARMA, pieza.item,
                         if (lleva != null && lleva.itemId in pieza.todas) "${nombre(lleva.itemId)}: puesta."
                         else "${nombre(pieza.item)}: la elige el cálculo de armas (EXP por hora con el tipo de arma de la build)" +
-                            (lleva?.let { "; ahora: ${nombre(it.itemId)}" } ?: "") + ".")
+                            (lleva?.let { l -> "; ahora: ${nombre(l.itemId)}" + (if (l.refino > 0) " +${l.refino}" else "") +
+                                (if (delEden) " (del Eden, ATK ${atk(l.itemId, l.refino) ?: "?"}; la de la build, ATK ${atk(pieza.item, 0) ?: "?"} a +0)" else "") } ?: "") + ".")
                 }
                 RanuraDeBuild.ACCESORIO -> Unit
                 else -> {

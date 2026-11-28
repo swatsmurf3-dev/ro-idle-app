@@ -2463,7 +2463,7 @@ class ServicioCaza : Service() {
         eden.firstOrNull { it.lista && !rechazado(it.id) }?.let { m ->
             if (m.armas.size > 1) {
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build))
+                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
                 if (arma != null) {
                     if (una("e:${m.id}")) {
                         Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
@@ -2665,7 +2665,7 @@ class ServicioCaza : Service() {
             }
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build))
+                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
                 if (arma != null) una("ea:${paso.mision}", 60_000) {
                     Registro.anotar("[${a.quien()}] Prueba de clase: la entrego con ${paso.armas.firstOrNull { it.first == arma }?.second ?: arma}.")
                     s.misionV2("receber", paso.mision, arma)
@@ -2761,7 +2761,7 @@ class ServicioCaza : Service() {
                 // El arma del tipo de su build (Eden, misiones de arma); si ninguna lo es, la eliges tú.
                 val nivel = Registro.parametro("Nivel base")?.toInt() ?: 1
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, Autopiloto.build, nivel, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, Autopiloto.build))
+                    roidle.nucleo.ArmaDeRecompensa.clases(Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, Autopiloto.build), Registro.mochila)
                 if (arma != null) {
                     val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
                     una("ea:${paso.mision}", 20_000) { Registro.anotar("«${nombre(paso.mision)}»: elijo $cual (el tipo de arma de su build)."); s.misionV2("receber", paso.mision, arma) }
