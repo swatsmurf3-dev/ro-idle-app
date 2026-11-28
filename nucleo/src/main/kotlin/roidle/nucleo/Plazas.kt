@@ -360,8 +360,11 @@ class MandadoDePraca(
             // mapa nuevo puede ser la praça: ni de caza, ni una ciudad, ni su mapa de vuelta. Antes contaba cualquiera: si el servidor
             // la devolvía a cazar (la praça llena), la visita quedaba «adentro» en un mapa de caza y, como los abates seguían
             // llegando, nunca salía sola y la dejaba ocupada en el mandado por horas.
+            // Un mapa «praca…» (como praca_exp01, el que se ve en el juego) es la praça siempre: la app responde «de caza» a lo que
+            // todavía no conoce (antes de que llegue el catálogo), y sin esto una visita de verdad terminaba como «no entró».
             Fase.CHEGOU, Fase.CONVERSA, Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) {
-                if (m.esMapaDeCaza(mapa) != true && Lugar.base(mapa) !in Praca.CIUDADES && Lugar.base(mapa) != Lugar.base(regreso)) entrar(m, mapa)
+                if (Lugar.base(mapa).startsWith("praca") ||
+                    m.esMapaDeCaza(mapa) != true && Lugar.base(mapa) !in Praca.CIUDADES && Lugar.base(mapa) != Lugar.base(regreso)) entrar(m, mapa)
                 else terminar(m, "el servidor me llevó a $mapa y no a la praça" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             }
             Fase.DENTRO -> if (mapa != mapaPraca) {

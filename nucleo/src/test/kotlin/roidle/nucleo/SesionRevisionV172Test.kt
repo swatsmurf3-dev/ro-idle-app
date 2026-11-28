@@ -121,6 +121,16 @@ class SesionRevisionV172Test {
         assertEquals(MandadoDePraca.Fase.DENTRO, sesion.pracaActiva!!.fase)
     }
 
+    @Test fun `la praca cuenta como adentro aunque la app crea que todo es de caza`() {
+        // Como en la app antes de que llegue el catálogo: lo que no conoce lo da por mapa de caza.
+        cazandoConPracas()
+        sesion.esMapaDeCaza = { true }
+        hastaElegirEntrar()
+        llega(ServidorFalso.cambioDeMapa("praca_exp01.gat", 50, 50))
+        assertEquals(MandadoDePraca.Fase.DENTRO, sesion.pracaActiva!!.fase)
+        assertTrue(sesion.enMandado)
+    }
+
     @Test fun `tras entrar sola desde la fila, al salir vuelve a pedir las pracas`() {
         cazandoConPracas()
         sesion.esMapaDeCaza = { it.startsWith("prt_fild") }

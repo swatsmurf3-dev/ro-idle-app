@@ -270,7 +270,12 @@ class ServicioCaza : Service() {
                 paso("su estado") { c.a.ocupacion = ocupacionDe(c.sesion, c) }
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 paso("el Eden") { edenAcompanante(c) }
-                paso("seguir al líder") { sincronizarGrupo(c) }
+                paso("seguir al líder") {
+                    // En su prueba de clase sola, su sesión tampoco se va con el líder (el teletransporte del grupo del juego, su
+                    // llamada, al revivir): antes la sacaba del mapa de la prueba a los 25 s. Con el Mestre no hace falta: va en un mandado.
+                    c.sesion.noSeguirAlLider = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
+                    sincronizarGrupo(c)
+                }
                 paso("su config") { configurarAcompanante(c) }
                 paso("la recogida") { recogidaAcompanante(c) }
                 paso("la munición") { municionAcompanante(c) }
