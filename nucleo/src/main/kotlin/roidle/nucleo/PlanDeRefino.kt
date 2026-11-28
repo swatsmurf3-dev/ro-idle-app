@@ -1,8 +1,8 @@
 package roidle.nucleo
 
 /**
- * Planificación local de refinamientos garantizados. No envía paquetes, no desequipa
- * ni gasta recursos. Cada alternativa se evalúa individualmente, no como un gasto acumulado.
+ * Planificación local del refino: todo lo puesto hasta +10, por igual (lo pidió el usuario: «todo a +10 es el objetivo»).
+ * No envía paquetes, no desequipa ni gasta recursos. Cada paso se evalúa individualmente, no como un gasto acumulado.
  */
 object PlanDeRefino {
     val protegidos = setOf(756, 757, 984, 985, 1010, 1011, 9000124, 9000125)
@@ -54,19 +54,29 @@ object PlanDeRefino {
         return Purificacion(o / PROPORCION, e / PROPORCION, o % PROPORCION, e % PROPORCION)
     }
 
-    /** Lo que se puede gastar en un paso: lo que sobra sobre la reserva, y nunca más de un cuarto del saldo (apoyo: 10 %, hasta 25 000). */
-    private fun presupuesto(zeny: Long, reserva: Long, apoyo: Boolean): Long {
+    /**
+     * Lo que se puede gastar en un paso: lo que sobra sobre la reserva, y nunca más de un cuarto del saldo. Igual para todos: el
+     * objetivo es todo a +10 por igual (antes el de apoyo, el 10 % y hasta 25 000).
+     */
+    private fun presupuesto(zeny: Long, reserva: Long): Long {
         val saldo = zeny.coerceAtLeast(0)
-        return minOf((saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0), if (apoyo) minOf(saldo / 10, 25_000L) else saldo / 4)
+        return minOf((saldo - reserva.coerceAtLeast(0)).coerceAtLeast(0), saldo / 4)
     }
 
-    /** El siguiente paso garantizado de [pieza] si va en [ranura] (puesta o recién quitada para la forja); null si no hay. */
-    private fun pasoDe(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, presupuesto: Long, apoyo: Boolean): Paso? {
+    /** La probabilidad del paso: la del servidor si ya la dio (su ficha manda sobre la guía), si no la de la guía. */
+    private fun chance(p: Paso): Double = RefinoServidor.tasaVista(p.itemId, p.paso.de)?.div(100.0) ?: p.paso.chancePct
+    /** Seguro: 100 % (por la del servidor si ya la dio). */
+    private fun seguro(p: Paso): Boolean = chance(p) >= 100.0
+
+    /**
+     * El siguiente paso de [pieza] si va en [ranura] (puesta o recién quitada para la forja); null si no hay. Toda pieza puesta que
+     * se refina, hasta +10: también el arma del de apoyo (antes no; el objetivo es todo a +10 por igual).
+     */
+    private fun pasoDe(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, presupuesto: Long): Paso? {
         val tabla = datos.refino ?: return null
         if (pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return null
         val equipo = datos.objeto(pieza.itemId)?.equipo ?: return null
         if (equipo.grupo !in setOf("Armor", "Weapon") || equipo.donde.toLong() != ranura) return null
-        if (apoyo && equipo.grupo == "Weapon") return null
         val p = tabla.siguiente(equipo, pieza.refino) ?: return null
         // Por encima del nivel seguro también (Angel: «no destruye, solo puede bajar de nivel»), hasta el tope del juego.
         // La probabilidad que vale es la del servidor si ya la dio (su ficha manda sobre la guía); nunca 0 %.
@@ -84,18 +94,27 @@ object PlanDeRefino {
         return Paso(pieza.indice, pieza.itemId, ranura, p, puros, brutos, brutoId, estado)
     }
 
+    /**
+     * Los pasos de todo lo puesto, en el orden en que se hacen: todo a +10 por igual. Primero lo que se puede hacer; de eso, los
+     * pasos seguros (100 %) antes que los arriesgados; y entre ellos, la pieza de menor refino primero (antes, la de más
+     * probabilidad: una pieza podía llevarse todos los intentos mientras otra se quedaba atrás). Con igual refino, el arma primero
+     * para el que pega ([apoyo] = false).
+     */
     fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): List<Paso> {
-        val tope = presupuesto(zeny, reserva, apoyo)
-        return mochila.mapNotNull { pieza -> if (!pieza.equipado) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope, apoyo) }
-            // Primero lo que se puede hacer, después lo más probable (los pasos seguros antes que los arriesgados) y el arma.
-            .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { -(RefinoServidor.tasaVista(it.itemId, it.paso.de)?.div(100.0) ?: it.paso.chancePct) },
+        val tope = presupuesto(zeny, reserva)
+        return mochila.mapNotNull { pieza -> if (!pieza.equipado) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope) }
+            .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { if (seguro(it)) 0 else 1 }, { it.paso.de }, { -chance(it) },
                 { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 }, { it.paso.zeny }, { it.indice }))
     }
 
     /**
-     * En la forja, tras cada intento (logrado o no): el siguiente paso de la misma pieza (quitada, va en [ranura]) si
-     * alcanzan el material y el zeny que quedan; null si hay que parar ahí.
+     * En la forja, tras cada intento (logrado o no): el siguiente paso de la misma pieza (quitada, va en [ranura]) si alcanzan el
+     * material y el zeny que quedan; null si hay que parar ahí. Por igual: un paso arriesgado no sigue si otra pieza puesta quedó
+     * más abajo y tiene su paso listo (la siguiente visita empieza por ella); los seguros, sí (salen siempre).
      */
-    fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): Paso? =
-        pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva, apoyo), apoyo)?.takeIf { it.estado == Estado.LISTO }
+    fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): Paso? {
+        val p = pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva))?.takeIf { it.estado == Estado.LISTO } ?: return null
+        if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo).any { it.indice != pieza.indice && it.estado == Estado.LISTO && it.paso.de < p.paso.de }) return null
+        return p
+    }
 }

@@ -2078,9 +2078,10 @@ class ServicioCaza : Service() {
         // hasta aquí y podía irse a refinar en plena misión.
         if (conMisiones) { Autopiloto.estadoProgresion = "Con misiones en curso solo se pone lo que ya tiene en la mochila: $compras."; return false }
         if (!roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada) return false
-        // Refino (y antes, si hace falta, purificar minerales): una visita a la forja sube todos los niveles que alcancen con
-        // el material y el zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel).
-        // Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por hora. Lo que lo impide se dice en la pantalla.
+        // Refino (y antes, si hace falta, purificar minerales): todo lo puesto hasta +10, por igual. Una visita a la forja empieza por
+        // la pieza que más abajo está (los pasos seguros, primero) y sube lo que alcance con el material y el zeny de la cuenta,
+        // también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel); un paso arriesgado no sigue si otra pieza quedó
+        // más abajo. Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por hora. Lo que lo impide se dice en la pantalla.
         val refinador = Registro.datos.refino?.refinadorPos
         val motivosRefino = ArrayList<String>()
         val d = Registro.datos
@@ -2092,8 +2093,8 @@ class ServicioCaza : Service() {
             val z = (ac?.parametro("Zeny") ?: if(principal) Registro.parametro("Zeny") else null) ?: continue
             val mo = ac?.mochila ?: Registro.mochila
             val cfg = if(principal) Registro.config else ac?.config
-            // Para la forja, «apoyo» es el apoyo puro (no pega, su arma no importa): lo mismo que usan las notas. Para la
-            // reserva de SP, cualquiera que cure o dé buffs.
+            // Para la forja, «apoyo» es el apoyo puro: con el mismo refino, su arma no va primero (todo se refina igual, hasta +10).
+            // Para la reserva de SP, cualquiera que cure o dé buffs.
             val apoyoPuro = if(principal) Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO else ac?.esApoyoPuro()==true
             val apoya = if(principal) Autopiloto.roles[nombre]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true else ac?.esApoyoPuro()==true
             val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)

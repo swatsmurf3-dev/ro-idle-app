@@ -1869,3 +1869,34 @@ Pedido: «revisa a detalle si hay problemas con los refinamientos, todo debe est
   - la pieza recibida se reconoce cuando llega la lista;
   - con otro refino en la ficha, se corrige la mochila y no se gasta.
 - Prueba negativa: con la lectura vieja y la comparación vieja de cartas fallan las dos primeras.
+
+### Todo a +10, por igual (v1.172)
+
+Pedido: «necesito que los refinamientos por igual todo sea a +10, es el objetivo».
+
+**Antes:**
+- el refino ya subía lo puesto hasta +10, pero el arma del de apoyo nunca se refinaba;
+- su presupuesto era menor: el 10 % del saldo y como mucho 25 000 por paso, contra un cuarto del saldo para los demás;
+- el orden iba por probabilidad, y en una visita una pieza podía llevarse los intentos arriesgados mientras otra se quedaba atrás.
+
+**Ahora** (`PlanDeRefino`):
+- **Todo lo puesto que se refina, hasta +10:** también el arma del de apoyo.
+- **El mismo presupuesto para todos:** lo que sobra sobre la reserva, como mucho un cuarto del saldo por paso.
+- **El orden:**
+  - primero los pasos seguros (100 %), que salen siempre;
+  - después, la pieza que más abajo está;
+  - con el mismo refino, el arma primero para el que pega.
+- **En la forja:** tras cada intento, un paso arriesgado no sigue si otra pieza puesta quedó más abajo y tiene su paso listo. La
+  siguiente visita empieza por esa. Los pasos seguros siguen en la misma visita.
+
+**Lo que no cambia:**
+- Solo se refina lo puesto; lo que está en la mochila no se usa.
+- Con los materiales que ya tiene (Oridecon, Elunium, Phracon y Emveretarcon, y los de la cuenta), que la app nunca vende. No hay tienda que
+  los venda en los datos de la app.
+- Arriba del nivel seguro puede fallar y bajar un nivel, nunca se rompe. Lo del Eden no se refina.
+
+**Comprobado:** 4 pruebas nuevas (551 en total), con prueba negativa: con el plan anterior fallan las cuatro.
+- el arma del de apoyo se refina;
+- el de apoyo tiene el mismo presupuesto;
+- primero los seguros y después la pieza de menor refino;
+- en la forja, el paso arriesgado no sigue si otra pieza quedó más abajo, y el seguro sí.
