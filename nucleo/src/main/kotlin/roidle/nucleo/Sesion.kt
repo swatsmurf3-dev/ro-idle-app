@@ -1267,6 +1267,7 @@ class Sesion(
                 } }
                 revisarRegreso()
                 reintentarConfigSinGuardar()
+                revisarCanal()
                 // Una fila sin avisos en 90 min se da por terminada: si el servidor la metió sola mientras compraba (la app no
                 // podía tomarla) o la sacó sin avisar, quedaba «en fila» para siempre y no volvía a ninguna praça ese día.
                 // (90 y no 30: con la praça llena el lugar puede quedarse quieto más de media hora; las visitas duran 30–60 min.)
@@ -2000,6 +2001,61 @@ class Sesion(
     private var canalPedido: String? = null
     private var canalPedidoEn = 0L
 
+    /**
+     * Que revise sola, cazando, si en otro canal de su mapa hay bastante menos gente (cada [REVISAR_CANAL_MS]), también con el piloto
+     * de misiones o el pase. Lo pone la app. Igual solo lo hace quien elige su canal: la principal (o el líder) y el acompañante que
+     * caza por su cuenta (su prueba de clase sola, o sin grupo); el que sigue al líder va al canal del líder.
+     */
+    @Volatile var revisarCanales = false
+    /** El mapa de la última revisión de canal y cuándo (al entrar a un mapa ya se eligió el más vacío: la primera, 15 min después). */
+    private var canalRevisadoMapa = ""
+    private var canalRevisadoEn = 0L
+    /** La lista de canales que se pidió para revisar (el mapa base) y cuándo; no la de un viaje ([canalPedido]). */
+    private var canalRevision: String? = null
+    private var canalRevisionEn = 0L
+
+    /** Cazando: cada [REVISAR_CANAL_MS] pregunta cuánta gente hay en cada canal de su mapa (ver [revisarCanales]). */
+    private fun revisarCanal() {
+        canalRevision?.let { if (ahora - canalRevisionEn > 10_000) canalRevision = null }
+        if (!revisarCanales || paso != Paso.CAZANDO || !protocoloEstable || enMandado || viajando || muerto || configuracionPendiente ||
+            pruebaCanalPase || pausadoPorTi || turnoDePraca != null || pracaActiva?.terminado == false || canalRevision != null) return
+        val base = mapaSinExtension()
+        if (base.isBlank() || esMapaDeCaza?.invoke(base) == false || base in Praca.CIUDADES) return
+        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue).
+        val cg = configDeGrupo
+        if (cg.activo && !cg.soyLider(miNombre) && !noSeguirAlLider) return
+        if (base != canalRevisadoMapa) { canalRevisadoMapa = base; canalRevisadoEn = ahora; return }
+        if (ahora - canalRevisadoEn < REVISAR_CANAL_MS) return
+        canalRevisadoEn = ahora
+        canalRevision = base; canalRevisionEn = ahora
+        enviar(Armar.czPedirCanales(base))
+    }
+
+    /**
+     * Con la lista de canales de [base] que pidió [revisarCanal]: se cambia si en otro hay bastante menos gente que en el suyo, sin
+     * contar a los del grupo que están con ella (también cuentan en su canal). Bastante = 2 o más de diferencia y como mucho la mitad:
+     * de 2 a 0, de 4 a 2 o de 10 a 5 sí; de 1 a 0 o de 5 a 3, no (cambiar cuesta unos segundos de caza). El grupo la sigue: el canal es
+     * parte del lugar del líder.
+     */
+    private fun decidirCambioDeCanal(base: String, lista: List<Canales.Canal>) {
+        if (paso != Paso.CAZANDO || enMandado || viajando || muerto || pausadoPorTi || mapaSinExtension() != base || lista.size < 2) return
+        val mio = Lugar.canal(mapaConCanal)
+        val actual = lista.firstOrNull { it.n == mio } ?: return
+        val nuestros = 1 + (estadoGrupo?.miembros?.count { !it.yo && it.online && it.lugar == mapaConCanal } ?: 0)
+        val otrosAqui = (actual.jugadores - nuestros).coerceAtLeast(0)
+        val mejor = Canales.elegir(lista.filter { it.n != mio })
+        if (mejor == null || otrosAqui - mejor.jugadores < 2 || mejor.jugadores * 2 > otrosAqui) {
+            // Se queda: lo que se ve en su canal es con cuántos compite (el autopiloto lo usa al comparar mapas).
+            alEvento(Evento.Canal(base, otrosAqui, 0))
+            return
+        }
+        val lider = configDeGrupo.let { it.activo && it.soyLider(miNombre) }
+        linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}" +
+            (if (lider) " (el grupo viene conmigo)." else "."))
+        alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }))
+        viajarYCazar("$base@c${mejor.n}")
+    }
+
     private fun viajarYa(destino: String) {
         canalPedido = null
         canalDeViaje = if ("@c" in destino) Lugar.base(destino) to Lugar.canal(destino) else null
@@ -2011,6 +2067,10 @@ class Sesion(
     private fun recibirCanales(texto: String) {
         val (de, lista) = Canales.leer(texto) ?: return
         canalesPase = Lugar.base(de) to lista
+        // La revisión de cada 15 min (no un viaje): ¿otro canal de su mapa con bastante menos gente?
+        canalRevision?.takeIf { canalPedido == null && de.substringBefore('@') == it }?.let { base ->
+            canalRevision = null; decidirCambioDeCanal(base, lista); return
+        }
         val pedido = canalPedido ?: return
         if (de.substringBefore('@') != pedido) return
         val c = Canales.elegir(lista)
@@ -2536,6 +2596,8 @@ class Sesion(
     companion object {
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
+        /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
+        const val REVISAR_CANAL_MS = 15 * 60_000L
 
         /**
          * Para gastar los puntos que sobran antes de un cambio de clase: maestrías de arma (2, 3, 55, 65), recuperación de HP y SP

@@ -229,6 +229,9 @@ class ServicioCaza : Service() {
         s.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
         s.quiereCodex = true
+        // Cada 15 min, cazando (también con misiones o el pase), mira si otro canal de su mapa tiene bastante menos gente; el grupo la
+        // sigue. Si está en el grupo de otro líder, no (ese líder elige).
+        s.revisarCanales = true
         s.quierePase = Preferencias.paseActivo(this)
         s.albumAutomatico = Preferencias.albumAutomatico(this)
         Registro.albumPrincipal = s.album
@@ -487,6 +490,8 @@ class ServicioCaza : Service() {
             }
         }
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
+        // El canal lo elige el líder; el acompañante solo cuando caza por su cuenta (su prueba de clase sola o sin grupo).
+        s2.revisarCanales = true
         s2.alRechazarVersion = { configLeidaEn = 0L }
         s2.quierePase = Preferencias.paseActivo(this)
         s2.albumAutomatico = Preferencias.albumAutomatico(this)

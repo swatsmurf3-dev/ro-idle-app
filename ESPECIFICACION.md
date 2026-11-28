@@ -2094,3 +2094,28 @@ sale del grupo y deja de moverse».
 
 **Comprobado:** 589 pruebas, todas bien. La nueva (el líder no saca ni invita al que juegas a mano) falla con el código de antes. Lo
 de guardar el nombre al soltarlo vive en la app: se comprobó compilando el APK. No visto en vivo.
+
+### El canal se revisa cada 15 min, también con misiones y el pase (v1.176)
+
+Pedido: «¿en el mapa el bot selecciona automáticamente el mejor canal donde hay menos jugadores?» y, al saber que solo elegía al
+entrar, «sí, y quiero que funcione en todos aspectos, es decir haciendo misiones, pase, etc.».
+
+- **Antes:** al viajar a un mapa se preguntaba cuánta gente hay en cada canal y se entraba al que tiene menos (sin contar los llenos).
+  Si después el canal se llenaba, se quedaba ahí hasta el siguiente viaje.
+- **Ahora** (`Sesion.revisarCanales`):
+  - Cazando, cada 15 min pregunta otra vez por los canales de su mapa. La primera revisión es 15 min después de entrar, porque al
+    entrar ya eligió el más vacío.
+  - Se cambia si en otro hay bastante menos gente que en el suyo, sin contar a los del grupo que están con ella. Bastante es 2 o más
+    de diferencia y como mucho la mitad: de 2 a 0, de 4 a 2 o de 10 a 5, sí; de 1 a 0 o de 5 a 3, no. Cambiar cuesta unos segundos.
+  - Si se queda, lo que vio en su canal queda como con cuántos compite: el autopiloto lo usa al comparar mapas.
+- **En todo:** también con el piloto de misiones, el pase y el autopiloto. Todos miran el mapa, no el canal, así que un cambio de canal
+  no los hace volver a viajar.
+- **Quién elige:**
+  - La principal (o el líder), y el grupo la sigue: el canal es parte del lugar del líder.
+  - El acompañante solo cuando caza por su cuenta: en su prueba de clase sola o sin grupo. El que sigue al líder va al canal del líder.
+  - En el grupo de otro líder, elige ese líder.
+- **No se mueve** con el bot que apagaste tú, en la ciudad, en una praça, en un mandado (tienda, forja, Mestre), muerto, viajando o
+  con la config pendiente.
+
+**Comprobado:** 593 pruebas, todas bien (4 nuevas en `CanalPeriodicoTest`). Con la revisión apagada fallan 3; la cuarta comprueba
+que no se mueve con el bot apagado. No visto en vivo.
