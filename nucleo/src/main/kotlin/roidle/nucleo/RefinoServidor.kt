@@ -51,9 +51,8 @@ object RefinoServidor {
     @Volatile var alAnotar: (() -> Unit)? = null
     /**
      * Los rechazos que no cambian con el tiempo (`recusaDoRefino` del cliente: «nao-refinavel», la pieza no acepta refino; «no-teto»,
-     * ya está en el tope) se guardan como 0 %: así no se vuelve a la forja por esa pieza. Antes se reintentaba cada hora; pesa más
-     * desde la v1.172, que trata las armas del Eden como refinables (en el servidor se vio la Guitarra I a +5) y deja que la forja
-     * diga la última palabra. «esta-vestida» no cuenta: la app se la quita antes.
+     * ya está en el tope) se guardan como 0 %: así no se vuelve a la forja por esa pieza (antes se reintentaba cada hora, con un
+     * viaje a Prontera cada vez). «esta-vestida» no cuenta: la app se la quita antes.
      */
     private val RECHAZO_FIJO = setOf("nao-refinavel", "no-teto")
     fun anotarTasa(f: Ficha) {

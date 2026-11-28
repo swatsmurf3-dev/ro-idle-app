@@ -31,8 +31,10 @@ class EquipoDelEdenV172Test {
         assertEquals("M", d.objeto(1931)!!.equipo?.genero); assertEquals("F", d.objeto(1986)!!.equipo?.genero)
         val revolver = d.objeto(13112)!!
         assertEquals(4, revolver.equipo?.atk); assertEquals(-5, revolver.bonus["hit"])
-        // En el servidor se vio la Guitarra I a +5: las armas del Eden se refinan.
-        assertTrue(d.objeto(1931)!!.equipo!!.refinable)
+        // Nada del Eden se refina (en el juego no da la opción), tampoco los dos sombreros que el motor marca como refinables.
+        val todoElEden = d.objetos.filter { DirectorDeEquipo.esDelEden(it) }
+        assertEquals(44, todoElEden.size)
+        assertTrue(todoElEden.none { it.equipo!!.refinable }, todoElEden.filter { it.equipo!!.refinable }.joinToString { it.nombre })
         // Las de Iniciante e Intermedio no dicen «Eden» en el nombre, pero son del Eden; la Flor de Valhalla no es equipo.
         assertTrue(DirectorDeEquipo.esDelEden(d.objeto(16005)))
         assertFalse(DirectorDeEquipo.esDelEden(d.objeto(7510)))
@@ -164,19 +166,25 @@ class EquipoDelEdenV172Test {
         assertTrue("del Eden, ATK 147" in arma.texto, arma.texto)
     }
 
-    @Test fun `si la forja dice que el arma no acepta refino, no se vuelve por ella`() {
+    @Test fun `el arma del Eden puesta nunca va a la forja`() {
+        // La Guitarra I puesta, con Oridecon y zeny de sobra: no se planea refinarla (en el juego no da la opción).
+        val mochila = listOf(EnMochila(1, 1931, 4, 1, 2, 0), EnMochila(2, 984, 3, 20, 0, 0))
+        assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).none { it.itemId == 1931 })
+    }
+
+    @Test fun `si la forja dice que una pieza no acepta refino, no se vuelve por ella`() {
         val antes = RefinoServidor.tasasTexto()
         try {
-            // La Guitarra I puesta, con Oridecon y zeny: el refino la planea (las armas del Eden se tratan como refinables).
-            val mochila = listOf(EnMochila(1, 1931, 4, 1, 2, 3), EnMochila(2, 984, 3, 20, 0, 0))
-            assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).any { it.itemId == 1931 })
-            // El servidor contesta «nao-refinavel»: queda como 0 % y ya no se planea.
-            RefinoServidor.anotarTasa(RefinoServidor.Ficha(1, 1931, 3, "nao-refinavel", 984, 1, 20, 5000, 10000, null, null, 1_000_000, false))
-            assertEquals(0, RefinoServidor.tasaVista(1931, 3))
-            assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).none { it.itemId == 1931 })
+            // La Guitarra de la tienda puesta a +3, con Oridecon y zeny: el refino la planea.
+            val mochila = listOf(EnMochila(1, 1907, 4, 1, 2, 3), EnMochila(2, 984, 3, 20, 0, 0))
+            assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).any { it.itemId == 1907 })
+            // El servidor contesta «nao-refinavel»: queda como 0 % y ya no se planea (antes se reintentaba cada hora).
+            RefinoServidor.anotarTasa(RefinoServidor.Ficha(1, 1907, 3, "nao-refinavel", 984, 1, 20, 5000, 10000, null, null, 1_000_000, false))
+            assertEquals(0, RefinoServidor.tasaVista(1907, 3))
+            assertTrue(PlanDeRefino.evaluar(mochila, d, 1_000_000, 0, false).none { it.itemId == 1907 })
             // «esta-vestida» es pasajero (la app se la quita antes): se guarda la tasa que dio.
-            RefinoServidor.anotarTasa(RefinoServidor.Ficha(1, 1931, 4, "esta-vestida", 984, 1, 20, 5000, 10000, null, null, 1_000_000, false))
-            assertEquals(10000, RefinoServidor.tasaVista(1931, 4))
+            RefinoServidor.anotarTasa(RefinoServidor.Ficha(1, 1907, 4, "esta-vestida", 984, 1, 20, 5000, 10000, null, null, 1_000_000, false))
+            assertEquals(10000, RefinoServidor.tasaVista(1907, 4))
         } finally { RefinoServidor.olvidarTasas(); RefinoServidor.cargarTasas(antes) }
     }
 

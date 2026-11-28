@@ -11,9 +11,8 @@ ranuras y los bonos de su script (HP, SP, DEF mágica…). Sin esto la app le da
 tienda. No se vende al NPC (venta 0). Se puede correr las veces que haga falta (agrega o actualiza esas piezas).
 
 Las armas (v1.172): antes solo iban 15 de las 32, como «armas de referencia» y sin el ataque mágico; faltaban las de Iniciante e
-Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. El
-motor dice que no se refinan, pero en este servidor se vio la Guitarra I a +5: las armas van como refinables (la forja del servidor
-tiene la última palabra). Las armaduras siguen como dice el motor.
+Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. Nada del
+Eden se refina (confirmado en el juego: no da la opción), aunque el motor marque como refinables los dos sombreros.
 """
 import json
 import pathlib
@@ -88,8 +87,9 @@ for pid, o in sorted(piezas.items()):
         bonus["matk"] = int(o["magicAttack"])
     arma = o["type"] == "Weapon"
     genero = {"Male": "M", "Female": "F"}.get(o.get("gender") or "", "")
-    # Las armas, refinables (en el servidor se vio la Guitarra I a +5 aunque el motor diga que no); las armaduras, como el motor.
-    refinable = arma or bool(o.get("refineable"))
+    # Nada del Eden se refina: en el juego no da la opción (confirmado). El motor marca como refinables los dos sombreros (Chapéu
+    # Valhalla y Chapéu II): no se le hace caso, para que la app no vaya a la forja por ellos.
+    refinable = False
     equipo = ["Weapon" if arma else "Armor", max(1, int(o.get("weaponLevel") or o.get("armorLevel") or 1)), 1 if refinable else 0,
               int(o.get("attack") or 0), int(o.get("defense") or 0), (o.get("weaponType") or "") if arma else "", int(o.get("locationMask") or 0),
               list(o.get("jobs") or []), int(o.get("slots") or 0), int(o.get("equipLevelMin") or 0), genero]

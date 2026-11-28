@@ -1754,8 +1754,8 @@ con los ítems de build, necesito un sistema inteligente en todo aspecto».
 - la precisión −5 de los revólveres;
 - nivel (26, 40 o 60), clases, dónde va y género (la Guitarra I es de bardo y el Látigo I de odalisca).
 
-No se venden ni se compran. Se tratan como refinables, porque en el servidor se vio la Guitarra I a +5 (el motor dice que no); la forja
-tiene la última palabra.
+No se venden, no se compran y no se refinan: en el juego no da la opción. Tampoco los dos sombreros del Eden, que el motor marca como
+refinables y que antes la app podía llevar a la forja.
 
 **El premio** (`ArmaDeRecompensa.elegir`), en este orden:
 1. el tipo de la fase que le toca (cualquiera de las armas que acepta) y el de las siguientes, primero exacto y luego de la familia;
@@ -1792,8 +1792,10 @@ ATK 130 a +0».
 - los bonos de la pieza que entra contra los de la que sale (STR, AGI, DEX, INT, LUK, precisión, esquiva, crítico, ATK y HP);
 - la Rapidez a Dos Manos y la Adrenalina se quitan o se ponen según el tipo de arma (`Luchador.aceleraCon`).
 
-**La forja** (`RefinoServidor.anotarTasa`): «no acepta refino» y «ya está en el tope» quedan como 0 %, y no se vuelve por esa pieza.
-«Quítate la pieza» no cuenta: la app se la quita antes.
+**La forja:**
+- Nada del Eden va a la forja (no se refina).
+- `RefinoServidor.anotarTasa`: «no acepta refino» y «ya está en el tope» quedan como 0 %, y no se vuelve por esa pieza (antes, un
+  viaje a Prontera cada hora). «Quítate la pieza» no cuenta: la app se la quita antes.
 
 **Lo que hay que saber:**
 - A veces más ATK casi no cambia la EXP por hora: el arma no es lo que limita. De ahí la regla de «no pierde nada».
