@@ -3,6 +3,11 @@ name: Compilar APK
 on:
   push:
     branches: [main]
+    # Lo que no cambia el APK no compila uno nuevo (el número de versión es el de la corrida).
+    paths-ignore:
+      - "**.md"
+      - "herramientas/cliente-del-juego.py"
+      - ".github/workflows/cliente-del-juego.yml"
   workflow_dispatch:
 
 permissions:

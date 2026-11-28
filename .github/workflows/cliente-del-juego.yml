@@ -1,0 +1,59 @@
+name: Copia del cliente del juego
+
+# Cada 6 h mira si cambió la versión del cliente del juego o la de su wiki interna. Si cambió, guarda la copia en la rama
+# «cliente-del-juego» (un solo commit: la copia de ahora, el Online.js anterior y HISTORIAL.md con lo que cambió en el
+# protocolo y en la wiki). Así cada sesión de Claude puede leer lo nuevo del juego. Ver herramientas/cliente-del-juego.py.
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Copiar aunque no haya cambiado"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cliente-del-juego
+  cancel-in-progress: false
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Traer la copia anterior
+        run: |
+          mkdir -p anterior
+          if git fetch --depth=1 origin cliente-del-juego; then
+            git archive FETCH_HEAD | tar -x -C anterior
+          else
+            echo "Todavía no hay copia anterior: esta será la primera."
+          fi
+
+      - name: Copiar el cliente y la wiki si cambiaron
+        id: copia
+        env:
+          FORZAR: ${{ inputs.forzar && 'true' || 'false' }}
+        run: python3 herramientas/cliente-del-juego.py anterior nuevo
+
+      - name: Guardar en la rama cliente-del-juego
+        if: steps.copia.outputs.cambio == 'si'
+        env:
+          VERSION: ${{ steps.copia.outputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd nuevo
+          git init -q -b cliente-del-juego
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Copia del cliente $VERSION"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cliente-del-juego
+          cat RESUMEN.md >> "$GITHUB_STEP_SUMMARY"
