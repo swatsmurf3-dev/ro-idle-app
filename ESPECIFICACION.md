@@ -1948,3 +1948,37 @@ Eden y cambio de clase; acompañantes y grupo; autopiloto; sesión. Cada hallazg
 - **Cambiar la cuenta de una ranura no se aplicaba,** y un acompañante detenido del todo (contraseña, PIN, personaje que no está) no
   volvía hasta reiniciar todo. Ahora, al guardar el grupo, se reconecta la ranura que cambió y se vuelve a intentar la detenida. Sola
   no se reintenta: con los mismos datos fallaría igual, y repetir una contraseña mala puede bloquear la cuenta.
+
+**Autopiloto de la principal:**
+- **El grupo volvía a explorar lo que ya midió.** Si un mapa ya se probó lo decían solo las ventanas del perfil exacto, y el perfil
+  cambia al subir de nivel o al pasar a un mapa con otros ataques por monstruo. Los demás mapas quedaban «sin medir», parecían rendir
+  un 42 % más (contra un margen de 10 %) y el grupo cambiaba de mapa cada 30 min (A y B se exploraban uno al otro). Ahora lo dicen las
+  ventanas del grupo en ese mapa con cualquier perfil (las que quedan en el historial); el ajuste sigue siendo del perfil exacto.
+- **Las muertes por hora miran las horas recientes.** Las horas de cada mapa se olvidan igual que sus muertes (la mitad cada 6 h
+  cazando; lo guardado por versiones de antes se recorta a ≈ 8,7 h). Antes eran las de siempre: dos muertes en la última hora en un
+  mapa de 100 h daban menos de 0,02 por hora y el mapa seguía «seguro». Al revivir se cambia de mapa con el mismo tope (0,02 por hora)
+  con que la elección lo descarta (antes pedía 0,05). Una muerte ahora pesa unas 15 h de caza en ese mapa.
+- **Las subidas de pociones ya no se pierden.** Los reenvíos de la config de la principal se cuentan con su firma más sus pociones de
+  HP y SP (cuáles y a qué %). Antes, tras 2 reenvíos de una config que el servidor reescribe, toda subida de pociones posterior se
+  descartaba sin aviso.
+- **El umbral de pociones sube de a 5.** Subirlo va siempre; bajarlo, con 10 o más de diferencia. Antes los dos pedían 10, y una
+  subida necesaria de 35 a 40 % (o de 45 a 50) nunca se hacía.
+- **Las muertes de los acompañantes cuentan.** Si uno muere en el mapa donde caza tu principal, cuenta como muerte de ese mapa al
+  elegir mapa (antes solo se anotaba).
+- **Sin explorar lo que no se puede medir.** En el grupo del juego con alguien más en línea pero sin acompañantes cazando contigo, el
+  ritmo no se mide: el autopiloto ya no propone probar mapas (antes dos mapas sin medir se exploraban uno al otro cada 30 min).
+- **Cambiar de mapa al revivir respeta el autopiloto.** Solo en «Automático», con el bot sin apagar por ti y sin estar en el grupo
+  de otro líder; el cambio empieza la pausa de 30 min. Antes se movía también apagado o en «Me pregunta».
+- **El modo automático no mueve a la principal con el bot que apagaste tú,** como ya hacían la tienda, la mochila y las praças.
+- **Un acompañante en su praça no frena el cambio de mapa** de la principal (antes lo frenaba toda la visita, 30–60 min).
+- **«Aquí no entra todo el grupo» no espera la pausa de 30 min.** Antes solo se saltaba la espera de 15 min de la exploración, que
+  siempre cae dentro de esa pausa.
+- **El viaje sin papeles calculados ataca.** Si aún no hay papeles (recién conectado, o el piloto o el pase viajan antes del primer
+  cálculo), se reparten como en el pase. Antes caía en el papel natural: un Bardo de Bragi que cazaba sola viajaba como «solo apoyo»,
+  sin atacar.
+- **«Me pregunta» avisa cada sugerencia,** una por vuelta (antes las marcaba todas como avisadas y solo avisaba la primera). La de
+  roles tiene una clave estable (la de su config), no la de su texto.
+- **El apoyo puro deja de cazar después de su prueba de clase:** fuera de la prueba, «cacar» vuelve a apagado (antes la prueba lo
+  encendía y nada lo volvía a apagar).
+- **Los papeles se reparten sin los que no están:** los acompañantes adentro de su praça o en su prueba de clase solos no cuentan
+  (como la principal en su praça). Antes, con el tanque en su praça, Kyrie y Assumptio iban solo a él.
