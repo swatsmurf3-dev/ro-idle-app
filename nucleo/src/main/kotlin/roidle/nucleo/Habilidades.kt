@@ -140,7 +140,7 @@ data class Estrategia(
     val segBasico: Double,
     val segConEstrategia: Double,
     val spPorHora: Double,
-    /** Qué parte de los abates puede pagar tu SP (1 = todos). Con una de área, la parte de las peleas en que la usa. */
+    /** Qué parte de los usos puede pagar tu SP (1 = todos): con menos, la compra de pociones de SP. */
     val alcanzaSp: Double,
     /**
      * Monstruos que caen por cada pelea (v1.188): 1 con una habilidad de un objetivo; con una de área, 1 + los que alcanza en las peleas
@@ -149,6 +149,13 @@ data class Estrategia(
     val objetivos: Double = 1.0,
     /** Cuántos te pegan a la vez en una pelea de área (para la peor pelea; hasta 3). */
     val atacantesEnArea: Double = 1.0,
+    /**
+     * La parte de las peleas en que la usa (v1.188): lo que alcanza su SP y, con una de área, solo las peleas con 2 o más juntos. Antes eso
+     * iba en [alcanzaSp] y la compra de SP lo leía como «tu SP no alcanza».
+     */
+    val uso: Double = alcanzaSp,
+    /** Con una de área, los que caen en una pelea en que la usa (1 + los que alcanza); 1 con las de un objetivo. */
+    val enArea: Double = 1.0,
 )
 
 /**
@@ -350,7 +357,8 @@ object EstrategiaDeHabilidades {
             val ahorro = (segBasico + busquedaSeg - puntaje) / (segBasico + busquedaSeg)
             val spHora = uso * spPorAbate * 3600 / puntaje.coerceAtLeast(0.01) / objetivos
             // El SP que regeneras se pierde si no lo usas: cualquier ahorro de 3 % o más ya vale la pena.
-            val e = Estrategia(ahorro >= 0.03, h, "", segBasico, segEfectivo, spHora, uso, objetivos, if (p2 > 0) min(3.0, enArea) else 1.0)
+            val e = Estrategia(ahorro >= 0.03, h, "", segBasico, segEfectivo, spHora, alcanza, objetivos, if (p2 > 0) min(3.0, enArea) else 1.0,
+                uso = uso, enArea = enArea)
             if (mejor == null || puntaje < mejorPuntaje) { mejor = e; mejorPuntaje = puntaje }
         }
         val m = mejor ?: return Estrategia(false, null, "Tus habilidades no matan más rápido que el golpe normal aquí.", segBasico, segBasico, 0.0, 1.0)
@@ -358,7 +366,7 @@ object EstrategiaDeHabilidades {
         val deArea = m.objetivos > 1.0001
         return if (m.usarHabilidades) m.copy(razon = "${m.habilidad!!.nombre} Nv ${m.habilidad.nivel} " +
                 (if (deArea) "(de área: ~%.1f monstruos por pelea) ".format(m.objetivos) else "") + "mata un $ahorro% más rápido" +
-                if (deArea) ": la usa con 2 o más juntos (el ${(m.alcanzaSp * 100).toInt()}% de las peleas)." else
+                if (deArea) ": la usa con 2 o más juntos (el ${(m.uso * 100).toInt()}% de las peleas)." else
                 if (m.alcanzaSp < 1) ": la usa cuando tiene SP (alcanza para el ${(m.alcanzaSp * 100).toInt()}% de los abates) y si no, golpe normal." else "; tu SP se recupera entre peleas.")
             else m.copy(usarHabilidades = false, segConEstrategia = m.segBasico, spPorHora = 0.0, objetivos = 1.0, atacantesEnArea = 1.0,
                 razon = "Ataque básico: ${m.habilidad!!.nombre} ahorraría menos del 3% (tu SP no alcanza para más).")

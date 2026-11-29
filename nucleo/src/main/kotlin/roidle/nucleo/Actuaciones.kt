@@ -57,23 +57,52 @@ object Actuaciones {
     private val ARTISTAS = setOf("Bard", "Dancer", "Clown", "Gypsy")
     private val COMBOS = setOf(272, 273, 371, 372)
 
+    /**
+     * Los iconos de estado (EFST, la tabla del cliente del juego) de cada canción, dúo y espíritu. Con uno puesto, el servidor ya cuenta su
+     * efecto en los números del personaje (esquiva, precisión, crítico, velocidad, HP y SP máximos, ATK, DEF, atributos): eso no se suma
+     * otra vez; lo que el servidor no muestra (lanzamiento, espera, costo de SP, cura, EXP) sí.
+     */
+    val EFST_CANCION = mapOf(ASSOVIO to 70, CREPUSCULO to 71, BRAGI to 72, IDUN to 73, SIBILO to 74, BEIJO to 76, DANCA_CIGANA to 77)
+    val EFST_DUO = mapOf(NJORD to 78, CAOS to 79, TAMBORES to 80, NIBELUNGOS to 81)
+    const val EFST_ENLACE = 149
+    const val EFST_ADRENALINA = 23
+    const val EFST_ADRENALINA_TOTAL = 147
+    const val EFST_RAPIDEZ_UNA_MANO = 161
+
+    /** Con estas armas el Crepúsculo Sangrento no acelera (el arco y las de fuego); con instrumento y látigo, sí. */
+    private val SIN_CREPUSCULO = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
+
+    /**
+     * La velocidad de ataque del grupo de habilidades que no se suman (Rapidez con Duas Mãos y Uma Mão, Adrenalina, Crepúsculo Sangrento):
+     * vale la mayor, como en el juego. Lo que ya lleva: [Luchador.aceleraPct] y, con el tipo de arma de su Rapidez o Adrenalina, ese 30 %.
+     * Null si [pct] no le gana. [yaPuesta]: el servidor ya la cuenta en su velocidad (solo se anota que está).
+     */
+    fun acelerar(l: Luchador, pct: Int, yaPuesta: Boolean = false): Luchador? {
+        val actual = if (l.armaTipo in l.aceleraCon) max(30, l.aceleraPct) else l.aceleraPct
+        if (pct <= actual) return null
+        if (yaPuesta) return l.copy(aceleraPct = pct)
+        val f = (100.0 - pct) / (100.0 - actual)
+        return l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * f).toInt()), aceleraPct = pct)
+    }
+
     /** Las lecciones de quien toca (Lições de Música del Bardo; Lições de Dança de la Odalisca). */
     private fun lecciones(niveles: Map<Int, Int>) = max(niveles[LECCIONES_MUSICA] ?: 0, niveles[LECCIONES_DANZA] ?: 0)
 
     /**
      * Lo que suma la canción [id] de nivel [nv] de alguien con [a] y [lec] lecciones a [l] (que no la toca). Devuelve el nuevo y la nota;
-     * null si no hace nada (Crepúsculo con arco, por ejemplo).
+     * null si no hace nada (Crepúsculo con arco, por ejemplo). [yaPuesta]: la tiene puesta ahora (su icono de estado): lo que el servidor
+     * ya cuenta en sus números no se suma otra vez.
      */
-    fun cancion(l: Luchador, id: Int, nv: Int, a: Atributos, lec: Int): Pair<Luchador, String>? {
+    fun cancion(l: Luchador, id: Int, nv: Int, a: Atributos, lec: Int, yaPuesta: Boolean = false): Pair<Luchador, String>? {
         val n = nv.coerceIn(1, 10)
+        val ya = if (yaPuesta) " (ya puesta)" else ""
         return when (id) {
-            ASSOVIO -> { val f = n + a.agi / 10 + lec / 2; l.copy(flee = l.flee + f) to "Assovio: esquiva +$f" }
+            ASSOVIO -> { if (yaPuesta) return null; val f = n + a.agi / 10 + lec / 2; l.copy(flee = l.flee + f) to "Assovio: esquiva +$f" }
             CREPUSCULO -> {
-                if (l.aDistancia) return null
+                if (l.armaTipo in SIN_CREPUSCULO) return null
                 val pct = 5 + n + a.agi / 20 + lec / 2
-                // No suma con Rapidez a Dos Manos, Adrenalina y afines: vale la mayor (esas dan 30 % con su arma).
-                if (l.armaTipo in l.aceleraCon && pct <= 30) return null
-                l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * (100 - pct) / 100.0).toInt())) to "Crepúsculo Sangrento: velocidad +$pct%"
+                // No suma con Rapidez, Adrenalina y afines: vale la mayor.
+                (acelerar(l, pct, yaPuesta) ?: return null) to "Crepúsculo Sangrento: velocidad +$pct%$ya"
             }
             BRAGI -> {
                 val lanza = 3 * n + a.dex / 10 + lec
@@ -83,22 +112,26 @@ object Actuaciones {
             IDUN -> {
                 val pct = 5 + 2 * n + a.vit / 10 + lec / 2
                 val cura = (30 + 5 * n + a.vit / 2 + 5 * lec) / 6.0
-                l.copy(hpMax = l.hpMax * (100 + pct) / 100, curaExtraSeg = l.curaExtraSeg + cura) to "Maçãs de Idun: HP +$pct%%, +%.0f HP/s".format(cura)
+                // El HP máximo de más ya está en el del servidor si la tiene puesta; la cura, no.
+                l.copy(hpMax = if (yaPuesta) l.hpMax else l.hpMax * (100 + pct) / 100, curaExtraSeg = l.curaExtraSeg + cura) to
+                    "Maçãs de Idun: HP +$pct%, +${"%.0f".format(cura)} HP/s$ya"
             }
-            SIBILO -> { val h = 1 + 2 * n + a.dex / 10 + lec; l.copy(hit = l.hit + h) to "Sibilo: precisión +$h" }
-            BEIJO -> { val c = 10 + n + a.luk / 10 + lec / 2; l.copy(criticoPct = l.criticoPct + c) to "Beijo da Sorte: crítico +$c" }
+            SIBILO -> { if (yaPuesta) return null; val h = 1 + 2 * n + a.dex / 10 + lec; l.copy(hit = l.hit + h) to "Sibilo: precisión +$h" }
+            BEIJO -> { if (yaPuesta) return null; val c = 10 + n + a.luk / 10 + lec / 2; l.copy(criticoPct = l.criticoPct + c) to "Beijo da Sorte: crítico +$c" }
             DANCA_CIGANA -> {
                 val sp = 15 + n + a.int / 10 + lec / 2
                 val uso = 20 + 3 * n + a.int / 10 + lec / 2
-                l.copy(spMaxPct = l.spMaxPct + sp, spUsoPct = l.spUsoPct - uso) to "Dança Cigana: SP +$sp%, costo de SP −$uso%"
+                // El SP máximo de más ya está en el del servidor si la tiene puesta; el costo de SP, no.
+                l.copy(spMaxPct = if (yaPuesta) l.spMaxPct else l.spMaxPct + sp, spUsoPct = l.spUsoPct - uso) to "Dança Cigana: SP +$sp%, costo de SP −$uso%$ya"
             }
             else -> null
         }
     }
 
-    /** Lo que suma el dúo [id] de nivel [nv] a [l]. */
-    fun duo(l: Luchador, id: Int, nv: Int): Pair<Luchador, String>? {
+    /** Lo que suma el dúo [id] de nivel [nv] a [l]. [yaPuesta]: lo tiene puesto ahora; el ATK y la DEF ya están en los números del servidor. */
+    fun duo(l: Luchador, id: Int, nv: Int, yaPuesta: Boolean = false): Pair<Luchador, String>? {
         val n = nv.coerceIn(1, 5)
+        if (yaPuesta && (id == TAMBORES || id == NIBELUNGOS)) return null
         return when (id) {
             TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "Rufar dos Tambores: ATK +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
             NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "Anel dos Nibelungos: ATK +${50 + 25 * n}"
@@ -116,8 +149,9 @@ object Actuaciones {
      * menor nivel entre los dos). Devuelve (dúo, nivel, quien lo empieza: no lo recibe); null si no hay par.
      */
     fun duoDelGrupo(gente: List<Buffs.Persona>): Triple<Int, Int, String>? {
-        val bardos = gente.filter { it.yo.clase in setOf("Bard", "Clown") }
-        val odaliscas = gente.filter { it.yo.clase in setOf("Dancer", "Gypsy") }
+        // Con instrumento el Bardo y con látigo la Odalisca (con arco no tocan nada).
+        val bardos = gente.filter { it.yo.clase in setOf("Bard", "Clown") && ReglasHabilidades.compatibleArma(TAMBORES, it.yo.armaTipo) }
+        val odaliscas = gente.filter { it.yo.clase in setOf("Dancer", "Gypsy") && ReglasHabilidades.compatibleArma(TAMBORES, it.yo.armaTipo) }
         if (bardos.isEmpty() || odaliscas.isEmpty()) return null
         for (id in DUOS) {
             if (!sirve(id, gente)) continue
@@ -139,10 +173,13 @@ object Actuaciones {
         for (id in CANCIONES) {
             var mejor: Pair<Luchador, String>? = null
             var mejorValor = Double.NEGATIVE_INFINITY
+            val yaPuesta = EFST_CANCION[id]?.let { p.activos[it] } != null
             for (o in gente) {
                 val nv = o.da[id]?.nivel ?: continue
                 if (o.nombre == p.nombre && o.nombre !in conEspiritu) continue
-                val r = cancion(l, id, nv, o.yo.atributos, lecciones(o.niveles)) ?: continue
+                // Solo toca con su arma (instrumento el Bardo, látigo la Odalisca): con arco no sale ninguna canción.
+                if (!ReglasHabilidades.compatibleArma(id, o.yo.armaTipo)) continue
+                val r = cancion(l, id, nv, o.yo.atributos, lecciones(o.niveles), yaPuesta) ?: continue
                 val v = valor(r.first, l)
                 if (v > mejorValor) { mejorValor = v; mejor = r }
             }
@@ -163,13 +200,15 @@ object Actuaciones {
         fun sabe(id: Int) = sl.any { (it.niveles[id] ?: 0) > 0 }
         val l = p.yo
         val c = l.clase
+        // Los de velocidad no se suman con las canciones ni la Adrenalina del grupo (vale la mayor); con el icono puesto, el servidor ya la
+        // cuenta. Los Transcendentales suben atributos: con el enlace puesto ya están en los números del servidor.
         return when {
             c in setOf("Knight", "Lord_Knight") && sabe(ESP_CAVALEIRO) && (p.niveles[60] ?: 0) >= 10 && l.armaTipo == "1hSword" && "1hSword" !in l.aceleraCon ->
-                l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * 0.7).toInt()), aceleraCon = l.aceleraCon + "1hSword") to
-                    "Espíritu del Caballero: Rapidez con Uma Mão (+30%)"
+                acelerar(l, 30, p.activos[EFST_RAPIDEZ_UNA_MANO] != null)?.let { it.copy(aceleraCon = it.aceleraCon + "1hSword") to
+                    "Espíritu del Caballero: Rapidez con Uma Mão (+30%)" }
             c in setOf("Blacksmith", "Whitesmith") && sabe(ESP_FERREIRO) && (p.niveles[111] ?: 0) >= 5 && l.armaTipo != "Bow" && l.armaTipo !in l.aceleraCon ->
-                l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * 0.7).toInt()), aceleraCon = l.aceleraCon + l.armaTipo) to
-                    "Espíritu del Herrero: Adrenalina Concentrada (+30% con cualquier arma)"
+                acelerar(l, 30, p.activos[EFST_ADRENALINA_TOTAL] != null)?.let { it.copy(aceleraCon = it.aceleraCon + l.armaTipo) to
+                    "Espíritu del Herrero: Adrenalina Concentrada (+30% con cualquier arma)" }
             c in setOf("Priest", "High_Priest") && sabe(ESP_SACERDOTE) ->
                 l.copy(habExtra = l.habExtra + (156 to 5.0), habSp = l.habSp + (156 to 5.0)) to "Espíritu del Sacerdote: Luz Divina ×5"
             c in setOf("Crusader", "Paladin") && sabe(ESP_TEMPLARIO) ->
@@ -178,7 +217,7 @@ object Actuaciones {
                 l.copy(habExtra = l.habExtra + (136 to 2.0), habEspera = l.habEspera + (136 to 0.5)) to "Espíritu del Asesino: Lâminas Destruidoras ×2"
             c in setOf("Monk", "Champion") && sabe(ESP_MONGE) ->
                 l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "Espíritu del Monje: los combos cuestan 2 de SP"
-            c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) -> {
+            c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) && p.activos[EFST_ENLACE] == null -> {
                 val s = minOf(50, max(0, l.nivel - 10))
                 Buffs.atributos(l, str = s, agi = s, dex = s, int = s, luk = s).let { it.copy(atributos = it.atributos.copy(vit = it.atributos.vit + s), defVit = it.defVit + s) } to
                     "Espíritu de los Transcendentales: +$s a cada atributo"
@@ -206,6 +245,6 @@ object Actuaciones {
         val regen = EstrategiaDeHabilidades.regenSp(p.spMax, p.yo.atributos.int) * p.yo.regenSpMult
         val hp = regen * 40.0
         if (hp <= 0) return null
-        return p.yo.copy(curaExtraSeg = p.yo.curaExtraSeg + hp) to "Kaahi de ${sl.nombre}: ≈ +%.0f HP/s (lo que paga su SP)".format(hp)
+        return p.yo.copy(curaExtraSeg = p.yo.curaExtraSeg + hp) to "Kaahi de ${sl.nombre}: ≈ +${"%.0f".format(hp)} HP/s (lo que paga su SP)"
     }
 }

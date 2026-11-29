@@ -56,7 +56,8 @@ object SimuladorDeRiesgo {
         val pSuma = ag.pSuma
         val cuantosAg = ag.cuantos
         // Lo que no es pelea en cada abate (las peleas de [r] son las de un monstruo normal; el ciclo trae el 2 % de los Elite).
-        val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
+        // El ciclo es el de una pelea: con una de área cada pelea da varios abates (v1.188).
+        val busqueda = max(0.5, r.segPorAbate * r.abatesPorPelea - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
         // Lo natural solo bajo el 70 % de peso (como en el motor) y lo que te curan.
         val regenSeg = MotorDeCaza.regenSeg(yo)
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
@@ -71,7 +72,8 @@ object SimuladorDeRiesgo {
         val aciertoAg = DoubleArray(agresivos.size) { teAcierta(agresivos[it].first) }
         fun golpeDe(m: MonstruoInfo): Double {
             val crudo = m.atkMin + rnd.nextDouble() * max(0, m.atkMax - m.atkMin)
-            return max(1.0, crudo * defMult - defVit * (0.7 + 0.6 * rnd.nextDouble()))
+            // Lo que quitan las cartas y el equipo del daño que recibes (por raza, tamaño, elemento y clase), como en el motor (v1.188).
+            return max(1.0, (crudo * defMult - defVit * (0.7 + 0.6 * rnd.nextDouble())) * yo.efectos.reduccion(m))
         }
         // Hasta dos atacantes por pelea: el que matas (si ataca) y un agresivo que se suma.
         val atacante = arrayOfNulls<MonstruoInfo>(2)

@@ -43,8 +43,11 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private fun pieza(m:ManosDelMandado):EnMochila? {
         // Por las cartas de verdad ([EnMochila.cartasPuestas]): al llegar a Prontera llega la lista de la mochila y una pieza recibida de
         // a uno pasa de [] a [0, 0, 0, 0]; con la lista exacta la pieza «desaparecía» y el viaje se perdía.
-        m.mochila().objeto(indice)?.takeIf { it.itemId==original.itemId && it.cartasPuestas==original.cartasPuestas && it.cantidad==1 }?.let { return it }
-        return m.mochila().todo().singleOrNull { it.itemId==original.itemId && it.cartasPuestas==original.cartasPuestas && it.cantidad==1 }
+        fun igual(o:EnMochila) = o.itemId==original.itemId && o.cartasPuestas==original.cartasPuestas && o.cantidad==1
+        m.mochila().objeto(indice)?.takeIf { igual(it) }?.let { return it }
+        // v1.189: con otra copia en la mochila, la de sus mismas runas (el refino no las cambia); si ninguna coincide, la única igual.
+        val todo = m.mochila().todo()
+        return (todo.singleOrNull { igual(it) && it.runas==original.runas } ?: todo.singleOrNull { igual(it) })
             ?.also { indice = it.indice }
     }
     private fun distancia(p:Pair<Int,Int>,x:Int,y:Int)=maxOf(kotlin.math.abs(p.first-x),kotlin.math.abs(p.second-y))

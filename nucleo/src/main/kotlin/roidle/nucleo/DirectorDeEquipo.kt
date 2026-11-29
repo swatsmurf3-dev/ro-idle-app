@@ -106,6 +106,14 @@ object DirectorDeEquipo {
         (nueva.refino > puesta.refino || (nueva.refino == puesta.refino && Runas.valor(nueva.runas, magia, distancia) > Runas.valor(puesta.runas, magia, distancia) + 0.01))
 
     /**
+     * Una copia que rinde más para alguien: con el arma, con magia o a distancia (v1.189). Lo usa [reemplazoSeguro], que no sabe cómo
+     * pega el personaje; cuál le conviene a él lo decide quien arma el plan, con su perfil. Antes solo contaban las runas del que pega
+     * con el arma y la copia con ATK mágico +8 % de un mago no se ponía nunca.
+     */
+    fun copiaMejorParaAlguien(nueva: EnMochila, puesta: EnMochila): Boolean =
+        copiaMejor(nueva, puesta) || copiaMejor(nueva, puesta, magia = true) || copiaMejor(nueva, puesta, distancia = true)
+
+    /**
      * [cambioDeBuild]: el arma nueva es del tipo que pide la build. Solo entonces se puede dejar un arma identificada por
      * referencia externa (como los revólveres del Edén): el cálculo usa su ATK de referencia y la vieja queda en la mochila.
      */
@@ -132,7 +140,7 @@ object DirectorDeEquipo {
         // Solo por una de la mochila (la del curso siguiente): el ATK de referencia de algunas del Eden no es fiable (el Revlover I
         // figura con 4) y cualquiera de la tienda parecía mejor.
         fun eden(o: EnMochila) = indiceNuevo != null && datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
-        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !copiaMejor(nueva, it)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
+        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !copiaMejorParaAlguien(nueva, it)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
                     (datos.armaEsReferencia(it.itemId) && !cambioDeManos && !eden(it)) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         if (!cambioDeManos && e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false

@@ -58,6 +58,22 @@ class MandadoDeRefinoTest {
         m.bolsa.puesto(7,0);r.tic(m,false)
         assertEquals(MandadoDeRefino.Fase.FICHA,r.fase)
     }
+    @Test fun conOtraCopiaDeOtrasRunasSigueConLaSuya(){
+        // v1.189: la puesta (DEF +6) y otra igual en la mochila (HP +20). Al llegar la lista con otros índices, la forja sigue con la suya
+        // (por sus runas; antes, con dos iguales, no sabía cuál era y el viaje se perdía).
+        val suya=pieza.copy(runas=listOf(Runa(20,6,2)))
+        val otra=EnMochila(9,armadura.id,4,1,0,0,emptyList(),listOf(Runa(1,20,0)))
+        val m=Manos();m.bolsa.poner(listOf(suya,otra,mineral))
+        val p=assertNotNull(PlanDeRefino.evaluar(m.bolsa.todo(),datos,10000,5000,false).firstOrNull{it.indice==7})
+        val r=MandadoDeRefino(p,suya,5000,"pay_fild04")
+        r.tic(m,true);r.tic(m,false);r.tic(m,false);r.tic(m,false)
+        // Reconexión: llega la lista entera de nuevo, con otros índices.
+        m.bolsa.vaciar();m.bolsa.poner(listOf(otra.copy(indice=3),suya.copy(indice=4),mineral))
+        r.abierta(m);r.tic(m,false)
+        assertEquals(1,m.enviados.count{it==171}, "pidió quitarse la suya")
+        m.bolsa.puesto(4,0);r.tic(m,false)
+        assertEquals(MandadoDeRefino.Fase.FICHA,r.fase)
+    }
     @Test fun siLaForjaDiceOtroRefinoSeCorrigeYNoSeGasta(){
         // La app creía +0 y la forja manda la ficha de +5: se corrige la mochila y se vuelve sin pedir el refino.
         val (r,m)=listo()

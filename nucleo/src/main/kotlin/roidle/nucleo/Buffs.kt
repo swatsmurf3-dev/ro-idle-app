@@ -122,9 +122,15 @@ object Buffs {
                 MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat del grupo: SP ×2" }
                 // Las canciones y danzas van abajo, con los atributos y las lecciones de quien las toca (v1.188).
                 in ReglasHabilidades.canciones -> {}
-                Maestrias.ADRENALINA -> if ((l.armaTipo in CON_HACHA_O_MAZA || (adrenalinaTotal && l.armaTipo != "Bow")) && p.activos[23] == null && l.armaTipo !in l.aceleraCon) {
-                    l = l.copy(amotionMs = max(100, (l.amotionMs * 0.8).toInt()))
-                    notas += if (l.armaTipo in CON_HACHA_O_MAZA) "Adrenalina Pura del grupo: ataque 20% más rápido" else "Adrenalina Concentrada del grupo (espíritu del Herrero): ataque 20% más rápido"
+                // No se suma con Rapidez, el Crepúsculo Sangrento ni los espíritus de velocidad: vale la mayor (v1.188). Puesta (su icono), el
+                // servidor ya la cuenta en la velocidad.
+                Maestrias.ADRENALINA -> if (l.armaTipo in CON_HACHA_O_MAZA || (adrenalinaTotal && l.armaTipo != "Bow")) {
+                    val puesta = p.activos[Actuaciones.EFST_ADRENALINA] != null || p.activos[Actuaciones.EFST_ADRENALINA_TOTAL] != null
+                    Actuaciones.acelerar(l, 20, puesta)?.let { nl ->
+                        l = nl
+                        if (!puesta) notas += if (l.armaTipo in CON_HACHA_O_MAZA) "Adrenalina Pura del grupo: ataque 20% más rápido"
+                            else "Adrenalina Concentrada del grupo (espíritu del Herrero): ataque 20% más rápido"
+                    }
                 }
                 Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Manejo Perfecto del grupo" }
                 Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Fuerza Violenta del grupo +5% daño" }
@@ -134,7 +140,8 @@ object Buffs {
         Actuaciones.deArtistas(p.copy(yo = l), gente, conEspirituArtistas).let { (nl, ns) -> l = nl; notas += ns }
         duo?.let { (id, nv, quien) ->
             // Quien empieza el dúo no lo recibe; el Banquete de Njord es de los monstruos: la EXP de más es para todos.
-            if (p.nombre != quien || id == Actuaciones.NJORD) Actuaciones.duo(l, id, nv)?.let { (nl, n) -> l = nl; notas += "$n (dúo del grupo)" }
+            val puesto = Actuaciones.EFST_DUO[id]?.let { p.activos[it] } != null
+            if (p.nombre != quien || id == Actuaciones.NJORD) Actuaciones.duo(l, id, nv, puesto)?.let { (nl, n) -> l = nl; notas += "$n (dúo del grupo)" }
         }
         Actuaciones.espiritu(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
         Actuaciones.kaahi(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }

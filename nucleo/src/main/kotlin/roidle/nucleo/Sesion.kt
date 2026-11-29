@@ -495,9 +495,10 @@ class Sesion(
         val pieza = mochila.objeto(plan.indice) ?: return "la pieza ya no está donde estaba (se recalcula)"
         if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura || pieza.cantidad != 1)
             return "la pieza cambió (se recalcula)"
-        // Una sola pieza igual (mismo objeto y cartas): si se reconecta a mitad, se reconoce sin dudar cuál era.
-        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartasPuestas == pieza.cartasPuestas } != 1)
-            return "lleva otra pieza igual en la mochila (véndela o guárdala para que sepa cuál refinar)"
+        // Una sola pieza igual (mismo objeto, cartas y runas): si se reconecta a mitad, se reconoce sin dudar cuál era. v1.189: las
+        // runas también la distinguen (antes otra copia que cayó, con otras runas, frenaba el refino de la puesta para siempre).
+        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartasPuestas == pieza.cartasPuestas && it.runas == pieza.runas } != 1)
+            return "lleva otra pieza igual en la mochila, con las mismas runas (véndela o guárdala para que sepa cuál refinar)"
         return null
     }
 

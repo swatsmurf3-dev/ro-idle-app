@@ -131,9 +131,15 @@ object Proyeccion {
             else quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
         val nuevo = equipado.filter { it.equipado && it !in salen } + EnMochila(-1, obj.id, 0, 1, e.donde.toLong(), 0, runas = runas)
         val ef = Efectos.de(nuevo, datos)
+        // El elemento: con un arma de munición, el de la munición puesta solo si la vieja usaba la misma (flecha con arco, bala con
+        // revólver y rifle); si no, neutro (antes un arco probado tras una espada sagrada pegaba sagrado). Al dejar el arco, la flecha ya
+        // no cuenta; el del arma nueva (sus efectos) manda.
+        val tipoAntes = yo.armaTipo
+        val familia = Municion.familia(r.armaTipo)
         val elemento = when {
-            r.armaTipo in Luchador.CON_MUNICION -> r.elementoAtaque
+            r.armaTipo in Luchador.CON_MUNICION -> if (familia != null && familia == Municion.familia(tipoAntes)) r.elementoAtaque else 0
             ef.elemAtk != null -> ef.elemAtk
+            tipoAntes in Luchador.CON_MUNICION && r.armaTipo != tipoAntes -> 0
             yo.efectos.elemAtk != null && r.elementoAtaque == yo.efectos.elemAtk -> 0
             else -> r.elementoAtaque
         }

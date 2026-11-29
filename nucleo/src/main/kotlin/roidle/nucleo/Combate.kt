@@ -210,6 +210,11 @@ data class Luchador(
      * Adrenalina con hacha o maza): para probar otra arma con o sin ese buff.
      */
     val aceleraCon: Set<String> = emptySet(),
+    /**
+     * El % de velocidad de ataque que ya le dan otros del grupo de habilidades que no se suman (Adrenalina del grupo, Crepúsculo Sangrento,
+     * los espíritus del Caballero y del Herrero: vale la mayor, como en el juego; [Actuaciones.acelerar]). v1.188.
+     */
+    val aceleraPct: Int = 0,
     /** Con katar, el golpe de la otra mano: 1 % + 2 % por nivel de Ataque Doble del daño de cada golpe básico (v1.186; wiki de la habilidad). */
     val katarExtra: Double = 0.0,
     /** Nivel de Aumentar Recuperación de SP: +6 SP y +0,4 % del SP máximo por nivel cada 10 s quieto (v1.186). */
@@ -832,8 +837,12 @@ object MotorDeCaza {
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
             val h = estrategia.habilidad
             peleas = peleas.map { p ->
-                val (seg, _) = EstrategiaDeHabilidades.pelea(yo, p, h, t)
-                val nuevo = estrategia.alcanzaSp * min(seg, p.segundos) + (1 - estrategia.alcanzaSp) * p.segundos
+                val (seg, sp) = EstrategiaDeHabilidades.pelea(yo, p, h, t)
+                // La misma regla que al elegirla: una de área se usa aunque con uno tarde más que el golpe normal (mata a varios); antes
+                // aquí se tomaba el tiempo del golpe normal y, dividido entre los que caen, la pelea salía más corta de lo que es.
+                val sirve = seg.isFinite() && sp.isFinite() && (seg < p.segundos || (estrategia.enArea > 1.0 && seg < p.segundos * estrategia.enArea))
+                val conHabilidad = if (sirve) seg else p.segundos
+                val nuevo = estrategia.uso * conHabilidad + (1 - estrategia.uso) * p.segundos
                 p.copy(segundos = nuevo, danoRecibido = p.danoRecibido * (nuevo / max(0.01, p.segundos)))
             }
         }

@@ -181,8 +181,12 @@ object CazaEnGrupo {
         val ids = lider.peleas.map { it.monstruo.id }
         val pesos = ids.map { (cuantos[it] ?: 1).toDouble() }
         val total = pesos.sum().coerceAtLeast(1.0)
-        // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas).
-        val busqueda = max(0.5, lider.segPorAbate - ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total * MotorDeCaza.ELITE_PROMEDIO)
+        // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas). Su ciclo es el de una pelea: con una de área,
+        // cada pelea da varios abates (v1.188; antes se restaba la pelea entera del tiempo de un abate y la búsqueda quedaba en 0,5 s).
+        val busqueda = max(0.5, lider.segPorAbate * lider.abatesPorPelea -
+            ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total * MotorDeCaza.ELITE_PROMEDIO)
+        // En una pelea de área te pegan varios a la vez (hasta 3), los de la pelea en que se usa: lo mismo que en el cálculo de uno solo.
+        val atacantesArea = solos.filter { it.second.abatesPorPelea > 1.0001 }.maxOfOrNull { it.second.estrategia?.atacantesEnArea ?: 1.0 } ?: 1.0
         val niveles = miembros.map { it.yo.nivel }
         val repartida = expRepartida && (niveles.max() - niveles.min()) <= 15
         if (miembros.none { it.ataca }) return null
@@ -228,7 +232,7 @@ object CazaEnGrupo {
             if (pt != null && pt.segundos > 0) {
                 val recibe = max(0.0, (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos - tanque.yo.curaExtraSeg * seg)
                 // En una pelea de área le pegan varios a la vez (hasta 3; v1.188): para la peor pelea.
-                peor = max(peor, recibe * min(3.0, porPelea))
+                peor = max(peor, recibe * (if (porPelea > 1.0001) atacantesArea else 1.0))
                 pierdeAbate += recibe * w * MotorDeCaza.ELITE_PROMEDIO
                 recibePorMonstruo[i] = recibe
             }

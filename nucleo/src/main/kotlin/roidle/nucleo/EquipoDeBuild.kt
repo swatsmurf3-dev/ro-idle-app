@@ -166,10 +166,11 @@ object EquipoDeBuild {
          * saldo). Null si no llega, o si ahora no hay viajes a la forja ([refinoPosible] = false): entonces se pone lo que rinde
          * más ya. Lo usan las tres decisiones (dejar la puesta, ponerse la de la mochila, comprarla) para que no se contradigan.
          */
-        fun nivelParaSuperar(itemId: Int, desde: Int, meta: Double, runas: Double = 0.0): Int? {
+        fun nivelParaSuperar(itemId: Int, desde: Int, meta: Double, runas: Double = 0.0, pieza: EnMochila? = null): Int? {
             if (!refinoPosible) return null
-            // Con otra igual en la mochila el refino automático no sabe cuál subir y no la refina (Sesion.porQueNoRefina): no llega.
-            if (mochila.count { it.itemId == itemId && it.cartas.none { c -> c > 0 } } > 1) return null
+            // Con otra igual en la mochila (mismas cartas y, v1.189, mismas runas) el refino automático no sabe cuál subir y no la
+            // refina (Sesion.porQueNoRefina): no llega. Dos copias con runas distintas sí se distinguen.
+            if (mochila.count { it.itemId == itemId && it.cartas.none { c -> c > 0 } && (pieza == null || it.runas == pieza.runas) } > 1) return null
             val o = datos.objeto(itemId) ?: return null
             val e = o.equipo ?: return null
             val tabla = datos.refino ?: return null
@@ -189,7 +190,7 @@ object EquipoDeBuild {
         }
 
         /** Si [puesta] llega a rendir más que [meta] refinándola ([nivelParaSuperar]). */
-        fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean = nivelParaSuperar(puesta.itemId, puesta.refino, meta, runasDe(puesta)) != null
+        fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean = nivelParaSuperar(puesta.itemId, puesta.refino, meta, runasDe(puesta), puesta) != null
 
         /** « (runas: HP máx. +250 (Legendaria))» si las trae: para que se vea por qué rinde más. */
         fun conRunas(o: EnMochila) = if (o.runas.isEmpty()) "" else " (runas: ${Runas.lista(o.runas)})"
@@ -199,6 +200,29 @@ object EquipoDeBuild {
                 "${nombre(o.itemId)}${if (o.refino > 0) " +${o.refino}" else ""}${conRunas(o)}: la tienes en la mochila y rinde más que " +
                     (puesta?.let { nombre(it.itemId) + (if (it.refino > 0) " +${it.refino}" else "") } ?: "nada (ranura vacía)") + "; me la pongo (no es de la build).",
                 indice = o.indice, vacia = puesta == null, fueraDeBuild = true)
+
+        /**
+         * Otra copia de [puesta] (la misma pieza) en la mochila que rinde más, por sus runas o su refino (v1.189). Las runas no se
+         * pasan de una pieza a otra: la copia que cayó con mejores runas es la que conviene llevar (y refinar). Antes, con la pieza de
+         * la build ya puesta, la otra copia se quedaba en la mochila aunque trajera una Legendaria. Sin cartas en ninguna de las dos
+         * (encajadas no salen); [accesorio]: se pone en la ranura de [puesta] (8 o 128).
+         */
+        fun mejorCopia(puesta: EnMochila, accesorio: Boolean = false): EnMochila? {
+            if (puesta.cartas.any { it > 0 }) return null
+            val e = datos.objeto(puesta.itemId)?.equipo ?: return null
+            if (e.nivelMinimo > nivel || !DirectorDeEquipo.claseValida(e, clase, nivel)) return null
+            // Lo que saca de su lugar (un casco de arriba y medio saca los dos); el accesorio, solo el que reemplaza.
+            val sale = if (accesorio) valorDe(puesta) else puestos.filter { it.puesto.toInt() and e.donde != 0 }.sumOf { valorDe(it) }
+            return mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.itemId == puesta.itemId && o.indice !in usados && o.cartas.none { it > 0 } }
+                .filter { valorDe(it) > sale + 0.01 }
+                .maxByOrNull { valorDe(it) }
+        }
+
+        fun lineaDeMejorCopia(pieza: PiezaDeBuild, o: EnMochila, puesta: EnMochila, ponerEn: Int = 0): Linea =
+            Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, o.itemId,
+                "${nombre(o.itemId)}${if (o.refino > 0) " +${o.refino}" else ""}${conRunas(o)}: otra igual a la puesta" +
+                    "${if (puesta.refino > 0) " (+${puesta.refino})" else ""}${conRunas(puesta)}, que rinde más; me la pongo y la otra queda en la mochila.",
+                indice = o.indice, ponerEn = ponerEn)
 
         /** La mejor forma de conseguir [pieza] para la ranura [mascara]: en la mochila, en tienda, o lo que falta. */
         fun conseguir(pieza: PiezaDeBuild, mascara: Int, vacia: Boolean, ponerEn: Int, puesta: EnMochila?): Linea {
@@ -229,7 +253,7 @@ object EquipoDeBuild {
                     // Rinde menos que lo puesto (el equipo del Eden que se puso con misiones, una pieza ya refinada): se refina en la
                     // mochila hasta superarla y entonces se pone (v1.184; antes se ponía a +0 y se refinaba puesta). Si el refino no la
                     // sube por encima, lo puesto se queda (y no se compra otra igual: ya la tiene).
-                    val a = nivelParaSuperar(id, propia.refino, metaPuesta, runasDe(propia)) ?: continue
+                    val a = nivelParaSuperar(id, propia.refino, metaPuesta, runasDe(propia), propia) ?: continue
                     usados += propia.indice
                     return Linea(pieza.ranura, pieza, Estado.PREPARAR, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; " +
                         "la refino ahí a +$a (pasos seguros, con el material que ya tiene) y, cuando supere a ${nombre(puesta.itemId)}" +
@@ -293,10 +317,13 @@ object EquipoDeBuild {
                     val deLaBuildEnMochila = mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.itemId in pieza.todas && o.indice !in usados &&
                         datos.objeto(o.itemId)?.equipo?.let { e -> e.donde and m != 0 && e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel) } == true }
                         .maxOfOrNull { valorDe(it) }
+                    // La de la build puesta y otra igual en la mochila que rinde más (sus runas o su refino): v1.189.
+                    val copia = if (enBuild && !conCartas) mejorCopia(puesta!!) else null
                     val ponerFuera = fuera != null && (deLaBuildEnMochila == null || valorDe(fuera) > deLaBuildEnMochila + 0.01) &&
-                        !(enBuild && llegaRefinando(puesta!!, valorDe(fuera)))
+                        (copia == null || valorDe(fuera) > valorDe(copia) + 0.01) && !(enBuild && llegaRefinando(puesta!!, valorDe(fuera)))
                     lineas += when {
                         ponerFuera -> { usados += fuera!!.indice; lineaDeLaMochila(pieza, fuera, puesta) }
+                        copia != null -> { usados += copia.indice; lineaDeMejorCopia(pieza, copia, puesta!!) }
                         enBuild ->
                             Linea(pieza.ranura, pieza, Estado.PUESTO, puesta!!.itemId, "${nombre(puesta.itemId)}${if (puesta.refino > 0) " +${puesta.refino}" else ""}: puesta.")
                         conCartas ->
@@ -312,8 +339,13 @@ object EquipoDeBuild {
         for (r in listOf(RanuraDeBuild.ARMADURA, RanuraDeBuild.CALZADO, RanuraDeBuild.CAPA, RanuraDeBuild.ARRIBA, RanuraDeBuild.MEDIO, RanuraDeBuild.ABAJO, RanuraDeBuild.ESCUDO)) {
             if (r in cubiertas || (r == RanuraDeBuild.ESCUDO && dosManos)) continue
             val puesta = puestos.firstOrNull { it.puesto.toInt() and r.mascara != 0 }
-            // Lo que ocupa esta ranura es de la build (unas Gafas de arriba y medio) o tiene cartas: no se toca desde aquí.
-            if (puesta != null && (puesta.cartas.any { it > 0 } || puesta.itemId in enLaBuild)) continue
+            // Lo que ocupa esta ranura es de la build (unas Gafas de arriba y medio) o tiene cartas: no se toca desde aquí; solo, si es
+            // de la build, por otra igual de la mochila que rinda más (v1.189: sus runas o su refino).
+            if (puesta != null && puesta.itemId in enLaBuild && puesta.cartas.none { it > 0 }) {
+                mejorCopia(puesta)?.let { c -> usados += c.indice; lineas += lineaDeMejorCopia(PiezaDeBuild(r, c.itemId, emptyList(), "de la build"), c, puesta) }
+                continue
+            }
+            if (puesta != null && puesta.cartas.any { it > 0 }) continue
             val o = mejorDeLaMochila(r.mascara, puesta, emptySet()) ?: continue
             usados += o.indice
             lineas += lineaDeLaMochila(PiezaDeBuild(r, o.itemId, emptyList(), "fuera de la build"), o, puesta)
@@ -327,8 +359,13 @@ object EquipoDeBuild {
             val pendientes = ArrayList<PiezaDeBuild>()
             for (p in piezasAcc) {
                 val ya = accesorios.firstOrNull { it.itemId in p.todas } ?: accesorios.firstOrNull { it.itemId in enBuild }
-                if (ya != null) { accesorios.remove(ya); lineas += Linea(RanuraDeBuild.ACCESORIO, p, Estado.PUESTO, ya.itemId, "${nombre(ya.itemId)}: puesto.") }
-                else pendientes += p
+                if (ya != null) {
+                    accesorios.remove(ya)
+                    // Otro igual en la mochila que rinde más (sus runas o su refino): va en la misma ranura (v1.189).
+                    val copia = mejorCopia(ya, accesorio = true)
+                    lineas += if (copia != null) { usados += copia.indice; lineaDeMejorCopia(p, copia, ya, ponerEn = ya.puesto.toInt() and 136) }
+                        else Linea(RanuraDeBuild.ACCESORIO, p, Estado.PUESTO, ya.itemId, "${nombre(ya.itemId)}: puesto.")
+                } else pendientes += p
             }
             val ocupadas = puestos.filter { it.puesto.toInt() and 136 != 0 }.fold(0) { m, a -> m or (a.puesto.toInt() and 136) }
             val libres = listOf(RanuraDeBuild.ACCESORIO_2, RanuraDeBuild.ACCESORIO_1).filter { ocupadas and it == 0 }.toMutableList()
