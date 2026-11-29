@@ -19,6 +19,11 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
 
+## El plan vigente
+
+`PLAN_PROGRESION.md`: las fases de mejora (errores, runas, cartas, Jornada, peso, MVP) y las decisiones pendientes de Angel. Al
+terminar un punto, marcarlo ahí con su versión.
+
 ## Entrega
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`

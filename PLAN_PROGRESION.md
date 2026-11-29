@@ -1,0 +1,226 @@
+# Plan de mejora · progresión de los personajes
+
+Escrito el 29-nov-2026 sobre la v1.184, con el diagnóstico de la v1.183 y la wiki interna del juego (rama `cliente-del-juego`,
+cliente 2.0.0-20261128115509). Pedido de Angel: «un plan detallado… que se centre en las progresiones de los personajes, no solo en
+cazar: refinamiento, runas y lo que ya tenemos; corregir errores si existen, mejorar lo implementado e implementar más si hace falta».
+
+Cada punto dice **qué**, **por qué** (la evidencia), **cómo** y **cómo se comprueba**. Cada fase sale en una o más versiones,
+con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
+
+---
+
+## 0. Lo que ya hace la app
+
+| Área | Qué hace solo | Desde |
+|---|---|---|
+| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto | v1.17x |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte, la praça de EXP espera | v1.177–178 |
+| Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
+| Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
+| Refino | Todo lo puesto hasta +10, purificación con Dietrich, con su propio reloj | v1.172–181 |
+| Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
+| Clase | 1ª y 2ª clase solas (prueba, Mestre, build) | v1.16x |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla | — |
+| Praças | EXP y Zeny de a uno | v1.13x |
+| Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
+| Codex | Gasta los puntos según el papel | v1.182 |
+| Cartas | Farmear las del álbum que faltan | v1.179 |
+| Juego | Copia automática del cliente y la wiki cada 6 h | 28-nov |
+
+---
+
+## Fase 0 · Comprobar en vivo lo último (sin código)
+
+Con el próximo diagnóstico confirmar:
+
+- **v1.181, la forja con su reloj:** que aparezcan líneas «Forja [nombre]: voy a refinar…» y que la Lanza y el Turbante suban.
+- **v1.182, los puntos del Codex:** ya se vio funcionar. Falta Redingo, que aparecía «todavía sin leer» al reconectar.
+- **v1.184, preparar en la mochila:** cuando la build pida otra pieza, que salga «Refino … (en la mochila, antes de ponérsela)» y
+  después «me la pongo».
+- **v1.179, farmear cartas:** si está encendido, la línea «CARTAS · …» en Estado.
+
+---
+
+## Fase 1 · Errores y huecos que se ven en los diagnósticos
+
+1. **La config de combate podría reaplicarse en cada vuelta.**
+   - *Evidencia:* la v1.180 decía «Esta vuelta aplicó primero la config de combate…» y la noche sin refino.
+   - *Cómo:* contar por personaje cuántas veces por hora se guarda su config. Si pasa de un tope, anotar qué campo cambia entre una y
+     otra y corregir el que oscila (el filtro del pase contra el del autopiloto, una poción, un apoyo que pausa).
+   - *Comprobar:* una línea «Config: N guardados/h · cambia: …» en el diagnóstico.
+2. **La probabilidad de carta está mal en los cálculos.**
+   - *Evidencia:* la wiki dice que la común cae al 0,005 % (1 de cada 20.000); la app usa 0,01 %. Cambia lo que muestra
+     «Cartas: farmeo …», no qué carta elige. Faltan también el monstruo Elite (1 de cada 100, triple de drop) y los bonos de drop.
+   - *Cómo:* 0,005 % cuando el Codex del servidor no da la tasa, más el factor Elite.
+   - *Comprobar:* prueba con la tasa nueva.
+3. **El álbum gasta cartas que la build quiere encajar.**
+   - *Evidencia:* `paraRegistrar` registra toda carta común no registrada. Si cae la carta de la build (por ejemplo, la del arma), la
+     consume el álbum, y el bono del álbum es mucho menor que el de la carta encajada.
+   - *Cómo:* no registrar las cartas que pide la build mientras su pieza no la tenga encajada. Va junto con la Fase 2.2.
+   - *Comprobar:* prueba, y el registro dice «la guardo para encajarla en …».
+4. **Puntos de atributo sin usar.**
+   - *Evidencia:* KnightSkuner tiene 1 libre y Redingo «guardo 4 puntos… ya llegaste a lo que pide la fase».
+   - *Cómo:* al llegar a lo que pide la fase, seguir con lo que pide la fase siguiente, en el mismo orden. Solo guardar si el siguiente
+     punto cuesta más de lo que tiene.
+   - *Comprobar:* prueba con la fase cumplida.
+5. **Peso de lo que no se vende.**
+   - *Evidencia:* Stravline va al 65 % de peso con solo el 1 % vendible, y SarenixX al 62 % con 0 %. Con peso alto se caza peor y
+     llegan los viajes inútiles a la tienda.
+   - *Cómo:* decir en el diagnóstico qué pesa (minerales, monedas, cartas, equipo con runas). Después usar el almacén de la Kafra
+     (Fase 5.1) o vender el sobrante.
+   - *Comprobar:* «Peso · nombre: lo que más pesa …».
+6. **La línea «Forja:» queda vieja.**
+   - *Evidencia:* decía «espera a tener el HP sobre el 70 %» con el HP ya en 74 % y 85 %.
+   - *Cómo:* guardar la hora del estado y rehacerlo al mostrarlo si es viejo.
+7. **«Pase verificación: filtros incorrectos» justo después de guardar la config.**
+   - *Cómo:* verificar solo con la config ya confirmada por el servidor.
+8. **Invitación de más:** «essa pessoa já está num grupo» cuando el acompañante ya entra con la contraseña.
+   - *Cómo:* no invitar al que está entrando con la contraseña.
+9. **Codex: Acierto y Esquiva con números reales.**
+   - *Cómo:* si ya acierta casi siempre, el Acierto no vale nada; usar el HIT/FLEE contra los monstruos del mapa para pesarlos.
+     Stravline tiene Acierto Nv 7.
+10. **Codex: el «Resgatar» de EXP o Zeny de algunas entradas.**
+    - *Cómo:* buscar en la copia del cliente si ya existe la acción. Si existe, reclamarla sola.
+11. **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45).
+    - *Por qué:* hoy el motor no los cuenta, así que elige mapas y equipo con números más bajos que los reales.
+
+---
+
+## Fase 2 · Equipo: la progresión principal
+
+### 2.1 Runas (nuevo)
+
+- **Cómo son en el juego** (wiki del 27-nov):
+  - Todo equipo que cae de monstruos trae de 1 a 4 runas: HP, SP, ATK, DEF, Precisión, Esquiva, Crítico, ATK mágico %,
+    recuperación de SP, ASPD, conjuración, costo de SP.
+  - Hay 4 rarezas: Común, Incomún, Raro y Legendario. Por ejemplo, HP va de +10–30 en Común a +220–400 en Legendario.
+  - El equipo de tienda no trae runas.
+  - Resortear cuesta 2.000.000 de zeny (o 5 RO Cash) en el Mestre das Runas (Prontera 158,179). Quedarse con las de antes cuesta
+    250.000 más. Un Selo de Runa protege una runa del resorteo.
+- **Qué falta en la app:** la lista de la mochila ya trae las 5 «opciones» de cada pieza (índice, valor, parámetro) y la app se las
+  salta. El cliente las lee y resortea con el paquete `RAGIDLE_RUNAS` y la acción `rerolar`.
+- **Paso 1, leerlas:**
+  - sacar del cliente la tabla de runas (número a bono y rareza);
+  - leer las runas de cada pieza y mostrarlas en el diagnóstico.
+- **Paso 2, que cuenten:**
+  - meter las runas en el valor de la pieza, para que una pieza que cayó con buenas runas le gane a la de tienda y se ponga;
+  - no vender equipo con runas Raras o Legendarias.
+- **Paso 3, resortear (opcional y apagado por omisión):**
+  - solo para la pieza final de la build;
+  - solo con zeny de sobra sobre una reserva alta;
+  - quedarse con las de antes si las nuevas salen peores.
+- **Decisión tuya:** ver «Decisiones», punto 1.
+
+### 2.2 Cartas en el equipo (nuevo)
+
+- **Hoy:** la app nunca encaja cartas («no insertar automáticamente»).
+- **En el juego:** cada carta va en un tipo de pieza con ranura [n]. Encajarla es irreversible salvo el Removedor de Cartas
+  (100.000 zeny, falla la mitad de las veces, con la pieza puesta). El cliente usa los paquetes estándar `ITEMCOMPOSITION_LIST` e
+  `ITEMCOMPOSITION`.
+- **Cómo:**
+  - encajar en su pieza las cartas que pide la build, si la pieza tiene ranura libre y es la definitiva de esa fase;
+  - registrar en el álbum las repetidas y las que la build no usa (arregla 1.3);
+  - el removedor, más adelante y solo para pasar una carta valiosa a la pieza nueva.
+- **Comprobar:** prueba del protocolo con el formato del cliente. El registro dice «Encajo Carta X en Y».
+
+### 2.3 Piezas que solo caen de monstruos
+
+- **Evidencia:** los tres personajes tienen «fase Final: faltan 1 piezas», y el diagnóstico dice «18 candidatos… sin fuente 12».
+- **Cómo:** ofrecerle al piloto la pieza de la build que falta como objetivo. Es la misma idea del farmeo de cartas, pero con la
+  probabilidad del equipo, que es mucho más alta que la de una carta. También la alternativa más cercana que sí se consigue.
+- **Comprobar:** la línea «Equipo: farmeo X de Y en Z (≈ N por hora)».
+
+### 2.4 Refino, ajustes
+
+- Ver en vivo la v1.181 y la v1.184.
+- Agregar el historial de la forja al diagnóstico: últimos intentos, logrados, fallidos y niveles perdidos.
+- Pasos arriesgados (arriba del nivel seguro) solo con material de sobra, para no gastar en subir y bajar. Hoy KnightSkuner tiene 88
+  Oridecon y 90 Elunium, así que hay de sobra.
+- Se mantiene la regla «todo a +10 por igual».
+
+### 2.5 Un solo valor para comparar piezas
+
+- Hoy el valor de una pieza suma defensa, refino y bonos.
+- Agregar runas (2.1), cartas encajadas (2.2) y si es la pieza de la build o del Eden.
+- Así no se cambia una pieza buena con runas por una de tienda.
+
+---
+
+## Fase 3 · El personaje: puntos, habilidades y clase
+
+1. **Atributos:** nunca sin usar (1.4). La función «Builds de pontos» del juego (5 ranuras, la 1 y la 2 gratis) no hace falta por
+   ahora.
+2. **Habilidades que no sirven con el arma de ahora.**
+   - *Evidencia:* KnightSkuner tiene Rapidez con Dos Manos Nv 6, que pide espada de dos manos, y usa lanza.
+   - *Cómo:* detectarlas y avisar. Un reset de habilidades cuesta 1 voto en la tienda de votos (llega por correo) o 1.000.000 de
+     zeny en el Hipnotizador. Nunca resetear solo.
+3. **Renacimiento (Base 99 y Job 50).**
+   - *Hoy:* las misiones ya muestran el camino (Aprendiz T → Espadachín T → Lord).
+   - *Cómo:* automatizar como el cambio de clase, pero con tu OK: sale del grupo, la Valquiria y la build trascendida.
+   - Cuando alguien se acerque a 99.
+
+---
+
+## Fase 4 · EXP: aprovechar lo que el juego ya paga
+
+1. **Jornada de Midgard en la elección de mapa.**
+   - *En el juego:* hay una misión por cada monstruo en cada mapa. Paga 600, 3.000 o 9.000 de EXP base (400, 2.000 o 6.000 de
+     clase) según el nivel del mapa. La meta es la cantidad de ese monstruo que vive en el mapa, y la wiki aconseja ir cambiando de
+     mapa.
+   - *Hoy:* la app solo la muestra.
+   - *Cómo:* sumar al EXP/h de cada mapa lo que paga lo que falta de su Jornada, y rotar al completar.
+   - *Comprobar:* la línea «Mapa: … + Jornada N EXP pendiente».
+2. **Monstruos Elite:** triple de EXP y de drop en 1 de cada 100 monstruos. Sumarlo a los cálculos; sube un poco todo.
+3. **Praça de MVP** (Base 70, con VIP 1 h al día o con ticket). Ver si las cuentas tienen VIP o tickets. Si los tienen, ir con el
+   grupo. Ahí morir no quita EXP y caen cartas de MVP. Va en la Fase 6.
+
+---
+
+## Fase 5 · Economía y mochila
+
+1. **Almacén de la Kafra con el bot del servidor.**
+   - *En el juego:* la config del bot ya tiene `armazem` (guarda solo al pasar un peso). Hoy la app lo quita de la config.
+   - *Cómo:* configurarlo para guardar lo que no se vende ni se usa ya: cartas guardadas para encajar, minerales de sobra, monedas.
+   - *Comprobar:* el peso baja sin viajes a la tienda.
+2. **Reserva de zeny por objetivos:** refino, runas (si se encienden) y removedor. Decir en el diagnóstico para qué se guarda.
+
+---
+
+## Fase 6 · MVP (más adelante, opcional)
+
+Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y una evaluación de riesgo aparte. Se planea cuando las
+fases 1 a 4 estén hechas.
+
+---
+
+## Fase 7 · Pantalla y diagnóstico
+
+- **Panel «Progresión» por personaje:** lo siguiente en atributos, habilidades, equipo, refino, runas, cartas, Codex y álbum, y qué
+  lo frena.
+- **Diagnóstico:** guardados de config por hora (1.1), historial de la forja (2.4), qué pesa (1.5) y runas de lo puesto (2.1).
+
+---
+
+## Orden recomendado
+
+| Versión | Contenido |
+|---|---|
+| v1.185 | Fase 1: puntos 1, 2, 4, 6, 7 y 8 |
+| v1.186 | Runas, pasos 1 y 2: leerlas, que cuenten, no vender las buenas |
+| v1.187 | Cartas en el equipo y álbum contra build (2.2 y 1.3) |
+| v1.188 | Jornada en el mapa y Elite (Fase 4.1 y 4.2) |
+| v1.189 | Peso: qué pesa y almacén de la Kafra (1.5 y 5.1) |
+| v1.190 | Piezas que solo caen de monstruos (2.3) y valor único (2.5) |
+| Después | Bonos en los cálculos (1.11), Codex con HIT/FLEE (1.9), renacimiento, resortear runas, MVP |
+
+---
+
+## Decisiones que necesito de ti
+
+1. **Runas:** ¿la app puede gastar 2.000.000 de zeny por resorteo? Recomiendo que no por ahora: solo leerlas y usarlas para elegir y
+   no vender equipo. El resorteo, con interruptor apagado y para la pieza final.
+2. **Cartas:** ¿encajo solo las cartas de la build en su pieza? Es irreversible sin el removedor. Recomiendo que sí, solo en la pieza
+   definitiva de la fase.
+3. **Álbum contra encajar:** las cartas de la build se encajan y las demás van al álbum. ¿De acuerdo?
+4. **Renacimiento a 99:** ¿automático o con aviso? Recomiendo con aviso y tu OK.
+5. **Almacén de la Kafra:** ¿uso el guardado automático del bot del servidor? Recomiendo que sí, para lo que no se vende.
