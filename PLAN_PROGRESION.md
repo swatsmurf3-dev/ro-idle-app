@@ -92,7 +92,7 @@ Con el próximo diagnóstico confirmar:
 
 ## Fase 2 · Equipo: la progresión principal
 
-### 2.1 Runas (nuevo) · ✓ v1.185, pasos 1 y 2 (el 3, resortear, no: pedido de Angel)
+### 2.1 Runas (nuevo) · ✓ v1.185, pasos 1 y 2 (el 3, resortear, no: pedido de Angel); v1.189: la copia igual con mejores runas también reemplaza a la pieza de la build puesta, y dos copias con runas distintas ya no frenan el refino
 
 - **Cómo son en el juego** (wiki del 27-nov):
   - Todo equipo que cae de monstruos trae de 1 a 4 runas: HP, SP, ATK, DEF, Precisión, Esquiva, Crítico, ATK mágico %,

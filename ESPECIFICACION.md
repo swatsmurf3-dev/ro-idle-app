@@ -2657,3 +2657,46 @@ uno con área da lo mismo que solo y la pelea dura lo que eligió la estrategia,
 se suman, sin instrumento no hay canciones y el Crepúsculo con látigo, un nombre con «%», el arco que no hereda el elemento y el riesgo con
 la Carta Sapo de Thara). Todas las pruebas del núcleo, la app compilando, y `datos-del-motor.py` corrido sobre la copia del cliente (solo
 agrega la clave `motor`).
+
+### Las runas: cómo funcionan, la copia con mejores runas puesta y el refino con copias (v1.189)
+
+Pedido: «¿También detecta las runas sueltas que tengo y sean las mejores opciones para el personaje y las ponga en el equipo? Aún no sé
+cómo funciona lo de las runas realmente, ¿puedes investigar?»
+
+**Cómo funcionan** (wiki del juego, sistema «Runas» del 27-nov-2026, y su cliente):
+- Son bonos que nacen con el equipo que cae de monstruos: de 1 a 4 por pieza, solo en armas, armaduras y fantasías; el equipo de tienda no
+  trae. Cada una tiene rareza (Común, Incomún, Rara, Legendaria) y cuanto más rara, más bono: HP +10–30 la Común y +220–400 la Legendaria,
+  ATK +1–2 y +12–20, DEF, precisión y esquiva +1–2 y +10–15, crítico +1 y +7–10, ATK mágico +1–2 % y +8–10 %, recuperación de SP, SP
+  máximo %, costo de SP, conjuración y velocidad de ataque. La misma puede salir más de una vez; las armas físicas tienden a sacar runas
+  físicas y las mágicas, de magia.
+- **No hay runas sueltas:** no se sacan de una pieza, no se pasan a otra ni se encajan como una carta. Lo único que las cambia es el
+  Mestre das Runas (plaza de Prontera, 158 179, sus copias en Payon, Geffen, Morroc y Alberta, o «Runas» en el menú de arriba): resortea
+  todas las de una pieza que está en la mochila por 2.000.000 de zeny o 5 RO Cash por giro, sin cambiar cuántas son; después se elige
+  quedarse con las nuevas (gratis) o volver a las antiguas (250.000 zeny más). El Selo de Runa (tienda de RO Cash) deja una sin cambiar en
+  el giro (al menos una queda sin sello). Refino, cartas y encajes no cambian. La app no resortea (Angel: «que no gaste en runas»).
+- La «Runa da Escuridão» y la «Runa Sangrenta» que aparecen en la mochila son material que cae de monstruos (sin efecto; el NPC paga 1.263
+  y 1.008 zeny), no runas de equipo.
+
+**Lo que ya hacía la app** (v1.185): lee las runas de cada pieza, las muestra y las cuenta en lo que vale la pieza según cómo pega el
+personaje (con magia, con el arma, a distancia); de lo que no es de la build se pone lo que más rinde con sus runas; de dos copias en la
+mochila, la de mejores runas; y el cálculo de armas suma las runas de la que entra y quita las de la que sale.
+
+**Lo que faltaba:**
+- *Con la pieza de la build ya puesta*, otra copia igual que caía con mejores runas (o con más refino) se quedaba en la mochila para
+  siempre. Ahora se pone (`EquipoDeBuild.mejorCopia`): armadura, cascos, escudo, capa, calzado y accesorios (el accesorio, en la misma
+  ranura); la otra queda en la mochila. Con cartas en la puesta no se cambia (encajadas no salen). Las cuentas son las de siempre (cada
+  refino 0,7; las runas en las mismas unidades): unas Botas +4 con HP +20 (7) no se cambian por otras +0 con DEF +2 (6); por unas con
+  DEF +12 Legendaria (16), sí. Ya puesta la mejor, no vuelve a la otra.
+- *El arma de un mago*: la copia con runas de magia (ATK mágico %) no pasaba el control de «reemplazo seguro», que solo contaba las runas
+  del que pega con el arma; se quedaba con la de HP +20. Ahora una copia pasa si rinde más para alguien (con el arma, con magia o a
+  distancia) y lo que conviene a cada uno lo decide el plan con su perfil (`DirectorDeEquipo.copiaMejorParaAlguien`).
+- *El refino*: con otra pieza igual en la mochila, el refino automático no sabía cuál subir y no refinaba nunca («lleva otra pieza igual en
+  la mochila»). Ahora las runas también distinguen las piezas: con runas distintas se refina la puesta, y la forja la reconoce por ellas si
+  cambian los índices al reconectar (`Sesion.porQueNoRefina`, `MandadoDeRefino`, y la revisión de la build cuenta con ese refino). Dos
+  iguales con las mismas runas (o sin ninguna) siguen sin refinarse, como antes.
+
+**Comprobado:** `RunasPuestasTest` (5: la copia con DEF +6 Rara reemplaza a la puesta con HP +20 y el servicio se la pone; ya puesta no
+vuelve; el refino de la puesta contra las runas de la otra y nada con cartas; el accesorio en su misma ranura; el arma de un mago por su
+copia con ATK mágico +8 % y dos iguales sin diferencia no se cambian; dos copias con runas distintas ya no frenan el refino: se pone la de
+la runa y se queda para refinarla en vez de ponerse las del Eden) y `MandadoDeRefinoTest` (+1: con otra copia de otras runas y los índices
+cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núcleo y la app compilando.
