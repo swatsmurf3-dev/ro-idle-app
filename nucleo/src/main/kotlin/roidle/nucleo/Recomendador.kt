@@ -272,14 +272,16 @@ object Recomendador {
                 val hp = info.hpPromedio.takeIf { it > 0 } ?: return@mapNotNull null
                 val gente = catalogo.jugadores[m.id] ?: 0
                 val tasa = catalogo.tasaExp(Math.round(m.nivelMedio - nivel).toInt())
-                val expReal = m.expBase * tasa / 100.0
+                // Con la etapa de EXP de su nivel, como el motor (v1.186).
+                val etapa = datos.combate?.etapaExp(nivel) ?: 100
+                val expReal = m.expBase * tasa / 100.0 * etapa / 100.0
                 val base = if (meta == Meta.EXP) expReal / hp else (info.zenyPor100 / 100.0) / hp
                 if (base <= 0) return@mapNotNull null
                 Sugerencia(
                     mapa = m.id, nombre = m.nombre,
                     puntaje = base * castigo(m.nivelMedio, nivel) * castigoPorGente(gente),
                     valor = if (meta == Meta.EXP) "${fmt(expReal)} EXP por monstruo" else "≈ ${fmt(info.zenyPor100.toDouble())} z por 100 monstruos (vendiendo el botín al NPC)",
-                    detalle = "Monstruos Nv ${m.nivelMin}–${m.nivelMax} · HP prom. $hp · " + if (meta == Meta.EXP) "recibes el $tasa% de su EXP"
+                    detalle = "Monstruos Nv ${m.nivelMin}–${m.nivelMax} · HP prom. $hp · " + if (meta == Meta.EXP) "recibes el ${tasa * etapa / 100}% de su EXP (por la diferencia de nivel y la etapa de tu nivel)"
                         else "más deja: " + datos.ventaPorMapa(m.id).take(3).joinToString(", ") { (o, z) -> "${o.nombre} ${fmt(z)} z" }.ifEmpty { "—" },
                     dificultad = dificultad(m.nivelMedio, nivel), jugadores = gente,
                 )

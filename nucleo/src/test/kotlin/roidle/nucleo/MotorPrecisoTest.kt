@@ -127,11 +127,27 @@ class MotorPrecisoTest {
         MotorDeCaza.olvidarCalculos()
         val yo = espadachin(nivel = 20, hp = 800)
         val r = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, null, corregir = false))
+        // Cada pelea queda como la de un monstruo normal (la usan el plan de habilidades, la munición, el grupo y la simulación)…
         val m = datos.monstruos.getValue(r.peleas.first().monstruo.id)
         val p = MotorDeCaza.pelea(yo, m, t, t.etapaExp(20) / 100.0, 100) { 0 }
         val enR = r.peleas.first { it.monstruo.id == m.id }
-        assertEquals(p.segundos * 1.02, enR.segundos, 1e-9)
-        assertEquals(p.exp * 1.02, enR.exp, 1e-9)
+        assertEquals(p.segundos, enR.segundos, 1e-9)
+        assertEquals(p.exp, enR.exp, 1e-9)
+        // …y los Elite van en los totales: un 2 % más de EXP por abate.
+        val cuantos = datos.mapas.getValue("prt_fild08").spawn.toMap()
+        val total = r.peleas.sumOf { (cuantos[it.monstruo.id] ?: 1).toDouble() }
+        val expPorAbate = r.peleas.sumOf { it.exp * (cuantos[it.monstruo.id] ?: 1) } / total
+        assertEquals(expPorAbate * 1.02, r.expHora / r.abatesHora, 1e-6)
+    }
+
+    @Test
+    fun `el Elite no sale como agresivo y la regla del peso vale con lo que manda la app`() {
+        MotorDeCaza.olvidarCalculos()
+        val yo = espadachin(nivel = 20, hp = 800)
+        val r = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo, datos, null, corregir = false))
+        assertTrue(r.notas.none { "Agresivos" in it && "Elite" in it }, r.notas.toString())
+        // La app manda al menos 1 de espacio libre: con eso (todo lo que lleva es lo que no vende, en el 70 %) ya no regenera.
+        assertEquals(0.0, Viajes(1.0, 150.0, 10000.0).conRegen, 1e-9)
     }
 }
 

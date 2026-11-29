@@ -421,6 +421,8 @@ object Registro {
         h = 31 * h + (clase ?: -1)
         h = 31 * h + System.identityHashCode(Autopiloto.build)
         h = 31 * h + (albumPrincipal?.registradas?.size ?: -1)
+        h = 31 * h + (if (albumPrincipal?.disponible == true) 1 else 0)
+        h = 31 * h + roidle.nucleo.DropsDelServidor.version
         return h
     }
 

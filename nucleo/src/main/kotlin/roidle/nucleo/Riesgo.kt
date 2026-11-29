@@ -55,7 +55,8 @@ object SimuladorDeRiesgo {
         val agresivos = ag.lista
         val pSuma = ag.pSuma
         val cuantosAg = ag.cuantos
-        val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total)
+        // Lo que no es pelea en cada abate (las peleas de [r] son las de un monstruo normal; el ciclo trae el 2 % de los Elite).
+        val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
         // Lo natural solo bajo el 70 % de peso (como en el motor) y lo que te curan.
         val regenSeg = MotorDeCaza.regenSeg(yo)
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
@@ -91,16 +92,17 @@ object SimuladorDeRiesgo {
             val i = elegir()
             val p = peleas[i]
             val m = p.monstruo
-            // Un Elite (1 de cada 100) tarda el triple en caer (v1.186). La pelea de [r] trae el promedio con ellos: aquí va sin él y el
-            // Elite, aparte.
+            // Un Elite (1 de cada 100) tarda el triple en caer (v1.186), y en una pelea tres veces más larga es más fácil que se sume un
+            // agresivo.
             val elite = rnd.nextDouble() < MotorDeCaza.PROB_ELITE
-            val seg = p.segundos / MotorDeCaza.ELITE_PROMEDIO * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0)
+            val seg = p.segundos * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0)
+            val pJunta = if (elite) min(0.9, pSuma * MotorDeCaza.VIDA_ELITE) else pSuma
             // Duración con azar: los golpes que fallan alargan; un crítico o buen daño acortan.
             val dur = max(yo.intervaloSeg, seg * (0.7 + 0.6 * rnd.nextDouble()))
             var n = 0
             if (m.ataca) { atacante[0] = m; acierto[0] = aciertoPelea[i]; intervalo[0] = m.intervaloMs / 1000.0; n = 1 }
             // El que se suma, según cuántos hay de cada uno (como el motor): uno fuerte entre 50 débiles casi nunca es él.
-            if (agresivos.isNotEmpty() && rnd.nextDouble() < pSuma) {
+            if (agresivos.isNotEmpty() && rnd.nextDouble() < pJunta) {
                 var x = rnd.nextDouble() * cuantosAg
                 var j = agresivos.indices.firstOrNull { x -= agresivos[it].second; x <= 0 } ?: agresivos.lastIndex
                 if (j < 0) j = 0

@@ -231,7 +231,8 @@ data class Luchador(
 
     /**
      * Lo que suma en promedio el sobre-refino a la base de cada golpe (v1.186; wiki: «Base do golpe … + um valor sorteado do
-     * sobre-refino», tabla de refino `bonusAleatorio`): pasado el refino seguro, cada nivel sube el tope del sorteo 3, 5, 8 o 13 según
+     * sobre-refino», tabla de refino `bonusAleatorio`): pasado el +7, +6, +5 o +4 (según el nivel del arma; ya no es el refino seguro, que
+     * en este juego es +4 para todo), cada nivel sube el tope del sorteo 3, 5, 8 o 13 según
      * el nivel del arma (+7 en un arma de nivel 4: entre 1 y 39, unos 20 de ATK que la % de la habilidad también multiplica).
      */
     val sobreRefinoProm: Double get() {
@@ -465,7 +466,7 @@ enum class Riesgo(val texto: String, val orden: Int) {
 
 /**
  * Cuánto botín cabe antes de ir a vender (peso como lo cuenta el servidor, ×10) y cuánto tarda cada viaje. [pesoMax] (el mismo
- * ×10; 0 = no se sabe) sirve para el peso: con el 50 % o más no se regenera HP.
+ * ×10; 0 = no se sabe) sirve para el peso: con el 70 % o más no se regenera HP.
  */
 data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0, val pesoMax: Double = 0.0) {
     /**
@@ -475,6 +476,8 @@ data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0, v
      */
     val conRegen: Double get() {
         if (pesoMax <= 0) return 1.0
+        // La app manda al menos 1 de espacio libre ([Registro.viajesDe]): 1 o menos es que lo que no vende ya llega al 70 %.
+        if (pesoLibre <= 1.0) return 0.0
         val tope = pesoMax * 0.7
         val base = max(0.0, tope - pesoLibre)
         return if (base >= pesoMax * LIMITE_REGEN) 0.0 else 1.0
@@ -792,17 +795,14 @@ object MotorDeCaza {
         val dpsAg = ag.lista.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
         val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
         fun expuesto(p: Pelea) = if (yo.aDistancia) max(0.0, p.segundos - yo.intervaloSeg) else p.segundos
-        peleas = peleas.map { p ->
-            val seg = p.segundos * ELITE_PROMEDIO
-            val expuestoSeg = if (yo.aDistancia) max(0.0, seg - yo.intervaloSeg) else seg
-            p.copy(segundos = seg, danoRecibido = p.danoRecibido * ELITE_PROMEDIO, exp = p.exp * ELITE_PROMEDIO, expClase = p.expClase * ELITE_PROMEDIO,
-                zeny = p.zeny * ELITE_PROMEDIO, extraAgresivos = ag.pSuma * dpsAgProm * expuestoSeg)
-        }
+        // Cada pelea queda como la de un monstruo normal (la usan el plan de habilidades, la munición, el grupo y la simulación); los Elite
+        // van solo en los totales (el ciclo arriba; la EXP, el botín, el peso y el HP abajo).
+        peleas = peleas.map { p -> p.copy(extraAgresivos = ag.pSuma * dpsAgProm * expuesto(p)) }
 
         // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
         // cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
-        val pierde = prom { it.danoRecibido + it.extraAgresivos } - regen * ciclo
+        val pierde = prom { it.danoRecibido + it.extraAgresivos } * ELITE_PROMEDIO - regen * ciclo
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
         // La peor pelea: la del monstruo que más pega y, si pasa al menos una vez por hora, esa misma pelea con el agresivo que
@@ -814,18 +814,22 @@ object MotorDeCaza {
             val dano = peleas[i].danoRecibido + dps * expuesto(peleas[i])
             if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}" }
         }
-        // Un Elite tarda el triple en caer y pega lo mismo: si sale al menos una vez por hora, esa pelea también cuenta (v1.186).
-        for (i in peleas.indices) {
-            val vecesHora = abatesHora * pesos[i] / total * PROB_ELITE
-            val dano = peleas[i].danoRecibido / ELITE_PROMEDIO * VIDA_ELITE
-            if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} Elite" }
-        }
-        val riesgo = when {
-            peor >= yo.hpMax * 0.9 -> Riesgo.MORTAL
-            peor >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
+        fun riesgoCon(peorPelea: Double) = when {
+            peorPelea >= yo.hpMax * 0.9 -> Riesgo.MORTAL
+            peorPelea >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
             pocionesHora > 0.5 -> Riesgo.POCIONES
             else -> Riesgo.SEGURO
         }
+        // Un Elite tarda el triple en caer y pega lo mismo: si sale al menos una vez por hora, esa pelea también cuenta (v1.186). Va aparte
+        // de los agresivos: solo se dice si sube el riesgo.
+        var peorElite = 0.0
+        var eliteDe: String? = null
+        for (i in peleas.indices) {
+            val dano = peleas[i].danoRecibido * VIDA_ELITE
+            if (abatesHora * pesos[i] / total * PROB_ELITE >= 1.0 && dano > peorElite) { peorElite = dano; eliteDe = peleas[i].monstruo.nombre }
+        }
+        val riesgo = riesgoCon(max(peor, peorElite))
+        val eliteSube = eliteDe != null && riesgo.orden > riesgoCon(peor).orden
         val extraProm = prom { it.extraAgresivos }
 
         // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
@@ -846,7 +850,7 @@ object MotorDeCaza {
         var horasLlena = 0.0
         val v = if (corregir) viajesPropios else null
         if (v != null && v.pesoLibre > 0) {
-            val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total
+            val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total * ELITE_PROMEDIO
             val pesoHora = pesoPorAbate * abates
             if (pesoHora > 0) {
                 horasLlena = v.pesoLibre / pesoHora
@@ -860,6 +864,7 @@ object MotorDeCaza {
         val peleasNotas = peleas
         val peorNota = peor
         val peorConQuienNota = peorConQuien
+        val peorEliteNota = peorElite
         val fAb = fAbates; val fEx = fExp; val fBo = fBotin; val fPo = fPociones; val fVi = fViaje; val hLlena = horasLlena
         val notas = NotasPerezosas {
             val notas = ArrayList<String>()
@@ -877,6 +882,7 @@ object MotorDeCaza {
             // La peor pelea es con un agresivo encima: se dice aunque en promedio sumen poco (si no, el riesgo subía sin explicación).
             else if (peorConQuienNota != null)
                 notas += "Agresivos: a veces se te suma uno; lo peor: $peorConQuienNota (~%,.0f HP en una pelea), y eso sube el riesgo.".format(peorNota)
+            if (eliteSube) notas += "Elite: 1 de cada 100 ${eliteDe} tiene el triple de vida; esa pelea te puede quitar ~%,.0f HP y sube el riesgo.".format(peorEliteNota)
             // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
             viajesPropios?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
                 notas += if (f <= 0.0) "Con lo que carga ya llega al 70 % de peso: no regenera HP (solo pociones y curas)."
@@ -902,8 +908,8 @@ object MotorDeCaza {
         } ?: 0.0
         return Rendimiento(
             mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,
-            expHora = prom { it.exp } * fExp * abates, expClaseHora = prom { it.expClase } * fExp * abates,
-            zenyBrutoHora = prom { it.zeny } * fBotin * abates,
+            expHora = prom { it.exp } * ELITE_PROMEDIO * fExp * abates, expClaseHora = prom { it.expClase } * ELITE_PROMEDIO * fExp * abates,
+            zenyBrutoHora = prom { it.zeny } * ELITE_PROMEDIO * fBotin * abates,
             guardadoHora = prom { guardadoDe(it.monstruo) } * ELITE_PROMEDIO * fBotin * abates,
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },

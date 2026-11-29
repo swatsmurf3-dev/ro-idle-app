@@ -99,7 +99,8 @@ class CazaCanalRiesgoTest {
         assertEquals(1.0, Viajes(1000.0).conRegen, 1e-9)                       // sin peso máximo: como antes
         assertEquals(1.0, Viajes(1500.0, pesoMax = 10000.0).conRegen, 1e-9)     // lo que no vende es el 55 %: regenera (antes no)
         assertEquals(1.0, Viajes(6000.0, pesoMax = 10000.0).conRegen, 1e-9)     // de 10 % a 70 %: siempre bajo el 70 %
-        assertEquals(1.0, Viajes(1.0, pesoMax = 10000.0).conRegen, 1e-9)        // casi en el 70 %
+        assertEquals(1.0, Viajes(2.0, pesoMax = 10000.0).conRegen, 1e-9)        // casi en el 70 %
+        assertEquals(0.0, Viajes(1.0, pesoMax = 10000.0).conRegen, 1e-9)        // la app manda 1 cuando ya no cabe nada (lo que no vende llega al 70 %)
         assertEquals(0.0, Viajes(0.0, pesoMax = 10000.0).conRegen, 1e-9)        // lo que no vende ya es el 70 %
         assertEquals(0.0, Viajes(-500.0, pesoMax = 10000.0).conRegen, 1e-9)     // y más
     }

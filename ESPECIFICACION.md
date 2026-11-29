@@ -2511,6 +2511,22 @@ probabilidad: queda ×1,5); el elemento de las armas (los datos de la app no lo 
 la Recuperación de HP solo quieto; los bonos de regeneración del Codex; la Pericia en Armamento después del elemento. Si se vuelve a correr
 `herramientas/wiki-oficial.py` con un `motor.js` viejo, pisaría el balance y las esperas de arriba.
 
+**Pasada de revisión antes de entregar** (dos revisiones independientes del cambio, cada hallazgo comprobado y corregido):
+- *Primera:* lo guardado no se enteraba de un cambio de tus reglas de venta (el zeny por hora podía quedar viejo en pantalla): ahora va su
+  versión en la clave y la caducidad usa el reloj que no salta si cambia la hora. El corte temprano del riesgo y el quedarse con el primer
+  umbral seguro elegían a veces una poción que mata más tarde (10 de 724 casos medidos): se quitó. Las firmas de las rutas no tenían el
+  equipo de cada uno del grupo ni el zeny; lo aparte de las rutas guarda los últimos 400.
+- *Segunda:* la regla del 70 % de peso no se activaba con lo que manda la app (siempre al menos 1 de espacio libre); la pelea con un Elite
+  salía como nota de «Agresivos» en casi todos los mapas (ahora va aparte y solo si sube el riesgo); el plan de habilidades por monstruo
+  no contaba la Recuperación de SP (configuraba al bot más lento de lo que calcula el motor); las peleas de cada monstruo quedan como las
+  de uno normal y los Elite solo en los totales (el plan de habilidades, la munición y el grupo las comparaban con peleas normales); la
+  EXP del recomendador de mapas ya lleva la etapa; dos textos del Pistolero decían refino seguro +5 y +6 (es +4).
+
+**Comprobado:** 672 pruebas, todas bien; 25 nuevas: `MotorRapidoTest` (8: lo guardado, las reglas de venta, lo aparte, las notas, el
+catálogo, los mapas de cada nivel, lo aprendido, la ruta con habilidades), `MotorPrecisoTest` (10: etapas, golpe básico y velocidad,
+Fuerza Violenta, katar, magia, Recuperación de SP, grupo, Elite, sobre-refino, peso), `PerfilesTest` (6) y `MedirMotorTest` (mide, solo
+con `MEDIR_MOTOR=1`); `MotorRealTest` con los números del contenido 246. Lo de la app, compilando el APK.
+
 ### Perfiles de equipo (v1.186)
 
 Pedido: «añade en opciones algo llamado perfiles: que guarde las credenciales del equipo actual, así puedo cambiar entre varios equipos sin

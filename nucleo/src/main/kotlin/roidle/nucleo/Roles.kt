@@ -328,8 +328,11 @@ object HabilidadesPorMonstruo {
         val abatesHora = r.abatesHora
         val simulables = habilidades.filter { EstrategiaDeHabilidades.utilizable(yo, it, spMax) }
         val usables = simulables.filter { permitida(it, yo.armaTipo, perfil, apagadas) }
-        // Presupuesto de SP por hora: lo que regeneras, menos lo que se guarda para apoyo.
-        var presupuesto = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 * (1 - spReservadoPct)
+        // Presupuesto de SP por hora: lo que regeneras (y la Recuperación de SP mientras pelea, como en el motor: v1.186), menos lo que
+        // se guarda para apoyo.
+        val segPeleaHora = r.peleas.sumOf { p -> p.segundos * abatesHora * (cuantos[p.monstruo.id] ?: 1) / total }
+        var presupuesto = (EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 +
+            EstrategiaDeHabilidades.regenSpHabilidad(yo.nivelRecuperarSp, spMax) * segPeleaHora) * (1 - spReservadoPct)
         /** [h]: la que más ahorra por punto de SP; [rapida]: la que más rápido mata (si es otra). */
         data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double,
             val rapida: HabilidadOfensiva, val ahorroRapida: Double, val spRapida: Double)
