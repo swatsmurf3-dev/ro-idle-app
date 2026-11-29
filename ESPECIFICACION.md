@@ -2546,3 +2546,25 @@ tener que cambiar las credenciales de cada uno».
 - `Perfiles` (núcleo): guardar, reemplazar, borrar, comparar equipos y pasar a texto (`PerfilesTest`, 6 pruebas); `Credenciales`: guardar y
   cargar cifrado; la pantalla, en `MainActivity.armarPerfiles`.
 
+
+### Las piezas con runas que no le sirven se venden (v1.187)
+
+Pedido (con la captura del panel de progresión: «en la mochila, 5 piezas con runas Raras o Legendarias (se guardan)»): «Si el equipo que
+tiene runas no le sirve, ¿por qué las guarda? Solo es peso muerto, a menos que pueda usarlas».
+
+- **Por qué las guardaba:** la v1.185 nunca vendía una pieza con runas Raras o Legendarias, sin mirar si su clase se la podía poner. Las
+  runas no se pasan a otra pieza (el Mestre das Runas solo las resortea en la misma) y la app no usa el almacén de la Kafra para pasarla a
+  otro personaje: una pieza que ninguna de sus clases usa era peso muerto.
+- **Ahora:** una pieza con runas buenas se guarda solo si se la puede poner, con su clase de ahora o con alguna de las que le siguen en su
+  build, a cualquier nivel (`Sobrante.leSirve`). Si no, se vende como el resto del equipo que no le sirve.
+- Lo mismo con dos reglas que guardaban equipo de otras clases para siempre: lo que **alguna** build pide (la espada de un Caballero en la
+  mochila de un Sacerdote) y la opción «Raros (<1 %)», que guardaba casi todo el equipo que cae (casi todo sale con menos del 1 %). Las dos
+  siguen guardando lo que sí se puede poner.
+- Sin cambios: «Equipo sin build» marcado sigue guardando todo el equipo; lo refinado, lo que trae cartas y lo puesto nunca se vende; sin
+  saber su clase, o un Aprendiz sin build (no se sabe a qué clase va), se guarda todo como antes.
+- El panel de progresión lo dice: «en la mochila, 5 piezas con runas Raras o Legendarias: 2 se guardan y 3 que no puede usar se venden»
+  (una pieza con runas buenas que puede usar nunca se vende). También en el diagnóstico de cada personaje.
+
+**Comprobado:** `SobranteTest` con la regla nueva (una espada de Caballero no le sirve a un Sacerdote ni a un Aprendiz que va a Sacerdote; a
+uno que va a Caballero, sí; una pieza de Sacerdote le sirve al Acólito; sin clases, sin dato o sin build de Aprendiz, se guarda); el resto de
+las pruebas del núcleo y la app compilando.

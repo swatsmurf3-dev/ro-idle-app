@@ -20,7 +20,10 @@ object Runas {
 
     fun rareza(r: Int): String = RAREZAS[r.coerceIn(0, 3)]
 
-    /** Raras o Legendarias: la pieza no se vende (la wiki: lo que se vende es el equipo «con runas fracas»). */
+    /**
+     * Raras o Legendarias: la pieza se guarda si su clase (o la que sigue en su build) se la puede poner (la wiki: lo que se vende es el
+     * equipo «con runas fracas»). v1.187: antes se guardaba aunque nadie de esa clase la usara (peso muerto: las runas no se pasan).
+     */
     fun buenas(runas: List<Runa>?): Boolean = runas.orEmpty().any { it.rareza >= 2 }
 
     /**

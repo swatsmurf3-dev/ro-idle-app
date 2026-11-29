@@ -507,7 +507,7 @@ object Registro {
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }
-        l += "Runas" to textoRunas(x.mochila).ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
+        l += "Runas" to textoRunas(x.mochila) { x.sePuedeVender(it) }.ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
         s?.puntosDelCodex?.let { l += "Codex" to roidle.nucleo.PuntosDelCodex.resumen(it) }
         if (x.albumTexto.isNotBlank()) l += "Álbum" to x.albumTexto.removePrefix("Álbum de Cartas: ")
         if (x is PersonajePrincipal) Autopiloto.jornadaPendiente.takeIf { it.isNotEmpty() }?.let { j ->
@@ -524,15 +524,26 @@ object Registro {
     private val progresionCache = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, List<Pair<String, String>>>>()
 
     /**
-     * Las runas de lo puesto, pieza por pieza, y cuántas piezas de la mochila las traen buenas (v1.185); vacío si nada trae runas.
-     * «Gibão +4: HP máx. +250 (Legendaria) · DEF +3 (Rara); … · en la mochila, 2 piezas con runas Raras o Legendarias (se guardan)».
+     * Las runas de lo puesto, pieza por pieza, y las piezas de la mochila que las traen buenas (v1.185): cuántas se guardan y cuántas
+     * se venden ([vender]: la regla de venta de ese personaje; v1.187, las que no puede usar se venden); vacío si nada trae runas.
+     * «Gibão +4: HP máx. +250 (Legendaria) · DEF +3 (Rara); … · en la mochila, 5 piezas con runas Raras o Legendarias: 2 se guardan y
+     * 3 que no puede usar se venden».
      */
-    fun textoRunas(mochila: List<roidle.nucleo.EnMochila>): String {
+    fun textoRunas(mochila: List<roidle.nucleo.EnMochila>, vender: (roidle.nucleo.EnMochila) -> Boolean): String {
         val puestas = mochila.filter { it.equipado && it.runas.isNotEmpty() }.sortedBy { roidle.nucleo.Ranura.orden(it.puesto) }
             .joinToString("; ") { "${datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}${if (it.refino > 0) " +${it.refino}" else ""}: ${roidle.nucleo.Runas.lista(it.runas)}" }
-        val buenas = mochila.count { !it.equipado && roidle.nucleo.Runas.buenas(it.runas) }
-        return listOfNotNull(puestas.ifBlank { null }, if (buenas > 0) "en la mochila, $buenas pieza${if (buenas > 1) "s" else ""} con runas Raras o Legendarias (se guardan)" else null)
-            .joinToString(" · ")
+        val buenas = mochila.filter { !it.equipado && roidle.nucleo.Runas.buenas(it.runas) }
+        val seVenden = buenas.count { vender(it) }
+        val seGuardan = buenas.size - seVenden
+        fun piezas(n: Int) = "$n pieza${if (n > 1) "s" else ""}"
+        // Una pieza con runas buenas que se puede poner nunca se vende: las que se venden son las que no puede usar.
+        val enMochila = when {
+            buenas.isEmpty() -> null
+            seVenden == 0 -> "en la mochila, ${piezas(seGuardan)} con runas Raras o Legendarias (se guardan)"
+            seGuardan == 0 -> "en la mochila, ${piezas(seVenden)} con runas Raras o Legendarias que no puede usar (se venden: las runas no se pasan a otra pieza)"
+            else -> "en la mochila, ${piezas(buenas.size)} con runas Raras o Legendarias: $seGuardan se guarda${if (seGuardan > 1) "n" else ""} y $seVenden que no puede usar se vende${if (seVenden > 1) "n" else ""}"
+        }
+        return listOfNotNull(puestas.ifBlank { null }, enMochila).joinToString(" · ")
     }
 
     /**
@@ -556,8 +567,7 @@ object Registro {
         val r = reglasDeVenta
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
-        // Ni lo que trae runas Raras o Legendarias (v1.185): la wiki manda vender el equipo «con runas fracas».
-        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || roidle.nucleo.Runas.buenas(o.runas)) return false
+        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
         if (id in CATALIZADORES) return false
         val obj = datos.objeto(id) ?: return false
         val tipo = sinAcentos(obj.tipo)
@@ -566,11 +576,17 @@ object Registro {
         // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida; sin el
         // álbum todavía (no llegó), no se sabe cuáles faltan: no se vende ninguna.
         if (esCarta && (album == null || !album.disponible || id !in album.registradas)) return false
-        if (id in datos.objetosDeBuilds || obj.ventaNpc <= 0) return false
+        // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) El equipo que alguna build pide se guardaba aunque
+        // fuera de otra clase (la Espada de un Caballero en la mochila de un Sacerdote): para este personaje era peso muerto.
+        val leSirve = roidle.nucleo.Sobrante.leSirve(obj.equipo, clases)
+        if ((id in datos.objetosDeBuilds && leSirve) || obj.ventaNpc <= 0) return false
         val equipo = obj.equipo
         if (equipo != null) {
             // «Equipo sin build» marcado (✓): se guarda todo el equipo.
             if (!r.venderEquipoSinBuild) return false
+            // Runas Raras o Legendarias (v1.185) se guardan si se la puede poner (v1.187: antes se guardaba toda pieza así, aunque su
+            // clase no la usara; las runas no se pasan a otra pieza y eso era peso muerto en la mochila).
+            if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return false
             // Con la progresión de equipo, lo que puede usar su clase (o la que sigue en su build) se guarda: se lo puede
             // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
             // Sin saber su clase (p. ej. una transclase que la app aún no nombra), se guarda todo el equipo, como antes.
@@ -586,7 +602,9 @@ object Registro {
             (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
-        if (r.guardarRaros && !esCarta && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
+        // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
+        // guardaba el de otras clases (con o sin runas) para siempre.
+        if (r.guardarRaros && !esCarta && leSirve && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         if (id in objetosDelBot(config)) return false
         // Lo que pide una misión aceptada se guarda hasta entregarla (el servidor cuenta lo que hay en la mochila: al juntar el
         // número, el viaje siguiente lo vendía y volvía a cero); lo que sobra sí se vende ([cuantoVender]), para no llenar la
@@ -1002,7 +1020,7 @@ object Registro {
             appendLine("Zeny: ${"%,d".format(z)} · reserva ${"%,d".format(res)} (la mayor entre tu mínimo de ${"%,d".format(Autopiloto.reserva)} y el 25 %): no la toca nada · " +
                 "cada refino usa lo que sobra, hasta ${"%,d".format(minOf((z - res).coerceAtLeast(0), z / 4))} · una compra, hasta el 60 % del saldo sin bajar de la reserva · " +
                 "runas y removedor de cartas: nunca") }
-        textoRunas(mochila).takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
+        textoRunas(mochila) { sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
         run {
             val p = parametro("Peso"); val pm = parametro("Peso máximo")
             if (p != null && pm != null && pm > 0 && p * 100 / pm >= 40)
@@ -1055,7 +1073,7 @@ object Registro {
             if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
-            textoRunas(a.mochila).takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
+            textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
                 .takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con $arma: ${it.joinToString(", ")} (se quedan; el reset nunca lo hago solo).") } }
             if (a.soloApoyo) appendLine("Preferencia explícita: solo apoyo (desactivar para permitir ataques de una build ofensiva).")

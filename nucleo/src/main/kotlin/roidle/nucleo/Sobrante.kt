@@ -8,6 +8,16 @@ package roidle.nucleo
  * va en una ranura vacía y las armas (las elige el cálculo de EXP por hora, no este valor).
  */
 object Sobrante {
+    /**
+     * ¿Se la puede poner? (v1.187) Con su clase de ahora o con alguna de las que le siguen en su build ([clases]), a cualquier
+     * nivel (el nivel lo alcanza). Sin saber sus clases (o un Aprendiz sin build: no se sabe a qué clase va), sin dato de qué
+     * clases la usan o si no es equipo: sí (se guarda como antes). Una pieza que ninguna de sus clases usa es peso muerto aunque
+     * traiga runas buenas: las runas no se pasan a otra pieza (solo se resortean en la misma) y la app no usa el almacén de la
+     * Kafra para dársela a otro personaje.
+     */
+    fun leSirve(e: DatosDelJuego.Equipo?, clases: Collection<String>): Boolean =
+        e == null || clases.isEmpty() || clases.all { it == "Novice" } || e.clases.isEmpty() || clases.any { DirectorDeEquipo.claseValida(e, it, 99) }
+
     /** Lo de la última build vista (por identidad: el hash de la build entera es caro): sus piezas y cómo pega. */
     @Volatile private var ultima: Triple<Build, Set<Int>, Pair<Boolean, Boolean>>? = null
 

@@ -34,6 +34,26 @@ class SobranteTest {
         assertFalse(Sobrante.es(botas, listOf(botas), d, build))
     }
 
+    @Test fun `le sirve solo lo que alguna de sus clases se puede poner (v1187)`() {
+        val sacerdote = listOf("Acolyte", "Priest")
+        // Una espada que el Caballero usa y el Sacerdote no: para un Sacerdote es peso muerto (aunque traiga runas buenas).
+        val espada = d.objetos.first { it.equipo?.let { e -> e.grupo == "Weapon" && "Knight" in e.clases && "Priest" !in e.clases && "Acolyte" !in e.clases } == true }
+        assertFalse(Sobrante.leSirve(espada.equipo, sacerdote))
+        assertTrue(Sobrante.leSirve(espada.equipo, listOf("Swordman", "Knight")))
+        // Una pieza del Sacerdote le sirve aunque hoy sea Acólito (la usará al cambiar de clase) y aunque pida más nivel.
+        val dePriest = d.objetos.first { it.equipo?.let { e -> "Priest" in e.clases && "Acolyte" !in e.clases } == true }
+        assertTrue(Sobrante.leSirve(dePriest.equipo, sacerdote))
+        assertFalse(Sobrante.leSirve(dePriest.equipo, listOf("Swordman", "Knight")))
+        // Sin saber sus clases (o un Aprendiz sin build: no se sabe a qué clase va), sin dato de quién la usa o si no es equipo: se
+        // guarda como antes. Un Aprendiz con build sí sabe: la espada de Caballero le sirve si su build va a Caballero.
+        assertTrue(Sobrante.leSirve(espada.equipo, emptyList()))
+        assertTrue(Sobrante.leSirve(espada.equipo, listOf("Novice")))
+        assertFalse(Sobrante.leSirve(espada.equipo, listOf("Novice", "Acolyte", "Priest")))
+        assertTrue(Sobrante.leSirve(espada.equipo, listOf("Novice", "Swordman", "Knight")))
+        assertTrue(Sobrante.leSirve(espada.equipo!!.copy(clases = emptyList()), sacerdote))
+        assertTrue(Sobrante.leSirve(null, sacerdote))
+    }
+
     @Test fun `lo puesto que la clase siguiente no puede usar cuenta como ranura vacia, y los cascos de varias ranuras`() {
         // Una armadura de Aprendiz puesta (la de Espadachín no la usa): la Cota de Malla de la mochila se guarda aunque hoy rinda menos.
         val aprendiz = d.objetos.first { it.equipo?.let { e -> e.donde == 16 && "Novice" in e.clases && "Swordman" !in e.clases } == true }
