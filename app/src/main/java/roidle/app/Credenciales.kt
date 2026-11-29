@@ -67,4 +67,64 @@ object Credenciales {
     /** Las ranuras con usuario y contraseña guardados. */
     fun acompanantes(contexto: Context): List<Pair<Int, Cuenta>> =
         (0 until Acompanantes.MAX).map { it to leerAcompanante(contexto, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
+
+    // ── Perfiles de equipo (v1.186) ─────────────────────────────────────────────────────────────────
+    // Las cuentas de un equipo y su grupo, con un nombre, en el mismo archivo cifrado que las cuentas. Se guardan en memoria al leerlos
+    // (la pestaña Bot los pide al repintar y abrir el archivo cifrado es lento).
+
+    @Volatile private var perfilesLeidos: List<roidle.nucleo.Perfiles.Perfil>? = null
+
+    fun perfiles(contexto: Context): List<roidle.nucleo.Perfiles.Perfil> =
+        perfilesLeidos ?: roidle.nucleo.Perfiles.leer(prefs(contexto).getString("perfiles", null)).also { perfilesLeidos = it }
+
+    @Volatile private var activoLeido: String? = null
+
+    /** El nombre del último perfil guardado o cargado ("" si ninguno). */
+    fun perfilActivo(contexto: Context): String = activoLeido ?: (prefs(contexto).getString("perfil_activo", "") ?: "").also { activoLeido = it }
+
+    /** El equipo de ahora: la principal, las acompañantes con su «solo apoyo» y el grupo (con [nombre]). */
+    fun equipoActual(contexto: Context, nombre: String = ""): roidle.nucleo.Perfiles.Perfil {
+        val p = prefs(contexto)
+        fun cuenta(x: String) = Cuenta(p.getString(x + "usuario", "") ?: "", p.getString(x + "contrasena", "") ?: "", p.getString(x + "personaje", "") ?: "")
+        val g = Preferencias.grupo(contexto)
+        return roidle.nucleo.Perfiles.Perfil(nombre, cuenta(""), (0 until Acompanantes.MAX).map { cuenta(pre(it)) },
+            (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "soloApoyo", false) },
+            roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada))
+    }
+
+    /** Guarda el equipo de ahora como [nombre] (reemplaza al del mismo nombre). Null si el nombre está vacío o ya hay demasiados. */
+    fun guardarPerfil(contexto: Context, nombre: String): roidle.nucleo.Perfiles.Perfil? {
+        val n = roidle.nucleo.Perfiles.nombreValido(nombre) ?: return null
+        val perfil = equipoActual(contexto, n)
+        val lista = roidle.nucleo.Perfiles.conGuardado(perfiles(contexto), perfil) ?: return null
+        prefs(contexto).edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).putString("perfil_activo", n).apply()
+        perfilesLeidos = lista; activoLeido = n
+        return perfil
+    }
+
+    /** Pone las cuentas y el grupo de [perfil] en lugar de los de ahora. */
+    fun cargarPerfil(contexto: Context, perfil: roidle.nucleo.Perfiles.Perfil) {
+        val p = prefs(contexto)
+        val e = p.edit()
+        e.putString("usuario", perfil.principal.usuario).putString("contrasena", perfil.principal.contrasena).putString("personaje", perfil.principal.personaje)
+        for (i in 0 until Acompanantes.MAX) {
+            val c = perfil.acompanantes.getOrNull(i) ?: Cuenta("", "", "")
+            val x = pre(i)
+            e.putString(x + "usuario", c.usuario).putString(x + "contrasena", c.contrasena).putString(x + "personaje", c.personaje)
+                .putBoolean(x + "soloApoyo", c.usuario.isNotBlank() && perfil.soloApoyo.getOrNull(i) == true)
+        }
+        e.putString("perfil_activo", perfil.nombre).apply()
+        activoLeido = perfil.nombre
+        perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada)) }
+    }
+
+    /** Borra el perfil [nombre]. */
+    fun borrarPerfil(contexto: Context, nombre: String) {
+        val lista = roidle.nucleo.Perfiles.sin(perfiles(contexto), nombre)
+        val p = prefs(contexto)
+        val eraActivo = roidle.nucleo.Perfiles.mismo(p.getString("perfil_activo", "") ?: "", nombre)
+        p.edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).apply { if (eraActivo) remove("perfil_activo") }.apply()
+        perfilesLeidos = lista
+        if (eraActivo) activoLeido = ""
+    }
 }

@@ -40,7 +40,10 @@ class Catalogo(
         return expTasas[i]
     }
 
-    fun mapa(id: String): MapaDelCatalogo? = mapas.firstOrNull { it.id == id }
+    /** Los mapas por id (el primero de cada id, como la búsqueda de antes): v1.186, antes cada consulta recorría la lista entera. */
+    private val porId: Map<String, MapaDelCatalogo> = HashMap<String, MapaDelCatalogo>(mapas.size * 2).also { m -> for (x in mapas) m.putIfAbsent(x.id, x) }
+
+    fun mapa(id: String): MapaDelCatalogo? = porId[id]
 }
 
 /** Junta las partes del catálogo; cuando están todas, arma el [Catalogo]. */

@@ -13,6 +13,9 @@ import kotlin.math.sqrt
  * calibración general y se afina con cada medida (normal-normal); k se ajusta con todas las medidas.
  */
 class MemoriaDeMapas {
+    /** Sube con cada cambio de lo aprendido (v1.186): lo guardado del motor de caza no sirve si cambió. */
+    @Volatile var version = 0
+        private set
     data class Muestra(val ratio: Double, val jugadores: Int, val minutos: Double)
 
     class DeMapa {
@@ -95,6 +98,7 @@ class MemoriaDeMapas {
     /** Al elegir canal: [elegido] jugadores en el canal al que fue, de [totalMapa] en todos los canales del mapa. */
     @Synchronized
     fun canal(elegido: Int, totalMapa: Int) {
+        version++
         if (totalMapa <= 0 || elegido < 0 || elegido > totalMapa) return
         canalElegido = canalElegido * 0.95 + elegido
         canalTotal = canalTotal * 0.95 + totalMapa
@@ -113,6 +117,7 @@ class MemoriaDeMapas {
      */
     @Synchronized
     fun olvidarRitmo() {
+        version++
         mapas.values.forEach { it.muestras.clear() }
         porJugador = 0.004
     }
@@ -124,6 +129,7 @@ class MemoriaDeMapas {
     /** Una medida: [abatesReales] y [abatesCalculados] (sin calibración) por hora, con [jugadores] en el canal. */
     @Synchronized
     fun medir(mapa: String, abatesReales: Double, abatesCalculados: Double, jugadores: Int, minutos: Double) {
+        version++
         // Un NaN o un infinito pasaba las comparaciones y envenenaba la creencia del mapa (y la elección de mapa) para siempre.
         if (!abatesReales.isFinite() || !abatesCalculados.isFinite() || !minutos.isFinite() || minutos <= 0) return
         if (abatesReales <= 0 || abatesCalculados <= 0) return
@@ -140,6 +146,7 @@ class MemoriaDeMapas {
      */
     @Synchronized
     fun horasCazando(mapa: String, minutos: Double) {
+        version++
         if (!minutos.isFinite() || minutos <= 0) return
         sumarHoras(mapas.getOrPut(mapa) { DeMapa() }, minutos)
     }
@@ -170,11 +177,12 @@ class MemoriaDeMapas {
 
     /** Borra lo aprendido de [medida] en todos los mapas (p. ej. si cambió cómo se calcula). */
     @Synchronized
-    fun olvidar(medida: Medida) { mapas.values.forEach { it.extra.remove(medida) } }
+    fun olvidar(medida: Medida) { version++; mapas.values.forEach { it.extra.remove(medida) } }
 
     /** Una medida de EXP, botín o pociones: lo real entre lo que calculó el motor sin corregir. */
     @Synchronized
     fun medirExtra(mapa: String, medida: Medida, real: Double, calculado: Double) {
+        version++
         if (!real.isFinite() || !calculado.isFinite() || real < 0 || calculado <= 0) return
         val r = (real / calculado).coerceIn(0.05, 20.0)
         val l = mapas.getOrPut(mapa) { DeMapa() }.extra.getOrPut(medida) { ArrayList() }
@@ -190,16 +198,32 @@ class MemoriaDeMapas {
      */
     @Synchronized
     fun factor(mapa: String, medida: Medida): Pair<Double, Int> {
-        val todas = mapas.values.flatMap { it.extra[medida].orEmpty() }
-        if (todas.isEmpty()) return 1.0 to 0
-        val general = todas.sum() / (todas.size + 2)
+        val (suma, n) = deTodos(medida)
+        if (n == 0) return 1.0 to 0
+        val general = suma / (n + 2)
         val propias = mapas[mapa]?.extra?.get(medida).orEmpty()
         val f = (general * 3 + propias.sum()) / (3 + propias.size)
-        return exp(f).coerceIn(0.1, 10.0) to todas.size
+        return exp(f).coerceIn(0.1, 10.0) to n
+    }
+
+    /**
+     * La suma y la cuenta de [medida] en todos los mapas, guardadas hasta que algo cambie (v1.186: el motor lo pide tres veces en cada
+     * cálculo y antes juntaba en una lista nueva las medidas de todos los mapas cada vez).
+     */
+    private val deTodosGuardado = HashMap<Medida, Pair<Double, Int>>()
+    private var versionDeTodos = -1
+
+    private fun deTodos(medida: Medida): Pair<Double, Int> {
+        if (versionDeTodos != version) { deTodosGuardado.clear(); versionDeTodos = version }
+        return deTodosGuardado.getOrPut(medida) {
+            var suma = 0.0; var n = 0
+            for (d in mapas.values) d.extra[medida]?.let { l -> for (x in l) suma += x; n += l.size }
+            suma to n
+        }
     }
 
     @Synchronized
-    fun murio(mapa: String) { mapas.getOrPut(mapa) { DeMapa() }.muertes++ }
+    fun murio(mapa: String) { version++; mapas.getOrPut(mapa) { DeMapa() }.muertes++ }
 
     /** k con lo que varía dentro de cada mapa (cada mapa contra su propio promedio). */
     @Synchronized

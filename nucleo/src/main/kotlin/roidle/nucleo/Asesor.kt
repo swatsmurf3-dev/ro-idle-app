@@ -27,10 +27,36 @@ object HpDeClase {
     }
 }
 
+/**
+ * El SP máximo en otro nivel o con otra INT (v1.186), para la ruta: pre-renovación, (10 + nivel × factor de la clase) × (1 + INT/100);
+ * se escala el real de ahora (así entra lo que dan el equipo y las cartas). Antes la ruta usaba el SP de hoy hasta el 99 y un mago
+ * casi no lanzaba en los niveles altos.
+ */
+object SpDeClase {
+    private val FACTORES = mapOf(
+        "Novice" to 1.0, "Swordman" to 2.0, "Mage" to 6.0, "Archer" to 2.0, "Acolyte" to 5.0, "Merchant" to 2.0, "Thief" to 2.0,
+        "Knight" to 3.0, "Priest" to 8.0, "Wizard" to 9.0, "Blacksmith" to 3.0, "Hunter" to 3.0, "Assassin" to 4.0, "Crusader" to 4.7,
+        "Monk" to 4.7, "Sage" to 7.0, "Rogue" to 5.0, "Alchemist" to 4.0, "Bard" to 6.0, "Dancer" to 6.0, "Supernovice" to 1.0,
+        "Gunslinger" to 3.0, "Ninja" to 3.0, "Taekwon" to 1.0,
+    )
+
+    fun estimar(clase: String?, nivel: Int, int: Int): Double = (10 + nivel * (FACTORES[clase] ?: 3.0)) * (1 + int / 100.0)
+
+    fun proyectar(clase: String?, spReal: Int, nivel: Int, int: Int, nivel2: Int, int2: Int): Int {
+        if (spReal <= 0) return spReal
+        val ahora = estimar(clase, nivel, int).coerceAtLeast(1.0)
+        return (spReal * estimar(clase, nivel2, int2) / ahora).toInt().coerceAtLeast(spReal)
+    }
+}
+
 /** Tu personaje en otro nivel, con otros atributos u otra pieza de equipo: parte de tus números reales. */
 object Proyeccion {
     private fun atkEst(a: Atributos, distancia: Boolean) = if (distancia) a.dex + (a.dex / 10) * (a.dex / 10) + a.str / 5 + a.luk / 5
         else a.str + (a.str / 10) * (a.str / 10) + a.dex / 5 + a.luk / 5
+
+    /** El ATK mágico que da la INT (pre-renovación): mínimo INT + (INT/7)², máximo INT + (INT/5)². */
+    private fun matkMinEst(a: Atributos) = a.int + (a.int / 7) * (a.int / 7)
+    private fun matkMaxEst(a: Atributos) = a.int + (a.int / 5) * (a.int / 5)
 
     private fun amotionEst(clase: String, tipo: String, a: Atributos): Int =
         Luchador.amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * a.agi + a.dex) / 1000) }
@@ -47,6 +73,9 @@ object Proyeccion {
             hit = yo.hit + dN + (atr2.dex - a.dex),
             flee = yo.flee + dN + (atr2.agi - a.agi),
             criticoPct = yo.criticoPct + (atr2.luk - a.luk) * 0.3,
+            // El ATK mágico sube con la INT (v1.186: antes se quedaba el de hoy y la ruta de un mago salía mucho más lenta).
+            matkMin = if (yo.matkMax > 0) yo.matkMin + matkMinEst(atr2) - matkMinEst(a) else yo.matkMin,
+            matkMax = if (yo.matkMax > 0) yo.matkMax + matkMaxEst(atr2) - matkMaxEst(a) else yo.matkMax,
             amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * amotionEst(yo.clase, yo.armaTipo, atr2).toDouble() / amotionEst(yo.clase, yo.armaTipo, a)).toInt()),
         )
     }
@@ -115,6 +144,7 @@ object Proyeccion {
             val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos)) else yo.atkMaestria
             val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos) else yo.atkMaestriaArma
             val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos) else yo.dobleGolpe
+            val katar = if (cambiaTipo) Maestrias.katarDeArma(tipo, yo.nivelesPasivos) else yo.katarExtra
             val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo
             // Rapidez a Dos Manos o Adrenalina (30 % más rápido) solo con su tipo de arma: se quita al dejarlo y se pone al tomarlo.
             // Antes una espada de dos manos se probaba sin la Rapidez del Caballero y siempre salía peor que la de una mano.
@@ -124,7 +154,7 @@ object Proyeccion {
                 else -> 1.0
             }
             return conBonos(yo.copy(
-                atkMaestria = atkMaestria, atkMaestriaArma = atkMaestriaArma, dobleGolpe = doble, bloqueo = bloqueo,
+                atkMaestria = atkMaestria, atkMaestriaArma = atkMaestriaArma, dobleGolpe = doble, katarExtra = katar, bloqueo = bloqueo,
                 atkStatus = atkStatus,
                 atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
                 atkRefino = 0,

@@ -15,6 +15,7 @@ object Maestrias {
     const val MAESTRIA_ESPADA = 2        // +4 ATK por nivel con espada de una mano o daga
     const val MAESTRIA_DOS_MANOS = 3     // +4 por nivel con espada de dos manos
     const val RECUPERAR_HP = 4           // cada 10 s: 5·nv + 0,2 %·nv del HP máximo
+    const val RECUPERAR_SP = 9           // cada 10 s quieto: 6·nv + 0,4 %·nv del SP máximo
     const val ATAQUE_DOBLE = 48          // 5 % por nivel de golpe doble con daga
     const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza
     const val RAPIDEZ_DOS_MANOS = 60     // buff: −30 % de retraso con espada de dos manos
@@ -53,7 +54,7 @@ object Maestrias {
     /** Las armas con las que sirve cada habilidad que depende del arma (maestrías, buffs de velocidad, Ataque Doble). */
     private val ARMAS_DE = mapOf(MAESTRIA_ESPADA to setOf("1hSword", "Dagger"), MAESTRIA_DOS_MANOS to setOf("2hSword"),
         MAESTRIA_LANZA to setOf("1hSpear", "2hSpear"), RAPIDEZ_DOS_MANOS to setOf("2hSword"), MAESTRIA_MAZA to setOf("Mace", "2hMace"),
-        ADRENALINA to CON_HACHA_O_MAZA, MAESTRIA_KATAR to setOf("Katar"), PUNO_DE_HIERRO to setOf("Knuckle", "Fist"), ATAQUE_DOBLE to setOf("Dagger"))
+        ADRENALINA to CON_HACHA_O_MAZA, MAESTRIA_KATAR to setOf("Katar"), PUNO_DE_HIERRO to setOf("Knuckle", "Fist"), ATAQUE_DOBLE to setOf("Dagger", "Katar"))
 
     /**
      * Las habilidades aprendidas ([niveles]: id → nivel; [nombre]: cómo se llama cada una) que no sirven con [arma] (v1.185): las
@@ -89,6 +90,13 @@ object Maestrias {
         517 to mapOf(504 to 10), 518 to mapOf(519 to 3), 519 to mapOf(520 to 5), 520 to mapOf(521 to 7), 525 to mapOf(526 to 5),
     )
 
+    /**
+     * Con katar, el golpe de la otra mano: 1 % + 2 % por nivel de Ataque Doble del daño de cada golpe básico (3 % a 21 %; wiki de Ataque
+     * Doble). v1.186: antes no se contaba y los dos katar del Asesino pegaban un 21 % menos en el cálculo.
+     */
+    fun katarDeArma(arma: String, niveles: Map<Int, Int>): Double =
+        if (arma == "Katar") (1 + 2 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)) / 100.0 else 0.0
+
     /** La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). */
     fun dobleDeArma(arma: String, niveles: Map<Int, Int>): Double = when (arma) {
         "Dagger" -> 0.05 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
@@ -123,6 +131,9 @@ object Maestrias {
             else -> 0.0
         }
         if (doble > 0) notas += (if (arma == "Revolver") "Reacción en Cadena (estimada)" else "Ataque Doble") + " ${(doble * 100).toInt()}%"
+        val katar = katarDeArma(arma, niveles)
+        if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "Ataque Doble con katar: la otra mano +${Math.round(katar * 100)}%"
+        if (nv(RECUPERAR_SP) > 0) notas += "Recuperación de SP Nv ${nv(RECUPERAR_SP)} (quieto)"
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0
         if (cura > 0) notas += "Recuperación de HP +%.1f HP/s".format(cura)
 
@@ -149,6 +160,7 @@ object Maestrias {
                 (if (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot) CON_HACHA_O_MAZA else emptySet()),
             sinCastigoDeTamano = yo.sinCastigoDeTamano || perfecto, dobleGolpe = max(yo.dobleGolpe, doble),
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
+            katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
         )
     }
 

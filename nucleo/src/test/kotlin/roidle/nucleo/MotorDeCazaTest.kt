@@ -138,9 +138,12 @@ class HabilidadesWikiTest {
         assertEquals(4.0, bash.multiplicador, 1e-9); assertEquals(15, bash.sp); assertEquals(50, bash.hitExtra)
         val ds = datos.habilidad(46, 1, "")!!
         assertEquals(1.7, ds.multiplicador, 1e-9) // 100 % ×2 golpes y el ajuste final ×0,85 de este juego
-        assertEquals(2.0, ds.ajuste("Hunter"), 1e-9); assertEquals(1.0, ds.ajuste("Archer"), 1e-9)
+        // v1.186 (wiki, contenido 246): en el Cazador, «contando tudo», la Rajada de Flechas pega ≈1,35× la original: con el ×0,85 que
+        // ya trae el %, su ajuste es 1,35 / 0,85 ≈ 1,59 (antes 2).
+        assertEquals(1.59, ds.ajuste("Hunter"), 1e-9); assertEquals(1.0, ds.ajuste("Archer"), 1e-9)
         val cb = datos.habilidad(14, 5, "")!!
-        assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(2.5, cb.lanzamiento, 1e-9); assertEquals(1.5, cb.espera, 1e-9)
+        // La espera tras las lanzas es la del Ragnarok original: 0,8 + 0,2 s por nivel (v1.186; antes 1,5 s desde el nivel 4).
+        assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(2.5, cb.lanzamiento, 1e-9); assertEquals(1.8, cb.espera, 1e-9)
         assertTrue(datos.habilidad(7, 10, "")!!.area) // Magnum Break
         assertEquals(12.0, datos.habilidad(84, 10, "")!!.multiplicador, 1e-9) // Júpiter: 12 choques
         listOf("KN_PIERCE", "AS_SONICBLOW", "WZ_STORMGUST", "NJ_KUNAI", "GS_DESPERADO", "TK_JUMPKICK", "PR_MAGNUS")

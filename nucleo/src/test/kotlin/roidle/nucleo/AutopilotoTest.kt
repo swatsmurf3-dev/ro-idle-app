@@ -39,7 +39,10 @@ class RiesgoTest {
         val seguras = e.todas.filter { it.muertesPorHora <= 0.01 }
         if (seguras.isNotEmpty()) assertEquals(seguras.minOf { it.costoHora }, e.mejor.costoHora, 1e-9)
         assertTrue(e.razon.isNotBlank())
-        assertEquals(10, e.todas.size) // 2 pociones × 5 umbrales
+        assertEquals(10, e.todas.size) // 2 pociones × 5 umbrales (v1.186: todas, sin cortar en la primera segura)
+        // Lo mismo que simular cada una por separado (el mapa se calcula una vez para todas, con el mismo resultado).
+        val todas = listOf(roja, naranja).flatMap { p -> listOf(30, 40, 50, 60, 70).mapNotNull { u -> SimuladorDeRiesgo.simular("pay_dun00", yo, datos, null, emptySet(), p, u, horas = 6.0) } }
+        assertEquals(todas, e.todas)
     }
 }
 

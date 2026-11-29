@@ -94,22 +94,24 @@ class CazaCanalRiesgoTest {
     }
 
     @Test
-    fun `con el 50 por ciento de peso o más no regenera`() {
+    fun `con el 70 por ciento de peso o más no regenera`() {
+        // v1.186 (wiki: «a partir de 70% do peso o HP e o SP param de recuperar sozinhos»; antes la app cortaba en el 50 %).
         assertEquals(1.0, Viajes(1000.0).conRegen, 1e-9)                       // sin peso máximo: como antes
-        assertEquals(0.0, Viajes(1.0, pesoMax = 10000.0).conRegen, 1e-9)        // ya en el 70 %
-        assertEquals(0.0, Viajes(1500.0, pesoMax = 10000.0).conRegen, 1e-9)     // lo que no vende ya es el 55 %
-        assertEquals(2.0 / 3, Viajes(6000.0, pesoMax = 10000.0).conRegen, 1e-9) // de 10 % a 70 %: bajo 50 % dos tercios del tiempo
-        assertEquals(5.0 / 7, Viajes(7000.0, pesoMax = 10000.0).conRegen, 1e-9) // de 0 % a 70 %
+        assertEquals(1.0, Viajes(1500.0, pesoMax = 10000.0).conRegen, 1e-9)     // lo que no vende es el 55 %: regenera (antes no)
+        assertEquals(1.0, Viajes(6000.0, pesoMax = 10000.0).conRegen, 1e-9)     // de 10 % a 70 %: siempre bajo el 70 %
+        assertEquals(1.0, Viajes(1.0, pesoMax = 10000.0).conRegen, 1e-9)        // casi en el 70 %
+        assertEquals(0.0, Viajes(0.0, pesoMax = 10000.0).conRegen, 1e-9)        // lo que no vende ya es el 70 %
+        assertEquals(0.0, Viajes(-500.0, pesoMax = 10000.0).conRegen, 1e-9)     // y más
     }
 
     @Test
     fun `el peso alto sube las pociones y la regeneración baja`() {
         val yo = espadachin(hp = 700, vit = 1)
         val (d, evitar) = mapaDePrueba(otroAgresivo = true)
-        // Los mismos viajes a vender; solo cambia saber el peso máximo (lo que no vende ya es el 55 %: nunca baja del 50 %).
-        MotorDeCaza.viajes = Viajes(1500.0, 150.0)
+        // Los mismos viajes; solo cambia saber el peso máximo (lo que no vende ya es el 70 %: no regenera nunca).
+        MotorDeCaza.viajes = Viajes(0.0, 150.0)
         val ligero = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
-        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0)
+        MotorDeCaza.viajes = Viajes(0.0, 150.0, pesoMax = 10000.0)
         val pesado = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
         assertTrue(MotorDeCaza.regenSeg(yo) < MotorDeCaza.regenSeg(yo, null))
         assertEquals(ligero.abatesHora, pesado.abatesHora, 1e-6)
@@ -137,12 +139,13 @@ class CazaCanalRiesgoTest {
 
     @Test
     fun `el simulador de riesgo usa la misma cuenta de agresivos y de peso`() {
-        val yo = espadachin(hp = 700, vit = 1)
+        // Con 1.500 de HP (con 700 muere cada minuto y medio y la regeneración no se nota entre muerte y muerte: v1.186).
+        val yo = espadachin(hp = 1500, vit = 1)
         val (d, evitar) = mapaDePrueba(otroAgresivo = true)
         val roja = Pociones.de(listOf(501), datos)
-        MotorDeCaza.viajes = Viajes(1500.0, 150.0)
+        MotorDeCaza.viajes = Viajes(0.0, 150.0)
         val ligero = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
-        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0)
+        MotorDeCaza.viajes = Viajes(0.0, 150.0, pesoMax = 10000.0)
         val pesado = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
         println("simulador · ligero: ${ligero.pocionesHora} pociones/h, ${ligero.muertesPorHora} muertes/h · pesado: ${pesado.pocionesHora}, ${pesado.muertesPorHora}")
         // Sin regenerar se gasta más o se muere más (cada muerte corta la pelea y no gasta pociones).
@@ -194,10 +197,10 @@ class CazaCanalRiesgoTest {
     fun `cada personaje usa su propio peso para regenerar`() {
         val yo = espadachin(hp = 700, vit = 1)
         val (d, evitar) = mapaDePrueba(otroAgresivo = true)
-        MotorDeCaza.viajes = Viajes(1500.0, 150.0, pesoMax = 10000.0) // la principal, pesada: no regenera
+        MotorDeCaza.viajes = Viajes(0.0, 150.0, pesoMax = 10000.0) // la principal, en el 70 % con lo que no vende: no regenera
         val principal = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar))
         // Un acompañante con los mismos viajes pero sin peso de más (su mochila, no la de la principal): sí regenera.
-        val acompanante = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar, viajesPropios = Viajes(1500.0, 150.0)))
+        val acompanante = assertNotNull(MotorDeCaza.rendimiento("prueba", yo, d, null, evitar, viajesPropios = Viajes(0.0, 150.0)))
         assertTrue(acompanante.pocionesHora < principal.pocionesHora, "acompañante ${acompanante.pocionesHora} principal ${principal.pocionesHora}")
         assertTrue(acompanante.notas.none { "no regenera" in it })
     }

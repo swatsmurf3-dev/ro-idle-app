@@ -133,8 +133,12 @@ object Registro {
     fun rendimientoActual(): roidle.nucleo.Rendimiento? {
         val mapa = mapaActual.ifBlank { return null }
         val yo = luchador() ?: return null
-        // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado).
-        val clave = "$mapa|$yo|${config?.toString()?.hashCode()}|$calibracion|$reglasDeVenta|${misiones?.hashCode()}|${skills.hashCode()}|${System.identityHashCode(catalogo)}|${roidle.nucleo.MotorDeCaza.viajes?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) }}|${roidle.nucleo.DropsDelServidor.version}"
+        // Se guarda mientras no cambie nada que lo mueva (la pantalla lo pide en cada repintado). La clave se compara por valor, sin
+        // pasarla a texto (v1.186: antes convertía en cada repintado tu config entera y tus números a un texto largo); la config va por
+        // identidad (cada cambio llega como un objeto nuevo).
+        val clave = listOf<Any?>(mapa, yo, System.identityHashCode(config), calibracion, reglasDeVenta, versionDeVenta(), misiones, skills, System.identityHashCode(catalogo),
+            roidle.nucleo.MotorDeCaza.viajes?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) },
+            roidle.nucleo.DropsDelServidor.version)
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
@@ -142,7 +146,7 @@ object Registro {
         return r
     }
 
-    @Volatile private var cacheRend: Pair<String, roidle.nucleo.Rendimiento?>? = null
+    @Volatile private var cacheRend: Pair<List<Any?>, roidle.nucleo.Rendimiento?>? = null
 
     /** Nombre de la clase en español (los ids del juego). */
     fun claseNombre(): String? = clase?.let { claseNombre(it) }
@@ -398,17 +402,46 @@ object Registro {
      */
     fun seVendeId(id: Int): Boolean {
         // Se guarda mientras no cambien tus reglas, la config (pociones del bot) ni las misiones (el ranking lo pide miles de veces).
-        val clases = clasesParaVenta()
-        val firma = "$reglasDeVenta|${System.identityHashCode(config)}|${System.identityHashCode(misiones)}|${Autopiloto.progresionEquipo}|$clases|${albumPrincipal?.registradas?.size}"
+        versionDeVenta()
         synchronized(cacheVende) {
-            if (firma != firmaVende) { cacheVende.clear(); firmaVende = firma }
-            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones, albumPrincipal, clases) }
+            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones, albumPrincipal, clasesVende) }
+        }
+    }
+
+    /**
+     * Tus reglas de venta y lo que las mueve (la config, las misiones, la progresión de equipo, la clase, la build, el álbum) en un
+     * número, sin armar texto (v1.186: el motor pregunta por cada objeto de cada monstruo en cada cálculo, cientos de miles de veces por
+     * vuelta, y antes cada pregunta armaba un texto largo).
+     */
+    private fun firmaVenta(): Int {
+        var h = reglasDeVenta.hashCode()
+        h = 31 * h + System.identityHashCode(config)
+        h = 31 * h + System.identityHashCode(misiones)
+        h = 31 * h + (if (Autopiloto.progresionEquipo) 1 else 0)
+        h = 31 * h + (clase ?: -1)
+        h = 31 * h + System.identityHashCode(Autopiloto.build)
+        h = 31 * h + (albumPrincipal?.registradas?.size ?: -1)
+        return h
+    }
+
+    /** La versión de tus reglas de venta: sube cada vez que cambian (va en lo que guarda el motor y en el cálculo de la pantalla). */
+    fun versionDeVenta(): Int {
+        val f = firmaVenta()
+        synchronized(cacheVende) {
+            if (!firmaRevisada || f != firmaVende) { cacheVende.clear(); firmaVende = f; clasesVende = clasesParaVenta(); firmaRevisada = true; versionVenta++ }
+            return versionVenta
         }
     }
     private val cacheVende = HashMap<Int, Boolean>()
-    private var firmaVende = ""
+    private var firmaVende = 0
+    private var clasesVende: List<String> = emptyList()
+    private var firmaRevisada = false
+    private var versionVenta = 0
 
-    init { roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) } }
+    init {
+        roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) }
+        roidle.nucleo.MotorDeCaza.versionVenta = { versionDeVenta() }
+    }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build)

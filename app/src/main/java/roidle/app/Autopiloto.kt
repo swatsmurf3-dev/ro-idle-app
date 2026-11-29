@@ -373,7 +373,16 @@ object Autopiloto {
         }
     }
 
-    private val hilo = Executors.newSingleThreadExecutor()
+    /**
+     * Su hilo, con prioridad de fondo (v1.186): el cálculo no es urgente y así no le quita CPU a la conexión ni a la pantalla (en
+     * los celulares con núcleos grandes y chicos, lo de fondo va a los que gastan menos batería).
+     */
+    private val hilo = Executors.newSingleThreadExecutor { tarea ->
+        Thread({
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}
+            tarea.run()
+        }, "autopiloto").apply { isDaemon = true }
+    }
 
     /** Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. */
     fun alCanal(mapa: String, jugadores: Int, total: Int = 0) {
@@ -470,6 +479,8 @@ object Autopiloto {
     }
 
     private fun calcularYa() {
+        // Lo calculado en la vuelta anterior que ya venció se suelta (lo vigente se reutiliza: v1.186).
+        MotorDeCaza.nuevaVuelta()
         val d = Registro.datos
         val yo = Registro.luchador() ?: run { ultimoError = "faltan tus números (nivel, atributos o HP)"; return }
         val cat = Registro.catalogo
@@ -612,7 +623,8 @@ object Autopiloto {
             // medir se exploraban uno al otro cada 30 min. Lo ya aprendido de cada mapa vale igual.
             val sinMedir = Registro.sinMedidaSolo()
             rends.map { r ->
-                val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
+                // Con el mismo cálculo del mapa (tus habilidades y tu calibración); antes se volvía a calcular sin ellas.
+                val sim = SimuladorDeRiesgo.simular(r, yo, d, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
                 val creencia = memoria.creencia(r.mapa, jugadores(r.mapa), cal).let { c -> if (sinMedir) roidle.nucleo.MemoriaDeMapas.Creencia(c.ratio, 0.0, 2) else c }
                 EleccionDeMapa.Opcion(r.mapa, r.zenyHora + (r.expHora + jornadaHora(r.mapa, r.abatesHora) + farmeoHora(r.mapa, r.abatesHora, r.expHora)) * 0.1,
                     creencia, jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
@@ -672,24 +684,59 @@ object Autopiloto {
         if (!progresionEquipo) recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
         recs.firstOrNull { it.tienda == null && (it.horasRetorno ?: 99.0) <= topeHoras * 2 }?.let { nuevas += Accion.Farmear(it) }
 
-        // 4) La ruta al 99 (cada vez, con tus números de hoy).
-        ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
-            expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras)
-        // 5) La ruta del grupo, si el acompañante está conectado y en el grupo.
-        rutaGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
+        // 4) La ruta al 99, con tus números de hoy. Solo se muestra: se rehace al cambiar tu nivel, atributos, equipo, clase, build,
+        // calibración o poción, o cada 30 min (v1.186; antes en cada vuelta, y era lo que más tardaba).
+        val ahoraRuta = System.currentTimeMillis()
+        val habRuta = Registro.habilidades()
+        // El zeny, por escalones (cada vez el doble): las compras de la ruta dependen de lo que alcanza, no de cada moneda.
+        fun escalon(z: Long) = 63 - java.lang.Long.numberOfLeadingZeros(maxOf(1L, z))
+        val firmaR = listOf(yo.nivel, yo.atributos, clase, build?.id, "%.2f".format(cal), pocion.id, evitar.sorted(), Registro.spMax(),
+            habRuta?.map { "${it.id}:${it.nivel}" }?.sorted(), escalon(zeny), reserva, topeHoras,
+            Registro.mochila.filter { it.equipado }.map { "${it.itemId}+${it.refino}@${it.puesto}" }.sorted()).joinToString("|")
+        if (ruta == null || firmaR != firmaRuta || ahoraRuta - rutaEn >= RUTA_VALE_MS) {
+            // Con tus habilidades, tu SP y lo que ignoras, como la elección de mapa (v1.186: antes a golpe normal y contra todos).
+            ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
+                expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras, habilidades = habRuta, spMax = Registro.spMax(), evitar = evitar)
+            firmaRuta = firmaR; rutaEn = ahoraRuta
+        }
+        // 5) La ruta del grupo, si el acompañante está conectado y en el grupo (igual: al cambiar quiénes, sus niveles, clases,
+        // papeles o builds, o cada 30 min).
+        // Los ataques de cada uno (los mismos con que se eligió el mapa del grupo).
+        val ataquesDe: Map<String, Pair<List<roidle.nucleo.HabilidadOfensiva>, Int>> = miembrosGrupo?.associate { it.nombre to (it.habilidades to it.spMax) }
+            ?: (listOf(perfilPrincipal(yo).nombre to (Registro.habilidades().orEmpty() to Registro.spMax())) + comps.map { (a, pa, _) -> pa.nombre to (a.habilidades(d) to a.spMax()) }).toMap()
+        val firmaG = comps.takeIf { it.isNotEmpty() }?.let { lista ->
+            val yoNombre = perfilPrincipal(yo).nombre
+            fun puesto(m: List<roidle.nucleo.EnMochila>) = m.filter { it.equipado }.map { "${it.itemId}+${it.refino}@${it.puesto}" }.sorted()
+            (listOf(listOf(yoNombre, yo.nivel, yo.atributos, clase, build?.id, roles[yoNombre]?.rol, puesto(Registro.mochila))) +
+                lista.map { (a, pa, la) -> listOf(pa.nombre, la.nivel, la.atributos, pa.clase, a.build?.id, roles[pa.nombre]?.rol, puesto(a.mochila)) }).toString() +
+                "|${"%.2f".format(cal)}|${Preferencias.expRepartidaCache}|${evitar.sorted()}|" +
+                ataquesDe.entries.sortedBy { it.key }.joinToString(";") { (n, h) -> n + ":" + h.first.map { "${it.id}:${it.nivel}" }.sorted() + ":" + h.second }
+        }
+        if (firmaG == null) { rutaGrupo = null; firmaRutaGrupo = null }
+        else if (rutaGrupo == null || firmaG != firmaRutaGrupo || ahoraRuta - rutaGrupoEn >= RUTA_VALE_MS) rutaGrupo = comps.let { lista ->
             val pp = perfilPrincipal(yo)
             // Con los buffs que se dan entre ellos.
             val conB = (miembrosGrupo ?: conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol)) + lista.map { (_, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol) }, lista))
                 .associate { it.nombre to it.yo }
             roidle.nucleo.RutaDeGrupo.planear(listOf(
-                roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, conB[pp.nombre] ?: yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pp.nombre]?.rol != roidle.nucleo.Rol.APOYO),
-            ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, conB[pa.nombre] ?: la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pa.nombre]?.rol != roidle.nucleo.Rol.APOYO) },
-                d, cat, Preferencias.expRepartidaCache, cal)
+                roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, conB[pp.nombre] ?: yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pp.nombre]?.rol != roidle.nucleo.Rol.APOYO,
+                    ataquesDe[pp.nombre]?.first.orEmpty(), ataquesDe[pp.nombre]?.second ?: 0),
+            ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, conB[pa.nombre] ?: la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pa.nombre]?.rol != roidle.nucleo.Rol.APOYO,
+                    ataquesDe[pa.nombre]?.first.orEmpty(), ataquesDe[pa.nombre]?.second ?: 0) },
+                d, cat, Preferencias.expRepartidaCache, cal, evitar = evitar)
+                // Se anota de qué se calculó solo si salió (si fallara, la vuelta siguiente lo vuelve a intentar).
+                .also { firmaRutaGrupo = firmaG; rutaGrupoEn = ahoraRuta }
         }
         acciones = nuevas
     }
 
     @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null
+    /** De qué se calcularon la ruta y la del grupo, y cuándo (para no rehacerlas en cada vuelta: v1.186). */
+    @Volatile private var firmaRuta: String? = null
+    @Volatile private var rutaEn = 0L
+    @Volatile private var firmaRutaGrupo: String? = null
+    @Volatile private var rutaGrupoEn = 0L
+    private const val RUTA_VALE_MS = 30 * 60_000L
 
     fun textoGrupo(r: roidle.nucleo.RutaDeGrupo.Ruta): String {
         fun h(x: Double) = if (x >= 48) "%.0f h (%.1f días)".format(x, x / 24) else "%.0f h".format(x)

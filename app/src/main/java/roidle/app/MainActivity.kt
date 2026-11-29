@@ -40,7 +40,7 @@ import roidle.nucleo.Riesgo
  *  · Estado: conectar, anillos de HP/SP, el bot en vivo, riesgo y telemetría del mapa actual.
  *  · Cazar: simulación de cada mapa con tus números; ranking con barras y «Desplegar bot aquí».
  *  · Equipo: lo puesto, el refino como medidor y dónde conseguir el material sin morir.
- *  · Bot: modo de ataque, pociones (medidor tocable), skills, recoger, evitar, build; guardar.
+ *  · Bot: modo de ataque, pociones (medidor tocable), skills, recoger, evitar, build; guardar; perfiles de equipo (cuentas y grupo).
  *  · Misiones: en curso / disponibles / hechas, con progreso y acciones del juego.
  *  · Registro: la bitácora con colores y filtros, y «Copiar».
  */
@@ -2162,6 +2162,11 @@ class MainActivity : Activity() {
         armarTodoAutomatico(col)
         armarTarjetasPersonajes(col)
         armarLoQueConviene(col)
+        // Los perfiles de equipo: cambiar de equipo sin volver a escribir las cuentas (v1.186).
+        val perfiles = Credenciales.perfiles(this)
+        val perfilCargado = Credenciales.perfilActivo(this)
+        seccion(col, "perfiles", "Perfiles", if (perfiles.isEmpty()) "Guarda las cuentas de tu equipo para cambiar de equipo sin volver a escribirlas"
+            else "${perfiles.size} perfil${if (perfiles.size == 1) "" else "es"}" + (perfilCargado.ifBlank { null }?.let { " · el último cargado: $it" } ?: "")) { armarPerfiles(it) }
         // Las cuentas acompañantes se abren solas la primera vez si aún no hay ninguna guardada.
         val guardadas = (0 until Acompanantes.MAX).count { Credenciales.leerAcompanante(this, it).usuario.isNotBlank() }
         if (guardadas == 0 && "grupo:visto" !in seccionesAbiertas) { seccionesAbiertas += "grupo"; seccionesAbiertas += "grupo:visto" }
@@ -2179,6 +2184,83 @@ class MainActivity : Activity() {
             seccion(c, "config", "Config del bot del juego", if (sinGuardar) "● Sin guardar" else "Modo de ataque, pociones, habilidades, recoger y evitar", if (sinGuardar) Hud.AMBAR else Hud.TENUE) { armarConfigDelJuego(it) }
             seccion(c, "motor", "Lo que calcula el motor", "Lo aprendido cazando, roles, riesgo, mapas y rutas al 99") { armarDiagnosticoMotor(it) }
         }
+    }
+
+    /**
+     * Los perfiles de equipo (v1.186): guardar el equipo de ahora con un nombre (la principal, las acompañantes con su contraseña, su
+     * personaje y «solo apoyo», y el grupo) y cargar otro sin volver a escribir sus cuentas.
+     */
+    private fun armarPerfiles(col: LinearLayout) {
+        val actual = Credenciales.equipoActual(this)
+        val perfiles = Credenciales.perfiles(this)
+        val guardadoComo = perfiles.firstOrNull { roidle.nucleo.Perfiles.igual(it, actual) }?.nombre
+        val p = k.panel(gap = 8)
+        k.poner(p, k.texto("Un perfil guarda las cuentas del equipo de ahora (la principal y las acompañantes, con su contraseña, su personaje y " +
+            "«solo apoyo») y el grupo (líder, otros personajes y reparto), cifrados en el teléfono como las cuentas. Al cargar otro perfil, " +
+            "ese equipo toma el lugar del de ahora.", Hud.TENUE, 12f))
+        k.poner(p, k.rotulo("EQUIPO DE AHORA"))
+        k.poner(p, k.texto(actual.resumen() + when {
+            guardadoComo != null -> " · guardado como «$guardadoComo»"
+            actual.principal.usuario.isBlank() -> ""
+            else -> " · sin guardar en un perfil"
+        }, Hud.TINTA, 13f))
+        val nombre = k.campo("Nombre del perfil", InputType.TYPE_CLASS_TEXT, guardadoComo ?: Credenciales.perfilActivo(this))
+        k.poner(p, nombre, alto = k.dp(50))
+        k.poner(p, k.boton("Guardar el equipo de ahora") {
+            val n = roidle.nucleo.Perfiles.nombreValido(nombre.text.toString()) ?: run { toast("Escribe un nombre para el perfil."); return@boton }
+            if (actual.principal.usuario.isBlank() || actual.principal.contrasena.isBlank()) { toast("Primero escribe la cuenta principal en «Estado»."); return@boton }
+            val existe = perfiles.firstOrNull { roidle.nucleo.Perfiles.mismo(it.nombre, n) }
+            fun guardarYa() {
+                if (Credenciales.guardarPerfil(this, n) == null) toast("Ya hay ${roidle.nucleo.Perfiles.MAX_PERFILES} perfiles: borra uno para guardar otro.")
+                else toast(if (existe != null) "Perfil «$n» actualizado con el equipo de ahora." else "Perfil «$n» guardado.")
+                mostrar(Pestana.BOT)
+            }
+            if (existe != null && !roidle.nucleo.Perfiles.igual(existe, actual)) android.app.AlertDialog.Builder(this).setTitle("Reemplazar «${existe.nombre}»")
+                .setMessage("Ya hay un perfil con ese nombre: ${existe.resumen()}.\n\nSe reemplaza por el equipo de ahora: ${actual.resumen()}.")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Reemplazar") { _, _ -> guardarYa() }.show()
+            else guardarYa()
+        })
+        k.poner(col, p)
+        for (perfil in perfiles) {
+            val pp = k.panel(gap = 6)
+            val f = k.fila(8)
+            k.poner(f, k.texto(perfil.nombre, Hud.TINTA, 15f, Hud.titulo()), 0, peso = 1f)
+            if (roidle.nucleo.Perfiles.igual(perfil, actual)) k.poner(f, k.rotulo("● EN USO", Hud.CIAN), ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(pp, f)
+            k.poner(pp, k.texto(perfil.resumen(), Hud.TENUE, 12.5f))
+            val b = k.fila(8)
+            k.poner(b, k.botonLinea("Cargar", alto = 44) { cargarPerfil(perfil, actual, perfiles) }, 0, peso = 1f)
+            k.poner(b, k.botonLinea("Borrar", Hud.LINEA, Hud.ROJO, 44) {
+                android.app.AlertDialog.Builder(this).setTitle("Borrar «${perfil.nombre}»")
+                    .setMessage("Se borra el perfil (${perfil.resumen()}). Las cuentas que estés usando ahora no cambian.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Borrar") { _, _ -> Credenciales.borrarPerfil(this, perfil.nombre); toast("Perfil «${perfil.nombre}» borrado."); mostrar(Pestana.BOT) }.show()
+            }, 0, peso = 1f)
+            k.poner(pp, b)
+            k.poner(col, pp)
+        }
+    }
+
+    /** Carga [perfil]: sus cuentas y su grupo toman el lugar de los de ahora (con la app conectada, primero se desconecta). */
+    private fun cargarPerfil(perfil: roidle.nucleo.Perfiles.Perfil, actual: roidle.nucleo.Perfiles.Perfil, guardados: List<roidle.nucleo.Perfiles.Perfil>) {
+        if (roidle.nucleo.Perfiles.igual(perfil, actual)) { toast("«${perfil.nombre}» ya es el equipo de ahora."); return }
+        val conectada = Registro.activo
+        val sinGuardar = actual.principal.usuario.isNotBlank() && guardados.none { roidle.nucleo.Perfiles.igual(it, actual) }
+        android.app.AlertDialog.Builder(this).setTitle("Cargar «${perfil.nombre}»")
+            .setMessage("${perfil.resumen()}.\n\nSus cuentas y su grupo toman el lugar de los de ahora." +
+                (if (sinGuardar) "\n\nOjo: el equipo de ahora no está guardado en ningún perfil (${actual.resumen()}). Guárdalo antes si lo vas a querer." else "") +
+                (if (conectada) "\n\nLa app está conectada: se desconecta para cambiar de equipo. Después toca «Conectar» en «Estado»." else ""))
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Cargar") { _, _ ->
+                if (Registro.activo) startService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
+                // Lo que estaba «a mano» en el navegador era del equipo de antes.
+                ServicioCaza.olvidarAMano(this)
+                Preferencias.guardarModoExterno(this, "", emptySet())
+                Credenciales.cargarPerfil(this, perfil)
+                ranurasVisibles = 1
+                toast("Equipo «${perfil.nombre}» cargado." + if (conectada) " Toca «Conectar» cuando la app termine de desconectarse." else " Toca «Conectar».")
+                mostrar(Pestana.ESTADO)
+            }.show()
     }
 
     /** La config del bot del juego (la del servidor): modo de ataque, pociones, habilidades, recoger y evitar, con «Guardar en el juego». */

@@ -54,10 +54,13 @@ class EquipoTest {
         val tabla = assertNotNull(datos.refino)
         val cuchillo = assertNotNull(datos.objeto(1201)!!.equipo)
         assertEquals("Weapon", cuchillo.grupo); assertEquals(1, cuchillo.nivel)
-        val p = assertNotNull(tabla.siguiente(cuchillo, 4))
-        assertEquals(5, p.a); assertEquals(1010, p.material) // Fracon
-        assertEquals(7, p.seguroHasta); assertTrue(p.esSeguro); assertEquals(100.0, p.chancePct)
+        // v1.186 (tabla oficial de la wiki, contenido 246): todo refina al 100 % solo hasta +4; luego 48 %, 32 %, 32 %, 16 %, 16 % y 8 %.
+        val p = assertNotNull(tabla.siguiente(cuchillo, 3))
+        assertEquals(4, p.a); assertEquals(1010, p.material) // Fracon
+        assertEquals(4, p.seguroHasta); assertTrue(p.esSeguro); assertEquals(100.0, p.chancePct)
         assertEquals(1, p.porIntento); assertEquals(0.0, p.bajaPct)
+        val quinto = assertNotNull(tabla.siguiente(cuchillo, 4))
+        assertTrue(!quinto.esSeguro); assertEquals(48.0, quinto.chancePct); assertEquals(35.0, quinto.bajaPct)
         val arriesgado = assertNotNull(tabla.siguiente(cuchillo, 8))
         assertTrue(!arriesgado.esSeguro && arriesgado.chancePct < 100 && arriesgado.bajaPct > 0)
         assertNull(tabla.siguiente(cuchillo, 10)) // tope

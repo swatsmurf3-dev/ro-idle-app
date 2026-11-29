@@ -2420,3 +2420,113 @@ números del servidor que usa el cálculo; el «Resgatar» del Codex no existe e
 carta, el álbum, el mandado entero, fallos, confirmación tardía y reconexión), `RenacimientoTest` (4), `JornadaTest` (2), `SobranteTest`
 (3), `ForjaYHabilidadesTest` (4); y una de la v1.158 que ahora espera el renacimiento después del Caballero 99/50. Lo del servicio y la
 pantalla, compilando el APK. El protocolo nuevo (runas, encaje de cartas, Valquiria) sale del cliente del juego; no se vio en vivo.
+
+### El motor de cálculos: más rápido, más liviano y más preciso (v1.186)
+
+Pedido: «centrar los recursos en el motor de cálculos: buscar y corregir todos sus problemas; un motor que calcule rápido, con más
+precisión e inteligencia y que gaste lo menos posible del celular».
+
+**Más rápido y liviano.** Medido con `MedirMotorTest` (una vuelta del autopiloto: Caballero 60, un catálogo del tamaño del real y un
+grupo de 3; en la PC, la menor de 6 vueltas, cada una sin nada guardado; `MEDIR_MOTOR=1 gradle -p nucleo test --tests '*MedirMotorTest'`):
+
+| Parte | v1.185 | v1.186 |
+|---|---|---|
+| Riesgo de pociones y umbrales | 13,9 ms | 10,6 ms |
+| Mapas (rendimiento de todos) | 4,8 ms | 2,7 ms |
+| Riesgo de los 12 mejores mapas | 7,6 ms | 5,6 ms |
+| Ruta al 99 | 42,7 ms | 13,0 ms |
+| Ruta del grupo | 147,8 ms | 46,6 ms |
+| **Vuelta completa** | **220 ms** | **81 ms** |
+
+Y como las dos rutas ya no se rehacen en cada vuelta, una vuelta normal del autopiloto pasa de unos 220 ms a unos 22 ms (en el celular
+todo tarda varias veces más; el ahorro es el mismo en proporción). Además se quitaron dos gastos que solo había en el celular (abajo).
+- *Lo ya calculado se reutiliza* (`MotorDeCaza.rendimiento`): una vuelta pedía muchas veces lo mismo (el mapa de ahora para cada arma y
+  cada poción, los mismos mapas en la ruta de cada uno). Se guarda un minuto, con todo lo que cambia el resultado en la clave (el mapa, tus
+  números, los datos, el catálogo, lo aprendido y su versión, tus reglas de venta y su versión, la gente, el botín del Codex…); cada
+  vuelta suelta lo vencido. Las rutas guardan lo suyo aparte (`MotorDeCaza.aparte`, los últimos 400) y lo sueltan al terminar, para no
+  desplazar lo que la vuelta siguiente reutiliza.
+- *La ruta al 99 y la del grupo* solo se muestran: se rehacen al cambiar tu nivel, atributos, equipo, clase, build, habilidades, SP,
+  calibración, poción, lo que ignoras o tu zeny (cada vez que se duplica; en grupo: quiénes, sus niveles, equipo, clases, papeles, builds
+  y ataques), o cada 30 min.
+- *El riesgo* (`SimuladorDeRiesgo`): el mapa se calcula una vez para todas las pociones y umbrales (antes una vez por combinación), y la
+  pelea ya no crea listas en cada abate (el mismo resultado, comprobado en 3.480 simulaciones, en la mitad del tiempo). Se probó también
+  cortar a las 2 h sin muertes y quedarse con el primer umbral seguro: la revisión mostró que en algunos mapas elegía una poción que mata
+  más tarde (cuando aparece el agresivo raro) y se quitó.
+- *El catálogo del servidor* busca cada mapa por su id: antes recorría la lista entera en cada consulta (cientos de mapas, miles de
+  consultas por vuelta). *Los mapas de cada nivel* calculan el nivel medio de cada mapa una vez. *Lo aprendido de todos los mapas* (EXP,
+  botín, pociones) se suma una vez hasta que cambie (antes, tres veces en cada cálculo).
+- *Las notas de cada cálculo* («Pegan fuerte…», «Va a vender cada…») se arman solo si alguien las lee: casi ningún cálculo se muestra y
+  darles formato era buena parte de lo que tardaba cada uno.
+- *En el celular:* la regla de venta que el motor consulta por cada objeto de cada monstruo armaba un texto largo en cada consulta (cientos
+  de miles por vuelta); ahora es un número. La pantalla convertía la config entera del bot a texto en cada repintado para saber si el
+  cálculo del mapa seguía valiendo; ahora compara directo. El nombre de cada clase se normaliza una vez (se pedía en cada golpe). El hilo
+  del autopiloto corre con prioridad de fondo (no le quita CPU a la conexión ni a la pantalla, y en los celulares con núcleos grandes y
+  chicos va a los que gastan menos batería).
+
+**Más preciso.** Una auditoría de las fórmulas contra la wiki oficial del juego (contenido 246, del 28-nov) y el cliente; cada punto
+con su fuente:
+- *Etapas de EXP* («Os estágios de EXP»): el juego multiplica toda la EXP por la etapa de tu nivel de base: ×3 hasta el 10, ×1 del 11
+  al 30, ×0,8 del 31 al 49 y ×0,4 del 50 al 99. La EXP media del catálogo es «antes de bonos y penalidades» (lo dice el cliente) y la app
+  no aplicaba la etapa: desde el 50 la EXP por hora salía 2,5 veces más alta (y la EXP pesaba de más contra el zeny al elegir mapa).
+- *Golpe básico y velocidad de cada clase* («Neste jogo…» de la wiki): el golpe básico pega ×4,2 en el Aprendiz de Sacerdote (Noviço),
+  ×10 en el Sacerdote y ×8,8 en el Sumo Sacerdote, ×6,3 en el Mercader, ×3,3 en el Templario y ×3,8 en el Paladín, ×1,95 en el Monje,
+  ×2,05 en el Asesino, ×1,55 en el Pícaro, ×1,65 en el Super Aprendiz, ×1,6 en el Lorde, ×1,3 en el Cazador, ×4 en el Taekwon y ×2,9 en
+  el Gladiador Estelar; y atacan más rápido el Templario y el Paladín (40 %), el Monje (35 %), el Sacerdote (30 %), el Sumo Sacerdote
+  (25 %), el Super Aprendiz (20 %), el Pícaro y el Acosador (15 %). Antes un Templario salía matando en 9 golpes lo que el juego mata en 3.
+- *Balance de las habilidades por clase*: Lâminas Destruidoras ×3 en el Asesino y ×0,95 en el Algoz; Crux Divinum ×2,5 en el Templario y
+  ×2,2 en el Paladín; Crux Magnum ×2,5; Luz Divina y Magnus ×3 en el Sacerdote y el Sumo Sacerdote; Impacto Explosivo ×2,6 en el Super
+  Aprendiz; Lança Bumerangue ×2,5 y Brandir Lança ×2,45 en el Lorde; Apunhalar y Ataque Surpresa del Pícaro y el Acosador; Destruidor de
+  Almas ×3; Rajada Certeira ×2,3 y Desperado ×2,15; los chutes ×3 en el Gladiador Estelar; los combos del Monje; y en el Cazador, «contando
+  tudo», Rajada de Flechas ≈1,35× y Chuva de Flechas ≈1,5× (con el ×0,85 que ya traen las del Arquero). El tope del balance pasó de ×2 a ×10.
+- *Esperas de las magias del Bruxo y el Sábio*: las del Ragnarok original (las lanzas 0,8 + 0,2 s por nivel: 2,8 s en el 10, antes 1,5;
+  Ventisca 5 s, Lluvia de Meteoros hasta 7, Ira de Thor 5). Un mago salía lanzando casi el doble de lo que lanza.
+- *Daño mágico por golpe* («cadeia mágica»): MATK × la % del golpe, luego la MDEF y luego INT + VIT/2 del monstruo; antes la % se
+  aplicaba después de la defensa (bien solo para las de 100 % por golpe): la Luz Divina salía un 18 a 30 % más baja.
+- *La Fuerza Violenta suma a la % de la habilidad* (825 % y no 800 % × 1,25): en el golpe normal da lo mismo.
+- *Con katar*, el golpe de la otra mano: 1 % + 2 % por nivel de Ataque Doble del daño de cada golpe básico (21 % en el 10); y Ataque Doble
+  ya no sale como «no sirve» con katar.
+- *Sobre-refino*: pasado el refino de siempre, cada nivel suma a la base del golpe un valor al azar (hasta 3, 5, 8 o 13 por nivel según el
+  arma: un +7 de nivel 4, unos 20 de ATK que la % de la habilidad también multiplica).
+- *Aumentar Recuperación de SP*: 6 + 0,4 % del SP por nivel cada 10 s quieto (mientras pelea): un Bruxo con 700 de SP recupera así
+  cuatro veces lo natural y puede lanzar más.
+- *La regeneración para al 70 % de peso* (no al 50 %): como el bot vende al 70 %, regenera siempre; antes contaba pociones de más.
+- *Elite* (1 de cada 100: triple de vida, de EXP y de botín): cuentan en el promedio (un 2 % más) y en la peor pelea si salen al menos
+  una vez por hora; la simulación de riesgo los incluye.
+- *En grupo*: el monstruo que apanha de más de uno da +25 % de EXP por cada atacante de más que hizo al menos el 5 % del daño; y «con
+  pociones» es con más de media poción por hora del tanque contra su regeneración (antes cualquier daño lo marcaba y los mapas en grupo
+  perdían contra los de uno solo).
+- *La ruta al 99* usa tus habilidades, tu SP y lo que ignoras (antes calculaba a golpe normal: un mago, a bastonazos), y en los niveles
+  que vienen sube el ATK mágico con la INT y el SP con el nivel; la del grupo, igual con los ataques de cada uno.
+- *La elección de mapa* simula el riesgo de cada mapa con el mismo cálculo (tus habilidades y tu calibración); antes lo volvía a calcular
+  sin ellas.
+- *A distancia*, el golpe que llega antes de que el monstruo se acerque no cuenta según la hora del golpe (antes, la del paso de 0,5 s).
+- *La tabla de refino* es la oficial del 28-nov: todo refina al 100 % solo hasta +4; luego 48 %, 32 %, 32 %, 16 %, 16 % y 8 %, y desde
+  el +6 cuesta más zeny. La app creía que un arma de nivel 1 era segura hasta +7. Al refinar sigue mandando la tasa que muestra el
+  servidor (la forja la recuerda por pieza); la tabla cuenta hasta verla y para el «refino seguro» de la build.
+- Lo aprendido de EXP, de ritmo y de pociones (y la calibración) se borra una vez y se vuelve a aprender: eran correcciones del cálculo
+  viejo (la EXP medida ya traía la etapa: contarla dos veces la dejaba en menos de la mitad). Las muertes, las horas y el botín se quedan.
+
+**No se hizo (sin fuente segura):** el crítico de la línea del Ladrón (la tabla del 28-nov dice ×1 y la guía ×1,5 con el doble de
+probabilidad: queda ×1,5); el elemento de las armas (los datos de la app no lo traen); hasta 3 agresivos a la vez (el modelo suma uno);
+la Recuperación de HP solo quieto; los bonos de regeneración del Codex; la Pericia en Armamento después del elemento. Si se vuelve a correr
+`herramientas/wiki-oficial.py` con un `motor.js` viejo, pisaría el balance y las esperas de arriba.
+
+### Perfiles de equipo (v1.186)
+
+Pedido: «añade en opciones algo llamado perfiles: que guarde las credenciales del equipo actual, así puedo cambiar entre varios equipos sin
+tener que cambiar las credenciales de cada uno».
+
+- En la pestaña **Bot**, una sección **«Perfiles»** (antes de «Cuentas y grupo»). «Guardar el equipo de ahora» con un nombre guarda la
+  cuenta principal y las acompañantes (usuario, contraseña, personaje y «solo apoyo» de cada ranura) y el grupo (líder, otros personajes,
+  EXP en partes iguales, bolsa común y diferencia de entrada). Se guardan cifrados en el teléfono, en el mismo archivo que las cuentas, y
+  solo viajan al servidor del juego al conectar, como siempre. Hasta 20 perfiles; un nombre que ya existe se reemplaza (con aviso si es
+  otro equipo).
+- Cada perfil muestra quién va (la principal con su usuario y los personajes de las acompañantes; nunca la contraseña) y «● En uso» si
+  es el equipo de ahora. **«Cargar»** pone sus cuentas y su grupo en lugar de los de ahora: si la app está conectada, se desconecta primero
+  (después se toca «Conectar» en «Estado»); lo que estaba «a mano» en el navegador se olvida (era del equipo de antes). Si el equipo de
+  ahora no está guardado en ningún perfil, el aviso lo dice antes de cargar. **«Borrar»** (con aviso) borra el perfil sin tocar las
+  cuentas en uso.
+- Las builds y lo demás de cada personaje ya se guardan por nombre de personaje: al volver a un equipo, cada uno sigue con lo suyo.
+- `Perfiles` (núcleo): guardar, reemplazar, borrar, comparar equipos y pasar a texto (`PerfilesTest`, 6 pruebas); `Credenciales`: guardar y
+  cargar cifrado; la pantalla, en `MainActivity.armarPerfiles`.
+

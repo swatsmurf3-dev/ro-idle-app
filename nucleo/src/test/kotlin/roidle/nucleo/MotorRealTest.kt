@@ -8,6 +8,10 @@ import kotlin.test.assertTrue
 /**
  * Espejo del motor de combate del propio juego (el de su calculadora oficial, contenido v236): cada número esperado
  * de aquí lo dio ese motor para el mismo personaje y el mismo monstruo. Si la app se aparta más del margen, falla.
+ * v1.186: el balance del contenido 246 (wiki oficial del 28-nov-2026) cambió el golpe básico y la velocidad de algunas clases, el
+ * ajuste de algunas habilidades y la espera de las lanzas; los números de esas clases son los de la calculadora por lo que dice la
+ * wiki (Templario: golpe básico ×3,3 y 40 % más rápido; Crux Divinum ×2,5; Asesino: golpe básico ×2,05 y Lâminas ×3; lanzas 10:
+ * 2,8 s de espera).
  */
 class MotorRealTest {
     private val datos = DatosDelJuego.delRecurso()
@@ -42,7 +46,9 @@ class MotorRealTest {
 
     @Test fun elGolpeBasicoSaleComoEnElJuego() {
         val p = pelea(cruzado, 1023) // Guerrero Orc: DEF 6, VIT 48
-        cerca(136.41, p.danoPorGolpe, que = "golpe del cruzado al Guerrero Orc")
+        cerca(136.41 * 3.3, p.danoPorGolpe, que = "golpe del cruzado al Guerrero Orc (×3,3 del Templario)")
+        // El mismo golpe de una clase sin ese ajuste, como en la calculadora.
+        cerca(136.41, pelea(cruzado.copy(clase = "Knight"), 1023).danoPorGolpe, que = "el mismo golpe sin el ajuste de clase")
         assertEquals(100.0, p.aciertoPct, 1e-9) // el juego deja llegar al 100 %; antes la app cortaba en 95 %
         // La defensa por VIT de un monstruo es VIT + azar, no la de un jugador.
         assertEquals(49.5, MotorDeCaza.defensaVitMonstruo(48), 1e-9)
@@ -50,8 +56,9 @@ class MotorRealTest {
     }
 
     @Test fun laVelocidadDeAtaqueLlevaElBonoDelJuego() {
-        assertEquals(0.852, cruzado.intervaloSeg, 1e-9)                       // 2 × (474 × 0,9), no 2 × 474
-        assertEquals(0.526, cruzado.accionSeg, 1e-9)
+        assertEquals(0.568, cruzado.intervaloSeg, 1e-9)                       // 2 × (474 × 0,6): el Templario ataca 40 % más rápido
+        assertEquals(0.384, cruzado.accionSeg, 1e-9)
+        assertEquals(0.852, cruzado.copy(clase = "Knight").intervaloSeg, 1e-9) // 2 × (474 × 0,9), el 10 % de casi todas
         assertEquals(0.948, cruzado.copy(clase = "Gunslinger").intervaloSeg, 1e-9) // el Pistolero no lleva bono
         assertEquals(2 * 331 / 1000.0, cruzado.copy(clase = "Star_Gladiator").intervaloSeg, 1e-9)
         assertEquals("Lord_Knight", AjustesDelJuego.clase(4008)); assertEquals("Crusader", AjustesDelJuego.clase(14)); assertEquals("", AjustesDelJuego.clase(null))
@@ -62,11 +69,11 @@ class MotorRealTest {
         val bash = datos.habilidad(5, 10, "")!!
         val cruz = datos.habilidad(253, 10, "")!!
         cerca(633.7, EstrategiaDeHabilidades.danoPorUso(cruzado, p, bash, t), que = "Golpe Fulminante 10")
-        // Crux Divinum pega el doble con Cruzado (balance del juego): 1.432 y no 716.
-        cerca(1431.78, EstrategiaDeHabilidades.danoPorUso(cruzado, p, cruz, t), que = "Crux Divinum 10")
-        assertEquals(2.0, cruz.ajuste("Crusader"), 1e-9); assertEquals(1.0, cruz.ajuste("Knight"), 1e-9)
-        // Sin esperas, se usa cada 0,53 s (antes la app contaba un golpe entero: 0,96 s).
-        assertEquals(0.526, EstrategiaDeHabilidades.ritmo(cruzado, bash).ciclo, 1e-9)
+        // Crux Divinum pega ×2,5 con Templario (balance del juego, contenido 246; era ×2: 1.432).
+        cerca(1431.78 * 2.5 / 2.0, EstrategiaDeHabilidades.danoPorUso(cruzado, p, cruz, t), que = "Crux Divinum 10")
+        assertEquals(2.5, cruz.ajuste("Crusader"), 1e-9); assertEquals(2.2, cruz.ajuste("Paladin"), 1e-9); assertEquals(1.0, cruz.ajuste("Knight"), 1e-9)
+        // Sin esperas, se usa cada acción (0,38 s con su velocidad; antes la app contaba un golpe entero).
+        assertEquals(0.384, EstrategiaDeHabilidades.ritmo(cruzado, bash).ciclo, 1e-9)
         assertEquals(0, EstrategiaDeHabilidades.ritmo(cruzado, bash).basicos)
     }
 
@@ -83,8 +90,8 @@ class MotorRealTest {
     @Test fun elAsesinoPegaElDobleConHojasDestructoras() {
         val a = Luchador.armar(63, Atributos(74, 66, 12, 2, 34, 3), 2500, srv(254, 0, 250, 500), listOf(EnMochila(1, 1251, 4, 1, 0x22, 0)), datos, "Assassin")
         val p = pelea(a, 1002)
-        cerca(210.13, p.danoPorGolpe, que = "golpe del asesino al Poring")
-        cerca(3360.0, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Hojas Destructoras 10 (×2 con Asesino)")
+        cerca(210.13 * 2.05, p.danoPorGolpe, que = "golpe del asesino al Poring (×2,05)")
+        cerca(3360.0 * 3 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×3 con Asesino)")
     }
 
     @Test fun aDistanciaCuentaLaMunicionYElArmaVariaMas() {
@@ -108,8 +115,9 @@ class MotorRealTest {
         val p = pelea(b, 1023)
         cerca(8689.09, EstrategiaDeHabilidades.danoPorUso(b, p, fb, t), que = "Lanzas de Fuego 10")
         val r = EstrategiaDeHabilidades.ritmo(b, fb)
-        // Lanza en 0,65 s (no 1,3), espera 1,5 s y mientras mete 2 golpes normales: un uso cada 2,31 s.
-        assertEquals(0.65, r.lanzamiento, 0.01); assertEquals(2.31, r.ciclo, 0.01); assertEquals(2, r.basicos)
+        // Lanza en 0,65 s (no 1,3), espera 2,8 s (la del Ragnarok original, contenido 246; era 1,5) y mientras mete 3 golpes normales:
+        // un uso cada 3,45 s.
+        assertEquals(0.65, r.lanzamiento, 0.01); assertEquals(3.45, r.ciclo, 0.01); assertEquals(3, r.basicos)
         val r1 = EstrategiaDeHabilidades.ritmo(b, datos.habilidad(19, 1, "")!!)
         assertEquals(0.18, r1.lanzamiento, 0.01); assertEquals(1.43, r1.ciclo, 0.01); assertEquals(1, r1.basicos)
         // Trueno de Júpiter no tiene espera: se encadena al terminar de lanzar.

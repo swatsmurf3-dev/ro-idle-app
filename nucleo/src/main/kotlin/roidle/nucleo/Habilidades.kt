@@ -41,7 +41,8 @@ data class HabilidadOfensiva(
         if (ajustes.isEmpty()) return 1.0
         val k = AjustesDelJuego.clave(clase)
         val pct = ajustes.entries.firstOrNull { it.key != "*" && AjustesDelJuego.clave(it.key) == k }?.value ?: ajustes["*"] ?: 100
-        return pct.coerceIn(25, 200) / 100.0
+        // Hasta ×10 (v1.186: el juego ya da ×3 a las Lâminas del Asesino y a la Luz Divina del Sacerdote; antes se cortaba en ×2).
+        return pct.coerceIn(10, 1000) / 100.0
     }
 
     /** El multiplicador contra un monstruo de [tamano] (0 pequeño, 1 mediano, 2 grande). */
@@ -175,6 +176,12 @@ object EstrategiaDeHabilidades {
     /** SP que regeneras por segundo de pie (pre-renovación: 1 + SPmáx/100 + INT/6 cada 8 s, cada parte sin decimales, como en el juego). */
     fun regenSp(spMax: Int, int: Int): Double = (1 + spMax / 100 + int / 6) / 8.0
 
+    /**
+     * SP por segundo de Aumentar Recuperación de SP mientras está quieto (peleando): 6 + 0,4 % del SP máximo por nivel cada 10 s
+     * (v1.186; wiki de la habilidad). Un Bruxo con 700 de SP y la habilidad en 10 recupera 8,8 SP/s así, cuatro veces lo natural.
+     */
+    fun regenSpHabilidad(nivel: Int, spMax: Int): Double = if (nivel <= 0) 0.0 else nivel * (6 + spMax * 0.004) / 10.0
+
     /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP). */
     fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> {
         val m = p.monstruo
@@ -202,8 +209,12 @@ object EstrategiaDeHabilidades {
         if (h.magica) {
             val matk = (yo.matkMin + yo.matkMax) / 2.0
             val elem = (h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) } ?: 100) / 100.0
-            // La defensa mágica de un monstruo: su MDEF en % y luego INT + VIT/2 (antes solo se restaba la INT).
-            porUso = max(1.0, matk * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem * h.multiplicador * h.ajuste(yo.clase)
+            // Por golpe, como el juego (wiki, «cadeia mágica»): MATK × la % del golpe, luego la MDEF en % y luego INT + VIT/2 del
+            // monstruo. v1.186: antes la % se aplicaba después de la defensa (bien solo para las lanzas, de 100 % por golpe); la Luz
+            // Divina (200 % en un golpe) salía un 18 a 30 % más baja.
+            val golpes = if (h.golpes > 1) h.golpes else 1
+            val razonGolpe = h.multiplicador / golpes
+            porUso = golpes * max(1.0, matk * razonGolpe * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem * h.ajuste(yo.clase)
         } else {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
             val total = h.multiplicadorContra(m.tamano)
@@ -227,6 +238,8 @@ object EstrategiaDeHabilidades {
         val disponibles = habilidades.filter { utilizable(yo, it, spMax) }
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
         val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
+        // La Recuperación de SP solo quieto: mientras pelea, no mientras busca al siguiente (v1.186).
+        val regenQuieto = regenSpHabilidad(yo.nivelRecuperarSp, spMax)
         var mejor: Estrategia? = null
         for (h in disponibles) {
             val porMonstruo = peleas.map { (p, w) ->
@@ -237,11 +250,13 @@ object EstrategiaDeHabilidades {
             val spPorAbate = porMonstruo.sumOf { it.third.second * it.second } / total
             if (segSkill >= segBasico) continue
             // Lo que el SP alcanza a pagar, en equilibrio: si una parte «a» de las peleas usa la habilidad, se gasta a·SP por
-            // abate y se regenera durante a·pelea con habilidad + (1−a)·pelea a golpes + búsqueda. Igualando:
-            // a = regen·(básico + búsqueda) / (SP + regen·(básico − habilidad)). (Antes se contaba solo el ciclo con
-            // habilidad, más corto, y salía menos SP del que de verdad alcanza.)
+            // abate y se regenera durante a·pelea con habilidad + (1−a)·pelea a golpes + búsqueda (lo natural) y solo durante las
+            // peleas (la Recuperación de SP, quieto). Igualando:
+            // a = ((regen + quieto)·básico + regen·búsqueda) / (SP + (regen + quieto)·(básico − habilidad)). (Antes se contaba solo
+            // el ciclo con habilidad, más corto, y salía menos SP del que de verdad alcanza.)
+            val peleando = regen + regenQuieto
             val alcanza = if (spPorAbate <= 0.0) 1.0
-                else (regen * (segBasico + busquedaSeg) / (spPorAbate + regen * (segBasico - segSkill))).coerceIn(0.0, 1.0)
+                else ((peleando * segBasico + regen * busquedaSeg) / (spPorAbate + peleando * (segBasico - segSkill))).coerceIn(0.0, 1.0)
             val segEfectivo = alcanza * segSkill + (1 - alcanza) * segBasico
             val ahorro = (segBasico - segEfectivo) / segBasico
             val spHora = alcanza * spPorAbate * 3600 / (segEfectivo + busquedaSeg)

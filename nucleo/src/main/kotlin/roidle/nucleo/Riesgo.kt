@@ -24,6 +24,7 @@ object SimuladorDeRiesgo {
 
     data class Eleccion(val mejor: Resultado, val todas: List<Resultado>, val razon: String)
 
+
     /**
      * Simula [horas] de caza en [mapa] con [pocion] tomada al [umbral] % de HP. [semilla] fija el azar
      * (mismo resultado cada vez que se pide lo mismo).
@@ -34,67 +35,98 @@ object SimuladorDeRiesgo {
         habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
     ): Resultado? {
         val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion, calibracion, null, habilidades, spMax) ?: return null
+        return simular(r, yo, datos, pocion, umbral, horas, semilla)
+    }
+
+    /**
+     * Lo mismo con lo que da el mapa ya calculado ([r], con las habilidades y la calibración con que se eligió: las peleas no dependen
+     * de la poción ni del umbral). v1.186: la elección de mapa simulaba cada mapa otra vez, sin tus habilidades ni tu calibración.
+     */
+    fun simular(r: Rendimiento, yo: Luchador, datos: DatosDelJuego, pocion: Pocion, umbral: Int, horas: Double = 30.0, semilla: Int = 7): Resultado? {
+        val mapa = r.mapa
         val info = datos.mapas[mapa] ?: return null
         val cuantos = info.spawn.toMap()
         val peleas = r.peleas
-        val pesos = peleas.map { (cuantos[it.monstruo.id] ?: 1).toDouble() }
+        val pesos = DoubleArray(peleas.size) { (cuantos[peleas[it].monstruo.id] ?: 1).toDouble() }
         val total = pesos.sum().takeIf { it > 0 } ?: return null
         // Agresivos que no son el objetivo pero te atacan si pasan cerca: la probabilidad de que uno se sume a una pelea (la misma
         // cuenta que usa el motor para el riesgo de cada mapa).
         val ag = MotorDeCaza.agresivos(mapa, datos)
         val agresivos = ag.lista
         val pSuma = ag.pSuma
+        val cuantosAg = ag.cuantos
         val busqueda = max(0.5, r.segPorAbate - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total)
-        // Lo natural solo bajo el 50 % de peso (como en el motor) y lo que te curan.
+        // Lo natural solo bajo el 70 % de peso (como en el motor) y lo que te curan.
         val regenSeg = MotorDeCaza.regenSeg(yo)
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
+        val hpMax = yo.hpMax.toDouble()
         val rnd = Random(semilla)
         fun elegir(): Int { var x = rnd.nextDouble() * total; for (i in pesos.indices) { x -= pesos[i]; if (x <= 0) return i }; return pesos.size - 1 }
+        // Lo de cada monstruo, calculado una vez (v1.186: antes en cada golpe y con listas nuevas en cada pelea).
+        val defMult = (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0
+        val defVit = MotorDeCaza.defensaVit(yo.defVit)
+        fun teAcierta(m: MonstruoInfo) = ((80.0 + m.nivel + m.dex - yo.flee).coerceIn(5.0, 100.0)) / 100.0 * (1 - yo.bloqueo)
+        val aciertoPelea = DoubleArray(peleas.size) { teAcierta(peleas[it].monstruo) }
+        val aciertoAg = DoubleArray(agresivos.size) { teAcierta(agresivos[it].first) }
         fun golpeDe(m: MonstruoInfo): Double {
             val crudo = m.atkMin + rnd.nextDouble() * max(0, m.atkMax - m.atkMin)
-            return max(1.0, crudo * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - MotorDeCaza.defensaVit(yo.defVit) * (0.7 + 0.6 * rnd.nextDouble()))
+            return max(1.0, crudo * defMult - defVit * (0.7 + 0.6 * rnd.nextDouble()))
         }
-        fun teAcierta(m: MonstruoInfo) = ((80.0 + m.nivel + m.dex - yo.flee).coerceIn(5.0, 100.0)) / 100.0 * (1 - yo.bloqueo)
+        // Hasta dos atacantes por pelea: el que matas (si ataca) y un agresivo que se suma.
+        val atacante = arrayOfNulls<MonstruoInfo>(2)
+        val acierto = DoubleArray(2)
+        val intervalo = DoubleArray(2)
+        val proximo = DoubleArray(2)
+        val expuesto = if (yo.aDistancia) yo.intervaloSeg else 0.0
 
-        var hp = yo.hpMax.toDouble()
+        var hp = hpMax
         var t = 0.0
         val fin = horas * 3600
         var muertes = 0
         var pociones = 0
         val limite = yo.hpMax * umbral / 100.0
+        // Siempre todas las horas: un corte temprano (probado en la v1.186: a las 2 h sin muertes) daba por seguras combinaciones que
+        // mueren después, cuando aparece el agresivo fuerte que es raro, y la elección se quedaba con una poción mortal.
         while (t < fin) {
-            val p = peleas[elegir()]
+            val i = elegir()
+            val p = peleas[i]
             val m = p.monstruo
+            // Un Elite (1 de cada 100) tarda el triple en caer (v1.186). La pelea de [r] trae el promedio con ellos: aquí va sin él y el
+            // Elite, aparte.
+            val elite = rnd.nextDouble() < MotorDeCaza.PROB_ELITE
+            val seg = p.segundos / MotorDeCaza.ELITE_PROMEDIO * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0)
             // Duración con azar: los golpes que fallan alargan; un crítico o buen daño acortan.
-            val dur = max(yo.intervaloSeg, p.segundos * (0.7 + 0.6 * rnd.nextDouble()))
-            val atacantes = ArrayList<MonstruoInfo>()
-            if (m.ataca) atacantes += m
+            val dur = max(yo.intervaloSeg, seg * (0.7 + 0.6 * rnd.nextDouble()))
+            var n = 0
+            if (m.ataca) { atacante[0] = m; acierto[0] = aciertoPelea[i]; intervalo[0] = m.intervaloMs / 1000.0; n = 1 }
             // El que se suma, según cuántos hay de cada uno (como el motor): uno fuerte entre 50 débiles casi nunca es él.
             if (agresivos.isNotEmpty() && rnd.nextDouble() < pSuma) {
-                var x = rnd.nextDouble() * ag.cuantos
-                atacantes += (agresivos.firstOrNull { (_, n) -> x -= n; x <= 0 } ?: agresivos.last()).first
+                var x = rnd.nextDouble() * cuantosAg
+                var j = agresivos.indices.firstOrNull { x -= agresivos[it].second; x <= 0 } ?: agresivos.lastIndex
+                if (j < 0) j = 0
+                atacante[n] = agresivos[j].first; acierto[n] = aciertoAg[j]; intervalo[n] = agresivos[j].first.intervaloMs / 1000.0; n++
             }
             // Se pelea en pasos de 0,5 s: golpes recibidos, regeneración y poción.
             var s = 0.0
-            val proximos = atacantes.map { a -> rnd.nextDouble() * a.intervaloMs / 1000.0 }.toDoubleArray()
-            val expuesto = if (yo.aDistancia) yo.intervaloSeg else 0.0
+            for (k in 0 until n) proximo[k] = rnd.nextDouble() * intervalo[k]
             while (s < dur) {
                 val paso = min(0.5, dur - s)
                 s += paso
-                for (i in atacantes.indices) {
-                    val a = atacantes[i]
-                    while (proximos[i] <= s) {
-                        if (s > expuesto && rnd.nextDouble() < teAcierta(a)) hp -= golpeDe(a)
-                        proximos[i] += a.intervaloMs / 1000.0
+                for (k in 0 until n) {
+                    while (proximo[k] <= s) {
+                        // A distancia, lo que llega antes de que se acerque (su primer golpe) no pega: se mira la hora del golpe, no la del
+                        // paso (v1.186).
+                        if (proximo[k] > expuesto && rnd.nextDouble() < acierto[k]) hp -= golpeDe(atacante[k]!!)
+                        proximo[k] += intervalo[k]
                     }
                 }
-                hp = min(yo.hpMax.toDouble(), hp + regenSeg * paso)
+                hp = min(hpMax, hp + regenSeg * paso)
                 if (hp <= 0) break
-                if (hp < limite) { hp = min(yo.hpMax.toDouble(), hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
+                if (hp < limite) { hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
             }
             t += s
-            if (hp <= 0) { muertes++; hp = yo.hpMax.toDouble(); t += 60; continue }
-            hp = min(yo.hpMax.toDouble(), hp + regenSeg * busqueda)
+            if (hp <= 0) { muertes++; hp = hpMax; t += 60; continue }
+            hp = min(hpMax, hp + regenSeg * busqueda)
             t += busqueda
         }
         val h = t / 3600
@@ -110,9 +142,12 @@ object SimuladorDeRiesgo {
         pociones: List<Pocion>, umbrales: List<Int> = listOf(30, 40, 50, 60, 70), topeMuertesHora: Double = 0.01,
         horas: Double = 20.0, calibracion: Double = 1.0, habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
     ): Eleccion? {
-        val todas = pociones.distinctBy { it.id }.flatMap { p ->
-            umbrales.mapNotNull { u -> simular(mapa, yo, datos, catalogo, evitar, p, u, horas, 7, calibracion, habilidades, spMax) }
-        }
+        // El mapa se calcula una vez: sus peleas no dependen de la poción ni del umbral (antes, una vez por combinación).
+        val distintas = pociones.distinctBy { it.id }
+        val r = distintas.firstOrNull()?.let { MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, it, calibracion, null, habilidades, spMax) } ?: return null
+        // Todos los umbrales de cada poción: el costo casi no cambia con el umbral (no sube parejo), así que cortar en el primero seguro
+        // se quedaba con el de menos margen.
+        val todas = distintas.flatMap { p -> umbrales.mapNotNull { u -> simular(r, yo, datos, p, u, horas, 7) } }
         if (todas.isEmpty()) return null
         val seguras = todas.filter { it.muertesPorHora <= topeMuertesHora }
         val mejor = seguras.minWithOrNull(compareBy<Resultado>({ it.costoHora }, { it.muertesPorHora }, { it.umbral }))

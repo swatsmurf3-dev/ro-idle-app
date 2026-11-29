@@ -213,6 +213,16 @@ object Preferencias {
         // v166: la calibración general del ritmo también se aprendió con la competencia vieja (de todo el mapa) y en grupo no se
         // vuelve a medir: se pone en 1 una vez (solo se reaprende en 3 a 5 medidas de 5 min).
         if (!x.getBoolean("ap_calibracion_v166", false)) x.edit().putFloat("calibracion", 1f).putBoolean("ap_calibracion_v166", true).apply()
+        // v1.186: el motor ya cuenta las etapas de EXP, el golpe básico y la velocidad de cada clase, las esperas de las magias, los
+        // Elite y la regeneración hasta el 70 % de peso: lo aprendido de EXP, ritmo y pociones eran correcciones del cálculo viejo
+        // (la EXP medida ya traía la etapa: contarla dos veces la dejaba en menos de la mitad). Se olvidan una vez y se vuelven a
+        // aprender (las muertes, las horas y el botín se quedan).
+        if (!x.getBoolean("ap_motor_v186", false)) {
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.EXP)
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.POCIONES)
+            Autopiloto.memoria.olvidarRitmo()
+            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_v186", true).apply()
+        }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

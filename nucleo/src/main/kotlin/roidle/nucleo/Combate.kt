@@ -42,12 +42,22 @@ data class MonstruoInfo(
     }
 }
 
-/** Tablas del servidor: elemento (ataque × defensa × nivel) y tamaño por tipo de arma. */
-class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: Map<String, List<Int>>) {
+/**
+ * Tablas del servidor: elemento (ataque × defensa × nivel), tamaño por tipo de arma y las etapas de EXP ([etapas]: hasta qué nivel de
+ * base y el % de EXP que da el juego; vacía = 100 % siempre).
+ */
+class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: Map<String, List<Int>>, private val etapas: List<Pair<Int, Int>> = emptyList()) {
     fun elemento(ataque: Int, defensa: Int, nivel: Int): Int =
         elem.getOrNull((nivel - 1).coerceIn(0, max(0, elem.size - 1)))?.getOrNull(ataque)?.getOrNull(defensa) ?: 100
 
     fun tamano(arma: String, tamano: Int): Int = (tam[arma] ?: tam["Fist"])?.getOrNull(tamano) ?: 100
+
+    /**
+     * El % de toda la EXP que da el juego en [nivel] de base (v1.186; wiki «Os estágios de EXP», tabla `estagiosDeExp`): 300 % hasta
+     * el 10, 100 % del 11 al 30, 80 % del 31 al 49 y 40 % del 50 al 99. La EXP del catálogo es «antes de bonos y penalidades» y el
+     * cliente la multiplica por la penalidad de nivel y por esto; la app no lo contaba (un 2,5× de más desde el 50).
+     */
+    fun etapaExp(nivel: Int): Int = etapas.firstOrNull { nivel <= it.first }?.second ?: etapas.lastOrNull()?.second ?: 100
 
     companion object {
         val ELEMENTOS = listOf("Neutro", "Agua", "Tierra", "Fuego", "Viento", "Veneno", "Sagrado", "Sombra", "Fantasma", "No-muerto")
@@ -62,7 +72,9 @@ class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: 
             }
             val t = o.optJSONObject("tam")
             val tam = t?.keys()?.asSequence()?.associateWith { k -> t.getJSONArray(k).let { f -> (0 until f.length()).map { f.getInt(it) } } } ?: emptyMap()
-            return TablasDeCombate(elem, tam)
+            val st = o.optJSONArray("stages")
+            val etapas = (0 until (st?.length() ?: 0)).mapNotNull { st!!.optJSONArray(it)?.let { f -> f.optInt(0) to f.optInt(1, 100) } }.sortedBy { it.first }
+            return TablasDeCombate(elem, tam, etapas)
         }
     }
 }
@@ -72,16 +84,39 @@ class TablasDeCombate(private val elem: List<List<List<Int>>>, private val tam: 
  * comprobadas contra él: no son las del Ragnarok clásico y antes la app las ignoraba.
  */
 object AjustesDelJuego {
-    private fun n(clase: String) = clase.replace("_", "").lowercase()
+    /**
+     * El nombre de cada clase normalizado, una vez por nombre (v1.186): se pide en cada golpe (velocidad, golpe básico, crítico,
+     * balance de cada habilidad) y antes armaba dos textos nuevos cada vez.
+     */
+    private val normalizadas = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun n(clase: String) = normalizadas.getOrPut(clase) { clase.replace("_", "").lowercase() }
     private val SIN_BONO = setOf("gunslinger", "ninja", "soullinker")
     private val PATADA = setOf("taekwon", "stargladiator")
     private val LADRONES = setOf("thief", "thiefhigh", "babythief", "assassin", "assassincross", "babyassassin", "rogue", "stalker", "babyrogue")
 
     /**
-     * Milésimas que el juego le quita al retraso de cada golpe (la ventana de estado no lo muestra): 10 % más rápido
-     * para casi todos, 30 % para Taekwon y Gladiador Estelar, nada para Pistolero, Ninja y Espiritualista.
+     * Las clases que atacan más rápido en este juego (wiki oficial, contenido 246 del 28-nov-2026: «ataca 40% mais rápido»…): las
+     * milésimas que se quitan al retraso de cada golpe, en vez del 10 % de casi todas. v1.186.
      */
-    fun bonoVelocidad(clase: String): Int = n(clase).let { if (it in PATADA) 300 else if (it in SIN_BONO) 0 else 100 }
+    private val VELOCIDAD = mapOf("crusader" to 400, "paladin" to 400, "priest" to 300, "highpriest" to 250, "monk" to 350,
+        "rogue" to 150, "stalker" to 150, "supernovice" to 200)
+
+    /**
+     * Milésimas que el juego le quita al retraso de cada golpe (la ventana de estado no lo muestra): 10 % más rápido
+     * para casi todos, 30 % para Taekwon y Gladiador Estelar, nada para Pistolero, Ninja y Espiritualista, y lo de [VELOCIDAD].
+     */
+    fun bonoVelocidad(clase: String): Int = n(clase).let { VELOCIDAD[it] ?: if (it in PATADA) 300 else if (it in SIN_BONO) 0 else 100 }
+
+    /**
+     * Cuánto más pega el golpe básico (no las habilidades) de cada clase en este juego (wiki oficial, contenido 246: «o ataque básico
+     * do Sacerdote bate 10×», «o Noviço bate 4,2× no ataque básico»…). Va con el crítico; las demás clases, 1. v1.186: antes la app
+     * no lo sabía y un Templario salía matando en 9 golpes lo que el juego mata en 3.
+     */
+    private val BASICO = mapOf("acolyte" to 4.2, "priest" to 10.0, "highpriest" to 8.8, "monk" to 1.95, "merchant" to 6.3,
+        "crusader" to 3.3, "paladin" to 3.8, "assassin" to 2.05, "rogue" to 1.55, "supernovice" to 1.65, "lordknight" to 1.6,
+        "hunter" to 1.3, "taekwon" to 4.0, "stargladiator" to 2.9)
+
+    fun basicoMult(clase: String): Double = BASICO[n(clase)] ?: 1.0
 
     /**
      * El retraso mínimo de la ventana de estado: ASPD 190, el tope del clásico (como acepta la lectura del servidor y los
@@ -175,6 +210,10 @@ data class Luchador(
      * Adrenalina con hacha o maza): para probar otra arma con o sin ese buff.
      */
     val aceleraCon: Set<String> = emptySet(),
+    /** Con katar, el golpe de la otra mano: 1 % + 2 % por nivel de Ataque Doble del daño de cada golpe básico (v1.186; wiki de la habilidad). */
+    val katarExtra: Double = 0.0,
+    /** Nivel de Aumentar Recuperación de SP: +6 SP y +0,4 % del SP máximo por nivel cada 10 s quieto (v1.186). */
+    val nivelRecuperarSp: Int = 0,
 ) {
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
@@ -186,6 +225,20 @@ data class Luchador(
     /** Segundos que tarda una acción (un golpe o una habilidad sin espera) antes de poder usar una habilidad. */
     val accionSeg: Double get() = (max(amotionGolpeMs, AjustesDelJuego.ACCION_MINIMA_MS) + AjustesDelJuego.ACCION_MINIMA_MS) / 1000.0
     val aspd: Int get() = (200 - amotionMs / 10).coerceIn(0, 199)
+
+    /** El refino del arma (sale del ATK de refino: cada refino da 2, 3, 5 o 7 según el nivel del arma). */
+    val refinoDelArma: Int get() = refinoArma(armaNivel).let { if (it <= 0) 0 else (atkRefino / it).coerceIn(0, 10) }
+
+    /**
+     * Lo que suma en promedio el sobre-refino a la base de cada golpe (v1.186; wiki: «Base do golpe … + um valor sorteado do
+     * sobre-refino», tabla de refino `bonusAleatorio`): pasado el refino seguro, cada nivel sube el tope del sorteo 3, 5, 8 o 13 según
+     * el nivel del arma (+7 en un arma de nivel 4: entre 1 y 39, unos 20 de ATK que la % de la habilidad también multiplica).
+     */
+    val sobreRefinoProm: Double get() {
+        val (seguro, porNivel) = when (armaNivel) { 1 -> 7 to 3; 2 -> 6 to 5; 3 -> 5 to 8; 4 -> 4 to 13; else -> return 0.0 }
+        val tope = (refinoDelArma - seguro).coerceAtLeast(0) * porNivel
+        return if (tope <= 0) 0.0 else (1 + tope) / 2.0
+    }
 
     companion object {
         val DISTANCIA = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
@@ -245,7 +298,7 @@ data class Luchador(
          * (un Cruzado con espada de una mano parte de 500; la tabla genérica decía 700). Sin clase conocida, la genérica.
          */
         fun amotionBase(clase: String, tipo: String): Int =
-            AMOTION_POR_CLASE[clase.replace("_", "").lowercase().removePrefix("baby")]?.get(tipo) ?: AMOTION_BASE[tipo] ?: 700
+            AMOTION_POR_CLASE[AjustesDelJuego.clave(clase).removePrefix("baby")]?.get(tipo) ?: AMOTION_BASE[tipo] ?: 700
 
         /** ATK que da cada refino del arma (pre-renovación, por nivel de arma). */
         fun refinoArma(nivel: Int): Int = when (nivel) { 1 -> 2; 2 -> 3; 3 -> 5; 4 -> 7; else -> 0 }
@@ -371,6 +424,16 @@ data class Pelea(
     val extraAgresivos: Double = 0.0,
 )
 
+/**
+ * Una lista que se arma la primera vez que se lee (las notas de [Rendimiento]: v1.186). Para quien la lee es una lista común (igual,
+ * con su tamaño, sus elementos y su texto).
+ */
+class NotasPerezosas(armar: () -> List<String>) : AbstractList<String>() {
+    private val lista: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION, armar)
+    override val size: Int get() = lista.size
+    override fun get(index: Int): String = lista[index]
+}
+
 data class Rendimiento(
     val mapa: String,
     val abatesHora: Double,
@@ -406,17 +469,20 @@ enum class Riesgo(val texto: String, val orden: Int) {
  */
 data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0, val pesoMax: Double = 0.0) {
     /**
-     * Parte del tiempo cazando con menos del 50 % de peso, que es cuando se regenera HP: el peso sube parejo desde lo que queda
-     * al vender (lo que no se vende) hasta el 70 %, cuando va a vender. 1 si no se sabe el peso máximo; 0 si lo que no se vende
-     * ya pasa de la mitad.
+     * Parte del tiempo cazando en que se regenera HP: con menos del 70 % de peso (wiki: «a partir de 70% do peso o HP e o SP param de
+     * recuperar sozinhos»). Como el bot vende al 70 %, es siempre, salvo que lo que no se vende ya llegue al 70 %. v1.186: antes la app
+     * cortaba en el 50 % y contaba pociones de más.
      */
     val conRegen: Double get() {
         if (pesoMax <= 0) return 1.0
         val tope = pesoMax * 0.7
-        val mitad = pesoMax * 0.5
         val base = max(0.0, tope - pesoLibre)
-        if (base >= mitad) return 0.0
-        return ((mitad - base) / max(1.0, tope - base)).coerceIn(0.0, 1.0)
+        return if (base >= pesoMax * LIMITE_REGEN) 0.0 else 1.0
+    }
+
+    companion object {
+        /** Con este peso (parte del máximo) o más el juego deja de regenerar HP y SP. */
+        const val LIMITE_REGEN = 0.7
     }
 }
 
@@ -453,7 +519,7 @@ object MotorDeCaza {
     @Volatile var jugadoresDe: ((String) -> Int)? = null
     /**
      * Los viajes a vender: con esto, la EXP y el zeny por hora descuentan el tiempo de ir y volver, y la regeneración cuenta solo
-     * el tiempo bajo el 50 % de peso.
+     * el tiempo bajo el 70 % de peso.
      */
     @Volatile var viajes: Viajes? = null
     /**
@@ -461,9 +527,20 @@ object MotorDeCaza {
      * o raro se guardan). El zeny por hora cuenta solo lo que se vende; lo guardado va aparte. Null = todo se vende.
      */
     @Volatile var seVende: ((Int) -> Boolean)? = null
+    /**
+     * La versión de tus reglas de venta (la pone la app; sube cada vez que cambian tus reglas o lo que las mueve: la config, las
+     * misiones, la clase, la build, el álbum). Va en lo guardado: [seVende] es siempre la misma función y sus respuestas cambian.
+     */
+    @Volatile var versionVenta: (() -> Int)? = null
 
     /** Segundos fijos entre abates: buscar al siguiente, caminar y recoger (antes de la calibración). */
     const val BUSQUEDA_BASE = 1.5
+
+    /** Los Elite: 1 de cada 100 monstruos, con el triple de vida, de EXP y de botín (wiki «Monstro Elite»). */
+    const val PROB_ELITE = 0.01
+    const val VIDA_ELITE = 3.0
+    /** Lo que suben en promedio la pelea, la EXP y el botín de cada abate por los Elite (1 % × 3 + 99 % × 1). */
+    const val ELITE_PROMEDIO = 1 + PROB_ELITE * (VIDA_ELITE - 1)
 
     private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
 
@@ -471,7 +548,7 @@ object MotorDeCaza {
     fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
 
     /**
-     * HP por segundo que recuperas cazando: lo natural (1 + HPmáx/200 + VIT/5 cada 6 s) solo el tiempo bajo el 50 % de peso
+     * HP por segundo que recuperas cazando: lo natural (1 + HPmáx/200 + VIT/5 cada 6 s) solo el tiempo bajo el 70 % de peso
      * ([Viajes.conRegen]; con más peso el juego no regenera) y lo que te curan (sacerdote, recuperación), que no depende del peso.
      */
     fun regenSeg(yo: Luchador, v: Viajes? = viajes): Double =
@@ -524,9 +601,12 @@ object MotorDeCaza {
             if (wMin > wMax) wMax = wMin
             municion = max(0, yo.atkMunicion - 1) / 2.0
         }
-        val base = yo.atkStatus + ((wMin + wMax) / 2 + municion) * tamano
+        val base = yo.atkStatus + ((wMin + wMax) / 2 + municion) * tamano + yo.sobreRefinoProm
         val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
-        return (max(1.0, base * razon * yo.multDano * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino) + yo.atkMaestria) *
+        // La Fuerza Violenta suma a la % de la habilidad (800 % + 25 % = 825 %), no la multiplica (v1.186; wiki, «% da skill»): en el
+        // golpe normal da lo mismo, en una habilidad de 1.000 % antes contaba ×1,25 y en el juego es ×1,025.
+        val razonTotal = razon + (yo.multDano - 1)
+        return (max(1.0, base * razonTotal * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino) + yo.atkMaestria) *
             elem * AjustesDelJuego.danoMult(yo.clase)
     }
 
@@ -535,12 +615,15 @@ object MotorDeCaza {
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
-        val normalUno = golpe(yo, m, t)
+        // El golpe básico de la clase en este juego (Templario ×3,3, Sacerdote ×10…) y, con katar, el de la otra mano: van en el golpe
+        // normal y en el crítico, no en las habilidades (v1.186).
+        val basico = AjustesDelJuego.basicoMult(yo.clase) * (1 + yo.katarExtra)
+        val normalUno = golpe(yo, m, t) * basico
         // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
         val normal = normalUno * (1 + yo.dobleGolpe)
         // El crítico pega con el arma al máximo y se salta la DEF (y la rama del Ladrón, ×1,5).
-        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano) * yo.multDano + yo.atkRefino) + yo.atkMaestria) * elem *
-            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase)
+        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria) * elem *
+            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %.
         val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 100.0) / 100.0
@@ -561,11 +644,86 @@ object MotorDeCaza {
     }
 
     /**
+     * Un pedido de [rendimiento] con todo lo que lo cambia (para no calcularlo dos veces): v1.186. Los datos, el catálogo, lo aprendido
+     * y la regla de venta van por identidad (no son data class: su equals es el de Any), lo demás por valor.
+     */
+    private data class Pedido(val mapa: String, val yo: Luchador, val datos: DatosDelJuego, val evitar: Set<Int>, val pocion: Pocion, val calibracion: Double,
+                              val objetoId: Int?, val habilidades: List<HabilidadOfensiva>?, val spMax: Int, val corregir: Boolean, val viajes: Viajes?,
+                              val catalogo: Catalogo?, val correccion: MemoriaDeMapas?, val versionCorreccion: Int, val vende: ((Int) -> Boolean)?,
+                              val versionVenta: Int, val jugadores: Int?, val drops: Int)
+
+    /** Cuánto vale un cálculo guardado (con el reloj que no salta si cambia la hora del teléfono). */
+    private const val VIGENCIA_NS = 60_000_000_000L
+
+    /**
+     * Lo ya calculado (v1.186): una vuelta del autopiloto pide muchas veces lo mismo (el mapa de ahora para cada arma, cada poción del
+     * riesgo, los mismos mapas en la ruta de cada uno). Se guardan los últimos [GUARDADOS] por un minuto; [nuevaVuelta] los olvida.
+     */
+    private val guardados = object : LinkedHashMap<Pedido, Pair<Long, Rendimiento?>>(256, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Pedido, Pair<Long, Rendimiento?>>?) = size > GUARDADOS
+    }
+    private const val GUARDADOS = 800
+    /** Cuántas veces se usó lo guardado y cuántas se calculó (para medir). */
+    @Volatile var aciertosGuardados = 0L
+        private set
+    @Volatile var calculados = 0L
+        private set
+
+    /**
+     * Al empezar cada vuelta del autopiloto: suelta lo que ya venció (todo lo que cambia el cálculo va en el pedido, así que lo vigente
+     * sigue valiendo; la revisión de 45 s tras una config lo reutiliza).
+     */
+    fun nuevaVuelta(ahora: Long = System.nanoTime()) = synchronized(guardados) {
+        val it = guardados.values.iterator()
+        while (it.hasNext()) if (ahora - it.next().first >= VIGENCIA_NS) it.remove()
+    }
+
+    /** Olvida todo lo calculado. */
+    fun olvidarCalculos() = synchronized(guardados) { guardados.clear() }
+
+    /** Lo de [aparte] en este hilo (null = se guarda con lo de siempre): los últimos [APARTE] (una ruta de grupo reutiliza los recientes). */
+    private val apartado = ThreadLocal<LinkedHashMap<Pedido, Rendimiento?>?>()
+    private const val APARTE = 400
+
+    /**
+     * Lo que calcula [f] se guarda aparte y se suelta al terminar (v1.186): para las rutas, que calculan miles de niveles y equipos que
+     * no se repiten fuera de ellas y desplazaban de lo guardado lo que la vuelta siguiente sí reutiliza. Lo ya guardado sí se usa.
+     */
+    fun <T> aparte(f: () -> T): T {
+        if (apartado.get() != null) return f()
+        apartado.set(object : LinkedHashMap<Pedido, Rendimiento?>(256, 0.75f, true) {
+            override fun removeEldestEntry(e: MutableMap.MutableEntry<Pedido, Rendimiento?>?) = size > APARTE
+        })
+        try { return f() } finally { apartado.remove() }
+    }
+
+    /**
      * El rendimiento en [mapa]: el bot ataca a los que no están en [evitar] (ni jefes), en proporción
      * a cuántos hay en el mapa. [calibracion] estira o encoge el tiempo entre abates según lo que se
      * midió de verdad cazando (1 = sin medir). [objetoId]: cuántos de ese objeto por hora.
      */
     fun rendimiento(
+        mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?,
+        evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
+        calibracion: Double = 1.0, objetoId: Int? = null,
+        habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
+        corregir: Boolean = true,
+        viajesPropios: Viajes? = viajes,
+    ): Rendimiento? {
+        val mem = correccion
+        val pedido = Pedido(mapa, yo, datos, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, catalogo,
+            mem, mem?.version ?: 0, seVende, versionVenta?.invoke() ?: 0, jugadoresDe?.invoke(mapa), DropsDelServidor.version)
+        val ahora = System.nanoTime()
+        synchronized(guardados) { guardados[pedido]?.takeIf { ahora - it.first < VIGENCIA_NS }?.let { aciertosGuardados++; return it.second } }
+        val local = apartado.get()
+        if (local != null && local.containsKey(pedido)) { synchronized(guardados) { aciertosGuardados++ }; return local[pedido] }
+        val r = calcular(mapa, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios)
+        if (local != null) { local[pedido] = r; synchronized(guardados) { calculados++ } }
+        else synchronized(guardados) { calculados++; guardados[pedido] = ahora to r }
+        return r
+    }
+
+    private fun calcular(
         mapa: String, yo: Luchador, datos: DatosDelJuego, catalogo: Catalogo?,
         evitar: Set<Int> = emptySet(), pocion: Pocion = Pociones.de(emptyList(), datos),
         calibracion: Double = 1.0, objetoId: Int? = null,
@@ -584,7 +742,6 @@ object MotorDeCaza {
         if (spawn.isEmpty()) return null
         val objetivos = spawn.filter { it.first.id !in evitar }
         if (objetivos.isEmpty()) return null
-        val notas = ArrayList<String>()
 
         // EXP: la de la wiki escalada a lo que dice el catálogo del servidor para ese mapa.
         val mc = catalogo?.mapa(mapa)
@@ -598,9 +755,11 @@ object MotorDeCaza {
         val vende = seVende
         val venta: (Int) -> Int = { id -> if (vende == null || vende(id)) datos.objeto(id)?.ventaNpc ?: 0 else 0 }
         val guardadoDe: (MonstruoInfo) -> Double = { m -> if (vende == null) 0.0 else m.drops.sumOf { (item, ch) -> if (vende(item)) 0.0 else ch / 10000.0 * (datos.objeto(item)?.ventaNpc ?: 0) } }
+        // La etapa de EXP de su nivel (v1.186): toda la EXP que da el juego se multiplica por ella.
+        val etapa = t.etapaExp(yo.nivel) / 100.0
         var peleas = objetivos.map { (m, _) ->
             val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
-            pelea(yo, m, t, factor, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * tasa / 100.0) else p }
+            pelea(yo, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * etapa * tasa / 100.0) else p }
         }
         val pesos = objetivos.map { it.second.toDouble() }
         val total = pesos.sum()
@@ -620,7 +779,9 @@ object MotorDeCaza {
                 p.copy(segundos = nuevo, danoRecibido = p.danoRecibido * (nuevo / max(0.01, p.segundos)))
             }
         }
-        val ciclo = peleas.indices.sumOf { (peleas[it].segundos + busqueda) * pesos[it] } / total * calibracion
+        // Los Elite (1 de cada 100, con el triple de vida, de EXP y de botín; wiki «Monstro Elite»): en promedio cada abate tarda, recibe,
+        // da y suelta un 2 % más (v1.186; se aplica abajo, en la misma copia de los agresivos). La pelea con uno, aparte, entra en la peor.
+        val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion
         val abatesHora = 3600.0 / ciclo
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
@@ -631,10 +792,15 @@ object MotorDeCaza {
         val dpsAg = ag.lista.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
         val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
         fun expuesto(p: Pelea) = if (yo.aDistancia) max(0.0, p.segundos - yo.intervaloSeg) else p.segundos
-        peleas = peleas.map { p -> p.copy(extraAgresivos = ag.pSuma * dpsAgProm * expuesto(p)) }
+        peleas = peleas.map { p ->
+            val seg = p.segundos * ELITE_PROMEDIO
+            val expuestoSeg = if (yo.aDistancia) max(0.0, seg - yo.intervaloSeg) else seg
+            p.copy(segundos = seg, danoRecibido = p.danoRecibido * ELITE_PROMEDIO, exp = p.exp * ELITE_PROMEDIO, expClase = p.expClase * ELITE_PROMEDIO,
+                zeny = p.zeny * ELITE_PROMEDIO, extraAgresivos = ag.pSuma * dpsAgProm * expuestoSeg)
+        }
 
         // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
-        // cada 6 s, solo bajo el 50 % de peso) y lo que te curan.
+        // cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
         val pierde = prom { it.danoRecibido + it.extraAgresivos } - regen * ciclo
         val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
@@ -648,74 +814,97 @@ object MotorDeCaza {
             val dano = peleas[i].danoRecibido + dps * expuesto(peleas[i])
             if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}" }
         }
+        // Un Elite tarda el triple en caer y pega lo mismo: si sale al menos una vez por hora, esa pelea también cuenta (v1.186).
+        for (i in peleas.indices) {
+            val vecesHora = abatesHora * pesos[i] / total * PROB_ELITE
+            val dano = peleas[i].danoRecibido / ELITE_PROMEDIO * VIDA_ELITE
+            if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} Elite" }
+        }
         val riesgo = when {
             peor >= yo.hpMax * 0.9 -> Riesgo.MORTAL
             peor >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
             pocionesHora > 0.5 -> Riesgo.POCIONES
             else -> Riesgo.SEGURO
         }
-        peleas.filter { it.segundos > 60 }.takeIf { it.isNotEmpty() }?.let { l ->
-            notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
-        }
-        peleas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
-            notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
-        }
-        val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
-        if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
         val extraProm = prom { it.extraAgresivos }
-        if (ag.pSuma >= 0.03 && extraProm >= yo.hpMax * 0.01)
-            notas += "Agresivos: en ~%.0f%% de las peleas se te suma otro; cuenta ~%,.0f HP más por pelea en promedio".format(ag.pSuma * 100, extraProm) +
-                (peorConQuien?.let { " (lo peor: $it, ~%,.0f HP)".format(peor) } ?: "") + "."
-        // La peor pelea es con un agresivo encima: se dice aunque en promedio sumen poco (si no, el riesgo subía sin explicación).
-        else if (peorConQuien != null)
-            notas += "Agresivos: a veces se te suma uno; lo peor: $peorConQuien (~%,.0f HP en una pelea), y eso sube el riesgo.".format(peor)
-        // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
-        viajesPropios?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
-            notas += if (f <= 0.0) "Con lo que carga ya pasa del 50 % de peso: no regenera HP (solo pociones y curas)."
-                else "Arriba del 50 %% de peso no regenera HP: cuenta la regeneración solo el ~%.0f%% del tiempo (hasta que vende al 70 %%).".format(f * 100)
-        }
 
         // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
         var fAbates = 1.0; var fExp = 1.0; var fBotin = 1.0; var fPociones = 1.0
+        var muestras = 0; var nExp = 0; var nBotin = 0; var nPociones = 0
         val mem = if (corregir) correccion else null
         if (mem != null) {
             val c = mem.creencia(mapa, jugadoresDe?.invoke(mapa) ?: gente, calibracion)
+            muestras = c.muestras
             if (c.muestras > 0) fAbates = (c.ratio * calibracion).coerceIn(0.3, 3.0)
-            val (e, ne) = mem.factor(mapa, MemoriaDeMapas.Medida.EXP); fExp = e
-            val (b, nb) = mem.factor(mapa, MemoriaDeMapas.Medida.BOTIN); fBotin = b
-            val (p, np) = mem.factor(mapa, MemoriaDeMapas.Medida.POCIONES); fPociones = p
-            val partes = ArrayList<String>()
-            if (c.muestras > 0) partes += "ritmo ×%.2f (%d)".format(fAbates, c.muestras)
-            if (ne > 0) partes += "EXP ×%.2f".format(fExp)
-            if (nb > 0) partes += "botín ×%.2f".format(fBotin)
-            if (np > 0) partes += "pociones ×%.2f".format(fPociones)
-            if (partes.isNotEmpty()) notas += "Corregido con lo medido cazando: " + partes.joinToString(", ") + "."
+            mem.factor(mapa, MemoriaDeMapas.Medida.EXP).let { (e, n) -> fExp = e; nExp = n }
+            mem.factor(mapa, MemoriaDeMapas.Medida.BOTIN).let { (b, n) -> fBotin = b; nBotin = n }
+            mem.factor(mapa, MemoriaDeMapas.Medida.POCIONES).let { (p, n) -> fPociones = p; nPociones = n }
         }
         var abates = abatesHora * fAbates
         // Viajes a vender: cada cuánto se llena la mochila con el botín y lo que tarda ir y volver.
         var fViaje = 1.0
+        var horasLlena = 0.0
         val v = if (corregir) viajesPropios else null
         if (v != null && v.pesoLibre > 0) {
             val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total
             val pesoHora = pesoPorAbate * abates
             if (pesoHora > 0) {
-                val horasLlena = v.pesoLibre / pesoHora
+                horasLlena = v.pesoLibre / pesoHora
                 fViaje = horasLlena / (horasLlena + v.segundosPorViaje / 3600.0)
-                if (fViaje < 0.995) notas += "Va a vender cada ${if (horasLlena >= 1) "%.1f h".format(horasLlena) else "%.0f min".format(horasLlena * 60)} (~%.0f min por viaje): −%.0f%% de tiempo cazando.".format(v.segundosPorViaje / 60, (1 - fViaje) * 100)
             }
         }
         abates *= fViaje
+
+        // Las notas se arman solo si alguien las lee (v1.186): casi ningún cálculo se muestra (la ruta, el grupo, cada arma y cada
+        // poción calculan miles) y darles formato era una buena parte de lo que tardaba cada uno.
+        val peleasNotas = peleas
+        val peorNota = peor
+        val peorConQuienNota = peorConQuien
+        val fAb = fAbates; val fEx = fExp; val fBo = fBotin; val fPo = fPociones; val fVi = fViaje; val hLlena = horasLlena
+        val notas = NotasPerezosas {
+            val notas = ArrayList<String>()
+            peleasNotas.filter { it.segundos > 60 }.takeIf { it.isNotEmpty() }?.let { l ->
+                notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
+            }
+            peleasNotas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
+                notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
+            }
+            val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
+            if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
+            if (ag.pSuma >= 0.03 && extraProm >= yo.hpMax * 0.01)
+                notas += "Agresivos: en ~%.0f%% de las peleas se te suma otro; cuenta ~%,.0f HP más por pelea en promedio".format(ag.pSuma * 100, extraProm) +
+                    (peorConQuienNota?.let { " (lo peor: $it, ~%,.0f HP)".format(peorNota) } ?: "") + "."
+            // La peor pelea es con un agresivo encima: se dice aunque en promedio sumen poco (si no, el riesgo subía sin explicación).
+            else if (peorConQuienNota != null)
+                notas += "Agresivos: a veces se te suma uno; lo peor: $peorConQuienNota (~%,.0f HP en una pelea), y eso sube el riesgo.".format(peorNota)
+            // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
+            viajesPropios?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
+                notas += if (f <= 0.0) "Con lo que carga ya llega al 70 % de peso: no regenera HP (solo pociones y curas)."
+                    else "Con el 70 %% de peso o más no regenera HP: cuenta la regeneración solo el ~%.0f%% del tiempo.".format(f * 100)
+            }
+            if (mem != null) {
+                val partes = ArrayList<String>()
+                if (muestras > 0) partes += "ritmo ×%.2f (%d)".format(fAb, muestras)
+                if (nExp > 0) partes += "EXP ×%.2f".format(fEx)
+                if (nBotin > 0) partes += "botín ×%.2f".format(fBo)
+                if (nPociones > 0) partes += "pociones ×%.2f".format(fPo)
+                if (partes.isNotEmpty()) notas += "Corregido con lo medido cazando: " + partes.joinToString(", ") + "."
+            }
+            if (v != null && fVi < 0.995)
+                notas += "Va a vender cada ${if (hLlena >= 1) "%.1f h".format(hLlena) else "%.0f min".format(hLlena * 60)} (~%.0f min por viaje): −%.0f%% de tiempo cazando.".format(v.segundosPorViaje / 60, (1 - fVi) * 100)
+            notas
+        }
         // Lo aprendido de pociones se mide con medio frasco de más en los dos lados ((real + 0,5) / (calculado + 0,5)): se
         // aplica igual. Multiplicado tal cual, un mapa donde el cálculo daba casi cero seguía en casi cero aunque se gastaran.
         val pocionesH = max(0.0, (pocionesHora + 0.5) * fPociones - 0.5) * fViaje
         val objetoHora = objetoId?.let { id ->
-            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abates
+            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abates * ELITE_PROMEDIO
         } ?: 0.0
         return Rendimiento(
             mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,
             expHora = prom { it.exp } * fExp * abates, expClaseHora = prom { it.expClase } * fExp * abates,
             zenyBrutoHora = prom { it.zeny } * fBotin * abates,
-            guardadoHora = prom { guardadoDe(it.monstruo) } * fBotin * abates,
+            guardadoHora = prom { guardadoDe(it.monstruo) } * ELITE_PROMEDIO * fBotin * abates,
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
             objetivos = objetivos.size, notas = notas, estrategia = estrategia,

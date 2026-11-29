@@ -111,7 +111,7 @@ class Acompanante(val ranura: Int) {
     fun resumenObservado() = roidle.nucleo.LecturaCombate.total(combateObservado,mapa)
     fun perfilHistorial() = roidle.nucleo.HistorialRendimiento.perfil(quien(),nivel,build?.id,atributos,config,skills,mochila)
 
-    @Volatile private var cacheRend: Pair<String, roidle.nucleo.Rendimiento?>? = null
+    @Volatile private var cacheRend: Pair<List<Any?>, roidle.nucleo.Rendimiento?>? = null
 
     /** Su simulación en su mapa (guardada mientras no cambien su mapa, sus números ni su config). */
     fun rendimiento(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? {
@@ -119,8 +119,9 @@ class Acompanante(val ranura: Int) {
         val m = mapa.ifBlank { return null }
         // Sus viajes y su peso (no los de la principal): su regeneración y sus pociones dependen de su mochila.
         val vi = Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }
-        val clave = "$m|$l|${config?.toString()?.hashCode()}|${skills.hashCode()}|${Registro.calibracion}|${System.identityHashCode(Registro.catalogo)}|${roidle.nucleo.DropsDelServidor.version}|" +
-            "${vi?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) }}"
+        // Comparada por valor, sin pasarla a texto (v1.186: convertía su config entera a texto en cada consulta).
+        val clave = listOf<Any?>(m, l, System.identityHashCode(config), skills, Registro.calibracion, Registro.versionDeVenta(), System.identityHashCode(Registro.catalogo),
+            roidle.nucleo.DropsDelServidor.version, vi?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) })
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
