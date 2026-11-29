@@ -15,6 +15,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `RESUMEN.md`, `protocolo.json`, `wiki-resumen.json`: lo de la copia de ahora.
 - `cliente/Online.js.gz` (el juego) y `cliente-anterior/Online.js.gz` (la versión anterior): `zcat … | grep -o "…"`.
 - `wiki/`: guías y sistemas (`editorial.json`), notas de parche, monstruos, ítems, mapas, habilidades, clases y tablas.
+- `wiki/motor-dados.json.gz` y `wiki/motor.js.gz`: el motor de combate del juego (el mismo de su servidor). De ahí salen el bono
+  de clase, las tablas de HP, SP y EXP de clase y lo que hace cada pieza y carta. Si `HISTORIAL.md` dice que cambió el motor:
+  `python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz "" /tmp/cliente/wiki/tabelas.json` (lo pasa a
+  `juego.json`; la versión queda en su clave `motor`).
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.

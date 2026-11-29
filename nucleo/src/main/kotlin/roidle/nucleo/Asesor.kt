@@ -14,7 +14,9 @@ object HpDeClase {
         "Supernovice" to (0.0 to 5.0), "Gunslinger" to (90.0 to 5.0), "Ninja" to (90.0 to 5.0), "Taekwon" to (70.0 to 5.0),
     )
 
-    fun estimar(clase: String?, nivel: Int, vit: Int): Double {
+    /** v1.188: con la tabla de HP de cada nivel del motor del juego ([ClasesDelMotor]) si está; si no, la fórmula aproximada de siempre. */
+    fun estimar(clase: String?, nivel: Int, vit: Int, trans: Boolean = false): Double {
+        ClasesDelMotor.hp(clase, nivel, vit, trans)?.let { return it.toDouble() }
         val (a, b) = FACTORES[clase] ?: (70.0 to 5.0)
         val suma = (2..nivel).sumOf { it * a / 100.0 }
         return (35 + nivel * b + suma) * (1 + vit / 100.0)
@@ -40,7 +42,9 @@ object SpDeClase {
         "Gunslinger" to 3.0, "Ninja" to 3.0, "Taekwon" to 1.0,
     )
 
-    fun estimar(clase: String?, nivel: Int, int: Int): Double = (10 + nivel * (FACTORES[clase] ?: 3.0)) * (1 + int / 100.0)
+    /** v1.188: con la tabla de SP de cada nivel del motor del juego ([ClasesDelMotor]) si está. */
+    fun estimar(clase: String?, nivel: Int, int: Int, trans: Boolean = false): Double =
+        ClasesDelMotor.sp(clase, nivel, int, trans)?.toDouble() ?: ((10 + nivel * (FACTORES[clase] ?: 3.0)) * (1 + int / 100.0))
 
     fun proyectar(clase: String?, spReal: Int, nivel: Int, int: Int, nivel2: Int, int2: Int): Int {
         if (spReal <= 0) return spReal
@@ -119,6 +123,24 @@ object Proyeccion {
      * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
      */
     fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList()): Luchador? {
+        val r = conPiezaSinEfectos(yo, equipado, obj, datos, runas) ?: return null
+        // Los efectos del equipo (v1.188): los de lo que sale (con sus cartas) se van y entran los de la pieza nueva (sin cartas: es la que
+        // se compra o cayó). Con ellos, el % contra raza, tamaño o elemento, el elemento del arma y el «sin castigo de tamaño».
+        val e = obj.equipo ?: return r
+        val salen = if (e.donde and 2 != 0) equipado.filter { it.equipado && it.puesto.toInt() and (2 or (if (e.donde and 32 != 0) 32 else 0)) != 0 }
+            else quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
+        val nuevo = equipado.filter { it.equipado && it !in salen } + EnMochila(-1, obj.id, 0, 1, e.donde.toLong(), 0, runas = runas)
+        val ef = Efectos.de(nuevo, datos)
+        val elemento = when {
+            r.armaTipo in Luchador.CON_MUNICION -> r.elementoAtaque
+            ef.elemAtk != null -> ef.elemAtk
+            yo.efectos.elemAtk != null && r.elementoAtaque == yo.efectos.elemAtk -> 0
+            else -> r.elementoAtaque
+        }
+        return r.copy(efectos = ef, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam)
+    }
+
+    private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>): Luchador? {
         val e = obj.equipo ?: return null
         if (e.donde == 0 || (e.atk == 0 && e.def == 0)) return null
         val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }

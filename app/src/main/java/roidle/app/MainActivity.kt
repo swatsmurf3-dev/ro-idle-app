@@ -286,7 +286,7 @@ class MainActivity : Activity() {
             }
         }
         val metaBase = parametro("EXP base siguiente")?.takeIf { it >= 0 }
-        val tablaBase = nb?.toInt()?.let { Registro.datos.expBase.getOrNull(it) }?.takeIf { it > 0 }
+        val tablaBase = nb?.toInt()?.let { Registro.datos.curvaDe(Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true).getOrNull(it) }?.takeIf { it > 0 }
         barra("BASE" + (nb?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP base"), metaBase ?: tablaBase, metaBase == null && tablaBase != null, true)
         barra("JOB" + (nc?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP de clase"), parametro("EXP de clase siguiente")?.takeIf { it >= 0 }, false, false)
     }
@@ -354,7 +354,7 @@ class MainActivity : Activity() {
             k.poner(l1, k.rotulo(listOfNotNull(x.claseNombre, x.nivel?.let { "NV $it" + (x.nivelClase?.let { c -> "/$c" } ?: "") }).joinToString(" · "), Hud.TENUE, 10f).apply { maxLines = 1 }, peso = 1f)
             k.poner(centro, l1)
             val barras = k.fila(4)
-            k.poner(barras, k.barra(fraccion(x.parametro("EXP base"), x.parametro("EXP base siguiente") ?: x.nivel?.toInt()?.let { Registro.datos.expBase.getOrNull(it) }), Hud.CIAN, 3), peso = 1f)
+            k.poner(barras, k.barra(fraccion(x.parametro("EXP base"), x.parametro("EXP base siguiente") ?: x.nivel?.toInt()?.let { Registro.datos.curvaDe(x.esTrans).getOrNull(it) }), Hud.CIAN, 3), peso = 1f)
             k.poner(barras, k.barra(fraccion(x.parametro("EXP de clase"), x.parametro("EXP de clase siguiente")), Hud.AZUL, 3), peso = 1f)
             k.poner(centro, barras)
             val (act, semAct) = foto.actividad

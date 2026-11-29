@@ -131,7 +131,9 @@ object Autopiloto {
         val gente = lista.mapIndexed { i, m ->
             val a = if (i == 0) null else comps.firstOrNull { it.second.nombre == m.nombre }?.first
             roidle.nucleo.Buffs.Persona(m.nombre, m.yo, if (i == 0) Registro.buffsQueDa() else a?.buffsQueDa() ?: emptyMap(),
-                if (i == 0) Registro.estados else a?.estados ?: emptyMap(), m.tanque, if (i == 0) Registro.spMax() else a?.spMax() ?: 0)
+                if (i == 0) Registro.estados else a?.estados ?: emptyMap(), m.tanque, if (i == 0) Registro.spMax() else a?.spMax() ?: 0,
+                // Sus habilidades (v1.188): las lecciones de quien canta, los dúos y los espíritus del Espiritualista.
+                if (i == 0) Registro.skills.associate { it.id to it.nivel } else a?.skills?.associate { it.id to it.nivel } ?: emptyMap())
         }
         val r = roidle.nucleo.Buffs.deGrupo(gente)
         return lista.map { it.copy(yo = r[it.nombre] ?: it.yo) }
@@ -696,7 +698,8 @@ object Autopiloto {
         if (ruta == null || firmaR != firmaRuta || ahoraRuta - rutaEn >= RUTA_VALE_MS) {
             // Con tus habilidades, tu SP y lo que ignoras, como la elección de mapa (v1.186: antes a golpe normal y contra todos).
             ruta = PlanificadorDeRuta.planear(yo, clase, null, Registro.mochila, zeny, reserva, d, cat, build, cal, pocion,
-                expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras, habilidades = habRuta, spMax = Registro.spMax(), evitar = evitar)
+                expAhora = Registro.parametro("EXP base") ?: 0, topeHorasCompra = topeHoras, habilidades = habRuta, spMax = Registro.spMax(), evitar = evitar,
+                trans = Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true)
             firmaRuta = firmaR; rutaEn = ahoraRuta
         }
         // 5) La ruta del grupo, si el acompañante está conectado y en el grupo (igual: al cambiar quiénes, sus niveles, clases,
@@ -720,9 +723,11 @@ object Autopiloto {
                 .associate { it.nombre to it.yo }
             roidle.nucleo.RutaDeGrupo.planear(listOf(
                 roidle.nucleo.RutaDeGrupo.Integrante(pp.nombre, conB[pp.nombre] ?: yo, clase, build, Registro.parametro("EXP base") ?: 0, roles[pp.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pp.nombre]?.rol != roidle.nucleo.Rol.APOYO,
-                    ataquesDe[pp.nombre]?.first.orEmpty(), ataquesDe[pp.nombre]?.second ?: 0),
+                    ataquesDe[pp.nombre]?.first.orEmpty(), ataquesDe[pp.nombre]?.second ?: 0,
+                    trans = Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true),
             ) + lista.map { (a, pa, la) -> roidle.nucleo.RutaDeGrupo.Integrante(pa.nombre, conB[pa.nombre] ?: la, pa.clase, a.build, a.parametro("EXP base") ?: 0, roles[pa.nombre]?.rol == roidle.nucleo.Rol.TANQUE, roles[pa.nombre]?.rol != roidle.nucleo.Rol.APOYO,
-                    ataquesDe[pa.nombre]?.first.orEmpty(), ataquesDe[pa.nombre]?.second ?: 0) },
+                    ataquesDe[pa.nombre]?.first.orEmpty(), ataquesDe[pa.nombre]?.second ?: 0,
+                    trans = a.claseId?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true) },
                 d, cat, Preferencias.expRepartidaCache, cal, evitar = evitar)
                 // Se anota de qué se calculó solo si salió (si fallara, la vuelta siguiente lo vuelve a intentar).
                 .also { firmaRutaGrupo = firmaG; rutaGrupoEn = ahoraRuta }

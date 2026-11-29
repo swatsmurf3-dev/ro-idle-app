@@ -57,8 +57,12 @@ object Buffs {
         return out
     }
 
-    /** Un personaje del grupo: [yo] ya con sus propios buffs ([propios]); [activos] los que tiene puestos ahora. */
-    data class Persona(val nombre: String, val yo: Luchador, val da: Map<Int, Dado>, val activos: Map<Int, Int>, val tanque: Boolean, val spMax: Int = 0)
+    /**
+     * Un personaje del grupo: [yo] ya con sus propios buffs ([propios]); [activos] los que tiene puestos ahora. [niveles]: sus habilidades
+     * (v1.188: las lecciones de quien canta, los dúos que sabe, los espíritus del Espiritualista y lo que pide cada espíritu).
+     */
+    data class Persona(val nombre: String, val yo: Luchador, val da: Map<Int, Dado>, val activos: Map<Int, Int>, val tanque: Boolean, val spMax: Int = 0,
+                       val niveles: Map<Int, Int> = emptyMap())
 
     const val CURAR = 28
 
@@ -86,7 +90,18 @@ object Buffs {
     }
 
     /** El grupo: a cada quien (ya con sus buffs) se le suma lo que le mantienen los demás. */
-    fun deGrupo(gente: List<Persona>): Map<String, Luchador> = gente.associate { p ->
+    fun deGrupo(gente: List<Persona>): Map<String, Luchador> {
+        // v1.188: el dúo del Bardo y la Odalisca (uno a la vez), las canciones que les llegan a los propios artistas con su espíritu y la
+        // Adrenalina del Herrero con su espíritu (con cualquier arma menos el arco).
+        val duo = Actuaciones.duoDelGrupo(gente)
+        val conEspirituArtistas = Actuaciones.conEspirituDeArtistas(gente)
+        val haySl = { id: Int -> gente.any { it.yo.clase == "Soul_Linker" && (it.niveles[id] ?: 0) > 0 } }
+        val adrenalinaTotal = haySl(Actuaciones.ESP_FERREIRO) && gente.any { o -> o.yo.clase in setOf("Blacksmith", "Whitesmith") &&
+            o.da[Maestrias.ADRENALINA]?.alGrupo == true && (o.niveles[Maestrias.ADRENALINA] ?: o.da[Maestrias.ADRENALINA]?.nivel ?: 0) >= 5 }
+        return gente.associate { p -> p.nombre to deGrupoUno(p, gente, duo, conEspirituArtistas, adrenalinaTotal) }
+    }
+
+    private fun deGrupoUno(p: Persona, gente: List<Persona>, duo: Triple<Int, Int, String>?, conEspirituArtistas: Set<String>, adrenalinaTotal: Boolean): Luchador {
         val otros = recibeDeOtros(p, gente)
         var l = p.yo
         val notas = ArrayList<String>()
@@ -105,13 +120,25 @@ object Buffs {
                 }
                 KYRIE -> if (p.tanque) { val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0; l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison del grupo ≈ +%.0f HP/s".format(porSeg) }
                 MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat del grupo: SP ×2" }
-                in ReglasHabilidades.canciones -> notas += "${nombre(id)} Nv $nv configurada (proyección: ${ReglasHabilidades.beneficioCancion(id, nv)}; sin sumar bonos no verificados)"
-                Maestrias.ADRENALINA -> if (l.armaTipo in CON_HACHA_O_MAZA && p.activos[23] == null) { l = l.copy(amotionMs = max(100, (l.amotionMs * 0.8).toInt())); notas += "Adrenalina Pura del grupo: ataque 20% más rápido" }
+                // Las canciones y danzas van abajo, con los atributos y las lecciones de quien las toca (v1.188).
+                in ReglasHabilidades.canciones -> {}
+                Maestrias.ADRENALINA -> if ((l.armaTipo in CON_HACHA_O_MAZA || (adrenalinaTotal && l.armaTipo != "Bow")) && p.activos[23] == null && l.armaTipo !in l.aceleraCon) {
+                    l = l.copy(amotionMs = max(100, (l.amotionMs * 0.8).toInt()))
+                    notas += if (l.armaTipo in CON_HACHA_O_MAZA) "Adrenalina Pura del grupo: ataque 20% más rápido" else "Adrenalina Concentrada del grupo (espíritu del Herrero): ataque 20% más rápido"
+                }
                 Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Manejo Perfecto del grupo" }
                 Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Fuerza Violenta del grupo +5% daño" }
             }
         }
-        p.nombre to if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
+        // Canciones y danzas (cada una, la de quien la toque mejor), el dúo, el espíritu de su clase y Kaahi al tanque (v1.188).
+        Actuaciones.deArtistas(p.copy(yo = l), gente, conEspirituArtistas).let { (nl, ns) -> l = nl; notas += ns }
+        duo?.let { (id, nv, quien) ->
+            // Quien empieza el dúo no lo recibe; el Banquete de Njord es de los monstruos: la EXP de más es para todos.
+            if (p.nombre != quien || id == Actuaciones.NJORD) Actuaciones.duo(l, id, nv)?.let { (nl, n) -> l = nl; notas += "$n (dúo del grupo)" }
+        }
+        Actuaciones.espiritu(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
+        Actuaciones.kaahi(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
+        return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
     }
 
     /**

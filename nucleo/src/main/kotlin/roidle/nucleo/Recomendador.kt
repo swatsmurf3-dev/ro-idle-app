@@ -26,7 +26,15 @@ class DatosDelJuego(
     val pasivas: Set<Int> = emptySet(),
     /** El cambio a cada clase (Mestre, nivel, prueba), de la enciclopedia del juego; por id de clase (Swordman, Knight…). */
     val clases: Map<String, ClaseDelJuego> = emptyMap(),
+    /**
+     * La EXP de cada nivel de base de la transclase (v1.188; tabla oficial de la wiki, curvaDeExp.transclasse): desde el 50 pide 4
+     * veces la curva original. Antes la app usaba la normal también con los renacidos (la ruta y la EXP medida salían mal).
+     */
+    val expBaseTrans: List<Long> = emptyList(),
 ) {
+    /** La curva de EXP de base de un personaje normal o trascendido ([trans]); la normal si no está la trascendida. */
+    fun curvaDe(trans: Boolean): List<Long> = if (trans && expBaseTrans.isNotEmpty()) expBaseTrans else expBase
+
     /** La mejor probabilidad por abate (0–1) de que caiga [id], entre todos los monstruos; null si no cae. */
     fun mejorProbabilidad(id: Int): Double? = probabilidades()[id]
 
@@ -62,7 +70,9 @@ class DatosDelJuego(
     )
 
     /** [spawn]: (monstruo, cuántos) según la wiki. */
-    data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList())
+    data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList(),
+                        /** Casillas pisables del mapa (de su .gat; v1.188): para saber cuántos monstruos quedan cerca de una habilidad de área. 0 = sin dato. */
+                        val pisables: Int = 0)
     /** [estimado]: carta; el juego no publica su tasa y se usa la pre-renovación (0,01 % por abate). */
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String,
@@ -73,6 +83,8 @@ class DatosDelJuego(
         val peso: Int = 0,
         /** Lo que suma puesto, como lo da el juego: {"des": 2}, {"sor": 2, "mdef": 5}… (vacío = solo su ATK/DEF). */
         val bonus: Map<String, Int> = emptyMap(),
+        /** Lo que suma puesto según el motor del juego (v1.188; [Efectos]): % contra raza, tamaño, elemento, reducciones…; null = nada. */
+        val efectos: Efectos? = null,
     ) {
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
         val dondeCae: List<DondeCae> get() = DropsDelServidor.dondeCaeDe(id, dondeCaeWiki)
@@ -120,12 +132,14 @@ class DatosDelJuego(
 
         fun desdeTexto(texto: String): DatosDelJuego {
             val j = JSONObject(texto)
+            // Las tablas de cada clase del motor del juego (v1.188): bono por nivel de clase, EXP de clase, HP y SP base.
+            j.optJSONObject("clasesMotor")?.let { ClasesDelMotor.tabla = ClasesDelMotor.leerTodas(it) }
             val mapas = HashMap<String, InfoMapa>()
             j.optJSONObject("mapas")?.let { m ->
                 m.keys().forEach { k ->
                     val o = m.getJSONObject(k)
                     val sp = o.optJSONArray("sp")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) } } ?: emptyList()
-                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"), sp)
+                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"), sp, o.optInt("pc"))
                 }
             }
             val objs = ArrayList<Objeto>()
@@ -139,7 +153,8 @@ class DatosDelJuego(
                     e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10)) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
                 val bonus = o.optJSONObject(10)?.let { b -> b.keys().asSequence().associateWith { k -> b.optInt(k) }.filterValues { it != 0 } } ?: emptyMap()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0), bonus)
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0), bonus,
+                    Efectos.leer(o.optJSONObject(11)))
             }
             // Las armas del Eden (la Guitarra I entre ellas) vienen en juego.json desde la v1.172 (herramientas/eden-del-motor.py).
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
@@ -158,7 +173,8 @@ class DatosDelJuego(
                 j.optJSONArray("expBase")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
                 j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
-                ClaseDelJuego.leerTodas(j.optJSONArray("clases")))
+                ClaseDelJuego.leerTodas(j.optJSONArray("clases")),
+                j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList())
         }
     }
 }

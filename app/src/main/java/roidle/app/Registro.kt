@@ -211,7 +211,8 @@ object Registro {
                 val ganada = if (valor >= antes) (valor - antes).toDouble() else {
                     // Subió de nivel: lo que faltaba del nivel anterior más lo de ahora.
                     val nv = (parametros["Nivel base"] ?: 1L).toInt()
-                    val tabla = datos.expBase
+                    // La curva de su clase (v1.188: los renacidos siguen la de la transclase, 4 veces la original desde el 50).
+                    val tabla = datos.curvaDe(clase?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true)
                     val faltaba = (tabla.getOrNull(nv - 1) ?: tabla.getOrNull(nv) ?: 0L) - antes
                     (maxOf(0L, faltaba) + valor).toDouble()
                 }

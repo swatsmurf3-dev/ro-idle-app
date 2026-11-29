@@ -214,6 +214,26 @@ data class Luchador(
     val katarExtra: Double = 0.0,
     /** Nivel de Aumentar Recuperación de SP: +6 SP y +0,4 % del SP máximo por nivel cada 10 s quieto (v1.186). */
     val nivelRecuperarSp: Int = 0,
+    /**
+     * Lo que suman las piezas puestas y sus cartas según el motor del juego (v1.188): el % contra raza, tamaño, elemento y clase del
+     * monstruo, el de la magia contra raza, el de cada habilidad, el daño crítico y a distancia, las reducciones y la EXP extra.
+     */
+    val efectos: Efectos = Efectos.NADA,
+    /** % que cambia el tiempo de lanzamiento y la espera tras lanzar (Poema de Bragi; v1.188). Negativo = más rápido. */
+    val lanzamientoPct: Int = 0,
+    val esperaPct: Int = 0,
+    /** % que cambia el SP que gastan sus habilidades (Dança Cigana) y su SP máximo (v1.188). */
+    val spUsoPct: Int = 0,
+    val spMaxPct: Int = 0,
+    /** % de EXP de más de los monstruos que mata (Banquete de Njord; v1.188). */
+    val expPct: Int = 0,
+    /** Los monstruos sin la DEF que les da la VIT (Ritmo Caótico; v1.188). */
+    val sinDefVitMonstruo: Boolean = false,
+    /** Lo que cambian los espíritus del Espiritualista en una habilidad (por id): daño, SP, espera, y SP fijo (v1.188). */
+    val habExtra: Map<Int, Double> = emptyMap(),
+    val habSp: Map<Int, Double> = emptyMap(),
+    val habEspera: Map<Int, Double> = emptyMap(),
+    val habSpFijo: Map<Int, Int> = emptyMap(),
 ) {
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
@@ -309,15 +329,27 @@ data class Luchador(
          * HIT, FLEE, Crítico, ASPD — nombres de [Textos.parametro]) y estima lo que falte con tus
          * atributos, nivel y el equipo puesto.
          */
-        fun armar(nivel: Int, atr: Atributos, hpMax: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = ""): Luchador {
+        /**
+         * [sumarEquipo] (v1.188): para un personaje proyectado (la ruta, el análisis de builds), suma también lo fijo del equipo y sus
+         * cartas (atributos, ATK, MATK, HIT, FLEE, crítico, velocidad, DEF y HP); el de un personaje conectado ya viene en los números
+         * del servidor. Lo que el juego aplica al pegar (el % contra raza, tamaño, elemento…) va siempre.
+         */
+        /** El MATK con lo del equipo (proyectado): el fijo y luego el %. */
+        private fun matkConEquipo(base: Int, ef: Efectos, sumar: Boolean): Int = if (!sumar) base else (base + ef.matk) * (100 + ef.matkPct) / 100
+
+        fun armar(nivel: Int, atr0: Atributos, hpMax0: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = "",
+                  sumarEquipo: Boolean = false): Luchador {
+            val ef = Efectos.de(equipo, datos)
+            val atr = if (sumarEquipo) ef.atributos.let { b -> Atributos(atr0.str + b.str, atr0.agi + b.agi, atr0.vit + b.vit, atr0.int + b.int, atr0.dex + b.dex, atr0.luk + b.luk) } else atr0
+            val hpMax = if (sumarEquipo) (hpMax0 + ef.hp) * (100 + ef.hpPct) / 100 else hpMax0
             val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
             val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }
             val tipo = infoArma?.armaTipo?.ifBlank { null } ?: if (arma != null) "Unknown" else "Fist"
             val wlv = infoArma?.nivel ?: 0
             val distancia = tipo in DISTANCIA
             val s = atr
-            val atkStatusEst = if (distancia) s.dex + (s.dex / 10) * (s.dex / 10) + s.str / 5 + s.luk / 5
-                else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5
+            val atkStatusEst = (if (distancia) s.dex + (s.dex / 10) * (s.dex / 10) + s.str / 5 + s.luk / 5
+                else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5) + if (sumarEquipo) ef.atk else 0
             val refinoEst = (arma?.refino ?: 0) * refinoArma(wlv)
             val armaEst = infoArma?.atk ?: 0
             // DEF del equipo: cada pieza puesta (que no sea arma) más ~0,7 por refino de armadura.
@@ -326,7 +358,11 @@ data class Luchador(
                 val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
                 defEst += e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
             }
-            val amotionEst = amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * s.agi + s.dex) / 1000) }
+            val amotionSinEquipo = amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * s.agi + s.dex) / 1000) }
+            // La velocidad del equipo (proyectado): el % acorta el golpe y cada punto fijo de ASPD son 10 ms menos (pre-renovación).
+            val amotionEst = if (sumarEquipo && (ef.aspdPct != 0 || ef.aspd != 0))
+                max(AjustesDelJuego.AMOTION_MINIMA_MS, amotionSinEquipo * (100 - ef.aspdPct) / 100 - 10 * ef.aspd) else amotionSinEquipo
+            if (sumarEquipo) defEst += ef.def
 
             fun sv(n: String) = servidor[n]?.toInt()
             val atk2 = sv("ATK arma")
@@ -348,17 +384,21 @@ data class Luchador(
                 armaTipo = tipo, armaNivel = wlv,
                 defEquipo = sv("DEF") ?: Math.round(defEst).toInt(),
                 defVit = sv("DEF VIT") ?: s.vit,
-                hit = sv("HIT") ?: (nivel + s.dex),
-                flee = sv("FLEE") ?: (nivel + s.agi),
-                criticoPct = sv("Crítico")?.toDouble() ?: (1 + s.luk * 0.3),
+                hit = sv("HIT") ?: (nivel + s.dex + if (sumarEquipo) ef.hit else 0),
+                flee = sv("FLEE") ?: (nivel + s.agi + if (sumarEquipo) ef.flee else 0),
+                criticoPct = sv("Crítico")?.toDouble() ?: (1 + s.luk * 0.3 + if (sumarEquipo) ef.crit else 0.0),
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
                 aDistancia = distancia,
                 fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
-                matkMin = sv("MATK mín") ?: (s.int + (s.int / 7) * (s.int / 7)),
-                matkMax = sv("MATK máx") ?: (s.int + (s.int / 5) * (s.int / 5)),
+                matkMin = sv("MATK mín") ?: matkConEquipo(s.int + (s.int / 7) * (s.int / 7), ef, sumarEquipo),
+                matkMax = sv("MATK máx") ?: matkConEquipo(s.int + (s.int / 5) * (s.int / 5), ef, sumarEquipo),
                 clase = clase,
                 atkMunicion = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.atk } } ?: 0 else 0,
-                elementoAtaque = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.elemento } } ?: 0 else 0,
+                // El de la flecha o bala; si no, el que da el arma (v1.188: Cruz Divina, sagrada; antes todo arma salía neutra).
+                elementoAtaque = (if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.elemento } } else null)
+                    ?.takeIf { it != 0 } ?: ef.elemAtk ?: 0,
+                sinCastigoDeTamano = ef.sinTam,
+                efectos = ef,
             )
         }
     }
@@ -453,6 +493,8 @@ data class Rendimiento(
     val notas: List<String>,
     /** Básico o con habilidades, y por qué (null si no se sabían tus habilidades). */
     val estrategia: Estrategia? = null,
+    /** Monstruos que caen por pelea: más de 1 con una habilidad de área (v1.188). */
+    val abatesPorPelea: Double = 1.0,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 }
@@ -561,7 +603,7 @@ object MotorDeCaza {
     fun dpsContra(yo: Luchador, m: MonstruoInfo): Double {
         if (!m.ataca) return 0.0
         val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
-        val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
+        val golpeSuyo = max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m))
         return teAcierta * golpeSuyo / (max(100, m.intervaloMs) / 1000.0)
     }
 
@@ -609,8 +651,13 @@ object MotorDeCaza {
         // La Fuerza Violenta suma a la % de la habilidad (800 % + 25 % = 825 %), no la multiplica (v1.186; wiki, «% da skill»): en el
         // golpe normal da lo mismo, en una habilidad de 1.000 % antes contaba ×1,25 y en el juego es ×1,025.
         val razonTotal = razon + (yo.multDano - 1)
-        return (max(1.0, base * razonTotal * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino) + yo.atkMaestria) *
-            elem * AjustesDelJuego.danoMult(yo.clase)
+        // Lo que ignora de la DEF del monstruo (cartas y armas que ignoran la de una raza o clase; v1.188).
+        val ignora = yo.efectos.ignoraDef(m)
+        val defPct = m.def.coerceIn(0, 99) * (1 - ignora)
+        val defVit = if (yo.sinDefVitMonstruo) 0.0 else defensaVitMonstruo(m.vit) * (1 - ignora)
+        // Las cartas y el equipo (v1.188): al final, multiplican todo, refino incluido.
+        return (max(1.0, base * razonTotal * (100 - defPct) / 100.0 - defVit + yo.atkRefino) + yo.atkMaestria) *
+            elem * AjustesDelJuego.danoMult(yo.clase) * yo.efectos.multFisico(m, yo.aDistancia)
     }
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
@@ -626,7 +673,8 @@ object MotorDeCaza {
         val normal = normalUno * (1 + yo.dobleGolpe)
         // El crítico pega con el arma al máximo y se salta la DEF (y la rama del Ladrón, ×1,5).
         val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria) * elem *
-            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico
+            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico *
+            yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %.
         val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 100.0) / 100.0
@@ -638,12 +686,14 @@ object MotorDeCaza {
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
         val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
-        val golpeSuyo = max(1.0, (m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit))
+        val golpeSuyo = max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m))
         val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
         val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0
         val zeny = m.drops.sumOf { (item, ch) -> ch / 10000.0 * venta(item) }
+        // La EXP extra por raza del equipo (Carta Am Mut…; v1.188).
+        val expExtra = yo.efectos.expMult(m) * (1 + yo.expPct / 100.0)
         return Pelea(m, pAcierto * 100, porGolpe, golpes, segundos, recibido, teAcierta * 100,
-            m.exp * expFactor * expTasa / 100.0, m.expClase * expFactor * expTasa / 100.0, zeny)
+            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny)
     }
 
     /**
@@ -772,8 +822,13 @@ object MotorDeCaza {
         val gente = jugadoresDe?.invoke(mapa) ?: Competencia.enCanal(catalogo?.jugadores?.get(mapa) ?: 0)
         val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
 
+        // Los agresivos del mapa (el modelo de abajo): también cuentan para el daño en área.
+        val ag = agresivos(mapa, datos)
         // Habilidades: ¿conviene usarlas aquí o basta el golpe normal? Si conviene, las peleas se acortan.
-        val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spMax, busqueda) }
+        // El SP máximo con la Dança Cigana del grupo (v1.188).
+        val spConCanciones = if (yo.spMaxPct != 0) spMax * (100 + yo.spMaxPct) / 100 else spMax
+        // Las de área (v1.188): cuántos otros alcanza cada uso aquí (los agresivos que se suman y los vecinos por la densidad del mapa).
+        val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spConCanciones, busqueda) { h -> DanoEnArea.otros(h, mapa, datos, ag.pSuma) } }
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
             val h = estrategia.habilidad
             peleas = peleas.map { p ->
@@ -784,13 +839,14 @@ object MotorDeCaza {
         }
         // Los Elite (1 de cada 100, con el triple de vida, de EXP y de botín; wiki «Monstro Elite»): en promedio cada abate tarda, recibe,
         // da y suelta un 2 % más (v1.186; se aplica abajo, en la misma copia de los agresivos). La pelea con uno, aparte, entra en la peor.
-        val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion
+        // Con una de área, cada pelea (y su búsqueda) da varios abates (v1.188).
+        val porPelea = if (estrategia != null && estrategia.usarHabilidades) estrategia.objetivos.coerceAtLeast(1.0) else 1.0
+        val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion / porPelea
         val abatesHora = 3600.0 / ciclo
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
         // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
         // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea.
-        val ag = agresivos(mapa, datos)
         val nAg = ag.cuantos.coerceAtLeast(1)
         val dpsAg = ag.lista.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
         val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
@@ -807,7 +863,9 @@ object MotorDeCaza {
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
         // La peor pelea: la del monstruo que más pega y, si pasa al menos una vez por hora, esa misma pelea con el agresivo que
         // más pega encima (antes solo contaba al que matas, y un mapa con agresivos salía más seguro de lo que es).
-        var peor = peleas.maxOf { it.danoRecibido }
+        // En una pelea de área te pegan varios a la vez (hasta 3; v1.188).
+        val atacantes = if (porPelea > 1.0) estrategia?.atacantesEnArea ?: 1.0 else 1.0
+        var peor = peleas.maxOf { it.danoRecibido } * atacantes
         var peorConQuien: String? = null
         for (i in peleas.indices) for ((m, n, dps) in dpsAg) {
             val vecesHora = abatesHora * pesos[i] / total * ag.pSuma * n / nAg
@@ -913,7 +971,7 @@ object MotorDeCaza {
             guardadoHora = prom { guardadoDe(it.monstruo) } * ELITE_PROMEDIO * fBotin * abates,
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
-            objetivos = objetivos.size, notas = notas, estrategia = estrategia,
+            objetivos = objetivos.size, notas = notas, estrategia = estrategia, abatesPorPelea = porPelea,
         )
     }
 

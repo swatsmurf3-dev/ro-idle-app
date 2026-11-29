@@ -5,8 +5,9 @@ Uso: python3 herramientas/cliente-del-juego.py <carpeta-anterior> <carpeta-nueva
 
 - Lee la versión publicada del cliente (versao-do-cliente.json) y la revisión de la wiki (ragidle/wiki/manifesto.json). Si son
   las mismas que las de <anterior>/versao.json, no hace nada (cambio=no). Con FORZAR=true copia igual.
-- Si cambió alguna, baja el cliente (index.html, carregar-jogo.js, Config.js, api.js, Online.js y sus pedazos) y todos los
-  archivos de la wiki (guías, sistemas, novedades, notas de parche, monstruos, ítems, mapas, habilidades, clases, tablas…). Lo
+- Si cambió alguna, baja el cliente (index.html, carregar-jogo.js, Config.js, api.js, Online.js y sus pedazos), todos los
+  archivos de la wiki (guías, sistemas, novedades, notas de parche, monstruos, ítems, mapas, habilidades, clases, tablas…) y el
+  motor de combate del juego (motor-dados.json y motor.js; su versión va en versao.json y, si cambió, en HISTORIAL.md). Lo
   grande va comprimido (.gz). Guarda también el Online.js anterior (cliente-anterior/) para comparar el código.
 - Saca del Online.js los paquetes propios (RAGIDLE, con su número), las acciones (`acao`), los tipos de mensaje y los atributos
   del Codex (protocolo.json), y de la wiki los conteos y los títulos de guías, sistemas, novedades y notas (wiki-resumen.json).
@@ -202,6 +203,20 @@ def main(anterior, nueva):
             wiki.setdefault(clave, json.loads(datos))
             archivos.append(guardar(nueva, f"wiki/{n}", datos))
 
+    # El motor de combate del juego (la calculadora de la wiki, el mismo que usa su servidor; no está en el manifiesto): de aquí
+    # salen el bono de clase, las tablas de HP, SP y EXP de clase y lo que hace cada pieza y carta. herramientas/datos-del-motor.py
+    # lo pasa a juego.json (v1.188). Si no se puede bajar, la copia sigue y el historial lo dice.
+    motor = {}
+    aviso_motor = None
+    try:
+        dados = bajar_codigo(f"{WIKI}motor-dados.json?rev={rev}")
+        m = json.loads(dados)
+        motor = {"contenido": m.get("conteudoVersion"), "rev": m.get("rev"), "version": m.get("versaoDoMotor")}
+        archivos.append(guardar(nueva, "wiki/motor-dados.json", dados))
+        archivos.append(guardar(nueva, "wiki/motor.js", bajar_codigo(f"{WIKI}motor.js?rev={rev}")))
+    except Exception as e:  # noqa: BLE001 — el resto de la copia vale igual
+        aviso_motor = f"- No pude bajar el motor del juego (motor-dados.json): {e}"
+
     # El Online.js anterior, para comparar el código entre las dos últimas versiones.
     anterior_online = os.path.join(anterior, "cliente", "Online.js.gz")
     if previa.get("cliente") and previa.get("cliente") != cliente and os.path.exists(anterior_online):
@@ -214,6 +229,13 @@ def main(anterior, nueva):
     rwiki = resumen_wiki(manifesto, wiki)
     lineas = diferencias(leer_json(os.path.join(anterior, "protocolo.json")), proto,
                          leer_json(os.path.join(anterior, "wiki-resumen.json")), rwiki)
+    motor_antes = previa.get("motor") or {}
+    if motor and previa and (motor.get("contenido"), motor.get("rev")) != (motor_antes.get("contenido"), motor_antes.get("rev")):
+        antes = f" (antes: contenido {motor_antes.get('contenido')}, rev {motor_antes.get('rev')})" if motor_antes else " (primera copia del motor)"
+        lineas.append(f"- Motor del juego: contenido {motor.get('contenido')}, rev {motor.get('rev')}{antes}. Para pasarlo a la app: "
+                      "`python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz \"\" /tmp/cliente/wiki/tabelas.json`.")
+    if aviso_motor:
+        lineas.append(aviso_motor)
     fecha = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     if not previa:
         lineas = [f"- Primera copia: {len(proto['zc'])} paquetes ZC y {len(proto['cz'])} CZ propios, {len(proto['acoes'])} acciones, "
@@ -237,13 +259,17 @@ def main(anterior, nueva):
     with open(os.path.join(nueva, "wiki-resumen.json"), "w", encoding="utf-8") as f:
         json.dump(rwiki, f, ensure_ascii=False, indent=1)
     with open(os.path.join(nueva, "versao.json"), "w", encoding="utf-8") as f:
-        json.dump({"cliente": cliente, "wiki": rev, "copiadoEn": fecha, "cargador": v}, f, ensure_ascii=False, indent=1)
+        json.dump({"cliente": cliente, "wiki": rev, "copiadoEn": fecha, "cargador": v, "motor": motor or motor_antes},
+                  f, ensure_ascii=False, indent=1)
 
     tabla = "\n".join(f"| `{r}` | {n:,} |".replace(",", ".") for r, n in archivos)
+    texto_motor = f"contenido {motor.get('contenido')}, rev {motor.get('rev')}" if motor else "no se pudo bajar"
     with open(os.path.join(nueva, "RESUMEN.md"), "w", encoding="utf-8") as f:
         f.write(f"""# Copia del cliente del juego
 
 - Cliente **{cliente}** · wiki **{rev}** (contenido {manifesto.get('conteudoVersion')}, generada {manifesto.get('geradoEm')}).
+- Motor del juego (`wiki/motor-dados.json.gz` y `wiki/motor.js.gz`): {texto_motor}.
+  `herramientas/datos-del-motor.py` pasa a la app su bono de clase, sus tablas de clase y los efectos de cada pieza y carta.
 - Copiado el {fecha} por el workflow «Copia del cliente del juego» (cada 6 h mira si cambió).
 - `HISTORIAL.md`: qué cambió entre copias (paquetes, acciones, tipos, atributos del Codex, guías, novedades y notas).
 - `protocolo.json` y `wiki-resumen.json`: lo extraído de esta copia.

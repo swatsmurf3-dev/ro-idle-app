@@ -64,6 +64,8 @@ abstract class Personaje {
     val nivel: Long? get() = parametro("Nivel base")
     val nivelClase: Long? get() = parametro("Nivel de clase")
     val claseNombre: String? get() = claseId?.let { Registro.claseNombre(it) }
+    /** Renacido (v1.188): su EXP de base sigue la curva de la transclase. */
+    val esTrans: Boolean get() = claseId?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true
     val cazando: Boolean get() = paso == Paso.CAZANDO
 
     /** Horas desde que entró a cazar (0 si aún no). */
@@ -94,7 +96,7 @@ abstract class Personaje {
     fun faltaNivel(base: Boolean): Pair<Long, Double?>? {
         val exp = parametro(if (base) "EXP base" else "EXP de clase") ?: return null
         val meta = parametro(if (base) "EXP base siguiente" else "EXP de clase siguiente")?.takeIf { it > 0 }
-            ?: if (base) nivel?.toInt()?.let { Registro.datos.expBase.getOrNull(it) }?.takeIf { it > 0 } else null
+            ?: if (base) nivel?.toInt()?.let { Registro.datos.curvaDe(esTrans).getOrNull(it) }?.takeIf { it > 0 } else null
         meta ?: return null
         val falta = (meta - exp).coerceAtLeast(0L)
         val porHora = if (base) expHora()?.first else expClaseHora()

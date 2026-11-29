@@ -213,7 +213,8 @@ class Acompanante(val ranura: Int) {
                     val antes = ultimaExp; ultimaExp = e.valor
                     if (antes != null) expGanada += if (e.valor >= antes) (e.valor - antes).toDouble() else {
                         val nv = (nivel ?: 1L).toInt()
-                        (maxOf(0L, (Registro.datos.expBase.getOrNull(nv - 1) ?: 0L) - antes) + e.valor).toDouble()
+                        val curva = Registro.datos.curvaDe(claseId?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true)
+                        (maxOf(0L, (curva.getOrNull(nv - 1) ?: 0L) - antes) + e.valor).toDouble()
                     }
                 }
                 if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor

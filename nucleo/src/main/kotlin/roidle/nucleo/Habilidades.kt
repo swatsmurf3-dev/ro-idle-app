@@ -35,6 +35,8 @@ data class HabilidadOfensiva(
     val golpes: Int = 1,
     /** Balance del juego: % del daño final en general ("*") y por clase (la clase manda). Vacío = 100 %. */
     val ajustes: Map<String, Int> = emptyMap(),
+    /** El código del juego (WZ_METEOR…): para el % que da el equipo a esta habilidad (v1.188). */
+    val clave: String = "",
 ) {
     /** Cuánto multiplica el juego el daño final de esta habilidad para [clase] (Crux Divinum ×2 con Cruzado…). */
     fun ajuste(clase: String): Double {
@@ -65,7 +67,7 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val original = multiplicadores[i]
         val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
-            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes)
+            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave)
     }
 
     companion object {
@@ -86,9 +88,10 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
 object TablaHabilidades {
     fun de(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? {
         val lv = nivel.coerceIn(1, 10)
+        val codigo = clave.ifBlank { null } ?: CLAVES[id]
         fun h(mult: Double, sp: Int, magica: Boolean = false, elem: Int? = null, lanz: Double = 0.0, esp: Double = 0.0, area: Boolean = false, hit: Int = 0) =
-            HabilidadOfensiva(id, nombre, lv, sp, mult, magica, elem, lanz, esp, area, hit)
-        return when (clave.ifBlank { null } ?: CLAVES[id]) {
+            HabilidadOfensiva(id, nombre, lv, sp, mult, magica, elem, lanz, esp, area, hit, clave = codigo.orEmpty())
+        return when (codigo) {
             "SM_BASH" -> h(1 + 0.3 * lv, if (lv <= 5) 8 else 15, hit = 5 * lv)
             "SM_MAGNUM" -> h(1 + 0.2 * lv, 30, elem = 3, esp = 2.0, area = true, hit = 10 * lv)
             "AC_DOUBLE" -> h(2 * (1 + 0.1 * lv), 12)
@@ -137,9 +140,58 @@ data class Estrategia(
     val segBasico: Double,
     val segConEstrategia: Double,
     val spPorHora: Double,
-    /** Qué parte de los abates puede pagar tu SP (1 = todos). */
+    /** Qué parte de los abates puede pagar tu SP (1 = todos). Con una de área, la parte de las peleas en que la usa. */
     val alcanzaSp: Double,
+    /**
+     * Monstruos que caen por cada pelea (v1.188): 1 con una habilidad de un objetivo; con una de área, 1 + los que alcanza en las peleas
+     * en que la usa (el bot la usa solo con 2 o más juntos).
+     */
+    val objetivos: Double = 1.0,
+    /** Cuántos te pegan a la vez en una pelea de área (para la peor pelea; hasta 3). */
+    val atacantesEnArea: Double = 1.0,
 )
+
+/**
+ * El daño en área (v1.188). El bot usa una habilidad de área solo con 2 o más monstruos juntos («Os golpes em área do padrão só saem
+ * com 2 ou mais monstros lutando com você»; con la vida al 70 % o más cuentan también los que están junto al objetivo), nunca te atacan
+ * más de 3 a la vez, y cada uso le pega a todos los que alcanza. Los que alcanza: los agresivos que ya te atacan (el modelo de agresivos
+ * del motor) más los que hay alrededor según la densidad del mapa (monstruos del mapa entre sus casillas pisables, del .gat) por las
+ * casillas del área (la tabla de áreas del motor del juego; si no está, la de la wiki).
+ */
+object DanoEnArea {
+    /** El lado del área de cada habilidad en casillas (la tabla `aneis` del motor del juego, 29-nov-2026), por id y nivel. */
+    private val ANEIS: Map<Int, List<Int>> = mapOf(
+        21 to List(10) { 5 }, 47 to List(10) { 5 }, 70 to List(10) { 7 }, 79 to List(10) { 9 }, 83 to List(10) { 13 },
+        85 to List(10) { 13 }, 89 to List(10) { 11 }, 91 to List(5) { 5 }, 110 to List(5) { 5 }, 229 to List(5) { 3 },
+        521 to List(10) { 3 }, 536 to List(5) { 5 }, 538 to listOf(3, 3, 3, 5, 5, 5, 7, 7, 7, 9),
+    )
+    /** La wiki de las que el motor no publica: el radio (el lado es 2·radio + 1). */
+    private val RADIO_WIKI = mapOf(7 to 2, 17 to 2, 57 to 2, 62 to 1, 81 to 7, 137 to 1, 153 to 1, 214 to 1, 273 to 2, 413 to 2, 417 to 1,
+        516 to 3, 520 to 4, 525 to 1, 527 to 3, 1006 to 1)
+    /** El Ataque Espiritual reparte el daño entre los que alcanza (no pega más); el Último Dragón es de área solo con el espíritu del Monge. */
+    private val REPARTE = setOf(11)
+
+    /** Casillas que cubre [h] (el Crux Magnum, una cruz de hasta 4 casillas alrededor: 17). */
+    fun casillas(h: HabilidadOfensiva): Int {
+        if (h.id == 254) return 17
+        val lado = ANEIS[h.id]?.let { it.getOrNull(h.nivel - 1) ?: it.last() } ?: RADIO_WIKI[h.id]?.let { 2 * it + 1 } ?: 3
+        return lado * lado
+    }
+
+    /** ¿Cuenta como de área para [yo]? */
+    fun deArea(yo: Luchador, h: HabilidadOfensiva): Boolean = h.area && h.id !in REPARTE && (h.id != 273 || yo.habSpFijo.containsKey(273))
+
+    /**
+     * Cuántos otros monstruos alcanza en promedio un uso de [h] en [mapa]: los agresivos que se suman ([pSuma]) y los vecinos por la
+     * densidad del mapa; hasta 3 (con más, el bot ya no los junta).
+     */
+    fun otros(h: HabilidadOfensiva, mapa: String, datos: DatosDelJuego, pSuma: Double): Double {
+        val info = datos.mapas[mapa] ?: return 0.0
+        val total = info.spawn.sumOf { it.second }
+        val vecinos = if (info.pisables > 0 && total > 1) (total - 1) * casillas(h).toDouble() / info.pisables else 0.0
+        return (pSuma + vecinos).coerceIn(0.0, 3.0)
+    }
+}
 
 object EstrategiaDeHabilidades {
     /** Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. */
@@ -147,8 +199,18 @@ object EstrategiaDeHabilidades {
 
     /** Restricciones adicionales para la selección automática; no niega capacidades manuales del juego. */
     fun utilizable(yo: Luchador, h: HabilidadOfensiva, spMax: Int): Boolean =
-        compatible(yo, h) && ReglasHabilidades.ataqueSimulable(h.id) && h.sp <= spMax &&
+        compatible(yo, h) && ReglasHabilidades.ataqueSimulable(h.id) && spDe(yo, h) <= spMax &&
             (h.id == 77 || !h.magica || yo.matkMax > 0)
+
+    /**
+     * El SP que gasta de verdad un uso de [h]: con lo que cambian las canciones (Dança Cigana), el equipo y los espíritus (v1.188;
+     * los combos del Monje con su espíritu cuestan 2).
+     */
+    fun spDe(yo: Luchador, h: HabilidadOfensiva): Double {
+        yo.habSpFijo[h.id]?.let { return it.toDouble() }
+        val pct = (100 + yo.spUsoPct + yo.efectos.spUsoPct).coerceAtLeast(0) / 100.0
+        return h.sp * pct * (yo.habSp[h.id] ?: 1.0)
+    }
 
     /** Cómo se reparte el tiempo al usar una habilidad una y otra vez: [basicos] golpes normales caben en cada [ciclo]. */
     data class Ritmo(val lanzamiento: Double, val ciclo: Double, val basicos: Int)
@@ -161,9 +223,12 @@ object EstrategiaDeHabilidades {
      * Golpe Fulminante: 0,53 s por uso (antes la app contaba 0,96). Lanzas de Fuego 10: 2,31 s con 2 golpes en medio.
      */
     fun ritmo(yo: Luchador, h: HabilidadOfensiva): Ritmo {
-        val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) + h.fijo
+        // v1.188: el % del lanzamiento y de la espera que dan las canciones (Poema de Bragi) y el equipo; los espíritus, la espera de su habilidad.
+        val lanzaPct = (100 + yo.lanzamientoPct + yo.efectos.castPct).coerceAtLeast(0) / 100.0
+        val esperaPct = (100 + yo.esperaPct + yo.efectos.delayPct).coerceAtLeast(0) / 100.0 * (yo.habEspera[h.id] ?: 1.0)
+        val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) * lanzaPct + h.fijo
         val accion = yo.accionSeg
-        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase), h.recarga * AjustesDelJuego.FACTOR_RECARGA), accion)
+        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), accion)
         val i = max(0.05, yo.intervaloSeg)
         var n = 0; var ultimo = 0.0; var k = 1
         while (k * i < lista - 1e-6 && k <= 60) { if (k * i >= lanza - 1e-6) { n++; ultimo = k * i }; k++ }
@@ -188,9 +253,10 @@ object EstrategiaDeHabilidades {
         if (!compatible(yo, h) || !ReglasHabilidades.ataqueSimulable(h.id) || !ReglasHabilidades.objetivoValido(h.id, m))
             return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
         val ritmo = ritmo(yo, h)
+        val sp = spDe(yo, h)
         if (h.id == 77) {
             val usos = ReglasHabilidades.usosEsconjurar(yo, m, h.nivel, t)
-            return usos * ritmo.ciclo to usos * h.sp
+            return usos * ritmo.ciclo to usos * sp
         }
         val porUso = danoPorUso(yo, p, h, t)
         if (porUso <= 0.0) return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
@@ -199,11 +265,13 @@ object EstrategiaDeHabilidades {
         val usos = ceil(m.hp / porCiclo)
         // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico).
         val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento, yo.intervaloSeg))
-        return (usos - 1) * ritmo.ciclo + ultimo to usos * h.sp
+        return (usos - 1) * ritmo.ciclo + ultimo to usos * sp
     }
 
     /** El daño promedio de un uso de [h] contra el monstruo de [p], ya con la probabilidad de acertar y el balance de tu clase. */
-    fun danoPorUso(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Double {
+    fun danoPorUso(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Double = danoPorUsoBase(yo, p, h, t) * (yo.habExtra[h.id] ?: 1.0)
+
+    private fun danoPorUsoBase(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Double {
         val m = p.monstruo
         val porUso: Double
         if (h.magica) {
@@ -214,14 +282,16 @@ object EstrategiaDeHabilidades {
             // Divina (200 % en un golpe) salía un 18 a 30 % más baja.
             val golpes = if (h.golpes > 1) h.golpes else 1
             val razonGolpe = h.multiplicador / golpes
-            porUso = golpes * max(1.0, matk * razonGolpe * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem * h.ajuste(yo.clase)
+            // v1.188: el % del equipo en esta habilidad multiplica la % del golpe (antes de la MDEF) y las cartas de magia contra raza, al final.
+            porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem *
+                h.ajuste(yo.clase) * yo.efectos.multMagico(m)
         } else {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
             val total = h.multiplicadorContra(m.tamano)
             val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
             val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
             // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).
-            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g, h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
+            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
         }
         return porUso
     }
@@ -230,45 +300,67 @@ object EstrategiaDeHabilidades {
      * Elige: solo ataque básico si los monstruos caen en 1–2 golpes o si ninguna habilidad ahorra al
      * menos el 3 % del tiempo con el SP que regeneras (el SP sin usar se pierde); si no, la que más ahorra.
      */
-    fun elegir(yo: Luchador, peleas: List<Pair<Pelea, Double>>, habilidades: List<HabilidadOfensiva>, t: TablasDeCombate, spMax: Int, busquedaSeg: Double): Estrategia {
+    fun elegir(yo: Luchador, peleas: List<Pair<Pelea, Double>>, habilidades: List<HabilidadOfensiva>, t: TablasDeCombate, spMax: Int, busquedaSeg: Double,
+               /** Cuántos otros monstruos alcanza cada habilidad de área (v1.188; [DanoEnArea.otros]); 0 = ninguno. */
+               area: (HabilidadOfensiva) -> Double = { 0.0 }): Estrategia {
         val total = peleas.sumOf { it.second }.coerceAtLeast(0.0001)
         val segBasico = peleas.sumOf { it.first.segundos * it.second } / total
         val golpes = peleas.sumOf { it.first.golpes * it.second } / total
-        if (golpes <= 2.2) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
         val disponibles = habilidades.filter { utilizable(yo, it, spMax) }
+        // Con una de área que alcanza a otros, conviene aunque caigan rápido (mata a varios por uso).
+        val hayArea = disponibles.any { DanoEnArea.deArea(yo, it) && area(it) >= 0.05 }
+        if (golpes <= 2.2 && !hayArea) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
         val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
         // La Recuperación de SP solo quieto: mientras pelea, no mientras busca al siguiente (v1.186).
         val regenQuieto = regenSpHabilidad(yo.nivelRecuperarSp, spMax)
         var mejor: Estrategia? = null
+        var mejorPuntaje = segBasico + busquedaSeg
         for (h in disponibles) {
+            val lambda = if (DanoEnArea.deArea(yo, h)) area(h) else 0.0
+            // Área (v1.188): con λ otros alrededor (en promedio), la parte de las peleas con 2 o más es 1 − e^−λ y en esas caen 1 + λ/(1 − e^−λ).
+            val p2 = if (lambda > 0) 1 - Math.exp(-lambda) else 0.0
+            val enArea = if (p2 > 0) 1 + lambda / p2 else 1.0
             val porMonstruo = peleas.map { (p, w) ->
                 val uso = pelea(yo, p, h, t)
-                Triple(p, w, if (uso.first.isFinite() && uso.second.isFinite() && uso.first < p.segundos) uso else p.segundos to 0.0)
+                // Con área se usa aunque mate igual de rápido a uno (mata a varios); si no, solo si es más rápida que el golpe normal.
+                val sirve = uso.first.isFinite() && uso.second.isFinite() && (uso.first < p.segundos || (p2 > 0 && uso.first < p.segundos * enArea))
+                Triple(p, w, if (sirve) uso else p.segundos to 0.0)
             }
             val segSkill = porMonstruo.sumOf { it.third.first * it.second } / total
             val spPorAbate = porMonstruo.sumOf { it.third.second * it.second } / total
-            if (segSkill >= segBasico) continue
+            if (p2 <= 0 && segSkill >= segBasico) continue
+            if (p2 > 0 && spPorAbate <= 0.0) continue
             // Lo que el SP alcanza a pagar, en equilibrio: si una parte «a» de las peleas usa la habilidad, se gasta a·SP por
             // abate y se regenera durante a·pelea con habilidad + (1−a)·pelea a golpes + búsqueda (lo natural) y solo durante las
             // peleas (la Recuperación de SP, quieto). Igualando:
             // a = ((regen + quieto)·básico + regen·búsqueda) / (SP + (regen + quieto)·(básico − habilidad)). (Antes se contaba solo
             // el ciclo con habilidad, más corto, y salía menos SP del que de verdad alcanza.)
             val peleando = regen + regenQuieto
-            val alcanza = if (spPorAbate <= 0.0) 1.0
-                else ((peleando * segBasico + regen * busquedaSeg) / (spPorAbate + peleando * (segBasico - segSkill))).coerceIn(0.0, 1.0)
-            val segEfectivo = alcanza * segSkill + (1 - alcanza) * segBasico
-            val ahorro = (segBasico - segEfectivo) / segBasico
-            val spHora = alcanza * spPorAbate * 3600 / (segEfectivo + busquedaSeg)
+            // De área solo se usa en la parte p2 de las peleas: el SP y el tiempo que cuesta, en esa parte.
+            val spUso = if (p2 > 0) p2 * spPorAbate else spPorAbate
+            val segUso = if (p2 > 0) p2 * segSkill + (1 - p2) * segBasico else segSkill
+            val alcanza = if (spUso <= 0.0) 1.0
+                else ((peleando * segBasico + regen * busquedaSeg) / (spUso + peleando * max(0.0, segBasico - segUso))).coerceIn(0.0, 1.0)
+            val uso = if (p2 > 0) p2 * alcanza else alcanza
+            val segEfectivo = uso * segSkill + (1 - uso) * segBasico
+            val objetivos = 1 + uso * (enArea - 1)
+            // Lo que cuesta cada abate con la búsqueda: con área, cada pelea (y su búsqueda) da [objetivos] abates.
+            val puntaje = (segEfectivo + busquedaSeg) / objetivos
+            val ahorro = (segBasico + busquedaSeg - puntaje) / (segBasico + busquedaSeg)
+            val spHora = uso * spPorAbate * 3600 / puntaje.coerceAtLeast(0.01) / objetivos
             // El SP que regeneras se pierde si no lo usas: cualquier ahorro de 3 % o más ya vale la pena.
-            val e = Estrategia(ahorro >= 0.03, h, "", segBasico, segEfectivo, spHora, alcanza)
-            if (mejor == null || e.segConEstrategia < mejor.segConEstrategia) mejor = e
+            val e = Estrategia(ahorro >= 0.03, h, "", segBasico, segEfectivo, spHora, uso, objetivos, if (p2 > 0) min(3.0, enArea) else 1.0)
+            if (mejor == null || puntaje < mejorPuntaje) { mejor = e; mejorPuntaje = puntaje }
         }
         val m = mejor ?: return Estrategia(false, null, "Tus habilidades no matan más rápido que el golpe normal aquí.", segBasico, segBasico, 0.0, 1.0)
-        val ahorro = ((m.segBasico - m.segConEstrategia) / m.segBasico * 100).toInt()
-        return if (m.usarHabilidades) m.copy(razon = "${m.habilidad!!.nombre} Nv ${m.habilidad.nivel} mata un $ahorro% más rápido" +
+        val ahorro = ((segBasico + busquedaSeg - mejorPuntaje) / (segBasico + busquedaSeg) * 100).toInt()
+        val deArea = m.objetivos > 1.0001
+        return if (m.usarHabilidades) m.copy(razon = "${m.habilidad!!.nombre} Nv ${m.habilidad.nivel} " +
+                (if (deArea) "(de área: ~%.1f monstruos por pelea) ".format(m.objetivos) else "") + "mata un $ahorro% más rápido" +
+                if (deArea) ": la usa con 2 o más juntos (el ${(m.alcanzaSp * 100).toInt()}% de las peleas)." else
                 if (m.alcanzaSp < 1) ": la usa cuando tiene SP (alcanza para el ${(m.alcanzaSp * 100).toInt()}% de los abates) y si no, golpe normal." else "; tu SP se recupera entre peleas.")
-            else m.copy(usarHabilidades = false, segConEstrategia = m.segBasico, spPorHora = 0.0,
+            else m.copy(usarHabilidades = false, segConEstrategia = m.segBasico, spPorHora = 0.0, objetivos = 1.0, atacantesEnArea = 1.0,
                 razon = "Ataque básico: ${m.habilidad!!.nombre} ahorraría menos del 3% (tu SP no alcanza para más).")
     }
 }
