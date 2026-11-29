@@ -85,7 +85,7 @@ Con el próximo diagnóstico confirmar:
      Stravline tiene Acierto Nv 7.
 10. ✗ **Codex: el «Resgatar» de EXP o Zeny de algunas entradas.** (El cliente no tiene esa acción para el Codex.)
     - *Cómo:* buscar en la copia del cliente si ya existe la acción. Si existe, reclamarla sola.
-11. ✓ en parte (v1.185) · **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45). Los fijos ya venían en los números del servidor; las runas cuentan al probar piezas. Faltan los de daño en % por raza o tamaño del álbum.
+11. ✓ en parte (v1.185, v1.188) · **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45). Los fijos ya venían en los números del servidor; las runas cuentan al probar piezas; desde la v1.188 también las cartas y el equipo (sus % contra raza, tamaño, elemento y clase, las reducciones y la EXP por raza, del motor del juego). Faltan los de daño en % por raza o tamaño del álbum.
     - *Por qué:* hoy el motor no los cuenta, así que elige mapas y equipo con números más bajos que los reales.
 
 ---
