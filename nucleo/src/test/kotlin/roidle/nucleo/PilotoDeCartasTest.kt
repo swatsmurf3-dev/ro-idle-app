@@ -69,7 +69,9 @@ class PilotoDeCartasTest {
 
     @Test fun `rinde cartas utiles por hora`() {
         val o = PilotoDeCartas.Objetivo(4001, 1002, 10, listOf("A", "B"))
-        // 0,1 % × 600 abates/h × 2 de 4 que la necesitan = 0,3 por hora.
-        assertEquals(0.3, PilotoDeCartas.rinde(o, 600.0, 4), 1e-9)
+        // 0,1 % × 600 abates/h × 2 de 4 que la necesitan = 0,3 por hora, y un 2 % más por los Elite.
+        assertEquals(0.306, PilotoDeCartas.rinde(o, 600.0, 4), 1e-9)
+        // La estimada (1 en 10 000) se cambia por la de la guía del juego: 0,005 % (v1.185).
+        assertEquals(0.5 * 1.02, PilotoDeCartas.probabilidad(1), 1e-9)
     }
 }

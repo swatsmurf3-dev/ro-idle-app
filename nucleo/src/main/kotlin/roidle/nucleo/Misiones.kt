@@ -425,6 +425,12 @@ class EstadoMisionesV2 {
         if (!c.has("aceita")) c.put("aceita", est == "em-andamento" || est == "pronta")
         if (!c.has("pronta")) c.put("pronta", est == "pronta")
         if (!c.has("objetivos")) c.put("objetivos", JSONArray())
+        // El mapa viene en la tarjeta (como la lee el cliente, `cartaoDoServidor`): pasa a los objetivos que no lo traen (v1.185:
+        // la Jornada en la elección de mapa lo necesita).
+        // Solo en la Jornada y la de Taekwon: el cliente usa ese mapa como el de caza solo en esas dos (no en las misiones de arma).
+        val mapa = c.optString("mapa").takeIf { it.isNotBlank() && (origen == "jornada" || origen == "taekwon") }
+        if (mapa != null) c.optJSONArray("objetivos")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { x ->
+            if (x.optString("mapa").isBlank()) { x.put("mapa", mapa); c.optString("mapaRotulo").takeIf { it.isNotBlank() }?.let { x.put("mapaRotulo", it) } } } }
         return c
     }
 

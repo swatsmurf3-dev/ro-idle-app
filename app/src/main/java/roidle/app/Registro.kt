@@ -146,7 +146,8 @@ object Registro {
 
     /** Nombre de la clase en español (los ids del juego). */
     fun claseNombre(): String? = clase?.let { claseNombre(it) }
-    fun claseNombre(id: Int): String? = CLASES_ES[id] ?: roidle.nucleo.SeguirBuild.CLASES[id]
+    // Las trascendidas con su nombre del juego (Lorde, Aprendiz T…), no el de su clase base (v1.185).
+    fun claseNombre(id: Int): String? = CLASES_ES[id] ?: datos.clases.values.firstOrNull { it.job == id }?.nombre ?: roidle.nucleo.SeguirBuild.CLASES[id]
 
     private val CLASES_ES = mapOf(
         0 to "Aprendiz", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Mercader", 6 to "Ladrón",
@@ -410,7 +411,7 @@ object Registro {
     init { roidle.nucleo.MotorDeCaza.seVende = { seVendeId(it) } }
 
     /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta())
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build)
 
     /**
      * Las clases cuyo equipo se guarda con la progresión de equipo: la de ahora y las que le siguen en su build (un Arquero
@@ -439,14 +440,89 @@ object Registro {
     fun pesoVendible(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int = { it.cantidad }, vender: (roidle.nucleo.EnMochila) -> Boolean): Long =
         mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
 
+    /**
+     * El panel «Progresión» de un personaje (v1.185): lo siguiente de cada parte de su progreso y qué lo frena, con lo que la app ya
+     * calcula (la revisión de la build, la forja, las runas, el Codex, el álbum, la Jornada, el peso). [x]: el principal o un acompañante.
+     */
+    fun progresion(x: Personaje): List<Pair<String, String>> {
+        // Lo mismo durante 5 s (la pantalla se repinta seguido; revisar la build y lo que pesa no es gratis).
+        val clave = "${x.nombre}|${System.identityHashCode(x.mochila)}|${x.nivel}|${x.claseId}"
+        progresionCache[x.nombre]?.let { (cuando, k, l) -> if (k == clave && System.currentTimeMillis() - cuando < 5_000) return l }
+        val l = ArrayList<Pair<String, String>>()
+        val nombre = x.nombre
+        val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val nivel = x.nivel?.toInt() ?: 0
+        val s = ServicioCaza.sesionDe(nombre)
+        // La clase: lo que dice el cambio de clase; con la 2ª clase, cuándo renace.
+        val cambio = cambioDeClase[nombre.lowercase()].orEmpty()
+        val real = x.claseId?.let { roidle.nucleo.Trascendidas.nombre(it) }
+        val renace = x.build?.let { b -> real?.let { roidle.nucleo.PlanDeClase.siguiente(b, it) } } == "Novice_High"
+        l += "Clase" to when {
+            cambio.isNotBlank() -> cambio
+            renace -> "a Base 99 y Job 50 renace con la Valquiria (ahora ${x.nivel ?: "?"} / ${x.nivelClase ?: "?"}), si su build la elegiste tú"
+            x.build == null -> "sin build: el cambio de clase no se hace solo"
+            else -> "nada pendiente"
+        }
+        val r = roidle.nucleo.EquipoDeBuild.revisar(x.build, nivel, clase, x.mochila, datos)
+        if (r != null) {
+            val falta = r.lineas.firstOrNull { it.estado !in setOf(roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.SE_QUEDA, roidle.nucleo.EquipoDeBuild.Estado.LO_DECIDE_EL_ARMA) }
+            l += "Equipo" to (r.titulo().substringAfter(": ") + (falta?.let { " · ${it.texto}" } ?: ""))
+            val cartas = r.cartas.filterNot { "ya está puesta" in it }
+            l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas" else cartas.first()
+        } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
+        val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
+        l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }
+        l += "Runas" to textoRunas(x.mochila).ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
+        s?.puntosDelCodex?.let { l += "Codex" to roidle.nucleo.PuntosDelCodex.resumen(it) }
+        if (x.albumTexto.isNotBlank()) l += "Álbum" to x.albumTexto.removePrefix("Álbum de Cartas: ")
+        if (x is PersonajePrincipal) Autopiloto.jornadaPendiente.takeIf { it.isNotEmpty() }?.let { j ->
+            l += "Jornada" to ((j[mapaActual]?.let { "aquí ${roidle.nucleo.Jornada.texto(it)}" } ?: "aquí nada pendiente") + " · ${j.size} mapas con misiones")
+        }
+        val p = x.parametro("Peso"); val pm = x.parametro("Peso máximo")
+        if (p != null && pm != null && pm > 0) {
+            val pct = p * 100 / pm
+            l += "Peso" to "$pct %" + (if (pct >= 40) loQueMasPesa(x.mochila, pm, 3) { x.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { " · lo que más pesa sin venderse: $it" } ?: "" else "")
+        }
+        progresionCache[x.nombre] = Triple(System.currentTimeMillis(), clave, l)
+        return l
+    }
+    private val progresionCache = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, List<Pair<String, String>>>>()
+
+    /**
+     * Las runas de lo puesto, pieza por pieza, y cuántas piezas de la mochila las traen buenas (v1.185); vacío si nada trae runas.
+     * «Gibão +4: HP máx. +250 (Legendaria) · DEF +3 (Rara); … · en la mochila, 2 piezas con runas Raras o Legendarias (se guardan)».
+     */
+    fun textoRunas(mochila: List<roidle.nucleo.EnMochila>): String {
+        val puestas = mochila.filter { it.equipado && it.runas.isNotEmpty() }.sortedBy { roidle.nucleo.Ranura.orden(it.puesto) }
+            .joinToString("; ") { "${datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}${if (it.refino > 0) " +${it.refino}" else ""}: ${roidle.nucleo.Runas.lista(it.runas)}" }
+        val buenas = mochila.count { !it.equipado && roidle.nucleo.Runas.buenas(it.runas) }
+        return listOfNotNull(puestas.ifBlank { null }, if (buenas > 0) "en la mochila, $buenas pieza${if (buenas > 1) "s" else ""} con runas Raras o Legendarias (se guardan)" else null)
+            .joinToString(" · ")
+    }
+
+    /**
+     * Lo que más pesa y no se vende (v1.185): para saber qué llena la mochila (Stravline iba al 65 % con el 1 % vendible). En
+     * porcentaje del peso máximo; vacío si no hay nada que pese.
+     */
+    fun loQueMasPesa(mochila: List<roidle.nucleo.EnMochila>, pesoMax: Long, cuantos: Int = 4, vender: (roidle.nucleo.EnMochila) -> Boolean): String {
+        if (pesoMax <= 0) return ""
+        return mochila.filter { !it.equipado && !vender(it) }
+            .groupBy { it.itemId }.map { (id, l) -> id to l.sumOf { (datos.objeto(id)?.peso ?: 0).toLong() * it.cantidad } to l.sumOf { it.cantidad } }
+            .filter { it.first.second > 0 }.sortedByDescending { it.first.second }.take(cuantos)
+            .joinToString(", ") { (p, n) -> "${datos.objeto(p.first)?.nombre ?: "objeto ${p.first}"} ×$n (${"%.1f".format(p.second * 100.0 / pesoMax)} %)" }
+    }
+
     /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
-                      clases: Collection<String> = emptyList()): Boolean {
+                      clases: Collection<String> = emptyList(),
+                      /** La mochila de ese personaje y su build (v1.185): para vender el equipo de su clase que sobra ([roidle.nucleo.Sobrante]). */
+                      mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
-        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
+        // Ni lo que trae runas Raras o Legendarias (v1.185): la wiki manda vender el equipo «con runas fracas».
+        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || roidle.nucleo.Runas.buenas(o.runas)) return false
         if (id in CATALIZADORES) return false
         val obj = datos.objeto(id) ?: return false
         val tipo = sinAcentos(obj.tipo)
@@ -463,7 +539,9 @@ object Registro {
             // Con la progresión de equipo, lo que puede usar su clase (o la que sigue en su build) se guarda: se lo puede
             // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
             // Sin saber su clase (p. ej. una transclase que la app aún no nombra), se guarda todo el equipo, como antes.
-            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) })) return false
+            // v1.185: menos lo que sobra (rinde igual o menos que lo puesto en su ranura y la build no lo pide): eso se vende.
+            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) &&
+                (mochilaDe == null || !roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases))) return false
         }
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
         if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
@@ -875,11 +953,31 @@ object Registro {
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
         appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
         appendLine(Autopiloto.textoMapa())
+        // La Jornada de Midgard (v1.185): lo que falta aquí y los mapas con más EXP pendiente.
+        Autopiloto.jornadaPendiente.takeIf { it.isNotEmpty() }?.let { j ->
+            val aqui = j[mapaActual]?.let { "aquí ${roidle.nucleo.Jornada.texto(it)}" } ?: "aquí nada pendiente"
+            val otros = j.entries.filter { it.key != mapaActual }.sortedByDescending { it.value.expBase }.take(3)
+                .joinToString(", ") { "${datos.mapas[it.key]?.nombre ?: it.key} (${it.value.misiones}, +${"%,d".format(it.value.expBase)})" }
+            appendLine("Jornada: $aqui" + (if (otros.isNotBlank()) " · con más pendiente: $otros" else ""))
+        }
         if (Autopiloto.estadoProgresion.isNotBlank()) appendLine("Equipo: ${Autopiloto.estadoProgresion}")
-        if (Autopiloto.estadoForja.isNotBlank()) appendLine("Forja: ${Autopiloto.estadoForja}")
+        if (Autopiloto.estadoForja.isNotBlank()) appendLine("Forja: ${Autopiloto.textoForja()}")
+        // Para qué se guarda el zeny (v1.185): la reserva que nunca se gasta y lo que el refino y las compras pueden usar.
+        parametro("Zeny")?.let { z -> val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z, Autopiloto.reserva)
+            appendLine("Zeny: ${"%,d".format(z)} · reserva ${"%,d".format(res)} (la mayor entre tu mínimo de ${"%,d".format(Autopiloto.reserva)} y el 25 %): no la toca nada · " +
+                "cada refino usa lo que sobra, hasta ${"%,d".format(minOf((z - res).coerceAtLeast(0), z / 4))} · una compra, hasta el 60 % del saldo sin bajar de la reserva · " +
+                "runas y removedor de cartas: nunca") }
+        textoRunas(mochila).takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
+        run {
+            val p = parametro("Peso"); val pm = parametro("Peso máximo")
+            if (p != null && pm != null && pm > 0 && p * 100 / pm >= 40)
+                loQueMasPesa(mochila, pm) { sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: ${p * 100 / pm}% · lo que más pesa sin venderse: $it") }
+        }
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
+        ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
+        ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
@@ -887,6 +985,9 @@ object Registro {
         l?.let { appendLine("Combate: ${it.armaTipo} · ATK ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
         val aprendidas = skills.filter { it.nivel > 0 }
         if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
+        // v1.185: las aprendidas que no sirven con el arma de ahora (solo se avisa: el reset cuesta 1.000.000 de zeny o un voto).
+        l?.let { lu -> roidle.nucleo.Maestrias.inutilesConArma(aprendidas.associate { it.id to it.nivel }, lu.armaTipo) { id -> aprendidas.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" } }
+            ?.takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con ${l.armaTipo}: ${it.joinToString(", ")} (se quedan: el reset cuesta 1.000.000 de zeny o un voto; nunca lo hago solo).") }
         appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))
         telemetria.ultimo()?.let { r ->
             appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
@@ -916,7 +1017,12 @@ object Registro {
             val pesoA = a.parametro("Peso"); val pesoMaxA = a.parametro("Peso máximo")
             appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}" +
                 (if (pesoA != null && pesoMaxA != null && pesoMaxA > 0) " · peso ${pesoA * 100 / pesoMaxA}% (vendible ${Registro.pesoVendible(a.mochila, { cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) } * 100 / pesoMaxA}%)" else ""))
+            if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
+                loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
+            textoRunas(a.mochila).takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
+            a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
+                .takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con $arma: ${it.joinToString(", ")} (se quedan; el reset nunca lo hago solo).") } }
             if (a.soloApoyo) appendLine("Preferencia explícita: solo apoyo (desactivar para permitir ataques de una build ofensiva).")
             if (a.faltas.isNotEmpty()) appendLine("Su bot avisa que le falta: " + textoFaltas(a.faltas, a.skills).joinToString("; "))
             a.config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, a.skills, a.luchador(datos)?.armaTipo ?: "Unknown", a.grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }

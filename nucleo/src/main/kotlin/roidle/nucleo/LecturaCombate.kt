@@ -56,7 +56,7 @@ object LecturaCombate {
         val out=ArrayList<String>()
         val preferidas=armasPreferidas(b,apoyo)
         // De Arquero (clase 3) todavía no puede usar instrumento ni látigo: el arco es lo que toca hasta ser Bardo o Bailarina.
-        val antesDeSuArma = clase == 3 && arma == "Bow" && preferidas.any { it == "Musical" || it == "Whip" }
+        val antesDeSuArma = (clase == 3 || clase == 4004) && arma == "Bow" && preferidas.any { it == "Musical" || it == "Whip" }
         if(arma != null && arma!="Unknown" && preferidas.isNotEmpty() && arma !in preferidas && !antesDeSuArma)
             out += "Build y arma no coinciden: $arma; objetivo ${preferidas.joinToString()}."
         if(arma=="Unknown")out += "Arma sin identificar; compatibilidad pendiente."

@@ -51,10 +51,10 @@ object Proyeccion {
         )
     }
 
-    /** Lo que da una pieza en la parte del cuerpo que ocupa (DEF con refino, ATK de arma). */
+    /** Lo que da una pieza en la parte del cuerpo que ocupa (DEF con refino y la de sus runas, ATK de arma). */
     private fun defDe(o: EnMochila, datos: DatosDelJuego): Double {
         val e = datos.objeto(o.itemId)?.equipo ?: return 0.0
-        return e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
+        return e.def + (if (e.grupo == "Armor") o.refino * 0.7 else 0.0) + Runas.bono(o.runas, "def")
     }
 
     /** Las piezas puestas que quita ponerse [donde]. */
@@ -65,18 +65,31 @@ object Proyeccion {
      * esquiva, crítico, ATK y HP. Lo que dan las que salen ya está en tus números del servidor: se quita y se suma lo de la nueva.
      * Antes no se contaban: un arco con DEX +2 rendía igual que uno sin nada, y el revólver del Eden (precisión −5) parecía mejor.
      */
-    private fun conBonos(yo: Luchador, sale: List<EnMochila>, entra: DatosDelJuego.Objeto, datos: DatosDelJuego): Luchador {
-        fun cambio(k: String) = (entra.bonus[k] ?: 0) - sale.sumOf { datos.objeto(it.itemId)?.bonus?.get(k) ?: 0 }
+    private fun conBonos(yo: Luchador, sale: List<EnMochila>, entra: DatosDelJuego.Objeto, datos: DatosDelJuego, runasEntra: List<Runa>): Luchador {
+        // Con las runas (v1.185): las de lo que sale ya están en tus números del servidor (se quitan); las de la que entra, se suman.
+        fun cambio(k: String) = (entra.bonus[k] ?: 0) + Runas.bono(runasEntra, k) -
+            sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
         val l = Buffs.atributos(yo, str = cambio("for"), agi = cambio("agi"), dex = cambio("des"), int = cambio("int"), luk = cambio("sor"))
+        // La velocidad de ataque en porcentaje (runas y algunas piezas): el golpe tarda ese tanto menos.
+        val aspd = cambio("aspd%")
+        // El ATK mágico fijo y en % (piezas y runas): el del servidor ya trae el de lo que sale; se quita y se pone el de lo que entra.
+        fun de(k: String) = sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
+        val pctSale = de("matk%"); val fijoSale = de("matk")
+        val pctEntra = (entra.bonus["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (entra.bonus["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
+        val cambiaMagia = pctSale != pctEntra || fijoSale != fijoEntra
+        fun conMagia(v: Int) = if (v <= 0) v else max(0, ((v - fijoSale) * (100.0 + pctEntra) / (100.0 + pctSale).coerceAtLeast(1.0)).toInt() + fijoEntra)
         return l.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
-            atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, l.hpMax + cambio("hp")))
+            atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, l.hpMax + cambio("hp")),
+            amotionMs = if (aspd == 0) l.amotionMs else max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * (100 - aspd) / 100.0).toInt()),
+            matkMin = if (cambiaMagia) conMagia(l.matkMin) else l.matkMin,
+            matkMax = if (cambiaMagia) conMagia(l.matkMax) else l.matkMax)
     }
 
     /**
      * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
      * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
      */
-    fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego): Luchador? {
+    fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList()): Luchador? {
         val e = obj.equipo ?: return null
         if (e.donde == 0 || (e.atk == 0 && e.def == 0)) return null
         val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }
@@ -120,13 +133,13 @@ object Proyeccion {
                 amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * velocidad * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
                 atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
-            ), listOfNotNull(arma, escudo), obj, datos)
+            ), listOfNotNull(arma, escudo), obj, datos, runas)
         }
         if (e.donde and 32 != 0 && arma != null && arma.puesto.toInt() and 32 != 0) return null
         // Un accesorio (va en cualquiera de las dos ranuras) saca uno solo, el de menos DEF; antes se restaban los dos.
         val salen = quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
         val sale = salen.sumOf { defDe(it, datos) }
-        return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def).toInt().coerceAtLeast(0)), salen, obj, datos)
+        return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def + Runas.bono(runas, "def")).toInt().coerceAtLeast(0)), salen, obj, datos, runas)
     }
 }
 

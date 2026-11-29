@@ -485,6 +485,21 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
+    /** El panel «Progresión» (v1.185): lo siguiente de cada parte del progreso del personaje y qué lo frena. */
+    private fun bloqueProgresion(col: LinearLayout, x: Personaje) {
+        val lineas = try { Registro.progresion(x) } catch (e: Exception) { return }
+        if (lineas.isEmpty()) return
+        val p = k.panel(gap = 6)
+        k.poner(p, k.rotulo("PROGRESIÓN · LO QUE SIGUE Y QUÉ LO FRENA"))
+        lineas.forEach { (que, texto) ->
+            val sb = SpannableStringBuilder("${que.uppercase()}  ")
+            sb.setSpan(ForegroundColorSpan(Hud.CIAN), 0, sb.length, 0)
+            sb.append(texto)
+            k.poner(p, k.texto(sb, Hud.TINTA, 12.5f))
+        }
+        k.poner(col, p)
+    }
+
     /** Su build: la fase de ahora con los atributos que pide (cuánto lleva) y la habilidad que sigue. */
     private fun bloqueBuild(col: LinearLayout, x: Personaje) {
         val b = x.build
@@ -594,6 +609,7 @@ class MainActivity : Activity() {
         k.poner(col, g1); k.poner(col, g2)
         bloqueTiene(col, x)
         bloqueBuild(col, x)
+        bloqueProgresion(col, x)
 
         if (cazando) {
             val acc = k.fila(8)
@@ -822,6 +838,7 @@ class MainActivity : Activity() {
         k.poner(col, g1); k.poner(col, g2)
         bloqueTiene(col, x)
         bloqueBuild(col, x)
+        bloqueProgresion(col, x)
 
         // Acciones
         if (cazando) {
@@ -1238,6 +1255,17 @@ class MainActivity : Activity() {
             k.poner(f, k.rotulo(if (elegida && eq != null) "${if (eq.atk > 0) "ATK ${eq.atk}" else "DEF ${eq.def}"}${if (cartas > 0) " · $cartas CARTA${if (cartas > 1) "S" else ""}" else ""}" else derecha,
                 if (paso == null) Hud.TENUE else if (paso.esSeguro) Hud.CIAN else Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, f)
+            // Sus runas (v1.185), con el color de su rareza: así se ve por qué una pieza que cayó le gana a la de tienda.
+            if (o.runas.isNotEmpty()) {
+                val r = SpannableStringBuilder()
+                o.runas.forEachIndexed { i, ru ->
+                    if (i > 0) r.append("  ·  ")
+                    val desde = r.length
+                    r.append("${roidle.nucleo.Runas.texto(ru)} (${roidle.nucleo.Runas.rareza(ru.rareza)})")
+                    r.setSpan(ForegroundColorSpan(when (ru.rareza) { 3 -> Hud.AMBAR; 2 -> Hud.AZUL; 1 -> Hud.CIAN; else -> Hud.TENUE }), desde, r.length, 0)
+                }
+                k.poner(p, k.texto(r, Hud.TENUE, 12f))
+            }
             if (elegida && paso != null && eq != null) detallePieza(p, o, eq, paso)
             k.poner(col, p)
         }
@@ -1623,7 +1651,7 @@ class MainActivity : Activity() {
         val estado = listOfNotNull(
             Autopiloto.estadoMapa?.takeIf { it.isNotBlank() } ?: Autopiloto.textoMapa().takeIf { Autopiloto.modo != Autopiloto.Modo.APAGADO && it.isNotBlank() },
             Autopiloto.estadoProgresion.takeIf { it.isNotBlank() }?.let { "Equipo: $it" },
-            Autopiloto.estadoForja.takeIf { it.isNotBlank() }?.let { "Forja: $it" },
+            Autopiloto.estadoForja.takeIf { it.isNotBlank() }?.let { "Forja: ${Autopiloto.textoForja()}" },
         )
         if (estado.isNotEmpty() || Autopiloto.ultimoError.isNotEmpty()) k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
         estado.forEach { k.poner(p, k.texto(it, Hud.TENUE, 12f).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }) }

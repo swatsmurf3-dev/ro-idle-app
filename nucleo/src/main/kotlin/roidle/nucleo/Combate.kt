@@ -113,8 +113,11 @@ object AjustesDelJuego {
         4010 to "High_Wizard", 4011 to "Whitesmith", 4012 to "Sniper", 4013 to "Assassin_Cross", 4014 to "Lord_Knight", 4015 to "Paladin",
         4016 to "Champion", 4017 to "Professor", 4018 to "Stalker", 4019 to "Creator", 4020 to "Clown", 4021 to "Gypsy", 4022 to "Paladin",
     )
-    /** El nombre de la clase [id] como lo usa el juego en sus tablas ("" si no se sabe). */
-    fun clase(id: Int?): String = id?.let { SeguirBuild.CLASES[it] ?: OTRAS[it] } ?: ""
+    /**
+     * El nombre de la clase [id] como lo usa el juego en sus tablas ("" si no se sabe): las trascendidas con el suyo (Lord_Knight,
+     * High_Priest…), que el balance distingue, aunque [SeguirBuild.CLASES] las nombre por su clase base desde la v1.185.
+     */
+    fun clase(id: Int?): String = id?.let { Trascendidas.CLASES[it] ?: SeguirBuild.CLASES[it] ?: OTRAS[it] } ?: ""
 }
 
 /** Tus números de combate. [fuente]: «servidor» si vienen del juego, «estimado» si se calcularon. */

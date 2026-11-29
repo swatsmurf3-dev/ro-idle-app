@@ -65,8 +65,8 @@ object PuntosDelCodex {
     /** Si el mensaje dice que el servidor no aceptó el gasto, el motivo (como el cliente: `avisoDeMarcacao` o `recusa`). */
     fun rechazo(j: JSONObject): String? = j.texto("avisoDeMarcacao") ?: j.optJSONObject("campos")?.texto("avisoDeMarcacao") ?: j.texto("recusa")
 
-    /** Las clases que pegan con magia (la línea del Mago y la del Acólito salvo el Monje, y el Soul Linker). */
-    private val CLASES_MAGICAS = setOf(2, 9, 16, 4, 8, 4049)
+    /** Las clases que pegan con magia (la línea del Mago y la del Acólito salvo el Monje, y el Soul Linker), con sus trascendidas. */
+    private val CLASES_MAGICAS = setOf(2, 9, 16, 4, 8, 4049, 4003, 4010, 4017, 4005, 4009)
     fun claseMagica(claseId: Int?): Boolean = claseId in CLASES_MAGICAS
 
     private val FISICO = mapOf("ataque" to 1.0, "aspd" to 0.8, "hpMax" to 0.35, "defesa" to 0.35, "recarga" to 0.25, "esquiva" to 0.2,
@@ -93,6 +93,35 @@ object PuntosDelCodex {
             Rol.APOYO_ATAQUE -> mezcla(APOYO, if (magico) MAGIA else FISICO)
             null -> if (magico) MAGIA else FISICO
         }
+    }
+
+    /**
+     * El Acierto y la Esquiva con sus números de verdad contra los monstruos de su mapa (v1.185). Acierto: si el golpe ya entra casi
+     * siempre, no da nada; si falla, cada punto (~1 % de acierto) vale como 1/acierto % de daño (lo que vale el ataque dividido por la
+     * probabilidad de acertar). Esquiva: cada punto quita ~1 % de los golpes solo contra los monstruos que pueden fallarle (ni los que
+     * le aciertan siempre ni los que ya casi nunca): su peso, en la proporción de los que pegan con esa chance. Los que pegan con magia
+     * aciertan siempre: su Acierto sigue en 0. Sin monstruos conocidos, los pesos de su papel.
+     */
+    fun conAciertoYEsquiva(pesos: Map<String, Double>, yo: Luchador?, monstruos: List<Pair<MonstruoInfo, Int>>): Map<String, Double> {
+        // Los que caza (sin jefes), por cuántos hay de cada uno.
+        val caza = monstruos.filter { !it.first.jefe && it.second > 0 }
+        val total = caza.sumOf { it.second }.toDouble()
+        if (yo == null || total <= 0) return pesos
+        val m = pesos.toMutableMap()
+        if ("acerto" in pesos) {
+            // Cada monstruo: si su acierto crudo está entre el 5 % y el 100 %, un punto más vale 100/crudo % de daño; fuera de eso
+            // (ya acierta siempre, o en el piso del 5 %) no cambia nada.
+            val vale = caza.sumOf { (mo, n) -> val crudo = 80.0 + yo.hit - (mo.nivel + mo.agi); (if (crudo >= 5.0 && crudo < 100.0) 100.0 / crudo else 0.0) * n } / total
+            m["acerto"] = (pesos["ataque"] ?: 0.0) * vale
+        }
+        val pegan = caza.filter { it.first.ataca }
+        val nPegan = pegan.sumOf { it.second }.toDouble()
+        if ("esquiva" in pesos && nPegan > 0) {
+            // Un punto de esquiva quita un golpe de cada 100 solo si su acierto crudo está entre más del 5 % y el 100 % (incluido).
+            val cambia = pegan.filter { (mo, _) -> val crudo = 80.0 + mo.nivel + mo.dex - yo.flee; crudo > 5.0 && crudo <= 100.0 }.sumOf { it.second }
+            m["esquiva"] = (pesos["esquiva"] ?: 0.0) * cambia / nPegan
+        }
+        return m
     }
 
     /** Lo que da el siguiente nivel de [x] por punto que cuesta, con estos [pesos] (0 si no le sirve o ya está en el tope). */

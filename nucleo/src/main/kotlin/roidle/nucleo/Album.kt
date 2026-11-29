@@ -117,10 +117,12 @@ class AlbumDeCartas {
      * Las cartas que se registran solas: comunes, sueltas en la mochila (no encajadas), que el álbum aún no tiene y que el
      * servidor no marcó como bloqueadas (trabadas, del personaje o premio único).
      */
-    fun paraRegistrar(mochila: List<EnMochila>): List<Int> {
+    fun paraRegistrar(mochila: List<EnMochila>, guardar: Map<Int, Int> = emptyMap()): List<Int> {
         if (!disponible || !conEstado || catalogo.isEmpty()) return emptyList()
-        return mochila.asSequence().filter { !it.equipado && it.cantidad > 0 }.map { it.itemId }.distinct()
-            .filter { id -> catalogo[id]?.comun == true && id !in registradas && id !in bloqueadas }.sorted().toList()
+        val sueltas = mochila.filter { !it.equipado && it.cantidad > 0 }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
+        // [guardar] (v1.185): las que la build va a encajar ([Encaje.reservadas]) no se gastan; si sobran, sí.
+        return sueltas.filter { (id, n) -> n > (guardar[id] ?: 0) }.keys
+            .filter { id -> catalogo[id]?.comun == true && id !in registradas && id !in bloqueadas }.sorted()
     }
 
     /** Las de MVP o mini jefe (o sin rareza conocida) que tienes y el álbum no: esas no se gastan solas (lo decides tú). */
@@ -224,5 +226,15 @@ object PilotoDeCartas {
      * Cartas útiles por hora: probabilidad × abates por hora de su monstruo × la parte del grupo ([enGrupo] personajes) que la necesita (la que
      * cae le toca a uno: si ya la tiene, no sirve; no se puede pasar a otro).
      */
-    fun rinde(o: Objetivo, abatesHora: Double, enGrupo: Int): Double = o.chance / 10000.0 * abatesHora * o.quienes.size / enGrupo.coerceAtLeast(1)
+    fun rinde(o: Objetivo, abatesHora: Double, enGrupo: Int): Double = probabilidad(o.chance) / 10000.0 * abatesHora * o.quienes.size / enGrupo.coerceAtLeast(1)
+
+    /**
+     * La carta de monstro común cae al 0,005 % por abate (guía del juego: 1 de cada 20.000; v1.185). El servidor no la publica (en
+     * el Codex sale «rara») y los datos guardan 1 en 10.000: esa estimación se cambia por la de la guía. Los Elite (1 de cada 100
+     * monstruos, con el triple de drop) suben el promedio un 2 %.
+     */
+    const val TASA_CARTA_COMUN = 0.5
+    const val FACTOR_ELITE = 1.02
+    /** La probabilidad por abate en diezmilésimas: la del servidor si la publica; si no (1 = la estimada), la de la guía. */
+    fun probabilidad(chance: Int): Double = (if (chance <= 1) TASA_CARTA_COMUN else chance.toDouble()) * FACTOR_ELITE
 }

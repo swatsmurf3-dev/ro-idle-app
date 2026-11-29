@@ -41,7 +41,8 @@ class DatosDelJuego(
     }
 
     /** Ids de equipo y cartas que recomienda alguna build. */
-    val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } }.toSet() }
+    // Con las cartas del equipo por fase (v1.185): una que se va a encajar no se vende aunque el álbum ya la tenga.
+    val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } + b.equipoCompleto.flatMap { f -> f.cartas.map { it.item } } }.toSet() }
 
     /** Una habilidad de ataque a [nivel]: con los números de la wiki; si no está, la tabla fija. */
     fun habilidad(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? =

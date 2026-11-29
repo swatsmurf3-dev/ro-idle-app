@@ -81,8 +81,10 @@ class CambioDeClaseTest {
         assertEquals("prova-mago", (PlanDeClase.decidir(build("bruxo-aoe"), true, "Novice", 10, 12, m, datos.clases) as PasoDeClase.Prueba).id)
         // Sin el Marco todavía, espera.
         assertTrue(PlanDeClase.decidir(tyr, true, "Novice", 10, 12, null, datos.clases) is PasoDeClase.Esperar)
-        // Ya en la última clase de su build, nada.
-        assertTrue(PlanDeClase.decidir(tyr, true, "Knight", 50, 99, m, datos.clases) is PasoDeClase.Nada)
+        // Ya en la última clase de su camino (desde la v1.185, la trascendida), nada; el Caballero 99/50 espera que el servidor ofrezca
+        // el renacimiento (RenacimientoTest).
+        assertTrue(PlanDeClase.decidir(tyr, true, "Lord_Knight", 50, 99, m, datos.clases) is PasoDeClase.Nada)
+        assertTrue(PlanDeClase.decidir(tyr, true, "Knight", 50, 99, m, datos.clases) is PasoDeClase.Esperar)
         // De Espadachim al 40 con la build de Cruzado: su prueba de especialización (la de la enciclopedia).
         val cruz = MarcoDeClase(TrocaDeClase("segunda-profissao", "bloqueada", null, emptyList(), false, emptyList()),
             listOf(PruebaDeClase("prova-templario", "Prova de Especialização: Templário", "especializacao", "disponivel", "aceitar", null, true),

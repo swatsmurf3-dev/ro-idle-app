@@ -142,7 +142,14 @@ class BuildTest {
         val actual = Atributos(obj.str, 1, obj.vit, 1, 1, 1) // le falta DEX y AGI
         val i = SeguirBuild.siguienteAtributo(tyr, 20, actual, 5)
         assertEquals("DEX", Atributos.NOMBRES[i!!].takeIf { obj.dex > 1 } ?: "DEX")
-        assertNull(SeguirBuild.siguienteAtributo(tyr, 20, obj, 50)) // ya llegó: nada que subir
+        // Ya llegó a lo de esta fase: sigue con lo que pide la siguiente (v1.185; antes guardaba los puntos hasta el nivel de esa fase).
+        val siguiente = tyr.fases.first { it.desde > tyr.fase(20)!!.desde }.objetivo.lista()
+        val adelanta = SeguirBuild.siguienteAtributo(tyr, 20, obj, 50)
+        kotlin.test.assertNotNull(adelanta); kotlin.test.assertTrue(obj.lista()[adelanta] < siguiente[adelanta])
+        // Con todas las fases cumplidas, nada que subir.
+        val ultima = tyr.fases.maxByOrNull { it.desde }!!.objetivo
+        val todo = Atributos(maxOf(obj.str, ultima.str), maxOf(obj.agi, ultima.agi), maxOf(obj.vit, ultima.vit), maxOf(obj.int, ultima.int), maxOf(obj.dex, ultima.dex), maxOf(obj.luk, ultima.luk))
+        assertNull(SeguirBuild.siguienteAtributo(tyr, 20, todo, 50))
         assertNull(SeguirBuild.siguienteAtributo(tyr, 20, actual, 1)) // 1 punto no alcanza (cuesta 2)
     }
 

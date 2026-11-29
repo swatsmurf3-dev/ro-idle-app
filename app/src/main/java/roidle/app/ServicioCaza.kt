@@ -250,10 +250,14 @@ class ServicioCaza : Service() {
         s.revisarCanales = true
         s.quierePase = Preferencias.paseActivo(this)
         s.albumAutomatico = Preferencias.albumAutomatico(this)
+        s.datosDelJuego = Registro.datos
+        s.encajarCartas = { Autopiloto.progresionEquipo }
         Registro.albumPrincipal = s.album
         // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
         s.codexAutomatico = Preferencias.codexAutomatico(this)
-        s.pesosCodex = { roidle.nucleo.PuntosDelCodex.pesos(Autopiloto.roles[Registro.nombrePersonaje]?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(Registro.clase)) }
+        // Con el Acierto y la Esquiva contra los monstruos de su mapa (v1.185).
+        s.pesosCodex = { roidle.nucleo.PuntosDelCodex.conAciertoYEsquiva(roidle.nucleo.PuntosDelCodex.pesos(Autopiloto.roles[Registro.nombrePersonaje]?.rol,
+            roidle.nucleo.PuntosDelCodex.claseMagica(Registro.clase)), Registro.luchador(), monstruosDe(Registro.mapaActual, Registro.config)) }
         s.fuenteDeCasillas = casillas
         val cuenta = Credenciales.leer(this)
         if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) {
@@ -303,6 +307,7 @@ class ServicioCaza : Service() {
                 paso("su estado") { c.a.ocupacion = ocupacionDe(c.sesion, c) }
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 paso("el Eden") { edenAcompanante(c) }
+                paso("la Jornada") { recibirJornada(c.sesion, c.a.misiones, c.a.paso, "[${c.a.quien()}] ") }
                 paso("seguir al líder") {
                     // Apoyo que quedó fuera del reparto de EXP: caza por su cuenta para alcanzar al grupo.
                     c.atrasado = atrasadoParaElReparto(c)
@@ -328,7 +333,7 @@ class ServicioCaza : Service() {
                 sesion?.tic(System.currentTimeMillis())
                 if (Registro.paso == Paso.CAZANDO) principalVistaCazandoEn = System.currentTimeMillis()
                 // Sin los ensayos del pase que separaban al grupo (formación 2+2, otro canal, cacería independiente): siempre juntos.
-                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it); ponerseDeLaMochila(it, null)
+                sesion?.let { cambioDeClasePrincipal(it); edenPrincipal(it); recibirJornada(it, Registro.misiones, Registro.paso, ""); municionPrincipal(it); quitarEnsayosDelPase(it); revisarVerificacionPase(it); pracaPrincipal(it); ponerseDeLaMochila(it, null)
                     abrirBaul(it, Registro.mochila, Registro.nombrePersonaje, ""); vigilarBotPrincipal(it)
                     soltarPausaSiCaza(it, Registro.nombrePersonaje, Registro.bot?.ligado == true)
                     if (!paseEnCurso) devolverEvitadosDelPase(it) }
@@ -533,9 +538,12 @@ class ServicioCaza : Service() {
         s2.alRechazarVersion = { configLeidaEn = 0L }
         s2.quierePase = Preferencias.paseActivo(this)
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
+        s2.datosDelJuego = Registro.datos
+        s2.encajarCartas = { Autopiloto.progresionEquipo }
         a.album = s2.album
         s2.codexAutomatico = Preferencias.codexAutomatico(this)
-        s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)) }
+        s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.conAciertoYEsquiva(roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)),
+            a.luchador(Registro.datos), monstruosDe(a.mapa, a.config)) }
         // El mapa de casillas para caminar hasta el NPC de la tienda (el mismo que usa la principal). Sin él, caminaba a
         // ciegas en tramos cortos y se rendía («no encontré camino hasta el NPC»): no vendía ni compraba.
         s2.fuenteDeCasillas = casillas
@@ -1838,7 +1846,10 @@ class ServicioCaza : Service() {
         fun cuenta(nombre: String, ss: Sesion, config: org.json.JSONObject?, ligado: Boolean?, apoyo: Boolean) {
             if (nombre.isBlank()) return
             val mismo = ss.mapaConCanal == v.lugar && ss.paso == Paso.CAZANDO && !ss.muerto && !ss.enMandado && !ss.viajando
-            val filtros = config?.let { EditarConfig.evitadosDe(it).toSet() == filtro && v.mob !in filtro }
+            // Con la config todavía sin confirmar (recién llegado, recién guardada) no se juzga el filtro: salía «filtros incorrectos»
+            // justo después de guardarla (v1.185).
+            val filtros = if (ss.configuracionPendiente || ahora - v.desde < 30_000) null
+                else config?.let { EditarConfig.evitadosDe(it).toSet() == filtro && v.mob !in filtro }
             val r = v.informe(nombre,ahora,mismo,filtros,ligado,apoyo)
             val otro = r.otraEspecie?.let { id -> Registro.datos.monstruos[id.toInt()]?.nombre ?: "#$id" }
             val c = companeros.firstOrNull { it.sesion === ss }
@@ -2251,7 +2262,7 @@ class ServicioCaza : Service() {
         if (cartaActual?.first?.carta != elegida.first.carta) {
             val o = elegida.first
             Registro.anotar("Cartas: farmeo ${d.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${d.monstruos[o.mobId]?.nombre ?: "monstruo ${o.mobId}"} " +
-                "(${"%.2f".format(o.chance / 100.0)} % por abate; ≈ ${"%.2f".format(elegida.third)} útiles por hora; la necesitan: ${o.quienes.joinToString(", ")}).")
+                "(${"%.4f".format(roidle.nucleo.PilotoDeCartas.probabilidad(o.chance) / 100.0)} % por abate; ≈ ${"%.2f".format(elegida.third)} útiles por hora; la necesitan: ${o.quienes.joinToString(", ")}).")
         }
         cartaActual = elegida.first to elegida.second
         cartaRinde = elegida.third
@@ -2779,7 +2790,8 @@ class ServicioCaza : Service() {
         s.claseActiva?.takeIf { !it.terminado }?.let { Registro.cambioDeClase[clave] = "Con el Mestre para ser ${it.nombre}."; return null }
         if (ahora < (proximaRevisionClase[clave] ?: 0L)) return null
         proximaRevisionClase[clave] = ahora + 30_000
-        val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual]
+        // La clase real (v1.185: con las trascendidas por su nombre, para el renacimiento y el camino trascendido).
+        val clase = roidle.nucleo.Trascendidas.nombre(s.claseActual)
         val tuya = build != null && Preferencias.build(this, nombre) == build.id && Preferencias.buildElegidaPorTi(this, nombre)
         val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase)
         // Las segundas clases (y el Justiceiro y el Ninja) piden gastar todos los puntos de habilidad: con el nivel de clase listo,
@@ -2829,12 +2841,37 @@ class ServicioCaza : Service() {
                 return false
             }
         }
-        val clase = roidle.nucleo.SeguirBuild.CLASES[s.claseActual] ?: return true
+        val clase = roidle.nucleo.Trascendidas.nombre(s.claseActual) ?: return true
         val otras = roidle.nucleo.PlanDeClase.otras(clase, paso.destino.id, Registro.datos.clases)
         val porQue = s.iniciarCambioDeClase(paso, otras)
         if (porQue == null) { Registro.cambioDeClase[nombre.lowercase()] = "Con el Mestre para ser ${paso.nombre}."; avisar(AVISO_CLASE, "$nombre va con el Mestre", "Va a ser ${paso.nombre} (la clase de su build).") }
         else Registro.cambioDeClase[nombre.lowercase()] = "Listo para ser ${paso.nombre}; espero ($porQue)."
         return true
+    }
+
+    /** Los monstruos que viven en [mapa] (con o sin canal) y cuántos de cada uno, sin los que ignora su bot ([config]). */
+    private fun monstruosDe(mapa: String, config: org.json.JSONObject?): List<Pair<roidle.nucleo.MonstruoInfo, Int>> {
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        return Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.spawn.orEmpty()
+            .mapNotNull { (id, n) -> Registro.datos.monstruos[id]?.takeIf { id !in evitar }?.let { it to n } }
+    }
+
+    // ── Jornada de Midgard (v1.185) ─────────────────────────────────────────────────────────────
+
+    /** (sesión, misión) → cuándo se pidió recibirla: la misma, una vez cada 2 min. */
+    private val jornadaPedidas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Las misiones de la Jornada que quedaron listas se reciben solas (la EXP de base y de clase), sin pasar por el piloto de misiones:
+     * la Jornada anda sola y no ocupa vaga. Si el servidor la paga al completarla, no llega ninguna lista y esto no hace nada.
+     */
+    private fun recibirJornada(s: Sesion, lista: roidle.nucleo.ListaDeMisiones?, paso: Paso, prefijo: String) {
+        if (paso != Paso.CAZANDO || s.enMandado) return
+        val ahora = System.currentTimeMillis()
+        val m = roidle.nucleo.Jornada.listas(lista).firstOrNull { (jornadaPedidas["${System.identityHashCode(s)}:${it.id}"] ?: 0L) < ahora - 120_000 } ?: return
+        jornadaPedidas["${System.identityHashCode(s)}:${m.id}"] = ahora
+        Registro.anotar("${prefijo}Jornada de Midgard: recibo «${m.nombre}».")
+        s.misionV2("receber", m.id)
     }
 
     // ── Cursos del Eden ─────────────────────────────────────────────────────────────────────────
@@ -3627,6 +3664,30 @@ class ServicioCaza : Service() {
             i.sesion?.codexAutomatico = activo
             i.companeros.forEach { it.sesion.codexAutomatico = activo }
         }
+        /** Cuántas veces se guardó la config de cada personaje en la última hora y qué cambió (para el diagnóstico; v1.185). */
+        fun estadoGuardadosConfig(): List<Pair<String, String>> = try {
+            val i = instancia
+            if (i == null) emptyList() else
+                listOfNotNull(i.sesion?.let { s -> Registro.nombrePersonaje.ifBlank { "Principal" } to s.resumenGuardadosDeConfig }) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.resumenGuardadosDeConfig }
+        } catch (e: Exception) { emptyList() }
+        /** La sesión del personaje [nombre] (la principal o un acompañante conectado); null si no está. */
+        fun sesionDe(nombre: String): Sesion? = try {
+            val i = instancia
+            when {
+                i == null || nombre.isBlank() -> null
+                nombre.equals(Registro.nombrePersonaje, true) -> i.sesion
+                else -> i.companeros.toList().firstOrNull { it.a.nombre.equals(nombre, true) }?.sesion
+            }
+        } catch (e: Exception) { null }
+        /** El historial de la forja de cada personaje conectado (v1.185, para el diagnóstico); sin intentos no sale. */
+        fun estadoHistorialForja(): List<Pair<String, String>> = try {
+            val i = instancia
+            fun nombre(id: Int) = Registro.datos.objeto(id)?.nombre ?: "objeto $id"
+            if (i == null) emptyList() else
+                (listOfNotNull(i.sesion?.let { s -> Registro.nombrePersonaje.ifBlank { "Principal" } to s.historialForja.resumen(::nombre) }) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.historialForja.resumen(::nombre) }).filter { it.second.isNotBlank() }
+        } catch (e: Exception) { emptyList() }
         /** Los puntos y los atributos del Codex de cada personaje conectado (para el diagnóstico). */
         fun estadoCodex(): List<Pair<String, String>> = try {
             val i = instancia

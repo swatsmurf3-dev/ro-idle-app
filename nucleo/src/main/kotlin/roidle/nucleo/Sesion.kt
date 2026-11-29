@@ -202,8 +202,41 @@ class Sesion(
     private val faltanAnotados = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
+    /** Los últimos intentos de refino de este personaje (v1.185, para el diagnóstico). */
+    val historialForja = HistorialDeForja()
+
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-        pracaActiva?.terminado == false || claseActiva?.terminado == false
+        pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false
+
+    // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
+    /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
+    @Volatile var encajarCartas: () -> Boolean = { true }
+    /** Los datos del juego (los encajes de cada pieza y los nombres); los pone la app. Sin ellos no se encaja. */
+    @Volatile var datosDelJuego: DatosDelJuego? = null
+    private var encajeActivo: MandadoDeCarta? = null
+    /** El último encaje terminado: su confirmación puede llegar tarde y también se toma. */
+    private var encajeAnterior: MandadoDeCarta? = null
+    private var cartasRevisadasEn = 0L
+    /** (carta:índice de la pieza) → hasta cuándo no se reintenta tras un fallo. */
+    private val encajesFallidos = HashMap<String, Long>()
+
+    /**
+     * Cada 15 s cazando, sin otro mandado: la carta que la fase de la build pide para una pieza definitiva puesta con encaje libre
+     * ([Encaje.siguiente]). Tras un fallo, esa carta en esa pieza espera 2 h.
+     */
+    private fun revisarCartas() {
+        if (ahora - cartasRevisadasEn < 15_000) return
+        cartasRevisadasEn = ahora
+        encajeActivo?.takeIf { it.terminado }?.let { e ->
+            if (!e.encajada) encajesFallidos["${e.plan.carta}:${e.plan.pieza.indice}"] = ahora + 2 * 3_600_000L
+            encajeAnterior = e; encajeActivo = null
+        }
+        val datos = datosDelJuego ?: return
+        if (!encajarCartas() || encajeActivo != null || enMandado || muerto || viajando || configuracionPendiente) return
+        val plan = Encaje.siguiente(build, nivelBase, mochila.todo(), datos) { carta, pieza -> (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora } ?: return
+        linea("Cartas: encajo ${plan.texto} (la build la pide y la pieza ya no se cambia; encajada no sale).")
+        encajeActivo = MandadoDeCarta(plan).also { it.tic(manos) }
+    }
 
     // ── Cambio de clase ──────────────────────────────────────────────────────────────────────────
 
@@ -424,7 +457,7 @@ class Sesion(
     private fun claseCambiada(job: Int) {
         val antes = claseActual
         claseActual = job; nivelClase = 1
-        linea("Clase nueva: ${SeguirBuild.CLASES[job] ?: job} (antes ${SeguirBuild.CLASES[antes] ?: antes}).")
+        linea("Clase nueva: ${Trascendidas.nombre(job) ?: job} (antes ${Trascendidas.nombre(antes) ?: antes}).")
         elegido = elegido?.copy(clase = job, nivelClase = 1)
         elegido?.let { alEvento(Evento.Ficha(it, mapaSinExtension())) }
         habSaltadas.clear(); habSaltadasVeces.clear()
@@ -565,7 +598,8 @@ class Sesion(
         }
         if (!albumAutomatico || enMandado || muerto || viajando || configuracionPendiente || ahora < albumEsperaHasta) return
         val mo = mochila.todo()
-        val cartas = album.paraRegistrar(mo).take(AlbumDeCartas.POR_PEDIDO)
+        // Las que la build va a encajar no se registran (v1.185: registrar gasta la carta).
+        val cartas = album.paraRegistrar(mo, if (encajarCartas()) Encaje.reservadas(build, nivelBase, mo) else emptyMap()).take(AlbumDeCartas.POR_PEDIDO)
         if (cartas.isNotEmpty()) {
             albumPedidos++
             val id = "rv-${(ahora / 1000).toString(36)}-$albumPedidos"
@@ -889,6 +923,7 @@ class Sesion(
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
                 linea("Grupo: entro directo al grupo de ${a.lider} (" + (if (a.senha.isEmpty()) "es público" else "con su contraseña") + ").")
+                CoordinadorDeGrupo.anotarEntradaDirecta(miNombre, System.currentTimeMillis())
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
@@ -965,7 +1000,7 @@ class Sesion(
     var fuenteDeCasillas: FuenteDeCasillas? = null
 
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
-    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
+    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && encajeActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
 
     /** Usa el objeto de la mochila [indice] (CZ_USE_ITEM2, como el cliente: índice y el id del personaje), p. ej. abrir un baú. */
     fun usarObjeto(indice: Int): Boolean {
@@ -1215,6 +1250,8 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
                 revisarAlbum()
+                encajeActivo?.takeIf { !it.terminado }?.tic(manos)
+                revisarCartas()
                 revisarPuntosDelCodex()
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
@@ -1707,9 +1744,16 @@ class Sesion(
                     claseActiva?.terminado == false
                 if (r.resultado == 0 && r.cantidad > 0) {
                     if (!noEsBotin) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
-                    mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas); avisarMochila()
+                    mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas, r.runas); avisarMochila()
                 }
             }
+            Encaje.ZC_LISTA -> try { encajeActivo?.lista(manos, Encaje.leerLista(p)) } catch (e: FaltanBytes) {}
+            Encaje.ZC_ENCAJADA -> try {
+                val (pieza, carta, r) = Encaje.leerResultado(p)
+                (encajeActivo ?: encajeAnterior)?.resultado(manos, pieza, carta, r); avisarMochila()
+            } catch (e: FaltanBytes) {}
+            // ZC_CHANGE_ITEM_OPTION (0x0b43) no se aplica a la mochila: el cliente solo lo usa para mostrar la ficha de un objeto (una
+            // vista previa); las runas de verdad llegan con las listas y lo recogido.
             Id.ZC_SPLIT_ITEMLIST_NORMAL, Id.ZC_SPLIT_ITEMLIST_EQUIP, Id.ZC_SPLIT_ITEMLIST_EQUIP2 -> {
                 mochila.poner(Leer.mochila(p)); avisarMochila()
             }
@@ -1759,6 +1803,8 @@ class Sesion(
                 val res = r.u16(); val i = r.u16(); val nivel = r.u16()
                 val nombre = mochila.objeto(i)?.itemId?.toString() ?: "?"
                 linea(if (res == 0) "Refino logrado: objeto $nombre quedó en +$nivel." else "El refino falló (objeto $nombre, ahora +$nivel).")
+                // El historial de la forja (v1.185): logrado, fallido y cuántos niveles bajó.
+                mochila.objeto(i)?.let { o -> historialForja.anotar(ahora, o.itemId, o.refino, nivel, res == 0) }
                 mochila.refinado(i, nivel)
                 avisarMochila()
                 refinoActivo?.resultado(manos,i,res,nivel)
@@ -1925,6 +1971,41 @@ class Sesion(
     private fun mismaConfig(delServidor: org.json.JSONObject, enviada: org.json.JSONObject): Boolean =
         canonica(delServidor, raiz = true) == canonica(enviada, raiz = true)
 
+    // ── Cuántas veces se guarda la config y qué cambia (v1.185) ────────────────────────────────────────────────
+    /** Los guardados de la última hora: cuándo y qué campos cambiaron contra el anterior. */
+    private val guardadosDeConfig = ArrayDeque<Pair<Long, Set<String>>>()
+    private var ultimaConfigGuardada: org.json.JSONObject? = null
+    private var avisoDeGuardadosEn = Long.MIN_VALUE / 2
+
+    /**
+     * Para el diagnóstico: cuántas veces se guardó la config en la última hora y qué campos cambiaron más. Una config que se guarda en
+     * cada vuelta (dos lógicas que se la pelean) dejaba sin turno al equipo y al mapa (la noche sin refino de KnightSkuner).
+     */
+    val resumenGuardadosDeConfig: String get() {
+        val l = synchronized(guardadosDeConfig) { guardadosDeConfig.toList() }
+        if (l.isEmpty()) return "sin guardados en la última hora"
+        val campos = l.flatMap { it.second }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(4)
+        return "${l.size} guardado${if (l.size == 1) "" else "s"} en la última hora" +
+            (if (campos.isNotEmpty()) " · cambió: " + campos.joinToString(", ") { "${it.key} (${it.value})" } else "")
+    }
+
+    private fun anotarGuardadoDeConfig(c: org.json.JSONObject) {
+        val antes = ultimaConfigGuardada
+        val cambios = if (antes == null) emptySet() else (antes.keys().asSequence() + c.keys().asSequence()).toSet()
+            .filter { k -> k != "armazem" && canonica(antes.opt(k)) != canonica(c.opt(k)) }.toSet()
+        ultimaConfigGuardada = org.json.JSONObject(c.toString())
+        val n = synchronized(guardadosDeConfig) {
+            guardadosDeConfig.addLast(ahora to cambios)
+            while (guardadosDeConfig.isNotEmpty() && ahora - guardadosDeConfig.first().first > 3_600_000L) guardadosDeConfig.removeFirst()
+            guardadosDeConfig.size
+        }
+        // Muchos en una hora: se dice una vez por hora qué campo oscila, para encontrar quién se la pelea.
+        if (n >= GUARDADOS_PARA_AVISAR && ahora - avisoDeGuardadosEn > 3_600_000L) {
+            avisoDeGuardadosEn = ahora
+            linea("Config: se guardó $n veces en la última hora; ${resumenGuardadosDeConfig.substringAfter(" · ", "sin campos distintos")}.")
+        }
+    }
+
     /** El texto de [v] con los campos en orden fijo (los números como decimales: 1 y 1.0 son lo mismo). */
     private fun canonica(v: Any?, raiz: Boolean = false): String = when (v) {
         is org.json.JSONObject -> v.keys().asSequence().filter { !(raiz && it == "armazem") }.sorted()
@@ -1977,6 +2058,7 @@ class Sesion(
             return
         }
         linea("Guardo la config del bot.")
+        anotarGuardadoDeConfig(c)
         aplicarEnCurso = ahora
         aplicarId = requestId
         configEnviada = c
@@ -1989,7 +2071,9 @@ class Sesion(
      * guarda, no lo enciende: cazaría con la config vieja.
      */
     fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
-        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false || pracaActiva?.terminado == false) return
+        // Tampoco a mitad de encajar una carta (v1.185: la pieza está quitada unos segundos; el viaje se pide de nuevo en la vuelta siguiente).
+        if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false || pracaActiva?.terminado == false ||
+            encajeActivo?.terminado == false) return
         // Un viaje nuevo (tu botón, el piloto) manda sobre una compra a medias: si no, la compra seguía yendo a la tienda y al
         // terminar volvía al mapa viejo, deshaciendo tu viaje.
         mandado?.takeIf { !it.terminado }?.let { it.abandonar(manos, "viajo a ${Lugar.base(mapa)}"); mandado = null }
@@ -2181,7 +2265,7 @@ class Sesion(
                     return
                 }
                 val fase = b.fase(nivelBase.coerceAtLeast(1))
-                avisoBuild("Build: guardo $puntosAtributo puntos de atributo: ya llegaste a lo que pide la fase Nv ${fase?.desde}–${fase?.hasta} (o el siguiente cuesta más).")
+                avisoBuild("Build: guardo $puntosAtributo puntos de atributo: lo que pide la build (la fase Nv ${fase?.desde}–${fase?.hasta} y las siguientes) ya está, o el siguiente punto cuesta más de lo que tengo.")
             }
         }
         if (puntosHabilidad > 0) {
@@ -2660,7 +2744,8 @@ class Sesion(
             ?: pracaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
-            ?: claseActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
+            // Si renació justo antes de caerse (ya es Aprendiz T), al Campo de Prontera y no al mapa de antes (v1.185).
+            ?: claseActiva?.takeIf { !it.terminado }?.let { (if (it.renacer && claseActual == 4001) MandadoDeClase.MAPA_TRAS_RENACER else it.regreso) to null }
             ?: cazarAlLlegar?.let { it to configAlLlegar }
         // También entrando a un mapa de otro servidor (MAPA): un viaje o mandado que se cae justo ahí se retoma igual.
         if (regreso != null && (paso == Paso.CAZANDO || paso == Paso.MAPA)) { regresoPendiente = regreso; regresoIntentos = 0; regresoIntentoEn = 0L }
@@ -2668,6 +2753,7 @@ class Sesion(
         // (esperaba a que terminara un viaje que ya no iba a terminar). Lo pendiente quedó en [regresoPendiente].
         cazarAlLlegar = null; configAlLlegar = null; canalPedido = null
         refinoActivo?.interrumpir()
+        encajeActivo?.interrumpir(manos)
         purificacionActiva?.interrumpir()
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
@@ -2706,6 +2792,8 @@ class Sesion(
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
         /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
         const val REVISAR_CANAL_MS = 15 * 60_000L
+        /** Desde cuántos guardados de config en una hora se avisa qué campo cambia (v1.185). */
+        const val GUARDADOS_PARA_AVISAR = 12
 
         /**
          * Para gastar los puntos que sobran antes de un cambio de clase: maestrías de arma (2, 3, 55, 65), recuperación de HP y SP

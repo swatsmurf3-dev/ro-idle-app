@@ -83,6 +83,11 @@ object Id {
     const val ZC_REQ_WEAR_EQUIP_ACK2 = 0x08d0
     const val ZC_REQ_TAKEOFF_EQUIP_ACK2 = 0x08d1
     const val ZC_ACK_ITEMREFINING = 0x0188
+    /**
+     * La ficha de un objeto con sus runas (48 bytes: índice, dañado, 4 cartas, 5 runas, refino y grado). El cliente solo la usa para
+     * mostrar la ficha (una vista previa): la app la lee pero no la aplica a la mochila.
+     */
+    const val ZC_CHANGE_ITEM_OPTION = 0x0b43
     const val ZC_RAGIDLE_ABATE = 4015
     const val ZC_RAGIDLE_MONSTROS = 4064
     const val ZC_RAGIDLE_BOT = 4017
@@ -456,9 +461,9 @@ object Leer {
         r.u8() != 0
     } catch (e: FaltanBytes) { null }
 
-    /** [cartas]: las que trae (vacío si ninguna). */
+    /** [cartas]: las que trae (vacío si ninguna); [runas]: las suyas (el 7 y el 8 las traen). */
     data class Recogido(val itemId: Int, val cantidad: Int, val resultado: Int, val indice: Int = 0, val tipo: Int = 0, val refino: Int = 0,
-                        val cartas: List<Int> = emptyList())
+                        val cartas: List<Int> = emptyList(), val runas: List<Runa> = emptyList())
 
     /**
      * ZC_ITEM_PICKUP_ACK7 (0x0a37) y ACK8 (0x0b41): «recogiste X» (también lo que da una misión o un curso). El 7 lleva el
@@ -478,8 +483,24 @@ object Leer {
         r.saltar(4) // ubicación
         val tipo = r.u8()
         val resultado = r.u8()
-        val refino = if (p.id == Id.ZC_ITEM_PICKUP_ACK8 && r.restante >= 35) { r.saltar(4 + 2 + 25 + 1 + 2); r.u8() } else refino7
-        return Recogido(item, cantidad, resultado, indice, tipo, refino, cartas)
+        // Tras el resultado, los dos traen vencimiento (4), ligado (2) y las 5 runas (25); el 8 además favorito, aspecto y el refino.
+        if (r.restante < 31) return Recogido(item, cantidad, resultado, indice, tipo, refino7, cartas)
+        r.saltar(4 + 2)
+        val runas = Runas.leer(r)
+        if (p.id != Id.ZC_ITEM_PICKUP_ACK8 || r.restante < 4) return Recogido(item, cantidad, resultado, indice, tipo, refino7, cartas, runas)
+        r.saltar(1 + 2)
+        return Recogido(item, cantidad, resultado, indice, tipo, r.u8(), cartas, runas)
+    }
+
+    data class CambioDeRunas(val indice: Int, val runas: List<Runa>, val refino: Int)
+
+    /** ZC_CHANGE_ITEM_OPTION (0x0b43), como lo lee el cliente: índice, dañado, 4 cartas, las 5 runas, refino y grado. */
+    fun cambioDeRunas(p: Fragmento.Paquete): CambioDeRunas {
+        val r = p.lector(variable = false)
+        val indice = r.u16()
+        r.saltar(1 + 16)
+        val runas = Runas.leer(r)
+        return CambioDeRunas(indice, runas, r.u8())
     }
 
     data class Abate(val gid: Long, val mobId: Long, val compartido: Boolean = false)
@@ -515,16 +536,16 @@ object Leer {
                 Id.ZC_SPLIT_ITEMLIST_EQUIP -> {
                     e.saltar(4); val puesto = e.u32(); val refino = e.u8()
                     val cartas = List(4) { e.u32().toInt() }
-                    // Vencimiento 4, bindOnEquip 2, sprite 2, opciones 1 + 25 y las marcas 1: 67 en total (antes saltaba 36 y
-                    // leía un byte de más por objeto: la lista entera se perdía).
-                    e.saltar(4 + 2 + 2 + 1 + 25 + 1)
-                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas)
+                    // Vencimiento 4, bindOnEquip 2, sprite 2, cuántas opciones 1, las 5 runas (25) y las marcas 1: 67 en total (antes
+                    // saltaba 36 y leía un byte de más por objeto: la lista entera se perdía).
+                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); e.saltar(1)
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas)
                 }
                 else -> {
                     e.saltar(4); val puesto = e.u32()
                     val cartas = List(4) { e.u32().toInt() }
-                    e.saltar(4 + 2 + 2 + 1 + 25); val refino = e.u8(); e.saltar(2)
-                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas)
+                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); val refino = e.u8(); e.saltar(2)
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas)
                 }
             }
         }

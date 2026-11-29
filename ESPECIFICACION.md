@@ -2322,3 +2322,101 @@ pieza hasta que rinda más que la puesta? Eso es bueno».
 la de la mochila con pasos seguros, para en el nivel justo y no refina la que se va a cambiar; lo comprado para prepararlo no se pone al
 salir; en la forja no se quita ni se pone y quedan puestos los de antes). Una de la v1.168 que esperaba el comportamiento de antes
 (ponerse las Sandalias a +0) ahora espera que se preparen hasta +3. Lo del servicio, compilando el APK. No visto en vivo.
+
+### La progresión completa: runas, cartas, Jornada, peso, renacimiento y panel (v1.185)
+
+Pedido: el plan de mejora de la progresión (`PLAN_PROGRESION.md`), todo junto: «que no gaste en runas, el renacimiento automático está
+bien, haz todas las fases y antes de entregar haz una pasada para corregir errores». Una sola versión con las fases 1 a 5 y 7 del plan.
+
+**Fase 1 · errores y huecos**
+- *Guardados de la config:* cada sesión cuenta cuántas veces por hora guarda la config del bot y qué campos cambian entre una y otra; con
+  12 o más en una hora lo anota una vez. Diagnóstico: «Config · nombre: N guardados en la última hora · cambió: campo (n)…».
+- *Probabilidad de carta:* 0,5 % por cada 100 monstruos (1 de cada 20.000, la tasa de la wiki; antes 1 %) cuando el Codex no da la tasa,
+  × 1,02 por los monstruos Elite (1 de cada 100 con triple de drop).
+- *Atributos:* al cumplir lo que pide la fase de ahora sigue con la siguiente fase en orden; solo guarda si el siguiente punto cuesta más
+  de lo que tiene (antes se quedaban puntos sin usar hasta entrar al nivel de la fase siguiente).
+- *La línea «Forja:»* dice hace cuánto se escribió («hace N min») si es vieja.
+- *Pase:* no se verifica con la config recién guardada (30 s) ni con una sin confirmar.
+- *Invitación de más:* el que entra al grupo con la contraseña no recibe además una invitación (30 s).
+- *Peso:* con 40 % o más, el diagnóstico dice qué es lo que más pesa y no se vende («Peso: … · lo que más pesa sin venderse: …»).
+
+**Fase 2 · equipo**
+- *Runas* (`Runas`, `EnMochila.runas`): se leen las 5 «opciones» de cada pieza en las listas de la mochila (EQUIP y EQUIP2), en lo
+  recogido (ACK8) y en ZC_CHANGE_ITEM_OPTION (0x0b43), con el formato del cliente (`short index, short value, char param`; rareza = param:
+  Común, Incomún, Rara, Legendaria; nombres de la tabla del cliente). Cuentan en el valor de la pieza con las mismas unidades (una runa de
+  DEF +2 vale DEF +2; ATK mágico, conjuración y costo de SP para quien caza con magia; ATK %, daño crítico y a distancia para quien pega
+  con el arma): una pieza que cayó con buenas runas le gana a la de tienda, de dos copias iguales se pone la de mejores runas y la
+  proyección del cálculo de armas quita las runas de lo que sale y suma las de lo que entra (también la velocidad de ataque %). Lo que
+  trae runas Raras o Legendarias no se vende. Se ven en la pestaña Equipo (con el color de su rareza) y en el diagnóstico («Runas · …»).
+  **Nunca se resortean** (2.000.000 de zeny por giro).
+- *Cartas de la build* (`Encaje`, `MandadoDeCarta`): la carta que pide la fase para una ranura se encaja sola en la pieza de la build
+  puesta ahí, solo si es la definitiva (la misma en esta fase y en todas las siguientes) y tiene encaje libre; tantas de una carta como
+  pida la fase. Como el cliente: se quita la pieza (el servidor solo encaja en la mochila), CZ_REQ_ITEMCOMPOSITION_LIST con la carta, la
+  pieza tiene que estar en la lista que manda el servidor, CZ_REQ_ITEMCOMPOSITION, y se vuelve a poner; cada paso espera 10 s y, si algo
+  falla, la pieza se vuelve a poner y esa carta en esa pieza espera 2 h. Va con la progresión de equipo. Las cartas que la build va a
+  encajar no se registran en el álbum ni se venden (las que sobran, sí).
+- *Piezas que solo caen:* las que faltan de la build suman, en los mapas donde caen, media hora de la EXP de ese mapa por cada una que se
+  espera por hora (hasta 2): el autopiloto las va a buscar cuando los mapas rinden parejo («· farmeo de la build: X (≈N por hora)»).
+- *Historial de la forja:* «Forja · nombre: 12 intentos: 10 logrados, 2 fallidos (bajó 1 nivel) · último: …».
+- *Habilidades que no sirven con el arma de ahora* (maestrías, Rapidez con Dos Manos, Adrenalina, ataques de otra arma): se avisan en el
+  diagnóstico; el reset nunca se hace solo.
+
+**Fase 3 · renacimiento automático** (`Trascendidas`; Angel: «automático está bien»)
+- El camino de la build sigue después de la 2ª clase: Aprendiz T (con la Valquiria, a Base 99 y Job 50), la 1ª clase T (Job 10) y la 2ª
+  trascendida de su línea (Job 40): Caballero → Aprendiz T → Espadachín T → Lorde. Lo ofrece el Marco de Classe del servidor
+  («renascimento», «troca-de-classe-t», «transcendencia») y lo hace la misma visita al Mestre de los otros cambios.
+- Antes de renacer gasta los puntos de habilidad que sobran (el juego lo pide). Si falta otra cosa (el carrito, el Peco Peco), espera y lo
+  dice. En el menú de la Valquiria elige «Renascer» (o el «Sim» de la pregunta aunque avise que recomienza); «desistir» o «cancelar» nunca.
+- Renacido (nivel 1, el equipo en la mochila) va al Campo de Prontera, no al mapa de antes.
+- Para todo lo demás una trascendida es su clase base (equipo, tablas, build): Lorde = Caballero.
+
+**Fase 4 · EXP**
+- *Jornada de Midgard* (`Jornada`): lo que falta en cada mapa suma a su EXP por hora (600, 3.000 o 9.000 de base por misión según el
+  nivel del mapa), repartido en lo que tarda en juntar los abates que faltan (no menos de 20 min); en grupo, la de cada uno. Al
+  completarse deja de sumar y el autopiloto rota. Las listas para recibir se reciben solas. «Mapa: … · 2 misiones de la Jornada …» y
+  «Jornada: aquí … · con más pendiente: …».
+- *Codex:* el Acierto y la Esquiva se pesan con sus números contra los monstruos del mapa (si ya acierta siempre, el Acierto no vale;
+  si falla, vale ataque ÷ acierto; la Esquiva, solo contra los que pueden fallarle).
+
+**Fase 5 · economía y mochila**
+- *El almacén automático del bot del servidor* existe (estados «indo-ao-armazem», «guardando-itens»), pero el cliente lo borra de la
+  config al aplicarla y no trae cómo configurarlo: la app tampoco lo toca. En su lugar, el **equipo de su clase que sobra** se vende
+  (`Sobrante`): una armadura, casco, capa, calzado, escudo o accesorio que rinde igual o menos que lo puesto en su ranura (con refino y
+  runas) y que la build no pide. Se guardan las armas, lo de la build, lo que rinde más y lo de una ranura vacía.
+- *Para qué se guarda el zeny:* «Zeny: … · reserva … (la mayor entre tu mínimo y el 25 %) · el refino usa lo que sobra, hasta … por
+  visita · runas y removedor de cartas: nunca».
+
+**Fase 7 · pantalla:** panel «Progresión» en Estado (principal y cada acompañante): clase o renacimiento, equipo, cartas, refino, runas,
+Codex, álbum, Jornada y peso, con lo que sigue y qué lo frena.
+
+**No se hizo:** resortear runas (pedido); la Praça de MVP (fase 6, necesita VIP o tickets); los bonos de daño en porcentaje del álbum
+(raza, tamaño) en el cálculo: los fijos (ATK, HIT, DEF… del álbum, del Codex, de las cartas y de las runas puestas) ya vienen en los
+números del servidor que usa el cálculo; el «Resgatar» del Codex no existe en el cliente.
+
+**Pasada de revisión antes de entregar** (tres revisiones independientes del cambio, contra el cliente del juego y los datos):
+- *Cartas:* solo se encaja una carta que la build mantiene hasta el final en esa ranura y solo en la pieza principal (no en una
+  alternativa): había 96 casos de fases que cambian la carta (la Sobrepeliz de la odalisca: Condor del 25 al 45, Raydric desde el 46). El
+  álbum guarda solo las de la configuración final. Una confirmación tardía del encaje se toma; una reconexión a mitad vuelve a poner la
+  pieza; no se viaja mientras se encaja; con el encaje apagado, las cartas van al álbum.
+- *0x0b43* no se aplica a la mochila (el cliente lo usa solo para mostrar la ficha); lo recogido con el 7 también trae runas.
+- *Arma:* las runas de ATK %, daño crítico y a distancia cuentan para quien pega con el arma (antes valían 0 ahí); el ATK mágico (fijo y %)
+  de piezas y runas entra en la proyección (sin eso un mago podía alternar entre dos bastones).
+- *Jornada y farmeo:* cada misión avanza solo con su monstruo, sin los que el bot ignora ni los jefes; antes una misión de un monstruo
+  ignorado dejaba un premio fijo y el autopiloto podía quedarse en un mapa peor.
+- *Sobrante:* no compara con una pieza que la clase siguiente no puede usar, ni con un casco que ocupa más ranuras; no vende visuales;
+  sin build por fases no vende equipo.
+- *Codex:* el Acierto y la Esquiva se pesan por monstruo (por cuántos hay y sin jefes): un jefe esquivo ya no infla el Acierto.
+- *Grupo:* el que queda más de 30 niveles por debajo (el que renació) sube por su cuenta; antes llevaba a todos a mapas de nivel 1.
+- *Clases:* las trascendidas en los ataques mágicos del Codex y en el aviso del arco; el Caballero y el Templario montados ya tienen
+  clase; las tablas del juego siguen con el nombre trascendido (el balance lo distingue); en el mapa de la Valquiria no se confirma al
+  guía de otra clase; si se cae justo al renacer, va al Campo de Prontera.
+- *Habilidades que no sirven:* no se marca la que es requisito de otra aprendida (Golpe en Remolino pide Maestría en Dos Manos y Rapidez),
+  ni nada sin arma.
+- *Atributos:* lo que el servidor no dejó subir hace un momento no hace saltar a la fase siguiente.
+- *Pantalla:* el panel «Progresión» se guarda 5 s y no calcula lo que pesa con menos del 40 %.
+
+**Comprobado:** 647 pruebas, todas bien; 31 nuevas: `RunasTest` (10: las listas EQUIP y EQUIP2, lo recogido con el 7 y el 8, la ficha
+0x0b43, el valor por perfil, las decisiones de equipo y la proyección), `EncajeTest` (8: qué carta va en qué pieza, fases que cambian la
+carta, el álbum, el mandado entero, fallos, confirmación tardía y reconexión), `RenacimientoTest` (4), `JornadaTest` (2), `SobranteTest`
+(3), `ForjaYHabilidadesTest` (4); y una de la v1.158 que ahora espera el renacimiento después del Caballero 99/50. Lo del servicio y la
+pantalla, compilando el APK. El protocolo nuevo (runas, encaje de cartas, Valquiria) sale del cliente del juego; no se vio en vivo.

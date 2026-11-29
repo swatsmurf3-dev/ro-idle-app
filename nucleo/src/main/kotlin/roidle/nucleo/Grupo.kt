@@ -119,8 +119,13 @@ object ApoyoAtrasado {
         if (nivel <= 0) return estaba
         val mayor = delGrupo.filter { it > 0 }.maxOrNull() ?: return false
         val dif = mayor - nivel
-        return if (estaba) dif > VUELVE_A else apoyoPuro && dif > CoordinadorDeGrupo.DIFERENCIA_MAX
+        // Muy atrás (más de [MUY_ATRAS]: el que acaba de renacer, v1.185) sube aparte aunque ataque: si no, el grupo entero bajaba a los
+        // mapas de nivel 1.
+        return if (estaba) dif > VUELVE_A else dif > CoordinadorDeGrupo.DIFERENCIA_MAX && (apoyoPuro || dif > MUY_ATRAS)
     }
+
+    /** Más de esto por debajo del más alto, cualquiera (no solo el apoyo) sube por su cuenta. */
+    const val MUY_ATRAS = 30
 
     /** Qué parte de los monstruos de [mapa] (sin jefes, por cuántos hay) son no muertos: 0..1. Curar como ataque los hiere. */
     fun parteNoMuertos(mapa: String, datos: DatosDelJuego): Double {
@@ -253,6 +258,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         private val invitados = java.util.concurrent.ConcurrentHashMap<String, Long>()
         fun anotarInvitacion(nombre: String, ahora: Long) { invitados[nombre.trim().lowercase()] = ahora }
         fun meInvitoTuLider(miNombre: String, ahora: Long): Boolean = invitados[miNombre.trim().lowercase()]?.let { ahora - it in 0..90_000 } == true
+
+        /**
+         * Tus personajes que acaban de entrar directo al grupo (con la contraseña): el líder no los invita encima mientras tanto (v1.185;
+         * el juego contestaba «essa pessoa já está num grupo»). Nombre → cuándo.
+         */
+        private val entradasDirectas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        fun anotarEntradaDirecta(nombre: String, ahora: Long) { if (nombre.isNotBlank()) entradasDirectas[nombre.trim().lowercase()] = ahora }
+        fun entrandoDirecto(nombre: String, ahora: Long): Boolean = entradasDirectas[nombre.trim().lowercase()]?.let { ahora - it in 0..30_000 } == true
 
         /** El grupo de tu líder para entrar directo: lo deja el líder (misma app), lo usan los demás. */
         data class Entrada(val lider: String, val grupoId: Long, val senha: String, val cuando: Long)
@@ -468,8 +481,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                     desconectados.remove(k)
                     ultimaInvitacion.remove(k)
                 }
-                // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego.
-                if (!listoParaInvitar(n, ahora)) return@forEach
+                // No a quien está viajando o cambiando de servidor: la invitación se pierde y queda «pendiente» en el juego. Tampoco al que
+                // está entrando directo con la contraseña.
+                if (!listoParaInvitar(n, ahora) || entrandoDirecto(n, ahora)) return@forEach
                 if (ahora - (ultimaInvitacion[k] ?: 0L) >= 45_000) { ultimaInvitacion[k] = ahora; out += Accion.Invitar(n) }
             }
             // Entrada directa (por si la invitación se pierde): contraseña conocida y el número del grupo, para los tuyos.

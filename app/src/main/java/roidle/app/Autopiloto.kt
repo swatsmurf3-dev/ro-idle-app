@@ -46,6 +46,13 @@ object Autopiloto {
     @Volatile var estadoProgresion: String = ""
     /** Lo que hizo o lo que frena el refino y la purificación (su propio reloj, cada minuto; lo lee la pantalla). */
     @Volatile var estadoForja: String = ""
+        set(v) { field = v; estadoForjaEn = System.currentTimeMillis() }
+    @Volatile var estadoForjaEn = 0L
+    /** La línea «Forja» con su antigüedad si pasó más de medio minuto (v1.185: decía «HP bajo el 70 %» con el HP ya repuesto). */
+    fun textoForja(): String {
+        val s = (System.currentTimeMillis() - estadoForjaEn) / 1000
+        return estadoForja + if (estadoForja.isNotBlank() && s >= 30) " (hace ${if (s < 120) "$s s" else "${s / 60} min"})" else ""
+    }
     @Volatile var memoria = MemoriaDeMapas()
     /** Piezas que el servidor no dejó ponerse: no se vuelven a recomendar. */
     @Volatile var descartadas: Set<Int> = emptySet()
@@ -335,6 +342,8 @@ object Autopiloto {
     @Volatile var riesgo: SimuladorDeRiesgo.Eleccion? = null
     @Volatile var riesgoMapa: String = ""
     @Volatile var decisionMapa: EleccionDeMapa.Decision? = null
+    /** Lo que falta de la Jornada de Midgard de la principal, por mapa (v1.185; lo calcula la elección de mapa, lo lee el diagnóstico). */
+    @Volatile var jornadaPendiente: Map<String, roidle.nucleo.Jornada.Pendiente> = emptyMap()
     @Volatile var recomendaciones: List<AsesorDeEquipo.Recomendacion> = emptyList()
     @Volatile var ruta: PlanificadorDeRuta.Ruta? = null
     @Volatile var acciones: List<Accion> = emptyList()
@@ -541,8 +550,33 @@ object Autopiloto {
         // Con gente cazando contigo, solo mapas donde entran todos (aunque alguno esté ahora en otro mapa o reconectando).
         val acceso = nivelDeAcceso(yo.nivel)
         val candidatos = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat).filter { roidle.nucleo.AccesoDelGrupo.entran(it, acceso, d, cat) }
+        // La Jornada de Midgard (v1.185): lo que falta en cada mapa suma EXP, repartida en lo que tarda en completarse.
+        fun nivelDelMapa(m: String): Int? = cat?.mapa(m)?.nivelMedio?.takeIf { it > 0 }?.toInt() ?: d.mapas[m]?.abre
+        val jornadaPrincipal = roidle.nucleo.Jornada.pendientes(Registro.misiones) { nivelDelMapa(it) }
+        jornadaPendiente = jornadaPrincipal
+        // Los monstruos que caza en cada mapa (sin jefes ni los que ignora), con qué parte de los abates es cada uno.
+        val spawnDe = HashMap<String, List<Pair<roidle.nucleo.MonstruoInfo, Int>>>()
+        fun spawn(m: String) = spawnDe.getOrPut(m) { d.mapas[m]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruos[id]?.let { it to n } } }
+        val partesDe = HashMap<String, (Int?) -> Double>()
+        fun partes(m: String) = partesDe.getOrPut(m) { roidle.nucleo.Jornada.partes(spawn(m), evitar) }
+        fun jornadaHora(m: String, abates: Double) = roidle.nucleo.Jornada.expHora(jornadaPrincipal[m], abates, partes(m))
+        // Las piezas de la build que solo caen de monstruos (v1.185, con la progresión de equipo): en los mapas donde caen suman lo que
+        // valen (media hora de la EXP de ese mapa por pieza, hasta 2 por hora), para ir a buscarlas cuando los mapas rinden parejo. Solo
+        // de los monstruos que caza (los que ignora o los jefes no las sueltan para él).
+        val faltanQueCaen = if (!progresionEquipo) emptyList() else roidle.nucleo.EquipoDeBuild.revisar(build, yo.nivel, clase, Registro.mochila, d)
+            ?.lineas?.filter { it.estado == roidle.nucleo.EquipoDeBuild.Estado.CAE }.orEmpty()
+        fun piezasPorHora(m: String, abates: Double): List<Pair<String, Double>> {
+            if (faltanQueCaen.isEmpty()) return emptyList()
+            val parte = partes(m)
+            return faltanQueCaen.mapNotNull { l ->
+                val porAbate = spawn(m).sumOf { (mo, _) -> parte(mo.id) * (mo.drops.firstOrNull { it.first == l.objeto }?.second ?: 0) / 10000.0 }
+                if (porAbate <= 0) null else roidle.nucleo.EquipoDeBuild.nombreConRanuras(d.objeto(l.objeto), l.objeto) to porAbate * abates
+            }
+        }
+        fun farmeoHora(m: String, abates: Double, expHora: Double) = minOf(piezasPorHora(m, abates).sumOf { it.second }, 2.0) * 0.5 * expHora
         val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
-            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.sortedByDescending { it.zenyHora + it.expHora * 0.1 }.take(12)
+            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
+            .sortedByDescending { it.zenyHora + (it.expHora + jornadaHora(it.mapa, it.abatesHora) + farmeoHora(it.mapa, it.abatesHora, it.expHora)) * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
@@ -552,6 +586,9 @@ object Autopiloto {
                 lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax()) }, lista)
         }
         val opciones = if (miembrosGrupo != null) {
+            // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
+            val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
+            fun jornadaGrupo(m: String, abates: Double) = jornadas.sumOf { roidle.nucleo.Jornada.expHora(it[m], abates, partes(m)) }
             val niveles = miembrosGrupo.map { it.yo.nivel }
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
@@ -559,7 +596,7 @@ object Autopiloto {
             val perfilMedido = Registro.perfilGrupoHistorial()
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-                .sortedByDescending { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }.take(12)
+                .sortedByDescending { it.zenyHoraGrupo + (it.expHora.values.sum() + jornadaGrupo(it.mapa, it.abatesHora)) * 0.1 }.take(12)
                 .map { g ->
                     // Sin un perfil de grupo medible (alguien en otro mapa, reconectando…) no hay con qué comparar: sin la
                     // duda de «sin medir», que hacía explorar otro mapa en cada vuelta.
@@ -567,7 +604,7 @@ object Autopiloto {
                     // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora.
                     val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
                         else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora,corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
-                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + g.expHora.values.sum() * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
+                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + (g.expHora.values.sum() + jornadaGrupo(g.mapa, g.abatesHora)) * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
                 }
         } else {
             // Sin acompañantes cazando contigo pero con alguien más en línea en el grupo del juego, el ritmo no se mide
@@ -577,7 +614,8 @@ object Autopiloto {
             rends.map { r ->
                 val sim = SimuladorDeRiesgo.simular(r.mapa, yo, d, cat, evitar, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
                 val creencia = memoria.creencia(r.mapa, jugadores(r.mapa), cal).let { c -> if (sinMedir) roidle.nucleo.MemoriaDeMapas.Creencia(c.ratio, 0.0, 2) else c }
-                EleccionDeMapa.Opcion(r.mapa, r.zenyHora + r.expHora * 0.1, creencia, jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+                EleccionDeMapa.Opcion(r.mapa, r.zenyHora + (r.expHora + jornadaHora(r.mapa, r.abatesHora) + farmeoHora(r.mapa, r.abatesHora, r.expHora)) * 0.1,
+                    creencia, jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
             }
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
@@ -590,7 +628,10 @@ object Autopiloto {
         val cerradoParaAlguien = mapa.isNotBlank() && !roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)
         if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
-                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon,
+                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon +
+                (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
+                (rends.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
+                    ?.let { l -> " · farmeo de la build: " + l.joinToString(", ") { (n, h) -> "$n (≈${"%.2f".format(h)} por hora)" } } ?: ""),
                 urgente = cerradoParaAlguien)
         // Por qué cambia o no de mapa (lo lee la pantalla); null = hay un cambio en la lista (textoMapa dice cuándo).
         val conviene = dm?.let { d.mapas[it.mapa]?.nombre ?: it.mapa }

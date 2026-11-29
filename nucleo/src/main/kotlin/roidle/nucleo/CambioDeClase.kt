@@ -117,16 +117,21 @@ sealed class PasoDeClase {
 
 /**
  * La clase siguiente sale del camino de la build que eligió el jugador (nunca de una que eligió la app sola: el cambio es
- * definitivo). Solo se hace la prueba de esa clase y solo se va con su Mestre; el renacimiento no se automatiza.
+ * definitivo). Solo se hace la prueba de esa clase y solo se va con su Mestre. Desde la v1.185 también el renacimiento con la
+ * Valquiria y las clases trascendidas de su misma línea.
  */
 object PlanDeClase {
     private fun clave(s: String) = sinAcentos(s).replace("_", "").replace(" ", "").replace("-", "")
     fun igual(a: String?, b: String?): Boolean = a != null && b != null && a.isNotBlank() && clave(a) == clave(b)
 
-    /** La clase que sigue a [clase] en el camino de [build] (null si ya es la última o si la build no pasa por ella). */
+    /**
+     * La clase que sigue a [clase] en el camino de [build] (null si ya es la última o si la build no pasa por ella). Desde la v1.185
+     * con el renacimiento: después de la 2ª clase, Aprendiz T, la 1ª clase T y la 2ª trascendida ([Trascendidas.camino]).
+     */
     fun siguiente(build: Build, clase: String): String? {
-        val i = build.camino.indexOfFirst { igual(it, clase) }
-        return if (i < 0) null else build.camino.getOrNull(i + 1)
+        val camino = Trascendidas.camino(build)
+        val i = camino.indexOfFirst { igual(it, clase) }
+        return if (i < 0) null else camino.getOrNull(i + 1)
     }
 
     /**
@@ -136,7 +141,8 @@ object PlanDeClase {
     fun pideGastarPuntos(build: Build?, clase: String?, nivelClase: Int, clases: Map<String, ClaseDelJuego>): Boolean {
         build ?: return false; clase ?: return false
         val sig = siguiente(build, clase) ?: return false
-        val troca = clases.values.firstOrNull { igual(it.id, sig) }?.takeIf { !it.id.endsWith("_High") }?.troca ?: return false
+        // También el renacimiento (v1.185): el juego pide gastar todos los puntos de habilidad antes de renacer.
+        val troca = clases.values.firstOrNull { igual(it.id, sig) }?.troca ?: return false
         return troca.gastarPuntos && nivelClase >= troca.nivelClase
     }
 
@@ -154,10 +160,10 @@ object PlanDeClase {
                 else PasoDeClase.Nada("Sin build.")
         }
         val sig = siguiente(build, clase)
-            ?: return PasoDeClase.Nada(if (build.camino.any { igual(it, clase) }) "Ya es la última clase de su build." else "Su build («${build.nombre}») no pasa por $clase.")
+            ?: return PasoDeClase.Nada(if (Trascendidas.camino(build).any { igual(it, clase) }) "Ya es la última clase de su build." else "Su build («${build.nombre}») no pasa por $clase.")
         val datos = clases.values.firstOrNull { igual(it.id, sig) }
         val troca = datos?.troca ?: return PasoDeClase.Nada("No conozco el cambio a $sig.")
-        if (datos.id.endsWith("_High")) return PasoDeClase.Nada("El renacimiento se hace a mano.")
+        // v1.185: el renacimiento (Aprendiz T) y las trascendidas se hacen solas, como los demás cambios (Angel: «automático está bien»).
         if (nivelClase < troca.nivelClase) return PasoDeClase.Nada("Le faltan ${troca.nivelClase - nivelClase} niveles de clase para ${datos.nombre}.")
         if (troca.nivelBase != null && nivelBase in 1 until troca.nivelBase) return PasoDeClase.Nada("${datos.nombre} pide nivel base ${troca.nivelBase}.")
         if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombre}: confirma su build en BOT (el cambio de clase es definitivo y solo sigue la que elijas tú).")
@@ -172,7 +178,6 @@ object PlanDeClase {
         }
         if (t == null || oferta == null) return PasoDeClase.Esperar("El servidor todavía no ofrece ${datos.nombre}" + (t?.recusa?.let { " ($it)" } ?: "") + ".")
         if (t.estado != "disponivel") return PasoDeClase.Esperar("${datos.nombre}: " + (t.faltas.firstOrNull() ?: t.recusa ?: "todavía no disponible") + ".")
-        if (t.renacer) return PasoDeClase.Nada("El renacimiento se hace a mano.")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
         val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombre}.")
         return PasoDeClase.IrAlMestre(datos, oferta.nombre.ifBlank { datos.nombre }, troca.mestre, oferta.mestre ?: aviso?.mestre, mapa, oferta.viagem ?: aviso?.viagem)
@@ -192,7 +197,7 @@ object PlanDeClase {
  * hable de la clase o del cambio, y si no era el Mestre se prueba otro (hasta 4) en vez de rendirse.
  */
 class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val mestre: MestreDeClase?, private val nombreMestre: String?,
-                     private val mapa: String, private val viagem: String?, val regreso: String, private val otras: List<String>) {
+                     private val mapa: String, private val viagem: String?, val regreso: String, otrasDadas: List<String>) {
     enum class Fase { PAUSAR, VIAJAR, NPC, DIALOGO, CONFIRMAR, LISTO }
     var fase = Fase.PAUSAR
         private set
@@ -230,7 +235,12 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     private var llegada: Pair<Int, Int>? = null
     private var antesDelViaje: Pair<Int, Int>? = null
     private var reviajes = 0
-    private val objetivo = listOf(nombre, destino.nombre, destino.id.replace('_', ' ')).distinct()
+    /** Es el renacimiento (v1.185): la Valquiria pregunta si quiere «renascer» y avisa que recomienza en el nivel 1. */
+    val renacer = destino.id == "Novice_High"
+    private val objetivo = (listOf(nombre, destino.nombre, destino.id.replace('_', ' ')) +
+        if (renacer) listOf("Renascer", "Renascimento", "Rebirth", "Reborn") else emptyList()).distinct()
+    /** Las otras clases que un menú podría nombrar; al renacer, también las trascendidas (sus guías están en el mapa de la Valquiria). */
+    private val otras: List<String> = otrasDadas + if (renacer) TRASCENDIDAS_NOMBRES else emptyList()
     private val nombres = (listOfNotNull(nombreMestre) + (mestre?.nombres ?: emptyList())).filter { it.isNotBlank() }.distinct()
     /** Palabras que delatan al Mestre en el nombre de un NPC («Espadachins», «Cavalaria», «Swordman»…), sin las genéricas. */
     private val pistas: Set<String> = (nombres + objetivo).flatMap { norm(it).split(' ') }.filter { it.length >= 4 && it !in GENERICAS }.toSet()
@@ -254,7 +264,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         if (npc != 0L && !dialogoCerrado) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
         exito = ok; motivo = texto; fase = Fase.LISTO
         m.linea("Cambio de clase: $texto." + if (!ok && dialogo.isNotEmpty()) " Lo que dijo el Mestre: " + dialogo.takeLast(6).joinToString(" / ") else "")
-        m.volverACazar(regreso, null)
+        // Renació (nivel 1, el equipo en la mochila): al Campo de Prontera, no al mapa de antes (el autopiloto elige después).
+        m.volverACazar(if (ok && renacer) MAPA_TRAS_RENACER else regreso, null)
     }
 
     /** Los NPCs que se ven, para el registro cuando no se encuentra al Mestre (así se sabe cómo se llama en este servidor). */
@@ -400,7 +411,7 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         // Un NPC por pistas solo cuenta si lo que dijo o su menú hablan de la clase o del cambio (si no, un «Sim» podía ser otra
         // cosa: un teletransporte, guardar el punto…).
         val deLaClase = !porPistas || nombra(dialogo.joinToString(" ") + " " + texto, objetivo) || PALABRAS_DEL_CAMBIO.any { it in norm(dialogo.joinToString(" ") + " " + texto) }
-        val op = if (elegidas < 3 && deLaClase) opcion(texto, objetivo, otras, dialogo) else null
+        val op = if (elegidas < 3 && deLaClase) opcion(texto, objetivo, otras, dialogo, renacer) else null
         if (op == null) {
             if (!opciones(texto).any { nombra(it, otras) } && otroNpc(m, "$npcNombre no es el Mestre (su menú: ${opciones(texto).joinToString(" | ")})")) return
             terminar(m, false, "el menú del Mestre no nombra a $nombre con claridad; no elegí nada"); return
@@ -419,9 +430,17 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
 
     companion object {
         /** Palabras de nombres de NPC que no delatan a ningún Mestre en particular. */
-        private val GENERICAS = setOf("mestre", "master", "guilda", "guild", "guildsman", "senior", "veterano", "guia", "classe", "class", "capitao", "captain")
+        // «high» y «alto» (v1.185): en el mapa de la Valquiria están los guías de todas las trascendidas (High Priest, High Wizard…).
+        private val GENERICAS = setOf("mestre", "master", "guilda", "guild", "guildsman", "senior", "veterano", "guia", "classe", "class", "capitao", "captain",
+            "high", "alto", "aprendiz", "novice")
         /** A cuántos NPCs encontrados por pistas se les habla como mucho antes de rendirse. */
         const val MAX_PROBADOS = 4
+        /** A dónde va tras renacer (nivel 1): el Campo de Prontera de los Poring. */
+        const val MAPA_TRAS_RENACER = "prt_fild08"
+        /** Los nombres de las trascendidas (en portugués y en inglés), para no confirmar al guía de otra en el mapa de la Valquiria. */
+        private val TRASCENDIDAS_NOMBRES = listOf("Lorde", "Lord Knight", "Paladino", "Paladin", "Sumo Sacerdote", "High Priest", "Mestre", "Champion",
+            "Arquimago", "High Wizard", "Professor", "Scholar", "Mestre-Ferreiro", "Whitesmith", "MasterSmith", "Criador", "Creator", "Biochemist",
+            "Atirador de Elite", "Sniper", "Menestrel", "Clown", "Minstrel", "Cigana", "Gypsy", "Algoz", "Assassin Cross", "Desordeiro", "Stalker")
         /**
          * Lo que un diálogo dice cuando habla de cambiar de clase (para confiar en un NPC encontrado por pistas). Frases del cambio,
          * no palabras sueltas: «prova», «troca» o «classe» solas también salen en el examinador de la prueba («¿quiere desistir
@@ -464,7 +483,7 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
          * ninguna de [otras]); si ninguna nombra una clase, la única que confirma («Sim», «Quero»…) y solo si lo que dijo el
          * Mestre ([dialogo]) habla de esta clase y de ninguna otra. Si alguna opción nombra otra clase, nunca se confirma a ciegas.
          */
-        fun opcion(menu: String, objetivo: List<String>, otras: List<String>, dialogo: List<String>): Int? {
+        fun opcion(menu: String, objetivo: List<String>, otras: List<String>, dialogo: List<String>, renacer: Boolean = false): Int? {
             val ops = opciones(menu)
             val conObjetivo = ops.withIndex().filter { (_, o) -> nombra(o, objetivo) && !nombra(o, otras) && !niega(o) }
             if (conObjetivo.size == 1) return conObjetivo[0].index + 1
@@ -475,7 +494,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             // a secas no se manda nunca.
             val pregunta = dialogo.dropLastWhile { it.startsWith("Menú: ") }.takeLastWhile { !it.startsWith("Menú: ") }.joinToString(" ")
             val p = " " + norm(pregunta) + " "
-            if (PELIGRO.any { w -> p.contains(" $w") }) return null
+            // Al renacer la Valquiria avisa que «recomeça» del nivel 1: eso es lo que se busca (las demás palabras siguen frenando).
+            if (PELIGRO.any { w -> p.contains(" $w") && !(renacer && w == "recomec") }) return null
             // Ninguna opción nombra una clase: es el Mestre de esta (la oferta del servidor llevó con él), así que se confirma,
             // salvo que lo que dijo hable de otra clase de las que se pueden elegir (el Mestre del Espadachín no preguntaba con
             // el nombre de la clase y la app no confirmaba: había que entrar a aceptar).

@@ -160,3 +160,30 @@ object EsperaDePurificacion {
     /** Cuánto esperar desde el último intento, según los [seguidos] que no purificaron. */
     fun espera(seguidos: Int): Long = if (seguidos >= SEGUIDOS_PARA_LARGA) LARGA else CORTA
 }
+
+/**
+ * El historial de la forja de un personaje (v1.185): los últimos intentos (objeto, de qué nivel, a cuál, si salió), para el
+ * diagnóstico. Se ve si el refino arriesgado gasta en subir y bajar.
+ */
+class HistorialDeForja(private val tope: Int = 30) {
+    data class Intento(val en: Long, val itemId: Int, val de: Int, val a: Int, val logrado: Boolean)
+    private val intentos = ArrayDeque<Intento>()
+
+    @Synchronized fun anotar(en: Long, itemId: Int, de: Int, a: Int, logrado: Boolean) {
+        intentos.addLast(Intento(en, itemId, de, a, logrado))
+        while (intentos.size > tope) intentos.removeFirst()
+    }
+
+    @Synchronized fun todos(): List<Intento> = intentos.toList()
+
+    /** «12 intentos: 10 logrados, 2 fallidos (bajó 1 nivel) · último: Botas +5 → +6» (vacío si no hubo). */
+    @Synchronized fun resumen(nombre: (Int) -> String): String {
+        if (intentos.isEmpty()) return ""
+        val fallidos = intentos.filter { !it.logrado }
+        val bajo = fallidos.sumOf { (it.de - it.a).coerceAtLeast(0) }
+        val u = intentos.last()
+        return "${intentos.size} intento${if (intentos.size > 1) "s" else ""}: ${intentos.size - fallidos.size} logrados, ${fallidos.size} fallidos" +
+            (if (bajo > 0) " (bajó $bajo nivel${if (bajo > 1) "es" else ""})" else "") +
+            " · último: ${nombre(u.itemId)} +${u.de} → +${u.a}${if (u.logrado) "" else " (falló)"}"
+    }
+}

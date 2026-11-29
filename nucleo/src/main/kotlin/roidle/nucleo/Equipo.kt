@@ -11,6 +11,8 @@ data class EnMochila(
     val puesto: Long,
     val refino: Int,
     val cartas: List<Int> = emptyList(),
+    /** Las runas de la pieza (v1.185): solo el equipo que cayó de monstruos las trae. */
+    val runas: List<Runa> = emptyList(),
 ) {
     val equipado: Boolean get() = puesto != 0L
     /**
@@ -36,11 +38,12 @@ class Mochila {
 
     fun poner(lista: List<EnMochila>) = lista.forEach { porIndice[it.indice] = it }
 
-    fun recogido(indice: Int, itemId: Int, cantidad: Int, tipo: Int, refino: Int, cartas: List<Int> = emptyList()) {
+    fun recogido(indice: Int, itemId: Int, cantidad: Int, tipo: Int, refino: Int, cartas: List<Int> = emptyList(), runas: List<Runa> = emptyList()) {
         val ya = porIndice[indice]
         porIndice[indice] = if (ya != null && ya.itemId == itemId) ya.copy(cantidad = ya.cantidad + cantidad)
-        else EnMochila(indice, itemId, tipo, cantidad, 0, refino, cartas)
+        else EnMochila(indice, itemId, tipo, cantidad, 0, refino, cartas, runas)
     }
+
 
     /** Quedan [restante] (uso de objeto) o se quitaron [menos] (tirar, borrar). */
     fun quedan(indice: Int, restante: Int) {
@@ -57,6 +60,17 @@ class Mochila {
         val ya = porIndice[indice] ?: return
         if (ranura != 0L) porIndice.replaceAll { _, o -> if (o.indice != indice && o.puesto and ranura != 0L) o.copy(puesto = o.puesto and ranura.inv()) else o }
         porIndice[indice] = ya.copy(puesto = ranura)
+    }
+
+    /** Una carta encajada en [indice]: ocupa el primer encaje libre (como lo hace el cliente al recibir la confirmación). */
+    fun cartaEncajada(indice: Int, carta: Int) {
+        val ya = porIndice[indice] ?: return
+        val c = ya.cartas.toMutableList()
+        while (c.size < 4) c += 0
+        val libre = c.indexOfFirst { it <= 0 }
+        if (libre < 0) return
+        c[libre] = carta
+        porIndice[indice] = ya.copy(cartas = c)
     }
 
     fun refinado(indice: Int, nivel: Int) {

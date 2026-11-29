@@ -148,12 +148,21 @@ object SeguirBuild {
      * Elige el que más le falta en proporción a su objetivo, entre los que alcanzan los puntos.
      */
     fun siguienteAtributo(build: Build, nivel: Int, actuales: Atributos, puntos: Int, saltar: Set<Int> = emptySet()): Int? {
-        val objetivo = build.fase(nivel)?.objetivo ?: return null
-        val obj = objetivo.lista()
         val act = actuales.lista()
-        return (0 until 6)
-            .filter { it !in saltar && act[it] < obj[it] && act[it] < 99 && costo(act[it]) <= puntos }
-            .maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
+        // La fase de ahora y, si ya está cumplida, las siguientes en orden (v1.185): antes los puntos se quedaban sin usar hasta que el
+        // nivel entraba en la fase siguiente (KnightSkuner con 1 libre, Redingo «guardo 4 puntos»). Si en la fase que toca falta algo
+        // que cuesta más de lo que tiene, se guardan para eso (no se adelanta otra fase).
+        val actual = build.fase(nivel) ?: return null
+        for (f in listOf(actual) + build.fases.filter { it.desde > actual.desde }.sortedBy { it.desde }) {
+            val obj = f.objetivo.lista()
+            // Si la fase está cumplida se decide sin [saltar] (lo que el servidor no dejó subir hace un momento): si lo único que falta
+            // es eso, se espera en esta fase en vez de gastar los puntos en la siguiente.
+            val faltanTodos = (0 until 6).filter { act[it] < obj[it] && act[it] < 99 }
+            if (faltanTodos.isEmpty()) continue
+            val faltan = faltanTodos.filter { it !in saltar }
+            return faltan.filter { costo(act[it]) <= puntos }.maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
+        }
+        return null
     }
 
     /**
@@ -201,11 +210,16 @@ object SeguirBuild {
     fun buildsPara(builds: List<Build>, clase: String?): List<Build> =
         if (clase == null) builds else builds.filter { clase in it.camino }.ifEmpty { builds }
 
-    /** Ids de clase del juego → nombre en inglés, como en las builds de la wiki. */
+    /**
+     * Ids de clase del juego → nombre en inglés, como en las builds de la wiki. Las trascendidas (v1.185, renacimiento) van con el de
+     * su clase base (Lorde → Caballero, Aprendiz T → Aprendiz): usan su equipo, sus tablas y su build; el Caballero y el Templario
+     * montados (13, 21), con el suyo. La clase real (para el cambio de clase) la da [Trascendidas.nombre].
+     */
     val CLASES = mapOf(
         0 to "Novice", 1 to "Swordman", 2 to "Mage", 3 to "Archer", 4 to "Acolyte", 5 to "Merchant", 6 to "Thief",
         7 to "Knight", 8 to "Priest", 9 to "Wizard", 10 to "Blacksmith", 11 to "Hunter", 12 to "Assassin",
         14 to "Crusader", 15 to "Monk", 16 to "Sage", 17 to "Rogue", 18 to "Alchemist", 19 to "Bard", 20 to "Dancer",
         23 to "Supernovice", 24 to "Gunslinger", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Star_Gladiator", 4049 to "Soul_Linker",
-    )
+        13 to "Knight", 21 to "Crusader",
+    ) + Trascendidas.CLASES.mapValues { (_, c) -> Trascendidas.base(c) }
 }

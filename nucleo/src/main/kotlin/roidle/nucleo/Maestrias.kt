@@ -50,6 +50,45 @@ object Maestrias {
             (if (arma == "Knuckle" || arma == "Fist") 3 * nv(PUNO_DE_HIERRO) else 0)
     }
 
+    /** Las armas con las que sirve cada habilidad que depende del arma (maestrías, buffs de velocidad, Ataque Doble). */
+    private val ARMAS_DE = mapOf(MAESTRIA_ESPADA to setOf("1hSword", "Dagger"), MAESTRIA_DOS_MANOS to setOf("2hSword"),
+        MAESTRIA_LANZA to setOf("1hSpear", "2hSpear"), RAPIDEZ_DOS_MANOS to setOf("2hSword"), MAESTRIA_MAZA to setOf("Mace", "2hMace"),
+        ADRENALINA to CON_HACHA_O_MAZA, MAESTRIA_KATAR to setOf("Katar"), PUNO_DE_HIERRO to setOf("Knuckle", "Fist"), ATAQUE_DOBLE to setOf("Dagger"))
+
+    /**
+     * Las habilidades aprendidas ([niveles]: id → nivel; [nombre]: cómo se llama cada una) que no sirven con [arma] (v1.185): las
+     * maestrías y los buffs de otra arma y los ataques que piden otra ([ReglasHabilidades.compatibleArma]). KnightSkuner tenía Rapidez
+     * con Dos Manos Nv 6 y usaba lanza. Solo se avisa: un reset cuesta 1.000.000 de zeny (o un voto) y nunca se hace solo.
+     */
+    fun inutilesConArma(niveles: Map<Int, Int>, arma: String, nombre: (Int) -> String): List<String> {
+        // Sin arma (o sin saberla) no se avisa: con el puño cualquier maestría «sobraría».
+        if (arma.isBlank() || arma == "Unknown" || arma == "Fist") return emptyList()
+        // Lo que pide otra aprendida no sobra (Golpe Fulminante en Remolino pide Maestría en Dos Manos 5 y Rapidez 10).
+        fun requisito(id: Int) = REQUISITO_DE[id]?.keys?.any { (niveles[it] ?: 0) > 0 } == true
+        return niveles.filter { (id, nv) -> nv > 0 && !requisito(id) && (ARMAS_DE[id]?.let { arma !in it } ?: !ReglasHabilidades.compatibleArma(id, arma)) }
+            .map { (id, nv) -> "${nombre(id)} Nv $nv" }
+    }
+
+    /**
+     * De qué habilidades es requisito cada una que depende del arma (id → (la que la pide → nivel que pide)), de la wiki del juego
+     * (`skills.json`, preReq). Solo las que [inutilesConArma] podría marcar.
+     */
+    private val REQUISITO_DE: Map<Int, Map<Int, Int>> = mapOf(
+        2 to mapOf(3 to 1), 3 to mapOf(60 to 1, 61 to 1, 62 to 5, 355 to 5, 356 to 10), 46 to mapOf(47 to 5, 124 to 5, 382 to 5),
+        47 to mapOf(394 to 5), 48 to mapOf(376 to 5, 379 to 5), 55 to mapOf(56 to 1, 258 to 10, 357 to 5, 397 to 10, 398 to 9, 399 to 9),
+        56 to mapOf(58 to 5, 59 to 3, 397 to 5), 58 to mapOf(57 to 3, 397 to 5), 60 to mapOf(62 to 10, 356 to 3), 65 to mapOf(481 to 10),
+        111 to mapOf(112 to 2, 113 to 3), 134 to mapOf(136 to 4, 376 to 7, 406 to 5), 136 to mapOf(137 to 5, 406 to 5),
+        259 to mapOf(261 to 2, 265 to 5, 370 to 7, 371 to 5, 372 to 5), 306 to mapOf(312 to 1), 309 to mapOf(310 to 3), 311 to mapOf(308 to 1),
+        313 to mapOf(307 to 3), 316 to mapOf(394 to 1), 317 to mapOf(319 to 3, 320 to 3, 321 to 3, 322 to 3, 489 to 3), 319 to mapOf(306 to 10),
+        320 to mapOf(311 to 10), 321 to mapOf(313 to 10), 322 to mapOf(309 to 10),
+        323 to mapOf(324 to 3, 325 to 1, 395 to 7, 396 to 5, 487 to 10, 488 to 10), 324 to mapOf(394 to 1),
+        325 to mapOf(327 to 3, 328 to 3, 329 to 3, 330 to 3, 489 to 3), 327 to mapOf(306 to 10), 328 to mapOf(311 to 10), 329 to mapOf(313 to 10),
+        330 to mapOf(309 to 10), 500 to mapOf(501 to 1, 502 to 1, 503 to 5, 504 to 4, 505 to 4, 506 to 2, 507 to 1, 508 to 1),
+        509 to mapOf(511 to 1, 512 to 5, 518 to 5), 510 to mapOf(506 to 10), 511 to mapOf(502 to 10, 515 to 3),
+        512 to mapOf(503 to 10, 513 to 7, 514 to 5), 513 to mapOf(505 to 5), 515 to mapOf(516 to 5, 517 to 7), 516 to mapOf(517 to 5),
+        517 to mapOf(504 to 10), 518 to mapOf(519 to 3), 519 to mapOf(520 to 5), 520 to mapOf(521 to 7), 525 to mapOf(526 to 5),
+    )
+
     /** La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). */
     fun dobleDeArma(arma: String, niveles: Map<Int, Int>): Double = when (arma) {
         "Dagger" -> 0.05 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
