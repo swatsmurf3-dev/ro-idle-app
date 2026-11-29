@@ -2568,3 +2568,92 @@ tiene runas no le sirve, ¿por qué las guarda? Solo es peso muerto, a menos que
 **Comprobado:** `SobranteTest` con la regla nueva (una espada de Caballero no le sirve a un Sacerdote ni a un Aprendiz que va a Sacerdote; a
 uno que va a Caballero, sí; una pieza de Sacerdote le sirve al Acólito; sin clases, sin dato o sin build de Aprendiz, se guarda); el resto de
 las pruebas del núcleo y la app compilando.
+
+### El cálculo con todo: cartas, bono de clase, canciones, espíritus, área, camino completo y renacidos (v1.188)
+
+Pedido: «Todo eso debe entrar en el cálculo» (lo que el cálculo del mejor equipo de 4 dejaba fuera: canciones y espíritus, daño en área,
+equipo a +4 sin cartas ni bono de clase, solo del 70 al 99, la dependencia de la Abadía y la versión del juego).
+
+**De dónde salen los datos.** La wiki no publica el bono de clase, la EXP de clase ni lo que hace cada carta; el motor de combate del propio
+juego sí (`motor-dados.json`, el mismo que usa su servidor, contenido 246, rev 3005ec7a23). `herramientas/datos-del-motor.py` lo pasa a
+juego.json: `clasesMotor` (por clase: nivel de clase máximo, transclase, bono de atributos de cada nivel de clase, EXP de cada nivel de clase,
+HP y SP base de cada nivel), los efectos de 585 piezas y cartas (`objetos[i][11]`, los que el motor da por «aceito»; 141 dependen del refino
+o del arma y quedan fuera), las casillas pisables de 227 mapas (de su `.gat`), `expBaseTrans` (la curva de EXP de la transclase, de la
+tabla oficial de la wiki) y `motor` (la versión de donde salió todo).
+
+**La versión del juego.** La copia automática del cliente (cada 6 h) ahora guarda también el motor (`wiki/motor-dados.json.gz` y
+`wiki/motor.js.gz`), anota su versión en `versao.json` y, si cambió, lo dice en `HISTORIAL.md` con la línea para pasarlo a la app
+(`datos-del-motor.py` acepta el `.gz`). Así el cálculo queda atado a la versión del juego y se ve cuándo hay que actualizarlo.
+
+**Lo que entra en el motor (y en todos los cálculos de la app):**
+- *Bono de clase* (`ClasesDelMotor`): la tabla clásica, idéntica en las 46 clases. El ejemplo de la guía «Como funciona o dano» (Espadachín
+  de nivel de clase 10: golpe 46, crítico 115, acierto 83 %) sale exacto con ella. Lo que el servidor manda de un personaje conectado ya lo
+  trae; esto es para lo proyectado (la ruta, el análisis de builds).
+- *HP y SP* de las tablas del motor (base del nivel × (1 + VIT/100), × 1,25 en transclase); antes, una fórmula aproximada.
+- *Cartas y equipo* (`Efectos`): % contra raza, tamaño, elemento y clase del monstruo (los del mismo tipo se suman, los de tipos distintos se
+  multiplican, al final del golpe, refino incluido, como dice la guía), el de la magia contra raza, el % de cada habilidad, el daño crítico y a
+  distancia, lo que ignora de la DEF, las reducciones del daño que recibes (por raza, tamaño, clase y elemento), la EXP extra por raza, el
+  elemento del arma (antes toda arma salía neutra) y la Carta Drake. Atributos, ATK, MATK, HIT, FLEE, crítico, velocidad, DEF y HP fijos solo
+  en lo proyectado (`Luchador.armar(sumarEquipo = true)`): el servidor ya los incluye. Al probar otra pieza (el asesor de equipo), se van los
+  efectos de la que sale con sus cartas y entran los de la nueva. Antes el motor no sumaba ninguna carta: ni las de tus personajes.
+- *Canciones, danzas, dúos y espíritus* (`Actuaciones`, con los números de la wiki de este servidor): cada artista toca todas sus canciones a
+  la vez y quien toca no las recibe; solo con su arma (instrumento el Bardo, látigo la Odalisca); los dúos necesitan el par y quien empieza
+  no lo recibe (el Banquete de Njord sí: es de los monstruos); los espíritus del Espiritualista según la clase de cada uno (Caballero,
+  Herrero, Sacerdote, Cruzado, Asesino, Monje, Artistas, Transcendentales) y Kaahi al tanque. Las velocidades de ataque (Rapidez, Adrenalina,
+  Crepúsculo Sangrento, los espíritus del Caballero y del Herrero) no se suman: vale la mayor, como en el juego. A un personaje conectado no
+  se le suma otra vez lo que su servidor ya cuenta de una canción, dúo o enlace puesto (por su icono de estado). Antes las canciones solo se
+  anotaban, «sin sumar».
+- *Daño en área* (`DanoEnArea`): el bot usa una de área solo con 2 o más juntos y cada uso les pega a todos los que alcanza; los que alcanza
+  salen de los agresivos que se suman y de la densidad del mapa (sus monstruos entre sus casillas pisables) por las casillas del área (tabla
+  de áreas del motor del juego). Una pelea de área da varios abates por búsqueda; en grupo, según la parte del daño de cada uno; la peor pelea
+  cuenta a los que te pegan a la vez (hasta 3).
+- *Renacidos* (error de la app): la ruta, la EXP medida al subir de nivel y las barras usaban la curva normal también con un personaje
+  trascendido. La de la transclase pide, desde el 50, 4 veces la curva original (la normal, el doble): ahora cada uno usa la suya.
+
+**La revisión** (un agente revisó todo lo nuevo antes de entregar; se corrigieron los 8 errores que encontró y 3 de sus dudas):
+- Con una habilidad de área, el grupo y el simulador de riesgo restaban la pelea entera del tiempo de un abate y la búsqueda quedaba en 0,5 s:
+  salían de más los abates del grupo y las muertes del mapa. Ahora el ciclo es el de una pelea.
+- La parte de las peleas en que se usa una de área se guardaba donde la compra de SP lee «lo que alcanza tu SP»: compraba hasta 200 pociones
+  de SP a un mago con SP de sobra. Ahora van separadas (`Estrategia.uso` y `alcanzaSp`).
+- La pelea de área tomaba el tiempo del golpe normal cuando la habilidad tarda más con uno solo, y lo repartía entre todos los que caen: la
+  misma regla que al elegirla.
+- Canciones, dúos y espíritus se sumaban otra vez sobre los números del servidor de un personaje que ya los tenía puestos.
+- Las velocidades de ataque se multiplicaban (Adrenalina del grupo × Crepúsculo × espíritu); ahora vale la mayor.
+- Al probar un arco tras una espada con elemento, el arco heredaba el elemento de la espada.
+- Un Bardo con arco «tocaba» todas sus canciones; sin instrumento no hay canciones ni dúo.
+- Un nombre con «%» rompía la nota de Kaahi.
+- Además: el Crepúsculo Sangrento sí acelera con látigo e instrumento (solo no con arco ni armas de fuego); el simulador de riesgo descuenta
+  lo que quitan las cartas del daño que recibes (como el motor); y la peor pelea de área del grupo cuenta a los atacantes igual que la de uno
+  solo.
+
+**El cálculo del equipo de 4** (análisis aparte, no cambia la app): 57 builds (las 52 de la app más Bardo y Odalisca con el
+Banquete de Njord, dos Espiritualistas —el oficial de daño y uno de apoyo— y el Maestro Taekwon), los 487.635 equipos de 4 (con repetición),
+del 1 al 99 cada 5 niveles y otra vez trascendidos (los 4 renacen), con el equipo y las cartas de cada fase de la build, el refino por tramo
+(+4 hasta el 30, +6 hasta el 50, +7 hasta el 70, +8 hasta el 85 y +9 desde el 85; trascendidos, +8 hasta el 50 y +9 desde el 50), el nivel
+de clase simulado con la EXP de clase de los monstruos (la segunda clase llega hacia el 55), las etapas de EXP del servidor (300 % hasta el
+10, 100 % hasta el 30, 80 % hasta el 49 y 40 % desde el 50), canciones, dúos, espíritus, área, los bonos de grupo y de atacantes, y la
+competencia en dos escenarios: sin nadie, y con los mapas de la ruta del juego casi llenos (25 por canal) y 5 en los demás. El cálculo
+rápido se verifica contra `CazaEnGrupo` en cada corrida (13.850 muestras, desvío máximo 1e-15, el mismo riesgo en todas).
+- *Todo el camino* (1→99, renacer y 1→99 trascendido): **Cruzado — Crux Divinum + 3 Sacerdote — Apoyo de lanzamiento rápido**, 691,5 h
+  (106,5 + 585,0); con competencia, 730,1 h (112,0 + 618,1). Segundo, a menos de 1 h: 2 Cruzados Crux + 2 Sacerdotes de lanzamiento rápido.
+- *Solo el primer camino*: Sacerdote Exorcista + 3 de lanzamiento rápido, 104,4 h (109,7 con competencia).
+- *4 builds distintas*: Cruzado Crux + Bardo AGI/DEX + Sacerdote Exorcista + Sacerdote de lanzamiento rápido, 712,2 h (+3 %); con
+  competencia gana Cruzado Crux + Sacerdote Exorcista + Sacerdote de lanzamiento rápido + Cruzado de lanza (752,8 h).
+- *4 clases distintas*: Cruzado Crux + Odalisca de SP + Sacerdote de lanzamiento rápido + Alquimista de ácido, 763,6 h (+10 %).
+- *Con dúo*: 783,9 h (+13 %); el Banquete de Njord (+50 % de EXP para todos) no compensa llevar dos artistas.
+- *Con Espiritualista* (no renace): el mejor primer camino, 129,3 h (+24 %).
+- La Abadía Maldita 3 manda desde el 90 (11 millones de EXP por hora por personaje); llena (25 por canal) baja a 10,3 y sigue siendo la
+  mejor. Del 1 al 89: Alcantarilla de Prontera, Desierto de Sograt, Fábrica de Juguetes, Caballería de Glastheim, Santuario de Rachel,
+  Abadía 1 y Lago Abismo 3.
+- Con lo de la revisión corregido todo tarda casi el doble que en el primer cálculo (389,9 h): el error de la búsqueda con área les daba a
+  los equipos de área muchos más abates de los que hacen.
+
+**Comprobado:** `MotorDelJuegoTest` (7: las tablas de cada clase, la curva de la transclase y una ruta
+trascendida más de 3 veces más larga, el ejemplo de la guía con la Carta Hidra y el nivel de clase, cartas que se suman y se multiplican, la
+Carta Sapo de Thara, la magia contra raza y la Carta Salamandra, y la pieza que sale con sus cartas), `ActuacionesTest` (5: Crepúsculo,
+danzas y todas las canciones a la vez, Bragi e Idun, el dúo y el Banquete de Njord, los espíritus), `DanoEnAreaTest` (3: el tamaño de cada
+área, los vecinos por la densidad del mapa, el sacerdote con Magnus en la Abadía) y `RevisionV188Test` (7, lo de la revisión: un grupo de
+uno con área da lo mismo que solo y la pelea dura lo que eligió la estrategia, la compra de SP, una canción puesta, las velocidades que no
+se suman, sin instrumento no hay canciones y el Crepúsculo con látigo, un nombre con «%», el arco que no hereda el elemento y el riesgo con
+la Carta Sapo de Thara). Todas las pruebas del núcleo, la app compilando, y `datos-del-motor.py` corrido sobre la copia del cliente (solo
+agrega la clave `motor`).
