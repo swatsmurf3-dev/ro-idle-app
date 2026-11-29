@@ -226,10 +226,11 @@ class RondaV168Test {
         assertTrue(l1.estado != EquipoDeBuild.Estado.COMPRAR || l1.objeto != 2401, l1.texto)
         val plan = DirectorDeEquipo.planDeLaBuild("X", "f", sin, 1_000_000, 250_000, datos)
         assertTrue(plan == null || (listOf(plan.objeto.id) + plan.lote.map { it.objeto.id }).none { it == 2401 }, plan?.razon)
-        // Con viajes a la forja y el material: se pone las Sandalias y el refino las sube por encima.
+        // Con viajes a la forja y el material: las Sandalias se refinan en la mochila hasta +3 y, al superar a las del Eden, se ponen
+        // (v1.184; antes se ponían a +0 y se refinaban puestas). Tampoco se compran otra vez.
         val con = EquipoDeBuild.revisar(tyr, 20, "Swordman", m, datos, 1_000_000, 250_000, refinoPosible = true)!!
         val l2 = con.lineas.first { it.ranura == RanuraDeBuild.CALZADO }
-        assertEquals(EquipoDeBuild.Estado.EN_MOCHILA, l2.estado, l2.texto); assertEquals(2401, l2.objeto)
+        assertEquals(EquipoDeBuild.Estado.PREPARAR, l2.estado, l2.texto); assertEquals(2401, l2.objeto); assertEquals(3, l2.refinarA)
         // Ya puestas, se quedan (no vuelve a las del Eden: las mismas cuentas en los dos sentidos).
         val puestas = listOf(EnMochila(1, 2401, 5, 1, 64L, 0), EnMochila(2, 2456, 5, 1, 0L, 0), EnMochila(3, 985, 3, 10, 0L, 0))
         val r3 = EquipoDeBuild.revisar(tyr, 20, "Swordman", puestas, datos, 1_000_000, 250_000, refinoPosible = true)!!

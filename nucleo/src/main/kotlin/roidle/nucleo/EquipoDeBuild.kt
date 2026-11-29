@@ -11,7 +11,12 @@ package roidle.nucleo
  * una pieza fuera de la build que rinde más (defensa con refino y bonos) se queda; con arma de dos manos no hay escudo.
  */
 object EquipoDeBuild {
-    enum class Estado { PUESTO, EN_MOCHILA, COMPRAR, CAE, OTRA_FUENTE, PIDE_NIVEL, SE_QUEDA, LO_DECIDE_EL_ARMA }
+    /**
+     * [PREPARAR] (v1.184): una pieza de la build que está en la mochila y rinde menos que la puesta, pero la supera refinada con
+     * pasos seguros: se refina ahí hasta [Linea.refinarA] y, al superarla, se pone (pasa a [EN_MOCHILA]). Antes se ponía a +0 y se
+     * refinaba puesta: un rato con una pieza peor, y la puesta seguía recibiendo refinos aunque se iba a cambiar.
+     */
+    enum class Estado { PUESTO, EN_MOCHILA, COMPRAR, CAE, OTRA_FUENTE, PIDE_NIVEL, SE_QUEDA, LO_DECIDE_EL_ARMA, PREPARAR }
 
     /**
      * Una ranura de la fase. [objeto]: la pieza que se pondría o la que falta; [indice]: en la mochila; [tienda]/[precio]:
@@ -20,12 +25,30 @@ object EquipoDeBuild {
     data class Linea(val ranura: RanuraDeBuild, val pieza: PiezaDeBuild, val estado: Estado, val objeto: Int, val texto: String,
                      val indice: Int? = null, val tienda: Tienda? = null, val precio: Int = 0, val ponerEn: Int = 0, val vacia: Boolean = false,
                      /** Una pieza de la mochila que no es de la build (el equipo del Eden, lo que cayó) y rinde más que lo puesto. */
-                     val fueraDeBuild: Boolean = false)
+                     val fueraDeBuild: Boolean = false,
+                     /**
+                      * El refino al que hay que llevarla antes de ponérsela para que supere a la puesta ([Estado.PREPARAR], o la que se compra
+                      * para eso: no se pone al salir de la tienda). 0 = se pone tal cual.
+                      */
+                     val refinarA: Int = 0)
 
     data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>) {
         val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
         fun titulo(): String = "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " +
             if (faltan == 0) "equipo completo" else "faltan $faltan piezas"
+    }
+
+    /** Lo que se prepara en la mochila: índice → refino al que se lleva, y las ranuras cuya pieza puesta se va a cambiar. */
+    data class Preparacion(val piezas: Map<Int, Int>, val reemplazar: Long)
+
+    /**
+     * De una revisión, las piezas de la mochila que se refinan antes de ponérselas ([Estado.PREPARAR]) y las ranuras que ocuparán: lo
+     * puesto ahí ya no se refina (se va a cambiar; refinarlo era tirar material).
+     */
+    fun preparacion(r: Revision?, datos: DatosDelJuego): Preparacion {
+        val l = r?.lineas.orEmpty().filter { it.estado == Estado.PREPARAR && it.indice != null && it.refinarA > 0 }
+        return Preparacion(l.associate { it.indice!! to it.refinarA },
+            l.fold(0L) { m, x -> m or (x.ponerEn.takeIf { it != 0 } ?: datos.objeto(x.objeto)?.equipo?.donde ?: 0).toLong() })
     }
 
     /** Lo que vale una pieza para no cambiarla por una peor: defensa (con refino) y bonos del juego, aproximados. */
@@ -182,13 +205,15 @@ object EquipoDeBuild {
                 val propia = mochila.filter { it.itemId == id && !it.equipado && it.cantidad > 0 && it.indice !in usados }.maxByOrNull { it.refino } ?: continue
                 val metaPuesta = puesta?.let { valor(datos.objeto(it.itemId), it.refino) }
                 if (metaPuesta != null && valor(datos.objeto(id), propia.refino) + 0.01 < metaPuesta) {
-                    // Rinde menos que lo puesto (el equipo del Eden que se puso con misiones): se la pone solo si el refino automático
-                    // la sube por encima; si no, lo puesto se queda (y no se compra otra igual: ya la tiene).
+                    // Rinde menos que lo puesto (el equipo del Eden que se puso con misiones, una pieza ya refinada): se refina en la
+                    // mochila hasta superarla y entonces se pone (v1.184; antes se ponía a +0 y se refinaba puesta). Si el refino no la
+                    // sube por encima, lo puesto se queda (y no se compra otra igual: ya la tiene).
                     val a = nivelParaSuperar(id, propia.refino, metaPuesta) ?: continue
                     usados += propia.indice
-                    return Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; " +
-                        "me la pongo y el refino la sube a +$a (pasos seguros, con el material que ya tiene) para superar a ${nombre(puesta.itemId)}.",
-                        indice = propia.indice, ponerEn = ponerEn, vacia = vacia)
+                    return Linea(pieza.ranura, pieza, Estado.PREPARAR, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; " +
+                        "la refino ahí a +$a (pasos seguros, con el material que ya tiene) y, cuando supere a ${nombre(puesta.itemId)}" +
+                        "${if (puesta.refino > 0) " +${puesta.refino}" else ""}, me la pongo.",
+                        indice = propia.indice, ponerEn = ponerEn, vacia = vacia, refinarA = a)
                 }
                 usados += propia.indice
                 return Linea(pieza.ranura, pieza, Estado.EN_MOCHILA, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; me la pongo.",
@@ -201,8 +226,8 @@ object EquipoDeBuild {
                 val refinarA = if (mejorQueLoPuesto(id)) 0 else refinoParaSuperar(id) ?: continue
                 val (t, precio) = tiendaEnProntera(id, datos) ?: continue
                 return Linea(pieza.ranura, pieza, Estado.COMPRAR, id, "${nombre(id)}: se compra en ${t.nombre} por ${"%,d".format(precio)} z" +
-                    (if (refinarA > 0) " y se refina a +$refinarA (pasos seguros, con el material que ya tiene) para superar a ${nombre(puesta!!.itemId)}." else "."),
-                    tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia)
+                    (if (refinarA > 0) " y se refina a +$refinarA en la mochila (pasos seguros, con el material que ya tiene); al superar a ${nombre(puesta!!.itemId)}, me la pongo." else "."),
+                    tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia, refinarA = refinarA)
             }
             if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) })
                 return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")

@@ -2,7 +2,8 @@ package roidle.nucleo
 
 /**
  * Una visita a la forja de Hollgrehenn (plaza de Prontera). La pieza puesta no entra (el servidor responde
- * «esta-vestida»): se quita, se refina y se vuelve a poner antes de cazar.
+ * «esta-vestida»): se quita, se refina y se vuelve a poner antes de cazar. La que se prepara en la mochila (v1.184: se refina
+ * antes de ponérsela, para que supere a la puesta) va directo y se queda en la mochila: ponérsela lo decide la revisión del equipo.
  *
  * En la misma visita sube todos los niveles seguros que alcancen ([siguiente] dice si el próximo paso sigue siendo de
  * 100 % y si quedan material y zeny). Cada gasto se hace solo con una ficha del servidor que coincide con el paso
@@ -37,7 +38,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private var ultimoViaje = -1L
     private fun pasar(m:ManosDelMandado,f:Fase){ fase=f; desde=m.ahora }
     /** Puesta otra vez: en su lugar de antes, o puesta en un lugar que comparte (un arma de dos manos marca las dos). */
-    private fun puesta(o:EnMochila?) = o!=null && (o.puesto==original.puesto || (o.equipado && (o.puesto and original.puesto)!=0L))
+    private fun puesta(o:EnMochila?) = o!=null && (original.puesto==0L || o.puesto==original.puesto || (o.equipado && (o.puesto and original.puesto)!=0L))
     /** La pieza: por su índice si sigue ahí; si no (reconexión), la única igual en la mochila. */
     private fun pieza(m:ManosDelMandado):EnMochila? {
         // Por las cartas de verdad ([EnMochila.cartasPuestas]): al llegar a Prontera llega la lista de la mochila y una pieza recibida de
@@ -116,7 +117,8 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 val o=pieza(m)
                 if(o!=null && puesta(o)){
                     fase=Fase.LISTO
-                    m.linea("Refino: pieza puesta, +${o.refino}" + (if(subidos>0) " ($subidos nivel${if(subidos==1) "" else "es"} en esta visita)" else "") + ".")
+                    m.linea((if(original.puesto==0L) "Refino: la pieza queda en la mochila, +${o.refino}" else "Refino: pieza puesta, +${o.refino}") +
+                        (if(subidos>0) " ($subidos nivel${if(subidos==1) "" else "es"} en esta visita)" else "") + ".")
                     m.volverACazar(regreso,null);return
                 }
                 // Tras reconectar el bot pudo encenderse: se apaga mientras se vuelve a poner la pieza (sin ella no se caza).

@@ -448,7 +448,7 @@ class MainActivity : Activity() {
             plan.lineas.forEach { l ->
                 val (marca, color) = when (l.estado) {
                     roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.SE_QUEDA, roidle.nucleo.EquipoDeBuild.Estado.LO_DECIDE_EL_ARMA -> "✓" to Hud.CIAN
-                    roidle.nucleo.EquipoDeBuild.Estado.EN_MOCHILA, roidle.nucleo.EquipoDeBuild.Estado.COMPRAR -> "→" to Hud.AMBAR
+                    roidle.nucleo.EquipoDeBuild.Estado.EN_MOCHILA, roidle.nucleo.EquipoDeBuild.Estado.COMPRAR, roidle.nucleo.EquipoDeBuild.Estado.PREPARAR -> "→" to Hud.AMBAR
                     else -> "○" to Hud.TENUE
                 }
                 val f = k.fila(8).apply { gravity = Gravity.TOP }

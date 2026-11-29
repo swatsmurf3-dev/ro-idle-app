@@ -2298,3 +2298,27 @@ HP y SP máximos, Velocidad de ataque, Reducción de recarga, Esquiva y Acierto 
   servidor rechaza el punto o no manda el retrato; apagado no abre el Codex.
 
 Lo del servicio y la pantalla se comprobó compilando el APK. El protocolo sale del cliente; no se vio contra el servidor en vivo.
+
+### La pieza nueva se refina en la mochila antes de ponérsela (v1.184)
+
+Pedido: «creo que el refinamiento está refinando todo equipo de la mochila, incluso el que no le sirve». Con el diagnóstico de la
+v1.183 y el código: el refino solo toma lo puesto (lo recogido entra como «no puesto» y la lista de equipo lee dónde está puesto, no
+dónde se puede poner). Lo que sí pasaba: cuando la build pide otra pieza para una ranura y esa pieza a +0 rinde menos que la puesta pero
+la supera con refinos seguros, la app se la ponía a +0 y la refinaba puesta. Un rato con una pieza peor, y la pieza vieja (ya refinada)
+quedaba sin uso. KnightSkuner: Gafas de Protección +4 (v1.180) cambiadas por un Yelmo que hoy va en +5. Angel: «¿seguirá refinando la
+pieza hasta que rinda más que la puesta? Eso es bueno».
+
+**Ahora** (`EquipoDeBuild.Estado.PREPARAR`, `Linea.refinarA`, `EquipoDeBuild.preparacion`):
+- Esa pieza se refina **en la mochila** hasta el nivel que la hace superar a la puesta (solo pasos seguros, 100 %, con el material que
+  ya tiene; el mismo cálculo de antes), sin quitarse la puesta. Al superarla, «ponerse de la mochila» se la pone, y desde ahí sigue el
+  refino de siempre hasta +10.
+- Mientras se prepara, la pieza puesta en esa ranura ya no se refina (se va a cambiar: refinarla era tirar material).
+- La que se compra para eso no se pone al salir de la tienda: se prepara en la mochila igual (`Compra.ponerse` / `Plan.ponerse`).
+- En la forja, la de la mochila no se quita ni se vuelve a poner: va directo, sube hasta ese nivel y queda en la mochila («Refino: la
+  pieza queda en la mochila, +N»). La lista «Refino …» del diagnóstico la marca «(en la mochila, antes de ponérsela)».
+- Lo que no es de la build ni se prepara nunca se refina en la mochila.
+
+**Comprobado:** 616 pruebas, todas bien; 4 nuevas de `PrepararEnLaMochilaTest` (se prepara y al superarla se pone; el plan de refino sube
+la de la mochila con pasos seguros, para en el nivel justo y no refina la que se va a cambiar; lo comprado para prepararlo no se pone al
+salir; en la forja no se quita ni se pone y quedan puestos los de antes). Una de la v1.168 que esperaba el comportamiento de antes
+(ponerse las Sandalias a +0) ahora espera que se preparen hasta +3. Lo del servicio, compilando el APK. No visto en vivo.

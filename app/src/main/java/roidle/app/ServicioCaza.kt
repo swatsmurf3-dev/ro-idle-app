@@ -2378,7 +2378,7 @@ class ServicioCaza : Service() {
             val d = Registro.datos
             val e = plan.objeto.equipo ?: continue
             // Las piezas de la build (accesorios incluidos) se validan con su propia revisión: la firma dice si cambió el equipo.
-            val piezas = listOf(roidle.nucleo.DirectorDeEquipo.Compra(plan.objeto, plan.precio, plan.ponerEn)) + plan.lote
+            val piezas = listOf(roidle.nucleo.DirectorDeEquipo.Compra(plan.objeto, plan.precio, plan.ponerEn, plan.ponerse)) + plan.lote
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
                 piezas.any { p -> p.objeto.equipo?.let { roidle.nucleo.DirectorDeEquipo.claseValida(it,clase,nivel) } != true } ||
                 (!plan.deLaBuild && !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild))) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
@@ -2449,7 +2449,8 @@ class ServicioCaza : Service() {
                 if (principal) s.mapaParaVolver.ifBlank { mapa } else c?.sesion?.mapaParaVolver?.ifBlank { null },if (principal) Registro.config else a?.config,
                 { id -> d.objeto(id)?.peso ?: 0 },pesoMax*70/100-peso,
                 nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },
-                equipar = aComprar.map { p -> p.objeto.id to (p.ponerEn.takeIf { it != 0 } ?: p.objeto.equipo?.donde ?: e.donde) },
+                // Lo que se compra para prepararlo (refinarlo en la mochila hasta superar a la puesta) no se pone al salir (v1.184).
+                equipar = aComprar.filter { it.ponerse }.map { p -> p.objeto.id to (p.ponerEn.takeIf { it != 0 } ?: p.objeto.equipo?.donde ?: e.donde) },
                 reservaZeny = reserva,preciosMaximos = aComprar.associate { it.objeto.id to it.precio },
                 cuantoVender = { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) })
             pref.edit().apply { aComprar.forEach { p -> putLong(claveDe(p),ahora) } }.putLong(clave,ahora).putLong("cuenta:${plan.personaje}",ahora).apply()
@@ -2507,11 +2508,18 @@ class ServicioCaza : Service() {
             val apoyoPuro = if(principal) Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO else ac?.esApoyoPuro()==true
             val apoya = if(principal) Autopiloto.roles[nombre]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true else ac?.esApoyoPuro()==true
             val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)
-            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro)
+            // La pieza de la build que rinde menos que la puesta pero la supera refinada se prepara en la mochila (pasos seguros) y,
+            // al superarla, se pone; lo puesto en esa ranura ya no se refina (se va a cambiar) (v1.184).
+            val nivelB = (if (ac != null) ac.nivel else Registro.parametro("Nivel base"))?.toInt()
+            val claseB = (if (ac != null) ac.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val prep = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
+                it, claseB, mo, d, z, res, true), d) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
+            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar)
             val listos = pasos.filter { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
             val purificar = pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR }
             if(listos.isEmpty() && !purificar) continue
-            val pieza = { p: roidle.nucleo.PlanDeRefino.Paso -> "${d.objeto(p.itemId)?.nombre ?: "#${p.itemId}"} +${p.paso.de} → +${p.paso.a}" }
+            val pieza = { p: roidle.nucleo.PlanDeRefino.Paso -> "${d.objeto(p.itemId)?.nombre ?: "#${p.itemId}"} +${p.paso.de} → +${p.paso.a}" +
+                (if (p.ranura == 0L) " (en la mochila, para ponérsela al superar a la puesta)" else "") }
             val queHay = listos.firstOrNull()?.let(pieza) ?: "purificar minerales"
             fun no(m: String) { motivosRefino += "$nombre: $queHay listo, pero $m" }
             if(ac != null && ac.botLigado != true) { no("su bot está apagado"); continue }
@@ -2559,7 +2567,7 @@ class ServicioCaza : Service() {
             val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
             val ranura = paso.ranura
             val siguiente: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>, Long) -> roidle.nucleo.PlanDeRefino.Paso? = { p, m, zz ->
-                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro)
+                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar)
             }
             if(ss.iniciarRefino(paso,res,siguiente,refinador)){
                 pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()

@@ -32,7 +32,8 @@ object PlanDeRefino {
             val chance = RefinoServidor.tasaVista(itemId, paso.de)?.let { it / 100.0 } ?: paso.chancePct
             val riesgo = if (chance >= 100.0) "100%" else "%.0f%%".format(chance) +
                 (if (paso.bajaPct > 0) " (si falla, ${"%.0f".format(paso.bajaPct)}% de bajar un nivel)" else "")
-            return "Refino $nombre +${paso.de} → +${paso.a}: ${paso.porIntento} × $material ($puros puros, $brutos brutos), ${paso.zeny} z · $riesgo · $situacion"
+            val enMochila = if (ranura == 0L) " (en la mochila, antes de ponérsela)" else ""
+            return "Refino $nombre +${paso.de} → +${paso.a}$enMochila: ${paso.porIntento} × $material ($puros puros, $brutos brutos), ${paso.zeny} z · $riesgo · $situacion"
         }
     }
     private fun cantidad(mochila: List<EnMochila>, id: Int): Int =
@@ -69,14 +70,15 @@ object PlanDeRefino {
     private fun seguro(p: Paso): Boolean = chance(p) >= 100.0
 
     /**
-     * El siguiente paso de [pieza] si va en [ranura] (puesta o recién quitada para la forja); null si no hay. Toda pieza puesta que
-     * se refina, hasta +10: también el arma del de apoyo (antes no; el objetivo es todo a +10 por igual).
+     * El siguiente paso de [pieza] si va en [ranura] (puesta o recién quitada para la forja; 0 = la que se prepara en la mochila antes
+     * de ponérsela); null si no hay. Toda pieza puesta que se refina, hasta +10: también el arma del de apoyo (antes no; el objetivo
+     * es todo a +10 por igual).
      */
     private fun pasoDe(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, presupuesto: Long): Paso? {
         val tabla = datos.refino ?: return null
         if (pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return null
         val equipo = datos.objeto(pieza.itemId)?.equipo ?: return null
-        if (equipo.grupo !in setOf("Armor", "Weapon") || equipo.donde.toLong() != ranura) return null
+        if (equipo.grupo !in setOf("Armor", "Weapon") || (ranura != 0L && equipo.donde.toLong() != ranura)) return null
         val p = tabla.siguiente(equipo, pieza.refino) ?: return null
         // Por encima del nivel seguro también (Angel: «no destruye, solo puede bajar de nivel»), hasta el tope del juego.
         // La probabilidad que vale es la del servidor si ya la dio (su ficha manda sobre la guía); nunca 0 %.
@@ -100,9 +102,18 @@ object PlanDeRefino {
      * probabilidad: una pieza podía llevarse todos los intentos mientras otra se quedaba atrás). Con igual refino, el arma primero
      * para el que pega ([apoyo] = false).
      */
-    fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): List<Paso> {
+    fun evaluar(mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean,
+                /** Las de la mochila que se preparan (índice → refino al que se llevan), con pasos seguros (v1.184). */
+                preparar: Map<Int, Int> = emptyMap(),
+                /** Las ranuras cuya pieza puesta se va a cambiar por una preparada: esa ya no se refina. */
+                reemplazar: Long = 0L): List<Paso> {
         val tope = presupuesto(zeny, reserva)
-        return mochila.mapNotNull { pieza -> if (!pieza.equipado) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope) }
+        val puestas = mochila.mapNotNull { pieza ->
+            if (!pieza.equipado || (reemplazar != 0L && pieza.puesto and reemplazar != 0L)) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope) }
+        val enMochila = preparar.mapNotNull { (indice, hasta) ->
+            mochila.firstOrNull { it.indice == indice && !it.equipado }?.takeIf { it.refino < hasta }
+                ?.let { pasoDe(it, 0L, mochila, datos, tope) }?.takeIf { seguro(it) } }
+        return (puestas + enMochila)
             .sortedWith(compareBy<Paso>({ it.estado.ordinal }, { if (seguro(it)) 0 else 1 }, { it.paso.de }, { -chance(it) },
                 { if (!apoyo && it.ranura and 2L != 0L) 0 else 1 }, { it.paso.zeny }, { it.indice }))
     }
@@ -112,9 +123,16 @@ object PlanDeRefino {
      * material y el zeny que quedan; null si hay que parar ahí. Por igual: un paso arriesgado no sigue si otra pieza puesta quedó
      * más abajo y tiene su paso listo (la siguiente visita empieza por ella); los seguros, sí (salen siempre).
      */
-    fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean): Paso? {
+    fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean,
+                  preparar: Map<Int, Int> = emptyMap(), reemplazar: Long = 0L): Paso? {
+        // La que se prepara en la mochila: solo pasos seguros y hasta el refino que la hace superar a la puesta (después, puesta, sigue).
+        if (ranura == 0L) {
+            val hasta = preparar[pieza.indice] ?: return null
+            if (pieza.refino >= hasta) return null
+            return pasoDe(pieza, 0L, mochila, datos, presupuesto(zeny, reserva))?.takeIf { it.estado == Estado.LISTO && seguro(it) }
+        }
         val p = pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva))?.takeIf { it.estado == Estado.LISTO } ?: return null
-        if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo).any { it.indice != pieza.indice && it.estado == Estado.LISTO && it.paso.de < p.paso.de }) return null
+        if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo, preparar, reemplazar).any { it.indice != pieza.indice && it.estado == Estado.LISTO && it.paso.de < p.paso.de }) return null
         return p
     }
 }

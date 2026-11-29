@@ -14,11 +14,15 @@ object DirectorDeEquipo {
         /** Del equipo de la build: otras piezas de la misma tienda en el mismo viaje, y la ranura exacta (accesorios). */
         val lote: List<Compra> = emptyList(), val ponerEn: Int = 0, val deLaBuild: Boolean = false,
         /** La firma sin el mapa: un plan de ponerse algo de la mochila sigue valiendo aunque cambie de mapa. */
-        val firmaSinMapa: String = "") {
+        val firmaSinMapa: String = "",
+        /** false: la primera pieza se compra para prepararla (refinarla en la mochila antes de ponérsela); no se pone al comprarla. */
+        val ponerse: Boolean = true) {
         val total: Int get() = precio + lote.sumOf { it.precio }
     }
     /** Una pieza más de un viaje a la tienda: [ponerEn] 0 = su lugar de siempre. */
-    data class Compra(val objeto: DatosDelJuego.Objeto, val precio: Int, val ponerEn: Int)
+    data class Compra(val objeto: DatosDelJuego.Objeto, val precio: Int, val ponerEn: Int,
+        /** false: se compra para refinarla en la mochila hasta superar a la puesta (v1.184); no se pone al salir de la tienda. */
+        val ponerse: Boolean = true)
     data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null,
         /** El equipo de la build, ranura por ranura (null si su build no lo trae). */
         val build: EquipoDeBuild.Revision? = null)
@@ -61,13 +65,13 @@ object DirectorDeEquipo {
             lote += l; total += l.precio
         }
         if (lote.isEmpty()) return null
-        val piezas = lote.mapNotNull { l -> datos.objeto(l.objeto)?.let { Compra(it, l.precio, l.ponerEn) } }
+        val piezas = lote.mapNotNull { l -> datos.objeto(l.objeto)?.let { Compra(it, l.precio, l.ponerEn, l.refinarA == 0) } }
         if (piezas.size != lote.size) return null
         val primera = piezas.first()
         return Plan(nombre, firma, primera.objeto, null, tienda, primera.precio, 0.0, reserva, null,
             "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z)" } +
                 " en ${tienda.nombre} · ${"%,d".format(total)} z en total, sin tocar la reserva",
-            lote = piezas.drop(1), ponerEn = primera.ponerEn, deLaBuild = true)
+            lote = piezas.drop(1), ponerEn = primera.ponerEn, deLaBuild = true, ponerse = primera.ponerse)
     }
     fun reservaReal(zeny: Long, minimo: Long): Long = maxOf(minimo.coerceAtLeast(0), zeny.coerceAtLeast(0) / 4)
     /** Consumibles esenciales pueden usar parte de la reserva de equipo, pero nunca todo el saldo. */
@@ -299,7 +303,9 @@ object DirectorDeEquipo {
         if (revision == null) build?.cartas.orEmpty().filter { it.id !in tengo }.take(5).forEach { c ->
             notas += "Carta ${datos.objeto(c.id)?.nombre ?: "#${c.id}"} · ${c.ranura}: ${c.porque} (no insertar automáticamente)"
         }
-        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo)
+        // Lo que la build prepara en la mochila se refina ahí; lo puesto que se va a cambiar, ya no (v1.184).
+        val preparacion = EquipoDeBuild.preparacion(revision, datos)
+        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar)
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
