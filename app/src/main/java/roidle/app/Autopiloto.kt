@@ -291,7 +291,10 @@ object Autopiloto {
         val p = perfilPrincipal(yo)
         val asign = rolesDelPase()
         val rol = asign[p.nombre]?.rol ?: return roidle.nucleo.EditarConfig.evitar(base,ignorar)
-        val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yo,Registro.habilidades().orEmpty(),
+        // Con los buffs del grupo, como el cálculo del autopiloto (v1.190): con números distintos los dos elegían otras habilidades
+        // contra el objetivo y se pisaban la config (InvictoSkuner: 23 guardados por hora, «skills» 14 veces).
+        val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
+        val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yoConGrupo,Registro.habilidades().orEmpty(),
             Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
             grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot)).first
         return cfg

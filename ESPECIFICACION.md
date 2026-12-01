@@ -2714,6 +2714,10 @@ cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núc
 - *La config de la principal guardada en cada cálculo*: el autopiloto la mandaba siempre que hubiera una acción de pociones o el papel
   devolviera su lista de pociones, aunque al final quedara igual a la que ya tenía (el orden del papel deshacía el de la poción del
   riesgo). Ahora solo se manda si cambia algo, pociones incluidas (`ConfigDeRol.firmaConPociones`).
+- *El pase y el autopiloto se pisaban la config de la principal* (diagnóstico de la v1.186: InvictoSkuner, 23 guardados en una hora,
+  «skills» 14 veces): el pase elegía las habilidades contra su objetivo con los números de la principal sin los buffs del grupo y el
+  autopiloto con ellos; con otro daño estimado elegían otra habilidad (Crux Divinum o Golpe Fulminante) y cada uno volvía a guardar la
+  suya. Ahora el pase usa los mismos números que el autopiloto (`Autopiloto.configPrincipalPase`).
 - *Llamar al grupo*: al pasar a otro mapa el líder llamaba aunque hubiera llamado hacía menos de 30 s, y el juego lo rechaza. Ahora
   respeta siempre los 30 s (y 2 min si es el mismo mapa).
 
