@@ -224,6 +224,11 @@ data class Luchador(
      * monstruo, el de la magia contra raza, el de cada habilidad, el daño crítico y a distancia, las reducciones y la EXP extra.
      */
     val efectos: Efectos = Efectos.NADA,
+    /**
+     * La parte de [efectos] que da el Álbum de Cartas de la cuenta (v1.190): no depende de lo puesto, así que se conserva al probar
+     * otra pieza ([Proyeccion.conPieza]).
+     */
+    val album: Efectos = Efectos.NADA,
     /** % que cambia el tiempo de lanzamiento y la espera tras lanzar (Poema de Bragi; v1.188). Negativo = más rápido. */
     val lanzamientoPct: Int = 0,
     val esperaPct: Int = 0,

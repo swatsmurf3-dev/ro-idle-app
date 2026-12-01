@@ -112,7 +112,11 @@ class PilotoDeMisiones {
 
     fun agregar(id: String) { if (id !in cola) cola += id }
     fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id }
-    fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); faltaDesde.clear(); entregando.clear(); soloEspera = false }
+    fun limpiar() {
+        cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
+        // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
+        alternativos.clear(); alternativoNoCuenta.clear(); soloEspera = false
+    }
     /** Si lo último que dio [id] fue esperar (un NPC, que el servidor la marque lista, un rechazo…). */
     fun esperando(id: String): Boolean = esperaDesde.containsKey(id)
 

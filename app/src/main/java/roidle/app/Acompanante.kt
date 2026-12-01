@@ -2,6 +2,7 @@ package roidle.app
 
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
+import roidle.nucleo.conAlbum
 
 /** Las cuentas acompañantes del grupo (hasta [MAX]), cada una con su sesión. */
 object Acompanantes {
@@ -101,6 +102,7 @@ class Acompanante(val ranura: Int) {
         val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
         val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+            .conAlbum(album)
     }
 
     fun habilidades(datos: roidle.nucleo.DatosDelJuego): List<roidle.nucleo.HabilidadOfensiva> =

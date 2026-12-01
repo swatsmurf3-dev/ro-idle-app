@@ -2700,3 +2700,17 @@ vuelve; el refino de la puesta contra las runas de la otra y nada con cartas; el
 copia con ATK mágico +8 % y dos iguales sin diferencia no se cambian; dos copias con runas distintas ya no frenan el refino: se pone la de
 la runa y se queda para refinarla en vez de ponerse las del Eden) y `MandadoDeRefinoTest` (+1: con otra copia de otras runas y los índices
 cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núcleo y la app compilando.
+
+## El Álbum de Cartas en los cálculos, y el piloto que olvidaba sus mapas alternativos (v1.190, 1-dic-2026)
+
+- *El álbum en el daño y la defensa* (punto 1.11 del plan): los bonos en % del Álbum de Cartas de la cuenta (daño contra raza, tamaño
+  y elemento, daño crítico y a distancia, y las reducciones por raza, tamaño, elemento y a distancia) entran en los cálculos de la
+  principal y de cada acompañante, con su propio álbum (`AlbumDeCartas.efectos`, `Luchador.conAlbum`). Los fijos (ATK, HIT, HP…) no:
+  ya vienen en los números del servidor. El álbum nombra la raza «DemiHuman» y el motor del juego «Demihuman»: se traduce. Al probar otra
+  pieza el bono del álbum se conserva (`Luchador.album`; antes se cambiaban todos los efectos por los del equipo nuevo). Las proyecciones
+  de la ruta y de las builds siguen sin él.
+- *El piloto de misiones*: al vaciar la cola no se olvidaba qué mapa alternativo «no contó» para una misión, y esa misión ya no volvía a
+  probar otro mapa aunque se volviera a poner en la cola. Ahora `limpiar` también borra eso y los motivos de rechazo.
+
+**Comprobado:** `AlbumEfectosTest` (2: los bonos en % entran y los fijos no, con la raza traducida; el luchador suma el álbum y sin
+álbum o sin su estado queda igual). Todas las pruebas del núcleo en verde. La app no se compiló aquí (sin SDK de Android).

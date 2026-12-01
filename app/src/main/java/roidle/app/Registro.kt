@@ -7,6 +7,7 @@ import roidle.nucleo.Catalogo
 import roidle.nucleo.DatosDelJuego
 import roidle.nucleo.EstadoBot
 import roidle.nucleo.Evento
+import roidle.nucleo.conAlbum
 import roidle.nucleo.MonstruoDelBot
 import roidle.nucleo.Paso
 import roidle.nucleo.PocionDelBot
@@ -186,6 +187,7 @@ object Registro {
         val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+            .conAlbum(albumPrincipal)
     }
 
     val telemetria = roidle.nucleo.TelemetriaCombate()
