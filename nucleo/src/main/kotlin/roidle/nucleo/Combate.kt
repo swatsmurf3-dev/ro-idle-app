@@ -229,6 +229,9 @@ data class Luchador(
      * otra pieza ([Proyeccion.conPieza]).
      */
     val album: Efectos = Efectos.NADA,
+    /** El golpe básico y lo que te quitan los golpes de los monstruos, corregidos con lo que se ve en el juego (v1.193; [AjusteMedido]). */
+    val basicoMedido: Double = 1.0,
+    val recibidoMedido: Double = 1.0,
     /** % que cambia el tiempo de lanzamiento y la espera tras lanzar (Poema de Bragi; v1.188). Negativo = más rápido. */
     val lanzamientoPct: Int = 0,
     val esperaPct: Int = 0,
@@ -612,10 +615,15 @@ object MotorDeCaza {
     /** Daño por segundo que te hace [m] mientras te ataca (con lo que te acierta, tu DEF y tu bloqueo). */
     fun dpsContra(yo: Luchador, m: MonstruoInfo): Double {
         if (!m.ataca) return 0.0
-        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
-        val golpeSuyo = max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m))
-        return teAcierta * golpeSuyo / (max(100, m.intervaloMs) / 1000.0)
+        return teAcierta(yo, m) * golpeSuyo(yo, m) / (max(100, m.intervaloMs) / 1000.0)
     }
+
+    /** La probabilidad de que [m] te acierte un golpe normal (con tu FLEE y tu bloqueo). */
+    fun teAcierta(yo: Luchador, m: MonstruoInfo): Double = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
+
+    /** Lo que te quita un golpe normal de [m] que entra, con lo medido en el juego ([Luchador.recibidoMedido], v1.193). */
+    fun golpeSuyo(yo: Luchador, m: MonstruoInfo): Double =
+        max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m)) * yo.recibidoMedido
 
     /**
      * Los agresivos de un mapa (los que te atacan solos al pasar cerca, sin jefes) con cuántos hay de cada uno, y la probabilidad
@@ -677,7 +685,7 @@ object MotorDeCaza {
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
         // El golpe básico de la clase en este juego (Templario ×3,3, Sacerdote ×10…) y, con katar, el de la otra mano: van en el golpe
         // normal y en el crítico, no en las habilidades (v1.186).
-        val basico = AjustesDelJuego.basicoMult(yo.clase) * (1 + yo.katarExtra)
+        val basico = AjustesDelJuego.basicoMult(yo.clase) * (1 + yo.katarExtra) * yo.basicoMedido
         val normalUno = golpe(yo, m, t) * basico
         // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
         val normal = normalUno * (1 + yo.dobleGolpe)
@@ -695,8 +703,8 @@ object MotorDeCaza {
         val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
-        val teAcierta = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
-        val golpeSuyo = max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m))
+        val teAcierta = teAcierta(yo, m)
+        val golpeSuyo = golpeSuyo(yo, m)
         val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
         val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0
         val zeny = m.drops.sumOf { (item, ch) -> ch / 10000.0 * venta(item) }

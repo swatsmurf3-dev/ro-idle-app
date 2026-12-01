@@ -3,61 +3,119 @@ package roidle.nucleo
 import org.json.JSONObject
 
 /**
- * El daño de cada habilidad corregido con lo que se ve en el juego (v1.192). El motor calcula el daño con las fórmulas del juego, pero
- * hasta ahora solo corregía un factor general de ritmo por mapa: si una fórmula se equivocaba (un bono que no conoce, una regla del
- * servidor), elegía habilidad, mapa y equipo con un número malo. Aquí se compara, en el mapa de ahora y contra los monstruos que caza,
- * el daño medio que muestra cada uso (la observación de combate: daño mostrado entre impactos, fallos incluidos) con el que calcula el
- * motor para ese mismo uso, y el cociente entra en [Luchador.habExtra].
+ * El daño de cada habilidad, el del golpe básico y el que te quitan los monstruos, corregidos con lo que se ve en el juego (v1.192 y
+ * v1.193). El motor calcula con las fórmulas del juego; aquí se compara, en el mapa de ahora y contra los monstruos que caza, lo que
+ * muestra cada uso o golpe (la observación de combate: daño mostrado entre impactos, fallos incluidos) con lo que calcula el motor para
+ * ese mismo uso o golpe, y el cociente corrige los cálculos ([Luchador.habExtra], [Luchador.basicoMedido], [Luchador.recibidoMedido]).
  *
- * Con cuidado: hacen falta [MIN_IMPACTOS] usos; el factor se acerca a 1 con pocas muestras ([PESO_PREVIO] usos «virtuales» en 1) y no
- * sale de [MINIMO]–[MAXIMO]. Esconjurar no se ajusta (mata o no; no muestra daño).
+ * Con cuidado: hacen falta [MIN_IMPACTOS]; el factor se acerca a 1 con pocas muestras ([PESO_PREVIO] «virtuales» en 1) y queda entre
+ * [MINIMO] y [MAXIMO]. Esconjurar no se ajusta (mata o no; no muestra daño).
  */
 object AjusteMedido {
     const val MIN_IMPACTOS = 30L
     const val PESO_PREVIO = 60.0
     const val MINIMO = 0.5
     const val MAXIMO = 2.0
+    /** Claves de lo que no es una habilidad. */
+    const val BASICO = -1
+    const val RECIBIDO = -2
 
     data class Factor(val skill: Int, val factor: Double, val impactos: Long, val medido: Double, val calculado: Double) {
-        fun texto(nombre: String): String = "$nombre ×%.2f (medido %,.0f por uso contra %,.0f calculado, %d usos)".format(factor, medido, calculado, impactos)
+        fun texto(nombre: String): String = "$nombre ×%.2f (medido %,.0f contra %,.0f calculado, %d)".format(factor, medido, calculado, impactos)
+    }
+
+    /** Lo sumado de cada clave ([BASICO], [RECIBIDO] o el id de la habilidad) en [mapa]: daño e impactos. */
+    fun totales(observado: JSONObject?, mapa: String): Map<Int, Pair<Long, Long>> {
+        val filas = observado?.optJSONArray("filas") ?: return emptyMap()
+        val base = mapa.substringBefore('@').removeSuffix(".gat")
+        val out = HashMap<Int, Pair<Long, Long>>()
+        for (i in 0 until filas.length()) {
+            val x = filas.optJSONObject(i) ?: continue
+            if (x.optString("mapa") != base) continue
+            val clave = when (x.optString("sentido")) {
+                "propio" -> x.optInt("id").takeIf { it > 0 }
+                "ataque básico propio" -> BASICO
+                "ataque básico recibido" -> RECIBIDO
+                else -> null
+            } ?: continue
+            if (x.optLong("impactos") <= 0) continue
+            val (d, n) = out[clave] ?: (0L to 0L)
+            out[clave] = d + x.optLong("dano") to n + x.optLong("impactos")
+        }
+        return out
     }
 
     /**
-     * Los factores de [habilidades] de [yo] (sus números SIN ajuste previo) en [mapa], contra los monstruos que no ignora ([evitar]).
-     * [observado]: el JSON de la observación de combate (filas por mapa, habilidad y sentido).
+     * Los factores de [yo] (sus números SIN ajuste) en [mapa], contra los monstruos que no ignora ([evitar]), con lo sumado en [medido]
+     * (daño e impactos por clave; ver [totales]).
      */
-    fun factores(yo: Luchador, habilidades: List<HabilidadOfensiva>, observado: JSONObject?, mapa: String, datos: DatosDelJuego,
+    fun factores(yo: Luchador, habilidades: List<HabilidadOfensiva>, medido: Map<Int, Pair<Long, Long>>, mapa: String, datos: DatosDelJuego,
                  evitar: Set<Int> = emptySet()): List<Factor> {
         val t = datos.combate ?: return emptyList()
-        val filas = observado?.optJSONArray("filas") ?: return emptyList()
         val base = mapa.substringBefore('@').removeSuffix(".gat")
         val spawn = datos.mapas[base]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe && it.id !in evitar }?.let { it to n } }
         if (spawn.isEmpty()) return emptyList()
         val total = spawn.sumOf { it.second }.toDouble()
         val peleas = spawn.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / total }
-        val porSkill = HashMap<Int, Pair<Long, Long>>()
-        for (i in 0 until filas.length()) {
-            val x = filas.optJSONObject(i) ?: continue
-            if (x.optString("sentido") != "propio" || x.optString("mapa") != base) continue
-            val id = x.optInt("id")
-            if (id <= 0 || x.optLong("impactos") <= 0) continue
-            val (d, n) = porSkill[id] ?: (0L to 0L)
-            porSkill[id] = d + x.optLong("dano") to n + x.optLong("impactos")
-        }
-        return porSkill.mapNotNull { (id, dn) ->
+        return medido.mapNotNull { (clave, dn) ->
             val (dano, impactos) = dn
-            if (impactos < MIN_IMPACTOS || dano <= 0 || id == 77) return@mapNotNull null
-            val h = habilidades.firstOrNull { it.id == id } ?: return@mapNotNull null
-            val calculado = peleas.sumOf { (p, w) -> EstrategiaDeHabilidades.danoPorUso(yo, p, h, t) * w }
+            if (impactos < MIN_IMPACTOS || dano <= 0 || clave == 77) return@mapNotNull null
+            val calculado = when (clave) {
+                BASICO -> peleas.sumOf { (p, w) -> p.danoPorGolpe * w }
+                // Los que pegan (por golpe que te tiran, fallos incluidos).
+                RECIBIDO -> peleas.filter { it.first.monstruo.ataca }.let { l -> val s = l.sumOf { it.second }
+                    if (s <= 0) 0.0 else l.sumOf { (p, w) -> MotorDeCaza.teAcierta(yo, p.monstruo) * MotorDeCaza.golpeSuyo(yo, p.monstruo) * w } / s }
+                else -> habilidades.firstOrNull { it.id == clave }?.let { h -> peleas.sumOf { (p, w) -> EstrategiaDeHabilidades.danoPorUso(yo, p, h, t) * w } } ?: 0.0
+            }
             if (calculado <= 0 || calculado.isNaN()) return@mapNotNull null
-            val medido = dano.toDouble() / impactos
-            val crudo = medido / calculado
-            val f = (1 + (crudo - 1) * impactos / (impactos + PESO_PREVIO)).coerceIn(MINIMO, MAXIMO)
-            Factor(id, f, impactos, medido, calculado)
+            val medio = dano.toDouble() / impactos
+            val f = (1 + (medio / calculado - 1) * impactos / (impactos + PESO_PREVIO)).coerceIn(MINIMO, MAXIMO)
+            Factor(clave, f, impactos, medio, calculado)
         }.sortedBy { it.skill }
     }
 
-    /** [yo] con los factores aplicados (multiplican lo que ya hubiera en [Luchador.habExtra]). */
-    fun aplicar(yo: Luchador, factores: Map<Int, Double>): Luchador =
-        if (factores.isEmpty()) yo else yo.copy(habExtra = yo.habExtra + factores.mapValues { (k, v) -> v * (yo.habExtra[k] ?: 1.0) })
+    /** [yo] con los factores aplicados (los de habilidades multiplican lo que ya hubiera en [Luchador.habExtra]). */
+    fun aplicar(yo: Luchador, factores: Map<Int, Double>): Luchador {
+        if (factores.isEmpty()) return yo
+        val hab = factores.filterKeys { it > 0 }
+        return yo.copy(habExtra = yo.habExtra + hab.mapValues { (k, v) -> v * (yo.habExtra[k] ?: 1.0) },
+            basicoMedido = yo.basicoMedido * (factores[BASICO] ?: 1.0), recibidoMedido = yo.recibidoMedido * (factores[RECIBIDO] ?: 1.0))
+    }
+}
+
+/**
+ * Lo aprendido de un personaje, por ventanas (v1.193): la observación de combate se suma toda la conexión, así que solo cuenta lo de
+ * después del último cambio de mapa o de monstruos ignorados (si no, se mezclaban monstruos de otro filtro). Lo aprendido se queda
+ * (y se guarda: [aTexto]/[desdeTexto]) y se actualiza con cada ventana que tenga muestra suficiente.
+ */
+class MedidorDeCombate {
+    @Volatile var factores: Map<Int, Double> = emptyMap()
+        private set
+    @Volatile var texto: String = ""
+        private set
+    private var firma: String? = null
+    private var inicio: Map<Int, Pair<Long, Long>> = emptyMap()
+
+    /** true si aprendió algo nuevo. */
+    fun actualizar(yo: Luchador, habilidades: List<HabilidadOfensiva>, observado: JSONObject?, mapa: String, datos: DatosDelJuego,
+                   evitar: Set<Int>, nombre: (Int) -> String): Boolean {
+        val ahora = AjusteMedido.totales(observado, mapa)
+        val f = mapa.substringBefore('@') + "|" + evitar.sorted().joinToString(",")
+        // Otra ventana: otro mapa, otro filtro o la observación empezó de nuevo (reconexión).
+        if (f != firma || ahora.any { (k, v) -> v.second < (inicio[k]?.second ?: 0L) }) { firma = f; inicio = ahora; return false }
+        val ventana = ahora.mapValues { (k, v) -> val i = inicio[k] ?: (0L to 0L); (v.first - i.first) to (v.second - i.second) }
+        val nuevos = AjusteMedido.factores(yo, habilidades, ventana, mapa, datos, evitar)
+        if (nuevos.isEmpty()) return false
+        factores = factores + nuevos.associate { it.skill to it.factor }
+        texto = nuevos.joinToString(" · ") { it.texto(when (it.skill) { AjusteMedido.BASICO -> "Golpe básico"; AjusteMedido.RECIBIDO -> "Daño recibido"; else -> nombre(it.skill) }) }
+        return true
+    }
+
+    fun aTexto(): String = JSONObject().apply { factores.forEach { (k, v) -> put(k.toString(), v) } }.put("_texto", texto).toString()
+
+    fun desdeTexto(t: String?) {
+        val o = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        factores = o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optDouble(k, 1.0).coerceIn(AjusteMedido.MINIMO, AjusteMedido.MAXIMO) } }.toMap()
+        texto = o.optString("_texto")
+    }
 }

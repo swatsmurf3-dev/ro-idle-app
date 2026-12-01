@@ -238,6 +238,10 @@ object Preferencias {
             .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }
 
+    /** Lo medido en el juego de cada personaje (v1.193; [roidle.nucleo.MedidorDeCombate]). */
+    fun medidor(c: Context, nombre: String): String? = p(c).getString("medidor_" + nombre.lowercase(), null)
+    fun guardarMedidor(c: Context, nombre: String, texto: String) { if (nombre.isNotBlank()) p(c).edit().putString("medidor_" + nombre.lowercase(), texto).apply() }
+
     fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
 
     /**

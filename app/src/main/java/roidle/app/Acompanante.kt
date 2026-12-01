@@ -86,15 +86,14 @@ class Acompanante(val ranura: Int) {
     @Volatile var estados: Map<Int, Int> = emptyMap()
 
     /** Sus números con sus propios buffs (como los de la principal). */
-    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorSinAjuste(datos)?.let { roidle.nucleo.AjusteMedido.aplicar(it, ajusteHabilidades) }
+    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorSinAjuste(datos)?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }
 
     fun luchadorSinAjuste(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { b ->
         roidle.nucleo.Buffs.propios(b, buffsQueDa(), estados)
     }
 
-    /** El daño medido de cada habilidad suya (v1.192; ver [Registro.ajusteHabilidades]). */
-    @Volatile var ajusteHabilidades: Map<Int, Double> = emptyMap()
-    @Volatile var ajusteTexto: String = ""
+    /** Lo medido en el juego de este personaje (v1.192–v1.193; ver [Registro.medidor]). */
+    @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
 
     fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
 

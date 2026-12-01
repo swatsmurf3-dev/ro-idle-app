@@ -13,8 +13,9 @@ class AjusteMedidoTest {
     private val bash = d.habilidad(5, 10, "Golpe")!!
     private val mapa = d.mapas.keys.first { m -> d.mapas[m]!!.spawn.any { (id, _) -> d.monstruos[id]?.jefe == false } }
 
-    private fun observado(dano: Long, impactos: Long, id: Int = 5, enMapa: String = mapa) = JSONObject().put("filas", JSONArray().put(
-        JSONObject().put("mapa", enMapa).put("id", id).put("sentido", "propio").put("dano", dano).put("impactos", impactos)))
+    private fun obs(dano: Long, impactos: Long, id: Int = 5, enMapa: String = mapa, sentido: String = "propio") = JSONObject().put("filas", JSONArray().put(
+        JSONObject().put("mapa", enMapa).put("id", id).put("sentido", sentido).put("dano", dano).put("impactos", impactos)))
+    private fun observado(dano: Long, impactos: Long, id: Int = 5, enMapa: String = mapa) = AjusteMedido.totales(obs(dano, impactos, id, enMapa), mapa)
 
     private fun calculado(): Double = AjusteMedido.factores(yo, listOf(bash), observado(1_000_000, 1000), mapa, d).single().calculado
 
@@ -33,6 +34,26 @@ class AjusteMedidoTest {
         assertTrue(AjusteMedido.factores(yo, listOf(bash), observado(5000, 10), mapa, d).isEmpty())
         assertTrue(AjusteMedido.factores(yo, listOf(bash), observado(500_000, 1000, enMapa = "otro_mapa"), mapa, d).isEmpty())
         assertTrue(AjusteMedido.factores(yo, listOf(bash), observado(500_000, 1000, id = 7), mapa, d).isEmpty())
+    }
+
+    /** El golpe básico y el daño recibido también se miden, y la ventana empieza de nuevo al cambiar el filtro. */
+    @Test fun basicoRecibidoYVentanas() {
+        val med = MedidorDeCombate()
+        val nombre = { id: Int -> "#$id" }
+        // La primera lectura abre la ventana: todavía nada.
+        assertTrue(!med.actualizar(yo, listOf(bash), obs(0, 0, 0, sentido = "ataque básico recibido"), mapa, d, emptySet(), nombre))
+        val f = AjusteMedido.factores(yo, emptyList(), AjusteMedido.totales(obs(1_000_000, 1000, 0, sentido = "ataque básico propio"), mapa), mapa, d).single()
+        assertEquals(AjusteMedido.BASICO, f.skill)
+        assertTrue(med.actualizar(yo, emptyList(), obs((f.calculado * 1.5 * 500).toLong(), 500, 0, sentido = "ataque básico propio"), mapa, d, emptySet(), nombre))
+        assertTrue(med.factores.getValue(AjusteMedido.BASICO) in 1.4..1.5)
+        // Otro filtro: ventana nueva (lo aprendido se queda).
+        assertTrue(!med.actualizar(yo, emptyList(), obs(1, 1000, 0, sentido = "ataque básico propio"), mapa, d, setOf(1002), nombre))
+        assertTrue(med.factores.containsKey(AjusteMedido.BASICO))
+        val conBasico = AjusteMedido.aplicar(yo, med.factores)
+        assertTrue(conBasico.basicoMedido > 1.0)
+        // Se guarda y se lee.
+        val otro = MedidorDeCombate().also { it.desdeTexto(med.aTexto()) }
+        assertEquals(med.factores, otro.factores)
     }
 
     /** El factor multiplica el daño de la habilidad en los cálculos. */

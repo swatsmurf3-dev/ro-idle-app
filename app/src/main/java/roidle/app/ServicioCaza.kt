@@ -266,6 +266,8 @@ class ServicioCaza : Service() {
         Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
         s.iniciar(cuenta, config, System.currentTimeMillis())
         Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
+        Autopiloto.alGuardarMedidor = { nombre, m -> Preferencias.guardarMedidor(this, nombre, m.aTexto()) }
+        Autopiloto.alCargarMedidor = { nombre -> Preferencias.medidor(this, nombre) }
         Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
         // Con el piloto de misiones o el pase decidiendo el mapa, ellos eligen (si no, se peleaban: el autopiloto lo sacaba
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
@@ -2200,15 +2202,16 @@ class ServicioCaza : Service() {
             paseCostoRevisado = ahoraP
             val grupoC = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
             val evitarFuera = (Preferencias.evitarAntesDelPase(this) ?: emptyList()).toSet()
+            // El valor de una hora, como lo mide el autopiloto (v1.193): zeny + EXP × 0,1 (antes solo la EXP).
             fun expHora(mapa: String, ignorar: Set<Int>): Double? =
-                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.expHora?.values?.sum()
-                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.expHora
+                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }
+                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.zenyHora + it.expHora * 0.1 }
             val enPase = expHora(m.mapa, m.ignorar.toSet())
             val fuera = expHora(mejorMapa, evitarFuera)
             if (enPase != null && fuera != null && fuera > 0 && enPase < fuera * PASE_EXP_MINIMA) {
                 val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
                 paseCaros[obj.mobId] = ahoraP + 60 * 60_000L
-                Registro.anotar("Pase: cazar $nombreMob da %,.0f EXP/h y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
+                Registro.anotar("Pase: cazar $nombreMob rinde %,.0f por hora (zeny + EXP × 0,1) y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
                 paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
                 return
             }

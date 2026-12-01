@@ -604,6 +604,9 @@ object Autopiloto {
             conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
                 lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax()) }, lista)
         }
+        notasBuffsGrupo = miembrosGrupo?.mapNotNull { m ->
+            m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
+        }?.joinToString(" · ").orEmpty()
         val opciones = if (miembrosGrupo != null) {
             // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
             val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
@@ -698,7 +701,7 @@ object Autopiloto {
         val habRuta = Registro.habilidades()
         // El zeny, por escalones (cada vez el doble): las compras de la ruta dependen de lo que alcanza, no de cada moneda.
         fun escalon(z: Long) = 63 - java.lang.Long.numberOfLeadingZeros(maxOf(1L, z))
-        val firmaR = listOf(yo.nivel, yo.atributos, clase, build?.id, "%.2f".format(cal), pocion.id, evitar.sorted(), Registro.spMax(),
+        val firmaR = listOf(yo.nivel, yo.atributos, clase, build?.id, Registro.medidor.factores.toSortedMap().toString(), "%.2f".format(cal), pocion.id, evitar.sorted(), Registro.spMax(),
             habRuta?.map { "${it.id}:${it.nivel}" }?.sorted(), escalon(zeny), reserva, topeHoras,
             Registro.mochila.filter { it.equipado }.map { "${it.itemId}+${it.refino}@${it.puesto}" }.sorted()).joinToString("|")
         if (ruta == null || firmaR != firmaRuta || ahoraRuta - rutaEn >= RUTA_VALE_MS) {
@@ -747,24 +750,35 @@ object Autopiloto {
      */
     private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego) {
         fun nombre(id: Int) = Registro.skills.firstOrNull { it.id == id }?.nombre ?: d.habilidadesWiki[id]?.nombre ?: "#$id"
+        // Lo medido en conexiones anteriores, una vez por personaje (y por objeto: al reconectar un acompañante es otro).
+        fun cargar(n: String, m: roidle.nucleo.MedidorDeCombate) {
+            if (n.isBlank() || !medidoresCargados.add(n.lowercase() + "@" + System.identityHashCode(m))) return
+            if (m.factores.isEmpty()) m.desdeTexto(alCargarMedidor?.invoke(n))
+        }
+        // Otra principal: lo medido de la anterior no le sirve.
+        if (!Registro.nombrePersonaje.equals(Registro.medidorDe, true)) { Registro.medidor = roidle.nucleo.MedidorDeCombate(); Registro.medidorDe = Registro.nombrePersonaje }
+        cargar(Registro.nombrePersonaje, Registro.medidor)
+        Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
         Registro.luchadorSinAjuste()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            val f = roidle.nucleo.AjusteMedido.factores(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar)
-            if (f.isNotEmpty()) {
-                Registro.ajusteHabilidades = Registro.ajusteHabilidades + f.associate { it.skill to it.factor }
-                Registro.ajusteTexto = f.joinToString(" · ") { it.texto(nombre(it.skill)) }
-            }
+            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
+                alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)
         }
         for (a in Acompanantes.cazando()) {
             val yo = a.luchadorSinAjuste(d) ?: continue
             val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            val f = roidle.nucleo.AjusteMedido.factores(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar)
-            if (f.isNotEmpty()) {
-                a.ajusteHabilidades = a.ajusteHabilidades + f.associate { it.skill to it.factor }
-                a.ajusteTexto = f.joinToString(" · ") { it.texto(a.skills.firstOrNull { s -> s.id == it.skill }?.nombre ?: nombre(it.skill)) }
-            }
+            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) })
+                alGuardarMedidor?.invoke(a.nombre, a.medidor)
         }
     }
+
+    @Volatile var alCargarMedidor: ((String) -> String?)? = null
+    /** Los buffs del grupo que entran en el cálculo de cada uno (para el diagnóstico; v1.193). */
+    @Volatile var notasBuffsGrupo: String = ""
+    private val medidoresCargados = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Lo pone el servicio: guardar lo medido de un personaje (por nombre) para la próxima conexión. */
+    @Volatile var alGuardarMedidor: ((String, roidle.nucleo.MedidorDeCombate) -> Unit)? = null
 
     @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null
     /** De qué se calcularon la ruta y la del grupo, y cuándo (para no rehacerlas en cada vuelta: v1.186). */

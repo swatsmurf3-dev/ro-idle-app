@@ -2759,3 +2759,22 @@ compiló aquí (sin SDK de Android): la compila el CI al subir.
 
 **Comprobado:** `AjusteMedidoTest` (3: sigue lo medido acotado y acercado a 1 con poca muestra; sin muestra, en otro mapa o de otra
 habilidad no ajusta; el factor multiplica el daño de la habilidad). Todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## Lo medido también en el golpe básico y en el daño recibido, por ventanas y guardado (v1.193, 1-dic-2026)
+
+- *El golpe básico y el daño recibido con lo que se ve en el juego*: como las habilidades (v1.192), con las filas «ataque básico propio»
+  y «ataque básico recibido» de la observación de combate. El del golpe básico corrige el daño normal y el crítico
+  (`Luchador.basicoMedido`); el recibido corrige lo que quita cada golpe de un monstruo (`Luchador.recibidoMedido`, en
+  `MotorDeCaza.golpeSuyo`): con él el riesgo, las pociones y la elección de mapa usan lo que de verdad les pegan. En el diagnóstico,
+  «Daño medido: … · Golpe básico ×… · Daño recibido ×…».
+- *Por ventanas* (`MedidorDeCombate`): la observación se suma toda la conexión; ahora solo cuenta lo de después del último cambio de mapa o
+  de monstruos ignorados (antes se mezclaban los monstruos de otro filtro, p. ej. al entrar o salir del pase).
+- *Guardado por personaje*: lo aprendido se guarda y se carga al reconectar (antes se perdía).
+- *Los espíritus del grupo* (Luz Divina ×5, Escudo Bumerangue ×2, Lâminas Destruidoras ×2) multiplican la corrección medida de esa
+  habilidad en vez de reemplazarla.
+- *La ruta al 99* se rehace cuando cambia lo medido.
+- *El pase compara el valor de la hora* (zeny + EXP × 0,1, como el autopiloto), no solo la EXP.
+- *El diagnóstico abre más rápido*: los buffs del grupo los calcula el autopiloto en su hilo; la pantalla ya no los recalcula al abrir.
+
+**Comprobado:** `AjusteMedidoTest` (+1: el golpe básico se mide; otro filtro abre ventana nueva sin perder lo aprendido; se guarda y se
+lee). Todas las pruebas del núcleo en verde. La app la compila el CI.
