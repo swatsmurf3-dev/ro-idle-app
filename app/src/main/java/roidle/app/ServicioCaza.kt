@@ -1412,7 +1412,12 @@ class ServicioCaza : Service() {
             val aviso = c.vigilanciaAtaque.observar(ahora,contexto,configActual,a.combateObservado,a.mapa,
                 a.parametro("SP"),a.spMax(),a.parametro("HP"),a.parametro("HP máximo"))
             if(aviso.isNotEmpty()){
-                Registro.anotar("[${a.quien()}] Habilidades configuradas sin actividad observada en 120 s: ${aviso.joinToString()}. Verifico rotación y munición; #502 depende de monedas nativas.")
+                // Con los nombres, y la munición o las monedas solo si las usa (v1.195: salía en todos, también en un Cruzado).
+                val usaMunicion = a.luchador(Registro.datos)?.armaTipo in roidle.nucleo.Luchador.CON_MUNICION
+                val usaMonedas = a.skills.any { it.id == 500 && it.nivel > 0 }
+                Registro.anotar("[${a.quien()}] Habilidades configuradas sin actividad observada en 120 s: " +
+                    aviso.joinToString { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "#$id" } + ". Reviso su rotación" +
+                    (if (usaMunicion) " y la munición" else "") + (if (usaMonedas) "; las de monedas dependen de Cara o Cruz" else "") + ".")
                 val flechas = roidle.nucleo.Municion.puesta(a.mochila,roidle.nucleo.Municion.FLECHAS.keys)
                 if(!c.ensayoNormalUsado && a.rol?.rol==roidle.nucleo.Rol.APOYO_ATAQUE && flechas!=null &&
                     aviso.any { it in setOf(316,324) } && ids.any { it in setOf(316,324) }){

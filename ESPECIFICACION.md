@@ -2794,3 +2794,13 @@ lee). Todas las pruebas del núcleo en verde. La app la compila el CI.
   cambio de rol, apoyo, mapa, pase o pociones va enseguida.
 
 **Comprobado:** todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## El aviso de «habilidades sin actividad» de un tanque (v1.195, 1-dic-2026)
+
+- Redingo (Cruzado) recibía cada 2 min «Habilidades configuradas sin actividad observada en 120 s: 5. Verifico rotación y munición; #502
+  depende de monedas nativas». Dos errores: Golpe Fulminante (#5) está en su lista general solo de reserva (contra cada monstruo usa
+  Crux Divinum), así que es normal que no salga; y el texto hablaba de munición y monedas en todos, aunque eso es solo del Pistolero.
+- Ahora la vigilancia solo espera las habilidades de las listas por monstruo (o la general entera si alguno la hereda), y el aviso dice el
+  nombre de la habilidad y menciona la munición o las monedas solo si el personaje las usa.
+
+**Comprobado:** `VigilanciaAtaqueTest` (+1: la de reserva no alerta). Todas las pruebas del núcleo en verde.
