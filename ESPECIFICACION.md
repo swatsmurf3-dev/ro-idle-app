@@ -2778,3 +2778,19 @@ habilidad no ajusta; el factor multiplica el daño de la habilidad). Todas las p
 
 **Comprobado:** `AjusteMedidoTest` (+1: el golpe básico se mide; otro filtro abre ventana nueva sin perder lo aprendido; se guarda y se
 lee). Todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## Lo que mostró el diagnóstico de la v1.192: peso que no se vendía, pociones y ataques que iban y venían (v1.194, 1-dic-2026)
+
+- *Peso que no se vendía*: SarenixX al 76 % con 326 Raciones para Bichito (18,6 %) y Stravline al 75 % con 166 Fracon y 156 Emveretarcon
+  (23 %), con «vendible 0 %»: por eso la compra de la Carabina de Stravline quedaba frenada por peso. La Ración se guardaba como comida
+  de mascota (la línea «Curación») y el Fracon y el Emveretarcon como material de refino, aunque sirven solo para armas de nivel 1 y 2.
+  Ahora se guardan como mucho 30 Raciones (todas si es de la línea del Alquimista) y 10 de cada mineral (todos si lleva puesta un arma
+  de ese nivel); lo de más se vende (`Registro.sobraDeLoGuardado`, `cuantoVender`).
+- *El % de las pociones iba y venía*: la simulación del riesgo pedía 60 % en una vuelta y 70 % en otra, y la config de la principal se
+  guardaba cada pocos minutos («sobrevivencia» 5 veces en una hora). Ahora subir va enseguida y bajar solo si lo pide 3 vueltas
+  seguidas; y agregar una poción que falta ya no baja el % de paso.
+- *Los ataques por monstruo de los acompañantes iban y venían*: con el SP de ese momento y lo medido, el plan cambiaba entre dos casi
+  iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal»). Si solo cambian los ataques, como mucho cada 15 min; un
+  cambio de rol, apoyo, mapa, pase o pociones va enseguida.
+
+**Comprobado:** todas las pruebas del núcleo en verde. La app la compila el CI.

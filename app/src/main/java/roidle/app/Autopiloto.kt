@@ -514,8 +514,13 @@ object Autopiloto {
                 val objetivo = maxOf(e.mejor.umbral, piso)
                 // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones). Subir
                 // el % va siempre; bajarlo, con 10 o más de diferencia (antes los dos pedían 10: de 35 a 40 no subía nunca).
-                if (roidle.nucleo.ConfigDeRol.cambiarUmbral(umbralActual, objetivo) || e.mejor.pocion.id !in actuales)
-                    nuevas += Accion.Pociones(e.mejor.pocion, objetivo, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
+                // Bajar el % solo si la simulación lo pide 3 vueltas seguidas (v1.194): variaba entre 60 y 70 de una vuelta a otra y la
+                // config se guardaba cada pocos minutos («sobrevivencia» 5 veces en una hora).
+                val bajar = objetivo < umbralActual && roidle.nucleo.ConfigDeRol.cambiarUmbral(umbralActual, objetivo)
+                if (bajar) { if (bajarUmbralA == objetivo) bajarUmbralVeces++ else { bajarUmbralA = objetivo; bajarUmbralVeces = 1 } } else bajarUmbralVeces = 0
+                val cambiaUmbral = objetivo > umbralActual || (bajar && bajarUmbralVeces >= 3)
+                if (cambiaUmbral || e.mejor.pocion.id !in actuales)
+                    nuevas += Accion.Pociones(e.mejor.pocion, if (cambiaUmbral) objetivo else umbralActual, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
             }
         }
 
@@ -773,6 +778,8 @@ object Autopiloto {
     }
 
     @Volatile var alCargarMedidor: ((String) -> String?)? = null
+    @Volatile private var bajarUmbralA = -1
+    @Volatile private var bajarUmbralVeces = 0
     /** Los buffs del grupo que entran en el cálculo de cada uno (para el diagnóstico; v1.193). */
     @Volatile var notasBuffsGrupo: String = ""
     private val medidoresCargados = java.util.Collections.synchronizedSet(HashSet<String>())

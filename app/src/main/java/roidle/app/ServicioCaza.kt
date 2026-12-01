@@ -107,6 +107,8 @@ class ServicioCaza : Service() {
         var firmaArma = ""
         var ultimoEncender = 0L
         var firmaConfigEnviada = 0
+        /** Cuándo se le cambiaron por última vez solo los ataques (v1.194: como mucho cada 15 min). */
+        var ultimoCambioAtaques = 0L
         var vecesMismaConfig = 0
         var ultimoEnvioConfig = 0L
         var claveAtaquePase = ""
@@ -1421,6 +1423,7 @@ class ServicioCaza : Service() {
         } else c.vigilanciaAtaque.reiniciar()
         if(c.ensayoNormalHasta in 1..ahora){c.ensayoNormalHasta=0;c.configurarPronto=true;Registro.anotar("[${a.quien()}] Fin del ensayo; restauro decisión normal.")}
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
+        val forzado = c.configurarPronto
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
         val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
@@ -1441,13 +1444,22 @@ class ServicioCaza : Service() {
             val firma = (roidle.nucleo.ConfigDeRol.firma(cfg) + "|" + roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") + "|" +
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp")).hashCode()
             if (firma != c.firmaConfigEnviada) { c.firmaConfigEnviada = firma; c.vecesMismaConfig = 0; c.ultimoEnvioConfig = 0 }
+            // Si solo cambia qué ataque usa contra cada monstruo, como mucho cada 15 min (v1.194): con el SP de ese momento y lo medido, el
+            // plan iba y venía entre dos casi iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal») y se guardaba cada vez.
+            // Lo que pide un cambio de verdad (rol, apoyo, mapa, el pase, pociones) va enseguida.
+            val difs = roidle.nucleo.ConfigDeRol.diferencias(a.config, cfg)
+            val soloAtaques = filtroPase == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") } &&
+                roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } &&
+                roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp") }
             when {
+                soloAtaques && ahora - c.ultimoCambioAtaques < 15 * 60_000L -> Unit
                 // Recién enviada: el servidor todavía no contestó con ella puesta. En la v129 esto contaba como un
                 // intento fallido y en 2 segundos ya daba el aviso de «no la deja igual» sin que fuera cierto.
                 ahora - c.ultimoEnvioConfig < 20_000 -> Unit
                 c.vecesMismaConfig < 3 -> {
                     c.vecesMismaConfig++; c.ultimoEnvioConfig = ahora
                     Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
+                    if (soloAtaques) c.ultimoCambioAtaques = ahora
                     s2.guardarConfig(cfg)
                     enviada = true
                 }
