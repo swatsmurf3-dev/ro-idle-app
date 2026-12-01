@@ -69,6 +69,9 @@ class GrupoTest {
         // Llega a otro mapa: llama en la siguiente revisión, sin esperar.
         c.forzarLlamada()
         assertTrue(c.tic(1_005_000, "Spacing", "moc_fild13", estado(yoEn("moc_fild13"), otro, exp = 1, soyLider = true), false).contains(CoordinadorDeGrupo.Accion.Llamar))
+        // Otro mapa a los 10 s: el juego pide 30 s entre llamadas (v1.190: antes con otro mapa llamaba igual y la rechazaba).
+        assertTrue(c.tic(1_015_000, "Spacing", "moc_fild12", estado(yoEn("moc_fild12"), otro, exp = 1, soyLider = true), false).none { it == CoordinadorDeGrupo.Accion.Llamar })
+        assertTrue(c.tic(1_036_000, "Spacing", "moc_fild12", estado(yoEn("moc_fild12"), otro, exp = 1, soyLider = true), false).contains(CoordinadorDeGrupo.Accion.Llamar))
         // El miembro: a los 25 s vuelve a intentar si sigue lejos.
         val m = CoordinadorDeGrupo(cfg)
         val lider = MiembroDeGrupo("Spacing", "moc_fild13", true, true, true, false)

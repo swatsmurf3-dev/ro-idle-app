@@ -2707,10 +2707,15 @@ cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núc
   y elemento, daño crítico y a distancia, y las reducciones por raza, tamaño, elemento y a distancia) entran en los cálculos de la
   principal y de cada acompañante, con su propio álbum (`AlbumDeCartas.efectos`, `Luchador.conAlbum`). Los fijos (ATK, HIT, HP…) no:
   ya vienen en los números del servidor. El álbum nombra la raza «DemiHuman» y el motor del juego «Demihuman»: se traduce. Al probar otra
-  pieza el bono del álbum se conserva (`Luchador.album`; antes se cambiaban todos los efectos por los del equipo nuevo). Las proyecciones
-  de la ruta y de las builds siguen sin él.
+  pieza el bono del álbum se conserva (`Luchador.album`; antes se cambiaban todos los efectos por los del equipo nuevo). La ruta al 99 parte de
+  esos mismos números, así que también lo cuenta.
 - *El piloto de misiones*: al vaciar la cola no se olvidaba qué mapa alternativo «no contó» para una misión, y esa misión ya no volvía a
   probar otro mapa aunque se volviera a poner en la cola. Ahora `limpiar` también borra eso y los motivos de rechazo.
+- *La config de la principal guardada en cada cálculo*: el autopiloto la mandaba siempre que hubiera una acción de pociones o el papel
+  devolviera su lista de pociones, aunque al final quedara igual a la que ya tenía (el orden del papel deshacía el de la poción del
+  riesgo). Ahora solo se manda si cambia algo, pociones incluidas (`ConfigDeRol.firmaConPociones`).
+- *Llamar al grupo*: al pasar a otro mapa el líder llamaba aunque hubiera llamado hacía menos de 30 s, y el juego lo rechaza. Ahora
+  respeta siempre los 30 s (y 2 min si es el mismo mapa).
 
-**Comprobado:** `AlbumEfectosTest` (2: los bonos en % entran y los fijos no, con la raza traducida; el luchador suma el álbum y sin
+**Comprobado:** `GrupoTest` (la llamada a otro mapa a los 10 s no sale; a los 31 s sí) y `AlbumEfectosTest` (2: los bonos en % entran y los fijos no, con la raza traducida; el luchador suma el álbum y sin
 álbum o sin su estado queda igual). Todas las pruebas del núcleo en verde. La app no se compiló aquí (sin SDK de Android).

@@ -540,7 +540,9 @@ object Autopiloto {
                 val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion)
                     .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
                 if (conPoc != null) c2 = conPoc
-                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
+                // Solo si de verdad cambia algo (también las pociones): la poción del riesgo y el orden del papel podían dejarla igual a la
+                // que ya tiene, y se volvía a guardar la misma config en cada cálculo.
+                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || roidle.nucleo.ConfigDeRol.firmaConPociones(cfg) != roidle.nucleo.ConfigDeRol.firmaConPociones(c2)) cfgP = c2
                 // Ya quedó como se quería: la cuenta de intentos empieza de nuevo (si no, una config aceptada solo se podía
                 // volver a mandar 2 veces en toda la sesión, aunque luego algo la cambiara).
                 else { firmaRolPrincipal = ""; vecesRolPrincipal = 0 }

@@ -340,7 +340,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /** Cuántas veces se intentó crear el grupo (las primeras como el juego; luego el paquete clásico). */
     var intentosCrear = 0
         private set
-    private var ultimaLlamada = 0L
+    private var ultimaLlamada = Long.MIN_VALUE / 2
     private var mapaLlamado: String? = null
     private var destinoExterno = ""
     private var intentosExternos = 0
@@ -364,7 +364,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
 
     /** El líder acaba de llegar a un mapa: la próxima revisión llama al grupo sin esperar. */
-    fun forzarLlamada() { ultimaLlamada = 0; mapaLlamado = null; ultimoPedido = 0 }
+    fun forzarLlamada() { ultimaLlamada = Long.MIN_VALUE / 2; mapaLlamado = null; ultimoPedido = 0 }
 
     /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
@@ -519,7 +519,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
             // (No al que está en su praça: ahí entra solo y el grupo no lo saca.)
             val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) }
-            if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
+            if (lejos && !ocupado && base.isNotBlank() && ahora - ultimaLlamada >= 30_000 && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
