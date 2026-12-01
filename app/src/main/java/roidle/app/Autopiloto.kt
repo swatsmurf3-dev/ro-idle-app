@@ -487,6 +487,7 @@ object Autopiloto {
         // Lo calculado en la vuelta anterior que ya venció se suelta (lo vigente se reutiliza: v1.186).
         MotorDeCaza.nuevaVuelta()
         val d = Registro.datos
+        medirHabilidades(d)
         val yo = Registro.luchador() ?: run { ultimoError = "faltan tus números (nivel, atributos o HP)"; return }
         val cat = Registro.catalogo
         val mapa = Registro.mapaActual
@@ -738,6 +739,31 @@ object Autopiloto {
                 .also { firmaRutaGrupo = firmaG; rutaGrupoEn = ahoraRuta }
         }
         acciones = nuevas
+    }
+
+    /**
+     * El daño de cada habilidad con lo que se ve en el juego (v1.192): en el mapa de ahora, de la principal y de cada acompañante. Lo que
+     * se aprendió se queda (se actualiza al haber muestra nueva suficiente) y lo usan todos los cálculos.
+     */
+    private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego) {
+        fun nombre(id: Int) = Registro.skills.firstOrNull { it.id == id }?.nombre ?: d.habilidadesWiki[id]?.nombre ?: "#$id"
+        Registro.luchadorSinAjuste()?.let { yo ->
+            val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+            val f = roidle.nucleo.AjusteMedido.factores(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar)
+            if (f.isNotEmpty()) {
+                Registro.ajusteHabilidades = Registro.ajusteHabilidades + f.associate { it.skill to it.factor }
+                Registro.ajusteTexto = f.joinToString(" · ") { it.texto(nombre(it.skill)) }
+            }
+        }
+        for (a in Acompanantes.cazando()) {
+            val yo = a.luchadorSinAjuste(d) ?: continue
+            val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+            val f = roidle.nucleo.AjusteMedido.factores(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar)
+            if (f.isNotEmpty()) {
+                a.ajusteHabilidades = a.ajusteHabilidades + f.associate { it.skill to it.factor }
+                a.ajusteTexto = f.joinToString(" · ") { it.texto(a.skills.firstOrNull { s -> s.id == it.skill }?.nombre ?: nombre(it.skill)) }
+            }
+        }
     }
 
     @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null

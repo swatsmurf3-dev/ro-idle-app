@@ -170,9 +170,16 @@ object Registro {
     @Volatile var estados: Map<Int, Int> = emptyMap()
 
     /** Tus números con tus propios buffs (los que te pones tú; los que tenías de otro y nadie mantiene, fuera). */
-    fun luchador(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
+    fun luchador(): roidle.nucleo.Luchador? = luchadorSinAjuste()?.let { roidle.nucleo.AjusteMedido.aplicar(it, ajusteHabilidades) }
+
+    /** Como [luchador], sin el daño medido de cada habilidad ([ajusteHabilidades]): con esto se calcula ese mismo ajuste. */
+    fun luchadorSinAjuste(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
         roidle.nucleo.Buffs.propios(b, roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel }), estados)
     }
+
+    /** Cuánto se corrige el daño de cada habilidad con lo medido (v1.192; [roidle.nucleo.AjusteMedido]). Lo pone el autopiloto. */
+    @Volatile var ajusteHabilidades: Map<Int, Double> = emptyMap()
+    @Volatile var ajusteTexto: String = ""
 
     /** Lo que das de buffs con tu bot (para el grupo). */
     fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
@@ -1052,6 +1059,7 @@ object Registro {
         resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
         roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"], clase).forEach { appendLine("Aviso: $it") }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
+        if (ajusteTexto.isNotBlank()) appendLine("Daño medido por habilidad: $ajusteTexto")
         if (faltas.isNotEmpty()) appendLine("El bot avisa que le falta: " + textoFaltas(faltas, skills).joinToString("; "))
         config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, skills, l?.armaTipo ?: "Unknown", grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
@@ -1076,6 +1084,7 @@ object Registro {
             if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
+            if (a.ajusteTexto.isNotBlank()) appendLine("Daño medido por habilidad: ${a.ajusteTexto}")
             textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
                 .takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con $arma: ${it.joinToString(", ")} (se quedan; el reset nunca lo hago solo).") } }

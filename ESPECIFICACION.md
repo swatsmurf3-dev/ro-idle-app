@@ -2743,3 +2743,19 @@ al principal».
 
 **Comprobado:** `PuntosDelCodexTest` (+1: el mejor trabado por otra regla se salta). Todas las pruebas del núcleo en verde. La app no se
 compiló aquí (sin SDK de Android): la compila el CI al subir.
+
+## El daño medido de cada habilidad, el pase que cede si cuesta demasiada EXP y las muertes en la praça (v1.192, 1-dic-2026)
+
+- *El daño de cada habilidad con lo que se ve en el juego* (`AjusteMedido`): en cada cálculo del autopiloto, para la principal y cada
+  acompañante, se compara en el mapa de ahora y contra los monstruos que caza el daño medio que muestra cada uso (la observación de
+  combate) con el que calcula el motor para ese mismo uso. El cociente corrige esa habilidad en todos los cálculos (elección de
+  habilidad, mapa, equipo, riesgo y ruta). Con cuidado: 30 usos como mínimo, se acerca a 1 con poca muestra y queda entre ×0,5 y ×2. Lo
+  aprendido se queda durante la conexión. Esconjurar no se ajusta. En el diagnóstico: «Daño medido por habilidad: Crux Divinum ×… (medido
+  … por uso contra … calculado, N usos)».
+- *El pase cede si cuesta demasiada EXP*: cada 10 min compara la EXP por hora del grupo en el mapa del pase con la del mejor mapa del
+  autopiloto. Si es menos del 40 %, deja ese monstruo 1 h y sigue con otra misión (o, sin otra, el autopiloto vuelve a elegir mapa).
+- *Morir en la praça*: la primera vez se vuelve a intentar en 30 min (antes 10); si vuelve a morir en esa praça, hasta el día
+  siguiente (adentro caza solo, sin curas: INTERDIK, VIT 4).
+
+**Comprobado:** `AjusteMedidoTest` (3: sigue lo medido acotado y acercado a 1 con poca muestra; sin muestra, en otro mapa o de otra
+habilidad no ajusta; el factor multiplica el daño de la habilidad). Todas las pruebas del núcleo en verde. La app la compila el CI.

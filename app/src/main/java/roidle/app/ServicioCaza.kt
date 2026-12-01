@@ -868,9 +868,16 @@ class ServicioCaza : Service() {
         val espera = when (v.resultado) {
             // Quedó en la fila: sin espera, y sin borrar la cuenta de visitas que no cazaron (no hubo visita).
             null -> { if (v.fase != roidle.nucleo.MandadoDePraca.Fase.FILA) { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k) }; 0L }
-            roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); 0L }
+            roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); pracaMuertes.remove(k); 0L }
             roidle.nucleo.MandadoDePraca.Resultado.LLENA, roidle.nucleo.MandadoDePraca.Resultado.CORTE,
-            roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> 10 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.PAUSA -> 10 * 60_000L
+            // Morir adentro (v1.192): adentro caza solo, sin curas ni tanque. La primera vez, 30 min; si vuelve a morir en esa praça, hasta
+            // mañana (INTERDIK, VIT 4, murió en la de EXP y la siguiente visita iba a ser igual).
+            roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> {
+                val n = (pracaMuertes[k] ?: 0) + 1
+                pracaMuertes[k] = n
+                if (n >= 2) 20 * 60 * 60_000L else 30 * 60_000L
+            }
             // Dejó de cazar adentro: 10 min, luego 30 min y 2 h si se repite (cada vuelta gastaba 3 min del día sin cazar).
             roidle.nucleo.MandadoDePraca.Resultado.SE_DETUVO -> {
                 val n = (pracaSeDetuvo[k] ?: 0) + 1
@@ -1010,6 +1017,8 @@ class ServicioCaza : Service() {
     }
 
     private val pracaAvisoMunicion = HashMap<String, String>()
+    /** Muertes adentro de cada praça por personaje (nombre:praça), para no volver a morir el mismo día (v1.192). */
+    private val pracaMuertes = HashMap<String, Int>()
     /** La espera por la diferencia de niveles de la que ya se avisó (por personaje). */
     private val pracaAvisoGrupo = HashMap<String, String>()
 
@@ -2053,6 +2062,13 @@ class ServicioCaza : Service() {
     private var paseAvanceFaltan = Int.MAX_VALUE
     private var paseSinAvanceMs = 0L
     private var paseUltimoTic = 0L
+    /**
+     * Monstruos del pase que se dejan un rato porque cazarlos cuesta demasiada EXP (v1.192): el pase da su propia XP, pero si en su mapa el
+     * grupo gana menos de [PASE_EXP_MINIMA] de lo que ganaría en el mejor mapa del autopiloto, se deja 1 h y sigue con otra misión.
+     */
+    private val paseCaros = HashMap<Int, Long>()
+    private var paseCostoRevisado = 0L
+    private fun paseApartados(): Set<Int> { val ahora = System.currentTimeMillis(); paseCaros.values.removeAll { it <= ahora }; return paseDescartados.keys + paseCaros.keys }
 
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
         val ahora = System.currentTimeMillis()
@@ -2135,7 +2151,7 @@ class ServicioCaza : Service() {
         porPersonaje[nombrePrincipal.ifBlank { "Principal" }] = Registro.pase
         comps.forEach { porPersonaje[it.a.quien()] = it.a.pase }
         if (porPersonaje.values.all { it == null }) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.avisarPantalla(); return }
-        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d)
+        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseApartados(), d)
         // Quiénes cazan: si uno se va a su praça (de a uno, durante el pase), el mapa se recalcula para los que quedan (sin el tanque
         // puede convenir otro) y al volver, con él.
         val firmaGrupo = comps.map { it.a.ranura }.sorted().joinToString(",")
@@ -2152,7 +2168,7 @@ class ServicioCaza : Service() {
             paseDescartados[obj.mobId] = motivo
             Registro.anotar("Pase: $motivo; sigo con otra misión.")
             paseMob = null; paseMapa = null
-            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseDescartados.keys, d)
+            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseApartados(), d)
         }
         if (obj == null) {
             val faltanOtras = paseDescartados.values.joinToString("; ")
@@ -2176,6 +2192,26 @@ class ServicioCaza : Service() {
             Registro.anotar("Pase: 20 min cazando $nombreMob en $mapaNombreP sin que avance la misión; lo dejo y sigo con otra.")
             paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
             return
+        }
+        // ¿Compensa? (v1.192) Cada 10 min: la EXP por hora del grupo en el mapa del pase contra la del mejor mapa del autopiloto. Solo con el
+        // pase (el farmeo de cartas ya elige por cartas por hora).
+        val mejorMapa = Autopiloto.decisionMapa?.opciones?.maxByOrNull { it.esperado }?.mapa
+        if (mejorMapa != null && mejorMapa != m.mapa && ahoraP - paseCostoRevisado >= 10 * 60_000L) {
+            paseCostoRevisado = ahoraP
+            val grupoC = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
+            val evitarFuera = (Preferencias.evitarAntesDelPase(this) ?: emptyList()).toSet()
+            fun expHora(mapa: String, ignorar: Set<Int>): Double? =
+                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.expHora?.values?.sum()
+                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.expHora
+            val enPase = expHora(m.mapa, m.ignorar.toSet())
+            val fuera = expHora(mejorMapa, evitarFuera)
+            if (enPase != null && fuera != null && fuera > 0 && enPase < fuera * PASE_EXP_MINIMA) {
+                val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
+                paseCaros[obj.mobId] = ahoraP + 60 * 60_000L
+                Registro.anotar("Pase: cazar $nombreMob da %,.0f EXP/h y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
+                paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
+                return
+            }
         }
         val faltanPase = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
         cazarObjetivo(s, comps, obj.mobId, m, "Pase", "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"} en ${d.mapas[m.mapa]?.nombre ?: m.mapa} · $faltanPase",
@@ -3791,3 +3827,6 @@ class ServicioCaza : Service() {
         } catch (e: Exception) { false }
     }
 }
+
+/** El pase cede si en su mapa el grupo gana menos de esta parte de la EXP del mejor mapa (v1.192). */
+private const val PASE_EXP_MINIMA = 0.4
