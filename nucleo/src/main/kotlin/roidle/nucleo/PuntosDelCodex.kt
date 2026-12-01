@@ -137,11 +137,16 @@ object PuntosDelCodex {
      * entre los atributos de su papel en vez de subir uno solo al 20.
      */
     fun siguiente(e: Estado, pesos: Map<String, Double>): Eje? {
-        val mejor = e.ejes.filter { rinde(it, pesos) > 0 && (e.tope <= 0 || it.nivel < e.tope) }
+        // Sin los que el servidor rechaza por otra cosa que los puntos (v1.190): si el mejor estaba trabado por su nivel u otra regla,
+        // se guardaban todos los puntos para él y no se gastaba ninguno (INTERDIK con 11 libres).
+        val mejor = e.ejes.filter { rinde(it, pesos) > 0 && (e.tope <= 0 || it.nivel < e.tope) && (it.recusa == null || faltanPuntos(it.recusa)) }
             .maxWithOrNull(compareBy<Eje> { rinde(it, pesos) }.thenBy { -(it.costo ?: 0) }) ?: return null
         val costo = mejor.costo ?: return null
         return mejor.takeIf { costo <= e.disponibles && it.recusa == null }
     }
+
+    /** El rechazo es solo por no tener los puntos (se esperan); cualquier otro traba el eje. */
+    private fun faltanPuntos(recusa: String): Boolean = recusa.contains("ponto", true) || recusa.contains("saldo", true) || recusa.contains("insuficiente", true)
 
     /** En una línea, para la pantalla: los puntos libres y los atributos que ya tienen nivel. */
     fun resumen(e: Estado): String {

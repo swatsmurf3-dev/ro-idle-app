@@ -156,7 +156,8 @@ class Acompanante(val ranura: Int) {
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
         val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
-        val gasta = pocionesMax > quedan || porHora >= 3
+        // (v1.190: 1 por hora, o ninguna con pociones en su lista; con 3 el apoyo del grupo bajaba el cálculo y no iba nunca.)
+        val gasta = pocionesMax > quedan || porHora >= 1 || (quedan == 0 && suLista.isNotEmpty())
         // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones. (Solo si hace
         // falta: esto corre cada segundo.)
         val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } }
@@ -181,6 +182,20 @@ class Acompanante(val ranura: Int) {
         return null
     }
     @Volatile private var avisoSinLugar = 0L
+
+    /**
+     * Cuando otro del grupo ya va a la tienda: le conviene ir también si le quedan menos pociones de HP que el doble de su mínimo (y las
+     * gasta) o lleva algo que vender que pese el 5 % o más (v1.190).
+     */
+    fun aprovechaViaje(): Boolean {
+        if (mochila.isEmpty()) return false
+        val suLista = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && (it.itemId < 9_000_000 || it.itemId in suLista) }.sumOf { it.cantidad }
+        val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
+        if ((pocionesMax > quedan || porHora >= 1 || suLista.isNotEmpty()) && quedan < 2 * maxOf(8, (porHora / 3).toInt())) return true
+        val pm = parametros["Peso máximo"] ?: return false
+        return pm > 0 && Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } * 100 / pm >= 5
+    }
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 

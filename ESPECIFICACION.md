@@ -2723,3 +2723,23 @@ cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núc
 
 **Comprobado:** `GrupoTest` (la llamada a otro mapa a los 10 s no sale; a los 31 s sí) y `AlbumEfectosTest` (2: los bonos en % entran y los fijos no, con la raza traducida; el luchador suma el álbum y sin
 álbum o sin su estado queda igual). Todas las pruebas del núcleo en verde. La app no se compiló aquí (sin SDK de Android).
+
+## La tienda y las pociones, los puntos del Codex y las praças durante el pase (v1.191, 1-dic-2026)
+
+Angel: «se tarda demasiado en llegar al 80 de capacidad y los personajes se quedan sin pociones; la opción de ir a tienda solo manda
+al principal».
+
+- *Reponer pociones sin esperar al peso*: la principal solo iba por pociones si el cálculo decía que bebe 3 o más por hora (ella sola);
+  en grupo, con las curas, salía menos y no iba nunca aunque se quedara sin ninguna. Ahora, como los acompañantes, las gasta si se le
+  vieron más, si el cálculo dice 1 o más por hora o si no le queda ninguna con pociones en su lista; y va antes de quedarse sin nada (lo
+  de 20 min de caza, mínimo 8). Los acompañantes, con la misma regla (antes también 3 por hora).
+- *El viaje a la tienda lleva al grupo*: cuando uno va, los demás aprovechan el viaje si les quedan menos del doble de su mínimo de
+  pociones o llevan algo que vender que pese el 5 % o más (`Acompanante.aprovechaViaje`). El botón «Ir a la tienda» lleva a todos.
+- *Puntos del Codex*: si el atributo que más conviene estaba trabado por algo que no son los puntos, se guardaban todos para él y no se
+  gastaba ninguno (INTERDIK con 11 libres). Ahora se salta y se compra el siguiente (`PuntosDelCodex.siguiente`).
+- *Praças durante el pase*: la principal no entraba nunca mientras el pase cazaba (casi siempre) y, con ella cazando, el apoyo puro
+  tampoco: InvictoSkuner y Tamiris terminaban el día con sus 30 + 30 min libres. Ahora la principal va también con el pase, de a uno
+  (si ningún acompañante está en la suya); el tiempo de la praça es del día y la misión del pase sigue después.
+
+**Comprobado:** `PuntosDelCodexTest` (+1: el mejor trabado por otra regla se salta). Todas las pruebas del núcleo en verde. La app no se
+compiló aquí (sin SDK de Android): la compila el CI al subir.

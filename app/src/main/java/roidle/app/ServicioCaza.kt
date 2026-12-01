@@ -799,11 +799,15 @@ class ServicioCaza : Service() {
         val nombre = Registro.nombrePersonaje
         alTerminarPraca(s, nombre, "")
         retomarPracaPendiente(s, nombre, "")
-        // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones ni el pase decidiendo el mapa.
+        // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de
+        // cartas sí va, de a uno (v1.190): el tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el
+        // pase casi nunca para, la principal no entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con
+        // sus 30 + 30 min libres al final del día).
+        val otroEnSuPraca = companeros.any { o -> o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null }
         val quienDecide = when {
             Autopiloto.modo != Autopiloto.Modo.AUTO -> "el autopiloto no está en «Automático»"
             Registro.piloto.activo -> "el piloto de misiones decide el mapa"
-            Registro.paseObjetivo != null -> if (Registro.objetivoDeCarta) "el farmeo de cartas decide el mapa" else "el pase de batalla decide el mapa"
+            Registro.paseObjetivo != null && otroEnSuPraca -> "otro del grupo está en su praça (durante el pase, de a uno)"
             else -> null
         }
         if (quienDecide != null) {
@@ -1456,12 +1460,20 @@ class ServicioCaza : Service() {
     }
 
     /** La principal sale a una tienda: cada acompañante va a la misma, vende lo suyo y repone pociones. */
+    /** Hasta cuándo un viaje a la tienda pedido a mano lleva a todos los acompañantes ([acompananteATienda]). */
+    @Volatile private var tiendaATodosHasta = 0L
+    /** Las pociones de HP que más se le vieron a la principal (para saber si las gasta; [revisarTienda]). */
+    @Volatile private var pocionesMaxPrincipal = 0
+
     private fun acompananteATienda(s: Sesion) {
         if (!Preferencias.grupo(this).activo) return
+        val todos = System.currentTimeMillis() < tiendaATodosHasta
         for (c in companeros) {
             if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true || c.sesion.turnoDePraca != null) continue
-            // Una compra de equipo o munición del líder no debe arrastrar a todo el grupo.
-            if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente || c.a.necesitaTienda() == null) continue
+            // Una compra de equipo o munición del líder no arrastra a todo el grupo; sí un viaje pedido a mano, y el que ya va a
+            // quedarse corto de pociones aprovecha el viaje (v1.190: antes iba solo si ya le faltaban y al rato volvía por su cuenta).
+            if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente) continue
+            if (!todos && c.a.necesitaTienda() == null && !c.a.aprovechaViaje()) continue
             val plan = Registro.planDeTiendaAcompanante(c.a, null, c.sesion.mapaParaVolver.ifBlank { null })
             if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
             Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")
@@ -2666,11 +2678,19 @@ class ServicioCaza : Service() {
             val peso = Registro.parametro("Peso"); val max = Registro.parametro("Peso máximo")
             val lleno = peso != null && max != null && max > 0 && peso * 100 / max >= 70
             val (_, quedan) = Registro.pocionesQuedan()
-            val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
+            if (quedan > pocionesMaxPrincipal) pocionesMaxPrincipal = quedan
+            // Las gasta (v1.190, como los acompañantes): se le vieron más, el cálculo dice que bebe 1 o más por hora, o ya no le queda
+            // ninguna con pociones en su lista. Antes solo contaba el cálculo (3 por hora, de ella sola): en grupo, con curas, salía
+            // menos y se quedaba sin pociones sin ir nunca a reponer.
+            val porHora = Registro.rendimientoActual()?.pocionesHora ?: 0.0
+            val conLista = Registro.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first.isNotEmpty() } == true
+            val gasta = pocionesMaxPrincipal > quedan || porHora >= 1 || (quedan == 0 && conLista)
+            // Antes de quedarse sin nada: lo de 20 min de caza (mínimo 8).
+            val umbralPociones = maxOf(8, (porHora / 3).toInt())
             // Con lo que vende primero en el mismo viaje; sin zeny ni nada que vender no va (iba cada 10 min y volvía sin nada).
             // (Lo vendible se calcula solo si hace falta: esto corre con cada evento.)
             val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } >= 400 }
-            val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty() && alcanza
+            val pocas = gasta && quedan < umbralPociones && Registro.mochila.isNotEmpty() && alcanza
             val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
             val faltaSp = Registro.mochila.isNotEmpty() &&
                 roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila) && alcanza
@@ -2702,6 +2722,8 @@ class ServicioCaza : Service() {
         }
         val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora
+        // Pedido a mano («Ir a la tienda»): van todos los del grupo, no solo los que ya la necesitan (v1.190).
+        if (aMano) tiendaATodosHasta = ahora + 60_000
         s.irDeCompras(plan)
     }
 
