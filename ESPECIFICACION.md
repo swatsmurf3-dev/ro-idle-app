@@ -2823,3 +2823,9 @@ Angel: «en mejora de equipo solo me interesa lo de refinamiento». El interrupt
 Elunium» y guarda solo esos materiales y sus minerales brutos (y el Fracon y el Emveretarcon, con el tope de la v1.194). Los materiales
 del Eden y de la forja del Herrero (pedras elementales, Ferro, Aço…) ya no se guardan por esa regla: se venden, salvo que los pida una
 misión aceptada o que otro interruptor los guarde.
+
+## Fracon y Emveretarcon como el Oridecon y el Elunium (v1.198, 1-dic-2026)
+
+Angel: «Fracon y Emveretarcon que los guarde como el Oridecon y Elunium, el resto que lo venda». El Fracon y el Emveretarcon dejan de
+tener tope (la v1.194 guardaba 10): con «Refino» encendido se guardan todos. La Naturaleza Grandiosa pasa de guardar 10 a vender todas
+(salvo un Herrero o Mestre-Ferreiro). La comida de mascota sigue con 30 y las Botellas Vacías se venden todas.

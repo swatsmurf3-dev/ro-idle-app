@@ -386,26 +386,18 @@ object Registro {
         (o.cantidad - maxOf(pedidoPorMisiones(o.itemId, misiones).toLong(), (TOPE_GUARDADO[o.itemId] ?: 0).toLong())).coerceIn(0L, o.cantidad.toLong()).toInt()
 
     /**
-     * Lo que se guarda como mucho de objetos que se juntan de a cientos y pesan (v1.194): la Ración para Bichito (comida de mascota y de
-     * homúnculo: 326 en la mochila de SarenixX, el 18,6 % del peso) y el Fracon y el Emveretarcon (refino de armas de nivel 1 y 2: el 23 %
-     * de la de Stravline, que usa un rifle de nivel 4). Lo de más se vende; el Fracon o el Emveretarcon, todo se guarda si lleva puesta
-     * un arma de ese nivel.
+     * Lo que se guarda como mucho de objetos que se juntan de a cientos y pesan (v1.194–v1.198); lo de más se vende: la comida de mascota
+     * (Ración para Bichito 537 y para Monstruos 528: 326 en SarenixX, el 18,6 % del peso), la Naturaleza Grandiosa (997, pedra elemental:
+     * solo la usa la forja del Herrero; 30 de peso cada una) y la Botella Vacía (713: solo la usa el Alquimista). El Fracon y el
+     * Emveretarcon no tienen tope desde la v1.198: los guarda «Refino» como al Oridecon y el Elunium (Angel).
      */
-    // v1.196: también la Ración para Monstruos (528: 326 en SarenixX, el 18,6 %), la Naturaleza Grandiosa (997, pedra elemental: solo la usa
-    // la forja del Herrero; 104–139 en cada mochila, 30 de peso cada una) y la Botella Vacía (713: solo la usa el Alquimista).
-    private val TOPE_GUARDADO = mapOf(537 to 30, 528 to 30, 1010 to 10, 1011 to 10, 997 to 10, 713 to 0)
+    private val TOPE_GUARDADO = mapOf(537 to 30, 528 to 30, 997 to 0, 713 to 0)
     private val CLASES_HERRERO = setOf("Blacksmith", "Whitesmith")
 
-    private fun sobraDeLoGuardado(o: roidle.nucleo.EnMochila, mochila: List<roidle.nucleo.EnMochila>?, clases: Collection<String>): Boolean? {
+    private fun sobraDeLoGuardado(o: roidle.nucleo.EnMochila, clases: Collection<String>): Boolean? {
         val tope = TOPE_GUARDADO[o.itemId] ?: return null
         if ((o.itemId == 537 || o.itemId == 713) && clases.any { it in CLASES_CON_HOMUNCULO }) return false
         if (o.itemId == 997 && clases.any { it in CLASES_HERRERO }) return false
-        if (o.itemId == 1010 || o.itemId == 1011) {
-            val nivel = if (o.itemId == 1010) 1 else 2
-            // Sin saber qué lleva puesto, se guarda (como antes).
-            val m = mochila ?: return false
-            if (m.any { it.equipado && it.puesto and 2L != 0L && datos.objeto(it.itemId)?.equipo?.nivel == nivel }) return false
-        }
         return o.cantidad > tope
     }
     const val PRECIO_VALIOSO = 200
@@ -628,7 +620,7 @@ object Registro {
             if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) &&
                 (mochilaDe == null || !roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases))) return false
         }
-        sobraDeLoGuardado(o, mochilaDe, clases)?.let { return it }
+        sobraDeLoGuardado(o, clases)?.let { return it }
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
         if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
         // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
