@@ -328,7 +328,7 @@ object Registro {
     data class ReglasDeVenta(
         val guardarCartas: Boolean = true,
         val guardarRaros: Boolean = true,
-        /** Materiales de mejora de equipo (Eden, forja, refino). */
+        /** Materiales de refino: Oridecon, Elunium y sus minerales (v1.197: ya no los del Eden ni los de la forja). */
         val guardarRefino: Boolean = true,
         /** Lo que pide cualquier misión, aunque no la tengas aceptada. */
         val guardarParaMisiones: Boolean = false,
@@ -634,7 +634,7 @@ object Registro {
         // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
-            (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
+            (r.guardarRefino && id in MATERIALES_REFINO)) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla

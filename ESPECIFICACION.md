@@ -2816,3 +2816,10 @@ libre 0)», así que el sacerdote se quedaba sin pociones de SP. Lo que pesaba s
 
 Ahora se guardan como mucho 30 Raciones para Monstruos, 10 Naturalezas Grandiosas (todas si es Herrero o Mestre-Ferreiro) y ninguna
 Botella Vacía (todas si es de la línea del Alquimista); lo demás se vende en el próximo viaje y deja lugar para las pociones de SP.
+
+## «Mejora de equipo» guarda solo lo del refino (v1.197, 1-dic-2026)
+
+Angel: «en mejora de equipo solo me interesa lo de refinamiento». El interruptor de qué guardar pasa a llamarse «Refino: Oridecon y
+Elunium» y guarda solo esos materiales y sus minerales brutos (y el Fracon y el Emveretarcon, con el tope de la v1.194). Los materiales
+del Eden y de la forja del Herrero (pedras elementales, Ferro, Aço…) ya no se guardan por esa regla: se venden, salvo que los pida una
+misión aceptada o que otro interruptor los guarde.
