@@ -2829,3 +2829,15 @@ misión aceptada o que otro interruptor los guarde.
 Angel: «Fracon y Emveretarcon que los guarde como el Oridecon y Elunium, el resto que lo venda». El Fracon y el Emveretarcon dejan de
 tener tope (la v1.194 guardaba 10): con «Refino» encendido se guardan todos. La Naturaleza Grandiosa pasa de guardar 10 a vender todas
 (salvo un Herrero o Mestre-Ferreiro). La comida de mascota sigue con 30 y las Botellas Vacías se venden todas.
+
+## Las habilidades con carga que se cortan (v1.199, 1-dic-2026)
+
+Revisión del Pistolero de rifle (Stravline): su bot usa bien lo de la build (Rastrear el Objetivo contra todos los monstruos, Cara o
+Cruz para las monedas, Aumentar Precisión, golpe normal cuando falta SP). Pero de 8.332 Rastrear el Objetivo empezados solo 3.377
+pegaron: la carga dura 1,8 s y, en grupo, otro mata al monstruo antes (lo avisa la build). El motor contaba cada uso como si llegara.
+Ahora lo medido (`AjusteMedido`) cuenta el daño por lanzamiento empezado (impactos ÷ inicios), así que contra los monstruos que el grupo
+mata rápido el motor ve cuánto rinde de verdad y puede preferir el golpe normal. En el diagnóstico: «… · llegan N % de los
+lanzamientos».
+
+**Comprobado:** `AjusteMedidoTest` (+1: con la mitad de los lanzamientos cortados, el factor baja a la mitad). Todas las pruebas del
+núcleo en verde.

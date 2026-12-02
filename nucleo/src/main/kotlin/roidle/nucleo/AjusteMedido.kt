@@ -20,15 +20,21 @@ object AjusteMedido {
     const val BASICO = -1
     const val RECIBIDO = -2
 
-    data class Factor(val skill: Int, val factor: Double, val impactos: Long, val medido: Double, val calculado: Double) {
-        fun texto(nombre: String): String = "$nombre ×%.2f (medido %,.0f contra %,.0f calculado, %d)".format(factor, medido, calculado, impactos)
+    data class Factor(val skill: Int, val factor: Double, val impactos: Long, val medido: Double, val calculado: Double, val llegan: Double = 1.0) {
+        fun texto(nombre: String): String = "$nombre ×%.2f (medido %,.0f contra %,.0f calculado, %d)".format(factor, medido, calculado, impactos) +
+            (if (llegan < 0.95) " · llegan %.0f%% de los lanzamientos".format(llegan * 100) else "")
     }
 
-    /** Lo sumado de cada clave ([BASICO], [RECIBIDO] o el id de la habilidad) en [mapa]: daño e impactos. */
-    fun totales(observado: JSONObject?, mapa: String): Map<Int, Pair<Long, Long>> {
+    /** Lo sumado de una clave: daño, impactos y lanzamientos empezados (v1.199). */
+    data class Suma(val dano: Long, val impactos: Long, val inicios: Long = 0) {
+        operator fun minus(o: Suma) = Suma(dano - o.dano, impactos - o.impactos, inicios - o.inicios)
+    }
+
+    /** Lo sumado de cada clave ([BASICO], [RECIBIDO] o el id de la habilidad) en [mapa]: daño, impactos e inicios. */
+    fun totales(observado: JSONObject?, mapa: String): Map<Int, Suma> {
         val filas = observado?.optJSONArray("filas") ?: return emptyMap()
         val base = mapa.substringBefore('@').removeSuffix(".gat")
-        val out = HashMap<Int, Pair<Long, Long>>()
+        val out = HashMap<Int, Suma>()
         for (i in 0 until filas.length()) {
             val x = filas.optJSONObject(i) ?: continue
             if (x.optString("mapa") != base) continue
@@ -38,9 +44,10 @@ object AjusteMedido {
                 "ataque básico recibido" -> RECIBIDO
                 else -> null
             } ?: continue
-            if (x.optLong("impactos") <= 0) continue
-            val (d, n) = out[clave] ?: (0L to 0L)
-            out[clave] = d + x.optLong("dano") to n + x.optLong("impactos")
+            // Los inicios llegan en su propia fila (sin impactos): también cuentan.
+            if (x.optLong("impactos") <= 0 && x.optLong("inicios") <= 0) continue
+            val a = out[clave] ?: Suma(0, 0, 0)
+            out[clave] = Suma(a.dano + x.optLong("dano"), a.impactos + x.optLong("impactos"), a.inicios + x.optLong("inicios"))
         }
         return out
     }
@@ -49,7 +56,7 @@ object AjusteMedido {
      * Los factores de [yo] (sus números SIN ajuste) en [mapa], contra los monstruos que no ignora ([evitar]), con lo sumado en [medido]
      * (daño e impactos por clave; ver [totales]).
      */
-    fun factores(yo: Luchador, habilidades: List<HabilidadOfensiva>, medido: Map<Int, Pair<Long, Long>>, mapa: String, datos: DatosDelJuego,
+    fun factores(yo: Luchador, habilidades: List<HabilidadOfensiva>, medido: Map<Int, Suma>, mapa: String, datos: DatosDelJuego,
                  evitar: Set<Int> = emptySet()): List<Factor> {
         val t = datos.combate ?: return emptyList()
         val base = mapa.substringBefore('@').removeSuffix(".gat")
@@ -57,8 +64,8 @@ object AjusteMedido {
         if (spawn.isEmpty()) return emptyList()
         val total = spawn.sumOf { it.second }.toDouble()
         val peleas = spawn.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / total }
-        return medido.mapNotNull { (clave, dn) ->
-            val (dano, impactos) = dn
+        return medido.mapNotNull { (clave, suma) ->
+            val dano = suma.dano; val impactos = suma.impactos
             if (impactos < MIN_IMPACTOS || dano <= 0 || clave == 77) return@mapNotNull null
             val calculado = when (clave) {
                 BASICO -> peleas.sumOf { (p, w) -> p.danoPorGolpe * w }
@@ -68,9 +75,12 @@ object AjusteMedido {
                 else -> habilidades.firstOrNull { it.id == clave }?.let { h -> peleas.sumOf { (p, w) -> EstrategiaDeHabilidades.danoPorUso(yo, p, h, t) * w } } ?: 0.0
             }
             if (calculado <= 0 || calculado.isNaN()) return@mapNotNull null
-            val medio = dano.toDouble() / impactos
+            // Los lanzamientos que no llegan (v1.199): una habilidad con carga (Rastrear el Objetivo, 1,8 s) se corta si otro del grupo mata
+            // al monstruo antes; Stravline empezó 8.332 y pegaron 3.377. Ese tiempo se pierde: el daño medio es por lanzamiento empezado.
+            val llegan = if (clave > 0 && suma.inicios > impactos) impactos.toDouble() / suma.inicios else 1.0
+            val medio = dano.toDouble() / impactos * llegan
             val f = (1 + (medio / calculado - 1) * impactos / (impactos + PESO_PREVIO)).coerceIn(MINIMO, MAXIMO)
-            Factor(clave, f, impactos, medio, calculado)
+            Factor(clave, f, impactos, medio, calculado, llegan)
         }.sortedBy { it.skill }
     }
 
@@ -94,7 +104,7 @@ class MedidorDeCombate {
     @Volatile var texto: String = ""
         private set
     private var firma: String? = null
-    private var inicio: Map<Int, Pair<Long, Long>> = emptyMap()
+    private var inicio: Map<Int, AjusteMedido.Suma> = emptyMap()
 
     /** true si aprendió algo nuevo. */
     fun actualizar(yo: Luchador, habilidades: List<HabilidadOfensiva>, observado: JSONObject?, mapa: String, datos: DatosDelJuego,
@@ -102,8 +112,8 @@ class MedidorDeCombate {
         val ahora = AjusteMedido.totales(observado, mapa)
         val f = mapa.substringBefore('@') + "|" + evitar.sorted().joinToString(",")
         // Otra ventana: otro mapa, otro filtro o la observación empezó de nuevo (reconexión).
-        if (f != firma || ahora.any { (k, v) -> v.second < (inicio[k]?.second ?: 0L) }) { firma = f; inicio = ahora; return false }
-        val ventana = ahora.mapValues { (k, v) -> val i = inicio[k] ?: (0L to 0L); (v.first - i.first) to (v.second - i.second) }
+        if (f != firma || ahora.any { (k, v) -> v.impactos < (inicio[k]?.impactos ?: 0L) || v.inicios < (inicio[k]?.inicios ?: 0L) }) { firma = f; inicio = ahora; return false }
+        val ventana = ahora.mapValues { (k, v) -> v - (inicio[k] ?: AjusteMedido.Suma(0, 0, 0)) }
         val nuevos = AjusteMedido.factores(yo, habilidades, ventana, mapa, datos, evitar)
         if (nuevos.isEmpty()) return false
         factores = factores + nuevos.associate { it.skill to it.factor }

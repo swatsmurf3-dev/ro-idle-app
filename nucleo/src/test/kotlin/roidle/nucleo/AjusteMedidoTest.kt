@@ -56,6 +56,17 @@ class AjusteMedidoTest {
         assertEquals(med.factores, otro.factores)
     }
 
+    /** v1.199: los lanzamientos que se cortan (otro mató al monstruo durante la carga) bajan el daño por lanzamiento. */
+    @Test fun lanzamientosCortados() {
+        val c = calculado()
+        val filas = JSONArray()
+            .put(JSONObject().put("mapa", mapa).put("id", 5).put("sentido", "propio").put("inicios", 2000))
+            .put(JSONObject().put("mapa", mapa).put("id", 5).put("sentido", "propio").put("dano", (c * 1000).toLong()).put("impactos", 1000))
+        val f = AjusteMedido.factores(yo, listOf(bash), AjusteMedido.totales(JSONObject().put("filas", filas), mapa), mapa, d).single()
+        assertEquals(0.5, f.llegan, 1e-9)
+        assertTrue(f.factor in 0.5..0.6, f.toString())
+    }
+
     /** El factor multiplica el daño de la habilidad en los cálculos. */
     @Test fun multiplicaElDano() {
         val p = MotorDeCaza.pelea(yo, d.monstruos.values.first { !it.jefe }, d.combate!!, 1.0, 100) { 0 }
