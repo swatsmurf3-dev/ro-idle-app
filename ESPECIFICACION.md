@@ -2804,3 +2804,15 @@ lee). Todas las pruebas del núcleo en verde. La app la compila el CI.
   nombre de la habilidad y menciona la munición o las monedas solo si el personaje las usa.
 
 **Comprobado:** `VigilanciaAtaqueTest` (+1: la de reserva no alerta). Todas las pruebas del núcleo en verde.
+
+## Lo que seguía sin venderse (v1.196, 1-dic-2026)
+
+Diagnóstico de la v1.194: SarenixX al 88 % de peso con «vendible 0 %» y 2 de SP; en la tienda «Poción Azul: no cabe en la mochila (peso
+libre 0)», así que el sacerdote se quedaba sin pociones de SP. Lo que pesaba sin venderse:
+- *Ración para Monstruos* (528; 326 = 18,6 %): no es la Ración para Bichito (537) de la v1.194, es otra comida de mascota.
+- *Naturaleza Grandiosa* (997; 30 de peso cada una, 104–139 en cada mochila): pedra elemental que solo usa la forja del Herrero; se
+  guardaba como material de mejora.
+- *Botella Vacía* (713; 482–585): solo la usa el Alquimista.
+
+Ahora se guardan como mucho 30 Raciones para Monstruos, 10 Naturalezas Grandiosas (todas si es Herrero o Mestre-Ferreiro) y ninguna
+Botella Vacía (todas si es de la línea del Alquimista); lo demás se vende en el próximo viaje y deja lugar para las pociones de SP.

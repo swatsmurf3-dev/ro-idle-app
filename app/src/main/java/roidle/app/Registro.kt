@@ -391,11 +391,15 @@ object Registro {
      * de la de Stravline, que usa un rifle de nivel 4). Lo de más se vende; el Fracon o el Emveretarcon, todo se guarda si lleva puesta
      * un arma de ese nivel.
      */
-    private val TOPE_GUARDADO = mapOf(537 to 30, 1010 to 10, 1011 to 10)
+    // v1.196: también la Ración para Monstruos (528: 326 en SarenixX, el 18,6 %), la Naturaleza Grandiosa (997, pedra elemental: solo la usa
+    // la forja del Herrero; 104–139 en cada mochila, 30 de peso cada una) y la Botella Vacía (713: solo la usa el Alquimista).
+    private val TOPE_GUARDADO = mapOf(537 to 30, 528 to 30, 1010 to 10, 1011 to 10, 997 to 10, 713 to 0)
+    private val CLASES_HERRERO = setOf("Blacksmith", "Whitesmith")
 
     private fun sobraDeLoGuardado(o: roidle.nucleo.EnMochila, mochila: List<roidle.nucleo.EnMochila>?, clases: Collection<String>): Boolean? {
         val tope = TOPE_GUARDADO[o.itemId] ?: return null
-        if (o.itemId == 537 && clases.any { it in CLASES_CON_HOMUNCULO }) return false
+        if ((o.itemId == 537 || o.itemId == 713) && clases.any { it in CLASES_CON_HOMUNCULO }) return false
+        if (o.itemId == 997 && clases.any { it in CLASES_HERRERO }) return false
         if (o.itemId == 1010 || o.itemId == 1011) {
             val nivel = if (o.itemId == 1010) 1 else 2
             // Sin saber qué lleva puesto, se guarda (como antes).
