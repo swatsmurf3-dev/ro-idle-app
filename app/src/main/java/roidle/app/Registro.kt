@@ -872,7 +872,8 @@ object Registro {
     private val hora = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val principal = Handler(Looper.getMainLooper())
     private var oyente: (() -> Unit)? = null
-    private var avisoPendiente = false
+    /** Se pone desde el hilo del servicio y se suelta en el principal (v1.202: visible entre los dos). */
+    @Volatile private var avisoPendiente = false
 
     fun escuchar(o: (() -> Unit)?) { oyente = o }
 

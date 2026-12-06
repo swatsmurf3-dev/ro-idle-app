@@ -3050,3 +3050,52 @@ Pedido: «Quisiera poder aplicar este diseño a la app», con el paquete de dise
 - `PlanDeRefinoTest` (+1): el límite y el intento a mano.
 - Todas las pruebas del núcleo en verde y el APK compilando.
 - Las capturas quedan en `app/build/capturas/` (`gradle :app:testDebugUnitTest`).
+
+## La pantalla nueva no cargaba los datos (v1.202, 6-dic-2026)
+
+Lo que mandó Angel: «No cargan los datos Pero si entran a cazar», con dos capturas de la v1.201 y el diagnóstico.
+- En las capturas: HP 0/0, SP 0/0, sin EXP, peso ni zeny, «Cazando en Subsuelo de la Torre del Reloj (3)» (un mapa de antes) y
+  «Todavía no veo su equipo.».
+- El diagnóstico sí tenía los datos: HP 8155/9277, 12,813,302 z y el mapa treasure01.
+
+**Qué pasaba**
+- La vista se arma entera de una vez (`ControladorUi.armar`). En el equipo, cada pieza puesta se buscaba entre las ranuras de siempre
+  con `RANURAS.first { … }`, que lanza si no encuentra ninguna.
+- Las piezas visuales (ranuras 1024 en adelante: el Aura del Alfa, el Espíritu Olímpico…; el juego tiene 115) no son de ninguna de
+  esas ranuras. Con una puesta, la vista no se armaba nunca más.
+- La pantalla se quedaba con lo primero que armó al entrar, antes de que llegaran los datos del personaje. El bot sí cazaba: no depende
+  de la pantalla.
+- El aviso «Pantalla: no pude armar la vista (NoSuchElementException…)» sí se anotaba, pero en el Registro de esa misma vista, que
+  tampoco se repintaba.
+
+**Qué cambia**
+- Las visuales ya no se buscan en las ranuras de siempre (`firstOrNull`): cada ranura sale con su pieza y las visuales no ocupan fila.
+  Tampoco una pieza de una ranura que no se conoce.
+- Cada parte de la vista se arma por separado (`parte`):
+  - de cada personaje: lo que hace y su aviso, la munición, el SP, la clase, la EXP, el resumen, el equipo, la build, las habilidades,
+    la mochila, las misiones, el pase y el bot del juego;
+  - de la app: el registro, lo que hace la app, las cuentas, los perfiles y lo que juegas a mano.
+  - Si una parte falla, se queda vacía (el resumen, con el peso, el zeny y el mapa) y lo demás se sigue viendo.
+  - El Registro lo anota una vez por parte y tipo de error, con dónde saltó: «Pantalla: no pude mostrar el equipo de X
+    (NoSuchElementException: … · ControladorUi.kt:<línea>).».
+- Si la vista entera fallara, el Registro sí se repinta, con el aviso.
+- La respuesta de la forja y el repintado del panel abierto corren después del armado, en el hilo principal; ya no pueden cerrar la app.
+- El refresco espera como mucho 1 s, aunque el reloj del teléfono se atrase de golpe.
+- El aviso del Registro a la pantalla (`avisoPendiente`) es `@Volatile`: se pone en el hilo del servicio y se suelta en el principal.
+- Mapas: el catálogo se lee una sola vez. Antes se leía dos veces, y si se soltaba en medio la app podía cerrarse.
+
+**Comprobado**
+- `PantallaConVisualesTest` (3), con la app de verdad en Robolectric. La principal tiene cinco piezas de las de siempre (el arma a dos
+  manos) y dos visuales puestas.
+  - Con el código de la v1.201 fallan las tres. Las dos primeras, con el error de las capturas: «no pude armar la vista
+    (NoSuchElementException: Collection contains no element matching the predicate.)».
+  - Ahora:
+    - se ven HP 8155/9277, el zeny y el 48 % de peso;
+    - cada pieza está en su ranura con su refino, y ninguna visual ocupa una;
+    - no hay errores de pantalla;
+    - una pieza de una ranura desconocida no ocupa fila ni da error.
+  - Con una mochila que falla al recorrerla:
+    - la vida, el zeny y el peso se siguen viendo;
+    - el error del equipo se anota una sola vez, con su archivo y línea, aunque la vista se rearme;
+    - el aviso sale en el Registro de la pantalla.
+- `AppRealTest` (3) y `CapturasTest` (20) siguen en verde, igual que las 725 pruebas del núcleo.

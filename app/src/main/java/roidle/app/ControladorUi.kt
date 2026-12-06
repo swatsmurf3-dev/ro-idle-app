@@ -90,7 +90,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** Lo que llega del servicio: se rearma como mucho una vez por segundo (al pelear llegan muchos avisos seguidos). */
     fun refrescar() {
-        val espera = 1000 - (System.currentTimeMillis() - ultimoArmado)
+        // Como mucho 1 s (v1.202): si el reloj del teléfono se atrasa de golpe, la espera crecía y la pantalla quedaba quieta.
+        val espera = (1000 - (System.currentTimeMillis() - ultimoArmado)).coerceAtMost(1000)
         if (espera <= 0) { refrescarYa(); return }
         if (armadoPendiente) return
         armadoPendiente = true
@@ -102,11 +103,34 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         try {
             estado = armar()
         } catch (e: Exception) {
-            val t = "${e.javaClass.simpleName}: ${e.message}"
-            if (t != ultimoError) { ultimoError = t; Registro.anotar("Pantalla: no pude armar la vista ($t).") }
+            val clave = e.javaClass.name + "|" + e.stackTrace.firstOrNull { it.className.startsWith("roidle.") }
+            if (clave != ultimoError) { ultimoError = clave; Registro.anotar("Pantalla: no pude armar la vista (${textoDeError(e)}).") }
+            // Que al menos el Registro siga al día (v1.202): ahí se ve este aviso; antes se quedaba quieto con todo lo demás.
+            estado = estado.copy(registro = parte("el registro", estado.registro) { registro() })
         }
-        revisarRefinos()
-        repintarPanelSiToca()
+        // Fuera del armado, pero tampoco tumban la app (v1.202): esto corre en el hilo principal con cada aviso.
+        parte("la respuesta de la forja", Unit) { revisarRefinos() }
+        parte("el panel abierto", Unit) { repintarPanelSiToca() }
+    }
+
+    /** Lo que ya se anotó como error de una parte, por parte y tipo de error (para no repetirlo en cada refresco). */
+    private val erroresDePartes = HashSet<String>()
+
+    /** El error en palabras y dónde saltó en el código de la app (`ControladorUi.kt:320`), para leerlo en un diagnóstico copiado. */
+    private fun textoDeError(e: Exception): String {
+        val donde = e.stackTrace.firstOrNull { it.className.startsWith("roidle.") }?.let { " · ${it.fileName}:${it.lineNumber}" } ?: ""
+        return "${e.javaClass.simpleName}: ${e.message}$donde"
+    }
+
+    /**
+     * Arma una parte de la vista ([que]: «el equipo de KnightSkuner») y, si falla, la deja en [otro] y lo anota una vez (v1.202). Antes
+     * un error en una sola parte (una pieza visual en el equipo) tiraba la vista entera: la pantalla se quedaba con lo primero que vio
+     * al entrar (HP 0/0, sin zeny ni equipo) mientras el grupo cazaba, y el aviso caía en un Registro que tampoco se repintaba.
+     */
+    private inline fun <T> parte(que: String, otro: T, armar: () -> T): T = try { armar() } catch (e: Exception) {
+        if (erroresDePartes.size > 200) erroresDePartes.clear()
+        if (erroresDePartes.add("$que|${e.javaClass.name}")) Registro.anotar("Pantalla: no pude mostrar $que (${textoDeError(e)}).")
+        otro
     }
 
     // ── Quiénes se ven ───────────────────────────────────────────────────────────────────────────
@@ -137,11 +161,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             activa = Registro.activo,
             personajes = vistas,
             pausados = cazando.isNotEmpty() && cazando.all { it.pausadoPorTi(act) },
-            registro = registro(),
-            botApp = botApp(),
-            cuentas = cuentas(),
-            perfiles = perfiles(),
-            aMano = aManoVista(m),
+            registro = parte("el registro", emptyList()) { registro() },
+            botApp = parte("lo que hace la app", BotAppVista(emptyList(), 2)) { botApp() },
+            cuentas = parte("las cuentas", emptyList()) { cuentas() },
+            perfiles = parte("los perfiles", emptyList()) { perfiles() },
+            aMano = parte("lo que juegas a mano", emptyList()) { aManoVista(m) },
             version = BuildConfigLite.version,
             motivoParada = Registro.motivoDeParada,
             liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
@@ -155,28 +179,32 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val a = (x as? PersonajeAcompanante)?.a
         val aMano = estaAMano(x, m)
         val l = try { if (a != null) a.luchador(d) else Registro.luchador() } catch (e: Exception) { null }
-        val sinMunicion = sinMunicion(x, l)
-        val (est, frase) = estadoDe(x, aMano, sinMunicion)
+        // Cada parte por separado (v1.202): si una falla, esa queda vacía y lo demás (la vida, el zeny, el peso) se sigue viendo.
+        val de = " de ${x.quien}"
+        val sinMunicion = parte("la munición$de", null) { sinMunicion(x, l) }
+        val (est, frase) = parte("lo que hace$de", (if (x.paso == Paso.CAZANDO) EstadoPj.CAZANDO else EstadoPj.PAUSA) to x.paso.texto) {
+            estadoDe(x, aMano, sinMunicion)
+        }
         val hp = (if (a != null) a.hp else x.parametro("HP")) ?: 0L
         val hpMax = (if (a != null) a.hpMax else x.parametro("HP máximo")) ?: 0L
-        val spMax = (if (a != null) a.spMax() else Registro.spMax()).toLong().takeIf { it > 0 } ?: (x.parametro("SP máximo") ?: 0L)
+        val spMax = parte("el SP$de", 0L) { (if (a != null) a.spMax() else Registro.spMax()).toLong() }.takeIf { it > 0 } ?: (x.parametro("SP máximo") ?: 0L)
         return VistaPersonaje(
             clave = x.clave, ranura = x.ranura, nombre = x.quien,
-            claseNombre = x.claseNombre ?: "", icono = iconoDeClase(x.claseId),
+            claseNombre = parte("la clase$de", "") { x.claseNombre ?: "" }, icono = iconoDeClase(x.claseId),
             nivelBase = x.nivel?.toInt(), nivelClase = x.nivelClase?.toInt(),
-            estado = est, frase = frase, aviso = avisoDe(x, aMano, sinMunicion),
+            estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, aMano, sinMunicion) },
             hp = hp, hpMax = hpMax, sp = x.parametro("SP") ?: 0L, spMax = spMax,
-            expHora = x.expHora()?.first?.let { compacto(it) } ?: "—",
-            subeEn = x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—",
-            basePct = porcentajeExp(x, true), clasePct = porcentajeExp(x, false),
-            resumen = resumenDe(x, sinMunicion),
-            equipo = equipoDe(x, l),
-            build = buildDe(x),
-            habilidades = habilidadesDe(x),
-            mochila = mochilaDe(x),
-            misiones = misionesDe(x),
-            pase = x.pase?.let { p -> PaseVista(p.nivel, p.niveles, p.misiones.count { it.pendiente }, p.premiosListos) },
-            botJuego = botJuegoDe(x),
+            expHora = parte("la EXP por hora$de", "—") { x.expHora()?.first?.let { compacto(it) } ?: "—" },
+            subeEn = parte("cuándo sube$de", "—") { x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—" },
+            basePct = parte("la EXP$de", null) { porcentajeExp(x, true) }, clasePct = parte("la EXP de clase$de", null) { porcentajeExp(x, false) },
+            resumen = parte("el resumen$de", resumenMinimo(x)) { resumenDe(x, sinMunicion) },
+            equipo = parte("el equipo$de", emptyList()) { equipoDe(x, l) },
+            build = parte("la build$de", null) { buildDe(x) },
+            habilidades = parte("las habilidades$de", emptyList()) { habilidadesDe(x) },
+            mochila = parte("la mochila$de", emptyList()) { mochilaDe(x) },
+            misiones = parte("las misiones$de", emptyList()) { misionesDe(x) },
+            pase = parte("el pase$de", null) { x.pase?.let { p -> PaseVista(p.nivel, p.niveles, p.misiones.count { it.pendiente }, p.premiosListos) } },
+            botJuego = parte("su bot$de", null) { botJuegoDe(x) },
             conectado = x.paso != Paso.DETENIDO && !aMano,
             aMano = aMano,
         )
@@ -251,6 +279,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         )
     }
 
+    /** El resumen con lo que no puede fallar, si el completo falló (v1.202): el peso, el zeny y el mapa. */
+    private fun resumenMinimo(x: Personaje): ResumenVista {
+        val peso = x.parametro("Peso"); val pm = x.parametro("Peso máximo")
+        return ResumenVista(pocion = null, pesoPct = if (peso != null && pm != null && pm > 0) (peso * 100 / pm).toInt() else null,
+            zeny = x.parametro("Zeny"), botinHoy = null, municionFalta = null, mapa = runCatching { nombreMapa(x.mapa) }.getOrNull(), riesgo = null)
+    }
+
     // ── Equipo ───────────────────────────────────────────────────────────────────────────────────
 
     /** Una compra que espera «Comprar y poner» (por fila del equipo). */
@@ -290,7 +325,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
         val filas = ArrayList<Pair<Int, FilaEquipo>>()
         RANURAS.forEachIndexed { orden, (bit, nombreRanura) ->
-            val o = puestas.firstOrNull { p -> RANURAS.first { it.first and p.puesto != 0L }.first == bit }
+            // Las visuales (ranuras 1024 en adelante: el Aura del Alfa, el Espíritu Olímpico…) no son de ninguna de estas: antes
+            // `RANURAS.first` lanzaba con una puesta y la pantalla entera dejaba de armarse (v1.202).
+            val o = puestas.firstOrNull { p -> RANURAS.firstOrNull { it.first and p.puesto != 0L }?.first == bit }
             val clave = "${x.clave}|$bit"
             val compra = compraPara(bit)
             val mejor = compra?.let { (id, c, _) ->
@@ -768,7 +805,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val aqui = roidle.nucleo.Lugar.base(x.mapa)
         (calculos[k] as? VistaMapas)?.let { return conAqui(it, aqui) }
         val e = entradaDe(x) ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "Todavía no sé su nivel. Espera a que entre al mapa.")
-        val cat = Registro.catalogo!!
+        val cat = Registro.catalogo ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "El catálogo de mapas llega al entrar al juego. Espera un momento.")
         val d = Registro.datos
         val cal = Registro.calibracion
         val m = when (meta) { MetaMapa.EXP -> Recomendador.Meta.EXP; MetaMapa.ZENY -> Recomendador.Meta.ZENY; MetaMapa.MEJORA -> Recomendador.Meta.MEJORA; MetaMapa.OBJETO -> Recomendador.Meta.EXP }

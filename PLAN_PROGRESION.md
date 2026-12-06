@@ -212,6 +212,8 @@ fases 1 a 4 estén hechas.
   - los paneles de antes (Progresión y Diagnóstico incluidos), en Cuentas › Más ajustes.
 
   Detalle en `ESPECIFICACION.md`, sección v1.201.
+- ✓ v1.202 · **La pantalla nueva carga los datos** aunque haya una pieza visual puesta (antes se quedaba en HP 0/0 y sin equipo). Si una
+  parte falla, lo demás se sigue viendo y el Registro dice qué parte y dónde. Detalle en `ESPECIFICACION.md`, sección v1.202.
 
 ---
 
