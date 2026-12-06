@@ -187,7 +187,7 @@ object PlanDeClase {
         if (t == null || oferta == null) return PasoDeClase.Esperar("El servidor todavía no ofrece ${datos.nombre}" + (t?.recusa?.let { " ($it)" } ?: "") + ".")
         if (t.estado != "disponivel") return PasoDeClase.Esperar("${datos.nombre}: " + (t.faltas.firstOrNull() ?: t.recusa ?: "todavía no disponible") + ".")
         // El renacimiento viene «disponible» aunque le falte algo (gastar los puntos de habilidad, bajarse del Peco…): el juego no deja
-        // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.190: antes se iba igual, no renacía y se reintentaba cada 10 min.
+        // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.200: antes se iba igual, no renacía y se reintentaba cada 10 min.
         if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombre}: falta " + t.faltas.joinToString("; ") + ".")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
         val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombre}.")
@@ -510,10 +510,10 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             val pregunta = dialogo.dropLastWhile { it.startsWith("Menú: ") }.takeLastWhile { !it.startsWith("Menú: ") }.joinToString(" ")
             val p = " " + norm(pregunta) + " "
             // Al renacer la Valquiria avisa que «recomeça» del nivel 1 (que pierde los niveles, que se reinician): eso es lo que se busca
-            // (v1.190: antes solo «recomeça»; con «perderá» o «reinicia» no confirmaba nunca). Desistir, abandonar o cancelar siguen frenando.
+            // (v1.200: antes solo «recomeça»; con «perderá» o «reinicia» no confirmaba nunca). Desistir, abandonar o cancelar siguen frenando.
             if (PELIGRO.any { w -> p.contains(" $w") && !(renacer && w in PELIGRO_DEL_RENACER) }) return null
             val dijo = dialogo.filterNot { it.startsWith("Menú: ") }.joinToString(" ")
-            // Al renacer (v1.190): se confirma si lo que dijo habla de renacer, o si no nombra otra clase sin contar «mestre», «professor»
+            // Al renacer (v1.200): se confirma si lo que dijo habla de renacer, o si no nombra otra clase sin contar «mestre», «professor»
             // ni «criador», que también son palabras. Antes la Valquiria que contaba las trascendidas («podrá ser Lorde, Paladino…») o
             // decía «mestre» no se contestaba nunca.
             if (renacer) return if (nombra(dijo, objetivo) || !nombra(dijo, otras.filter { norm(it) !in PALABRAS_COMUNES })) si[0].index + 1 else null

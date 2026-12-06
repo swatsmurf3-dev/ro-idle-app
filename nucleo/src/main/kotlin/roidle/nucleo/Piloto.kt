@@ -47,7 +47,7 @@ class PilotoDeMisiones {
         const val SIN_AVANCE_EN_OTRO_MS = 10 * 60_000L
 
         /**
-         * La probabilidad (de 0 a 1) con que el monstruo suelta el objeto (v1.190): la pone la app con el botín del Codex del servidor
+         * La probabilidad (de 0 a 1) con que el monstruo suelta el objeto (v1.200): la pone la app con el botín del Codex del servidor
          * o el de la wiki. Sin ella, el mapa para juntar un objeto es el de menor nivel donde alguno lo suelta, como antes.
          */
         @Volatile var probabilidadDeDrop: ((monstruo: Int, item: Int) -> Double)? = null
@@ -131,7 +131,11 @@ class PilotoDeMisiones {
 
     fun agregar(id: String) { if (id !in cola) cola += id }
     fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id }
-    fun limpiar() { cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); faltaDesde.clear(); entregando.clear(); soloEspera = false }
+    fun limpiar() {
+        cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
+        // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
+        alternativos.clear(); alternativoNoCuenta.clear(); soloEspera = false
+    }
     /** Si lo último que dio [id] fue esperar (un NPC, que el servidor la marque lista, un rechazo…). */
     fun esperando(id: String): Boolean = esperaDesde.containsKey(id)
 
@@ -279,7 +283,7 @@ class PilotoDeMisiones {
             }
         }
         // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta (abierto
-        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre). v1.190: entre los que lo
+        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre). v1.200: entre los que lo
         // dan al menos a la mitad de la mejor probabilidad ([mapaParaJuntar]).
         m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->
             val item = o.itemId!!

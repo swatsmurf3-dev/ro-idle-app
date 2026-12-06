@@ -210,11 +210,11 @@ object Actuaciones {
                 acelerar(l, 30, p.activos[EFST_ADRENALINA_TOTAL] != null)?.let { it.copy(aceleraCon = it.aceleraCon + l.armaTipo) to
                     "Espíritu del Herrero: Adrenalina Concentrada (+30% con cualquier arma)" }
             c in setOf("Priest", "High_Priest") && sabe(ESP_SACERDOTE) ->
-                l.copy(habExtra = l.habExtra + (156 to 5.0), habSp = l.habSp + (156 to 5.0)) to "Espíritu del Sacerdote: Luz Divina ×5"
+                l.copy(habExtra = l.habExtra + (156 to 5.0 * (l.habExtra[156] ?: 1.0)), habSp = l.habSp + (156 to 5.0)) to "Espíritu del Sacerdote: Luz Divina ×5"
             c in setOf("Crusader", "Paladin") && sabe(ESP_TEMPLARIO) ->
-                l.copy(habExtra = l.habExtra + (251 to 2.0), habEspera = l.habEspera + (251 to 0.5)) to "Espíritu del Cruzado: Escudo Bumerangue ×2"
+                l.copy(habExtra = l.habExtra + (251 to 2.0 * (l.habExtra[251] ?: 1.0)), habEspera = l.habEspera + (251 to 0.5)) to "Espíritu del Cruzado: Escudo Bumerangue ×2"
             c in setOf("Assassin", "Assassin_Cross") && sabe(ESP_MERCENARIO) ->
-                l.copy(habExtra = l.habExtra + (136 to 2.0), habEspera = l.habEspera + (136 to 0.5)) to "Espíritu del Asesino: Lâminas Destruidoras ×2"
+                l.copy(habExtra = l.habExtra + (136 to 2.0 * (l.habExtra[136] ?: 1.0)), habEspera = l.habEspera + (136 to 0.5)) to "Espíritu del Asesino: Lâminas Destruidoras ×2"
             c in setOf("Monk", "Champion") && sabe(ESP_MONGE) ->
                 l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "Espíritu del Monje: los combos cuestan 2 de SP"
             c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) && p.activos[EFST_ENLACE] == null -> {

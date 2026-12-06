@@ -62,7 +62,7 @@ Con el próximo diagnóstico confirmar:
      consume el álbum, y el bono del álbum es mucho menor que el de la carta encajada.
    - *Cómo:* no registrar las cartas que pide la build mientras su pieza no la tenga encajada. Va junto con la Fase 2.2.
    - *Comprobar:* prueba, y el registro dice «la guardo para encajarla en …».
-4. ✓ v1.185 (v1.190: con todas las fases cumplidas, los que sobran van a los de la última fase, y en la última clase los de
+4. ✓ v1.185 (v1.200: con todas las fases cumplidas, los que sobran van a los de la última fase, y en la última clase los de
    habilidad sobrantes a las útiles) · **Puntos de atributo sin usar.**
    - *Evidencia:* KnightSkuner tiene 1 libre y Redingo «guardo 4 puntos… ya llegaste a lo que pide la fase».
    - *Cómo:* al llegar a lo que pide la fase, seguir con lo que pide la fase siguiente, en el mismo orden. Solo guardar si el siguiente
@@ -86,7 +86,7 @@ Con el próximo diagnóstico confirmar:
      Stravline tiene Acierto Nv 7.
 10. ✗ **Codex: el «Resgatar» de EXP o Zeny de algunas entradas.** (El cliente no tiene esa acción para el Codex.)
     - *Cómo:* buscar en la copia del cliente si ya existe la acción. Si existe, reclamarla sola.
-11. ✓ en parte (v1.185, v1.188) · **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45). Los fijos ya venían en los números del servidor; las runas cuentan al probar piezas; desde la v1.188 también las cartas y el equipo (sus % contra raza, tamaño, elemento y clase, las reducciones y la EXP por raza, del motor del juego). Faltan los de daño en % por raza o tamaño del álbum.
+11. ✓ v1.185, v1.188, v1.190 · **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45). Los fijos ya venían en los números del servidor; las runas cuentan al probar piezas; desde la v1.188 también las cartas y el equipo (sus % contra raza, tamaño, elemento y clase, las reducciones y la EXP por raza, del motor del juego). Desde la v1.190 también los % del álbum (raza, tamaño, elemento, crítico, distancia y reducciones).
     - *Por qué:* hoy el motor no los cuenta, así que elige mapas y equipo con números más bajos que los reales.
 
 ---
@@ -159,7 +159,7 @@ Con el próximo diagnóstico confirmar:
    - *Evidencia:* KnightSkuner tiene Rapidez con Dos Manos Nv 6, que pide espada de dos manos, y usa lanza.
    - *Cómo:* detectarlas y avisar. Un reset de habilidades cuesta 1 voto en la tienda de votos (llega por correo) o 1.000.000 de
      zeny en el Hipnotizador. Nunca resetear solo.
-3. ✓ v1.185, automático (v1.190: espera lo que el juego pide antes, se baja sola del Peco Peco y contesta a la Valquiria aunque
+3. ✓ v1.185, automático (v1.200: espera lo que el juego pide antes, se baja sola del Peco Peco y contesta a la Valquiria aunque
    avise que pierde los niveles; el grupo no baja con ella a los mapas de nivel 1) · **Renacimiento (Base 99 y Job 50).**
    - *Hoy:* las misiones ya muestran el camino (Aprendiz T → Espadachín T → Lord).
    - *Cómo:* automatizar como el cambio de clase, pero con tu OK: sale del grupo, la Valquiria y la build trascendida.

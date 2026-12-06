@@ -125,7 +125,7 @@ class MandadoDeCarta(val plan: Encaje.Plan) {
     private var ultimoPoner = -1L
     /** Dónde la llevaba puesta (para volver a ponerla ahí). */
     private val ranura = plan.pieza.puesto
-    /** Lo cortó la conexión o una muerte (no un rechazo del servidor): la sesión lo reintenta pronto. v1.190. */
+    /** Lo cortó la conexión o una muerte (no un rechazo del servidor): la sesión lo reintenta pronto. v1.200. */
     var cortado = false
         private set
     /** El índice de la pieza: al reconectar puede cambiar (se busca de nuevo, ver [pieza]). */
@@ -133,7 +133,7 @@ class MandadoDeCarta(val plan: Encaje.Plan) {
 
     /**
      * La pieza: por su índice si sigue ahí; si no (tras reconectar el índice cambia), la única igual por objeto, runas y cartas (con la nueva
-     * si ya se encajó), como el refino (v1.190: antes no la encontraba, o se ponía otra copia sin la carta).
+     * si ya se encajó), como el refino (v1.200: antes no la encontraba, o se ponía otra copia sin la carta).
      */
     private fun pieza(m: ManosDelMandado): EnMochila? {
         val bolsa = m.mochila()
@@ -172,7 +172,7 @@ class MandadoDeCarta(val plan: Encaje.Plan) {
                 // Ya puesta (o no estaba puesta): listo. Si no se ve (al cambiar de servidor de mapa la mochila se vacía hasta que llega la
                 // lista), se espera hasta los 15 s en vez de darla por puesta.
                 if (o != null && (o.equipado || ranura == 0L)) { fase = Fase.LISTO; return }
-                // Con la mochila todavía vacía (recién reconectado o al cambiar de servidor), se espera a que llegue, hasta 60 s (v1.190).
+                // Con la mochila todavía vacía (recién reconectado o al cambiar de servidor), se espera a que llegue, hasta 60 s (v1.200).
                 if (o == null && m.mochila().todo().isEmpty() && edad <= 60_000) return
                 if (o == null) { if (edad > 15_000) { m.linea("Cartas: no encontré la pieza para volver a ponérmela (${plan.texto}); la revisión del equipo la pone."); fase = Fase.LISTO }; return }
                 if (pedidosPoner < 3 && (ultimoPoner < 0 || m.ahora - ultimoPoner >= 4000)) {
@@ -215,7 +215,7 @@ class MandadoDeCarta(val plan: Encaje.Plan) {
         if (terminado) return
         if (fase != Fase.PONER) fallo = fallo ?: "se cortó la conexión"
         cortado = true
-        // El tiempo para volver a ponérsela cuenta desde el primer paso después de reconectar o revivir (v1.190: contaba desde el corte y,
+        // El tiempo para volver a ponérsela cuenta desde el primer paso después de reconectar o revivir (v1.200: contaba desde el corte y,
         // con una reconexión de más de 15 s, se rendía sin pedir ponérsela).
         fase = Fase.PONER; desde = -1; pedido = false; pedidosPoner = 0; ultimoPoner = -1
     }

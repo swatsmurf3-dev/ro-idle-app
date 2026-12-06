@@ -291,7 +291,10 @@ object Autopiloto {
         val p = perfilPrincipal(yo)
         val asign = rolesDelPase()
         val rol = asign[p.nombre]?.rol ?: return roidle.nucleo.EditarConfig.evitar(base,ignorar)
-        val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yo,Registro.habilidades().orEmpty(),
+        // Con los buffs del grupo, como el cálculo del autopiloto (v1.190): con números distintos los dos elegían otras habilidades
+        // contra el objetivo y se pisaban la config (InvictoSkuner: 23 guardados por hora, «skills» 14 veces).
+        val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
+        val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yoConGrupo,Registro.habilidades().orEmpty(),
             Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
             grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot)).first
         return cfg
@@ -484,6 +487,7 @@ object Autopiloto {
         // Lo calculado en la vuelta anterior que ya venció se suelta (lo vigente se reutiliza: v1.186).
         MotorDeCaza.nuevaVuelta()
         val d = Registro.datos
+        medirHabilidades(d)
         val yo = Registro.luchador() ?: run { ultimoError = "faltan tus números (nivel, atributos o HP)"; return }
         val cat = Registro.catalogo
         val mapa = Registro.mapaActual
@@ -510,8 +514,13 @@ object Autopiloto {
                 val objetivo = maxOf(e.mejor.umbral, piso)
                 // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones). Subir
                 // el % va siempre; bajarlo, con 10 o más de diferencia (antes los dos pedían 10: de 35 a 40 no subía nunca).
-                if (roidle.nucleo.ConfigDeRol.cambiarUmbral(umbralActual, objetivo) || e.mejor.pocion.id !in actuales)
-                    nuevas += Accion.Pociones(e.mejor.pocion, objetivo, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
+                // Bajar el % solo si la simulación lo pide 3 vueltas seguidas (v1.194): variaba entre 60 y 70 de una vuelta a otra y la
+                // config se guardaba cada pocos minutos («sobrevivencia» 5 veces en una hora).
+                val bajar = objetivo < umbralActual && roidle.nucleo.ConfigDeRol.cambiarUmbral(umbralActual, objetivo)
+                if (bajar) { if (bajarUmbralA == objetivo) bajarUmbralVeces++ else { bajarUmbralA = objetivo; bajarUmbralVeces = 1 } } else bajarUmbralVeces = 0
+                val cambiaUmbral = objetivo > umbralActual || (bajar && bajarUmbralVeces >= 3)
+                if (cambiaUmbral || e.mejor.pocion.id !in actuales)
+                    nuevas += Accion.Pociones(e.mejor.pocion, if (cambiaUmbral) objetivo else umbralActual, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
             }
         }
 
@@ -540,7 +549,9 @@ object Autopiloto {
                 val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion)
                     .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
                 if (conPoc != null) c2 = conPoc
-                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || nuevas.any { it is Accion.Pociones } || conPoc != null) cfgP = c2
+                // Solo si de verdad cambia algo (también las pociones): la poción del riesgo y el orden del papel podían dejarla igual a la
+                // que ya tiene, y se volvía a guardar la misma config en cada cálculo.
+                if (roidle.nucleo.ConfigDeRol.distinta(cfg, c2) || roidle.nucleo.ConfigDeRol.firmaConPociones(cfg) != roidle.nucleo.ConfigDeRol.firmaConPociones(c2)) cfgP = c2
                 // Ya quedó como se quería: la cuenta de intentos empieza de nuevo (si no, una config aceptada solo se podía
                 // volver a mandar 2 veces en toda la sesión, aunque luego algo la cambiara).
                 else { firmaRolPrincipal = ""; vecesRolPrincipal = 0 }
@@ -592,7 +603,7 @@ object Autopiloto {
             .sortedByDescending { it.zenyHora + (it.expHora + jornadaHora(it.mapa, it.abatesHora) + farmeoHora(it.mapa, it.abatesHora, it.expHora)) * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
-        // Con todos los que cazan con el grupo aunque en este momento no estén en tu mapa (v1.190: como los roles; antes, con uno en la
+        // Con todos los que cazan con el grupo aunque en este momento no estén en tu mapa (v1.200: como los roles; antes, con uno en la
         // tienda o reconectando el mapa se valoraba como si no estuviera y el líder podía irse a otro mapa por eso). Los que van aparte
         // (praça, prueba de clase, mapa cerrado, nivel) no cuentan.
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d, confirmados = false) else emptyList()
@@ -601,6 +612,9 @@ object Autopiloto {
             conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
                 lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax()) }, lista)
         }
+        notasBuffsGrupo = miembrosGrupo?.mapNotNull { m ->
+            m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
+        }?.joinToString(" · ").orEmpty()
         val opciones = if (miembrosGrupo != null) {
             // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
             val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
@@ -647,7 +661,7 @@ object Autopiloto {
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
                 (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon +
                 (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
-                // El farmeo de la build solo entra en la cuenta cazando solo (v1.190: en grupo salía en el texto sin haber contado).
+                // El farmeo de la build solo entra en la cuenta cazando solo (v1.200: en grupo salía en el texto sin haber contado).
                 (rends.takeIf { miembrosGrupo == null }?.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
                     ?.let { l -> " · farmeo de la build: " + l.joinToString(", ") { (n, h) -> "$n (≈${"%.2f".format(h)} por hora)" } } ?: ""),
                 urgente = cerradoParaAlguien)
@@ -696,7 +710,7 @@ object Autopiloto {
         val habRuta = Registro.habilidades()
         // El zeny, por escalones (cada vez el doble): las compras de la ruta dependen de lo que alcanza, no de cada moneda.
         fun escalon(z: Long) = 63 - java.lang.Long.numberOfLeadingZeros(maxOf(1L, z))
-        val firmaR = listOf(yo.nivel, yo.atributos, clase, build?.id, "%.2f".format(cal), pocion.id, evitar.sorted(), Registro.spMax(),
+        val firmaR = listOf(yo.nivel, yo.atributos, clase, build?.id, Registro.medidor.factores.toSortedMap().toString(), "%.2f".format(cal), pocion.id, evitar.sorted(), Registro.spMax(),
             habRuta?.map { "${it.id}:${it.nivel}" }?.sorted(), escalon(zeny), reserva, topeHoras,
             Registro.mochila.filter { it.equipado }.map { "${it.itemId}+${it.refino}@${it.puesto}" }.sorted()).joinToString("|")
         if (ruta == null || firmaR != firmaRuta || ahoraRuta - rutaEn >= RUTA_VALE_MS) {
@@ -738,6 +752,44 @@ object Autopiloto {
         }
         acciones = nuevas
     }
+
+    /**
+     * El daño de cada habilidad con lo que se ve en el juego (v1.192): en el mapa de ahora, de la principal y de cada acompañante. Lo que
+     * se aprendió se queda (se actualiza al haber muestra nueva suficiente) y lo usan todos los cálculos.
+     */
+    private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego) {
+        fun nombre(id: Int) = Registro.skills.firstOrNull { it.id == id }?.nombre ?: d.habilidadesWiki[id]?.nombre ?: "#$id"
+        // Lo medido en conexiones anteriores, una vez por personaje (y por objeto: al reconectar un acompañante es otro).
+        fun cargar(n: String, m: roidle.nucleo.MedidorDeCombate) {
+            if (n.isBlank() || !medidoresCargados.add(n.lowercase() + "@" + System.identityHashCode(m))) return
+            if (m.factores.isEmpty()) m.desdeTexto(alCargarMedidor?.invoke(n))
+        }
+        // Otra principal: lo medido de la anterior no le sirve.
+        if (!Registro.nombrePersonaje.equals(Registro.medidorDe, true)) { Registro.medidor = roidle.nucleo.MedidorDeCombate(); Registro.medidorDe = Registro.nombrePersonaje }
+        cargar(Registro.nombrePersonaje, Registro.medidor)
+        Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
+        Registro.luchadorSinAjuste()?.let { yo ->
+            val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
+                alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)
+        }
+        for (a in Acompanantes.cazando()) {
+            val yo = a.luchadorSinAjuste(d) ?: continue
+            val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) })
+                alGuardarMedidor?.invoke(a.nombre, a.medidor)
+        }
+    }
+
+    @Volatile var alCargarMedidor: ((String) -> String?)? = null
+    @Volatile private var bajarUmbralA = -1
+    @Volatile private var bajarUmbralVeces = 0
+    /** Los buffs del grupo que entran en el cálculo de cada uno (para el diagnóstico; v1.193). */
+    @Volatile var notasBuffsGrupo: String = ""
+    private val medidoresCargados = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Lo pone el servicio: guardar lo medido de un personaje (por nombre) para la próxima conexión. */
+    @Volatile var alGuardarMedidor: ((String, roidle.nucleo.MedidorDeCombate) -> Unit)? = null
 
     @Volatile var rutaGrupo: roidle.nucleo.RutaDeGrupo.Ruta? = null
     /** De qué se calcularon la ruta y la del grupo, y cuándo (para no rehacerlas en cada vuelta: v1.186). */

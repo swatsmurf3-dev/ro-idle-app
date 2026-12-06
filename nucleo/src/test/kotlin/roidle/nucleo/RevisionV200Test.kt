@@ -7,8 +7,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** v1.190: la revisión a fondo del bot automático (copias que sobran, renacer con faltas, muertes, piloto, compras cortadas). */
-class RevisionV190Test {
+/** v1.200: la revisión a fondo del bot automático (copias que sobran, renacer con faltas, muertes, piloto, compras cortadas). */
+class RevisionV200Test {
     private val d = DatosDelJuego.delRecurso()
     private val tyr = d.builds.first { it.id == "cavaleiro-tyr" }
     private fun conFase(vararg piezas: PiezaDeBuild) = tyr.copy(equipoCompleto = listOf(EquipoDeFase("Prueba", 1, 99, piezas.toList(), emptyList())))

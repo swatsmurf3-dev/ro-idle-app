@@ -132,6 +132,12 @@ class AlbumDeCartas {
             .mapNotNull { catalogo[it] }.filter { !it.comun && it.id !in registradas }.toList()
     }
 
+    /**
+     * Lo que el álbum suma al pegar y al recibir golpes (v1.190; punto 1.11 del plan): el % contra raza, tamaño y elemento, el daño
+     * crítico y a distancia, y las reducciones. Los fijos (ATK, HIT, HP…) ya vienen en los números del servidor y no se suman otra vez.
+     */
+    fun efectos(): Efectos = efectosDe(bonos)
+
     /** Los hitos alcanzados con premio por reclamar (cuántas cartas pide cada uno). */
     fun hitosParaReclamar(): List<Int> = hitos.filter { it.estado == "disponivel" }.map { it.cartas }
 
@@ -149,6 +155,36 @@ class AlbumDeCartas {
         fun pedido(acao: String, extra: JSONObject.() -> Unit = {}): String = JSONObject().put("v", 1).put("acao", acao).apply(extra).toString()
         /** Como el cliente: hasta 30 cartas por pedido. */
         const val POR_PEDIDO = 30
+
+        /** Las razas del álbum con el nombre que usan los datos del juego (el álbum dice «DemiHuman», el motor «Demihuman»). */
+        private fun raza(r: String) = if (r == "DemiHuman") "Demihuman" else r
+        private val TAMANOS = listOf("Small", "Medium", "Large")
+        private val ELEMENTOS = listOf("Neutral", "Water", "Earth", "Fire", "Wind", "Poison", "Holy", "Dark", "Ghost", "Undead")
+
+        fun efectosDe(bonos: List<Bono>): Efectos {
+            val razas = HashMap<String, Int>(); val rrazas = HashMap<String, Int>()
+            val tam = IntArray(3); val rtam = IntArray(3); val elem = IntArray(10); val relem = IntArray(10)
+            var critico = 0; var distancia = 0; var resistDist = 0
+            for (b in bonos) {
+                val v = Math.round(b.valor).toInt()
+                if (v == 0) continue
+                val base = b.tipo.substringBefore(':')
+                val det = b.tipo.substringAfter(':', "")
+                when (base) {
+                    "danoRaca" -> if (det.isNotEmpty()) razas.merge(raza(det), v, Int::plus)
+                    "recebidoRaca" -> if (det.isNotEmpty()) rrazas.merge(raza(det), v, Int::plus)
+                    "danoTamanho" -> TAMANOS.indexOf(det).takeIf { it >= 0 }?.let { tam[it] += v }
+                    "recebidoTamanho" -> TAMANOS.indexOf(det).takeIf { it >= 0 }?.let { rtam[it] += v }
+                    "danoElemento" -> ELEMENTOS.indexOf(det).takeIf { it >= 0 }?.let { elem[it] += v }
+                    "recebidoElemento", "resistElemento" -> ELEMENTOS.indexOf(det).takeIf { it >= 0 }?.let { relem[it] += v }
+                    "danoCritico" -> critico += v
+                    "danoDistancia" -> distancia += v
+                    "resistDistancia" -> resistDist += v
+                }
+            }
+            return Efectos(raza = razas, rraza = rrazas, tam = tam.toList(), rtam = rtam.toList(), elem = elem.toList(), relem = relem.toList(),
+                critDanoPct = critico, distPct = distancia, rdist = resistDist)
+        }
 
         private fun enteros(a: JSONArray): List<Int> = (0 until a.length()).map { a.optInt(it) }.filter { it > 0 }.distinct()
         private fun bono(o: JSONObject?): Bono? {
@@ -176,6 +212,12 @@ class AlbumDeCartas {
             return if (detalle.isNotEmpty()) "$n $detalle" else n
         }
     }
+}
+
+/** [this] con los bonos del álbum de su cuenta ([AlbumDeCartas.efectos]); sin álbum o sin su estado, igual. */
+fun Luchador.conAlbum(album: AlbumDeCartas?): Luchador {
+    val a = album?.takeIf { it.conEstado }?.efectos() ?: return this
+    return if (a.vacio) this else copy(efectos = efectos + a, album = a)
 }
 
 /**

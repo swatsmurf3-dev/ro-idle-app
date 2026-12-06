@@ -119,7 +119,7 @@ object Preferencias {
 
     /**
      * Los monstruos que ignoraba la principal [personaje] antes de que el piloto de misiones los cambiara (null = no los cambió).
-     * Por personaje (v1.190): era una sola llave y, al cambiar de perfil con el piloto a medias, al principal nuevo se le ponía lo
+     * Por personaje (v1.200): era una sola llave y, al cambiar de perfil con el piloto a medias, al principal nuevo se le ponía lo
      * que ignoraba el anterior. La llave vieja (sin nombre) pasa al primer principal que la lee: era de quien jugaba entonces.
      */
     fun evitarAntesDelPiloto(c: Context, personaje: String): List<Int>? {
@@ -133,7 +133,7 @@ object Preferencias {
         p(c).edit().apply { if (l == null) remove(k) else putString(k, l.joinToString(",")) }.apply()
     }
 
-    /** La llave de antes de la v1.190 (sin nombre), si quedó con algo: pasa a la de [personaje] si esa está vacía. */
+    /** La llave de antes de la v1.200 (sin nombre), si quedó con algo: pasa a la de [personaje] si esa está vacía. */
     private fun heredarLlaveVieja(c: Context, llave: String, personaje: String) {
         val x = p(c)
         val vieja = x.getString(llave, null) ?: return
@@ -142,7 +142,7 @@ object Preferencias {
     }
 
     /**
-     * Las muertes por mapa son del personaje que caza (v1.190): con otro principal (otro perfil), se olvidan; lo demás aprendido (el
+     * Las muertes por mapa son del personaje que caza (v1.200): con otro principal (otro perfil), se olvidan; lo demás aprendido (el
      * ritmo, la EXP, el botín y las pociones) corrige el cálculo, que ya cuenta al personaje, y se queda. true = las olvidó.
      */
     fun duenoDeLaMemoria(c: Context, nombre: String): Boolean {
@@ -158,7 +158,7 @@ object Preferencias {
 
     /**
      * Filtro original de cada personaje antes del pase (null = el pase no lo cambió); sobrevive a una desconexión. La principal usa la
-     * misma llave desde la v1.190 (antes tenía una sola, sin nombre: al cambiar de perfil con un pase a medias, al principal nuevo se
+     * misma llave desde la v1.200 (antes tenía una sola, sin nombre: al cambiar de perfil con un pase a medias, al principal nuevo se
      * le ponía lo que ignoraba el anterior). Si ese personaje vuelve como acompañante, se le devuelve igual.
      */
     fun evitarAntesDelPase(c: Context, personaje: String, principal: Boolean = false): List<Int>? {
@@ -272,6 +272,10 @@ object Preferencias {
             .putBoolean("ap_progresion_equipo",Autopiloto.progresionEquipo).putInt("ap_equipo_mejora",Autopiloto.mejoraEquipoPct)
             .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }
+
+    /** Lo medido en el juego de cada personaje (v1.193; [roidle.nucleo.MedidorDeCombate]). */
+    fun medidor(c: Context, nombre: String): String? = p(c).getString("medidor_" + nombre.lowercase(), null)
+    fun guardarMedidor(c: Context, nombre: String, texto: String) { if (nombre.isNotBlank()) p(c).edit().putString("medidor_" + nombre.lowercase(), texto).apply() }
 
     fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
 

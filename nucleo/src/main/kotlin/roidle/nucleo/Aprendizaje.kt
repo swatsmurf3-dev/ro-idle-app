@@ -176,7 +176,7 @@ class MemoriaDeMapas {
     }
 
     /**
-     * Olvida las muertes y las horas de todos los mapas (v1.190), sin tocar lo medido: para cuando la principal pasa a ser otro
+     * Olvida las muertes y las horas de todos los mapas (v1.200), sin tocar lo medido: para cuando la principal pasa a ser otro
      * personaje (otro perfil). Las muertes son de quien caza (su nivel, su equipo); el ritmo, la EXP, el botín y las pociones son
      * correcciones del cálculo, que ya cuenta al personaje. Las horas se van con las muertes: si no, las primeras muertes del nuevo
      * se repartían entre las horas del anterior.
@@ -275,7 +275,7 @@ class MemoriaDeMapas {
     }
 
     /**
-     * Las muertes por hora con que se elige el mapa (v1.190): con menos de dos muertes recientes, solo la simulación; desde la segunda,
+     * Las muertes por hora con que se elige el mapa (v1.200): con menos de dos muertes recientes, solo la simulación; desde la segunda,
      * también lo que pasó. Es el mismo criterio que [peligroso]: antes una sola muerte (un MVP, un tirón de la red) sacaba el mapa de la
      * elección unas 13 h, mientras que al revivir se volvía a él para irse a los 3 min.
      */

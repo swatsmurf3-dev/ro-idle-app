@@ -11,7 +11,7 @@ object Credenciales {
     private const val ARCHIVO = "cuenta"
 
     /**
-     * Las preferencias cifradas, abiertas una sola vez por proceso (v1.190). Abrirlas pasa por el almacén de llaves del teléfono y el
+     * Las preferencias cifradas, abiertas una sola vez por proceso (v1.200). Abrirlas pasa por el almacén de llaves del teléfono y el
      * grupo las abría varias veces seguidas (una por acompañante); además, si el almacén fallaba una vez y la siguiente no, se leía y
      * escribía en archivos distintos.
      */

@@ -65,7 +65,7 @@ object Sobrante {
     }
 
     /**
-     * Una copia de una pieza de la build que ya lleva puesta (v1.190): sobra si rinde igual o menos que la puesta y sus runas no son
+     * Una copia de una pieza de la build que ya lleva puesta (v1.200): sobra si rinde igual o menos que la puesta y sus runas no son
      * mejores (con runas iguales o peores, cualquier refino que se le diera se le puede dar a la puesta, que ya va adelante). Antes se
      * guardaban todas: pesaban y, con runas iguales, la forja no sabía cuál subir y no refinaba la puesta. Accesorio: solo con las dos
      * ranuras ocupadas y si no rinde más que el peor de los dos (si no, va en esa). Con cartas o refino nunca se vende (lo dice la regla).

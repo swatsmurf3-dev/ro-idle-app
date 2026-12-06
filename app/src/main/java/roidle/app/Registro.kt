@@ -7,6 +7,7 @@ import roidle.nucleo.Catalogo
 import roidle.nucleo.DatosDelJuego
 import roidle.nucleo.EstadoBot
 import roidle.nucleo.Evento
+import roidle.nucleo.conAlbum
 import roidle.nucleo.MonstruoDelBot
 import roidle.nucleo.Paso
 import roidle.nucleo.PocionDelBot
@@ -169,9 +170,16 @@ object Registro {
     @Volatile var estados: Map<Int, Int> = emptyMap()
 
     /** Tus números con tus propios buffs (los que te pones tú; los que tenías de otro y nadie mantiene, fuera). */
-    fun luchador(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
+    fun luchador(): roidle.nucleo.Luchador? = luchadorSinAjuste()?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }
+
+    /** Como [luchador], sin el daño medido de cada habilidad ([medidor]): con esto se calcula ese mismo ajuste. */
+    fun luchadorSinAjuste(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
         roidle.nucleo.Buffs.propios(b, roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel }), estados)
     }
+
+    /** Lo medido en el juego: daño de cada habilidad, golpe básico y daño recibido (v1.192–v1.193). Lo actualiza el autopiloto. */
+    @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
+    @Volatile var medidorDe = ""
 
     /** Lo que das de buffs con tu bot (para el grupo). */
     fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
@@ -186,6 +194,7 @@ object Registro {
         val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+            .conAlbum(albumPrincipal)
     }
 
     val telemetria = roidle.nucleo.TelemetriaCombate()
@@ -319,7 +328,7 @@ object Registro {
     data class ReglasDeVenta(
         val guardarCartas: Boolean = true,
         val guardarRaros: Boolean = true,
-        /** Materiales de mejora de equipo (Eden, forja, refino). */
+        /** Materiales de refino: Oridecon, Elunium y sus minerales (v1.197: ya no los del Eden ni los de la forja). */
         val guardarRefino: Boolean = true,
         /** Lo que pide cualquier misión, aunque no la tengas aceptada. */
         val guardarParaMisiones: Boolean = false,
@@ -374,7 +383,23 @@ object Registro {
 
     /** Cuántos de la pila [o] se venden: todos, menos lo que piden las misiones aceptadas. */
     fun cuantoVender(o: roidle.nucleo.EnMochila, misiones: roidle.nucleo.ListaDeMisiones?): Int =
-        (o.cantidad - pedidoPorMisiones(o.itemId, misiones)).coerceIn(0L, o.cantidad.toLong()).toInt()
+        (o.cantidad - maxOf(pedidoPorMisiones(o.itemId, misiones).toLong(), (TOPE_GUARDADO[o.itemId] ?: 0).toLong())).coerceIn(0L, o.cantidad.toLong()).toInt()
+
+    /**
+     * Lo que se guarda como mucho de objetos que se juntan de a cientos y pesan (v1.194–v1.198); lo de más se vende: la comida de mascota
+     * (Ración para Bichito 537 y para Monstruos 528: 326 en SarenixX, el 18,6 % del peso), la Naturaleza Grandiosa (997, pedra elemental:
+     * solo la usa la forja del Herrero; 30 de peso cada una) y la Botella Vacía (713: solo la usa el Alquimista). El Fracon y el
+     * Emveretarcon no tienen tope desde la v1.198: los guarda «Refino» como al Oridecon y el Elunium (Angel).
+     */
+    private val TOPE_GUARDADO = mapOf(537 to 30, 528 to 30, 997 to 0, 713 to 0)
+    private val CLASES_HERRERO = setOf("Blacksmith", "Whitesmith")
+
+    private fun sobraDeLoGuardado(o: roidle.nucleo.EnMochila, clases: Collection<String>): Boolean? {
+        val tope = TOPE_GUARDADO[o.itemId] ?: return null
+        if ((o.itemId == 537 || o.itemId == 713) && clases.any { it in CLASES_CON_HOMUNCULO }) return false
+        if (o.itemId == 997 && clases.any { it in CLASES_HERRERO }) return false
+        return o.cantidad > tope
+    }
     const val PRECIO_VALIOSO = 200
 
     /** Lo que respondió el juego al último cupón, por personaje. */
@@ -580,7 +605,7 @@ object Registro {
         // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) El equipo que alguna build pide se guardaba aunque
         // fuera de otra clase (la Espada de un Caballero en la mochila de un Sacerdote): para este personaje era peso muerto.
         val leSirve = roidle.nucleo.Sobrante.leSirve(obj.equipo, clases)
-        // Lo que sobra con la progresión de equipo (v1.190): rinde igual o menos que lo puesto y su build no lo pide, o es otra copia de una
+        // Lo que sobra con la progresión de equipo (v1.200): rinde igual o menos que lo puesto y su build no lo pide, o es otra copia de una
         // pieza puesta que no rinde más. Se calcula antes porque «lo de builds» y «Raros» lo guardaban igual (casi todo el equipo que cae
         // está en alguna build o sale con menos del 1 %): el sobrante de la v1.185 casi nunca se vendía.
         val sobra = obj.equipo != null && Autopiloto.progresionEquipo && mochilaDe != null && r.venderEquipoSinBuild &&
@@ -599,12 +624,13 @@ object Registro {
             // v1.185: menos lo que sobra (rinde igual o menos que lo puesto en su ranura y la build no lo pide): eso se vende.
             if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return false
         }
+        sobraDeLoGuardado(o, clases)?.let { return it }
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
         if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
         // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
         if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
-            (r.guardarRefino && (id in MATERIALES_REFINO || id in datos.materialesMejora))) return false
+            (r.guardarRefino && id in MATERIALES_REFINO)) return false
         if (r.guardarParaMisiones && id in datos.paraMisiones) return false
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
@@ -1054,6 +1080,7 @@ object Registro {
         resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
         roidle.nucleo.LecturaCombate.avisos(Autopiloto.build, l?.armaTipo, false, telemetria.ultimo(), parametros["SP"], parametros["SP máximo"], clase).forEach { appendLine("Aviso: $it") }
         Autopiloto.planPrincipal?.let { appendLine("Decisión del motor: ${it.razon}") }
+        if (medidor.texto.isNotBlank()) appendLine("Daño medido: ${medidor.texto}")
         if (faltas.isNotEmpty()) appendLine("El bot avisa que le falta: " + textoFaltas(faltas, skills).joinToString("; "))
         config?.let { c -> roidle.nucleo.AvisosDelBot.deLaConfig(c, skills, l?.armaTipo ?: "Unknown", grupoDelBot.count { !it.yo }).forEach { appendLine("No va a salir: $it") } }
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
@@ -1078,6 +1105,7 @@ object Registro {
             if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
+            if (a.medidor.texto.isNotBlank()) appendLine("Daño medido: ${a.medidor.texto}")
             textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
                 .takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con $arma: ${it.joinToString(", ")} (se quedan; el reset nunca lo hago solo).") } }

@@ -51,6 +51,9 @@ class PuntosDelCodexTest {
         // Si el servidor dice que no hay puntos para ese, tampoco.
         val sinPunto = assertNotNull(PuntosDelCodex.leer(retrato(1, 9, eje("ataque", 2, 50, "sem-ponto"))))
         assertNull(PuntosDelCodex.siguiente(sinPunto, PuntosDelCodex.pesos(Rol.CUERPO, false)))
+        // v1.190: el mejor trabado por otra regla (no por puntos) no guarda los puntos para siempre: se compra el siguiente.
+        val trabado = assertNotNull(PuntosDelCodex.leer(retrato(1, 11, eje("aspd", 0, 25, "nivel-do-personagem"), eje("ataque", 2, 50))))
+        assertEquals("ataque", PuntosDelCodex.siguiente(trabado, PuntosDelCodex.pesos(Rol.CUERPO, false))?.eje)
         // El apoyo y ataque de la línea del Acólito mezcla apoyo con magia; el Monje, con armas.
         assertTrue(PuntosDelCodex.claseMagica(8) && !PuntosDelCodex.claseMagica(15))
         assertTrue((PuntosDelCodex.pesos(Rol.APOYO_ATAQUE, true)["ataqueMagico"] ?: 0.0) > 0.0)

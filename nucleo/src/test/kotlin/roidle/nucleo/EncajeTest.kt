@@ -173,7 +173,7 @@ class EncajeTest {
     }
 
     @Test fun `tras una reconexion larga y con los indices cambiados se pone la suya, no otra copia`() {
-        // v1.190: las Botas con una runa puestas y otras iguales sin runa en la mochila.
+        // v1.200: las Botas con una runa puestas y otras iguales sin runa en la mochila.
         val b = build(fase(1, 99, 2406, 4009))
         val suyas = botas.copy(runas = listOf(Runa(20, 3, 2)))
         val m = Manos(); m.bolsa.poner(listOf(suyas, chonchon, EnMochila(9, 2406, 5, 1, 0L, 0)))
@@ -192,7 +192,7 @@ class EncajeTest {
     }
 
     @Test fun `si el servidor encajo la carta sin que llegara la respuesta, se pone la que la tiene`() {
-        // v1.190: dos Botas iguales; se corta tras pedir encajar y al volver una ya trae la carta.
+        // v1.200: dos Botas iguales; se corta tras pedir encajar y al volver una ya trae la carta.
         val b = build(fase(1, 99, 2406, 4009))
         val m = Manos(); m.bolsa.poner(listOf(botas, chonchon, EnMochila(9, 2406, 5, 1, 0L, 0)))
         val e = MandadoDeCarta(assertNotNull(Encaje.siguiente(b, 20, m.bolsa.todo(), d)))

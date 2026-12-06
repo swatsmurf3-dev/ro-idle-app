@@ -128,7 +128,7 @@ object ApoyoAtrasado {
     const val MUY_ATRAS = 30
 
     /**
-     * Si [nivel] (un acompañante) quedó muy por encima de la principal ([principal]): la principal renació (v1.190). Con ella a más de
+     * Si [nivel] (un acompañante) quedó muy por encima de la principal ([principal]): la principal renació (v1.200). Con ella a más de
      * [MUY_ATRAS] niveles abajo, el grupo bajaba con ella a los mapas de nivel 1 y nadie ganaba nada (sin reparto, los altos matan todo y
      * ella casi no sube). Caza por su cuenta en su nivel hasta que ella quede a [VUELVE_A] o menos ([estaba]: ya cazaba aparte).
      */
@@ -225,7 +225,7 @@ data class ConfigDeGrupo(
      */
     val aMano: Set<String> = emptySet(),
     /**
-     * Los tuyos que cazan aparte por el nivel (v1.190): el apoyo que quedó más de 15 niveles abajo, el que renació, o los que quedaron
+     * Los tuyos que cazan aparte por el nivel (v1.200): el apoyo que quedó más de 15 niveles abajo, el que renació, o los que quedaron
      * muy por encima de la principal que renació. Mientras alguien del grupo esté a más de 15 niveles del más alto, el juego no reparte
      * la EXP a nadie («ninguém divide nada»): salen del grupo, el líder no los invita ni los llama, y vuelven al quedar cerca.
      */
@@ -358,7 +358,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /** Cuántas veces se intentó crear el grupo (las primeras como el juego; luego el paquete clásico). */
     var intentosCrear = 0
         private set
-    private var ultimaLlamada = 0L
+    private var ultimaLlamada = Long.MIN_VALUE / 2
     private var mapaLlamado: String? = null
     private var destinoExterno = ""
     private var intentosExternos = 0
@@ -382,7 +382,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun acabaDeLlegar(ahora: Long) { ultimoIr = ahora }
 
     /** El líder acaba de llegar a un mapa: la próxima revisión llama al grupo sin esperar. */
-    fun forzarLlamada() { ultimaLlamada = 0; mapaLlamado = null; ultimoPedido = 0 }
+    fun forzarLlamada() { ultimaLlamada = Long.MIN_VALUE / 2; mapaLlamado = null; ultimoPedido = 0 }
 
     /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
@@ -425,7 +425,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val base = Lugar.base(mapa)
         // Dónde estoy (mapa + canal): mejor lo que dice el juego de mí que lo que sé yo.
         val aqui = estado.miembros.firstOrNull { it.yo && it.online }?.lugar?.takeIf { it.isNotBlank() } ?: Lugar.de(mapa)
-        // Caza aparte por el nivel (v1.190): fuera del grupo (si no, nadie recibe la EXP repartida) y sin seguir a nadie. Va antes que la
+        // Caza aparte por el nivel (v1.200): fuera del grupo (si no, nadie recibe la EXP repartida) y sin seguir a nadie. Va antes que la
         // corona: si el juego se la dio a él, al salir pasa al siguiente miembro.
         if (c.esAparte(miNombre) && !c.soyLider(miNombre)) {
             if (estado.enGrupo && !ocupado && ahora - ultimaSalida >= 60_000) {
@@ -435,7 +435,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             return out
         }
         // El juego tiene de líder a este personaje, pero el líder elegido es otro de los tuyos: pasarle la corona. Esté donde esté, si
-        // está conectado (la wiki: «a qualquer membro online, mesmo que ele esteja em outro mapa ou em outro canal»; v1.190: antes se
+        // está conectado (la wiki: «a qualquer membro online, mesmo que ele esteja em outro mapa ou em outro canal»; v1.200: antes se
         // esperaba a que llegara al mismo mapa y canal, y si la corona caía en uno que caza aparte no se devolvía nunca).
         if (estado.enGrupo && estado.soyLider && !c.soyLider(miNombre)) {
             val nuevo = estado.miembros.firstOrNull { !it.yo && it.nombre.equals(c.lider, ignoreCase = true) }
@@ -550,7 +550,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
             // (No al que está en su praça: ahí entra solo y el grupo no lo saca.)
             val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && !c.esAparte(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) }
-            if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
+            if (lejos && !ocupado && base.isNotBlank() && ahora - ultimaLlamada >= 30_000 && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
@@ -629,7 +629,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /**
      * La llamada al grupo: qué contestar, o null si no hay nada que contestar (no está abierta). Callar no sirve para no ir: al acabarse
      * el tiempo el juego lleva a todos los que no dijeron que no («Indo até o líder...»; la wiki: «viaja até ele, sem precisar aceitar»).
-     * Por eso la que no hay que seguir se contesta que no (v1.190): solo se va con la de tu líder, y no el que caza aparte ni el líder
+     * Por eso la que no hay que seguir se contesta que no (v1.200): solo se va con la de tu líder, y no el que caza aparte ni el líder
      * elegido (con la corona en otro de los tuyos, antes el líder se iba detrás de él). Nunca con la de quien no es tuyo.
      */
     fun contestarLlamada(json: String, miNombre: String): RespuestaALlamada? {

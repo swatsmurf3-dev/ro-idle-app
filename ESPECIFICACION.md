@@ -2701,7 +2701,148 @@ copia con ATK mágico +8 % y dos iguales sin diferencia no se cambian; dos copia
 la runa y se queda para refinarla en vez de ponerse las del Eden) y `MandadoDeRefinoTest` (+1: con otra copia de otras runas y los índices
 cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núcleo y la app compilando.
 
-### Revisión a fondo del bot automático (v1.190)
+## El Álbum de Cartas en los cálculos, y el piloto que olvidaba sus mapas alternativos (v1.190, 1-dic-2026)
+
+- *El álbum en el daño y la defensa* (punto 1.11 del plan): los bonos en % del Álbum de Cartas de la cuenta (daño contra raza, tamaño
+  y elemento, daño crítico y a distancia, y las reducciones por raza, tamaño, elemento y a distancia) entran en los cálculos de la
+  principal y de cada acompañante, con su propio álbum (`AlbumDeCartas.efectos`, `Luchador.conAlbum`). Los fijos (ATK, HIT, HP…) no:
+  ya vienen en los números del servidor. El álbum nombra la raza «DemiHuman» y el motor del juego «Demihuman»: se traduce. Al probar otra
+  pieza el bono del álbum se conserva (`Luchador.album`; antes se cambiaban todos los efectos por los del equipo nuevo). La ruta al 99 parte de
+  esos mismos números, así que también lo cuenta.
+- *El piloto de misiones*: al vaciar la cola no se olvidaba qué mapa alternativo «no contó» para una misión, y esa misión ya no volvía a
+  probar otro mapa aunque se volviera a poner en la cola. Ahora `limpiar` también borra eso y los motivos de rechazo.
+- *La config de la principal guardada en cada cálculo*: el autopiloto la mandaba siempre que hubiera una acción de pociones o el papel
+  devolviera su lista de pociones, aunque al final quedara igual a la que ya tenía (el orden del papel deshacía el de la poción del
+  riesgo). Ahora solo se manda si cambia algo, pociones incluidas (`ConfigDeRol.firmaConPociones`).
+- *El pase y el autopiloto se pisaban la config de la principal* (diagnóstico de la v1.186: InvictoSkuner, 23 guardados en una hora,
+  «skills» 14 veces): el pase elegía las habilidades contra su objetivo con los números de la principal sin los buffs del grupo y el
+  autopiloto con ellos; con otro daño estimado elegían otra habilidad (Crux Divinum o Golpe Fulminante) y cada uno volvía a guardar la
+  suya. Ahora el pase usa los mismos números que el autopiloto (`Autopiloto.configPrincipalPase`).
+- *Llamar al grupo*: al pasar a otro mapa el líder llamaba aunque hubiera llamado hacía menos de 30 s, y el juego lo rechaza. Ahora
+  respeta siempre los 30 s (y 2 min si es el mismo mapa).
+
+**Comprobado:** `GrupoTest` (la llamada a otro mapa a los 10 s no sale; a los 31 s sí) y `AlbumEfectosTest` (2: los bonos en % entran y los fijos no, con la raza traducida; el luchador suma el álbum y sin
+álbum o sin su estado queda igual). Todas las pruebas del núcleo en verde. La app no se compiló aquí (sin SDK de Android).
+
+## La tienda y las pociones, los puntos del Codex y las praças durante el pase (v1.191, 1-dic-2026)
+
+Angel: «se tarda demasiado en llegar al 80 de capacidad y los personajes se quedan sin pociones; la opción de ir a tienda solo manda
+al principal».
+
+- *Reponer pociones sin esperar al peso*: la principal solo iba por pociones si el cálculo decía que bebe 3 o más por hora (ella sola);
+  en grupo, con las curas, salía menos y no iba nunca aunque se quedara sin ninguna. Ahora, como los acompañantes, las gasta si se le
+  vieron más, si el cálculo dice 1 o más por hora o si no le queda ninguna con pociones en su lista; y va antes de quedarse sin nada (lo
+  de 20 min de caza, mínimo 8). Los acompañantes, con la misma regla (antes también 3 por hora).
+- *El viaje a la tienda lleva al grupo*: cuando uno va, los demás aprovechan el viaje si les quedan menos del doble de su mínimo de
+  pociones o llevan algo que vender que pese el 5 % o más (`Acompanante.aprovechaViaje`). El botón «Ir a la tienda» lleva a todos.
+- *Puntos del Codex*: si el atributo que más conviene estaba trabado por algo que no son los puntos, se guardaban todos para él y no se
+  gastaba ninguno (INTERDIK con 11 libres). Ahora se salta y se compra el siguiente (`PuntosDelCodex.siguiente`).
+- *Praças durante el pase*: la principal no entraba nunca mientras el pase cazaba (casi siempre) y, con ella cazando, el apoyo puro
+  tampoco: InvictoSkuner y Tamiris terminaban el día con sus 30 + 30 min libres. Ahora la principal va también con el pase, de a uno
+  (si ningún acompañante está en la suya); el tiempo de la praça es del día y la misión del pase sigue después.
+
+**Comprobado:** `PuntosDelCodexTest` (+1: el mejor trabado por otra regla se salta). Todas las pruebas del núcleo en verde. La app no se
+compiló aquí (sin SDK de Android): la compila el CI al subir.
+
+## El daño medido de cada habilidad, el pase que cede si cuesta demasiada EXP y las muertes en la praça (v1.192, 1-dic-2026)
+
+- *El daño de cada habilidad con lo que se ve en el juego* (`AjusteMedido`): en cada cálculo del autopiloto, para la principal y cada
+  acompañante, se compara en el mapa de ahora y contra los monstruos que caza el daño medio que muestra cada uso (la observación de
+  combate) con el que calcula el motor para ese mismo uso. El cociente corrige esa habilidad en todos los cálculos (elección de
+  habilidad, mapa, equipo, riesgo y ruta). Con cuidado: 30 usos como mínimo, se acerca a 1 con poca muestra y queda entre ×0,5 y ×2. Lo
+  aprendido se queda durante la conexión. Esconjurar no se ajusta. En el diagnóstico: «Daño medido por habilidad: Crux Divinum ×… (medido
+  … por uso contra … calculado, N usos)».
+- *El pase cede si cuesta demasiada EXP*: cada 10 min compara la EXP por hora del grupo en el mapa del pase con la del mejor mapa del
+  autopiloto. Si es menos del 40 %, deja ese monstruo 1 h y sigue con otra misión (o, sin otra, el autopiloto vuelve a elegir mapa).
+- *Morir en la praça*: la primera vez se vuelve a intentar en 30 min (antes 10); si vuelve a morir en esa praça, hasta el día
+  siguiente (adentro caza solo, sin curas: INTERDIK, VIT 4).
+
+**Comprobado:** `AjusteMedidoTest` (3: sigue lo medido acotado y acercado a 1 con poca muestra; sin muestra, en otro mapa o de otra
+habilidad no ajusta; el factor multiplica el daño de la habilidad). Todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## Lo medido también en el golpe básico y en el daño recibido, por ventanas y guardado (v1.193, 1-dic-2026)
+
+- *El golpe básico y el daño recibido con lo que se ve en el juego*: como las habilidades (v1.192), con las filas «ataque básico propio»
+  y «ataque básico recibido» de la observación de combate. El del golpe básico corrige el daño normal y el crítico
+  (`Luchador.basicoMedido`); el recibido corrige lo que quita cada golpe de un monstruo (`Luchador.recibidoMedido`, en
+  `MotorDeCaza.golpeSuyo`): con él el riesgo, las pociones y la elección de mapa usan lo que de verdad les pegan. En el diagnóstico,
+  «Daño medido: … · Golpe básico ×… · Daño recibido ×…».
+- *Por ventanas* (`MedidorDeCombate`): la observación se suma toda la conexión; ahora solo cuenta lo de después del último cambio de mapa o
+  de monstruos ignorados (antes se mezclaban los monstruos de otro filtro, p. ej. al entrar o salir del pase).
+- *Guardado por personaje*: lo aprendido se guarda y se carga al reconectar (antes se perdía).
+- *Los espíritus del grupo* (Luz Divina ×5, Escudo Bumerangue ×2, Lâminas Destruidoras ×2) multiplican la corrección medida de esa
+  habilidad en vez de reemplazarla.
+- *La ruta al 99* se rehace cuando cambia lo medido.
+- *El pase compara el valor de la hora* (zeny + EXP × 0,1, como el autopiloto), no solo la EXP.
+- *El diagnóstico abre más rápido*: los buffs del grupo los calcula el autopiloto en su hilo; la pantalla ya no los recalcula al abrir.
+
+**Comprobado:** `AjusteMedidoTest` (+1: el golpe básico se mide; otro filtro abre ventana nueva sin perder lo aprendido; se guarda y se
+lee). Todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## Lo que mostró el diagnóstico de la v1.192: peso que no se vendía, pociones y ataques que iban y venían (v1.194, 1-dic-2026)
+
+- *Peso que no se vendía*: SarenixX al 76 % con 326 Raciones para Bichito (18,6 %) y Stravline al 75 % con 166 Fracon y 156 Emveretarcon
+  (23 %), con «vendible 0 %»: por eso la compra de la Carabina de Stravline quedaba frenada por peso. La Ración se guardaba como comida
+  de mascota (la línea «Curación») y el Fracon y el Emveretarcon como material de refino, aunque sirven solo para armas de nivel 1 y 2.
+  Ahora se guardan como mucho 30 Raciones (todas si es de la línea del Alquimista) y 10 de cada mineral (todos si lleva puesta un arma
+  de ese nivel); lo de más se vende (`Registro.sobraDeLoGuardado`, `cuantoVender`).
+- *El % de las pociones iba y venía*: la simulación del riesgo pedía 60 % en una vuelta y 70 % en otra, y la config de la principal se
+  guardaba cada pocos minutos («sobrevivencia» 5 veces en una hora). Ahora subir va enseguida y bajar solo si lo pide 3 vueltas
+  seguidas; y agregar una poción que falta ya no baja el % de paso.
+- *Los ataques por monstruo de los acompañantes iban y venían*: con el SP de ese momento y lo medido, el plan cambiaba entre dos casi
+  iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal»). Si solo cambian los ataques, como mucho cada 15 min; un
+  cambio de rol, apoyo, mapa, pase o pociones va enseguida.
+
+**Comprobado:** todas las pruebas del núcleo en verde. La app la compila el CI.
+
+## El aviso de «habilidades sin actividad» de un tanque (v1.195, 1-dic-2026)
+
+- Redingo (Cruzado) recibía cada 2 min «Habilidades configuradas sin actividad observada en 120 s: 5. Verifico rotación y munición; #502
+  depende de monedas nativas». Dos errores: Golpe Fulminante (#5) está en su lista general solo de reserva (contra cada monstruo usa
+  Crux Divinum), así que es normal que no salga; y el texto hablaba de munición y monedas en todos, aunque eso es solo del Pistolero.
+- Ahora la vigilancia solo espera las habilidades de las listas por monstruo (o la general entera si alguno la hereda), y el aviso dice el
+  nombre de la habilidad y menciona la munición o las monedas solo si el personaje las usa.
+
+**Comprobado:** `VigilanciaAtaqueTest` (+1: la de reserva no alerta). Todas las pruebas del núcleo en verde.
+
+## Lo que seguía sin venderse (v1.196, 1-dic-2026)
+
+Diagnóstico de la v1.194: SarenixX al 88 % de peso con «vendible 0 %» y 2 de SP; en la tienda «Poción Azul: no cabe en la mochila (peso
+libre 0)», así que el sacerdote se quedaba sin pociones de SP. Lo que pesaba sin venderse:
+- *Ración para Monstruos* (528; 326 = 18,6 %): no es la Ración para Bichito (537) de la v1.194, es otra comida de mascota.
+- *Naturaleza Grandiosa* (997; 30 de peso cada una, 104–139 en cada mochila): pedra elemental que solo usa la forja del Herrero; se
+  guardaba como material de mejora.
+- *Botella Vacía* (713; 482–585): solo la usa el Alquimista.
+
+Ahora se guardan como mucho 30 Raciones para Monstruos, 10 Naturalezas Grandiosas (todas si es Herrero o Mestre-Ferreiro) y ninguna
+Botella Vacía (todas si es de la línea del Alquimista); lo demás se vende en el próximo viaje y deja lugar para las pociones de SP.
+
+## «Mejora de equipo» guarda solo lo del refino (v1.197, 1-dic-2026)
+
+Angel: «en mejora de equipo solo me interesa lo de refinamiento». El interruptor de qué guardar pasa a llamarse «Refino: Oridecon y
+Elunium» y guarda solo esos materiales y sus minerales brutos (y el Fracon y el Emveretarcon, con el tope de la v1.194). Los materiales
+del Eden y de la forja del Herrero (pedras elementales, Ferro, Aço…) ya no se guardan por esa regla: se venden, salvo que los pida una
+misión aceptada o que otro interruptor los guarde.
+
+## Fracon y Emveretarcon como el Oridecon y el Elunium (v1.198, 1-dic-2026)
+
+Angel: «Fracon y Emveretarcon que los guarde como el Oridecon y Elunium, el resto que lo venda». El Fracon y el Emveretarcon dejan de
+tener tope (la v1.194 guardaba 10): con «Refino» encendido se guardan todos. La Naturaleza Grandiosa pasa de guardar 10 a vender todas
+(salvo un Herrero o Mestre-Ferreiro). La comida de mascota sigue con 30 y las Botellas Vacías se venden todas.
+
+## Las habilidades con carga que se cortan (v1.199, 1-dic-2026)
+
+Revisión del Pistolero de rifle (Stravline): su bot usa bien lo de la build (Rastrear el Objetivo contra todos los monstruos, Cara o
+Cruz para las monedas, Aumentar Precisión, golpe normal cuando falta SP). Pero de 8.332 Rastrear el Objetivo empezados solo 3.377
+pegaron: la carga dura 1,8 s y, en grupo, otro mata al monstruo antes (lo avisa la build). El motor contaba cada uso como si llegara.
+Ahora lo medido (`AjusteMedido`) cuenta el daño por lanzamiento empezado (impactos ÷ inicios), así que contra los monstruos que el grupo
+mata rápido el motor ve cuánto rinde de verdad y puede preferir el golpe normal. En el diagnóstico: «… · llegan N % de los
+lanzamientos».
+
+**Comprobado:** `AjusteMedidoTest` (+1: con la mitad de los lanzamientos cortados, el factor baja a la mitad). Todas las pruebas del
+núcleo en verde.
+
+## Revisión a fondo del bot automático (v1.200, 6-dic-2026)
 
 Pedido: «Necesito que des una pasada al bot automático a fondo para corregir posibles errores y hacer mejoras».
 
@@ -2805,7 +2946,8 @@ purificación, encaje de cartas, praças), el autopiloto (mapas, compras, lo que
 **Lo que se miró y no se hizo**
 - Que compre equipo el acompañante que caza aparte: es un estado pasajero, y una compra a medias al volver al grupo es más riesgo que
   ganancia.
-- Vender lo que guarda «Curación» (ingredientes de Culinária, comida de la mascota): se compra a propósito.
+- Vender lo demás que guarda «Curación» (los ingredientes de Culinária): se compra a propósito. La comida de mascota que pasa de 30 ya se
+  vende desde la v1.194.
 - Reclamar solos los premios del pase: sería una función nueva; el botón «Coletar todos» del juego los cobra de una vez.
 - Entregar la prueba de clase de la principal sin esperar 30 s: el servidor tiene que actualizar su marco antes.
 - Vagas de misiones por categoría: el rechazo ya espera 10 min y las vagas van por sección (história, quadro, degrau).
@@ -2814,7 +2956,7 @@ purificación, encaje de cartas, praças), el autopiloto (mapas, compras, lo que
   volvería a mandar al mapa donde murió.
 - Quitarse solo el carro o el halcón para renacer: obliga a volver a alquilarlos.
 
-**Comprobado:** `RevisionV190Test` (13: la copia que no rinde más sobra y con mejores runas, refino o cartas se guarda; dos accesorios
+**Comprobado:** `RevisionV200Test` (13: la copia que no rinde más sobra y con mejores runas, refino o cartas se guarda; dos accesorios
 iguales de la build se guardan hasta tener los dos; la ranura de una compra decidida no se refina; la compra cortada queda fallida; una
 muerte sola no cambia la elección y otro principal olvida las muertes pero no lo medido; renacer con faltas espera y la última clase;
 la Valquiria que avisa que pierde los niveles o nombra las trascendidas; el piloto por probabilidad; el adelantado de la principal

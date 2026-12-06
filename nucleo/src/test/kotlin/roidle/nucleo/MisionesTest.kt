@@ -146,7 +146,7 @@ class BuildTest {
         val siguiente = tyr.fases.first { it.desde > tyr.fase(20)!!.desde }.objetivo.lista()
         val adelanta = SeguirBuild.siguienteAtributo(tyr, 20, obj, 50)
         kotlin.test.assertNotNull(adelanta); kotlin.test.assertTrue(obj.lista()[adelanta] < siguiente[adelanta])
-        // Con todas las fases cumplidas (v1.190), lo que sobra va a los atributos de la última fase en proporción a su objetivo (antes se
+        // Con todas las fases cumplidas (v1.200), lo que sobra va a los atributos de la última fase en proporción a su objetivo (antes se
         // guardaban para siempre: los 52 de más de la transclase); los que la build deja en 1 no se tocan.
         val ultima = tyr.fases.maxByOrNull { it.desde }!!.objetivo
         val todo = Atributos(maxOf(obj.str, ultima.str), maxOf(obj.agi, ultima.agi), maxOf(obj.vit, ultima.vit), maxOf(obj.int, ultima.int), maxOf(obj.dex, ultima.dex), maxOf(obj.luk, ultima.luk))

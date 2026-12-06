@@ -163,7 +163,7 @@ object SeguirBuild {
             val faltan = faltanTodos.filter { it !in saltar }
             return faltan.filter { costo(act[it]) <= puntos }.maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
         }
-        // Todas las fases cumplidas (v1.190): lo que sobra (la transclase da 52 puntos más que la clase normal) va a los atributos que
+        // Todas las fases cumplidas (v1.200): lo que sobra (la transclase da 52 puntos más que la clase normal) va a los atributos que
         // pide la última fase, en proporción a su objetivo y hasta 99: sube el que menos lleva respecto a lo que pide. Antes se
         // guardaban para siempre. Los que la build deja en 1 no se tocan.
         val obj = fases.last().objetivo.lista()

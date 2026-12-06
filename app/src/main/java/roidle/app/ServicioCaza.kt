@@ -68,7 +68,7 @@ class ServicioCaza : Service() {
         var pruebaPendiente: String? = null
         /** Sus muertes en su prueba de clase (hora de cada una): a las 3 en una hora, la deja un rato. */
         val muertesPrueba = ArrayList<Long>()
-        /** Cazando aparte (v1.190): sus muertes por mapa (la última hora) y los mapas que deja hasta cuándo (dos muertes en una hora: 6 h). */
+        /** Cazando aparte (v1.200): sus muertes por mapa (la última hora) y los mapas que deja hasta cuándo (dos muertes en una hora: 6 h). */
         val muertesAparte = HashMap<String, ArrayList<Long>>()
         val mapasVetados = HashMap<String, Long>()
         /** Ya avisó que no encontró un mapa seguro para subir (en este nivel). */
@@ -90,11 +90,11 @@ class ServicioCaza : Service() {
          */
         @Volatile var atrasado = false
         /**
-         * Caza aparte porque quedó muy por encima de la principal, que renació (v1.190; [roidle.nucleo.ApoyoAtrasado.adelantado]). También
+         * Caza aparte porque quedó muy por encima de la principal, que renació (v1.200; [roidle.nucleo.ApoyoAtrasado.adelantado]). También
          * cuenta como [atrasado] (caza por su cuenta y sale del grupo del juego).
          */
         @Volatile var adelantado = false
-        /** Era apoyo puro al quedar aparte (en las praças se le sigue tratando así aunque al cazar solo su papel cambie). v1.190. */
+        /** Era apoyo puro al quedar aparte (en las praças se le sigue tratando así aunque al cazar solo su papel cambie). v1.200. */
         @Volatile var apoyoAparte = false
         /** Dónde caza para subir, calculado para su nivel (se rehace al subir). */
         var mapaParaSubir: Pair<Int, String?>? = null
@@ -119,6 +119,8 @@ class ServicioCaza : Service() {
         var firmaArma = ""
         var ultimoEncender = 0L
         var firmaConfigEnviada = 0
+        /** Cuándo se le cambiaron por última vez solo los ataques (v1.194: como mucho cada 15 min). */
+        var ultimoCambioAtaques = 0L
         var vecesMismaConfig = 0
         var ultimoEnvioConfig = 0L
         var claveAtaquePase = ""
@@ -279,8 +281,10 @@ class ServicioCaza : Service() {
         Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
         s.iniciar(cuenta, config, System.currentTimeMillis())
         Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
+        Autopiloto.alGuardarMedidor = { nombre, m -> Preferencias.guardarMedidor(this, nombre, m.aTexto()) }
+        Autopiloto.alCargarMedidor = { nombre -> Preferencias.medidor(this, nombre) }
         Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
-        // El piloto de misiones junta cada objeto donde cae más (v1.190), con el botín del Codex si llegó (si no, el de la wiki).
+        // El piloto de misiones junta cada objeto donde cae más (v1.200), con el botín del Codex si llegó (si no, el de la wiki).
         roidle.nucleo.PilotoDeMisiones.probabilidadDeDrop = { mob, item -> (Registro.datos.monstruos[mob]?.drops?.filter { it.first == item }?.maxOfOrNull { it.second } ?: 0) / 10_000.0 }
         // Con el piloto de misiones o el pase decidiendo el mapa, ellos eligen (si no, se peleaban: el autopiloto lo sacaba
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
@@ -353,7 +357,7 @@ class ServicioCaza : Service() {
                 paso("el baúl") { abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] ") }
                 paso("soltar la pausa") { soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) }
             }
-            // La principal, también cada paso con su propio try (v1.190: antes uno para todos, y un error en el cambio de clase o el Eden se
+            // La principal, también cada paso con su propio try (v1.200: antes uno para todos, y un error en el cambio de clase o el Eden se
             // saltaba cada segundo la praça, ponerse lo de la mochila, el baúl, vigilar el bot y soltar la pausa).
             fun paso(que: String, f: () -> Unit) = pasoDelReloj("", que, f)
             paso("el reloj de la sesión") {
@@ -469,7 +473,7 @@ class ServicioCaza : Service() {
         // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
         val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres + aManoNombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
         val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
-        // Los que cazan aparte por el nivel (v1.190): salen del grupo y el líder no los invita ni los llama hasta que vuelvan al rango.
+        // Los que cazan aparte por el nivel (v1.200): salen del grupo y el líder no los invita ni los llama hasta que vuelvan al rango.
         val aparte = companeros.filter { it.atrasado }.map { it.a.nombre.trim() }.filter { it.isNotBlank() && !it.equals(lider, true) }.toSet()
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
@@ -705,7 +709,7 @@ class ServicioCaza : Service() {
         val principal = nivelPrincipal()
         val delGrupo = listOf(principal) + companeros.filter { it !== c && !it.atrasado }.mapNotNull { it.a.nivel?.toInt() }
         // El apoyo puro sale con más de 15 abajo solo con la EXP repartida (v1.177). Cualquiera, con más de 30 abajo (el que renació) o más
-        // de 30 por encima de la principal (la principal renació), también con la EXP para quien mata (v1.190: antes esa regla quedaba dentro
+        // de 30 por encima de la principal (la principal renació), también con la EXP para quien mata (v1.200: antes esa regla quedaba dentro
         // de la EXP repartida, y con la principal renacida el grupo entero bajaba con ella a los mapas de nivel 1).
         val apoyo = c.a.esApoyoPuro() && g.expRepartida
         val abajo = roidle.nucleo.ApoyoAtrasado.atrasado(c.atrasado && !c.adelantado, apoyo, nivel, delGrupo)
@@ -742,12 +746,12 @@ class ServicioCaza : Service() {
         val curar = a.skills.any { it.id == 28 && it.nivel > 0 }
         val destino = c.mapaParaSubir?.takeIf { it.first == nivel && it.second?.let { m -> vetado(c, m) } != true }?.second ?: run {
             val yo = a.luchador(d)
-            // Sin los mapas donde murió dos veces en una hora (v1.190).
+            // Sin los mapas donde murió dos veces en una hora (v1.200).
             val abren = roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat)
                 .filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true && !vetado(c, it) }
             val seguros = if (yo == null) emptyList() else abren
                 .filter { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat)?.riesgo?.let { it.orden <= roidle.nucleo.Riesgo.POCIONES.orden } == true }
-            // Sin ninguno seguro (v1.190: antes se quedaba quieto donde estuviera, a veces en la ciudad tras revivir): el que abre más bajo,
+            // Sin ninguno seguro (v1.200: antes se quedaba quieto donde estuviera, a veces en la ciudad tras revivir): el que abre más bajo,
             // con un aviso por nivel.
             (roidle.nucleo.ApoyoAtrasado.mapaParaSubir(seguros, curar, d) ?: abren.minByOrNull { roidle.nucleo.AccesoDelGrupo.abre(it, d, cat) }?.also {
                 if (c.avisoSinMapaParaSubir != nivel) {
@@ -847,7 +851,7 @@ class ServicioCaza : Service() {
         roidle.nucleo.ConfigDeRol.recogida(cfg, true)?.let { nueva = it; Registro.anotar("[${a.quien()}] Vuelvo a encender su recogida.") }
         // Prueba (sin bolsa común): ignorar lo que sueltan los monstruos del mapa, por si su bot recoge lo de sus presas
         // aunque la recogida esté apagada; así caería al suelo y lo recogería tu principal. Con bolsa común, nada ignorado.
-        // Cazando aparte (v1.190: su prueba de clase, el mapa del líder cerrado, el nivel) tu principal no está para recogerlo: recoge lo suyo.
+        // Cazando aparte (v1.200: su prueba de clase, el mapa del líder cerrado, el nivel) tu principal no está para recogerlo: recoge lo suyo.
         val conElGrupo = conElGrupo(c) && sesion?.paso == Paso.CAZANDO
         val ids = if (Preferencias.botinComunCache || !conElGrupo) emptySet() else roidle.nucleo.ConfigDeRol.botinDelMapa(a.mapa, Registro.datos)
         roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ids)?.let {
@@ -884,11 +888,15 @@ class ServicioCaza : Service() {
         val nombre = Registro.nombrePersonaje
         alTerminarPraca(s, nombre, "")
         retomarPracaPendiente(s, nombre, "")
-        // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones ni el pase decidiendo el mapa.
+        // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de
+        // cartas sí va, de a uno (v1.190): el tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el
+        // pase casi nunca para, la principal no entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con
+        // sus 30 + 30 min libres al final del día).
+        val otroEnSuPraca = companeros.any { o -> o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null }
         val quienDecide = when {
             Autopiloto.modo != Autopiloto.Modo.AUTO -> "el autopiloto no está en «Automático»"
             Registro.piloto.activo -> "el piloto de misiones decide el mapa"
-            Registro.paseObjetivo != null -> if (Registro.objetivoDeCarta) "el farmeo de cartas decide el mapa" else "el pase de batalla decide el mapa"
+            Registro.paseObjetivo != null && otroEnSuPraca -> "otro del grupo está en su praça (durante el pase, de a uno)"
             else -> null
         }
         if (quienDecide != null) {
@@ -941,7 +949,7 @@ class ServicioCaza : Service() {
 
     private fun alTerminarPraca(s: Sesion, nombre: String, quien: String) {
         if (nombre.isBlank()) return
-        // El servidor la metió desde la fila (v1.190): la visita sigue adentro y se vuelve a guardar a dónde vuelve y con qué config (al
+        // El servidor la metió desde la fila (v1.200): la visita sigue adentro y se vuelve a guardar a dónde vuelve y con qué config (al
         // quedar en la fila se borró; si la app se reiniciaba adentro, no sabía volver ni devolver la config de afuera).
         s.pracaActiva?.takeIf { !it.terminado && it === pracaVista[nombre] && pracaVistaFase[nombre] == roidle.nucleo.MandadoDePraca.Fase.FILA }?.let { v ->
             pracaVistaFase[nombre] = v.fase
@@ -955,9 +963,16 @@ class ServicioCaza : Service() {
         val espera = when (v.resultado) {
             // Quedó en la fila: sin espera, y sin borrar la cuenta de visitas que no cazaron (no hubo visita).
             null -> { if (v.fase != roidle.nucleo.MandadoDePraca.Fase.FILA) { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k) }; 0L }
-            roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); 0L }
+            roidle.nucleo.MandadoDePraca.Resultado.BIEN -> { pracaSinCazar.remove(k); pracaSeDetuvo.remove(k); pracaMuertes.remove(k); 0L }
             roidle.nucleo.MandadoDePraca.Resultado.LLENA, roidle.nucleo.MandadoDePraca.Resultado.CORTE,
-            roidle.nucleo.MandadoDePraca.Resultado.PAUSA, roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> 10 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.PAUSA -> 10 * 60_000L
+            // Morir adentro (v1.192): adentro caza solo, sin curas ni tanque. La primera vez, 30 min; si vuelve a morir en esa praça, hasta
+            // mañana (INTERDIK, VIT 4, murió en la de EXP y la siguiente visita iba a ser igual).
+            roidle.nucleo.MandadoDePraca.Resultado.MUERTE -> {
+                val n = (pracaMuertes[k] ?: 0) + 1
+                pracaMuertes[k] = n
+                if (n >= 2) 20 * 60 * 60_000L else 30 * 60_000L
+            }
             // Dejó de cazar adentro: 10 min, luego 30 min y 2 h si se repite (cada vuelta gastaba 3 min del día sin cazar).
             roidle.nucleo.MandadoDePraca.Resultado.SE_DETUVO -> {
                 val n = (pracaSeDetuvo[k] ?: 0) + 1
@@ -1097,6 +1112,8 @@ class ServicioCaza : Service() {
     }
 
     private val pracaAvisoMunicion = HashMap<String, String>()
+    /** Muertes adentro de cada praça por personaje (nombre:praça), para no volver a morir el mismo día (v1.192). */
+    private val pracaMuertes = HashMap<String, Int>()
     /** La espera por la diferencia de niveles de la que ya se avisó (por personaje). */
     private val pracaAvisoGrupo = HashMap<String, String>()
 
@@ -1109,7 +1126,7 @@ class ServicioCaza : Service() {
             companeros.filter { it.a.paso != Paso.DETENIDO }.mapNotNull { it.a.nivel?.toInt() } +
             (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online }?.map { it.nivel } ?: emptyList())
         // Sin el detenido (contraseña, expulsión: no está cazando), ni el que renació (más de 30 abajo) o caza en su nivel muy por encima de la
-        // principal renacida (v1.190): esperarlos no los mete al reparto y dejaba a todos días sin la praça de EXP. El apoyo atrasado de 15 a 30
+        // principal renacida (v1.200): esperarlos no los mete al reparto y dejaba a todos días sin la praça de EXP. El apoyo atrasado de 15 a 30
         // niveles sí se espera (Angel, v1.178).
         val mayor = propios.maxOrNull() ?: return propios
         val lejos = companeros.filter { it.adelantado || (it.atrasado && (it.a.nivel?.toInt()?.let { n -> mayor - n > roidle.nucleo.ApoyoAtrasado.MUY_ATRAS } == true)) }
@@ -1494,7 +1511,12 @@ class ServicioCaza : Service() {
             val aviso = c.vigilanciaAtaque.observar(ahora,contexto,configActual,a.combateObservado,a.mapa,
                 a.parametro("SP"),a.spMax(),a.parametro("HP"),a.parametro("HP máximo"))
             if(aviso.isNotEmpty()){
-                Registro.anotar("[${a.quien()}] Habilidades configuradas sin actividad observada en 120 s: ${aviso.joinToString()}. Verifico rotación y munición; #502 depende de monedas nativas.")
+                // Con los nombres, y la munición o las monedas solo si las usa (v1.195: salía en todos, también en un Cruzado).
+                val usaMunicion = a.luchador(Registro.datos)?.armaTipo in roidle.nucleo.Luchador.CON_MUNICION
+                val usaMonedas = a.skills.any { it.id == 500 && it.nivel > 0 }
+                Registro.anotar("[${a.quien()}] Habilidades configuradas sin actividad observada en 120 s: " +
+                    aviso.joinToString { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "#$id" } + ". Reviso su rotación" +
+                    (if (usaMunicion) " y la munición" else "") + (if (usaMonedas) "; las de monedas dependen de Cara o Cruz" else "") + ".")
                 val flechas = roidle.nucleo.Municion.puesta(a.mochila,roidle.nucleo.Municion.FLECHAS.keys)
                 if(!c.ensayoNormalUsado && a.rol?.rol==roidle.nucleo.Rol.APOYO_ATAQUE && flechas!=null &&
                     aviso.any { it in setOf(316,324) } && ids.any { it in setOf(316,324) }){
@@ -1505,6 +1527,7 @@ class ServicioCaza : Service() {
         } else c.vigilanciaAtaque.reiniciar()
         if(c.ensayoNormalHasta in 1..ahora){c.ensayoNormalHasta=0;c.configurarPronto=true;Registro.anotar("[${a.quien()}] Fin del ensayo; restauro decisión normal.")}
         if (!c.configurarPronto && ahora - c.ultimaConfig < 60_000) return
+        val forzado = c.configurarPronto
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
         val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
@@ -1525,13 +1548,22 @@ class ServicioCaza : Service() {
             val firma = (roidle.nucleo.ConfigDeRol.firma(cfg) + "|" + roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") + "|" +
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp")).hashCode()
             if (firma != c.firmaConfigEnviada) { c.firmaConfigEnviada = firma; c.vecesMismaConfig = 0; c.ultimoEnvioConfig = 0 }
+            // Si solo cambia qué ataque usa contra cada monstruo, como mucho cada 15 min (v1.194): con el SP de ese momento y lo medido, el
+            // plan iba y venía entre dos casi iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal») y se guardaba cada vez.
+            // Lo que pide un cambio de verdad (rol, apoyo, mapa, el pase, pociones) va enseguida.
+            val difs = roidle.nucleo.ConfigDeRol.diferencias(a.config, cfg)
+            val soloAtaques = filtroPase == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") } &&
+                roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } &&
+                roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp") }
             when {
+                soloAtaques && ahora - c.ultimoCambioAtaques < 15 * 60_000L -> Unit
                 // Recién enviada: el servidor todavía no contestó con ella puesta. En la v129 esto contaba como un
                 // intento fallido y en 2 segundos ya daba el aviso de «no la deja igual» sin que fuera cierto.
                 ahora - c.ultimoEnvioConfig < 20_000 -> Unit
                 c.vecesMismaConfig < 3 -> {
                     c.vecesMismaConfig++; c.ultimoEnvioConfig = ahora
                     Registro.anotar("[$quien] Configuro su bot: ${r.texto}.")
+                    if (soloAtaques) c.ultimoCambioAtaques = ahora
                     s2.guardarConfig(cfg)
                     enviada = true
                 }
@@ -1555,12 +1587,20 @@ class ServicioCaza : Service() {
     }
 
     /** La principal sale a una tienda: cada acompañante va a la misma, vende lo suyo y repone pociones. */
+    /** Hasta cuándo un viaje a la tienda pedido a mano lleva a todos los acompañantes ([acompananteATienda]). */
+    @Volatile private var tiendaATodosHasta = 0L
+    /** Las pociones de HP que más se le vieron a la principal (para saber si las gasta; [revisarTienda]). */
+    @Volatile private var pocionesMaxPrincipal = 0
+
     private fun acompananteATienda(s: Sesion) {
         if (!Preferencias.grupo(this).activo) return
+        val todos = System.currentTimeMillis() < tiendaATodosHasta
         for (c in companeros) {
             if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true || c.sesion.turnoDePraca != null) continue
-            // Una compra de equipo o munición del líder no debe arrastrar a todo el grupo.
-            if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente || c.a.necesitaTienda() == null) continue
+            // Una compra de equipo o munición del líder no arrastra a todo el grupo; sí un viaje pedido a mano, y el que ya va a
+            // quedarse corto de pociones aprovecha el viaje (v1.190: antes iba solo si ya le faltaban y al rato volvía por su cuenta).
+            if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente) continue
+            if (!todos && c.a.necesitaTienda() == null && !c.a.aprovechaViaje()) continue
             val plan = Registro.planDeTiendaAcompanante(c.a, null, c.sesion.mapaParaVolver.ifBlank { null })
             if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
             Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")
@@ -1672,7 +1712,7 @@ class ServicioCaza : Service() {
     @Volatile private var paseQuienes: Set<String>? = null
     /** Monstruos que no se pueden cazar ahora (sin mapa seguro y abierto para todos), con el motivo. */
     private val paseDescartados = LinkedHashMap<Int, String>()
-    /** Viajes al mapa del objetivo del pase o de las cartas que terminaron sin llegar («mob|mapa» → cuántos; v1.190). */
+    /** Viajes al mapa del objetivo del pase o de las cartas que terminaron sin llegar («mob|mapa» → cuántos; v1.200). */
     private val paseViajesSinLlegar = HashMap<String, Int>()
     private var paseNivelDescartes = 0
     private var paseUltimaOrden = ""
@@ -2142,6 +2182,13 @@ class ServicioCaza : Service() {
     private var paseAvanceFaltan = Int.MAX_VALUE
     private var paseSinAvanceMs = 0L
     private var paseUltimoTic = 0L
+    /**
+     * Monstruos del pase que se dejan un rato porque cazarlos cuesta demasiada EXP (v1.192): el pase da su propia XP, pero si en su mapa el
+     * grupo gana menos de [PASE_EXP_MINIMA] de lo que ganaría en el mejor mapa del autopiloto, se deja 1 h y sigue con otra misión.
+     */
+    private val paseCaros = HashMap<Int, Long>()
+    private var paseCostoRevisado = 0L
+    private fun paseApartados(): Set<Int> { val ahora = System.currentTimeMillis(); paseCaros.values.removeAll { it <= ahora }; return paseDescartados.keys + paseCaros.keys }
 
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
         val ahora = System.currentTimeMillis()
@@ -2224,7 +2271,7 @@ class ServicioCaza : Service() {
         porPersonaje[nombrePrincipal.ifBlank { "Principal" }] = Registro.pase
         comps.forEach { porPersonaje[it.a.quien()] = it.a.pase }
         if (porPersonaje.values.all { it == null }) { Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.avisarPantalla(); return }
-        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d)
+        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseApartados(), d)
         // Quiénes cazan: si uno se va a su praça (de a uno, durante el pase), el mapa se recalcula para los que quedan (sin el tanque
         // puede convenir otro) y al volver, con él.
         val firmaGrupo = comps.map { it.a.ranura }.sorted().joinToString(",")
@@ -2241,7 +2288,7 @@ class ServicioCaza : Service() {
             paseDescartados[obj.mobId] = motivo
             Registro.anotar("Pase: $motivo; sigo con otra misión.")
             paseMob = null; paseMapa = null
-            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseDescartados.keys, d)
+            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseApartados(), d)
         }
         if (obj == null) {
             val faltanOtras = paseDescartados.values.joinToString("; ")
@@ -2265,6 +2312,27 @@ class ServicioCaza : Service() {
             Registro.anotar("Pase: 20 min cazando $nombreMob en $mapaNombreP sin que avance la misión; lo dejo y sigo con otra.")
             paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
             return
+        }
+        // ¿Compensa? (v1.192) Cada 10 min: la EXP por hora del grupo en el mapa del pase contra la del mejor mapa del autopiloto. Solo con el
+        // pase (el farmeo de cartas ya elige por cartas por hora).
+        val mejorMapa = Autopiloto.decisionMapa?.opciones?.maxByOrNull { it.esperado }?.mapa
+        if (mejorMapa != null && mejorMapa != m.mapa && ahoraP - paseCostoRevisado >= 10 * 60_000L) {
+            paseCostoRevisado = ahoraP
+            val grupoC = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
+            val evitarFuera = (evitadosAntesDelPase() ?: emptyList()).toSet()
+            // El valor de una hora, como lo mide el autopiloto (v1.193): zeny + EXP × 0,1 (antes solo la EXP).
+            fun expHora(mapa: String, ignorar: Set<Int>): Double? =
+                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }
+                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.zenyHora + it.expHora * 0.1 }
+            val enPase = expHora(m.mapa, m.ignorar.toSet())
+            val fuera = expHora(mejorMapa, evitarFuera)
+            if (enPase != null && fuera != null && fuera > 0 && enPase < fuera * PASE_EXP_MINIMA) {
+                val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
+                paseCaros[obj.mobId] = ahoraP + 60 * 60_000L
+                Registro.anotar("Pase: cazar $nombreMob rinde %,.0f por hora (zeny + EXP × 0,1) y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
+                paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
+                return
+            }
         }
         val faltanPase = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
         cazarObjetivo(s, comps, obj.mobId, m, "Pase", "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"} en ${d.mapas[m.mapa]?.nombre ?: m.mapa} · $faltanPase",
@@ -2292,7 +2360,7 @@ class ServicioCaza : Service() {
         val claveViaje = "$mob|${m.mapa}"
         if (Registro.mapaActual != m.mapa) {
             paseOrden("v:${m.mapa}:$mob", 90_000) {
-                // Tres viajes que terminaron sin llegar (v1.190): ese objetivo se deja. Antes se pedía el viaje cada 90 s para siempre a un
+                // Tres viajes que terminaron sin llegar (v1.200): ese objetivo se deja. Antes se pedía el viaje cada 90 s para siempre a un
                 // mapa al que no se llegaba. Mientras un viaje sigue en camino no cuenta.
                 val n = if (s.viajando) paseViajesSinLlegar[claveViaje] ?: 0 else (paseViajesSinLlegar[claveViaje] ?: 0) + 1
                 paseViajesSinLlegar[claveViaje] = n
@@ -2408,13 +2476,7 @@ class ServicioCaza : Service() {
     }
 
     /**
-     * Devuelve lo que ignorabas antes del pase. En la tienda o viajando no: al volver, el mandado guarda la config que
-     * llevaba (con el filtro del pase) y se perdería lo tuyo; queda guardado y el reloj lo reintenta cada segundo, ya
-     * cazando (antes esperaba a la próxima revisión del pase, que con el pase apagado podía no llegar nunca). Sin la config
-     * del servidor todavía no se puede: también se reintenta.
-     */
-    /**
-     * Lo que ignoraba la principal antes del pase y antes del piloto, con la llave de su nombre (v1.190: era una sola y, al cambiar de
+     * Lo que ignoraba la principal antes del pase y antes del piloto, con la llave de su nombre (v1.200: era una sola y, al cambiar de
      * perfil con un pase o el piloto a medias, al principal nuevo se le ponía lo que ignoraba el anterior). Sin su ficha todavía, nada.
      */
     private fun principalDeLosEvitados() = nombrePrincipal.ifBlank { Registro.nombrePersonaje }.trim()
@@ -2423,6 +2485,12 @@ class ServicioCaza : Service() {
     private fun evitadosAntesDelPiloto(): List<Int>? = Preferencias.evitarAntesDelPiloto(this, principalDeLosEvitados())
     private fun guardarEvitadosAntesDelPiloto(l: List<Int>?) = Preferencias.guardarEvitarAntesDelPiloto(this, principalDeLosEvitados(), l)
 
+    /**
+     * Devuelve lo que ignorabas antes del pase. En la tienda o viajando no: al volver, el mandado guarda la config que
+     * llevaba (con el filtro del pase) y se perdería lo tuyo; queda guardado y el reloj lo reintenta cada segundo, ya
+     * cazando (antes esperaba a la próxima revisión del pase, que con el pase apagado podía no llegar nunca). Sin la config
+     * del servidor todavía no se puede: también se reintenta.
+     */
     private fun devolverEvitadosDelPase(s: Sesion) {
         val antes = evitadosAntesDelPase() ?: return
         if (Registro.piloto.activo) {
@@ -2469,7 +2537,7 @@ class ServicioCaza : Service() {
         s.configuracionPendiente -> "En espera: la config de tu principal aún no se confirma."
         s.turnoDePraca != null -> "En espera: tu principal tiene turno en la fila de la praça (1 min)."
         // Uno adentro de su praça (30–60 min) no frena a los demás: está aparte y cada compra mira su propio personaje. Tampoco el que caza
-        // aparte (v1.190: su prueba de clase, el mapa del líder cerrado o el nivel): antes, viajando o muerto por su cuenta, frenaba al grupo.
+        // aparte (v1.200: su prueba de clase, el mapa del líder cerrado o el nivel): antes, viajando o muerto por su cuenta, frenaba al grupo.
         companeros.any { it.sesion.paso == Paso.CAZANDO && conElGrupo(it) &&
             (it.sesion.enMandado || it.sesion.muerto || it.sesion.viajando || it.sesion.configuracionPendiente) } ->
             "En espera: un acompañante está comprando, viajando, muerto o con la config pendiente."
@@ -2481,7 +2549,7 @@ class ServicioCaza : Service() {
     private val comprasDeEquipo = java.util.concurrent.ConcurrentHashMap<roidle.nucleo.MandadoDeTienda, CompraDeEquipo>()
 
     /**
-     * Las compras de equipo que terminaron (v1.190): si fallaron (se cortó la conexión, el NPC no abrió la tienda, se tardó o un viaje la
+     * Las compras de equipo que terminaron (v1.200): si fallaron (se cortó la conexión, el NPC no abrió la tienda, se tardó o un viaje la
      * dejó), sus piezas se reintentan en 1 h y no en 24 h. Si terminó bien, o el NPC no la vendió al precio, siguen las 24 h.
      */
     private fun revisarComprasDeEquipo(pref: android.content.SharedPreferences, ahora: Long) {
@@ -2642,7 +2710,7 @@ class ServicioCaza : Service() {
      */
     private fun revisarForja(s: Sesion?) {
         // La principal, solo con su sesión cazando en la app; los acompañantes, también con la principal a mano, en el navegador o
-        // reconectando (v1.190: antes nadie refinaba mientras tanto).
+        // reconectando (v1.200: antes nadie refinaba mientras tanto).
         val conPrincipal = s != null && ranurasExternas == null && Registro.paso == Paso.CAZANDO
         if (!conPrincipal && companeros.isEmpty()) return
         val global = when {
@@ -2665,7 +2733,7 @@ class ServicioCaza : Service() {
             val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
             val ss = c?.sesion ?: s ?: continue
             val ac = c?.a
-            // El resultado de la última purificación (v1.190): si purificó, la cuenta de intentos fallidos vuelve a 0; si no, sigue.
+            // El resultado de la última purificación (v1.200): si purificó, la cuenta de intentos fallidos vuelve a 0; si no, sigue.
             ss.tomarResultadoDePurificacion()?.let { ok ->
                 pref.edit().putInt("purificarBrutos:$nombre", if (ok) -1 else 0).apply { if (ok) putInt("purificarSeguidos:$nombre", 0) }.apply()
             }
@@ -2681,7 +2749,7 @@ class ServicioCaza : Service() {
             // al superarla, se pone; lo puesto en esa ranura ya no se refina (se va a cambiar) (v1.184).
             val nivelB = (if (ac != null) ac.nivel else Registro.parametro("Nivel base"))?.toInt()
             val claseB = (if (ac != null) ac.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-            // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.190): con la progresión en automático, si le alcanza
+            // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.200): con la progresión en automático, si le alcanza
             // (las mismas reglas de la compra), no se intentó en las últimas 24 h y puede ir a comprar (un acompañante, contigo y con su bot).
             val intentadas = Autopiloto.intentadasDe(nombre)
             val puedeComprar = Autopiloto.progresionEquipo && Autopiloto.modo == Autopiloto.Modo.AUTO &&
@@ -2774,7 +2842,7 @@ class ServicioCaza : Service() {
                     }
                     // Uno adentro de su praça (30–60 min) no frena el cambio de mapa: está aparte (como en porQueNoProgresa). Antes
                     // la praça contaba como «ocupado» y frenaba el mapa de la principal toda la visita.
-                    // Los que cazan aparte (praça, prueba de clase, mapa cerrado, nivel) no frenan el cambio de mapa del grupo (v1.190).
+                    // Los que cazan aparte (praça, prueba de clase, mapa cerrado, nivel) no frenan el cambio de mapa del grupo (v1.200).
                     fun grupoLibre() = companeros.none { it.sesion.paso == Paso.CAZANDO && conElGrupo(it) &&
                         (it.sesion.enMandado || it.sesion.viajando || it.sesion.muerto || it.sesion.configuracionPendiente) }
                     // La vuelta anterior aplicó config: si hay un cambio de mapa pendiente, ahora va él primero (el mapa nuevo trae su
@@ -2834,11 +2902,19 @@ class ServicioCaza : Service() {
             val peso = Registro.parametro("Peso"); val max = Registro.parametro("Peso máximo")
             val lleno = peso != null && max != null && max > 0 && peso * 100 / max >= 70
             val (_, quedan) = Registro.pocionesQuedan()
-            val gasta = (Registro.rendimientoActual()?.pocionesHora ?: 0.0) >= 3
+            if (quedan > pocionesMaxPrincipal) pocionesMaxPrincipal = quedan
+            // Las gasta (v1.190, como los acompañantes): se le vieron más, el cálculo dice que bebe 1 o más por hora, o ya no le queda
+            // ninguna con pociones en su lista. Antes solo contaba el cálculo (3 por hora, de ella sola): en grupo, con curas, salía
+            // menos y se quedaba sin pociones sin ir nunca a reponer.
+            val porHora = Registro.rendimientoActual()?.pocionesHora ?: 0.0
+            val conLista = Registro.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first.isNotEmpty() } == true
+            val gasta = pocionesMaxPrincipal > quedan || porHora >= 1 || (quedan == 0 && conLista)
+            // Antes de quedarse sin nada: lo de 20 min de caza (mínimo 8).
+            val umbralPociones = maxOf(8, (porHora / 3).toInt())
             // Con lo que vende primero en el mismo viaje; sin zeny ni nada que vender no va (iba cada 10 min y volvía sin nada).
             // (Lo vendible se calcula solo si hace falta: esto corre con cada evento.)
             val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } >= 400 }
-            val pocas = gasta && quedan < 8 && Registro.mochila.isNotEmpty() && alcanza
+            val pocas = gasta && quedan < umbralPociones && Registro.mochila.isNotEmpty() && alcanza
             val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
             val faltaSp = Registro.mochila.isNotEmpty() &&
                 roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila) && alcanza
@@ -2870,13 +2946,15 @@ class ServicioCaza : Service() {
         }
         val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
         ultimaTienda = ahora
+        // Pedido a mano («Ir a la tienda»): van todos los del grupo, no solo los que ya la necesitan (v1.190).
+        if (aMano) tiendaATodosHasta = ahora + 60_000
         s.irDeCompras(plan)
     }
 
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
         if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; sesion?.let { if (Preferencias.pausado(this, e.personaje.nombre)) it.pausadoPorTi = true }
-            // Las muertes aprendidas por mapa son de quien caza (v1.190): con otro principal (otro perfil), se olvidan.
+            // Las muertes aprendidas por mapa son de quien caza (v1.200): con otro principal (otro perfil), se olvidan.
             if (e.personaje.nombre.trim().toIntOrNull() == null && Preferencias.duenoDeLaMemoria(this, e.personaje.nombre.trim())) {
                 Registro.anotar("Principal nuevo (${e.personaje.nombre}): olvido las muertes por mapa del anterior (eran de su nivel y su equipo); lo medido de EXP, botín y ritmo se queda.")
                 revisarAutopiloto()
@@ -2970,7 +3048,7 @@ class ServicioCaza : Service() {
         // Las segundas clases (y el Justiceiro y el Ninja) piden gastar todos los puntos de habilidad: con el nivel de clase listo,
         // la sesión gasta los que la build ya no pide (si no, el Mestre no la cambiaba y se esperaba para siempre).
         s.gastarPuntosParaCambio = tuya && roidle.nucleo.PlanDeClase.pideGastarPuntos(build, clase, s.nivelClase, Registro.datos.clases)
-        // En la última clase de la build que elegiste, los puntos de habilidad que la build ya no pide van a las útiles (v1.190).
+        // En la última clase de la build que elegiste, los puntos de habilidad que la build ya no pide van a las útiles (v1.200).
         s.gastarPuntosSobrantes = tuya && roidle.nucleo.PlanDeClase.esLaUltima(build, clase)
         // Mientras hace la prueba o va con el Mestre, la sesión sabe a qué clase va: si el servidor abre solo el diálogo del Mestre
         // (al entregar la prueba lleva con él), lo contesta. Antes ese diálogo se quedaba abierto y había que entrar a aceptar.
@@ -2990,7 +3068,7 @@ class ServicioCaza : Service() {
         if (paso is roidle.nucleo.PasoDeClase.FaltaBuild && avisosDeClase[clave] != paso.texto) {
             avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
         }
-        // Para renacer el servidor pide bajarse del Peco (v1.190): se baja sola, como con el botón «Desmontar» del juego (cada 2 min
+        // Para renacer el servidor pide bajarse del Peco (v1.200): se baja sola, como con el botón «Desmontar» del juego (cada 2 min
         // como mucho). El carro y el halcón no: quitarlos obliga a volver a alquilarlos; eso lo dice la espera y lo decides tú.
         if (paso is roidle.nucleo.PasoDeClase.Esperar && tuya) s.marcoDeClase()?.troca?.takeIf { t -> t.renacer && t.faltas.any { f -> pideDesmontar(f) } }?.let {
             if (ahora - (desmontadoEn[clave] ?: 0L) >= 120_000) { desmontadoEn[clave] = ahora; s.desmontar(); Registro.anotar("[$nombre] Para renacer: me bajo del Peco Peco.") }
@@ -3593,7 +3671,7 @@ class ServicioCaza : Service() {
 
     /**
      * Alguien murió en el mapa al que el pase (o el farmeo de cartas) manda al grupo: a la segunda muerte en una hora cazando lo mismo, ese
-     * monstruo se deja. [quien] null = tu principal; si no, el acompañante (v1.190: antes solo contaban las de la principal y el grupo
+     * monstruo se deja. [quien] null = tu principal; si no, el acompañante (v1.200: antes solo contaban las de la principal y el grupo
      * volvía una y otra vez al mapa donde moría un acompañante).
      */
     private fun muerteEnElPase(mapa: String, quien: String?) {
@@ -3613,7 +3691,7 @@ class ServicioCaza : Service() {
 
     /**
      * Murió un acompañante (fuera de su prueba de clase, que tiene su propio tope). Con el grupo en el mapa del pase o del farmeo de cartas,
-     * cuenta para dejar ese monstruo. Cazando aparte (v1.190), a la segunda muerte en una hora en el mismo mapa lo deja 6 h y elige otro:
+     * cuenta para dejar ese monstruo. Cazando aparte (v1.200), a la segunda muerte en una hora en el mismo mapa lo deja 6 h y elige otro:
      * antes volvía al mismo mapa cada vez que revivía.
      */
     private fun alMorirAcompanante(c: Companero, mapa: String) {
@@ -3925,7 +4003,7 @@ class ServicioCaza : Service() {
         /** Cómo están las praças de cada personaje conectado (para BOT y el diagnóstico). */
         /** La config de la principal de antes de entrar a su praça (adentro la suya no tiene tus ignorados); null = no está en una. */
         fun configDeAntesDePraca(): org.json.JSONObject? = try {
-            // También la de una visita que cortó una caída, mientras su vuelta siga pendiente (v1.190).
+            // También la de una visita que cortó una caída, mientras su vuelta siga pendiente (v1.200).
             instancia?.sesion?.let { s -> s.pracaActiva?.takeIf { !it.terminado }?.configAlVolver ?: s.configDeLaVueltaPendiente() }
         } catch (e: Exception) { null }
         /** La principal está adentro (o yendo) a su praça: el grupo sigue sin ella. */
@@ -3999,3 +4077,6 @@ class ServicioCaza : Service() {
         } catch (e: Exception) { false }
     }
 }
+
+/** El pase cede si en su mapa el grupo gana menos de esta parte de la EXP del mejor mapa (v1.192). */
+private const val PASE_EXP_MINIMA = 0.4

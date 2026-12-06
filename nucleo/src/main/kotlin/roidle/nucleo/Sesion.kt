@@ -213,7 +213,7 @@ class Sesion(
     @Volatile var encajarCartas: () -> Boolean = { true }
     /**
      * Si ahora puede encajar sola (la app: con el autopiloto en «Automático», como la forja y las compras). Aparte de [encajarCartas],
-     * que también dice qué cartas guarda el álbum para la build (v1.190: en «Me pregunta», si la pieza no volvía a ponerse sola, nada la
+     * que también dice qué cartas guarda el álbum para la build (v1.200: en «Me pregunta», si la pieza no volvía a ponerse sola, nada la
      * ponía).
      */
     @Volatile var encajarSolo: () -> Boolean = { true }
@@ -234,13 +234,13 @@ class Sesion(
         if (ahora - cartasRevisadasEn < 15_000) return
         cartasRevisadasEn = ahora
         encajeActivo?.takeIf { it.terminado }?.let { e ->
-            // Un corte (conexión o muerte) no es un rechazo: se reintenta en 10 min, no en 2 h (v1.190).
+            // Un corte (conexión o muerte) no es un rechazo: se reintenta en 10 min, no en 2 h (v1.200).
             if (!e.encajada) encajesFallidos["${e.plan.carta}:${e.plan.pieza.indice}"] = ahora + (if (e.cortado) 10 * 60_000L else 2 * 3_600_000L)
             encajeAnterior = e; encajeActivo = null
         }
         val datos = datosDelJuego ?: return
         if (!encajarCartas() || !encajarSolo() || encajeActivo != null || enMandado || muerto || viajando || configuracionPendiente) return
-        // Con el HP bajo no se quita una pieza (v1.190: un tanque sin escudo podía morir justo ahí).
+        // Con el HP bajo no se quita una pieza (v1.200: un tanque sin escudo podía morir justo ahí).
         if (hpMax > 0 && hp >= 0 && hp * 100 < hpMax * 70) return
         val plan = Encaje.siguiente(build, nivelBase, mochila.todo(), datos) { carta, pieza -> (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora } ?: return
         linea("Cartas: encajo ${plan.texto} (la build la pide y la pieza ya no se cambia; encajada no sale).")
@@ -323,7 +323,7 @@ class Sesion(
     fun marcoDeClase(): MarcoDeClase? = misionesV2.marco()
 
     /**
-     * Se baja del Peco Peco (v1.190): el mismo pedido que el botón «Desmontar» del juego (CZ_REQ_CARTOFF, 0x012a). Con Peco ese pedido
+     * Se baja del Peco Peco (v1.200): el mismo pedido que el botón «Desmontar» del juego (CZ_REQ_CARTOFF, 0x012a). Con Peco ese pedido
      * solo desmonta (el carro se quita únicamente sin montura): lo usa el renacimiento cuando el servidor pide bajarse.
      */
     fun desmontar() { if (paso == Paso.CAZANDO) enviar(Escritor(2).u16(0x012a).bytes()) }
@@ -505,7 +505,7 @@ class Sesion(
     }
 
     /**
-     * El resultado de la última purificación terminada, una sola vez: true si purificó, false si no; null si no hay una nueva (v1.190). Antes
+     * El resultado de la última purificación terminada, una sola vez: true si purificó, false si no; null si no hay una nueva (v1.200). Antes
      * la app lo deducía de los minerales brutos y una purificación que sí purificó contaba como fallida (a la tercera, 24 h sin refino).
      */
     fun tomarResultadoDePurificacion(): Boolean? {
@@ -679,7 +679,7 @@ class Sesion(
      * prueba no terminaba nunca.
      */
     @Volatile var noSeguirAlLider: Boolean = false
-    /** Por qué no sigue al líder ([noSeguirAlLider]), para el aviso al no ir a su llamada. Lo pone la app junto con la marca (v1.190). */
+    /** Por qué no sigue al líder ([noSeguirAlLider]), para el aviso al no ir a su llamada. Lo pone la app junto con la marca (v1.200). */
     @Volatile var porQueNoSigo: String = ""
     /** Lo pone la app: ¿se puede cazar en este mapa (no es ciudad)? null = no se sabe (se supone que sí). */
     var esMapaDeCaza: ((String) -> Boolean)? = null
@@ -981,7 +981,7 @@ class Sesion(
     /** La app puede cambiar a dónde volver (un mapa más seguro); null = al mismo. */
     var destinoTrasMorir: ((String) -> String?)? = null
     private var hp: Long = -1
-    /** El HP máximo (PAR 6), para no quitarse una pieza a encajar con el HP bajo (v1.190). */
+    /** El HP máximo (PAR 6), para no quitarse una pieza a encajar con el HP bajo (v1.200). */
     private var hpMax: Long = -1
     private var muerteMapa: String? = null
     private var muerteEn = 0L
@@ -1002,7 +1002,7 @@ class Sesion(
             }
             return
         }
-        // Murió a mitad de un encaje: primero se vuelve a poner la pieza y después vuelve a cazar (v1.190: antes, con el encaje como
+        // Murió a mitad de un encaje: primero se vuelve a poner la pieza y después vuelve a cazar (v1.200: antes, con el encaje como
         // mandado, se olvidaba la vuelta y se quedaba en el punto de guardado).
         if (encajeActivo?.terminado == false) return
         if (!volverTrasMorir || enMandado) { muerteMapa = null; return }
@@ -1074,7 +1074,7 @@ class Sesion(
      */
     @Volatile var gastarPuntosParaCambio = false
     /**
-     * Lo pone la app (v1.190): la build es la que elegiste y esta es la última clase de su camino. Con todas las habilidades de la build en
+     * Lo pone la app (v1.200): la build es la que elegiste y esta es la última clase de su camino. Con todas las habilidades de la build en
      * su nivel, los puntos que sobran van a las útiles que se puedan subir (en la última clase ya no sirven para otra; antes se guardaban
      * para siempre).
      */
@@ -1200,7 +1200,7 @@ class Sesion(
                         // del bloque y se sigue. Antes se reconectaba en cada uno: si el servidor manda uno nuevo al
                         // entrar al mapa (0x101b el 25-nov), la app reconectaba para siempre. Lo económico espera 60 s
                         // de flujo confiable; solo si se repite mucho (10 en 1 min) se reconecta, como mucho cada 10 min.
-                        // Solo la primera vez de cada uno vuelve a contar el minuto de red estable (v1.190: uno que llega cada menos de
+                        // Solo la primera vez de cada uno vuelve a contar el minuto de red estable (v1.200: uno que llega cada menos de
                         // 60 s dejaba la red sin «asentar» para siempre y se frenaba todo lo que la espera, sin decir por qué).
                         if (desconocidosAnotados.add(f.id)) {
                             linea("Paquete desconocido ${hex(f.id)}, ${f.largo} bytes; anterior ${f.anterior?.let(::hex) ?: "ninguno"} (${f.largoAnterior} bytes), offset ${f.offset}; descarto el resto del bloque y sigo, como el cliente.")
@@ -1295,7 +1295,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
                 revisarAlbum()
-                // Muerto no se cuenta el tiempo del encaje: el servidor no atiende quitar ni poner hasta revivir (v1.190).
+                // Muerto no se cuenta el tiempo del encaje: el servidor no atiende quitar ni poner hasta revivir (v1.200).
                 if (hp != 0L) encajeActivo?.takeIf { !it.terminado }?.tic(manos)
                 revisarCartas()
                 revisarPuntosDelCodex()
@@ -1483,7 +1483,7 @@ class Sesion(
                 // 8 = la cuenta seguía conectada en otro lado: el juego la suelta al intentar, así que se reintenta.
                 expulsadaDesdeOtroLugar = c == 2
                 // 0 (sin motivo) y 3 (problema de tiempo o mucho retraso) también son pasajeros: se reintenta con las esperas normales
-                // (v1.190: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
+                // (v1.200: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
                 falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 0 || c == 1 || c == 3 || c == 4 || c == 8)
             }
             Id.ZC_NPCACK_MAPMOVE -> {
@@ -1528,7 +1528,7 @@ class Sesion(
                         if (hp <= 0 && antes != 0L && paso == Paso.CAZANDO && muerteMapa == null) {
                             muerteMapa = mapaSinExtension(); muerteEn = ahora; reinicioEnviado = false; volverEn = 0
                             pracaActiva?.takeIf { !it.terminado }?.alMorir()
-                            // A mitad de un encaje (la pieza quitada): al revivir lo que queda es volver a ponérsela (v1.190; muerto, el
+                            // A mitad de un encaje (la pieza quitada): al revivir lo que queda es volver a ponérsela (v1.200; muerto, el
                             // servidor no atiende quitar ni poner).
                             encajeActivo?.takeIf { !it.terminado }?.interrumpir(manos)
                             linea("Moriste en ${mapaSinExtension()}.")
@@ -1687,10 +1687,10 @@ class Sesion(
                     val conCanal = try { org.json.JSONObject(t).optString("mapa") } catch (e: Exception) { "" }
                     val destino = conCanal.substringBefore('@')
                     // No voy si no es la de tu líder ni durante la prueba de canal ni si estoy comprando, muerto o en ciudad. Siempre se
-                    // contesta: callar es ir (v1.190).
+                    // contesta: callar es ir (v1.200).
                     val motivoNo = r.noVoy ?: when {
                         pruebaCanalPase -> "prueba de canal del pase"
-                        // (No solo en la prueba de clase: también caza aparte por el nivel o el mapa del líder no le abre; v1.190.)
+                        // (No solo en la prueba de clase: también caza aparte por el nivel o el mapa del líder no le abre; v1.200.)
                         noSeguirAlLider -> porQueNoSigo.ifBlank { "estoy cazando por mi cuenta" }
                         enMandado -> "estoy ${ocupacion() ?: "en un mandado"}"
                         // Ir con él cambiaba el destino del viaje y tiraba la config que lleva (ver [viajeConConfig]).
@@ -2135,7 +2135,7 @@ class Sesion(
         // terminar volvía al mapa viejo, deshaciendo tu viaje.
         mandado?.takeIf { !it.terminado }?.let { it.abandonar(manos, "viajo a ${Lugar.base(mapa)}"); mandado = null }
         // Un viaje nuevo (el autopiloto, el pase, al revivir…) manda sobre el destino de la vuelta pendiente; su config (la de antes de una
-        // praça), si el viaje nuevo no trae otra, se lleva igual (v1.190: antes se perdía con tus ignorados).
+        // praça), si el viaje nuevo no trae otra, se lleva igual (v1.200: antes se perdía con tus ignorados).
         val configDeLaVuelta = regresoPendiente?.second
         regresoPendiente = null; regresoIntentos = 0
         cazarAlLlegar = mapa.substringBefore('@')
@@ -2346,7 +2346,7 @@ class Sesion(
      * deja subir, primero las pasivas útiles (maestrías, recuperación, esquiva, Doble Ataque…). Null si no toca o no hay ninguna.
      */
     private fun rellenoParaElCambio(): Build.HabilidadDeBuild? {
-        // En la última clase (v1.190), solo con TODAS las habilidades de la build en su nivel (no basta con que no quede ninguna por
+        // En la última clase (v1.200), solo con TODAS las habilidades de la build en su nivel (no basta con que no quede ninguna por
         // pedir: una que todavía no está en el árbol, por nivel de clase o requisito, se quedaría sin sus puntos).
         val sobrantes = !gastarPuntosParaCambio && gastarPuntosSobrantes &&
             build?.habilidades?.let { hs -> hs.isNotEmpty() && hs.all { (nivelesHab[it.id] ?: 0) >= it.nivel } } == true
@@ -2589,7 +2589,7 @@ class Sesion(
 
     /**
      * La config de una vuelta pendiente (la de antes de una praça que cortó una caída, con tus ignorados) se devuelve apenas está cazando,
-     * sin esperar el minuto de red estable ni el viaje (v1.190). Antes cualquier viaje en ese minuto (el pase, el autopiloto, al revivir)
+     * sin esperar el minuto de red estable ni el viaje (v1.200). Antes cualquier viaje en ese minuto (el pase, el autopiloto, al revivir)
      * soltaba la vuelta con su config y seguía con la de adentro de la praça, sin tus ignorados, también para los acompañantes, que toman
      * los de la principal. La vuelta sigue pendiente solo con su destino.
      */
@@ -2650,7 +2650,7 @@ class Sesion(
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
-        // La vuelta pendiente a este mapa se cumplió; su config, si el viaje no traía otra, se pone igual (v1.190).
+        // La vuelta pendiente a este mapa se cumplió; su config, si el viaje no traía otra, se pone igual (v1.200).
         var configDeLaVuelta: org.json.JSONObject? = null
         if (regresoPendiente?.first?.substringBefore('@') == destino) { configDeLaVuelta = regresoPendiente?.second; regresoPendiente = null; regresoIntentos = 0 }
         // Líder de grupo: llama a los suyos apenas llega (sin esperar al siguiente estado del grupo).
@@ -2850,7 +2850,7 @@ class Sesion(
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null
-        // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto. Queda como fallida (v1.190: antes se quedaba a
+        // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto. Queda como fallida (v1.200: antes se quedaba a
         // medias para siempre y la app no sabía que no compró).
         mandado?.cortar()
         mandado = null

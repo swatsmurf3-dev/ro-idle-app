@@ -47,7 +47,7 @@ object EquipoDeBuild {
      */
     fun preparacion(r: Revision?, datos: DatosDelJuego, comprar: (Linea) -> Boolean = { false }): Preparacion {
         val l = r?.lineas.orEmpty().filter { it.estado == Estado.PREPARAR && it.indice != null && it.refinarA > 0 }
-        // Lo puesto en la ranura de una compra ya decidida tampoco se refina (v1.190: antes la forja lo subía minutos antes de cambiarlo,
+        // Lo puesto en la ranura de una compra ya decidida tampoco se refina (v1.200: antes la forja lo subía minutos antes de cambiarlo,
         // y si quedaba por encima de la nueva, a esa había que refinarla también). [comprar] dice cuáles: la app sabe si le alcanza y si
         // ya se intentó hoy (una compra que no sale no deja sin refinar lo puesto).
         val compras = r?.lineas.orEmpty().filter { it.estado == Estado.COMPRAR && !it.vacia && comprar(it) }
@@ -184,9 +184,9 @@ object EquipoDeBuild {
             var pasos = 0
             while (valor(o, nivelR) + runas <= meta + 0.01) {
                 // Seguro también para el servidor: si su ficha dijo menos de 100 % (o que la pieza no se refina), no se cuenta con ese paso,
-                // igual que el plan de refino (v1.190: antes la revisión la marcaba «para preparar» y la forja nunca la refinaba; quedaba atascada
+                // igual que el plan de refino (v1.200: antes la revisión la marcaba «para preparar» y la forja nunca la refinaba; quedaba atascada
                 // y la puesta tampoco se refinaba).
-                // Con lo que cobra de verdad el servidor si ya lo dijo, como el plan de refino (v1.190).
+                // Con lo que cobra de verdad el servidor si ya lo dijo, como el plan de refino (v1.200).
                 val p = tabla.siguiente(e, nivelR)?.let { RefinoServidor.conCostoVisto(itemId, it) }
                     ?.takeIf { it.esSeguro && (RefinoServidor.tasaVista(itemId, nivelR) ?: 10000) >= 10000 } ?: return null
                 material[p.material] = (material[p.material] ?: 0) + p.porIntento

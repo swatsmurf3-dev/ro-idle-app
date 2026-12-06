@@ -143,7 +143,7 @@ object Proyeccion {
             yo.efectos.elemAtk != null && r.elementoAtaque == yo.efectos.elemAtk -> 0
             else -> r.elementoAtaque
         }
-        return r.copy(efectos = ef, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam)
+        return r.copy(efectos = ef + r.album, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam)
     }
 
     private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>): Luchador? {

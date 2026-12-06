@@ -2,6 +2,7 @@ package roidle.app
 
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
+import roidle.nucleo.conAlbum
 
 /** Las cuentas acompañantes del grupo (hasta [MAX]), cada una con su sesión. */
 object Acompanantes {
@@ -85,9 +86,14 @@ class Acompanante(val ranura: Int) {
     @Volatile var estados: Map<Int, Int> = emptyMap()
 
     /** Sus números con sus propios buffs (como los de la principal). */
-    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { b ->
+    fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorSinAjuste(datos)?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }
+
+    fun luchadorSinAjuste(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { b ->
         roidle.nucleo.Buffs.propios(b, buffsQueDa(), estados)
     }
+
+    /** Lo medido en el juego de este personaje (v1.192–v1.193; ver [Registro.medidor]). */
+    @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
 
     fun buffsQueDa(): Map<Int, roidle.nucleo.Buffs.Dado> = roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel })
 
@@ -101,6 +107,7 @@ class Acompanante(val ranura: Int) {
         val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
         val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+            .conAlbum(album)
     }
 
     fun habilidades(datos: roidle.nucleo.DatosDelJuego): List<roidle.nucleo.HabilidadOfensiva> =
@@ -154,7 +161,8 @@ class Acompanante(val ranura: Int) {
         if (quedan > pocionesMax) pocionesMax = quedan
         // Las gasta: se le vieron más, o el cálculo dice que bebe 3 o más por hora en su mapa (p. ej. un tanque sin ninguna).
         val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
-        val gasta = pocionesMax > quedan || porHora >= 3
+        // (v1.190: 1 por hora, o ninguna con pociones en su lista; con 3 el apoyo del grupo bajaba el cálculo y no iba nunca.)
+        val gasta = pocionesMax > quedan || porHora >= 1 || (quedan == 0 && suLista.isNotEmpty())
         // Con lo que vende primero en el mismo viaje: con 350 z y 8.000 de botín no iba y cazaba sin pociones. (Solo si hace
         // falta: esto corre cada segundo.)
         val zeny by lazy { (parametros["Zeny"] ?: 0) + Registro.valorVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } }
@@ -179,6 +187,20 @@ class Acompanante(val ranura: Int) {
         return null
     }
     @Volatile private var avisoSinLugar = 0L
+
+    /**
+     * Cuando otro del grupo ya va a la tienda: le conviene ir también si le quedan menos pociones de HP que el doble de su mínimo (y las
+     * gasta) o lleva algo que vender que pese el 5 % o más (v1.190).
+     */
+    fun aprovechaViaje(): Boolean {
+        if (mochila.isEmpty()) return false
+        val suLista = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && (it.itemId < 9_000_000 || it.itemId in suLista) }.sumOf { it.cantidad }
+        val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
+        if ((pocionesMax > quedan || porHora >= 1 || suLista.isNotEmpty()) && quedan < 2 * maxOf(8, (porHora / 3).toInt())) return true
+        val pm = parametros["Peso máximo"] ?: return false
+        return pm > 0 && Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } * 100 / pm >= 5
+    }
 
     fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
 

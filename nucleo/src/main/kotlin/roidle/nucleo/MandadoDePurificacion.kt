@@ -22,7 +22,7 @@ class MandadoDePurificacion(val regreso:String,
     private var ultimoViaje=-1L
     /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
     private var dialogoCerrado=false
-    /** Si purificó de verdad (los minerales quedaron como se esperaba), para contar los intentos fallidos (v1.190). */
+    /** Si purificó de verdad (los minerales quedaron como se esperaba), para contar los intentos fallidos (v1.200). */
     var purifico=false
         private set
     /** La app ya tomó el resultado (se toma una sola vez). */
