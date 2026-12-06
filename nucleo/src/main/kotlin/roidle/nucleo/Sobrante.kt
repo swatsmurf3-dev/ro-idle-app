@@ -37,11 +37,16 @@ object Sobrante {
         // Solo las ranuras de siempre (no los visuales: 1024 en adelante), sin armas ni munición.
         if (e.grupo != "Armor" || e.donde == 0 || e.donde and 0x3FF.inv() != 0 || e.donde and 2 != 0) return false
         val (_, piezas, perfil) = deLaBuild(build, datos)
-        if (o.itemId in piezas) return false
         val puestos = mochila.filter { it.equipado }
         // Con un arma de dos manos el escudo no se compara (la build puede volver a una mano).
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         fun v(x: EnMochila) = EquipoDeBuild.valorDe(x, datos, perfil)
+        if (o.itemId in piezas) {
+            // Cuántas pide a la vez alguna de sus fases (dos accesorios iguales): con menos copias que eso, la que falta es esta.
+            val pide = if (e.donde == 136) build.equipoCompleto.maxOfOrNull { f -> f.piezas.count { it.ranura == RanuraDeBuild.ACCESORIO && o.itemId in it.todas } } ?: 1 else 1
+            if (mochila.count { it.indice != o.indice && it.itemId == o.itemId && it.cantidad > 0 } < maxOf(1, pide)) return false
+            return copiaQueSobra(o, e, puestos, ::v) { Runas.valor(it.runas, perfil.first, perfil.second) }
+        }
         fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.claseValida(eq, c, 99) } } ?: false
         val sale = if (e.donde == 136) {
             // Accesorio: va en cualquiera de las dos; se compara con el que menos rinde (con una libre, se pondría ahí).
@@ -57,5 +62,22 @@ object Sobrante {
             ocupan.sumOf { v(it) }
         }
         return v(o) <= sale + 0.01
+    }
+
+    /**
+     * Una copia de una pieza de la build que ya lleva puesta (v1.190): sobra si rinde igual o menos que la puesta y sus runas no son
+     * mejores (con runas iguales o peores, cualquier refino que se le diera se le puede dar a la puesta, que ya va adelante). Antes se
+     * guardaban todas: pesaban y, con runas iguales, la forja no sabía cuál subir y no refinaba la puesta. Accesorio: solo con las dos
+     * ranuras ocupadas y si no rinde más que el peor de los dos (si no, va en esa). Con cartas o refino nunca se vende (lo dice la regla).
+     */
+    private fun copiaQueSobra(o: EnMochila, e: DatosDelJuego.Equipo, puestos: List<EnMochila>, v: (EnMochila) -> Double, runas: (EnMochila) -> Double): Boolean {
+        if (o.cartas.any { it > 0 } || o.refino > 0) return false
+        val iguales = puestos.filter { it.itemId == o.itemId }
+        if (iguales.isEmpty()) return false
+        if (e.donde == 136) {
+            val acc = puestos.filter { it.puesto.toInt() and 136 != 0 }
+            if (acc.size < 2 || v(o) > acc.minOf { v(it) } + 0.01) return false
+        }
+        return iguales.any { p -> v(o) <= v(p) + 0.01 && runas(o) <= runas(p) + 0.01 }
     }
 }

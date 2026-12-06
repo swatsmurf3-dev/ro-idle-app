@@ -175,6 +175,15 @@ class MemoriaDeMapas {
         return d.muertes >= 1.5 && muertesPorHora(mapa, simuladas) > EleccionDeMapa.TOPE_MUERTES
     }
 
+    /**
+     * Olvida las muertes y las horas de todos los mapas (v1.190), sin tocar lo medido: para cuando la principal pasa a ser otro
+     * personaje (otro perfil). Las muertes son de quien caza (su nivel, su equipo); el ritmo, la EXP, el botín y las pociones son
+     * correcciones del cálculo, que ya cuenta al personaje. Las horas se van con las muertes: si no, las primeras muertes del nuevo
+     * se repartían entre las horas del anterior.
+     */
+    @Synchronized
+    fun olvidarMuertes() { version++; mapas.values.forEach { it.muertes = 0.0; it.horas = 0.0 } }
+
     /** Borra lo aprendido de [medida] en todos los mapas (p. ej. si cambió cómo se calcula). */
     @Synchronized
     fun olvidar(medida: Medida) { version++; mapas.values.forEach { it.extra.remove(medida) } }

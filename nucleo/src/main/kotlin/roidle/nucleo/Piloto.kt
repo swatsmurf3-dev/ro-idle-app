@@ -45,6 +45,25 @@ class PilotoDeMisiones {
         const val FALTA_MAX = 60_000L
         /** Cazando en otro mapa porque el de la misión no abre para todos: si el objetivo no sube en esto, vuelve al de la misión. */
         const val SIN_AVANCE_EN_OTRO_MS = 10 * 60_000L
+
+        /**
+         * La probabilidad (de 0 a 1) con que el monstruo suelta el objeto (v1.190): la pone la app con el botín del Codex del servidor
+         * o el de la wiki. Sin ella, el mapa para juntar un objeto es el de menor nivel donde alguno lo suelta, como antes.
+         */
+        @Volatile var probabilidadDeDrop: ((monstruo: Int, item: Int) -> Double)? = null
+
+        /**
+         * Dónde juntar [item] entre [mapas] (todos con algún monstruo que lo suelta): de los que lo dan al menos a la mitad de la
+         * mejor probabilidad, el de menor nivel (el más tranquilo). Antes era siempre el de menor nivel, aunque ahí cayera al 0,01 %
+         * y en otro abierto al 50 %: la misión no terminaba nunca.
+         */
+        fun mapaParaJuntar(mapas: List<MapaDelCatalogo>, item: Int): MapaDelCatalogo? {
+            val p = probabilidadDeDrop ?: return mapas.minByOrNull { it.nivelMedio }
+            val conProb = mapas.map { mp -> mp to (mp.monstruos.filter { item in it.drops }.maxOfOrNull { p(it.id, item) } ?: 0.0) }
+            val tope = conProb.maxOfOrNull { it.second } ?: 0.0
+            if (tope <= 0.0) return mapas.minByOrNull { it.nivelMedio }
+            return conProb.filter { it.second >= tope / 2 }.minByOrNull { it.first.nivelMedio }?.first
+        }
     }
 
     // La pantalla la cambia desde su hilo y el servicio desde el suyo: listas seguras entre hilos.
@@ -94,9 +113,9 @@ class PilotoDeMisiones {
         val mob = obj.monstruo
         val item = obj.itemId
         if (mob == null && item == null) return null
-        val alt = catalogo.mapas.filter { mp -> mp.id != mapa && mp.nivelMedio > 0 && mp.nivelQueAbre <= nivelPersonaje &&
+        val candidatos = catalogo.mapas.filter { mp -> mp.id != mapa && mp.nivelMedio > 0 && mp.nivelQueAbre <= nivelPersonaje &&
                 (if (mob != null) mp.monstruos.any { it.id == mob } else mp.monstruos.any { item in it.drops }) }
-            .minByOrNull { it.nivelMedio } ?: return null
+        val alt = (if (mob != null) candidatos.minByOrNull { it.nivelMedio } else mapaParaJuntar(candidatos, item!!)) ?: return null
         val progreso = obj.actual ?: 0L
         val (mapaAlt, inicial, desde) = alternativos[clave]?.takeIf { it.first == alt.id } ?: Triple(alt.id, progreso, 0L)
         val ahi = mapaActual?.substringBefore('@') == mapaAlt
@@ -260,11 +279,12 @@ class PilotoDeMisiones {
             }
         }
         // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta (abierto
-        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre).
+        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre). v1.190: entre los que lo
+        // dan al menos a la mitad de la mejor probabilidad ([mapaParaJuntar]).
         m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->
             val item = o.itemId!!
             val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
-                ?.minByOrNull { it.nivelMedio }
+                ?.let { mapaParaJuntar(it, item) }
             if (mapa != null) {
                 val ignorar = mapa.monstruos.filter { item !in it.drops }.map { it.id }
                 return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)

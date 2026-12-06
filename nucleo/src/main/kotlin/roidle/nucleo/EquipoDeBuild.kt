@@ -45,10 +45,14 @@ object EquipoDeBuild {
      * De una revisión, las piezas de la mochila que se refinan antes de ponérselas ([Estado.PREPARAR]) y las ranuras que ocuparán: lo
      * puesto ahí ya no se refina (se va a cambiar; refinarlo era tirar material).
      */
-    fun preparacion(r: Revision?, datos: DatosDelJuego): Preparacion {
+    fun preparacion(r: Revision?, datos: DatosDelJuego, comprar: (Linea) -> Boolean = { false }): Preparacion {
         val l = r?.lineas.orEmpty().filter { it.estado == Estado.PREPARAR && it.indice != null && it.refinarA > 0 }
+        // Lo puesto en la ranura de una compra ya decidida tampoco se refina (v1.190: antes la forja lo subía minutos antes de cambiarlo,
+        // y si quedaba por encima de la nueva, a esa había que refinarla también). [comprar] dice cuáles: la app sabe si le alcanza y si
+        // ya se intentó hoy (una compra que no sale no deja sin refinar lo puesto).
+        val compras = r?.lineas.orEmpty().filter { it.estado == Estado.COMPRAR && !it.vacia && comprar(it) }
         return Preparacion(l.associate { it.indice!! to it.refinarA },
-            l.fold(0L) { m, x -> m or (x.ponerEn.takeIf { it != 0 } ?: datos.objeto(x.objeto)?.equipo?.donde ?: 0).toLong() })
+            (l + compras).fold(0L) { m, x -> m or (x.ponerEn.takeIf { it != 0 } ?: datos.objeto(x.objeto)?.equipo?.donde ?: 0).toLong() })
     }
 
     /** Lo que vale una pieza para no cambiarla por una peor: defensa (con refino) y bonos del juego, aproximados. */

@@ -580,7 +580,12 @@ object Registro {
         // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) El equipo que alguna build pide se guardaba aunque
         // fuera de otra clase (la Espada de un Caballero en la mochila de un Sacerdote): para este personaje era peso muerto.
         val leSirve = roidle.nucleo.Sobrante.leSirve(obj.equipo, clases)
-        if ((id in datos.objetosDeBuilds && leSirve) || obj.ventaNpc <= 0) return false
+        // Lo que sobra con la progresión de equipo (v1.190): rinde igual o menos que lo puesto y su build no lo pide, o es otra copia de una
+        // pieza puesta que no rinde más. Se calcula antes porque «lo de builds» y «Raros» lo guardaban igual (casi todo el equipo que cae
+        // está en alguna build o sale con menos del 1 %): el sobrante de la v1.185 casi nunca se vendía.
+        val sobra = obj.equipo != null && Autopiloto.progresionEquipo && mochilaDe != null && r.venderEquipoSinBuild &&
+            !(roidle.nucleo.Runas.buenas(o.runas) && leSirve) && roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases)
+        if ((id in datos.objetosDeBuilds && leSirve && !sobra) || obj.ventaNpc <= 0) return false
         val equipo = obj.equipo
         if (equipo != null) {
             // «Equipo sin build» marcado (✓): se guarda todo el equipo.
@@ -592,8 +597,7 @@ object Registro {
             // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
             // Sin saber su clase (p. ej. una transclase que la app aún no nombra), se guarda todo el equipo, como antes.
             // v1.185: menos lo que sobra (rinde igual o menos que lo puesto en su ranura y la build no lo pide): eso se vende.
-            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) &&
-                (mochilaDe == null || !roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases))) return false
+            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return false
         }
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
         if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
@@ -605,7 +609,7 @@ object Registro {
         if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
         // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
         // guardaba el de otras clases (con o sin runas) para siempre.
-        if (r.guardarRaros && !esCarta && leSirve && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
+        if (r.guardarRaros && !esCarta && leSirve && !sobra && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         if (id in objetosDelBot(config)) return false
         // Lo que pide una misión aceptada se guarda hasta entregarla (el servidor cuenta lo que hay en la mochila: al juntar el
         // número, el viaje siguiente lo vendía y volvía a cero); lo que sobra sí se vende ([cuantoVender]), para no llenar la

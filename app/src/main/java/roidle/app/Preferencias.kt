@@ -117,21 +117,56 @@ object Preferencias {
     fun pruebaManualPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_manual",false)
     fun guardarPruebaManualPase(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_prueba_manual",si).apply() }
 
-    /** Los monstruos que ignorabas antes de que el pase los cambiara (null = no los cambió). */
-    fun evitarAntesDelPase(c: Context): List<Int>? = p(c).getString("pase_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }
-    fun guardarEvitarAntesDelPase(c: Context, l: List<Int>?) {
-        p(c).edit().apply { if (l == null) remove("pase_evitar") else putString("pase_evitar", l.joinToString(",")) }.apply()
+    /**
+     * Los monstruos que ignoraba la principal [personaje] antes de que el piloto de misiones los cambiara (null = no los cambió).
+     * Por personaje (v1.190): era una sola llave y, al cambiar de perfil con el piloto a medias, al principal nuevo se le ponía lo
+     * que ignoraba el anterior. La llave vieja (sin nombre) pasa al primer principal que la lee: era de quien jugaba entonces.
+     */
+    fun evitarAntesDelPiloto(c: Context, personaje: String): List<Int>? {
+        if (personaje.isBlank()) return null
+        heredarLlaveVieja(c, "piloto_evitar", personaje)
+        return p(c).getString("piloto_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+    }
+    fun guardarEvitarAntesDelPiloto(c: Context, personaje: String, l: List<Int>?) {
+        if (personaje.isBlank()) return
+        val k = "piloto_evitar:" + personaje.lowercase()
+        p(c).edit().apply { if (l == null) remove(k) else putString(k, l.joinToString(",")) }.apply()
     }
 
-    /** Los monstruos que ignorabas antes de que el piloto de misiones los cambiara (null = no los cambió). */
-    fun evitarAntesDelPiloto(c: Context): List<Int>? = p(c).getString("piloto_evitar", null)?.let { t -> t.split(',').mapNotNull { it.trim().toIntOrNull() } }
-    fun guardarEvitarAntesDelPiloto(c: Context, l: List<Int>?) {
-        p(c).edit().apply { if (l == null) remove("piloto_evitar") else putString("piloto_evitar", l.joinToString(",")) }.apply()
+    /** La llave de antes de la v1.190 (sin nombre), si quedó con algo: pasa a la de [personaje] si esa está vacía. */
+    private fun heredarLlaveVieja(c: Context, llave: String, personaje: String) {
+        val x = p(c)
+        val vieja = x.getString(llave, null) ?: return
+        val k = llave + ":" + personaje.lowercase()
+        x.edit().apply { if (!x.contains(k)) putString(k, vieja) }.remove(llave).apply()
     }
 
-    /** Filtro original de cada acompañante; sobrevive a una desconexión. */
-    fun evitarAntesDelPase(c: Context, personaje: String): List<Int>? =
-        p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+    /**
+     * Las muertes por mapa son del personaje que caza (v1.190): con otro principal (otro perfil), se olvidan; lo demás aprendido (el
+     * ritmo, la EXP, el botín y las pociones) corrige el cálculo, que ya cuenta al personaje, y se queda. true = las olvidó.
+     */
+    fun duenoDeLaMemoria(c: Context, nombre: String): Boolean {
+        if (nombre.isBlank()) return false
+        val x = p(c)
+        val antes = x.getString("ap_memoria_de", null)
+        if (antes.equals(nombre, ignoreCase = true)) return false
+        val olvida = antes != null
+        if (olvida) Autopiloto.memoria.olvidarMuertes()
+        x.edit().putString("ap_memoria_de", nombre).apply { if (olvida) putString("ap_memoria", Autopiloto.memoria.aTexto()) }.apply()
+        return olvida
+    }
+
+    /**
+     * Filtro original de cada personaje antes del pase (null = el pase no lo cambió); sobrevive a una desconexión. La principal usa la
+     * misma llave desde la v1.190 (antes tenía una sola, sin nombre: al cambiar de perfil con un pase a medias, al principal nuevo se
+     * le ponía lo que ignoraba el anterior). Si ese personaje vuelve como acompañante, se le devuelve igual.
+     */
+    fun evitarAntesDelPase(c: Context, personaje: String, principal: Boolean = false): List<Int>? {
+        if (personaje.isBlank()) return null
+        // La llave vieja era de la principal: solo ella la hereda.
+        if (principal) heredarLlaveVieja(c, "pase_evitar", personaje)
+        return p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+    }
     fun guardarEvitarAntesDelPase(c: Context, personaje: String, l: List<Int>?) {
         if (personaje.isBlank()) return
         val k = "pase_evitar:" + personaje.lowercase()
