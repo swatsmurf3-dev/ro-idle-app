@@ -335,8 +335,14 @@ class ServicioCaza : Service() {
                     // En su prueba de clase sola, o con el mapa del líder cerrado para él, su sesión tampoco se va con el líder (el
                     // teletransporte del grupo del juego, su llamada, al revivir): antes la sacaba del mapa de la prueba a los 25 s, o
                     // intentaba entrar a un mapa que no le abre y se quedaba parado. Con el Mestre no hace falta: va en un mandado.
-                    c.sesion.noSeguirAlLider = (c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null) ||
-                        c.mapaCerrado != null || c.atrasado
+                    val enSuPrueba = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
+                    c.sesion.noSeguirAlLider = enSuPrueba || c.mapaCerrado != null || c.atrasado
+                    c.sesion.porQueNoSigo = when {
+                        enSuPrueba -> "estoy en mi prueba de clase"
+                        c.atrasado -> "cazo aparte por el nivel"
+                        c.mapaCerrado != null -> "el mapa del líder (${c.mapaCerrado}) no me abre"
+                        else -> ""
+                    }
                     sincronizarGrupo(c)
                 }
                 paso("su config") { configurarAcompanante(c) }
@@ -2984,7 +2990,22 @@ class ServicioCaza : Service() {
         if (paso is roidle.nucleo.PasoDeClase.FaltaBuild && avisosDeClase[clave] != paso.texto) {
             avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
         }
+        // Para renacer el servidor pide bajarse del Peco (v1.190): se baja sola, como con el botón «Desmontar» del juego (cada 2 min
+        // como mucho). El carro y el halcón no: quitarlos obliga a volver a alquilarlos; eso lo dice la espera y lo decides tú.
+        if (paso is roidle.nucleo.PasoDeClase.Esperar && tuya) s.marcoDeClase()?.troca?.takeIf { t -> t.renacer && t.faltas.any { f -> pideDesmontar(f) } }?.let {
+            if (ahora - (desmontadoEn[clave] ?: 0L) >= 120_000) { desmontadoEn[clave] = ahora; s.desmontar(); Registro.anotar("[$nombre] Para renacer: me bajo del Peco Peco.") }
+        }
         return paso
+    }
+
+    /** Cuándo se pidió bajarse del Peco para renacer, por personaje. */
+    private val desmontadoEn = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /**
+     * Una falta del renacimiento que pide bajarse de la montura («Desmonte do Peco Peco», «Saia da montaria»…). No si también habla del
+     * carro o del halcón: sin Peco, ese mismo pedido quita el carro.
+     */
+    private fun pideDesmontar(falta: String): Boolean = roidle.nucleo.sinAcentos(falta).let { f ->
+        ("peco" in f || "montaria" in f || "montad" in f || "desmont" in f) && "carr" !in f && "falc" !in f
     }
 
     /** El cambio que espera con la prueba en curso: la clase siguiente de la build, con su Mestre (de la enciclopedia del juego). */

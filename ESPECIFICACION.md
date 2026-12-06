@@ -2700,3 +2700,126 @@ vuelve; el refino de la puesta contra las runas de la otra y nada con cartas; el
 copia con ATK mágico +8 % y dos iguales sin diferencia no se cambian; dos copias con runas distintas ya no frenan el refino: se pone la de
 la runa y se queda para refinarla en vez de ponerse las del Eden) y `MandadoDeRefinoTest` (+1: con otra copia de otras runas y los índices
 cambiados al reconectar, la forja sigue con la suya). Todas las pruebas del núcleo y la app compilando.
+
+### Revisión a fondo del bot automático (v1.190)
+
+Pedido: «Necesito que des una pasada al bot automático a fondo para corregir posibles errores y hacer mejoras».
+
+Se revisó todo lo que hace solo: el grupo, el renacimiento y el cambio de clase, la sesión con sus mandados (tienda, forja,
+purificación, encaje de cartas, praças), el autopiloto (mapas, compras, lo que se vende, puntos) y el servicio que los junta.
+
+**Grupo**
+- *Los que cazan aparte por el nivel salen del grupo.* Mientras alguien del grupo está a más de 15 niveles del más alto, el juego no
+  reparte la EXP a nadie («ninguém divide nada»). Antes el que cazaba aparte (el apoyo que quedó más de 15 abajo, v1.177; el que renació)
+  seguía dentro y nadie recibía el reparto. Ahora sale del grupo del juego, el líder no lo invita, no lo llama ni lo cuenta para pedir el
+  reparto, y vuelve al quedar a 12 o menos (`ConfigDeGrupo.aparte`).
+- *La principal renació.* Con ella en el nivel 1, el grupo entero bajaba a los mapas de nivel 1 y nadie ganaba nada. Ahora los que quedaron
+  a más de 30 niveles por encima cazan aparte en su nivel hasta que ella quede a 12 o menos (`ApoyoAtrasado.adelantado`). Más de 30 abajo
+  (el que renació) también caza aparte con la EXP «para quien mata» (antes solo con la repartida).
+- *Las praças.* El que era apoyo puro al quedar aparte se sigue tratando como apoyo en las praças. La espera de la praça de EXP (Angel,
+  v1.178: esperar al apoyo de 15 a 30 niveles atrás) ya no espera al detenido (contraseña, expulsión), al que renació ni al que caza muy por
+  encima de la principal renacida: esperarlos no los mete al reparto y dejaba a todos días sin la praça.
+- *La corona.* Si quedó en otro de los tuyos, se la pasa al líder elegido esté donde esté, si está conectado (la wiki: «a qualquer membro
+  online, mesmo que ele esteja em outro mapa ou em outro canal»; el cliente tampoco lo impide). Antes esperaba a que llegara al mismo mapa
+  y canal, y si caía en uno que caza aparte no se devolvía nunca; ese, ahora, sale del grupo y la corona pasa al siguiente.
+- *La llamada.* En el juego, al acabarse el tiempo de la llamada van todos los que no dijeron que no («Indo até o líder...»; la wiki:
+  «sem precisar aceitar»). Ahora toda llamada se contesta: «voy» solo a la de tu líder; «no voy», con el motivo en el registro, a la de
+  otro de los tuyos que tenga la corona, a la de quien no es tuyo, al líder elegido y al que caza aparte (su prueba de clase, el nivel o el
+  mapa del líder que no le abre). Antes la de otro de los tuyos arrastraba a todos (y el servicio los regresaba) y la de quien no es tuyo
+  se dejaba correr (`CoordinadorDeGrupo.contestarLlamada`).
+- *Crear el grupo.* Con grupo, los intentos vuelven a cero: antes, tras dos grupos creados, los siguientes salían con el paquete clásico,
+  sin la contraseña para entrar directo.
+
+**Renacimiento y clase**
+- *Renacer con algo pendiente.* El juego da el renacimiento por «disponible» aunque falte algo (gastar los puntos de habilidad, bajarse
+  del Peco Peco…) y esconde el botón de la Valquiria hasta cumplirlo. Antes se iba igual, no renacía y lo reintentaba cada 10 min. Ahora
+  espera y la línea dice lo que falta.
+- *El Peco Peco.* Si lo que falta es bajarse de él, se baja sola con el mismo pedido del botón «Desmontar» del juego (`CZ_REQ_CARTOFF`;
+  con Peco ese pedido solo desmonta), cada 2 min como mucho. No si la falta habla también del carro o del halcón: sin Peco, ese mismo
+  pedido quita el carro. El carro y el halcón no se quitan solos (hay que volver a alquilarlos): la espera lo dice y lo decides tú.
+- *Lo que dice la Valquiria.* Al renacer avisa que «perderá» los niveles, que se «reinicia» o que «recomeça»: eso es lo que se busca y ya
+  no frena (antes solo «recomeça»; con «perderá» o «reinicia» no confirmaba nunca). Se confirma si habla de renacer o si no nombra otra
+  clase (sin contar «mestre», «professor» ni «criador»): antes la que contaba las trascendidas («podrá ser Lorde, Paladino…») no se
+  contestaba nunca. Desistir, abandonar o cancelar siguen frenando.
+- *Los puntos que sobran.* Con todas las fases de la build cumplidas, los puntos de atributo que sobran (la transclase da 52 más que la
+  clase normal) van a los atributos de la última fase, en proporción a lo que pide y hasta 99 (los que deja en 1 no se tocan). En la última
+  clase de la build, con todas sus habilidades en su nivel, los puntos de habilidad que sobran van a las útiles que se puedan subir. Antes
+  los dos se guardaban para siempre.
+
+**Mandados de la sesión**
+- *La praça cortada.* Si una caída cortó una visita a la praça, la config de antes (con tus ignorados) se devuelve apenas está cazando.
+  Antes cualquier viaje en el minuto de red estable (el pase, el autopiloto, al revivir) la soltaba y seguía con la de adentro, sin tus
+  ignorados, también en los acompañantes. Si el servidor la metió desde la fila, la visita se vuelve a guardar (a dónde vuelve y con qué
+  config).
+- *La purificación.* La app toma el resultado del mandado (purificó o no). Antes lo deducía de los minerales brutos que quedaban, y una
+  purificación buena contaba como fallida: a la tercera, 24 h sin refino.
+- *El encaje de cartas.* Cortado por la conexión o una muerte, se reintenta en 10 min (no en 2 h). Al revivir primero se vuelve a poner la
+  pieza y después vuelve a cazar (antes se quedaba en el punto de guardado). El tiempo para ponérsela cuenta desde que vuelve, con hasta
+  60 s de espera a la mochila (antes, tras 15 s de reconexión, se rendía sin pedirlo). Tras reconectar busca la pieza por objeto, runas y
+  cartas (antes, si el índice cambiaba, podía ponerse otra copia igual sin la carta). Con el HP bajo no se quita la pieza (un tanque sin
+  escudo podía morir justo ahí). En «Me pregunta», la pieza quitada también vuelve a ponerse sola.
+- *La forja.* La pieza que se prepara en la mochila solo sube con pasos seguros también para el servidor: si su ficha dice menos de 100 %,
+  se vuelve sin gastar y la revisión de la build ya no cuenta con ese paso (antes quedaba «para preparar» para siempre y la puesta tampoco
+  se refinaba). Si la forja cobra otro precio, otra cantidad u otro material que la guía, el plan usa lo del servidor (antes, un viaje a
+  Prontera por hora que terminaba en «coste o material distinto»).
+- *La red.* Un paquete desconocido que llega cada menos de 60 s ya no deja la red sin «asentar» para siempre (frenaba, sin decir por qué,
+  todo lo que espera el minuto de red estable).
+- *Expulsado por el servidor* con el motivo 0 (sin motivo) o 3 (tiempo o mucho retraso): es pasajero y se reintenta con las esperas
+  normales. Antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras.
+- *Una compra o venta cortada* con resultado incierto queda como fallida (antes, a medias para siempre: la app no sabía que no compró).
+
+**Autopiloto**
+- *Lo que sobra se vende.* «Lo de builds» y «Raros» guardaban casi todo el equipo que cae (casi todo está en alguna build o sale con menos
+  del 1 %): el sobrante de la v1.185 casi nunca se vendía. Ahora lo que sobra con la progresión de equipo se decide antes. Una copia de una
+  pieza de la build que ya lleva puesta sobra si no rinde más y sus runas no son mejores; con cartas o refino nunca se vende; el accesorio,
+  solo con las dos ranuras ocupadas y si no rinde más que el peor; si la build pide dos iguales, se guarda hasta tener las dos puestas.
+- *Las muertes por mapa.* Una sola muerte (un MVP, un tirón de la red) ya no saca un mapa de la elección unas 13 h: desde la segunda muerte
+  reciente cuenta lo que pasó, como para dejarlo por peligroso. Las muertes son del personaje que caza: con otro principal (otro perfil)
+  se olvidan; lo demás aprendido (ritmo, EXP, botín, pociones) se queda.
+- *Lo ignorado antes del pase y del piloto*, por personaje: era una sola llave y, al cambiar de perfil con un pase o el piloto a medias, al
+  principal nuevo se le ponía lo que ignoraba el anterior.
+- *El piloto de misiones* junta cada objeto donde cae a buen ritmo: entre los mapas que lo dan al menos a la mitad de la mejor probabilidad
+  (el botín del Codex si llegó; si no, el de la wiki), el de menor nivel. Antes, el de menor nivel donde alguno lo soltara, aunque fuera
+  al 0,01 %.
+- *El mapa del grupo* se valora con todos los que cazan con el grupo aunque en ese momento no estén en tu mapa (antes, con uno en la tienda
+  o reconectando se valoraba sin él, y el líder podía irse a otro mapa por eso). Los que cazan aparte no cuentan, ni frenan el cambio de
+  mapa ni las compras.
+- *El farmeo de la build* solo entra en la cuenta cazando solo (en grupo salía en el texto sin haberse contado).
+- *Las compras de equipo fallidas* (se cortó la conexión, el NPC no abrió la tienda, se tardó o un viaje la dejó) se reintentan en 1 h y no
+  en 24 h.
+- *No refina lo que va a cambiar:* lo puesto en la ranura de una compra ya decidida (le alcanza, no se intentó hoy y puede ir) no se sube
+  minutos antes de cambiarlo.
+
+**Servicio**
+- *Las muertes de los acompañantes* cuentan para dejar el monstruo del pase o de las cartas (antes solo las de la principal, y el grupo
+  volvía una y otra vez donde moría un acompañante). Cazando aparte, a la segunda muerte en una hora en el mismo mapa lo deja 6 h y elige
+  otro; sin ninguno seguro, el que abre más bajo, con un aviso (antes se quedaba quieto, a veces en la ciudad tras revivir).
+- *El pase y las cartas:* tres viajes que terminan sin llegar dejan ese objetivo (antes pedía el viaje cada 90 s para siempre).
+- *El reloj de la principal:* cada paso con su propio try (un error en el cambio de clase o el Eden se saltaba cada segundo la praça,
+  ponerse lo de la mochila, el baúl, vigilar el bot y soltar la pausa).
+- *El botín:* cazando aparte, cada uno recoge lo suyo (la principal no está para recogerlo).
+- *La forja de los acompañantes* también con la principal a mano, en el navegador o reconectando (antes nadie refinaba mientras tanto).
+- *Las credenciales cifradas* se abren una sola vez por proceso (el grupo las abría una vez por acompañante y, si el almacén de llaves
+  fallaba una vez y la siguiente no, se leía y escribía en archivos distintos).
+
+**Lo que se miró y no se hizo**
+- Que compre equipo el acompañante que caza aparte: es un estado pasajero, y una compra a medias al volver al grupo es más riesgo que
+  ganancia.
+- Vender lo que guarda «Curación» (ingredientes de Culinária, comida de la mascota): se compra a propósito.
+- Reclamar solos los premios del pase: sería una función nueva; el botón «Coletar todos» del juego los cobra de una vez.
+- Entregar la prueba de clase de la principal sin esperar 30 s: el servidor tiene que actualizar su marco antes.
+- Vagas de misiones por categoría: el rechazo ya espera 10 min y las vagas van por sección (história, quadro, degrau).
+- Revisar el peso antes de renacer: lo cubren el viaje a la tienda y el aviso de peso.
+- Retomar solo el piloto de misiones tras morir en su meta: ya se pausa a la tercera muerte en una hora y avisa; retomarlo solo lo
+  volvería a mandar al mapa donde murió.
+- Quitarse solo el carro o el halcón para renacer: obliga a volver a alquilarlos.
+
+**Comprobado:** `RevisionV190Test` (13: la copia que no rinde más sobra y con mejores runas, refino o cartas se guarda; dos accesorios
+iguales de la build se guardan hasta tener los dos; la ranura de una compra decidida no se refina; la compra cortada queda fallida; una
+muerte sola no cambia la elección y otro principal olvida las muertes pero no lo medido; renacer con faltas espera y la última clase;
+la Valquiria que avisa que pierde los niveles o nombra las trascendidas; el piloto por probabilidad; el adelantado de la principal
+renacida; el que caza aparte sale del grupo y el líder no lo invita, no lo llama ni lo cuenta; la llamada de otro de los tuyos o al líder
+elegido se contesta que no; el plan de refino con lo que cobra la forja; la revisión no prepara con un paso de menos de 100 %),
+`EncajeTest` (+2: tras una reconexión larga con los índices cambiados se pone la suya y no otra copia; si el servidor encajó sin que
+llegara la respuesta, la que trae la carta), `AutomatizacionTest` (el resultado de la purificación), `GrupoTest` (la corona en otro mapa
+y la llamada de quien no es tuyo, que se contesta) y `TiendaTest`. Todas las pruebas del núcleo y la app compilando.

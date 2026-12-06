@@ -10,7 +10,16 @@ import roidle.nucleo.Cuenta
 object Credenciales {
     private const val ARCHIVO = "cuenta"
 
-    private fun prefs(contexto: Context): SharedPreferences = try {
+    /**
+     * Las preferencias cifradas, abiertas una sola vez por proceso (v1.190). Abrirlas pasa por el almacén de llaves del teléfono y el
+     * grupo las abría varias veces seguidas (una por acompañante); además, si el almacén fallaba una vez y la siguiente no, se leía y
+     * escribía en archivos distintos.
+     */
+    @Volatile private var abiertas: SharedPreferences? = null
+
+    private fun prefs(contexto: Context): SharedPreferences = abiertas ?: synchronized(this) { abiertas ?: abrir(contexto.applicationContext ?: contexto).also { abiertas = it } }
+
+    private fun abrir(contexto: Context): SharedPreferences = try {
         val llave = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
         EncryptedSharedPreferences.create(
             ARCHIVO,

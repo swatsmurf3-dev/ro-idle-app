@@ -62,7 +62,8 @@ Con el próximo diagnóstico confirmar:
      consume el álbum, y el bono del álbum es mucho menor que el de la carta encajada.
    - *Cómo:* no registrar las cartas que pide la build mientras su pieza no la tenga encajada. Va junto con la Fase 2.2.
    - *Comprobar:* prueba, y el registro dice «la guardo para encajarla en …».
-4. ✓ v1.185 · **Puntos de atributo sin usar.**
+4. ✓ v1.185 (v1.190: con todas las fases cumplidas, los que sobran van a los de la última fase, y en la última clase los de
+   habilidad sobrantes a las útiles) · **Puntos de atributo sin usar.**
    - *Evidencia:* KnightSkuner tiene 1 libre y Redingo «guardo 4 puntos… ya llegaste a lo que pide la fase».
    - *Cómo:* al llegar a lo que pide la fase, seguir con lo que pide la fase siguiente, en el mismo orden. Solo guardar si el siguiente
      punto cuesta más de lo que tiene.
@@ -158,7 +159,8 @@ Con el próximo diagnóstico confirmar:
    - *Evidencia:* KnightSkuner tiene Rapidez con Dos Manos Nv 6, que pide espada de dos manos, y usa lanza.
    - *Cómo:* detectarlas y avisar. Un reset de habilidades cuesta 1 voto en la tienda de votos (llega por correo) o 1.000.000 de
      zeny en el Hipnotizador. Nunca resetear solo.
-3. ✓ v1.185, automático · **Renacimiento (Base 99 y Job 50).**
+3. ✓ v1.185, automático (v1.190: espera lo que el juego pide antes, se baja sola del Peco Peco y contesta a la Valquiria aunque
+   avise que pierde los niveles; el grupo no baja con ella a los mapas de nivel 1) · **Renacimiento (Base 99 y Job 50).**
    - *Hoy:* las misiones ya muestran el camino (Aprendiz T → Espadachín T → Lord).
    - *Cómo:* automatizar como el cambio de clase, pero con tu OK: sale del grupo, la Valquiria y la build trascendida.
    - Cuando alguien se acerque a 99.

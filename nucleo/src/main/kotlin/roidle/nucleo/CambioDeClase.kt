@@ -186,6 +186,9 @@ object PlanDeClase {
         }
         if (t == null || oferta == null) return PasoDeClase.Esperar("El servidor todavía no ofrece ${datos.nombre}" + (t?.recusa?.let { " ($it)" } ?: "") + ".")
         if (t.estado != "disponivel") return PasoDeClase.Esperar("${datos.nombre}: " + (t.faltas.firstOrNull() ?: t.recusa ?: "todavía no disponible") + ".")
+        // El renacimiento viene «disponible» aunque le falte algo (gastar los puntos de habilidad, bajarse del Peco…): el juego no deja
+        // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.190: antes se iba igual, no renacía y se reintentaba cada 10 min.
+        if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombre}: falta " + t.faltas.joinToString("; ") + ".")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
         val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombre}.")
         return PasoDeClase.IrAlMestre(datos, oferta.nombre.ifBlank { datos.nombre }, troca.mestre, oferta.mestre ?: aviso?.mestre, mapa, oferta.viagem ?: aviso?.viagem)
@@ -458,6 +461,10 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             "mudar de profissao", "trocar de profissao", "tornar se", "evoluir", "evolucao")
         /** Una pregunta para dejar o perder algo: nunca se le contesta con un «Sim» a secas. */
         private val PELIGRO = listOf("desist", "abandon", "recomec", "cancel", "reinici", "perder", "apagar", "esquec", "resetar", "redefin")
+        /** Lo que la Valquiria avisa al renacer (vuelve al nivel 1): ahí no frena. */
+        private val PELIGRO_DEL_RENACER = setOf("recomec", "reinici", "perder", "resetar", "redefin")
+        /** Nombres de trascendidas que también son palabras comunes (Champion, Scholar y Creator en portugués). */
+        private val PALABRAS_COMUNES = setOf("mestre", "professor", "criador")
         /** Especies de «NPC» que no son personas: portales (45, 139) e invisibles (111, 844, 32767). */
         private val NO_SON_NPC = setOf(45, 139, 111, 844, 32767)
 
@@ -502,12 +509,17 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             // a secas no se manda nunca.
             val pregunta = dialogo.dropLastWhile { it.startsWith("Menú: ") }.takeLastWhile { !it.startsWith("Menú: ") }.joinToString(" ")
             val p = " " + norm(pregunta) + " "
-            // Al renacer la Valquiria avisa que «recomeça» del nivel 1: eso es lo que se busca (las demás palabras siguen frenando).
-            if (PELIGRO.any { w -> p.contains(" $w") && !(renacer && w == "recomec") }) return null
+            // Al renacer la Valquiria avisa que «recomeça» del nivel 1 (que pierde los niveles, que se reinician): eso es lo que se busca
+            // (v1.190: antes solo «recomeça»; con «perderá» o «reinicia» no confirmaba nunca). Desistir, abandonar o cancelar siguen frenando.
+            if (PELIGRO.any { w -> p.contains(" $w") && !(renacer && w in PELIGRO_DEL_RENACER) }) return null
+            val dijo = dialogo.filterNot { it.startsWith("Menú: ") }.joinToString(" ")
+            // Al renacer (v1.190): se confirma si lo que dijo habla de renacer, o si no nombra otra clase sin contar «mestre», «professor»
+            // ni «criador», que también son palabras. Antes la Valquiria que contaba las trascendidas («podrá ser Lorde, Paladino…») o
+            // decía «mestre» no se contestaba nunca.
+            if (renacer) return if (nombra(dijo, objetivo) || !nombra(dijo, otras.filter { norm(it) !in PALABRAS_COMUNES })) si[0].index + 1 else null
             // Ninguna opción nombra una clase: es el Mestre de esta (la oferta del servidor llevó con él), así que se confirma,
             // salvo que lo que dijo hable de otra clase de las que se pueden elegir (el Mestre del Espadachín no preguntaba con
             // el nombre de la clase y la app no confirmaba: había que entrar a aceptar).
-            val dijo = dialogo.filterNot { it.startsWith("Menú: ") }.joinToString(" ")
             return if (!nombra(dijo, otras)) si[0].index + 1 else null
         }
     }

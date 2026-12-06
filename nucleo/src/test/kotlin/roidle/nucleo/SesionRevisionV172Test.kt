@@ -428,6 +428,7 @@ class SesionRevisionV172Test {
         acompananteEnSuPrueba(liderEnNavegador = false)
         llega(grupo("pay_fild04", "prt_fild02"))
         sesion.noSeguirAlLider = true
+        sesion.porQueNoSigo = "estoy en mi prueba de clase"
         llega(llamada(7))
         assertEquals(false, respuestasALlamadas().single().getBoolean("vai"))
         assertTrue("no voy (estoy en mi prueba de clase)" in lineas(), lineas())

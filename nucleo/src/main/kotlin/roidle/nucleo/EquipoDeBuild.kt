@@ -186,7 +186,9 @@ object EquipoDeBuild {
                 // Seguro también para el servidor: si su ficha dijo menos de 100 % (o que la pieza no se refina), no se cuenta con ese paso,
                 // igual que el plan de refino (v1.190: antes la revisión la marcaba «para preparar» y la forja nunca la refinaba; quedaba atascada
                 // y la puesta tampoco se refinaba).
-                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro && (RefinoServidor.tasaVista(itemId, nivelR) ?: 10000) >= 10000 } ?: return null
+                // Con lo que cobra de verdad el servidor si ya lo dijo, como el plan de refino (v1.190).
+                val p = tabla.siguiente(e, nivelR)?.let { RefinoServidor.conCostoVisto(itemId, it) }
+                    ?.takeIf { it.esSeguro && (RefinoServidor.tasaVista(itemId, nivelR) ?: 10000) >= 10000 } ?: return null
                 material[p.material] = (material[p.material] ?: 0) + p.porIntento
                 costo += maxOf(0, p.zeny)
                 nivelR = maxOf(nivelR + 1, p.a)

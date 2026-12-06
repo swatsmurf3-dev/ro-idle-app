@@ -76,7 +76,7 @@ object RefinoServidor {
         val mismo = material == p.material || material == PlanDeRefino.deLaCuenta(p.material)
         return p.copy(material = if (mismo) p.material else material, porIntento = cantidad, zeny = precio.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
     }
-    fun olvidarTasas() = tasasVistas.clear()
+    fun olvidarTasas() { tasasVistas.clear(); costosVistos.clear() }
     /** «objeto:refino=tasa» separados por comas. */
     fun tasasTexto(): String = tasasVistas.entries.joinToString(",") { (k, v) -> "${k.first}:${k.second}=$v" }
     fun cargarTasas(t: String?) {

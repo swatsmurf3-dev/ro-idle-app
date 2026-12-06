@@ -171,4 +171,35 @@ class EncajeTest {
         m2.bolsa.poner(listOf(botas.copy(puesto = 0L), chonchon)); m2.ahora += 1_000; e2.tic(m2)
         assertEquals(TiendaPaquetes.CZ_REQ_WEAR_EQUIP, m2.ids().last())
     }
+
+    @Test fun `tras una reconexion larga y con los indices cambiados se pone la suya, no otra copia`() {
+        // v1.190: las Botas con una runa puestas y otras iguales sin runa en la mochila.
+        val b = build(fase(1, 99, 2406, 4009))
+        val suyas = botas.copy(runas = listOf(Runa(20, 3, 2)))
+        val m = Manos(); m.bolsa.poner(listOf(suyas, chonchon, EnMochila(9, 2406, 5, 1, 0L, 0)))
+        val e = MandadoDeCarta(assertNotNull(Encaje.siguiente(b, 20, m.bolsa.todo(), d)))
+        e.tic(m); m.bolsa.puesto(1, 0); e.tic(m)
+        e.interrumpir(m); m.bolsa.vaciar()
+        assertTrue(e.cortado, "un corte no es un rechazo: se reintenta pronto")
+        // Reconecta 20 s después: con la mochila vacía espera (antes, pasados 15 s desde el corte, se rendía sin pedir ponérsela).
+        m.ahora += 20_000; e.tic(m)
+        assertFalse(e.terminado)
+        // Llega la mochila con los índices cambiados: la otra copia quedó en el 1 y las suyas en el 5.
+        m.bolsa.poner(listOf(EnMochila(1, 2406, 5, 1, 0L, 0), suyas.copy(indice = 5, puesto = 0L), chonchon))
+        m.ahora += 1_000; e.tic(m)
+        assertEquals(TiendaPaquetes.CZ_REQ_WEAR_EQUIP, m.ids().last())
+        assertEquals(5, Lector(m.enviados.last(), 2).u16(), "las suyas, no la otra copia")
+    }
+
+    @Test fun `si el servidor encajo la carta sin que llegara la respuesta, se pone la que la tiene`() {
+        // v1.190: dos Botas iguales; se corta tras pedir encajar y al volver una ya trae la carta.
+        val b = build(fase(1, 99, 2406, 4009))
+        val m = Manos(); m.bolsa.poner(listOf(botas, chonchon, EnMochila(9, 2406, 5, 1, 0L, 0)))
+        val e = MandadoDeCarta(assertNotNull(Encaje.siguiente(b, 20, m.bolsa.todo(), d)))
+        e.tic(m); m.bolsa.puesto(1, 0); e.tic(m); e.lista(m, listOf(1))
+        e.interrumpir(m); m.bolsa.vaciar()
+        m.bolsa.poner(listOf(EnMochila(2, 2406, 5, 1, 0L, 0), botas.copy(indice = 4, puesto = 0L, cartas = listOf(4009, 0, 0, 0))))
+        m.ahora += 1_000; e.tic(m)
+        assertEquals(4, Lector(m.enviados.last(), 2).u16())
+    }
 }

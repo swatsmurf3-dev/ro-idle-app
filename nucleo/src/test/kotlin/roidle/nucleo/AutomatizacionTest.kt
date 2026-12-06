@@ -273,6 +273,8 @@ class AutomatizacionTest {
         m.bolsa.quitar(3, 10); m.bolsa.poner(listOf(EnMochila(4, 985, 3, 3, 0, 0)))
         p.tic(m, false)
         assertTrue(p.terminado); assertEquals("pay_fild04", m.regreso)
+        // v1.190: la app toma este resultado (purificó) en vez de deducirlo de los brutos que quedan (aquí quedan 3).
+        assertTrue(p.purifico)
     }
 
     @Test fun purificacionSinPausaConfirmadaSigueCazando() {
@@ -282,5 +284,6 @@ class AutomatizacionTest {
         p.tic(m, true)
         m.ahora += 11_000; p.tic(m, true)
         assertTrue(p.terminado); assertEquals("pay_fild04", m.regreso)
+        assertFalse(p.purifico)
     }
 }

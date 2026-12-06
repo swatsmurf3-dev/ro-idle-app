@@ -49,8 +49,10 @@ class GrupoTest {
         assertTrue(c.aceptarInvitacion("RO Idle Spacing", "Herrerito"))
         assertTrue(!c.aceptarInvitacion("Grupo de un extraño", "Herrerito"))
         assertTrue(!c.aceptarInvitacion("RO Idle Spacing", "Spacing")) // el líder no acepta invitaciones
-        assertEquals(7 to true, c.contestarLlamada("""{"fase":"aberto","pedido":7,"lider":"Spacing","mapa":"pay_dun00"}""", "Herrerito"))
-        assertNull(c.contestarLlamada("""{"fase":"aberto","pedido":8,"lider":"Desconocido","mapa":"x"}""", "Herrerito"))
+        assertEquals(CoordinadorDeGrupo.RespuestaALlamada(7, "Spacing", null), c.contestarLlamada("""{"fase":"aberto","pedido":7,"lider":"Spacing","mapa":"pay_dun00"}""", "Herrerito"))
+        // La de quien no es tuyo también se contesta, que no: callar es ir (v1.190).
+        assertEquals("Desconocido no es de tus personajes", c.contestarLlamada("""{"fase":"aberto","pedido":8,"lider":"Desconocido","mapa":"x"}""", "Herrerito")?.noVoy)
+        assertNull(c.contestarLlamada("""{"fase":"fechado","pedido":9,"lider":"Spacing","mapa":"x"}""", "Herrerito"))
         val lider = MiembroDeGrupo("Spacing", "pay_dun00@c2", true, true, true, false)
         val yo = MiembroDeGrupo("Herrerito", "prontera", true, true, false, true)
         val a = c.tic(2_000_000, "Herrerito", "prontera", estado(lider, yo), false)
@@ -106,9 +108,12 @@ class GrupoTest {
         val c = CoordinadorDeGrupo(cfg2)
         val a = c.tic(1_000_000, "Relekr", "pay_dun00", EstadoDeGrupo(true, true, listOf(relekr, cura), 1, 1), false)
         assertTrue(a.contains(CoordinadorDeGrupo.Accion.PasarCorona(222, "Cura")), a.toString())
-        // En otro mapa: espera a que llegue (el juego lo exige).
+        // En otro mapa también (v1.190, la wiki: «a qualquer membro online, mesmo que ele esteja em outro mapa ou em outro canal»).
         val lejos = CoordinadorDeGrupo(cfg2).tic(1_000_000, "Relekr", "moc_fild13", EstadoDeGrupo(true, true, listOf(relekr.copy(mapa = "moc_fild13"), cura), 1, 1), false)
-        assertTrue(lejos.none { it is CoordinadorDeGrupo.Accion.PasarCorona })
+        assertTrue(lejos.contains(CoordinadorDeGrupo.Accion.PasarCorona(222, "Cura")), lejos.toString())
+        // Desconectado no: no la puede recibir.
+        val fuera = CoordinadorDeGrupo(cfg2).tic(1_000_000, "Relekr", "pay_dun00", EstadoDeGrupo(true, true, listOf(relekr, cura.copy(online = false)), 1, 1), false)
+        assertTrue(fuera.none { it is CoordinadorDeGrupo.Accion.PasarCorona }, fuera.toString())
         // Mientras tanto, «Cura» (elegido, sin corona) no llama al grupo ni Relekr se teletransporta a sí mismo.
         val elegido = CoordinadorDeGrupo(cfg2).tic(1_000_000, "Cura", "moc_fild13", EstadoDeGrupo(true, false, listOf(relekr.copy(yo = false), cura.copy(yo = true, mapa = "moc_fild13")), 1, 1, llamaAlViajar = false), false)
         assertTrue(elegido.none { it == CoordinadorDeGrupo.Accion.Llamar }, elegido.toString())

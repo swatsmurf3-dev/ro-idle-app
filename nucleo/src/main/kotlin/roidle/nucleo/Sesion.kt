@@ -322,6 +322,12 @@ class Sesion(
     /** El Marco de Classe del servidor (la troca y sus pruebas); null si no llegó. */
     fun marcoDeClase(): MarcoDeClase? = misionesV2.marco()
 
+    /**
+     * Se baja del Peco Peco (v1.190): el mismo pedido que el botón «Desmontar» del juego (CZ_REQ_CARTOFF, 0x012a). Con Peco ese pedido
+     * solo desmonta (el carro se quita únicamente sin montura): lo usa el renacimiento cuando el servidor pide bajarse.
+     */
+    fun desmontar() { if (paso == Paso.CAZANDO) enviar(Escritor(2).u16(0x012a).bytes()) }
+
     // ── Praças (EXP y Zeny) ──────────────────────────────────────────────────────────────────────
 
     /** La visita a una praça en curso (o la última, para la pantalla). */
@@ -673,6 +679,8 @@ class Sesion(
      * prueba no terminaba nunca.
      */
     @Volatile var noSeguirAlLider: Boolean = false
+    /** Por qué no sigue al líder ([noSeguirAlLider]), para el aviso al no ir a su llamada. Lo pone la app junto con la marca (v1.190). */
+    @Volatile var porQueNoSigo: String = ""
     /** Lo pone la app: ¿se puede cazar en este mapa (no es ciudad)? null = no se sabe (se supone que sí). */
     var esMapaDeCaza: ((String) -> Boolean)? = null
     /** El servidor rechazó la versión del cliente (código 5): la app vuelve a leerla del juego antes de reconectar. */
@@ -1674,14 +1682,16 @@ class Sesion(
             GrupoPaquetes.ZC_RAGIDLE_CHAMADA -> {
                 val t = Leer.json(p)
                 grupo.config = configEfectiva()
-                grupo.contestarLlamada(t, miNombre)?.let { (pedido, voy) ->
+                grupo.contestarLlamada(t, miNombre)?.let { r ->
+                    val pedido = r.pedido
                     val conCanal = try { org.json.JSONObject(t).optString("mapa") } catch (e: Exception) { "" }
                     val destino = conCanal.substringBefore('@')
-                    // No voy durante la prueba de canal ni si estoy comprando, muerto o en ciudad.
-                    val motivoNo = when {
+                    // No voy si no es la de tu líder ni durante la prueba de canal ni si estoy comprando, muerto o en ciudad. Siempre se
+                    // contesta: callar es ir (v1.190).
+                    val motivoNo = r.noVoy ?: when {
                         pruebaCanalPase -> "prueba de canal del pase"
                         // (No solo en la prueba de clase: también caza aparte por el nivel o el mapa del líder no le abre; v1.190.)
-                        noSeguirAlLider -> "estoy cazando por mi cuenta (mi prueba de clase, el mapa del líder no me abre o voy aparte por el nivel)"
+                        noSeguirAlLider -> porQueNoSigo.ifBlank { "estoy cazando por mi cuenta" }
                         enMandado -> "estoy ${ocupacion() ?: "en un mandado"}"
                         // Ir con él cambiaba el destino del viaje y tiraba la config que lleva (ver [viajeConConfig]).
                         viajeConConfig -> "voy a $cazarAlLlegar a guardar mi config; después voy con él"
@@ -1692,13 +1702,14 @@ class Sesion(
                         else -> null
                     }
                     if (motivoNo != null) {
-                        linea("Grupo: el líder me llama a $destino; no voy ($motivoNo).")
+                        val llama = if (r.noVoy != null && r.quien.isNotBlank()) r.quien else "el líder"
+                        linea("Grupo: $llama me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; no voy ($motivoNo).")
                         enviar(GrupoPaquetes.responderLlamada(pedido, false))
                     } else {
                         if ("@c" in conCanal) canalDeViaje = Lugar.base(conCanal) to Lugar.canal(conCanal) else anotarCanalDelLider()
                         linea("Grupo: el líder me llama" + (if (destino.isNotBlank()) " a $destino" else "") + "; voy.")
                         if (destino.isNotBlank()) { cazarAlLlegar = destino; configAlLlegar = null }
-                        enviar(GrupoPaquetes.responderLlamada(pedido, voy))
+                        enviar(GrupoPaquetes.responderLlamada(pedido, true))
                     }
                 }
             }

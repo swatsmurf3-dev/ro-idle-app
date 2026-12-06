@@ -623,19 +623,32 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         return (c.lider.isNotBlank() && n.contains(c.lider, ignoreCase = true)) || c.misPersonajes.any { it.isNotBlank() && !it.equals(miNombre, true) && n.contains(it, ignoreCase = true) }
     }
 
-    /** La llamada del líder: (pedido, voy) si viene de uno de tus personajes; null si no es para contestar. */
-    fun contestarLlamada(json: String, miNombre: String): Pair<Int, Boolean>? {
+    /** Qué contestar a una llamada: [noVoy] null = voy; si no, por qué no. [quien] la hizo. */
+    data class RespuestaALlamada(val pedido: Int, val quien: String, val noVoy: String? = null)
+
+    /**
+     * La llamada al grupo: qué contestar, o null si no hay nada que contestar (no está abierta). Callar no sirve para no ir: al acabarse
+     * el tiempo el juego lleva a todos los que no dijeron que no («Indo até o líder...»; la wiki: «viaja até ele, sem precisar aceitar»).
+     * Por eso la que no hay que seguir se contesta que no (v1.190): solo se va con la de tu líder, y no el que caza aparte ni el líder
+     * elegido (con la corona en otro de los tuyos, antes el líder se iba detrás de él). Nunca con la de quien no es tuyo.
+     */
+    fun contestarLlamada(json: String, miNombre: String): RespuestaALlamada? {
         val c = config
         if (!c.activo) return null
         return try {
             val o = JSONObject(json)
             if (o.optString("fase") != "aberto") return null
             val pedido = o.optInt("pedido").takeIf { it > 0 } ?: return null
-            // Solo la de tu líder (v1.190: antes la de cualquiera de los tuyos; si la corona caía en un acompañante, cada viaje suyo
-            // arrastraba a los demás y el servicio los regresaba). El que caza aparte no la contesta.
-            val quien = o.optString("lider")
-            if (!c.esMio(quien) || (c.lider.isNotBlank() && !quien.equals(c.lider, ignoreCase = true)) || c.soyLider(miNombre) || c.esAparte(miNombre)) return null
-            pedido to true
+            val quien = o.optString("lider").trim()
+            val noVoy = when {
+                c.soyLider(miNombre) -> "el líder que elegiste soy yo"
+                c.esAparte(miNombre) -> "cazo aparte por el nivel"
+                c.lider.isNotBlank() && quien.equals(c.lider.trim(), ignoreCase = true) -> null
+                c.lider.isBlank() && c.esMio(quien) -> null
+                c.esMio(quien) -> "${quien.ifBlank { "quien llama" }} no es tu líder (${c.lider})"
+                else -> "${quien.ifBlank { "quien llama" }} no es de tus personajes"
+            }
+            RespuestaALlamada(pedido, quien, noVoy)
         } catch (e: Exception) { null }
     }
 }

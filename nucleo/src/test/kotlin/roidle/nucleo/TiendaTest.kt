@@ -40,8 +40,10 @@ class TiendaTest {
         llega(EquipoTest.normal(5, 909, 30), EquipoTest.normal(6, 4006, 1), EquipoTest.normal(7, 501, 2))
 
         val m = MandadoDeTienda(tienda, venderEsto = { it.itemId == 909 }, comprar = listOf(501 to 40), topeDeGasto = 500, volverA = "pay_fild04", configAlVolver = null)
-        s.irDeCompras(m)
+        assertTrue(s.irDeCompras(m))
         assertTrue(s.enMandado)
+        // v1.190: con un mandado en curso no empieza otro y lo dice (antes no avisaba y la compra de equipo quedaba «en curso» para siempre).
+        kotlin.test.assertFalse(s.irDeCompras(MandadoDeTienda(tienda, venderEsto = { false }, comprar = emptyList(), topeDeGasto = 0, volverA = null, configAlVolver = null)))
         val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
         assertEquals("prontera", Lector(viaje, 2).cadena(16))
         llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 180), entidad(110, "Mestre dos Consumíveis", 156, 195))

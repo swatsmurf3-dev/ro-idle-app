@@ -136,10 +136,16 @@ class MandadoDeCarta(val plan: Encaje.Plan) {
      * si ya se encajó), como el refino (v1.190: antes no la encontraba, o se ponía otra copia sin la carta).
      */
     private fun pieza(m: ManosDelMandado): EnMochila? {
-        m.mochila().objeto(indice)?.takeIf { it.itemId == plan.pieza.itemId }?.let { return it }
-        val cartas = (plan.pieza.cartasPuestas + (if (encajada) listOf(plan.carta) else emptyList())).sorted()
-        return m.mochila().todo().singleOrNull { it.itemId == plan.pieza.itemId && it.runas == plan.pieza.runas && it.cartasPuestas.sorted() == cartas }
-            ?.also { indice = it.indice }
+        val bolsa = m.mochila()
+        val antes = plan.pieza.cartasPuestas.sorted()
+        val despues = (plan.pieza.cartasPuestas + plan.carta).sorted()
+        fun con(o: EnMochila, cartas: List<Int>) = o.itemId == plan.pieza.itemId && o.runas == plan.pieza.runas && o.cartasPuestas.sorted() == cartas
+        // Las cartas que puede tener: con la nueva si se encajó; si no se sabe (se cortó antes de la respuesta), las de antes o con la nueva.
+        val posibles = if (encajada) listOf(despues) else listOf(antes, despues)
+        bolsa.objeto(indice)?.takeIf { o -> posibles.any { con(o, it) } }?.let { return it }
+        // En otro índice: la única igual, primero con la carta nueva (el servidor pudo encajarla sin que llegara la respuesta).
+        for (cartas in posibles.reversed()) bolsa.todo().singleOrNull { con(it, cartas) }?.let { indice = it.indice; return it }
+        return null
     }
     private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora; pedido = false }
     private fun fallar(m: ManosDelMandado, motivo: String) {
