@@ -264,6 +264,17 @@ class MemoriaDeMapas {
         val d = mapas[mapa] ?: return simuladas
         return (d.muertes + simuladas * 2) / (d.horas + 2)
     }
+
+    /**
+     * Las muertes por hora con que se elige el mapa (v1.190): con menos de dos muertes recientes, solo la simulación; desde la segunda,
+     * también lo que pasó. Es el mismo criterio que [peligroso]: antes una sola muerte (un MVP, un tirón de la red) sacaba el mapa de la
+     * elección unas 13 h, mientras que al revivir se volvía a él para irse a los 3 min.
+     */
+    @Synchronized
+    fun muertesParaElegir(mapa: String, simuladas: Double): Double {
+        val d = mapas[mapa] ?: return simuladas
+        return if (d.muertes < 1.5) simuladas else muertesPorHora(mapa, simuladas)
+    }
 }
 
 /**

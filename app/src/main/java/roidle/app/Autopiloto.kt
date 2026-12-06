@@ -592,7 +592,10 @@ object Autopiloto {
             .sortedByDescending { it.zenyHora + (it.expHora + jornadaHora(it.mapa, it.abatesHora) + farmeoHora(it.mapa, it.abatesHora, it.expHora)) * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
-        val comps = if (enGrupoConMas()) perfilesAcompanantes(d) else emptyList()
+        // Con todos los que cazan con el grupo aunque en este momento no estén en tu mapa (v1.190: como los roles; antes, con uno en la
+        // tienda o reconectando el mapa se valoraba como si no estuviera y el líder podía irse a otro mapa por eso). Los que van aparte
+        // (praça, prueba de clase, mapa cerrado, nivel) no cuentan.
+        val comps = if (enGrupoConMas()) perfilesAcompanantes(d, confirmados = false) else emptyList()
         val miembrosGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
             conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
@@ -617,7 +620,7 @@ object Autopiloto {
                     // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora.
                     val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
                         else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora,corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
-                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + (g.expHora.values.sum() + jornadaGrupo(g.mapa, g.abatesHora)) * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesPorHora(g.mapa, 0.0))
+                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + (g.expHora.values.sum() + jornadaGrupo(g.mapa, g.abatesHora)) * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesParaElegir(g.mapa, 0.0))
                 }
         } else {
             // Sin acompañantes cazando contigo pero con alguien más en línea en el grupo del juego, el ritmo no se mide
@@ -629,7 +632,7 @@ object Autopiloto {
                 val sim = SimuladorDeRiesgo.simular(r, yo, d, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
                 val creencia = memoria.creencia(r.mapa, jugadores(r.mapa), cal).let { c -> if (sinMedir) roidle.nucleo.MemoriaDeMapas.Creencia(c.ratio, 0.0, 2) else c }
                 EleccionDeMapa.Opcion(r.mapa, r.zenyHora + (r.expHora + jornadaHora(r.mapa, r.abatesHora) + farmeoHora(r.mapa, r.abatesHora, r.expHora)) * 0.1,
-                    creencia, jugadores(r.mapa), memoria.muertesPorHora(r.mapa, sim))
+                    creencia, jugadores(r.mapa), memoria.muertesParaElegir(r.mapa, sim))
             }
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
@@ -644,7 +647,8 @@ object Autopiloto {
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
                 (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon +
                 (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
-                (rends.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
+                // El farmeo de la build solo entra en la cuenta cazando solo (v1.190: en grupo salía en el texto sin haber contado).
+                (rends.takeIf { miembrosGrupo == null }?.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
                     ?.let { l -> " · farmeo de la build: " + l.joinToString(", ") { (n, h) -> "$n (≈${"%.2f".format(h)} por hora)" } } ?: ""),
                 urgente = cerradoParaAlguien)
         // Por qué cambia o no de mapa (lo lee la pantalla); null = hay un cambio en la lista (textoMapa dice cuándo).

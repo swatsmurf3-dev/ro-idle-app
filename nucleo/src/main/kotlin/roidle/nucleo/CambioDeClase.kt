@@ -146,6 +146,14 @@ object PlanDeClase {
         return troca.gastarPuntos && nivelClase >= troca.nivelClase
     }
 
+    /** Si [clase] es la última del camino de [build] (con el renacimiento): ahí los puntos de habilidad que la build no pide ya no sirven para otra clase. */
+    fun esLaUltima(build: Build?, clase: String?): Boolean {
+        build ?: return false; clase ?: return false
+        val camino = Trascendidas.camino(build)
+        val i = camino.indexOfFirst { igual(it, clase) }
+        return i >= 0 && i == camino.lastIndex
+    }
+
     /** Los nombres (portugués e id) de las otras clases a las que se puede ir desde [clase]: las que un menú podría ofrecer. */
     fun otras(clase: String, destino: String, clases: Map<String, ClaseDelJuego>): List<String> =
         clases.values.filter { c -> c.de.any { igual(it, clase) } && !igual(c.id, destino) }.flatMap { listOf(it.nombre, it.id.replace('_', ' ')) }.distinct()

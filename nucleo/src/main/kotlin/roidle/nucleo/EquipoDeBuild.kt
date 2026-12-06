@@ -179,7 +179,10 @@ object EquipoDeBuild {
             var nivelR = desde
             var pasos = 0
             while (valor(o, nivelR) + runas <= meta + 0.01) {
-                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro } ?: return null
+                // Seguro también para el servidor: si su ficha dijo menos de 100 % (o que la pieza no se refina), no se cuenta con ese paso,
+                // igual que el plan de refino (v1.190: antes la revisión la marcaba «para preparar» y la forja nunca la refinaba; quedaba atascada
+                // y la puesta tampoco se refinaba).
+                val p = tabla.siguiente(e, nivelR)?.takeIf { it.esSeguro && (RefinoServidor.tasaVista(itemId, nivelR) ?: 10000) >= 10000 } ?: return null
                 material[p.material] = (material[p.material] ?: 0) + p.porIntento
                 costo += maxOf(0, p.zeny)
                 nivelR = maxOf(nivelR + 1, p.a)

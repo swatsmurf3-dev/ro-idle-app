@@ -156,6 +156,9 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         }
         // Una ficha atrasada (de antes del último refino) no cuenta: se espera la del nivel que toca.
         if(fase!=Fase.FICHA||gasto||f.indice!=indice||f.refino!=actual.paso.de)return
+        // La que se prepara en la mochila sube solo con pasos seguros (v1.184): si la ficha del servidor dice menos de 100 %, se vuelve sin
+        // gastar (v1.190: antes refinaba igual con la tasa que creía la app). La tasa queda anotada y ese paso ya no se planea.
+        if(original.puesto==0L && f.tasa<10000){restaurar(m,"la pieza que preparo en la mochila solo sube con pasos seguros y el servidor da ${"%.0f".format(f.tasa/100.0)} % para +${f.refino} → +${f.refino+1}");return}
         val error=RefinoServidor.impedimento(f,actual,pieza(m),m.mochila().todo(),m.zeny,reserva)
         if(error!=null){restaurar(m,if(subidos>0) "paro aquí ($error)" else error);return}
         gasto=true;intentos++;pasar(m,Fase.RESULTADO)

@@ -127,6 +127,17 @@ object ApoyoAtrasado {
     /** Más de esto por debajo del más alto, cualquiera (no solo el apoyo) sube por su cuenta. */
     const val MUY_ATRAS = 30
 
+    /**
+     * Si [nivel] (un acompañante) quedó muy por encima de la principal ([principal]): la principal renació (v1.190). Con ella a más de
+     * [MUY_ATRAS] niveles abajo, el grupo bajaba con ella a los mapas de nivel 1 y nadie ganaba nada (sin reparto, los altos matan todo y
+     * ella casi no sube). Caza por su cuenta en su nivel hasta que ella quede a [VUELVE_A] o menos ([estaba]: ya cazaba aparte).
+     */
+    fun adelantado(estaba: Boolean, nivel: Int, principal: Int): Boolean {
+        if (nivel <= 0 || principal <= 0) return estaba
+        val dif = nivel - principal
+        return if (estaba) dif > VUELVE_A else dif > MUY_ATRAS
+    }
+
     /** Qué parte de los monstruos de [mapa] (sin jefes, por cuántos hay) son no muertos: 0..1. Curar como ataque los hiere. */
     fun parteNoMuertos(mapa: String, datos: DatosDelJuego): Double {
         val sp = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe }?.let { it to n } }
@@ -213,9 +224,16 @@ data class ConfigDeGrupo(
      * los invita ni los llama; los mueves tú.
      */
     val aMano: Set<String> = emptySet(),
+    /**
+     * Los tuyos que cazan aparte por el nivel (v1.190): el apoyo que quedó más de 15 niveles abajo, el que renació, o los que quedaron
+     * muy por encima de la principal que renació. Mientras alguien del grupo esté a más de 15 niveles del más alto, el juego no reparte
+     * la EXP a nadie («ninguém divide nada»): salen del grupo, el líder no los invita ni los llama, y vuelven al quedar cerca.
+     */
+    val aparte: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun esAparte(nombre: String) = nombre.isNotBlank() && aparte.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
 }
 
@@ -407,8 +425,18 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val base = Lugar.base(mapa)
         // Dónde estoy (mapa + canal): mejor lo que dice el juego de mí que lo que sé yo.
         val aqui = estado.miembros.firstOrNull { it.yo && it.online }?.lugar?.takeIf { it.isNotBlank() } ?: Lugar.de(mapa)
-        // El juego tiene de líder a este personaje, pero el líder elegido es otro de los tuyos: pasarle la corona
-        // (el juego pide que esté conectado y en el mismo mapa; si no, se espera a que llegue).
+        // Caza aparte por el nivel (v1.190): fuera del grupo (si no, nadie recibe la EXP repartida) y sin seguir a nadie. Va antes que la
+        // corona: si el juego se la dio a él, al salir pasa al siguiente miembro.
+        if (c.esAparte(miNombre) && !c.soyLider(miNombre)) {
+            if (estado.enGrupo && !ocupado && ahora - ultimaSalida >= 60_000) {
+                ultimaSalida = ahora
+                out += Accion.SalirDelGrupo("cazo aparte por el nivel: con más de $DIFERENCIA_MAX niveles de diferencia el juego no reparte la EXP a nadie del grupo")
+            }
+            return out
+        }
+        // El juego tiene de líder a este personaje, pero el líder elegido es otro de los tuyos: pasarle la corona. Esté donde esté, si
+        // está conectado (la wiki: «a qualquer membro online, mesmo que ele esteja em outro mapa ou em outro canal»; v1.190: antes se
+        // esperaba a que llegara al mismo mapa y canal, y si la corona caía en uno que caza aparte no se devolvía nunca).
         if (estado.enGrupo && estado.soyLider && !c.soyLider(miNombre)) {
             val nuevo = estado.miembros.firstOrNull { !it.yo && it.nombre.equals(c.lider, ignoreCase = true) }
             // Tu líder ni está en este grupo (es uno viejo que quedó a mi nombre): salir, para entrar al suyo.
@@ -417,7 +445,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 out += Accion.SalirDelGrupo("mando un grupo viejo donde no está tu líder ${c.lider}")
                 return out
             }
-            if (nuevo != null && nuevo.online && nuevo.cuenta > 0 && nuevo.lugar == aqui && ahora - ultimaCorona >= 30_000) {
+            if (nuevo != null && nuevo.online && nuevo.cuenta > 0 && ahora - ultimaCorona >= 30_000) {
                 ultimaCorona = ahora; out += Accion.PasarCorona(nuevo.cuenta, nuevo.nombre)
             }
             return out
@@ -431,6 +459,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
                 return out
             }
+            // Ya hay grupo: el próximo que se cree vuelve a probar primero como la ventana del juego (con contraseña). Antes los intentos
+            // no volvían a cero y, tras dos grupos creados, todos salían con el paquete clásico, sin contraseña para entrar directo.
+            intentosCrear = 0
             // Estoy en un grupo que manda otro que ya no va a pasar la corona (desconectado o no es tuyo): salir y crear el mío.
             val jefe = estado.lider
             if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre)) && !ocupado && ahora - ultimaSalida >= 60_000) {
@@ -453,7 +484,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Quien ya no es tuyo y estorba el reparto (desconectado, o fuera del rango de nivel) se saca del grupo:
             // mientras siga dentro, aunque esté desconectado, el juego no deja la EXP repartida.
             if (estado.soyLider) {
-                val niveles = estado.miembros.filter { c.esMio(it.nombre) || it.yo }.map { it.nivel }.filter { it > 0 }
+                val niveles = estado.miembros.filter { (c.esMio(it.nombre) || it.yo) && !c.esAparte(it.nombre) }.map { it.nivel }.filter { it > 0 }
                 // Al que juegas a mano tampoco: al soltarlo queda unos segundos desconectado (hasta que entras con él en el navegador)
                 // y antes el líder lo sacaba del grupo ahí mismo si no figuraba entre los tuyos.
                 estado.miembros.filter { !it.yo && !it.lider && !c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.cuenta > 0 }.forEach { m ->
@@ -461,8 +492,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                     val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
                     if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }
                 }
-                // Entre los tuyos (al que no es tuyo ya se le saca arriba).
-                val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 }
+                // Entre los tuyos (al que no es tuyo ya se le saca arriba; el que caza aparte ya está saliendo).
+                val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 && !c.esAparte(it.nombre) }
                 val dif = if (mios.size < 2) 0 else mios.maxOf { it.nivel } - mios.minOf { it.nivel }
                 if (c.expRepartida && dif > DIFERENCIA_MAX && ahora - ultimoAvisoNivel >= 300_000) {
                     ultimoAvisoNivel = ahora
@@ -472,7 +503,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
             // el juego dijo que no están en línea (10 min).
-            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) }
+            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) }
             faltan.forEach { n ->
                 val k = n.lowercase()
                 val fallo = desconectados[k]
@@ -503,7 +534,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Reglas: se piden hasta que el estado del juego las confirma (cada minuto como mucho).
             // La EXP repartida no se pide si hay más de 15 niveles de diferencia: el juego no la deja (ya se avisa aparte).
             // (Solo entre los tuyos: al que no es tuyo y estorba se le saca del grupo en este mismo paso.)
-            val nivelesMios = estado.miembros.filter { it.yo || c.esMio(it.nombre) }.map { it.nivel }.filter { it > 0 }
+            val nivelesMios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && !c.esAparte(it.nombre) }.map { it.nivel }.filter { it > 0 }
             val puedeRepartir = !c.expRepartida || nivelesMios.size < 2 || nivelesMios.max() - nivelesMios.min() <= DIFERENCIA_MAX
             if (estado.soyLider && puedeRepartir && (estado.exp == null || (estado.exp == 1) != c.expRepartida) && ahora - ultimaRegla >= 60_000) {
                 ultimaRegla = ahora; out += Accion.ReglaExp(c.expRepartida)
@@ -518,7 +549,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Llama cuando hay alguno de los tuyos conectado en otro mapa (una vez por mapa, y no seguido).
             // Si el juego ya llama al grupo al viajar, no se llama a mano (el juego pide esperar 30 s entre llamadas).
             // (No al que está en su praça: ahí entra solo y el grupo no lo saca.)
-            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) }
+            val lejos = estado.soyLider && estado.llamaAlViajar != true && estado.miembros.any { !it.yo && it.online && c.esMio(it.nombre) && !c.esAMano(it.nombre) && !c.esAparte(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) }
             if (lejos && !ocupado && base.isNotBlank() && (mapaLlamado != base || ahora - ultimaLlamada >= 120_000) && (mapaLlamado != base || ahora - ultimaLlamada >= 30_000)) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
@@ -583,7 +614,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /** ¿Aceptar la invitación al grupo [nombreGrupo]? Solo si es el grupo de tu líder (o de uno de tus personajes). */
     fun aceptarInvitacion(nombreGrupo: String, miNombre: String, ahora: Long = System.currentTimeMillis()): Boolean {
         val c = config
-        if (!c.activo || c.soyLider(miNombre)) return false
+        if (!c.activo || c.soyLider(miNombre) || c.esAparte(miNombre)) return false
         val n = nombreGrupo.trim()
         // Tu líder me acaba de invitar desde esta misma app (el grupo puede llamarse como sea).
         if (meInvitoTuLider(miNombre, ahora)) return true
@@ -600,7 +631,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             val o = JSONObject(json)
             if (o.optString("fase") != "aberto") return null
             val pedido = o.optInt("pedido").takeIf { it > 0 } ?: return null
-            if (!c.esMio(o.optString("lider")) || c.soyLider(miNombre)) return null
+            // Solo la de tu líder (v1.190: antes la de cualquiera de los tuyos; si la corona caía en un acompañante, cada viaje suyo
+            // arrastraba a los demás y el servicio los regresaba). El que caza aparte no la contesta.
+            val quien = o.optString("lider")
+            if (!c.esMio(quien) || (c.lider.isNotBlank() && !quien.equals(c.lider, ignoreCase = true)) || c.soyLider(miNombre) || c.esAparte(miNombre)) return null
             pedido to true
         } catch (e: Exception) { null }
     }

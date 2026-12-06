@@ -237,6 +237,9 @@ class MandadoDeTienda(
         fase = Fase.FALLO
     }
 
+    /** Se cortó la conexión: queda como fallida sin mandar nada (la conexión ya no está; el regreso lo retoma la sesión). */
+    fun cortar() { if (!terminado) fase = Fase.FALLO }
+
     private fun fallar(m: ManosDelMandado, motivo: String) {
         if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")

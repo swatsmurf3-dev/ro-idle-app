@@ -79,7 +79,8 @@ object PlanDeRefino {
         if (pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return null
         val equipo = datos.objeto(pieza.itemId)?.equipo ?: return null
         if (equipo.grupo !in setOf("Armor", "Weapon") || (ranura != 0L && equipo.donde.toLong() != ranura)) return null
-        val p = tabla.siguiente(equipo, pieza.refino) ?: return null
+        // Con lo que cobra de verdad el servidor si ya lo dijo (v1.190).
+        val p = tabla.siguiente(equipo, pieza.refino)?.let { RefinoServidor.conCostoVisto(pieza.itemId, it) } ?: return null
         // Por encima del nivel seguro también (Angel: «no destruye, solo puede bajar de nivel»), hasta el tope del juego.
         // La probabilidad que vale es la del servidor si ya la dio (su ficha manda sobre la guía); nunca 0 %.
         if (p.zeny < 0 || p.porIntento <= 0) return null

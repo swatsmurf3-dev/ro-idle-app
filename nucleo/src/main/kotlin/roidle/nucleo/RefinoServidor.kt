@@ -58,8 +58,24 @@ object RefinoServidor {
     fun anotarTasa(f: Ficha) {
         val tasa = if (f.motivo in RECHAZO_FIJO) 0 else f.tasa
         if (tasasVistas.put(f.itemId to f.refino, tasa) != tasa) alAnotar?.invoke()
+        // Lo que cobra de verdad (material, cuántos y precio): si no cuadra con la guía, el plan usa lo del servidor (v1.190: antes cada hora
+        // un viaje a Prontera que terminaba en «coste o material distinto», sin refinar nunca).
+        if (f.motivo == "pode" && !f.balcao) costosVistos[f.itemId to f.refino] = Triple(f.material, f.cantidad, f.precio)
     }
     fun tasaVista(itemId: Int, refino: Int): Int? = tasasVistas[itemId to refino]
+
+    /** Lo que cobró el servidor por cada pieza y nivel (objeto, refino actual → material, cuántos, precio). Solo en memoria. */
+    private val costosVistos = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, Triple<Int, Int, Long>>()
+
+    /**
+     * [p] (el paso de la guía) con lo que cobra de verdad el servidor si ya lo dijo: su cantidad y su precio; su material, salvo que sea el
+     * «de la Cuenta» del mismo mineral (el plan ya cuenta los dos).
+     */
+    fun conCostoVisto(itemId: Int, p: TablaDeRefino.Paso): TablaDeRefino.Paso {
+        val (material, cantidad, precio) = costosVistos[itemId to p.de] ?: return p
+        val mismo = material == p.material || material == PlanDeRefino.deLaCuenta(p.material)
+        return p.copy(material = if (mismo) p.material else material, porIntento = cantidad, zeny = precio.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+    }
     fun olvidarTasas() = tasasVistas.clear()
     /** «objeto:refino=tasa» separados por comas. */
     fun tasasTexto(): String = tasasVistas.entries.joinToString(",") { (k, v) -> "${k.first}:${k.second}=$v" }

@@ -146,10 +146,20 @@ class BuildTest {
         val siguiente = tyr.fases.first { it.desde > tyr.fase(20)!!.desde }.objetivo.lista()
         val adelanta = SeguirBuild.siguienteAtributo(tyr, 20, obj, 50)
         kotlin.test.assertNotNull(adelanta); kotlin.test.assertTrue(obj.lista()[adelanta] < siguiente[adelanta])
-        // Con todas las fases cumplidas, nada que subir.
+        // Con todas las fases cumplidas (v1.190), lo que sobra va a los atributos de la última fase en proporción a su objetivo (antes se
+        // guardaban para siempre: los 52 de más de la transclase); los que la build deja en 1 no se tocan.
         val ultima = tyr.fases.maxByOrNull { it.desde }!!.objetivo
         val todo = Atributos(maxOf(obj.str, ultima.str), maxOf(obj.agi, ultima.agi), maxOf(obj.vit, ultima.vit), maxOf(obj.int, ultima.int), maxOf(obj.dex, ultima.dex), maxOf(obj.luk, ultima.luk))
-        assertNull(SeguirBuild.siguienteAtributo(tyr, 20, todo, 50))
+        kotlin.test.assertTrue(SeguirBuild.buildCumplida(tyr, 20, todo))
+        kotlin.test.assertFalse(SeguirBuild.buildCumplida(tyr, 20, actual))
+        val sobra = SeguirBuild.siguienteAtributo(tyr, 20, todo, 50)
+        kotlin.test.assertNotNull(sobra)
+        val u = ultima.lista(); val t = todo.lista()
+        kotlin.test.assertTrue(u[sobra] > 1 && t[sobra] < 99)
+        val proporcion = (0 until 6).filter { u[it] > 1 && t[it] < 99 }.minOf { t[it].toDouble() / u[it] }
+        assertEquals(proporcion, t[sobra].toDouble() / u[sobra], 1e-9)
+        // Con todo en 99, nada.
+        assertNull(SeguirBuild.siguienteAtributo(tyr, 20, Atributos(99, 99, 99, 99, 99, 99), 50))
         assertNull(SeguirBuild.siguienteAtributo(tyr, 20, actual, 1)) // 1 punto no alcanza (cuesta 2)
     }
 

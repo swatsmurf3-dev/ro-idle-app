@@ -22,6 +22,11 @@ class MandadoDePurificacion(val regreso:String,
     private var ultimoViaje=-1L
     /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
     private var dialogoCerrado=false
+    /** Si purificó de verdad (los minerales quedaron como se esperaba), para contar los intentos fallidos (v1.190). */
+    var purifico=false
+        private set
+    /** La app ya tomó el resultado (se toma una sola vez). */
+    var resultadoTomado=false
     private fun pasar(m:ManosDelMandado,f:Fase){fase=f;desde=m.ahora}
     private fun cantidades(m:ManosDelMandado)=listOf(756,757,984,985).map{m.mochila().cantidad(it)}
     private fun finalizar(m:ManosDelMandado,motivo:String){
@@ -32,6 +37,7 @@ class MandadoDePurificacion(val regreso:String,
     /** Si los minerales ya quedaron como se esperaba (con el zeny igual o no). */
     private fun convertido(m:ManosDelMandado):Boolean = inicial?.let { cantidades(m)==esperado(it) } == true
     private fun confirmar(m:ManosDelMandado){
+        purifico=true
         val cobro=zenyInicial-m.zeny
         if(!dialogoCerrado)m.enviar(TiendaPaquetes.cerrarDialogo(npc))
         finalizar(m,"minerales confirmados" + if(cobro>0) " (cobró $cobro z)" else ", sin cargo")
@@ -82,7 +88,7 @@ class MandadoDePurificacion(val regreso:String,
                     return
                 }
                 // Tras una desconexión no se vuelve a seleccionar ninguna opción.
-                if(convertido(m))finalizar(m,"conversión confirmada al reconectar")
+                if(convertido(m)){purifico=true;finalizar(m,"conversión confirmada al reconectar")}
                 else if(edad>10000)finalizar(m,"sin confirmación al reconectar, no repito")
             }
             else -> Unit

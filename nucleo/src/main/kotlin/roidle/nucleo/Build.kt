@@ -153,7 +153,8 @@ object SeguirBuild {
         // nivel entraba en la fase siguiente (KnightSkuner con 1 libre, Redingo «guardo 4 puntos»). Si en la fase que toca falta algo
         // que cuesta más de lo que tiene, se guardan para eso (no se adelanta otra fase).
         val actual = build.fase(nivel) ?: return null
-        for (f in listOf(actual) + build.fases.filter { it.desde > actual.desde }.sortedBy { it.desde }) {
+        val fases = listOf(actual) + build.fases.filter { it.desde > actual.desde }.sortedBy { it.desde }
+        for (f in fases) {
             val obj = f.objetivo.lista()
             // Si la fase está cumplida se decide sin [saltar] (lo que el servidor no dejó subir hace un momento): si lo único que falta
             // es eso, se espera en esta fase en vez de gastar los puntos en la siguiente.
@@ -162,7 +163,21 @@ object SeguirBuild {
             val faltan = faltanTodos.filter { it !in saltar }
             return faltan.filter { costo(act[it]) <= puntos }.maxByOrNull { (obj[it] - act[it]).toDouble() / obj[it].coerceAtLeast(1) }
         }
-        return null
+        // Todas las fases cumplidas (v1.190): lo que sobra (la transclase da 52 puntos más que la clase normal) va a los atributos que
+        // pide la última fase, en proporción a su objetivo y hasta 99: sube el que menos lleva respecto a lo que pide. Antes se
+        // guardaban para siempre. Los que la build deja en 1 no se tocan.
+        val obj = fases.last().objetivo.lista()
+        return (0 until 6).filter { obj[it] > 1 && act[it] < 99 && it !in saltar && costo(act[it]) <= puntos }
+            .minWithOrNull(compareBy<Int> { act[it].toDouble() / obj[it] }.thenByDescending { obj[it] })
+    }
+
+    /** Si [actuales] ya tiene todo lo que piden la fase de [nivel] y las siguientes (lo que sube desde ahí es lo que sobra). */
+    fun buildCumplida(build: Build, nivel: Int, actuales: Atributos): Boolean {
+        val act = actuales.lista()
+        val actual = build.fase(nivel) ?: return false
+        return (listOf(actual) + build.fases.filter { it.desde > actual.desde }).all { f ->
+            val obj = f.objetivo.lista(); (0 until 6).all { act[it] >= obj[it] || act[it] >= 99 }
+        }
     }
 
     /**
