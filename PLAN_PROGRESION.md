@@ -21,7 +21,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte, la praça de EXP espera | v1.177–178 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
-| Refino | Todo lo puesto hasta +10, purificación con Dietrich, con su propio reloj | v1.172–181 |
+| Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build) | v1.16x |
 | Misiones | Piloto de misiones, cursos del Eden, pase de batalla | — |
@@ -141,7 +141,8 @@ Con el próximo diagnóstico confirmar:
 - Agregar el historial de la forja al diagnóstico: últimos intentos, logrados, fallidos y niveles perdidos.
 - Pasos arriesgados (arriba del nivel seguro) solo con material de sobra, para no gastar en subir y bajar. Hoy KnightSkuner tiene 88
   Oridecon y 90 Elunium, así que hay de sobra.
-- Se mantiene la regla «todo a +10 por igual».
+- Se mantiene la regla «todo a +10 por igual». ✓ v1.201: salvo la pieza a la que le pongas «Refina sola hasta» en su detalle (el
+  límite es por personaje y objeto; en el tope vuelve a +10). Desde el mismo detalle, «Intentar» hace un solo intento a mano.
 
 ### 2.5 Un solo valor para comparar piezas · ✓ v1.185 (con runas; una pieza con cartas sigue sin cambiarse)
 
@@ -204,6 +205,13 @@ fases 1 a 4 estén hechas.
 - ✓ v1.185 · **Panel «Progresión» por personaje:** lo siguiente en atributos, habilidades, equipo, refino, runas, cartas, Codex y álbum, y qué
   lo frena.
 - ✓ v1.185 · **Diagnóstico:** guardados de config por hora (1.1), historial de la forja (2.4), qué pesa (1.5) y runas de lo puesto (2.1).
+- ✓ v1.201 · **La app con el diseño «noche y oro»:**
+  - arriba, los retratos de tus personajes;
+  - la barra de abajo: Personaje, Mapas, Pausar todo, Bot y Registro;
+  - el detalle de cada pieza con su refino, su límite y la compra;
+  - los paneles de antes (Progresión y Diagnóstico incluidos), en Cuentas › Más ajustes.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.201.
 
 ---
 

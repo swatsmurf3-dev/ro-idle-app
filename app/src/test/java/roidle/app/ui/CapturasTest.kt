@@ -1,0 +1,69 @@
+package roidle.app.ui
+
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
+import java.time.Duration
+
+/**
+ * Las capturas de verificación del rediseño (v1.201): cada pantalla con los datos de ejemplo del paquete de diseño, para compararla
+ * con sus capturas (`capturas/01…15`). Se guardan en `app/build/capturas/`. Correr con `gradle :app:testDebugUnitTest --tests '*CapturasTest*'`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w396dp-h812dp-xhdpi")
+class CapturasTest {
+
+    /** [bajar]: dp que la pantalla está desplazada en la captura del diseño (para compararlas iguales). */
+    private fun capturar(nombre: String, control: ControlUi = ControlDemo(), bajar: Int = 0, despues: ((EstadoNav) -> Unit)? = null,
+                         preparar: (EstadoNav) -> Unit = {}) {
+        // Cuadros de 16 ms (Robolectric usa 1 ms) y sin latidos ni brillos sin fin: si no, cada espera avanza miles de cuadros.
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val nav = EstadoNav().also(preparar)
+        act.setContent { CompositionLocalProvider(LocalQuieto provides true) { RoTheme { RoApp(control, nav) } } }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
+        if (despues != null) {
+            despues(nav)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
+        }
+        if (bajar > 0) {
+            nav.scroll.dispatchRawDelta(bajar * act.resources.displayMetrics.density)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        }
+        act.window.decorView.captureRoboImage("build/capturas/$nombre.png")
+    }
+
+    @Test fun personajeResumen() = capturar("01-personaje-resumen")
+    @Test fun personajeConAviso() = capturar("02-personaje-con-aviso") { it.elegido = "a1" }
+    @Test fun equipo() = capturar("03-equipo", bajar = 197) { it.seccion = Seccion.EQUIPO }
+    @Test fun detalleRefino() = capturar("04-detalle-refino", bajar = 197, despues = { it.detalle = "p|2" }) { it.seccion = Seccion.EQUIPO }
+    @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", bajar = 197, despues = { it.detalle = "p|3" }) { it.seccion = Seccion.EQUIPO }
+    @Test fun build() = capturar("06-build", bajar = 62) { it.seccion = Seccion.BUILD }
+    @Test fun misiones() = capturar("07-misiones", bajar = 174) { it.seccion = Seccion.MISIONES }
+    @Test fun habilidades() = capturar("06b-habilidades") { it.seccion = Seccion.HABILIDADES }
+    @Test fun mochila() = capturar("06c-mochila") { it.seccion = Seccion.MOCHILA }
+    @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
+    @Test fun mapasObjetoLeFalta() = capturar("09-mapas-objeto-le-falta") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO }
+    @Test fun mapasObjetoRanking() = capturar("10-mapas-objeto-ranking") {
+        it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.objeto = ObjetoBuscable(984, "Oridecon", TipoObjeto.REFINO)
+    }
+    @Test fun mapasBusqueda() = capturar("10b-mapas-busqueda") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.busqueda = "car" }
+    @Test fun botLaApp() = capturar("11-bot-la-app") { it.pestana = Pestana.BOT }
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun botDelJuego() = capturar("12-bot-del-juego-alto") { it.pestana = Pestana.BOT }
+    @Test fun registro() = capturar("13-registro") { it.pestana = Pestana.REGISTRO }
+    @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
+    @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
+    @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
+    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.seccion = Seccion.BUILD }
+}

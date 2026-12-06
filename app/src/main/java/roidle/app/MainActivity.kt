@@ -2,7 +2,6 @@ package roidle.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,21 +13,18 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.Editable
 import android.text.InputType
 import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
-import org.json.JSONObject
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import roidle.nucleo.Cuenta
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
@@ -36,92 +32,50 @@ import roidle.nucleo.Recomendador
 import roidle.nucleo.Riesgo
 
 /**
- * La app con el estilo «HUD táctico» (opción B del lienzo de diseño). Seis pestañas abajo:
- *  · Estado: conectar, anillos de HP/SP, el bot en vivo, riesgo y telemetría del mapa actual.
- *  · Cazar: simulación de cada mapa con tus números; ranking con barras y «Desplegar bot aquí».
- *  · Equipo: lo puesto, el refino como medidor y dónde conseguir el material sin morir.
- *  · Bot: modo de ataque, pociones (medidor tocable), skills, recoger, evitar, build; guardar; perfiles de equipo (cuentas y grupo).
- *  · Misiones: en curso / disponibles / hechas, con progreso y acciones del juego.
- *  · Registro: la bitácora con colores y filtros, y «Copiar».
+ * La app (v1.201, diseño «noche y oro»): las pantallas son de Compose ([roidle.app.ui.RoApp]) y las llena [ControladorUi] con lo que
+ * pasa de verdad. Aquí quedan el arranque, los diálogos (jugar a mano, líder en el navegador, agregar cuenta, cargar perfil) y los
+ * paneles de antes que todavía no tienen diseño nuevo: se abren en Cuentas › Más ajustes ([crearPanel]).
  */
 /** El juego en el navegador (para jugar a mano). */
 private const val URL_JUEGO = "https://play.roclassicidle.com.br"
 
-class MainActivity : Activity() {
-    private enum class Pestana(val titulo: String, val icono: String) {
-        ESTADO("Estado", "estado"), CAZAR("Cazar", "cazar"), EQUIPO("Equipo", "equipo"),
-        BOT("Bot", "bot"), MISIONES("Misiones", "misiones"), REGISTRO("Registro", "registro"),
-    }
-
+class MainActivity : ComponentActivity() {
     private lateinit var k: Piezas
-    private var pestana = Pestana.ESTADO
-    private lateinit var nav: LinearLayout
-    private lateinit var contenido: FrameLayout
-    private lateinit var pie: FrameLayout
+    /** Las pantallas nuevas con los datos reales (también arma y repinta los paneles de «Más ajustes»). */
+    internal lateinit var controlador: ControladorUi
+        private set
 
-    // Estado
-    private var usuario: EditText? = null
-    private var contrasena: EditText? = null
-    private var personaje: EditText? = null
-
-    // Cazar
-    private var meta = Recomendador.Meta.EXP
-    private var objetoElegido: Int? = null
-    private var textoObjeto = ""
-    private var mapaAbierto: String? = null
-    private var firmaCazarPintada = ""
-    private fun firmaCazar() = "${Acompanantes.cazando().joinToString { it.nombre + it.nivel }}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}-${Registro.atributos}-${Registro.parametro("ATK")}-${Registro.parametro("ASPD")}-${Registro.parametro("HP máximo")}-${Registro.mochila.count { it.equipado }}-${Registro.calibracion}-${roidle.nucleo.DropsDelServidor.version}"
-
-    // Equipo
-    private var piezaElegida: Int? = null
-    private var firmaEquipoPintada = ""
-    private fun firmaEquipo() = "${System.identityHashCode(Registro.mochila)}-${System.identityHashCode(Registro.catalogo)}-${Registro.parametro("Nivel base")}"
-
-    // Guía de builds (en Equipo)
-    private var vistaEquipo = 0
+    // Guía de builds
     private var buildAbierta: String? = null
     private var objetoAbierto: Int? = null
 
-    // Bot
-    private var borrador: JSONObject? = null
-    private var borradorVersion = -1
-
-    // Misiones y registro
+    // Misiones
     private var grupoMisiones = 0
-    private var filtroRegistro = "TODO"
-    private var registroTecnico = false
+
+    /** Cuándo tocaste o deslizaste un panel de antes: mientras tanto no se repinta solo (el toque se perdería). */
+    @Volatile internal var ultimoToque = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Hud.cargar(this)
         k = Piezas(this)
         Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
-        // Lo guardado del autopiloto (reserva de zeny, horas, mejora mínima…) antes de la primera conexión: si no, un toque en BOT
+        // Lo guardado del autopiloto (reserva de zeny, horas, mejora mínima…) antes de la primera conexión: si no, un toque en Bot
         // (como «Todo automático») guardaba los valores de fábrica encima de los tuyos.
         if (!Autopiloto.cargado) try { Preferencias.cargarAutopiloto(this) } catch (e: Exception) { }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV
-        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Hud.FONDO) }
-        contenido = FrameLayout(this)
-        pie = FrameLayout(this)
-        nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Hud.FONDO_NAV)
-            setPadding(k.dp(2), 0, k.dp(2), k.dp(6))
-        }
-        raiz.addView(contenido, LinearLayout.LayoutParams(-1, 0, 1f))
-        raiz.addView(pie, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
-        raiz.addView(View(this).apply { setBackgroundColor(Hud.LINEA) }, LinearLayout.LayoutParams(-1, k.dp(1)))
-        raiz.addView(nav, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
-        setContentView(raiz)
-        mostrar(Pestana.ESTADO)
+        controlador = ControladorUi(this)
+        controlador.refrescarYa()
+        setContent { roidle.app.ui.RoTheme { roidle.app.ui.RoApp(controlador) } }
     }
 
     override fun onResume() {
         super.onResume()
-        Registro.escuchar { refrescar() }
-        refrescar()
+        Registro.escuchar { controlador.refrescar() }
+        controlador.refrescarYa()
     }
 
     override fun onPause() {
@@ -129,107 +83,57 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    /** Lo que llega del servicio repinta solo lo que no se está editando. */
-    private var ultimoRepintado = 0L
-    /** Cazar: lo último calculado (clave → lista) y lo que se está calculando. */
-    private var cazarCalculado: Pair<String, List<Recomendador.Sugerencia>>? = null
-    private var cazarCalculando: String? = null
-    private val calculador = java.util.concurrent.Executors.newSingleThreadExecutor()
-    private var repintadoPendiente = false
-    private val manejador = android.os.Handler(android.os.Looper.getMainLooper())
+    // ── Los paneles de «Más ajustes» ─────────────────────────────────────────────────────────────
 
-    @Volatile private var ultimoToque = 0L
-    private var firmaEstadoPintada = ""
-
-    /** Lo que se ve en Estado: si no cambió nada de esto, no se repinta. */
-    private fun firmaEstado(): String = buildString {
-        append(Registro.paso); append(ServicioCaza.ranurasIndividuales); append(Registro.activo); append(vistaEstado)
-        listOf("HP", "HP máximo", "SP", "SP máximo", "Zeny", "Peso", "Peso máximo", "Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(Registro.parametro(it)); append('|') }
-        append(Registro.bot?.frase()); append(Registro.bot?.ligado); append(Registro.mapaActual); append(Registro.pilotoTexto); append(Registro.paseTexto); append(Registro.faltas.size)
-        append(Registro.abatesSesion); append(Registro.botin.objetos); append(Registro.tiendaEnCurso); append(Registro.mandadoTexto); append(Registro.puntosAtributo); append(Registro.puntosHabilidad)
-        append(Registro.mochila.size); append(Registro.motivoDeParada); append(Registro.abatesHoraReal); append(Registro.reglasDeVenta)
-        append((System.currentTimeMillis() - Registro.conectadoDesde) / 60000)
-        append(Registro.cambioDeClase.toString()); append(System.identityHashCode(Registro.misiones)); append(Registro.pase?.hashCode()); append(System.identityHashCode(Autopiloto.planesEquipo)); append(Registro.albumTexto)
-        Acompanantes.conectados().forEach { a -> append(a.ocupacion); append(System.identityHashCode(a.misiones)); append(a.pase?.hashCode()); append(a.build?.id); append(a.faltas.size); append(a.mochila.size); append(a.albumTexto) }
-        Acompanantes.conectados().forEach { a -> append(a.resumen()); append(a.avisoEntrada); append(a.botin.objetos); append(a.abatesSesion); listOf("Nivel base", "Nivel de clase", "EXP base", "EXP de clase", "EXP base siguiente", "EXP de clase siguiente").forEach { append(a.parametro(it)); append('|') }; append(a.parametro("SP")); append(a.parametro("Zeny")); append(a.rol?.rol) }
-    }
-
-    /** Repintar como mucho una vez por segundo (al usar habilidades llegan muchos avisos seguidos). */
-    private fun repintarLimitado(p: Pestana, cadaMs: Long = 1000) {
-        val ahora = System.currentTimeMillis()
-        if (p == Pestana.ESTADO && usuario != null) return // escribiendo usuario y contraseña
-        if (p == Pestana.ESTADO && firmaEstado() == firmaEstadoPintada) return
-        if (p == Pestana.BOT && currentFocus is EditText) return // escribiendo en un campo de la pestaña BOT
-        // Si la estás tocando o deslizando, esperar a que la sueltes.
-        val tocando = 1200 - (ahora - ultimoToque)
-        if (tocando > 0) {
-            if (!repintadoPendiente) { repintadoPendiente = true; manejador.postDelayed({ repintadoPendiente = false; if (pestana == p) repintarLimitado(p, cadaMs) }, tocando) }
-            return
-        }
-        val espera = cadaMs - (ahora - ultimoRepintado)
-        if (espera <= 0) { ultimoRepintado = ahora; mostrar(p); return }
-        if (repintadoPendiente) return
-        repintadoPendiente = true
-        manejador.postDelayed({ repintadoPendiente = false; if (pestana == p && !(p == Pestana.BOT && currentFocus is EditText)) { ultimoRepintado = System.currentTimeMillis(); mostrar(p) } }, espera)
-    }
-
-    private fun refrescar() {
-        when (pestana) {
-            Pestana.ESTADO, Pestana.REGISTRO, Pestana.MISIONES -> repintarLimitado(pestana)
-            // No se repinta mientras escribes en un campo.
-            // Como mucho cada 3 s y nunca mientras la tocas (si no, el toque se pierde al rearmarse).
-            Pestana.BOT -> if (currentFocus !is EditText && (Registro.versionConfig != configPintada || Autopiloto.calculadoEn != autopilotoPintado || grupoFirma() != grupoPintado || paseFirma() != pasePintado)) repintarLimitado(pestana, 3000)
-            Pestana.CAZAR -> if (firmaCazar() != firmaCazarPintada) mostrar(pestana)
-            Pestana.EQUIPO -> if (firmaEquipo() != firmaEquipoPintada) mostrar(pestana)
-        }
-    }
-
-    private fun mostrar(p: Pestana) {
-        if (pestana == Pestana.ESTADO && usuario != null) leerCampos()
-        val misma = p == pestana
-        pestana = p
-        armarNav()
-        pie.removeAllViews()
+    /** Un panel de antes para la hoja de «Más ajustes»: su ScrollView y la columna donde se arma. */
+    internal fun crearPanel(a: roidle.app.ui.Avanzado): Pair<View, LinearLayout> {
         val scroll = ScrollView(this).apply {
             isFillViewport = true; isVerticalScrollBarEnabled = false
-            // Mientras la tocas o deslizas, no se repinta (se repinta un momento después de soltarla).
+            // Mientras lo tocas o deslizas, no se repinta solo (se repinta un momento después de soltarlo).
             setOnTouchListener { _, _ -> ultimoToque = System.currentTimeMillis(); false }
             setOnScrollChangeListener { _, _, _, _, _ -> ultimoToque = System.currentTimeMillis() }
         }
-        val col = k.columna(10).apply { setPadding(k.dp(16), k.dp(14), k.dp(16), k.dp(24)) }
-        when (p) {
-            Pestana.ESTADO -> armarEstado(col)
-            Pestana.CAZAR -> armarCazar(col)
-            Pestana.EQUIPO -> armarEquipo(col)
-            Pestana.BOT -> armarBot(col)
-            Pestana.MISIONES -> armarMisiones(col)
-            Pestana.REGISTRO -> armarRegistro(col)
-        }
+        val col = k.columna(10).apply { setPadding(k.dp(16), k.dp(4), k.dp(16), k.dp(28)) }
+        llenarPanel(a, col)
         scroll.addView(col)
-        val y = (contenido.getChildAt(0) as? ScrollView)?.scrollY ?: 0
-        contenido.removeAllViews()
-        contenido.addView(scroll)
-        if (misma) scroll.post { scroll.scrollTo(0, y) }
+        return scroll to col
     }
 
-    private fun armarNav() {
-        nav.removeAllViews()
-        Pestana.values().forEach { t ->
-            val activa = t == pestana
-            val color = if (activa) Hud.CIAN else Hud.TENUE
-            val b = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                minimumHeight = k.dp(58); isClickable = true; contentDescription = t.titulo
-                setOnClickListener { mostrar(t) }
+    internal fun llenarPanel(a: roidle.app.ui.Avanzado, col: LinearLayout) {
+        try {
+            when (a) {
+                roidle.app.ui.Avanzado.GRUPO -> armarGrupo(col)
+                roidle.app.ui.Avanzado.AUTOPILOTO -> { armarComoVa(col); armarLoQueConviene(col); armarAjustesAutopiloto(col); armarPase(col) }
+                roidle.app.ui.Avanzado.MISIONES -> armarMisiones(col)
+                roidle.app.ui.Avanzado.PROGRESION -> armarProgresion(col)
+                roidle.app.ui.Avanzado.BUILDS -> armarGuiaBuilds(col)
+                roidle.app.ui.Avanzado.VENTA -> armarVenta(col)
+                roidle.app.ui.Avanzado.PERFILES -> armarPerfiles(col)
+                roidle.app.ui.Avanzado.DIAGNOSTICO -> armarDiagnostico(col)
             }
-            b.addView(View(this).apply { setBackgroundColor(if (activa) Hud.CIAN else Color.TRANSPARENT) }, LinearLayout.LayoutParams(-1, k.dp(2)))
-            b.addView(Icono(this, t.icono).apply { this.color = color }, LinearLayout.LayoutParams(k.dp(20), k.dp(20)).apply { topMargin = k.dp(8) })
-            b.addView(k.rotulo(t.titulo, color, 9.5f).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(4) })
-            nav.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+        } catch (e: Exception) {
+            Registro.anotar("Pantalla: no pude armar «${a.titulo}» (${e.javaClass.simpleName}: ${e.message}).")
+            vacio(col, "No pude mostrar esto ahora. Lo anoté en el Registro.")
         }
     }
 
-    // ── Piezas comunes ──────────────────────────────────────────────────────────────────────────
+    /** Lo que cambia lo que muestra cada panel: si cambió, se repinta solo (como mucho cada 3 s y nunca mientras lo tocas o escribes). */
+    internal fun firmaPanel(a: roidle.app.ui.Avanzado): String = when (a) {
+        roidle.app.ui.Avanzado.GRUPO -> grupoFirma()
+        roidle.app.ui.Avanzado.AUTOPILOTO -> "${Autopiloto.calculadoEn}|${Autopiloto.calculando}|${Autopiloto.acciones.size}|${Autopiloto.estadoMapa}|" +
+            "${Autopiloto.estadoProgresion}|${Autopiloto.estadoForja}|${Autopiloto.ultimoError}|${Autopiloto.mapaFijado}|" + paseFirma()
+        roidle.app.ui.Avanzado.MISIONES -> "${System.identityHashCode(Registro.misiones)}|${Registro.pilotoTexto}|${Registro.piloto.cola}|${Registro.piloto.pausado}|" +
+            "${System.identityHashCode(Registro.historia)}|${System.identityHashCode(Registro.escena)}|${Registro.paso}"
+        roidle.app.ui.Avanzado.VENTA -> "${Registro.tiendaEnCurso}|${Registro.mandadoTexto}|${Registro.mochila.size}|${Registro.paso}"
+        roidle.app.ui.Avanzado.PERFILES, roidle.app.ui.Avanzado.BUILDS -> ""
+        roidle.app.ui.Avanzado.PROGRESION, roidle.app.ui.Avanzado.DIAGNOSTICO -> (System.currentTimeMillis() / 3000).toString()
+    }
+
+    /** Lo que antes repintaba la pestaña: ahora el panel abierto y las pantallas nuevas. */
+    private fun repintar() {
+        controlador.repintarPanel()
+        controlador.refrescarYa()
+    }
 
     private fun cabecera(col: LinearLayout, rot: String, titulo: String, derecha: View? = null) {
         val f = k.fila(8).apply { gravity = Gravity.BOTTOM }
@@ -247,49 +151,13 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    private fun colorRiesgo(r: Riesgo) = when (r) { Riesgo.SEGURO, Riesgo.POCIONES -> Hud.CIAN; Riesgo.ARRIESGADO -> Hud.AMBAR; Riesgo.MORTAL -> Hud.ROJO }
     private fun textoRiesgo(r: Riesgo) = when (r) { Riesgo.SEGURO -> "SEGURO"; Riesgo.POCIONES -> "CON POCIONES"; Riesgo.ARRIESGADO -> "ARRIESGADO"; Riesgo.MORTAL -> "TE PUEDE MATAR" }
     private fun miles(v: Double) = "%,.0f".format(v)
     private fun miles(v: Long) = "%,d".format(v)
     private fun nombreDe(id: Int) = Registro.datos.objeto(id)?.nombre ?: "Objeto $id"
     private fun nombreMapa(id: String) = Registro.datos.mapas[id]?.nombre ?: id
 
-    // ── Estado ──────────────────────────────────────────────────────────────────────────────────
-
-    /** 0 = el personaje principal, 1 = el acompañante. */
-    private var vistaEstado = 0
-
-    /**
-     * Progreso del nivel actual; usar la meta que manda el servidor, no una tabla de clase supuesta. Con [x], cuánto tarda en
-     * subir a su ritmo (la EXP por hora real o la calculada).
-     */
-    private fun ponerProgresoExp(p: LinearLayout, nb: Long?, nc: Long?, parametro: (String) -> Long?, x: Personaje? = null) {
-        fun barra(titulo: String, exp: Long?, meta: Long?, estimada: Boolean, base: Boolean) {
-            val fila = k.fila()
-            k.poner(fila, k.rotulo(titulo, Hud.TENUE, 10f), peso = 1f)
-            val fraccion = if (exp != null && exp >= 0 && meta != null && meta > 0)
-                (exp.toDouble() / meta).coerceIn(0.0, 1.0) else null
-            val porcentaje = fraccion?.let { (if (estimada) "≈" else "") + "%.1f%%".format(it * 100) } ?: "—"
-            k.poner(fila, k.rotulo(porcentaje, Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, fila)
-            if (fraccion != null && exp != null && meta != null) {
-                k.poner(p, k.barra(fraccion.toFloat(), Hud.CIAN))
-                val eta = x?.faltaNivel(base)?.second?.let { " · sube en ~${tiempoCorto(it)}" } ?: ""
-                k.poner(p, k.texto("${miles(exp)} / ${miles(meta)} · faltan ${miles((meta - exp).coerceAtLeast(0L))}" + (if (estimada) " (wiki)" else "") + eta, Hud.TENUE, 10.5f))
-            } else {
-                val detalle = when {
-                    meta == 0L -> "Sin siguiente nivel informado"
-                    exp != null -> "${miles(exp)} EXP · esperando meta"
-                    else -> "Esperando datos de EXP"
-                }
-                k.poner(p, k.texto(detalle, Hud.TENUE, 10.5f))
-            }
-        }
-        val metaBase = parametro("EXP base siguiente")?.takeIf { it >= 0 }
-        val tablaBase = nb?.toInt()?.let { Registro.datos.curvaDe(Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true).getOrNull(it) }?.takeIf { it > 0 }
-        barra("BASE" + (nb?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP base"), metaBase ?: tablaBase, metaBase == null && tablaBase != null, true)
-        barra("JOB" + (nc?.let { " NV $it → ${it + 1}" } ?: ""), parametro("EXP de clase"), parametro("EXP de clase siguiente")?.takeIf { it >= 0 }, false, false)
-    }
+    // ── Objetivos, progresión y combate observado ───────────────────────────────────────────────
 
     /** El progreso del acompañante: lo mismo que el de la principal, con sus datos. */
     private fun panelObservado(col: android.widget.LinearLayout, m: roidle.nucleo.LecturaCombate.Medida?, t: roidle.nucleo.TelemetriaCombate.Resumen?, build: roidle.nucleo.Build?, arma: String?, apoyo: Boolean, sp: Long?, spMax: Long?, nombre: String) {
@@ -307,88 +175,6 @@ class MainActivity : Activity() {
             h.forEach { k.poner(p,k.texto(it,Hud.TENUE,11.5f)) }
         }
         k.poner(col,p)
-    }
-
-    /** 1.006.000 → «1.01 M»; 774.000 → «774 k». */
-    private fun compacto(v: Double): String = when {
-        v >= 1e6 -> "%.2f M".format(v / 1e6)
-        v >= 1e4 -> "%.0f k".format(v / 1e3)
-        else -> "%,.0f".format(v)
-    }
-
-    private fun colorSemaforo(s: Semaforo) = when (s) { Semaforo.BIEN -> Hud.CIAN; Semaforo.ATENCION -> Hud.AMBAR; Semaforo.DETENIDO -> Hud.ROJO }
-
-    private fun fraccion(exp: Long?, meta: Long?): Float = if (exp != null && meta != null && meta > 0) (exp.toDouble() / meta).coerceIn(0.0, 1.0).toFloat() else 0f
-
-    /**
-     * El resumen del grupo: un renglón por personaje con su color (bien, necesita algo, detenido), clase y nivel con las barras de
-     * base y de clase, qué hace, su aviso más importante y su EXP por hora. Tocar un renglón muestra su ficha debajo.
-     */
-    private fun armarResumenGrupo(col: LinearLayout, lista: List<Personaje>) {
-        val p = k.panel(pad = 0, gap = 0)
-        val cab = k.fila(8).apply { setPadding(k.dp(12), k.dp(10), k.dp(12), k.dp(6)) }
-        k.poner(cab, k.rotulo("TU GRUPO · ${lista.size} PERSONAJES · TOCA PARA VER SU FICHA"), peso = 1f)
-        // Una sola lectura por personaje y repintado (los avisos y la EXP por hora consultan la simulación de su mapa).
-        class Foto(val avisos: List<AvisoDePersonaje>, val actividad: Pair<String, Semaforo>, val expHora: Pair<Double, Boolean>?) {
-            val semaforo: Semaforo get() = (listOf(actividad.second) + avisos.map { it.nivel }).maxBy { it.ordinal }
-        }
-        val fotos = lista.map { x -> Foto(x.avisos(this), x.actividad(), x.expHora()) }
-        val total = fotos.mapNotNull { it.expHora?.first }.sum()
-        if (total > 0) k.poner(cab, k.rotulo("${compacto(total)} EXP/H", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, cab)
-        lista.forEachIndexed { i, x ->
-            val foto = fotos[i]
-            val elegido = i == vistaEstado
-            val sem = foto.semaforo
-            val color = colorSemaforo(sem)
-            val fila = k.fila(10).apply {
-                setPadding(k.dp(12), k.dp(9), k.dp(12), k.dp(9)); minimumHeight = k.dp(60)
-                background = Recorte(if (elegido) Hud.FONDO else Color.TRANSPARENT, if (elegido) Hud.CIAN else null, 0f, false, false, k.dpf(1f))
-                isClickable = true; contentDescription = "Ver la ficha de ${x.quien}"
-                setOnClickListener { vistaEstado = i; mostrar(Pestana.ESTADO) }
-            }
-            k.poner(fila, View(this).apply { setBackgroundColor(color) }, k.dp(4), k.dp(46))
-            val centro = k.columna(4)
-            val l1 = k.fila(6)
-            k.poner(l1, k.texto(x.quien, Hud.TINTA, 15f, Hud.titulo()).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(l1, k.rotulo(listOfNotNull(x.claseNombre, x.nivel?.let { "NV $it" + (x.nivelClase?.let { c -> "/$c" } ?: "") }).joinToString(" · "), Hud.TENUE, 10f).apply { maxLines = 1 }, peso = 1f)
-            k.poner(centro, l1)
-            val barras = k.fila(4)
-            k.poner(barras, k.barra(fraccion(x.parametro("EXP base"), x.parametro("EXP base siguiente") ?: x.nivel?.toInt()?.let { Registro.datos.curvaDe(x.esTrans).getOrNull(it) }), Hud.CIAN, 3), peso = 1f)
-            k.poner(barras, k.barra(fraccion(x.parametro("EXP de clase"), x.parametro("EXP de clase siguiente")), Hud.AZUL, 3), peso = 1f)
-            k.poner(centro, barras)
-            val (act, semAct) = foto.actividad
-            k.poner(centro, k.texto(act, if (semAct == Semaforo.BIEN) Hud.TENUE else colorSemaforo(semAct), 12f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            foto.avisos.firstOrNull { it.texto != act }?.let { av ->
-                k.poner(centro, k.texto("⚠ " + av.texto, colorSemaforo(av.nivel), 11.5f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-            }
-            k.poner(fila, centro, peso = 1f)
-            val der = k.columna(2).apply { gravity = Gravity.END }
-            val eh = foto.expHora
-            k.poner(der, k.texto(eh?.let { compacto(it.first) } ?: "—", Hud.TINTA, 16f, Hud.monoNegrita()).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(der, k.rotulo(when { eh == null -> "EXP/H"; eh.second -> "EXP/H REAL"; else -> "EXP/H CALC." }, Hud.TENUE, 9f).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(fila, der, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, fila)
-        }
-        k.poner(p, k.rotulo("■ VA BIEN   ■ NECESITA ALGO   ■ DETENIDO", Hud.APAGADO, 9f).apply {
-            setPadding(k.dp(12), k.dp(4), k.dp(12), k.dp(10))
-            text = SpannableStringBuilder().apply {
-                fun parte(t: String, c: Int) { val i = length; append(t); setSpan(ForegroundColorSpan(c), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-                parte("■ VA BIEN   ", Hud.CIAN); parte("■ NECESITA ALGO   ", Hud.AMBAR); parte("■ DETENIDO", Hud.ROJO)
-            }
-        })
-        k.poner(col, p)
-    }
-
-    /** Lo que necesita atención de [x], lo más grave primero (nada si va bien). */
-    private fun bloqueAvisos(col: LinearLayout, x: Personaje) {
-        val l = x.avisos(this)
-        if (l.isEmpty()) return
-        val grave = l.first().nivel
-        val p = k.panel(borde = colorSemaforo(grave), relleno = if (grave == Semaforo.DETENIDO) Hud.ROJO_FONDO else Hud.AMBAR_OSCURO, gap = 4)
-        k.poner(p, k.rotulo(if (grave == Semaforo.DETENIDO) "DETENIDO" else "NECESITA ATENCIÓN", colorSemaforo(grave)))
-        l.forEach { k.poner(p, k.texto("• " + it.texto, colorSemaforo(it.nivel), 12.5f)) }
-        k.poner(col, p)
     }
 
     /** Sus objetivos: cambio de clase, cursos del Eden, pase de batalla, praças y álbum (solo lo que tenga). */
@@ -437,54 +223,6 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    /** Lo que tiene: su equipo ranura por ranura contra su build, las pociones y la munición (para cuánto alcanzan), zeny y botín por vender. */
-    private fun bloqueTiene(col: LinearLayout, x: Personaje) {
-        val d = Registro.datos
-        val p = k.panel(gap = 6)
-        k.poner(p, k.rotulo("LO QUE TIENE"))
-        val plan = Autopiloto.planesEquipo[x.nombre]?.build
-        if (plan != null) {
-            k.poner(p, k.texto("Equipo de su build (fase ${plan.fase.nombre}): " + if (plan.faltan == 0) "completo" else "faltan ${plan.faltan} piezas", if (plan.faltan == 0) Hud.CIAN else Hud.AMBAR, 12.5f))
-            plan.lineas.forEach { l ->
-                val (marca, color) = when (l.estado) {
-                    roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.SE_QUEDA, roidle.nucleo.EquipoDeBuild.Estado.LO_DECIDE_EL_ARMA -> "✓" to Hud.CIAN
-                    roidle.nucleo.EquipoDeBuild.Estado.EN_MOCHILA, roidle.nucleo.EquipoDeBuild.Estado.COMPRAR, roidle.nucleo.EquipoDeBuild.Estado.PREPARAR -> "→" to Hud.AMBAR
-                    else -> "○" to Hud.TENUE
-                }
-                val f = k.fila(8).apply { gravity = Gravity.TOP }
-                k.poner(f, k.texto(marca, color, 12.5f, Hud.monoNegrita()), k.dp(14))
-                k.poner(f, k.rotulo(l.ranura.nombre, Hud.TENUE, 9.5f), k.dp(92))
-                k.poner(f, k.texto(l.texto, if (color == Hud.TENUE) Hud.TENUE else Hud.TINTA, 12f), peso = 1f)
-                k.poner(p, f)
-            }
-            k.poner(p, k.rotulo("✓ PUESTO (O UNO MEJOR, COMO EL DEL EDEN) · → SE LO PONE O LO COMPRA SOLO · ○ PENDIENTE (CAE DE MONSTRUOS O PIDE NIVEL)", Hud.APAGADO, 9f))
-        } else {
-            val puestos = x.mochila.filter { it.equipado }
-            if (puestos.isEmpty()) k.poner(p, k.texto(if (x.mochila.isEmpty()) "Equipo: esperando la mochila." else "Sin equipo puesto.", Hud.TENUE, 12f))
-            puestos.sortedByDescending { it.puesto }.forEach { o ->
-                val nombre = d.objeto(o.itemId)?.nombre ?: "Objeto #${o.itemId}"
-                val cartas = o.cartas.count { it > 0 }
-                k.poner(p, k.texto((if (o.refino > 0) "+${o.refino} " else "") + nombre + (if (cartas > 0) " · $cartas carta${if (cartas == 1) "" else "s"}" else ""), Hud.TINTA, 12f))
-            }
-            if (x.build == null) k.poner(p, k.texto("Elige su build para ver qué le falta por ranura.", Hud.TENUE, 11.5f))
-        }
-        k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
-        val pociones = x.pocionesHp()
-        val horas = x.horasDePociones()
-        k.poner(p, k.texto("Pociones de HP: $pociones" + when {
-            horas != null -> " · alcanzan para ~${tiempoCorto(horas)}"
-            x.mochila.isEmpty() -> ""
-            else -> " · casi no gasta aquí"
-        }, if (horas != null && horas < 0.4) Hud.AMBAR else Hud.TINTA, 12.5f))
-        ServicioCaza.estadoMunicion().firstOrNull { it.first.equals(x.quien, true) }?.let { k.poner(p, k.texto("Munición: ${it.second}", Hud.TINTA, 12.5f)) }
-        val z = x.parametro("Zeny")
-        val vendibles = x.mochila.filter { !it.equipado && x.sePuedeVender(it) }
-        val valor = vendibles.sumOf { (d.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
-        k.poner(p, k.texto("Zeny: " + (z?.let { miles(it) + (x.zenyInicial?.let { i -> if (it != i) " (%+,d en la sesión)".format(it - i) else "" } ?: "") } ?: "—") +
-            " · por vender ≈ ${miles(valor)} z (${vendibles.sumOf { it.cantidad }} objetos)", Hud.TINTA, 12.5f))
-        k.poner(col, p)
-    }
-
     /** El panel «Progresión» (v1.185): lo siguiente de cada parte del progreso del personaje y qué lo frena. */
     private fun bloqueProgresion(col: LinearLayout, x: Personaje) {
         val lineas = try { Registro.progresion(x) } catch (e: Exception) { return }
@@ -500,39 +238,6 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    /** Su build: la fase de ahora con los atributos que pide (cuánto lleva) y la habilidad que sigue. */
-    private fun bloqueBuild(col: LinearLayout, x: Personaje) {
-        val b = x.build
-        val p = k.panel(gap = 6)
-        val f = k.fila()
-        k.poner(f, k.rotulo("SU BUILD"), peso = 1f)
-        val sinAPropósito = b == null && x.sinBuildPorTi(this)
-        k.poner(f, k.rotulo(if (sinAPropósito) "NO SIGUE BUILD" else if (b == null) "SIN ELEGIR" else if (x.buildPorTi(this)) "ELEGIDA POR TI" else "ELEGIDA POR LA APP", if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, f)
-        if (b == null) {
-            k.poner(p, k.texto(if (sinAPropósito) "Elegiste que no siga build: repartes tú los puntos y el cambio de clase no se hace solo."
-                else "Sin build: elígela en BOT (sin ella no reparte puntos ni cambia de clase).", if (sinAPropósito) Hud.TENUE else Hud.AMBAR, 12.5f))
-            k.poner(col, p); return
-        }
-        k.poner(p, k.texto(b.nombre, Hud.TINTA, 14f, Hud.titulo()))
-        val nivel = x.nivel?.toInt() ?: 1
-        val atr = when (x) { is PersonajeAcompanante -> x.a.atributos; else -> Registro.atributos }
-        b.fase(nivel)?.let { fa ->
-            val obj = fa.objetivo.lista(); val act = atr?.lista()
-            val tira = k.fila(4)
-            roidle.nucleo.Atributos.NOMBRES.indices.forEach { i ->
-                val llego = act != null && act[i] >= obj[i]
-                k.poner(tira, k.miniDato(roidle.nucleo.Atributos.NOMBRES[i], "${act?.get(i)?.let { "$it/" } ?: ""}${obj[i]}", if (llego) Hud.CIAN else Hud.TINTA).apply { setBackgroundColor(Hud.FONDO) }, peso = 1f)
-            }
-            k.poner(p, k.rotulo("ATRIBUTOS · TIENE/OBJETIVO HASTA NV ${fa.hasta}", Hud.TENUE, 9.5f)); k.poner(p, tira)
-        }
-        roidle.nucleo.SeguirBuild.siguienteHabilidad(b, x.skills.associate { it.id to it.nivel })?.let { sig ->
-            k.poner(p, k.texto("Habilidad que sigue: ${sig.nombre} (hasta Nv ${sig.nivel}, tiene ${x.skills.firstOrNull { it.id == sig.id }?.nivel ?: 0})", Hud.TENUE, 12f))
-        }
-        if (x.puntosAtributo + x.puntosHabilidad > 0) k.poner(p, k.rotulo("LIBRES: ${x.puntosAtributo} ATRIB · ${x.puntosHabilidad} HAB · SE REPARTEN SOLOS", Hud.TENUE, 9.5f))
-        k.poner(col, p)
-    }
-
     /** Lo técnico del combate (impactos, golpes, SP) de cada personaje: vive en el Registro, con «Ver técnico». */
     private fun armarObservados(col: LinearLayout) {
         if (Registro.activo && ServicioCaza.ranurasIndividuales == null)
@@ -542,396 +247,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun armarEstadoAcompanante(col: LinearLayout, a: Acompanante) {
-        val d = Registro.datos
-        val x = PersonajeAcompanante(a)
-        val cazando = a.paso == Paso.CAZANDO
-        val min = if (a.conectadoDesde > 0) (System.currentTimeMillis() - a.conectadoDesde) / 60000 else 0
-        val per = k.fila(14)
-        val anillos = Anillos(this).apply {
-            hp = a.hp?.toInt() ?: 0; hpMax = a.hpMax?.toInt()?.coerceAtLeast(1) ?: 1
-            spMax = a.spMax().coerceAtLeast(1); sp = (a.parametro("SP")?.toInt() ?: 0).coerceIn(0,spMax)
-            contentDescription = "HP $hp de $hpMax"
-        }
-        k.poner(per, anillos, k.dp(112), k.dp(112))
-        val dp = k.columna(4)
-        k.poner(dp, k.titulo(a.nombre.ifBlank { "Acompañante" }, 24f))
-        if (a.avisoEntrada.isNotBlank()) k.poner(dp, k.texto(a.avisoEntrada, Hud.AMBAR, 12f))
-        val nb = a.nivel; val nc = a.parametro("Nivel de clase")
-        k.poner(dp, k.rotulo(listOfNotNull(a.claseId?.let { Registro.claseNombre(it) }, nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (a.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
-        ponerProgresoExp(dp, nb, nc, a::parametro, x)
-        val peso = a.parametro("Peso"); val pesoMax = a.parametro("Peso máximo")
-        if (peso != null && pesoMax != null && pesoMax > 0) {
-            val f = peso.toFloat() / pesoMax
-            val l = k.fila(); k.poner(l, k.rotulo("PESO", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.rotulo("${(f * 100).toInt()}%", if (f >= 0.7f) Hud.AMBAR else Hud.TINTA, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(dp, l); k.poner(dp, k.barra(f, if (f >= 0.7f) Hud.AMBAR else Hud.CIAN))
-        }
-        a.parametro("Zeny")?.let { z ->
-            val l = k.fila(); k.poner(l, k.rotulo("ZENY", Hud.TENUE, 10f), peso = 1f)
-            k.poner(l, k.texto(miles(z) + (a.zenyInicial?.let { i -> if (z != i) " (%+,d)".format(z - i) else "" } ?: ""), Hud.TINTA, 13f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(dp, l)
-        }
-        if (a.puntosAtributo + a.puntosHabilidad > 0) k.poner(dp, k.rotulo("LIBRES: ${a.puntosAtributo} ATRIB · ${a.puntosHabilidad} HAB", Hud.AMBAR, 10f))
-        k.poner(per, dp, peso = 1f)
-        k.poner(col, per)
-        bloqueAvisos(col, x)
-
-        // Su bot.
-        val b = a.bot
-        val p = k.panel(corte = true, pad = 14, gap = 10)
-        val cab = k.fila()
-        k.poner(cab, k.rotulo("BOT // ${if (cazando) "$min MIN CONECTADO" else a.paso.texto.uppercase()}"), peso = 1f)
-        val enCaza = a.botLigado == true
-        k.poner(cab, k.rotulo(if (!cazando) "SIN MAPA" else if (enCaza) "EN CAZA" else "APAGADO", if (enCaza) Hud.CIAN else Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, cab)
-        val frase = if (cazando) (b?.frase() ?: "Leyendo el bot…") else (a.motivo.ifBlank { a.paso.texto })
-        k.poner(p, k.texto(frase.uppercase(), Hud.TINTA, 22f, Hud.titulo()))
-        val mapa = listOfNotNull(a.mapa.ifBlank { null }?.let { d.mapas[it]?.nombre ?: it }, b?.mapaNombre).distinct().joinToString(" · ")
-        if (mapa.isNotEmpty()) k.poner(p, k.rotulo(mapa, Hud.TENUE, 11.5f))
-        a.rol?.let { k.poner(p, k.rotulo("ROL: ${it.rol.texto.uppercase()}", Hud.CIAN, 11f)) }
-        a.config?.let { cfg -> k.poner(p, k.rotulo("RECOGE OBJETOS DEL SUELO: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "SÍ" else "NO"), Hud.TENUE, 10.5f)) }
-        k.poner(col, p)
-        bloqueObjetivos(col, x)
-
-        // Telemetría: lo real y lo calculado.
-        val yo = a.luchador(d)
-        val apoyoPuro = a.esApoyoPuro()
-        val r = if (apoyoPuro) null else a.rendimiento(d)
-        // La misma regla que el resumen del grupo (real desde los 10 min): antes eran 3 min aquí y 10 allá.
-        val expReal = x.expHora()?.takeIf { it.second }?.first
-        val g1 = k.fila(8); val g2 = k.fila(8)
-        k.poner(g1, k.dato("EXP/H", if (expReal != null || r != null) miles(expReal ?: r?.expHora ?: 0.0) else "—", if (expReal != null) "real" else if (apoyoPuro) "solo apoyo" else if (r != null) "calculado" else "—",
-            colorSub = if (expReal != null) Hud.CIAN else Hud.TENUE), peso = 1f)
-        k.poner(g1, k.dato("ABATES", a.abatesSesion?.let { miles(it.toDouble()) } ?: "—", if (apoyoPuro) "solo apoyo" else r?.let { "calc. ${miles(it.abatesHora)}/h" }), peso = 1f)
-        val lb = a.botin.lineas(d)
-        k.poner(g2, k.dato("ZENY/H", r?.let { miles(it.zenyHora) } ?: "—", if (apoyoPuro) "solo apoyo" else "calculado"), peso = 1f)
-        k.poner(g2, k.dato("BOTÍN", "${miles(lb.sumOf { it.total })} z", "${lb.sumOf { it.cantidad }} objetos", colorSub = Hud.AMBAR), peso = 1f)
-        k.poner(col, g1); k.poner(col, g2)
-        bloqueTiene(col, x)
-        bloqueBuild(col, x)
-        bloqueProgresion(col, x)
-
-        if (cazando) {
-            val acc = k.fila(8)
-            // La pausa se guarda solo si la orden llegó a su sesión (si no está conectado, no queda una pausa escondida).
-            k.poner(acc, if (enCaza) k.boton("Apagar su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = true; it.apagarBot(); Preferencias.guardarPausado(applicationContext, a.nombre, true) }) toast("No está conectado.") }
-                else k.boton("Encender su bot", alto = 52) { if (!ServicioCaza.ordenAcompanante(a.ranura) { it.pausadoPorTi = false; it.encenderBot(); Preferencias.guardarPausado(applicationContext, a.nombre, false) }) toast("No está conectado.") }, peso = 1f)
-            k.poner(acc, k.botonLinea("Su config", alto = 52) { mostrar(Pestana.BOT) }, peso = 1f)
-            k.poner(col, acc)
-        }
-
-        if (lb.isNotEmpty()) {
-            val bp = k.panel(gap = 6)
-            val l = k.fila(); k.poner(l, k.rotulo("SU BOTÍN DE LA SESIÓN"), peso = 1f); k.poner(l, k.rotulo("PRECIO AL NPC"), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(bp, l)
-            lb.take(12).forEach { x ->
-                val f = k.fila()
-                k.poner(f, k.texto("${x.nombre} ×${x.cantidad}", Hud.TINTA, 13.5f), peso = 1f)
-                k.poner(f, k.texto(if (x.precio > 0) "${miles(x.total)} z" else "—", if (x.precio > 0) Hud.TINTA else Hud.APAGADO, 13f, Hud.mono()), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(bp, f)
-            }
-            k.poner(col, bp)
-        }
-
-        // Sus habilidades y qué hace cada una en el bot.
-        val aprendidas = a.skills.filter { it.nivel > 0 && it.id != 1 }
-        if (aprendidas.isNotEmpty()) {
-            val hp = k.panel(gap = 4)
-            k.poner(hp, k.rotulo("SUS HABILIDADES Y QUÉ HACE EL BOT CON ELLAS"))
-            val enApoyo = a.config?.optJSONObject("suporte")?.optJSONArray("lista")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it)?.optInt("skillId") }.toSet() } ?: emptySet()
-            val enAtaque = a.config?.let { roidle.nucleo.EditarConfig.skillsDe(it).toSet() } ?: emptySet()
-            val arma = a.luchador(d)?.armaTipo
-            val mano = a.mochila.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
-            if (arma != null) k.poner(hp, k.texto("Arma: " + (mano?.let { d.objeto(it.itemId)?.nombre ?: "Objeto #${it.itemId}" } ?: if (a.mochila.isEmpty()) "inventario pendiente" else "sin arma reconocida") + " · $arma", Hud.TENUE, 12f))
-            val pasivas = setOf(2, 3, 22, 23, 48, 55, 65, 105, 107, 134, 259, 4, 9, 39, 36, 37, 38)
-            aprendidas.sortedBy { it.nombre }.forEach { h ->
-                val que = when {
-                    h.id in enApoyo -> "en su bot: apoyo" to Hud.CIAN
-                    h.id in enAtaque -> "en su bot: ataque" to Hud.CIAN
-                    h.id in roidle.nucleo.ReglasHabilidades.canciones -> when {
-                        arma == null || a.mochila.isEmpty() -> "pendiente de inventario" to Hud.AMBAR
-                        arma == "Unknown" -> "arma fuera del catálogo" to Hud.AMBAR
-                        !roidle.nucleo.ReglasHabilidades.compatibleArma(h.id, arma) -> "requiere instrumento compatible" to Hud.AMBAR
-                        h.suporte != "buff" -> "buff no anunciado por el juego" to Hud.AMBAR
-                        !a.soloApoyo && a.rol == null -> "rol pendiente" to Hud.AMBAR
-                        else -> "buff pendiente de configurar" to Hud.AMBAR
-                    }
-                    // Lo que está fuera del bot a propósito lleva su porqué, para que no parezca un olvido.
-                    roidle.nucleo.CatalogoDeApoyo.porQueNoVa(h.id) != null -> roidle.nucleo.CatalogoDeApoyo.porQueNoVa(h.id)!! to Hud.TENUE
-                    h.id in pasivas || h.id in d.pasivas -> "pasiva: funciona siempre, sin configurar" to Hud.TENUE
-                    h.suporte.isNotBlank() -> "apoyo (${h.suporte}) no configurado" to Hud.AMBAR
-                    h.sirveParaAtacar -> "de ataque; no conviene en este mapa" to Hud.TENUE
-                    else -> "sin uso en el bot" to Hud.APAGADO
-                }
-                val f = k.fila(8)
-                k.poner(f, k.texto("${h.nombre} Nv ${h.nivel}", Hud.TINTA, 12.5f), 0, peso = 1f)
-                k.poner(f, k.texto(que.first, que.second, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(hp, f)
-            }
-            // La que sigue según su build.
-            a.build?.let { b ->
-                val niveles = a.skills.associate { it.id to it.nivel }
-                roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { sig ->
-                    k.poner(hp, k.texto("Siguiente en su build: ${sig.nombre} (hasta Nv ${sig.nivel}, tiene ${niveles[sig.id] ?: 0})", Hud.TENUE, 11.5f))
-                }
-            }
-            k.poner(col, hp)
-        }
-
-        val lineas = Registro.lineasCon("[${a.nombre.ifBlank { "acompañante" }}]", 10)
-        if (lineas.isNotEmpty()) {
-            val lp = k.panel(gap = 4)
-            k.poner(lp, k.rotulo("LO ÚLTIMO DE ${a.nombre.uppercase()}"))
-            lineas.forEach { k.poner(lp, k.texto(it.replace("[${a.nombre}] ", ""), Hud.TENUE, 11.5f, Hud.mono())) }
-            k.poner(col, lp)
-        }
-    }
-
-    private fun armarEstado(col: LinearLayout) {
-        firmaEstadoPintada = firmaEstado()
-        val activo = Registro.activo
-        val cazando = Registro.paso == Paso.CAZANDO
-        val min = if (Registro.conectadoDesde > 0) (System.currentTimeMillis() - Registro.conectadoDesde) / 60000 else 0
-        val seleccion = ServicioCaza.ranurasIndividuales
-        if (activo && seleccion != null) {
-            usuario = null; contrasena = null; personaje = null
-            cabecera(col, "LÍDER EN EL NAVEGADOR", "Acompañantes")
-            panelAMano(col)
-            val ranuras = seleccion.sorted()
-            if (ranuras.isNotEmpty()) {
-                val presentes = ranuras.mapNotNull { Acompanantes.de(it) }
-                vistaEstado = if (presentes.isEmpty()) 0 else vistaEstado.coerceIn(presentes.indices)
-                if (presentes.size > 1) armarResumenGrupo(col, presentes.map { PersonajeAcompanante(it) })
-                val a = presentes.getOrNull(vistaEstado)
-                if (a == null) vacio(col, "Conectando…") else {
-                    k.poner(col, k.texto(a.resumen(), Hud.TENUE, 13f))
-                    armarEstadoAcompanante(col, a)
-                    k.poner(col, k.botonLinea("Jugar a mano: ${a.quien()}", alto = 48) { jugarAMano(a.quien(), a.ranura) })
-                }
-            }
-            k.poner(col, k.botonLinea("Desconectar acompañantes", alto = 48) { conectar() })
-            return
-        }
-        val linea = k.fila()
-        k.poner(linea, k.rotulo("RO·IDLE // ${if (cazando) "ENLACE ACTIVO" else Registro.paso.texto}", Hud.TENUE, 11f), peso = 1f)
-        k.poner(linea, k.rotulo(if (cazando) "● $min MIN" else "v${BuildConfigLite.version}", if (cazando) Hud.CIAN else Hud.APAGADO, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(col, linea)
-
-        if (!activo) {
-            val p = k.panel(corte = true, pad = 14, gap = 10)
-            k.poner(p, k.rotulo("ACCESO A LA CUENTA"))
-            val c = Credenciales.leer(this)
-            usuario = k.campo("Usuario del juego", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, c.usuario)
-            contrasena = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, c.contrasena)
-            personaje = k.campo("Personaje: nombre o ranura (vacío = el primero)", InputType.TYPE_CLASS_TEXT, c.personaje)
-            listOf(usuario!!, contrasena!!, personaje!!).forEach { k.poner(p, it, alto = k.dp(52)) }
-            k.poner(p, k.boton("Conectar", alto = 52) { conectar() })
-            val cuentas = Credenciales.acompanantes(this)
-            if (cuentas.isNotEmpty()) {
-                k.poner(p, k.botonLinea("Conectar acompañantes · líder en navegador", alto = 48) { elegirAcompanantes(cuentas) })
-            }
-            if (Registro.motivoDeParada.isNotEmpty()) k.poner(p, k.rotulo("DETENIDA: ${Registro.motivoDeParada}", Hud.ROJO_SUAVE, 11f))
-            ServicioCaza.aMano(this).takeUnless { it.nadie }?.let { m ->
-                val nombres = listOfNotNull(m.principal.ifBlank { null }) + m.acompanantes.sorted().map { r -> Credenciales.leerAcompanante(this, r).personaje.ifBlank { "Cuenta ${r + 1}" } }
-                k.poner(p, k.texto("A mano en el navegador: ${nombres.joinToString(", ")}. Al tocar «Conectar», la app los retoma a todos.", Hud.AMBAR, 12.5f))
-            }
-            k.poner(p, k.texto("La app mantiene la conexión con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.", Hud.TENUE, 12.5f))
-            k.poner(col, p)
-            return
-        }
-        usuario = null; contrasena = null; personaje = null
-
-        // Con acompañantes conectados: el resumen del grupo arriba y, debajo, la ficha del que toques (ninguno se desconecta).
-        val conectados = Acompanantes.conectados()
-        if (conectados.isNotEmpty()) {
-            if (vistaEstado > conectados.size) vistaEstado = 0
-            panelAMano(col)
-            armarResumenGrupo(col, listOf<Personaje>(PersonajePrincipal(this)) + conectados.map { PersonajeAcompanante(it) })
-            if (vistaEstado >= 1) {
-                val a = conectados[vistaEstado - 1]
-                armarEstadoAcompanante(col, a)
-                k.poner(col, k.botonLinea("Jugar a mano: ${a.quien()}", alto = 48) { jugarAMano(a.quien(), a.ranura) })
-                return
-            }
-        } else { vistaEstado = 0; panelAMano(col) }
-
-        // Personaje: anillos de HP/SP y datos
-        val x = PersonajePrincipal(this)
-        val fichaNombre = Registro.ficha.substringBefore(" · ").ifBlank { "Personaje" }
-        val per = k.fila(14)
-        val anillos = Anillos(this).apply {
-            hp = Registro.parametro("HP")?.toInt() ?: 0; hpMax = Registro.parametro("HP máximo")?.toInt() ?: 1
-            spMax = (Registro.parametro("SP máximo")?.toInt() ?: 1).coerceAtLeast(1); sp = (Registro.parametro("SP")?.toInt() ?: 0).coerceIn(0,spMax)
-            contentDescription = "HP $hp de $hpMax"
-        }
-        k.poner(per, anillos, k.dp(112), k.dp(112))
-        val datosPer = k.columna(4)
-        k.poner(datosPer, k.titulo(fichaNombre, 24f))
-        val nb = Registro.parametro("Nivel base"); val nc = Registro.parametro("Nivel de clase")
-        k.poner(datosPer, k.rotulo(listOfNotNull(Registro.claseNombre(), nb?.let { "NV $it" + (nc?.let { c -> " / $c" } ?: "") + (Registro.nivelInicial?.let { i -> if (it > i) " (+${it - i})" else "" } ?: "") }).joinToString(" · "), Hud.TENUE, 11.5f))
-        ponerProgresoExp(datosPer, nb, nc, Registro::parametro, x)
-        val peso = Registro.parametro("Peso"); val pesoMax = Registro.parametro("Peso máximo")
-        if (peso != null && pesoMax != null && pesoMax > 0) {
-            val f = (peso.toFloat() / pesoMax)
-            val l = k.fila(); k.poner(l, k.rotulo("PESO", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.rotulo("${(f * 100).toInt()}%", if (f >= 0.7f) Hud.AMBAR else Hud.TINTA, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(datosPer, l); k.poner(datosPer, k.barra(f, if (f >= 0.7f) Hud.AMBAR else Hud.CIAN))
-        }
-        Registro.parametro("Zeny")?.let { z ->
-            val l = k.fila(); k.poner(l, k.rotulo("ZENY", Hud.TENUE, 10f), peso = 1f); k.poner(l, k.texto(miles(z), Hud.TINTA, 13f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(datosPer, l)
-        }
-        val libres = Registro.puntosAtributo + Registro.puntosHabilidad
-        if (libres > 0) k.poner(datosPer, k.rotulo("LIBRES: ${Registro.puntosAtributo} ATRIB · ${Registro.puntosHabilidad} HAB", Hud.AMBAR, 10f))
-        k.poner(per, datosPer, peso = 1f)
-        k.poner(col, per)
-        bloqueAvisos(col, x)
-
-        // El bot
-        val b = Registro.bot
-        val r = Registro.rendimientoActual()
-        val p = k.panel(corte = true, pad = 14, gap = 10)
-        val cab = k.fila()
-        k.poner(cab, k.rotulo("BOT // OBJETIVO"), peso = 1f)
-        val enCaza = b?.ligado == true
-        k.poner(cab, k.rotulo(if (!cazando) "SIN MAPA" else if (enCaza) "EN CAZA" else "APAGADO", if (enCaza) Hud.CIAN else Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, cab)
-        val frase = if (cazando) (b?.frase() ?: "Leyendo el bot…") else Registro.paso.texto
-        val primera = frase.substringBefore(' ').uppercase()
-        val resto = frase.substringAfter(' ', "").uppercase()
-        val sb = SpannableStringBuilder(primera)
-        if (resto.isNotEmpty()) { sb.append("\n"); val i = sb.length; sb.append(resto); sb.setSpan(ForegroundColorSpan(Hud.CIAN), i, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        k.poner(p, k.texto(sb, Hud.TINTA, 26f, Hud.titulo()))
-        val mapa = listOfNotNull(Registro.mapaActual.ifBlank { null }, b?.mapaNombre).distinct().joinToString(" · ")
-        if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.rotulo("MISIÓN · ${Registro.pilotoTexto}", Hud.CIAN, 11f))
-        if (Registro.paseTexto.isNotBlank() && (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this)))
-            k.poner(p, k.rotulo("${if (Registro.objetivoDeCarta) "CARTAS" else "PASE"} · ${Registro.paseTexto}", Hud.CIAN, 11f))
-        if (mapa.isNotEmpty()) {
-            // La gente con la que compite: la de su canal (la que vio al elegirlo o la parte que suele tocar) y la de todo el mapa.
-            val gente = Registro.catalogo?.jugadores?.get(Registro.mapaActual)
-            val canal = Registro.mapaActual.ifBlank { null }?.let { Autopiloto.jugadores(it) }
-            k.poner(p, k.rotulo(mapa + (gente?.let { " · ${canal?.let { c -> "~$c EN TU CANAL, " } ?: ""}$it EN EL MAPA" } ?: ""), Hud.TENUE, 11.5f))
-        }
-        if (r != null) {
-            val l = k.fila(); k.poner(l, k.rotulo("RIESGO"), peso = 1f); k.poner(l, k.rotulo(textoRiesgo(r.riesgo), colorRiesgo(r.riesgo)), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, l)
-            val llenos = when (r.riesgo) { Riesgo.SEGURO -> 2; Riesgo.POCIONES -> 4; Riesgo.ARRIESGADO -> 7; Riesgo.MORTAL -> 10 }
-            k.poner(p, k.medidor(10, color = { i -> if (i >= llenos) null else if (i < 3) Hud.CIAN else if (i < 7) Hud.AMBAR else Hud.ROJO }))
-            r.notas.take(2).forEach { k.poner(p, k.texto(it, Hud.ROJO_SUAVE, 12.5f)) }
-        }
-        k.poner(col, p)
-        bloqueObjetivos(col, x)
-
-        // Telemetría
-        val real = Registro.abatesHoraReal
-        val g1 = k.fila(8); val g2 = k.fila(8)
-        k.poner(g1, k.dato("ABATES/H", miles(real ?: r?.abatesHora ?: 0.0),
-            if (real != null) "calc. ${miles(Registro.abatesHoraCalculado ?: 0.0)} · ×${"%.2f".format(Registro.calibracion)}" else if (r != null) "calculado" else "—",
-            colorSub = if (real != null) Hud.CIAN else Hud.TENUE), peso = 1f)
-        val eh = x.expHora()
-        k.poner(g1, k.dato("EXP/H", eh?.let { miles(it.first) } ?: "—", if (eh?.second == true) "real · clase ~${miles(x.expClaseHora() ?: 0.0)}" else r?.let { "calculado · clase ${miles(it.expClaseHora)}" },
-            colorSub = if (eh?.second == true) Hud.CIAN else Hud.TENUE), peso = 1f)
-        val zeny = r?.zenyHora
-        k.poner(g2, k.dato("ZENY/H NETO", zeny?.let { (if (it < 0) "−" else "") + miles(Math.abs(it)) } ?: "—",
-            r?.let { if (it.costoPocionesHora >= 1) "−${miles(it.costoPocionesHora)} en pociones" else "sin pociones" }, if ((zeny ?: 0.0) < 0) Hud.ROJO else Hud.TINTA), peso = 1f)
-        val botin = Registro.lineasBotin()
-        k.poner(g2, k.dato("BOTÍN", "${miles(botin.sumOf { it.total })} z", "${botin.sumOf { it.cantidad }} objetos", colorSub = Hud.AMBAR), peso = 1f)
-        k.poner(col, g1); k.poner(col, g2)
-        bloqueTiene(col, x)
-        bloqueBuild(col, x)
-        bloqueProgresion(col, x)
-
-        // Acciones
-        if (cazando) {
-            val acc = k.fila(8)
-            k.poner(acc, if (enCaza) k.boton("Apagar bot", alto = 52) { orden("Apagar") { it.pausadoPorTi = true; it.apagarBot(); Preferencias.guardarPausado(applicationContext, Registro.nombrePersonaje, true) } }
-                else k.boton("Encender bot", alto = 52) { orden("Encender") { it.pausadoPorTi = false; it.encenderBot(); Preferencias.guardarPausado(applicationContext, Registro.nombrePersonaje, false) } }, peso = 1f)
-            k.poner(acc, k.botonLinea("Cambiar mapa", alto = 52) { mostrar(Pestana.CAZAR) }, peso = 1f)
-            k.poner(col, acc)
-            val nombreP = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }.ifBlank { "tu principal" }
-            k.poner(col, k.botonLinea("Jugar a mano: $nombreP", alto = 48) { jugarAMano(nombreP, null) })
-            val (pocion, quedan) = Registro.pocionesQuedan()
-            val vendibles = Registro.mochila.filter { Registro.sePuedeVender(it) }
-            val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
-            val tp = k.panel(gap = 6)
-            val lt = k.fila(); k.poner(lt, k.rotulo("TIENDA · SOLO AL 70 % DE PESO O CON POCAS POCIONES"), peso = 1f)
-            // «EN CAMINO» solo si va a la tienda; en una praça o el refinador, dónde está.
-            if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo(Registro.mandadoTexto.takeIf { it.isNotBlank() && it != "en la tienda" }?.uppercase() ?: "EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(tp, lt)
-            k.poner(tp, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
-            Registro.tiendaDelMandado()?.let { t ->
-                Registro.comprasDePociones(t).forEach { cp -> k.poner(tp, k.texto("Comprará hasta ${cp.cantidad} · ${cp.razon}", Hud.TENUE, 12f)) }
-            }
-            k.poner(tp, k.rotulo("SIN PASAR DEL 68 % DE PESO NI DE LA MITAD DE TU ZENY (CONTANDO LO QUE VENDE EN EL VIAJE)", Hud.APAGADO, 9.5f))
-            k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
-            val rv = Registro.reglasDeVenta
-            fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); mostrar(Pestana.ESTADO) }
-            k.poner(tp, k.envolver(listOf(
-                Triple("Cartas", rv.guardarCartas) { cambiar(rv.copy(guardarCartas = !rv.guardarCartas)) },
-                Triple("Raros (<1 %)", rv.guardarRaros) { cambiar(rv.copy(guardarRaros = !rv.guardarRaros)) },
-                Triple("Refino: Oridecon y Elunium", rv.guardarRefino) { cambiar(rv.copy(guardarRefino = !rv.guardarRefino)) },
-                Triple("Lo que piden misiones", rv.guardarParaMisiones) { cambiar(rv.copy(guardarParaMisiones = !rv.guardarParaMisiones)) },
-                Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
-                Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
-            ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
-            k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, LAS POCIONES DEL BOT, MUNICIÓN, GEMAS Y CATALIZADORES, Y LO QUE PIDEN TUS MISIONES ACEPTADAS HASTA ENTREGARLAS. CON LA PROGRESIÓN DE EQUIPO, EL EQUIPO DE TU CLASE", Hud.APAGADO, 9.5f))
-            if (!Registro.tiendaEnCurso) k.poner(tp, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
-                if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else aviso("Voy a la tienda; lo ves en el Registro.")
-            })
-            k.poner(col, tp)
-        }
-
-        // Botín detallado
-        if (botin.isNotEmpty()) {
-            val bp = k.panel(gap = 6)
-            val l = k.fila(); k.poner(l, k.rotulo("BOTÍN DE LA SESIÓN"), peso = 1f); k.poner(l, k.rotulo("PRECIO AL NPC"), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(bp, l)
-            val etiquetados = botin.map { it to etiquetasBotin(it.itemId) }.sortedByDescending { (_, e) -> e.size }
-            val especiales = etiquetados.count { it.second.isNotEmpty() }
-            if (especiales > 0) k.poner(bp, k.rotulo("$especiales ESPECIALES: CARTAS, EQUIPO DE BUILDS O RAROS", Hud.AMBAR, 10f))
-            etiquetados.take(14).forEach { (x, etiquetas) ->
-                val c = k.columna(2)
-                val f = k.fila()
-                val especial = etiquetas.isNotEmpty()
-                k.poner(f, k.texto("${x.nombre} ×${x.cantidad}", etiquetas.firstOrNull()?.second ?: Hud.TINTA, 13.5f, if (especial) Hud.titulo() else Hud.medio()), peso = 1f)
-                k.poner(f, k.texto(if (x.precio > 0) "${miles(x.total)} z" else "—", if (x.precio > 0) Hud.TINTA else Hud.APAGADO, 13f, Hud.mono()), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(c, f)
-                if (especial) k.poner(c, k.rotulo(etiquetas.joinToString(" · ") { it.first }, etiquetas.first().second, 9.5f))
-                if (especial) { c.setPadding(k.dp(8), k.dp(6), k.dp(8), k.dp(6)); c.background = Recorte(Hud.FONDO, etiquetas.first().second, 0f, false, false, k.dpf(1f)) }
-                k.poner(bp, c)
-            }
-            if (botin.size > 14) k.poner(bp, k.rotulo("Y ${botin.size - 14} MÁS"))
-            k.poner(col, bp)
-        }
-        k.poner(col, k.botonLinea("Desconectar", Hud.LINEA, Hud.TENUE, 44) { conectar() })
-    }
-
-    /** Qué tiene de especial un objeto del botín: carta, de tu build, de alguna build, equipo, raro. El primero da el color. */
-    private fun etiquetasBotin(id: Int): List<Pair<String, Int>> {
-        val d = Registro.datos
-        val o = d.objeto(id)
-        val l = ArrayList<Pair<String, Int>>()
-        val esCarta = id in 4001..4999 || o?.tipo?.contains("Carta", true) == true
-        if (esCarta) l += "CARTA" to Hud.AMBAR
-        val tuBuild = Preferencias.build(this, Registro.nombrePersonaje)?.let { b -> d.builds.firstOrNull { it.id == b } }
-        when {
-            tuBuild != null && (tuBuild.equipo.any { id in it.objetos } || tuBuild.cartas.any { it.id == id }) -> l += "DE TU BUILD" to Hud.CIAN
-            id in d.objetosDeBuilds -> l += "EN UNA BUILD" to Hud.CIAN
-        }
-        if (!esCarta && o?.equipo != null) l += (if (o.equipo!!.grupo == "Weapon") "ARMA" else "EQUIPO") to Hud.AZUL
-        val p = d.mejorProbabilidad(id)
-        if (!esCarta && p != null && p < 0.01) l += "RARO ${if (p < 0.001) "%.2f".format(p * 100) else "%.1f".format(p * 100)}%" to Hud.AMBAR
-        return l
-    }
-
-    private fun leerCampos(): Cuenta? {
-        val u = usuario ?: return null
-        return Cuenta(u.text.toString().trim(), contrasena!!.text.toString(), personaje!!.text.toString().trim())
-    }
-
-    private fun elegirAcompanantes(guardadas: List<Pair<Int, Cuenta>>) {
+    internal fun elegirAcompanantes(guardadas: List<Pair<Int, Cuenta>>) {
         val principal = Credenciales.leer(this).usuario
         val cuentas = guardadas.filterNot { it.second.usuario.equals(principal, true) }
-        if (cuentas.isEmpty()) { aviso("Guarda otra cuenta en BOT › Grupo."); return }
+        if (cuentas.isEmpty()) { aviso("Primero agrega otra cuenta en Cuentas (el engranaje)."); return }
         val etiquetas = cuentas.map { (i, c) -> c.personaje.ifBlank { "Cuenta ${i + 1}" } }.toTypedArray()
         val marcadas = BooleanArray(cuentas.size) { cuentas.size == 1 }
         val selector = android.app.AlertDialog.Builder(this).setTitle("Acompañantes que se conectarán")
@@ -949,7 +268,7 @@ class MainActivity : Activity() {
     }
 
     private fun elegirLiderExterno(seleccion: List<Pair<Int, Cuenta>>) {
-        val sugerido = Preferencias.grupo(this).lider.ifBlank { personaje?.text?.toString().orEmpty().trim() }
+        val sugerido = Preferencias.grupo(this).lider.ifBlank { Credenciales.leer(this).personaje.trim() }
         val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT,
             sugerido.takeUnless { it.toIntOrNull() != null }.orEmpty())
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Líder del grupo")
@@ -967,7 +286,7 @@ class MainActivity : Activity() {
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
                     .putExtra("ranuras", seleccion.map { it.first }.toIntArray()).putExtra("lider", lider))
                 Registro.activo = true
-                mostrar(Pestana.ESTADO)
+                repintar()
             }
         }
     }
@@ -983,7 +302,7 @@ class MainActivity : Activity() {
      * Confirma y suelta a [nombre] ([ranura] null = la principal) para jugarlo a mano: en la pantalla del juego de la app
      * entra directo a ese personaje con su misma sesión; en el navegador del teléfono hay que entrar con la cuenta.
      */
-    private fun jugarAMano(nombre: String, ranura: Int?) {
+    internal fun jugarAMano(nombre: String, ranura: Int?) {
         val usuario = if (ranura == null) Credenciales.leer(this).usuario else Credenciales.leerAcompanante(this, ranura).usuario
         val demas = if (ranura == null) {
             if (Acompanantes.conectados().isNotEmpty()) "Tus acompañantes siguen con la app y te siguen como líder: los verás a tu lado, apoyando y cazando."
@@ -998,7 +317,7 @@ class MainActivity : Activity() {
                 val ok = if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
                 if (!ok) aviso("La app no está conectada; abro el juego igual.")
                 abrirJuego()
-                mostrar(Pestana.ESTADO)
+                repintar()
             }
             .setPositiveButton("Entrar al juego") { _, _ ->
                 // La app lo suelta (avisando al servidor) y la pantalla del juego entra sola con su cuenta y lo elige.
@@ -1006,272 +325,9 @@ class MainActivity : Activity() {
                 val loTeniaLaApp = Registro.activo && (if (ranura == null) m.principal.isBlank() else ranura !in m.acompanantes)
                 if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
                 JuegoActivity.abrir(this, nombre, ranura, recargar = loTeniaLaApp)
-                mostrar(Pestana.ESTADO)
+                repintar()
             }.show()
     }
-
-    /** Quién está a mano en el navegador, cada uno con su «Volver al automático». */
-    private fun panelAMano(col: LinearLayout) {
-        val m = ServicioCaza.aMano(this)
-        if (m.nadie) return
-        val p = k.panel(gap = 8)
-        k.poner(p, k.rotulo("A MANO EN EL NAVEGADOR", Hud.AMBAR))
-        fun fila(nombre: String, ranura: Int?) {
-            val f = k.fila(8)
-            k.poner(f, k.texto(nombre, Hud.TINTA, 13.5f), 0, peso = 1f)
-            k.poner(f, k.botonLinea("Volver al automático", Hud.CIAN, Hud.CIAN, 44) {
-                pedirPermisos()
-                ServicioCaza.volverAlAutomatico(this, ranura)
-                aviso("La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí.")
-                mostrar(Pestana.ESTADO)
-            }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, f)
-        }
-        if (m.principal.isNotBlank()) fila("${m.principal} · principal", null)
-        m.acompanantes.sorted().forEach { r ->
-            val nombre = Credenciales.leerAcompanante(this, r).personaje.trim().takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}"
-            fila(nombre, r)
-        }
-        k.poner(p, k.texto("Mientras está a mano, la app no le cambia mapa, config, compras ni refino. Su bot del servidor sigue cazando hasta que lo pauses en el navegador.", Hud.TENUE, 11.5f))
-        k.poner(col, p)
-    }
-
-    private fun conectar() {
-        if (Registro.activo) {
-            startService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
-            return
-        }
-        val c = leerCampos() ?: return
-        if (c.usuario.isEmpty() || c.contrasena.isEmpty()) { aviso("Escribe el usuario y la contraseña del juego."); return }
-        Credenciales.guardar(this, c)
-        pedirPermisos()
-        // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
-        ServicioCaza.olvidarAMano(this)
-        Preferencias.guardarModoExterno(this, "", emptySet())
-        startForegroundService(Intent(this, ServicioCaza::class.java))
-        Registro.activo = true
-        mostrar(Pestana.ESTADO)
-    }
-
-    // ── Cazar ───────────────────────────────────────────────────────────────────────────────────
-
-    private fun armarCazar(col: LinearLayout) {
-        firmaCazarPintada = firmaCazar()
-        val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
-        val cat = Registro.catalogo
-        // Con el grupo, solo cuentan los mapas donde entran todos: manda el de menor nivel.
-        val acceso = nivel?.let { Autopiloto.nivelDeAcceso(it) }
-        val abiertos = if (cat != null && acceso != null) cat.mapas.count { it.nivelQueAbre <= acceso && it.monstruos.isNotEmpty() } else 0
-        cabecera(col, if (cat != null) "SIMULACIÓN · $abiertos MAPAS ABIERTOS" else "SIMULACIÓN", "Elegir zona de caza")
-        if (nivel != null) Autopiloto.elMenorDelGrupo(nivel)?.let { (quien, nv) ->
-            k.poner(col, k.texto("Solo mapas donde entra todo el grupo: $quien es nivel $nv y los mapas abren por nivel.", Hud.TENUE, 12f))
-        }
-        val metas = listOf(Recomendador.Meta.EXP, Recomendador.Meta.ZENY, Recomendador.Meta.OBJETO, Recomendador.Meta.MEJORA)
-        k.poner(col, k.segmentos(listOf("EXP", "ZENY", "OBJETO", "MEJORA"), metas.indexOf(meta)) { meta = metas[it]; mapaAbierto = null; mostrar(Pestana.CAZAR) })
-        if (meta == Recomendador.Meta.MEJORA) k.poner(col, k.texto("Materiales para mejorar equipo: refino (Elunium, Oridecon y sus minerales, Fracon, Emveretarcon), Eden y forja (piedras elementales, hierro, acero, carbón, fragmentos estelares…). Ordenados por lo que valen al NPC por hora.", Hud.TENUE, 12f))
-
-        val yo = Registro.luchador()
-        val pocion = Registro.pocion()
-        if (yo != null) {
-            val tira = k.fila(4)
-            listOf("ATK" to "${yo.atkStatus}+${yo.atkArma + yo.atkRefino}", "HIT" to "${yo.hit}", "ASPD" to "${yo.aspd}", "FLEE" to "${yo.flee}", "HP" to "${yo.hpMax}")
-                .forEach { (a, b) -> k.poner(tira, k.miniDato(a, b), peso = 1f) }
-            k.poner(col, tira)
-            k.poner(col, k.rotulo((if (yo.fuente.startsWith("servidor")) "NÚMEROS DEL SERVIDOR" else "NÚMEROS ESTIMADOS (ATRIBUTOS Y EQUIPO)") +
-                " · ${yo.armaTipo} · ${pocion.nombre}" + if (Registro.calibracion != 1.0) " · AJUSTE ×${"%.2f".format(Registro.calibracion)}" else "", Hud.APAGADO, 10f))
-        }
-
-        if (meta == Recomendador.Meta.OBJETO) armarBuscador(col)
-
-        if (cat == null || nivel == null) { vacio(col, "El catálogo de mapas lo manda el servidor al conectar. Conéctate en «Estado»."); return }
-        if (meta == Recomendador.Meta.OBJETO && objetoElegido == null) return
-        // Con acompañantes conectados en el grupo: los mapas se ordenan por lo que rinde el grupo junto.
-        val grupoCaza = yo?.let { Autopiloto.miembrosDelGrupo(it) }
-        // El cálculo de todos los mapas va en segundo plano (con el grupo pesa); se guarda mientras nada cambie.
-        val clave = "${firmaCazarPintada}|$meta|$objetoElegido|$acceso|${grupoCaza?.joinToString { it.nombre + it.yo.nivel + it.tanque }}"
-        val listo = cazarCalculado?.takeIf { it.first == clave }?.second
-        if (listo == null) {
-            if (cazarCalculando != clave) {
-                cazarCalculando = clave
-                val expRep = Preferencias.grupo(this).expRepartida
-                val hab = Registro.habilidades(); val sp = Registro.spMax(); val cal = Registro.calibracion; val obj = objetoElegido; val m = meta
-                calculador.execute {
-                    val l = try { Recomendador.sugerir(m, nivel, cat, Registro.datos, obj, 10, yo, pocion, cal, hab, sp, grupoCaza, expRep,
-                        Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(), acceso ?: nivel) } catch (e: Exception) { emptyList() }
-                    manejador.post { cazarCalculado = clave to l; if (cazarCalculando == clave) cazarCalculando = null; if (pestana == Pestana.CAZAR) mostrar(Pestana.CAZAR) }
-                }
-            }
-            vacio(col, "Calculando los mapas" + (if (grupoCaza != null) " para el grupo" else "") + "…")
-            return
-        }
-        val lista = listo
-        if (grupoCaza != null) k.poner(col, k.rotulo("CALCULADO PARA EL GRUPO: " + grupoCaza.joinToString(" · ") { it.nombre + if (it.tanque) " (tanque)" else "" }, Hud.CIAN, 10.5f))
-        if (lista.isEmpty()) { vacio(col, if (meta == Recomendador.Meta.OBJETO) "Ningún mapa que ya tengas abierto lo suelta. Sube de nivel o elige otro objeto." else "No hay mapas abiertos con datos."); return }
-
-        val cab = k.fila(); k.poner(cab, k.rotulo("MAPA"), peso = 1f)
-        k.poner(cab, k.rotulo(when (meta) { Recomendador.Meta.EXP -> "EXP/H · RIESGO"; Recomendador.Meta.ZENY -> "ZENY/H · RIESGO"; Recomendador.Meta.OBJETO -> "POR HORA · RIESGO"; Recomendador.Meta.MEJORA -> "MATERIALES Z/H · RIESGO" }), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(col, cab)
-        fun valor(s: Recomendador.Sugerencia) = if (meta == Recomendador.Meta.MEJORA) s.valorMateriales else s.grupo?.let { g -> when (meta) { Recomendador.Meta.EXP -> g.expHora.values.sum(); Recomendador.Meta.ZENY -> g.zenyHoraGrupo
-                Recomendador.Meta.OBJETO -> s.rendimiento?.let { r -> if (r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else 0.0 } ?: 0.0
-                Recomendador.Meta.MEJORA -> s.valorMateriales } }
-            ?: s.rendimiento?.let { r -> when (meta) { Recomendador.Meta.EXP -> r.expHora; Recomendador.Meta.ZENY -> r.zenyHora; Recomendador.Meta.OBJETO -> r.objetoHora; Recomendador.Meta.MEJORA -> s.valorMateriales } } ?: s.puntaje
-        val tope = lista.maxOf { valor(it) }.coerceAtLeast(0.0001)
-        lista.forEachIndexed { i, s -> tarjetaMapa(col, i, s, valor(s), tope, cat) }
-        k.poner(col, k.texto("Cálculo pre-renovación con tus números: daño por golpe (ATK, tamaño, elemento, DEF y VIT del monstruo), acierto (HIT contra su FLEE), críticos, ASPD, el daño que te hace (su ATK contra tu DEF y FLEE), tu regeneración y las pociones. No cuenta skills ni cartas." +
-            if (meta == Recomendador.Meta.ZENY) " En este servidor los monstruos no sueltan zeny: sale de vender el botín al NPC." else "", Hud.APAGADO, 11.5f))
-    }
-
-    private fun armarBuscador(col: LinearLayout) {
-        val busca = k.campo("Nombre del objeto o carta (español o portugués)", InputType.TYPE_CLASS_TEXT, textoObjeto)
-        k.poner(col, busca, alto = k.dp(52))
-        val resultados = k.columna(4)
-        k.poner(col, resultados)
-        fun pintar() {
-            resultados.removeAllViews()
-            Registro.datos.buscar(textoObjeto, 8).forEach { o ->
-                val elegido = o.id == objetoElegido
-                val f = k.fila(8).apply {
-                    setPadding(k.dp(12), 0, k.dp(12), 0); minimumHeight = k.dp(48)
-                    background = Recorte(Hud.PANEL, if (elegido) Hud.CIAN else Hud.LINEA, 0f, false, false, k.dpf(1f))
-                    isClickable = true; setOnClickListener { objetoElegido = o.id; mapaAbierto = null; mostrar(Pestana.CAZAR) }
-                }
-                k.poner(f, k.texto(o.nombre, Hud.TINTA, 14.5f), peso = 1f)
-                k.poner(f, k.rotulo(o.tipo, Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(resultados, f)
-            }
-        }
-        busca.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { textoObjeto = s.toString(); objetoElegido = null; pintar() }
-        })
-        if (objetoElegido == null) pintar()
-        objetoElegido?.let { id -> k.poner(col, k.rotulo("BUSCANDO: ${nombreDe(id)}", Hud.CIAN, 11.5f)) }
-    }
-
-    private fun tarjetaMapa(col: LinearLayout, i: Int, s: Recomendador.Sugerencia, valor: Double, tope: Double, cat: roidle.nucleo.Catalogo) {
-        val r = s.rendimiento
-        val abierta = if (mapaAbierto == null) i == 0 else mapaAbierto == s.mapa
-        val riesgoColor = (s.grupo?.riesgo ?: r?.riesgo)?.let { colorRiesgo(it) } ?: Hud.CIAN
-        val p = k.panel(if (abierta) Hud.CIAN else Hud.LINEA, gap = 8)
-        p.isClickable = true; p.setOnClickListener { mapaAbierto = s.mapa; mostrar(Pestana.CAZAR) }
-        val f = k.fila(8)
-        val nombre = SpannableStringBuilder("%02d ".format(i + 1)).apply { setSpan(ForegroundColorSpan(if (i == 0) Hud.CIAN else Hud.TENUE), 0, length, 0) }.append(s.nombre)
-        k.poner(f, k.texto(nombre, Hud.TINTA, if (i == 0) 17f else 16f, Hud.titulo()).apply { maxLines = 2 }, peso = 1f)
-        val num = when (meta) {
-            Recomendador.Meta.OBJETO -> if (valor >= 10) miles(valor) else "%.1f".format(valor)
-            else -> (if (valor < 0) "−" else "") + miles(Math.abs(valor))
-        }
-        k.poner(f, k.texto(num, if (valor < 0) Hud.ROJO else Hud.TINTA, if (i == 0) 17f else 16f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, f)
-        k.poner(p, k.barra((valor / tope).toFloat(), riesgoColor, 6))
-        val linea = k.fila()
-        val g = s.grupo
-        if (g != null) {
-            k.poner(linea, k.rotulo("${miles(g.abatesHora)} AB/H EN GRUPO · ${miles(g.zenyHoraGrupo)} Z/H", Hud.TENUE, 10.5f), peso = 1f)
-            k.poner(linea, k.rotulo(textoRiesgo(g.riesgo) + " (TANQUE)", riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, linea)
-            k.poner(p, k.texto("EXP/h de cada uno: " + g.expHora.entries.joinToString(" · ") { "${it.key} ${miles(it.value)}" } + if (g.repartida) " (repartida con bono)" else " (por daño: más de 15 niveles de diferencia)", Hud.TINTA, 12f))
-        } else {
-            k.poner(linea, k.rotulo(r?.let { "${miles(it.abatesHora)} AB/H · ${"%.1f".format(it.segPorAbate)} S" + if (meta != Recomendador.Meta.ZENY) " · ${miles(it.zenyHora)} Z/H" else " · ${miles(it.expHora)} EXP/H" } ?: s.detalle, Hud.TENUE, 10.5f), peso = 1f)
-            k.poner(linea, k.rotulo(r?.let { textoRiesgo(it.riesgo) + if (it.pocionesHora >= 1) " · ${miles(it.pocionesHora)} POC/H" else "" } ?: s.dificultad, riesgoColor, 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, linea)
-        }
-        // Mejora: cuántos de cada material por hora.
-        if (meta == Recomendador.Meta.MEJORA && s.materiales.isNotEmpty()) {
-            val l = s.materiales.take(if (abierta) 8 else 3)
-            k.poner(p, k.texto("Por hora: " + l.joinToString(" · ") { (id, n) -> "${nombreDe(id)} ${if (n >= 10) miles(n) else "%.1f".format(n)}" }, Hud.TINTA, 12.5f))
-        }
-        r?.estrategia?.let { e ->
-            k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} NV ${it.nivel} + BÁSICO" } ?: "SOLO BÁSICO"), if (e.usarHabilidades) Hud.AMBAR else Hud.CIAN, 10.5f))
-            if (abierta) k.poner(p, k.texto(e.razon, Hud.TENUE, 12.5f))
-        }
-        if (abierta) {
-            r?.peleas?.sortedByDescending { it.segundos }?.take(3)?.forEach { pe ->
-                val l = k.fila()
-                k.poner(l, k.texto("${pe.monstruo.nombre} · Nv ${pe.monstruo.nivel}", Hud.TINTA, 13f), peso = 1f)
-                k.poner(l, k.rotulo("${"%.1f".format(pe.golpes)} GOLPES · ${"%.1f".format(pe.segundos)} S · −${pe.danoRecibido.toInt()} HP", Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(p, l)
-            }
-            r?.notas?.forEach { k.poner(p, k.texto(it, Hud.ROJO_SUAVE, 12.5f)) }
-            val base = Registro.config
-            val configNueva: JSONObject?
-            if (meta == Recomendador.Meta.OBJETO && objetoElegido != null) {
-                val (atacar, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, objetoElegido!!)
-                k.poner(p, k.rotulo("ATACA: " + atacar.joinToString(", ") { it.nombre }.ifBlank { "—" }, Hud.CIAN, 10.5f))
-                if (ignorar.isNotEmpty()) k.poner(p, k.rotulo("IGNORA: " + ignorar.joinToString(", ") { it.nombre }, Hud.TENUE, 10.5f))
-                configNueva = Registro.configPara(base, ignorar.map { m -> m.id }, r?.estrategia)
-            } else {
-                val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true
-                configNueva = Registro.configPara(base, if (quitar) emptyList() else null, r?.estrategia)
-                if (quitar) k.poner(p, k.rotulo("QUITA TU LISTA DE MONSTRUOS A EVITAR: CAZA TODOS", Hud.TENUE, 10f))
-            }
-            k.poner(p, k.boton(if (i == 0) "Desplegar bot aquí" else "Ir y cazar aquí") {
-                Registro.objetoBuscado = if (meta == Recomendador.Meta.OBJETO) objetoElegido else null
-                orden("Viajar a ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, configNueva) }
-                mostrar(Pestana.ESTADO)
-            })
-        }
-        k.poner(col, p)
-    }
-
-    // ── Equipo ──────────────────────────────────────────────────────────────────────────────────
-
-    private fun armarEquipo(col: LinearLayout) {
-        firmaEquipoPintada = firmaEquipo()
-        val puesto = Registro.mochila.filter { it.equipado }.sortedBy { roidle.nucleo.Ranura.orden(it.puesto) }
-        cabecera(col, if (vistaEquipo == 0) "EQUIPO PUESTO · ${puesto.size} PIEZAS" else "EQUIPO Y CARTAS QUE RECOMIENDA CADA BUILD", if (vistaEquipo == 0) "Arsenal" else "Guía de builds")
-        k.poner(col, k.botonLinea("Motor matemático · simulador y catálogo", Hud.CIAN, Hud.CIAN, 44) { startActivity(Intent(this, MotorWikiActivity::class.java)) })
-        k.poner(col, k.segmentos(listOf("PUESTO", "BUILDS"), vistaEquipo) { vistaEquipo = it; mostrar(Pestana.EQUIPO) })
-        if (vistaEquipo == 1) { armarGuiaBuilds(col); return }
-        if (puesto.isEmpty()) {
-            vacio(col, if (Registro.paso == Paso.CAZANDO) "El servidor manda tu mochila al entrar a un mapa. Si no aparece, viaja a otro mapa o reconecta." else "Conéctate en «Estado»: el servidor manda lo que llevas puesto al entrar al mapa.")
-            return
-        }
-        if (piezaElegida == null) piezaElegida = puesto.firstOrNull { it.puesto and 0x02L != 0L }?.indice
-        val tabla = Registro.datos.refino
-        puesto.forEach { o ->
-            val obj = Registro.datos.objeto(o.itemId)
-            val eq = obj?.equipo
-            val paso = eq?.let { tabla?.siguiente(it, o.refino) }
-            val elegida = piezaElegida == o.indice
-            val p = k.panel(if (elegida) Hud.CIAN else Hud.LINEA, gap = 10)
-            p.isClickable = true; p.setOnClickListener { piezaElegida = if (elegida) null else o.indice; mostrar(Pestana.EQUIPO) }
-            val f = k.fila()
-            val izq = k.columna(2)
-            k.poner(izq, k.rotulo(roidle.nucleo.Ranura.nombre(o.puesto) + (eq?.takeIf { it.grupo == "Weapon" }?.let { " · NV ${it.nivel}" } ?: "")))
-            val nom = SpannableStringBuilder()
-            if (o.refino > 0) { nom.append("+${o.refino} "); nom.setSpan(ForegroundColorSpan(Hud.CIAN), 0, nom.length, 0) }
-            nom.append(nombreDe(o.itemId))
-            k.poner(izq, k.texto(nom, Hud.TINTA, if (elegida) 19f else 16f, Hud.titulo()))
-            k.poner(f, izq, peso = 1f)
-            val cartas = o.cartas.count { it != 0 }
-            val derecha = when {
-                eq == null || !eq.refinable -> "NO SE REFINA"
-                paso == null -> "+${tabla?.tope ?: 10} MÁXIMO"
-                paso.esSeguro -> "+${paso.a} SEGURO"
-                else -> "+${paso.a} · ${"%.0f".format(paso.chancePct)}%"
-            }
-            k.poner(f, k.rotulo(if (elegida && eq != null) "${if (eq.atk > 0) "ATK ${eq.atk}" else "DEF ${eq.def}"}${if (cartas > 0) " · $cartas CARTA${if (cartas > 1) "S" else ""}" else ""}" else derecha,
-                if (paso == null) Hud.TENUE else if (paso.esSeguro) Hud.CIAN else Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, f)
-            // Sus runas (v1.185), con el color de su rareza: así se ve por qué una pieza que cayó le gana a la de tienda.
-            if (o.runas.isNotEmpty()) {
-                val r = SpannableStringBuilder()
-                o.runas.forEachIndexed { i, ru ->
-                    if (i > 0) r.append("  ·  ")
-                    val desde = r.length
-                    r.append("${roidle.nucleo.Runas.texto(ru)} (${roidle.nucleo.Runas.rareza(ru.rareza)})")
-                    r.setSpan(ForegroundColorSpan(when (ru.rareza) { 3 -> Hud.AMBAR; 2 -> Hud.AZUL; 1 -> Hud.CIAN; else -> Hud.TENUE }), desde, r.length, 0)
-                }
-                k.poner(p, k.texto(r, Hud.TENUE, 12f))
-            }
-            if (elegida && paso != null && eq != null) detallePieza(p, o, eq, paso)
-            k.poner(col, p)
-        }
-    }
-
-    // ── Guía de builds ──────────────────────────────────────────────────────────────────────────
 
     private fun armarGuiaBuilds(col: LinearLayout) {
         val todas = Registro.datos.builds
@@ -1283,7 +339,7 @@ class MainActivity : Activity() {
             k.poner(col, k.rotulo(if (clase != null && tuyas.size < todas.size) "BUILDS PARA TU CAMINO (${Registro.claseNombre()?.uppercase() ?: clase}) · ${tuyas.size}" else "${todas.size} BUILDS DE LA WIKI", Hud.TENUE, 10.5f))
             (tuyas + (todas - tuyas.toSet())).forEach { b ->
                 val p = k.panel(if (b.id == sigues) Hud.CIAN else Hud.LINEA, gap = 4)
-                p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; mostrar(Pestana.EQUIPO) }
+                p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; repintar() }
                 val f = k.fila()
                 k.poner(f, k.texto(b.nombre, if (b in tuyas) Hud.TINTA else Hud.TENUE, 15f, Hud.titulo()), peso = 1f)
                 if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1294,7 +350,7 @@ class MainActivity : Activity() {
             }
             return
         }
-        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; mostrar(Pestana.EQUIPO) })
+        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; repintar() })
         val cab = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
         k.poner(cab, k.rotulo(abierta.camino.joinToString(" › ")))
         k.poner(cab, k.texto(abierta.nombre, Hud.TINTA, 19f, Hud.titulo()))
@@ -1390,7 +446,7 @@ class MainActivity : Activity() {
         val fila = k.columna(4).apply {
             setPadding(k.dp(10), k.dp(8), k.dp(10), k.dp(8))
             background = Recorte(Hud.FONDO, if (abierto) Hud.AMBAR else Hud.LINEA, 0f, false, false, k.dpf(1f))
-            isClickable = true; setOnClickListener { objetoAbierto = if (abierto) null else id; mostrar(Pestana.EQUIPO) }
+            isClickable = true; setOnClickListener { objetoAbierto = if (abierto) null else id; repintar() }
         }
         val f = k.fila()
         k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (if (o != null) roidle.nucleo.EquipoDeBuild.nombreConRanuras(o) else "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
@@ -1442,7 +498,7 @@ class MainActivity : Activity() {
             val ir = {
                 Registro.objetoBuscado = op.objetoId
                 orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, config) }
-                mostrar(Pestana.ESTADO)
+                repintar()
             }
             k.poner(p, when {
                 arriesgado && i == 0 -> k.boton("Ir de todos modos (riesgo)", Hud.ROJO, Color.parseColor("#1A0505"), 46) { ir() }
@@ -1452,86 +508,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun detallePieza(p: LinearLayout, o: roidle.nucleo.EnMochila, eq: roidle.nucleo.DatosDelJuego.Equipo, paso: roidle.nucleo.TablaDeRefino.Paso) {
-        val tabla = Registro.datos.refino ?: return
-        val tope = tabla.tope
-        val cab = k.fila(); k.poner(cab, k.rotulo("REFINO"), peso = 1f); k.poner(cab, k.rotulo("SEGURO HASTA +${paso.seguroHasta}"), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, cab)
-        val med = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (i in 0 until tope) {
-            val lleno = i < o.refino
-            val color = when { i < paso.seguroHasta -> Hud.CIAN; i < tope - 1 -> Hud.AMBAR; else -> Hud.ROJO }
-            med.addView(View(this).apply { background = Recorte(if (lleno) color else Color.TRANSPARENT, if (lleno) null else color, 0f, false, false, k.dpf(1f)) },
-                LinearLayout.LayoutParams(0, k.dp(10), 1f).apply { if (i > 0) leftMargin = k.dp(3) })
-        }
-        k.poner(p, med)
-        val mat = paso.material
-        val tira = k.fila(4)
-        k.poner(tira, k.miniDato("PARA +${paso.a}", "1 ${nombreDe(mat)}").apply { setBackgroundColor(Hud.FONDO) }, peso = 1f)
-        k.poner(tira, k.miniDato("COSTO", "${miles(paso.zeny.toLong())} z").apply { setBackgroundColor(Hud.FONDO) }, peso = 1f)
-        k.poner(tira, k.miniDato("ÉXITO", "${"%.0f".format(paso.chancePct)}%", if (paso.esSeguro) Hud.CIAN else Hud.AMBAR).apply { setBackgroundColor(Hud.FONDO) }, peso = 1f)
-        k.poner(p, tira)
-        if (!paso.esSeguro && paso.bajaPct > 0) k.poner(p, k.rotulo("SI FALLA: ${"%.0f".format(paso.bajaPct)}% DE BAJAR UN NIVEL", Hud.AMBAR, 10.5f))
-
-        val tiene = Registro.mochila.filter { it.itemId == mat }.sumOf { it.cantidad }
-        val bruto = tabla.brutos[mat]
-        val tieneBruto = bruto?.let { b -> Registro.mochila.filter { it.itemId == b }.sumOf { it.cantidad } } ?: 0
-        val hasta = maxOf(paso.a, paso.seguroHasta)
-        var n = o.refino; var zeny = 0
-        val mats = LinkedHashMap<Int, Int>()
-        while (n < hasta) { val x = tabla.siguiente(eq, n) ?: break; mats[x.material] = (mats[x.material] ?: 0) + 1; zeny += x.zeny; n++ }
-        val falta = (mats[mat] ?: 1) - tiene - tieneBruto / 5
-        k.poner(p, k.rotulo("TIENES $tiene" + (if (tieneBruto > 0 && bruto != null) " + $tieneBruto BRUTO" else "") +
-            if (falta > 0) " · FALTAN $falta HASTA +$hasta" else " · YA TIENES EL MATERIAL", if (falta > 0) Hud.AMBAR else Hud.CIAN, 11f))
-        if (mat in tabla.dobles) k.poner(p, k.texto("El servidor marca ${nombreDe(mat)} como «material en doble»: junta 2 por si acaso.", Hud.TENUE, 12f))
-        if (tabla.refinador.isNotBlank()) k.poner(p, k.rotulo("REFINADOR: ${tabla.refinador}", Hud.TENUE, 10f))
-        Registro.datos.objeto(mat)?.tiendas?.takeIf { it.isNotEmpty() }?.let { k.poner(p, k.texto("Se compra en: " + it.joinToString(" · "), Hud.TENUE, 12f)) }
-
-        val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
-        val cat = Registro.catalogo
-        val sep = View(this).apply { setBackgroundColor(Hud.LINEA) }
-        k.poner(p, sep, alto = k.dp(1))
-        k.poner(p, k.rotulo("DÓNDE CONSEGUIRLO SIN MORIR"))
-        if (cat == null || nivel == null) { k.poner(p, k.texto("Conéctate para saber dónde cazarlo a tu nivel.", Hud.TENUE, 13f)); return }
-        val r = roidle.nucleo.ConseguirMaterial.buscar(mat, nivel, cat, Registro.datos, 3, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
-        r.aviso?.let { k.poner(p, k.texto(it, Hud.AMBAR, 12.5f)) }
-        r.opciones.forEachIndexed { i, op ->
-            val s = op.sugerencia
-            val (atacar, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, op.objetoId)
-            val l = k.fila()
-            k.poner(l, k.texto(s.nombre, Hud.TINTA, 15f, Hud.titulo()), peso = 1f)
-            val porHora = s.rendimiento?.objetoHora
-            k.poner(l, k.rotulo(porHora?.takeIf { it > 0 }?.let { if (it >= 1) "${"%.1f".format(it)}/H" else "1 / ${(60 / it).toInt()} MIN" } ?: s.dificultad.uppercase(), Hud.CIAN, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, l)
-            k.poner(p, k.rotulo((if (op.bruto) "${nombreDe(op.objetoId)} (BRUTO) · " else "") + "ATACA: " + atacar.joinToString(", ") { it.nombre }.ifBlank { "—" } + if (ignorar.isNotEmpty()) " · IGNORA ${ignorar.size}" else "", Hud.TENUE, 10f))
-            val configNueva = Registro.configPara(Registro.config, ignorar.map { m -> m.id }, s.rendimiento?.estrategia)
-            s.rendimiento?.estrategia?.let { e -> k.poner(p, k.rotulo("ATAQUE: " + (e.habilidad?.takeIf { e.usarHabilidades }?.let { "${it.nombre} + BÁSICO" } ?: "SOLO BÁSICO"), Hud.TENUE, 10f)) }
-            val accion = {
-                Registro.objetoBuscado = op.objetoId
-                orden("Conseguir ${nombreDe(op.objetoId)} en ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, configNueva) }
-                mostrar(Pestana.ESTADO)
-            }
-            k.poner(p, if (i == 0) k.boton("Ir a conseguirlo", alto = 46) { accion() } else k.botonLinea("Ir aquí", alto = 44) { accion() })
-        }
-    }
-
-    // ── Bot ─────────────────────────────────────────────────────────────────────────────────────
-
-    private var autopilotoPintado = 0L
-    private var grupoPintado = ""
-    /** La versión de la config del juego que se pintó en BOT (aunque su sección esté cerrada). */
-    private var configPintada = -1
-    /** Lo que cambia la pestaña BOT: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
+    /** Lo que cambia el panel del grupo: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
     private fun grupoFirma() = Registro.cupones.toString() + Acompanantes.lista.joinToString {
         it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta + it.avisoEntrada + it.grupo?.enGrupo
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.diferenciaEntrada + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
-    private var pasePintado = ""
     private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
-    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (el interruptor está en «Ajustes avanzados»). */
+    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está arriba, en los ajustes del autopiloto). */
     private fun armarPase(col: LinearLayout) {
-        pasePintado = paseFirma()
         val activo = Preferencias.paseActivo(this)
         val d = Registro.datos
         val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
@@ -1566,57 +551,24 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    // ── Piezas de la pestaña BOT: secciones plegables y «¿por qué?» ─────────────────────────────
+    // ── «¿Cómo funciona?» ─────────────────────────────────────────────────────────────────────
 
-    /** Las secciones de BOT abiertas (todas cerradas al abrir la app, salvo las cuentas si aún no hay ninguna guardada). */
-    private val seccionesAbiertas = HashSet<String>()
     /** Los «¿por qué?» abiertos. */
     private val porQueAbiertos = HashSet<String>()
-    /** De quién está abierta la lista de builds en su tarjeta (null = de nadie). */
-    private var buildAbiertaDe: String? = null
-
-    /** Un encabezado que abre y cierra [contenido] (cerrado no se arma: no gasta nada). */
-    private fun seccion(col: LinearLayout, clave: String, titulo: String, resumen: String, colorResumen: Int = Hud.TENUE, contenido: (LinearLayout) -> Unit) {
-        val abierta = clave in seccionesAbiertas
-        val f = k.fila(10).apply {
-            minimumHeight = k.dp(52); setPadding(k.dp(12), k.dp(8), k.dp(12), k.dp(8))
-            background = Recorte(Hud.PANEL, if (abierta) Hud.CIAN else Hud.LINEA, 0f, false, false, k.dpf(1f))
-            isClickable = true; contentDescription = (if (abierta) "Cerrar " else "Abrir ") + titulo
-            setOnClickListener { if (!seccionesAbiertas.remove(clave)) seccionesAbiertas += clave; mostrar(Pestana.BOT) }
-        }
-        val izq = k.columna(2)
-        k.poner(izq, k.texto(titulo.uppercase(), Hud.TINTA, 14f, Hud.titulo()))
-        if (resumen.isNotBlank()) k.poner(izq, k.texto(resumen, colorResumen, 11.5f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-        k.poner(f, izq, peso = 1f)
-        k.poner(f, k.texto(if (abierta) "▾" else "▸", if (abierta) Hud.CIAN else Hud.TENUE, 18f, Hud.titulo()), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(col, f)
-        if (abierta) contenido(col)
-    }
-
     /** Un texto largo que solo se lee si lo pides: «¿Por qué?» lo abre y lo cierra. */
     private fun porQue(p: LinearLayout, clave: String, texto: String) {
         val abierto = clave in porQueAbiertos
         k.poner(p, k.rotulo(if (abierto) "▾ OCULTAR EXPLICACIÓN" else "▸ ¿CÓMO FUNCIONA?", Hud.CIAN, 10f).apply {
             minHeight = k.dp(40); gravity = Gravity.CENTER_VERTICAL; isClickable = true
-            setOnClickListener { if (!porQueAbiertos.remove(clave)) porQueAbiertos += clave; mostrar(Pestana.BOT) }
+            setOnClickListener { if (!porQueAbiertos.remove(clave)) porQueAbiertos += clave; repintar() }
         })
         if (abierto) k.poner(p, k.texto(texto, Hud.TENUE, 12f))
     }
 
     // ── «Todo automático» ──────────────────────────────────────────────────────────────────────
 
-    /** Lo que junta «Todo automático»: (nombre, encendido). Los cursos del Eden y el cambio de clase van siempre. */
-    private fun partesAutomaticas(): List<Pair<String, Boolean>> = listOf(
-        "Elegir mapa, habilidades y pociones (autopiloto en Automático)" to (Autopiloto.modo == Autopiloto.Modo.AUTO),
-        "Comprar, refinar y comparar el equipo con el del Eden" to Autopiloto.progresionEquipo,
-        "Registrar las cartas del álbum" to Preferencias.albumAutomatico(this),
-        "Gastar los puntos del Codex" to Preferencias.codexAutomatico(this),
-        "Usar las praças de EXP y Zeny" to Preferencias.usarPracas(this),
-        "Hacer el pase de batalla, siempre en grupo" to Preferencias.paseActivo(this),
-    )
-
     /** Enciende o apaga todo junto. Apagado deja el autopiloto en «Me pregunta» (calcula y te deja cada cambio con «Hazlo»). */
-    private fun ponerTodoAutomatico(si: Boolean) {
+    internal fun ponerTodoAutomatico(si: Boolean) {
         Autopiloto.modo = if (si) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
         Autopiloto.progresionEquipo = si
         Preferencias.guardarAutopiloto(this)
@@ -1624,142 +576,6 @@ class MainActivity : Activity() {
         Preferencias.guardarCodexAutomatico(this, si); ServicioCaza.aplicarCodex(si)
         Preferencias.guardarUsarPracas(this, si)
         Preferencias.guardarPaseActivo(this, si); ServicioCaza.aplicarPaseYa()
-    }
-
-    /** El interruptor de arriba: todo lo que la app hace sola, en uno; y en una línea cada cosa y cómo va. */
-    private fun armarTodoAutomatico(col: LinearLayout) {
-        val partes = partesAutomaticas()
-        val todo = partes.all { it.second }
-        val nada = partes.none { it.second }
-        val p = k.panel(corte = true, pad = 14, gap = 8, borde = if (todo) Hud.CIAN else Hud.LINEA)
-        val f = k.fila(10)
-        val izq = k.columna(2)
-        k.poner(izq, k.rotulo(if (todo) "● ENCENDIDO" else if (nada) "● APAGADO" else "● PERSONALIZADO", if (todo) Hud.CIAN else Hud.AMBAR, 10.5f))
-        k.poner(izq, k.texto("TODO AUTOMÁTICO", Hud.TINTA, 22f, Hud.titulo()))
-        k.poner(f, izq, peso = 1f)
-        k.poner(f, k.interruptor(todo) { si -> ponerTodoAutomatico(si); mostrar(Pestana.BOT) }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, f)
-        k.poner(p, k.texto(if (todo) "La app juega sola. Lo único que necesita de ti es la build de cada personaje (abajo)."
-            else if (nada) "Encendido, la app hace todo esto sola. Apagado, calcula y te deja cada cambio con «Hazlo»."
-            else "Hay cosas apagadas (en «Ajustes avanzados»). Tócalo para encender todo.", Hud.TENUE, 12.5f))
-        (partes + ("Cursos del Eden y cambio de clase (siempre)" to true)).forEach { (t, si) ->
-            val l = k.fila(8)
-            k.poner(l, k.texto(if (si) "✓" else "✕", if (si) Hud.CIAN else Hud.APAGADO, 13f, Hud.monoNegrita()), k.dp(16))
-            k.poner(l, k.texto(t, if (si) Hud.TINTA else Hud.TENUE, 12.5f), peso = 1f)
-            k.poner(p, l)
-        }
-        val estado = listOfNotNull(
-            Autopiloto.estadoMapa?.takeIf { it.isNotBlank() } ?: Autopiloto.textoMapa().takeIf { Autopiloto.modo != Autopiloto.Modo.APAGADO && it.isNotBlank() },
-            Autopiloto.estadoProgresion.takeIf { it.isNotBlank() }?.let { "Equipo: $it" },
-            Autopiloto.estadoForja.takeIf { it.isNotBlank() }?.let { "Forja: ${Autopiloto.textoForja()}" },
-        )
-        if (estado.isNotEmpty() || Autopiloto.ultimoError.isNotEmpty()) k.poner(p, View(this).apply { setBackgroundColor(Hud.LINEA) }, alto = k.dp(1))
-        estado.forEach { k.poner(p, k.texto(it, Hud.TENUE, 12f).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }) }
-        if (Autopiloto.ultimoError.isNotEmpty()) k.poner(p, k.texto("Último problema: ${Autopiloto.ultimoError}", Hud.ROJO, 12f))
-        if (Autopiloto.calculando) k.poner(p, k.rotulo("● CALCULANDO…", Hud.CIAN, 10f))
-        k.poner(col, p)
-    }
-
-    // ── Una tarjeta por personaje ───────────────────────────────────────────────────────────────
-
-    /** Lo que hace después: su cambio de clase, su curso del Eden o entregarlo (null si nada pendiente). */
-    private fun siguientePaso(x: Personaje): String? {
-        x.textoClase().takeIf { it.isNotBlank() && !it.startsWith("Ya es") }?.let { return it }
-        val (enCurso, listos) = x.eden()
-        if (listos.isNotEmpty()) return "Entregar ${if (listos.size == 1) "su curso del Eden" else "${listos.size} cursos del Eden"} (lo hace sola)."
-        enCurso.firstOrNull()?.let { m -> return "Curso del Eden: ${m.nombre}" + (m.objetivos.firstOrNull { !it.completo }?.progreso()?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") + "." }
-        return null
-    }
-
-    /** Las tarjetas de tus personajes conectados: qué hace, qué sigue, su build (con «Cambiar») y si solo apoya. */
-    private fun armarTarjetasPersonajes(col: LinearLayout) {
-        val conPrincipal = Registro.activo && ServicioCaza.ranurasIndividuales == null && Registro.nombrePersonaje.isNotBlank()
-        val lista = (if (conPrincipal) listOf<Personaje>(PersonajePrincipal(this)) else emptyList()) + Acompanantes.conectados().filter { it.nombre.isNotBlank() }.map { PersonajeAcompanante(it) }
-        if (lista.isEmpty()) {
-            vacio(col, "Conéctate en «Estado» para ver a tus personajes y elegir la build de cada uno.")
-            return
-        }
-        k.poner(col, k.rotulo("TUS PERSONAJES · TOCA EL NOMBRE PARA VER SU FICHA"))
-        lista.forEachIndexed { i, x ->
-            val p = k.panel(gap = 8)
-            val sem = x.semaforo(this)
-            val cab = k.fila(10).apply {
-                minimumHeight = k.dp(48); isClickable = true; contentDescription = "Ver la ficha de ${x.quien}"
-                // En Estado, la principal es la 0 y cada acompañante va en el orden de los conectados.
-                setOnClickListener { vistaEstado = when (x) { is PersonajeAcompanante -> 1 + Acompanantes.conectados().indexOf(x.a); else -> 0 }.coerceAtLeast(0); mostrar(Pestana.ESTADO) }
-            }
-            k.poner(cab, View(this).apply { setBackgroundColor(colorSemaforo(sem)) }, k.dp(4), k.dp(40))
-            val izq = k.columna(2)
-            k.poner(izq, k.texto(x.quien, Hud.TINTA, 16f, Hud.titulo()))
-            k.poner(izq, k.rotulo(listOfNotNull(x.claseNombre, x.nivel?.let { "NV $it" + (x.nivelClase?.let { c -> "/$c" } ?: "") }).joinToString(" · ").ifBlank { "CONECTANDO" }, Hud.TENUE, 10f))
-            k.poner(cab, izq, peso = 1f)
-            val eh = x.expHora()
-            val der = k.columna(2).apply { gravity = Gravity.END }
-            k.poner(der, k.texto(eh?.let { compacto(it.first) } ?: "—", Hud.TINTA, 15f, Hud.monoNegrita()).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(der, k.rotulo("EXP/H", Hud.TENUE, 9f).apply { gravity = Gravity.END }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(cab, der, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, cab)
-            val (act, semAct) = x.actividad()
-            k.poner(p, k.texto("Ahora: $act", if (semAct == Semaforo.BIEN) Hud.TINTA else colorSemaforo(semAct), 12.5f))
-            siguientePaso(x)?.let { k.poner(p, k.texto("Sigue: $it", Hud.TENUE, 12.5f)) }
-            x.avisos(this).filter { it.texto != act && !it.texto.startsWith("Sin build") }.take(2).forEach { k.poner(p, k.texto("⚠ ${it.texto}", colorSemaforo(it.nivel), 12f)) }
-
-            // Su build: la única decisión que le toca al jugador.
-            val b = x.build
-            val porTi = x.buildPorTi(this)
-            val abierta = buildAbiertaDe == x.clave
-            val fb = k.fila(8)
-            val cb = k.columna(2)
-            val sinAPropósito = b == null && x.sinBuildPorTi(this)
-            k.poner(cb, k.rotulo(if (sinAPropósito) "BUILD · NO SIGUE (REPARTES TÚ)" else if (b == null) "BUILD · SIN ELEGIR" else if (porTi) "BUILD" else "BUILD · LA ELIGIÓ LA APP",
-                if ((b == null && !sinAPropósito) || (b != null && !porTi)) Hud.AMBAR else Hud.TENUE, 9.5f))
-            k.poner(cb, k.texto(b?.nombre ?: if (sinAPropósito) "Sin build: repartes tú" else "Elige una para que reparta puntos y cambie de clase",
-                if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TINTA, 13.5f, if (b == null) Hud.medio() else Hud.titulo()))
-            k.poner(fb, cb, peso = 1f)
-            k.poner(fb, k.botonLinea(if (abierta) "Cerrar" else if (b == null && !sinAPropósito) "Elegir" else "Cambiar", if (b == null && !sinAPropósito) Hud.AMBAR else Hud.LINEA2, if (b == null && !sinAPropósito) Hud.AMBAR else Hud.TINTA, 44) {
-                buildAbiertaDe = if (abierta) null else x.clave; mostrar(Pestana.BOT)
-            }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, fb)
-            if (b != null && !porTi && !abierta) k.poner(p, k.botonLinea("Confirmar «${b.nombre}» como mía", Hud.CIAN, Hud.CIAN, 44) {
-                elegirBuildDe(x, b); mostrar(Pestana.BOT)
-            })
-            if (abierta) {
-                val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-                val builds = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
-                val atr = when (x) { is PersonajeAcompanante -> x.a.atributos; else -> Registro.atributos }
-                atr?.let { a -> roidle.nucleo.AsesorDeBuild.ordenar(builds, x.claseId, x.nivel?.toInt() ?: 1, a, x.skills.associate { it.id to it.nivel }) }?.firstOrNull()?.let { e ->
-                    k.poner(p, k.texto("Más afín a sus puntos de ahora: ${e.build.nombre} (${e.puntosFuera} pts de atributo y ${e.puntosSkillFuera} de habilidad fuera de su guía). No es un ranking de daño.", Hud.TENUE, 11.5f))
-                }
-                val opciones = listOf<roidle.nucleo.Build?>(null) + builds
-                opciones.forEach { o ->
-                    val si = o?.id == b?.id && (o != null || b == null)
-                    val fila = k.fila(8).apply {
-                        minimumHeight = k.dp(46); setPadding(k.dp(10), 0, k.dp(10), 0)
-                        background = Recorte(if (si) Hud.CIAN else Color.TRANSPARENT, if (si) null else Hud.LINEA, 0f, false, false, k.dpf(1f))
-                        isClickable = true; contentDescription = o?.nombre ?: "Sin build"
-                        setOnClickListener { elegirBuildDe(x, o); buildAbiertaDe = null; mostrar(Pestana.BOT) }
-                    }
-                    k.poner(fila, k.texto(o?.nombre ?: "No seguir build (reparto yo)", if (si) Hud.CIAN_OSCURO else Hud.TINTA, 13.5f, if (si) Hud.titulo() else Hud.medio()), peso = 1f)
-                    k.poner(p, fila)
-                }
-                k.poner(p, k.texto("El cambio de clase solo sigue la build que elijas tú (es definitivo).", Hud.TENUE, 11.5f))
-            }
-            if (x is PersonajeAcompanante) controlSoloApoyo(p, x.a.ranura)
-            k.poner(col, p)
-        }
-    }
-
-    /** Elegir (o confirmar) la build de [x]: la principal por su preferencia, un acompañante por su sesión. */
-    private fun elegirBuildDe(x: Personaje, b: roidle.nucleo.Build?) {
-        when (x) {
-            // Se guarda aquí mismo (además de en el servicio) para que la tarjeta lo muestre al repintar: si no, «Confirmar» parecía
-            // no hacer nada hasta la siguiente vuelta.
-            is PersonajeAcompanante -> {
-                if (x.a.nombre.isNotBlank()) Preferencias.guardarBuild(this, x.a.nombre, b?.id)
-                if (!ServicioCaza.elegirBuildAcompanante(x.a.ranura, b)) toast("Conéctate primero.")
-            }
-            else -> elegirBuild(b)
-        }
     }
 
     /** Lo que el autopiloto quiere hacer y no hizo solo (con «Me pregunta», o algo que espera): cada cosa con «Hazlo». */
@@ -1773,22 +589,21 @@ class MainActivity : Activity() {
             k.poner(pa, k.boton(when (a) { is Autopiloto.Accion.Comprar -> "Hazlo: ir a comprar"; is Autopiloto.Accion.Mapa -> "Hazlo: cambiar de mapa"
                 is Autopiloto.Accion.Pociones -> "Hazlo: ajustar pociones"; is Autopiloto.Accion.Farmear -> "Hazlo: ir a farmearla"
                 is Autopiloto.Accion.Rol -> "Hazlo: aplicar roles y habilidades" }, alto = 44) {
-                if (!ServicioCaza.hacer(a)) toast("Conéctate primero en «Estado».") else mostrar(Pestana.BOT)
+                if (!ServicioCaza.hacer(a)) toast("Conéctate primero.") else repintar()
             })
         }
         k.poner(col, pa)
     }
 
-    // ── Ajustes avanzados ──────────────────────────────────────────────────────────────────────
+    // ── Ajustes del autopiloto ──────────────────────────────────────────────────────────────────────
 
     /** Cada cosa de «Todo automático» por separado, con su explicación (cerrada), y los límites del autopiloto. */
     private fun armarAjustesAutopiloto(col: LinearLayout) {
-        autopilotoPintado = Autopiloto.calculadoEn
         val pm = k.panel(gap = 10)
         k.poner(pm, k.rotulo("AUTOPILOTO"))
         val modos = Autopiloto.Modo.values()
         k.poner(pm, k.segmentos(listOf("Apagado", "Me pregunta", "Automático"), modos.indexOf(Autopiloto.modo)) { i ->
-            Autopiloto.modo = modos[i]; Preferencias.guardarAutopiloto(this); mostrar(Pestana.BOT)
+            Autopiloto.modo = modos[i]; Preferencias.guardarAutopiloto(this); repintar()
         })
         k.poner(pm, k.texto(when (Autopiloto.modo) {
             Autopiloto.Modo.APAGADO -> "No calcula ni hace nada."
@@ -1807,7 +622,7 @@ class MainActivity : Activity() {
         k.poner(pm, lim)
         k.poner(pm, k.botonLinea(if (Autopiloto.calculando) "Calculando…" else "Recalcular ahora", alto = 44) {
             if (!ServicioCaza.recalcularAutopiloto()) Autopiloto.calcular()
-            mostrar(Pestana.BOT)
+            repintar()
         })
         k.poner(col, pm)
 
@@ -1817,7 +632,7 @@ class MainActivity : Activity() {
         fun interruptor(titulo: String, encendido: Boolean, clave: String, explicacion: String, alCambiar: (Boolean) -> Unit) {
             val f = k.fila(10)
             k.poner(f, k.texto(titulo, Hud.TINTA, 13.5f), 0, peso = 1f)
-            k.poner(f, k.interruptor(encendido) { si -> alCambiar(si); mostrar(Pestana.BOT) }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(f, k.interruptor(encendido) { si -> alCambiar(si); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(pi, f)
             porQue(pi, clave, explicacion)
         }
@@ -1980,13 +795,12 @@ class MainActivity : Activity() {
 
     /** Grupo entre tus cuentas: las cuentas acompañantes (hasta 5), quién lidera y el estado del grupo. */
     private fun armarGrupo(col: LinearLayout) {
-        grupoPintado = grupoFirma()
         val g = Preferencias.grupo(this)
         cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo(if (g.activo) "● ACTIVO" else "● APAGADO", if (g.activo) Hud.CIAN else Hud.APAGADO, 11f))
         val p = k.panel(gap = 10)
         val f = k.fila(10)
         k.poner(f, k.texto("Hacer grupo entre mis cuentas", Hud.TINTA, 14f), 0, peso = 1f)
-        k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.copy(activo = si)); ServicioCaza.aplicarGrupoYa(); mostrar(Pestana.BOT) }, ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.copy(activo = si)); ServicioCaza.aplicarGrupoYa(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, f)
         k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
             "Los demás aceptan solo invitaciones y llamadas de tus personajes y van con el líder. Hasta ${Acompanantes.MAX} cuentas acompañantes, cada una con su build, su rol y su bot.", Hud.TENUE, 12f))
@@ -2001,7 +815,7 @@ class MainActivity : Activity() {
             k.poner(fila, k.rotulo("CUENTA ACOMPAÑANTE ${i + 1}" + (Acompanantes.de(i)?.nombre?.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")), peso = 1f)
             if (cu.usuario.isNotBlank()) k.poner(fila, k.rotulo("QUITAR", Hud.ROJO, 10.5f).apply {
                 isClickable = true; minHeight = k.dp(40); gravity = android.view.Gravity.CENTER_VERTICAL
-                setOnClickListener { Credenciales.guardarAcompanante(this@MainActivity, i, Cuenta("", "", "")); ServicioCaza.aplicarGrupoYa(); toast("Cuenta ${i + 1} quitada."); mostrar(Pestana.BOT) }
+                setOnClickListener { Credenciales.guardarAcompanante(this@MainActivity, i, Cuenta("", "", "")); ServicioCaza.aplicarGrupoYa(); toast("Cuenta ${i + 1} quitada."); repintar() }
             }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, fila)
             val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, cu.usuario)
@@ -2013,7 +827,7 @@ class MainActivity : Activity() {
                 controlSoloApoyo(p, i)
             }
         }
-        if (ranurasVisibles < Acompanantes.MAX) k.poner(p, k.botonLinea("+ Agregar otra cuenta", alto = 44) { ranurasVisibles++; mostrar(Pestana.BOT) })
+        if (ranurasVisibles < Acompanantes.MAX) k.poner(p, k.botonLinea("+ Agregar otra cuenta", alto = 44) { ranurasVisibles++; repintar() })
         k.poner(p, k.rotulo("LÍDER Y OTROS PERSONAJES TUYOS"))
         val lider = k.campo("Líder (vacío = tu personaje principal)", InputType.TYPE_CLASS_TEXT, g.lider)
         val otros = k.campo("Otros personajes tuyos, separados por coma", InputType.TYPE_CLASS_TEXT, g.otros)
@@ -2051,7 +865,7 @@ class MainActivity : Activity() {
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
             Preferencias.guardarGrupo(this, Preferencias.Grupo(Preferencias.grupo(this).activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin, rango))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
-            mostrar(Pestana.BOT)
+            repintar()
         })
         k.poner(col, p)
 
@@ -2073,7 +887,7 @@ class MainActivity : Activity() {
         k.poner(col, pg)
     }
 
-    /** [conBuild] = false cuando su build ya se elige en su tarjeta de arriba (la pestaña BOT normal). */
+    /** [conBuild] = false cuando su build ya se elige en su tarjeta de arriba (antes, en la pestaña BOT). */
     private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante, conBuild: Boolean = true) {
         val p = k.panel(gap = 6)
         k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
@@ -2094,7 +908,7 @@ class MainActivity : Activity() {
             k.poner(p, k.envolver(opciones.map { b ->
                 val si = b?.id == a.build?.id
                 k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
-                    if (!ServicioCaza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else mostrar(Pestana.BOT)
+                    if (!ServicioCaza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else repintar()
                 }
             }))
             Registro.cambioDeClase[a.nombre.lowercase()]?.takeIf { it.isNotBlank() }?.let { t ->
@@ -2119,72 +933,6 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    private var codigoCupon = ""
-
-    /** Canjear un cupón en todas las cuentas conectadas (la principal y cada acompañante). */
-    private fun armarCupon(col: LinearLayout) {
-        val p = k.panel(gap = 8)
-        k.poner(p, k.rotulo("CUPÓN · SE CANJEA EN TODAS LAS CUENTAS CONECTADAS"))
-        val campo = k.campo("Código del cupón", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, codigoCupon)
-        campo.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { codigoCupon = s.toString() }
-        })
-        k.poner(p, campo, alto = k.dp(50))
-        val cuantas = 1 + Acompanantes.cazando().size
-        k.poner(p, k.boton("Canjear en ${if (cuantas == 1) "la cuenta" else "las $cuantas cuentas"}", alto = 46) {
-            val c = codigoCupon.filter { !it.isWhitespace() && it != '-' }
-            if (c.length !in 4..32) { toast("El código debe tener de 4 a 32 letras o números."); return@boton }
-            if (!ServicioCaza.canjearCuponEnTodas(c)) toast("Conéctate primero.") else { toast("Canjeando en $cuantas cuenta(s); el resultado sale aquí y en el Registro."); mostrar(Pestana.BOT) }
-        })
-        if (Registro.cupones.isNotEmpty()) Registro.cupones.forEach { (n, r) -> k.poner(p, k.texto("$n: $r", if (r.startsWith("✓")) Hud.CIAN else Hud.ROJO_SUAVE, 12.5f)) }
-        k.poner(col, p)
-    }
-
-    private fun armarBot(col: LinearLayout) {
-        configPintada = Registro.versionConfig
-        ServicioCaza.ranurasIndividuales?.let { seleccion ->
-            // Todo lo que mira «refrescar» (si no, la pestaña se rearmaba cada 3 s en este modo).
-            grupoPintado = grupoFirma(); pasePintado = paseFirma(); autopilotoPintado = Autopiloto.calculadoEn
-            for (ranura in seleccion.sorted()) {
-                val a = Acompanantes.de(ranura)
-                cabecera(col, "ACOMPAÑANTE", a?.quien() ?: "Cuenta ${ranura + 1}")
-                val panel = k.panel(gap = 8)
-                controlSoloApoyo(panel, ranura)
-                k.poner(col, panel)
-                a?.let { armarFichaAcompanante(col, it) }
-            }
-            return
-        }
-        grupoPintado = grupoFirma(); pasePintado = paseFirma(); autopilotoPintado = Autopiloto.calculadoEn
-        armarTodoAutomatico(col)
-        armarTarjetasPersonajes(col)
-        armarLoQueConviene(col)
-        // Los perfiles de equipo: cambiar de equipo sin volver a escribir las cuentas (v1.186).
-        val perfiles = Credenciales.perfiles(this)
-        val perfilCargado = Credenciales.perfilActivo(this)
-        seccion(col, "perfiles", "Perfiles", if (perfiles.isEmpty()) "Guarda las cuentas de tu equipo para cambiar de equipo sin volver a escribirlas"
-            else "${perfiles.size} perfil${if (perfiles.size == 1) "" else "es"}" + (perfilCargado.ifBlank { null }?.let { " · el último cargado: $it" } ?: "")) { armarPerfiles(it) }
-        // Las cuentas acompañantes se abren solas la primera vez si aún no hay ninguna guardada.
-        val guardadas = (0 until Acompanantes.MAX).count { Credenciales.leerAcompanante(this, it).usuario.isNotBlank() }
-        if (guardadas == 0 && "grupo:visto" !in seccionesAbiertas) { seccionesAbiertas += "grupo"; seccionesAbiertas += "grupo:visto" }
-        val g = Preferencias.grupo(this)
-        seccion(col, "grupo", "Cuentas y grupo", (if (guardadas == 0) "Sin cuentas acompañantes: agrega hasta ${Acompanantes.MAX}" else "$guardadas cuenta${if (guardadas == 1) "" else "s"} acompañante${if (guardadas == 1) "" else "s"}") +
-            " · grupo " + (if (g.activo) "activo" else "apagado") + " · EXP " + (if (g.expRepartida) "en partes iguales" else "para quien mata")) { armarGrupo(it) }
-        seccion(col, "cupon", "Cupón", if (Registro.cupones.isEmpty()) "Se canjea en todas las cuentas conectadas" else Registro.cupones.entries.joinToString(" · ") { "${it.key}: ${it.value}" }) { armarCupon(it) }
-        // Solo cuenta si el borrador es de la config de ahora: si el autopiloto o el piloto la cambiaron después, ese borrador ya no
-        // vale (se reemplaza al abrir la sección) y no son cambios tuyos sin guardar.
-        val sinGuardar = borradorVersion == Registro.versionConfig && borrador?.let { b -> Registro.config?.let { b.toString() != it.toString() } } == true
-        seccion(col, "avanzado", "Ajustes avanzados", if (sinGuardar) "● La config del juego tiene cambios sin guardar"
-            else "Autopiloto, cada interruptor por separado, pase, config del bot del juego y lo que calcula el motor", if (sinGuardar) Hud.AMBAR else Hud.TENUE) { c ->
-            armarAjustesAutopiloto(c)
-            armarPase(c)
-            seccion(c, "config", "Config del bot del juego", if (sinGuardar) "● Sin guardar" else "Modo de ataque, pociones, habilidades, recoger y evitar", if (sinGuardar) Hud.AMBAR else Hud.TENUE) { armarConfigDelJuego(it) }
-            seccion(c, "motor", "Lo que calcula el motor", "Lo aprendido cazando, roles, riesgo, mapas y rutas al 99") { armarDiagnosticoMotor(it) }
-        }
-    }
-
     /**
      * Los perfiles de equipo (v1.186): guardar el equipo de ahora con un nombre (la principal, las acompañantes con su contraseña, su
      * personaje y «solo apoyo», y el grupo) y cargar otro sin volver a escribir sus cuentas.
@@ -2207,12 +955,12 @@ class MainActivity : Activity() {
         k.poner(p, nombre, alto = k.dp(50))
         k.poner(p, k.boton("Guardar el equipo de ahora") {
             val n = roidle.nucleo.Perfiles.nombreValido(nombre.text.toString()) ?: run { toast("Escribe un nombre para el perfil."); return@boton }
-            if (actual.principal.usuario.isBlank() || actual.principal.contrasena.isBlank()) { toast("Primero escribe la cuenta principal en «Estado»."); return@boton }
+            if (actual.principal.usuario.isBlank() || actual.principal.contrasena.isBlank()) { toast("Primero conecta tu cuenta principal."); return@boton }
             val existe = perfiles.firstOrNull { roidle.nucleo.Perfiles.mismo(it.nombre, n) }
             fun guardarYa() {
                 if (Credenciales.guardarPerfil(this, n) == null) toast("Ya hay ${roidle.nucleo.Perfiles.MAX_PERFILES} perfiles: borra uno para guardar otro.")
                 else toast(if (existe != null) "Perfil «$n» actualizado con el equipo de ahora." else "Perfil «$n» guardado.")
-                mostrar(Pestana.BOT)
+                repintar()
             }
             if (existe != null && !roidle.nucleo.Perfiles.igual(existe, actual)) android.app.AlertDialog.Builder(this).setTitle("Reemplazar «${existe.nombre}»")
                 .setMessage("Ya hay un perfil con ese nombre: ${existe.resumen()}.\n\nSe reemplaza por el equipo de ahora: ${actual.resumen()}.")
@@ -2233,7 +981,7 @@ class MainActivity : Activity() {
                 android.app.AlertDialog.Builder(this).setTitle("Borrar «${perfil.nombre}»")
                     .setMessage("Se borra el perfil (${perfil.resumen()}). Las cuentas que estés usando ahora no cambian.")
                     .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Borrar") { _, _ -> Credenciales.borrarPerfil(this, perfil.nombre); toast("Perfil «${perfil.nombre}» borrado."); mostrar(Pestana.BOT) }.show()
+                    .setPositiveButton("Borrar") { _, _ -> Credenciales.borrarPerfil(this, perfil.nombre); toast("Perfil «${perfil.nombre}» borrado."); repintar() }.show()
             }, 0, peso = 1f)
             k.poner(pp, b)
             k.poner(col, pp)
@@ -2241,14 +989,14 @@ class MainActivity : Activity() {
     }
 
     /** Carga [perfil]: sus cuentas y su grupo toman el lugar de los de ahora (con la app conectada, primero se desconecta). */
-    private fun cargarPerfil(perfil: roidle.nucleo.Perfiles.Perfil, actual: roidle.nucleo.Perfiles.Perfil, guardados: List<roidle.nucleo.Perfiles.Perfil>) {
+    internal fun cargarPerfil(perfil: roidle.nucleo.Perfiles.Perfil, actual: roidle.nucleo.Perfiles.Perfil, guardados: List<roidle.nucleo.Perfiles.Perfil>) {
         if (roidle.nucleo.Perfiles.igual(perfil, actual)) { toast("«${perfil.nombre}» ya es el equipo de ahora."); return }
         val conectada = Registro.activo
         val sinGuardar = actual.principal.usuario.isNotBlank() && guardados.none { roidle.nucleo.Perfiles.igual(it, actual) }
         android.app.AlertDialog.Builder(this).setTitle("Cargar «${perfil.nombre}»")
             .setMessage("${perfil.resumen()}.\n\nSus cuentas y su grupo toman el lugar de los de ahora." +
                 (if (sinGuardar) "\n\nOjo: el equipo de ahora no está guardado en ningún perfil (${actual.resumen()}). Guárdalo antes si lo vas a querer." else "") +
-                (if (conectada) "\n\nLa app está conectada: se desconecta para cambiar de equipo. Después toca «Conectar» en «Estado»." else ""))
+                (if (conectada) "\n\nLa app está conectada: se desconecta para cambiar de equipo. Después toca «Conectar»." else ""))
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Cargar") { _, _ ->
                 if (Registro.activo) startService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
@@ -2258,143 +1006,16 @@ class MainActivity : Activity() {
                 Credenciales.cargarPerfil(this, perfil)
                 ranurasVisibles = 1
                 toast("Equipo «${perfil.nombre}» cargado." + if (conectada) " Toca «Conectar» cuando la app termine de desconectarse." else " Toca «Conectar».")
-                mostrar(Pestana.ESTADO)
+                repintar()
             }.show()
     }
-
-    /** La config del bot del juego (la del servidor): modo de ataque, pociones, habilidades, recoger y evitar, con «Guardar en el juego». */
-    private fun armarConfigDelJuego(col: LinearLayout) {
-        val servidor = Registro.config
-        if (servidor == null) {
-            vacio(col, "La config la manda el servidor al conectar. Conéctate en «Estado».")
-            return
-        }
-        if (borrador == null || borradorVersion != Registro.versionConfig) { borrador = EditarConfig.copiar(servidor); borradorVersion = Registro.versionConfig }
-        val c = borrador!!
-        val cambios = c.toString() != servidor.toString()
-        k.poner(col, k.rotulo(if (cambios) "● SIN GUARDAR: TOCA «GUARDAR EN EL JUEGO» ABAJO" else "● GUARDADA EN EL JUEGO", if (cambios) Hud.AMBAR else Hud.CIAN, 10.5f))
-
-        // Modo de ataque
-        val modos = listOf("apenas-basico" to "Básico", "skills-e-basico" to "Skills + básico", "apenas-skills" to "Solo skills")
-        val pm = k.panel()
-        k.poner(pm, k.rotulo("MODO DE ATAQUE"))
-        k.poner(pm, k.segmentos(modos.map { it.second }, modos.indexOfFirst { it.first == EditarConfig.modo(c) }.coerceAtLeast(0)) { i ->
-            borrador = EditarConfig.modoDeAtaque(borrador!!, modos[i].first); mostrar(Pestana.BOT)
-        })
-        k.poner(col, pm)
-
-        // Pociones
-        val pp = k.panel(gap = 10)
-        listOf(Triple("pocoesHp", "HP", Hud.ROJO), Triple("pocoesSp", "SP", Hud.AZUL)).forEach { (cual, nombre, color) ->
-            val (items, umbral) = EditarConfig.pocionesDe(c, cual)
-            val disponibles = Registro.pociones.filter { if (nombre == "HP") it.hp else it.sp }
-            val usadas = disponibles.filter { it.id in items }
-            val l = k.fila()
-            k.poner(l, k.rotulo("POCIÓN DE $nombre" + (usadas.firstOrNull()?.let { " · ${it.nombre} ×${it.cantidad}" } ?: "")), peso = 1f)
-            k.poner(l, k.rotulo("BEBE BAJO $umbral%", color), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(pp, l)
-            k.poner(pp, k.medidor(20, 16, 2, color = { i -> if (i < umbral / 5) color else null }) { i ->
-                val (act, _) = EditarConfig.pocionesDe(borrador!!, cual)
-                borrador = EditarConfig.pociones(borrador!!, cual, act, (i + 1) * 5); mostrar(Pestana.BOT)
-            })
-            if (disponibles.isEmpty()) k.poner(pp, k.rotulo("NO TIENES POCIONES DE $nombre EN LA MOCHILA", Hud.APAGADO, 10f))
-            else k.poner(pp, k.envolver(disponibles.map { po ->
-                val si = po.id in items
-                k.ficha("${po.nombre} ×${po.cantidad}", if (si) color else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
-                    val (act, um) = EditarConfig.pocionesDe(borrador!!, cual)
-                    borrador = EditarConfig.pociones(borrador!!, cual, if (si) act - po.id else act + po.id, um); mostrar(Pestana.BOT)
-                }
-            }))
-        }
-        k.poner(pp, k.rotulo("TOCA LA BARRA PARA CAMBIAR EL % · LAS FICHAS ELIGEN QUÉ POCIÓN", Hud.APAGADO, 9.5f))
-        k.poner(col, pp)
-
-        // Skills
-        val ps = k.panel()
-        val elegidas = EditarConfig.skillsDe(c)
-        val atacables = Registro.skills.filter { it.sirveParaAtacar }
-        val ls = k.fila(); k.poner(ls, k.rotulo("SKILLS EN ROTACIÓN"), peso = 1f); k.poner(ls, k.rotulo("${elegidas.size} / 5"), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(ps, ls)
-        val ranuras = k.fila(4)
-        for (i in 0 until 5) {
-            val s = elegidas.getOrNull(i)?.let { id -> Registro.skills.firstOrNull { it.id == id } }
-            val v = k.columna(2).apply {
-                gravity = Gravity.CENTER; minimumHeight = k.dp(52)
-                background = Recorte(Color.TRANSPARENT, if (s != null) Hud.CIAN else Hud.LINEA2, 0f, false, false, k.dpf(1f))
-                setPadding(k.dp(2), k.dp(4), k.dp(2), k.dp(4))
-                if (s != null) { isClickable = true; contentDescription = "Quitar ${s.nombre}"; setOnClickListener { borrador = EditarConfig.skills(borrador!!, elegidas - s.id); mostrar(Pestana.BOT) } }
-            }
-            if (s != null) {
-                k.poner(v, k.texto(s.nombre, Hud.TINTA, 11.5f, Hud.titulo()).apply { gravity = Gravity.CENTER; maxLines = 2 })
-                k.poner(v, k.rotulo("NV ${s.nivel}", Hud.TENUE, 9f).apply { gravity = Gravity.CENTER })
-            } else k.poner(v, k.texto("+", Hud.APAGADO, 18f).apply { gravity = Gravity.CENTER })
-            k.poner(ranuras, v, alto = k.dp(56), peso = 1f)
-        }
-        k.poner(ps, ranuras)
-        val faltan = atacables.filter { it.id !in elegidas }
-        if (atacables.isEmpty()) k.poner(ps, k.rotulo("AÚN NO TIENES SKILLS DE ATAQUE QUE EL BOT SEPA USAR", Hud.APAGADO, 10f))
-        else if (faltan.isNotEmpty()) k.poner(ps, k.envolver(faltan.map { s ->
-            k.ficha("+ ${s.nombre} ${s.nivel}", discontinua = true, tinta = Hud.TENUE) {
-                if (elegidas.size >= 5) aviso("Máximo 5 skills.") else { borrador = EditarConfig.skills(borrador!!, elegidas + s.id); mostrar(Pestana.BOT) }
-            }
-        }))
-        k.poner(col, ps)
-
-        // Recoger y evitar
-        val pr = k.panel(gap = 10)
-        val (recoge, radio) = EditarConfig.recogerDe(c)
-        val lr = k.fila()
-        k.poner(lr, k.rotulo("RECOGER BOTÍN · RADIO"), peso = 1f)
-        k.poner(lr, k.numeroEntrada(radio) { v -> borrador = EditarConfig.recoger(borrador!!, EditarConfig.recogerDe(borrador!!).first, v.coerceIn(1, 20)) }, k.dp(64), k.dp(40))
-        k.poner(lr, k.interruptor(recoge) { si -> borrador = EditarConfig.recoger(borrador!!, si, EditarConfig.recogerDe(borrador!!).second); mostrar(Pestana.BOT) }, k.dp(48), k.dp(28))
-        k.poner(pr, lr)
-        k.poner(pr, k.rotulo("EVITAR EN ESTE MAPA"))
-        val evitados = EditarConfig.evitadosDe(c)
-        val delMapa = Registro.monstruos
-        if (delMapa.isEmpty()) k.poner(pr, k.rotulo("APARECEN EN UN MAPA DE CAZA (AHORA: ${Registro.mapaActual.ifBlank { "?" }})", Hud.APAGADO, 10f))
-        else k.poner(pr, k.envolver(delMapa.map { m ->
-            val si = m.especie in evitados
-            k.ficha(m.nombre + if (si) " ✕" else "", if (si) Hud.ROJO else Hud.LINEA2, if (si) Hud.ROJO_SUAVE else Hud.TINTA) {
-                val l = EditarConfig.evitadosDe(borrador!!)
-                borrador = EditarConfig.evitar(borrador!!, if (si) l - m.especie else l + m.especie); mostrar(Pestana.BOT)
-            }
-        }))
-        k.poner(pr, k.rotulo("TOCA UN MONSTRUO PARA EVITARLO O VOLVER A CAZARLO", Hud.APAGADO, 9.5f))
-        k.poner(col, pr)
-
-        // Acciones fijas abajo
-        val barra = k.fila(8).apply { setPadding(k.dp(16), k.dp(8), k.dp(16), k.dp(8)); setBackgroundColor(Hud.FONDO) }
-        k.poner(barra, k.boton("Guardar en el juego", alto = 50) {
-            val b = borrador ?: return@boton
-            orden("Guardar config") { it.guardarConfig(b) }
-            aviso("Guardando… el resultado sale en el registro.")
-        }, peso = 2f)
-        k.poner(barra, k.botonLinea("Deshacer", alto = 50) { borrador = null; mostrar(Pestana.BOT) }, peso = 1f)
-        pie.addView(barra)
-        k.poner(col, k.botonLinea("Volver a la config de la primera conexión", Hud.LINEA, Hud.TENUE, 44) {
-            val o = Registro.configOriginal ?: return@botonLinea
-            orden("Volver a la config de antes") { it.guardarConfig(o) }
-            aviso("Vuelvo a la primera config que vio la app.")
-        })
-    }
-
-    private fun elegirBuild(b: roidle.nucleo.Build?) {
-        val yo = Registro.nombrePersonaje
-        if (yo.isBlank()) { toast("Conéctate primero: la build se guarda para cada personaje."); return }
-        // La misma build: si la había elegido la app sola, tocarla la confirma como tuya (el cambio de clase solo sigue la tuya).
-        if (b?.id == Preferencias.build(this, yo) && b != null && Preferencias.buildElegidaPorTi(this, yo)) return
-        Preferencias.guardarBuild(this, yo, b?.id)
-        ServicioCaza.orden { it.seguirBuild(b) }; Autopiloto.build = b
-    }
-
-    // ── Misiones ────────────────────────────────────────────────────────────────────────────────
 
     private fun armarMisiones(col: LinearLayout) {
         val datos = Registro.misiones
         val actualizar = k.botonLinea("Actualizar", Hud.CIAN, Hud.CIAN, 40) { orden("Pedir misiones") { it.pedirMisiones() } }
         if (datos == null) {
             cabecera(col, "CONTRATOS", "Misiones", actualizar)
-            vacio(col, if (Registro.paso == Paso.CAZANDO) "Pidiendo tus misiones al servidor…" else "Las misiones las manda el servidor al conectar. Conéctate en «Estado».")
+            vacio(col, if (Registro.paso == Paso.CAZANDO) "Pidiendo tus misiones al servidor…" else "Las misiones las manda el servidor al conectar. Conéctate primero.")
             return
         }
         cabecera(col, "CONTRATOS · ${datos.aceptadas}${datos.maximoAceptadas?.let { " DE $it" } ?: ""} ACEPTADOS", "Misiones", actualizar)
@@ -2406,7 +1027,7 @@ class MainActivity : Activity() {
         )
         panelHistoria(col)
         panelPiloto(col, datos)
-        k.poner(col, k.segmentos(grupos.map { "${it.first} ${it.second.size}" }, grupoMisiones) { grupoMisiones = it; mostrar(Pestana.MISIONES) })
+        k.poner(col, k.segmentos(grupos.map { "${it.first} ${it.second.size}" }, grupoMisiones) { grupoMisiones = it; repintar() })
         val del = grupos[grupoMisiones].second
         if (del.isEmpty()) { vacio(col, when (grupoMisiones) { 0 -> "No tienes misiones en curso. Mira las disponibles."; 1 -> "No hay misiones disponibles ahora."; else -> "Aún no terminas misiones." }); return }
         del.take(if (grupoMisiones == 2) 15 else 60).forEach { m -> tarjetaMision(col, m, datos) }
@@ -2474,10 +1095,10 @@ class MainActivity : Activity() {
         if (siguen.isNotEmpty()) k.poner(p, k.rotulo("SIGUEN: " + siguen.joinToString(" · "), Hud.TENUE, 10f))
         val acc = k.fila(6)
         k.poner(acc, k.botonLinea(if (piloto.pausado) "Reanudar" else "Pausar", Hud.CIAN, Hud.CIAN, 44) {
-            piloto.pausado = !piloto.pausado; ServicioCaza.pilotear(); mostrar(Pestana.MISIONES)
+            piloto.pausado = !piloto.pausado; ServicioCaza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(acc, k.botonLinea("Detener", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE, 44) {
-            piloto.limpiar(); Registro.pilotoTexto = ""; ServicioCaza.pilotear(); mostrar(Pestana.MISIONES)
+            piloto.limpiar(); Registro.pilotoTexto = ""; ServicioCaza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(p, acc)
         k.poner(col, p)
@@ -2487,7 +1108,7 @@ class MainActivity : Activity() {
         Registro.piloto.agregar(id)
         Registro.piloto.pausado = false
         if (!ServicioCaza.pilotear()) aviso("Conéctate primero: el piloto trabaja mientras la app está conectada.")
-        mostrar(Pestana.MISIONES)
+        repintar()
     }
 
     private fun tarjetaMision(col: LinearLayout, m: roidle.nucleo.Mision, datos: roidle.nucleo.ListaDeMisiones) {
@@ -2526,7 +1147,7 @@ class MainActivity : Activity() {
         if (enCola >= 0) {
             val l = k.fila(6)
             k.poner(l, k.rotulo(if (enCola == 0) "EL PILOTO LA ESTÁ HACIENDO" else "EN LA COLA DEL PILOTO · #${enCola + 1}", Hud.CIAN, 10.5f), peso = 1f)
-            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitar(m.id); ServicioCaza.pilotear(); mostrar(Pestana.MISIONES) }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitar(m.id); ServicioCaza.pilotear(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, l)
         } else if (sePuedeHacer) {
             k.poner(p, k.boton("Hacer: aceptar, cazar y entregar sola", alto = 46) { hacer(m.id) })
@@ -2549,7 +1170,7 @@ class MainActivity : Activity() {
                         val config = Registro.config?.let { EditarConfig.evitar(it, ignorar.map { x -> x.id }) }
                         Registro.objetoBuscado = destino.itemId
                         orden("Ir a cazar para «${m.nombre}»") { Autopiloto.marcarViajeManual(); it.viajarYCazar(destino.mapa!!, config) }
-                        mostrar(Pestana.ESTADO)
+                        repintar()
                     }.apply { maxLines = 1 }, peso = 2f)
                 }
                 k.poner(acc, k.botonLinea("Abandonar", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE) { orden("Abandonar") { it.mision("abandonar", m.id) } }, peso = 1f)
@@ -2562,68 +1183,124 @@ class MainActivity : Activity() {
         k.poner(col, p)
     }
 
-    // ── Registro ────────────────────────────────────────────────────────────────────────────────
+    // ── Paneles nuevos de «Más ajustes» (con lo de las pestañas de antes) ─────────────────────────
 
-    private fun tipoDeLinea(t: String): Pair<String, Int> = when {
-        t.startsWith("Build:") -> "BUILD" to Hud.CIAN
-        Regex("Detenida|falló|falla|no aceptó|no dejó|error|murió|Muerte|lleva 35 s|rechaz", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "ALERTA" to Hud.ROJO
-        Regex("Cayó|recog|Refino", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "BOTÍN" to Hud.AMBAR
-        Regex("Viajo|Llegué|Cambio de mapa|Canales|Entré al mapa", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "MAPA" to Hud.AZUL
-        Regex("bot|config|Motor", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "BOT" to Hud.AZUL
-        Regex("Misión|Misiones", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "MISIÓN" to Hud.CIAN
-        else -> "RED" to Hud.TENUE
+    /** Cómo va lo automático: el mapa, el equipo y la forja en una línea cada uno, y el último problema. */
+    private fun armarComoVa(col: LinearLayout) {
+        val estado = listOfNotNull(
+            Autopiloto.estadoMapa?.takeIf { it.isNotBlank() } ?: Autopiloto.textoMapa().takeIf { Autopiloto.modo != Autopiloto.Modo.APAGADO && it.isNotBlank() },
+            Autopiloto.estadoProgresion.takeIf { it.isNotBlank() }?.let { "Equipo: $it" },
+            Autopiloto.estadoForja.takeIf { it.isNotBlank() }?.let { "Forja: ${Autopiloto.textoForja()}" },
+        )
+        if (estado.isEmpty() && Autopiloto.ultimoError.isEmpty() && !Autopiloto.calculando) return
+        val p = k.panel(gap = 6)
+        k.poner(p, k.rotulo("CÓMO VA"))
+        estado.forEach { k.poner(p, k.texto(it, Hud.TINTA, 12.5f)) }
+        if (Autopiloto.ultimoError.isNotEmpty()) k.poner(p, k.texto("Último problema: ${Autopiloto.ultimoError}", Hud.ROJO, 12f))
+        if (Autopiloto.calculando) k.poner(p, k.rotulo("● CALCULANDO…", Hud.CIAN, 10f))
+        k.poner(col, p)
     }
 
-    private fun armarRegistro(col: LinearLayout) {
-        val crudas = Registro.bitacora(300).lines().filter { it.isNotBlank() }
-        val todas = if (registroTecnico) crudas else roidle.nucleo.BitacoraCompacta.seleccionar(crudas, 100)
-        val copiar = k.botonLinea("Copiar resumen", Hud.CIAN, Hud.CIAN, 40) {
-            val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            pp.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
-            aviso("Copiado. Pégalo en el chat.")
+    /** Qué persigue cada personaje (cambio de clase, cursos del Eden, pase, praças, álbum) y qué frena su progresión. */
+    private fun armarProgresion(col: LinearLayout) {
+        val lista = (if (Registro.activo && ServicioCaza.ranurasIndividuales == null) listOf<Personaje>(PersonajePrincipal(this)) else emptyList()) +
+            Acompanantes.conectados().map { PersonajeAcompanante(it) }
+        if (lista.isEmpty()) { vacio(col, "Conéctate para ver qué persigue cada personaje."); return }
+        lista.forEach { x ->
+            cabecera(col, (x.claseNombre ?: "Personaje").uppercase(), x.quien)
+            val antes = col.childCount
+            bloqueObjetivos(col, x)
+            bloqueProgresion(col, x)
+            if (col.childCount == antes) vacio(col, "Nada pendiente por ahora.")
         }
-        cabecera(col, "${todas.size} EVENTOS", "Registro", copiar)
-        val controles = k.fila(8)
-        k.poner(controles, k.botonLinea(if (registroTecnico) "Ver resumen" else "Ver técnico", Hud.LINEA, Hud.TENUE, 36) {
-            registroTecnico = !registroTecnico; mostrar(Pestana.REGISTRO)
-        }, peso = 1f)
-        k.poner(controles, k.botonLinea("Copiar diagnóstico", Hud.LINEA, Hud.TENUE, 36) {
+    }
+
+    /** Qué guarda y qué vende cada personaje en la tienda (las reglas valen para todos) y la tienda de la principal ahora. */
+    private fun armarVenta(col: LinearLayout) {
+        val tp = k.panel(gap = 6)
+        k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
+        val rv = Registro.reglasDeVenta
+        fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); repintar() }
+        k.poner(tp, k.envolver(listOf(
+            Triple("Cartas", rv.guardarCartas) { cambiar(rv.copy(guardarCartas = !rv.guardarCartas)) },
+            Triple("Raros (<1 %)", rv.guardarRaros) { cambiar(rv.copy(guardarRaros = !rv.guardarRaros)) },
+            Triple("Refino: Oridecon y Elunium", rv.guardarRefino) { cambiar(rv.copy(guardarRefino = !rv.guardarRefino)) },
+            Triple("Lo que piden misiones", rv.guardarParaMisiones) { cambiar(rv.copy(guardarParaMisiones = !rv.guardarParaMisiones)) },
+            Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
+            Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
+        ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
+        k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, LAS POCIONES DEL BOT, MUNICIÓN, GEMAS Y CATALIZADORES, Y LO QUE PIDEN TUS MISIONES ACEPTADAS HASTA ENTREGARLAS. CON LA PROGRESIÓN DE EQUIPO, EL EQUIPO DE TU CLASE", Hud.APAGADO, 9.5f))
+        k.poner(tp, k.texto("Va a la tienda solo al 70 % de peso o con pocas pociones, sin pasar del 68 % de peso ni de la mitad de su zeny (contando lo que vende en el viaje).", Hud.TENUE, 12f))
+        k.poner(col, tp)
+        if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return
+        val (pocion, quedan) = Registro.pocionesQuedan()
+        val vendibles = Registro.mochila.filter { Registro.sePuedeVender(it) }
+        val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
+        val p = k.panel(gap = 6)
+        val lt = k.fila()
+        k.poner(lt, k.rotulo("TIENDA DE " + Registro.nombrePersonaje.ifBlank { "tu principal" }.uppercase()), peso = 1f)
+        // «EN CAMINO» solo si va a la tienda; en una praça o el refinador, dónde está.
+        if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo(Registro.mandadoTexto.takeIf { it.isNotBlank() && it != "en la tienda" }?.uppercase() ?: "EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
+        k.poner(p, lt)
+        k.poner(p, k.texto("Vendibles: ${vendibles.sumOf { it.cantidad }} objetos ≈ ${miles(valor)} z · ${nombreDe(pocion)}: $quedan", Hud.TINTA, 13f))
+        Registro.tiendaDelMandado()?.let { t ->
+            Registro.comprasDePociones(t).forEach { cp -> k.poner(p, k.texto("Comprará hasta ${cp.cantidad} · ${cp.razon}", Hud.TENUE, 12f)) }
+        }
+        if (!Registro.tiendaEnCurso) k.poner(p, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
+            if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else { aviso("Voy a la tienda; lo ves en el Registro."); repintar() }
+        })
+        k.poner(col, p)
+    }
+
+    /** Lo técnico: copiar el diagnóstico, el motor matemático, el combate observado y lo que calcula el motor. */
+    private fun armarDiagnostico(col: LinearLayout) {
+        val acc = k.fila(8)
+        k.poner(acc, k.botonLinea("Copiar diagnóstico", alto = 44) {
             val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             pp.setPrimaryClip(ClipData.newPlainText("RO Idle diagnóstico", Registro.todo(detallado = true)))
             aviso("Diagnóstico técnico copiado.")
         }, peso = 1f)
-        k.poner(col, controles)
-        if (registroTecnico) armarObservados(col)
-        val tipos = todas.map { it to tipoDeLinea(it.substringAfter("  ")) }
-        val alertas = tipos.count { it.second.first == "ALERTA" }
-        val filtros = listOf("TODO", "BOT", "MAPA", "BOTÍN", "BUILD", "ALERTA")
-        k.poner(col, k.envolver(filtros.map { f ->
-            val si = f == filtroRegistro
-            val etiqueta = if (f == "ALERTA") "ALERTAS $alertas" else f
-            k.ficha(etiqueta, if (f == "ALERTA") Color.parseColor("#5A2A2A") else Hud.LINEA2, if (si) Hud.CIAN_OSCURO else if (f == "ALERTA") Hud.ROJO_SUAVE else Hud.TINTA,
-                if (si) Hud.CIAN else Color.TRANSPARENT) { filtroRegistro = f; mostrar(Pestana.REGISTRO) }.apply { typeface = Hud.mono(); textSize = 11f }
-        }))
-        val caja = k.columna(0).apply {
-            background = Recorte(Hud.FONDO_NAV, Hud.LINEA, 0f, false, false, k.dpf(1f))
-            setPadding(0, k.dp(8), 0, k.dp(8))
-        }
-        val visibles = tipos.filter { filtroRegistro == "TODO" || it.second.first == filtroRegistro }.takeLast(150).reversed()
-        if (visibles.isEmpty()) k.poner(caja, k.texto("  Aún no hay nada aquí.", Hud.TENUE, 12f, Hud.mono()))
-        visibles.forEach { (linea, tipo) ->
-            val hora = linea.substringBefore("  ")
-            val txt = linea.substringAfter("  ")
-            val sb = SpannableStringBuilder()
-            sb.append(tipo.first); sb.setSpan(ForegroundColorSpan(tipo.second), 0, sb.length, 0)
-            sb.append(" "); sb.append(txt)
-            val f = k.fila(8).apply {
-                setPadding(k.dp(10), k.dp(3), k.dp(10), k.dp(3)); gravity = Gravity.TOP
-                if (tipo.first == "ALERTA") setBackgroundColor(Hud.ROJO_FONDO)
+        k.poner(acc, k.botonLinea("Motor matemático", alto = 44) { startActivity(Intent(this, MotorWikiActivity::class.java)) }, peso = 1f)
+        k.poner(col, acc)
+        armarObservados(col)
+        armarDiagnosticoMotor(col)
+    }
+
+    /**
+     * «+ Agregar cuenta» (Cuentas): una cuenta acompañante en la primera ranura libre. El grupo entre tus cuentas se enciende para
+     * que se conecte y vaya con tu principal (su build, su rol y «solo apoyo» se cambian en Más ajustes › Grupo y acompañantes).
+     */
+    internal fun dialogoAgregarCuenta() {
+        val principal = Credenciales.leer(this)
+        if (principal.usuario.isBlank()) { aviso("Primero conecta tu cuenta principal."); return }
+        val libre = (0 until Acompanantes.MAX).firstOrNull { Credenciales.leerAcompanante(this, it).usuario.isBlank() }
+        if (libre == null) { aviso("Ya tienes ${Acompanantes.MAX} cuentas acompañantes. Quita una en Más ajustes › Grupo y acompañantes."); return }
+        val col = k.columna(8).apply { setPadding(k.dp(20), k.dp(8), k.dp(20), 0) }
+        val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, "")
+        val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
+        val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, "")
+        listOf(u, c, pj).forEach { k.poner(col, it, alto = k.dp(50)) }
+        k.poner(col, k.texto("Juega junto a tu principal: entra a su grupo, la sigue y reparte sus puntos con su propia build.", Hud.TENUE, 12f))
+        val dialogo = android.app.AlertDialog.Builder(this).setTitle("Agregar cuenta")
+            .setView(col).setNegativeButton("Cancelar", null).setPositiveButton("Agregar", null).show()
+        dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val usuario = u.text.toString().trim()
+            val contrasena = c.text.toString()
+            when {
+                usuario.isEmpty() -> u.error = "Escribe el usuario."
+                contrasena.isEmpty() -> c.error = "Escribe la contraseña."
+                usuario.equals(principal.usuario.trim(), true) -> u.error = "Es la cuenta de tu principal."
+                (0 until Acompanantes.MAX).any { Credenciales.leerAcompanante(this, it).usuario.trim().equals(usuario, true) } -> u.error = "Esa cuenta ya está agregada."
+                else -> {
+                    dialogo.dismiss()
+                    Credenciales.guardarAcompanante(this, libre, Cuenta(usuario, contrasena, pj.text.toString().trim()))
+                    val g = Preferencias.grupo(this)
+                    if (!g.activo) Preferencias.guardarGrupo(this, g.copy(activo = true))
+                    aviso(if (ServicioCaza.aplicarGrupoYa()) "Cuenta agregada: se está conectando." else "Cuenta agregada: se conecta con las demás al conectar.")
+                    repintar()
+                }
             }
-            k.poner(f, k.texto(hora, Hud.APAGADO, 11.5f, Hud.mono()), k.dp(62))
-            k.poner(f, k.texto(sb, Hud.TINTA, 11.5f, Hud.mono()).apply { setTextIsSelectable(true) }, peso = 1f)
-            k.poner(caja, f)
         }
-        k.poner(col, caja)
     }
 
     // ── Órdenes ─────────────────────────────────────────────────────────────────────────────────
@@ -2633,7 +1310,7 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("BatteryLife")
-    private fun pedirPermisos() {
+    internal fun pedirPermisos() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }

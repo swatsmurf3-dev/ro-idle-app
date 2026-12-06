@@ -33,4 +33,16 @@ class PlanDeRefinoTest {
         // Y nunca pasa el tope del juego (+10).
         assertTrue(PlanDeRefino.evaluar(listOf(pieza(10), mineral(2,985,2)),datos,500000,125000,false).isEmpty())
     }
+    @Test fun limiteElegidoYIntentoAMano() {
+        // v1.201: «Refina sola hasta» en el detalle de la pieza. Con el límite en +4, la forja sola ya no la sube (ni sigue tras un intento).
+        val mochila = listOf(pieza(4), mineral(2,985,2))
+        assertTrue(PlanDeRefino.evaluar(mochila,datos,500000,125000,false, limite = { 4 }).isEmpty())
+        assertEquals(4, PlanDeRefino.evaluar(mochila,datos,500000,125000,false, limite = { 5 }).single().paso.de)
+        assertNull(PlanDeRefino.siguiente(pieza(4),16,mochila,datos,500000,125000,false, limite = { 4 }))
+        assertNotNull(PlanDeRefino.siguiente(pieza(4),16,mochila,datos,500000,125000,false, limite = { 5 }))
+        // «Intentar» a mano no mira el límite: el siguiente nivel de la pieza puesta; una que no está puesta, nada.
+        val aMano = assertNotNull(PlanDeRefino.aMano(1,mochila,datos,500000,125000))
+        assertEquals(4, aMano.paso.de); assertEquals(PlanDeRefino.Estado.LISTO, aMano.estado)
+        assertNull(PlanDeRefino.aMano(1,listOf(pieza(4).copy(puesto=0), mineral(2,985,2)),datos,500000,125000))
+    }
 }

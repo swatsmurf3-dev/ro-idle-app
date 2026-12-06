@@ -2760,7 +2760,9 @@ class ServicioCaza : Service() {
             }
             val prep = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
                 it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
-            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar)
+            // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope.
+            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
+            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar,limite)
             val listos = pasos.filter { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
             val purificar = pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR }
             if(listos.isEmpty() && !purificar) continue
@@ -2813,7 +2815,7 @@ class ServicioCaza : Service() {
             val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
             val ranura = paso.ranura
             val siguiente: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>, Long) -> roidle.nucleo.PlanDeRefino.Paso? = { p, m, zz ->
-                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar)
+                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar, limite)
             }
             if(ss.iniciarRefino(paso,res,siguiente,refinador)){
                 pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
@@ -2826,6 +2828,67 @@ class ServicioCaza : Service() {
         Autopiloto.estadoForja = if (motivosRefino.isNotEmpty()) motivosRefino.distinct().take(4).joinToString("; ") + "."
             else if (Autopiloto.estadoForja.startsWith("Última acción")) Autopiloto.estadoForja
             else "Nada que refinar ni purificar con lo que hay en las mochilas."
+    }
+
+    /** Un intento de refino pedido a mano (v1.201): null si salió a la forja; si no, por qué no (en palabras). */
+    private fun refinarAMano(ranura: Int?, indice: Int): String? {
+        val c = if (ranura == null) null else companeros.firstOrNull { it.a.ranura == ranura } ?: return "no está conectado"
+        val ss = c?.sesion ?: sesion?.takeIf { ranurasExternas == null } ?: return "no está conectada"
+        val a = c?.a
+        val mo = a?.mochila ?: Registro.mochila
+        val z = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: return "todavía no sé cuánto zeny tiene"
+        val d = Registro.datos
+        val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(z, Autopiloto.reserva)
+        val paso = roidle.nucleo.PlanDeRefino.aMano(indice, mo, d, z, reserva) ?: return "esa pieza ya no se refina más"
+        val material = d.objeto(paso.paso.material)?.nombre ?: "el material"
+        when (paso.estado) {
+            roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL -> return "le falta $material"
+            roidle.nucleo.PlanDeRefino.Estado.PURIFICAR -> return "tiene $material bruto: primero hay que purificarlo con Dietrich"
+            roidle.nucleo.PlanDeRefino.Estado.FALTA_ZENY -> return "no le alcanza el zeny sin tocar su reserva"
+            roidle.nucleo.PlanDeRefino.Estado.LISTO -> Unit
+        }
+        ss.porQueNoRefina(paso)?.let { return it }
+        if (!ss.iniciarRefino(paso, reserva, null, d.refino?.refinadorPos)) return "no pude empezar la visita a la forja"
+        Registro.anotar("Forja [${a?.quien() ?: Registro.nombrePersonaje}]: voy a intentar ${d.objeto(paso.itemId)?.nombre ?: "#${paso.itemId}"} +${paso.paso.de} → +${paso.paso.a} (lo pediste).")
+        return null
+    }
+
+    /** «Comprar y poner» pedido a mano (v1.201): una pieza en una tienda, con las reglas de la compra sola. */
+    private fun comprarPieza(ranura: Int?, objeto: Int, ponerEn: Int, t: roidle.nucleo.Tienda, precio: Int) {
+        val principal = ranura == null
+        val c = if (principal) null else companeros.firstOrNull { it.a.ranura == ranura } ?: run { Registro.anotar("Compra: ese acompañante no está conectado."); return }
+        val a = c?.a
+        val ss = c?.sesion ?: sesion?.takeIf { ranurasExternas == null } ?: return
+        val quien = a?.quien() ?: Registro.nombrePersonaje.ifBlank { "tu principal" }
+        val d = Registro.datos
+        val nombre = d.objeto(objeto)?.nombre ?: "objeto $objeto"
+        fun no(m: String) = Registro.anotar("Compra [$quien]: no compro $nombre: $m.")
+        if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) { no("está ocupado (viajando, en otro mandado o recién conectado)"); return }
+        val mo = a?.mochila ?: Registro.mochila
+        val donde = ponerEn.takeIf { it != 0 } ?: d.objeto(objeto)?.equipo?.donde ?: 0
+        // Si ya la tiene en la mochila, se la pone y listo.
+        mo.firstOrNull { it.itemId == objeto && !it.equipado }?.let { o ->
+            Registro.anotar("Compra [$quien]: ya tiene $nombre en la mochila; me la pongo.")
+            ss.ponerse(o.indice, donde); return
+        }
+        val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: run { no("sin datos de su zeny"); return }
+        val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva)
+        if (precio <= 0 || zeny - precio < reserva) { no("tocaría su reserva de zeny"); return }
+        val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
+        val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
+        if (peso == null || pesoMax == null || pesoMax <= 0) { no("sin datos de su peso"); return }
+        val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
+        val cuanto: (roidle.nucleo.EnMochila) -> Int = { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }
+        val pesoVenta = Registro.pesoVendible(mo, cuanto, vender)
+        if (peso - pesoVenta + (d.objeto(objeto)?.peso ?: 0) > pesoMax * 70 / 100) { no("lleva demasiado peso (pasaría del 70 %)"); return }
+        val mapa = a?.mapa ?: Registro.mapaActual
+        val mandado = roidle.nucleo.MandadoDeTienda(t, vender, listOf(objeto to (mo.filter { it.itemId == objeto }.sumOf { it.cantidad } + 1)), precio.toLong(),
+            if (principal) ss.mapaParaVolver.ifBlank { mapa } else ss.mapaParaVolver.ifBlank { null }, if (principal) Registro.config else a?.config,
+            { id -> d.objeto(id)?.peso ?: 0 }, pesoMax * 70 / 100 - peso,
+            nombreDe = { id -> d.objeto(id)?.nombre ?: "objeto $id" },
+            equipar = listOf(objeto to donde), reservaZeny = reserva, preciosMaximos = mapOf(objeto to precio), cuantoVender = cuanto)
+        if (!ss.irDeCompras(mandado)) { no("no pudo salir de compras (ocupado)"); return }
+        Registro.anotar("Compra [$quien]: voy a comprar $nombre en ${t.nombre} y me la pongo (lo pediste).")
     }
 
     /** Vueltas seguidas del autopiloto que aplicaron config de combate (la siguiente le da el turno al mapa). */
@@ -3935,6 +3998,48 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: hacer una acción del autopiloto («Hazlo»). */
         fun hacer(a: Autopiloto.Accion): Boolean = orden { s -> Autopiloto.hacer(a, s) }
+
+        /** Desde la pantalla (v1.201, «Comprar balas»): revisar ya la munición de [ranura] (null = la principal); si le falta, va a comprarla. */
+        fun comprarMunicionYa(ranura: Int?): Boolean = enServicio { i ->
+            if (ranura == null) {
+                val s = i.sesion ?: return@enServicio
+                i.municionPrincipal.ultimaRevision = 0L; i.municionPrincipal.ultimaCompra = 0L
+                i.municionPrincipal(s)
+            } else {
+                val c = i.companeros.firstOrNull { it.a.ranura == ranura } ?: return@enServicio
+                c.municion.ultimaRevision = 0L; c.municion.ultimaCompra = 0L
+                i.municionAcompanante(c)
+            }
+        }
+
+        /** Desde la pantalla (v1.201): un acompañante va ya a la tienda (vende y repone pociones) y vuelve a cazar. */
+        fun tiendaAcompananteYa(ranura: Int): Boolean = enServicio { i ->
+            val c = i.companeros.firstOrNull { it.a.ranura == ranura } ?: return@enServicio
+            val s2 = c.sesion
+            if (c.a.paso != Paso.CAZANDO || !s2.protocoloEstable || s2.enMandado || s2.muerto || s2.viajando) {
+                Registro.anotar("[${c.a.quien()}] Ahora no puede ir a la tienda (viajando, en otro mandado o recién conectada)."); return@enServicio
+            }
+            val plan = Registro.planDeTiendaAcompanante(c.a, null, s2.mapaParaVolver.ifBlank { null })
+            if (plan == null) { Registro.anotar("[${c.a.quien()}] No pude armar su viaje a la tienda."); return@enServicio }
+            c.ultimaTiendaPropia = System.currentTimeMillis()
+            Registro.anotar("[${c.a.quien()}] Va a la tienda (lo pediste) y vuelve a cazar.")
+            s2.irDeCompras(plan)
+        }
+
+        /**
+         * Desde la pantalla (v1.201, «Intentar» en el detalle de la pieza): una visita a la forja para subir un nivel la pieza puesta
+         * [indice] de [ranura] (null = la principal), solo ese intento. [respuesta] llega en el hilo de las sesiones: null si salió a la
+         * forja; si no, por qué no.
+         */
+        fun refinarAMano(ranura: Int?, indice: Int, respuesta: (String?) -> Unit): Boolean =
+            enServicio { i -> respuesta(try { i.refinarAMano(ranura, indice) } catch (e: Exception) { "no pude (${e.javaClass.simpleName})" }) }
+
+        /**
+         * Desde la pantalla (v1.201, «Comprar y poner»): comprar [objeto] en [tienda] para [ranura] (null = la principal) y ponérselo en
+         * [ponerEn]. Las reglas de la compra sola: sin tocar la reserva de zeny ni pasar del 70 % de peso; vende el botín de paso.
+         */
+        fun comprarPiezaYa(ranura: Int?, objeto: Int, ponerEn: Int, tienda: roidle.nucleo.Tienda, precio: Int): Boolean =
+            enServicio { i -> i.comprarPieza(ranura, objeto, ponerEn, tienda, precio) }
 
         /** Desde la pantalla: recalcular ya. */
         fun recalcularAutopiloto(): Boolean = orden { _ -> instancia?.let { i -> if (Autopiloto.modo == Autopiloto.Modo.APAGADO) Autopiloto.calcular() else i.revisarAutopiloto() } }

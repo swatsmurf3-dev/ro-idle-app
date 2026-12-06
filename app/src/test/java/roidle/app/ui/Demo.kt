@@ -1,0 +1,270 @@
+package roidle.app.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * Los datos de ejemplo del paquete de diseño (datos-demo.js): Arkan, Bruma, Vesper y Lumen. Solo para las capturas de verificación:
+ * las pantallas se dibujan con esto y se comparan con las capturas del diseño.
+ */
+object Demo {
+    private const val ELUNIUM = 985
+    private const val ORIDECON = 984
+
+    /** La probabilidad de ejemplo del prototipo (los valores reales salen de TablaDeRefino). */
+    private fun chance(nx: Int, seg: Int): Double = if (nx <= seg) 100.0 else (listOf(60, 40, 40, 20, 20, 9).getOrNull(nx - seg - 1) ?: 9).toDouble()
+
+    private data class Pieza(val r: String, val o: String, val ref: Int, val st: String?, val seg: Int = 4, val mat: String? = null, val costo: Long = 0,
+                             val e: EstadoFila = EstadoFila.OK, val cartas: Int = 0, val nota: String? = null, val mejor: MejorOpcionVista? = null,
+                             val busca: String? = null, val sug: String? = null, val comprar: Boolean = false)
+
+    private fun fila(clave: String, j: Int, x: Pieza, mats: Map<String, Int>): FilaEquipo {
+        val forja = if (x.mat != null) {
+            val sig = if (x.ref >= 10) null else PasoRefinoVista(x.ref + 1, chance(x.ref + 1, x.seg), 30.0, if (x.mat == "Oridecon") ORIDECON else ELUNIUM,
+                x.mat, 1, x.costo, mats[x.mat] ?: 0)
+            RefinoVista(x.seg, 10, maxOf(x.seg, x.ref), sig)
+        } else null
+        val nombre = if (x.e == EstadoFila.VACIO && x.o == "Vacío") "Vacío" else x.o
+        return FilaEquipo("$clave|$j", x.r, nombre, x.ref, 1000 + j, j, x.st, x.cartas, x.e, x.nota, forja, x.mejor,
+            if (x.busca != null) SugerenciaVista(x.sug ?: x.busca, x.nota?.replaceFirstChar { it.uppercase() }?.plus(".") ?: "", 2607) else null,
+            if (x.comprar) "Comprar ${x.o.lowercase()}" else null)
+    }
+
+    private fun atr(vararg l: Triple<String, Int, Int>) = l.map { AtributoVista(it.first, it.second, it.third) }
+    private fun hab(n: String, nv: Int, u: UsoHabilidad) = HabilidadVista(n, nv, u)
+    private fun moch(n: String, c: Int, v: String, t: EtiquetaObjeto? = null) = FilaMochila(n, c, t, v)
+
+    private fun bot(skills: List<HabilidadVista>) = BotJuegoVista(1, 50, 35,
+        skills.filter { it.uso == UsoHabilidad.ATAQUE }.mapIndexed { i, h -> SkillVista(i, h.nombre, h.nivel) }, emptyList(), true, 2,
+        listOf(PocionElegible(501, "Poción roja", 142, true)), listOf(PocionElegible(505, "Poción azul", 12, false)),
+        listOf(MonstruoEvitable("lobo", "Lobo", false), MonstruoEvitable("poring", "Poring", false)), "Bosque de Payon", hayOriginal = true)
+
+    fun personajes(): List<VistaPersonaje> {
+        val arkanMats = mapOf("Elunium" to 2, "Oridecon" to 1)
+        val arkanHab = listOf(hab("Golpe Fuerte", 10, UsoHabilidad.ATAQUE), hab("Explosión de Magnum", 8, UsoHabilidad.ATAQUE), hab("Aguante", 2, UsoHabilidad.APOYO),
+            hab("Dominio de mandoble", 10, UsoHabilidad.PASIVA), hab("Recuperar HP", 5, UsoHabilidad.PASIVA), hab("Provocar", 5, UsoHabilidad.SIN_USO))
+        val arkan = VistaPersonaje("p", null, "Arkan", "Espadachín", "sword", 58, 42, EstadoPj.CAZANDO, "Cazando en Bosque de Payon", null,
+            3420, 4100, 180, 260, "1,24 M", "2 h 10", 64, 48,
+            ResumenVista(PocionVista("Poción roja", 142, "~6 h"), 48, 1_204_330, 84_200, null, "Bosque de Payon", Riesgo.SEGURO),
+            listOf(
+                Pieza("Cabeza", "Casco", 4, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000, cartas = 1),
+                Pieza("Arma", "Mandoble", 7, "ATK 160", 6, "Oridecon", 5000),
+                Pieza("Capa", "Manto", 3, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "mejor en tienda",
+                    mejor = MejorOpcionVista("Manto de Muffler", "32.000 z", "DEF 2 · FLEE +10", "Tienda de Prontera", 2502)),
+                Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Accesorio", "Anillo", 0, "FUE +2"),
+                Pieza("Accesorio", "Vacío", 0, null, e = EstadoFila.VACIO, nota = "cae en Cueva de Orcos", busca = "clip", sug = "Clip"),
+            ).mapIndexed { j, x -> fila("p", j, x, arkanMats) },
+            BuildVista("Mandoble · FUE y AGI", true, "hasta Nv 70",
+                atr(Triple("FUE", 62, 70), Triple("AGI", 48, 60), Triple("VIT", 30, 30), Triple("INT", 1, 1), Triple("DES", 25, 30), Triple("SUE", 1, 1)),
+                "Aguante Nv 5 · tiene 2", 0),
+            arkanHab,
+            listOf(moch("Carta de Poring", 1, "—", EtiquetaObjeto.CARTA), moch("Elunium", 2, "guardar", EtiquetaObjeto.REFINO),
+                moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
+            listOf(MisionVista("m1", "Cazar 50 Lobos", "Tablero", 34, 50, false), MisionVista("m2", "Armas II", "Eden", 3, 5, false),
+                MisionVista("m3", "Entregar 20 Jellopy", "Tablero", 20, 20, true)),
+            PaseVista(14, 30, 3, 1), bot(arkanHab))
+
+        val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
+        val brumaHab = listOf(hab("Golpe Fuerte", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
+            hab("Dominio de espada", 10, UsoHabilidad.PASIVA), hab("Recuperar HP", 10, UsoHabilidad.PASIVA))
+        val bruma = VistaPersonaje("a0", 0, "Bruma", "Espadachín", "sword", 55, 40, EstadoPj.CAZANDO, "Cazando en Bosque de Payon", null,
+            2980, 3800, 140, 220, "980 k", "3 h 05", 41, 66,
+            ResumenVista(PocionVista("Poción roja", 96, "~4 h"), 55, 860_120, 61_400, null, "Bosque de Payon", Riesgo.SEGURO),
+            listOf(
+                Pieza("Cabeza", "Casco", 3, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000),
+                Pieza("Arma", "Espada", 6, "ATK 100", 7, "Oridecon", 5000),
+                Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000, cartas = 1),
+                Pieza("Capa", "Manto", 2, "DEF 1", 4, "Elunium", 2000),
+                Pieza("Calzado", "Sandalias", 0, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "Botas en tienda",
+                    mejor = MejorOpcionVista("Botas", "18.000 z", "DEF 2", "Tienda de Payon", 2403)),
+                Pieza("Accesorio", "Clip", 0, "SP +10"),
+            ).mapIndexed { j, x -> fila("a0", j, x, brumaMats) },
+            BuildVista("Espada y escudo · VIT", false, "hasta Nv 60",
+                atr(Triple("FUE", 50, 55), Triple("AGI", 20, 20), Triple("VIT", 52, 60), Triple("INT", 1, 1), Triple("DES", 22, 25), Triple("SUE", 1, 1)),
+                "Recuperar HP Nv 10 · tiene 10", 2),
+            brumaHab,
+            listOf(moch("Oridecon bruto", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 180, "1.800 z"), moch("Pluma", 64, "1.280 z"), moch("Trébol", 5, "15 z")),
+            listOf(MisionVista("m1", "Cazar 40 Esporas", "Tablero", 12, 40, false), MisionVista("m2", "Defensa I", "Eden", 5, 5, true)),
+            PaseVista(11, 30, 4, 0), bot(brumaHab))
+
+        val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
+        val vesperHab = listOf(hab("Disparo de Rastreo", 10, UsoHabilidad.ATAQUE), hab("Ráfaga Triple", 3, UsoHabilidad.ATAQUE), hab("Precisión", 10, UsoHabilidad.PASIVA),
+            hab("Desperado", 3, UsoHabilidad.SIN_USO), hab("Moneda al aire", 1, UsoHabilidad.SIN_USO))
+        val vesper = VistaPersonaje("a1", 1, "Vesper", "Pistolero", "crosshair", 61, 45, EstadoPj.DETENIDO, "Se quedó sin balas",
+            AvisoPj("Vesper se quedó sin balas y espera en Prontera.", "Comprar balas", AccionAviso.COMPRAR_MUNICION),
+            2100, 2600, 90, 310, "—", "en pausa", 77, 30,
+            ResumenVista(PocionVista("Poción naranja", 38, "~2 h"), 71, 2_410_800, 12_300, "Balas de plata ×0", "Prontera", null),
+            listOf(
+                Pieza("Cabeza", "Sombrero de vaquero", 4, "DEF 3", 4, "Elunium", 2000),
+                Pieza("Cuerpo", "Chaqueta de cuero", 5, "DEF 4", 4, "Elunium", 2000),
+                Pieza("Arma", "Rifle", 6, "ATK 150", 5, "Oridecon", 5000),
+                Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
+                Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Munición", "Balas de plata", 0, "ATK +15 · Sagrado", e = EstadoFila.VACIO, nota = "se acabaron", comprar = true),
+            ).mapIndexed { j, x -> fila("a1", j, x, vesperMats) },
+            BuildVista("Rifle · DES y AGI", true, "hasta Nv 70",
+                atr(Triple("FUE", 1, 1), Triple("AGI", 40, 50), Triple("VIT", 20, 20), Triple("INT", 1, 1), Triple("DES", 75, 80), Triple("SUE", 10, 10)),
+                "Ráfaga Triple Nv 5 · tiene 3", 0),
+            vesperHab,
+            listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO), moch("Pólvora", 30, "guardar"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
+            listOf(MisionVista("m1", "Cazar 30 Lobos", "Pase", 22, 30, false)),
+            PaseVista(16, 30, 2, 0), bot(vesperHab))
+
+        val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
+        val lumenHab = listOf(hab("Curación", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar agilidad", 10, UsoHabilidad.APOYO),
+            hab("Kyrie Eleison", 6, UsoHabilidad.APOYO), hab("Magnificat", 3, UsoHabilidad.APOYO))
+        val lumen = VistaPersonaje("a2", 2, "Lumen", "Sacerdote", "cross", 71, 22, EstadoPj.APOYANDO, "Apoyando al grupo", null,
+            4800, 5200, 620, 980, "1,05 M", "5 h 40", 22, 15,
+            ResumenVista(PocionVista("Poción azul", 210, "~9 h"), 32, 3_105_000, 40_100, null, "Bosque de Payon", Riesgo.SEGURO),
+            listOf(
+                Pieza("Cabeza", "Bonete", 4, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Cuerpo", "Túnica de santo", 5, "DEF 6", 4, "Elunium", 2000, cartas = 1),
+                Pieza("Arma", "Maza", 4, "ATK 80", 7, "Oridecon", 5000),
+                Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000),
+                Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
+                Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
+                Pieza("Accesorio", "Rosario", 0, "SUE +5"),
+            ).mapIndexed { j, x -> fila("a2", j, x, lumenMats) },
+            BuildVista("Apoyo · INT y VIT", true, "hasta Nv 80",
+                atr(Triple("FUE", 1, 1), Triple("AGI", 1, 1), Triple("VIT", 40, 45), Triple("INT", 70, 80), Triple("DES", 30, 30), Triple("SUE", 1, 1)),
+                "Magnificat Nv 5 · tiene 3", 0),
+            lumenHab,
+            listOf(moch("Elunium", 3, "guardar", EtiquetaObjeto.REFINO), moch("Gema azul", 40, "guardar"), moch("Jellopy", 90, "900 z"),
+                moch("Carta de Fabre", 1, "—", EtiquetaObjeto.CARTA)),
+            listOf(MisionVista("m1", "Cazar 30 Lobos", "Pase", 30, 30, true), MisionVista("m2", "Magia II", "Eden", 1, 5, false)),
+            PaseVista(18, 30, 1, 2), bot(emptyList()))
+        return listOf(arkan, bruma, vesper, lumen)
+    }
+
+    val registro = listOf(
+        LineaVista("21:47", TipoLinea.ALERTA, "Vesper se quedó sin balas. Espera en Prontera."),
+        LineaVista("21:44", TipoLinea.BOTIN, "¡Cayó una Carta de Poring! Arkan la guardó."),
+        LineaVista("21:32", TipoLinea.NIVEL, "Lumen subió a nivel 71."),
+        LineaVista("21:15", TipoLinea.MAPA, "El grupo llegó a Bosque de Payon."),
+        LineaVista("21:02", TipoLinea.TIENDA, "Bruma vendió 64 objetos por 18.400 z."),
+        LineaVista("20:58", TipoLinea.BOT, "Cambié de mapa: aquí rinden 18 % más."),
+        LineaVista("20:41", TipoLinea.MISION, "Arkan terminó «Entregar 20 Jellopy»."),
+        LineaVista("20:30", TipoLinea.BOT, "Bruma ahora bebe pociones bajo 45 %."),
+        LineaVista("20:12", TipoLinea.NIVEL, "Arkan subió a clase 42."),
+        LineaVista("19:55", TipoLinea.RED, "Conecté a los 4. Todo en orden."),
+    )
+
+    val partes = listOf(
+        ParteAutomatica("mapa", "Elegir mapa y pociones", true), ParteAutomatica("equipo", "Comprar y refinar equipo", true),
+        ParteAutomatica("album", "Registrar cartas del álbum", true), ParteAutomatica("codex", "Gastar puntos del Codex", true),
+        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false), ParteAutomatica("pase", "Pase de batalla en grupo", true),
+        ParteAutomatica("cartas", "Farmear cartas del álbum", false),
+    )
+
+    fun vista(pausados: Boolean = false): VistaApp {
+        val ps = personajes()
+        return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2),
+            ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
+            listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
+            version = "1.201")
+    }
+
+    private data class MapaDemo(val n: String, val exp: Int, val zeny: Int, val riesgo: Riesgo, val ab: Int, val aqui: Boolean = false)
+    private val mapas = listOf(
+        MapaDemo("Bosque de Payon", 1240, 210, Riesgo.SEGURO, 412, true),
+        MapaDemo("Cueva de Payon 1", 1180, 260, Riesgo.SEGURO, 388),
+        MapaDemo("Campos de Geffen 03", 1020, 180, Riesgo.POCIONES, 301),
+        MapaDemo("Cueva de Orcos", 960, 330, Riesgo.ARRIESGADO, 266),
+        MapaDemo("Desierto de Sograt 03", 870, 240, Riesgo.SEGURO, 290),
+        MapaDemo("Mina de Mjolnir", 760, 410, Riesgo.MORTAL, 198),
+    )
+
+    fun mapas(nombre: String, meta: MetaMapa): VistaMapas {
+        val exp = meta == MetaMapa.EXP
+        val l = mapas.sortedByDescending { if (exp) it.exp else it.zeny }
+        return VistaMapas("Calculado con los números de $nombre", if (exp) "EXP por hora" else "Zeny por hora (vendiendo el botín)",
+            l.map { m ->
+                val v = if (exp) m.exp else m.zeny
+                val txt = if (exp) (if (v >= 1000) String.format(java.util.Locale.US, "%.2f", v / 1000.0).replace('.', ',') + " M" else "$v k") else "$v k z"
+                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} abates/h", m.aqui)
+            })
+    }
+
+    private data class ObjDemo(val id: Int, val n: String, val tipo: TipoObjeto, val cerrados: String?, val mapas: List<FilaObjetoMapa>)
+    private val objetos = listOf(
+        ObjDemo(ORIDECON, "Oridecon", TipoObjeto.REFINO, "Glast Heim (Nv 80)", listOf(
+            FilaObjetoMapa("mjo", "Mina de Mjolnir", 1.8, Riesgo.MORTAL, "Esqueleto minero · Golem"),
+            FilaObjetoMapa("orc", "Cueva de Orcos", 0.9, Riesgo.ARRIESGADO, "Orco zombi · Orco esqueleto"),
+            FilaObjetoMapa("pay", "Cueva de Payon 1", 0.4, Riesgo.SEGURO, "Esqueleto · Zombi"))),
+        ObjDemo(ELUNIUM, "Elunium", TipoObjeto.REFINO, null, listOf(
+            FilaObjetoMapa("pay", "Cueva de Payon 1", 0.7, Riesgo.SEGURO, "Esqueleto · Zombi"),
+            FilaObjetoMapa("sog", "Desierto de Sograt 03", 0.5, Riesgo.SEGURO, "Hode · Escorpión"),
+            FilaObjetoMapa("gef", "Campos de Geffen 03", 0.3, Riesgo.POCIONES, "Mandrágora · Pétite"))),
+        ObjDemo(2607, "Clip", TipoObjeto.EQUIPO, null, listOf(
+            FilaObjetoMapa("orc", "Cueva de Orcos", 0.12, Riesgo.ARRIESGADO, "Orco guerrero"),
+            FilaObjetoMapa("pay", "Bosque de Payon", 0.05, Riesgo.SEGURO, "Lobo"))),
+        ObjDemo(4001, "Carta de Poring", TipoObjeto.CARTA, null, listOf(FilaObjetoMapa("prt", "Campos de Prontera 08", 0.04, Riesgo.SEGURO, "Poring"))),
+        ObjDemo(4029, "Carta de Lobo", TipoObjeto.CARTA, null, emptyList()),
+        ObjDemo(920, "Garra de lobo", TipoObjeto.MATERIAL, null, emptyList()),
+        ObjDemo(949, "Pluma", TipoObjeto.MATERIAL, null, emptyList()),
+        ObjDemo(909, "Jellopy", TipoObjeto.MATERIAL, null, emptyList()),
+    )
+
+    fun buscar(texto: String): List<ObjetoBuscable> {
+        val q = texto.lowercase()
+        return objetos.filter { it.n.lowercase().contains(q) }.map { ObjetoBuscable(it.id, it.n, it.tipo) }
+    }
+
+    fun faltantes() = listOf(
+        Faltante(2607, "Clip", "Para Arkan", TipoObjeto.EQUIPO),
+        Faltante(ELUNIUM, "Elunium", "Para Bruma", TipoObjeto.REFINO),
+        Faltante(ORIDECON, "Oridecon", "Para Bruma, Vesper y Lumen", TipoObjeto.REFINO),
+    )
+
+    fun objeto(id: Int, nombre: String): VistaObjeto {
+        val o = objetos.first { it.id == id }
+        return VistaObjeto(ObjetoBuscable(o.id, o.n, o.tipo), "Calculado con los números de $nombre", o.mapas.sortedByDescending { it.porHora }, o.cerrados)
+    }
+}
+
+/** Un [ControlUi] con los datos de ejemplo: las órdenes solo devuelven el aviso del prototipo. */
+class ControlDemo(pausados: Boolean = false, activa: Boolean = true) : ControlUi {
+    override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
+    private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
+
+    override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta)
+    override fun buscarObjetos(texto: String) = Demo.buscar(texto)
+    override fun faltantes() = Demo.faltantes()
+    override fun objeto(id: Int, clave: String?) = Demo.objeto(id, nombre(clave))
+    override fun builds(clave: String) = listOf(OpcionBuild("a", "Mandoble · FUE y AGI", "hasta Nv 70", true), OpcionBuild("b", "Espada y escudo · VIT", "hasta Nv 60", false),
+        OpcionBuild(null, "No seguir build", "Repartes tú los puntos", false))
+    override fun datosDeConexion() = DatosDeConexion("arkan@gremio", "secreto", "", true)
+
+    override fun pausarTodo(pausar: Boolean): String? { vista = vista.copy(pausados = pausar); return if (pausar) "Pausé a los 4. Siguen conectados." else "¡De vuelta a cazar!" }
+    override fun resolverAviso(clave: String, accion: AccionAviso) = "${nombre(clave)} va a la tienda por balas."
+    override fun intentarRefino(clave: String, fila: FilaEquipo, listo: (ResultadoRefino) -> Unit): String? = null
+    override fun cambiarLimite(clave: String, fila: FilaEquipo, limite: Int) {}
+    override fun comprarYPoner(clave: String, fila: FilaEquipo) = "${nombre(clave)} compra y se pone ${fila.mejor?.nombre}."
+    override fun comprar(clave: String, fila: FilaEquipo) = "${nombre(clave)} va a la tienda por ${fila.nombre.lowercase()}."
+    override fun irACazar(clave: String?, mapa: FilaMapa) = "El grupo viaja a ${mapa.nombre}."
+    override fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa) = "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
+    override fun entregarMision(clave: String, mision: MisionVista) = "${nombre(clave)} entrega «${mision.nombre}»."
+    override fun elegirBuild(clave: String, id: String?) = "Build elegida."
+    override fun todoAutomatico(encender: Boolean) = if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
+    override fun parteAutomatica(clave: String, encender: Boolean): String? = null
+    override fun modoAutopiloto(modo: Int): String? = null
+    override fun editarBotJuego(clave: String, cambio: CambioBot): String? = null
+    override fun guardarBotJuego(clave: String) = "Guardado en el juego para ${nombre(clave)}."
+    override fun deshacerBotJuego(clave: String): String? = null
+    override fun volverAConfigOriginal(clave: String): String? = null
+    override fun copiarRegistro() = "Resumen copiado. Pégalo en el chat."
+    override fun conectar(usuario: String, contrasena: String, personaje: String): String? = null
+    override fun conectarConLiderEnNavegador(): String? = null
+    override fun desconectar() = "Desconecté a los 4."
+    override fun jugarAMano(clave: String): String? = null
+    override fun volverAlAutomatico(ranura: Int?): String? = null
+    override fun agregarCuenta(): String? = null
+    override fun cargarPerfil(id: String) = "Perfil «Solo Arkan» listo para conectar."
+    override fun canjearCupon(codigo: String) = "Canjeando en las 4 cuentas…"
+    @Composable override fun PanelAvanzado(a: Avanzado) { Vacio("Panel «${a.titulo}».") }
+}

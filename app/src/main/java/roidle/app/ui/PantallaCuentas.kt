@@ -1,0 +1,159 @@
+package roidle.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+
+/** Lo de antes que todavía no tiene diseño: se abre en una hoja aparte con su panel de siempre (con los colores nuevos). */
+enum class Avanzado(val titulo: String, val icono: String) {
+    GRUPO("Grupo y acompañantes", "users"),
+    AUTOPILOTO("Ajustes del autopiloto", "sliders-horizontal"),
+    MISIONES("Misiones e historia", "scroll-text"),
+    PROGRESION("Objetivos y progresión", "trophy"),
+    BUILDS("Guía de builds", "book-open"),
+    VENTA("Reglas de venta", "coins"),
+    PERFILES("Guardar y editar perfiles", "list"),
+    DIAGNOSTICO("Diagnóstico", "stethoscope"),
+}
+
+/** Cuentas (engranaje de la cabecera): las cuentas, los perfiles de equipo, el cupón y desconectar. */
+@Composable
+fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val scroll = rememberScrollState()
+    LaunchedEffect(Unit) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TituloOrnamental("Cuentas") {
+            BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.cuentas = false }
+        }
+        TarjetaLista {
+            v.cuentas.forEach { cu ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icono(cu.icono, c.oro, 22f)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Texto(cu.nombre, nunito(15f, 800, c.tinta), lineas = 1)
+                        Texto(cu.rol, nunito(12f, 700, c.tinta3), lineas = 1)
+                    }
+                    Box(Modifier.size(9.dp).background(if (cu.conectada) c.verde else c.apagado2, CircleShape))
+                }
+                Separador()
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.aviso.mostrar(control.agregarCuenta()) },
+                contentAlignment = Alignment.Center) {
+                Texto("+ Agregar cuenta", nunito(14f, 800, c.oro), lineas = 1)
+            }
+        }
+        if (v.aMano.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RotuloDeGrupo("A mano en el navegador")
+                Tarjeta(radio = 16f, borde = c.ambar.al(0.4f), relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
+                    v.aMano.forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Texto(m.nombre, nunito(15f, 800, c.tinta), Modifier.weight(1f), lineas = 1)
+                            BotonSecundario("Volver al automático", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
+                                nav.aviso.mostrar(control.volverAlAutomatico(m.ranura))
+                            }
+                        }
+                    }
+                    Texto("Mientras lo juegas tú, la app no le cambia mapa, config, compras ni refino.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+                }
+            }
+        }
+        if (v.perfiles.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RotuloDeGrupo("Perfiles de equipo")
+                v.perfiles.forEach { pf ->
+                    Row(Modifier.fillMaxWidth().background(c.superficie, redondo(16f)).marco(if (pf.enUso) c.oro.al(0.4f) else c.borde, redondo(16f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Texto(pf.nombre, nunito(15f, 800, c.tinta), lineas = 1)
+                            Texto(pf.detalle, nunito(12f, 700, c.tinta3), lineas = 1)
+                        }
+                        if (pf.enUso) Texto("● En uso", nunito(12f, 800, c.verde), lineas = 1)
+                        else BotonSecundario("Cargar", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
+                            nav.aviso.mostrar(control.cargarPerfil(pf.id))
+                        }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RotuloDeGrupo("Cupón")
+            var codigo by rememberSaveable { mutableStateOf("") }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).heightIn(min = 52.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f))
+                    .padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    CampoDeTexto(codigo, "Escribe el código", Modifier.fillMaxWidth(), nunito(14.5f, 700, c.tinta),
+                        teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done)) { codigo = it }
+                }
+                Box(Modifier.fillMaxHeight().presionable { nav.aviso.mostrar(control.canjearCupon(codigo.trim())); if (codigo.isNotBlank()) codigo = "" }
+                    .background(c.oro, redondo(14f)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Texto("Canjear", nunito(14f, 800, c.sobreOro), lineas = 1)
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RotuloDeGrupo("Más ajustes")
+            TarjetaLista {
+                Avanzado.entries.forEach { a ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).filaTocable { nav.avanzado = a }.padding(start = 14.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icono(a.icono, c.tinta2, 20f)
+                        Texto(a.titulo, nunito(14.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
+                        Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
+                    }
+                    Separador()
+                }
+            }
+        }
+        if (v.activa) {
+            BotonDelineado("Desconectar a todos", Modifier.fillMaxWidth().padding(top = 6.dp), color = c.rojo, borde = c.rojo.al(0.5f), alto = 50f, tam = 14f) {
+                nav.cuentas = false
+                nav.aviso.mostrar(control.desconectar())
+            }
+        }
+        if (v.version.isNotBlank()) Centrado { Texto("RO Idle · v${v.version}", nunito(12f, 700, c.apagado), lineas = 1) }
+    }
+}
+
+/** La hoja de un panel de antes (grupo, ajustes, diagnóstico): título, cerrar y el panel. */
+@Composable
+fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+            TituloOrnamental(a.titulo, 24f) {
+                BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.avanzado = null }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { control.PanelAvanzado(a) }
+    }
+}

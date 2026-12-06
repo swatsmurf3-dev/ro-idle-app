@@ -358,6 +358,11 @@ object Autopiloto {
     /** Desde cuándo se explora un mapa (se le da 15 min antes de volver a decidir). */
     @Volatile var explorandoDesde = 0L
     @Volatile var ultimoCambioDeMapa = 0L
+    /**
+     * El mapa que elegiste para cazar un objeto («Cazar aquí», v1.201): el grupo se queda ahí hasta que elijas otro mapa o pongas
+     * todo en automático. Mientras tanto el autopiloto no cambia de mapa (salvo un cambio urgente, que lo suelta).
+     */
+    @Volatile var mapaFijado: String? = null
     /** Por qué no cambia de mapa ahora (null si hay un cambio en la lista). */
     @Volatile var estadoMapa: String? = null
 
@@ -365,6 +370,7 @@ object Autopiloto {
     fun textoMapa(): String {
         if (calculadoEn == 0L) return "Mapa: aún no calcula (conéctate y espera ~2 min)."
         estadoMapa?.let { return it }
+        mapaFijado?.let { f -> return "Mapa: se queda en ${Registro.datos.mapas[f]?.nombre ?: f} (lo elegiste para cazar un objeto) hasta que elijas otro." }
         val a = acciones.filterIsInstance<Accion.Mapa>().firstOrNull() ?: return "Mapa: sin cambios pendientes."
         val nombre = Registro.datos.mapas[a.mapa]?.nombre ?: a.mapa
         return when (modo) {
@@ -912,14 +918,16 @@ object Autopiloto {
         val a = (if (soloMapa) null else acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
             ?: acciones.firstOrNull { it is Accion.Pociones && pocionesSePuedenRepetir(it) })
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
-                !Registro.piloto.activo && (it.urgente || ahora - ultimoCambioDeMapa > 30 * 60_000) }
+                !Registro.piloto.activo && (it.urgente || (mapaFijado == null && ahora - ultimoCambioDeMapa > 30 * 60_000)) }
             ?: return false
+        // Un cambio urgente (el mapa fijado ya no sirve: muere, no rinde) suelta el mapa que elegiste.
+        if (a is Accion.Mapa) mapaFijado = null
         return hacer(a, s)
     }
 
     /** ¿Hay un cambio de mapa que el modo automático haría ahora? (para que vaya antes que otra vuelta de config). */
     fun mapaPendiente(): Boolean = modo == Modo.AUTO && !Registro.grupoMiembro && !Registro.piloto.activo && Registro.paseObjetivo == null &&
-        acciones.any { it is Accion.Mapa && (it.urgente || System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000) }
+        acciones.any { it is Accion.Mapa && (it.urgente || (mapaFijado == null && System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000)) }
 
     // Las pociones de la principal que se mandaron y cuántas veces seguidas (las mismas).
     @Volatile private var firmaPociones = ""

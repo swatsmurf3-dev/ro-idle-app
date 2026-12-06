@@ -1,0 +1,1269 @@
+package roidle.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONObject
+import roidle.app.ui.AManoVista
+import roidle.app.ui.AccionAviso
+import roidle.app.ui.AtributoVista
+import roidle.app.ui.Avanzado
+import roidle.app.ui.AvisoPj
+import roidle.app.ui.BotAppVista
+import roidle.app.ui.BotJuegoVista
+import roidle.app.ui.BuildVista
+import roidle.app.ui.CambioBot
+import roidle.app.ui.ControlUi
+import roidle.app.ui.CuentaVista
+import roidle.app.ui.DatosDeConexion
+import roidle.app.ui.EstadoFila
+import roidle.app.ui.EstadoPj
+import roidle.app.ui.EtiquetaObjeto
+import roidle.app.ui.Faltante
+import roidle.app.ui.FilaEquipo
+import roidle.app.ui.FilaMapa
+import roidle.app.ui.FilaMochila
+import roidle.app.ui.FilaObjetoMapa
+import roidle.app.ui.HabilidadVista
+import roidle.app.ui.LineaVista
+import roidle.app.ui.MejorOpcionVista
+import roidle.app.ui.MetaMapa
+import roidle.app.ui.MisionVista
+import roidle.app.ui.MonstruoEvitable
+import roidle.app.ui.ObjetoBuscable
+import roidle.app.ui.OpcionBuild
+import roidle.app.ui.ParteAutomatica
+import roidle.app.ui.PaseVista
+import roidle.app.ui.PasoRefinoVista
+import roidle.app.ui.PerfilVista
+import roidle.app.ui.PocionElegible
+import roidle.app.ui.PocionVista
+import roidle.app.ui.RefinoVista
+import roidle.app.ui.ResultadoRefino
+import roidle.app.ui.ResumenVista
+import roidle.app.ui.Riesgo
+import roidle.app.ui.SkillVista
+import roidle.app.ui.SugerenciaVista
+import roidle.app.ui.TipoLinea
+import roidle.app.ui.TipoObjeto
+import roidle.app.ui.UsoHabilidad
+import roidle.app.ui.VistaApp
+import roidle.app.ui.VistaMapas
+import roidle.app.ui.VistaObjeto
+import roidle.app.ui.VistaPersonaje
+import roidle.nucleo.Cuenta
+import roidle.nucleo.EditarConfig
+import roidle.nucleo.Paso
+import roidle.nucleo.Recomendador
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Las pantallas nuevas con lo que pasa de verdad (v1.201): arma [VistaApp] con el Registro, los acompañantes, el autopiloto y las
+ * preferencias, y hace las órdenes con el servicio de caza. Todo en el hilo principal (como la pantalla de antes); los rankings de
+ * mapas se calculan aparte y llegan solos. Lo de antes sin diseño (grupo, ajustes finos, diagnóstico) se muestra en una hoja con sus
+ * paneles de siempre ([MainActivity.crearPanel]).
+ */
+class ControladorUi(private val act: MainActivity) : ControlUi {
+    private val manejador = Handler(Looper.getMainLooper())
+    private var estado by mutableStateOf(VistaApp(false, emptyList(), false, emptyList(), BotAppVista(emptyList(), 2), emptyList(), emptyList()))
+    override val vista: VistaApp get() = estado
+
+    // ── Refresco ─────────────────────────────────────────────────────────────────────────────────
+
+    private var ultimoArmado = 0L
+    private var armadoPendiente = false
+    private var ultimoError = ""
+
+    /** Lo que llega del servicio: se rearma como mucho una vez por segundo (al pelear llegan muchos avisos seguidos). */
+    fun refrescar() {
+        val espera = 1000 - (System.currentTimeMillis() - ultimoArmado)
+        if (espera <= 0) { refrescarYa(); return }
+        if (armadoPendiente) return
+        armadoPendiente = true
+        manejador.postDelayed({ armadoPendiente = false; refrescarYa() }, espera)
+    }
+
+    fun refrescarYa() {
+        ultimoArmado = System.currentTimeMillis()
+        try {
+            estado = armar()
+        } catch (e: Exception) {
+            val t = "${e.javaClass.simpleName}: ${e.message}"
+            if (t != ultimoError) { ultimoError = t; Registro.anotar("Pantalla: no pude armar la vista ($t).") }
+        }
+        revisarRefinos()
+        repintarPanelSiToca()
+    }
+
+    // ── Quiénes se ven ───────────────────────────────────────────────────────────────────────────
+
+    /** La principal (si va con la app) y los acompañantes conectados o a mano, en el orden de sus ranuras. */
+    private fun personajes(): List<Personaje> {
+        if (!Registro.activo) return emptyList()
+        val sel = ServicioCaza.ranurasIndividuales
+        val m = ServicioCaza.aMano(act)
+        val l = ArrayList<Personaje>()
+        if (sel == null) l += PersonajePrincipal(act)
+        val ranuras = (sel ?: Acompanantes.lista.filter { it.paso != Paso.DETENIDO }.map { it.ranura }.toSet()) + m.acompanantes
+        l += ranuras.sorted().mapNotNull { Acompanantes.de(it) }.map { PersonajeAcompanante(it) }
+        return l
+    }
+
+    private fun personaje(clave: String?): Personaje? = personajes().let { l -> l.firstOrNull { it.clave == clave } ?: l.firstOrNull() }
+
+    // ── La vista ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun armar(): VistaApp {
+        val lista = personajes()
+        val m = ServicioCaza.aMano(act)
+        compras.clear()
+        val vistas = lista.map { vistaDe(it, m) }
+        val cazando = lista.filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
+        return VistaApp(
+            activa = Registro.activo,
+            personajes = vistas,
+            pausados = cazando.isNotEmpty() && cazando.all { it.pausadoPorTi(act) },
+            registro = registro(),
+            botApp = botApp(),
+            cuentas = cuentas(),
+            perfiles = perfiles(),
+            aMano = aManoVista(m),
+            version = BuildConfigLite.version,
+            motivoParada = Registro.motivoDeParada,
+            liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
+        )
+    }
+
+    private fun estaAMano(x: Personaje, m: Preferencias.AMano): Boolean = x.ranura?.let { it in m.acompanantes } ?: m.principal.isNotBlank()
+
+    private fun vistaDe(x: Personaje, m: Preferencias.AMano): VistaPersonaje {
+        val d = Registro.datos
+        val a = (x as? PersonajeAcompanante)?.a
+        val aMano = estaAMano(x, m)
+        val l = try { if (a != null) a.luchador(d) else Registro.luchador() } catch (e: Exception) { null }
+        val sinMunicion = sinMunicion(x, l)
+        val (est, frase) = estadoDe(x, aMano, sinMunicion)
+        val hp = (if (a != null) a.hp else x.parametro("HP")) ?: 0L
+        val hpMax = (if (a != null) a.hpMax else x.parametro("HP máximo")) ?: 0L
+        val spMax = (if (a != null) a.spMax() else Registro.spMax()).toLong().takeIf { it > 0 } ?: (x.parametro("SP máximo") ?: 0L)
+        return VistaPersonaje(
+            clave = x.clave, ranura = x.ranura, nombre = x.quien,
+            claseNombre = x.claseNombre ?: "", icono = iconoDeClase(x.claseId),
+            nivelBase = x.nivel?.toInt(), nivelClase = x.nivelClase?.toInt(),
+            estado = est, frase = frase, aviso = avisoDe(x, aMano, sinMunicion),
+            hp = hp, hpMax = hpMax, sp = x.parametro("SP") ?: 0L, spMax = spMax,
+            expHora = x.expHora()?.first?.let { compacto(it) } ?: "—",
+            subeEn = x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—",
+            basePct = porcentajeExp(x, true), clasePct = porcentajeExp(x, false),
+            resumen = resumenDe(x, sinMunicion),
+            equipo = equipoDe(x, l),
+            build = buildDe(x),
+            habilidades = habilidadesDe(x),
+            mochila = mochilaDe(x),
+            misiones = misionesDe(x),
+            pase = x.pase?.let { p -> PaseVista(p.nivel, p.niveles, p.misiones.count { it.pendiente }, p.premiosListos) },
+            botJuego = botJuegoDe(x),
+            conectado = x.paso != Paso.DETENIDO && !aMano,
+            aMano = aMano,
+        )
+    }
+
+    private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): Pair<EstadoPj, String> = when {
+        aMano -> EstadoPj.PAUSA to "Lo juegas a mano"
+        x.paso == Paso.DETENIDO -> EstadoPj.DETENIDO to (x.motivo.ifBlank { null }?.let { "Detenido: $it" } ?: "Sin conectar")
+        x.paso != Paso.CAZANDO -> EstadoPj.PAUSA to x.paso.texto
+        x.ocupacion == "muerta" -> EstadoPj.DETENIDO to "Murió · espera revivir"
+        x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
+        x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
+        sinMunicion != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
+        x.esApoyoPuro() || (x as? PersonajeAcompanante)?.a?.soloApoyo == true -> EstadoPj.APOYANDO to "Apoyando al grupo"
+        else -> EstadoPj.CAZANDO to ("Cazando" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
+    }
+
+    /** El aviso de arriba: lo más grave que necesita algo de ti, con el botón que lo resuelve. */
+    private fun avisoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): AvisoPj? {
+        if (aMano) return AvisoPj("Lo juegas a mano. La app no lo toca hasta que vuelvas.", "Volver al automático", AccionAviso.VOLVER_AL_AUTOMATICO)
+        if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("${x.quien} se detuvo: $it.", "Ver registro", AccionAviso.VER_REGISTRO) }
+        if (x.paso != Paso.CAZANDO) return null
+        if (sinMunicion != null) return AvisoPj("${x.quien} se quedó sin $sinMunicion.", "Comprar $sinMunicion", AccionAviso.COMPRAR_MUNICION)
+        val t = x.avisos(act).firstOrNull()?.texto ?: return null
+        return when {
+            t.startsWith("Bot apagado") ->
+                AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de ${x.quien}." else "El bot de ${x.quien} está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
+            t.startsWith("Sin build") || t.contains("su build") || t.startsWith("Puntos sin repartir") ->
+                AvisoPj("${x.quien} no tiene build: elige una para que reparta sus puntos.", "Elegir build", AccionAviso.ELEGIR_BUILD)
+            t.startsWith("Sin pociones") -> AvisoPj("${x.quien} se quedó sin pociones de HP.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
+            t.startsWith("Pocas pociones") -> AvisoPj("A ${x.quien} le quedan pocas pociones: ${t.substringAfter(": ")}.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
+            t.startsWith("Peso") -> AvisoPj("${x.quien} carga mucho peso (${t.substringAfter("Peso ").substringBefore(":")}): casi no recoge.", "Ir a vender", AccionAviso.IR_A_LA_TIENDA)
+            t.startsWith("Le falta: ") -> AvisoPj("A ${x.quien} le falta ${t.removePrefix("Le falta: ")}.")
+            else -> AvisoPj(t)
+        }
+    }
+
+    /** «balas», «flechas» o «esferas» si usa munición y no le queda (null si no usa o le queda). */
+    private fun sinMunicion(x: Personaje, l: roidle.nucleo.Luchador?): String? {
+        if (x.paso != Paso.CAZANDO || x.mochila.isEmpty() || l == null) return null
+        if (l.armaTipo in setOf("Musical", "Whip")) return null
+        val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: return null
+        return if (roidle.nucleo.Municion.quedan(x.mochila, fam.keys) == 0) roidle.nucleo.Municion.nombreFamilia(l.armaTipo) else null
+    }
+
+    private fun porcentajeExp(x: Personaje, base: Boolean): Int? {
+        val exp = x.parametro(if (base) "EXP base" else "EXP de clase") ?: return null
+        val meta = x.parametro(if (base) "EXP base siguiente" else "EXP de clase siguiente")?.takeIf { it > 0 }
+            ?: (if (base) x.nivel?.toInt()?.let { Registro.datos.curvaDe(x.esTrans).getOrNull(it) }?.takeIf { it > 0 } else null) ?: return null
+        return (exp * 100 / meta).toInt().coerceIn(0, 100)
+    }
+
+    // ── Resumen ──────────────────────────────────────────────────────────────────────────────────
+
+    private fun resumenDe(x: Personaje, sinMunicion: String?): ResumenVista {
+        val d = Registro.datos
+        val a = (x as? PersonajeAcompanante)?.a
+        val hpIds = x.config?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
+        val pocion = (hpIds.firstOrNull { it < 9_000_000 } ?: 501).let { id ->
+            PocionVista(d.objeto(id)?.nombre ?: "Pociones", x.pocionesHp(), x.horasDePociones()?.let { "~" + horasRedondas(it) })
+        }
+        val peso = x.parametro("Peso"); val pm = x.parametro("Peso máximo")
+        val r = if (x.paso == Paso.CAZANDO) x.rendimiento() else null
+        return ResumenVista(
+            pocion = pocion,
+            pesoPct = if (peso != null && pm != null && pm > 0) (peso * 100 / pm).toInt() else null,
+            zeny = x.parametro("Zeny"),
+            botinHoy = (a?.botin ?: Registro.botin).zeny(d),
+            municionFalta = sinMunicion?.let { it.replaceFirstChar { c -> c.uppercase() } + " ×0" },
+            mapa = nombreMapa(x.mapa),
+            riesgo = riesgoUi(r?.riesgo),
+        )
+    }
+
+    // ── Equipo ───────────────────────────────────────────────────────────────────────────────────
+
+    /** Una compra que espera «Comprar y poner» (por fila del equipo). */
+    private class Compra(val objeto: Int, val ponerEn: Int, val tienda: roidle.nucleo.Tienda, val precio: Int)
+    private val compras = HashMap<String, Compra>()
+
+    private val RANURAS = listOf(0x100L to "Cabeza", 0x200L to "Cara", 0x001L to "Boca", 0x010L to "Cuerpo", 0x002L to "Arma", 0x020L to "Escudo",
+        0x004L to "Capa", 0x040L to "Calzado", 0x008L to "Accesorio", 0x080L to "Accesorio")
+
+    private fun equipoDe(x: Personaje, l: roidle.nucleo.Luchador?): List<FilaEquipo> {
+        val d = Registro.datos
+        val mo = x.mochila
+        val puestas = mo.filter { it.equipado && it.puesto and 0x8000L == 0L }
+        if (puestas.isEmpty() && mo.isEmpty()) return emptyList()
+        val ocupado = puestas.fold(0L) { acc, o -> acc or o.puesto }
+        val informe = Autopiloto.planesEquipo[x.nombre]
+        // Lo que conviene por ranura: la compra del plan y las piezas de la build (comprar o cazar).
+        val usadas = HashSet<Any>()
+        fun mascara(objeto: roidle.nucleo.DatosDelJuego.Objeto?, ponerEn: Int): Long = (ponerEn.takeIf { it != 0 } ?: objeto?.equipo?.donde ?: 0).toLong()
+        fun compraPara(bit: Long): Triple<Int, Compra, String>? {
+            informe?.plan?.let { p ->
+                val t = p.tienda
+                if (p.indice == null && t != null && p in usadas == false && mascara(p.objeto, p.ponerEn) and bit != 0L) {
+                    usadas += p; return Triple(p.objeto.id, Compra(p.objeto.id, p.ponerEn.takeIf { it != 0 } ?: bit.toInt(), t, p.precio), p.razon)
+                }
+            }
+            informe?.build?.lineas?.firstOrNull { ln ->
+                ln.estado == roidle.nucleo.EquipoDeBuild.Estado.COMPRAR && ln.tienda != null && ln !in usadas &&
+                    (ln.ponerEn.takeIf { it != 0 } ?: ln.ranura.mascara).toLong() and bit != 0L
+            }?.let { ln -> usadas += ln; return Triple(ln.objeto, Compra(ln.objeto, ln.ponerEn.takeIf { it != 0 } ?: bit.toInt(), ln.tienda!!, ln.precio), ln.texto) }
+            return null
+        }
+        fun caePara(bit: Long): roidle.nucleo.EquipoDeBuild.Linea? = informe?.build?.lineas?.firstOrNull { ln ->
+            (ln.estado == roidle.nucleo.EquipoDeBuild.Estado.CAE || ln.estado == roidle.nucleo.EquipoDeBuild.Estado.OTRA_FUENTE) && ln !in usadas &&
+                (ln.ponerEn.takeIf { it != 0 } ?: ln.ranura.mascara).toLong() and bit != 0L
+        }?.also { usadas += it }
+
+        val filas = ArrayList<Pair<Int, FilaEquipo>>()
+        RANURAS.forEachIndexed { orden, (bit, nombreRanura) ->
+            val o = puestas.firstOrNull { p -> RANURAS.first { it.first and p.puesto != 0L }.first == bit }
+            val clave = "${x.clave}|$bit"
+            val compra = compraPara(bit)
+            val mejor = compra?.let { (id, c, _) ->
+                compras[clave] = c
+                val obj = d.objeto(id)
+                MejorOpcionVista(obj?.nombre ?: "Objeto $id", "${miles(c.precio.toLong())} z", datosDe(obj).orEmpty(), c.tienda.nombre, id)
+            }
+            if (o != null) {
+                val obj = d.objeto(o.itemId)
+                val cae = if (mejor == null) caePara(bit) else null
+                filas += orden to FilaEquipo(clave, nombreRanura, obj?.nombre ?: "Objeto ${o.itemId}", o.refino, o.itemId, o.indice, datosDe(obj),
+                    o.cartasPuestas.size, if (mejor != null) EstadoFila.MEJORA else EstadoFila.OK,
+                    nota = if (mejor != null) "mejor en tienda" else if (obj?.equipo?.refinable == false) "no se refina" else null,
+                    forja = forjaDe(x, o, obj), mejor = mejor, sugerencia = cae?.let { sugerenciaDe(it) },
+                    refinando = refinos.values.any { it.clave == x.clave && it.indice == o.indice })
+            } else if (ocupado and bit == 0L) {
+                // Vacía: solo si hay algo que conviene ponerle (comprarlo o cazarlo).
+                val cae = if (mejor == null) caePara(bit) else null
+                if (mejor != null || cae != null) {
+                    filas += orden to FilaEquipo(clave, nombreRanura, "Vacío", 0, null, null, null, 0,
+                        if (mejor != null) EstadoFila.MEJORA else EstadoFila.VACIO,
+                        nota = if (mejor != null) "${mejor.nombre} en tienda" else cae?.let { notaCae(it.objeto) },
+                        mejor = mejor, sugerencia = cae?.let { sugerenciaDe(it) })
+                }
+            }
+        }
+        municionDe(x, l)?.let { filas += RANURAS.size to it }
+        return filas.sortedBy { it.first }.map { it.second }
+    }
+
+    private fun forjaDe(x: Personaje, o: roidle.nucleo.EnMochila, obj: roidle.nucleo.DatosDelJuego.Objeto?): RefinoVista? {
+        val eq = obj?.equipo ?: return null
+        val tabla = Registro.datos.refino ?: return null
+        if (!eq.refinable) return null
+        val paso = tabla.siguiente(eq, o.refino)
+        val seguro = paso?.seguroHasta ?: tabla.siguiente(eq, 0)?.seguroHasta ?: 0
+        val limite = (Preferencias.limiteRefino(act, x.nombre, o.itemId) ?: tabla.tope).coerceIn(0, tabla.tope)
+        return RefinoVista(seguro, tabla.tope, limite, paso?.let { p ->
+            val tengo = cantidad(x.mochila, p.material) + (roidle.nucleo.PlanDeRefino.deLaCuenta(p.material)?.let { cantidad(x.mochila, it) } ?: 0)
+            PasoRefinoVista(p.a, p.chancePct, p.bajaPct, p.material, Registro.datos.objeto(p.material)?.nombre ?: "Material", p.porIntento, p.zeny.toLong(), tengo)
+        })
+    }
+
+    private fun sugerenciaDe(ln: roidle.nucleo.EquipoDeBuild.Linea): SugerenciaVista {
+        val obj = Registro.datos.objeto(ln.objeto)
+        return SugerenciaVista(obj?.nombre ?: "Objeto ${ln.objeto}", ln.texto.replaceFirstChar { it.uppercase() }, ln.objeto.takeIf { obj?.dondeCae?.isNotEmpty() == true })
+    }
+
+    private fun notaCae(id: Int): String =
+        Registro.datos.objeto(id)?.dondeCae?.filter { !it.legendario }?.maxByOrNull { it.por100 }?.let { "cae en ${nombreMapa(it.mapa) ?: it.mapa}" } ?: "le falta"
+
+    /** La fila de la munición (solo si su arma la usa). */
+    private fun municionDe(x: Personaje, l: roidle.nucleo.Luchador?): FilaEquipo? {
+        l ?: return null
+        if (l.armaTipo in setOf("Musical", "Whip")) return null
+        val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: return null
+        val que = roidle.nucleo.Municion.nombreFamilia(l.armaTipo)
+        val puesta = x.mochila.firstOrNull { it.equipado && it.puesto and 0x8000L != 0L }
+        val total = roidle.nucleo.Municion.quedan(x.mochila, fam.keys)
+        val clave = "${x.clave}|${0x8000}"
+        if (puesta != null) {
+            val obj = Registro.datos.objeto(puesta.itemId)
+            return FilaEquipo(clave, "Munición", obj?.nombre ?: que.replaceFirstChar { it.uppercase() }, 0, puesta.itemId, puesta.indice,
+                fam[puesta.itemId]?.let { "ATK +${it.atk}" }, 0, EstadoFila.OK, nota = "×${miles(total.toLong())}",
+                comprar = if (total < 100) "Comprar $que" else null)
+        }
+        return FilaEquipo(clave, "Munición", if (total > 0) "Sin poner" else "Sin $que", 0, null, null, null, 0, EstadoFila.VACIO,
+            nota = if (total > 0) "×${miles(total.toLong())} en la mochila" else "se acabaron", comprar = "Comprar $que")
+    }
+
+    private fun datosDe(o: roidle.nucleo.DatosDelJuego.Objeto?): String? {
+        o ?: return null
+        val e = o.equipo
+        val partes = ArrayList<String>()
+        if (e != null && e.atk > 0) partes += "ATK ${e.atk}"
+        if (e != null && e.def > 0) partes += "DEF ${e.def}"
+        o.bonus.entries.sortedByDescending { abs(it.value) }.take(2).forEach { (k, v) -> partes += "${nombreBono(k)} ${if (v > 0) "+" else ""}$v" }
+        if (partes.isEmpty() && e != null && e.grupo == "Weapon") partes += "Arma Nv ${e.nivel}"
+        return partes.joinToString(" · ").ifBlank { null }
+    }
+
+    private fun nombreBono(k: String): String = when (k.lowercase()) {
+        "for", "str" -> "FUE"; "agi" -> "AGI"; "vit" -> "VIT"; "int" -> "INT"; "des", "dex" -> "DES"; "sor", "luk" -> "SUE"
+        "mdef" -> "DEFM"; "matk" -> "ATQM"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
+        "crit", "critico" -> "CRIT"; "aspd" -> "ASPD"; else -> k.uppercase()
+    }
+
+    private fun cantidad(mo: List<roidle.nucleo.EnMochila>, id: Int): Int = mo.filter { it.itemId == id }.sumOf { it.cantidad }
+
+    // ── Build y habilidades ──────────────────────────────────────────────────────────────────────
+
+    private fun buildDe(x: Personaje): BuildVista? {
+        val b = x.build ?: return null
+        val nivel = x.nivel?.toInt() ?: 1
+        val f = b.fase(nivel)
+        val atr = (x as? PersonajeAcompanante)?.a?.atributos ?: Registro.atributos.takeIf { x.ranura == null }
+        val nombres = listOf("FUE", "AGI", "VIT", "INT", "DES", "SUE")
+        val atributos = if (f != null) nombres.mapIndexed { i, n -> AtributoVista(n, atr?.lista()?.getOrNull(i) ?: 0, f.objetivo.lista()[i]) } else emptyList()
+        val niveles = x.skills.associate { it.id to it.nivel }
+        val sigue = roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { "${it.nombre.ifBlank { "Habilidad ${it.id}" }} Nv ${it.nivel} · tiene ${niveles[it.id] ?: 0}" }
+        return BuildVista(b.nombre, x.buildPorTi(act), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo)
+    }
+
+    private fun habilidadesDe(x: Personaje): List<HabilidadVista> {
+        val cfg = x.config
+        val rotacion = cfg?.let { EditarConfig.skillsDe(it) }.orEmpty().toSet()
+        val apoyos = cfg?.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("skillId") } }.orEmpty().toSet()
+        val pasivas = Registro.datos.pasivas
+        return x.skills.filter { it.nivel > 0 }.map { s ->
+            HabilidadVista(s.nombre.ifBlank { "Habilidad ${s.id}" }, s.nivel, when {
+                s.id in rotacion -> UsoHabilidad.ATAQUE
+                s.id in apoyos -> UsoHabilidad.APOYO
+                s.id in pasivas -> UsoHabilidad.PASIVA
+                else -> UsoHabilidad.SIN_USO
+            })
+        }.sortedBy { it.uso.ordinal }
+    }
+
+    // ── Mochila ──────────────────────────────────────────────────────────────────────────────────
+
+    private val mochilas = HashMap<String, Pair<String, List<FilaMochila>>>()
+
+    private fun mochilaDe(x: Personaje): List<FilaMochila> {
+        val firma = "${System.identityHashCode(x.mochila)}|${Registro.versionDeVenta()}|${System.identityHashCode(x.config)}"
+        mochilas[x.clave]?.takeIf { it.first == firma }?.let { return it.second }
+        val d = Registro.datos
+        val refino = refinoIds()
+        val filas = x.mochila.filter { !it.equipado }.groupBy { it.itemId }.map { (id, pilas) ->
+            val obj = d.objeto(id)
+            val n = pilas.sumOf { it.cantidad }
+            val etiqueta = when {
+                obj?.tipo == "Carta" -> EtiquetaObjeto.CARTA
+                id in refino -> EtiquetaObjeto.REFINO
+                else -> null
+            }
+            val vende = pilas.any { x.sePuedeVender(it) }
+            val precio = (obj?.ventaNpc ?: 0).toLong() * n
+            Triple(FilaMochila(obj?.nombre ?: "Objeto $id", n, etiqueta, if (!vende) "guardar" else if (precio > 0) "${miles(precio)} z" else "—"), etiqueta, precio)
+        }.sortedWith(compareBy({ it.second?.ordinal ?: 9 }, { -it.third })).map { it.first }
+        mochilas[x.clave] = firma to filas
+        return filas
+    }
+
+    private fun refinoIds(): Set<Int> {
+        val t = Registro.datos.refino
+        return setOf(984, 985, 9000124, 9000125) + t?.brutos?.keys.orEmpty() + t?.brutos?.values.orEmpty()
+    }
+
+    // ── Misiones ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun misionesDe(x: Personaje): List<MisionVista> {
+        val l = ArrayList<MisionVista>()
+        x.misiones?.misiones.orEmpty().filter { it.aceptada }.sortedBy { if (it.lista) 0 else 1 }.forEach { m ->
+            val objetivos = m.objetivos.filter { (it.total ?: 0L) > 0L }
+            val meta = objetivos.sumOf { it.total ?: 0L }
+            val hecho = objetivos.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }
+            l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista)
+        }
+        x.pase?.misiones.orEmpty().filter { it.pendiente }.take(4).forEach { p ->
+            l += MisionVista("pase:${p.id}", p.texto, "Pase", p.progreso, p.alvo, false)
+        }
+        return l
+    }
+
+    private fun tipoDeMision(o: String) = when (o) {
+        "tablero" -> "Tablero"; "eden" -> "Eden"; "jornada" -> "Jornada"; "arma" -> "Arma"; "taekwon" -> "Taekwon"; "marco" -> "Clase"; else -> "Historia"
+    }
+
+    // ── Bot del juego (borrador por personaje) ───────────────────────────────────────────────────
+
+    private val MODOS = listOf("apenas-basico", "skills-e-basico", "apenas-skills")
+    /** clave → (la config del servidor de la que salió, el borrador). */
+    private val borradores = HashMap<String, Pair<JSONObject, JSONObject>>()
+
+    private fun configDe(x: Personaje): JSONObject? = (x as? PersonajeAcompanante)?.a?.config ?: Registro.config.takeIf { x.ranura == null }
+
+    private fun borradorDe(x: Personaje): Pair<JSONObject, JSONObject>? {
+        val base = configDe(x) ?: return null
+        val b = borradores[x.clave]
+        if (b != null && b.first === base) return b
+        // La config del servidor cambió (o es la primera vez): el borrador parte de ella.
+        return (base to EditarConfig.copiar(base)).also { borradores[x.clave] = it }
+    }
+
+    private fun botJuegoDe(x: Personaje): BotJuegoVista? {
+        val (base, c) = borradorDe(x) ?: return null
+        val d = Registro.datos
+        val a = (x as? PersonajeAcompanante)?.a
+        val (hpItems, hpUmbral) = EditarConfig.pocionesDe(c, "pocoesHp")
+        val (spItems, spUmbral) = EditarConfig.pocionesDe(c, "pocoesSp")
+        val enRotacion = EditarConfig.skillsDe(c)
+        val porId = x.skills.associateBy { it.id }
+        val (recoge, radio) = EditarConfig.recogerDe(c)
+        val evitados = EditarConfig.evitadosDe(c).toSet()
+        val pociones: List<Triple<Int, String, Int>> = if (a == null) Registro.pociones.map { Triple(it.id, it.nombre, it.cantidad) }
+            else a.mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA || it.itemId in roidle.nucleo.Pociones.SP }.groupBy { it.itemId }
+                .map { (id, l) -> Triple(id, d.objeto(id)?.nombre ?: "Poción $id", l.sumOf { it.cantidad }) }
+        fun esSp(id: Int) = if (a == null) Registro.pociones.firstOrNull { it.id == id }?.sp == true else id in roidle.nucleo.Pociones.SP
+        fun esHp(id: Int) = if (a == null) Registro.pociones.firstOrNull { it.id == id }?.hp == true else id in roidle.nucleo.Pociones.CURA
+        val monstruos = if (a == null) Registro.monstruos.map { MonstruoEvitable(it.especie.toString(), it.nombre, it.especie in evitados) }
+            else Registro.catalogo?.mapa(roidle.nucleo.Lugar.base(a.mapa))?.monstruos.orEmpty().map { MonstruoEvitable(it.id.toString(), it.nombre, it.id in evitados) }
+        return BotJuegoVista(
+            modoAtaque = MODOS.indexOf(EditarConfig.modo(c)).coerceAtLeast(0),
+            umbralHp = hpUmbral, umbralSp = spUmbral,
+            skills = enRotacion.mapNotNull { id -> porId[id]?.let { SkillVista(id, it.nombre, it.nivel) } },
+            disponibles = x.skills.filter { it.sirveParaAtacar && it.nivel > 0 && it.id !in enRotacion }.map { SkillVista(it.id, it.nombre, it.nivel) },
+            recoger = recoge, radio = radio,
+            pocionesHp = pociones.filter { esHp(it.first) }.map { PocionElegible(it.first, it.second, it.third, it.first in hpItems) },
+            pocionesSp = pociones.filter { esSp(it.first) }.map { PocionElegible(it.first, it.second, it.third, it.first in spItems) },
+            monstruos = monstruos,
+            mapa = nombreMapa(x.mapa) ?: "",
+            cambiado = c.toString() != base.toString(),
+            hayOriginal = x.ranura == null && Registro.configOriginal != null,
+        )
+    }
+
+    override fun editarBotJuego(clave: String, cambio: CambioBot): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        val (base, b) = borradorDe(x) ?: return "La config la manda el servidor al conectar."
+        val nueva = when (cambio) {
+            is CambioBot.Ataque -> EditarConfig.modoDeAtaque(b, MODOS.getOrElse(cambio.modo) { MODOS[1] })
+            is CambioBot.Umbral -> {
+                val cual = if (cambio.sp) "pocoesSp" else "pocoesHp"
+                EditarConfig.pociones(b, cual, EditarConfig.pocionesDe(b, cual).first, cambio.pct.coerceIn(5, 100))
+            }
+            is CambioBot.Pocion -> {
+                val cual = if (cambio.sp) "pocoesSp" else "pocoesHp"
+                val (items, umbral) = EditarConfig.pocionesDe(b, cual)
+                EditarConfig.pociones(b, cual, if (cambio.id in items) items - cambio.id else items + cambio.id, umbral)
+            }
+            is CambioBot.QuitarSkill -> EditarConfig.skills(b, EditarConfig.skillsDe(b) - cambio.id)
+            is CambioBot.PonerSkill -> {
+                val l = EditarConfig.skillsDe(b)
+                if (l.size >= 5) return "Máximo 5 habilidades."
+                EditarConfig.skills(b, l + cambio.id)
+            }
+            is CambioBot.Recoger -> EditarConfig.recoger(b, cambio.si, EditarConfig.recogerDe(b).second)
+            is CambioBot.Radio -> EditarConfig.recoger(b, EditarConfig.recogerDe(b).first, cambio.radio.coerceIn(1, 20))
+            is CambioBot.Evitar -> {
+                val id = cambio.especie.toIntOrNull() ?: return null
+                val l = EditarConfig.evitadosDe(b)
+                EditarConfig.evitar(b, if (id in l) l - id else l + id)
+            }
+        }
+        borradores[x.clave] = base to nueva
+        refrescarYa()
+        return null
+    }
+
+    override fun guardarBotJuego(clave: String): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        val (_, b) = borradorDe(x) ?: return "La config la manda el servidor al conectar."
+        val ok = conSesion(x) { it.guardarConfig(b) }
+        return if (ok) "Guardando en el juego… el resultado sale en el Registro." else "Primero conéctate y espera a entrar al mapa."
+    }
+
+    override fun deshacerBotJuego(clave: String): String? {
+        borradores.remove(personaje(clave)?.clave ?: clave)
+        refrescarYa()
+        return "Cambios descartados."
+    }
+
+    override fun volverAConfigOriginal(clave: String): String? {
+        val o = Registro.configOriginal ?: return "No hay una config de antes."
+        if (Registro.paso != Paso.CAZANDO || !ServicioCaza.orden { it.guardarConfig(o) }) return "Primero conéctate y espera a entrar al mapa."
+        borradores.remove("p")
+        return "Vuelvo a la primera config que vio la app."
+    }
+
+    // ── Bot › Lo que hace la app ─────────────────────────────────────────────────────────────────
+
+    private fun botApp(): BotAppVista = BotAppVista(listOf(
+        ParteAutomatica("mapa", "Elegir mapa y pociones", Autopiloto.modo == Autopiloto.Modo.AUTO),
+        ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo),
+        ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act)),
+        ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act)),
+        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act)),
+        ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act)),
+        ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act)),
+    ), Autopiloto.Modo.values().indexOf(Autopiloto.modo))
+
+    override fun todoAutomatico(encender: Boolean): String? {
+        act.ponerTodoAutomatico(encender)
+        Preferencias.guardarFarmearCartas(act, encender); ServicioCaza.aplicarCartasYa()
+        if (encender) Autopiloto.mapaFijado = null
+        refrescarYa()
+        return if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
+    }
+
+    override fun parteAutomatica(clave: String, encender: Boolean): String? {
+        when (clave) {
+            "mapa" -> { Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR; Preferencias.guardarAutopiloto(act) }
+            "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(act) }
+            "album" -> { Preferencias.guardarAlbumAutomatico(act, encender); ServicioCaza.aplicarAlbum(encender) }
+            "codex" -> { Preferencias.guardarCodexAutomatico(act, encender); ServicioCaza.aplicarCodex(encender) }
+            "pracas" -> Preferencias.guardarUsarPracas(act, encender)
+            "pase" -> { Preferencias.guardarPaseActivo(act, encender); ServicioCaza.aplicarPaseYa() }
+            "cartas" -> { Preferencias.guardarFarmearCartas(act, encender); ServicioCaza.aplicarCartasYa() }
+        }
+        refrescarYa()
+        return null
+    }
+
+    override fun modoAutopiloto(modo: Int): String? {
+        val m = Autopiloto.Modo.values().getOrNull(modo) ?: return null
+        Autopiloto.modo = m
+        Preferencias.guardarAutopiloto(act)
+        refrescarYa()
+        return when (m) {
+            Autopiloto.Modo.APAGADO -> "Autopiloto apagado: no calcula ni cambia nada."
+            Autopiloto.Modo.CONFIRMAR -> "Te pregunto antes de cada cambio (en Más ajustes › Ajustes del autopiloto)."
+            Autopiloto.Modo.AUTO -> "Automático: cambia mapa, pociones y habilidades cuando conviene."
+        }
+    }
+
+    // ── Registro ─────────────────────────────────────────────────────────────────────────────────
+
+    private var registroCrudo = ""
+    private var registroVista: List<LineaVista> = emptyList()
+
+    private fun registro(): List<LineaVista> {
+        val crudo = Registro.bitacora(300)
+        if (crudo == registroCrudo) return registroVista
+        registroCrudo = crudo
+        val lineas = roidle.nucleo.BitacoraCompacta.seleccionar(crudo.lines().filter { it.isNotBlank() }, 100)
+        registroVista = lineas.asReversed().map { l ->
+            val texto = l.substringAfter("  ")
+            LineaVista(l.substringBefore("  ").take(5), tipoDeLinea(texto), texto)
+        }
+        return registroVista
+    }
+
+    private val ALERTA = Regex("Detenida|falló|falla|no aceptó|no dejó|error|murió|Muerte|lleva 35 s|rechaz|se quedó sin|no se pudo|no pude", RegexOption.IGNORE_CASE)
+    private val NIVEL = Regex("subí .* a nivel|Codex: subo|cambio de clase|ya es ", RegexOption.IGNORE_CASE)
+    private val BOTIN = Regex("Cayó|recog|carta", RegexOption.IGNORE_CASE)
+    private val TIENDA = Regex("tienda|vend|compr|Refino|Forja|zeny", RegexOption.IGNORE_CASE)
+    private val MAPA = Regex("Viajo|Llegué|Cambio de mapa|Canales|Entré al mapa|viaja", RegexOption.IGNORE_CASE)
+    private val MISION = Regex("Misión|Misiones|Eden|pase", RegexOption.IGNORE_CASE)
+    private val BOT = Regex("bot|config|Motor|Build:|autopiloto", RegexOption.IGNORE_CASE)
+
+    private fun tipoDeLinea(t: String): TipoLinea = when {
+        ALERTA.containsMatchIn(t) -> TipoLinea.ALERTA
+        NIVEL.containsMatchIn(t) -> TipoLinea.NIVEL
+        BOTIN.containsMatchIn(t) -> TipoLinea.BOTIN
+        TIENDA.containsMatchIn(t) -> TipoLinea.TIENDA
+        MAPA.containsMatchIn(t) -> TipoLinea.MAPA
+        MISION.containsMatchIn(t) -> TipoLinea.MISION
+        BOT.containsMatchIn(t) -> TipoLinea.BOT
+        else -> TipoLinea.RED
+    }
+
+    override fun copiarRegistro(): String? {
+        val pp = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        pp.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
+        return "Copiado. Pégalo en el chat."
+    }
+
+    // ── Cuentas y perfiles ───────────────────────────────────────────────────────────────────────
+
+    private fun cuentas(): List<CuentaVista> {
+        val l = ArrayList<CuentaVista>()
+        val p = Credenciales.leer(act)
+        if (p.usuario.isNotBlank()) {
+            val nombre = Registro.nombrePersonaje.ifBlank { p.personaje.takeUnless { it.isBlank() || it.toIntOrNull() != null } ?: p.usuario }
+            val clase = Registro.claseNombre()
+            l += CuentaVista("p", nombre, "Principal" + (clase?.let { " · $it" } ?: ""), iconoDeClase(Registro.clase),
+                Registro.activo && ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO)
+        }
+        Credenciales.acompanantes(act).forEach { (r, c) ->
+            val a = Acompanantes.de(r)
+            val nombre = a?.nombre?.ifBlank { null } ?: c.personaje.takeUnless { it.isBlank() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}"
+            val clase = a?.claseId?.let { Registro.claseNombre(it) }
+            l += CuentaVista("a$r", nombre, "Acompañante" + (clase?.let { " · $it" } ?: ""), iconoDeClase(a?.claseId), a?.paso == Paso.CAZANDO)
+        }
+        return l
+    }
+
+    private fun perfiles(): List<PerfilVista> {
+        val actual = try { Credenciales.equipoActual(act) } catch (e: Exception) { return emptyList() }
+        return Credenciales.perfiles(act).map { pf ->
+            val n = 1 + pf.acompanantes.count { it.usuario.isNotBlank() }
+            PerfilVista(pf.nombre, pf.nombre, if (n == 1) "1 personaje" else "$n personajes", roidle.nucleo.Perfiles.igual(pf, actual))
+        }
+    }
+
+    private fun aManoVista(m: Preferencias.AMano): List<AManoVista> {
+        if (m.nadie) return emptyList()
+        return listOfNotNull(m.principal.ifBlank { null }?.let { AManoVista(it, null) }) + m.acompanantes.sorted().map { r ->
+            AManoVista(Acompanantes.de(r)?.nombre?.ifBlank { null } ?: Credenciales.leerAcompanante(act, r).personaje.trim()
+                .takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}", r)
+        }
+    }
+
+    // ── Consultas: mapas ─────────────────────────────────────────────────────────────────────────
+
+    private val calculador = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** Los cálculos listos (en un estado de Compose: al llegar, la pantalla se redibuja sola). */
+    private val calculos = mutableStateMapOf<String, Any>()
+    private val ordenCalculos = ArrayDeque<String>()
+    private val ultimos = HashMap<String, Any>()
+    private val enCurso = HashSet<String>()
+    /** Lo que se calculó por mapa (para la config al ir: su estrategia de ataque). */
+    private val sugerencias = HashMap<String, Recomendador.Sugerencia>()
+
+    /** Con los números de quién se calcula: «g» = la principal y su grupo; si el líder va en el navegador, el acompañante elegido. */
+    private fun quienCalcula(clave: String?): Personaje? {
+        val l = personajes()
+        if (ServicioCaza.ranurasIndividuales == null) return l.firstOrNull { it.ranura == null }
+        return l.firstOrNull { it.clave == clave && it.ranura != null } ?: l.firstOrNull { it.ranura != null }
+    }
+
+    private fun firmaCalculo(x: Personaje): String = buildString {
+        append(x.clave); append('|'); append(System.identityHashCode(Registro.catalogo)); append('|'); append(x.nivel); append('|')
+        append(x.mochila.count { it.equipado }); append('|'); append(Registro.calibracion); append('|'); append(roidle.nucleo.DropsDelServidor.version)
+        if (x.ranura == null) {
+            append(Registro.atributos); append(Registro.parametro("ATK")); append(Registro.parametro("ASPD")); append(Registro.parametro("HP máximo"))
+            Acompanantes.cazando().forEach { append(it.nombre); append(it.nivel); append(it.mochila.count { m -> m.equipado }) }
+        } else {
+            val a = (x as PersonajeAcompanante).a
+            append(a.atributos); append(a.parametro("ATK")); append(a.hpMax)
+        }
+    }
+
+    /** Lo que necesita un cálculo de mapas, leído aquí (en el hilo principal). */
+    private class Entrada(val nivel: Int, val acceso: Int, val yo: roidle.nucleo.Luchador?, val pocion: roidle.nucleo.Pocion?,
+                          val hab: List<roidle.nucleo.HabilidadOfensiva>?, val sp: Int, val grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>?,
+                          val expRep: Boolean, val evitar: Set<Int>, val paraQuien: String)
+
+    private fun entradaDe(x: Personaje): Entrada? {
+        val d = Registro.datos
+        val nivel = x.nivel?.toInt() ?: Registro.catalogo?.nivel ?: return null
+        if (x is PersonajeAcompanante) {
+            val a = x.a
+            val yo = try { a.luchador(d) } catch (e: Exception) { null }
+            val poc = roidle.nucleo.Pociones.de(a.config?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+            val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
+            return Entrada(nivel, nivel, yo, poc, hab, a.spMax(), null, true, a.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
+                "Calculado con los números de ${x.quien}")
+        }
+        val yo = try { Registro.luchador() } catch (e: Exception) { null }
+        val grupo = yo?.let { Autopiloto.miembrosDelGrupo(it) }?.takeIf { it.size > 1 }
+        return Entrada(nivel, Autopiloto.nivelDeAcceso(nivel), yo, Registro.pocion(), Registro.habilidades(), Registro.spMax(), grupo,
+            Preferencias.grupo(act).expRepartida, Registro.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
+            if (grupo != null) "Calculado para el grupo: " + unir(grupo.map { it.nombre }) else "Calculado con los números de ${x.quien}")
+    }
+
+    private fun lanzar(k: String, base: String, trabajo: () -> Any) {
+        if (!enCurso.add(k)) return
+        try {
+            calculador.execute {
+                val r = try { trabajo() } catch (e: Exception) { null }
+                manejador.post {
+                    enCurso.remove(k)
+                    if (r != null) {
+                        calculos[k] = r; ultimos[base] = r; ordenCalculos.addLast(k)
+                        while (ordenCalculos.size > 16) calculos.remove(ordenCalculos.removeFirst())
+                    }
+                }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) { enCurso.remove(k) }
+    }
+
+    private fun unidad(meta: MetaMapa) = when (meta) {
+        MetaMapa.EXP -> "EXP por hora"
+        MetaMapa.ZENY -> "Zeny por hora (vendiendo el botín)"
+        MetaMapa.MEJORA -> "Materiales por hora (al NPC)"
+        MetaMapa.OBJETO -> "Cuántos caen"
+    }
+
+    override fun mapas(clave: String?, meta: MetaMapa): VistaMapas {
+        val x = quienCalcula(clave) ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "Conéctate para ver los mapas: el servidor manda el catálogo al entrar.")
+        if (Registro.catalogo == null) return VistaMapas("", unidad(meta), emptyList(), vacio = "El catálogo de mapas llega al entrar al juego. Espera un momento.")
+        val base = "m|$meta|${x.clave}"
+        val k = base + "|" + firmaCalculo(x)
+        val aqui = roidle.nucleo.Lugar.base(x.mapa)
+        (calculos[k] as? VistaMapas)?.let { return conAqui(it, aqui) }
+        val e = entradaDe(x) ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "Todavía no sé su nivel. Espera a que entre al mapa.")
+        val cat = Registro.catalogo!!
+        val d = Registro.datos
+        val cal = Registro.calibracion
+        val m = when (meta) { MetaMapa.EXP -> Recomendador.Meta.EXP; MetaMapa.ZENY -> Recomendador.Meta.ZENY; MetaMapa.MEJORA -> Recomendador.Meta.MEJORA; MetaMapa.OBJETO -> Recomendador.Meta.EXP }
+        lanzar(k, base) {
+            val l = Recomendador.sugerir(m, e.nivel, cat, d, null, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso)
+            val filas = l.map { s ->
+                val v = valorDe(s, meta)
+                FilaMapa(s.mapa, s.nombre, compacto(v) + if (meta == MetaMapa.EXP) "" else " z", v.coerceAtLeast(0.0), riesgoDe(s),
+                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} abates/h" }, false)
+            }
+            manejador.post { l.forEach { s -> sugerencias[s.mapa] = s } }
+            VistaMapas(e.paraQuien, unidad(meta), filas, vacio = "No hay mapas abiertos con datos para su nivel.")
+        }
+        val viejo = ultimos[base] as? VistaMapas
+        return viejo?.let { conAqui(it, aqui).copy(calculando = true) } ?: VistaMapas(e.paraQuien, unidad(meta), emptyList(), calculando = true)
+    }
+
+    private fun conAqui(v: VistaMapas, aqui: String): VistaMapas = v.copy(filas = v.filas.map { it.copy(aqui = it.id == aqui) })
+
+    private fun valorDe(s: Recomendador.Sugerencia, meta: MetaMapa): Double {
+        if (meta == MetaMapa.MEJORA) return s.valorMateriales
+        val g = s.grupo
+        if (g != null) return if (meta == MetaMapa.EXP) g.expHora.values.sum() else g.zenyHoraGrupo
+        val r = s.rendimiento ?: return s.puntaje
+        return if (meta == MetaMapa.EXP) r.expHora else r.zenyHora
+    }
+
+    override fun objeto(id: Int, clave: String?): VistaObjeto {
+        val d = Registro.datos
+        val ob = d.objeto(id)
+        val buscable = ObjetoBuscable(id, ob?.nombre ?: "Objeto $id", ob?.let { tipoDe(it) } ?: TipoObjeto.MATERIAL)
+        val x = quienCalcula(clave) ?: return VistaObjeto(buscable, "Conéctate para saber dónde cae a su nivel.", emptyList(), null)
+        val cat = Registro.catalogo ?: return VistaObjeto(buscable, "El catálogo de mapas llega al entrar al juego.", emptyList(), null)
+        val base = "o|$id|${x.clave}"
+        val k = base + "|" + firmaCalculo(x)
+        (calculos[k] as? VistaObjeto)?.let { return it }
+        val e = entradaDe(x) ?: return VistaObjeto(buscable, "Todavía no sé su nivel.", emptyList(), null)
+        val cal = Registro.calibracion
+        lanzar(k, base) {
+            val l = Recomendador.sugerir(Recomendador.Meta.OBJETO, e.nivel, cat, d, id, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso)
+            val filas = l.map { s ->
+                val r = s.rendimiento
+                val g = s.grupo
+                val porHora = if (r == null) 0.0 else if (g != null && r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else r.objetoHora
+                FilaObjetoMapa(s.mapa, s.nombre, porHora, riesgoDe(s), Recomendador.quienLoSuelta(cat, s.mapa, id).first.joinToString(" · ") { it.nombre }.ifBlank { "—" })
+            }.sortedByDescending { it.porHora }
+            manejador.post { l.forEach { s -> sugerencias["$id@${s.mapa}"] = s } }
+            val abiertos = filas.map { it.mapa }.toSet()
+            val cerrados = ob?.dondeCae.orEmpty().map { it.mapa }.distinct()
+                .filter { m -> m !in abiertos && (cat.mapa(m)?.nivelQueAbre ?: 0) > e.acceso }.take(3)
+                .joinToString(", ") { nombreMapa(it) ?: it }.ifBlank { null }
+            VistaObjeto(buscable, e.paraQuien, filas, cerrados)
+        }
+        val viejo = ultimos[base] as? VistaObjeto
+        return viejo?.copy(calculando = true) ?: VistaObjeto(buscable, e.paraQuien, emptyList(), null, calculando = true)
+    }
+
+    override fun buscarObjetos(texto: String): List<ObjetoBuscable> =
+        Registro.datos.buscar(texto, 8).map { ObjetoBuscable(it.id, it.nombre, tipoDe(it)) }
+
+    private fun tipoDe(o: roidle.nucleo.DatosDelJuego.Objeto): TipoObjeto = when {
+        o.tipo == "Carta" -> TipoObjeto.CARTA
+        o.id in refinoIds() -> TipoObjeto.REFINO
+        o.equipo != null || o.tipo in setOf("Equipo", "Arma", "Armadura") -> TipoObjeto.EQUIPO
+        else -> TipoObjeto.MATERIAL
+    }
+
+    /** Lo que les falta: el material del próximo refino de cada pieza y las piezas de la build que se cazan. */
+    override fun faltantes(): List<Faltante> {
+        val d = Registro.datos
+        val tabla = d.refino
+        val quienes = LinkedHashMap<Int, LinkedHashSet<String>>()
+        val tipo = HashMap<Int, TipoObjeto>()
+        for (x in personajes()) {
+            if (tabla != null) for (o in x.mochila.filter { it.equipado }) {
+                val eq = d.objeto(o.itemId)?.equipo ?: continue
+                val p = tabla.siguiente(eq, o.refino) ?: continue
+                val limite = Preferencias.limiteRefino(act, x.nombre, o.itemId) ?: tabla.tope
+                if (o.refino >= limite) continue
+                val tengo = cantidad(x.mochila, p.material) + (roidle.nucleo.PlanDeRefino.deLaCuenta(p.material)?.let { cantidad(x.mochila, it) } ?: 0)
+                if (tengo >= p.porIntento) continue
+                quienes.getOrPut(p.material) { LinkedHashSet() } += x.quien; tipo[p.material] = TipoObjeto.REFINO
+            }
+            Autopiloto.planesEquipo[x.nombre]?.build?.lineas.orEmpty().filter { it.estado == roidle.nucleo.EquipoDeBuild.Estado.CAE }.forEach { ln ->
+                if (d.objeto(ln.objeto)?.dondeCae?.isNotEmpty() == true) {
+                    quienes.getOrPut(ln.objeto) { LinkedHashSet() } += x.quien; tipo[ln.objeto] = TipoObjeto.EQUIPO
+                }
+            }
+        }
+        return quienes.entries.take(8).map { (id, l) -> Faltante(id, d.objeto(id)?.nombre ?: "Objeto $id", "Para " + unir(l.toList()), tipo[id] ?: TipoObjeto.MATERIAL) }
+    }
+
+    override fun builds(clave: String): List<OpcionBuild> {
+        val x = personaje(clave) ?: return emptyList()
+        val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val lista = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
+        val nivel = x.nivel?.toInt() ?: 1
+        val atr = (x as? PersonajeAcompanante)?.a?.atributos ?: Registro.atributos.takeIf { x.ranura == null }
+        val afin = atr?.let { a -> try { roidle.nucleo.AsesorDeBuild.ordenar(lista, x.claseId, nivel, a, x.skills.associate { it.id to it.nivel }).firstOrNull()?.build?.id } catch (e: Exception) { null } }
+        val actual = x.build
+        return lista.map { b ->
+            OpcionBuild(b.id, b.nombre, listOfNotNull(b.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
+                b.id == actual?.id)
+        } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act))
+    }
+
+    override fun datosDeConexion(): DatosDeConexion {
+        val c = Credenciales.leer(act)
+        return DatosDeConexion(c.usuario, c.contrasena, c.personaje, Credenciales.acompanantes(act).isNotEmpty())
+    }
+
+    // ── Órdenes ──────────────────────────────────────────────────────────────────────────────────
+
+    /** Una orden a la sesión de [x] (la principal o su acompañante); false si no está conectado. */
+    private fun conSesion(x: Personaje, accion: (roidle.nucleo.Sesion) -> Unit): Boolean {
+        val r = x.ranura
+        return if (r == null) Registro.paso == Paso.CAZANDO && ServicioCaza.orden(accion) else ServicioCaza.ordenAcompanante(r, accion)
+    }
+
+    override fun pausarTodo(pausar: Boolean): String? {
+        val m = ServicioCaza.aMano(act)
+        val lista = personajes().filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
+        if (lista.isEmpty()) return "No hay nadie cazando."
+        var n = 0
+        lista.forEach { x ->
+            if (conSesion(x) { s -> s.pausadoPorTi = pausar; if (pausar) s.apagarBot() else s.encenderBot() }) { Preferencias.guardarPausado(act, x.nombre, pausar); n++ }
+        }
+        refrescarYa()
+        if (n == 0) return "No pude: espera a que entren al mapa."
+        return if (!pausar) "¡De vuelta a cazar!" else if (n == 1) "Pausé a ${lista.first().quien}. Sigue conectado." else "Pausé a los $n. Siguen conectados."
+    }
+
+    override fun resolverAviso(clave: String, accion: AccionAviso): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        return when (accion) {
+            AccionAviso.COMPRAR_MUNICION -> if (ServicioCaza.comprarMunicionYa(x.ranura)) "${x.quien} va a la tienda de munición." else "No está conectado."
+            AccionAviso.IR_A_LA_TIENDA -> {
+                val ok = x.ranura?.let { ServicioCaza.tiendaAcompananteYa(it) } ?: (Registro.paso == Paso.CAZANDO && ServicioCaza.irDeCompras())
+                if (ok) "${x.quien} va a la tienda y vuelve a cazar." else "No está conectado."
+            }
+            AccionAviso.ENCENDER_BOT -> {
+                if (conSesion(x) { s -> s.pausadoPorTi = false; s.encenderBot() }) { Preferencias.guardarPausado(act, x.nombre, false); refrescarYa(); "Enciendo el bot de ${x.quien}." }
+                else "No está conectado."
+            }
+            AccionAviso.VOLVER_AL_AUTOMATICO -> volverAlAutomatico(x.ranura)
+            AccionAviso.ELEGIR_BUILD, AccionAviso.VER_REGISTRO -> null
+        }
+    }
+
+    // El refino a mano: el pedido, y su resultado cuando la forja contesta (el historial de la forja de su sesión).
+    private class PedidoRefino(val clave: String, val nombre: String, val indice: Int, val itemId: Int, val de: Int, val desde: Long,
+                               val listo: (ResultadoRefino) -> Unit) {
+        var salio = false
+        var vioEnCurso = false
+        var sinForjaDesde = 0L
+    }
+    private val refinos = HashMap<String, PedidoRefino>()
+
+    override fun intentarRefino(clave: String, fila: FilaEquipo, listo: (ResultadoRefino) -> Unit): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        val indice = fila.indice ?: return "No veo esa pieza."
+        val itemId = fila.itemId ?: return "No veo esa pieza."
+        val k = "${x.clave}|$indice"
+        if (refinos.containsKey(k)) return "Ya está en la forja."
+        if (x.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
+        // Lo que se sabe sin preguntarle a la sesión: el material y el zeny.
+        val d = Registro.datos
+        val z = x.parametro("Zeny") ?: return "Todavía no sé cuánto zeny tiene."
+        val paso = roidle.nucleo.PlanDeRefino.aMano(indice, x.mochila, d, z, roidle.nucleo.DirectorDeEquipo.reservaReal(z, Autopiloto.reserva))
+            ?: return "Esa pieza ya no se refina más."
+        val material = d.objeto(paso.paso.material)?.nombre ?: "el material"
+        when (paso.estado) {
+            roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL -> return "Le falta $material."
+            roidle.nucleo.PlanDeRefino.Estado.PURIFICAR -> return "Tiene $material bruto: primero hay que purificarlo."
+            roidle.nucleo.PlanDeRefino.Estado.FALTA_ZENY -> return "No le alcanza el zeny sin tocar su reserva."
+            roidle.nucleo.PlanDeRefino.Estado.LISTO -> Unit
+        }
+        val pedido = PedidoRefino(x.clave, x.nombre, indice, itemId, fila.refino, System.currentTimeMillis(), listo)
+        refinos[k] = pedido
+        val ok = ServicioCaza.refinarAMano(x.ranura, indice) { porQueNo ->
+            manejador.post {
+                if (porQueNo == null) { pedido.salio = true; return@post }
+                if (refinos.remove(k) != null) listo(ResultadoRefino(false, fila.refino, "No pude: $porQueNo."))
+            }
+        }
+        if (!ok) { refinos.remove(k); return "No está conectado." }
+        programarRevision()
+        return null
+    }
+
+    private var revisionProgramada = false
+    private fun programarRevision() {
+        if (revisionProgramada || refinos.isEmpty()) return
+        revisionProgramada = true
+        manejador.postDelayed({ revisionProgramada = false; revisarRefinos(); programarRevision() }, 1000)
+    }
+
+    /** ¿Ya contestó la forja? Mira el historial de la forja de cada pedido (lo anota la sesión al recibir el resultado). */
+    private fun revisarRefinos() {
+        if (refinos.isEmpty()) return
+        val ahora = System.currentTimeMillis()
+        val nombre: (Int) -> String = { Registro.datos.objeto(it)?.nombre ?: "la pieza" }
+        for ((k, p) in refinos.entries.toList()) {
+            val s = ServicioCaza.sesionDe(p.nombre)
+            val intento = s?.historialForja?.todos()?.lastOrNull { it.en >= p.desde && it.itemId == p.itemId }
+            if (intento != null) {
+                refinos.remove(k)
+                val texto = when {
+                    intento.logrado -> "¡Salió! ${nombre(p.itemId)} ahora es +${intento.a}."
+                    intento.a < intento.de -> "Falló y bajó a +${intento.a}."
+                    else -> "Falló. Sigue en +${intento.a}."
+                }
+                p.listo(ResultadoRefino(intento.logrado, intento.a, texto))
+                refrescarYa()
+                continue
+            }
+            val enCurso = s?.refinoEnCurso != null
+            if (enCurso) { p.vioEnCurso = true; p.sinForjaDesde = 0L }
+            else if (p.salio && p.vioEnCurso) {
+                // La visita terminó sin resultado (no llegó al refinador, se canceló): se avisa a los 5 s.
+                if (p.sinForjaDesde == 0L) p.sinForjaDesde = ahora
+                else if (ahora - p.sinForjaDesde > 5_000) { refinos.remove(k); p.listo(ResultadoRefino(false, p.de, "La visita a la forja terminó sin refinar. Mira el Registro.")) }
+            }
+            if (ahora - p.desde > 10 * 60_000L && refinos.remove(k) != null) p.listo(ResultadoRefino(false, p.de, "No sé cómo terminó. Mira el Registro."))
+        }
+    }
+
+    override fun cambiarLimite(clave: String, fila: FilaEquipo, limite: Int) {
+        val x = personaje(clave) ?: return
+        val itemId = fila.itemId ?: return
+        val tope = fila.forja?.tope ?: Registro.datos.refino?.tope ?: 10
+        Preferencias.guardarLimiteRefino(act, x.nombre, itemId, if (limite >= tope) null else limite.coerceAtLeast(0))
+        refrescarYa()
+    }
+
+    override fun comprarYPoner(clave: String, fila: FilaEquipo): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        val c = compras[fila.clave] ?: return "Esa compra ya no está en el plan (se recalcula)."
+        val nombre = Registro.datos.objeto(c.objeto)?.nombre ?: "la pieza"
+        if (x.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
+        if (!ServicioCaza.comprarPiezaYa(x.ranura, c.objeto, c.ponerEn, c.tienda, c.precio)) return "No está conectado."
+        return "${x.quien} va a comprar $nombre y se la pone. Lo ves en el Registro."
+    }
+
+    override fun comprar(clave: String, fila: FilaEquipo): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        return if (ServicioCaza.comprarMunicionYa(x.ranura)) "${x.quien} revisa su munición y va a comprar si le falta." else "No está conectado."
+    }
+
+    override fun irACazar(clave: String?, mapa: FilaMapa): String? {
+        val x = quienCalcula(clave) ?: return "Primero conéctate."
+        val s = sugerencias[mapa.id]
+        if (x.ranura == null) {
+            if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
+            val base = Registro.config
+            val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true
+            val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
+            Registro.objetoBuscado = null
+            Autopiloto.mapaFijado = null
+            if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) return "No está conectada."
+            return if (Acompanantes.cazando().isNotEmpty()) "El grupo viaja a ${mapa.nombre}." else "${x.quien} viaja a ${mapa.nombre}."
+        }
+        val a = (x as PersonajeAcompanante).a
+        val cfg = a.config?.let { b -> if (EditarConfig.evitadosDe(b).isNotEmpty()) EditarConfig.evitar(b, emptyList()) else b }
+        if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.id, cfg) }) return "No está conectado."
+        return "${x.quien} viaja a ${mapa.nombre}."
+    }
+
+    override fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String? {
+        val x = quienCalcula(clave) ?: return "Primero conéctate."
+        val cat = Registro.catalogo ?: return "Primero conéctate."
+        val ignorar = Recomendador.quienLoSuelta(cat, mapa.mapa, objeto.id).second.map { it.id }
+        val s = sugerencias["${objeto.id}@${mapa.mapa}"]
+        if (x.ranura == null) {
+            if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
+            val cfg = Registro.configPara(Registro.config, ignorar, s?.rendimiento?.estrategia)
+            Registro.objetoBuscado = objeto.id
+            // El grupo se queda ahí hasta que elijas otro mapa (el autopiloto no lo mueve).
+            Autopiloto.mapaFijado = mapa.mapa
+            if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectada."
+            return "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
+        }
+        val a = (x as PersonajeAcompanante).a
+        val cfg = a.config?.let { EditarConfig.evitar(it, ignorar) }
+        if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
+        return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}."
+    }
+
+    override fun entregarMision(clave: String, mision: MisionVista): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        val m = x.misiones?.misiones?.firstOrNull { it.id == mision.id } ?: return "Esa misión ya no está."
+        if (!m.lista) return "Todavía no está lista."
+        if (m.armas.size > 1) return "Elige el arma de premio en Cuentas › Más ajustes › Misiones e historia."
+        if (!conSesion(x) { it.mision("finalizar", m.id) }) return "Primero conéctate y espera a entrar al mapa."
+        return "${x.quien} entrega «${m.nombre}»."
+    }
+
+    override fun elegirBuild(clave: String, id: String?): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        if (x.nombre.isBlank()) return "Espera a que entre: la build se guarda para cada personaje."
+        val b = id?.let { i -> Registro.datos.builds.firstOrNull { it.id == i } }
+        when (x) {
+            is PersonajeAcompanante -> {
+                Preferencias.guardarBuild(act, x.a.nombre, b?.id)
+                if (!ServicioCaza.elegirBuildAcompanante(x.a.ranura, b)) return "Conéctate primero."
+            }
+            else -> {
+                Preferencias.guardarBuild(act, Registro.nombrePersonaje, b?.id)
+                ServicioCaza.orden { it.seguirBuild(b) }
+                Autopiloto.build = b
+            }
+        }
+        refrescarYa()
+        return if (b == null) "${x.quien} ya no sigue build: repartes tú." else "${x.quien} sigue «${b.nombre}»."
+    }
+
+    override fun conectar(usuario: String, contrasena: String, personaje: String): String? {
+        if (Registro.activo) return "Ya está conectada."
+        if (usuario.isBlank() || contrasena.isEmpty()) return "Escribe el usuario y la contraseña del juego."
+        Credenciales.guardar(act, Cuenta(usuario.trim(), contrasena, personaje.trim()))
+        act.pedirPermisos()
+        // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
+        ServicioCaza.olvidarAMano(act)
+        Preferencias.guardarModoExterno(act, "", emptySet())
+        act.startForegroundService(Intent(act, ServicioCaza::class.java))
+        Registro.activo = true
+        refrescarYa()
+        return null
+    }
+
+    override fun conectarConLiderEnNavegador(): String? {
+        val cuentas = Credenciales.acompanantes(act)
+        if (cuentas.isEmpty()) return "Primero agrega una cuenta acompañante (Cuentas › Agregar cuenta)."
+        act.elegirAcompanantes(cuentas)
+        return null
+    }
+
+    override fun desconectar(): String? {
+        if (!Registro.activo) return "Ya está desconectada."
+        act.startService(Intent(act, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
+        return "Desconectando a todos…"
+    }
+
+    override fun jugarAMano(clave: String): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        act.jugarAMano(x.quien, x.ranura)
+        return null
+    }
+
+    override fun volverAlAutomatico(ranura: Int?): String? {
+        act.pedirPermisos()
+        ServicioCaza.volverAlAutomatico(act, ranura)
+        val nombre = aManoVista(ServicioCaza.aMano(act)).firstOrNull { it.ranura == ranura }?.nombre ?: if (ranura == null) "tu principal" else "Cuenta ${ranura + 1}"
+        manejador.postDelayed({ refrescarYa() }, 500)
+        return "La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí."
+    }
+
+    override fun agregarCuenta(): String? {
+        act.dialogoAgregarCuenta()
+        return null
+    }
+
+    override fun cargarPerfil(id: String): String? {
+        val guardados = Credenciales.perfiles(act)
+        val p = guardados.firstOrNull { it.nombre == id } ?: return "Ese perfil ya no está."
+        act.cargarPerfil(p, Credenciales.equipoActual(act), guardados)
+        return null
+    }
+
+    override fun canjearCupon(codigo: String): String? {
+        val c = codigo.filter { !it.isWhitespace() && it != '-' }
+        if (c.length !in 4..32) return "El código debe tener de 4 a 32 letras o números."
+        val cuantas = (if (ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) 1 else 0) + Acompanantes.cazando().size
+        if (cuantas == 0 || !ServicioCaza.canjearCuponEnTodas(c)) return "Conéctate primero."
+        return "Canjeando en ${if (cuantas == 1) "la cuenta" else "las $cuantas cuentas"}; el resultado sale en el Registro."
+    }
+
+    // ── Los paneles de antes ─────────────────────────────────────────────────────────────────────
+
+    private var panel: Pair<Avanzado, LinearLayout>? = null
+    private var panelPintado = 0L
+    /** Lo que mostraba el panel abierto al armarlo ([MainActivity.firmaPanel]): si no cambió, no se rearma. */
+    private var panelFirma = ""
+
+    @Composable
+    override fun PanelAvanzado(a: Avanzado) {
+        AndroidView(factory = { _ ->
+            val (vista, col) = act.crearPanel(a)
+            panel = a to col
+            panelPintado = System.currentTimeMillis()
+            panelFirma = firmaDe(a)
+            vista
+        }, modifier = Modifier.fillMaxSize(), onRelease = { if (panel?.first == a) panel = null })
+    }
+
+    /** Vuelve a armar el panel abierto (lo piden sus botones al cambiar algo, como antes «mostrar»). */
+    fun repintarPanel() {
+        val (a, col) = panel ?: return
+        col.removeAllViews()
+        act.llenarPanel(a, col)
+        panelPintado = System.currentTimeMillis()
+        panelFirma = firmaDe(a)
+    }
+
+    /**
+     * El panel abierto se rearma solo cuando cambió lo que muestra: como mucho cada 3 s, nunca mientras lo tocas o deslizas (el
+     * toque se perdería) ni mientras escribes en uno de sus campos. Como antes la pestaña Bot.
+     */
+    private fun repintarPanelSiToca() {
+        val a = panel?.first ?: return
+        val ahora = System.currentTimeMillis()
+        if (ahora - panelPintado < 3000 || ahora - act.ultimoToque < 1200 || act.currentFocus is EditText) return
+        if (firmaDe(a) == panelFirma) return
+        repintarPanel()
+    }
+
+    private fun firmaDe(a: Avanzado): String = runCatching { act.firmaPanel(a) }.getOrDefault("")
+
+    // ── Formatos ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun nombreMapa(id: String): String? {
+        if (id.isBlank()) return null
+        val b = roidle.nucleo.Lugar.base(id)
+        return Registro.datos.mapas[b]?.nombre ?: b
+    }
+
+    private fun riesgoUi(r: roidle.nucleo.Riesgo?): Riesgo? = when (r) {
+        roidle.nucleo.Riesgo.SEGURO -> Riesgo.SEGURO
+        roidle.nucleo.Riesgo.POCIONES -> Riesgo.POCIONES
+        roidle.nucleo.Riesgo.ARRIESGADO -> Riesgo.ARRIESGADO
+        roidle.nucleo.Riesgo.MORTAL -> Riesgo.MORTAL
+        null -> null
+    }
+
+    private fun riesgoDe(s: Recomendador.Sugerencia): Riesgo = riesgoUi(s.grupo?.riesgo ?: s.rendimiento?.riesgo) ?: when (s.dificultad) {
+        "muy fácil", "parejo" -> Riesgo.SEGURO
+        "exigente" -> Riesgo.ARRIESGADO
+        else -> Riesgo.MORTAL
+    }
+
+    companion object {
+        /** «1,24 M», «980 k», «12,5 k», «640». */
+        fun compacto(v: Double): String {
+            val a = abs(v)
+            val s = when {
+                a >= 100_000_000 -> String.format(Locale.US, "%.0f M", a / 1e6)
+                a >= 10_000_000 -> String.format(Locale.US, "%.1f M", a / 1e6)
+                a >= 1_000_000 -> String.format(Locale.US, "%.2f M", a / 1e6)
+                a >= 10_000 -> String.format(Locale.US, "%.0f k", a / 1e3)
+                a >= 1_000 -> String.format(Locale.US, "%.1f k", a / 1e3)
+                else -> String.format(Locale.US, "%.0f", a)
+            }.replace('.', ',')
+            return (if (v < 0) "−" else "") + s
+        }
+
+        /** «2 h 10», «45 min», «3 días». */
+        fun horasCortas(h: Double): String = when {
+            !h.isFinite() || h < 0 -> "—"
+            h < 1 / 60.0 -> "1 min"
+            h < 1 -> "${(h * 60).toInt()} min"
+            h < 48 -> String.format(Locale.US, "%d h %02d", h.toInt(), (h * 60).toInt() % 60)
+            else -> "${(h / 24).toInt()} días"
+        }
+
+        /** «6 h», «40 min», «2 días». */
+        fun horasRedondas(h: Double): String = when {
+            !h.isFinite() || h < 0 -> "—"
+            h < 1 -> "${(h * 60).toInt().coerceAtLeast(1)} min"
+            h < 48 -> "${Math.round(h)} h"
+            else -> "${(h / 24).toInt()} días"
+        }
+
+        /** «1.204.330». */
+        fun miles(v: Long): String = String.format(Locale.US, "%,d", v).replace(',', '.')
+
+        /** «A», «A y B», «A, B y C». */
+        fun unir(l: List<String>): String = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " y " + l.last()
+
+        /** El icono de su clase (Lucide). */
+        fun iconoDeClase(id: Int?): String = when (id?.let { roidle.nucleo.SeguirBuild.CLASES[it] }) {
+            "Swordman", "Knight", "Crusader" -> "sword"
+            "Mage", "Wizard", "Sage" -> "wand-sparkles"
+            "Archer", "Hunter" -> "target"
+            "Bard", "Dancer" -> "music"
+            "Acolyte", "Priest" -> "cross"
+            "Monk" -> "hand"
+            "Merchant" -> "store"
+            "Blacksmith" -> "hammer"
+            "Alchemist" -> "flask-conical"
+            "Thief", "Assassin", "Rogue" -> "venetian-mask"
+            "Gunslinger" -> "crosshair"
+            "Ninja" -> "swords"
+            "Taekwon", "Star_Gladiator", "Soul_Linker" -> "star"
+            "Supernovice" -> "sparkles"
+            else -> "user"
+        }
+    }
+}

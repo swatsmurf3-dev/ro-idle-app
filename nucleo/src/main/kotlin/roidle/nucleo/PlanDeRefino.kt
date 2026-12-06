@@ -107,10 +107,13 @@ object PlanDeRefino {
                 /** Las de la mochila que se preparan (índice → refino al que se llevan), con pasos seguros (v1.184). */
                 preparar: Map<Int, Int> = emptyMap(),
                 /** Las ranuras cuya pieza puesta se va a cambiar por una preparada: esa ya no se refina. */
-                reemplazar: Long = 0L): List<Paso> {
+                reemplazar: Long = 0L,
+                /** Hasta qué refino se lleva cada pieza puesta (v1.201: el límite que eliges en su detalle; sin él, hasta el tope). */
+                limite: (EnMochila) -> Int = { Int.MAX_VALUE }): List<Paso> {
         val tope = presupuesto(zeny, reserva)
         val puestas = mochila.mapNotNull { pieza ->
-            if (!pieza.equipado || (reemplazar != 0L && pieza.puesto and reemplazar != 0L)) null else pasoDe(pieza, pieza.puesto, mochila, datos, tope) }
+            if (!pieza.equipado || (reemplazar != 0L && pieza.puesto and reemplazar != 0L) || pieza.refino >= limite(pieza)) null
+            else pasoDe(pieza, pieza.puesto, mochila, datos, tope) }
         val enMochila = preparar.mapNotNull { (indice, hasta) ->
             mochila.firstOrNull { it.indice == indice && !it.equipado }?.takeIf { it.refino < hasta }
                 ?.let { pasoDe(it, 0L, mochila, datos, tope) }?.takeIf { seguro(it) } }
@@ -120,20 +123,30 @@ object PlanDeRefino {
     }
 
     /**
+     * Un intento a mano (v1.201, «Intentar» en el detalle de la pieza): el siguiente nivel de la pieza puesta [indice], sin mirar el orden de
+     * las demás ni el límite automático. El zeny: lo que sobra sobre [reserva], como mucho un cuarto del saldo (igual que la forja sola).
+     */
+    fun aMano(indice: Int, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long): Paso? {
+        val pieza = mochila.firstOrNull { it.indice == indice && it.equipado } ?: return null
+        return pasoDe(pieza, pieza.puesto, mochila, datos, presupuesto(zeny, reserva))
+    }
+
+    /**
      * En la forja, tras cada intento (logrado o no): el siguiente paso de la misma pieza (quitada, va en [ranura]) si alcanzan el
      * material y el zeny que quedan; null si hay que parar ahí. Por igual: un paso arriesgado no sigue si otra pieza puesta quedó
      * más abajo y tiene su paso listo (la siguiente visita empieza por ella); los seguros, sí (salen siempre).
      */
     fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean,
-                  preparar: Map<Int, Int> = emptyMap(), reemplazar: Long = 0L): Paso? {
+                  preparar: Map<Int, Int> = emptyMap(), reemplazar: Long = 0L, limite: (EnMochila) -> Int = { Int.MAX_VALUE }): Paso? {
         // La que se prepara en la mochila: solo pasos seguros y hasta el refino que la hace superar a la puesta (después, puesta, sigue).
         if (ranura == 0L) {
             val hasta = preparar[pieza.indice] ?: return null
             if (pieza.refino >= hasta) return null
             return pasoDe(pieza, 0L, mochila, datos, presupuesto(zeny, reserva))?.takeIf { it.estado == Estado.LISTO && seguro(it) }
         }
+        if (pieza.refino >= limite(pieza)) return null
         val p = pasoDe(pieza, ranura, mochila, datos, presupuesto(zeny, reserva))?.takeIf { it.estado == Estado.LISTO } ?: return null
-        if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo, preparar, reemplazar).any { it.indice != pieza.indice && it.estado == Estado.LISTO && it.paso.de < p.paso.de }) return null
+        if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo, preparar, reemplazar, limite).any { it.indice != pieza.indice && it.estado == Estado.LISTO && it.paso.de < p.paso.de }) return null
         return p
     }
 }

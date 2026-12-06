@@ -20,102 +20,87 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * El estilo «HUD táctico» (opción B del lienzo de diseño): negro azulado, cian y ámbar, paneles con
- * esquinas cortadas, números en JetBrains Mono y títulos en Chakra Petch. Aquí viven las piezas;
- * las pestañas las arman en MainActivity.
+ * El estilo de los paneles de antes que siguen en Cuentas › Más ajustes, con los colores y las fuentes del diseño «noche y oro»
+ * (v1.201): azul noche, dorado y crema, títulos en Fredoka, el resto en Nunito y esquinas redondeadas. Las pantallas nuevas son de
+ * Compose (paquete ui); aquí viven las piezas que arma MainActivity.
  */
 object Hud {
-    val FONDO = Color.parseColor("#07090D")
-    val FONDO_NAV = Color.parseColor("#05070A")
-    val PANEL = Color.parseColor("#0E131A")
-    val LINEA = Color.parseColor("#1E2833")
-    val LINEA2 = Color.parseColor("#2D3A48")
-    val TINTA = Color.parseColor("#DDE6EE")
-    val TENUE = Color.parseColor("#8A98A8")
-    val APAGADO = Color.parseColor("#4E5B69")
-    val CIAN = Color.parseColor("#3DF5D0")
-    val CIAN_OSCURO = Color.parseColor("#04110E")
-    val AMBAR = Color.parseColor("#FFB547")
-    val AMBAR_OSCURO = Color.parseColor("#1A1203")
-    val ROJO = Color.parseColor("#FF5C5C")
-    val ROJO_SUAVE = Color.parseColor("#FF9C9C")
-    val ROJO_FONDO = Color.parseColor("#1A0D0F")
-    val AZUL = Color.parseColor("#4DA3FF")
+    val FONDO = Color.parseColor("#0A0F1E")
+    val FONDO_NAV = Color.parseColor("#070B16")
+    val PANEL = Color.parseColor("#121A2E")
+    val LINEA = Color.parseColor("#26304D")
+    val LINEA2 = Color.parseColor("#2F3A5C")
+    val TINTA = Color.parseColor("#F3E9D2")
+    val TENUE = Color.parseColor("#B5AE9E")
+    val APAGADO = Color.parseColor("#5E6178")
+    /** El acento (se llamaba cian en el estilo de antes): el dorado del diseño. */
+    val CIAN = Color.parseColor("#E8BE6A")
+    /** El texto sobre el dorado. */
+    val CIAN_OSCURO = Color.parseColor("#2B1D06")
+    val AMBAR = Color.parseColor("#F2A65A")
+    val AMBAR_OSCURO = Color.parseColor("#2A1806")
+    val ROJO = Color.parseColor("#EF6B63")
+    val ROJO_SUAVE = Color.parseColor("#F4A19B")
+    val ROJO_FONDO = Color.parseColor("#2A1418")
+    val AZUL = Color.parseColor("#6EA8FF")
 
     private var titulos: Typeface? = null
     private var titulosMedio: Typeface? = null
     private var mono: Typeface? = null
     private var monoNegrita: Typeface? = null
+    /** Píxeles por dp (para el radio de las esquinas de [Recorte]). */
+    var densidad = 2.75f
+        private set
 
     fun cargar(c: Context) {
+        densidad = c.resources.displayMetrics.density
         if (titulos != null) return
-        fun f(n: String, r: Typeface) = try { Typeface.createFromAsset(c.assets, "fuentes/$n") } catch (e: Exception) { r }
-        titulos = f("ChakraPetch-Bold.ttf", Typeface.DEFAULT_BOLD)
-        titulosMedio = f("ChakraPetch-SemiBold.ttf", Typeface.DEFAULT)
-        mono = f("JetBrainsMono-Regular.ttf", Typeface.MONOSPACE)
-        monoNegrita = f("JetBrainsMono-Bold.ttf", Typeface.MONOSPACE)
+        fun f(id: Int, r: Typeface) = try { c.resources.getFont(id) } catch (e: Exception) { r }
+        titulos = f(R.font.fredoka_semibold, Typeface.DEFAULT_BOLD)
+        titulosMedio = f(R.font.nunito_semibold, Typeface.DEFAULT)
+        mono = f(R.font.nunito_extrabold, Typeface.DEFAULT_BOLD)
+        monoNegrita = f(R.font.nunito_black, Typeface.DEFAULT_BOLD)
     }
 
+    /** Títulos: Fredoka. */
     fun titulo() = titulos ?: Typeface.DEFAULT_BOLD
+    /** Texto: Nunito 600. */
     fun medio() = titulosMedio ?: Typeface.DEFAULT
-    fun mono() = mono ?: Typeface.MONOSPACE
-    fun monoNegrita() = monoNegrita ?: Typeface.MONOSPACE
+    /** Rótulos y botones: Nunito 800 (se llamaba «mono» en el estilo de antes). */
+    fun mono() = mono ?: Typeface.DEFAULT_BOLD
+    /** Números: Nunito 900. */
+    fun monoNegrita() = monoNegrita ?: Typeface.DEFAULT_BOLD
 }
 
-/** Rectángulo con esquinas cortadas: [arriba] corta la de arriba a la derecha; [abajo], la de abajo a la izquierda. */
+/**
+ * El fondo de una pieza: rectángulo de esquinas redondeadas ([radio] en dp; 14 por defecto), relleno y borde opcional. [corte],
+ * [arriba] y [abajo] eran las esquinas cortadas del estilo de antes: ya no se usan.
+ */
 class Recorte(
     private val relleno: Int,
     private val borde: Int? = null,
-    private val corte: Float,
-    private val arriba: Boolean = true,
-    private val abajo: Boolean = true,
+    @Suppress("unused") private val corte: Float = 0f,
+    @Suppress("unused") private val arriba: Boolean = true,
+    @Suppress("unused") private val abajo: Boolean = true,
     private val grosor: Float = 2f,
+    private val radio: Float = 14f,
 ) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val camino = Path()
 
     override fun draw(c: Canvas) {
         val r = RectF(bounds)
         val g = if (borde != null) grosor / 2 else 0f
         r.inset(g, g)
-        camino.reset()
-        camino.moveTo(r.left, r.top)
-        if (arriba) { camino.lineTo(r.right - corte, r.top); camino.lineTo(r.right, r.top + corte) } else camino.lineTo(r.right, r.top)
-        camino.lineTo(r.right, r.bottom)
-        if (abajo) { camino.lineTo(r.left + corte, r.bottom); camino.lineTo(r.left, r.bottom - corte) } else camino.lineTo(r.left, r.bottom)
-        camino.close()
+        val rr = (radio * Hud.densidad).coerceAtMost(minOf(r.width(), r.height()) / 2)
         p.style = Paint.Style.FILL; p.color = relleno
-        if (Color.alpha(relleno) > 0) c.drawPath(camino, p)
-        borde?.let { p.style = Paint.Style.STROKE; p.strokeWidth = grosor; p.color = it; c.drawPath(camino, p) }
+        if (Color.alpha(relleno) > 0) c.drawRoundRect(r, rr, rr, p)
+        borde?.let { p.style = Paint.Style.STROKE; p.strokeWidth = grosor; p.color = it; c.drawRoundRect(r, rr, rr, p) }
     }
 
     override fun setAlpha(alpha: Int) { p.alpha = alpha }
     override fun setColorFilter(cf: android.graphics.ColorFilter?) { p.colorFilter = cf }
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
-}
-
-/** HP (anillo de afuera) y SP (de adentro), con el HP en el centro. */
-class Anillos(c: Context) : View(c) {
-    var hp = 0; var hpMax = 1; var sp = 0; var spMax = 1
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
-    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-
-    override fun onDraw(c: Canvas) {
-        val d = resources.displayMetrics.density
-        val w = width.toFloat(); val cx = w / 2; val cy = height / 2f
-        fun arco(radio: Float, grosor: Float, fraccion: Float, color: Int) {
-            val r = RectF(cx - radio, cy - radio, cx + radio, cy + radio)
-            p.strokeWidth = grosor; p.color = Hud.LINEA; c.drawArc(r, 0f, 360f, false, p)
-            p.color = color; c.drawArc(r, -90f, 360f * fraccion.coerceIn(0f, 1f), false, p)
-        }
-        arco(w / 2 - 6 * d, 8 * d, hp.toFloat() / hpMax.coerceAtLeast(1), if (hp * 4 < hpMax) Hud.ROJO else Color.parseColor("#FF6B6B"))
-        arco(w / 2 - 18 * d, 6 * d, sp.toFloat() / spMax.coerceAtLeast(1), Hud.AZUL)
-        t.typeface = Hud.monoNegrita(); t.color = Hud.TINTA; t.textSize = 20 * d
-        c.drawText(hp.toString(), cx, cy + 4 * d, t)
-        t.typeface = Hud.mono(); t.color = Hud.TENUE; t.textSize = 10 * d
-        c.drawText("HP / $hpMax", cx, cy + 18 * d, t)
-    }
 }
 
 /** Iconos de trazo de las pestañas (24×24, como en el diseño). */
@@ -153,12 +138,12 @@ class Piezas(private val c: Context) {
         setLineSpacing(dpf(2f), 1f)
     }
 
-    /** Rótulo pequeño en mayúsculas mono, como «BOT // OBJETIVO». */
-    fun rotulo(t: String, color: Int = Hud.TENUE, tam: Float = 10.5f) = texto(t.uppercase(), color, tam, Hud.mono()).apply { letterSpacing = 0.06f }
+    /** Rótulo pequeño en mayúsculas (Nunito 800), como «PASE DE BATALLA». */
+    fun rotulo(t: String, color: Int = Hud.TENUE, tam: Float = 10.5f) = texto(t.uppercase(), color, tam, Hud.mono()).apply { letterSpacing = 0.07f }
 
     fun numero(t: String, color: Int = Hud.TINTA, tam: Float = 22f) = texto(t, color, tam, Hud.monoNegrita())
 
-    fun titulo(t: String, tam: Float = 26f) = texto(t.uppercase(), Hud.TINTA, tam, Hud.titulo())
+    fun titulo(t: String, tam: Float = 24f) = texto(t, Hud.TINTA, tam, Hud.titulo())
 
     fun columna(gap: Int = 8) = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; tag = gap }
     fun fila(gap: Int = 8) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = gap }
@@ -173,21 +158,21 @@ class Piezas(private val c: Context) {
     }
 
     fun panel(borde: Int = Hud.LINEA, corte: Boolean = false, relleno: Int = Hud.PANEL, pad: Int = 12, gap: Int = 8) = columna(gap).apply {
-        background = Recorte(relleno, borde, if (corte) dpf(14f) else 0f, corte, corte, dpf(1f))
-        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        background = Recorte(relleno, borde, 0f, false, false, dpf(1f), if (corte) 18f else 16f)
+        setPadding(dp(pad + 2), dp(pad), dp(pad + 2), dp(pad))
     }
 
-    /** Botón principal relleno, con la esquina de arriba cortada. */
-    fun boton(t: String, relleno: Int = Hud.CIAN, tinta: Int = Hud.CIAN_OSCURO, alto: Int = 48, alTocar: () -> Unit) = texto(t.uppercase(), tinta, 14f, Hud.titulo()).apply {
-        gravity = Gravity.CENTER; letterSpacing = 0.06f; minHeight = dp(alto)
-        background = Recorte(relleno, null, dpf(10f), true, false)
+    /** Botón principal relleno (dorado). */
+    fun boton(t: String, relleno: Int = Hud.CIAN, tinta: Int = Hud.CIAN_OSCURO, alto: Int = 48, alTocar: () -> Unit) = texto(t, tinta, 14.5f, Hud.mono()).apply {
+        gravity = Gravity.CENTER; minHeight = dp(alto); setPadding(dp(12), 0, dp(12), 0)
+        background = Recorte(relleno, null, 0f, false, false)
         isClickable = true; isFocusable = true; contentDescription = t
         setOnClickListener { alTocar() }
     }
 
     /** Botón de contorno. */
-    fun botonLinea(t: String, borde: Int = Hud.LINEA2, tinta: Int = Hud.TINTA, alto: Int = 48, alTocar: () -> Unit) = texto(t.uppercase(), tinta, 13.5f, Hud.titulo()).apply {
-        gravity = Gravity.CENTER; letterSpacing = 0.05f; minHeight = dp(alto); setPadding(dp(10), 0, dp(10), 0)
+    fun botonLinea(t: String, borde: Int = Hud.LINEA2, tinta: Int = Hud.TINTA, alto: Int = 48, alTocar: () -> Unit) = texto(t, tinta, 14f, Hud.mono()).apply {
+        gravity = Gravity.CENTER; minHeight = dp(alto); setPadding(dp(12), 0, dp(12), 0)
         background = Recorte(Color.TRANSPARENT, borde, 0f, false, false, dpf(1f))
         isClickable = true; isFocusable = true; contentDescription = t
         setOnClickListener { alTocar() }
@@ -200,12 +185,12 @@ class Piezas(private val c: Context) {
         setPadding(dp(1), dp(1), dp(1), dp(1))
         opciones.forEachIndexed { i, o ->
             val si = i == elegido
-            addView(texto(o, if (si) Hud.CIAN_OSCURO else Hud.TINTA, 13f, if (si) Hud.titulo() else Hud.medio()).apply {
-                gravity = Gravity.CENTER; minHeight = dp(46); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setBackgroundColor(if (si) Hud.CIAN else Color.TRANSPARENT)
+            addView(texto(o, if (si) Hud.CIAN_OSCURO else Hud.TINTA, 13.5f, Hud.mono()).apply {
+                gravity = Gravity.CENTER; minHeight = dp(44); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                background = Recorte(if (si) Hud.CIAN else Color.TRANSPARENT, null, 0f, false, false, radio = 12f)
                 isClickable = true; contentDescription = o
                 setOnClickListener { alElegir(i) }
-            }, LinearLayout.LayoutParams(0, dp(46), 1f))
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
         }
     }
 
@@ -223,8 +208,8 @@ class Piezas(private val c: Context) {
 
     /** Barra fina de progreso. */
     fun barra(fraccion: Float, color: Int, alto: Int = 4) = FrameLayout(c).apply {
-        setBackgroundColor(Hud.LINEA)
-        addView(View(c).apply { setBackgroundColor(color) }, FrameLayout.LayoutParams(0, dp(alto)))
+        background = Recorte(Hud.LINEA, null, 0f, false, false, radio = alto / 2f)
+        addView(View(c).apply { background = Recorte(color, null, 0f, false, false, radio = alto / 2f) }, FrameLayout.LayoutParams(0, dp(alto)))
         post {
             val v = getChildAt(0)
             v.layoutParams = FrameLayout.LayoutParams((width * fraccion.coerceIn(0f, 1f)).toInt(), dp(alto))
@@ -250,8 +235,8 @@ class Piezas(private val c: Context) {
     /** Ficha (chip) que se puede tocar. */
     fun ficha(t: String, borde: Int = Hud.LINEA2, tinta: Int = Hud.TINTA, relleno: Int = Color.TRANSPARENT, discontinua: Boolean = false, alTocar: (() -> Unit)? = null) =
         texto(t, tinta, 13f, Hud.medio()).apply {
-            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40); setPadding(dp(12), 0, dp(12), 0)
-            background = Recorte(relleno, if (discontinua) Hud.LINEA else borde, 0f, false, false, dpf(1f))
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40); setPadding(dp(14), 0, dp(14), 0)
+            background = Recorte(relleno, if (discontinua) Hud.LINEA else borde, 0f, false, false, dpf(1f), radio = 20f)
             alTocar?.let { f -> isClickable = true; contentDescription = t; setOnClickListener { f() } }
         }
 
@@ -272,19 +257,18 @@ class Piezas(private val c: Context) {
 
     fun campo(pista: String, tipo: Int, valor: String) = EditText(c).apply {
         hint = pista; inputType = tipo; setSingleLine(true); setText(valor)
-        setTextColor(Hud.TINTA); setHintTextColor(Hud.APAGADO); typeface = Hud.mono(); textSize = 14f
+        setTextColor(Hud.TINTA); setHintTextColor(Hud.APAGADO); typeface = Hud.medio(); textSize = 14.5f
         background = Recorte(Hud.PANEL, Hud.LINEA2, 0f, false, false, dpf(1f))
         setPadding(dp(14), 0, dp(14), 0); minHeight = dp(52)
     }
 
-    /** Interruptor cuadrado (encendido = cian). */
-    /** Interruptor que se redibuja solo al tocarlo (no depende de que la pantalla se rearme). */
+    /** Interruptor (encendido = dorado) que se redibuja solo al tocarlo (no depende de que la pantalla se rearme). */
     fun interruptor(encendido: Boolean, alCambiar: (Boolean) -> Unit) = FrameLayout(c).apply {
         var estado = encendido
         val perilla = View(c)
         fun pintar() {
-            background = Recorte(if (estado) Hud.CIAN else Hud.LINEA, null, 0f, false, false)
-            perilla.setBackgroundColor(if (estado) Hud.CIAN_OSCURO else Hud.TENUE)
+            background = Recorte(if (estado) Hud.CIAN else Hud.LINEA2, null, 0f, false, false, radio = 14f)
+            perilla.background = Recorte(if (estado) Hud.CIAN_OSCURO else Hud.TENUE, null, 0f, false, false, radio = 9f)
             perilla.layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), if (estado) Gravity.END else Gravity.START)
             contentDescription = if (estado) "Encendido" else "Apagado"
         }
@@ -298,8 +282,8 @@ class Piezas(private val c: Context) {
 
     fun numeroEntrada(valor: Int, alCambiar: (Int) -> Unit) = EditText(c).apply {
         inputType = InputType.TYPE_CLASS_NUMBER; setText(valor.toString()); setTextColor(Hud.TINTA); gravity = Gravity.CENTER
-        typeface = Hud.monoNegrita(); textSize = 15f
-        background = Recorte(Hud.FONDO, Hud.LINEA2, 0f, false, false, dpf(1f))
+        typeface = Hud.mono(); textSize = 15f
+        background = Recorte(Hud.FONDO, Hud.LINEA2, 0f, false, false, dpf(1f), radio = 12f)
         addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}

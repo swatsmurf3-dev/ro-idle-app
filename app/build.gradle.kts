@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val corrida = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
@@ -41,6 +42,23 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // La interfaz «noche y oro» (v1.201) está hecha con Jetpack Compose.
+    buildFeatures {
+        compose = true
+    }
+
+    // Las capturas de verificación (app/src/test, con Robolectric) leen las fuentes y los recursos de verdad.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                it.systemProperty("roborazzi.test.record", "true")
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            }
+        }
+    }
 }
 
 dependencies {
@@ -49,4 +67,17 @@ dependencies {
     }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
+
+    val compose = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(compose)
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.activity:activity-compose:1.9.3")
+
+    // Solo para las capturas de verificación (gradle :app:testDebugUnitTest); no van en el APK.
+    testImplementation(compose)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
 }

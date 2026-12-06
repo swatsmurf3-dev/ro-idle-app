@@ -144,6 +144,8 @@ Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
 - **Compilación:** GitHub Actions con cada push a `main` → APK en Releases. Todo sale del teléfono.
 - **La lógica pura** (protocolo, puntaje de mapas, armado de la config) lleva pruebas JUnit que corren
   en el CI; si divergen, el build falla.
+- **La pantalla** (v1.201) está hecha con Jetpack Compose, con el diseño «noche y oro». Sus capturas de verificación corren con
+  Robolectric (`gradle :app:testDebugUnitTest`).
 
 ---
 
@@ -2965,3 +2967,86 @@ elegido se contesta que no; el plan de refino con lo que cobra la forja; la revi
 `EncajeTest` (+2: tras una reconexión larga con los índices cambiados se pone la suya y no otra copia; si el servidor encajó sin que
 llegara la respuesta, la que trae la carta), `AutomatizacionTest` (el resultado de la purificación), `GrupoTest` (la corona en otro mapa
 y la llamada de quien no es tuyo, que se contesta) y `TiendaTest`. Todas las pruebas del núcleo y la app compilando.
+
+## La app nueva: diseño «noche y oro» (v1.201, 6-dic-2026)
+
+Pedido: «Quisiera poder aplicar este diseño a la app», con el paquete de diseño `RO_Idle_app_rediseño_1.zip`: guía (README), prototipo
+(`RO Idle.dc.html`), datos de ejemplo, iconos, notas y 15 capturas.
+
+**Cómo está hecha**
+- Jetpack Compose (Kotlin 2.0.21, BOM 2024.12.01, activity-compose 1.9.3). `MainActivity` pasa a `ComponentActivity` con `setContent`.
+  Las medidas del diseño van tal cual: 1 px = 1 dp y, en el texto, 1 px = 1 sp.
+- Colores: fondo #0A0F1E, paneles #121A2E, texto #F3E9D2, oro #E8BE6A, ámbar #F2A65A, rojo #EF6B63, azul #6EA8FF y verde #7DD3A0.
+- Fuentes: Fredoka 600 para títulos y cifras, Nunito 600–900 para el texto (`res/font`). Iconos de Lucide como trazos
+  (`ui/TrazosLucide.kt`). Las licencias (OFL e ISC) van en `assets/licencias/`. Se quitan Chakra Petch y JetBrains Mono.
+- `ui/` tiene:
+  - `Modelo.kt` (`VistaApp`): lo que se muestra, ya en palabras;
+  - `ControlUi.kt`: lo que se puede pedir;
+  - las pantallas y sus componentes.
+- `ControladorUi.kt` (nuevo) arma la vista desde el Registro, los acompañantes, el autopiloto y las preferencias, y manda las órdenes al
+  servicio. Se rearma con cada aviso del Registro, como mucho una vez por segundo.
+
+**Lo que ves**
+- **Retratos (arriba):** los de tus personajes, la principal y los acompañantes. Tocas uno y todo lo de abajo es de ese; todos muestran
+  lo mismo.
+- **Barra de abajo:** Personaje · Mapas · Pausar todo · Bot · Registro.
+- **Personaje**
+  - Arriba: el estado (cazando en…, se quedó sin balas, apoyando, en pausa, murió…) y un aviso cuando algo necesita de ti, con su botón:
+    elegir build, comprar balas, ir a la tienda, encender el bot, volver al automático o ver el registro.
+  - Después: HP y SP, la EXP por hora y cuándo sube.
+  - Secciones: Resumen, Equipo, Build, Habilidades, Mochila y Misiones (las misiones ya no tienen pestaña propia).
+  - *Resumen:* la poción y para cuánto alcanza, el peso, el zeny, el botín de hoy, la munición, el mapa y su riesgo. «Jugar a mano» abre
+    el juego como antes.
+  - *Equipo:* cada ranura con su pieza y su refino. El detalle de la pieza (la hoja de abajo) muestra:
+    - el refino (seguro hasta +N) y lo que cuesta el siguiente nivel, con su chance y lo que pasa si falla;
+    - «Intentar», «Refina sola hasta» y «Buscar dónde cae…»;
+    - la mejor opción de compra, con «Comprar y poner», y lo que sobra.
+- **Mapas:** dónde cazar por EXP, Zeny, Objeto o Mejora. Se calcula con el grupo o con los números del elegido, y se puede buscar un
+  objeto.
+  - «Ir a cazar» viaja a ese mapa.
+  - «Cazar aquí», en un objeto, deja al grupo en ese mapa hasta que lo cambies. Lo sueltan «Ir a cazar» en otro mapa y encender «Todo
+    automático».
+- **Pausar todo:** pausa a todos sin desconectarlos; otro toque y vuelven a cazar.
+- **Bot**
+  - «Todo automático» y sus 7 partes: mapa y pociones, equipo, álbum, Codex, praças, pase y farmear cartas.
+  - El modo del autopiloto: Apagado, Me pregunta o Automático.
+  - El bot del juego: modo de ataque, habilidades, pociones, recoger y monstruos a evitar, con «Guardar en el juego» y «Deshacer».
+- **Registro:** lo último primero, con filtros (Todo, Alertas, Botín, Viajes, Niveles) y «Copiar».
+- **La rueda (arriba a la derecha):** Cuentas.
+  - «Agregar cuenta» guarda un acompañante, enciende el grupo y lo conecta.
+  - El cupón y «Desconectar a todos».
+  - «Más ajustes», con los paneles de antes tal cual: Grupo y acompañantes, Ajustes del autopiloto, Misiones e historia, Objetivos y
+    progresión, Guía de builds, Reglas de venta, Guardar y editar perfiles, y Diagnóstico.
+  - Un panel abierto se rearma solo cuando cambia lo que muestra: como mucho cada 3 s, y nunca mientras lo tocas o escribes en él.
+- **Igual que antes:** la pantalla de conectar (con el estilo nuevo), la notificación con la pantalla apagada, la lista para elegir build y
+  «Jugar a mano».
+
+**Lo nuevo del bot que trae la pantalla**
+- *Límite de refino por pieza.*
+  - Se elige con «Refina sola hasta +N» en el detalle de la pieza y se guarda por personaje y objeto (`Preferencias.limiteRefino`).
+  - La forja sola no pasa de ahí: `PlanDeRefino.evaluar` y `siguiente` reciben `limite`.
+  - En el tope vuelve a «sin límite»: todo a +10, como siempre.
+- *Intentar a mano:* una visita a la forja para subir solo ese nivel (`ServicioCaza.refinarAMano`, `PlanDeRefino.aMano`).
+  - Usa las mismas reglas de zeny que la forja sola (sin tocar la reserva) y solo el material que ya tiene.
+  - El resultado sale en la hoja y en el registro.
+- *Comprar y poner:* compra la pieza recomendada en su tienda y se la pone (`comprarPiezaYa`).
+  - Sigue las reglas de la compra sola: no toca la reserva de zeny, no pasa del 70 % de peso y vende el botín de paso.
+  - Si ya la tiene en la mochila, solo se la pone.
+- *Comprar balas* revisa ya la munición y va a comprarla (`comprarMunicionYa`). *Ir a la tienda* manda a un acompañante a vender y a
+  reponer pociones (`tiendaAcompananteYa`).
+- *Mapa fijo:* mientras `Autopiloto.mapaFijado` está puesto, el autopiloto no cambia de mapa.
+- «Todo automático» también enciende «Farmear cartas del álbum».
+- En el Registro, las líneas con «no se pudo» o «no pude» cuentan como alertas.
+
+**Comprobado**
+- `CapturasTest` (20): capturas con datos de ejemplo, comparadas con las del diseño.
+- `AppRealTest` (3): la app de verdad en Robolectric, con `ControladorUi` y el Registro, sin el servidor.
+  - Sin conexión, muestra la pantalla de conectar.
+  - Con una principal simulada:
+    - los números, el equipo con su refino y la mochila sin lo puesto salen bien;
+    - recorre pestañas, secciones, Cuentas y cada panel de «Más ajustes» sin errores.
+  - Las órdenes, sin el servicio, solo contestan.
+  - El límite se guarda y en el tope vuelve a «sin límite».
+- `PlanDeRefinoTest` (+1): el límite y el intento a mano.
+- Todas las pruebas del núcleo en verde y el APK compilando.
+- Las capturas quedan en `app/build/capturas/` (`gradle :app:testDebugUnitTest`).

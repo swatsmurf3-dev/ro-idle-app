@@ -103,6 +103,18 @@ object Preferencias {
     fun pausado(c: Context, nombre: String): Boolean = nombre.isNotBlank() && p(c).getBoolean("pausado:" + nombre.trim().lowercase(), false)
     fun guardarPausado(c: Context, nombre: String, v: Boolean) { if (nombre.isNotBlank()) p(c).edit().putBoolean("pausado:" + nombre.trim().lowercase(), v).apply() }
 
+    /**
+     * Hasta qué refino lleva sola la forja el objeto [itemId] de [nombre] (v1.201, la hoja de detalle del equipo); null = sin límite
+     * propio (hasta el tope del juego, «todo a +10 por igual»).
+     */
+    fun limiteRefino(c: Context, nombre: String, itemId: Int): Int? =
+        if (nombre.isBlank()) null else p(c).getInt("refino_hasta:" + nombre.trim().lowercase() + ":" + itemId, -1).takeIf { it >= 0 }
+    fun guardarLimiteRefino(c: Context, nombre: String, itemId: Int, hasta: Int?) {
+        if (nombre.isBlank()) return
+        val k = "refino_hasta:" + nombre.trim().lowercase() + ":" + itemId
+        p(c).edit().apply { if (hasta == null) remove(k) else putInt(k, hasta) }.apply()
+    }
+
     /** Pase de batalla: hacer las misiones de cazar con el grupo. */
     /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
     fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
