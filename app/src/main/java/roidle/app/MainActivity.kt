@@ -1229,7 +1229,7 @@ class MainActivity : ComponentActivity() {
             Triple("Materiales ≥ ${Registro.PRECIO_VALIOSO} z", rv.guardarValiosos) { cambiar(rv.copy(guardarValiosos = !rv.guardarValiosos)) },
             Triple("Equipo sin build", !rv.venderEquipoSinBuild) { cambiar(rv.copy(venderEquipoSinBuild = !rv.venderEquipoSinBuild)) },
         ).map { (t, guardar, f) -> k.ficha((if (guardar) "✓ " else "✕ ") + t, if (guardar) Hud.CIAN else Hud.LINEA2, if (guardar) Hud.TINTA else Hud.TENUE) { f() } }))
-        k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE BUILDS, LAS POCIONES DEL BOT, MUNICIÓN, GEMAS Y CATALIZADORES, Y LO QUE PIDEN TUS MISIONES ACEPTADAS HASTA ENTREGARLAS. CON LA PROGRESIÓN DE EQUIPO, EL EQUIPO DE TU CLASE", Hud.APAGADO, 9.5f))
+        k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE SU BUILD ELEGIDA (EQUIPO Y CARTAS) Y LO QUE USA SU BOT: LAS POCIONES Y CONSUMIBLES DE SU CONFIG, LA MUNICIÓN DE SU ARMA, LAS GEMAS Y CATALIZADORES QUE GASTAN SUS HABILIDADES Y LA COMIDA DEL HOMÚNCULO. TAMBIÉN LAS CARTAS QUE LE FALTAN AL ÁLBUM, LO PUESTO, REFINADO O CON CARTAS, Y LO QUE PIDEN SUS MISIONES ACEPTADAS HASTA ENTREGARLAS. LO DEMÁS SE VENDE", Hud.APAGADO, 9.5f))
         k.poner(tp, k.texto("Va a la tienda solo al 70 % de peso o con pocas pociones, sin pasar del 68 % de peso ni de la mitad de su zeny (contando lo que vende en el viaje).", Hud.TENUE, 12f))
         k.poner(col, tp)
         if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return

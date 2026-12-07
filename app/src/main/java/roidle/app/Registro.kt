@@ -324,10 +324,14 @@ object Registro {
         return c
     }
 
-    /** Qué guarda el jugador en vez de venderlo. */
+    /**
+     * Qué guarda el jugador en vez de venderlo, además de lo que se guarda siempre (lo de su build elegida y lo que usa su bot: ver
+     * [sePuedeVender]). Por omisión (v1.203, Angel: «solo eran las de refinamiento y la build seleccionada») solo el refino; las
+     * cartas que ya tiene el álbum y lo raro se venden.
+     */
     data class ReglasDeVenta(
-        val guardarCartas: Boolean = true,
-        val guardarRaros: Boolean = true,
+        val guardarCartas: Boolean = false,
+        val guardarRaros: Boolean = false,
         /** Materiales de refino: Oridecon, Elunium y sus minerales (v1.197: ya no los del Eden ni los de la forja). */
         val guardarRefino: Boolean = true,
         /** Lo que pide cualquier misión, aunque no la tengas aceptada. */
@@ -337,7 +341,7 @@ object Registro {
          * de los mapas de nivel 20–70 (la venta al NPC es la renta principal del juego) y guardarlos llenaba la mochila.
          */
         val guardarValiosos: Boolean = false,
-        /** Por omisión (v1.150) se vende el equipo que no es de una build ni lo puede usar su clase (con la progresión). */
+        /** Por omisión se vende el equipo que no es de su build elegida (v1.203; antes, el que no era de ninguna build ni de su clase). */
         val venderEquipoSinBuild: Boolean = true,
     )
 
@@ -346,18 +350,71 @@ object Registro {
     /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
     /**
-     * Lo que gastan las habilidades (el servidor lo cobra de la mochila): gemas (Santuario, Magnus, Maldición Pétrea),
-     * frascos del Alquimista (Terror Ácido, Fuego Griego), trampas del Cazador y piedras del Ninja. Nunca se venden.
+     * Lo que gastan las habilidades (el servidor lo cobra de la mochila): gemas, Agua Bendita, trampas del Cazador, frascos del
+     * Alquimista y piedras del Ninja. Desde la v1.203 se guarda solo lo que gastan las habilidades de su build o de su config
+     * ([GASTAN]); toda esta lista, solo sin build elegida (como antes).
      */
     val CATALIZADORES = setOf(523, 715, 716, 717, 1065, 7135, 7136, 7137, 7138, 7139, 7521, 7522, 7523, 7524)
+
+    /**
+     * Lo que gasta de la mochila cada habilidad del jugador (v1.203): id de habilidad → objetos, de la descripción de cada una en la
+     * wiki del juego (contenido 252: «Consome 1 Gema Azul»…). Antes las gemas, las trampas y los frascos se guardaban para todas las
+     * clases (la Gema Amarilla en la mochila de un Pistolero). En este servidor el Santuario, Magnus Exorcismus, el Portal y
+     * Resucitar no gastan gemas (su descripción no las pide); el Pilar de Fuego, la Gema Azul solo desde el nivel 6.
+     */
+    private val GASTAN: Map<Int, Set<Int>> = buildMap {
+        put(12, setOf(717)); put(16, setOf(716)); put(80, setOf(717)); put(68, setOf(523))          // Escudo Mágico, Maldición Pétrea, Pilar de Fuego, Aspersio
+        listOf(285, 286, 287, 288).forEach { put(it, setOf(715, 717)) }                             // Volcán, Diluvio, Vendaval, Protector de Tierra
+        put(289, setOf(715)); put(290, setOf(715))                                                   // Disipar, Abracadabra
+        put(362, setOf(715, 716, 717, 523)); put(483, setOf(715, 717)); put(484, setOf(717))        // Basílica, Ganbantein, Gravitación
+        put(140, setOf(716)); put(141, setOf(716)); put(220, setOf(716))                             // Polvo Venenoso, Explosión Tóxica, Grafiti
+        listOf(115, 116, 117, 118, 119, 120, 121, 122, 123, 125).forEach { put(it, setOf(1065)) }   // las trampas del Cazador
+        put(229, setOf(7135)); put(230, setOf(7136)); put(232, setOf(7137)); put(233, setOf(7138))  // Fuego Griego, Terror Ácido, Planta, Esfera Marina
+        listOf(234, 235, 236, 237, 479).forEach { put(it, setOf(7139)) }                             // Revestimientos
+        put(490, setOf(7135, 7136)); put(243, setOf(7142))                                           // Demostración Ácida, Llamar Homúnculo (Embrión)
+        put(535, setOf(7521)); put(536, setOf(7521)); put(538, setOf(7522)); put(539, setOf(7522))  // piedras del Ninja
+        put(541, setOf(7523)); put(542, setOf(7523)); put(532, setOf(7524))
+        put(523, (13250..13254).toSet()); put(524, (13255..13259).toSet())                           // Shuriken y Kunai
+        put(1004, setOf(1771)); put(378, setOf(678)); put(405, setOf(1025))                          // Cuchillo Envenenado, Encantar con Veneno Mortal, Telaraña
+        put(280, setOf(990)); put(281, setOf(991)); put(282, setOf(992)); put(283, setOf(993))      // armas encantadas del Sabio
+    }
+
+    /** Lo que gastan las habilidades [ids] ([nivelDe]: su nivel, para el Pilar de Fuego; null = no se sabe, se guarda). */
+    private fun gastanLas(ids: Collection<Int>, nivelDe: (Int) -> Int?): Set<Int> =
+        ids.flatMap { h -> if (h == 80 && (nivelDe(h) ?: 10) < 6) emptySet() else GASTAN[h].orEmpty() }.toSet()
+
+    /** Toda la munición (flechas, balas, esferas, shurikens, kunais y el Cuchillo Envenenado): se guarda solo la que usa (v1.203). */
+    private val MUNICIONES: Set<Int> by lazy {
+        roidle.nucleo.Municion.FLECHAS.keys + roidle.nucleo.Municion.BALAS.keys + roidle.nucleo.Municion.ESFERAS.keys + (13250..13259) + 1771
+    }
+
+    /**
+     * Lo que pide la build elegida de un personaje (v1.203): su equipo por fase (con las alternativas), sus cartas, la munición de sus
+     * armas y lo que gastan sus habilidades. Antes se guardaba lo de cualquier build (la de otros estilos y otras clases).
+     */
+    class DeLaBuild(val build: roidle.nucleo.Build, val objetos: Set<Int>, val municion: Set<Int>, val gastan: Set<Int>)
+
+    /** Las últimas builds vistas (la de la principal y las de los acompañantes), por identidad: armarlas en cada objeto era caro. */
+    @Volatile private var buildsVistas: List<DeLaBuild> = emptyList()
+
+    fun deLaBuild(b: roidle.nucleo.Build): DeLaBuild {
+        buildsVistas.firstOrNull { it.build === b }?.let { return it }
+        val objetos = (b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } +
+            b.equipoCompleto.flatMap { f -> f.piezas.flatMap { it.todas } + f.cartas.map { it.item } }).toSet()
+        val municion = objetos.flatMap { id -> datos.objeto(id)?.equipo?.armaTipo?.takeIf { it.isNotBlank() }?.let { roidle.nucleo.Municion.familia(it)?.keys }.orEmpty() }.toSet()
+        val gastan = gastanLas(b.habilidades.map { it.id }) { h -> b.habilidades.filter { it.id == h }.maxOfOrNull { it.nivel } }
+        return DeLaBuild(b, objetos, municion, gastan).also { n -> buildsVistas = (listOf(n) + buildsVistas.filter { it.build !== b }).take(8) }
+    }
+
     /** La comida del homúnculo (Ración para Bichito, Garleta, Scell, Zargonio): la guarda la línea del Alquimista. */
     private val COMIDA_HOMUNCULO = setOf(537, 910, 911, 912)
     private val CLASES_CON_HOMUNCULO = setOf("Alchemist", "Creator", "Biochemist", "Genetic")
 
     /**
      * Los objetos que usa el bot de esa cuenta: cualquiera de las listas de su config en «sobrevivencia» y «consumiveis»
-     * (pociones de HP y SP, curar estados, comidas de evento, buffs…). Antes solo se miraban las pociones y se vendían la
-     * Poción Verde, la Panacea o las comidas de evento que el bot sí usa.
+     * (pociones de HP y SP, curar estados, comidas de evento, buffs…; la app agrega a su config las pociones que compra) y lo que
+     * gastan las habilidades de su config de ataque y de apoyo ([GASTAN], v1.203). Antes solo se miraban las pociones y se
+     * vendían la Poción Verde, la Panacea o las comidas de evento que el bot sí usa.
      */
     fun objetosDelBot(config: JSONObject?): Set<Int> {
         config ?: return emptySet()
@@ -371,6 +428,8 @@ object Registro {
             }
         }
         listOf("sobrevivencia", "consumiveis").forEach { recorrer(config.opt(it)) }
+        val apoyos = config.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("skillId") } }.orEmpty()
+        out += gastanLas(roidle.nucleo.EditarConfig.skillsDe(config) + apoyos) { null }
         cacheObjetosDelBot[config] = out
         return out
     }
@@ -381,25 +440,14 @@ object Registro {
     fun pedidoPorMisiones(id: Int, misiones: roidle.nucleo.ListaDeMisiones?): Long =
         misiones?.misiones?.filter { it.aceptada }?.sumOf { m -> m.objetivos.filter { it.itemId == id }.sumOf { it.total ?: 0L } } ?: 0L
 
-    /** Cuántos de la pila [o] se venden: todos, menos lo que piden las misiones aceptadas. */
-    fun cuantoVender(o: roidle.nucleo.EnMochila, misiones: roidle.nucleo.ListaDeMisiones?): Int =
-        (o.cantidad - maxOf(pedidoPorMisiones(o.itemId, misiones).toLong(), (TOPE_GUARDADO[o.itemId] ?: 0).toLong())).coerceIn(0L, o.cantidad.toLong()).toInt()
-
     /**
-     * Lo que se guarda como mucho de objetos que se juntan de a cientos y pesan (v1.194–v1.198); lo de más se vende: la comida de mascota
-     * (Ración para Bichito 537 y para Monstruos 528: 326 en SarenixX, el 18,6 % del peso), la Naturaleza Grandiosa (997, pedra elemental:
-     * solo la usa la forja del Herrero; 30 de peso cada una) y la Botella Vacía (713: solo la usa el Alquimista). El Fracon y el
-     * Emveretarcon no tienen tope desde la v1.198: los guarda «Refino» como al Oridecon y el Elunium (Angel).
+     * Cuántos de la pila [o] se venden: todos, menos lo que piden las misiones aceptadas. (Los topes de la v1.194–v1.198 —30 de comida
+     * de mascota, la Naturaleza Grandiosa del Herrero y la Botella Vacía del Alquimista— se fueron en la v1.203: el juego no tiene
+     * mascotas y el bot no forja ni prepara pociones; la comida del homúnculo la guarda entera la línea del Alquimista.)
      */
-    private val TOPE_GUARDADO = mapOf(537 to 30, 528 to 30, 997 to 0, 713 to 0)
-    private val CLASES_HERRERO = setOf("Blacksmith", "Whitesmith")
+    fun cuantoVender(o: roidle.nucleo.EnMochila, misiones: roidle.nucleo.ListaDeMisiones?): Int =
+        (o.cantidad - pedidoPorMisiones(o.itemId, misiones)).coerceIn(0L, o.cantidad.toLong()).toInt()
 
-    private fun sobraDeLoGuardado(o: roidle.nucleo.EnMochila, clases: Collection<String>): Boolean? {
-        val tope = TOPE_GUARDADO[o.itemId] ?: return null
-        if ((o.itemId == 537 || o.itemId == 713) && clases.any { it in CLASES_CON_HOMUNCULO }) return false
-        if (o.itemId == 997 && clases.any { it in CLASES_HERRERO }) return false
-        return o.cantidad > tope
-    }
     const val PRECIO_VALIOSO = 200
 
     /** Lo que respondió el juego al último cupón, por personaje. */
@@ -430,7 +478,9 @@ object Registro {
         // Se guarda mientras no cambien tus reglas, la config (pociones del bot) ni las misiones (el ranking lo pide miles de veces).
         versionDeVenta()
         synchronized(cacheVende) {
-            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones, albumPrincipal, clasesVende) }
+            // Con su build elegida (v1.203: lo que guarda es lo de esa build, no lo de cualquiera); sin la mochila (cambia a cada rato y
+            // el cálculo no se puede rehacer por eso): la munición que cuenta es la de las armas de su build.
+            return cacheVende.getOrPut(id) { sePuedeVender(roidle.nucleo.EnMochila(-1, id, 0, 1, 0, 0), config, misiones, albumPrincipal, clasesVende, null, Autopiloto.build) }
         }
     }
 
@@ -471,7 +521,7 @@ object Registro {
         roidle.nucleo.MotorDeCaza.versionVenta = { versionDeVenta() }
     }
 
-    /** Qué no se vende nunca: lo de la cuenta, cartas, equipo, lo de builds, lo raro, consumibles, munición y lo que piden las misiones. */
+    /** ¿La principal vende [o] en la tienda? Con su config, sus misiones, su álbum, su mochila y su build elegida (ver la de abajo). */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build)
 
     /**
@@ -584,65 +634,90 @@ object Registro {
             .joinToString(", ") { (p, n) -> "${datos.objeto(p.first)?.nombre ?: "objeto ${p.first}"} ×$n (${"%.1f".format(p.second * 100.0 / pesoMax)} %)" }
     }
 
-    /** Lo mismo para otra cuenta (el acompañante): con su config y sus misiones. */
+    /**
+     * ¿Se vende [o] en la tienda? (v1.203, Angel: «Hay demasiadas cosas que se guardan y solo eran las de refinamiento y la build
+     * seleccionada».) Se guarda:
+     * - lo de su build elegida ([deLaBuild]): su equipo por fase (con las alternativas) y sus cartas, si se lo puede poner y no sobra
+     *   ([roidle.nucleo.Sobrante]); antes, lo de cualquier build y, con la progresión de equipo, todo el equipo de su clase;
+     * - el refino: con «Refino», el Oridecon, el Elunium y sus minerales; con la progresión, lo que gasta el plan de la forja;
+     * - lo que usa su bot: las pociones y consumibles de su config, la munición de su arma y de las armas de su build, lo que gastan las
+     *   habilidades de su build y de su config ([GASTAN]) y la comida del homúnculo (la línea del Alquimista);
+     * - las cartas que le faltan a su álbum (el bot las registra) y lo que piden sus misiones aceptadas, hasta entregarlo;
+     * - lo puesto, lo refinado o con cartas, lo de la cuenta y lo que el NPC no compra;
+     * - y lo que se marque en «Reglas de venta» (por omisión, solo el refino).
+     * Lo demás se vende. Antes se guardaba todo lo de «Curación», «Usable», «Consumible» y «Munición» (hierbas, carne, pergaminos,
+     * Analgésico, comida de mascota: el juego no tiene mascotas), las gemas y frascos de todas las clases, las cartas y lo raro, y la
+     * mochila de Stravline se veía entera en «guardar». Sin build elegida, el equipo, las gemas y la munición, como antes de la v1.203.
+     * [clases]: su clase y las que le siguen en su build; [mochilaDe] y [build]: su mochila y su build elegida.
+     */
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
                       clases: Collection<String> = emptyList(),
-                      /** La mochila de ese personaje y su build (v1.185): para vender el equipo de su clase que sobra ([roidle.nucleo.Sobrante]). */
                       mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null): Boolean {
         val id = o.itemId
         val r = reglasDeVenta
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
+        // Lo puesto, lo de la cuenta y lo refinado o con cartas (se perdería lo invertido) no se venden nunca; tampoco lo que el NPC no compra.
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
-        if (id in CATALIZADORES) return false
         val obj = datos.objeto(id) ?: return false
-        val tipo = sinAcentos(obj.tipo)
-        val esCarta = id in 4001..4999 || "carta" in tipo
-        if (esCarta && r.guardarCartas) return false
-        // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida; sin el
-        // álbum todavía (no llegó), no se sabe cuáles faltan: no se vende ninguna.
-        if (esCarta && (album == null || !album.disponible || id !in album.registradas)) return false
-        // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) El equipo que alguna build pide se guardaba aunque
-        // fuera de otra clase (la Espada de un Caballero en la mochila de un Sacerdote): para este personaje era peso muerto.
+        if (obj.ventaNpc <= 0) return false
+        val esCarta = id in 4001..4999 || "carta" in sinAcentos(obj.tipo)
+        val suBuild = build?.let { deLaBuild(it) }
+        // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) Lo que su build pide para otra clase (la de Aprendiz
+        // al cambiar de clase) es peso muerto.
         val leSirve = roidle.nucleo.Sobrante.leSirve(obj.equipo, clases)
         // Lo que sobra con la progresión de equipo (v1.200): rinde igual o menos que lo puesto y su build no lo pide, o es otra copia de una
-        // pieza puesta que no rinde más. Se calcula antes porque «lo de builds» y «Raros» lo guardaban igual (casi todo el equipo que cae
-        // está en alguna build o sale con menos del 1 %): el sobrante de la v1.185 casi nunca se vendía.
+        // pieza puesta que no rinde más (se vende aunque su build la pida: ya la lleva puesta).
         val sobra = obj.equipo != null && Autopiloto.progresionEquipo && mochilaDe != null && r.venderEquipoSinBuild &&
             !(roidle.nucleo.Runas.buenas(o.runas) && leSirve) && roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases)
-        if ((id in datos.objetosDeBuilds && leSirve && !sobra) || obj.ventaNpc <= 0) return false
-        val equipo = obj.equipo
-        if (equipo != null) {
-            // «Equipo sin build» marcado (✓): se guarda todo el equipo.
-            if (!r.venderEquipoSinBuild) return false
-            // Runas Raras o Legendarias (v1.185) se guardan si se la puede poner (v1.187: antes se guardaba toda pieza así, aunque su
-            // clase no la usara; las runas no se pasan a otra pieza y eso era peso muerto en la mochila).
-            if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return false
-            // Con la progresión de equipo, lo que puede usar su clase (o la que sigue en su build) se guarda: se lo puede
-            // poner. Antes la progresión guardaba todo el equipo (el 31 % del peso del botín) y la mochila se llenaba.
-            // Sin saber su clase (p. ej. una transclase que la app aún no nombra), se guarda todo el equipo, como antes.
-            // v1.185: menos lo que sobra (rinde igual o menos que lo puesto en su ranura y la build no lo pide): eso se vende.
-            if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return false
-        }
-        sobraDeLoGuardado(o, clases)?.let { return it }
+        // Lo de su build elegida (sin build, lo de cualquier build, como antes).
+        if ((if (suBuild != null) id in suBuild.objetos else id in datos.objetosDeBuilds) && leSirve && !sobra) return false
+        // El refino.
+        if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) || (r.guardarRefino && id in MATERIALES_REFINO)) return false
+        // Lo que usa su bot.
+        if (id in objetosDelBot(config)) return false
+        if (if (suBuild != null) id in suBuild.gastan else id in CATALIZADORES) return false
+        if (id in MUNICIONES && usaLaMunicion(id, mochilaDe, suBuild)) return false
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
         if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
-        // De «Curación» se guarda todo (como antes de la v1.150): ahí está la comida de las mascotas, que el bot les da solo.
-        if (listOf("cura", "usavel", "usable", "consum", "municao", "municion", "flecha", "mascota", "mascote").any { it in tipo }) return false
-        if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) ||
-            (r.guardarRefino && id in MATERIALES_REFINO)) return false
-        if (r.guardarParaMisiones && id in datos.paraMisiones) return false
-        if (r.guardarValiosos && !esCarta && obj.equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
-        // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
-        // guardaba el de otras clases (con o sin runas) para siempre.
-        if (r.guardarRaros && !esCarta && leSirve && !sobra && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
-        if (id in objetosDelBot(config)) return false
+        // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida; sin el álbum todavía
+        // (no llegó), no se sabe cuáles faltan: no se vende ninguna. Con «Cartas», todas.
+        if (esCarta && (r.guardarCartas || album == null || !album.disponible || id !in album.registradas)) return false
         // Lo que pide una misión aceptada se guarda hasta entregarla (el servidor cuenta lo que hay en la mochila: al juntar el
         // número, el viaje siguiente lo vendía y volvía a cero); lo que sobra sí se vende ([cuantoVender]), para no llenar la
         // mochila de algo que un acompañante sin piloto no entrega. Las no aceptadas, solo con «Lo que piden misiones».
         val pedido = pedidoPorMisiones(id, misiones)
         if (pedido > 0 && o.cantidad <= pedido) return false
+        val equipo = obj.equipo
+        if (equipo != null) {
+            // «Equipo sin build» marcado (✓): se guarda todo el equipo.
+            if (!r.venderEquipoSinBuild) return false
+            // Sin build elegida, como antes de la v1.203: las runas Raras o Legendarias que se puede poner (v1.185) y, con la progresión,
+            // el equipo de su clase que no sobra (sin saber su clase, todo). Con build, el que no es de ella se vende (Angel); el que
+            // rinde más que lo puesto se lo pone el bot al caer, antes de ir a la tienda.
+            if (suBuild == null) {
+                if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return false
+                if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return false
+            }
+        }
+        // Lo que se marque en «Reglas de venta».
+        if (r.guardarParaMisiones && id in datos.paraMisiones) return false
+        if (r.guardarValiosos && !esCarta && equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
+        // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
+        // guardaba el de otras clases (con o sin runas) para siempre.
+        if (r.guardarRaros && !esCarta && leSirve && !sobra && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
         return true
+    }
+
+    /**
+     * ¿Usa esta munición? (v1.203) La de su arma puesta y la de las armas de su build (y la que gastan sus habilidades: shurikens, kunais).
+     * Sin build ni arma conocida, toda, como antes.
+     */
+    private fun usaLaMunicion(id: Int, mochilaDe: List<roidle.nucleo.EnMochila>?, suBuild: DeLaBuild?): Boolean {
+        if (suBuild != null && (id in suBuild.municion || id in suBuild.gastan)) return true
+        val arma = mochilaDe?.firstOrNull { it.equipado && it.puesto and 2L != 0L }?.let { datos.objeto(it.itemId)?.equipo?.armaTipo }
+        if (arma != null && roidle.nucleo.Municion.familia(arma)?.containsKey(id) == true) return true
+        return suBuild == null && arma == null
     }
 
     private fun sinAcentos(s: String) = roidle.nucleo.sinAcentos(s)

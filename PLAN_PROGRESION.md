@@ -109,7 +109,7 @@ Con el próximo diagnóstico confirmar:
   - leer las runas de cada pieza y mostrarlas en el diagnóstico.
 - **Paso 2, que cuenten:**
   - meter las runas en el valor de la pieza, para que una pieza que cayó con buenas runas le gane a la de tienda y se ponga;
-  - no vender equipo con runas Raras o Legendarias.
+  - no vender equipo con runas Raras o Legendarias. (v1.203: con build elegida, solo si la pieza es de su build; sin build, como antes.)
 - **Paso 3, resortear (opcional y apagado por omisión):**
   - solo para la pieza final de la build;
   - solo con zeny de sobra sobre una reserva alta;
@@ -190,6 +190,10 @@ Con el próximo diagnóstico confirmar:
    - *Cómo:* configurarlo para guardar lo que no se vende ni se usa ya: cartas guardadas para encajar, minerales de sobra, monedas.
    - *Comprobar:* el peso baja sin viajes a la tienda.
 2. ✓ v1.185 · **Reserva de zeny por objetivos:** refino, runas (si se encienden) y removedor. Decir en el diagnóstico para qué se guarda.
+3. ✓ v1.203 · **Vender todo menos el refino y la build elegida** (Angel: «solo eran las de refinamiento y la build seleccionada»).
+   - Se guarda lo de su build elegida, el refino y lo que usa su bot (pociones de su config, munición de su arma, lo que gastan sus
+     habilidades, comida del homúnculo), más las cartas que le faltan al álbum y lo de sus misiones aceptadas.
+   - «Reglas de venta» vuelve a empezar con solo «Refino» marcado.
 
 ---
 

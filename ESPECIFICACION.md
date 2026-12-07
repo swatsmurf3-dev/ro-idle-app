@@ -3099,3 +3099,57 @@ Lo que mandó Angel: «No cargan los datos Pero si entran a cazar», con dos cap
     - el error del equipo se anota una sola vez, con su archivo y línea, aunque la vista se rearme;
     - el aviso sale en el Registro de la pantalla.
 - `AppRealTest` (3) y `CapturasTest` (20) siguen en verde, igual que las 725 pruebas del núcleo.
+
+## Vender todo menos el refino y la build (v1.203, 7-dic-2026)
+
+Lo que mandó Angel: una captura de la Mochila de Stravline con todo en «guardar» y «Hay demasiadas cosas que se guardan y solo eran
+las de refinamiento y la build seleccionada».
+
+**Qué pasaba**
+- Se guardaba lo que pidiera cualquier build del juego (de otros estilos y otras clases, con sus alternativas), no la que tiene elegida
+  ese personaje.
+- Se guardaba todo lo de «Curación», «Usable», «Consumible» y «Munición»: hierbas, carne, manzanas, pergaminos, Analgésico, la comida
+  de mascota (el juego no tiene mascotas) y todas las balas, flechas, esferas y shurikens.
+- Las gemas, el Agua Bendita, las trampas del Cazador y los frascos del Alquimista se guardaban para todas las clases (la Gema
+  Amarilla en la mochila de un Pistolero).
+- «Cartas» y «Raros (<1 %)» venían marcadas: se guardaban todas las cartas y casi todo el equipo que cae.
+- Con la progresión de equipo se guardaba todo el equipo que su clase se puede poner y las piezas con runas Raras o Legendarias.
+
+**Qué cambia**
+- Se guarda siempre:
+  - lo de su build elegida (`Registro.deLaBuild`): el equipo de cada fase con sus alternativas y sus cartas, si se lo puede poner y no
+    sobra (v1.200);
+  - el refino: con «Refino», el Oridecon, el Elunium y sus minerales; con la progresión, lo que gasta el plan de la forja;
+  - lo que usa su bot: las pociones y consumibles de su config (la app agrega ahí las que compra), la munición de su arma puesta y de
+    las armas de su build, lo que gastan las habilidades de su build y de su config de ataque y de apoyo, y la comida del homúnculo
+    (la línea del Alquimista);
+  - las cartas que le faltan al álbum (el bot las registra), lo puesto, lo refinado o con cartas, lo de la cuenta y lo que piden sus
+    misiones aceptadas, hasta entregarlo.
+- Lo que gasta cada habilidad (`GASTAN`) salió de su descripción en la wiki del juego (contenido 252). En este servidor el Santuario,
+  Magnus Exorcismus, el Portal y Resucitar no gastan gemas; el Pilar de Fuego gasta la Gema Azul solo desde el nivel 6.
+- Con build elegida, el equipo que no es de ella se vende, aunque tenga runas Raras o Legendarias (Angel: solo la build). El que rinde
+  más que lo puesto se lo pone el bot al caer, antes de ir a la tienda.
+- Ya no hay topes: la comida de mascota, la Naturaleza Grandiosa y la Botella Vacía se venden enteras (el bot no forja ni prepara
+  pociones; la comida del homúnculo la sigue guardando entera la línea del Alquimista).
+- «Reglas de venta»: por omisión, solo «Refino». Las claves son nuevas (`_v1203`): vale ya para todos aunque antes hubieras tocado las
+  casillas, y se pueden volver a marcar. La nota de la pantalla dice lo que se guarda siempre.
+- Sin build elegida, el equipo, las gemas y la munición se guardan como antes; lo de «Curación» y la comida de mascota, no.
+- El zeny que rinde cada mapa (`seVendeId`) cuenta lo que se vende con la build elegida de la principal.
+
+**Comprobado**
+- `VentaTest` (8), nuevo, con la app de verdad en Robolectric y el Pistolero de rifle (`justiceiro-rifle-crit`).
+  - Con el código de la v1.202 fallan 6 de 8, con lo que se veía en la captura.
+  - Ahora vende las hierbas, la carne, la manzana, el Analgésico, los pergaminos, el Ala de Mosca, las tres gemas, la Trampa, los
+    frascos, la Arena Estelar, la comida de mascota, la Naturaleza Grandiosa, la Botella Vacía, las esferas, los shurikens, el equipo
+    que su build no pide y las cartas que el álbum ya tiene.
+  - Guarda el refino, las pociones de su config, sus balas, las piezas y cartas de su build y la carta que le falta al álbum. Lo puesto,
+    lo refinado y lo que tiene cartas, nunca.
+  - Las gemas y la munición, solo si su build las gasta: el Sacerdote guarda la Gema Azul y el Agua Bendita y vende la Amarilla; el
+    Sabio guarda la Amarilla; el Cazador, la Trampa; el Ninja, los shurikens; el de granadas, sus esferas; el Alquimista, la comida
+    del homúnculo. Una habilidad que el jugador puso en su config también cuenta.
+  - Lo que pide una misión aceptada se guarda hasta entregarlo; lo de más se vende.
+  - Sin build elegida, el equipo, las gemas y la munición como antes.
+  - El zeny de los mapas cambia con la build elegida.
+  - Las casillas siguen mandando, y las claves nuevas valen aunque antes las hubieras tocado.
+- `AppRealTest` (3), `PantallaConVisualesTest` (3) y `CapturasTest` (20) siguen en verde. El núcleo no cambió (725 pruebas).
+- El APK de depuración se arma.

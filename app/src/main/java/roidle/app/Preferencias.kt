@@ -79,19 +79,22 @@ object Preferencias {
     }
 
     /**
-     * Qué no vender en la tienda (claves de [Registro.ReglasDeVenta]). Por omisión (v1.150): se guardan cartas, raros y
-     * materiales de refino; se venden los materiales caros y el equipo sin build que su clase no usa. Las claves nuevas
-     * («_v150») hacen que el cambio de omisión valga también para quien nunca tocó esos chips; si los tocas, manda lo tuyo.
+     * Qué no vender en la tienda (claves de [Registro.ReglasDeVenta]), además de lo que se guarda siempre (lo de su build elegida y lo
+     * que usa su bot). Por omisión (v1.203, Angel: «solo eran las de refinamiento y la build seleccionada»): solo el refino. Las
+     * claves nuevas («_v1203») hacen que valga ya para todos, aunque antes hubieras tocado los chips; si los vuelves a tocar, manda lo tuyo.
      */
     fun reglasDeVenta(c: Context): Registro.ReglasDeVenta {
         val p = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
-        return Registro.ReglasDeVenta(p.getBoolean("nv_cartas", true), p.getBoolean("nv_raros", true), p.getBoolean("nv_refino", true),
-            p.getBoolean("nv_misiones", false), p.getBoolean("nv_valiosos_v150", false), p.getBoolean("v_equipo_v150", true))
+        val d = Registro.ReglasDeVenta()
+        return Registro.ReglasDeVenta(p.getBoolean("nv_cartas_v1203", d.guardarCartas), p.getBoolean("nv_raros_v1203", d.guardarRaros),
+            p.getBoolean("nv_refino_v1203", d.guardarRefino), p.getBoolean("nv_misiones_v1203", d.guardarParaMisiones),
+            p.getBoolean("nv_valiosos_v1203", d.guardarValiosos), p.getBoolean("v_equipo_v1203", d.venderEquipoSinBuild))
     }
 
     fun guardarReglasDeVenta(c: Context, r: Registro.ReglasDeVenta) {
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("nv_cartas", r.guardarCartas).putBoolean("nv_raros", r.guardarRaros)
-            .putBoolean("nv_refino", r.guardarRefino).putBoolean("nv_misiones", r.guardarParaMisiones).putBoolean("nv_valiosos_v150", r.guardarValiosos).putBoolean("v_equipo_v150", r.venderEquipoSinBuild).apply()
+        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("nv_cartas_v1203", r.guardarCartas).putBoolean("nv_raros_v1203", r.guardarRaros)
+            .putBoolean("nv_refino_v1203", r.guardarRefino).putBoolean("nv_misiones_v1203", r.guardarParaMisiones)
+            .putBoolean("nv_valiosos_v1203", r.guardarValiosos).putBoolean("v_equipo_v1203", r.venderEquipoSinBuild).apply()
     }
 
     private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
