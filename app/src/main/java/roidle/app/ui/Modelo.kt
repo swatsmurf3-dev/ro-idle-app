@@ -165,15 +165,39 @@ sealed interface CambioBot {
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
 
-@Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean)
+/** Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. */
+@Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "")
 
+/**
+ * «Lo que hace la app» (v1.204: el único lugar con estos controles; antes la rueda › Ajustes del autopiloto tenía otra copia de cada
+ * interruptor y del modo, y aquí «Elegir mapa y pociones» era el mismo modo dos veces).
+ */
 @Immutable data class BotAppVista(
     val partes: List<ParteAutomatica>,
-    /** 0 Apagado · 1 Me pregunta · 2 Automático. */
+    /** El modo del mapa, las pociones y las habilidades: 0 Apagado · 1 Me pregunta · 2 Automático. */
     val modo: Int,
+    /** Qué hace cada modo (para «¿Qué hace cada uno?»). */
+    val explicacionModo: String = "",
 ) {
-    val todo: Boolean get() = partes.all { it.encendida }
+    /** «Todo automático»: el modo en Automático y cada interruptor encendido. */
+    val todo: Boolean get() = modo == 2 && partes.all { it.encendida }
 }
+
+// ── Cuentas › Actualizaciones ──────────────────────────────────────────────────────────────────
+
+/** Las versiones nuevas de la app (v1.204), de las Releases del repositorio. */
+@Immutable data class ActualizacionVista(
+    /** La línea de estado: «Tienes la última (v1.204) · revisado a las 21:02», «Bajando la v1.206… 40 %», «Sin la llave de GitHub…». */
+    val estado: String = "",
+    /** La versión nueva, si hay («1.206»): el botón dice «Actualizar a v1.206». */
+    val nueva: String? = null,
+    /** «Actualizar sola»: la baja apenas sale y la instala en un momento tranquilo. */
+    val sola: Boolean = false,
+    /** Hay una llave de GitHub guardada (el repositorio es privado: sin ella no se ven las versiones). */
+    val conLlave: Boolean = false,
+    /** Buscando, bajándola o pasándosela a Android ahora. */
+    val ocupada: Boolean = false,
+)
 
 // ── Registro ───────────────────────────────────────────────────────────────────────────────────
 
@@ -249,6 +273,7 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val motivoParada: String = "",
     /** Líder en el navegador: el nombre del líder (null = la principal va con la app). */
     val liderEnNavegador: String? = null,
+    val actualizacion: ActualizacionVista = ActualizacionVista(),
 )
 
 /** Una build para elegir en la lista «Elegir build». */

@@ -55,6 +55,8 @@ class AppRealTest {
         Registro.config = null
         synchronized(Registro) { parametros().clear() }
         Autopiloto.mapaFijado = null
+        Autopiloto.modo = Autopiloto.Modo.AUTO
+        Autopiloto.progresionEquipo = true
     }
 
     private var abierta: ActivityController<MainActivity>? = null
@@ -121,7 +123,9 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        assertEquals(7, v.botApp.partes.size)
+        // Seis interruptores (v1.204): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
+        assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
@@ -183,6 +187,89 @@ class AppRealTest {
             val (_, col) = act.crearPanel(a)
             assertTrue("El panel ${a.name} quedó vacío", (col as LinearLayout).childCount > 0)
         }
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * Bot › Lo que hace la app (v1.204): cada interruptor manda solo en lo suyo y el modo solo en el mapa, las pociones y las
+     * habilidades. Antes el modo fuera de «Automático» frenaba el equipo aunque su interruptor siguiera encendido, y había otra copia
+     * de todo en la rueda › Ajustes del autopiloto.
+     */
+    @Test
+    fun cadaInterruptorMandaSoloEnLoSuyo() {
+        val (act, _) = abrir()
+        val ctl = act.controlador
+        fun parte(clave: String) = ctl.vista.botApp.partes.first { it.clave == clave }.encendida
+        // Cambiar el modo no toca los interruptores.
+        ctl.modoAutopiloto(1)
+        assertEquals(Autopiloto.Modo.CONFIRMAR, Autopiloto.modo)
+        assertEquals(1, ctl.vista.botApp.modo)
+        assertTrue(Autopiloto.progresionEquipo)
+        assertTrue(parte("equipo"))
+        // Un interruptor se apaga y se enciende con cualquier modo, se guarda y el modo sigue donde estaba.
+        assertNotNull(ctl.parteAutomatica("equipo", false))
+        assertFalse(Autopiloto.progresionEquipo)
+        assertFalse(parte("equipo"))
+        assertEquals(Autopiloto.Modo.CONFIRMAR, Autopiloto.modo)
+        Autopiloto.progresionEquipo = true
+        Preferencias.cargarAutopiloto(act)
+        assertFalse("El equipo apagado no quedó guardado", Autopiloto.progresionEquipo)
+        assertEquals(Autopiloto.Modo.CONFIRMAR, Autopiloto.modo)
+        assertNotNull(ctl.parteAutomatica("pracas", false))
+        assertFalse(Preferencias.usarPracas(act))
+        ctl.parteAutomatica("album", false)
+        assertFalse(Preferencias.albumAutomatico(act))
+        ctl.modoAutopiloto(0)
+        ctl.parteAutomatica("equipo", true)
+        assertTrue(Autopiloto.progresionEquipo)
+        assertEquals(Autopiloto.Modo.APAGADO, Autopiloto.modo)
+        // Apagar el pase con el farmeo de cartas encendido lo avisa (el grupo puede seguir cazando un solo monstruo).
+        ctl.parteAutomatica("cartas", true)
+        assertTrue(ctl.parteAutomatica("pase", false)!!.contains("cartas"))
+        // «Todo automático»: el modo en Automático y todo encendido; apagado, «Me pregunta» y todo apagado.
+        ctl.todoAutomatico(true)
+        assertTrue(ctl.vista.botApp.todo)
+        assertEquals(Autopiloto.Modo.AUTO, Autopiloto.modo)
+        ctl.todoAutomatico(false)
+        assertEquals(1, ctl.vista.botApp.modo)
+        assertTrue(ctl.vista.botApp.partes.none { it.encendida })
+        assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act))
+        // La rueda › Autopiloto ya no tiene el modo ni los interruptores: solo los límites, lo que propone y el camino a Bot.
+        val (_, col) = act.crearPanel(Avanzado.AUTOPILOTO)
+        val textos = ArrayList<String>()
+        fun juntar(v: android.view.View) {
+            if (v is android.widget.TextView) textos += v.text.toString()
+            if (v is android.view.ViewGroup) (0 until v.childCount).forEach { juntar(v.getChildAt(it)) }
+        }
+        juntar(col)
+        assertTrue(textos.any { "LÍMITES" in it })
+        val deAntes = setOf("CADA COSA POR SEPARADO", "Progresión de equipo", "Álbum de cartas", "Praças de EXP y Zeny", "Me pregunta", "Todo automático")
+        assertEquals(emptyList<String>(), textos.filter { it.trim() in deAntes })
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /** Cuentas › Actualizaciones (v1.204) sin la llave de GitHub: lo dice, no busca nada y la pide. */
+    @Test
+    fun actualizacionesSinLlave() {
+        val (act, _) = abrir()
+        val ctl = act.controlador
+        val u = ctl.vista.actualizacion
+        assertFalse(u.conLlave)
+        assertTrue(u.sola)
+        assertTrue(u.estado, "llave" in u.estado)
+        assertEquals(null, u.nueva)
+        assertEquals("No hay una versión nueva: toca «Buscar ahora».", ctl.instalarActualizacion())
+        // Buscar sin llave abre el diálogo para ponerla.
+        assertEquals(null, ctl.buscarActualizacion())
+        esperar(300)
+        val dialogo = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull(dialogo)
+        assertTrue(dialogo!!.isShowing)
+        dialogo.dismiss()
+        assertNotNull(ctl.actualizarSola(false))
+        assertFalse(Preferencias.actualizarSola(act))
+        assertFalse(ctl.vista.actualizacion.sola)
+        Preferencias.guardarActualizarSola(act, true)
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 import roidle.app.ui.AManoVista
 import roidle.app.ui.AccionAviso
+import roidle.app.ui.ActualizacionVista
 import roidle.app.ui.AtributoVista
 import roidle.app.ui.Avanzado
 import roidle.app.ui.AvisoPj
@@ -169,6 +170,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             version = BuildConfigLite.version,
             motivoParada = Registro.motivoDeParada,
             liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
+            actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
         )
     }
 
@@ -599,36 +601,40 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     // ── Bot › Lo que hace la app ─────────────────────────────────────────────────────────────────
 
+    /**
+     * El modo y los interruptores, el único lugar donde están (v1.204). Antes la rueda › Ajustes del autopiloto tenía una copia de cada
+     * uno con otro nombre, y aquí «Elegir mapa y pociones» era el mismo modo que el control de abajo; además, con ese interruptor apagado
+     * («Me pregunta») la compra y el refino, ponerse lo de la mochila, encajar cartas y la praça de la principal se frenaban callados
+     * aunque sus interruptores siguieran encendidos. Ahora cada interruptor manda solo en lo suyo y el modo solo en el mapa, las
+     * pociones y las habilidades.
+     */
     private fun botApp(): BotAppVista = BotAppVista(listOf(
-        ParteAutomatica("mapa", "Elegir mapa y pociones", Autopiloto.modo == Autopiloto.Modo.AUTO),
-        ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo),
-        ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act)),
-        ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act)),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act)),
-        ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act)),
-        ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act)),
-    ), Autopiloto.Modo.values().indexOf(Autopiloto.modo))
+        ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO),
+        ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
+        ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
+        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
+        ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
+    ), Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO)
 
     override fun todoAutomatico(encender: Boolean): String? {
-        act.ponerTodoAutomatico(encender)
-        Preferencias.guardarFarmearCartas(act, encender); ServicioCaza.aplicarCartasYa()
-        if (encender) Autopiloto.mapaFijado = null
+        LoQueHaceLaApp.todo(act, encender)
         refrescarYa()
-        return if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
+        return if (encender) "Todo automático encendido." else "Todo apagado: el mapa, las pociones y las habilidades te los propongo con «Hazlo»."
     }
 
     override fun parteAutomatica(clave: String, encender: Boolean): String? {
-        when (clave) {
-            "mapa" -> { Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR; Preferencias.guardarAutopiloto(act) }
-            "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(act) }
-            "album" -> { Preferencias.guardarAlbumAutomatico(act, encender); ServicioCaza.aplicarAlbum(encender) }
-            "codex" -> { Preferencias.guardarCodexAutomatico(act, encender); ServicioCaza.aplicarCodex(encender) }
-            "pracas" -> Preferencias.guardarUsarPracas(act, encender)
-            "pase" -> { Preferencias.guardarPaseActivo(act, encender); ServicioCaza.aplicarPaseYa() }
-            "cartas" -> { Preferencias.guardarFarmearCartas(act, encender); ServicioCaza.aplicarCartasYa() }
-        }
+        LoQueHaceLaApp.cambiar(act, clave, encender)
         refrescarYa()
-        return null
+        return when (clave) {
+            "equipo" -> if (encender) "Compra, se pone, encaja y refina lo de la build solo, con cualquier modo." else "Ya no compra, no refina, no encaja ni se pone nada solo."
+            "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
+            "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
+                else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
+            "cartas" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
+                else if (Preferencias.paseActivo(act)) "Farmeo de cartas apagado. El pase sigue encendido: el grupo puede seguir cazando un solo monstruo por una misión del pase." else null
+            else -> null
+        }
     }
 
     override fun modoAutopiloto(modo: Int): String? {
@@ -637,10 +643,45 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarAutopiloto(act)
         refrescarYa()
         return when (m) {
-            Autopiloto.Modo.APAGADO -> "Autopiloto apagado: no calcula ni cambia nada."
-            Autopiloto.Modo.CONFIRMAR -> "Te pregunto antes de cada cambio (en Más ajustes › Ajustes del autopiloto)."
+            Autopiloto.Modo.APAGADO -> "Apagado: no cambia mapa, pociones ni habilidades. Lo demás sigue con su interruptor."
+            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo» (en «Lo que propone ›»)."
             Autopiloto.Modo.AUTO -> "Automático: cambia mapa, pociones y habilidades cuando conviene."
         }
+    }
+
+    // ── Actualizaciones (v1.204) ─────────────────────────────────────────────────────────────────
+
+    override fun actualizarSola(encender: Boolean): String? {
+        Preferencias.guardarActualizarSola(act, encender)
+        refrescarYa()
+        if (!encender) return "Ya no se instala sola: cuando haya una versión nueva, aquí sale «Actualizar a v…»."
+        if (!Actualizador.conLlave(act)) { act.dialogoLlaveGitHub(); return "Para ver las versiones nuevas falta la llave de GitHub." }
+        Actualizador.buscar(act, aMano = true)
+        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
+        return if (android.os.Build.VERSION.SDK_INT >= 31) "Se actualiza sola: busca cada 3 h y se instala cuando nadie está comprando, en la forja " +
+            "ni en una praça, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
+            else "Se actualiza sola, pero en este Android cada instalación pide que la confirmes: te aviso con una notificación."
+    }
+
+    override fun buscarActualizacion(): String? {
+        if (!Actualizador.conLlave(act)) { act.dialogoLlaveGitHub(); return null }
+        Actualizador.buscar(act, aMano = true)
+        refrescarYa()
+        return null
+    }
+
+    override fun instalarActualizacion(): String? {
+        val v = Actualizador.nueva ?: return "No hay una versión nueva: toca «Buscar ahora»."
+        if (Actualizador.ocupada) return "Un momento: todavía la estoy bajando."
+        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle y vuelve a tocar «Actualizar a v${v.nombre}»."
+        Actualizador.instalar(act, aMano = true)
+        refrescarYa()
+        return "Instalando la v${v.nombre}: la app se cierra un momento" + (if (Registro.activo) " y se vuelve a conectar sola." else "; después ábrela de nuevo.")
+    }
+
+    override fun llaveDeGitHub(): String? {
+        act.dialogoLlaveGitHub()
+        return null
     }
 
     // ── Registro ─────────────────────────────────────────────────────────────────────────────────

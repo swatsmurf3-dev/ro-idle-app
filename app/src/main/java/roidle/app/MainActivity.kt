@@ -76,11 +76,21 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Registro.escuchar { controlador.refrescar() }
         controlador.refrescarYa()
+        // Las versiones nuevas (v1.204): al abrirla, si pasaron 3 h desde la última búsqueda. Mientras la miras no se instala sola.
+        Actualizador.enPantalla = true
+        Actualizador.buscar(this)
     }
 
     override fun onPause() {
         Registro.escuchar(null)
+        Actualizador.enPantalla = false
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Sin el bot conectado no hay nada que interrumpir: si la versión nueva ya está bajada, se instala al salir.
+        Actualizador.alSalir(this)
     }
 
     // ── Los paneles de «Más ajustes» ─────────────────────────────────────────────────────────────
@@ -515,7 +525,7 @@ class MainActivity : ComponentActivity() {
 
     private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
-    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está arriba, en los ajustes del autopiloto). */
+    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está en Bot › Lo que hace la app). */
     private fun armarPase(col: LinearLayout) {
         val activo = Preferencias.paseActivo(this)
         val d = Registro.datos
@@ -547,7 +557,7 @@ class MainActivity : ComponentActivity() {
             }
             if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"} para recoger en el juego (Temporada › Pase › Coletar todos).", Hud.AMBAR, 11.5f))
         }
-        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende el pase en los interruptores de arriba para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
+        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de batalla en grupo» en Bot › Lo que hace la app para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
         k.poner(col, p)
     }
 
@@ -563,19 +573,6 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { if (!porQueAbiertos.remove(clave)) porQueAbiertos += clave; repintar() }
         })
         if (abierto) k.poner(p, k.texto(texto, Hud.TENUE, 12f))
-    }
-
-    // ── «Todo automático» ──────────────────────────────────────────────────────────────────────
-
-    /** Enciende o apaga todo junto. Apagado deja el autopiloto en «Me pregunta» (calcula y te deja cada cambio con «Hazlo»). */
-    internal fun ponerTodoAutomatico(si: Boolean) {
-        Autopiloto.modo = if (si) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
-        Autopiloto.progresionEquipo = si
-        Preferencias.guardarAutopiloto(this)
-        Preferencias.guardarAlbumAutomatico(this, si); ServicioCaza.aplicarAlbum(si)
-        Preferencias.guardarCodexAutomatico(this, si); ServicioCaza.aplicarCodex(si)
-        Preferencias.guardarUsarPracas(this, si)
-        Preferencias.guardarPaseActivo(this, si); ServicioCaza.aplicarPaseYa()
     }
 
     /** Lo que el autopiloto quiere hacer y no hizo solo (con «Me pregunta», o algo que espera): cada cosa con «Hazlo». */
@@ -595,22 +592,16 @@ class MainActivity : ComponentActivity() {
         k.poner(col, pa)
     }
 
-    // ── Ajustes del autopiloto ──────────────────────────────────────────────────────────────────────
+    // ── Autopiloto: cómo va y límites ─────────────────────────────────────────────────────────────
 
-    /** Cada cosa de «Todo automático» por separado, con su explicación (cerrada), y los límites del autopiloto. */
+    /**
+     * Los límites del autopiloto y «Recalcular ahora». Desde la v1.204 aquí ya no están el modo ni los interruptores (equipo, álbum,
+     * Codex, praças, pase, cartas): eran una copia de los de Bot › Lo que hace la app, con otros nombres, y se veían contradecirse.
+     */
     private fun armarAjustesAutopiloto(col: LinearLayout) {
         val pm = k.panel(gap = 10)
-        k.poner(pm, k.rotulo("AUTOPILOTO"))
-        val modos = Autopiloto.Modo.values()
-        k.poner(pm, k.segmentos(listOf("Apagado", "Me pregunta", "Automático"), modos.indexOf(Autopiloto.modo)) { i ->
-            Autopiloto.modo = modos[i]; Preferencias.guardarAutopiloto(this); repintar()
-        })
-        k.poner(pm, k.texto(when (Autopiloto.modo) {
-            Autopiloto.Modo.APAGADO -> "No calcula ni hace nada."
-            Autopiloto.Modo.CONFIRMAR -> "Calcula cada 3 min y te deja cada acción con «Hazlo»."
-            Autopiloto.Modo.AUTO -> "Ajusta pociones y habilidades y cambia de mapa cuando conviene."
-        }, Hud.TENUE, 12.5f))
-        porQue(pm, "modo", "Automático ajusta pociones y habilidades, cambia de mapa cuando conviene y, con la progresión de equipo activa, compra o se pone mejoras verificables (también el arma que pide la build), purifica minerales y refina hasta +10 con lo que tengas (fallar no rompe: puede bajar un nivel). Nunca inserta cartas.")
+        k.poner(pm, k.rotulo("LÍMITES"))
+        k.poner(pm, k.texto("Mapa, pociones y habilidades: ${Autopiloto.modo.texto}. El modo y cada interruptor se cambian en Bot › Lo que hace la app.", Hud.TENUE, 12.5f))
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
         k.poner(cr, k.numeroEntrada((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L; Preferencias.guardarAutopiloto(this) })
@@ -620,50 +611,12 @@ class MainActivity : ComponentActivity() {
         k.poner(cm, k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2, 30); Preferencias.guardarAutopiloto(this) })
         k.poner(lim, cr, 0, peso = 1f); k.poner(lim, ct, 0, peso = 1f); k.poner(lim, cm, 0, peso = 1f)
         k.poner(pm, lim)
+        porQue(pm, "limites", "La reserva de zeny no se toca al comprar ni al refinar: por cuenta vale la mayor entre ésta y el 25 % de su saldo. Una compra de equipo que no es de la build se hace sola si se paga en menos de esas horas de caza y mejora al menos ese %.")
         k.poner(pm, k.botonLinea(if (Autopiloto.calculando) "Calculando…" else "Recalcular ahora", alto = 44) {
             if (!ServicioCaza.recalcularAutopiloto()) Autopiloto.calcular()
             repintar()
         })
         k.poner(col, pm)
-
-        // Cada interruptor por separado (lo mismo que junta «Todo automático»).
-        val pi = k.panel(gap = 8)
-        k.poner(pi, k.rotulo("CADA COSA POR SEPARADO"))
-        fun interruptor(titulo: String, encendido: Boolean, clave: String, explicacion: String, alCambiar: (Boolean) -> Unit) {
-            val f = k.fila(10)
-            k.poner(f, k.texto(titulo, Hud.TINTA, 13.5f), 0, peso = 1f)
-            k.poner(f, k.interruptor(encendido) { si -> alCambiar(si); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(pi, f)
-            porQue(pi, clave, explicacion)
-        }
-        interruptor("Progresión de equipo", Autopiloto.progresionEquipo, "progresion",
-            "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos accesorios): se pone lo que ya tengas, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con pasos seguros le gana, la refina y se la pone. No cambia una pieza con cartas ni una que rinda más. Refina en la forja de Hollgrehenn hasta +10 con materiales que ya tengas (arriba de +4 en armadura o +7/+6/+5/+4 en arma puede fallar y bajar un nivel; nunca se rompe) y purifica los minerales brutos con Dietrich. Solo actúa con el autopiloto en Automático; reserva por cuenta: la mayor entre la reserva configurada y el 25 % del saldo.") { si ->
-            Autopiloto.progresionEquipo = si; Preferencias.guardarAutopiloto(this)
-        }
-        interruptor("Álbum de cartas", Preferencias.albumAutomatico(this), "album",
-            "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú.") { si ->
-            Preferencias.guardarAlbumAutomatico(this, si); ServicioCaza.aplicarAlbum(si)
-        }
-        interruptor("Puntos del Codex", Preferencias.codexAutomatico(this), "codex",
-            "Cada 20 min, cada personaje abre su Codex y gasta los puntos que ganó (entradas cumplidas, nivel, desafíos) en los atributos que sirven a su papel: el que pega con armas, Ataque físico y Velocidad de ataque; el de magia, Ataque mágico, Reducción de recarga y SP máximo; el tanque, HP máximo y Defensa física; el de apoyo, SP y HP máximos, defensas y Reducción de recarga. Cada punto va donde más rinde: como cada nivel cuesta más que el anterior, reparte entre esos atributos en vez de subir uno solo al 20, y si el que más conviene cuesta más de lo que tiene, guarda los puntos. Lo gastado no se recupera.") { si ->
-            Preferencias.guardarCodexAutomatico(this, si); ServicioCaza.aplicarCodex(si)
-        }
-        interruptor("Praças de EXP y Zeny", Preferencias.usarPracas(this), "pracas",
-            "Cuando un personaje tiene tiempo libre hoy en su Praça de EXP (primero) o en la de Zeny, va solo (cada uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás siguen cazando. Nunca usa tickets. La principal, solo con el autopiloto en Automático; un apoyo puro solo si es de la línea del Acólito (va a la de mortos-vivos y cura como ataque).") { si ->
-            Preferencias.guardarUsarPracas(this, si)
-        }
-        interruptor("Pase de batalla con el grupo", Preferencias.paseActivo(this), "pase",
-            "Junta las misiones de matar monstruos de todos tus personajes conectados y las hace una por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Solo las misiones que suman XP. Al terminar, los monstruos ignorados vuelven a como estaban y el autopiloto elige mapa otra vez. El grupo siempre caza junto.") { si ->
-            Preferencias.guardarPaseActivo(this, si)
-            if (!ServicioCaza.aplicarPaseYa() && si) toast("Se empieza al conectar.")
-        }
-        interruptor("Farmear cartas del álbum", Preferencias.farmearCartas(this), "cartas",
-            "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados (ni registradas en su cuenta ni en su mochila) y elige la que más cartas útiles da por hora: la probabilidad de la carta con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el mapa más rápido y seguro donde entran todos, y cuántos la necesitan. El grupo va a ese mapa y el bot caza solo a ese monstruo. Sigue con esa carta hasta que ya nadie la necesite; cada 15 min mira si otra rinde al menos 1,5 veces más. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta. Con «Álbum de cartas» encendido, cada carta que cae se registra sola.") { si ->
-            Preferencias.guardarFarmearCartas(this, si)
-            if (!ServicioCaza.aplicarCartasYa() && si) toast("Se empieza al conectar.")
-        }
-        k.poner(pi, k.texto("Los cursos del Eden y el cambio de clase siempre van solos (el cambio de clase, con la build que elijas tú).", Hud.APAGADO, 11f))
-        k.poner(col, pi)
     }
 
     /** Lo que calcula el motor: lo aprendido cazando, roles, riesgo, mapas, equipo y las rutas al 99. */
@@ -1301,6 +1254,57 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // ── Actualizaciones (v1.204) ─────────────────────────────────────────────────────────────────
+
+    /**
+     * La llave de GitHub para ver las versiones nuevas: el repositorio de la app es privado y sin ella Releases no contesta. Una llave
+     * «fine-grained» de solo lectura, solo para este repositorio; se guarda cifrada y solo viaja a GitHub.
+     */
+    internal fun dialogoLlaveGitHub() {
+        val col = k.columna(8).apply { setPadding(k.dp(20), k.dp(8), k.dp(20), 0) }
+        k.poner(col, k.texto("El repositorio de la app es privado: para ver las versiones nuevas hace falta una llave de GitHub de solo " +
+            "lectura. Se guarda cifrada en el teléfono y solo viaja a GitHub.", Hud.TENUE, 12.5f))
+        k.poner(col, k.texto("En GitHub (con tu cuenta, la dueña del repositorio): «Abrir GitHub» › Token name: RO Idle › Expiration: la " +
+            "más larga › Repository access: «Only select repositories» › ${Actualizador.REPO.substringAfter('/')} › Permissions › Contents: " +
+            "«Read-only» › Generate token. Copia la llave (empieza con github_pat_) y pégala aquí.", Hud.TINTA, 12.5f))
+        val campo = k.campo("github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
+        k.poner(col, campo, alto = k.dp(50))
+        val dialogo = android.app.AlertDialog.Builder(this).setTitle("Llave de GitHub").setView(col)
+            .setNeutralButton("Abrir GitHub", null).setNegativeButton("Cancelar", null).setPositiveButton("Guardar", null).show()
+        dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Actualizador.CREAR_LLAVE))) }
+            catch (e: Exception) { aviso("No encontré un navegador: abre ${Actualizador.CREAR_LLAVE}") }
+        }
+        dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val llave = campo.text.toString().trim()
+            when {
+                llave.isEmpty() -> campo.error = "Pega la llave."
+                llave.any { it.isWhitespace() } || llave.length < 20 || !(llave.startsWith("github_pat_") || llave.startsWith("ghp_")) ->
+                    campo.error = "No parece una llave de GitHub (empieza con github_pat_ o ghp_)."
+                else -> {
+                    dialogo.dismiss()
+                    Actualizador.guardarLlave(this, llave)
+                    // Para que después se instale sin preguntar: «Instalar apps desconocidas» para RO Idle, una vez.
+                    val pidio = Preferencias.actualizarSola(this) && pedirPermisoDeInstalar()
+                    aviso(if (pidio) "Llave guardada. Ahora permite «Instalar apps desconocidas» para RO Idle: así se actualiza sola."
+                        else "Llave guardada: busco la versión nueva (míralo en Cuentas › Actualizaciones).")
+                    repintar()
+                }
+            }
+        }
+    }
+
+    /**
+     * «Instalar apps desconocidas» para RO Idle (una vez): sin ese permiso Android no deja que la app se instale su versión nueva. Si
+     * falta, abre la pantalla de Android donde se da y devuelve true.
+     */
+    internal fun pedirPermisoDeInstalar(): Boolean {
+        if (packageManager.canRequestPackageInstalls()) return false
+        try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+        catch (e: Exception) { aviso("Ábrelo a mano: Ajustes › Apps › RO Idle › Instalar apps desconocidas.") }
+        return true
     }
 
     // ── Órdenes ─────────────────────────────────────────────────────────────────────────────────

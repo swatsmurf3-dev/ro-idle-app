@@ -30,6 +30,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan | v1.179 |
 | Juego | Copia automática del cliente y la wiki cada 6 h | 28-nov |
+| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app) | v1.204 |
 
 ---
 

@@ -142,6 +142,8 @@ Si la wiki cambia, se vuelve a correr el script y sale un APK nuevo.
   corte con la pantalla apagada. La app pide que la excluyan del ahorro de batería.
 - La contraseña se guarda **cifrada en el teléfono** y solo viaja al servidor del juego.
 - **Compilación:** GitHub Actions con cada push a `main` → APK en Releases. Todo sale del teléfono.
+- **Actualizarse** (v1.204): la app busca la versión nueva en Releases (el repositorio es privado: con una llave de GitHub de solo
+  lectura) y, con «Actualizar sola», se instala en un momento tranquilo y vuelve a conectar.
 - **La lógica pura** (protocolo, puntaje de mapas, armado de la config) lleva pruebas JUnit que corren
   en el CI; si divergen, el build falla.
 - **La pantalla** (v1.201) está hecha con Jetpack Compose, con el diseño «noche y oro». Sus capturas de verificación corren con
@@ -3153,3 +3155,66 @@ las de refinamiento y la build seleccionada».
   - Las casillas siguen mandando, y las claves nuevas valen aunque antes las hubieras tocado.
 - `AppRealTest` (3), `PantallaConVisualesTest` (3) y `CapturasTest` (20) siguen en verde. El núcleo no cambió (725 pruebas).
 - El APK de depuración se arma.
+
+## Un solo lugar para lo automático, y la app que se actualiza sola (v1.204, 7-dic-2026)
+
+Lo que mandó Angel: «en las opciones de bot están las automatizaciones, pero mero arriba en la ranura o icono de opciones también
+están ahí y se contradicen, o si desactivo una no hace nada hasta que desactive en los dos apartados»; y «una opción para cuando haya
+una versión nueva de la aplicación se actualice».
+
+**Qué pasaba**
+- Los mismos controles estaban dos veces, con otros nombres: en Bot › Lo que hace la app y en la rueda › Más ajustes › «Ajustes del
+  autopiloto» (el modo, «Progresión de equipo», álbum, Codex, praças, pase y cartas).
+- En Bot, «Elegir mapa y pociones» era el mismo modo del autopiloto que el control de abajo: apagarlo lo dejaba en «Me pregunta».
+- Fuera de «Automático», cinco cosas se frenaban sin decirlo aunque su interruptor siguiera encendido: comprar equipo, refinar y
+  purificar, ponerse lo de la mochila, encajar las cartas de la build y la praça de la principal (los acompañantes sí iban). Para que
+  hiciera caso había que mover el modo, que estaba en otro lado: «hasta que desactive en los dos apartados».
+- El pase y el farmeo de cartas cazan, cada uno, un solo monstruo: apagando uno, el otro seguía y parecía que el interruptor no hacía
+  nada.
+- Para actualizar había que bajar el APK de Releases y instalarlo a mano.
+
+**Qué cambia**
+- Lo que se enciende y se apaga está en un solo lugar, Bot › Lo que hace la app (`LoQueHaceLaApp`): «Todo automático»; el modo de
+  «Mapa, pociones y habilidades» (Apagado · Me pregunta · Automático) con una línea de lo que hace y su enlace («Lo que propone ›» o
+  «Límites ›»); y seis interruptores: equipo, álbum, Codex, praças, pase y cartas. «¿Qué hace cada uno?» se abre con la explicación de
+  cada uno.
+- Cada interruptor manda solo en lo suyo, con cualquier modo, y al tocarlo se guarda y se aplica en todas las cuentas conectadas. El
+  modo decide solo el mapa, las pociones y las habilidades.
+  - El equipo (comprar, ponerse lo de la mochila, encajar las cartas de la build, refinar y purificar) va con su interruptor. Con el
+    modo apagado y el equipo encendido, el cálculo sigue cada 3 min para las compras; con los dos apagados no calcula solo.
+  - La praça de la principal va con el interruptor de las praças, como los acompañantes.
+  - «El autopiloto sugiere algo» avisa solo con «Me pregunta» y lleva a Bot › «Lo que propone ›».
+  - Apagar el pase con el farmeo de cartas encendido (o al revés) lo avisa: el grupo puede seguir cazando un solo monstruo por el otro.
+- La rueda › Más ajustes › «Autopiloto: cómo va y límites» queda con lo que propone («Hazlo»), cómo va, la reserva de zeny, las horas
+  para pagarse, la mejora mínima y «Recalcular ahora», más una franja «Ir a Bot». El panel del pase muestra sus misiones; se enciende
+  en Bot.
+- Cuentas › Actualizaciones (`Actualizador`): la versión instalada o la nueva, «Actualizar sola» (encendido de fábrica), la llave de
+  GitHub y «Buscar ahora» o «Actualizar a v…».
+  - El repositorio es privado: hace falta una llave de GitHub fine-grained de solo lectura (solo este repositorio, «Contents:
+    Read-only»). Se guarda cifrada junto a la cuenta del juego y solo viaja a api.github.com. El diálogo dice cómo crearla y abre la
+    página de GitHub.
+  - Busca en Releases cada 3 h con el bot conectado y al abrir la app. El número sale de la etiqueta `vN`, que es el versionCode del
+    APK (`VersionesPublicadas`).
+  - Con «Actualizar sola», baja el APK apenas sale y revisa que sea de esta app, más nuevo y con la misma firma. Lo instala en un
+    momento tranquilo: nadie en un mandado (tienda, forja, praça, encaje, cambio de clase), viajando ni en la fila de una praça, con la
+    app cerrada y sin el juego abierto a mano. Sin el bot conectado, al salir de la app.
+  - Desde Android 12 se instala sin preguntar (`USER_ACTION_NOT_REQUIRED`: la app se actualiza a sí misma) si tiene «Instalar apps
+    desconocidas», que se da una vez (la app lleva a esa pantalla). En Android 8–11, o si el sistema lo pide igual, sale su ventana de
+    confirmar; con la app cerrada, un aviso para tocar.
+  - Al instalarse, Android cierra la app. Si el bot estaba conectado, `AlActualizarse` (MY_PACKAGE_REPLACED) lo vuelve a conectar como
+    estaba (con la principal, o solo los acompañantes si el líder iba en el navegador) y avisa «RO Idle se actualizó a la v…».
+  - Lo que falla se dice en una frase (llave vencida o sin permiso, sin espacio, cancelada, otra firma) y se reintenta en 30 min o 6 h.
+  - Esta versión, la primera con el actualizador, se instala a mano; las siguientes, solas.
+
+**Comprobado**
+- `VersionesPublicadasTest` (3), nuevo: el número de la etiqueta (`v205`, `v1.205`), la más nueva con APK y mayor que la instalada, y
+  que no toma borradores, pre-versiones ni releases sin APK subido. El núcleo, en verde (728 pruebas).
+- El APK de depuración se arma y las pruebas de la app compilan, con dos nuevas en `AppRealTest`: `cadaInterruptorMandaSoloEnLoSuyo`
+  (el modo no toca los interruptores; cada uno se apaga y se guarda con cualquier modo; «Todo automático»; el aviso del pase con las
+  cartas; el panel de la rueda sin el modo ni los interruptores) y `actualizacionesSinLlave` (lo dice, no busca nada y pide la llave).
+  La de la pantalla de conectar ahora pide los seis interruptores, cada uno con su explicación.
+- Sin correr en esta sesión: las pruebas con Robolectric (`gradle :app:testDebugUnitTest`). Maven Central dejó de contestar a este
+  entorno (429, `retry-after` de ~8 h) y faltaba bajar `nativeruntime-dist-compat`, que Robolectric necesita. Quedan para la próxima
+  corrida.
+- La instalación misma (Android, `PackageInstaller`, volver a conectar con MY_PACKAGE_REPLACED) solo se puede ver en el teléfono: con
+  esta versión instalada a mano y la llave puesta, la siguiente que salga en Releases debería instalarse sola.

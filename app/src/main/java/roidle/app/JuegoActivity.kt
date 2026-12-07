@@ -164,6 +164,9 @@ class JuegoActivity : Activity() {
         /** Las pantallas abiertas por cuenta (−1 = la principal), para cerrarlas cuando la app retoma a ese personaje. */
         private val abiertas = HashMap<Int, java.lang.ref.WeakReference<JuegoActivity>>()
 
+        /** Hay alguna pantalla del juego abierta (juegas a mano): la app no se actualiza sola mientras tanto (v1.204). */
+        fun hayAbiertas(): Boolean = synchronized(abiertas) { abiertas.values.any { it.get()?.isFinishing == false } }
+
         /** La app retoma la cuenta [ranura]: su pantalla del juego se cierra (el servidor ya desconectó esa sesión). */
         fun cerrar(ranura: Int?) {
             val a = synchronized(abiertas) { abiertas.remove(ranura ?: -1)?.get() } ?: return

@@ -316,6 +316,19 @@ object Preferencias {
     fun codexAutomatico(c: Context): Boolean = p(c).getBoolean("codex_automatico", true)
     fun guardarCodexAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }
 
+    // ── Actualizaciones de la app (v1.204) ───────────────────────────────────────────────────────────
+
+    /** «Actualizar sola»: bajar cada versión nueva apenas sale e instalarla en un momento tranquilo (por omisión, sí). */
+    fun actualizarSola(c: Context): Boolean = p(c).getBoolean("actualizar_sola", true)
+    fun guardarActualizarSola(c: Context, v: Boolean) { p(c).edit().putBoolean("actualizar_sola", v).apply() }
+
+    /** La versión que se instaló con el bot conectado (0 = ninguna) y cuándo: al estar, se vuelve a conectar sola. */
+    fun reanudar(c: Context): Pair<Int, Long> = p(c).let { it.getInt("reanudar_version", 0) to it.getLong("reanudar_en", 0L) }
+    /** Se escribe ya (commit): enseguida Android cierra la app para instalar la versión nueva. */
+    fun guardarReanudar(c: Context, version: Int) {
+        p(c).edit().putInt("reanudar_version", version).putLong("reanudar_en", System.currentTimeMillis()).commit()
+    }
+
     /**
      * Cómo arrancaste la app la última vez: con «líder en navegador» (el nombre del líder y las cuentas elegidas) o con
      * la principal (null). Para que «Volver al automático» con la app parada arranque igual que antes.

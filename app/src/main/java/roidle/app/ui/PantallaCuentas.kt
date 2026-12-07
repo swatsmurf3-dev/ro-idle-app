@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.dp
 /** Lo de antes que todavía no tiene diseño: se abre en una hoja aparte con su panel de siempre (con los colores nuevos). */
 enum class Avanzado(val titulo: String, val icono: String) {
     GRUPO("Grupo y acompañantes", "users"),
-    AUTOPILOTO("Ajustes del autopiloto", "sliders-horizontal"),
+    /** Cómo va, lo que propone («Hazlo») y los límites. Sin interruptores (v1.204): esos están solo en Bot › Lo que hace la app. */
+    AUTOPILOTO("Autopiloto: cómo va y límites", "sliders-horizontal"),
     MISIONES("Misiones e historia", "scroll-text"),
     PROGRESION("Objetivos y progresión", "trophy"),
     BUILDS("Guía de builds", "book-open"),
@@ -134,6 +135,7 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 }
             }
         }
+        Actualizaciones(v, control, nav)
         if (v.activa) {
             BotonDelineado("Desconectar a todos", Modifier.fillMaxWidth().padding(top = 6.dp), color = c.rojo, borde = c.rojo.al(0.5f), alto = 50f, tam = 14f) {
                 nav.cuentas = false
@@ -141,6 +143,44 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             }
         }
         if (v.version.isNotBlank()) Centrado { Texto("RO Idle · v${v.version}", nunito(12f, 700, c.apagado), lineas = 1) }
+    }
+}
+
+/**
+ * Las versiones nuevas de la app (v1.204): el estado, «Actualizar sola», la llave de GitHub (el repositorio es privado: sin ella no se
+ * ven las Releases) y el botón para buscar o instalar ya.
+ */
+@Composable
+private fun Actualizaciones(v: VistaApp, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val u = v.actualizacion
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RotuloDeGrupo("Actualizaciones")
+        TarjetaLista {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icono(if (u.nueva != null) "arrow-up" else "refresh-cw", if (u.nueva != null) c.verde else c.oro, 22f)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Texto(if (u.nueva != null) "Hay una nueva: v${u.nueva}" else "RO Idle" + (if (v.version.isNotBlank()) " v${v.version}" else ""),
+                        nunito(15f, 800, if (u.nueva != null) c.verde else c.tinta), lineas = 1)
+                    if (u.estado.isNotBlank()) Texto(u.estado, nunito(12f, 700, c.tinta3, alto = 1.35f))
+                }
+            }
+            Separador()
+            FilaInterruptor("Actualizar sola", u.sola) { nav.aviso.mostrar(control.actualizarSola(it)) }
+            Separador()
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.aviso.mostrar(control.llaveDeGitHub()) }.padding(start = 14.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Texto("Llave de GitHub", nunito(14.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
+                Texto(if (u.conLlave) "Guardada · cambiar" else "Falta · ponerla", nunito(13f, 800, if (u.conLlave) c.tinta3 else c.ambar), lineas = 1)
+                Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
+            }
+        }
+        when {
+            u.ocupada -> BotonSecundario(if (u.nueva != null) "Bajando la v${u.nueva}…" else "Buscando…", Modifier.fillMaxWidth(), alto = 46f) { }
+            u.nueva != null -> BotonOro("Actualizar a v${u.nueva}", Modifier.fillMaxWidth(), alto = 50f, tam = 14.5f) { nav.aviso.mostrar(control.instalarActualizacion()) }
+            else -> BotonSecundario("Buscar ahora", Modifier.fillMaxWidth(), alto = 46f, icono = "refresh-cw") { nav.aviso.mostrar(control.buscarActualizacion()) }
+        }
     }
 }
 
@@ -152,6 +192,17 @@ fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
             TituloOrnamental(a.titulo, 24f) {
                 BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.avanzado = null }
+            }
+        }
+        // El modo y cada interruptor están en un solo lugar (v1.204): aquí solo el camino hasta allí.
+        if (a == Avanzado.AUTOPILOTO) {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().background(c.superficie, redondo(14f))
+                .marco(c.oro.al(0.35f), redondo(14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Texto("Lo que se enciende y se apaga está en Bot › Lo que hace la app.", nunito(13f, 700, c.tinta2, alto = 1.35f), Modifier.weight(1f))
+                BotonSecundario("Ir a Bot", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    nav.avanzado = null; nav.cuentas = false; nav.ir(Pestana.BOT)
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { control.PanelAvanzado(a) }

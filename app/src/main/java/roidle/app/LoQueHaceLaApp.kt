@@ -1,0 +1,112 @@
+package roidle.app
+
+import android.content.Context
+
+/**
+ * Los interruptores de Bot › Lo que hace la app y «Todo automático» (v1.204): cómo se aplican y qué hace cada uno.
+ *
+ * Están en un solo lugar de la pantalla. Antes había otra copia en la rueda › Más ajustes › Ajustes del autopiloto (con otros nombres y
+ * el modo repetido) y en Bot el interruptor «Elegir mapa y pociones» era el mismo modo que el control de abajo. Con ese interruptor
+ * apagado («Me pregunta») la compra y el refino, ponerse lo de la mochila, encajar cartas y la praça de la principal se frenaban sin
+ * decirlo, aunque su interruptor siguiera encendido: parecía que había que apagar o encender todo en los dos lados.
+ *
+ * Ahora cada interruptor manda solo en lo suyo, con cualquier modo, y se aplica en el momento a todas las cuentas conectadas. El modo
+ * (Apagado · Me pregunta · Automático) decide solo el mapa, las pociones y las habilidades.
+ */
+object LoQueHaceLaApp {
+    /** Los interruptores, en el orden de la pantalla. */
+    val CLAVES = listOf("equipo", "album", "codex", "pracas", "pase", "cartas")
+
+    fun encendida(c: Context, clave: String): Boolean = when (clave) {
+        "equipo" -> Autopiloto.progresionEquipo
+        "album" -> Preferencias.albumAutomatico(c)
+        "codex" -> Preferencias.codexAutomatico(c)
+        "pracas" -> Preferencias.usarPracas(c)
+        "pase" -> Preferencias.paseActivo(c)
+        "cartas" -> Preferencias.farmearCartas(c)
+        else -> false
+    }
+
+    /** Enciende o apaga [clave], lo guarda y lo aplica ya en lo que esté conectado (las praças las revisa el reloj cada segundo). */
+    fun cambiar(c: Context, clave: String, encender: Boolean) {
+        guardar(c, clave, encender)
+        aplicar(clave, encender)
+    }
+
+    /**
+     * «Todo automático»: encendido, el modo en Automático, el mapa sin fijar y todo encendido; apagado, el modo en «Me pregunta» (el
+     * mapa, las pociones y las habilidades te los propone con «Hazlo») y todo apagado. Primero se guarda todo y después se aplica: el
+     * pase y el farmeo de cartas se miran uno al otro al apagarse.
+     */
+    fun todo(c: Context, encender: Boolean) {
+        Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
+        if (encender) Autopiloto.mapaFijado = null
+        CLAVES.forEach { guardar(c, it, encender) }
+        CLAVES.forEach { aplicar(it, encender) }
+    }
+
+    private fun guardar(c: Context, clave: String, encender: Boolean) {
+        when (clave) {
+            // Con el equipo se guarda también el modo (van juntos en las preferencias del autopiloto): «Todo automático» lo cambia antes.
+            "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
+            "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
+            "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
+            "pracas" -> Preferencias.guardarUsarPracas(c, encender)
+            "pase" -> Preferencias.guardarPaseActivo(c, encender)
+            "cartas" -> Preferencias.guardarFarmearCartas(c, encender)
+        }
+    }
+
+    private fun aplicar(clave: String, encender: Boolean) {
+        when (clave) {
+            "album" -> ServicioCaza.aplicarAlbum(encender)
+            "codex" -> ServicioCaza.aplicarCodex(encender)
+            "pase" -> ServicioCaza.aplicarPaseYa()
+            "cartas" -> ServicioCaza.aplicarCartasYa()
+            // El equipo y las praças se leen en vivo en cada revisión.
+        }
+    }
+
+    // ── Qué hace cada uno (Bot › «¿Qué hace cada uno?») ──────────────────────────────────────────────
+
+    const val EXPLICA_MODO = "Automático cambia de mapa cuando conviene (como mucho cada 30 min; antes si alguien del grupo no puede " +
+        "entrar o si ahí se muere seguido), elige la poción y el umbral más baratos que lo mantienen a salvo y reparte papeles y " +
+        "habilidades según el monstruo. «Me pregunta» calcula lo mismo cada 3 min y te deja cada cambio con «Hazlo». Apagado no cambia " +
+        "nada de eso. Mientras el pase, el farmeo de cartas o el piloto de misiones cazan algo, ellos eligen el mapa. Los interruptores " +
+        "de abajo no dependen del modo."
+
+    const val EXPLICA_EQUIPO = "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos " +
+        "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
+        "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
+        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. Refina en la forja de " +
+        "Hollgrehenn hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
+        "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con Dietrich. " +
+        "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
+        "compra, no refina, no encaja ni se pone nada solo."
+
+    const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
+        "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +
+        "la build las guarda para encajarlas. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú."
+
+    const val EXPLICA_CODEX = "Cada 20 min, cada personaje abre su Codex y gasta los puntos que ganó en los atributos que sirven a su " +
+        "papel: el que pega con armas, Ataque físico y Velocidad de ataque; el de magia, Ataque mágico, Reducción de recarga y SP " +
+        "máximo; el tanque, HP máximo y Defensa física; el de apoyo, SP y HP máximos, defensas y Reducción de recarga. Reparte entre " +
+        "esos atributos (cada nivel cuesta más que el anterior) y, si el que más conviene cuesta más de lo que tiene, guarda los " +
+        "puntos. Lo gastado no se recupera."
+
+    const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Praça de EXP (primero) o en la de Zeny, va solo (cada " +
+        "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
+        "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de mortos-vivos, curando como " +
+        "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
+
+    const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
+        "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +
+        "caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Al terminar o al apagarlo, los monstruos ignorados " +
+        "vuelven a como estaban y el modo de arriba elige el mapa otra vez."
+
+    const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados y elige la que " +
+        "más cartas útiles da por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el " +
+        "mapa más rápido y seguro, y cuántos la necesitan). El grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la " +
+        "necesite. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta (para " +
+        "que el grupo deje de cazar un solo monstruo, apaga los dos)."
+}

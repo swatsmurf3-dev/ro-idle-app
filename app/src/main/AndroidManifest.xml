@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Actualizarse sola (v1.204): instalar la versión nueva de Releases; desde Android 12, sin preguntar (es la misma app). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:allowBackup="false"
@@ -40,5 +43,13 @@
             android:name=".ServicioCaza"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- La respuesta de Android al instalar la versión nueva, y el aviso de que ya está (para volver a conectar). -->
+        <receiver android:name=".ResultadoDeInstalacion" android:exported="false" />
+        <receiver android:name=".AlActualizarse" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -154,19 +154,23 @@ object Demo {
         LineaVista("19:55", TipoLinea.RED, "Conecté a los 4. Todo en orden."),
     )
 
+    // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
-        ParteAutomatica("mapa", "Elegir mapa y pociones", true), ParteAutomatica("equipo", "Comprar y refinar equipo", true),
-        ParteAutomatica("album", "Registrar cartas del álbum", true), ParteAutomatica("codex", "Gastar puntos del Codex", true),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false), ParteAutomatica("pase", "Pase de batalla en grupo", true),
-        ParteAutomatica("cartas", "Farmear cartas del álbum", false),
+        ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO),
+        ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM),
+        ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX),
+        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
+        ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
     )
 
     fun vista(pausados: Boolean = false): VistaApp {
         val ps = personajes()
-        return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2),
+        return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2, roidle.app.LoQueHaceLaApp.EXPLICA_MODO),
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
-            version = "1.201")
+            version = "1.204",
+            actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true))
     }
 
     private data class MapaDemo(val n: String, val exp: Int, val zeny: Int, val riesgo: Riesgo, val ab: Int, val aqui: Boolean = false)
@@ -253,6 +257,10 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true) : ControlUi
     override fun todoAutomatico(encender: Boolean) = if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
     override fun parteAutomatica(clave: String, encender: Boolean): String? = null
     override fun modoAutopiloto(modo: Int): String? = null
+    override fun actualizarSola(encender: Boolean): String? = null
+    override fun buscarActualizacion(): String? = null
+    override fun instalarActualizacion(): String? = "Instalando la v1.205: la app se cierra un momento y se vuelve a conectar sola."
+    override fun llaveDeGitHub(): String? = null
     override fun editarBotJuego(clave: String, cambio: CambioBot): String? = null
     override fun guardarBotJuego(clave: String) = "Guardado en el juego para ${nombre(clave)}."
     override fun deshacerBotJuego(clave: String): String? = null

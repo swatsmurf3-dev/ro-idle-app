@@ -265,8 +265,8 @@ class ServicioCaza : Service() {
         s.quierePase = Preferencias.paseActivo(this)
         s.albumAutomatico = Preferencias.albumAutomatico(this)
         s.datosDelJuego = Registro.datos
+        // Encajar las cartas de la build va con el interruptor del equipo, con cualquier modo (v1.204: antes solo en «Automático»).
         s.encajarCartas = { Autopiloto.progresionEquipo }
-        s.encajarSolo = { Autopiloto.modo == Autopiloto.Modo.AUTO }
         Registro.albumPrincipal = s.album
         // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
         s.codexAutomatico = Preferencias.codexAutomatico(this)
@@ -308,6 +308,8 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         // La forja (refino y purificación), cada minuto y por personaje: ya no espera la vuelta del autopiloto (v1.181).
         h.scheduleWithFixedDelay({ try { revisarForja(sesion) } catch (e: Exception) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
+        // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
+        h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Exception) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
         // También con una carta todavía puesta de objetivo tras apagarlo: si el pase no avanza, sus avisos no llegan y quedaba puesta.
         h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta) sesion?.let { pasear(it) } } catch (e: Exception) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
@@ -600,7 +602,6 @@ class ServicioCaza : Service() {
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
         s2.datosDelJuego = Registro.datos
         s2.encajarCartas = { Autopiloto.progresionEquipo }
-        s2.encajarSolo = { Autopiloto.modo == Autopiloto.Modo.AUTO }
         a.album = s2.album
         s2.codexAutomatico = Preferencias.codexAutomatico(this)
         s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.conAciertoYEsquiva(roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)),
@@ -888,13 +889,13 @@ class ServicioCaza : Service() {
         val nombre = Registro.nombrePersonaje
         alTerminarPraca(s, nombre, "")
         retomarPracaPendiente(s, nombre, "")
-        // La principal: solo con el autopiloto en «Automático» y sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de
-        // cartas sí va, de a uno (v1.190): el tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el
-        // pase casi nunca para, la principal no entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con
-        // sus 30 + 30 min libres al final del día).
+        // La principal: sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de cartas sí va, de a uno (v1.190): el
+        // tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el pase casi nunca para, la principal no
+        // entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con sus 30 + 30 min libres al final del día).
+        // Con cualquier modo del autopiloto, como los acompañantes (v1.204: antes solo en «Automático», aunque el interruptor de las
+        // praças estuviera encendido).
         val otroEnSuPraca = companeros.any { o -> o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null }
         val quienDecide = when {
-            Autopiloto.modo != Autopiloto.Modo.AUTO -> "el autopiloto no está en «Automático»"
             Registro.piloto.activo -> "el piloto de misiones decide el mapa"
             Registro.paseObjetivo != null && otroEnSuPraca -> "otro del grupo está en su praça (durante el pase, de a uno)"
             else -> null
@@ -1236,7 +1237,8 @@ class ServicioCaza : Service() {
      * servidor no la puso, y tras 3 intentos, a la hora.
      */
     private fun ponerseDeLaMochila(s: Sesion, a: Acompanante?) {
-        if (!Autopiloto.progresionEquipo || Autopiloto.modo != Autopiloto.Modo.AUTO) return
+        // Con el interruptor del equipo, con cualquier modo del autopiloto (v1.204: antes solo en «Automático»).
+        if (!Autopiloto.progresionEquipo) return
         val nombre = a?.nombre ?: Registro.nombrePersonaje
         if (nombre.isBlank()) return
         val ahora = System.currentTimeMillis()
@@ -2526,11 +2528,11 @@ class ServicioCaza : Service() {
 
     /**
      * Por qué la progresión de equipo no puede actuar ahora (null = puede revisar los planes). El piloto de misiones y el pase no la
-     * frenan: sus viajes (la tienda, la forja) duran segundos, como los de la munición, y vuelven al mapa de la misión.
+     * frenan: sus viajes (la tienda, la forja) duran segundos, como los de la munición, y vuelven al mapa de la misión. El modo del
+     * autopiloto tampoco (v1.204): decide el mapa, las pociones y las habilidades; el equipo va con su interruptor.
      */
     private fun porQueNoProgresa(s: Sesion): String? = when {
-        !Autopiloto.progresionEquipo -> "Desactivada."
-        Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
+        !Autopiloto.progresionEquipo -> "Apagada (Bot › Lo que hace la app › Comprar y refinar equipo)."
         Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
         !s.protocoloEstable -> "En espera: la conexión lleva menos de 60 s estable."
         s.enMandado || s.viajando || s.muerto -> s.refinoEnCurso?.let { "En curso: $it." } ?: "En espera: tu principal está ${s.ocupacion() ?: "ocupada"}."
@@ -2715,8 +2717,7 @@ class ServicioCaza : Service() {
         if (!conPrincipal && companeros.isEmpty()) return
         val global = when {
             !roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada -> "El refino automático está desactivado."
-            !Autopiloto.progresionEquipo -> "La progresión de equipo está desactivada."
-            Autopiloto.modo != Autopiloto.Modo.AUTO -> "Solo actúa con el autopiloto en «Automático» (ahora: ${Autopiloto.modo.texto})."
+            !Autopiloto.progresionEquipo -> "Apagado (Bot › Lo que hace la app › Comprar y refinar equipo)."
             Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
             else -> null
         }
@@ -2752,7 +2753,7 @@ class ServicioCaza : Service() {
             // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.200): con la progresión en automático, si le alcanza
             // (las mismas reglas de la compra), no se intentó en las últimas 24 h y puede ir a comprar (un acompañante, contigo y con su bot).
             val intentadas = Autopiloto.intentadasDe(nombre)
-            val puedeComprar = Autopiloto.progresionEquipo && Autopiloto.modo == Autopiloto.Modo.AUTO &&
+            val puedeComprar = Autopiloto.progresionEquipo &&
                 (ac == null || (Registro.grupo?.apoyoDisponible(ac.nombre) == true && ac.botLigado == true))
             val compraria: (roidle.nucleo.EquipoDeBuild.Linea) -> Boolean = { l ->
                 puedeComprar && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 &&
@@ -2891,11 +2892,23 @@ class ServicioCaza : Service() {
         Registro.anotar("Compra [$quien]: voy a comprar $nombre en ${t.nombre} y me la pongo (lo pediste).")
     }
 
+    /**
+     * Para instalar sola una versión nueva (v1.204): nadie en un mandado (tienda, forja, purificación, praça, encaje, cambio de clase),
+     * viajando ni en la fila de una praça. Al instalarse, Android cierra la app y la conexión se corta un momento.
+     */
+    private fun momentoTranquilo(): Boolean = (listOfNotNull(sesion) + companeros.map { it.sesion })
+        .none { it.enMandado || it.viajando || it.turnoDePraca != null || it.filaDePraca != null }
+
     /** Vueltas seguidas del autopiloto que aplicaron config de combate (la siguiente le da el turno al mapa). */
     private var vueltasConConfig = 0
 
+    /**
+     * Cada 3 min cazando: el cálculo y lo que el modo deja hacer con él. El modo decide el mapa, las pociones y las habilidades; las
+     * compras de equipo van con su interruptor, con cualquier modo (v1.204: antes, fuera de «Automático», no se compraba nada aunque el
+     * interruptor estuviera encendido). Con el modo apagado y el equipo apagado no se calcula solo («Recalcular ahora» sí).
+     */
     private fun revisarAutopiloto() {
-        if (Autopiloto.modo == Autopiloto.Modo.APAGADO || Registro.paso != Paso.CAZANDO || ranurasExternas != null || sesion == null) return
+        if ((Autopiloto.modo == Autopiloto.Modo.APAGADO && !Autopiloto.progresionEquipo) || Registro.paso != Paso.CAZANDO || ranurasExternas != null || sesion == null) return
         Autopiloto.calcular {
             ejecutar { s ->
                 if (Autopiloto.modo == Autopiloto.Modo.AUTO) {
@@ -2935,12 +2948,14 @@ class ServicioCaza : Service() {
                     }
                 }
                 else {
-                    Autopiloto.estadoProgresion = porQueNoProgresa(s) ?: ""
-                    // Una sugerencia nueva por vuelta, y solo esa queda como avisada: antes `filter { sugeridas.add(…) }` marcaba todas
-                    // como avisadas y solo avisaba la primera (las demás no se avisaban nunca).
-                    Autopiloto.acciones.firstOrNull { it.clave !in sugeridas }?.let { a ->
-                    sugeridas.add(a.clave)
-                    avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en BOT › Autopiloto › «Hazlo».")
+                    // El equipo, con su interruptor (las compras y el arma; lo demás de la mochila se lo pone ponerseDeLaMochila).
+                    if (Autopiloto.decisionVigente() && !s.pruebaCanalPase) progresarEquipo(s)
+                    else Autopiloto.estadoProgresion = "En espera: el cálculo cambió o tu principal está probando un canal; se revisa en la siguiente vuelta (3 min)."
+                    // «Me pregunta»: una sugerencia nueva por vuelta, y solo esa queda como avisada: antes `filter { sugeridas.add(…) }`
+                    // marcaba todas como avisadas y solo avisaba la primera (las demás no se avisaban nunca). Apagado no avisa.
+                    if (Autopiloto.modo == Autopiloto.Modo.CONFIRMAR) Autopiloto.acciones.firstOrNull { it.clave !in sugeridas }?.let { a ->
+                        sugeridas.add(a.clave)
+                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en Bot › «Lo que propone ›» › «Hazlo».")
                     }
                 }
             }
@@ -4042,7 +4057,7 @@ class ServicioCaza : Service() {
             enServicio { i -> i.comprarPieza(ranura, objeto, ponerEn, tienda, precio) }
 
         /** Desde la pantalla: recalcular ya. */
-        fun recalcularAutopiloto(): Boolean = orden { _ -> instancia?.let { i -> if (Autopiloto.modo == Autopiloto.Modo.APAGADO) Autopiloto.calcular() else i.revisarAutopiloto() } }
+        fun recalcularAutopiloto(): Boolean = orden { _ -> instancia?.let { i -> if (Autopiloto.modo == Autopiloto.Modo.APAGADO && !Autopiloto.progresionEquipo) Autopiloto.calcular() else i.revisarAutopiloto() } }
 
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false

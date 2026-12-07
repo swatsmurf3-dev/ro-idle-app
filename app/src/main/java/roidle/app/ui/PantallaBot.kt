@@ -36,14 +36,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Bot: lo que hace la app (para todos) y el bot del juego del personaje elegido. */
+/**
+ * Bot: lo que hace la app (para todos) y el bot del juego del personaje elegido. Desde la v1.204 es el único lugar con el modo y los
+ * interruptores de la app: la rueda › Más ajustes ya no tiene copias (se contradecían a la vista y parecía que había que apagar todo dos
+ * veces).
+ */
 @Composable
 fun PantallaBot(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val a = v.botApp
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TituloOrnamental("Lo que hace la app")
-        // La tarjeta maestra: «Todo automático».
+        // La tarjeta maestra: «Todo automático» (el modo en Automático y todo encendido).
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(c.superficieAlta, c.superficie)), redondo(18f))
             .marco(c.oro.al(0.35f), redondo(18f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -53,19 +57,64 @@ fun PantallaBot(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Estado
             }
             Interruptor(a.todo) { nav.aviso.mostrar(control.todoAutomatico(it)) }
         }
+        // El modo solo decide el mapa, las pociones y las habilidades: cada interruptor de abajo manda en lo suyo.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RotuloDeGrupo("Mapa, pociones y habilidades")
+            ControlSegmentado(listOf("Apagado", "Me pregunta", "Automático"), a.modo, tam = 13f, pesoInactivo = 800) {
+                nav.aviso.mostrar(control.modoAutopiloto(it))
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Texto(textoDelModo(a.modo), nunito(12.5f, 700, c.tinta3, alto = 1.35f), Modifier.weight(1f))
+                // «Me pregunta» deja lo que propone con «Hazlo»; los límites (reserva de zeny, horas, mejora mínima), en el mismo panel.
+                Texto(if (a.modo == 1) "Lo que propone ›" else "Límites ›", nunito(12.5f, 800, c.oro),
+                    Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.avanzado = Avanzado.AUTOPILOTO }, lineas = 1)
+            }
+        }
         TarjetaLista {
             a.partes.forEach { t ->
                 FilaInterruptor(t.texto, t.encendida) { nav.aviso.mostrar(control.parteAutomatica(t.clave, it)) }
                 Separador()
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RotuloDeGrupo("Autopiloto")
-            ControlSegmentado(listOf("Apagado", "Me pregunta", "Automático"), a.modo, tam = 13f, pesoInactivo = 800) {
-                nav.aviso.mostrar(control.modoAutopiloto(it))
+        QueHaceCadaUno(a)
+        if (p != null) BotDelJuego(p, control, nav)
+    }
+}
+
+/** Lo que hace el modo elegido, en una línea. */
+fun textoDelModo(modo: Int): String = when (modo) {
+    0 -> "No cambia mapa, pociones ni habilidades. Lo de abajo sigue con su interruptor."
+    1 -> "Te propone cada cambio de mapa, pociones o habilidades y tú lo haces con «Hazlo»."
+    else -> "Cambia de mapa, pociones y habilidades cuando conviene."
+}
+
+/** «¿Qué hace cada uno?»: el modo y cada interruptor explicados, plegado para que la pestaña quede limpia. */
+@Composable
+private fun QueHaceCadaUno(a: BotAppVista) {
+    val c = ro
+    val textos = listOfNotNull(a.explicacionModo.takeIf { it.isNotBlank() }?.let { "Mapa, pociones y habilidades" to it }) +
+        a.partes.filter { it.explicacion.isNotBlank() }.map { it.texto to it.explicacion }
+    if (textos.isEmpty()) return
+    var abierto by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(c.superficie, redondo(18f)).marco(c.borde, redondo(18f))) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(remember { MutableInteractionSource() }, null) { abierto = !abierto }
+            .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Texto("¿Qué hace cada uno?", nunito(14.5f, 700, c.tinta), Modifier.weight(1f))
+            Icono(if (abierto) "chevron-up" else "chevron-down", c.tinta3, 18f)
+        }
+        AnimatedVisibility(abierto, enter = fadeIn(tween(250)) + expandVertically(tween(300)), exit = fadeOut(tween(150)) + shrinkVertically(tween(200))) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Separador()
+                textos.forEach { (titulo, texto) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Texto(titulo, nunito(13f, 800, c.tinta), lineas = 1)
+                        Texto(texto, nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+                    }
+                }
+                Texto("Los cursos del Eden y el cambio de clase siempre van solos (el cambio de clase, con la build que elijas tú).",
+                    nunito(12f, 700, c.apagado, alto = 1.4f))
             }
         }
-        if (p != null) BotDelJuego(p, control, nav)
     }
 }
 

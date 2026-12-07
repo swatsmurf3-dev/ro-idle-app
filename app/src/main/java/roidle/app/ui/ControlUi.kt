@@ -1,7 +1,7 @@
 package roidle.app.ui
 
 /**
- * Lo que las pantallas le piden a la app (v1.201). Las órdenes devuelven el aviso corto que se muestra (null = ninguno). La app lo
+ * Lo que las pantallas le piden a la app (v1.201; v1.204: las actualizaciones). Las órdenes devuelven el aviso corto que se muestra (null = ninguno). La app lo
  * implementa con el servicio de caza ([roidle.app.ControladorUi]); las capturas de verificación, con los datos de ejemplo.
  */
 interface ControlUi {
@@ -32,7 +32,17 @@ interface ControlUi {
 
     fun todoAutomatico(encender: Boolean): String?
     fun parteAutomatica(clave: String, encender: Boolean): String?
+    /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
+
+    // ── Actualizaciones (v1.204) ──────────────────────────────────────────────────────────────
+    /** «Actualizar sola»: bajar e instalar cada versión nueva apenas sale. */
+    fun actualizarSola(encender: Boolean): String?
+    fun buscarActualizacion(): String?
+    /** Bajar e instalar la versión nueva que ya se vio. */
+    fun instalarActualizacion(): String?
+    /** Poner o cambiar la llave de GitHub (un diálogo). */
+    fun llaveDeGitHub(): String?
 
     /** El borrador del bot del juego de [clave] (lo que se ve en Bot › Bot del juego). */
     fun editarBotJuego(clave: String, cambio: CambioBot): String?

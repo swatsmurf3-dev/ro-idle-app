@@ -6,7 +6,10 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 import roidle.nucleo.Cuenta
 
-/** Usuario, contraseña y personaje, cifrados en el teléfono. Solo viajan al servidor del juego. */
+/**
+ * Usuario, contraseña y personaje, cifrados en el teléfono. Solo viajan al servidor del juego. También la llave de GitHub para ver las
+ * versiones nuevas de la app (v1.204), que solo viaja a api.github.com.
+ */
 object Credenciales {
     private const val ARCHIVO = "cuenta"
 
@@ -76,6 +79,12 @@ object Credenciales {
     /** Las ranuras con usuario y contraseña guardados. */
     fun acompanantes(contexto: Context): List<Pair<Int, Cuenta>> =
         (0 until Acompanantes.MAX).map { it to leerAcompanante(contexto, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
+
+    // ── La llave de GitHub (v1.204) ─────────────────────────────────────────────────────────────────
+
+    /** De solo lectura, para leer Releases del repositorio privado de la app ([Actualizador]). "" = no hay. */
+    fun llaveGitHub(contexto: Context): String = prefs(contexto).getString("llave_github", "") ?: ""
+    fun guardarLlaveGitHub(contexto: Context, llave: String) { prefs(contexto).edit().putString("llave_github", llave.trim()).apply() }
 
     // ── Perfiles de equipo (v1.186) ─────────────────────────────────────────────────────────────────
     // Las cuentas de un equipo y su grupo, con un nombre, en el mismo archivo cifrado que las cuentas. Se guardan en memoria al leerlos

@@ -17,8 +17,9 @@ import java.util.concurrent.Executors
  * - el mejor mapa con lo aprendido de cada uno (y si conviene probar uno sin medir);
  * - qué equipo conviene comprar y en cuántas horas se paga;
  * - la ruta al 99.
- * Con [Modo.AUTO] lo hace solo, con los límites (reserva de zeny, horas para pagarse); con
- * [Modo.CONFIRMAR] deja cada acción lista con su botón «Hazlo».
+ * El modo decide el mapa, las pociones y las habilidades: con [Modo.AUTO] lo hace solo; con [Modo.CONFIRMAR] deja cada acción
+ * lista con su botón «Hazlo». El equipo (compras, ponerse, encajar y refinar) va con [progresionEquipo], con cualquier modo
+ * (v1.204), y con los límites (reserva de zeny, horas para pagarse).
  */
 object Autopiloto {
     enum class Modo(val texto: String) { APAGADO("apagado"), CONFIRMAR("me pregunta (Hazlo)"), AUTO("automático") }

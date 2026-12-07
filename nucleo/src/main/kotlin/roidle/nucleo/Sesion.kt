@@ -212,9 +212,8 @@ class Sesion(
     /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
     @Volatile var encajarCartas: () -> Boolean = { true }
     /**
-     * Si ahora puede encajar sola (la app: con el autopiloto en «Automático», como la forja y las compras). Aparte de [encajarCartas],
-     * que también dice qué cartas guarda el álbum para la build (v1.200: en «Me pregunta», si la pieza no volvía a ponerse sola, nada la
-     * ponía).
+     * Si ahora puede encajar sola, aparte de [encajarCartas], que también dice qué cartas guarda el álbum para la build. La app lo ataba
+     * al modo «Automático» (v1.200); desde la v1.204 no lo usa: encajar va solo con el interruptor del equipo, con cualquier modo.
      */
     @Volatile var encajarSolo: () -> Boolean = { true }
     /** Los datos del juego (los encajes de cada pieza y los nombres); los pone la app. Sin ellos no se encaja. */
