@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - "**.md"
       - "herramientas/cliente-del-juego.py"
+      - "herramientas/aviso-del-motor.py"
       - ".github/workflows/cliente-del-juego.yml"
   workflow_dispatch:
 
@@ -41,6 +42,20 @@ jobs:
 
       - name: Pruebas del núcleo (protocolo y sesión)
         run: gradle -p nucleo test --console=plain
+
+      # Las pantallas y lo que hace la app (Robolectric): si fallan, no se publica un APK que se instala solo en los teléfonos
+      # (desde la v1.204 la app se actualiza sola desde Releases). v1.206.
+      - name: Pruebas de la app (pantallas y lo que hace)
+        run: gradle :app:testDebugUnitTest --console=plain
+
+      - name: Informe de las pruebas de la app (si fallaron)
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-de-la-app
+          path: app/build/reports/tests/testDebugUnitTest
+          retention-days: 7
 
       - name: Compilar el APK
         run: gradle :app:assembleDebug --console=plain

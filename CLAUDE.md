@@ -16,9 +16,16 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `cliente/Online.js.gz` (el juego) y `cliente-anterior/Online.js.gz` (la versión anterior): `zcat … | grep -o "…"`.
 - `wiki/`: guías y sistemas (`editorial.json`), notas de parche, monstruos, ítems, mapas, habilidades, clases y tablas.
 - `wiki/motor-dados.json.gz` y `wiki/motor.js.gz`: el motor de combate del juego (el mismo de su servidor). De ahí salen el bono
-  de clase, las tablas de HP, SP y EXP de clase y lo que hace cada pieza y carta. Si `HISTORIAL.md` dice que cambió el motor:
-  `python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz "" /tmp/cliente/wiki/tabelas.json` (lo pasa a
-  `juego.json`; la versión queda en su clave `motor`).
+  de clase, las tablas de HP, SP y EXP de clase, el balance de cada habilidad por clase y lo que hace cada pieza y carta. Si
+  `HISTORIAL.md` dice que cambió el motor (o hay abierto el issue «El motor del juego cambió y la app sigue con el anterior», que
+  abre y cierra solo el workflow de la copia), poner la app al día con la copia tal cual:
+  ```
+  python3 herramientas/wiki-oficial.py /tmp/cliente/wiki
+  python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz "" /tmp/cliente/wiki/tabelas.json
+  python3 herramientas/pesos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz
+  ```
+  (monstruos, mapas, objetos, % y factor por clase de cada habilidad, efectos y pesos a `juego.json`; la versión del motor queda en
+  su clave `motor`). Después, las pruebas que fijan números del balance.
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
@@ -31,5 +38,7 @@ terminar un punto, marcarlo ahí con su versión.
 ## Entrega
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
-  compila el APK y lo publica en Releases (la versión es el número de la corrida). Lo que solo cambia `.md` o la copia del
-  cliente no compila APK.
+  compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo y las de
+  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK.
+- La app no se prueba en esta sesión (no hay SDK de Android): el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo
+  y app, sin publicar nada). Mirarlo antes de pasar a `main`: los teléfonos se actualizan solos desde Releases.

@@ -5,14 +5,15 @@ Uso:
     python3 herramientas/wiki-oficial.py CARPETA
 
 CARPETA trae los JSON que sirve el propio juego en https://play.roclassicidle.com.br/ragidle/wiki/
-(monstros.json, mapas.json, skills.json, itens.json; el manifiesto dice la revisión y la versión del contenido).
+(monstros.json, mapas.json, skills.json, itens.json; el manifiesto dice la revisión y la versión del contenido), sueltos o
+comprimidos (.gz): sirve la carpeta wiki/ de la copia del cliente tal cual (python3 herramientas/wiki-oficial.py /tmp/cliente/wiki).
 
 juego.json se arma con herramientas/armar-juego.py desde un volcado de la comunidad, que lee números de textos y se
 equivoca en varios (el ATK con separador de miles «1.145 ~ 1.585» quedaba 1–585; los % «1.000%» quedaban en 1 %).
 Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP e intervalo de los que ya están y agrega los que faltan;
   · mapas: agrega los mapas de caza que faltan, con su población;
-  · objetos: agrega los que sueltan esos monstruos y la app no tenía (para valorar su botín y no vender equipo);
+  · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…);
   · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales.
 Si en CARPETA están además los archivos de la calculadora del juego (motor-dados.json y motor.js, el motor de combate
 del propio servidor), toma de ahí lo que la wiki no publica: la espera tras usar cada habilidad, su recarga, y la tabla
@@ -20,6 +21,7 @@ de balance del juego (cuánto más o menos pega cada habilidad según la clase: 
 Fulminante ×1,75 con Caballero…).
 No toca builds, tiendas, traducción ni tablas de combate. Se puede correr las veces que haga falta.
 """
+import gzip
 import json
 import pathlib
 import re
@@ -35,8 +37,17 @@ destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/reso
 juego = json.loads(destino.read_text(encoding="utf-8"))
 
 
+def texto(nombre):
+    """El archivo [nombre] de CARPETA, suelto o comprimido (.gz, como en la copia del cliente); None si no está."""
+    if (carpeta / nombre).exists():
+        return (carpeta / nombre).read_text(encoding="utf-8")
+    if (carpeta / f"{nombre}.gz").exists():
+        return gzip.decompress((carpeta / f"{nombre}.gz").read_bytes()).decode("utf-8")
+    return None
+
+
 def leer(nombre, clave):
-    return json.loads((carpeta / nombre).read_text(encoding="utf-8"))[clave]
+    return json.loads(texto(nombre))[clave]
 
 
 o_monstruos = leer("monstros.json", "monstros")
@@ -59,8 +70,8 @@ cambios = []
 
 # ── Lo que solo trae el motor de la calculadora (opcional) ──────────────────────────────────────
 tabla_motor = {}
-if (carpeta / "motor-dados.json").exists():
-    tabla_motor = {h["nome"]: h for h in json.loads((carpeta / "motor-dados.json").read_text(encoding="utf-8"))["tabelas"]["habilidades"]}
+if texto("motor-dados.json") is not None:
+    tabla_motor = {h["nome"]: h for h in json.loads(texto("motor-dados.json"))["tabelas"]["habilidades"]}
 
 
 def del_motor(nombre, campo, i):
@@ -74,30 +85,124 @@ def del_motor(nombre, campo, i):
     return pn[i] if i < len(pn) else (pn[-1] if pn else None)
 
 
+class _LectorJS:
+    """Lee las declaraciones «var a={…},b=a,c={X:a.X,...b}» del JS minificado del motor y resuelve sus referencias.
+
+    Entiende objetos literales (claves sueltas o entre comillas), números, textos, «...otra» (copia las claves de otra
+    tabla), «otra» y «otra.Clave». Los nombres cambian en cada versión del motor; solo importa cómo se arman."""
+
+    def __init__(self, texto, i):
+        self.t, self.i, self.vars, self.donde = texto, i, {}, {}
+
+    def _blanco(self):
+        while self.i < len(self.t) and self.t[self.i] in " \n\r\t":
+            self.i += 1
+
+    def _ver(self, c):
+        self._blanco()
+        return self.t.startswith(c, self.i)
+
+    def _tomar(self, c):
+        if not self._ver(c):
+            raise ValueError(f"se esperaba {c!r} en {self.i}: {self.t[self.i:self.i + 40]!r}")
+        self.i += len(c)
+
+    def _nombre(self):
+        self._blanco()
+        m = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*").match(self.t, self.i)
+        if not m:
+            raise ValueError(f"se esperaba un nombre en {self.i}: {self.t[self.i:self.i + 40]!r}")
+        self.i = m.end()
+        return m.group()
+
+    def valor(self):
+        self._blanco()
+        c = self.t[self.i]
+        if c == "{":
+            return self._objeto()
+        if c in "\"'":
+            fin = self.t.index(c, self.i + 1)
+            v, self.i = self.t[self.i + 1:fin], fin + 1
+            return v
+        m = re.compile(r"-?\d+(\.\d+)?").match(self.t, self.i)
+        if m:
+            self.i = m.end()
+            return float(m.group()) if m.group(1) else int(m.group())
+        v = self.vars[self._nombre()]
+        while self._ver("."):
+            self._tomar(".")
+            v = v[self._nombre()]
+        return v
+
+    def _objeto(self):
+        self._tomar("{")
+        o = {}
+        while not self._ver("}"):
+            if self._ver("..."):
+                self._tomar("...")
+                o.update(self.valor())
+            else:
+                self._blanco()
+                if self.t[self.i] in "\"'":
+                    clave = self.valor()
+                else:
+                    clave = self._nombre()
+                self._tomar(":")
+                o[clave] = self.valor()
+            if not self._ver(","):
+                break
+            self._tomar(",")
+        self._tomar("}")
+        return o
+
+    def declaraciones(self):
+        """Lee «nombre=valor,nombre=valor…» hasta que algo no se entienda; deja cada valor en self.vars."""
+        while True:
+            antes = self.i
+            try:
+                nombre = self._nombre()
+                self._tomar("=")
+                self._blanco()
+                self.donde[self.i] = nombre
+                self.vars[nombre] = self.valor()
+            except (ValueError, KeyError, IndexError, TypeError):
+                self.i = antes
+                return self.vars
+            if not self._ver(","):
+                return self.vars
+            self._tomar(",")
+
+
 def objeto_js(texto, patron):
-    """El objeto literal de JS que empieza donde casa [patron] (el nombre de la variable cambia en cada versión)."""
+    """La tabla (objeto literal de JS) escrita donde casa [patron], que empieza con «={», con sus referencias resueltas
+    (el nombre de la variable cambia en cada versión del motor)."""
     m = re.search(patron, texto)
-    if not m:
+    inicio = texto.rfind("var ", 0, m.start()) if m else -1
+    if inicio < 0:
         return {}
-    i = texto.index("{", m.start())
-    nivel, j = 0, i
-    while True:
-        nivel += {"{": 1, "}": -1}.get(texto[j], 0)
-        if nivel == 0:
-            break
-        j += 1
-    return json.loads(re.sub(r'([{,])([A-Za-z_][A-Za-z0-9_]*):', r'\1"\2":', texto[i:j + 1]))
+    lector = _LectorJS(texto, inicio + 4)
+    tablas = lector.declaraciones()
+    nombre = lector.donde.get(m.start() + 1)
+    return tablas.get(nombre, {}) if nombre else {}
 
 
-# Balance del juego: % del daño final de cada habilidad, en general ("*") y para cada clase (la clase manda).
+def pct_del_motor(n):
+    """Como lo usa el motor (contenido 265): hasta 200, y solo de 25 a 200 en pasos de 5; otro número cuenta 100."""
+    t = min(n, 200)
+    return t if isinstance(t, int) and t % 5 == 0 and 25 <= t <= 200 else 100
+
+
+# Balance del juego: % del daño final de cada habilidad, en general ("*") y para cada clase (la clase manda). Solo para las
+# habilidades que la wiki no trae «verificadas» (con el factor de cada clase ya calculado: ver más abajo).
 balance = {}
-if (carpeta / "motor.js").exists():
-    js = (carpeta / "motor.js").read_text(encoding="utf-8")
+if texto("motor.js") is not None:
+    js = texto("motor.js")
     for nombre, pct in objeto_js(js, r'=\{MG_SOULSTRIKE:\d').items():
-        balance.setdefault(nombre, {})["*"] = pct
+        balance.setdefault(nombre, {})["*"] = pct_del_motor(pct)
     for nombre, clases in objeto_js(js, r'=\{MG_SOULSTRIKE:\{').items():
-        balance.setdefault(nombre, {}).update(clases)
-# Golpes que da de verdad (medido con el motor) donde la wiki dice otra cosa: Golpe de Boliche pega dos veces.
+        balance.setdefault(nombre, {}).update({c: pct_del_motor(v) for c, v in clases.items()})
+# Golpes que da de verdad (medido con el motor) donde la wiki dice otra cosa: Golpe de Boliche pega dos veces. La wiki
+# «verificada» lo dice sola (vezesNoAlvo); esto queda para cuando no lo trae.
 GOLPES_REALES = {"KN_BOWLINGBASH": 2}
 
 # ── Monstruos ───────────────────────────────────────────────────────────────────────────────────
@@ -128,11 +233,13 @@ for m in o_monstruos:
         nuevos += 1
 cambios.append(f"monstruos: {corregidos} corregidos, {nuevos} nuevos ({len(monstruos)} en total)")
 
-# ── Objetos que faltan (los que sueltan los monstruos) ──────────────────────────────────────────
+# ── Objetos que faltan ──────────────────────────────────────────────────────────────────────────
+# Todos los de la wiki que la app no tiene (v1.206; antes, solo los que sueltan los monstruos): las comidas y los libros de la
+# Culinária, cartas, balas… Sin el objeto, la app no sabe su nombre, su peso ni lo que paga el NPC, y nunca lo vende.
 objetos = juego["objetos"]
 tengo = {o[0] for o in objetos}
 por_item = {i["id"]: i for i in o_itens}
-necesarios = {d["item"] for m in o_monstruos for d in m.get("drops", [])} - tengo
+necesarios = set(por_item) - tengo
 agregados = 0
 for iid in sorted(necesarios):
     i = por_item.get(iid)
@@ -150,7 +257,7 @@ for iid in sorted(necesarios):
     precio = i.get("preco") or {}
     # [id, nombre, nombre en portugués, tipo, dónde cae (lo rehace el Codex del servidor), venta al NPC, equipo, tiendas, compra, peso ×10]
     objetos.append([iid, traducir(i["nome"]), i["nome"], traducir(i.get("tipo") or ""), [], precio.get("venda") or 0, equipo, [],
-                    precio.get("compra") or 0, (i.get("peso") or 0) * 10])
+                    precio.get("compra") or 0, round((i.get("peso") or 0) * 10)])
     agregados += 1
 cambios.append(f"objetos: {agregados} nuevos ({len(objetos)} en total)")
 
@@ -179,6 +286,12 @@ habilidades = juego["habilidades"]
 rehechas, agregadas = 0, 0
 
 
+def _numero(x):
+    """140.0 → 140; 157.25 queda 157.25 (el JSON más corto)."""
+    x = round(x, 2)
+    return int(x) if x == int(x) else x
+
+
 def de_nivel(lista, i):
     return (lista[i] if i < len(lista) else lista[-1]) if lista else 0
 
@@ -194,14 +307,27 @@ for s in o_skills:
     viejo = habilidades.get(k)
     filas_viejas = viejo[5] if viejo else []
     pn = s["porNivel"]
-    # «no fim, ×0,85 (ajuste deste jogo)»: un ajuste final propio del juego que no va en la % de cada nivel.
+    # La wiki «verificada» (desde el contenido ~254) trae el factor de cada clase ya calculado con el motor: el balance de la
+    # clase, el ×0,85 que el juego aplica a casi todas y lo demás que dependa de la clase (Arqueiro ×0,85; Caçador ×1,7 en
+    # Disparo Duplo…). Y la «razao» de cada nivel ya viene multiplicada por ese factor cuando es el mismo en todas sus clases
+    # (Magnus 200 % = 100 % × 2 del Sacerdote); si cambia de una a otra, la «razao» es la base y aparte «razaoPorClasse».
+    # La app guarda la base y el factor por clase (y los multiplica al calcular): si guardara la «razao» tal cual y
+    # aplicara el balance encima, lo contaría dos veces.
+    ver = d.get("verificada") or {}
+    factores = {c["classe"]: c["fator"] for c in ver.get("classes") or [] if c.get("classe") and c.get("fator")}
+    uniforme = len(set(factores.values())) == 1 and not any("razaoPorClasse" in n for n in por_nivel)
+    divisor = next(iter(factores.values())) if uniforme else 1.0
+    vezes = next((p.get("vezesNoAlvo") for p in ver.get("partes") or [] if p.get("vezesNoAlvo")), None)
+    # Lo que la parte principal suma a la % de cada nivel según el blanco o tu nivel (aditivo, antes del factor de la clase).
+    parte = {n["nivel"]: n for n in ((ver.get("partes") or [{}])[0].get("niveis") or [])}
+    # Antes del formato verificado: «no fim, ×0,85 (ajuste deste jogo)», un ajuste final propio del juego que no va en la %.
     ajuste = re.search(r"no fim, ×([\d,]+) \(ajuste deste jogo\)", (s.get("formula") or "") + " " + (d.get("formulaTexto") or ""))
-    ajuste = float(ajuste.group(1).replace(",", ".")) if ajuste else 1.0
+    ajuste = float(ajuste.group(1).replace(",", ".")) if ajuste and not factores else 1.0
     filas = []
     for i, n in enumerate(por_nivel):
-        golpes = GOLPES_REALES.get(s["id"], n.get("golpes") or 1)
+        golpes = vezes or GOLPES_REALES.get(s["id"], n.get("golpes") or 1)
         en_pantalla = bool(n.get("golpesNaTela"))
-        total = n["razao"] / 100 * (1 if en_pantalla or golpes <= 1 else golpes) * ajuste
+        total = n["razao"] / divisor / 100 * (1 if en_pantalla or golpes <= 1 else golpes) * ajuste
         v = filas_viejas[i] if i < len(filas_viejas) else (filas_viejas[-1] if filas_viejas else None)
         # [SP, daño total (× tu golpe o × MATK), golpes (negativo = un solo daño partido en pantalla), lanzamiento ms,
         #  lanzamiento fijo ms, espera tras usarla ms, recarga ms, precisión extra]. Lo que la wiki oficial no publica
@@ -209,17 +335,38 @@ for s in o_skills:
         def tiempo(campo, si_no):
             x = del_motor(s["id"], campo, i)
             return si_no if x is None else x
-        filas.append([de_nivel(pn["sp"], i), round(total, 3), -golpes if en_pantalla else golpes,
-                      tiempo("tempoConjuracao", de_nivel(pn["conjuracao"], i)), tiempo("tempoConjuracaoFixo", v[4] if v else 0),
-                      tiempo("atrasoDeAcao", v[5] if v else 0), tiempo("recarga", de_nivel(pn["recarga"], i)), v[7] if v else 0])
+        pv = parte.get(n["nivel"]) or {}
+        acierto = pv.get("acertoEmPorcento")
+        fila = [de_nivel(pn["sp"], i), round(total, 3), -golpes if en_pantalla else golpes,
+                tiempo("tempoConjuracao", de_nivel(pn["conjuracao"], i)), tiempo("tempoConjuracaoFixo", v[4] if v else 0),
+                tiempo("atrasoDeAcao", v[5] if v else 0), tiempo("recarga", de_nivel(pn["recarga"], i)),
+                acierto if acierto is not None else (v[7] if v else 0)]
+        # [8]: lo que se suma a la % de cada golpe (en puntos de %) según el blanco o tu nivel: «impuro»/«puro» contra el
+        # elemento Muerto viviente o la raza Demonio y contra los demás (Magnus +30/−50), «mv» contra el elemento Muerto
+        # viviente (Alma Espiritual +5 por nivel), «base» por cada nivel de base (Esoterismo +1) y «tam» por tamaño
+        # [pequeño, mediano, grande] (Estin +10 por nivel contra pequeños, −99 contra los demás).
+        extra = {}
+        if pv.get("maisContraImpuro") is not None or pv.get("maisContraPuro") is not None:
+            extra["impuro"], extra["puro"] = pv.get("maisContraImpuro") or 0, pv.get("maisContraPuro") or 0
+        if pv.get("maisContraMortoVivo"):
+            extra["mv"] = pv["maisContraMortoVivo"]
+        if pv.get("maisPorNivelDeBase"):
+            extra["base"] = pv["maisPorNivelDeBase"]
+        if isinstance(pv.get("maisPorTamanho"), dict):
+            t = pv["maisPorTamanho"]
+            extra["tam"] = [t.get("Small", 0), t.get("Medium", 0), t.get("Large", 0)]
+        if extra:
+            fila.append(extra)
+        filas.append(fila)
     elemento = ELEM.get(d.get("elemento"), ELEM.get(s.get("elemento"), -1))
     area = 1 if d.get("area") or any(n.get("area") for n in por_nivel) else 0
     nueva = [viejo[0] if viejo else traducir(s["nome"]), s["id"], "M" if d["tipo"] == "magico" else "F", area, elemento, filas]
     # Golpes según el tamaño del monstruo (Perforar: pequeño 1, mediano 2, grande 3): el total de arriba es con el mediano.
     gpt = por_nivel[0].get("golpesPorTamanho")
     nueva.append([gpt.get("Pequeno", 1), gpt.get("Médio", 1), gpt.get("Grande", 1)] if gpt else 0)
-    # Balance del juego por clase ({"*": 120, "Wizard": 125}); vacío = 100 % para todos.
-    nueva.append(balance.get(s["id"], {}))
+    # El % del daño final para cada clase ({"Wizard": 140, "Hunter": 157.25}; "*" = las demás); vacío = 100 % para todos.
+    # Con la wiki verificada, el factor de cada clase; si no, el balance del motor.
+    nueva.append({c: _numero(f * 100) for c, f in sorted(factores.items())} if factores else balance.get(s["id"], {}))
     if viejo is None:
         agregadas += 1
     elif viejo != nueva:

@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: cliente-del-juego
@@ -57,3 +58,11 @@ jobs:
           git commit -q -m "Copia del cliente $VERSION"
           git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cliente-del-juego
           cat RESUMEN.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Si el motor de combate del juego es otro que el de la app (juego.json «motor»), abre un issue con lo que hay que correr
+      # (o lo actualiza); si la app ya lo tiene, lo cierra. Corre siempre: la app puede seguir atrasada sin copia nueva.
+      - name: Avisar si la app quedó con el motor anterior
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 herramientas/aviso-del-motor.py nuevo anterior

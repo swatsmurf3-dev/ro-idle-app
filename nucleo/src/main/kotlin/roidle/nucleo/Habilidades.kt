@@ -33,18 +33,36 @@ data class HabilidadOfensiva(
     val golpesPorTamano: List<Int>? = null,
     /** Golpes: positivo = cada uno se calcula aparte (la DEF por VIT y el refino cuentan en cada uno); negativo = un solo daño repartido en pantalla. */
     val golpes: Int = 1,
-    /** Balance del juego: % del daño final en general ("*") y por clase (la clase manda). Vacío = 100 %. */
-    val ajustes: Map<String, Int> = emptyMap(),
+    /**
+     * El % del daño final para cada clase ("*" = las demás; la clase manda). Vacío = 100 %. Desde la v1.206 es el factor que
+     * la wiki «verificada» calcula con el motor del juego: el balance de la clase por el ×0,85 que el juego aplica a casi todas
+     * (Disparo Duplo: Arqueiro 85, Caçador 170); para las pocas sin verificar, el balance del motor.
+     */
+    val ajustes: Map<String, Double> = emptyMap(),
     /** El código del juego (WZ_METEOR…): para el % que da el equipo a esta habilidad (v1.188). */
     val clave: String = "",
+    /** Lo que se suma a la % de cada golpe según el blanco o tu nivel (Magnus contra Muertos vivientes y Demonios…). v1.206. */
+    val sumas: SumasDeRazon? = null,
 ) {
     /** Cuánto multiplica el juego el daño final de esta habilidad para [clase] (Crux Divinum ×2 con Cruzado…). */
     fun ajuste(clase: String): Double {
         if (ajustes.isEmpty()) return 1.0
         val k = AjustesDelJuego.clave(clase)
-        val pct = ajustes.entries.firstOrNull { it.key != "*" && AjustesDelJuego.clave(it.key) == k }?.value ?: ajustes["*"] ?: 100
-        // Hasta ×10 (v1.186: el juego ya da ×3 a las Lâminas del Asesino y a la Luz Divina del Sacerdote; antes se cortaba en ×2).
-        return pct.coerceIn(10, 1000) / 100.0
+        val pct = ajustes.entries.firstOrNull { it.key != "*" && AjustesDelJuego.clave(it.key) == k }?.value ?: ajustes["*"] ?: 100.0
+        return pct.coerceIn(10.0, 1000.0) / 100.0
+    }
+
+    /**
+     * Cuánto rinde cada golpe contra [m] siendo de nivel [nivelBase], respecto de la % de la tabla ([multiplicador] es la base,
+     * sin lo que depende del blanco): Magnus pega 130 % contra el elemento Muerto viviente o la raza Demonio y 50 % contra los
+     * demás (en vez de 100 %), Alma Espiritual +5 % por nivel contra Muertos vivientes, Esoterismo +1 % por nivel de base.
+     */
+    fun factorContra(m: MonstruoInfo, nivelBase: Int): Double {
+        val s = sumas ?: return 1.0
+        val g = if (golpes > 1) (golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: golpes) else 1
+        val base = multiplicadorContra(m.tamano) / g * 100
+        if (base <= 0.0) return 1.0
+        return max(1.0, base + s.puntos(m, nivelBase)) / base
     }
 
     /** El multiplicador contra un monstruo de [tamano] (0 pequeño, 1 mediano, 2 grande). */
@@ -54,9 +72,40 @@ data class HabilidadOfensiva(
     }
 }
 
+/**
+ * Lo que la wiki del juego suma a la % de cada golpe de una habilidad (en puntos de %, antes del factor de la clase) según el blanco
+ * o tu nivel (juego.json, 9º dato de cada nivel): [impuro] contra el elemento Muerto viviente o la raza Demonio y [puro] contra
+ * los demás (Magnus +30 / −50), [muertoVivo] contra el elemento Muerto viviente (Alma Espiritual +5 por nivel), [porNivelBase]
+ * por cada nivel de base (Esoterismo +1) y [porTamano] por tamaño [pequeño, mediano, grande] (Estin +10 por nivel / −99). v1.206.
+ */
+data class SumasDeRazon(val impuro: Int? = null, val puro: Int? = null, val muertoVivo: Int = 0, val porNivelBase: Double = 0.0, val porTamano: List<Int>? = null) {
+    fun puntos(m: MonstruoInfo, nivelBase: Int): Double {
+        val muertoViviente = m.elemento == ELEMENTO_MUERTO_VIVO
+        var p = 0.0
+        if (impuro != null || puro != null) p += if (muertoViviente || m.raza == "Demon") (impuro ?: 0) else (puro ?: 0)
+        if (muertoViviente) p += muertoVivo
+        p += porNivelBase * nivelBase
+        porTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.let { p += it }
+        return p
+    }
+
+    companion object {
+        /** El índice del elemento Muerto viviente en las tablas del juego. */
+        const val ELEMENTO_MUERTO_VIVO = 9
+
+        fun leer(o: org.json.JSONObject?): SumasDeRazon? {
+            if (o == null || o.length() == 0) return null
+            return SumasDeRazon(
+                o.takeIf { it.has("impuro") }?.optInt("impuro"), o.takeIf { it.has("puro") }?.optInt("puro"), o.optInt("mv"), o.optDouble("base", 0.0),
+                o.optJSONArray("tam")?.let { t -> (0 until t.length()).map { t.optInt(it) } }?.takeIf { it.size == 3 },
+            )
+        }
+    }
+}
+
 /** Una habilidad de ataque de la wiki (juego.json `habilidades`): números por nivel con los ajustes del servidor. */
 class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magica: Boolean, val area: Boolean, val elemento: Int?, val niveles: List<IntArray>, val multiplicadores: List<Double>,
-    val golpesPorTamano: List<Int>? = null, val ajustes: Map<String, Int> = emptyMap()) {
+    val golpesPorTamano: List<Int>? = null, val ajustes: Map<String, Double> = emptyMap(), val sumas: List<SumasDeRazon?> = emptyList()) {
     fun en(nivel: Int): HabilidadOfensiva? {
         if (niveles.isEmpty()) return null
         val i = (nivel - 1).coerceIn(0, niveles.lastIndex)
@@ -67,7 +116,8 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val original = multiplicadores[i]
         val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
-            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave)
+            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave,
+            sumas.getOrNull(i))
     }
 
     companion object {
@@ -79,7 +129,8 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
                 filas.map { f -> intArrayOf(f.optInt(0), f.optInt(2), f.optInt(3), f.optInt(4), f.optInt(5), f.optInt(6), f.optInt(7)) },
                 filas.map { it.optDouble(1, 1.0) },
                 a.optJSONArray(6)?.let { g -> (0 until g.length()).map { g.optInt(it, 1) } }?.takeIf { it.size == 3 },
-                a.optJSONObject(7)?.let { o -> o.keys().asSequence().associateWith { k -> o.optInt(k, 100) } } ?: emptyMap(),
+                a.optJSONObject(7)?.let { o -> o.keys().asSequence().associateWith { k -> o.optDouble(k, 100.0) } } ?: emptyMap(),
+                filas.map { SumasDeRazon.leer(it.optJSONObject(8)) },
             )
         }
     }
@@ -288,13 +339,14 @@ object EstrategiaDeHabilidades {
             // monstruo. v1.186: antes la % se aplicaba después de la defensa (bien solo para las lanzas, de 100 % por golpe); la Luz
             // Divina (200 % en un golpe) salía un 18 a 30 % más baja.
             val golpes = if (h.golpes > 1) h.golpes else 1
-            val razonGolpe = h.multiplicador / golpes
+            // v1.206: con lo que la wiki suma según el blanco o tu nivel (Magnus 130 % contra Muertos vivientes y Demonios, 50 % contra los demás).
+            val razonGolpe = h.multiplicador / golpes * h.factorContra(m, yo.nivel)
             // v1.188: el % del equipo en esta habilidad multiplica la % del golpe (antes de la MDEF) y las cartas de magia contra raza, al final.
             porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem *
                 h.ajuste(yo.clase) * yo.efectos.multMagico(m)
         } else {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
-            val total = h.multiplicadorContra(m.tamano)
+            val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)
             val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
             val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
             // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).

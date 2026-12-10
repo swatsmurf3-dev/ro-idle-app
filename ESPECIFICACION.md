@@ -3264,3 +3264,74 @@ otro NPC casi enfrente y es el correcto».
 - El APK no se armó en esta sesión (no hay SDK de Android aquí). El cambio es interno de `MandadoDeClase` y la app no usa nada de lo
   que cambió; lo arma el CI al subir a `main`.
 - **No visto en vivo.**
+
+## El balance de las habilidades del motor de ahora, los objetos que faltaban y las pruebas de la app antes de publicar (v1.206, 10-dic-2026)
+
+**Pedido** (Angel): «Haz todos los arreglos excepto el de donar zeny». Esta versión trae el primero, poner al día los datos del juego,
+y el segundo, probar la app antes de publicar el APK.
+
+**Qué pasaba**
+- La app calculaba el daño de cada habilidad con el balance del contenido 246 del motor del juego (28-nov). El juego ya va por el
+  265 (9-dic) y cambió mucho:
+  - Magnus del Sacerdote: de ×3 a ×2.
+  - Lâminas Destruidoras del Asesino: de ×3 a ×1,5.
+  - Luz Divina del Sacerdote: de ×3 a ×1.
+  - Crux Divinum del Templario: de ×2,5 a ×2.
+  - Las magias del Bruxo, ×1,4; las del Arquimago, ×1,5.
+
+  En las habilidades que usan las builds, 44 de 117 estaban mal.
+- No se había actualizado porque `herramientas/wiki-oficial.py`, la que lee el balance de `motor.js`, se caía con el formato nuevo:
+  sus tablas se arman con referencias (`{...zo, Mage:100}`, `Qr.High_Wizard`).
+- La wiki cambió de formato: publica la % de cada nivel ya multiplicada por el factor de la clase cuando es el mismo en todas sus
+  clases (Magnus: 200 % = 100 % × 2 del Sacerdote). Copiada tal cual, la app habría contado el balance dos veces.
+- 68 objetos de la wiki no estaban en la app: las comidas y los libros de la Culinária, cartas, balas y un látigo. Sin el objeto,
+  la app no sabe su nombre, su peso ni su precio, y nunca lo vende.
+- El CI publicaba el APK sin correr las pruebas de la app (pantallas, Robolectric). Desde la v1.204 los teléfonos se actualizan
+  solos desde Releases.
+- Nada avisaba cuando el motor del juego cambiaba y la app no.
+
+**Qué cambia**
+- `wiki-oficial.py`:
+  - lee las tablas del motor con sus referencias resueltas (`_LectorJS`);
+  - con la wiki «verificada» (104 de las 112 habilidades de ataque), guarda la % base de cada nivel y aparte el factor de cada
+    clase. Ese factor ya trae el balance y el ×0,85 que el juego aplica a casi todas: Disparo Duplo, Arqueiro 85 y Caçador 170;
+    Chuva de Flechas del Caçador 157,25. Para las 8 sin verificar, el balance del motor, con su regla: hasta ×2, de 25 a 200 en
+    pasos de 5;
+  - lo que la wiki suma a la % según el blanco o tu nivel (9º dato de cada nivel):
+    - Magnus: 130 % contra el elemento Muerto viviente o la raza Demonio, 50 % contra los demás;
+    - Alma Espiritual: +5 % por nivel contra Muertos vivientes;
+    - Esoterismo: +1 % por nivel de base;
+    - Estin: +10 % por nivel contra pequeños, 1 % contra los demás;
+  - el acierto extra de cada nivel (Magnum Break: +10 % por nivel, que la app no tenía) y los golpes de verdad (Golpe de Boliche, 2);
+  - agrega todos los objetos de la wiki que faltan (antes, solo los que sueltan los monstruos): 75 nuevos, 2.103 en total;
+  - lee la carpeta `wiki/` de la copia del cliente tal cual, con los `.gz`. `pesos-del-motor.py` también.
+- `juego.json`: con eso, con `datos-del-motor.py` (motor contenido 265, rev b4ecede80c) y con `pesos-del-motor.py` (0 pesos
+  distintos).
+- Núcleo:
+  - `HabilidadOfensiva.ajustes` pasa a decimales;
+  - `ajuste(clase)` toma el factor tal cual;
+  - `SumasDeRazon` y `factorContra(monstruo, nivel)`: `EstrategiaDeHabilidades.danoPorUso` multiplica con eso la % de cada golpe,
+    tanto en la física como en la mágica.
+- CI:
+  - `build-apk.yml` corre `gradle :app:testDebugUnitTest` antes de compilar y publicar. Si falla, no hay APK y sube el informe
+    como artefacto;
+  - workflow nuevo «Pruebas»: núcleo y app en cada push a una rama `claude/**`, sin publicar nada;
+  - la copia del cliente (cada 6 h) corre `herramientas/aviso-del-motor.py`. Si el motor del juego es otro que el de `juego.json`,
+    abre un issue con los pasos para ponerla al día, o lo actualiza. Cuando la app lo alcanza, lo cierra.
+- `CLAUDE.md`: los tres comandos para poner los datos al día con la copia y cómo probar la app desde una sesión.
+
+**Comprobado**
+- Con el `juego.json` de antes, el factor de cada clase por la % da lo mismo que el motor, salvo donde el motor cambió de verdad: 115
+  pares de habilidad y clase, todos explicados por el balance nuevo.
+- La herramienta da el mismo `juego.json` con los JSON sueltos que con la carpeta `wiki/` de la copia, comprimida.
+- `aviso-del-motor.py` en seco: con el `juego.json` nuevo, «al día»; con el de la v1.205, «atrasada» (246 contra 265).
+- Núcleo: 739 pruebas.
+  - 5 actualizadas a los números del motor 265: Crux Divinum, Lâminas, Lanzas de Fuego del Bruxo, Luz Divina y Disparo Duplo.
+  - 5 nuevas en `BalanceV206Test`:
+    - el factor de la clase no se cuenta dos veces;
+    - decimales, Golpe de Boliche y acierto de Magnum Break;
+    - Magnus contra Zombi, Deviruchi y Poring, también en el daño;
+    - Alma Espiritual, Esoterismo y Estin;
+    - los objetos nuevos con su peso y su precio.
+- Las pruebas de la app no corren aquí (no hay SDK de Android): las corre el workflow «Pruebas» al subir la rama.
+- **No visto en vivo.**

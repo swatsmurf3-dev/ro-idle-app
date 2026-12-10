@@ -137,10 +137,10 @@ class HabilidadesWikiTest {
         val bash = datos.habilidad(5, 10, "Golpe")!!
         assertEquals(4.0, bash.multiplicador, 1e-9); assertEquals(15, bash.sp); assertEquals(50, bash.hitExtra)
         val ds = datos.habilidad(46, 1, "")!!
-        assertEquals(1.7, ds.multiplicador, 1e-9) // 100 % ×2 golpes y el ajuste final ×0,85 de este juego
-        // v1.186 (wiki, contenido 246): en el Cazador, «contando tudo», la Rajada de Flechas pega ≈1,35× la original: con el ×0,85 que
-        // ya trae el %, su ajuste es 1,35 / 0,85 ≈ 1,59 (antes 2).
-        assertEquals(1.59, ds.ajuste("Hunter"), 1e-9); assertEquals(1.0, ds.ajuste("Archer"), 1e-9)
+        assertEquals(2.0, ds.multiplicador, 1e-9) // 100 % ×2 golpes
+        // v1.206 (wiki verificada, contenido 265): el ×0,85 que el juego aplica a casi todas va en el factor de cada clase, con su
+        // balance: Arqueiro ×0,85; Caçador ×0,85 × 2 = 1,7 (antes 1,7 en el % y 1,59 de balance).
+        assertEquals(1.7, ds.ajuste("Hunter"), 1e-9); assertEquals(0.85, ds.ajuste("Archer"), 1e-9)
         val cb = datos.habilidad(14, 5, "")!!
         // La espera tras las lanzas es la del Ragnarok original: 0,8 + 0,2 s por nivel (v1.186; antes 1,5 s desde el nivel 4).
         assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(2.5, cb.lanzamiento, 1e-9); assertEquals(1.8, cb.espera, 1e-9)

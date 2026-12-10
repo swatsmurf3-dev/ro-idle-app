@@ -29,8 +29,9 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan | v1.179 |
-| Juego | Copia automática del cliente y la wiki cada 6 h | 28-nov |
-| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app) | v1.204 |
+| Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
+| Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 265) | v1.206 |
+| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
 
 ---
 

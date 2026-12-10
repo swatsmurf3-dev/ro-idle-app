@@ -2,7 +2,7 @@
 """Corrige en nucleo/src/main/resources/roidle/nucleo/juego.json el peso de cada objeto con el del motor del juego.
 
 Uso:
-    python3 herramientas/pesos-del-motor.py RUTA/motor-dados.json
+    python3 herramientas/pesos-del-motor.py RUTA/motor-dados.json   (o .json.gz, el de la copia del cliente)
 
 El catálogo de la wiki (de donde sale juego.json con armar-juego.py) trae pesos distintos al motor del juego en unos 50
 objetos: las flechas y balas pesan 2 (el motor dice 1), las esferas y shurikens 5, los kunai 20, la Garleta y el Scell
@@ -10,6 +10,7 @@ objetos: las flechas y balas pesan 2 (el motor dice 1), las esferas y shurikens 
 liberaba peso. El motor (la calculadora del propio juego, motor-dados.json del cliente web) manda. Correr después de
 armar-juego.py; se puede correr las veces que haga falta.
 """
+import gzip
 import json
 import pathlib
 import sys
@@ -18,7 +19,8 @@ if len(sys.argv) != 2:
     sys.exit(__doc__)
 destino = pathlib.Path(__file__).resolve().parent.parent / "nucleo/src/main/resources/roidle/nucleo/juego.json"
 juego = json.loads(destino.read_text(encoding="utf-8"))
-motor = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+ruta = pathlib.Path(sys.argv[1])
+motor = json.loads(gzip.decompress(ruta.read_bytes()).decode("utf-8") if ruta.suffix == ".gz" else ruta.read_text(encoding="utf-8"))
 
 pesos = {}
 

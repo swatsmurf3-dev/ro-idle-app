@@ -1,0 +1,75 @@
+package roidle.nucleo
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * v1.206: el balance de las habilidades del contenido 265 del motor del juego, con el formato «verificado» de su wiki (la % base de
+ * cada nivel y aparte el factor de cada clase), lo que se suma a la % según el blanco o tu nivel, y los objetos que faltaban.
+ */
+class BalanceV206Test {
+    private val datos = DatosDelJuego.delRecurso()
+    private val t = datos.combate!!
+    private fun mob(id: Int) = datos.monstruos.getValue(id)
+
+    @Test fun losDatosSonDelMotorDelContenido265() {
+        val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
+        assertEquals(265, j.getJSONObject("motor").getInt("contenido"))
+    }
+
+    @Test fun elFactorDeLaClaseNoSeCuentaDosVeces() {
+        // Magnus: la wiki publica 200 % por golpe (100 % × 2 del Sacerdote); la app guarda la base y el ×2 aparte.
+        val magnus = datos.habilidad(79, 10, "")!!
+        assertEquals(10.0, magnus.multiplicador, 1e-9) // 10 golpes de 100 %
+        assertEquals(2.0, magnus.ajuste("Priest"), 1e-9); assertEquals(2.0, magnus.ajuste("High_Priest"), 1e-9)
+        // Decimales donde el factor no es redondo: Chuva de Flechas del Caçador 0,85 × 1,85.
+        assertEquals(1.5725, datos.habilidad(47, 10, "")!!.ajuste("Hunter"), 1e-9)
+        assertEquals(1.495, datos.habilidad(316, 5, "")!!.ajuste("Bard"), 1e-9)
+        // Golpe de Boliche da dos golpes (lo dice la wiki verificada: «vezesNoAlvo»).
+        assertEquals(10.0, datos.habilidad(62, 10, "")!!.multiplicador, 1e-9)
+        // Magnum Break: +10 % de acierto por nivel (antes la app no lo sabía).
+        assertEquals(100, datos.habilidad(7, 10, "")!!.hitExtra)
+    }
+
+    @Test fun magnusPegaMasContraMuertosVivientesYDemoniosYMenosContraLosDemas() {
+        val magnus = datos.habilidad(79, 10, "")!!
+        val s = assertNotNull(magnus.sumas)
+        assertEquals(30, s.impuro); assertEquals(-50, s.puro)
+        assertEquals(1.3, magnus.factorContra(mob(1015), 70), 1e-9)  // Zombi: elemento Muerto viviente
+        assertEquals(1.3, magnus.factorContra(mob(1109), 70), 1e-9)  // Deviruchi: raza Demonio
+        assertEquals(0.5, magnus.factorContra(mob(1002), 70), 1e-9)  // Poring: los demás
+        // En el daño: contra el Poring, la mitad por golpe que con 100 %.
+        val sac = Luchador.armar(70, Atributos(1, 1, 30, 90, 60, 1), 4000, mapOf("MATK mín" to 300L, "MATK máx" to 300L, "ASPD" to 500L), emptyList(), datos, "Priest")
+        val poring = mob(1002)
+        val p = MotorDeCaza.pelea(sac, poring, t, 1.0, 100) { 0 }
+        val elem = t.elemento(6, poring.elemento, poring.elementoNivel) / 100.0
+        val porGolpe = kotlin.math.max(1.0, 300 * 0.5 * (100 - poring.mdef) / 100.0 - (poring.int + poring.vit / 2)) * elem
+        assertEquals(10 * porGolpe * 2.0, EstrategiaDeHabilidades.danoPorUso(sac, p, magnus, t), 1e-6)
+    }
+
+    @Test fun almaEspiritualSumaContraMuertosVivientesYEsoterismoPorNivelDeBase() {
+        val alma = datos.habilidad(13, 10, "")!!
+        assertEquals((100.0 + 50) / 100, alma.factorContra(mob(1076), 50), 1e-9) // Esqueleto: +5 % por nivel
+        assertEquals(1.0, alma.factorContra(mob(1023), 50), 1e-9)
+        val sma = datos.habilidad(469, 10, "")!!
+        // 40 % + 1 % por nivel de base por golpe (antes del ×0,85 del Espiritualista): a nivel 60, 100 %.
+        assertEquals(100.0 / 40, sma.factorContra(mob(1002), 60), 1e-9)
+        // Estin: +70 % contra pequeños en el nivel 7; contra los demás, 1 %.
+        val estin = datos.habilidad(467, 7, "")!!
+        assertEquals(1.7, estin.factorContra(mob(1109), 60), 1e-9)
+        assertEquals(0.01, estin.factorContra(mob(1002), 60), 1e-9)
+        // Sin sumas, nada cambia.
+        assertNull(datos.habilidad(19, 10, "")!!.sumas)
+        assertEquals(1.0, datos.habilidad(19, 10, "")!!.factorContra(mob(1015), 99), 1e-9)
+    }
+
+    @Test fun losObjetosQueFaltabanYaEstan() {
+        // Comidas y libros de la Culinária, balas y cartas nuevas: sin el objeto, la app no sabía su peso ni su precio.
+        listOf(555, 7472, 12041, 12100, 13228, 4385, 1955).forEach { assertNotNull(datos.objeto(it), "objeto $it") }
+        assertEquals(20, datos.objeto(555)!!.peso)
+        assertTrue(datos.objeto(12100)!!.ventaNpc > 0)
+    }
+}

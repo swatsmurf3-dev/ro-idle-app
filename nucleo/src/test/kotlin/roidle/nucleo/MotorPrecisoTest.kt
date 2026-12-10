@@ -84,7 +84,9 @@ class MotorPrecisoTest {
         val luz = datos.habilidad(156, 1, "")!!
         val matk = (200 + 236) / 2.0
         val elem = t.elemento(6, m.elemento, m.elementoNivel) / 100.0
-        val esperado = kotlin.math.max(1.0, matk * 2.0 * (100 - m.mdef) / 100.0 - (m.int + m.vit / 2)) * elem * 3.0 // ×3 del Sacerdote
+        // v1.206 (contenido 265): la Luz Divina ya no pega ×3 con el Sacerdote (el motor no le da balance).
+        assertEquals(1.0, luz.ajuste("Priest"), 1e-9)
+        val esperado = kotlin.math.max(1.0, matk * 2.0 * (100 - m.mdef) / 100.0 - (m.int + m.vit / 2)) * elem
         assertEquals(esperado, EstrategiaDeHabilidades.danoPorUso(b, p, luz, t), 1e-6)
         // Las lanzas (100 % por golpe) dan lo mismo que antes: cada golpe aparte.
         val lanza = datos.habilidad(19, 10, "")!!

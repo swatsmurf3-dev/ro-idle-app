@@ -12,6 +12,8 @@ import kotlin.test.assertTrue
  * ajuste de algunas habilidades y la espera de las lanzas; los números de esas clases son los de la calculadora por lo que dice la
  * wiki (Templario: golpe básico ×3,3 y 40 % más rápido; Crux Divinum ×2,5; Asesino: golpe básico ×2,05 y Lâminas ×3; lanzas 10:
  * 2,8 s de espera).
+ * v1.206: el balance de las habilidades del contenido 265 (motor del juego del 9-dic-2026): Crux Divinum ×2, Lâminas ×1,5 con
+ * Asesino, las magias del Bruxo ×1,4.
  */
 class MotorRealTest {
     private val datos = DatosDelJuego.delRecurso()
@@ -69,9 +71,9 @@ class MotorRealTest {
         val bash = datos.habilidad(5, 10, "")!!
         val cruz = datos.habilidad(253, 10, "")!!
         cerca(633.7, EstrategiaDeHabilidades.danoPorUso(cruzado, p, bash, t), que = "Golpe Fulminante 10")
-        // Crux Divinum pega ×2,5 con Templario (balance del juego, contenido 246; era ×2: 1.432).
-        cerca(1431.78 * 2.5 / 2.0, EstrategiaDeHabilidades.danoPorUso(cruzado, p, cruz, t), que = "Crux Divinum 10")
-        assertEquals(2.5, cruz.ajuste("Crusader"), 1e-9); assertEquals(2.2, cruz.ajuste("Paladin"), 1e-9); assertEquals(1.0, cruz.ajuste("Knight"), 1e-9)
+        // Crux Divinum pega ×2 con Templario y Paladino (contenido 265; en el 246 era ×2,5 y ×2,2).
+        cerca(1431.78, EstrategiaDeHabilidades.danoPorUso(cruzado, p, cruz, t), que = "Crux Divinum 10")
+        assertEquals(2.0, cruz.ajuste("Crusader"), 1e-9); assertEquals(2.0, cruz.ajuste("Paladin"), 1e-9); assertEquals(1.0, cruz.ajuste("Knight"), 1e-9)
         // Sin esperas, se usa cada acción (0,38 s con su velocidad; antes la app contaba un golpe entero).
         assertEquals(0.384, EstrategiaDeHabilidades.ritmo(cruzado, bash).ciclo, 1e-9)
         assertEquals(0, EstrategiaDeHabilidades.ritmo(cruzado, bash).basicos)
@@ -87,11 +89,12 @@ class MotorRealTest {
         cerca(2594.47, EstrategiaDeHabilidades.danoPorUso(k, p, datos.habilidad(62, 10, "")!!, t), que = "Impacto de Tyr 10 (pega dos veces, ×1,75)")
     }
 
-    @Test fun elAsesinoPegaElDobleConHojasDestructoras() {
+    @Test fun elAsesinoPegaMasConHojasDestructoras() {
         val a = Luchador.armar(63, Atributos(74, 66, 12, 2, 34, 3), 2500, srv(254, 0, 250, 500), listOf(EnMochila(1, 1251, 4, 1, 0x22, 0)), datos, "Assassin")
         val p = pelea(a, 1002)
         cerca(210.13 * 2.05, p.danoPorGolpe, que = "golpe del asesino al Poring (×2,05)")
-        cerca(3360.0 * 3 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×3 con Asesino)")
+        // Lâminas Destruidoras: ×1,5 con Asesino en el contenido 265 (en el 246, ×3; la calculadora dio 3.360 con ×2).
+        cerca(3360.0 * 1.5 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×1,5 con Asesino)")
     }
 
     @Test fun aDistanciaCuentaLaMunicionYElArmaVariaMas() {
@@ -113,7 +116,8 @@ class MotorRealTest {
         val b = Luchador.armar(85, Atributos(2, 35, 40, 105, 74, 3), 3698, srv(41, 20, 201, 492, matk = 405 to 654), emptyList(), datos, "Wizard")
         val fb = datos.habilidad(19, 10, "")!!
         val p = pelea(b, 1023)
-        cerca(8689.09, EstrategiaDeHabilidades.danoPorUso(b, p, fb, t), que = "Lanzas de Fuego 10")
+        // Con el Bruxo ×1,4 del contenido 265 (en el 246, ×1,25: 8.689).
+        cerca(8689.09 * 1.4 / 1.25, EstrategiaDeHabilidades.danoPorUso(b, p, fb, t), que = "Lanzas de Fuego 10")
         val r = EstrategiaDeHabilidades.ritmo(b, fb)
         // Lanza en 0,65 s (no 1,3), espera 2,8 s (la del Ragnarok original, contenido 246; era 1,5) y mientras mete 3 golpes normales:
         // un uso cada 3,45 s.
