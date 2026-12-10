@@ -283,7 +283,9 @@ object Preferencias {
     fun sinBuildPorTi(c: Context, personaje: String): Boolean = personaje.isNotBlank() && buildGuardada(c, personaje) == SIN_BUILD
 
     fun guardarAutopiloto(c: Context) {
-        p(c).edit().putString("ap_modo", Autopiloto.modo.name).putLong("ap_reserva", Autopiloto.reserva)
+        // Con «ap_v37»: un modo guardado ahora ya es el elegido con el automático por omisión (v1.206). Sin la marca, la primera carga
+        // lo pasaba a Automático (la prueba de la v1.204 lo vio: «Me pregunta» guardado volvía como Automático).
+        p(c).edit().putString("ap_modo", Autopiloto.modo.name).putBoolean("ap_v37", true).putLong("ap_reserva", Autopiloto.reserva)
             .putBoolean("ap_progresion_equipo",Autopiloto.progresionEquipo).putInt("ap_equipo_mejora",Autopiloto.mejoraEquipoPct)
             .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }

@@ -3333,5 +3333,9 @@ y el segundo, probar la app antes de publicar el APK.
     - Magnus contra Zombi, Deviruchi y Poring, también en el daño;
     - Alma Espiritual, Esoterismo y Estin;
     - los objetos nuevos con su peso y su precio.
-- Las pruebas de la app no corren aquí (no hay SDK de Android): las corre el workflow «Pruebas» al subir la rama.
+- App: las 36 pruebas corrieron por primera vez desde la v1.203, en el workflow «Pruebas» (aquí no hay SDK de Android). Falló una,
+  de la v1.204: `cadaInterruptorMandaSoloEnLoSuyo`. «Me pregunta» guardado volvía como «Automático» al cargar las preferencias:
+  la marca `ap_v37` (de cuando el automático pasó a ser lo normal) solo se ponía al cargar, y sin ella la carga pisaba el modo
+  guardado. Ahora `guardarAutopiloto` también la pone. En el teléfono casi no pasaba (la app carga antes de guardar), pero era
+  posible con las preferencias recién borradas.
 - **No visto en vivo.**
