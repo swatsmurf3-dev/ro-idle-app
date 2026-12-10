@@ -3495,8 +3495,8 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   - las 60 comidas (atributo y cuánto suma), los 5 kits, los 10 libros, el icono de estado de cada comida (FOOD_STR 241 … FOOD_LUK
     246, de la tabla del cliente) y la chance de la wiki (los dos sorteos en su punto medio, sin práctica). El Portátil y el Caseiro
     no vienen en la lista de objetos de la wiki: su nombre sale del motor del juego;
-  - qué atributos usa: los de la última fase de su build que llegan a la mitad del más alto (un Bruxo: INT y DES; un Caçador: AGI y
-    DES); sin build, todos;
+  - qué atributos usa: los de la última fase de su build que llegan a la mitad del más alto (un Bruxo de Júpiter: INT y DES; uno de
+    AoE, con VIT 53, también VIT; un Caçador de DES: AGI y DES; un Sacerdote de apoyo: INT y VIT); sin build, todos;
   - qué come: de los libros 1 a 6 (hasta 10.000 z al NPC) y de los atributos que usa, la que más suma de las que no tiene puestas.
     Las de 20.000 z o más no las come: valen más vendidas;
   - qué cocina: solo con kit, libro y todos los ingredientes ya en la mochila, de una comida que come y de la que lleva menos de 2,
@@ -3528,7 +3528,8 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   lo que lleva y anota si salió; no insiste si se quema, si la receta no está en la lista (la cancela) o si la comida no pone su
   efecto; sin la Culinária o con el bot apagado no hace nada.
 - `VentaTest` (app), 1 prueba nueva: lo que guarda y lo que vende, con la Culinária encendida y apagada, sin build y con la de un
-  Bruxo. `AppRealTest`: ocho interruptores; el de la Culinária se apaga, se guarda y «Todo automático» lo apaga.
+  Bruxo de Júpiter. La primera vez falló en «Pruebas» porque esperaba que el Bruxo de AoE comiera solo INT y DES: la app usa su
+  build calculada con el motor del juego, cuya última fase sube VIT a 53 (más de la mitad de INT 99), y también come VIT. `AppRealTest`: ocho interruptores; el de la Culinária se apaga, se guarda y «Todo automático» lo apaga.
 - El núcleo, en verde: 764 pruebas (753 + las 11 nuevas).
 - La app, en «Pruebas».
 - **No visto en vivo.** Que el servidor del juego mande el icono de la comida (241 a 246) y la lista de la cocina como rAthena, y

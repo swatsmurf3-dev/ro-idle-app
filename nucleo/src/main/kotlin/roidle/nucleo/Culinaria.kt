@@ -65,8 +65,8 @@ object Culinaria {
     }
 
     /**
-     * Los atributos que usa (los de su build): los que llegan a la mitad del más alto (un Mago: INT y DES; un Caballero: FOR, AGI y
-     * VIT). null (todos) si no se sabe o todavía no subió nada (el más alto no pasa de 9).
+     * Los atributos que usa (los de su build): los que llegan a la mitad del más alto (un Bruxo de Júpiter: INT y DES; un Caballero de
+     * AGI: FOR y AGI). null (todos) si no se sabe o todavía no subió nada (el más alto no pasa de 9).
      */
     fun queUsa(a: Atributos?): Set<String>? {
         a ?: return null

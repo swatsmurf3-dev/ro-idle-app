@@ -222,9 +222,11 @@ class VentaTest {
         // Con una que falte (4 Pernas) tampoco.
         val pocas = mochila - pierna + pila(940, 4)
         assertTrue(seVende(sarten, m = pocas))
-        // Un Bruxo (INT y DES): guarda la de INT y vende la de FOR y lo que solo sirve para cocinarla.
-        val bruxo = build("bruxo-aoe")
-        assertEquals(setOf("int", "dex"), Registro.comeDeLaCulinaria(bruxo))
+        // Un Bruxo de Júpiter (come INT y DES, no FOR): guarda la de INT y vende la de FOR y lo que solo sirve para cocinarla. Su
+        // build es la calculada con el motor del juego (la última fase manda: la de AoE, con VIT 53, también come VIT).
+        val bruxo = build("bruxo-jupitel")
+        val come = Registro.comeDeLaCulinaria(bruxo)
+        assertTrue("come $come", come != null && come.containsAll(setOf("int", "dex")) && "str" !in come)
         assertFalse(seVende(inteligencia, bruxo))
         assertTrue(seVende(fuerza, bruxo))
         assertTrue(seVende(pierna, bruxo))
