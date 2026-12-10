@@ -123,8 +123,9 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        // Siete interruptores (v1.204; v1.207, el del armazém): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
+        // Ocho interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária): el mapa y las pociones van con el modo, ya no
+        // con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -224,6 +225,16 @@ class AppRealTest {
         assertNotNull(ctl.parteAutomatica("armazem", false))
         assertFalse(Preferencias.armazemAutomatico(act))
         assertFalse(parte("armazem"))
+        // La Culinária (v1.209): encendida de entrada (las reglas de venta guardan lo de la cocina); se apaga, se guarda y las reglas
+        // vuelven a mirar como antes.
+        assertTrue(parte("culinaria"))
+        assertTrue(Registro.culinariaActiva)
+        assertNotNull(ctl.parteAutomatica("culinaria", false))
+        assertFalse(Preferencias.culinariaAutomatica(act))
+        assertFalse(Registro.culinariaActiva)
+        assertFalse(parte("culinaria"))
+        ctl.parteAutomatica("culinaria", true)
+        assertTrue(Preferencias.culinariaAutomatica(act) && Registro.culinariaActiva)
         ctl.modoAutopiloto(0)
         ctl.parteAutomatica("equipo", true)
         assertTrue(Autopiloto.progresionEquipo)
@@ -238,7 +249,8 @@ class AppRealTest {
         ctl.todoAutomatico(false)
         assertEquals(1, ctl.vista.botApp.modo)
         assertTrue(ctl.vista.botApp.partes.none { it.encendida })
-        assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act) || Preferencias.armazemAutomatico(act))
+        assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act) || Preferencias.armazemAutomatico(act) ||
+            Preferencias.culinariaAutomatica(act) || Registro.culinariaActiva)
         // La rueda › Autopiloto ya no tiene el modo ni los interruptores: solo los límites, lo que propone y el camino a Bot.
         val (_, col) = act.crearPanel(Avanzado.AUTOPILOTO)
         val textos = ArrayList<String>()

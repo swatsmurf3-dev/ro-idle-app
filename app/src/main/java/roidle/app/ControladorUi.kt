@@ -611,6 +611,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun botApp(): BotAppVista = BotAppVista(listOf(
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO),
         ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
+        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
         ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
@@ -630,6 +631,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return when (clave) {
             "equipo" -> if (encender) "Compra, se pone, encaja y refina lo de la build solo, con cualquier modo." else "Ya no compra, no refina, no encaja ni se pone nada solo."
             "armazem" -> if (encender) "Guarda en el armazém de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al armazém: lo que guardas se queda en la mochila."
+            "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
             "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
             "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null

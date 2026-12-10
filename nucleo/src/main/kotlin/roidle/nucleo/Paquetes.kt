@@ -121,6 +121,8 @@ object Id {
     const val ZC_RAGIDLE_ARMAZEM_LOTE = LoteDelArmazem.ZC
     const val CZ_RAGIDLE_MEDIDOR = Medidor.CZ
     const val ZC_RAGIDLE_MEDIDOR = Medidor.ZC
+    /** La lista de la cocina (y de la forja) que abre un kit de Culinária (v1.209). */
+    const val ZC_MAKINGITEM_LIST = Culinaria.ZC_LISTA
 }
 
 /** Lo que se le manda al servidor. Los tamaños son los del cliente; [Escritor.bytes] lo comprueba. */

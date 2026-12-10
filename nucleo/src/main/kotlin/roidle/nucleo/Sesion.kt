@@ -210,6 +210,11 @@ class Sesion(
     val medidor = EstadoDelMedidor()
     private var medidorPedidoEn = 0L
 
+    /** La Culinária de este personaje (v1.209; la pone la app): qué atributos come y cocina, y las recetas; null = apagada. */
+    @Volatile var culinaria: Culinaria.Config? = null
+    /** Lo que comió y cocinó en esta sesión (v1.209, para el panel). */
+    val cocina = EstadoDeCocina()
+
     /** Lo que el medidor del juego dice de este personaje (su línea, por su `personagemId` en el grupo o su id); null si no hay. */
     fun miMedida(): Medidor.Linea? {
         val id = estadoGrupo?.miembros?.firstOrNull { it.yo }?.personajeId?.takeIf { it > 0 } ?: gid
@@ -1085,6 +1090,89 @@ class Sesion(
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
     fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && encajeActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
 
+    /**
+     * La Culinária (v1.209), en cada tic de caza: come la comida que le falta y cocina con lo que lleva, una cosa a la vez (tras usar
+     * algo espera 3 s; tras usar un kit, su lista y el resultado). Solo con el bot cazando y la conexión estable, fuera de mandados.
+     */
+    private fun ticCocina() {
+        val k = cocina
+        k.cocinando?.let { seguirCocinando(it); return }
+        val c = culinaria ?: return
+        if (!protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || ahora - k.ultimoUso < 3_000) return
+        // ¿Puso su efecto lo que comió? Si en 15 s no, esa comida no se vuelve a probar en 30 min (no se come todas por nada).
+        k.comiendo?.let { (id, desde) ->
+            val efst = Culinaria.COMIDAS[id]?.let { Culinaria.EFST[it.atributo] }
+            when {
+                efst != null && estadosActivos.containsKey(efst) -> { k.comiendo = null; k.comidas++ }
+                ahora - desde > 15_000 -> {
+                    k.comiendo = null; k.noAhora[id] = ahora + 30 * 60_000L
+                    linea("Culinária: ${c.nombreDe(id)} no puso su efecto; no la vuelvo a comer en 30 min.")
+                }
+                else -> return
+            }
+        }
+        val bolsa = mochila.todo()
+        Culinaria.queComer(bolsa, estadosActivos.keys, c.usa, k.noAhora.filterValues { it > ahora }.keys)?.let { o ->
+            if (usarObjeto(o.indice)) {
+                k.comiendo = o.itemId to ahora; k.ultimoUso = ahora
+                linea("Culinária: como ${c.nombreDe(o.itemId)} (${Culinaria.COMIDAS[o.itemId]?.texto}, 20 min).")
+            }
+            return
+        }
+        if (ahora - k.ultimaCocina < 30_000 || ahora < k.pausaHasta) return
+        val a = atributos ?: return
+        val plan = Culinaria.queCocinar(bolsa, c.recetas, c.usa, nivelBase, a.dex, a.luk, c.reservados) ?: return
+        val antes = plan.receta.ingredientes.keys.associateWith { mochila.cantidad(it) }
+        if (usarObjeto(plan.kit.indice)) {
+            k.cocinando = EstadoDeCocina.Cocinando(plan, ahora, antes); k.ultimaCocina = ahora; k.ultimoUso = ahora
+            linea("Culinária: voy a cocinar ${c.nombreDe(plan.receta.comida)} con ${c.nombreDe(plan.kit.itemId)} (chance ~${plan.chance} %).")
+        }
+    }
+
+    /** Llegó la lista de la cocina: se elige la receta del plan; si no está, se cancela (el kit ya se gastó) y no cocina en 1 h. */
+    private fun listaDeCocina(ids: List<Int>) {
+        val p = cocina.cocinando?.takeIf { it.elegidaEn == 0L } ?: return
+        val comida = p.plan.receta.comida
+        if (comida in ids) {
+            p.antes = mochila.cantidad(comida); p.elegidaEn = ahora
+            enviar(Culinaria.elegir(comida))
+        } else {
+            enviar(Culinaria.elegir(-1))
+            terminarCocina(p, null, "no estaba en la lista de recetas (traía ${ids.size})")
+            cocina.pausaHasta = ahora + 3_600_000L
+        }
+    }
+
+    /** La cocina en curso: sale si aparece la comida; si en 5 s no, se quemó (se fueron los ingredientes) o no la hizo. */
+    private fun seguirCocinando(p: EstadoDeCocina.Cocinando) {
+        if (p.elegidaEn == 0L) {
+            if (ahora - p.desde > 10_000) { terminarCocina(p, null, "no llegó la lista de recetas"); cocina.pausaHasta = ahora + 10 * 60_000L }
+            return
+        }
+        if (mochila.cantidad(p.plan.receta.comida) > p.antes) { terminarCocina(p, true, "salió"); return }
+        if (ahora - p.elegidaEn < 5_000) return
+        val gastados = p.ingredientes.any { (id, n) -> mochila.cantidad(id) < n }
+        if (gastados) terminarCocina(p, false, "se quemó")
+        else { terminarCocina(p, null, "el servidor no la hizo"); cocina.pausaHasta = ahora + 10 * 60_000L }
+    }
+
+    private fun terminarCocina(p: EstadoDeCocina.Cocinando, salio: Boolean?, porque: String) {
+        val k = cocina
+        k.cocinando = null
+        k.ultimo = EstadoDeCocina.Intento(p.plan.receta.comida, salio, ahora, porque)
+        if (salio != null) { k.intentos++; if (salio) k.salieron++ }
+        val n = culinaria?.nombreDe ?: { id: Int -> "objeto $id" }
+        linea("Culinária: ${n(p.plan.receta.comida)}: $porque.")
+        when (salio) {
+            true -> k.seguidasMal = 0
+            false -> if (++k.seguidasMal >= 3) {
+                k.seguidasMal = 0; k.pausaHasta = ahora + 3_600_000L
+                linea("Culinária: 3 quemadas seguidas; no cocino en 1 h.")
+            }
+            null -> {}
+        }
+    }
+
     /** Usa el objeto de la mochila [indice] (CZ_USE_ITEM2, como el cliente: índice y el id del personaje), p. ej. abrir un baú. */
     fun usarObjeto(indice: Int): Boolean {
         val aid = login?.aid ?: return false
@@ -1355,6 +1443,7 @@ class Sesion(
                 if (protocoloEstable && (medidorPedidoEn == 0L || ahora - maxOf(medidorPedidoEn, medidor.recibidoEn) > 10 * 60_000)) {
                     medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir"))
                 }
+                ticCocina()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
                 claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
@@ -1858,7 +1947,7 @@ class Sesion(
                 // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín; tampoco lo que
                 // dan la forja, Dietrich o el Mestre. Lo recogido adentro de una praça sí (antes no contaba: también es un mandado).
                 val noEsBotin = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-                    claseActiva?.terminado == false || armazemActivo?.terminado == false
+                    claseActiva?.terminado == false || armazemActivo?.terminado == false || cocina.cocinando != null
                 if (r.resultado == 0 && r.cantidad > 0) {
                     if (!noEsBotin) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
                     mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas, r.runas); avisarMochila()
@@ -1887,6 +1976,7 @@ class Sesion(
             Id.ZC_CLOSE_STORE -> { armazem.cerrar(); armazemActivo?.takeIf { !it.terminado }?.cerradoElArmazem(manos) }
             Id.ZC_RAGIDLE_ARMAZEM_LOTE -> LoteDelArmazem.leer(Leer.json(p))?.let { r -> armazemActivo?.takeIf { !it.terminado }?.respuesta(manos, r) }
             Id.ZC_RAGIDLE_MEDIDOR -> Medidor.leer(p.datos.copyOfRange(4, p.datos.size))?.let { medidor.aplicar(it, ahora) }
+            Id.ZC_MAKINGITEM_LIST -> Culinaria.leerLista(p.datos)?.let { (tipo, ids) -> if (tipo == Culinaria.COCINA) listaDeCocina(ids) }
             Id.ZC_USE_ITEM_ACK2 -> p.lector(variable = false).let { r ->
                 // Índice, objeto (u32), cuenta de quien lo usó, cuántos quedan y resultado (`PACKET_ZC_USE_ITEM_ACK2` del cliente).
                 // El servidor lo manda a todos los de alrededor: antes se saltaba la cuenta y la poción que tomaba otro jugador
@@ -2925,6 +3015,8 @@ class Sesion(
         armazemActivo?.cortar(); armazem.cerrar()
         // El medidor se pide otra vez en la conexión nueva (manda todo de nuevo).
         medidor.olvidar(); medidorPedidoEn = 0L
+        // La cocina en curso no sigue en otra conexión (su resultado se pierde; la mochila llega de nuevo al entrar).
+        cocina.cocinando?.let { terminarCocina(it, null, "se cortó la conexión") }; cocina.comiendo = null
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null

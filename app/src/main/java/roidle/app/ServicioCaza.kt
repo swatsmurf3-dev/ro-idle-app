@@ -239,6 +239,7 @@ class ServicioCaza : Service() {
                 }
                 Registro.calibracion = Preferencias.calibracion(this)
                 Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
+                Registro.culinariaActiva = Preferencias.culinariaAutomatica(this)
                 Registro.alCalibrar = { v -> Preferencias.guardarCalibracion(this, v) }
             } catch (e: Exception) {
                 detenerTodo("No pude arrancar: ${e.javaClass.simpleName} · ${e.message}")
@@ -310,6 +311,8 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarForja(sesion) } catch (e: Exception) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
         // El armazém de la Kafra (v1.207), cada minuto y por personaje, después de la forja (usa lo que la forja vio que le falta).
         h.scheduleWithFixedDelay({ try { revisarArmazem(sesion) } catch (e: Exception) { Registro.anotar("Armazém: ${e.message}") } }, 105, 60, TimeUnit.SECONDS)
+        // La Culinária (v1.209): cada 30 s, qué come y cocina cada personaje (los atributos de su build); lo hace su sesión en su tic.
+        h.scheduleWithFixedDelay({ try { revisarCulinaria() } catch (e: Exception) { Registro.anotar("Culinária: ${e.message}") } }, 20, 30, TimeUnit.SECONDS)
         // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
         h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Exception) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
@@ -2941,6 +2944,22 @@ class ServicioCaza : Service() {
         }
     }
 
+    /**
+     * La Culinária (v1.209): a la sesión de cada personaje le dice qué atributos come y cocina (los de su build, como las reglas de
+     * venta: [Registro.comeDeLaCulinaria]), las recetas del juego y lo que usa su bot (de eso cocina solo con reserva); con el
+     * interruptor apagado, nada: no come ni cocina. Comer y cocinar lo hace la sesión en su tic.
+     */
+    private fun revisarCulinaria() {
+        val activa = Preferencias.culinariaAutomatica(this)
+        Registro.culinariaActiva = activa
+        val d = Registro.datos
+        val nombreDe: (Int) -> String = Registro::nombreDeCocina
+        fun deLaCocina(build: roidle.nucleo.Build?, configDelBot: org.json.JSONObject?): roidle.nucleo.Culinaria.Config? = if (!activa) null else
+            roidle.nucleo.Culinaria.Config(Registro.comeDeLaCulinaria(build), d.recetas, Registro.objetosDelBot(configDelBot), nombreDe)
+        sesion?.let { s -> s.culinaria = if (ranurasExternas == null) deLaCocina(Autopiloto.build, Registro.config) else null }
+        companeros.forEach { c -> c.sesion.culinaria = deLaCocina(c.a.build, c.a.config) }
+    }
+
     /** Un intento de refino pedido a mano (v1.201): null si salió a la forja; si no, por qué no (en palabras). */
     private fun refinarAMano(ranura: Int?, indice: Int): String? {
         val c = if (ranura == null) null else companeros.firstOrNull { it.a.ranura == ranura } ?: return "no está conectado"
@@ -4068,6 +4087,20 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: encender o apagar el farmeo de cartas del Álbum. */
         fun aplicarCartasYa(): Boolean = orden { s -> instancia?.aplicarCartas(s) }
+
+        /** Desde la pantalla: comer y cocinar (o dejar de hacerlo) ya, en cada personaje conectado (v1.209). */
+        fun aplicarCulinariaYa(): Boolean = enServicio { i -> i.revisarCulinaria() }
+
+        /** Lo que comió y cocinó cada personaje conectado (v1.209, para el diagnóstico); sin nada todavía no sale. */
+        fun estadoCulinaria(): List<Pair<String, String>> = try {
+            val i = instancia
+            val ahora = System.currentTimeMillis()
+            val nombre: (Int) -> String = Registro::nombreDeCocina
+            if (i == null) emptyList() else
+                (listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to i.sesion?.cocina?.texto(ahora, nombre)) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.cocina.texto(ahora, nombre) })
+                    .mapNotNull { (n, t) -> t?.let { n to it } }
+        } catch (e: Exception) { emptyList() }
 
         /** Desde la pantalla: aplicar los cambios del grupo (conecta las cuentas nuevas y suelta las quitadas). */
         fun aplicarGrupoYa(): Boolean = enServicio { i ->

@@ -48,11 +48,13 @@ class VentaTest {
 
     @Before fun antes() {
         Registro.reglasDeVenta = Registro.ReglasDeVenta()
+        Registro.culinariaActiva = true
         Autopiloto.progresionEquipo = true
     }
 
     @After fun despues() {
         Registro.reglasDeVenta = Registro.ReglasDeVenta()
+        Registro.culinariaActiva = true
         Autopiloto.progresionEquipo = true
         Autopiloto.build = null
         Registro.config = null
@@ -193,5 +195,39 @@ class VentaTest {
         val tuyas = Registro.ReglasDeVenta(guardarCartas = true, guardarValiosos = true)
         Preferencias.guardarReglasDeVenta(c, tuyas)
         assertEquals(tuyas, Preferencias.reglasDeVenta(c))
+    }
+
+    /**
+     * v1.209: con la Culinária encendida no se venden (ni van al armazém) los kits y los libros de cocina, las comidas que come (libros
+     * 1 a 6 de los atributos de su build) ni los ingredientes de lo que tiene completo para cocinar. Desde la v1.206 la app los
+     * conocía y las reglas los vendían.
+     */
+    @Test fun laCulinariaGuardaLoDeLaCocina() {
+        val kit = pila(12127); val libro = pila(7472); val fuerza = pila(12041); val inteligencia = pila(12046); val cara = pila(12072)
+        val pierna = pila(940, 5); val sarten = pila(7031); val oleo = pila(7457)
+        val mochila = listOf(kit, libro, fuerza, inteligencia, cara, pierna, sarten, oleo)
+        fun seVende(o: EnMochila, b: Build? = null, m: List<EnMochila> = mochila) = vende(o, b, emptyList(), m)
+        // Apagada, todo eso se vende (el NPC lo compra).
+        Registro.culinariaActiva = false
+        for (o in mochila) assertTrue("apagada, ${nombre(o.itemId)} se vende", seVende(o))
+        Registro.culinariaActiva = true
+        // Sin build come de todos los atributos: guarda el kit, el libro y las dos comidas; la de 20.000 z se vende.
+        for (o in listOf(kit, libro, fuerza, inteligencia)) assertFalse("${nombre(o.itemId)} se guarda", seVende(o))
+        assertTrue("la de 20.000 z se vende", seVende(cara))
+        // Con kit, libro e ingredientes (Pernas de Gafanhoto Fritas: 5 Pernas, Frigideira y Óleo) se guardan para cocinar.
+        for (o in listOf(pierna, sarten, oleo)) assertFalse("${nombre(o.itemId)} es ingrediente", seVende(o))
+        // Sin el kit, no tiene con qué cocinar: los ingredientes se venden.
+        val sinKit = mochila - kit
+        for (o in listOf(pierna, sarten, oleo)) assertTrue("sin kit, ${nombre(o.itemId)} se vende", seVende(o, m = sinKit))
+        // Con una que falte (4 Pernas) tampoco.
+        val pocas = mochila - pierna + pila(940, 4)
+        assertTrue(seVende(sarten, m = pocas))
+        // Un Bruxo (INT y DES): guarda la de INT y vende la de FOR y lo que solo sirve para cocinarla.
+        val bruxo = build("bruxo-aoe")
+        assertEquals(setOf("int", "dex"), Registro.comeDeLaCulinaria(bruxo))
+        assertFalse(seVende(inteligencia, bruxo))
+        assertTrue(seVende(fuerza, bruxo))
+        assertTrue(seVende(pierna, bruxo))
+        assertFalse("los kits y los libros, siempre", seVende(kit, bruxo) || seVende(libro, bruxo))
     }
 }

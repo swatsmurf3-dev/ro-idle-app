@@ -261,6 +261,18 @@ for iid in sorted(necesarios):
     agregados += 1
 cambios.append(f"objetos: {agregados} nuevos ({len(objetos)} en total)")
 
+# ── Las recetas de la Culinária (v1.209) ────────────────────────────────────────────────────────
+# [comida, nivel del libro, [[ingrediente, cuántos], …]], de la wiki (fontes.forja con sistema «culinaria»: el libro va con 0, no
+# se gasta). Con ellas el bot sabe qué puede cocinar con lo que lleva en la mochila.
+recetas = []
+for i in o_itens:
+    for f in (i.get("fontes") or {}).get("forja") or []:
+        if f.get("sistema") == "culinaria" and f.get("livro"):
+            recetas.append([i["id"], f["livro"], [[m["item"], m["qtd"]] for m in f.get("materiais") or [] if m.get("qtd")]])
+if recetas:
+    juego["culinaria"] = sorted(recetas)
+    cambios.append(f"culinaria: {len(recetas)} recetas")
+
 # ── Mapas de caza que faltan ────────────────────────────────────────────────────────────────────
 mapas = juego["mapas"]
 venta = {o[0]: o[5] for o in objetos}

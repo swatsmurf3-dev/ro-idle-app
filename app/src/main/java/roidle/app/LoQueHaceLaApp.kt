@@ -15,11 +15,12 @@ import android.content.Context
  */
 object LoQueHaceLaApp {
     /** Los interruptores, en el orden de la pantalla. */
-    val CLAVES = listOf("equipo", "armazem", "album", "codex", "pracas", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
         "armazem" -> Preferencias.armazemAutomatico(c)
+        "culinaria" -> Preferencias.culinariaAutomatica(c)
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
@@ -51,6 +52,7 @@ object LoQueHaceLaApp {
             // Con el equipo se guarda también el modo (van juntos en las preferencias del autopiloto): «Todo automático» lo cambia antes.
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
             "armazem" -> Preferencias.guardarArmazemAutomatico(c, encender)
+            "culinaria" -> Preferencias.guardarCulinariaAutomatica(c, encender)
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
@@ -65,6 +67,9 @@ object LoQueHaceLaApp {
             "codex" -> ServicioCaza.aplicarCodex(encender)
             "pase" -> ServicioCaza.aplicarPaseYa()
             "cartas" -> ServicioCaza.aplicarCartasYa()
+            // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
+            // cocinar (o empiezan) ya.
+            "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
             // El equipo, el armazém y las praças se leen en vivo en cada revisión.
         }
     }
@@ -93,6 +98,15 @@ object LoQueHaceLaApp {
         "puesto, lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
         "forja le falta material y en el armazém hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
         "a su mapa. Apagado, no va."
+
+    const val EXPLICA_CULINARIA = "Cada personaje come las comidas de la Culinária (suben un atributo por 20 min) de los libros 1 a 6 " +
+        "y de los atributos que usa su build (sin build, de todos) cuando no tiene ese efecto puesto. Si lleva un kit de cocina, el " +
+        "libro de la receta y todos sus ingredientes, cocina hasta tener 2 de cada una con el kit más barato que dé 40 % o más (el " +
+        "Fantástico, el último): el kit se gasta al abrir la lista y los ingredientes, salga o no. De lo que usa su bot (las Poções " +
+        "Vermelhas) cocina solo si le quedan 10. No vende ni guarda en el armazém los kits, los libros, lo que come ni los " +
+        "ingredientes de lo que tiene completo; las de 20.000 z o más se venden como siempre. Una comida que no pone su efecto la deja " +
+        "30 min; tras 3 quemadas seguidas, 1 h sin cocinar. No hace la quest del chef Charles Orleans (los kits y los libros los " +
+        "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
 
     const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
         "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +

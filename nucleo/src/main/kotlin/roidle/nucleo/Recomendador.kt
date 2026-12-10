@@ -31,6 +31,8 @@ class DatosDelJuego(
      * veces la curva original. Antes la app usaba la normal también con los renacidos (la ruta y la EXP medida salían mal).
      */
     val expBaseTrans: List<Long> = emptyList(),
+    /** Las recetas de la Culinária (v1.209; herramientas/wiki-oficial.py, de la wiki del juego). */
+    val recetas: List<Culinaria.Receta> = emptyList(),
 ) {
     /** La curva de EXP de base de un personaje normal o trascendido ([trans]); la normal si no está la trascendida. */
     fun curvaDe(trans: Boolean): List<Long> = if (trans && expBaseTrans.isNotEmpty()) expBaseTrans else expBase
@@ -174,7 +176,8 @@ class DatosDelJuego(
                 j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
                 j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 ClaseDelJuego.leerTodas(j.optJSONArray("clases")),
-                j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList())
+                j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
+                Culinaria.leer(j.optJSONArray("culinaria")))
         }
     }
 }

@@ -3473,3 +3473,63 @@ pueden ir al almacén en vez de cargarlos o venderlos».
 - La app (panel, diagnóstico) y el CI nuevo, en «Pruebas».
 - **No visto en vivo.** Que el servidor mande el medidor también a quien caza solo, sin grupo, sale del cliente (la ventana se abre
   igual), no de una prueba con el servidor de verdad.
+
+## Comer y cocinar con la Culinária del juego (v1.209, 10-dic-2026)
+
+**Pedido** (Angel): «Haz todos los arreglos excepto el de donar zeny». Este es el quinto y último: la Culinária.
+
+**Qué pasaba**
+- El juego tiene la Culinária (wiki «Culinária»): comidas que suben un atributo (+1 a +10, el nivel de su libro) por 20 minutos y
+  curan el 5 % del HP. Se cocinan usando un kit (se gasta al abrir la lista de recetas, aunque se cancele), con el libro de la receta
+  (no se gasta) y todos sus ingredientes en la mochila (se gastan, salga o no). La chance la dan el kit (Portátil, Caseiro,
+  Profissional, Real; con el Fantástico siempre sale), el nivel de base, la DES y la SOR, menos el nivel del libro y los tipos de
+  ingrediente. Los primeros kits y los libros 1 a 5 los da la quest del chef Charles Orleans (cocina del castillo de Prontera, nivel
+  de base 50, no Aprendiz).
+- La app no comía ni cocinaba. Peor: desde la v1.206 conoce las comidas, los kits y los libros (vienen en los datos del juego) y las
+  reglas de venta se los vendían al NPC.
+
+**Qué cambia**
+- `herramientas/wiki-oficial.py` saca de la wiki las 60 recetas (de cada comida, su libro y sus ingredientes: `fontes.forja` con
+  `sistema` «culinaria») a `juego.json`, clave `culinaria`. Lo demás de `juego.json` no cambia.
+- Núcleo, `Culinaria.kt` (nuevo):
+  - las 60 comidas (atributo y cuánto suma), los 5 kits, los 10 libros, el icono de estado de cada comida (FOOD_STR 241 … FOOD_LUK
+    246, de la tabla del cliente) y la chance de la wiki (los dos sorteos en su punto medio, sin práctica). El Portátil y el Caseiro
+    no vienen en la lista de objetos de la wiki: su nombre sale del motor del juego;
+  - qué atributos usa: los de la última fase de su build que llegan a la mitad del más alto (un Bruxo: INT y DES; un Caçador: AGI y
+    DES); sin build, todos;
+  - qué come: de los libros 1 a 6 (hasta 10.000 z al NPC) y de los atributos que usa, la que más suma de las que no tiene puestas.
+    Las de 20.000 z o más no las come: valen más vendidas;
+  - qué cocina: solo con kit, libro y todos los ingredientes ya en la mochila, de una comida que come y de la que lleva menos de 2,
+    con el kit más barato que dé 40 % o más (el Fantástico, el último). De lo que usa su bot (la Poção Vermelha también es
+    ingrediente), solo si después le quedan 10;
+  - la lista de la cocina (ZC_MAKINGITEM_LIST, 0x025a) y la elección (CZ_REQ_MAKINGITEM, 0x025b; −1 cancela), como el cliente.
+- `Sesion`, en el tic de caza (con el bot encendido, la conexión estable, sin mandados ni viajes; una cosa cada 3 s):
+  - come lo que le falta y espera su icono; si en 15 s no aparece, esa comida no la prueba en 30 min;
+  - cocina como mucho cada 30 s: usa el kit, elige la receta de la lista y mira la mochila. Si aparece la comida, salió; si en 5 s se
+    fueron los ingredientes, se quemó; si no, el servidor no la hizo (10 min sin cocinar). Si la lista no trae la receta, la cancela
+    y no cocina en 1 h; si la lista no llega en 10 s, 10 min; tras 3 quemadas seguidas, 1 h. Lo cocinado no cuenta como botín;
+  - al cortarse la conexión, la cocina en curso se da por perdida.
+- App:
+  - Bot › Lo que hace la app: interruptor nuevo «Comer y cocinar (Culinária)», encendido de entrada (y con «Todo automático»). Cada
+    30 s le dice a la sesión de cada personaje qué atributos come (los de su build), las recetas y lo que usa su bot; apagado, no
+    come ni cocina.
+  - Reglas de venta (y el armazém, que mira lo mismo): con la Culinária encendida no se venden ni van a la Kafra los kits, los
+    libros, las comidas que come ni los ingredientes de lo que tiene completo para cocinar (con la misma reserva de lo que usa su bot
+    que la sesión). Las de 20.000 z o más y las de atributos que no usa se venden como siempre. Apagada, todo vuelve a las reglas de
+    antes.
+  - El panel de cada personaje suma «Culinária» («comió 3 · cocinó 1 de 2 · la última: Pernas de Gafanhoto Fritas, salió») y el
+    diagnóstico, «Culinária · nombre: …».
+- No hace la quest de Charles Orleans ni junta ingredientes: cocina con lo que ya lleva.
+
+**Comprobado**
+- `CulinariaTest`, 11 pruebas nuevas: las comidas, los kits y las 60 recetas; la chance como la tabla de la wiki; los atributos de
+  cada build; qué come y qué cocina (el kit más barato que da la chance, la reserva de lo que usa su bot); lo que guarda de la
+  venta (con la reserva de las Poções Vermelhas); la lista y la elección como el cliente; la sesión con un servidor falso: come lo que le falta y espera su efecto, cocina con
+  lo que lleva y anota si salió; no insiste si se quema, si la receta no está en la lista (la cancela) o si la comida no pone su
+  efecto; sin la Culinária o con el bot apagado no hace nada.
+- `VentaTest` (app), 1 prueba nueva: lo que guarda y lo que vende, con la Culinária encendida y apagada, sin build y con la de un
+  Bruxo. `AppRealTest`: ocho interruptores; el de la Culinária se apaga, se guarda y «Todo automático» lo apaga.
+- El núcleo, en verde: 764 pruebas (753 + las 11 nuevas).
+- La app, en «Pruebas».
+- **No visto en vivo.** Que el servidor del juego mande el icono de la comida (241 a 246) y la lista de la cocina como rAthena, y
+  que un kit abra esa lista con la receta.

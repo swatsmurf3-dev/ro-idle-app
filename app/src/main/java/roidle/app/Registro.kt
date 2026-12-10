@@ -346,6 +346,8 @@ object Registro {
     )
 
     @Volatile var reglasDeVenta = ReglasDeVenta()
+    /** El interruptor de la Culinária (v1.209): encendido, lo de la cocina no se vende ni va al armazém ([sePuedeVender]). */
+    @Volatile var culinariaActiva = true
 
     /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
@@ -597,6 +599,8 @@ object Registro {
         // Lo que el juego mide de verdad (v1.208) y lo que hay en su armazém (v1.207).
         medidaDe(nombre)?.let { l += "Medidor del juego" to it }
         armazemTexto[nombre]?.let { l += "Armazém" to it }
+        // Lo que comió y cocinó en esta sesión (v1.209).
+        cocinaDe(nombre)?.let { l += "Culinária" to it }
         progresionCache[x.nombre] = Triple(System.currentTimeMillis(), clave, l)
         return l
     }
@@ -608,6 +612,12 @@ object Registro {
         val m = s.miMedida() ?: return null
         return s.medidor.texto(m, System.currentTimeMillis())
     }
+
+    /** Lo que comió y cocinó [nombre] en esta sesión (v1.209); null si todavía nada. */
+    fun cocinaDe(nombre: String): String? = ServicioCaza.sesionDe(nombre)?.cocina?.texto(System.currentTimeMillis(), ::nombreDeCocina)
+
+    /** El nombre de un objeto de la Culinária (v1.209): el Portátil y el Caseiro no vienen en la lista de objetos de la wiki. */
+    fun nombreDeCocina(id: Int): String = datos.objeto(id)?.nombre ?: roidle.nucleo.Culinaria.NOMBRES[id] ?: "objeto $id"
 
     /** Lo de la última visita al armazém de cada personaje y lo que vio adentro (lo pone el servicio; v1.207). */
     val armazemTexto = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -692,7 +702,12 @@ object Registro {
         // El refino.
         if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) || (r.guardarRefino && id in MATERIALES_REFINO)) return false
         // Lo que usa su bot.
-        if (id in objetosDelBot(config)) return false
+        val delBot = objetosDelBot(config)
+        if (id in delBot) return false
+        // La Culinária (v1.209): los kits y los libros de cocina, las comidas que come (las de los libros 1 a 6 de los atributos de su
+        // build) y los ingredientes de lo que tiene completo para cocinar (con la reserva de lo que usa su bot, como la sesión). Desde
+        // la v1.206 la app los conocía y las reglas los vendían.
+        if (culinariaActiva && roidle.nucleo.Culinaria.guarda(id, mochilaDe.orEmpty(), datos.recetas, comeDeLaCulinaria(build), delBot)) return false
         if (if (suBuild != null) id in suBuild.gastan else id in CATALIZADORES) return false
         if (id in MUNICIONES && usaLaMunicion(id, mochilaDe, suBuild)) return false
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
@@ -736,6 +751,12 @@ object Registro {
         if (arma != null && roidle.nucleo.Municion.familia(arma)?.containsKey(id) == true) return true
         return suBuild == null && arma == null
     }
+
+    /**
+     * Los atributos cuyas comidas de la Culinária come y cocina (v1.209): los de la última fase de su build que llegan a la mitad del
+     * más alto; sin build, null (todos). Lo mismo para la sesión ([ServicioCaza]) y para las reglas de venta.
+     */
+    fun comeDeLaCulinaria(build: roidle.nucleo.Build?): Set<String>? = roidle.nucleo.Culinaria.queUsa(build?.fases?.lastOrNull()?.objetivo)
 
     /** Sin ninguna de las «Reglas de venta» (ni el refino): lo que se guarda igual es lo que usa o necesita el personaje. */
     private val SIN_REGLAS = ReglasDeVenta(guardarRefino = false)
@@ -1187,6 +1208,8 @@ object Registro {
             medidaDe(n)?.let { appendLine("Medidor del juego · $n: $it") }
             armazemTexto[n]?.let { appendLine("Armazém · $n: $it") }
         }
+        // La Culinária de cada conectado (v1.209): lo que comió y cocinó.
+        ServicioCaza.estadoCulinaria().forEach { (n, t) -> appendLine("Culinária · $n: $t") }
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }

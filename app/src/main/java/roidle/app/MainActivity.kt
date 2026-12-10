@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         Hud.cargar(this)
         k = Piezas(this)
         Registro.reglasDeVenta = Preferencias.reglasDeVenta(this)
+        Registro.culinariaActiva = Preferencias.culinariaAutomatica(this)
         // Lo guardado del autopiloto (reserva de zeny, horas, mejora mínima…) antes de la primera conexión: si no, un toque en Bot
         // (como «Todo automático») guardaba los valores de fábrica encima de los tuyos.
         if (!Autopiloto.cargado) try { Preferencias.cargarAutopiloto(this) } catch (e: Exception) { }
