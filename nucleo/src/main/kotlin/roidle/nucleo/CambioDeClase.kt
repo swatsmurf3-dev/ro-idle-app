@@ -234,6 +234,11 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     private var contesto = false
     /** El NPC de ahora se encontró por pistas, no por su nombre: si no es el Mestre, se prueba otro. */
     private var porPistas = false
+    /**
+     * El NPC de ahora lleva el nombre del Mestre pero puede ser otro que se llama igual (v1.205: en izlude_in hay tres «Swordman»):
+     * no está donde lo pone la enciclopedia o, sin ese dato, hay otros con su nombre a la vista. Si no resulta, se prueba otro.
+     */
+    private var dudoso = false
     private val probados = HashSet<Long>()
     /** A cuántos NPCs encontrados por pistas se les habló (hasta [MAX_PROBADOS]); los que no se alcanzan no cuentan. */
     private var hablados = 0
@@ -255,6 +260,9 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     private val nombres = (listOfNotNull(nombreMestre) + (mestre?.nombres ?: emptyList())).filter { it.isNotBlank() }.distinct()
     /** Palabras que delatan al Mestre en el nombre de un NPC («Espadachins», «Cavalaria», «Swordman»…), sin las genéricas. */
     private val pistas: Set<String> = (nombres + objetivo).flatMap { norm(it).split(' ') }.filter { it.length >= 4 && it !in GENERICAS }.toSet()
+    /** Dónde lo pone la enciclopedia, si es en este mapa. */
+    private val lugar: Pair<Int, Int>? = mestre?.takeIf { PlanDeClase.igual(it.mapa, mapa) }?.let { it.x to it.y }
+    private fun conSuNombre(n: Entidad) = nombres.any { PlanDeClase.igual(it, n.nombre) }
 
     private fun pasar(m: ManosDelMandado, f: Fase) { fase = f; desde = m.ahora }
     private fun enMapa(m: ManosDelMandado) = m.mapaActual.substringBefore('@').equals(mapa.substringBefore('@'), true)
@@ -295,16 +303,37 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
      * después el más cercano con palabras de su nombre o de la clase, y al final el más cercano a donde dejó el viaje. Las
      * coordenadas van antes que las palabras: cuatro guardias «Cavaleiro de Prontera» tapaban al Capitão de la Cavalaria (en
      * el orden de la lista, no el más cercano) y se gastaban con ellos todos los intentos.
+     *
+     * v1.205: varios pueden llevar el nombre del Mestre (en izlude_in hay tres «Swordman»: el Mestre en 74,172 y otros en 62,170
+     * y 30,175). Se toma el más cercano a las coordenadas de la enciclopedia (o a donde dejó la clave de viaje). Antes, el primero
+     * de la lista, que sale de un HashMap: siempre el mismo y no siempre el Mestre (iba con otro «Swordman», casi enfrente de él).
+     * Si el de su nombre está lejos de esas coordenadas y ella también, primero camina hasta ahí (hasta 20 s): puede ser otro que
+     * se llama igual y el Mestre todavía no se ve.
      */
     private fun buscar(m: ManosDelMandado): Pair<Entidad, Boolean>? {
         val npcs = candidatos(m)
-        npcs.firstOrNull { n -> nombres.any { PlanDeClase.igual(it, n.nombre) } }?.let { return it to false }
-        val coords = mestre?.takeIf { PlanDeClase.igual(it.mapa, mapa) }?.let { it.x to it.y }
-        coords?.let { c -> npcs.filter { dist(c, it.x, it.y) <= 3 }.minByOrNull { dist(c, it.x, it.y) }?.let { return it to true } }
-        val ref = coords ?: llegada ?: m.posicion
+        val c = lugar
+        val ref = c ?: llegada ?: m.posicion
+        val p = m.posicion
+        val porNombre = npcs.filter(::conSuNombre).minByOrNull { n -> ref?.let { dist(it, n.x, n.y) } ?: 0 }
+        val antesAlLugar = porNombre != null && c != null && dist(c, porNombre.x, porNombre.y) > 3 &&
+            p != null && dist(c, p.first, p.second) > VISTA_DEL_LUGAR && m.ahora - desde < 20_000
+        if (porNombre != null && !antesAlLugar) return porNombre to false
+        c?.let { l -> npcs.filter { dist(l, it.x, it.y) <= 3 }.minByOrNull { dist(l, it.x, it.y) }?.let { return it to true } }
+        // Sin nadie en el lugar todavía: camina hacia él (el NPC con su nombre de lejos espera).
+        if (antesAlLugar) return null
         npcs.filter { n -> norm(n.nombre).split(' ').any { it in pistas } }.minByOrNull { n -> ref?.let { dist(it, n.x, n.y) } ?: 0 }?.let { return it to true }
         val l = llegada ?: return null
         return npcs.filter { dist(l, it.x, it.y) <= 7 }.minByOrNull { dist(l, it.x, it.y) }?.let { it to true }
+    }
+
+    /**
+     * Un NPC con el nombre del Mestre del que no se puede estar segura: lejos de las coordenadas de la enciclopedia o, sin ellas,
+     * con otros de su nombre a la vista.
+     */
+    private fun esDudoso(m: ManosDelMandado, n: Entidad): Boolean {
+        val c = lugar
+        return if (c != null) dist(c, n.x, n.y) > 3 else candidatos(m).any { it.gid != n.gid && conSuNombre(it) }
     }
 
     fun tic(m: ManosDelMandado, bot: Boolean?, claseActual: Int) {
@@ -336,11 +365,17 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
                 val encontrado = buscar(m)
                 val n = encontrado?.first
                 if (n != null && dist(p, n.x, n.y) <= 3) {
-                    npc = n.gid; npcNombre = n.nombre; porPistas = encontrado.second; probados += n.gid; contesto = false
-                    if (porPistas) hablados++
+                    npc = n.gid; npcNombre = n.nombre; porPistas = encontrado.second; contesto = false
+                    dudoso = !porPistas && esDudoso(m, n)
+                    probados += n.gid
+                    if (porPistas || dudoso) hablados++
                     rumbo = 0L; rumboDesde = -1L
                     pasar(m, Fase.DIALOGO)
-                    m.linea("Cambio de clase: hablo con ${n.nombre}" + (if (porPistas) " (por pistas: no tiene el nombre del Mestre)" else "") + " para ser $nombre.")
+                    m.linea("Cambio de clase: hablo con ${n.nombre} (${n.x},${n.y})" + when {
+                        porPistas -> " (por pistas: no tiene el nombre del Mestre)"
+                        dudoso -> " (tiene el nombre del Mestre pero " + (if (lugar != null) "no está donde lo pone la enciclopedia, ${lugar.first},${lugar.second}" else "hay otros que se llaman igual") + ")"
+                        else -> ""
+                    } + " para ser $nombre.")
                     m.enviar(TiendaPaquetes.hablar(npc)); return
                 }
                 // Camina hacia el mismo NPC 25 s sin llegar (una pared, otro piso): se deja y se busca otro.
@@ -359,8 +394,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
                 m.enviar(TiendaPaquetes.mover(fin.first, fin.second))
             }
             Fase.DIALOGO -> when {
-                // Un NPC por pistas que no contesta en 8 s no era el Mestre (un portal, un adorno): otro.
-                porPistas && !contesto && edad > 8_000 -> { if (!otroNpc(m, "$npcNombre no contestó")) terminar(m, false, "el NPC no contestó") }
+                // Un NPC por pistas (o uno dudoso con su nombre) que no contesta en 8 s no era el Mestre (un portal, un adorno): otro.
+                (porPistas || dudoso) && !contesto && edad > 8_000 -> { if (!otroNpc(m, "$npcNombre no contestó")) terminar(m, false, "el NPC no contestó") }
                 edad > 45_000 -> if (!otroNpc(m, "$npcNombre no terminó su diálogo")) terminar(m, false, "el Mestre no terminó su diálogo")
             }
             Fase.CONFIRMAR -> if (edad > 20_000 && !otroNpc(m, "hablé con $npcNombre y la clase no cambió")) terminar(m, false, "hablé con el Mestre pero la clase no cambió")
@@ -369,14 +404,15 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     }
 
     /**
-     * Con un NPC encontrado por pistas que no resultó el Mestre: cierra su diálogo y vuelve a buscar con los que quedan (hasta 4
-     * probados). False si el NPC era el del nombre del Mestre (no se prueba otro: algo más falló) o ya se probaron 4.
+     * Con un NPC encontrado por pistas (o uno dudoso con el nombre del Mestre) que no resultó el Mestre: cierra su diálogo y vuelve
+     * a buscar con los que quedan (hasta 4 probados). False si era el del nombre del Mestre en su lugar (no se prueba otro: algo
+     * más falló) o ya se probaron 4.
      */
     private fun otroNpc(m: ManosDelMandado, porQue: String): Boolean {
-        if (!porPistas || hablados >= MAX_PROBADOS) return false
+        if (!(porPistas || dudoso) || hablados >= MAX_PROBADOS) return false
         if (npc != 0L && !dialogoCerrado) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
         m.linea("Cambio de clase: $porQue; pruebo con otro NPC.")
-        npc = 0L; npcNombre = ""; dialogoCerrado = false; siguientes = 0; elegidas = 0; contesto = false; porPistas = false
+        npc = 0L; npcNombre = ""; dialogoCerrado = false; siguientes = 0; elegidas = 0; contesto = false; porPistas = false; dudoso = false
         pasar(m, Fase.NPC)
         return true
     }
@@ -402,7 +438,7 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         // Un paquete tardío del NPC que ya se descartó (se buscaba otro) no lo vuelve a tomar.
         if (npc == 0L && gid in probados) return
         if (npc == 0L) m.linea("Cambio de clase: el servidor abrió el diálogo de un NPC; lo contesto para ser $nombre.")
-        if (npc != gid) { npcNombre = m.entidades().firstOrNull { it.gid == gid }?.nombre ?: "el NPC"; porPistas = false; probados += gid }
+        if (npc != gid) { npcNombre = m.entidades().firstOrNull { it.gid == gid }?.nombre ?: "el NPC"; porPistas = false; dudoso = false; probados += gid }
         npc = gid; contesto = true; fase = Fase.DIALOGO; desde = m.ahora
     }
 
@@ -446,6 +482,11 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             "high", "alto", "aprendiz", "novice")
         /** A cuántos NPCs encontrados por pistas se les habla como mucho antes de rendirse. */
         const val MAX_PROBADOS = 4
+        /**
+         * A cuántas casillas del lugar de la enciclopedia lo que haya ahí ya se ve (el servidor manda lo que está a unas 14): más
+         * lejos, un NPC con el nombre del Mestre fuera de ese lugar espera a que se acerque (v1.205).
+         */
+        private const val VISTA_DEL_LUGAR = 9
         /** A dónde va tras renacer (nivel 1): el Campo de Prontera de los Poring. */
         const val MAPA_TRAS_RENACER = "prt_fild08"
         /** Los nombres de las trascendidas (en portugués y en inglés), para no confirmar al guía de otra en el mapa de la Valquiria. */

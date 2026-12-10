@@ -295,6 +295,117 @@ class CambioDeClaseTest {
         assertTrue("NPCs a la vista" in v.motivo && "Guarda de Izlude" in v.motivo, v.motivo)
     }
 
+    // ── v1.205: varios NPCs con el nombre del Mestre ──────────────────────────────────────────────────────────────────────
+
+    @Test fun `con varios NPCs con el nombre del Mestre le habla al de las coordenadas de la enciclopedia`() {
+        // En izlude_in hay tres «Swordman» (la wiki: 74,172, que es el Mestre; 62,170 y 30,175). La lista de la sesión viene de un
+        // HashMap: el de 62,170 (casi enfrente) podía salir primero y la app iba siempre con él.
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 70 to 170
+        m.npcs = listOf(Entidad(5002, 6, "Swordman", 62, 170), Entidad(5003, 6, "Swordman", 30, 175), Entidad(5001, 6, "Swordman", 74, 172))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        // Camina hacia el de 74,172, no hacia el de 62,170 (el primero de la lista).
+        val paso = m.enviados.last { (it[0].toInt() and 0xff) or ((it[1].toInt() and 0xff) shl 8) == TiendaPaquetes.CZ_REQUEST_MOVE2 }
+        val (x, _) = TiendaPaquetes.leerPos(Lector(paso, 2))
+        assertTrue(x >= 70, "camina hacia 74,172 (x=$x)")
+        m.posicion = 73 to 170
+        m.t += 3_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        assertTrue(m.lineas.any { "hablo con Swordman (74,172)" in it }, m.lineas.toString())
+        v.dialogoTexto(5001, "Você está pronto?"); v.menu(m, 5001, "Sim:Não")
+        assertEquals(1, elegidoPara(m, 5001)); assertNull(elegidoPara(m, 5002))
+    }
+
+    /** El último paso que mandó (CZ_REQUEST_MOVE2), o null si no caminó. */
+    private fun ultimoPaso(m: Manos): Pair<Int, Int>? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) or ((it[1].toInt() and 0xff) shl 8) == TiendaPaquetes.CZ_REQUEST_MOVE2 }
+        ?.let { TiendaPaquetes.leerPos(Lector(it, 2)) }
+
+    @Test fun `si solo ve a otro con el nombre del Mestre lejos de su lugar primero camina hasta el lugar`() {
+        // Sin clave de viaje llega lejos del Mestre: solo se ve el «Swordman» de 30,175.
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", null, "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 32 to 172
+        m.npcs = listOf(Entidad(5003, 6, "Swordman", 30, 175))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        assertTrue(m.lineas.none { "hablo con" in it }, m.lineas.toString())
+        assertEquals(74 to 172, ultimoPaso(m), "camina hacia el lugar de la enciclopedia")
+        // Ya cerca del lugar se ve al Mestre (y al de 62,170): le habla a él.
+        m.posicion = 72 to 171
+        m.npcs = listOf(Entidad(5003, 6, "Swordman", 30, 175), Entidad(5002, 6, "Swordman", 62, 170), Entidad(5001, 6, "Swordman", 74, 172))
+        m.t += 3_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        assertTrue(m.lineas.any { "hablo con Swordman (74,172) para ser" in it }, m.lineas.toString())
+    }
+
+    @Test fun `si no llega al lugar a los 20 s le habla al que tiene el nombre y si no contesta prueba otro`() {
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", null, "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 32 to 172
+        m.npcs = listOf(Entidad(5003, 6, "Swordman", 30, 175))
+        m.t += 1_000; v.tic(m, false, 0)
+        // No avanza (una pared): espera hasta 20 s.
+        repeat(6) { m.t += 3_000; v.tic(m, false, 0) }
+        assertTrue(m.lineas.none { "hablo con" in it }, m.lineas.toString())
+        m.t += 3_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        assertTrue(m.lineas.any { "hablo con Swordman (30,175) (tiene el nombre del Mestre pero no está donde lo pone la enciclopedia, 74,172)" in it }, m.lineas.toString())
+        // No contesta en 8 s: no se rinde, busca otro.
+        m.t += 9_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        assertTrue(m.lineas.any { "Swordman no contestó; pruebo con otro NPC" in it }, m.lineas.toString())
+        assertFalse(v.terminado)
+    }
+
+    @Test fun `si la enciclopedia lo pone en otro lado le habla al que tiene su nombre y confirma`() {
+        // Nadie en 74,172; el Mestre está unas casillas más allá: con su nombre y a la vista del lugar, se le habla y se confía en él.
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 78 to 178
+        m.npcs = listOf(Entidad(5009, 6, "Swordman", 80, 180))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        v.dialogoTexto(5009, "Você está pronto?"); v.menu(m, 5009, "Sim:Não")
+        assertEquals(1, elegidoPara(m, 5009))
+    }
+
+    @Test fun `uno con el nombre del Mestre fuera de su lugar que no cambia la clase no termina la visita prueba el otro`() {
+        // Nadie en 74,172 y dos «Swordman» cerca: el más cercano al lugar primero; habla, cierra y la clase no cambia.
+        val v = mandado("Swordman", "Mestre dos Espadachins", "izlude_in", "mestre-espadachim", "Novice")
+        val m = Manos(); v.tic(m, false, 0)
+        m.mapaActual = "izlude_in"; m.posicion = 79 to 167
+        m.npcs = listOf(Entidad(5011, 6, "Swordman", 70, 180), Entidad(5012, 6, "Swordman", 80, 165))
+        m.t += 1_000; v.tic(m, false, 0); m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        assertTrue(m.lineas.any { "hablo con Swordman (80,165)" in it }, m.lineas.toString())
+        v.dialogoTexto(5012, "Bem-vindo à associação dos espadachins."); v.cerrado(m, 5012)
+        assertEquals(MandadoDeClase.Fase.CONFIRMAR, v.fase)
+        m.t += 21_000; v.tic(m, false, 0)
+        assertFalse(v.terminado, m.lineas.toString())
+        assertEquals(MandadoDeClase.Fase.NPC, v.fase)
+        // El otro: camina hasta él, le habla y confirma.
+        m.t += 1_000; v.tic(m, false, 0)
+        assertEquals(70 to 180, ultimoPaso(m))
+        m.posicion = 71 to 179
+        m.t += 3_000; v.tic(m, false, 0)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+        v.dialogoTexto(5011, "Você está pronto?"); v.menu(m, 5011, "Sim:Não")
+        assertEquals(1, elegidoPara(m, 5011))
+        v.cerrado(m, 5011); m.t += 1_000; v.tic(m, null, 1)
+        assertTrue(v.terminado && v.exito)
+    }
+
+    @Test fun `con el Mestre en su lugar que no cambia la clase no se pone a probar a los otros que se llaman igual`() {
+        val (v, m) = visita()
+        m.npcs = m.npcs + Entidad(5002, 6, "Swordman", 62, 170)
+        v.dialogoTexto(5001, "Você ainda não pode."); v.cerrado(m, 5001)
+        m.t += 21_000; v.tic(m, null, 0)
+        assertTrue(v.terminado); assertFalse(v.exito)
+        assertTrue(m.lineas.none { "pruebo con otro NPC" in it }, m.lineas.toString())
+        assertTrue(m.ids().count { it == TiendaPaquetes.CZ_CONTACTNPC } == 1)
+    }
+
     @Test fun `las segundas clases piden gastar todos los puntos de habilidad`() {
         val tyr = build("cavaleiro-tyr")
         assertFalse(PlanDeClase.pideGastarPuntos(tyr, "Swordman", 39, datos.clases))

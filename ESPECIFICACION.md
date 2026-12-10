@@ -3218,3 +3218,49 @@ una versión nueva de la aplicación se actualice».
   corrida.
 - La instalación misma (Android, `PackageInstaller`, volver a conectar con MY_PACKAGE_REPLACED) solo se puede ver en el teléfono: con
   esta versión instalada a mano y la llave puesta, la siguiente que salga en Releases debería instalarse sola.
+
+## El Mestre de los Espadachines entre otros que se llaman igual (v1.205, 10-dic-2026)
+
+Pedido: «revisa un error al seleccionar la clase espadachín: va con otro NPC que se llama igual al que entregará la misión, pero hay
+otro NPC casi enfrente y es el correcto».
+
+**Qué pasaba**
+- En izlude_in hay tres NPCs con el nombre del Mestre. La wiki del juego (`mapas.json`) los pone en 74,172 (el Mestre, según
+  `classes.json`), 62,170 y 30,175. En el juego los tres se llaman «Swordman» (la app quita lo que va después del «#»).
+- Al llegar, `MandadoDeClase.buscar` tomaba el primero de la lista con ese nombre. La lista sale de un `HashMap` de la sesión: el
+  orden depende del número de cada NPC, así que salía siempre el mismo, y no siempre era el Mestre. La clave de viaje la deja junto al
+  Mestre, y el de 62,170 queda a unas 12 casillas, a la vista: el «casi enfrente».
+- Con un NPC que tiene el nombre del Mestre la app no probaba otro. Si la clase no cambiaba, la visita terminaba, y a los 10 min volvía
+  con el mismo.
+
+**Qué cambia** (`MandadoDeClase`)
+- Entre los que tienen el nombre del Mestre, va con el más cercano a las coordenadas de la enciclopedia. Si esas coordenadas no son
+  de ese mapa, con el más cercano a donde la dejó la clave de viaje.
+- Si el que tiene su nombre está a más de 3 casillas de esas coordenadas y ella a más de 9, primero camina hasta ahí, hasta 20 s:
+  puede ser otro que se llama igual y el Mestre todavía no se ve. Pasados los 20 s (una pared, otro piso), le habla igual.
+- Uno con su nombre fuera de su lugar es «dudoso» (sin coordenadas: si hay otros con su nombre a la vista). Se prueba otro NPC, hasta
+  4, como con los que se encuentran por pistas, si:
+  - no contesta en 8 s;
+  - su menú no nombra la clase;
+  - le habla y la clase no cambia.
+
+  Su «Sim» se contesta como el del Mestre, porque el Mestre del Espadachín no nombra la clase.
+- Con el que está en su lugar no cambia nada: si con él la clase no cambia, la visita termina como antes y no habla con los otros.
+- El Registro dice con cuál habla y dónde: «Cambio de clase: hablo con Swordman (74,172) para ser Espadachim.». Con uno dudoso, agrega
+  que no está donde lo pone la enciclopedia.
+- Vale para todos los Mestres. De los mapas de los Mestres, en la wiki solo izlude_in tiene varios NPCs con el nombre del Mestre (el
+  Espadachim T va con el mismo Mestre). De algunos (la torre de Geffen, el de la Valquiria…) la wiki no trae la lista de NPCs.
+
+**Comprobado**
+- `CambioDeClaseTest`, 6 pruebas nuevas:
+  - los tres «Swordman», con el de 62,170 primero en la lista: con el código de la v1.204 camina hacia 62,170 (falla). Ahora va al de
+    74,172, le habla y confirma;
+  - solo se ve el de 30,175: camina primero a 74,172 y, al ver al Mestre, le habla a él;
+  - sin poder llegar al lugar, a los 20 s le habla al de 30,175 y, como no contesta, busca otro;
+  - nadie en 74,172 y el Mestre unas casillas más allá: le habla y confirma;
+  - nadie en 74,172 y dos «Swordman»: con el primero la clase no cambia, prueba el otro y cambia;
+  - con el Mestre en su lugar y la clase sin cambiar, no habla con el de 62,170.
+- El núcleo, en verde: 734 pruebas (728 + las 6 nuevas).
+- El APK no se armó en esta sesión (no hay SDK de Android aquí). El cambio es interno de `MandadoDeClase` y la app no usa nada de lo
+  que cambió; lo arma el CI al subir a `main`.
+- **No visto en vivo.**
