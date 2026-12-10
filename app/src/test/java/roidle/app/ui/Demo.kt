@@ -157,6 +157,7 @@ object Demo {
     // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
         ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO),
+        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX),
         ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS),

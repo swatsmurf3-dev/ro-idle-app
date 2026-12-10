@@ -314,6 +314,10 @@ object Preferencias {
     /** Álbum de Cartas: registrar solas las comunes que falten y reclamar los hitos (por omisión, sí). */
     fun albumAutomatico(c: Context): Boolean = p(c).getBoolean("album_automatico", true)
     fun guardarAlbumAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
+
+    /** Guardar en el armazém de la Kafra el sobrante del refino y lo que se guarda sin usarse (v1.207; encendido de entrada). */
+    fun armazemAutomatico(c: Context): Boolean = p(c).getBoolean("armazem_automatico", true)
+    fun guardarArmazemAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("armazem_automatico", v).apply() }
     /** Gastar solos los puntos del Codex en los atributos que sirven al papel de cada personaje (v1.182; por omisión, sí). */
     fun codexAutomatico(c: Context): Boolean = p(c).getBoolean("codex_automatico", true)
     fun guardarCodexAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }

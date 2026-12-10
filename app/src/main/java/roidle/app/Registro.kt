@@ -652,15 +652,19 @@ object Registro {
      */
     fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
                       clases: Collection<String> = emptyList(),
-                      mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null): Boolean {
+                      mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null,
+                      /** Las «Reglas de venta» con que se mira (v1.207: [paraElArmazem] mira sin ellas). */
+                      reglas: ReglasDeVenta = reglasDeVenta,
+                      /** false: también lo que el NPC no compra (v1.207, para [paraElArmazem]). */
+                      conPrecio: Boolean = true): Boolean {
         val id = o.itemId
-        val r = reglasDeVenta
+        val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
         // Lo puesto, lo de la cuenta y lo refinado o con cartas (se perdería lo invertido) no se venden nunca; tampoco lo que el NPC no compra.
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
         val obj = datos.objeto(id) ?: return false
-        if (obj.ventaNpc <= 0) return false
+        if (conPrecio && obj.ventaNpc <= 0) return false
         val esCarta = id in 4001..4999 || "carta" in sinAcentos(obj.tipo)
         val suBuild = build?.let { deLaBuild(it) }
         // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) Lo que su build pide para otra clase (la de Aprendiz
@@ -719,6 +723,37 @@ object Registro {
         if (arma != null && roidle.nucleo.Municion.familia(arma)?.containsKey(id) == true) return true
         return suBuild == null && arma == null
     }
+
+    /** Sin ninguna de las «Reglas de venta» (ni el refino): lo que se guarda igual es lo que usa o necesita el personaje. */
+    private val SIN_REGLAS = ReglasDeVenta(guardarRefino = false)
+
+    /**
+     * Cuántos de la pila [o] van al armazém de la Kafra (v1.207; 0 = se quedan en la mochila o se venden):
+     * - el refino: en la mochila quedan [roidle.nucleo.RefinoDelArmazem.DEJAR] de cada material que usa la forja ([usa]: los puros;
+     *   sus minerales brutos van con ellos) y lo demás se guarda; lo que la forja no usa, entero;
+     * - lo que se guarda solo por tus «Reglas de venta» (cartas que el álbum ya tiene, lo raro, lo valioso, lo de misiones no
+     *   aceptadas, el equipo sin build) o porque el NPC no lo compra, menos lo que piden las misiones aceptadas.
+     * Nunca lo que se vende, lo puesto, lo refinado o con cartas, lo de la cuenta, las monedas de la praça ni lo que usa o necesita el
+     * personaje: lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum.
+     */
+    fun paraElArmazem(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas?,
+                      clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>): Int {
+        val id = o.itemId
+        if (o.equipado || o.cantidad <= 0 || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || id in roidle.nucleo.Praca.MONEDAS) return 0
+        datos.objeto(id) ?: return 0
+        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build)) return 0
+        if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos)
+        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false)) return 0
+        return cuantoVender(o, misiones)
+    }
+
+    /** Lo de la principal que va al armazém (ver la de arriba); [mochilaDe]: su mochila (la de la sesión, ya en la Kafra). */
+    fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
+        paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa)
+
+    /** Cuánto pesa lo que iría al armazém de [mochila] con [cuanto] (de cada pila). */
+    fun pesoParaElArmazem(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int): Long =
+        mochila.filter { !it.equipado }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * cuanto(it).coerceAtLeast(0) }
 
     private fun sinAcentos(s: String) = roidle.nucleo.sinAcentos(s)
 

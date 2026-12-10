@@ -187,10 +187,13 @@ Con el próximo diagnóstico confirmar:
 
 ## Fase 5 · Economía y mochila
 
-1. ✗ **Almacén de la Kafra con el bot del servidor.** (El bot del servidor lo tiene, pero el cliente lo borra de la config y no trae cómo configurarlo. En su lugar, la v1.185 vende el equipo de su clase que sobra.)
-   - *En el juego:* la config del bot ya tiene `armazem` (guarda solo al pasar un peso). Hoy la app lo quita de la config.
-   - *Cómo:* configurarlo para guardar lo que no se vende ni se usa ya: cartas guardadas para encajar, minerales de sobra, monedas.
-   - *Comprobar:* el peso baja sin viajes a la tienda.
+1. ✓ v1.207 · **Almacén de la Kafra.** No con el bot del servidor (el cliente lo borra de la config y no trae cómo configurarlo):
+   la app va a la Kafra de Prontera y guarda en lote, como «Selecionar vários» de la ventana del armazém (RAGIDLE_ARMAZEM_LOTE).
+   - *Qué guarda:* el refino que sobra (en la mochila quedan 10 de cada material que usa la forja y 10 de su bruto) y lo que se guarda
+     sin usarse (lo de «Reglas de venta» y lo que el NPC no compra). Las cartas de la build y las que le faltan al álbum se quedan.
+   - *Cuándo:* mochila al 60 % o más con el 10 % o más guardable, o la forja sin un material que el armazém tiene. Trae lo que le falta
+     a la forja. Interruptor en Bot › Lo que hace la app.
+   - *Comprobar:* el peso baja sin viajes a la tienda; «Armazém: listo (guardé …)» en el registro.
 2. ✓ v1.185 · **Reserva de zeny por objetivos:** refino, runas (si se encienden) y removedor. Decir en el diagnóstico para qué se guarda.
 3. ✓ v1.203 · **Vender todo menos el refino y la build elegida** (Angel: «solo eran las de refinamiento y la build seleccionada»).
    - Se guarda lo de su build elegida, el refino y lo que usa su bot (pociones de su config, munición de su arma, lo que gastan sus
@@ -245,4 +248,5 @@ fases 1 a 4 estén hechas.
    definitiva de la fase.
 3. **Álbum contra encajar:** las cartas de la build se encajan y las demás van al álbum. ¿De acuerdo?
 4. **Renacimiento a 99:** ¿automático o con aviso? Recomiendo con aviso y tu OK.
-5. **Almacén de la Kafra:** ¿uso el guardado automático del bot del servidor? Recomiendo que sí, para lo que no se vende.
+5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
+   lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el armazém de la Kafra».

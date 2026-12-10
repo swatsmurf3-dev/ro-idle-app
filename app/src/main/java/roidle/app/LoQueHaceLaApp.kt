@@ -15,10 +15,11 @@ import android.content.Context
  */
 object LoQueHaceLaApp {
     /** Los interruptores, en el orden de la pantalla. */
-    val CLAVES = listOf("equipo", "album", "codex", "pracas", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "album", "codex", "pracas", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
+        "armazem" -> Preferencias.armazemAutomatico(c)
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
@@ -49,6 +50,7 @@ object LoQueHaceLaApp {
         when (clave) {
             // Con el equipo se guarda también el modo (van juntos en las preferencias del autopiloto): «Todo automático» lo cambia antes.
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
+            "armazem" -> Preferencias.guardarArmazemAutomatico(c, encender)
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
@@ -63,7 +65,7 @@ object LoQueHaceLaApp {
             "codex" -> ServicioCaza.aplicarCodex(encender)
             "pase" -> ServicioCaza.aplicarPaseYa()
             "cartas" -> ServicioCaza.aplicarCartasYa()
-            // El equipo y las praças se leen en vivo en cada revisión.
+            // El equipo, el armazém y las praças se leen en vivo en cada revisión.
         }
     }
 
@@ -83,6 +85,14 @@ object LoQueHaceLaApp {
         "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con Dietrich. " +
         "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
         "compra, no refina, no encaja ni se pone nada solo."
+
+    const val EXPLICA_ARMAZEM = "Con la mochila al 60 % o más y lo que se puede guardar pesando el 10 % o más, el personaje viaja " +
+        "gratis a la Kafra de Prontera, abre «Usar o Armazém» (el de la cuenta, nunca el de la familia) y guarda de una vez: el refino " +
+        "que sobra (en la mochila quedan 10 de cada material que usa la forja y 10 de su mineral bruto; lo que la forja no usa va " +
+        "entero) y lo que guardas sin usarlo (lo de «Reglas de venta» y lo que el NPC no compra). Nunca guarda lo que se vende, lo " +
+        "puesto, lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
+        "forja le falta material y en el armazém hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
+        "a su mapa. Apagado, no va."
 
     const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
         "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +

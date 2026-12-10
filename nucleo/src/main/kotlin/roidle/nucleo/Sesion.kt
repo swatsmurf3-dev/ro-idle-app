@@ -202,11 +202,15 @@ class Sesion(
     private val faltanAnotados = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
+    /** La visita al armazém de la Kafra (v1.207). */
+    private var armazemActivo: MandadoDeArmazem? = null
+    /** Lo que hay en el armazém de la cuenta, como se vio la última vez que se abrió en esta conexión (v1.207). */
+    val armazem = Armazem()
     /** Los últimos intentos de refino de este personaje (v1.185, para el diagnóstico). */
     val historialForja = HistorialDeForja()
 
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-        pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false
+        pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false || armazemActivo?.terminado == false
 
     // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
     /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
@@ -303,7 +307,7 @@ class Sesion(
         contarVisitaDeClase()
         val ir = claseEsperada ?: return
         if (paso != Paso.CAZANDO || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-            pracaActiva?.terminado == false) return
+            pracaActiva?.terminado == false || armazemActivo?.terminado == false) return
         // Solo el Mestre: en su mapa, o un NPC con su nombre (otro diálogo que abra el servidor no se contesta).
         val aqui = mapaSinExtension()
         val nombres = listOfNotNull(ir.nombreMestre) + (ir.mestre?.nombres ?: emptyList())
@@ -402,7 +406,8 @@ class Sesion(
     private fun entradaSolaDesdeLaFila() {
         val v = pracaActiva ?: return
         if (v.fase != MandadoDePraca.Fase.FILA || (filaDePraca == null && turnoDePraca == null)) return
-        if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false) return
+        if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
+            armazemActivo?.terminado == false) return
         val m = mapaSinExtension()
         // Ni de caza ni una ciudad (si el servidor la manda a la ciudad estando en fila, no es la praça).
         if (esMapaDeCaza?.invoke(m) != false || Lugar.base(m) in Praca.CIUDADES) return
@@ -512,6 +517,41 @@ class Sesion(
         p.resultadoTomado = true
         return p.purifico
     }
+
+    // ── Armazém de la Kafra (v1.207) ─────────────────────────────────────────────────────────────
+
+    /** Por qué no puede ir ahora al armazém (null = puede). En palabras, para el registro. */
+    fun porQueNoVaAlArmazem(): String? {
+        if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
+        if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
+        if (pracaActiva?.terminado == false) return "está en su praça"
+        if (regresoPendiente != null) return "vuelve a su mapa tras la reconexión"
+        if (enMandado || viajando) return "está en otro mandado o viajando"
+        if (muerto) return "está muerto"
+        if (configuracionPendiente) return "su config aún no se confirma"
+        if (pruebaCanalPase) return "está en una prueba del pase"
+        if (turnoDePraca != null) return "tiene turno en la fila de la praça"
+        if (botLigado != true) return "su bot está apagado"
+        return null
+    }
+
+    /** Empieza la visita al armazém [m] (vuelve a [MandadoDeArmazem.regreso]); false si ahora no puede. */
+    fun iniciarArmazem(m: MandadoDeArmazem): Boolean {
+        if (porQueNoVaAlArmazem() != null) return false
+        armazemActivo = m
+        m.tic(manos, botLigado) { armazem.todo() }
+        return true
+    }
+
+    /** La última visita al armazém terminada, una sola vez (para anotar qué guardó y qué hay adentro); null si no hay una nueva. */
+    fun tomarResultadoDelArmazem(): MandadoDeArmazem? {
+        val a = armazemActivo?.takeIf { it.terminado && !it.resultadoTomado } ?: return null
+        a.resultadoTomado = true
+        return a
+    }
+
+    /** Lo que hace la visita al armazém ahora (para la pantalla); null si no hay una en curso. */
+    val armazemEnCurso: String? get() = armazemActivo?.takeIf { !it.terminado }?.let { "Armazém: ${it.fase.name.lowercase()}" }
 
     /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
     fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
@@ -765,6 +805,7 @@ class Sesion(
         pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "praça"}"
         refinoActivo?.terminado == false -> "en el refinador"
         purificacionActiva?.terminado == false -> "purificando con Dietrich"
+        armazemActivo?.terminado == false -> "en el armazém de la Kafra"
         mandado?.terminado == false -> "en la tienda"
         muerto -> "muerta"
         viajando -> "viajando"
@@ -1300,6 +1341,7 @@ class Sesion(
                 revisarPuntosDelCodex()
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
+                armazemActivo?.takeIf { !it.terminado }?.tic(manos, botLigado) { armazem.todo() }
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
                 claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
@@ -1766,13 +1808,16 @@ class Sesion(
                 val gid = r.u32()
                 val texto = r.restoNombre()
                 purificacionActiva?.menu(manos,gid,texto)
+                armazemActivo?.takeIf { !it.terminado }?.menu(manos, gid, texto)
                 pracaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
                 dialogoSinPedir(gid)
                 claseActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
             }
             0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid)
+                armazemActivo?.takeIf { !it.terminado }?.siguiente(manos, gid)
                 dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
+                armazemActivo?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
             // ZC_SPRITE_CHANGE2: el tipo 0 es la clase. La propia (cuenta o personaje) = el cambio de clase se hizo.
             0x01d7 -> try {
@@ -1797,7 +1842,7 @@ class Sesion(
                 // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín; tampoco lo que
                 // dan la forja, Dietrich o el Mestre. Lo recogido adentro de una praça sí (antes no contaba: también es un mandado).
                 val noEsBotin = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-                    claseActiva?.terminado == false
+                    claseActiva?.terminado == false || armazemActivo?.terminado == false
                 if (r.resultado == 0 && r.cantidad > 0) {
                     if (!noEsBotin) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
                     mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas, r.runas); avisarMochila()
@@ -1811,8 +1856,20 @@ class Sesion(
             // ZC_CHANGE_ITEM_OPTION (0x0b43) no se aplica a la mochila: el cliente solo lo usa para mostrar la ficha de un objeto (una
             // vista previa); las runas de verdad llegan con las listas y lo recogido.
             Id.ZC_SPLIT_ITEMLIST_NORMAL, Id.ZC_SPLIT_ITEMLIST_EQUIP, Id.ZC_SPLIT_ITEMLIST_EQUIP2 -> {
-                mochila.poner(Leer.mochila(p)); avisarMochila()
+                // invType 0 es la mochila; 2, el armazém al abrirlo (v1.207); el carrito (1) no se usa.
+                val (tipo, objetos) = Leer.lista(p)
+                if (tipo == 0) { mochila.poner(objetos); avisarMochila() } else if (tipo == 2) armazem.agregarLista(objetos)
             }
+            Id.ZC_SPLIT_ITEMLIST_SET -> try { if (p.lector(variable = true).u8() == 2) armazem.empezarLista() } catch (e: FaltanBytes) {}
+            Id.ZC_NOTIFY_STOREITEM_COUNTINFO -> p.lector(variable = false).let { r ->
+                val ocupados = r.u16(); val capacidad = r.u16()
+                armazem.abrir(ocupados, capacidad, ahora)
+                armazemActivo?.takeIf { !it.terminado }?.abierto(manos, ocupados, capacidad)
+            }
+            Id.ZC_ADD_ITEM_TO_STORE4 -> try { armazem.entro(Leer.alArmazem(p), ahora) } catch (e: FaltanBytes) {}
+            Id.ZC_DELETE_ITEM_FROM_STORE -> p.lector(variable = false).let { r -> val i = r.u16(); armazem.salio(i, r.i32(), ahora) }
+            Id.ZC_CLOSE_STORE -> { armazem.cerrar(); armazemActivo?.takeIf { !it.terminado }?.cerradoElArmazem(manos) }
+            Id.ZC_RAGIDLE_ARMAZEM_LOTE -> LoteDelArmazem.leer(Leer.json(p))?.let { r -> armazemActivo?.takeIf { !it.terminado }?.respuesta(manos, r) }
             Id.ZC_USE_ITEM_ACK2 -> p.lector(variable = false).let { r ->
                 // Índice, objeto (u32), cuenta de quien lo usó, cuántos quedan y resultado (`PACKET_ZC_USE_ITEM_ACK2` del cliente).
                 // El servidor lo manda a todos los de alrededor: antes se saltaba la cuenta y la poción que tomaba otro jugador
@@ -2835,6 +2892,7 @@ class Sesion(
             ?: pracaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: armazemActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             // Si renació justo antes de caerse (ya es Aprendiz T), al Campo de Prontera y no al mapa de antes (v1.185).
             ?: claseActiva?.takeIf { !it.terminado }?.let { (if (it.renacer && claseActual == 4001) MandadoDeClase.MAPA_TRAS_RENACER else it.regreso) to null }
             ?: cazarAlLlegar?.let { it to configAlLlegar }
@@ -2846,6 +2904,8 @@ class Sesion(
         refinoActivo?.interrumpir()
         encajeActivo?.interrumpir(manos)
         purificacionActiva?.interrumpir()
+        // El armazém: nunca se sigue sobre otra conexión (la mochila llega de nuevo al entrar); queda terminado.
+        armazemActivo?.cortar(); armazem.cerrar()
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null

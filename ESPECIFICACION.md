@@ -3339,3 +3339,75 @@ y el segundo, probar la app antes de publicar el APK.
   guardado. Ahora `guardarAutopiloto` también la pone. En el teléfono casi no pasaba (la app carga antes de guardar), pero era
   posible con las preferencias recién borradas.
 - **No visto en vivo.**
+
+## El armazém de la Kafra en lote: el refino que sobra y lo que se guarda sin usarse (v1.207, 10-dic-2026)
+
+**Pedido** (Angel): «Haz todos los arreglos excepto el de donar zeny». Este es el tercero: «los materiales de refino y las cartas
+pueden ir al almacén en vez de cargarlos o venderlos».
+
+**Qué pasaba**
+- Lo que se guarda y no se vende se quedaba en la mochila para siempre. El Oridecon, el Elunium y sus minerales brutos pesan 20 cada
+  uno: 50 minerales son media mochila de un personaje sin fuerza. Stravline cazaba al 65 % de peso con el 1 % vendible y SarenixX al
+  62 % con el 0 % (Fase 1.5). Ir a la tienda no la vaciaba: «Mochila al 70 %, pero lo que se puede vender pesa solo el 2 %: no voy a
+  la tienda por eso».
+- La Fase 5.1 quería usar el guardado del bot del servidor, pero el cliente lo borra de la config y no trae cómo configurarlo.
+- El cliente de ahora (2.0.0-20261209) trae el armazém en lote: en la ventana del armazém, «Selecionar vários» guarda o retira hasta
+  20 objetos con un solo pedido (paquete propio RAGIDLE_ARMAZEM_LOTE, 4132 / 4133, JSON v1).
+
+**Qué cambia**
+- Núcleo, `Armazem.kt` (nuevo):
+  - `Armazem`: lo que hay adentro, con las listas que manda el servidor al abrirlo (las mismas de la mochila con invType 2), su
+    conteo (ZC_NOTIFY_STOREITEM_COUNTINFO) y lo que entra o sale con él abierto (ZC_ADD_ITEM_TO_STORE4, ZC_DELETE_ITEM_FROM_STORE).
+    Antes, una lista del armazém no entraba a la mochila (`Leer.mochila` ya las descartaba), pero tampoco se guardaba en ningún lado.
+  - `LoteDelArmazem`: el pedido como la ventana del juego. Primero pide los motivos de lo que no puede entrar o salir (lo de la
+    cuenta, lo atado al personaje); después `guardar` (índices de la mochila) y `retirar` (índices del armazém), en pedazos del tope
+    que diga el servidor (20 si no dice). «Ocupado»: repite el mismo pedazo a los 400 ms, hasta 5 veces. Cada envío lleva su número
+    de pedido y una respuesta con otro número no cuenta.
+  - `MandadoDeArmazem`, la visita: pausa el bot, «Viajar» a Prontera (gratis, deja junto a la Kafra), camina a la Kafra de la plaza
+    (160,192: el NPC con «Kafra» en el nombre a 6 casillas o menos; si ninguno, el único a 1 casilla), elige «Usar o Armazém» (la
+    única opción con «armazém» sin «família»; con varias, la que dice «usar»; si no la reconoce, no elige nada y se va), guarda, retira,
+    cierra el armazém y el diálogo y vuelve a cazar a su mapa (con su canal). Un pedido sin respuesta en 10 s no se repite (pudo
+    hacerse): cierra y lo deja para la próxima. Cada paso tiene su tiempo; el Registro dice qué guardó, qué retiró y qué no pudo
+    («Armazém: listo (guardé 3; retiré 1; no pudieron: Jellopy: Travado)»).
+  - `RefinoDelArmazem`: en la mochila quedan 10 de cada material que usa la forja (el del siguiente paso de lo puesto y de lo que
+    prepara) y 10 de su mineral bruto, para Dietrich. Lo que pasa de 10 va al armazém, y lo que la forja no usa va entero. El material
+    de la cuenta cuenta en los 10 (la forja lo gasta primero). Al volver, si a la forja le falta, retira hasta 10: primero el puro y el
+    bruto solo si con el puro no llega, sin pasar del 70 % del peso.
+  - `Sesion`: lleva el armazém aparte de la mochila, le pasa a la visita el menú y el diálogo de la Kafra y los paquetes del armazém,
+    y no lo cuenta como botín. Nuevos: `porQueNoVaAlArmazem`, `iniciarArmazem`, `tomarResultadoDelArmazem`. Con la visita en curso,
+    su ocupación es «en el armazém de la Kafra».
+- App:
+  - `Registro.paraElArmazem`: cuánto de cada pila va al armazém. El refino que sobra (arriba) y lo que se guarda solo por tus
+    «Reglas de venta» (cartas que el álbum ya tiene, lo raro, lo valioso, lo de misiones no aceptadas, el equipo sin build) o porque
+    el NPC no lo compra, menos lo que piden las misiones aceptadas. Nunca lo que se vende, lo puesto, lo refinado o con cartas, lo de
+    la cuenta, las monedas de la praça ni lo que usa o necesita el personaje: lo de su build, lo que usa su bot, la munición, la
+    comida del homúnculo y las cartas que le faltan al álbum (el álbum las registra desde la mochila). Para eso `sePuedeVender` mira
+    también sin las reglas y sin el precio del NPC (por omisión, igual que antes).
+  - `ServicioCaza.revisarArmazem`, cada minuto, por personaje (la principal y los acompañantes, como la forja). Va si:
+    - la mochila está al 60 % o más y lo que se puede guardar pesa el 10 % o más. Antes que la tienda (al 70 %): si no, la tienda
+      ganaba siempre y lo guardado se quedaba;
+    - o, con la progresión de equipo, a su forja le falta un material que el armazém tenía en la última visita y, después de guardar,
+      cabe al menos un intento (2 del material) sin pasar del 70 %.
+
+    Solo desde un mapa de caza, con su bot encendido, sin pausa, sin otro mandado, sin necesitar la tienda, con 1.000 z o más (la
+    tarifa de la Kafra) y nunca en el grupo de otro líder. Como mucho cada 30 min por personaje; tras 3 visitas seguidas sin abrirlo,
+    cada 24 h (una conexión cortada no cuenta). Lo que vio adentro queda guardado para la próxima.
+  - La forja anota lo que usa y lo que le falta a cada personaje en cada revisión.
+  - Bot › Lo que hace la app: interruptor nuevo «Guardar en el armazém de la Kafra», encendido de entrada, con su «¿Qué hace?».
+    «Todo automático» lo enciende y lo apaga con los demás.
+  - El aviso de la tienda («no voy a la tienda por eso») dice que lo que no usa lo lleva al armazém.
+
+**Comprobado**
+- `ArmazemTest`, 9 pruebas nuevas:
+  - la opción del armazém de la cuenta y nunca la de la familia;
+  - el pedido en lote byte a byte, como la ventana del juego;
+  - la visita entera con una Kafra falsa junto a Hollgrehenn: pedazos de 2 (el tope que dijo el servidor), sin lo que no entra,
+    retira y vuelve a cazar;
+  - «ocupado» repite el mismo pedazo y uno sin respuesta no se repite;
+  - sin la opción del armazém o sin nada que guardar no abre ni guarda;
+  - la sesión con un servidor falso: las listas del armazém no entran a la mochila, lo que entra y sale con él abierto, y el cierre;
+  - la forja usa el material del siguiente paso de lo puesto (ni en el tope, ni con su límite, ni sin ponérsela);
+  - quedan 10 de lo que usa la forja, en las primeras pilas y contando el de la cuenta; lo demás va entero;
+  - retira primero el puro, el bruto si no llega y sin pasar del peso.
+- El núcleo, en verde: 748 pruebas (739 + las 9 nuevas).
+- La app (`AppRealTest`): siete interruptores, el del armazém encendido de entrada, se apaga solo y «Todo» apagado lo apaga.

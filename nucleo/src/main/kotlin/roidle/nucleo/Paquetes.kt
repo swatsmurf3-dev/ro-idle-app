@@ -107,6 +107,18 @@ object Id {
     const val ZC_RAGIDLE_MUDANCA_DE_CLASSE = 4078
     const val CZ_RAGIDLE_FILA_DA_PRACA = 4125
     const val ZC_RAGIDLE_ALBUM = 4123
+    // El armazém de la Kafra (v1.207): las listas llegan como las de la mochila, con invType 2, entre SET (0x0b08) y RESULT (0x0b0b).
+    const val ZC_SPLIT_ITEMLIST_SET = 0x0b08
+    const val ZC_SPLIT_ITEMLIST_RESULT = 0x0b0b
+    /** Cuántos lugares ocupa el armazém y cuántos tiene (llega al abrirlo, después de sus listas). */
+    const val ZC_NOTIFY_STOREITEM_COUNTINFO = 0x00f2
+    const val ZC_ADD_ITEM_TO_STORE4 = 0x0b44
+    const val ZC_DELETE_ITEM_FROM_STORE = 0x00f6
+    const val CZ_CLOSE_STORE = 0x00f7
+    const val ZC_CLOSE_STORE = 0x00f8
+    /** Guardar y retirar en lote con el armazém abierto (JSON v1). */
+    const val CZ_RAGIDLE_ARMAZEM_LOTE = LoteDelArmazem.CZ
+    const val ZC_RAGIDLE_ARMAZEM_LOTE = LoteDelArmazem.ZC
 }
 
 /** Lo que se le manda al servidor. Los tamaños son los del cliente; [Escritor.bytes] lo comprueba. */
@@ -518,9 +530,26 @@ object Leer {
      * NORMAL 0x0b09 (34 bytes por objeto, con cantidad), EQUIP 0x0b0a (67, refino tras WearState) y
      * EQUIP2 0x0b39 (68, refino al final, tras las 5 opciones aleatorias). Como el cliente del juego.
      */
-    fun mochila(p: Fragmento.Paquete): List<EnMochila> {
+    fun mochila(p: Fragmento.Paquete): List<EnMochila> = lista(p).let { (tipo, l) -> if (tipo == 0) l else emptyList() }
+
+    /** El invType de la lista (0 mochila, 1 carrito, 2 armazém) y sus objetos (v1.207: también los del armazém). */
+    fun lista(p: Fragmento.Paquete): Pair<Int, List<EnMochila>> {
         val r = p.lector(variable = true)
-        if (r.u8() != 0) return emptyList()
+        val tipoLista = r.u8()
+        return tipoLista to objetosDeLista(p, r)
+    }
+
+    /** ZC_ADD_ITEM_TO_STORE4 (0x0b44, 58 bytes): lo que entró al armazém (índice del armazém, cantidad, objeto, cartas, runas, refino). */
+    fun alArmazem(p: Fragmento.Paquete): EnMochila {
+        val r = p.lector(variable = false)
+        val indice = r.u16(); val cant = r.i32(); val item = r.u32().toInt(); val tipo = r.u8()
+        r.saltar(2)
+        val cartas = List(4) { r.u32().toInt() }
+        val runas = Runas.leer(r); val refino = r.u8()
+        return EnMochila(indice, item, tipo, cant, 0, refino, cartas, runas)
+    }
+
+    private fun objetosDeLista(p: Fragmento.Paquete, r: Lector): List<EnMochila> {
         val largo = when (p.id) { Id.ZC_SPLIT_ITEMLIST_NORMAL -> 34; Id.ZC_SPLIT_ITEMLIST_EQUIP -> 67; else -> 68 }
         val n = r.restante / largo
         return (0 until n).map {

@@ -123,8 +123,8 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        // Seis interruptores (v1.204): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
+        // Siete interruptores (v1.204; v1.207, el del armazém): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -219,6 +219,11 @@ class AppRealTest {
         assertFalse(Preferencias.usarPracas(act))
         ctl.parteAutomatica("album", false)
         assertFalse(Preferencias.albumAutomatico(act))
+        // El armazém (v1.207): encendido de entrada, se apaga solo y se guarda.
+        assertTrue(parte("armazem"))
+        assertNotNull(ctl.parteAutomatica("armazem", false))
+        assertFalse(Preferencias.armazemAutomatico(act))
+        assertFalse(parte("armazem"))
         ctl.modoAutopiloto(0)
         ctl.parteAutomatica("equipo", true)
         assertTrue(Autopiloto.progresionEquipo)
@@ -233,7 +238,7 @@ class AppRealTest {
         ctl.todoAutomatico(false)
         assertEquals(1, ctl.vista.botApp.modo)
         assertTrue(ctl.vista.botApp.partes.none { it.encendida })
-        assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act))
+        assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act) || Preferencias.armazemAutomatico(act))
         // La rueda › Autopiloto ya no tiene el modo ni los interruptores: solo los límites, lo que propone y el camino a Bot.
         val (_, col) = act.crearPanel(Avanzado.AUTOPILOTO)
         val textos = ArrayList<String>()

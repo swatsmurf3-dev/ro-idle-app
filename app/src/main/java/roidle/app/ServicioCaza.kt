@@ -308,6 +308,8 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         // La forja (refino y purificación), cada minuto y por personaje: ya no espera la vuelta del autopiloto (v1.181).
         h.scheduleWithFixedDelay({ try { revisarForja(sesion) } catch (e: Exception) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
+        // El armazém de la Kafra (v1.207), cada minuto y por personaje, después de la forja (usa lo que la forja vio que le falta).
+        h.scheduleWithFixedDelay({ try { revisarArmazem(sesion) } catch (e: Exception) { Registro.anotar("Armazém: ${e.message}") } }, 105, 60, TimeUnit.SECONDS)
         // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
         h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Exception) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
@@ -2721,7 +2723,7 @@ class ServicioCaza : Service() {
             Registro.grupoMiembro -> "No actúa: estás en el grupo de otro líder."
             else -> null
         }
-        if (global != null) { Autopiloto.estadoForja = global; return }
+        if (global != null) { Autopiloto.estadoForja = global; forjaUsa.clear(); forjaFalta.clear(); return }
         val ahora = System.currentTimeMillis()
         val pref = getSharedPreferences("progresion-equipo", Context.MODE_PRIVATE)
         val refinador = Registro.datos.refino?.refinadorPos
@@ -2764,6 +2766,9 @@ class ServicioCaza : Service() {
             // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope.
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
             val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar,limite)
+            // Para el armazém (v1.207): lo que usa su forja se queda en la mochila y lo que le falta se busca adentro.
+            forjaUsa[nombre] = pasos.map { it.paso.material }.toSet()
+            forjaFalta[nombre] = pasos.filter { it.estado == roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL }.map { it.paso.material }.toSet()
             val listos = pasos.filter { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
             val purificar = pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR }
             if(listos.isEmpty() && !purificar) continue
@@ -2829,6 +2834,88 @@ class ServicioCaza : Service() {
         Autopiloto.estadoForja = if (motivosRefino.isNotEmpty()) motivosRefino.distinct().take(4).joinToString("; ") + "."
             else if (Autopiloto.estadoForja.startsWith("Última acción")) Autopiloto.estadoForja
             else "Nada que refinar ni purificar con lo que hay en las mochilas."
+    }
+
+    /** Lo que usa la forja de cada personaje (el material de cada paso) y lo que le falta, de su última revisión (v1.207). */
+    private val forjaUsa = java.util.concurrent.ConcurrentHashMap<String, Set<Int>>()
+    private val forjaFalta = java.util.concurrent.ConcurrentHashMap<String, Set<Int>>()
+
+    /** Lo que había en el armazém de [nombre] la última vez que lo abrió (objeto → cantidad); vacío si nunca. */
+    private fun contenidoArmazem(pref: android.content.SharedPreferences, nombre: String): Map<Int, Int> =
+        pref.getString("contenido:$nombre", null)?.let { t ->
+            runCatching { org.json.JSONObject(t).let { o -> o.keys().asSequence().associate { it.toInt() to o.getInt(it) } } }.getOrNull()
+        } ?: emptyMap()
+
+    /**
+     * El armazém de la Kafra (v1.207), cada minuto y por personaje. Va si la mochila está al 60 % o más y lo que se puede guardar
+     * ([Registro.paraElArmazem]: el refino que sobra y lo que se guarda sin usarse) pesa el 10 % o más, o si a su forja le falta un
+     * material que el armazém tenía la última vez. Guarda en lote, retira lo que le falta a la forja (con la progresión de equipo) y
+     * vuelve a su mapa. Antes de la tienda (al 70 %): si no, la tienda ganaba siempre y lo guardado se quedaba en la mochila. Como
+     * mucho cada 30 min por personaje; tras 3 visitas seguidas sin abrirlo, cada 24 h.
+     */
+    private fun revisarArmazem(s: Sesion?) {
+        val conPrincipal = s != null && ranurasExternas == null && Registro.paso == Paso.CAZANDO
+        if (!conPrincipal && companeros.isEmpty()) return
+        val pref = getSharedPreferences("armazem", Context.MODE_PRIVATE)
+        val ahora = System.currentTimeMillis()
+        val d = Registro.datos
+        val nombres = (if (conPrincipal) listOf(Registro.nombrePersonaje) else emptyList()) + companeros.map { it.a.nombre }
+        for (nombre in nombres.filter { it.isNotBlank() }.distinct()) {
+            val principal = conPrincipal && nombre == Registro.nombrePersonaje
+            val c = if (principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
+            val ss = c?.sesion ?: s ?: continue
+            val ac = c?.a
+            // Lo que hizo la última visita: lo visto adentro queda para la próxima; si no lo abrió, cuenta como fallida.
+            ss.tomarResultadoDelArmazem()?.let { r ->
+                val e = pref.edit()
+                if (r.abrio) {
+                    val o = org.json.JSONObject(); ss.armazem.resumen().forEach { (id, n) -> o.put(id.toString(), n) }
+                    e.putString("contenido:$nombre", o.toString()).putLong("contenidoEn:$nombre", ahora).putInt("fallos:$nombre", 0)
+                } else if (!r.cortada) e.putInt("fallos:$nombre", pref.getInt("fallos:$nombre", 0) + 1)
+                e.putString("ultima:$nombre", r.motivo).apply()
+            }
+            if (!Preferencias.armazemAutomatico(this) || Registro.grupoMiembro || ss.pausadoPorTi || ss.porQueNoVaAlArmazem() != null) continue
+            val visita = pref.getLong("visita:$nombre", 0)
+            if (ahora - visita < 30 * 60_000L || (pref.getInt("fallos:$nombre", 0) >= 3 && ahora - visita < 24 * 3_600_000L)) continue
+            if (Registro.esMapaDeCaza(if (principal) Registro.mapaActual else ac!!.mapa) == false) continue
+            if (ac?.necesitaTienda() != null) continue
+            fun par(n: String) = if (ac != null) ac.parametro(n) else Registro.parametro(n)
+            val zeny = par("Zeny") ?: continue
+            val peso = par("Peso") ?: continue
+            val max = par("Peso máximo")?.takeIf { it > 0 } ?: continue
+            val mo = ac?.mochila ?: Registro.mochila
+            // Para la tarifa de la Kafra (la dice al abrir; sin zeny no abre y la visita se pierde).
+            if (mo.isEmpty() || zeny < 1_000) continue
+            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
+            val usa = forjaUsa[nombre].orEmpty() + roidle.nucleo.RefinoDelArmazem.enUso(mo, d, limite)
+            val cuanto: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>) -> Int = { o, m ->
+                if (ac != null) ac.paraElArmazem(o, usa, m) else Registro.paraElArmazem(o, usa, m) }
+            val guardable = Registro.pesoParaElArmazem(mo) { cuanto(it, mo) }
+            val porPeso = peso * 100 / max >= 60 && guardable * 100 / max >= 10
+            val falta = if (Autopiloto.progresionEquipo) forjaFalta[nombre].orEmpty() else emptySet()
+            // Por la forja, solo si después de guardar cabe al menos un intento (2 del material) sin pasar del 70 %: si no, iría cada
+            // 30 min a no traer nada.
+            val porForja = falta.isNotEmpty() && roidle.nucleo.RefinoDelArmazem.tieneLoQueFalta(contenidoArmazem(pref, nombre), falta, d) &&
+                max * 70 / 100 - peso + guardable >= 2L * falta.maxOf { d.objeto(it)?.peso ?: 0 }
+            if (!porPeso && !porForja) continue
+            val guardar: (List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { m ->
+                m.mapNotNull { o -> cuanto(o, m).takeIf { it > 0 }?.let { o.indice to minOf(it, o.cantidad) } } }
+            // Lo que le falta a la forja, hasta 10 de cada material que usa, sin pasar del 70 % del peso (con lo que pesa ya en la Kafra).
+            val retirar: (List<roidle.nucleo.EnMochila>, List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { m, arm ->
+                val pesoAhora = par("Peso") ?: peso
+                if (!Autopiloto.progresionEquipo) emptyList()
+                else roidle.nucleo.RefinoDelArmazem.retirar(m, arm, usa, d, (max * 70 / 100 - pesoAhora).coerceAtLeast(0))
+            }
+            val m = roidle.nucleo.MandadoDeArmazem(ss.mapaParaVolver, guardar, retirar, nombreDe = { d.objeto(it)?.nombre ?: "objeto $it" })
+            if (!ss.iniciarArmazem(m)) continue
+            pref.edit().putLong("visita:$nombre", ahora).apply()
+            val quien = ac?.quien() ?: nombre
+            val por = listOfNotNull(
+                "mochila al ${peso * 100 / max}%, ${guardable * 100 / max}% en lo que se guarda".takeIf { porPeso },
+                ("a la forja le falta " + falta.joinToString(", ") { d.objeto(it)?.nombre ?: "#$it" } + " y en el armazém había").takeIf { porForja })
+            Registro.anotar("Armazém [$quien]: voy a la Kafra de Prontera (${por.joinToString("; ")}).")
+            return
+        }
     }
 
     /** Un intento de refino pedido a mano (v1.201): null si salió a la forja; si no, por qué no (en palabras). */
@@ -3005,7 +3092,8 @@ class ServicioCaza : Service() {
             val vendeMonedas = monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE
             if (lleno && !llenoUtil && ahora - avisoMochilaGuardada > 1_800_000) {
                 avisoMochilaGuardada = ahora
-                Registro.anotar("Mochila al ${peso!! * 100 / max!!}%, pero lo que se puede vender pesa solo el ${vendible * 100 / max}%: no voy a la tienda por eso (lo demás lo guardas; revisa en BOT qué guardar).")
+                Registro.anotar("Mochila al ${peso!! * 100 / max!!}%, pero lo que se puede vender pesa solo el ${vendible * 100 / max}%: no voy a la tienda por eso (lo demás lo guardas; revisa en BOT qué guardar" +
+                    (if (Preferencias.armazemAutomatico(this)) "; lo que no usa lo lleva al armazém de la Kafra" else "") + ").")
             }
             if (!llenoUtil && !pocas && !faltaSp && !vendeMonedas) return
             // Solo por pociones y sin lugar para una tanda útil ni vendiendo lo vendible: no va (volvía sin nada cada 10 min).
