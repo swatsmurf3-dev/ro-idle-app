@@ -198,6 +198,8 @@ Con el próximo diagnóstico confirmar:
 3. ✓ v1.203 · **Vender todo menos el refino y la build elegida** (Angel: «solo eran las de refinamiento y la build seleccionada»).
    - Se guarda lo de su build elegida, el refino y lo que usa su bot (pociones de su config, munición de su arma, lo que gastan sus
      habilidades, comida del homúnculo), más las cartas que le faltan al álbum y lo de sus misiones aceptadas.
+   - v1.209: con la Culinária encendida (Bot › Lo que hace la app), también los kits y los libros de cocina, las comidas que come
+     (libros 1 a 6 de los atributos de su build) y los ingredientes de lo que tiene completo para cocinar.
    - «Reglas de venta» vuelve a empezar con solo «Refino» marcado.
 
 ---
