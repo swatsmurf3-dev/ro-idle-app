@@ -2846,6 +2846,26 @@ class ServicioCaza : Service() {
             runCatching { org.json.JSONObject(t).let { o -> o.keys().asSequence().associate { it.toInt() to o.getInt(it) } } }.getOrNull()
         } ?: emptyMap()
 
+    /** «hace 12 min: listo (guardé 5; …) · adentro: 120 Elunium, 40 Mineral de Elunium y 6 más»; null si nunca fue. */
+    private fun textoDelArmazem(pref: android.content.SharedPreferences, nombre: String, ahora: Long): String? {
+        val visita = pref.getLong("visita:$nombre", 0)
+        if (visita == 0L) return null
+        fun hace(t: Long) = ((ahora - t) / 60_000).let { if (it < 1) "hace menos de 1 min" else if (it < 120) "hace $it min" else "hace ${it / 60} h" }
+        // «en curso» solo mientras puede seguir (15 min): si la app se reinició en medio, la visita se perdió sin resultado.
+        val ultimaEn = pref.getLong("ultimaEn:$nombre", 0)
+        val dijo = pref.getString("ultima:$nombre", null)?.takeIf { it.isNotBlank() }
+        val ultima = when {
+            ultimaEn >= visita || (ultimaEn == 0L && dijo != null) -> dijo ?: "sin resultado"
+            ahora - visita < 15 * 60_000L -> "en curso"
+            else -> "sin resultado"
+        }
+        val visto = contenidoArmazem(pref, nombre).entries.sortedByDescending { it.value }
+        val adentro = if (visto.isEmpty()) null else "adentro (${hace(pref.getLong("contenidoEn:$nombre", 0))}): " +
+            visto.take(3).joinToString(", ") { (id, n) -> "$n ${Registro.datos.objeto(id)?.nombre ?: "objeto $id"}" } +
+            (if (visto.size > 3) " y ${visto.size - 3} más" else "")
+        return listOfNotNull("última visita ${hace(visita)}: $ultima", adentro).joinToString(" · ")
+    }
+
     /**
      * El armazém de la Kafra (v1.207), cada minuto y por personaje. Va si la mochila está al 60 % o más y lo que se puede guardar
      * ([Registro.paraElArmazem]: el refino que sobra y lo que se guarda sin usarse) pesa el 10 % o más, o si a su forja le falta un
@@ -2872,8 +2892,11 @@ class ServicioCaza : Service() {
                     val o = org.json.JSONObject(); ss.armazem.resumen().forEach { (id, n) -> o.put(id.toString(), n) }
                     e.putString("contenido:$nombre", o.toString()).putLong("contenidoEn:$nombre", ahora).putInt("fallos:$nombre", 0)
                 } else if (!r.cortada) e.putInt("fallos:$nombre", pref.getInt("fallos:$nombre", 0) + 1)
-                e.putString("ultima:$nombre", r.motivo).apply()
+                val hizo = listOfNotNull("guardó ${r.guardados}".takeIf { r.guardados > 0 }, "retiró ${r.retirados}".takeIf { r.retirados > 0 })
+                e.putString("ultima:$nombre", r.motivo + (if (hizo.isNotEmpty()) " (${hizo.joinToString(", ")})" else "")).putLong("ultimaEn:$nombre", ahora).apply()
             }
+            // Lo que se ve en su panel (v1.208): la última visita y lo que vio adentro.
+            textoDelArmazem(pref, nombre, ahora)?.let { Registro.armazemTexto[nombre] = it }
             if (!Preferencias.armazemAutomatico(this) || Registro.grupoMiembro || ss.pausadoPorTi || ss.porQueNoVaAlArmazem() != null) continue
             val visita = pref.getLong("visita:$nombre", 0)
             if (ahora - visita < 30 * 60_000L || (pref.getInt("fallos:$nombre", 0) >= 3 && ahora - visita < 24 * 3_600_000L)) continue

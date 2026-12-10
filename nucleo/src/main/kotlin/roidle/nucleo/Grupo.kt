@@ -76,7 +76,9 @@ data class GrupoDeLaLista(val grupoId: Long, val nombre: String, val lider: Stri
     }
 }
 
-data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0, val nivel: Int = 0, val canal: Int = 0) {
+data class MiembroDeGrupo(val nombre: String, val mapa: String, val online: Boolean, val vivo: Boolean, val lider: Boolean, val yo: Boolean, val cuenta: Long = 0, val nivel: Int = 0, val canal: Int = 0,
+    /** El personaje (`personagemId`): con él se reconoce su línea en el medidor del grupo (v1.208). 0 = el juego no lo dijo. */
+    val personajeId: Long = 0) {
     /** Mapa y canal («prt_fild08@c2»): la EXP del grupo solo se reparte en el mismo mapa y el mismo canal. */
     val lugar: String get() = Lugar.de(mapa, canal)
 }
@@ -191,7 +193,7 @@ data class EstadoDeGrupo(
             val miembros = (0 until (ms?.length() ?: 0)).mapNotNull { ms!!.optJSONObject(it) }.map { m ->
                 MiembroDeGrupo(m.optString("nome"), m.optString("mapa"), m.optBoolean("online", true), m.optBoolean("vivo", true),
                     m.optBoolean("ehLider"), m.optBoolean("souEu"), m.optLong("contaId", m.optLong("aid", 0)),
-                    m.optInt("nivel", m.optInt("nivelBase", 0)), m.optInt("canal", 0))
+                    m.optInt("nivel", m.optInt("nivelBase", 0)), m.optInt("canal", 0), m.optLong("personagemId", 0))
             }
             val chama = listOf(g, o.optJSONObject("regras"), g?.optJSONObject("regras")).firstOrNull { it != null && it.has("chamaAoViajar") }?.optBoolean("chamaAoViajar")
             val diferencia = listOf(g, g?.optJSONObject("regras"), o.optJSONObject("regras"), o).firstOrNull { it != null && it.has("diferenca") && !it.isNull("diferenca") }?.optInt("diferenca", -1)?.takeIf { it >= 0 }

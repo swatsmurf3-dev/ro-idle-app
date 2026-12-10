@@ -119,6 +119,8 @@ object Id {
     /** Guardar y retirar en lote con el armazém abierto (JSON v1). */
     const val CZ_RAGIDLE_ARMAZEM_LOTE = LoteDelArmazem.CZ
     const val ZC_RAGIDLE_ARMAZEM_LOTE = LoteDelArmazem.ZC
+    const val CZ_RAGIDLE_MEDIDOR = Medidor.CZ
+    const val ZC_RAGIDLE_MEDIDOR = Medidor.ZC
 }
 
 /** Lo que se le manda al servidor. Los tamaños son los del cliente; [Escritor.bytes] lo comprueba. */

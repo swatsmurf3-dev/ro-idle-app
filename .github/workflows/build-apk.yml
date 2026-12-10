@@ -40,13 +40,31 @@ jobs:
             echo "::warning::Wiki no disponible; se usa el catálogo local"
           fi
 
+      # El Android de las pruebas de la app: Robolectric lo baja de Maven Central (unos 150 MB) la primera vez. Guardado entre
+      # corridas, un corte de Maven Central ya no tumba las pruebas (v1.208).
+      - name: El Android de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Pruebas del núcleo (protocolo y sesión)
         run: gradle -p nucleo test --console=plain
 
       # Las pantallas y lo que hace la app (Robolectric): si fallan, no se publica un APK que se instala solo en los teléfonos
       # (desde la v1.204 la app se actualiza sola desde Releases). v1.206.
       - name: Pruebas de la app (pantallas y lo que hace)
-        run: gradle :app:testDebugUnitTest --console=plain
+        run: |
+          gradle :app:testDebugUnitTest --console=plain && exit 0
+          # Si falló porque Robolectric no pudo bajar su Android (un corte de red), una vez más (v1.208).
+          if grep -rqs "MavenArtifactFetcher" app/build/test-results/testDebugUnitTest; then
+            echo "::warning::Robolectric no pudo bajar su Android de Maven Central; otra vez en 30 s"
+            sleep 30
+            gradle :app:testDebugUnitTest --console=plain
+          else
+            exit 1
+          fi
 
       - name: Informe de las pruebas de la app (si fallaron)
         if: failure()

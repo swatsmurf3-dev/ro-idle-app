@@ -206,6 +206,15 @@ class Sesion(
     private var armazemActivo: MandadoDeArmazem? = null
     /** Lo que hay en el armazém de la cuenta, como se vio la última vez que se abrió en esta conexión (v1.207). */
     val armazem = Armazem()
+    /** El medidor del grupo del juego (v1.208): daño, recibido, cura, abates y muertes de cada uno en la sesión de caza. */
+    val medidor = EstadoDelMedidor()
+    private var medidorPedidoEn = 0L
+
+    /** Lo que el medidor del juego dice de este personaje (su línea, por su `personagemId` en el grupo o su id); null si no hay. */
+    fun miMedida(): Medidor.Linea? {
+        val id = estadoGrupo?.miembros?.firstOrNull { it.yo }?.personajeId?.takeIf { it > 0 } ?: gid
+        return medidor.linea(id) ?: medidor.todas().singleOrNull()?.takeIf { estadoGrupo?.enGrupo != true }
+    }
     /** Los últimos intentos de refino de este personaje (v1.185, para el diagnóstico). */
     val historialForja = HistorialDeForja()
 
@@ -1342,6 +1351,10 @@ class Sesion(
                 refinoActivo?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 purificacionActiva?.takeIf { !it.terminado }?.tic(manos,botLigado)
                 armazemActivo?.takeIf { !it.terminado }?.tic(manos, botLigado) { armazem.todo() }
+                // El medidor del grupo (v1.208): se pide con la conexión ya estable y otra vez si lleva 10 min sin llegar nada.
+                if (protocoloEstable && (medidorPedidoEn == 0L || ahora - maxOf(medidorPedidoEn, medidor.recibidoEn) > 10 * 60_000)) {
+                    medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir"))
+                }
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
                 claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
@@ -1499,6 +1512,7 @@ class Sesion(
                 entidades.clear(); celdaLider = null; posicion = null; posicionPaseEn = -1L
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.nuevoServidor(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
+                medidorPedidoEn = 0L // y al medidor se lo pide de nuevo en este servidor, con la conexión ya estable (v1.208)
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
@@ -1534,6 +1548,8 @@ class Sesion(
                 linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
+                // Como la ventana del medidor del cliente al cargar el mapa: si ya se lo había pedido, otra vez (v1.208).
+                if (medidorPedidoEn != 0L) { medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir")) }
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
                 entradaSolaDesdeLaFila()
@@ -1870,6 +1886,7 @@ class Sesion(
             Id.ZC_DELETE_ITEM_FROM_STORE -> p.lector(variable = false).let { r -> val i = r.u16(); armazem.salio(i, r.i32(), ahora) }
             Id.ZC_CLOSE_STORE -> { armazem.cerrar(); armazemActivo?.takeIf { !it.terminado }?.cerradoElArmazem(manos) }
             Id.ZC_RAGIDLE_ARMAZEM_LOTE -> LoteDelArmazem.leer(Leer.json(p))?.let { r -> armazemActivo?.takeIf { !it.terminado }?.respuesta(manos, r) }
+            Id.ZC_RAGIDLE_MEDIDOR -> Medidor.leer(p.datos.copyOfRange(4, p.datos.size))?.let { medidor.aplicar(it, ahora) }
             Id.ZC_USE_ITEM_ACK2 -> p.lector(variable = false).let { r ->
                 // Índice, objeto (u32), cuenta de quien lo usó, cuántos quedan y resultado (`PACKET_ZC_USE_ITEM_ACK2` del cliente).
                 // El servidor lo manda a todos los de alrededor: antes se saltaba la cuenta y la poción que tomaba otro jugador
@@ -2906,6 +2923,8 @@ class Sesion(
         purificacionActiva?.interrumpir()
         // El armazém: nunca se sigue sobre otra conexión (la mochila llega de nuevo al entrar); queda terminado.
         armazemActivo?.cortar(); armazem.cerrar()
+        // El medidor se pide otra vez en la conexión nueva (manda todo de nuevo).
+        medidor.olvidar(); medidorPedidoEn = 0L
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null

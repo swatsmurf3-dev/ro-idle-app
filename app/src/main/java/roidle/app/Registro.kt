@@ -594,10 +594,23 @@ object Registro {
             val pct = p * 100 / pm
             l += "Peso" to "$pct %" + (if (pct >= 40) loQueMasPesa(x.mochila, pm, 3) { x.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { " · lo que más pesa sin venderse: $it" } ?: "" else "")
         }
+        // Lo que el juego mide de verdad (v1.208) y lo que hay en su armazém (v1.207).
+        medidaDe(nombre)?.let { l += "Medidor del juego" to it }
+        armazemTexto[nombre]?.let { l += "Armazém" to it }
         progresionCache[x.nombre] = Triple(System.currentTimeMillis(), clave, l)
         return l
     }
     private val progresionCache = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, List<Pair<String, String>>>>()
+
+    /** Lo que dice el medidor del grupo del juego de [nombre] en la sesión de caza de ahora (v1.208); null si no llegó nada. */
+    fun medidaDe(nombre: String): String? {
+        val s = ServicioCaza.sesionDe(nombre) ?: return null
+        val m = s.miMedida() ?: return null
+        return s.medidor.texto(m, System.currentTimeMillis())
+    }
+
+    /** Lo de la última visita al armazém de cada personaje y lo que vio adentro (lo pone el servicio; v1.207). */
+    val armazemTexto = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /**
      * Las runas de lo puesto, pieza por pieza, y las piezas de la mochila que las traen buenas (v1.185): cuántas se guardan y cuántas
@@ -1169,6 +1182,11 @@ object Registro {
                 loQueMasPesa(mochila, pm) { sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: ${p * 100 / pm}% · lo que más pesa sin venderse: $it") }
         }
         if (albumTexto.isNotBlank()) appendLine(albumTexto)
+        // El medidor del juego y el armazém, de todos los conectados (v1.208).
+        (listOf(nombrePersonaje) + armazemTexto.keys).filter { it.isNotBlank() }.distinct().forEach { n ->
+            medidaDe(n)?.let { appendLine("Medidor del juego · $n: $it") }
+            armazemTexto[n]?.let { appendLine("Armazém · $n: $it") }
+        }
         ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
         ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }

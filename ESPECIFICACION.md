@@ -3421,3 +3421,55 @@ pueden ir al almacén en vez de cargarlos o venderlos».
 - La app (`AppRealTest`): siete interruptores, el del armazém encendido de entrada, se apaga solo y «Todo» apagado lo apaga. Todas
   las de la app pasan en el workflow «Pruebas» (aquí no hay SDK de Android).
 - **No visto en vivo.** Del juego vienen el menú de la Kafra, los paquetes del armazém y el lote; la tarifa de la Kafra no se sabe.
+
+## El medidor del grupo del juego en la app, y el armazém en el panel (v1.208, 10-dic-2026)
+
+**Pedido** (Angel): «Haz todos los arreglos excepto el de donar zeny». Este es el cuarto: el medidor de daño del juego.
+
+**Qué pasaba**
+- La app calcula cuánto mata y cuánto daño hace cada personaje con su motor, pero nunca lo comparaba con lo que pasa de verdad:
+  solo veía variaciones de HP y SP y los abates de su bot, sin saber de quién era cada golpe.
+- El juego trae la ventana «Medidor do grupo» (RAGIDLE_MEDIDOR, 4158 / 4159): por personaje del grupo en el mismo mapa, el daño que
+  de verdad le quitó a los monstruos (sin el exceso del golpe final), el daño mágico, el recibido (ya con las reducciones), la cura que
+  de verdad entró por habilidad (la poción bebida no cuenta), los abates y las muertes. Lo del homúnculo, el mercenario, el halcón, las
+  trampas y las invocaciones del Alquimista cuenta para su dueño. La sesión empieza cuando el grupo caza y termina tras 5 min sin
+  luchar (así lo explica la wiki del juego, «O Medidor do Grupo»).
+- Lo que la v1.207 guarda en el armazém no se veía en ningún lado, solo en el Registro.
+- En CI, las 36 pruebas de la app de la v1.207 fallaron una vez sin que fuera el código: Robolectric no pudo bajar su Android de
+  Maven Central (se baja en cada corrida, unos 150 MB). En «Compilar APK» eso deja a los teléfonos sin la versión nueva.
+
+**Qué cambia**
+- Núcleo, `Medidor.kt` (nuevo):
+  - `Medidor.leer`: el retrato binario como `lerRetrato` del cliente (versión 1; entero o parcial; terminada; números de 7 bits por
+    byte: sesión, duración, líneas y, por línea, el personaje, desde cuándo cuenta y sus 6 valores). `Medidor.pedir("abrir")`.
+  - `EstadoDelMedidor`: como `aplicarRetrato` del cliente. El entero reemplaza todo (la sesión anterior queda guardada); el parcial
+    solo cambia los valores de su misma sesión y conserva desde cuándo cuenta cada uno. La duración sigue corriendo hasta 5 min sin
+    noticias. `texto`: «12.000 de daño (100/s, 25 % mágico) · recibió 600 · 9 abates (270/h) · 1 muerte · 2 min»; el daño por
+    segundo cuenta desde que empezó a contar, como el DPS del juego.
+  - `Sesion`: pide el medidor («abrir») con la conexión ya estable (1 min); otra vez al cambiar de mapa (como la ventana del
+    cliente, que lo pide de nuevo al cargar cada mapa), en otro servidor de mapa y si en 10 min no llegó nada; lo olvida al
+    cortarse la conexión. `miMedida()`: su línea, por su `personagemId` en el grupo (`MiembroDeGrupo.personajeId`, nuevo), o por su
+    id si va solo.
+- App:
+  - El panel de cada personaje (Progresión) suma «Medidor del juego» con su línea de la sesión de caza y «Armazém»: la última visita
+    («hace 12 min: listo (guardó 5)», o «en curso») y lo que vio adentro («120 Elunium, 40 Mineral de Elunium y 6 más»).
+  - «en curso» solo los primeros 15 min de una visita: si la app se reinició en medio, la visita se perdió y dice «sin resultado».
+  - El diagnóstico suma «Medidor del juego · nombre: …» y «Armazém · nombre: …» de cada conectado.
+  - Nada de lo que decide la app cambia con el medidor: por ahora es para ver (y comparar en el diagnóstico) cuánto rinde de verdad.
+- CI («Pruebas» y «Compilar APK»): el Android de Robolectric queda guardado entre corridas (`actions/cache`, `~/.m2/repository/org/robolectric`)
+  y, si igual no se pudo bajar (las pruebas fallan en `MavenArtifactFetcher`), se prueban otra vez a los 30 s. Si falla una prueba de
+  verdad, falla como antes.
+
+**Comprobado**
+- `MedidorTest`, 4 pruebas nuevas:
+  - el retrato binario armado a mano (números de varios bytes) se lee como el cliente; otra versión, otro tipo o cortado no;
+  - el pedido como la ventana del juego;
+  - la sesión de caza: el parcial conserva desde cuándo cuenta, el de otra sesión no toca nada, la duración se para a los 5 min, el
+    texto y la sesión anterior guardada;
+  - la sesión con un servidor falso: no lo pide antes del minuto estable, lo pide una vez, reconoce su línea sola y en grupo (por su
+    `personagemId`), lo vuelve a pedir tras 10 min sin noticias, enseguida al cambiar de mapa y, en otro servidor de mapa, cuando la
+    conexión vuelve a estar estable.
+- El núcleo, en verde: 753 pruebas (749 + las 4 nuevas).
+- La app (panel, diagnóstico) y el CI nuevo, en «Pruebas».
+- **No visto en vivo.** Que el servidor mande el medidor también a quien caza solo, sin grupo, sale del cliente (la ventana se abre
+  igual), no de una prueba con el servidor de verdad.
