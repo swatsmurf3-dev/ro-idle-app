@@ -22,8 +22,12 @@ class ProtocoloTest {
 
     @Test
     fun `la tabla trae los tamaños del cliente`() {
-        assertEquals(1709, tabla.cantidad)
+        assertEquals(1721, tabla.cantidad)
         assertEquals(-1, tabla.de(4121)) // ZC_RAGIDLE_FAMILIA (cliente del 25-nov)
+        // Cliente del 9-dic (v1.207): sin estos en la tabla, el Fragmentador los saltaba como «extensión» y nunca llegaban.
+        assertEquals(-1, tabla.de(4133)) // ZC_RAGIDLE_ARMAZEM_LOTE
+        assertEquals(-1, tabla.de(4157)) // ZC_RAGIDLE_DESPENSA
+        assertEquals(-1, tabla.de(4159)) // ZC_RAGIDLE_MEDIDOR
         assertEquals(-1, tabla.de(4123)) // ZC_RAGIDLE_ALBUM (cliente del 25-nov)
         assertEquals(-1, tabla.de(4124)) // ZC_RAGIDLE_FILA_DA_PRACA
         assertEquals(-1, tabla.de(4125)) // CZ_RAGIDLE_FILA_DA_PRACA

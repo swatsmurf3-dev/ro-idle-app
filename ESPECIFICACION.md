@@ -3353,6 +3353,10 @@ pueden ir al almacén en vez de cargarlos o venderlos».
 - La Fase 5.1 quería usar el guardado del bot del servidor, pero el cliente lo borra de la config y no trae cómo configurarlo.
 - El cliente de ahora (2.0.0-20261209) trae el armazém en lote: en la ventana del armazém, «Selecionar vários» guarda o retira hasta
   20 objetos con un solo pedido (paquete propio RAGIDLE_ARMAZEM_LOTE, 4132 / 4133, JSON v1).
+- La tabla de tamaños de los paquetes llegaba hasta el 4127 (cliente del 25-nov). Un paquete propio que no está en la tabla el
+  `Fragmentador` lo salta como «extensión» sin leerlo: la respuesta del armazém (4133) nunca habría llegado a la visita. Tampoco las
+  del medidor (4159) ni de la despensa (4157). `generar-tamanos.py` ya no encontraba la tabla en el cliente: el arreglo pasó a llamarse
+  `M`.
 
 **Qué cambia**
 - Núcleo, `Armazem.kt` (nuevo):
@@ -3376,6 +3380,8 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   - `Sesion`: lleva el armazém aparte de la mochila, le pasa a la visita el menú y el diálogo de la Kafra y los paquetes del armazém,
     y no lo cuenta como botín. Nuevos: `porQueNoVaAlArmazem`, `iniciarArmazem`, `tomarResultadoDelArmazem`. Con la visita en curso,
     su ocupación es «en el armazém de la Kafra».
+- `tamanos-20211103.txt`: regenerada del cliente de ahora, 1.721 paquetes. Los 1.709 de antes, iguales; nuevos: 4001, 4002, 4128 a
+  4133 y 4156 a 4159 (todos variables). `generar-tamanos.py` lee el nombre del arreglo de la función en vez de suponerlo.
 - App:
   - `Registro.paraElArmazem`: cuánto de cada pila va al armazém. El refino que sobra (arriba) y lo que se guarda solo por tus
     «Reglas de venta» (cartas que el álbum ya tiene, lo raro, lo valioso, lo de misiones no aceptadas, el equipo sin build) o porque
@@ -3398,7 +3404,8 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   - El aviso de la tienda («no voy a la tienda por eso») dice que lo que no usa lo lleva al armazém.
 
 **Comprobado**
-- `ArmazemTest`, 9 pruebas nuevas:
+- `ArmazemTest`, 10 pruebas nuevas:
+  - la respuesta del lote llega como paquete y no se salta como extensión (con la tabla de antes, falla);
   - la opción del armazém de la cuenta y nunca la de la familia;
   - el pedido en lote byte a byte, como la ventana del juego;
   - la visita entera con una Kafra falsa junto a Hollgrehenn: pedazos de 2 (el tope que dijo el servidor), sin lo que no entra,
@@ -3409,5 +3416,8 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   - la forja usa el material del siguiente paso de lo puesto (ni en el tope, ni con su límite, ni sin ponérsela);
   - quedan 10 de lo que usa la forja, en las primeras pilas y contando el de la cuenta; lo demás va entero;
   - retira primero el puro, el bruto si no llega y sin pasar del peso.
-- El núcleo, en verde: 748 pruebas (739 + las 9 nuevas).
-- La app (`AppRealTest`): siete interruptores, el del armazém encendido de entrada, se apaga solo y «Todo» apagado lo apaga.
+- `ProtocoloTest`: la tabla trae 1.721 paquetes, con 4133, 4157 y 4159.
+- El núcleo, en verde: 749 pruebas (739 + las 10 nuevas).
+- La app (`AppRealTest`): siete interruptores, el del armazém encendido de entrada, se apaga solo y «Todo» apagado lo apaga. Todas
+  las de la app pasan en el workflow «Pruebas» (aquí no hay SDK de Android).
+- **No visto en vivo.** Del juego vienen el menú de la Kafra, los paquetes del armazém y el lote; la tarifa de la Kafra no se sabe.

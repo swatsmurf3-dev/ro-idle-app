@@ -20,6 +20,16 @@ class ArmazemTest {
         assertNull(LoteDelArmazem.opcionArmazem("Armazém:Armazém pessoal"))
     }
 
+    @Test fun laRespuestaDelLoteLlegaALaSesionYNoSeSaltaComoExtension() {
+        // Con la tabla de antes (hasta el 4127) el 4133 salía como «extensión» y la visita nunca veía una respuesta.
+        val f = Fragmentador(TablaDeTamanos.delRecurso())
+        val out = f.alimentar(Armar.json(LoteDelArmazem.ZC, """{"v":1,"tipo":"resultado","pedido":1,"feitos":2}"""))
+        val p = out.single()
+        assertTrue(p is Fragmento.Paquete, "llegó como $p")
+        assertEquals(LoteDelArmazem.ZC, p.id)
+        assertEquals(2, (LoteDelArmazem.leer(Leer.json(p)) as LoteDelArmazem.Respuesta.Resultado).feitos)
+    }
+
     @Test fun elPedidoEnLoteComoLaVentanaDelJuego() {
         val b = LoteDelArmazem.pedir("guardar", 3, listOf(5 to 12, 9 to 1))
         val r = Lector(b)

@@ -22,13 +22,18 @@ cliente, packetver = sys.argv[1], int(sys.argv[2])
 fuente = pathlib.Path(cliente).read_text(encoding="utf-8")
 
 inicio = fuente.find("function init$15(e){")
-fin = fuente.find(",j}var ", inicio)
+# El nombre del arreglo cambia con cada compilación del cliente (`j` hasta noviembre, `M` en diciembre de 2026): se lee de
+# «return M[100]=…» y la función termina en «,M}var ».
+import re
+nombre = re.match(r"function init\$15\(e\)\{return ([A-Za-z_$][\w$]*)\[", fuente[inicio:inicio + 60]) if inicio >= 0 else None
+fin = fuente.find(f",{nombre.group(1)}}}var ", inicio) if nombre else -1
 if inicio < 0 or fin < 0:
     sys.exit("No encontré la tabla de tamaños de 2021 (init$15) en el cliente: cambió el armado.")
-funcion = fuente[inicio:fin + len(",j}")]
+arreglo = nombre.group(1)
+funcion = fuente[inicio:fin + len(f",{arreglo}}}")]
 
 script = (
-    "var j=[];" + funcion + "\n"
+    f"var {arreglo}=[];" + funcion + "\n"
     f"const t=init$15({packetver});const o={{}};"
     "t.forEach((v,i)=>{if(v!==undefined)o[i]=v});process.stdout.write(JSON.stringify(o));"
 )
