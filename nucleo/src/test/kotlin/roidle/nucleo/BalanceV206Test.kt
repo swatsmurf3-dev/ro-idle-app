@@ -15,9 +15,17 @@ class BalanceV206Test {
     private val t = datos.combate!!
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
-    @Test fun losDatosSonDelMotorDelContenido265() {
+    @Test fun losDatosSonDelMotorDelContenido267() {
         val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
-        assertEquals(265, j.getJSONObject("motor").getInt("contenido"))
+        // v1.210: el contenido 267 (antes 265).
+        assertEquals(267, j.getJSONObject("motor").getInt("contenido"))
+    }
+
+    @Test fun elContenido267SubeAtaqueTotalDelPistoleroYLasDelNinja() {
+        // v1.210: Ataque Total del Pistolero, de 110 % a 200 %; del Ninja, Pétalos Llameantes de 200 % a 265 % y las de 100 %, a 150 %.
+        assertEquals(2.0, datos.habilidad(519, 10, "")!!.ajuste("Gunslinger"), 1e-9)
+        assertEquals(2.65, datos.habilidad(534, 10, "")!!.ajuste("Ninja"), 1e-9)
+        listOf(535, 536, 539, 541).forEach { assertEquals(1.5, datos.habilidad(it, 5, "")!!.ajuste("Ninja"), 1e-9, "habilidad $it") }
     }
 
     @Test fun elFactorDeLaClaseNoSeCuentaDosVeces() {

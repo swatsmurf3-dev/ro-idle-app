@@ -470,15 +470,16 @@ class ServicioCaza : Service() {
     /** La config de grupo para cada sesión: el líder es el personaje principal (o el que pongas); los tuyos, todos. */
     private fun aplicarGrupo() {
         val g = Preferencias.grupo(this)
-        val nombres = companeros.map { c -> c.a.nombre.ifBlank { Credenciales.leerAcompanante(this, c.a.ranura).personaje } } +
-            Credenciales.acompanantes(this).map { it.second.personaje }
+        // Primero los nombres que dio el juego (mandan sobre lo escrito en las ranuras: mayúsculas, espacios de más; v1.210).
+        val reales = listOf(nombrePrincipal) + companeros.map { it.a.nombre }
+        val escritos = companeros.map { c -> Credenciales.leerAcompanante(this, c.a.ranura).personaje } + Credenciales.acompanantes(this).map { it.second.personaje }
         // Los que juegas a mano: el líder no los invita ni los llama, y siguen siendo tuyos (nunca se les saca del grupo). Con el nombre
         // que tenían al soltarlos: si la ranura está guardada con número o vacía, el de la ranura no sirve (antes, al soltar a uno así,
         // el líder lo veía desconectado y «no tuyo» y lo sacaba del grupo).
         val aManoNombres = (listOf(aMano.principal) + aMano.acompanantes.flatMap { r -> listOf(Credenciales.leerAcompanante(this, r).personaje, Preferencias.nombreAMano(this, r)) })
             .map { it.trim() }.filter { it.isNotBlank() && it.toIntOrNull() == null }.toSet()
-        // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres.
-        val mios = (g.otrosNombres + nombrePrincipal + liderExterno + nombres + aManoNombres).filter { it.isNotBlank() && it.trim().toIntOrNull() == null }.toSet()
+        // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres. Cada uno una vez.
+        val mios = roidle.nucleo.ConfigDeGrupo.unirNombres(reales, listOf(liderExterno), g.otrosNombres, escritos, aManoNombres)
         val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
         // Los que cazan aparte por el nivel (v1.200): salen del grupo y el líder no los invita ni los llama hasta que vuelvan al rango.
         val aparte = companeros.filter { it.atrasado }.map { it.a.nombre.trim() }.filter { it.isNotBlank() && !it.equals(lider, true) }.toSet()
@@ -486,6 +487,7 @@ class ServicioCaza : Service() {
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder.
         companeros.forEach { it.sesion.configDeGrupo = roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun, liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte) }
         Registro.grupoMiembro = g.activo && g.lider.isNotBlank() && !g.lider.equals(nombrePrincipal, true)
+        if (!g.activo && ranurasExternas == null) Registro.faltanEnGrupo = emptyList()
         // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
         companeros.forEach { it.configurarPronto = true }
     }
@@ -555,6 +557,8 @@ class ServicioCaza : Service() {
                 is Evento.CatalogoListo -> if (ranurasExternas != null) Registro.catalogo = Registro.tr.catalogo(e.catalogo)
                 is Evento.MapaActual -> c?.let { it.configurarPronto = true; it.firmaPreferencia = "" }
                 is Evento.Grupo -> c?.let {
+                    // Si el líder elegido es este acompañante: quién falta en su grupo y por qué, para el diagnóstico (v1.210).
+                    it.sesion.quienFaltaEnElGrupo()?.let { f -> Registro.faltanEnGrupo = f }
                     if (!e.estado.enGrupo) it.firmaPreferencia = ""
                     // Fuera de su prueba de clase (en ella su papel puede adelantarse y lo manda su config; antes esto la devolvía a
                     // «mantener distancia» cada pocos segundos y la config la volvía a «adelantarse» cada minuto).
@@ -3208,6 +3212,8 @@ class ServicioCaza : Service() {
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true); pasear(it) }
             // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
             is Evento.Grupo -> sesion?.let { s ->
+                // La principal líder: quién falta en su grupo y por qué, para el diagnóstico (v1.210).
+                s.quienFaltaEnElGrupo()?.let { f -> Registro.faltanEnGrupo = f }
                 val rol = Autopiloto.roles[Registro.nombrePersonaje]?.rol ?: return@let
                 val firma = firmaDe(e.estado, rol.avanza)
                 if (e.estado.enGrupo && firma != firmaPreferenciaPrincipal) { firmaPreferenciaPrincipal = firma; s.preferenciaDeGrupo(rol.avanza) }
@@ -3955,6 +3961,7 @@ class ServicioCaza : Service() {
         val h = hilo
         sesion = null
         hilo = null
+        Registro.faltanEnGrupo = emptyList()
         casillas?.cerrar(); casillas = null
         h?.execute { detenerAcompanantes(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanantes(motivo ?: "Se detuvo la principal.")
         if (motivo != null) {

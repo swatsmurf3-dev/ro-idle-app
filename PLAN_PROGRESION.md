@@ -90,6 +90,14 @@ Con el próximo diagnóstico confirmar:
     - *Cómo:* buscar en la copia del cliente si ya existe la acción. Si existe, reclamarla sola.
 11. ✓ v1.185, v1.188, v1.190 · **Bonos del álbum, del Codex y de las runas en los cálculos de daño y defensa** (era la tarea pendiente #45). Los fijos ya venían en los números del servidor; las runas cuentan al probar piezas; desde la v1.188 también las cartas y el equipo (sus % contra raza, tamaño, elemento y clase, las reducciones y la EXP por raza, del motor del juego). Desde la v1.190 también los % del álbum (raza, tamaño, elemento, crítico, distancia y reducciones).
     - *Por qué:* hoy el motor no los cuenta, así que elige mapas y equipo con números más bajos que los reales.
+12. ✓ v1.210 · **Una cuenta que nunca entra al grupo.**
+    - *Evidencia:* Stravline caza en el mapa del grupo con todos sus abates propios (ninguno compartido); el grupo queda en 3 con
+      +40 % en vez de 4 con +50 %. El líder no leía lo que el juego contesta a cada invitación.
+    - *Cómo:* el líder lee la respuesta y la dice en palabras; el invitado enciende sus invitaciones si el juego las tiene apagadas
+      («Não receber») y contesta la invitación que quedó colgada; un viaje que no llegó ya no la deja «viajando» para el líder; cada
+      nombre cuenta una vez.
+    - *Comprobar:* en el diagnóstico, «Grupo · falta Stravline: …» con lo último que se sabe, y en los eventos, «Grupo: el juego
+      contesta a la invitación: …».
 
 ---
 

@@ -13,6 +13,12 @@ object GrupoPaquetes {
     const val CZ_PARTY_JOIN_REQ = 0x02c4
     const val ZC_PARTY_JOIN_REQ = 0x02c6     // invitación: GRID u32 + nombre del grupo (24)
     const val CZ_PARTY_JOIN_REQ_ACK = 0x02c7
+    /** La respuesta del juego a una invitación, a quien invitó: nombre (24) + respuesta u32 ([RespuestaAInvitacion]). */
+    const val ZC_RESPUESTA_INVITACION = 0x02c5
+    /** La misma, en el paquete clásico: nombre (24) + respuesta u8. */
+    const val ZC_RESPUESTA_INVITACION_CLASICA = 0x00fd
+    /** Si este personaje rechaza las invitaciones por nombre: u8 (1 = las rechaza). */
+    const val ZC_CONFIG_INVITACIONES = 0x02c9
 
     private fun json(id: Int, o: JSONObject): ByteArray {
         val b = o.toString().toByteArray(Charsets.UTF_8)
@@ -32,6 +38,11 @@ object GrupoPaquetes {
     /** El juego llama al grupo solo cuando el líder viaja. */
     fun reglaLlamarAlViajar(si: Boolean): ByteArray = accion(JSONObject().put("acao", "regras").put("chamaAoViajar", si))
     fun reglaDiferencia(niveles: Int): ByteArray = accion(JSONObject().put("acao", "regras").put("diferenca", niveles))
+    /**
+     * «Convites» de la ventana Grupo del juego (Ajustes): «Receber convites» o «Não receber». Con las invitaciones apagadas nadie puede
+     * invitar a este personaje por nombre: quien lo intenta recibe el rechazo (v1.210).
+     */
+    fun recibirInvitaciones(si: Boolean): ByteArray = accion(JSONObject().put("acao", "preferencias").put("convites", si))
     /** Crear grupo como la ventana de grupo del juego (privado, con contraseña: solo entran los invitados). */
     fun crearComoElJuego(nombre: String, senha: String, diferencia: Int = 15): ByteArray =
         json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "criar").put("privado", true).put("senha", senha).put("diferenca", diferencia).put("nome", nombre))
@@ -157,6 +168,48 @@ object ApoyoAtrasado {
     }
 }
 
+/**
+ * Lo que el juego contesta a quien invitó a alguien al grupo ([GrupoPaquetes.ZC_RESPUESTA_INVITACION]); los números son los del juego
+ * (los mismos textos que muestra su ventana de amigos). Antes de la v1.210 la app no lo leía: si la invitación rebotaba, el líder seguía
+ * invitando cada 45 s sin saber por qué ese personaje no entraba nunca.
+ */
+object RespuestaAInvitacion {
+    /** Ya está en otro grupo o tiene otra invitación esperando respuesta. */
+    const val EN_OTRO_GRUPO = 0
+    const val NO_ACEPTO = 1
+    const val ENTRO = 2
+    const val GRUPO_LLENO = 3
+    const val MISMA_CUENTA = 4
+    /** Tiene apagadas las invitaciones («Não receber» en la ventana Grupo del juego). */
+    const val INVITACIONES_APAGADAS = 5
+    const val NO_ESTA_EN_LINEA = 7
+    const val MAPA_NO_DEJA = 8
+    const val MI_MAPA_NO_DEJA = 9
+
+    fun texto(codigo: Int, nombre: String): String = when (codigo) {
+        EN_OTRO_GRUPO -> "$nombre ya está en otro grupo o tiene otra invitación esperando respuesta"
+        NO_ACEPTO -> "$nombre no aceptó la invitación"
+        ENTRO -> "$nombre entró al grupo"
+        GRUPO_LLENO -> "el grupo está lleno"
+        MISMA_CUENTA -> "$nombre es de la misma cuenta que alguien del grupo"
+        INVITACIONES_APAGADAS -> "$nombre tiene apagadas las invitaciones de grupo del juego («Não receber»)"
+        NO_ESTA_EN_LINEA -> "$nombre no está en línea"
+        MAPA_NO_DEJA -> "en el mapa de $nombre no se puede invitar"
+        MI_MAPA_NO_DEJA -> "en el mapa del líder no se puede invitar"
+        else -> "el juego contestó $codigo a la invitación de $nombre"
+    }
+
+    /** Lee el paquete: el nombre y el número; null si no es uno de los dos paquetes de respuesta. */
+    fun leer(p: Fragmento.Paquete): Pair<String, Int>? = try {
+        val r = p.lector(variable = false)
+        when (p.id) {
+            GrupoPaquetes.ZC_RESPUESTA_INVITACION -> r.cadena(24).trim() to r.i32()
+            GrupoPaquetes.ZC_RESPUESTA_INVITACION_CLASICA -> r.cadena(24).trim() to r.u8()
+            else -> null
+        }
+    } catch (e: Exception) { null }
+}
+
 /** El lugar de un personaje es mapa + canal: el juego escribe el canal en el mapa («@c2») o en un campo aparte. */
 object Lugar {
     fun base(mapa: String) = mapa.removeSuffix(".gat").substringBefore('@').lowercase()
@@ -174,6 +227,8 @@ data class EstadoDeGrupo(
     val bonoPorElegibles: Map<Int, Int> = emptyMap(),
     /** Rango de admisión, distinto del reparto de EXP; null si el servidor no lo informa. */
     val diferenciaEntrada: Int? = null,
+    /** «Convites» de este personaje en la ventana Grupo del juego: false = nadie lo puede invitar por nombre; null = el juego no lo dijo. */
+    val aceptaInvitaciones: Boolean? = null,
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
     /** Diferencia de nivel entre el más alto y el más bajo (0 si el juego no dio niveles). */
@@ -202,10 +257,12 @@ data class EstadoDeGrupo(
             val tabla = (o.optJSONArray("tabela") ?: g?.optJSONArray("tabela"))?.let { a ->
                 (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associate { it.optInt("elegiveis") to it.optInt("premio", it.optInt("bono")) }
             } ?: emptyMap()
-            EstadoDeGrupo(g != null && miembros.isNotEmpty(), o.optJSONObject("eu")?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
+            val eu = o.optJSONObject("eu")
+            EstadoDeGrupo(g != null && miembros.isNotEmpty(), eu?.optBoolean("souLider") ?: miembros.any { it.yo && it.lider },
                 miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"),
                 chama, o.optString("recado").takeIf { it != "null" } ?: "", probs,
-                rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla, diferencia)
+                rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla, diferencia,
+                eu?.takeIf { it.has("aceitaConvites") && !it.isNull("aceitaConvites") }?.optBoolean("aceitaConvites"))
         } catch (e: Exception) { null }
     }
 }
@@ -237,6 +294,20 @@ data class ConfigDeGrupo(
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAparte(nombre: String) = nombre.isNotBlank() && aparte.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
+
+    companion object {
+        /**
+         * Nombres de personaje sin repetir: sin espacios de más y sin distinguir mayúsculas, y manda el primero que aparece (van primero
+         * los que dio el juego). «1», «2»… son ranuras, no nombres. v1.210: el nombre escrito en una ranura («stravline », con el espacio
+         * que deja el teclado) contaba aparte del que dio el juego; el líder podía invitar al mal escrito, el juego contestaba que no está
+         * en línea y eso dejaba 10 min sin invitar al bueno.
+         */
+        fun unirNombres(vararg listas: Iterable<String>): Set<String> {
+            val m = LinkedHashMap<String, String>()
+            for (l in listas) for (n in l) { val t = n.trim(); if (t.isNotEmpty() && t.toIntOrNull() == null) m.putIfAbsent(t.lowercase(), t) }
+            return LinkedHashSet(m.values)
+        }
+    }
 }
 
 /**
@@ -269,6 +340,13 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         object PedirListaDeGrupos : Accion()
         /** Entrar directo al grupo de tu líder (su número y su contraseña, que dejó en la app). */
         data class EntrarAlGrupo(val grupoId: Long, val senha: String, val lider: String) : Accion()
+        /** Encender «Receber convites» en el juego: con las invitaciones apagadas, la de tu líder rebota sin llegar (v1.210). */
+        object RecibirInvitaciones : Accion()
+        /**
+         * Contestar la invitación que quedó sin respuesta en el juego (se perdió en un cambio de mapa), que hace rebotar las nuevas con
+         * «ya tiene una invitación esperando respuesta» (v1.210). [aceptar]: la del grupo de tu líder ([grid]), si se sabe cuál es.
+         */
+        data class SoltarInvitacion(val grid: Long, val aceptar: Boolean) : Accion()
     }
 
     companion object {
@@ -304,7 +382,36 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         fun anotarListo(nombre: String, desde: Long) { if (nombre.isNotBlank()) listos[nombre.trim().lowercase()] = desde }
         /** ¿Se le puede invitar ya? Si la app no sabe de él (no es una de sus cuentas), sí. */
         fun listoParaInvitar(nombre: String, ahora: Long): Boolean = listos[nombre.trim().lowercase()]?.let { it >= 0 && ahora - it >= 3_000 } ?: true
+
+        /**
+         * Cazando, sin viaje pendiente: lista para una invitación aunque el último viaje no haya llegado a ningún mapa (v1.210). Un viaje
+         * que el juego rechazaba (canal lleno, teletransporte que no se pudo) la dejaba «viajando» para el líder, que no la invitaba más
+         * hasta que cambiara de mapa por otra razón.
+         */
+        fun anotarQuieto(nombre: String, ahora: Long) {
+            if (nombre.isBlank()) return
+            val k = nombre.trim().lowercase()
+            if ((listos[k] ?: return) < 0) listos[k] = ahora
+        }
+
+        /**
+         * Lo último que el juego contestó a una invitación a cada uno de tus personajes ([RespuestaAInvitacion]): lo recibe el líder y,
+         * como todas las cuentas viven en la misma app, el invitado se entera de qué le pasa (v1.210). Nombre → (número, cuándo).
+         */
+        private val respuestas = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+        fun anotarRespuesta(nombre: String, codigo: Int, ahora: Long) { if (nombre.isNotBlank()) respuestas[nombre.trim().lowercase()] = codigo to ahora }
+        fun respuesta(nombre: String): Pair<Int, Long>? = respuestas[nombre.trim().lowercase()]
+
+        /** El número (GRID) del grupo de tu líder, de la última invitación suya que aceptó alguno de los tuyos: líder → número. */
+        private val gruposDelLider = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        fun anotarGrupoDelLider(lider: String, grid: Long) { if (lider.isNotBlank() && grid > 0) gruposDelLider[lider.trim().lowercase()] = grid }
+        fun grupoDelLiderConocido(lider: String): Long? = gruposDelLider[lider.trim().lowercase()]
     }
+
+    /** Lo que dijo el juego al entrar ([GrupoPaquetes.ZC_CONFIG_INVITACIONES]): true = este personaje rechaza las invitaciones por nombre. */
+    var rechazaInvitaciones: Boolean? = null
+    private var ultimaPeticionInvitaciones = Long.MIN_VALUE / 2
+    private var ultimaInvitacionSoltada = Long.MIN_VALUE / 2
 
     /** La contraseña que puso este líder (la de crear el grupo o la de [Accion.PonerContrasena]). */
     private var senhaPropia: String? = null
@@ -477,7 +584,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 diferenciaSolicitada = rango
                 if (rango != null && rango != estado.diferenciaEntrada) out += Accion.ReglaDiferencia(rango)
             }
-            val dentro = estado.miembros.map { it.nombre.lowercase() }.toSet()
+            val dentro = estado.miembros.map { it.nombre.trim().lowercase() }.toSet()
             // Cambió quién está: volver a pedir las reglas enseguida (si salió quien estorbaba, la EXP repartida vuelve ya).
             if (dentro != miembrosVistos) { miembrosVistos = dentro; ultimaRegla = 0; ultimaReglaBotin = 0 }
             // Cambiaste las reglas en la app: pedirlas ya, sin esperar el minuto.
@@ -505,7 +612,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
             // el juego dijo que no están en línea (10 min).
-            val faltan = c.misPersonajes.filter { !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) }
+            // (Cada nombre una vez, como lo dio el juego: ver [ConfigDeGrupo.unirNombres].)
+            val faltan = c.misPersonajes.map { it.trim() }.distinctBy { it.lowercase() }
+                .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) }
             faltan.forEach { n ->
                 val k = n.lowercase()
                 val fallo = desconectados[k]
@@ -556,6 +665,23 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 ultimaLlamada = ahora; mapaLlamado = base; out += Accion.Llamar
             }
         } else {
+            // Lo que el juego contestó a la última invitación de tu líder (la recibe él; todas las cuentas viven en esta app). v1.210.
+            if (!estado.enGrupo) {
+                val r = respuesta(miNombre)
+                // Las invitaciones apagadas en el juego («Não receber» en la ventana Grupo): nadie la puede invitar por nombre y la de tu
+                // líder rebota sin llegar. Se encienden: la app igual acepta solo las de tu líder y las de los demás las rechaza.
+                val apagadas = estado.aceptaInvitaciones == false || rechazaInvitaciones == true ||
+                    (r != null && r.first == RespuestaAInvitacion.INVITACIONES_APAGADAS && r.second > ultimaPeticionInvitaciones && ahora - r.second < 600_000)
+                if (apagadas && ahora - ultimaPeticionInvitaciones >= 120_000) { ultimaPeticionInvitaciones = ahora; out += Accion.RecibirInvitaciones }
+                // Una invitación quedó sin contestar en el juego (se perdió en un cambio de mapa) y el juego rebota las nuevas con «ya tiene
+                // una invitación esperando respuesta»: se contesta. La de tu líder, si se sabe su grupo, se acepta; si no, se suelta.
+                if (r != null && r.first == RespuestaAInvitacion.EN_OTRO_GRUPO && r.second > ultimaInvitacionSoltada && ahora - r.second < 120_000 &&
+                    ahora - ultimaInvitacionSoltada >= 60_000) {
+                    ultimaInvitacionSoltada = ahora
+                    val grid = grupoDelLiderConocido(c.lider)
+                    out += Accion.SoltarInvitacion(grid ?: 0L, grid != null)
+                }
+            }
             // Sin grupo: entrar directo al de tu líder si dejó su número y contraseña en la app (cada 30 s).
             val e = entrada
             if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && !invitacionReciente(miNombre, ahora) && ahora - ultimaEntrada >= 30_000 &&
@@ -611,6 +737,39 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
         }
         return out
+    }
+
+    /**
+     * Para el diagnóstico (v1.210): los tuyos que el líder quiere en el grupo y no están, cada uno con lo último que se sabe (lo que el
+     * juego contestó a la invitación, si está viajando, si caza aparte…). Vacío si no soy el líder o todavía no hay grupo.
+     */
+    fun quienFalta(ahora: Long, miNombre: String, estado: EstadoDeGrupo?): List<String> {
+        val c = config
+        if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo != true) return emptyList()
+        val dentro = estado.miembros.map { it.nombre.trim().lowercase() }.toSet()
+        return c.misPersonajes.map { it.trim() }.distinctBy { it.lowercase() }
+            .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro }
+            .map { n -> "$n: " + porQueFalta(n, ahora) }
+    }
+
+    private fun porQueFalta(n: String, ahora: Long): String {
+        val c = config
+        val k = n.lowercase()
+        fun hace(t: Long) = ((ahora - t) / 1000).coerceAtLeast(0).let { s -> if (s < 90) "hace $s s" else "hace ${s / 60} min" }
+        val r = respuestas[k]?.takeIf { it.first != RespuestaAInvitacion.ENTRO && ahora - it.second < 600_000 }
+        val fuera = desconectados[k]?.takeIf { ahora - it < 600_000 }
+        val invitada = ultimaInvitacion[k]
+        return when {
+            c.esAMano(n) -> "la juegas a mano (no la invito)"
+            c.esAparte(n) -> "caza aparte por el nivel (no la invito)"
+            estaEnPraca(n) -> "en su praça"
+            r != null -> "el juego contestó a la invitación: " + RespuestaAInvitacion.texto(r.first, n) + " (" + hace(r.second) + ")"
+            fuera != null -> "el juego dijo que no está en línea (" + hace(fuera) + "); la vuelvo a invitar en 10 min o al entrar a un mapa"
+            listos[k]?.let { it < 0 } == true -> "viajando o cambiando de mapa: la invito al llegar"
+            entrandoDirecto(n, ahora) -> "entrando directo con la contraseña"
+            invitada != null -> "invitada " + hace(invitada) + ", sin respuesta del juego"
+            else -> "todavía sin invitar"
+        }
     }
 
     /** ¿Aceptar la invitación al grupo [nombreGrupo]? Solo si es el grupo de tu líder (o de uno de tus personajes). */

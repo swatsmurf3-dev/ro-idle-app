@@ -801,10 +801,49 @@ class Sesion(
         if (si) enviar(GrupoPaquetes.pedirEstado())
     }
 
+    /** Lo último que se dijo de la respuesta a cada invitado (el líder invita cada 45 s: se dice una vez por cambio). */
+    private val avisosDeRespuesta = HashMap<String, Pair<Int, Long>>()
+
+    /**
+     * Quien invitó (el líder) recibe la respuesta del juego (v1.210): se anota para el invitado (que vive en esta misma app y así sabe
+     * qué le pasa) y se dice en palabras. Antes no se leía y, si rebotaba, nadie se enteraba de por qué ese personaje no entraba.
+     */
+    private fun alResponderInvitacion(nombre: String, codigo: Int) {
+        if (nombre.isBlank()) return
+        CoordinadorDeGrupo.anotarRespuesta(nombre, codigo, ahora)
+        if (codigo == RespuestaAInvitacion.NO_ESTA_EN_LINEA) grupo.noEstaEnLinea(nombre, ahora)
+        val k = nombre.trim().lowercase()
+        val antes = avisosDeRespuesta[k]
+        if (codigo == RespuestaAInvitacion.ENTRO || antes == null || antes.first != codigo || ahora - antes.second >= 300_000) {
+            avisosDeRespuesta[k] = codigo to ahora
+            val mio = configDeGrupo.esMio(nombre)
+            val queHago = when (codigo) {
+                RespuestaAInvitacion.INVITACIONES_APAGADAS -> if (mio) " Su sesión las enciende y la vuelvo a invitar." else ""
+                RespuestaAInvitacion.EN_OTRO_GRUPO -> if (mio) " Si no está en un grupo, su sesión contesta la invitación que quedó colgada." else ""
+                RespuestaAInvitacion.NO_ESTA_EN_LINEA -> " Lo vuelvo a intentar en 10 min."
+                else -> ""
+            }
+            linea("Grupo: el juego contesta a la invitación: ${RespuestaAInvitacion.texto(codigo, nombre)}.$queHago")
+        }
+        if (codigo == RespuestaAInvitacion.ENTRO) enviar(GrupoPaquetes.pedirEstado())
+    }
+
+    /**
+     * Para el diagnóstico: si este personaje es el líder elegido, los tuyos que faltan en su grupo y por qué
+     * ([CoordinadorDeGrupo.quienFalta]); null si no es el líder.
+     */
+    fun quienFaltaEnElGrupo(): List<String>? {
+        if (!configDeGrupo.activo) return null
+        val c = configEfectiva()
+        if (!c.soyLider(miNombre)) return null
+        grupo.config = c
+        return grupo.quienFalta(ahora, miNombre, estadoGrupo)
+    }
+
     private fun configEfectiva(): ConfigDeGrupo {
         val c = configDeGrupo
         val yo = miNombre
-        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = c.misPersonajes + yo)
+        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes))
     }
 
     /** Muerto o volviendo de morir (el grupo no lo sigue mientras tanto). */
@@ -971,6 +1010,8 @@ class Sesion(
 
     private fun ticGrupo() {
         grupo.config = configEfectiva()
+        // Cazando y sin viaje pendiente: lista para que el líder la invite, aunque el último viaje no haya llegado a ningún mapa (v1.210).
+        if (!viajando && muerteMapa == null) CoordinadorDeGrupo.anotarQuieto(miNombre, ahora)
         // Un viaje que lleva su config (la vuelta de la tienda o de la praça) también ocupa: seguir al líder lo cambiaba de destino
         // y tiraba esa config (las pociones compradas nunca llegaban a las listas del bot). Primero llega y la guarda; después el
         // grupo lo lleva con el líder.
@@ -1008,6 +1049,16 @@ class Sesion(
                 linea("Grupo: entro directo al grupo de ${a.lider} (" + (if (a.senha.isEmpty()) "es público" else "con su contraseña") + ").")
                 CoordinadorDeGrupo.anotarEntradaDirecta(miNombre, System.currentTimeMillis())
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
+            }
+            CoordinadorDeGrupo.Accion.RecibirInvitaciones -> {
+                linea("Grupo: tengo apagadas las invitaciones de grupo del juego («Não receber» en Grupo › Ajustes): así ${configDeGrupo.lider} no me puede invitar. " +
+                    "Las enciendo (solo acepto las de tu líder; las de los demás las rechazo).")
+                enviar(GrupoPaquetes.recibirInvitaciones(true)); enviar(GrupoPaquetes.pedirEstado())
+            }
+            is CoordinadorDeGrupo.Accion.SoltarInvitacion -> {
+                linea("Grupo: el juego dice que tengo una invitación sin contestar (se perdió en un cambio de mapa) y por eso rebota las de ${configDeGrupo.lider}; " +
+                    (if (a.aceptar) "acepto la de su grupo." else "la contesto para soltarla."))
+                enviar(GrupoPaquetes.aceptar(a.grid, a.aceptar)); enviar(GrupoPaquetes.pedirEstado())
             }
             is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
@@ -1859,6 +1910,15 @@ class Sesion(
                     }
                 }
             }
+            // La respuesta del juego a una invitación (la recibe quien invitó) y si este personaje rechaza las invitaciones (v1.210).
+            GrupoPaquetes.ZC_RESPUESTA_INVITACION, GrupoPaquetes.ZC_RESPUESTA_INVITACION_CLASICA ->
+                RespuestaAInvitacion.leer(p)?.let { (nombre, codigo) -> alResponderInvitacion(nombre, codigo) }
+            GrupoPaquetes.ZC_CONFIG_INVITACIONES -> p.lector(variable = false).u8().let { v ->
+                val rechaza = v != 0
+                if (configDeGrupo.activo && (rechaza || grupo.rechazaInvitaciones == true) && grupo.rechazaInvitaciones != rechaza)
+                    linea(if (rechaza) "Grupo: el juego dice que tengo apagadas las invitaciones de grupo («Não receber»)." else "Grupo: el juego dice que ya recibo invitaciones de grupo.")
+                grupo.rechazaInvitaciones = rechaza
+            }
             GrupoPaquetes.ZC_PARTY_JOIN_REQ -> if (configDeGrupo.activo) p.lector(variable = false).let { r ->
                 val grid = r.u32(); val nombre = r.cadena(24)
                 grupo.config = configEfectiva()
@@ -1871,6 +1931,7 @@ class Sesion(
                     enviar(GrupoPaquetes.listarGrupos())
                 } else {
                     linea("Grupo: me invitan a «$nombre»; " + if (si) "acepto (es tu grupo)." else "no acepto (no es de tus personajes).")
+                    if (si && CoordinadorDeGrupo.meInvitoTuLider(miNombre, System.currentTimeMillis())) CoordinadorDeGrupo.anotarGrupoDelLider(configDeGrupo.lider, grid)
                     enviar(GrupoPaquetes.aceptar(grid, si))
                     if (si) enviar(GrupoPaquetes.pedirEstado())
                 }

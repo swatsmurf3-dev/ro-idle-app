@@ -3534,3 +3534,60 @@ pueden ir al almacén en vez de cargarlos o venderlos».
 - La app, en «Pruebas».
 - **No visto en vivo.** Que el servidor del juego mande el icono de la comida (241 a 246) y la lista de la cocina como rAthena, y
   que un kit abra esa lista con la receta.
+
+## Por qué una cuenta no entraba nunca al grupo, y el motor del juego de ahora (v1.210, 11-dic-2026)
+
+**Pedido** (Angel): «Ya la instalé, revisa por qué Stravline no entra al grupo».
+
+**Qué pasaba**
+- En el diagnóstico, Stravline cazaba en el mapa del grupo con todos sus abates propios y ninguno compartido: el grupo del juego era
+  de 3 (+40 %) en vez de 4 (+50 %). Ese diagnóstico era de la v1.203 y se cortó antes de las líneas del grupo, así que no dice cuál de
+  estas fue; todas estaban en el código:
+  - El juego le contesta a quien invita (ZC_PARTY_JOIN_REQ_ACK, 0x02c5, y el clásico 0x00fd) con un número: 0 ya está en otro grupo
+    o tiene otra invitación esperando respuesta, 1 no aceptó, 2 entró, 3 grupo lleno, 4 misma cuenta, 5 tiene apagadas las
+    invitaciones, 7 no está en línea, 8 y 9 el mapa no deja. La app no lo leía: si la invitación rebotaba, el líder seguía invitando
+    cada 45 s y nadie sabía por qué.
+  - La ventana Grupo del juego tiene «Convites: Receber convites / Não receber» (en su estado, `eu.aceitaConvites`). Apagado, nadie
+    puede invitar a ese personaje por nombre. La app nunca lo miraba.
+  - Una invitación que se pierde en un cambio de mapa queda esperando respuesta en el juego, que rebota las nuevas con el 0.
+  - Un viaje que el juego rechazaba (canal lleno, teletransporte al líder que no se pudo) dejaba a la cuenta «viajando» para el líder
+    (solo se limpiaba al entrar a un mapa), y el líder no la invitaba más.
+  - El nombre escrito en una ranura, con otras mayúsculas o el espacio que deja el teclado, contaba aparte del que da el juego: el
+    líder podía invitar al mal escrito, el juego contestaba que no está en línea y eso dejaba 10 min sin invitar al bueno.
+
+**Qué cambia**
+- El líder lee la respuesta a cada invitación y la dice en palabras («Grupo: el juego contesta a la invitación: Stravline tiene
+  apagadas las invitaciones de grupo del juego («Não receber»). Su sesión las enciende y la vuelvo a invitar.»), una vez por cambio
+  y cada 5 min si sigue igual. Con el 7 no la invita en 10 min, como con el aviso en texto. La respuesta queda anotada para el
+  invitado (todas las cuentas viven en la app).
+- El invitado, fuera de todo grupo y si no es el líder elegido:
+  - con las invitaciones apagadas (lo dice su estado del grupo, el paquete del juego al entrar, ZC_PARTY_CONFIG 0x02c9, o el 5 que
+    recibió el líder), las enciende con la misma preferencia que la ventana del juego (`preferencias`, `convites: true`), como mucho
+    cada 2 min mientras sigan apagadas. La app igual acepta solo las invitaciones de tu líder y rechaza las de los demás;
+  - con el 0 (tiene una invitación colgada), la contesta (CZ_PARTY_JOIN_REQ_ACK): si se sabe el número del grupo de tu líder (de una
+    invitación suya que aceptó otro de los tuyos), la acepta; si no, la contesta para soltarla. Como mucho una vez por minuto. Si está
+    en otro grupo, sale de él como antes.
+- Cazando y sin viaje pendiente, la cuenta queda lista para la invitación aunque el último viaje no haya llegado a ningún mapa; el
+  líder la invita 3 s después.
+- Cada nombre cuenta una vez, sin espacios de más ni distinguir mayúsculas, y manda el que dio el juego (`ConfigDeGrupo.unirNombres`):
+  el líder invita con ese.
+- Diagnóstico: bajo la línea del grupo, una por cada uno de los tuyos que falta, con lo último que se sabe: «Grupo · falta Stravline:
+  el juego contestó a la invitación: … (hace 20 s)», «viajando o cambiando de mapa», «el juego dijo que no está en línea», «la juegas
+  a mano», «caza aparte por el nivel», «invitada hace 30 s, sin respuesta del juego» o «todavía sin invitar». Lo dice el líder
+  elegido, sea la principal o un acompañante.
+- El motor del juego de ahora (contenido 267, rev 8746de6231), con las tres herramientas de siempre: Ataque Total del Pistolero pasa
+  de 110 % a 200 %; del Ninja, Pétalos Llameantes de 200 % a 265 % y Escudo de Llamas, Dragón Explosivo, Grande Floco de Nieve y
+  Descarga Elétrica de 100 % a 150 %. Lo demás de `juego.json` no cambia.
+
+**Comprobado**
+- `InvitacionesDeGrupoTest`, 9 pruebas nuevas: las respuestas del juego (el paquete nuevo y el clásico) y la preferencia en el
+  estado; el invitado que enciende sus invitaciones (por su estado, por el paquete del juego o por la respuesta que recibió el líder),
+  cada 2 min como mucho, y el líder que no las toca; la invitación colgada, contestada (aceptada con el número del grupo del líder);
+  el líder que vuelve a invitar a la que quedó «viajando»; los nombres repetidos; por qué falta cada uno; y con un servidor falso, la
+  sesión del miembro que manda la preferencia y la del líder que lee las respuestas, las dice una vez y no invita en 10 min con el 7.
+- `BalanceV206Test`: el contenido del motor pasa a 267 y una prueba nueva fija los números que cambiaron (Ataque Total ×2,0 del
+  Pistolero; Pétalos Llameantes ×2,65 y las otras cuatro ×1,5 del Ninja). Era la única que falló con el motor nuevo.
+- El núcleo, en verde: 774 pruebas (764 + las 9 del grupo + 1 del motor).
+- La app, en «Pruebas».
+- **No visto en vivo.** Que el servidor conteste la invitación por nombre (`convidar`) con ese paquete y que la preferencia
+  `convites` encienda las invitaciones; que contestar la invitación colgada con el número del grupo la acepte.

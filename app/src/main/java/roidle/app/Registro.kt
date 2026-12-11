@@ -348,6 +348,8 @@ object Registro {
     @Volatile var reglasDeVenta = ReglasDeVenta()
     /** El interruptor de la Culinária (v1.209): encendido, lo de la cocina no se vende ni va al armazém ([sePuedeVender]). */
     @Volatile var culinariaActiva = true
+    /** Los tuyos que el líder quiere en el grupo y no están, cada uno con por qué (lo pone la sesión del líder; v1.210). */
+    @Volatile var faltanEnGrupo: List<String> = emptyList()
 
     /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
@@ -1240,6 +1242,8 @@ object Registro {
             val n = g.elegibles
             appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
         }
+        // Los tuyos que no están en el grupo y por qué, según el líder (v1.210).
+        faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         if (paseTexto.isNotBlank()) appendLine("${if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
