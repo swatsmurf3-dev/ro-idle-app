@@ -59,6 +59,16 @@ object Actualizador {
         private set
     /** La pantalla principal de la app a la vista: mientras la miras no se instala sola (se cerraría en tus manos). */
     @Volatile var enPantalla = false
+    /**
+     * Cuántas pantallas de la app están empezadas (entre onStart y onStop; se cuentan en el hilo de la pantalla). Al pasar de la principal
+     * al motor o al girar el teléfono, la principal se detiene un momento: antes eso ya era «salir» y se instalaba en tus manos (v1.211).
+     */
+    @Volatile var pantallasVisibles = 0
+    /** Búsquedas o bajadas fallidas seguidas: cada una espera el doble para volver a probar (30 min, 1 h, 2 h, 3 h). */
+    @Volatile private var fallosSeguidos = 0
+
+    /** El APK bajado no sirve para instalarlo encima (otra app, otra firma, no más nuevo): no se vuelve a bajar (v1.211). */
+    private class ApkQueNoSirve(motivo: String) : IOException(motivo)
 
     /** El APK de [nueva], ya bajado y revisado. */
     @Volatile private var bajado: File? = null
@@ -109,15 +119,28 @@ object Actualizador {
         pantalla()
         hilo.execute {
             try { buscarYa(ctx) }
+            catch (e: ApkQueNoSirve) {
+                estado = noSirve(nueva?.nombre, e.message)
+                Registro.anotar("Actualización: $estado")
+            }
             catch (e: Exception) {
-                estado = "No pude ${if (nueva != null) "bajar la v${nueva?.nombre}" else "buscar versiones"} (${e.message ?: e.javaClass.simpleName}); vuelvo a probar en 30 min."
-                reintentar()
+                val min = reintentar() / 60_000
+                estado = "No pude ${if (nueva != null) "bajar la v${nueva?.nombre}" else "buscar versiones"} (${e.message ?: e.javaClass.simpleName}); vuelvo a probar en $min min."
             }
             finally { ocupada = false; pantalla() }
         }
     }
 
-    private fun reintentar() { buscadoEn = System.currentTimeMillis() - CADA + REINTENTO }
+    /** Vuelve a buscar dentro de un rato, más largo con cada fallo seguido. Devuelve cuánto espera. */
+    private fun reintentar(): Long {
+        val espera = (REINTENTO shl fallosSeguidos.coerceAtMost(3)).coerceAtMost(CADA)
+        fallosSeguidos++
+        buscadoEn = System.currentTimeMillis() - CADA + espera
+        return espera
+    }
+
+    private fun noSirve(version: String?, motivo: String?) =
+        "La v${version ?: "nueva"} no sirve para instalarla encima de esta ($motivo): espero la siguiente o bájala a mano desde Releases."
 
     private fun pedido(url: String, llave: String, acepta: String) = Request.Builder().url(url)
         .header("Authorization", "Bearer $llave").header("Accept", acepta).header("X-GitHub-Api-Version", "2022-11-28")
@@ -127,12 +150,13 @@ object Actualizador {
         val llave = Credenciales.llaveGitHub(c)
         val json = red.newCall(pedido("$API/releases?per_page=10", llave, "application/vnd.github+json")).execute().use { r ->
             if (r.code != 200) {
-                estado = porQue(r.code, r.header("x-ratelimit-remaining"))
-                if (r.code != 401 && r.code != 404) reintentar()
+                val min = if (r.code != 401 && r.code != 404) reintentar() / 60_000 else 0L
+                estado = porQue(r.code, r.header("x-ratelimit-remaining"), min)
                 return
             }
             r.body?.string().orEmpty()
         }
+        fallosSeguidos = 0
         val v = VersionesPublicadas.masNueva(json, instalada(c))
         if (v == null) {
             nueva = null; bajado = null
@@ -142,17 +166,20 @@ object Actualizador {
         if (nueva?.numero != v.numero) { bajado = null; noAntesDe = 0L; Registro.anotar("Actualización: salió la v${v.nombre} (tienes la v${nombreInstalada(c)}).") }
         nueva = v
         if (!Preferencias.actualizarSola(c)) { estado = "Hay una nueva, la v${v.nombre}: toca «Actualizar a v${v.nombre}»."; return }
+        // La que ya se bajó y no servía no se vuelve a bajar sola (antes, cada 30 min para siempre: muchos MB de datos).
+        Preferencias.apkRechazado(c)?.takeIf { it.first == v.apkId }?.let { estado = noSirve(v.nombre, it.second); return }
         bajar(c, v, llave)
+        fallosSeguidos = 0
         estado = "Lista la v${v.nombre}: se instala sola en un momento tranquilo (nadie comprando, en la forja ni en una praça, y la app " +
             "cerrada), o ya si tocas «Actualizar»."
     }
 
-    private fun porQue(codigo: Int, restantes: String?): String = when (codigo) {
+    private fun porQue(codigo: Int, restantes: String?, min: Long): String = when (codigo) {
         401 -> "La llave de GitHub no sirve (venció, se borró o está mal copiada): pon una nueva."
-        403, 429 -> if (codigo == 429 || restantes == "0") "GitHub frenó las consultas un rato; vuelvo a probar en 30 min."
+        403, 429 -> if (codigo == 429 || restantes == "0") "GitHub frenó las consultas un rato; vuelvo a probar en $min min."
             else "La llave no puede leer el repositorio: al crearla, en «Permissions» pon «Contents: Read-only»."
         404 -> "La llave no ve el repositorio: al crearla, en «Repository access» elige ${REPO.substringAfter('/')}."
-        else -> "GitHub contestó $codigo; vuelvo a probar en 30 min."
+        else -> "GitHub contestó $codigo; vuelvo a probar en $min min."
     }
 
     /** Baja el APK de [v] (si ya está bajado, nada) y lo revisa antes de darlo por bueno ([revisar]). */
@@ -188,7 +215,7 @@ object Actualizador {
             val l = parcial.length(); parcial.delete()
             throw IOException("llegó incompleta: $l de ${v.tamano} bytes")
         }
-        revisar(c, parcial)?.let { parcial.delete(); throw IOException(it) }
+        revisar(c, parcial)?.let { parcial.delete(); Preferencias.guardarApkRechazado(c, v.apkId, it); throw ApkQueNoSirve(it) }
         val apk = File(dir, v.archivo)
         if (!parcial.renameTo(apk)) throw IOException("no pude guardarla")
         bajado = apk
@@ -234,7 +261,8 @@ object Actualizador {
                 instalandoDesde = System.currentTimeMillis()
                 pasarAAndroid(ctx, apk)
             } catch (e: Exception) {
-                estado = "No pude instalar la v${v.nombre} (${e.message ?: e.javaClass.simpleName}); vuelvo a probar en 6 h o cuando toques «Actualizar»."
+                estado = if (e is ApkQueNoSirve) noSirve(v.nombre, e.message)
+                    else "No pude instalar la v${v.nombre} (${e.message ?: e.javaClass.simpleName}); vuelvo a probar en 6 h o cuando toques «Actualizar»."
                 noAntesDe = System.currentTimeMillis() + 6 * 60 * 60_000L
                 instalandoDesde = 0L
                 Preferencias.guardarReanudar(ctx, 0)
@@ -313,14 +341,14 @@ object Actualizador {
         buscar(c)
         val v = nueva ?: return
         if (bajado == null || !Preferencias.actualizarSola(c) || System.currentTimeMillis() < noAntesDe) return
-        if (!tranquilo || enPantalla || JuegoActivity.hayAbiertas()) return
+        if (!tranquilo || enPantalla || pantallasVisibles > 0 || JuegoActivity.hayAbiertas()) return
         if (v.numero <= instalada(c)) return
         instalar(c, aMano = false)
     }
 
     /** Al dejar la app (sin el bot conectado no hay nada que interrumpir): si la versión nueva ya está bajada, se instala sola. */
     fun alSalir(c: Context) {
-        if (!Registro.activo) alReloj(c, tranquilo = true)
+        if (!Registro.activo && pantallasVisibles <= 0) alReloj(c, tranquilo = true)
     }
 
     /**

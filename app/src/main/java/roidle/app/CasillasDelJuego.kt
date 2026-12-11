@@ -17,14 +17,18 @@ class CasillasDelJuego(context: Context, private val red: RedOkHttp) : FuenteDeC
 
     private val carpeta = File(context.filesDir, "casillas").apply { mkdirs() }
     private val listos = ConcurrentHashMap<String, MapaDeCasillas>()
-    private val fallidos = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * Los que no se pudieron bajar: cuándo y cuántas veces seguidas. Se vuelve a probar a los 10 min, 20, 40… (hasta 2 h); el que no existe
+     * (404), nunca. v1.211: antes un corte de red dejaba ese mapa a ciegas hasta reiniciar la app.
+     */
+    private val fallidos = ConcurrentHashMap<String, Pair<Long, Int>>()
     private val bajando = ConcurrentHashMap.newKeySet<String>()
     private val hilo = Executors.newSingleThreadExecutor()
 
     override fun casillas(mapa: String): MapaDeCasillas? {
         val n = limpio(mapa)
         listos[n]?.let { return it }
-        if (n in fallidos || !bajando.add(n)) return null
+        if (fallo(n) || !bajando.add(n)) return null
         hilo.execute {
             try {
                 val f = File(carpeta, "$n.cas")
@@ -36,9 +40,13 @@ class CasillasDelJuego(context: Context, private val red: RedOkHttp) : FuenteDeC
                     gat
                 }
                 listos[n] = m
+                fallidos.remove(n)
             } catch (e: Exception) {
-                fallidos += n
-                Registro.anotar("No pude bajar el mapa de casillas de $n (${e.javaClass.simpleName} · ${e.message}); camino a ciegas.")
+                val noExiste = e.message == "HTTP 404"
+                val veces = (fallidos[n]?.second ?: 0) + 1
+                fallidos[n] = (if (noExiste) Long.MAX_VALUE else System.currentTimeMillis()) to veces
+                Registro.anotar("No pude bajar el mapa de casillas de $n (${e.javaClass.simpleName} · ${e.message}); camino a ciegas" +
+                    (if (noExiste) "." else " y vuelvo a probar en ${espera(veces) / 60_000} min."))
             } finally {
                 bajando -= n
             }
@@ -46,7 +54,11 @@ class CasillasDelJuego(context: Context, private val red: RedOkHttp) : FuenteDeC
         return null
     }
 
-    override fun fallo(mapa: String): Boolean = limpio(mapa) in fallidos
+    override fun fallo(mapa: String): Boolean = fallidos[limpio(mapa)]?.let { (en, veces) ->
+        en == Long.MAX_VALUE || System.currentTimeMillis() - en < espera(veces)
+    } == true
+
+    private fun espera(veces: Int): Long = (10 * 60_000L shl (veces - 1).coerceIn(0, 4)).coerceAtMost(2 * 60 * 60_000L)
 
     fun cerrar() = hilo.shutdownNow()
 

@@ -23,16 +23,25 @@ class Armazem {
     var vistoEn = 0L
         private set
 
+    /** Llegó el comienzo de una lista (al abrir): el próximo conteo la toma entera. */
+    private var listaNueva = false
+
     /** ZC_SPLIT_SEND_ITEMLIST_SET con invType 2: empieza una lista nueva. */
-    fun empezarLista() { llegando.clear() }
+    fun empezarLista() { llegando.clear(); listaNueva = true }
 
     fun agregarLista(objetos: List<EnMochila>) { llegando += objetos }
 
-    /** ZC_NOTIFY_STOREITEM_COUNTINFO: se abrió; la lista que llegó antes es la de ahora. */
+    /**
+     * ZC_NOTIFY_STOREITEM_COUNTINFO. Al abrir, la lista que llegó antes es la de ahora. Con el armazém ya abierto, el servidor lo vuelve a
+     * mandar al guardar algo en un lugar nuevo y al vaciar uno (como rAthena): ahí solo cambian los números (v1.211; antes vaciaba la copia
+     * de la app y la forja ya no retiraba nada, ni el panel mostraba lo que hay).
+     */
     fun abrir(ocupados: Int, capacidad: Int, ahora: Long) {
-        porIndice.clear()
-        llegando.forEach { porIndice[it.indice] = it }
-        llegando.clear()
+        if (listaNueva || !abierto) {
+            porIndice.clear()
+            llegando.forEach { porIndice[it.indice] = it }
+        }
+        llegando.clear(); listaNueva = false
         this.ocupados = ocupados; this.capacidad = capacidad
         abierto = true; vistoEn = ahora
     }
@@ -159,6 +168,11 @@ class MandadoDeArmazem(
     private var abiertoAhora = false
     /** Lo que no entró o no salió, con su motivo («Carta Poring: preso ao personagem»). */
     val recusados = ArrayList<String>()
+    /**
+     * Los objetos (ids) que el servidor no deja guardar: los de sus motivos y los que rechazó al guardar. La app no los cuenta para volver
+     * (v1.211: con la mochila pesada de algo que no entra, iba cada 30 min a no guardar nada).
+     */
+    val noGuardables = LinkedHashSet<Int>()
     /** Por qué terminó, en palabras. */
     var motivo = ""
         private set
@@ -172,6 +186,8 @@ class MandadoDeArmazem(
     private var siguientes = 0
     private var elegido = false
     private var dialogoCerrado = false
+    /** La Kafra mostró un menú que la app no contestó (v1.211): al terminar se cancela con 255 (cerrarlo podía elegir la última opción). */
+    private var menuPendiente = false
     private var teto = LoteDelArmazem.TETO
     private var noEntran: Map<Int, String> = emptyMap()
     private var noSalen: Map<Int, String> = emptyMap()
@@ -199,7 +215,8 @@ class MandadoDeArmazem(
     /** Cerrar el armazém (si se abrió) y el diálogo de la Kafra (si sigue abierto), y terminar. */
     private fun cerrarYTerminar(m: ManosDelMandado, porque: String) {
         if (abiertoAhora) m.enviar(Escritor(2).u16(Id.CZ_CLOSE_STORE).bytes())
-        if (npc != 0L && !dialogoCerrado) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+        if (npc != 0L && !dialogoCerrado) m.enviar(if (menuPendiente) TiendaPaquetes.cancelarMenu(npc) else TiendaPaquetes.cerrarDialogo(npc))
+        menuPendiente = false
         terminar(m, porque)
     }
 
@@ -269,21 +286,23 @@ class MandadoDeArmazem(
     /** La Kafra espera «siguiente»: antes del menú y tras elegir (hasta 4 veces en total). */
     fun siguiente(m: ManosDelMandado, gid: Long) {
         if (gid != npc || terminado || siguientes >= 4) return
-        if (fase == Fase.MENU || fase == Fase.ABRIR) { siguientes++; m.enviar(Escritor(6).u16(185).u32(gid).bytes()) }
+        if (fase == Fase.MENU || fase == Fase.ABRIR) { siguientes++; menuPendiente = false; m.enviar(Escritor(6).u16(185).u32(gid).bytes()) }
     }
 
     fun menu(m: ManosDelMandado, gid: Long, texto: String) {
-        if (gid != npc || fase != Fase.MENU || elegido) return
+        if (gid != npc || terminado) return
+        // Un menú fuera de lugar (ya se eligió): queda sin contestar y se cancela al terminar.
+        if (fase != Fase.MENU || elegido) { menuPendiente = true; return }
         val opcion = LoteDelArmazem.opcionArmazem(texto)
-        if (opcion == null) { cerrarYTerminar(m, "no reconocí la opción del armazém en el menú de la Kafra (${texto.take(80)})"); return }
-        elegido = true; pasar(m, Fase.ABRIR)
+        if (opcion == null) { menuPendiente = true; cerrarYTerminar(m, "no reconocí la opción del armazém en el menú de la Kafra (${texto.take(80)})"); return }
+        elegido = true; menuPendiente = false; pasar(m, Fase.ABRIR)
         m.enviar(Escritor(7).u16(184).u32(npc).u8(opcion).bytes())
     }
 
     /** La Kafra cerró su diálogo: se le contesta. Sin haber elegido, no hay armazém. */
     fun cerrado(m: ManosDelMandado, gid: Long) {
         if (gid != npc || terminado) return
-        m.enviar(TiendaPaquetes.cerrarDialogo(gid)); dialogoCerrado = true
+        m.enviar(TiendaPaquetes.cerrarDialogo(gid)); dialogoCerrado = true; menuPendiente = false
         if (fase == Fase.MENU) terminar(m, "la Kafra cerró sin mostrar el menú")
     }
 
@@ -313,6 +332,8 @@ class MandadoDeArmazem(
         when (r) {
             is LoteDelArmazem.Respuesta.Motivos -> if (fase == Fase.MOTIVOS) {
                 teto = r.teto; noEntran = r.mochila; noSalen = r.armazem
+                val bolsa = m.mochila().todo()
+                r.mochila.keys.forEach { i -> bolsa.firstOrNull { it.indice == i }?.let { noGuardables += it.itemId } }
                 empezarAGuardar(m)
             }
             is LoteDelArmazem.Respuesta.Resultado -> {
@@ -325,8 +346,9 @@ class MandadoDeArmazem(
                 if (fase == Fase.GUARDAR) guardados += r.feitos else retirados += r.feitos
                 val lado = if (fase == Fase.GUARDAR) m.mochila().todo() else armazemDe()
                 r.recusados.forEach { x ->
-                    val nombre = lado.firstOrNull { it.indice == x.indice }?.let { nombreDe(it.itemId) } ?: "índice ${x.indice}"
-                    recusados += "$nombre: ${x.rotulo.ifBlank { x.frase }}"
+                    val o = lado.firstOrNull { it.indice == x.indice }
+                    if (fase == Fase.GUARDAR && o != null) noGuardables += o.itemId
+                    recusados += "${o?.let { nombreDe(it.itemId) } ?: "índice ${x.indice}"}: ${x.rotulo.ifBlank { x.frase }}"
                 }
                 pedazo++; tentativas = 0
                 if (pedazo < pedazos.size) mandarPedazo(m) else if (fase == Fase.GUARDAR) empezarARetirar(m) else cerrarArmazem(m)

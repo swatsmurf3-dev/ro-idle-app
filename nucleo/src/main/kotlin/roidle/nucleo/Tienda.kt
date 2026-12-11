@@ -47,6 +47,7 @@ object TiendaPaquetes {
     const val CZ_PC_PURCHASE_ITEMLIST = 0x00c8
     const val CZ_PC_SELL_ITEMLIST = 0x00c9
     const val CZ_CLOSE_DIALOG = 0x0146
+    const val CZ_CHOOSE_MENU = 0x00b8
     /** Ponerse una pieza: índice en la mochila y dónde (máscara u32). */
     const val CZ_REQ_WEAR_EQUIP = 0x0998
 
@@ -106,6 +107,12 @@ object TiendaPaquetes {
     fun elegirTrato(gid: Long, vender: Boolean): ByteArray = Escritor(7).u16(CZ_ACK_SELECT_DEALTYPE).u32(gid).u8(if (vender) 1 else 0).bytes()
     fun ponerse(indice: Int, donde: Int): ByteArray = Escritor(8).u16(CZ_REQ_WEAR_EQUIP).u16(indice).u32(donde.toLong()).bytes()
     fun cerrarDialogo(gid: Long): ByteArray = Escritor(6).u16(CZ_CLOSE_DIALOG).u32(gid).bytes()
+    /**
+     * Cancelar un menú de NPC sin elegir nada (v1.211): CZ_CHOOSE_MENU con 255, como el cliente del juego (`onSelectMenu`). El cliente
+     * manda CZ_CLOSE_DIALOG solo tras ZC_CLOSE_DIALOG; con un menú abierto, en un servidor como rAthena cerrar el diálogo vuelve a
+     * correr el menú y puede elegir su última opción.
+     */
+    fun cancelarMenu(gid: Long): ByteArray = Escritor(7).u16(CZ_CHOOSE_MENU).u32(gid).u8(255).bytes()
 
     fun comprar(lista: List<Pair<Int, Int>>): ByteArray {
         val e = Escritor(4 + 6 * lista.size).u16(CZ_PC_PURCHASE_ITEMLIST).u16(4 + 6 * lista.size)

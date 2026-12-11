@@ -230,6 +230,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     private var siguientes = 0
     private var elegidas = 0
     private var dialogoCerrado = false
+    /** El NPC mostró un menú que la app no contestó (v1.211): al soltarlo se cancela con 255, no se cierra. */
+    private var menuPendiente = false
     /** Llegó algo del NPC al que se le habló (si no contesta, no era el Mestre: un portal, un adorno). */
     private var contesto = false
     /** El NPC de ahora se encontró por pistas, no por su nombre: si no es el Mestre, se prueba otro. */
@@ -278,9 +280,18 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     }
     private fun dist(a: Pair<Int, Int>, x: Int, y: Int) = maxOf(kotlin.math.abs(a.first - x), kotlin.math.abs(a.second - y))
 
+    /**
+     * Suelta el diálogo del NPC: un menú sin contestar se cancela como el cliente (255); si no, se cierra (v1.211). Antes se cerraba
+     * siempre, y con el menú abierto el servidor podía tomarlo como su última opción (otra clase, «desistir»).
+     */
+    private fun soltarDialogo(m: ManosDelMandado) {
+        if (npc != 0L && !dialogoCerrado) m.enviar(if (menuPendiente) TiendaPaquetes.cancelarMenu(npc) else TiendaPaquetes.cerrarDialogo(npc))
+        menuPendiente = false
+    }
+
     private fun terminar(m: ManosDelMandado, ok: Boolean, texto: String) {
         if (terminado) return
-        if (npc != 0L && !dialogoCerrado) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+        soltarDialogo(m)
         exito = ok; motivo = texto; fase = Fase.LISTO
         m.linea("Cambio de clase: $texto." + if (!ok && dialogo.isNotEmpty()) " Lo que dijo el Mestre: " + dialogo.takeLast(6).joinToString(" / ") else "")
         // Renació (nivel 1, el equipo en la mochila): al Campo de Prontera, no al mapa de antes (el autopiloto elige después).
@@ -410,7 +421,7 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
      */
     private fun otroNpc(m: ManosDelMandado, porQue: String): Boolean {
         if (!(porPistas || dudoso) || hablados >= MAX_PROBADOS) return false
-        if (npc != 0L && !dialogoCerrado) m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+        soltarDialogo(m)
         m.linea("Cambio de clase: $porQue; pruebo con otro NPC.")
         npc = 0L; npcNombre = ""; dialogoCerrado = false; siguientes = 0; elegidas = 0; contesto = false; porPistas = false; dudoso = false
         pasar(m, Fase.NPC)
@@ -437,8 +448,12 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         if (terminado || (npc != 0L && npc != gid)) return
         // Un paquete tardío del NPC que ya se descartó (se buscaba otro) no lo vuelve a tomar.
         if (npc == 0L && gid in probados) return
+        // Solo uno que puede ser el Mestre: en su mapa o con su nombre (v1.211). Antes, en el camino, tomaba el diálogo de cualquier NPC
+        // (uno que se abre al pasar, uno de evento), contestaba su menú con la regla de la clase y la visita contaba como fallida.
+        val enSuMapa = PlanDeClase.igual(m.mapaActual, mapa.substringBefore('@')) || PlanDeClase.igual(m.mapaActual, mestre?.mapa)
+        if (npc == 0L && !enSuMapa && m.entidades().firstOrNull { it.gid == gid }?.let { conSuNombre(it) } != true) return
         if (npc == 0L) m.linea("Cambio de clase: el servidor abrió el diálogo de un NPC; lo contesto para ser $nombre.")
-        if (npc != gid) { npcNombre = m.entidades().firstOrNull { it.gid == gid }?.nombre ?: "el NPC"; porPistas = false; dudoso = false; probados += gid }
+        if (npc != gid) { npcNombre = m.entidades().firstOrNull { it.gid == gid }?.nombre ?: "el NPC"; porPistas = false; dudoso = false; probados += gid; menuPendiente = false }
         npc = gid; contesto = true; fase = Fase.DIALOGO; desde = m.ahora
     }
 
@@ -447,13 +462,13 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
     /** El NPC espera «siguiente» (hasta 20 veces en toda la charla). */
     fun siguiente(m: ManosDelMandado, gid: Long) {
         if (gid != npc || terminado || siguientes >= 20) return
-        contesto = true
+        contesto = true; menuPendiente = false
         siguientes++; m.enviar(Escritor(6).u16(185).u32(gid).bytes())
     }
 
     fun menu(m: ManosDelMandado, gid: Long, texto: String) {
         if (gid != npc || terminado) return
-        contesto = true
+        contesto = true; menuPendiente = true
         dialogo += "Menú: " + opciones(texto).joinToString(" | ")
         // Un NPC por pistas solo cuenta si lo que dijo o su menú hablan de la clase o del cambio (si no, un «Sim» podía ser otra
         // cosa: un teletransporte, guardar el punto…).
@@ -463,14 +478,14 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             if (!opciones(texto).any { nombra(it, otras) } && otroNpc(m, "$npcNombre no es el Mestre (su menú: ${opciones(texto).joinToString(" | ")})")) return
             terminar(m, false, "el menú del Mestre no nombra a $nombre con claridad; no elegí nada"); return
         }
-        elegidas++
+        elegidas++; menuPendiente = false
         m.linea("Cambio de clase: elijo «${opciones(texto)[op - 1]}».")
         m.enviar(Escritor(7).u16(184).u32(npc).u8(op).bytes())
     }
 
     fun cerrado(m: ManosDelMandado, gid: Long) {
         if (gid != npc || terminado) return
-        contesto = true
+        contesto = true; menuPendiente = false
         m.enviar(TiendaPaquetes.cerrarDialogo(gid)); dialogoCerrado = true
         if (fase == Fase.DIALOGO) pasar(m, Fase.CONFIRMAR)
     }

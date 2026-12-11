@@ -670,7 +670,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 val r = respuesta(miNombre)
                 // Las invitaciones apagadas en el juego («Não receber» en la ventana Grupo): nadie la puede invitar por nombre y la de tu
                 // líder rebota sin llegar. Se encienden: la app igual acepta solo las de tu líder y las de los demás las rechaza.
-                val apagadas = estado.aceptaInvitaciones == false || rechazaInvitaciones == true ||
+                // El estado de la ventana Grupo manda cuando lo trae; el paquete del juego al entrar (0x02c9), solo si no (v1.211: una marca
+                // vieja de ese paquete pedía encenderlas cada 2 min aunque el estado ya dijera que están encendidas).
+                val apagadas = (estado.aceptaInvitaciones?.not() ?: (rechazaInvitaciones == true)) ||
                     (r != null && r.first == RespuestaAInvitacion.INVITACIONES_APAGADAS && r.second > ultimaPeticionInvitaciones && ahora - r.second < 600_000)
                 if (apagadas && ahora - ultimaPeticionInvitaciones >= 120_000) { ultimaPeticionInvitaciones = ahora; out += Accion.RecibirInvitaciones }
                 // Una invitación quedó sin contestar en el juego (se perdió en un cambio de mapa) y el juego rebota las nuevas con «ya tiene

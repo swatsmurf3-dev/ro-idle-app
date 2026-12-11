@@ -231,5 +231,13 @@ class VentaTest {
         assertTrue(seVende(fuerza, bruxo))
         assertTrue(seVende(pierna, bruxo))
         assertFalse("los kits y los libros, siempre", seVende(kit, bruxo) || seVende(libro, bruxo))
+        // v1.211: sabiendo quién cocina, solo lo que cocinaría. Nivel 90, DES 40, SOR 10: el Profissional da 54 % (cocina) y el Portátil
+        // 30 % (no cocina nunca: antes sus ingredientes se guardaban para siempre).
+        val yo = roidle.nucleo.Culinaria.Cocinero(90, 40, 10)
+        assertFalse(Registro.sePuedeVender(pierna, config, null, album(), emptyList(), mochila, null, cocinero = yo))
+        val conPortatil = mochila - kit + pila(12125)
+        for (o in listOf(pierna, sarten, oleo)) assertTrue("con el Portátil, ${nombre(o.itemId)} se vende",
+            Registro.sePuedeVender(o, config, null, album(), emptyList(), conPortatil, null, cocinero = yo))
+        assertFalse("el kit, siempre", Registro.sePuedeVender(conPortatil.last(), config, null, album(), emptyList(), conPortatil, null, cocinero = yo))
     }
 }

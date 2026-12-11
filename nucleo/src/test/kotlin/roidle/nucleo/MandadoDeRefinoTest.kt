@@ -82,6 +82,45 @@ class MandadoDeRefinoTest {
         assertEquals(5,m.bolsa.objeto(7)?.refino)
         assertEquals(MandadoDeRefino.Fase.RESTAURAR,r.fase)
     }
+    @Test fun sinPoderPonersePiezaNoSeQuedaParadoParaSiempre(){
+        // v1.211: el servidor no deja volver a ponerla. Antes: BLOQUEADO sin fin (bot apagado, sin EXP). Ahora reintenta cada 30 s y a los
+        // 10 min vuelve a cazar sin ella.
+        val (r,m)=listo()
+        r.ficha(m,ficha()); m.bolsa.refinado(7,1); r.resultado(m,7,0,1)
+        assertEquals(MandadoDeRefino.Fase.RESTAURAR,r.fase)
+        repeat(30){ m.ahora+=1000; r.tic(m,false) }
+        assertEquals(MandadoDeRefino.Fase.BLOQUEADO,r.fase)
+        m.ahora+=5*60_000; r.tic(m,false)
+        assertFalse(r.terminado); assertNull(m.regreso)
+        m.ahora+=5*60_000; r.tic(m,false)
+        assertTrue(r.terminado); assertEquals("pay_fild04",m.regreso)
+    }
+    @Test fun sinEncontrarLaPiezaVuelveACazarALos2Min(){
+        val (r,m)=listo()
+        r.ficha(m,ficha()); m.bolsa.refinado(7,1); r.resultado(m,7,0,1)
+        m.bolsa.vaciar(); m.bolsa.poner(listOf(mineral))
+        repeat(30){ m.ahora+=1000; r.tic(m,false) }
+        assertEquals(MandadoDeRefino.Fase.BLOQUEADO,r.fase)
+        m.ahora+=2*60_000; r.tic(m,false)
+        assertTrue(r.terminado); assertEquals("pay_fild04",m.regreso)
+    }
+    @Test fun puestaEnOtroLugarCuentaComoPuesta(){
+        // Un accesorio que el juego pone del otro lado (o un arma en la otra mano): antes no contaba y la visita no terminaba.
+        val (r,m)=listo()
+        r.ficha(m,ficha()); m.bolsa.refinado(7,1); r.resultado(m,7,0,1)
+        m.bolsa.puesto(7,32); r.tic(m,false)
+        assertTrue(r.terminado); assertEquals("pay_fild04",m.regreso)
+    }
+    @Test fun sinLaPiezaYSinHaberPedidoQuitarlaVuelveSinTocarNada(){
+        val m=Manos();m.bolsa.poner(listOf(pieza,mineral))
+        val p=PlanDeRefino.evaluar(m.bolsa.todo(),datos,10000,5000,false).single()
+        val r=MandadoDeRefino(p,pieza,5000,"pay_fild04")
+        r.tic(m,true);r.tic(m,false);r.tic(m,false);r.tic(m,false)
+        m.bolsa.vaciar(); m.bolsa.poner(listOf(mineral))
+        r.abierta(m);r.tic(m,false)
+        assertEquals(0,m.enviados.count{it==171})
+        assertTrue(r.terminado); assertEquals("pay_fild04",m.regreso)
+    }
     @Test fun respuestaPerdidaNoRepiteYRecuperaInstanciaUnica(){
         val (r,m)=listo()
         r.ficha(m,ficha());r.interrumpir();r.tic(m,true)

@@ -1205,28 +1205,41 @@ class Sesion(
         } else {
             enviar(Culinaria.elegir(-1))
             terminarCocina(p, null, "no estaba en la lista de recetas (traía ${ids.size})")
-            cocina.pausaHasta = ahora + 3_600_000L
+            pausarCocina(3_600_000L)
         }
+    }
+
+    /**
+     * Un intento sin resultado (el kit ya se gastó): sin cocinar [base] y, si se repite seguido, el triple cada vez, hasta 24 h (v1.211: antes
+     * 10 min o 1 h siempre, y un servidor que no contestaba se llevaba un kit cada vez).
+     */
+    private fun pausarCocina(base: Long) {
+        val k = cocina
+        val n = ++k.seguidasSinResultado
+        var espera = base
+        repeat(n - 1) { espera = (espera * 3).coerceAtMost(24 * 3_600_000L) }
+        k.pausaHasta = ahora + espera
+        if (n >= 2) linea("Culinária: $n intentos seguidos sin resultado; no cocino en ${espera / 60_000} min.")
     }
 
     /** La cocina en curso: sale si aparece la comida; si en 5 s no, se quemó (se fueron los ingredientes) o no la hizo. */
     private fun seguirCocinando(p: EstadoDeCocina.Cocinando) {
         if (p.elegidaEn == 0L) {
-            if (ahora - p.desde > 10_000) { terminarCocina(p, null, "no llegó la lista de recetas"); cocina.pausaHasta = ahora + 10 * 60_000L }
+            if (ahora - p.desde > 10_000) { terminarCocina(p, null, "no llegó la lista de recetas"); pausarCocina(10 * 60_000L) }
             return
         }
         if (mochila.cantidad(p.plan.receta.comida) > p.antes) { terminarCocina(p, true, "salió"); return }
         if (ahora - p.elegidaEn < 5_000) return
         val gastados = p.ingredientes.any { (id, n) -> mochila.cantidad(id) < n }
         if (gastados) terminarCocina(p, false, "se quemó")
-        else { terminarCocina(p, null, "el servidor no la hizo"); cocina.pausaHasta = ahora + 10 * 60_000L }
+        else { terminarCocina(p, null, "el servidor no la hizo"); pausarCocina(10 * 60_000L) }
     }
 
     private fun terminarCocina(p: EstadoDeCocina.Cocinando, salio: Boolean?, porque: String) {
         val k = cocina
         k.cocinando = null
         k.ultimo = EstadoDeCocina.Intento(p.plan.receta.comida, salio, ahora, porque)
-        if (salio != null) { k.intentos++; if (salio) k.salieron++ }
+        if (salio != null) { k.intentos++; if (salio) k.salieron++; k.seguidasSinResultado = 0 }
         val n = culinaria?.nombreDe ?: { id: Int -> "objeto $id" }
         linea("Culinária: ${n(p.plan.receta.comida)}: $porque.")
         when (salio) {
@@ -2035,7 +2048,12 @@ class Sesion(
             0x01d7 -> try {
                 val r = p.lector(false); val quien = r.u32(); val tipo = r.u8()
                 val valor = if (p.datos.size >= 15) r.u32().toInt() else r.u16()
-                if (tipo == 0 && valor >= 0 && valor != claseActual && (quien == gid || quien == (login?.aid ?: -1L) || quien == elegido?.gid)) claseCambiada(valor)
+                // Solo una clase de verdad y otra que la de ahora (v1.211): montado en el Peco el aspecto es otro número de la misma clase
+                // (13 = Cavaleiro, 21 = Templário, 4014, 4022) y los trajes del juego (boda, Navidad…) no son clases; antes cualquiera
+                // ponía el nivel de clase en 1.
+                val nueva = Trascendidas.nombre(valor)
+                if (tipo == 0 && valor >= 0 && valor != claseActual && nueva != null && nueva != Trascendidas.nombre(claseActual) &&
+                    (quien == gid || quien == (login?.aid ?: -1L) || quien == elegido?.gid)) claseCambiada(valor)
             } catch (e: FaltanBytes) {}
             Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
                 destinosDeClase = d
@@ -2401,6 +2419,13 @@ class Sesion(
         // Tampoco a mitad de encajar una carta (v1.185: la pieza está quitada unos segundos; el viaje se pide de nuevo en la vuelta siguiente).
         if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false || pracaActiva?.terminado == false ||
             encajeActivo?.terminado == false) return
+        // Tampoco en una visita a la Kafra o al Mestre (v1.211): la visita volvía a su ciudad a los 20 s con el bot encendido por la
+        // llegada y, al terminar, volvía al mapa de antes (deshacía tu viaje); la del Mestre además contaba como fallida.
+        (armazemActivo?.takeIf { !it.terminado }?.let { "guardando en el armazém de la Kafra" }
+            ?: claseActiva?.takeIf { !it.terminado }?.let { "en la visita al Mestre para el cambio de clase" })?.let { ocupado ->
+            linea("No viajo a ${Lugar.base(mapa)}: estoy $ocupado; al terminar vuelvo a cazar solo (después elige el mapa otra vez).")
+            return
+        }
         // Un viaje nuevo (tu botón, el piloto) manda sobre una compra a medias: si no, la compra seguía yendo a la tienda y al
         // terminar volvía al mapa viejo, deshaciendo tu viaje.
         mandado?.takeIf { !it.terminado }?.let { it.abandonar(manos, "viajo a ${Lugar.base(mapa)}"); mandado = null }

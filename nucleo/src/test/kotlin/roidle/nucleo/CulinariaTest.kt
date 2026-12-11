@@ -117,6 +117,22 @@ class CulinariaTest {
         assertTrue(Culinaria.guarda(514, cha + pila(4, 501, 12), r, null, reservados = setOf(501)))
     }
 
+    @Test fun conQuienCocinaGuardaSoloLoQueCocinaria() {
+        // v1.211: con los kits que tiene, ¿le da la chance? Nivel 90, DES 40, SOR 10: el Caseiro da 42 % (cocina) y el Portátil 30 % (no).
+        val r = datos.recetas
+        val yo = Culinaria.Cocinero(90, 40, 10)
+        assertTrue(Culinaria.guarda(940, cocinero, r, null, cocinero = yo))
+        val conPortatil = cocinero.drop(1) + pila(6, 12125)
+        assertFalse(Culinaria.guarda(940, conPortatil, r, null, cocinero = yo))
+        // Sin saber quién cocina, como antes (lo completo).
+        assertTrue(Culinaria.guarda(940, conPortatil, r, null))
+        // Con poco nivel y DES, tampoco el Caseiro; los kits, los libros y lo que come se guardan igual.
+        assertFalse(Culinaria.guarda(940, cocinero, r, null, cocinero = Culinaria.Cocinero(20, 5, 1)))
+        assertTrue(Culinaria.guarda(12125, conPortatil, r, null, cocinero = yo))
+        assertTrue(Culinaria.guarda(7472, conPortatil, r, null, cocinero = yo))
+        assertEquals(listOf(12041), Culinaria.cocinables(cocinero, r, null, yo).map { it.comida })
+    }
+
     @Test fun laListaYLaEleccionComoElCliente() {
         val lista = ServidorFalso.variable(Culinaria.ZC_LISTA, Escritor(10).u16(1).u32(12041).u32(12046).bytes())
         assertEquals(1 to listOf(12041, 12046), Culinaria.leerLista(lista))
@@ -232,6 +248,35 @@ class CulinariaTest {
         vivo(30_000)
         assertEquals(listOf(2, 2, 7), usados())
         assertTrue(sesion.cocina.noAhora.containsKey(12056))
+    }
+
+    @Test fun sinRespuestaDelJuegoCadaIntentoEsperaElTriple() {
+        // v1.211: el kit se gasta al abrir la lista; si la lista no llega, antes volvía a probar cada 10 min (un kit cada vez).
+        entrar()
+        llega(normal(Triple(2, 12126, 5), Triple(3, 7472, 1), Triple(4, 940, 25), Triple(5, 7031, 5), Triple(6, 7457, 5)))
+        vivo(60_000)
+        assertEquals(listOf(2), usados())
+        vivo(20_000)
+        assertEquals("no llegó la lista de recetas", sesion.cocina.ultimo?.porque)
+        // 10 min sin cocinar; después, otra vez.
+        vivo(600_000)
+        assertEquals(listOf(2, 2), usados())
+        vivo(20_000)
+        assertEquals(2, sesion.cocina.seguidasSinResultado)
+        // Ahora 30 min: a los 20 todavía no.
+        vivo(1_200_000)
+        assertEquals(listOf(2, 2), usados())
+        var n = 0
+        while (usados().size < 3 && n++ < 700) { if (n % 10 == 0) llega(ServidorFalso.pingLive()); pasar(1_000) }
+        assertEquals(listOf(2, 2, 2), usados())
+        // A los 30 min del 2.º fallo (que fue unos 17 s antes de los 20 min de arriba): unos 9 min 43 s después.
+        assertTrue(n in 560..600, "esperó $n s")
+        // Si sale, vuelve a contar desde cero.
+        llega(usado(2, 12126, 2), ServidorFalso.variable(Culinaria.ZC_LISTA, Escritor(6).u16(1).u32(12041).bytes()))
+        llega(borrado(4, 5), borrado(5, 1), borrado(6, 1), recogido(9, 12041, 1))
+        pasar(2_000)
+        assertEquals("salió", sesion.cocina.ultimo?.porque)
+        assertEquals(0, sesion.cocina.seguidasSinResultado)
     }
 
     @Test fun sinLaCulinariaOConElBotApagadoNoHaceNada() {

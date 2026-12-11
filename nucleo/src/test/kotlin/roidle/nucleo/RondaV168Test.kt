@@ -108,6 +108,30 @@ class RondaV168Test {
     }
 
     @Test
+    fun `montar el Peco o un traje no es un cambio de clase`() {
+        // v1.211: el aspecto (0x01d7 tipo 0) de la misma clase montada o de un traje no pone el nivel de clase en 1.
+        val fichas = ArrayList<Evento.Ficha>()
+        val s2 = Sesion(red, TablaDeTamanos.delRecurso()) { e -> if (e is Evento.Ficha) fichas += e }
+        s2.iniciar(Cuenta("angel_M", "secreta", ""), ConfigServidor(), reloj)
+        s2.alAbrir(red.ultima)
+        s2.alRecibir(red.ultima, ServidorFalso.loginAceptado3(aid, 99, 1, "127.0.0.1", 6121))
+        s2.alAbrir(red.ultima)
+        s2.alRecibir(red.ultima, Escritor(4).u32(aid).bytes() + ServidorFalso.cabeceraDePersonajes() + ServidorFalso.paginas(1))
+        s2.alRecibir(red.ultima, ServidorFalso.listaDePersonajes(ServidorFalso.bloquePersonaje(gid, 0, "Cavaleiro", 80, 7, "prontera")) +
+            ServidorFalso.estadoDelPin(0, aid))
+        s2.alRecibir(red.ultima, ServidorFalso.mapaAsignado(gid, "prontera", "127.0.0.1", 5121))
+        s2.alAbrir(red.ultima)
+        s2.alRecibir(red.ultima, ServidorFalso.entradaAceptada3())
+        val antes = fichas.size
+        s2.alRecibir(red.ultima, sprite(aid, 13))   // Cavaleiro en el Peco
+        s2.alRecibir(red.ultima, sprite(aid, 22))   // el traje de boda
+        assertEquals(antes, fichas.size, fichas.toString())
+        // Una clase nueva de verdad, sí.
+        s2.alRecibir(red.ultima, sprite(aid, 4008))
+        assertEquals(4008, fichas.last().personaje.clase)
+    }
+
+    @Test
     fun `la config que no se guarda se reintenta 3 veces y despues se deja`() {
         entrar()
         llega(ServidorFalso.cambioDeMapa("prt_fild08.gat"))
@@ -294,7 +318,8 @@ class RondaV168Test {
         override fun linea(t: String) { lineas += t }
     }
 
-    private fun elegido(m: Manos): Int? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) == 184 }?.get(6)?.toInt()
+    // Una opción elegida; el 255 (cancelar el menú, v1.211) no cuenta.
+    private fun elegido(m: Manos): Int? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) == 184 && (it[6].toInt() and 0xff) != 255 }?.get(6)?.toInt()
 
     @Test fun `los parecidos por nombre no tapan al NPC de las coordenadas de la enciclopedia`() {
         val c = datos.clases.getValue("Knight")

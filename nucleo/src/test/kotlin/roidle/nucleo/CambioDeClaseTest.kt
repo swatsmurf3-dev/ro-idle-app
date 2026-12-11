@@ -195,11 +195,31 @@ class CambioDeClaseTest {
         assertTrue(m.enviados.count { (it[0].toInt() and 0xff) == 184 } == 1)
     }
 
+    @Test fun `en el camino no toma el dialogo de otro NPC que se abre solo`() {
+        // v1.211: lejos del mapa del Mestre, un NPC sin su nombre que abre su diálogo (al pasar, de evento) no es el Mestre.
+        val esp = datos.clases.getValue("Swordman")
+        val v = MandadoDeClase(esp, "Espadachim", esp.troca?.mestre, "Mestre dos Espadachins", "izlude_in", null, "prt_fild08",
+            PlanDeClase.otras("Novice", "Swordman", datos.clases))
+        val m = Manos(); m.mapaActual = "izlude"
+        v.adoptar(m, 8001)
+        assertTrue(v.fase != MandadoDeClase.Fase.DIALOGO)
+        v.menu(m, 8001, "Sim:Não")
+        assertTrue(m.enviados.none { (it[0].toInt() and 0xff) == 184 })
+        // En su mapa sí (al entregar la prueba el servidor lleva al Mestre y él abre el diálogo).
+        m.mapaActual = "izlude_in"
+        v.adoptar(m, 7001)
+        assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
+    }
+
     @Test fun `con un menu que no nombra su clase no elige nada y vuelve a cazar`() {
         val (v, m) = visita()
         v.menu(m, 5001, "Quero ser Mago:Sair")
         assertTrue(v.terminado); assertFalse(v.exito)
-        assertTrue(m.ids().none { it == 184 })
+        // No elige ninguna opción: cancela el menú como el cliente (255) y no lo cierra con CZ_CLOSE_DIALOG (v1.211: con el menú abierto,
+        // cerrarlo podía tomar su última opción).
+        assertTrue(m.enviados.filter { (it[0].toInt() and 0xff) == 184 }.all { (it[6].toInt() and 0xff) == 255 })
+        assertEquals(1, m.enviados.count { (it[0].toInt() and 0xff) == 184 })
+        assertTrue(m.ids().none { it == TiendaPaquetes.CZ_CLOSE_DIALOG })
         assertEquals(listOf("prt_fild08"), m.vueltas)
         assertTrue(m.lineas.any { "no elegí nada" in it && "Quero ser Mago" in it })
         // Habló pero la clase no cambió: se rinde a los 20 s.
@@ -216,7 +236,8 @@ class CambioDeClaseTest {
             PlanDeClase.otras(desde, c.id, datos.clases)) }
 
     /** Lo que eligió en un menú (paquete 184) para el NPC [gid]; null si no eligió nada. */
-    private fun elegidoPara(m: Manos, gid: Long): Int? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) == 184 &&
+    // Una opción elegida (CZ_CHOOSE_MENU); el 255 es cancelar el menú sin elegir nada (v1.211), no cuenta.
+    private fun elegidoPara(m: Manos, gid: Long): Int? = m.enviados.lastOrNull { (it[0].toInt() and 0xff) == 184 && (it[6].toInt() and 0xff) != 255 &&
         ((it[2].toLong() and 0xff) or ((it[3].toLong() and 0xff) shl 8) or ((it[4].toLong() and 0xff) shl 16) or ((it[5].toLong() and 0xff) shl 24)) == gid }?.get(6)?.toInt()
 
     @Test fun `usa la clave de viaje del Mestre aunque ya este en su mapa`() {

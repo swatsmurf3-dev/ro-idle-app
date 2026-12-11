@@ -50,6 +50,8 @@ class InvitacionesDeGrupoTest {
         val d = CoordinadorDeGrupo(ConfigDeGrupo(true, "KnightA", setOf("KnightA", "StravA")))
         d.rechazaInvitaciones = true
         assertTrue(CoordinadorDeGrupo.Accion.RecibirInvitaciones in d.tic(1_000_000, "StravA", "in_sphinx5", sinGrupo(), false))
+        // v1.211: si el estado de la ventana Grupo ya dice que están encendidas, la marca vieja de ese paquete no las vuelve a pedir.
+        assertTrue(CoordinadorDeGrupo.Accion.RecibirInvitaciones !in d.tic(1_200_000, "StravA", "in_sphinx5", sinGrupo(acepta = true), false))
     }
 
     @Test fun `si la invitación del líder rebotó por invitaciones apagadas, el invitado las enciende aunque su estado no lo diga`() {

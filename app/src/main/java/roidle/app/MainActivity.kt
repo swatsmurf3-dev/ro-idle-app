@@ -88,10 +88,17 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        Actualizador.pantallasVisibles++
+    }
+
     override fun onStop() {
         super.onStop()
-        // Sin el bot conectado no hay nada que interrumpir: si la versión nueva ya está bajada, se instala al salir.
-        Actualizador.alSalir(this)
+        Actualizador.pantallasVisibles--
+        // Sin el bot conectado no hay nada que interrumpir: si la versión nueva ya está bajada, se instala al salir. Al girar el teléfono
+        // o al abrir el motor no es salir (v1.211: antes se instalaba y la app se cerraba en tus manos).
+        if (!isChangingConfigurations) Actualizador.alSalir(this)
     }
 
     // ── Los paneles de «Más ajustes» ─────────────────────────────────────────────────────────────

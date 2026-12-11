@@ -177,18 +177,34 @@ class ServicioCaza : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACCION_DETENER) {
+            // Desconectaste: una versión nueva que instales después no vuelve a conectar sola (v1.211).
+            Preferencias.guardarReanudar(this, 0)
             detenerTodo("Detenida por ti.")
             return START_NOT_STICKY
         }
-        ponerEnPrimerPlano("Arrancando…")
+        if (!ponerEnPrimerPlano("Arrancando…") && hilo == null) {
+            // Android la reinició sola con la app en segundo plano y (desde Android 12, sin la batería «sin restricciones») no deja
+            // ponerla en primer plano: un aviso para volver a conectar en vez de que la app se cierre con error (v1.211).
+            Registro.activo = false
+            avisar(AVISO_REINICIO, "RO Idle se detuvo", "Android cerró la app y no la dejó volver a conectarse sola. Tócala para abrirla y toca «Conectar». " +
+                "Para que vuelva sola, deja su batería «Sin restricciones».")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (hilo == null) {
             if (intent?.action == ACCION_ACOMPANANTE) {
                 ranurasExternas = (intent.getIntArrayExtra("ranuras") ?: intArrayOf(intent.getIntExtra("ranura", -1))).toSet()
                 liderExterno = intent.getStringExtra("lider").orEmpty()
+            } else if (intent == null) {
+                // Android la reinició (sin la orden): el «líder en navegador» sale de lo guardado al conectar con él, para no entrar con la
+                // principal y sacarte del navegador (v1.211).
+                Preferencias.modoExterno(this)?.let { (lider, ranuras) -> ranurasExternas = ranuras; liderExterno = lider }
             }
             arrancar()
         }
-        return if (ranurasExternas != null) START_REDELIVER_INTENT else START_STICKY
+        // Siempre STICKY (v1.211): con REDELIVER_INTENT (el «líder en navegador»), Android esperaba el doble del tiempo que llevaba andando para
+        // reiniciarla (tras 3 h cerrada por falta de memoria, 6 h sin cazar).
+        return START_STICKY
     }
 
     private fun arrancar() {
@@ -214,6 +230,9 @@ class ServicioCaza : Service() {
                 // Al arrancar se lee siempre (nada de lo de una conexión anterior).
                 configLeidaEn = 0L
                 val config = configReciente(r)
+                // Detenida mientras leía la config del juego (hasta ~24 s sin red): no conecta nada (v1.211: antes seguía y dejaba una sesión
+                // suelta, sin hilo, con la cuenta conectada).
+                if (hilo !== h) return@execute
                 aMano = Preferencias.aMano(this)
                 roidle.nucleo.RefinoServidor.cargarTasas(Preferencias.tasasRefino(this))
                 roidle.nucleo.RefinoServidor.alAnotar = { Preferencias.guardarTasasRefino(this, roidle.nucleo.RefinoServidor.tasasTexto()) }
@@ -300,24 +319,26 @@ class ServicioCaza : Service() {
         // Ventanas comparables persistidas localmente, sin tráfico extra y fuera de la UI.
         h.scheduleWithFixedDelay({
             try {
-                if (Registro.capturarHistorial(android.os.SystemClock.elapsedRealtime()))
-                    getSharedPreferences("historial-combate",Context.MODE_PRIVATE).edit().putString("datos",Registro.historial.aTexto()).apply()
-            } catch (e: Exception) { Registro.anotar("Historial: ${e.message}") }
+                val ahora = android.os.SystemClock.elapsedRealtime()
+                if (Registro.capturarHistorial(ahora)) historialSinGuardar = true
+                // Como mucho cada 5 min y al detenerse (v1.211): son unos 300 KB y antes se reescribían enteros cada 15–60 s.
+                if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
+            } catch (e: Throwable) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
         // El autopiloto: el primer cálculo al minuto y luego cada 3 min (antes 90 s y 5 min: las decisiones tardaban en
         // aplicarse). Siempre programado: si la principal vuelve de jugarse a mano, el autopiloto retoma solo.
-        h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { revisarAutopiloto() } catch (e: Throwable) { Registro.anotar("Autopiloto: ${e.message}") } }, 60, 180, TimeUnit.SECONDS)
         // La forja (refino y purificación), cada minuto y por personaje: ya no espera la vuelta del autopiloto (v1.181).
-        h.scheduleWithFixedDelay({ try { revisarForja(sesion) } catch (e: Exception) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { revisarForja(sesion) } catch (e: Throwable) { Registro.anotar("Forja: ${e.message}") } }, 90, 60, TimeUnit.SECONDS)
         // El armazém de la Kafra (v1.207), cada minuto y por personaje, después de la forja (usa lo que la forja vio que le falta).
-        h.scheduleWithFixedDelay({ try { revisarArmazem(sesion) } catch (e: Exception) { Registro.anotar("Armazém: ${e.message}") } }, 105, 60, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { revisarArmazem(sesion) } catch (e: Throwable) { Registro.anotar("Armazém: ${e.message}") } }, 105, 60, TimeUnit.SECONDS)
         // La Culinária (v1.209): cada 30 s, qué come y cocina cada personaje (los atributos de su build); lo hace su sesión en su tic.
-        h.scheduleWithFixedDelay({ try { revisarCulinaria() } catch (e: Exception) { Registro.anotar("Culinária: ${e.message}") } }, 20, 30, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { revisarCulinaria() } catch (e: Throwable) { Registro.anotar("Culinária: ${e.message}") } }, 20, 30, TimeUnit.SECONDS)
         // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
-        h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Exception) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Throwable) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
         // También con una carta todavía puesta de objetivo tras apagarlo: si el pase no avanza, sus avisos no llegan y quedaba puesta.
-        h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta) sesion?.let { pasear(it) } } catch (e: Exception) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta) sesion?.let { pasear(it) } } catch (e: Throwable) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
                 // Cada paso con su propio try: antes uno solo para todos, y un error en uno de los primeros (el cambio de clase, el
@@ -389,12 +410,24 @@ class ServicioCaza : Service() {
         }, 1, 1, TimeUnit.SECONDS)
     }
 
+    /** Hay ventanas del historial de combate que todavía no se guardaron, y cuándo se guardó (elapsedRealtime). */
+    @Volatile private var historialSinGuardar = false
+    @Volatile private var historialGuardadoEn = 0L
+
+    private fun guardarHistorial() {
+        historialSinGuardar = false
+        historialGuardadoEn = android.os.SystemClock.elapsedRealtime()
+        getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto()).apply()
+    }
+
     /** El último error anotado de cada paso del reloj (quién|paso → texto, cuándo): la misma línea no se repite cada segundo. */
     private val erroresDelReloj = HashMap<String, Pair<String, Long>>()
 
     /** Un paso del reloj con su propio try: un error se anota (el mismo, como mucho una vez por minuto) y los demás pasos siguen. */
     private fun pasoDelReloj(quien: String, que: String, f: () -> Unit) {
-        try { f() } catch (e: Exception) {
+        // Throwable (v1.211): un Error (StackOverflowError, NotImplementedError…) que salía de aquí paraba el reloj para siempre (una tarea
+        // programada que lanza no vuelve a correr): sin el tic de cada segundo, ni reconexión ni nada.
+        try { f() } catch (e: Throwable) {
             val t = "${e.javaClass.simpleName} · ${e.message}"
             val k = "$quien|$que"
             val ahora = System.currentTimeMillis()
@@ -2897,7 +2930,11 @@ class ServicioCaza : Service() {
                 val e = pref.edit()
                 if (r.abrio) {
                     val o = org.json.JSONObject(); ss.armazem.resumen().forEach { (id, n) -> o.put(id.toString(), n) }
-                    e.putString("contenido:$nombre", o.toString()).putLong("contenidoEn:$nombre", ahora).putInt("fallos:$nombre", 0)
+                    e.putString("contenido:$nombre", o.toString()).putLong("contenidoEn:$nombre", ahora)
+                    // Lo que el servidor no deja guardar, por 24 h: no cuenta para volver (v1.211). Una visita que abrió y no hizo nada
+                    // cuenta como fallida (con 3, espera 24 h); antes cada 30 min a lo mismo.
+                    e.putString("noGuardables:$nombre", r.noGuardables.joinToString(",")).putLong("noGuardablesEn:$nombre", ahora)
+                    e.putInt("fallos:$nombre", if (r.guardados > 0 || r.retirados > 0) 0 else pref.getInt("fallos:$nombre", 0) + 1)
                 } else if (!r.cortada) e.putInt("fallos:$nombre", pref.getInt("fallos:$nombre", 0) + 1)
                 val hizo = listOfNotNull("guardó ${r.guardados}".takeIf { r.guardados > 0 }, "retiró ${r.retirados}".takeIf { r.retirados > 0 })
                 e.putString("ultima:$nombre", r.motivo + (if (hizo.isNotEmpty()) " (${hizo.joinToString(", ")})" else "")).putLong("ultimaEn:$nombre", ahora).apply()
@@ -2918,8 +2955,10 @@ class ServicioCaza : Service() {
             if (mo.isEmpty() || zeny < 1_000) continue
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
             val usa = forjaUsa[nombre].orEmpty() + roidle.nucleo.RefinoDelArmazem.enUso(mo, d, limite)
+            val noGuardan = if (ahora - pref.getLong("noGuardablesEn:$nombre", 0) < 24 * 3_600_000L)
+                pref.getString("noGuardables:$nombre", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.toSet() else emptySet()
             val cuanto: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>) -> Int = { o, m ->
-                if (ac != null) ac.paraElArmazem(o, usa, m) else Registro.paraElArmazem(o, usa, m) }
+                if (o.itemId in noGuardan) 0 else if (ac != null) ac.paraElArmazem(o, usa, m) else Registro.paraElArmazem(o, usa, m) }
             val guardable = Registro.pesoParaElArmazem(mo) { cuanto(it, mo) }
             val porPeso = peso * 100 / max >= 60 && guardable * 100 / max >= 10
             val falta = if (Autopiloto.progresionEquipo) forjaFalta[nombre].orEmpty() else emptySet()
@@ -3961,19 +4000,24 @@ class ServicioCaza : Service() {
         val h = hilo
         sesion = null
         hilo = null
-        Registro.faltanEnGrupo = emptyList()
+        // Lo que queda de un servicio anterior (su hilo termina tras arrancar uno nuevo) no toca el estado del de ahora (v1.211).
+        val actual = instancia === this || instancia == null
+        if (actual) Registro.faltanEnGrupo = emptyList()
+        if (historialSinGuardar) try { guardarHistorial() } catch (e: Exception) { }
         casillas?.cerrar(); casillas = null
         h?.execute { detenerAcompanantes(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanantes(motivo ?: "Se detuvo la principal.")
         if (motivo != null) {
             if (s != null && s.paso != Paso.DETENIDO) {
                 h?.execute { s.detener(motivo) } ?: Registro.anotar("Detenida: $motivo")
             } else {
-                Registro.motivoDeParada = motivo
+                if (actual) Registro.motivoDeParada = motivo
                 Registro.anotar("Detenida: $motivo")
             }
         }
-        Registro.activo = false
-        Registro.paso = Paso.DETENIDO
+        if (actual) {
+            Registro.activo = false
+            Registro.paso = Paso.DETENIDO
+        }
         if (instancia === this) instancia = null
         h?.execute { h.shutdown() }
         candado?.let { if (it.isHeld) it.release() }
@@ -4053,7 +4097,8 @@ class ServicioCaza : Service() {
         try { gestor.notify(id, n) } catch (e: SecurityException) { Registro.anotar("Sin permiso de notificaciones: «$titulo» no se mostró.") }
     }
 
-    private fun ponerEnPrimerPlano(texto: String) {
+    /** Pone (o actualiza) la notificación de la caza. false si Android no deja ponerla en primer plano (v1.211). */
+    private fun ponerEnPrimerPlano(texto: String): Boolean {
         val gestor = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (gestor.getNotificationChannel(CANAL) == null) {
             gestor.createNotificationChannel(NotificationChannel(CANAL, "Caza en curso", NotificationManager.IMPORTANCE_LOW))
@@ -4072,10 +4117,17 @@ class ServicioCaza : Service() {
             .setContentIntent(abrir)
             .addAction(Notification.Action.Builder(null, "Detener", detener).build())
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICACION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICACION, n)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICACION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICACION, n)
+            }
+            true
+        } catch (e: Exception) {
+            // ForegroundServiceStartNotAllowedException (Android 12+, reiniciada en segundo plano) es una IllegalStateException.
+            Registro.anotar("Android no dejó mostrar la caza en primer plano (${e.javaClass.simpleName}).")
+            false
         }
     }
 
@@ -4322,6 +4374,7 @@ class ServicioCaza : Service() {
             val externo = Preferencias.modoExterno(c)
             val i = Intent(c, ServicioCaza::class.java)
             if (ranura != null && externo != null) {
+                Preferencias.guardarModoExterno(c, externo.first, externo.second + ranura)
                 i.setAction(ACCION_ACOMPANANTE).putExtra("ranuras", (externo.second + ranura).toIntArray()).putExtra("lider", externo.first)
             } else if (ranura != null && am.principal.isNotBlank()) {
                 // La principal sigue a mano: arranca solo con los acompañantes (ella de líder), como al reiniciarse.
@@ -4346,6 +4399,7 @@ class ServicioCaza : Service() {
         private const val AVISO_AUTOPILOTO = 15
         private const val AVISO_PASE = 16
         private const val AVISO_CLASE = 17
+        private const val AVISO_REINICIO = 18
         private const val NOTIFICACION = 1
 
         /** El acompañante de [ranura] está fuera del grupo: adentro (o yendo) a su praça, o haciendo su prueba de clase solo. */

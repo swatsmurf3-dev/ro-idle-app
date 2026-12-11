@@ -130,6 +130,8 @@ class ArmazemTest {
         assertEquals(3, a.guardados); assertEquals(1, a.retirados)
         assertEquals(listOf("Jellopy: Travado"), a.recusados)
         assertTrue(m.lineas.last().startsWith("Armazém: listo (guardé 3; retiré 1; no pudieron: Jellopy: Travado)"), m.lineas.last())
+        // v1.211: lo que el servidor no deja guardar (por sus motivos y por su respuesta), para que la app no vuelva por eso.
+        assertEquals(setOf(9000124, 909), a.noGuardables)
     }
 
     @Test fun ocupadoRepiteElMismoPedazoYNuncaRepiteUnoSinRespuesta() {
@@ -162,7 +164,10 @@ class ArmazemTest {
         a.menu(m, 77L, "Salvar:Teleporte:Cancelar")
         assertTrue(a.terminado); assertFalse(a.abrio)
         assertTrue(Id.CZ_CLOSE_STORE !in m.ids())
-        assertEquals(TiendaPaquetes.CZ_CLOSE_DIALOG, m.ids().last())
+        // Sin la opción del armazém no elige nada: cancela el menú (255) como el cliente, no lo cierra (v1.211).
+        assertEquals(TiendaPaquetes.CZ_CHOOSE_MENU, m.ids().last())
+        assertEquals(255, m.enviados.last()[6].toInt() and 0xff)
+        assertTrue(TiendaPaquetes.CZ_CLOSE_DIALOG !in m.ids())
 
         // Abre, pero no hay nada que guardar ni retirar: cierra enseguida.
         val m2 = Manos()
@@ -205,9 +210,25 @@ class ArmazemTest {
         llega(ServidorFalso.fijo(Id.ZC_ADD_ITEM_TO_STORE4, entra.bytes()),
             ServidorFalso.fijo(Id.ZC_DELETE_ITEM_FROM_STORE, Escritor(6).u16(1).u32(10).bytes()))
         assertEquals(mapOf(984 to 40, 985 to 25), s.armazem.resumen())
+        // v1.211: con el armazém abierto el conteo vuelve a llegar al guardar en un lugar nuevo (0x0b44 y luego 0x00f2) y al vaciar uno
+        // (0x00f2 antes del 0x00f6), como en rAthena. Antes cada conteo vaciaba la copia de la app.
+        val nueva = Escritor(56).u16(3).u32(1).u32(2301).u8(4).u8(1).u8(0)
+        repeat(4) { nueva.u32(0) }; repeat(5) { nueva.u16(0).u16(0).u8(0) }; nueva.u8(0).u8(0)
+        llega(ServidorFalso.fijo(Id.ZC_ADD_ITEM_TO_STORE4, nueva.bytes()),
+            ServidorFalso.fijo(Id.ZC_NOTIFY_STOREITEM_COUNTINFO, Escritor(4).u16(3).u16(600).bytes()))
+        assertEquals(mapOf(984 to 40, 985 to 25, 2301 to 1), s.armazem.resumen())
+        llega(ServidorFalso.fijo(Id.ZC_NOTIFY_STOREITEM_COUNTINFO, Escritor(4).u16(2).u16(600).bytes()),
+            ServidorFalso.fijo(Id.ZC_DELETE_ITEM_FROM_STORE, Escritor(6).u16(1).u32(40).bytes()))
+        assertEquals(mapOf(985 to 25, 2301 to 1), s.armazem.resumen())
+        assertEquals(2, s.armazem.ocupados)
         llega(ServidorFalso.fijo(Id.ZC_CLOSE_STORE, ByteArray(0)))
         assertFalse(s.armazem.abierto)
         assertNotNull(s.armazem.vistoEn.takeIf { it > 0 })
+        // Al abrirlo otra vez llega la lista entera: esa manda.
+        llega(ServidorFalso.variable(Id.ZC_SPLIT_ITEMLIST_SET, Escritor(25).u8(2).cadena("Armazém", 24).bytes()),
+            normal(2, Triple(2, 985, 25)),
+            ServidorFalso.fijo(Id.ZC_NOTIFY_STOREITEM_COUNTINFO, Escritor(4).u16(1).u16(600).bytes()))
+        assertEquals(mapOf(985 to 25), s.armazem.resumen())
     }
 
     // ── El refino entre la mochila y el armazém ──────────────────────────────────────────────────

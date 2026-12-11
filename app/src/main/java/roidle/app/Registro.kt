@@ -526,7 +526,12 @@ object Registro {
     }
 
     /** ¿La principal vende [o] en la tienda? Con su config, sus misiones, su álbum, su mochila y su build elegida (ver la de abajo). */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build)
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build,
+        cocinero = cocinero(parametro("Nivel base"), atributos))
+
+    /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
+    fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
+        a?.let { roidle.nucleo.Culinaria.Cocinero((nivelBase ?: 1L).toInt(), it.dex, it.luk) }
 
     /**
      * Las clases cuyo equipo se guarda con la progresión de equipo: la de ahora y las que le siguen en su build (un Arquero
@@ -681,7 +686,9 @@ object Registro {
                       /** Las «Reglas de venta» con que se mira (v1.207: [paraElArmazem] mira sin ellas). */
                       reglas: ReglasDeVenta = reglasDeVenta,
                       /** false: también lo que el NPC no compra (v1.207, para [paraElArmazem]). */
-                      conPrecio: Boolean = true): Boolean {
+                      conPrecio: Boolean = true,
+                      /** Quien cocina: la Culinária guarda solo los ingredientes de lo que cocinaría (v1.211). */
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null): Boolean {
         val id = o.itemId
         val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
@@ -709,7 +716,7 @@ object Registro {
         // La Culinária (v1.209): los kits y los libros de cocina, las comidas que come (las de los libros 1 a 6 de los atributos de su
         // build) y los ingredientes de lo que tiene completo para cocinar (con la reserva de lo que usa su bot, como la sesión). Desde
         // la v1.206 la app los conocía y las reglas los vendían.
-        if (culinariaActiva && roidle.nucleo.Culinaria.guarda(id, mochilaDe.orEmpty(), datos.recetas, comeDeLaCulinaria(build), delBot)) return false
+        if (culinariaActiva && roidle.nucleo.Culinaria.guarda(id, mochilaDe.orEmpty(), datos.recetas, comeDeLaCulinaria(build), delBot, cocinero)) return false
         if (if (suBuild != null) id in suBuild.gastan else id in CATALIZADORES) return false
         if (id in MUNICIONES && usaLaMunicion(id, mochilaDe, suBuild)) return false
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
@@ -773,19 +780,20 @@ object Registro {
      * personaje: lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum.
      */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas?,
-                      clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>): Int {
+                      clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>,
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null): Int {
         val id = o.itemId
         if (o.equipado || o.cantidad <= 0 || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || id in roidle.nucleo.Praca.MONEDAS) return 0
         datos.objeto(id) ?: return 0
-        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build)) return 0
+        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero)) return 0
         if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos)
-        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false)) return 0
+        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero)) return 0
         return cuantoVender(o, misiones)
     }
 
     /** Lo de la principal que va al armazém (ver la de arriba); [mochilaDe]: su mochila (la de la sesión, ya en la Kafra). */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
-        paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa)
+        paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa, cocinero(parametro("Nivel base"), atributos))
 
     /** Cuánto pesa lo que iría al armazém de [mochila] con [cuanto] (de cada pila). */
     fun pesoParaElArmazem(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int): Long =

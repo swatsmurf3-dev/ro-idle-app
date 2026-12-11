@@ -119,4 +119,7 @@ class MotorWikiActivity : Activity() {
         }.start()
     }
     override fun onDestroy() { web.destroy(); super.onDestroy() }
+    // Mientras la miras, la app no se instala sola encima (v1.211).
+    override fun onStart() { super.onStart(); Actualizador.pantallasVisibles++ }
+    override fun onStop() { super.onStop(); Actualizador.pantallasVisibles-- }
 }

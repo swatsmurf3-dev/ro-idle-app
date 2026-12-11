@@ -22,6 +22,12 @@ class MandadoDePurificacion(val regreso:String,
     private var ultimoViaje=-1L
     /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
     private var dialogoCerrado=false
+    /** Dietrich mostró un menú que la app no contestó (v1.211): se cancela con 255 (cerrarlo podía elegir su última opción). */
+    private var menuPendiente=false
+    private fun soltarDialogo(m:ManosDelMandado){
+        if(npc!=0L && !dialogoCerrado)m.enviar(if(menuPendiente)TiendaPaquetes.cancelarMenu(npc) else TiendaPaquetes.cerrarDialogo(npc))
+        menuPendiente=false;dialogoCerrado=true
+    }
     /** Si purificó de verdad (los minerales quedaron como se esperaba), para contar los intentos fallidos (v1.200). */
     var purifico=false
         private set
@@ -39,7 +45,7 @@ class MandadoDePurificacion(val regreso:String,
     private fun confirmar(m:ManosDelMandado){
         purifico=true
         val cobro=zenyInicial-m.zeny
-        if(!dialogoCerrado)m.enviar(TiendaPaquetes.cerrarDialogo(npc))
+        soltarDialogo(m)
         finalizar(m,"minerales confirmados" + if(cobro>0) " (cobró $cobro z)" else ", sin cargo")
     }
     fun interrumpir(){
@@ -73,12 +79,12 @@ class MandadoDePurificacion(val regreso:String,
                 val fin=camino.take(10).lastOrNull()?:return
                 ultimoPaso=m.ahora;m.enviar(TiendaPaquetes.mover(fin.first,fin.second))
             }
-            Fase.MENU -> if(edad>15000){m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"menú no reconocido")}
+            Fase.MENU -> if(edad>15000){soltarDialogo(m);finalizar(m,"menú no reconocido")}
             Fase.RESULTADO -> {
                 if(inicial==null)return
                 if(convertido(m))confirmar(m)
                 else if(edad>15000){
-                    if(!dialogoCerrado)m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"resultado no confirmado, no repito la operación")
+                    soltarDialogo(m);finalizar(m,"resultado no confirmado, no repito la operación")
                 }
             }
             Fase.RECUPERAR -> {
@@ -97,11 +103,11 @@ class MandadoDePurificacion(val regreso:String,
     /** El NPC espera «siguiente»: antes del menú y, tras elegir, mientras explica (hasta 3 veces en cada tramo). */
     fun siguiente(m:ManosDelMandado,gid:Long){
         if(gid!=npc||siguiente>=6)return
-        if(fase==Fase.MENU || (fase==Fase.RESULTADO && enviado)){siguiente++;m.enviar(Escritor(6).u16(185).u32(gid).bytes())}
+        if(fase==Fase.MENU || (fase==Fase.RESULTADO && enviado)){siguiente++;menuPendiente=false;m.enviar(Escritor(6).u16(185).u32(gid).bytes())}
     }
     fun cerrado(m:ManosDelMandado,gid:Long){
         if(gid!=npc||terminado)return
-        m.enviar(TiendaPaquetes.cerrarDialogo(gid));dialogoCerrado=true
+        m.enviar(TiendaPaquetes.cerrarDialogo(gid));dialogoCerrado=true;menuPendiente=false
         when(fase){
             Fase.MENU -> finalizar(m,"diálogo cerrado sin elegir")
             // Tras elegir, el NPC cierra: se espera el inventario (RESULTADO lo confirma o se rinde a los 15 s).
@@ -110,9 +116,14 @@ class MandadoDePurificacion(val regreso:String,
         }
     }
     fun menu(m:ManosDelMandado,gid:Long,texto:String){
-        if(fase!=Fase.MENU||gid!=npc||enviado)return
-        val opcion=opcionPurificar(texto)?:return
-        if(PlanDeRefino.purificar(m.mochila().todo())==null){m.enviar(TiendaPaquetes.cerrarDialogo(npc));finalizar(m,"sin mineral suficiente");return}
+        if(gid!=npc||terminado)return
+        // Otro menú después de elegir (p. ej. «¿otra vez?»): no se contesta; al terminar se cancela (nunca se repite la operación).
+        if(fase!=Fase.MENU||enviado){menuPendiente=true;return}
+        menuPendiente=true
+        // Sin «Purificar tudo» no se elige nada: se cancela ya (antes esperaba 15 s y lo cerraba, y cerrar podía elegir la última).
+        val opcion=opcionPurificar(texto) ?: run{soltarDialogo(m);finalizar(m,"menú no reconocido (${texto.trimEnd('\u0000').replace(":", " | ").take(80)})");return}
+        if(PlanDeRefino.purificar(m.mochila().todo())==null){soltarDialogo(m);finalizar(m,"sin mineral suficiente");return}
+        menuPendiente=false
         inicial=cantidades(m);zenyInicial=m.zeny;enviado=true
         pasar(m,Fase.RESULTADO)
         m.enviar(Escritor(7).u16(184).u32(npc).u8(opcion).bytes())

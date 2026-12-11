@@ -208,11 +208,12 @@ class Acompanante(val ranura: Int) {
     @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
 
     /** ¿Se vende este objeto suyo? Con su config, sus misiones, su álbum y su clase. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = Registro.sePuedeVender(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochila, build)
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = Registro.sePuedeVender(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochila, build,
+        cocinero = Registro.cocinero(nivel, atributos))
 
     /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
-        Registro.paraElArmazem(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochilaDe, build, usa)
+        Registro.paraElArmazem(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochilaDe, build, usa, Registro.cocinero(nivel, atributos))
 
     @Volatile var combateObservado: org.json.JSONObject? = null
     val telemetria = roidle.nucleo.TelemetriaCombate()

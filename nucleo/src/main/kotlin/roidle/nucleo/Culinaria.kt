@@ -119,6 +119,20 @@ object Culinaria {
         }
     }
 
+    /** Quien cocina: su nivel de base, su DES y su SOR (para la chance). */
+    data class Cocinero(val nivelBase: Int, val des: Int, val sor: Int)
+
+    /**
+     * Las recetas completas que sí cocinaría: con algún kit de la mochila que le dé [CHANCE_MINIMA] % o más (como [queCocinar], todas y no
+     * solo la que elige ahora).
+     */
+    fun cocinables(mochila: List<EnMochila>, recetas: List<Receta>, usa: Set<String>?, cocinero: Cocinero, reservados: Set<Int> = emptySet()): List<Receta> {
+        val kits = mochila.filter { !it.equipado && it.cantidad > 0 && it.itemId in KITS }.map { KITS.getValue(it.itemId) }.distinct()
+        return completas(mochila, recetas, usa, reservados).filter { r ->
+            kits.any { k -> chance(k, r.libro, r.ingredientes.size, cocinero.nivelBase, cocinero.des, cocinero.sor) >= CHANCE_MINIMA }
+        }
+    }
+
     /** Lo que va a cocinar: la receta, el kit que usa y la chance que le da. */
     data class Plan(val receta: Receta, val kit: EnMochila, val chance: Int)
 
@@ -137,12 +151,17 @@ object Culinaria {
 
     /**
      * Lo que la Culinária no deja vender (ni llevar al armazém): los kits y los libros, las comidas que come y los ingredientes de lo
-     * que tiene completo para cocinar (como [completas], con la misma reserva de lo que usa su bot: [reservados]).
+     * que tiene completo para cocinar (como [completas], con la misma reserva de lo que usa su bot: [reservados]). Con [cocinero], solo
+     * los de lo que sí cocinaría ([cocinables], v1.211): con kits que no dan la chance (el Portátil de la quest, casi siempre), antes se
+     * guardaban para siempre sin cocinar nunca, ni venderse ni ir al armazém.
      */
-    fun guarda(id: Int, mochila: List<EnMochila>, recetas: List<Receta>, usa: Set<String>?, reservados: Set<Int> = emptySet()): Boolean =
+    fun guarda(id: Int, mochila: List<EnMochila>, recetas: List<Receta>, usa: Set<String>?, reservados: Set<Int> = emptySet(),
+               cocinero: Cocinero? = null): Boolean =
         id in KITS || id in LIBROS || laCome(id, usa) ||
             // La mochila se mira solo por un ingrediente (las reglas de venta preguntan por cada pila, a cada rato).
-            (recetas.any { id in it.ingredientes } && completas(mochila, recetas, usa, reservados).any { id in it.ingredientes })
+            (recetas.any { id in it.ingredientes } &&
+                (if (cocinero != null) cocinables(mochila, recetas, usa, cocinero, reservados) else completas(mochila, recetas, usa, reservados))
+                    .any { id in it.ingredientes })
 
     /** Elegir [id] de la lista de la cocina (−1 = cancelar, como el cliente). */
     fun elegir(id: Int): ByteArray = Escritor(8).u16(CZ_ELEGIR).u16(COCINA).u32(id.toLong() and 0xFFFFFFFFL).bytes()
@@ -175,6 +194,8 @@ class EstadoDeCocina {
     /** Sin cocinar hasta acá (3 quemadas seguidas, una lista que no traía la receta…). */
     @Volatile var pausaHasta = 0L
     @Volatile var seguidasMal = 0
+    /** Intentos seguidos sin resultado (sin lista, sin la receta, el servidor no la hizo): el kit ya se gastó; cada uno espera el triple. */
+    @Volatile var seguidasSinResultado = 0
 
     data class Intento(val comida: Int, val salio: Boolean?, val cuando: Long, val porque: String)
     @Volatile var ultimo: Intento? = null

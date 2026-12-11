@@ -19,10 +19,24 @@ object Credenciales {
      * escribía en archivos distintos.
      */
     @Volatile private var abiertas: SharedPreferences? = null
+    /**
+     * Las sin cifrar, mientras el almacén de llaves falla, y cuándo falló. v1.211: antes un fallo pasajero quedaba para todo el proceso
+     * (días, con el servicio andando): se leían las sin cifrar, vacías, y la app decía que faltaba la cuenta. Ahora se vuelve a probar al
+     * minuto.
+     */
+    @Volatile private var simples: SharedPreferences? = null
+    @Volatile private var fallaEn = 0L
 
-    private fun prefs(contexto: Context): SharedPreferences = abiertas ?: synchronized(this) { abiertas ?: abrir(contexto.applicationContext ?: contexto).also { abiertas = it } }
+    private fun prefs(contexto: Context): SharedPreferences = abiertas ?: synchronized(this) {
+        abiertas ?: run {
+            val ctx = contexto.applicationContext ?: contexto
+            simples?.takeIf { System.currentTimeMillis() - fallaEn < 60_000L }
+                ?: abrir(ctx)?.also { abiertas = it; simples = null }
+                ?: ctx.getSharedPreferences(ARCHIVO + "_simple", Context.MODE_PRIVATE).also { simples = it; fallaEn = System.currentTimeMillis() }
+        }
+    }
 
-    private fun abrir(contexto: Context): SharedPreferences = try {
+    private fun abrir(contexto: Context): SharedPreferences? = try {
         val llave = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
         EncryptedSharedPreferences.create(
             ARCHIVO,
@@ -30,11 +44,31 @@ object Credenciales {
             contexto,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+        ).also { pasarLoSinCifrar(contexto, it) }
     } catch (e: Exception) {
         // Algunos equipos tienen el almacén de llaves roto. Mejor guardarla sin cifrar que no poder entrar.
-        Registro.anotar("No se pudo cifrar la cuenta en este teléfono (${e.javaClass.simpleName}); se guarda sin cifrar.")
-        contexto.getSharedPreferences(ARCHIVO + "_simple", Context.MODE_PRIVATE)
+        if (simples == null) Registro.anotar("No se pudo cifrar la cuenta en este teléfono (${e.javaClass.simpleName}); se guarda sin cifrar.")
+        null
+    }
+
+    /**
+     * Lo que se guardó sin cifrar mientras el almacén de llaves fallaba pasa a lo cifrado, si allí no hay cuenta (v1.211: si no, al volver a
+     * andar el almacén la cuenta guardada «desaparecía»).
+     */
+    private fun pasarLoSinCifrar(contexto: Context, cifradas: SharedPreferences) {
+        val simple = contexto.getSharedPreferences(ARCHIVO + "_simple", Context.MODE_PRIVATE)
+        val todo = simple.all
+        if (todo.isEmpty() || !cifradas.getString("usuario", "").isNullOrBlank()) return
+        val e = cifradas.edit()
+        for ((k, v) in todo) when (v) {
+            is String -> e.putString(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+            is Float -> e.putFloat(k, v)
+            is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+        }
+        if (e.commit()) simple.edit().clear().apply()
     }
 
     fun leer(contexto: Context): Cuenta {

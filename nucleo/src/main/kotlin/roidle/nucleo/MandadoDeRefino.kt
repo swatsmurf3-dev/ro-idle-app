@@ -37,8 +37,11 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private var pausaRecuperacionPedida = false
     private var ultimoViaje = -1L
     private fun pasar(m:ManosDelMandado,f:Fase){ fase=f; desde=m.ahora }
-    /** Puesta otra vez: en su lugar de antes, o puesta en un lugar que comparte (un arma de dos manos marca las dos). */
-    private fun puesta(o:EnMochila?) = o!=null && (original.puesto==0L || o.puesto==original.puesto || (o.equipado && (o.puesto and original.puesto)!=0L))
+    /**
+     * Puesta otra vez: en su lugar de antes, o puesta en otro (un arma de dos manos marca las dos; un accesorio que el juego pone en el
+     * otro lado). v1.211: antes, puesta en otro lugar no contaba, no se volvía a pedir y la visita no terminaba nunca.
+     */
+    private fun puesta(o:EnMochila?) = o!=null && (original.puesto==0L || o.puesto==original.puesto || o.equipado)
     /** La pieza: por su índice si sigue ahí; si no (reconexión), la única igual en la mochila. */
     private fun pieza(m:ManosDelMandado):EnMochila? {
         // Por las cartas de verdad ([EnMochila.cartasPuestas]): al llegar a Prontera llega la lista de la mochila y una pieza recibida de
@@ -72,6 +75,14 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
             val o=pieza(m)
             // Si te la pones a mano (o el servidor la puso tarde), sigue solo.
             if(puesta(o)){fase=Fase.LISTO;m.linea("Refino: la pieza volvió a su lugar; sigo cazando.");m.volverACazar(regreso,null);return}
+            // v1.211: no se queda parado para siempre (el bot apagado, sin EXP y sin otros mandados). Sin encontrar la pieza, a los 2 min;
+            // si el servidor no la deja poner, a los 10. Vuelve a cazar sin ella: la revisión del equipo se la pone cuando pueda.
+            if(m.ahora-desde >= (if(o==null) BLOQUEADO_SIN_PIEZA_MS else BLOQUEADO_MAX_MS)){
+                fase=Fase.LISTO
+                m.linea("Refino: " + (if(o==null) "no encuentro la pieza en la mochila" else "el juego no me deja volver a ponerme la pieza") +
+                    "; vuelvo a cazar sin ella (la revisión del equipo se la pone cuando pueda).")
+                m.volverACazar(regreso,null);return
+            }
             // Cada 30 s se vuelve a pedir ponérsela (el servidor pudo estar ocupado o la mochila llegar tarde).
             if(o!=null && !o.equipado && (ultimoPoner<0 || m.ahora-ultimoPoner>=30000)){ultimoPoner=m.ahora;m.enviar(TiendaPaquetes.ponerse(o.indice,original.puesto.toInt()))}
             return
@@ -108,6 +119,8 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
             Fase.ABRIR -> if(edad>10000){if(npc!=0L)m.enviar(TiendaPaquetes.cerrarDialogo(npc));cancelar(m,"la forja no se abrió")}
             Fase.QUITAR -> {
                 val o=pieza(m)
+                // Sin haber pedido quitarla, sigue puesta: se vuelve sin tocar nada (v1.211; antes esperaba ponérsela y quedaba bloqueado).
+                if(o==null && !pidioQuitar){cancelar(m,"no encuentro la pieza en la mochila");return}
                 if(o==null || o.refino!=original.refino){restaurar(m,"la pieza cambió antes de refinar");return}
                 if(!o.equipado){pasar(m,Fase.FICHA);m.enviar(Escritor(4).u16(2721).u16(indice).bytes())}
                 else if(!pidioQuitar){pidioQuitar=true;m.enviar(Escritor(4).u16(171).u16(indice).bytes())}
@@ -130,7 +143,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 if(o!=null && !o.equipado && pedidosPoner<3 && (ultimoPoner<0 || m.ahora-ultimoPoner>=4000)){
                     pedidosPoner++;ultimoPoner=m.ahora;m.enviar(TiendaPaquetes.ponerse(o.indice,original.puesto.toInt()))
                 }
-                if(edad>20000){fase=Fase.BLOQUEADO;m.linea("Refino: no pude volver a ponerme la pieza; el combate espera. Póntela en el juego y sigo solo.")}
+                if(edad>20000){pasar(m,Fase.BLOQUEADO);m.linea("Refino: no pude volver a ponerme la pieza; el combate espera. Póntela en el juego y sigo solo (si no, en 10 min vuelvo a cazar sin ella).")}
             }
             else -> Unit
         }
@@ -190,5 +203,8 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         const val MAX_NIVELES = 10
         /** Tope de intentos por visita (logrados o no): lo demás, en la siguiente (10 min). */
         const val MAX_INTENTOS = 12
+        /** Sin poder volver a ponerse la pieza: cuánto espera antes de volver a cazar sin ella (v1.211), y si ni la encuentra. */
+        const val BLOQUEADO_MAX_MS = 10 * 60_000L
+        const val BLOQUEADO_SIN_PIEZA_MS = 2 * 60_000L
     }
 }

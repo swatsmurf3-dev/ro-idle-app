@@ -331,6 +331,14 @@ object Preferencias {
     fun actualizarSola(c: Context): Boolean = p(c).getBoolean("actualizar_sola", true)
     fun guardarActualizarSola(c: Context, v: Boolean) { p(c).edit().putBoolean("actualizar_sola", v).apply() }
 
+    /** El APK de Releases que se bajó y no servía para instalarlo encima (su id y por qué): no se vuelve a bajar solo (v1.211). */
+    fun apkRechazado(c: Context): Pair<Long, String>? = p(c).let { x ->
+        x.getLong("apk_rechazado", 0L).takeIf { it != 0L }?.let { it to x.getString("apk_rechazado_motivo", "").orEmpty() }
+    }
+    fun guardarApkRechazado(c: Context, id: Long, motivo: String) {
+        p(c).edit().putLong("apk_rechazado", id).putString("apk_rechazado_motivo", motivo).apply()
+    }
+
     /** La versión que se instaló con el bot conectado (0 = ninguna) y cuándo: al estar, se vuelve a conectar sola. */
     fun reanudar(c: Context): Pair<Int, Long> = p(c).let { it.getInt("reanudar_version", 0) to it.getLong("reanudar_en", 0L) }
     /** Se escribe ya (commit): enseguida Android cierra la app para instalar la versión nueva. */
