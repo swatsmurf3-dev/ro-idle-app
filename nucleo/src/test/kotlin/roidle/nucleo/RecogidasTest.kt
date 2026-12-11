@@ -177,6 +177,17 @@ class RecogidasTest {
         assertEquals(1, enviados(Recogidas.CZ_CORREIO_ACAO).size)
     }
 
+    @Test fun `con el 70 % de peso o más el correo espera a que baje`() {
+        cazandoCon("CorreoB")
+        llega(ServidorFalso.fijo(Recogidas.ZC_SOBRE_DEL_CORREO, byteArrayOf(1)))
+        llega(Escritor(8).u16(Id.ZC_PAR_CHANGE).u16(25).u32(10_000L).bytes(), Escritor(8).u16(Id.ZC_PAR_CHANGE).u16(24).u32(7_500L).bytes())
+        pasar(70)
+        assertTrue(enviados(Recogidas.CZ_CORREIO_ACAO).isEmpty(), "al 75 % de peso no se retira")
+        llega(Escritor(8).u16(Id.ZC_PAR_CHANGE).u16(24).u32(4_000L).bytes())
+        pasar(1)
+        assertEquals(listOf("""{"acao":"coletar-todos"}"""), enviados(Recogidas.CZ_CORREIO_ACAO))
+    }
+
     @Test fun `la sesión pide la Presença y recoge el premio del día cuando se puede`() {
         cazandoCon("PresencaA")
         pasar(65)

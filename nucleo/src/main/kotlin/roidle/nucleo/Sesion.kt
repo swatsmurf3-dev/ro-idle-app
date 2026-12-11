@@ -190,6 +190,9 @@ class Sesion(
     private var posicionPaseEn = -1L
     val posicionPase: Pair<Int, Int>? get() = posicion?.takeIf { posicionPaseEn >= 0 && ahora - posicionPaseEn in 0..15_000 }
     private var zeny = 0L
+    /** El peso que lleva y el máximo, como los cuenta el servidor (v1.211: el correo no se retira con el 70 % o más). */
+    private var pesoActual = 0L
+    private var pesoMaximo = 0L
     private var mandado: MandadoDeTienda? = null
     private val rarosEnTienda = HashSet<Int>()
     private var redConfiableDesde = 0L
@@ -1531,9 +1534,11 @@ class Sesion(
                 // recoger sus premios (v1.211).
                 if (ahora - cazandoDesde > (if (quierePase) 5_000 else 180_000) && ahora - ultimoPedidoPase > (if (quierePase) 60_000 else 30 * 60_000)) pedirPase()
                 // Lo que espera en el correo, la Presença del día y los eventos (v1.211), con la conexión ya estable, escalonados (60, 90 y
-                // 120 s) para no pedir todo junto al entrar; el correo, sin un mandado a medias.
+                // 120 s) para no pedir todo junto al entrar; el correo, sin un mandado a medias y con lugar en la mochila.
                 val estableHace = if (protocoloEstable) ahora - redConfiableDesde else -1L
-                if (estableHace >= 60_000 && !enMandado && buzon.toca(ahora)) { buzon.pedido(ahora); enviar(Recogidas.retirarElCorreo()) }
+                // Con el 70 % de peso o más el juego ya no regenera: lo del correo espera a que baje (lo que no cabe, el servidor lo deja).
+                val conLugar = pesoMaximo <= 0 || pesoActual * 100 / pesoMaximo < 70
+                if (estableHace >= 60_000 && !enMandado && conLugar && buzon.toca(ahora)) { buzon.pedido(ahora); enviar(Recogidas.retirarElCorreo()) }
                 if (estableHace >= 90_000 && presencia.tocaPedir(ahora)) { presencia.pedida(ahora); enviar(Recogidas.pedirPresenca()) }
                 if (estableHace >= 120_000 && eventosDelJuego.tocaPedir(ahora)) { eventosDelJuego.pedido(ahora); enviar(EventoDelJuego.pedirEstado()) }
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
@@ -1739,6 +1744,8 @@ class Sesion(
                     11 -> nivelBase = par.valor.toInt()
                     55 -> nivelClase = par.valor.toInt()
                     20 -> zeny = par.valor
+                    24 -> pesoActual = par.valor
+                    25 -> pesoMaximo = par.valor
                     6 -> hpMax = par.valor
                     5 -> {
                         val antes = hp; hp = par.valor
