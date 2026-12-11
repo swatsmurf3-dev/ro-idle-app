@@ -3883,9 +3883,11 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.Entregar -> { una("e:${paso.mision}", 20_000) { s.mision("finalizar", paso.mision) }; "Entregando «${nombre(paso.mision)}»." }
             is roidle.nucleo.PasoPiloto.Cazar -> if (edenConLider) {
                 // El curso avanza si el líder caza donde vive su monstruo; si no está ahí, lo que haya detrás en la cola tiene su turno.
-                if (Registro.mapaActual != paso.mapa && p.cola.size > 1 && p.cola.remove(paso.mision)) p.cola.add(paso.mision)
-                "«${nombre(paso.mision)}»: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · lo caza si el líder de tu grupo va a " +
-                    "${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa} (él decide el mapa)"
+                val ahi = Registro.mapaActual == paso.mapa
+                if (!ahi && p.cola.size > 1 && p.cola.remove(paso.mision)) p.cola.add(paso.mision)
+                val donde = paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa
+                "«${nombre(paso.mision)}»: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · " +
+                    if (ahi) "lo caza con el grupo en $donde" else "lo caza si el líder de tu grupo va a $donde (él decide el mapa)"
             } else {
                 val ahi = Registro.mapaActual == paso.mapa
                 una("c:${paso.mision}:${paso.objetivo.id}:${paso.mapa}", if (ahi) Long.MAX_VALUE else 90_000) {

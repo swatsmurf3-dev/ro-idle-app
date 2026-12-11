@@ -106,6 +106,10 @@ Con el próximo diagnóstico confirmar:
 14. ✓ v1.211 · **Revisión a fondo** (v1.204–v1.210, la sesión, la economía y Android): menús cancelados como el cliente, el refino y las
     visitas que no quedan colgadas, el armazém que no vuelve por lo que no entra, la Culinária que guarda solo lo que cocinaría, el
     servicio que se reinicia bien y el actualizador que no baja para siempre el APK que no sirve. Detalle en `ESPECIFICACION.md`, sección v1.211.
+15. ✓ v1.212 · **Segunda revisión** (autopiloto, grupo, misiones y praças): el plan de equipo que no se traba en una pieza ya intentada,
+    el mapa de «Cazar aquí» que se suelta al morir seguido (con sus ignorados), la principal en el grupo de otro de tus personajes sin ir
+    y venir con el piloto, la Jornada rechazada y la entrada directa que esperan más, y las invitaciones por el nombre entero. Detalle
+    en `ESPECIFICACION.md`, sección v1.212.
 
 ---
 

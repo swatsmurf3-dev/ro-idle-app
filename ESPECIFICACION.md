@@ -3688,3 +3688,65 @@ pueden ir al almacén en vez de cargarlos o venderlos».
   - Las respuestas del juego a «Coletar todos» del correo y del pase, a la Presença y a los eventos (salen del cliente).
   - Que el 255 cancele los menús en este servidor como en el cliente.
   - El reinicio del servicio en un Android 12+ sin la batería «Sin restricciones».
+
+## Segunda revisión a fondo: el autopiloto, el grupo, las misiones y las praças (v1.212, 11-dic-2026)
+
+**Pedido** (Angel): «Listo, quiero que sigas buscando a fondo posibles errores o mejoras» (segunda vuelta, sobre lo que no se miró en
+la v1.211).
+
+### El equipo y el mapa (autopiloto)
+
+- **La pieza ya intentada hoy.**
+  - *Qué pasaba:* una pieza que el servidor no deja ponerse queda «intentada» 24 h. Eso lo miraban la build y el arma de su fase, pero
+    no lo genérico ni «el arma que no pierde nada». Una pieza gratis de la mochila que el servidor rechazaba salía primera en cada
+    vuelta, la compra la saltaba («ya intentó … hoy») y nada más del equipo avanzaba: ni las compras de la build.
+  - *Qué cambia:* las dos partes pasan de largo la intentada y el plan sigue con la siguiente.
+- **El mapa de «Cazar aquí».**
+  - *Qué pasaba:* al morir seguido ahí, la app volvía a otro mapa más seguro, pero el mapa seguía «fijado». La pantalla decía que se
+    quedaba en el otro, el autopiloto ya no lo movía y en el mapa nuevo el bot seguía ignorando a los monstruos que se ignoraban para
+    buscar el objeto (pueden ser todos los de ahí). Con «Hazlo» a otro mapa, también seguía fijado.
+  - *Qué cambia:* ir a otro mapa (al revivir, con «Hazlo», con un cambio urgente o a farmear) suelta el mapa fijado y sus ignorados:
+    el bot llega con la lista de ignorados vacía, como cuando eliges un mapa en CAZAR. Sin mapa fijado, los ignorados son tuyos y se
+    quedan. El núcleo pide la config del mapa nuevo al revivir (`Sesion.configTrasMorir`).
+
+### El grupo y las misiones
+
+- **La principal en el grupo de otro de tus personajes.**
+  - *Qué pasaba:* con el líder en otro de tus personajes, el piloto de misiones mandaba a la principal al mapa de un curso del Eden o
+    de su prueba de clase. A los 25 s de llegar, el grupo la traía de vuelta con el líder, y a los 90 s el piloto la volvía a mandar,
+    sin fin: el curso casi no avanzaba y casi nunca estaba con el grupo. El autopiloto y el pase ya dejaban decidir al líder; el
+    piloto no.
+  - *Qué cambia:*
+    - Los cursos del Eden no la sacan del grupo: avanzan si el líder caza donde vive su monstruo, y el piloto lo dice («lo caza si el
+      líder de tu grupo va a …»). Mientras no esté ahí, lo demás de la cola tiene su turno.
+    - Su prueba de clase y lo que elegiste tú, sí: va sola y no sigue al líder (ni su teletransporte, ni su llamada, ni al revivir)
+      hasta terminar, como un acompañante en su prueba. Al terminar vuelve con el líder.
+- **La Jornada que el servidor no deja recibir.** Antes se pedía otra vez cada 2 min para siempre, con dos líneas en el registro cada
+  vez. Ahora cada rechazo seguido espera el doble: 30 min, 1 h, 2 h… hasta 6 h. Cuando la recibe, lo olvida.
+- **La entrada directa al grupo de tu líder.**
+  - *Qué pasaba:* si fallaba por algo que no fuera el nivel (el grupo ya no existe, cambió la contraseña, está lleno), se volvía a
+    probar cada 30 s mientras la entrada publicada valiera, hasta 6 h. Pasaba, por ejemplo, con la sesión del líder caída.
+  - *Qué cambia:* con la respuesta del juego («acao» entrar, «ok» false, como la lee el cliente) la siguiente espera 1 min, 2, 4…
+    hasta 30. Entrar, o que el líder publique otro grupo, lo vuelve a cero.
+- **Las invitaciones de grupo.**
+  - *Qué pasaba:* se aceptaba la de cualquier grupo cuyo nombre *contuviera* el de tu líder o el de uno de tus personajes: «Ana»
+    está en «Banana PT». El personaje quedaba en el grupo de un desconocido hasta que el coordinador lo hacía salir. Al revés, con un
+    nombre de más de 15 letras, el grupo de la app («RO Idle » y el nombre, cortado a 23 como lo corta el juego) no se reconocía.
+  - *Qué cambia:* vale el grupo de la app (con el corte), el que se llama como él o uno que lo nombra entero («Grupo de Ana», «Ana's
+    party», «PT [Leo]»). La invitación que manda tu líder desde la app se acepta como antes, se llame como se llame el grupo.
+
+**Revisado sin hallazgos:** las praças (cada fase tiene plazo; el índice del menú cuenta solo las opciones con texto, como el
+cliente), la lista de misiones, el piloto de misiones por dentro y el resto del pegamento del grupo y las praças.
+
+**Lo que no cambia (para saberlo):** en los 90 s después de que tu líder invita desde la app se acepta cualquier invitación (el
+grupo puede llamarse como sea). Un desconocido que invite justo en ese rato entra igual; el coordinador lo hace salir.
+
+**Comprobado**
+- `RevisionV212Test` (4 pruebas): la pieza intentada en lo genérico y en «el arma que no pierde nada» (las dos fallan sin el
+  arreglo), la espera de la entrada directa (1 min, 2, el tope de 30, la vuelta a cero) y las invitaciones por el nombre entero.
+- `MuerteTest`: al revivir en otro mapa, la sesión pide su config.
+- En la app, `MapaFijadoTest` (3 pruebas): morir seguido en el mapa fijado lo suelta con sus ignorados; sin mapa fijado, los ignorados
+  se quedan.
+- El núcleo, en verde: 801 pruebas. La app, en «Pruebas».
+- **No visto en vivo:** la respuesta del juego a una entrada directa que falla, y el piloto con la principal en el grupo de otro de
+  tus personajes.
