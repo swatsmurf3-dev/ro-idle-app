@@ -3591,3 +3591,100 @@ pueden ir al almacén en vez de cargarlos o venderlos».
 - La app, en «Pruebas».
 - **No visto en vivo.** Que el servidor conteste la invitación por nombre (`convidar`) con ese paquete y que la preferencia
   `convites` encienda las invitaciones; que contestar la invitación colgada con el número del grupo la acepte.
+
+## Recoger lo que el juego deja esperando, y los arreglos de una revisión a fondo (v1.211, 11-dic-2026)
+
+**Pedido** (Angel): «Listo, quiero que sigas buscando a fondo posibles errores o mejoras».
+
+### Lo que el juego deja esperando
+
+**Qué pasaba**: el juego guarda premios hasta que alguien los recoge en su ventana, y la app no los recogía:
+- el correo: los cupones que la app canjea en todas las cuentas («os itens e o zeny chegam pelo correio»), el kit de bienvenida,
+  los dos minerales de la Kafra al cambiar de clase, lo que no cupo en la mochila y el zeny que devuelven el Cofre, la Sala de MVP o
+  la Torre;
+- la Presença de los meses con evento («basta recolher», un premio por día);
+- los premios liberados del pase de batalla («fica esperando você resgatar na janela»), si el piloto del pase estaba apagado;
+- las misiones del día y de la semana y los baúles de los eventos con fecha (pagan monedas del evento solo con «Resgatar»).
+
+**Qué cambia**: cada personaje los recoge solo, con la conexión estable y escalonado para no mezclarse con lo que llega al entrar.
+- **Correo.** Se recoge con el sobre de la barra (ZC_RODEX_ICON 0x09e7), 5 s después de que llega, a partir de 1 min de conexión
+  estable. Lo hace «Coletar todos» (RAGIDLE_CORREIO_ACAO 4054); la respuesta (4055) dice cuántas cartas, cuánto zeny y qué quedó y
+  por qué. Va como mucho cada 2 min, y a la hora si quedó algo. Con el 70 % de peso o más no retira nada, porque ahí el juego deja de
+  regenerar: espera a que baje.
+- **Presença.** Se pide el estado (4063 {acao: pedir}) al minuto y medio y cada 3 h, y se recoge si toca ({acao: recolher}). Dice lo
+  que dio y si fue a la mochila o al correo.
+- **Pase de batalla.** Con el piloto del pase apagado se pide el estado cada 30 min, desde los 3 min de cazar. Con premios
+  liberados, «Coletar todos» (4026 {acao: resgatar-todos}), no más de una vez cada 10 min; si el juego no puede, espera 1 h.
+- **Eventos.** El estado (RAGIDLE_EVENTO 4096/4097) se pide a los 2 min y cada 30 min. De un evento «ativo» se recogen las misiones
+  cumplidas y los baúles listos: hasta 4 pedidos por vez, y nunca el mismo dos veces en 2 min.
+- Diagnóstico: «Recogidas · <personaje>: …» con lo último de cada cosa. La pantalla del pase y «Lo que hace la app» dicen que la app
+  recoge sola los premios. «Pausar todo» nombra a quien sí pausó.
+
+### Arreglos de la revisión
+
+**El juego y los mandados (núcleo)**
+- **Menús que la app no contesta.** Los de la Kafra, el Mestre y Dietrich se cancelan como el cliente (CZ_CHOOSE_MENU con 255).
+  Antes los cerraba con CZ_CLOSE_DIALOG, y con un menú abierto el servidor (rAthena) lo toma como la última opción.
+- **El refino.**
+  - La pieza puesta en cualquier lugar cuenta como puesta.
+  - Si no encuentra la pieza en la mochila y no la mandó quitar, vuelve a cazar sin tocar nada.
+  - La espera tras restaurar tiene plazo: 2 min sin la pieza, 10 como mucho. Antes podía quedar parado para siempre.
+- **El armazém.**
+  - La copia de lo guardado no se borra con cada cuenta de casillas (0x00f2): solo se rehace al abrirlo de nuevo.
+  - Lo que el servidor no deja guardar (sus motivos y sus rechazos) queda anotado 24 h y no cuenta para volver. Antes, con la
+    mochila pesada de algo que no entra, iba cada 30 min a no guardar nada.
+  - Una visita que abrió y no guardó ni retiró nada cuenta como fallida (con 3, espera 24 h).
+- **Viajar a mano** en medio del armazém o de la visita al Mestre no se hace; lo dice y, al terminar, vuelve a cazar solo.
+- **La visita al Mestre**, en el camino, solo toma el diálogo de un NPC que puede ser él (en su mapa o con su nombre). Antes
+  contestaba con la regla de la clase el diálogo de cualquiera y la visita contaba como fallida.
+- **El aspecto del personaje** (0x01d7 tipo 0) cuenta como cambio de clase solo si es otra clase de verdad. Montado en el Peco (13,
+  21, 4014, 4022) o con un traje del juego, antes ponía el nivel de clase en 1.
+- **Invitaciones de grupo.** Lo que dice el estado del grupo manda sobre un «no recibe» viejo.
+- **Culinária.**
+  - Con el nivel, la DES y la SOR de quien cocina, solo se guardan los ingredientes de lo que cocinaría (algún kit suyo da el 40 %).
+    Con el Kit Portátil de la quest casi nunca llega, y antes sus ingredientes se guardaban para siempre: ni se vendían ni iban al
+    armazém.
+  - Un intento sin resultado (no llegó la lista, no traía la receta, el servidor no la hizo) gasta el kit igual. Ahora cada uno
+    seguido espera el triple (10 min, 30, 90… o 1 h, 3, 9; hasta 24 h); antes siempre 10 min o 1 h.
+
+**El servicio y el teléfono (app)**
+- **Reinicio en segundo plano.** Si Android reinicia el servicio y (desde Android 12, sin la batería «Sin restricciones») no lo deja
+  ponerse en primer plano, avisa «RO Idle se detuvo… toca «Conectar»» en vez de cerrarse con error.
+- **El servicio es siempre STICKY.** Con REDELIVER_INTENT («líder en navegador»), Android esperaba el doble del tiempo que llevaba
+  andando para reiniciarlo: tras 3 h, 6 h sin cazar. Al reiniciarse sin la orden, el «líder en navegador» sale de lo guardado, para
+  no entrar con la principal y sacarte del navegador.
+- **Lo que queda de un servicio anterior** no pisa el estado del nuevo. Detenido mientras leía la config del juego, ya no conecta.
+- **El reloj de cada segundo** y las demás tareas programadas atrapan cualquier error. Un Error, no una Exception, los paraba para
+  siempre: sin el tic, ni reconexión ni nada.
+- **El historial de combate** (unos 300 KB) se guarda como mucho cada 5 min y al detenerse; antes, entero cada 15–60 s.
+- **El actualizador.**
+  - El APK que no sirve para instalarlo encima (otra firma, otra app, no más nuevo) no se vuelve a bajar. Antes se bajaba cada
+    30 min para siempre.
+  - Los reintentos esperan el doble cada vez (30 min, 1 h, 2 h, 3 h).
+  - No se instala al girar el teléfono ni con el motor abierto: eso no es salir de la app.
+  - Desconectar borra la marca de volver a conectar tras instalar.
+- **Credenciales.** Un fallo pasajero del almacén de llaves se vuelve a probar al minuto. Antes quedaba sin cifrar todo el proceso y
+  la app decía que faltaba la cuenta. Lo guardado sin cifrar pasa a lo cifrado si allí no hay cuenta.
+- **Las casillas de un mapa** que no bajaron se vuelven a probar (10 min, 20, 40… hasta 2 h; un 404, nunca). Antes ese mapa quedaba
+  a ciegas hasta reiniciar la app.
+
+**Lo que no cambia (para saberlo)**
+- `versionCode` es el número de la corrida de «Compilar APK»: si alguna vez se recrea el workflow, el número vuelve a empezar y los
+  teléfonos no se actualizan (Android no instala un código más bajo).
+- Las compilaciones de prueba se firman con una llave cuyas claves están en el repositorio.
+- La posición de la Kafra de Prontera (160, 192) no está comprobada en vivo; si la visita no la encuentra, cuenta como fallida.
+- Con `targetSdk` 35 o más, Android corta a las 6 h los servicios «dataSync» como este: si se sube, cambiar el tipo antes.
+
+**Comprobado**
+- `RecogidasTest` (12 pruebas): el correo, la Presença, los eventos y el pase, con un servidor falso; que todo espera la conexión
+  estable, escalonado, y que con el 70 % de peso el correo espera.
+- Arreglos: `MandadoDeRefinoTest` (+4), `MandadoDePurificacionTest` (+2), `CambioDeClaseTest` (+1, la visita no toma el diálogo de
+  otro NPC en el camino), `RondaV168Test` (+1, el Peco y el traje), `CulinariaTest` (+2), `RevisionV211Test` (+1, sin viajar a mano en
+  medio de la visita); `ArmazemTest`, `InvitacionesDeGrupoTest` y las que esperaban cerrar el diálogo, al día. En la app,
+  `VentaTest`: con quien cocina, el Portátil no guarda los ingredientes.
+- El núcleo, en verde: 797 pruebas.
+- La app, en «Pruebas».
+- **No visto en vivo.**
+  - Las respuestas del juego a «Coletar todos» del correo y del pase, a la Presença y a los eventos (salen del cliente).
+  - Que el 255 cancele los menús en este servidor como en el cliente.
+  - El reinicio del servicio en un Android 12+ sin la batería «Sin restricciones».

@@ -98,6 +98,14 @@ Con el próximo diagnóstico confirmar:
       nombre cuenta una vez.
     - *Comprobar:* en el diagnóstico, «Grupo · falta Stravline: …» con lo último que se sabe, y en los eventos, «Grupo: el juego
       contesta a la invitación: …».
+13. ✓ v1.211 · **Lo que el juego deja esperando a que alguien lo recoja.**
+    - *Evidencia:* lo de los cupones, el kit, los minerales de la Kafra y lo que no cupo quedaban en el correo; la Presença del día, los
+      premios liberados del pase (con el piloto apagado) y las misiones y baúles de los eventos, sin «Resgatar».
+    - *Cómo:* cada personaje los recoge solo, con la conexión estable y escalonado (correo con «Coletar todos» y sin el 70 % de peso).
+    - *Comprobar:* en el diagnóstico, «Recogidas · <personaje>: …».
+14. ✓ v1.211 · **Revisión a fondo** (v1.204–v1.210, la sesión, la economía y Android): menús cancelados como el cliente, el refino y las
+    visitas que no quedan colgadas, el armazém que no vuelve por lo que no entra, la Culinária que guarda solo lo que cocinaría, el
+    servicio que se reinicia bien y el actualizador que no baja para siempre el APK que no sirve. Detalle en `ESPECIFICACION.md`, sección v1.211.
 
 ---
 
