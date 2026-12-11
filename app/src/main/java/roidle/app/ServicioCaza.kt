@@ -4280,6 +4280,15 @@ class ServicioCaza : Service() {
         /** La principal está adentro (o yendo) a su praça: el grupo sigue sin ella. */
         fun principalEnPraca(): Boolean = try { instancia?.sesion?.pracaActiva?.let { !it.terminado } == true } catch (e: Exception) { false }
 
+        /** Lo último del correo, de la Presença y de los eventos de cada conectado (v1.211, para el diagnóstico). */
+        fun estadoRecogidas(): List<Pair<String, String>> = try {
+            val i = instancia
+            if (i == null) emptyList() else
+                (listOfNotNull(i.sesion?.let { s -> Registro.nombrePersonaje.ifBlank { "Principal" } to s.recogidas }) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.recogidas })
+                    .flatMap { (n, l) -> l.map { n to it } }
+        } catch (e: Exception) { emptyList() }
+
         /** La munición de quien la usa (principal y acompañantes), en una frase cada uno. */
         fun estadoMunicion(): List<Pair<String, String>> = try {
             val i = instancia

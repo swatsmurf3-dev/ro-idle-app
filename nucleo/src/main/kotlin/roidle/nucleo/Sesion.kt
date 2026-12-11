@@ -209,6 +209,18 @@ class Sesion(
     /** El medidor del grupo del juego (v1.208): daño, recibido, cura, abates y muertes de cada uno en la sesión de caza. */
     val medidor = EstadoDelMedidor()
     private var medidorPedidoEn = 0L
+    /** El correo del juego (v1.211): cuándo retirar lo que espera ahí (cupones, kit, minerales de la Kafra, lo que no cupo). */
+    private val buzon = Buzon()
+    /** La Presença del mes, en los meses con evento (v1.211). */
+    private val presencia = Presencia()
+    /** Las misiones y baúles de los eventos con fecha (v1.211). */
+    private val eventosDelJuego = RecogidaDeEventos()
+    /** Lo último del correo, de la Presença y de los eventos, en palabras (para el diagnóstico). */
+    val recogidas: List<String> get() = listOfNotNull(buzon.ultimo?.let { "Correo: $it" }, presencia.ultimo, eventosDelJuego.ultimo)
+    /** Cuándo se pidió por última vez recoger los premios del pase (v1.211), si ya contestó y cuánto esperar para el siguiente. */
+    private var paseRecogidoEn = Long.MIN_VALUE / 2
+    private var paseContestado = true
+    private var paseEspera = 10 * 60_000L
 
     /** La Culinária de este personaje (v1.209; la pone la app): qué atributos come y cocina, y las recetas; null = apagada. */
     @Volatile var culinaria: Culinaria.Config? = null
@@ -1515,7 +1527,15 @@ class Sesion(
                     contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")
                 }
                 diagnosticoBotin()
-                if (quierePase && ahora - cazandoDesde > 5_000 && ahora - ultimoPedidoPase > 60_000) pedirPase()
+                // El estado del pase: cada minuto si la app sigue sus misiones; si no, cada 30 min desde los 3 min en el mapa, para
+                // recoger sus premios (v1.211).
+                if (ahora - cazandoDesde > (if (quierePase) 5_000 else 180_000) && ahora - ultimoPedidoPase > (if (quierePase) 60_000 else 30 * 60_000)) pedirPase()
+                // Lo que espera en el correo, la Presença del día y los eventos (v1.211), con la conexión ya estable, escalonados (60, 90 y
+                // 120 s) para no pedir todo junto al entrar; el correo, sin un mandado a medias.
+                val estableHace = if (protocoloEstable) ahora - redConfiableDesde else -1L
+                if (estableHace >= 60_000 && !enMandado && buzon.toca(ahora)) { buzon.pedido(ahora); enviar(Recogidas.retirarElCorreo()) }
+                if (estableHace >= 90_000 && presencia.tocaPedir(ahora)) { presencia.pedida(ahora); enviar(Recogidas.pedirPresenca()) }
+                if (estableHace >= 120_000 && eventosDelJuego.tocaPedir(ahora)) { eventosDelJuego.pedido(ahora); enviar(EventoDelJuego.pedirEstado()) }
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
@@ -1836,6 +1856,25 @@ class Sesion(
                 alEvento(Evento.Grupo(e, avisoEntradaGrupo))
             }
             4027 -> recibirTemporada(Leer.json(p)) // ZC_RAGIDLE_TEMPORADA: la temporada (pase de batalla y sus misiones)
+            // El correo y la Presença (v1.211): el sobre de la barra, lo que se retiró y el estado del mes.
+            Recogidas.ZC_SOBRE_DEL_CORREO -> buzon.alSobre(p.lector(variable = false).u8() != 0, ahora)
+            Recogidas.ZC_CORREIO -> Recogidas.leerRetiro(Leer.json(p))?.let { r ->
+                buzon.alRetirar(r, ahora)
+                if (r.cartas > 0 || r.zeny > 0 || r.quedaron.isNotEmpty()) linea("Correo: ${r.texto()}")
+            }
+            EventoDelJuego.ZC -> EventoDelJuego.leer(Leer.json(p))?.let { e ->
+                val recoger = eventosDelJuego.alEstado(e, ahora)
+                if (recoger.isNotEmpty()) { eventosDelJuego.ultimo?.let { linea(it) }; recoger.forEach { enviar(it.pedido) } }
+            }
+            Recogidas.ZC_PRESENCA -> Recogidas.leerPresenca(Leer.json(p))?.let { pr ->
+                val antes = presencia.ultimo
+                if (presencia.alEstado(pr, ahora)) {
+                    presencia.recogida(ahora)
+                    linea("Presença: recojo el premio del día ${pr.dia}.")
+                    enviar(Recogidas.recogerPresenca())
+                }
+                presencia.ultimo?.takeIf { it != antes }?.let { linea(it) }
+            }
             4067 -> Leer.json(p).let { t -> // ZC_RAGIDLE_CODEX: las páginas del catálogo de especies (botín de cada monstruo) y el retrato
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
                 // El retrato (v: 2) y sus parciales (v: 3): los puntos y los atributos del Codex (v1.182).
@@ -2628,7 +2667,25 @@ class Sesion(
 
     private fun recibirTemporada(t: String) {
         when (temporada.recibir(t)) {
-            TemporadaDelServidor.Resultado.ACTUALIZADO -> temporada.pase()?.let { alEvento(Evento.Pase(it)) }
+            TemporadaDelServidor.Resultado.ACTUALIZADO -> temporada.pase()?.let {
+                alEvento(Evento.Pase(it))
+                // Lo que contestó al «Coletar todos» (v1.211), una vez por pedido. Si no se pudo, se espera 1 h para volver a probar.
+                val r = temporada.resultado()
+                if (!paseContestado && r?.optString("acao") == "resgatar-todos") {
+                    paseContestado = true
+                    val ok = r.optBoolean("ok", true)
+                    paseEspera = if (ok) 10 * 60_000L else 60 * 60_000L
+                    val texto = r.optString("texto").trim()
+                    linea("Pase de batalla: " + (if (ok) "recogí los premios liberados" else "no pude recoger los premios") + if (texto.isNotEmpty()) " ($texto)." else ".")
+                }
+                // Premios del pase liberados y sin recoger (v1.211): «Coletar todos», no más de una vez cada 10 min.
+                if (it.premiosListos > 0 && ahora - paseRecogidoEn > paseEspera && paso == Paso.CAZANDO) {
+                    paseRecogidoEn = ahora
+                    paseContestado = false
+                    linea("Pase de batalla: ${it.premiosListos} premio${if (it.premiosListos == 1) "" else "s"} liberado${if (it.premiosListos == 1) "" else "s"}; los recojo («Coletar todos»).")
+                    enviar(temporada.resgatarTodos())
+                }
+            }
             // Un cambio sobre un estado que no tengo: se pide entero (como el cliente), sin insistir más de cada 10 s.
             TemporadaDelServidor.Resultado.PEDIR_ENTERO -> if (ahora - ultimoPedidoEntero > 10_000) pedirPase(entero = true)
             TemporadaDelServidor.Resultado.NADA -> Unit
@@ -3076,6 +3133,8 @@ class Sesion(
         armazemActivo?.cortar(); armazem.cerrar()
         // El medidor se pide otra vez en la conexión nueva (manda todo de nuevo).
         medidor.olvidar(); medidorPedidoEn = 0L
+        // El sobre del correo vuelve a llegar al entrar (v1.211).
+        buzon.alReconectar()
         // La cocina en curso no sigue en otra conexión (su resultado se pierde; la mochila llega de nuevo al entrar).
         cocina.cocinando?.let { terminarCocina(it, null, "se cortó la conexión") }; cocina.comiendo = null
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.

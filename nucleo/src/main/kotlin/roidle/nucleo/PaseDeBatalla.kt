@@ -88,6 +88,21 @@ class TemporadaDelServidor {
     /** Lo que contestó el servidor a la última acción (`resultado`), si trae. */
     fun resultado(): JSONObject? = estado?.optJSONObject("resultado")
 
+    /**
+     * Recoger todos los premios del pase que ya están liberados (v1.211): el «Resgatar todos» de la ventana de la Temporada (CZ 4026
+     * {acao: resgatar-todos, base: rev}). «O passe é da conta. Prêmio liberado fica esperando você resgatar na janela», y la temporada
+     * tiene fecha de fin.
+     */
+    fun resgatarTodos(): ByteArray {
+        val o = JSONObject().put("acao", "resgatar-todos")
+        rev?.let { o.put("base", it) }
+        return Armar.json(CZ_ACAO, o.toString())
+    }
+
+    companion object {
+        const val CZ_ACAO = 4026
+    }
+
     private fun aplicarTrocas(base: JSONObject, trocas: JSONArray): JSONObject? {
         val raiz = JSONObject().put("r", JSONObject(base.toString()))
         for (i in 0 until trocas.length()) {

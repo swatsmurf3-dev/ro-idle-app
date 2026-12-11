@@ -1217,6 +1217,7 @@ object Registro {
         ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
         ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
+        ServicioCaza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
