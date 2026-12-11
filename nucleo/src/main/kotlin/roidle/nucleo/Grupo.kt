@@ -421,8 +421,20 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimoGrupoSolicitado: Long? = null
     private var reintentarEntradaDesde = 0L
     fun entradaRechazadaPorNivel(ahora: Long) {
-        reintentarEntradaDesde = ahora + 300_000
+        reintentarEntradaDesde = maxOf(reintentarEntradaDesde, ahora + 300_000)
     }
+    /** Entradas directas seguidas que el juego no dejó ([entradaFallida]). */
+    private var entradasFallidas = 0
+    /**
+     * El juego no dejó entrar al grupo de tu líder con su número y contraseña (ya no existe, cambió la contraseña, está lleno…): la
+     * siguiente, en 1 min, 2, 4… hasta 30 (v1.212: antes, salvo por el nivel, cada 30 s mientras la entrada publicada valiera, hasta
+     * 6 h, con dos líneas en el registro cada vez; p. ej. con la sesión del líder caída y su grupo deshecho).
+     */
+    fun entradaFallida(ahora: Long) {
+        entradasFallidas++
+        reintentarEntradaDesde = maxOf(reintentarEntradaDesde, ahora + minOf(60_000L shl (entradasFallidas - 1).coerceAtMost(5), 30 * 60_000L))
+    }
+    fun entradaLograda() { entradasFallidas = 0; reintentarEntradaDesde = 0L }
     private var faltanDesde = 0L
     private var diferenciaSolicitada: Int? = null
 
@@ -688,7 +700,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             val e = entrada
             if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && !invitacionReciente(miNombre, ahora) && ahora - ultimaEntrada >= 30_000 &&
                 (e.grupoId != ultimoGrupoSolicitado || ahora >= reintentarEntradaDesde)) {
-                if (e.grupoId != ultimoGrupoSolicitado) reintentarEntradaDesde = 0
+                if (e.grupoId != ultimoGrupoSolicitado) { reintentarEntradaDesde = 0; entradasFallidas = 0 }
                 ultimoGrupoSolicitado = e.grupoId
                 ultimaEntrada = ahora
                 out += Accion.EntrarAlGrupo(e.grupoId, e.senha, e.lider)
@@ -783,7 +795,19 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (meInvitoTuLider(miNombre, ahora)) return true
         // Tu líder juega en el navegador: su grupo se reconoce por la lista de grupos del juego (su nombre puede ser cualquiera).
         if (c.liderExterno && grupoDelLider?.let { g -> g.nombre.isNotBlank() && g.nombre.trim().equals(n, true) } == true) return true
-        return (c.lider.isNotBlank() && n.contains(c.lider, ignoreCase = true)) || c.misPersonajes.any { it.isNotBlank() && !it.equals(miNombre, true) && n.contains(it, ignoreCase = true) }
+        return nombraA(n, c.lider) || c.misPersonajes.any { !it.equals(miNombre, true) && nombraA(n, it) }
+    }
+
+    /**
+     * ¿El grupo [n] es de [quien]? El que crea la app («RO Idle Nombre», cortado como lo corta el juego), el que se llama como él o uno
+     * que lo nombra entero (v1.212: antes bastaba con que el nombre lo contuviera: «Ana» estaba en «Banana PT», y se entraba al grupo de
+     * un desconocido hasta que el coordinador lo hacía salir; y con un nombre de más de 15 letras el de la app, cortado, no se reconocía).
+     */
+    private fun nombraA(n: String, quien: String): Boolean {
+        val q = quien.trim()
+        if (q.isEmpty()) return false
+        if (n.equals(nombreDelGrupo(q), true) || n.equals(q, true)) return true
+        return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(q) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(n)
     }
 
     /** Qué contestar a una llamada: [noVoy] null = voy; si no, por qué no. [quien] la hizo. */

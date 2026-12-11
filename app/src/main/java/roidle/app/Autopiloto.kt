@@ -426,13 +426,34 @@ object Autopiloto {
      * (antes no: el autopiloto lo podía volver a mover enseguida).
      */
     fun destinoTrasMorir(mapa: String, s: roidle.nucleo.Sesion): String? {
+        configDeLaVuelta = null
         if (modo != Modo.AUTO || s.pausadoPorTi || Registro.grupoMiembro) return null
         val simulado = if (riesgoMapa == mapa) riesgo?.mejor?.muertesPorHora ?: 0.0 else 0.0
         // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2. El tope por hora es el de la elección de mapa.
         if (!memoria.peligroso(mapa, simulado)) return null
         val destino = decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa ?: return null
         ultimoCambioDeMapa = System.currentTimeMillis(); explorandoDesde = 0
+        // Morir seguido en el mapa que elegiste para cazar un objeto lo suelta, con los monstruos que ignoraba ahí (v1.212: antes
+        // seguía «fijado»: la pantalla decía que se quedaba en ese mapa, el autopiloto no lo movía más y en el mapa nuevo el bot
+        // seguía ignorando a los monstruos del otro, que pueden ser todos los de aquí).
+        configDeLaVuelta = if (soltarFijado(destino)) Registro.configPara(Registro.config, emptyList(), null) else null
         return destino
+    }
+
+    /** La config con que vuelve a cazar tras morir en el mapa que dio [destinoTrasMorir] (la pide la sesión enseguida; null = la de ahora). */
+    @Volatile private var configDeLaVuelta: org.json.JSONObject? = null
+
+    fun configTrasMorir(): org.json.JSONObject? = configDeLaVuelta.also { configDeLaVuelta = null }
+
+    /**
+     * Suelta el mapa que elegiste para cazar un objeto («Cazar aquí») al irse a [destino], otro mapa: true si estaba fijado (sus
+     * monstruos ignorados eran los de ese mapa: quien llama los quita).
+     */
+    private fun soltarFijado(destino: String): Boolean {
+        val f = mapaFijado ?: return false
+        if (f == destino) return false
+        mapaFijado = null; Registro.objetoBuscado = null
+        return true
     }
 
     /** Pociones que se pueden usar: las que vende la tienda de pociones y las que trae la mochila. */
@@ -843,7 +864,9 @@ object Autopiloto {
                 if (a.explorar) explorandoDesde = System.currentTimeMillis() else explorandoDesde = 0
                 ultimoCambioDeMapa = System.currentTimeMillis()
                 Registro.anotar("Autopiloto: ${a.texto}.")
-                viajarYCazar(s, a.mapa, null)
+                // Ir a otro mapa (un cambio urgente en «Automático», o tú con «Hazlo») suelta el que elegiste para cazar un objeto y
+                // los monstruos que ignoraba ahí (v1.212: con «Hazlo» seguía fijado, y en el mapa nuevo el bot seguía ignorándolos).
+                viajarYCazar(s, a.mapa, if (soltarFijado(a.mapa)) emptyList() else null)
             }
             is Accion.Rol -> {
                 val c = a.principal ?: return false
@@ -869,9 +892,10 @@ object Autopiloto {
                 val r = a.rec
                 val mapa = r.mapaDrop ?: return false
                 ultimoCambioDeMapa = System.currentTimeMillis()
+                val soltar = soltarFijado(mapa)
                 Registro.objetoBuscado = r.objeto.id
                 Registro.anotar("Autopiloto: voy a farmear ${r.objeto.nombre} en ${d.mapas[mapa]?.nombre ?: mapa}.")
-                s.viajarYCazar(mapa, null)
+                s.viajarYCazar(mapa, if (soltar) Registro.configPara(Registro.config, emptyList(), null) else null)
             }
         }
         acciones = acciones.filter { it.clave != a.clave }
@@ -921,8 +945,8 @@ object Autopiloto {
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
                 !Registro.piloto.activo && (it.urgente || (mapaFijado == null && ahora - ultimoCambioDeMapa > 30 * 60_000)) }
             ?: return false
-        // Un cambio urgente (el mapa fijado ya no sirve: muere, no rinde) suelta el mapa que elegiste.
-        if (a is Accion.Mapa) mapaFijado = null
+        // Un cambio urgente (el mapa fijado ya no sirve: muere, no rinde) suelta el mapa que elegiste (lo hace [hacer] al viajar: si
+        // ahora no puede, sigue fijado).
         return hacer(a, s)
     }
 

@@ -136,6 +136,9 @@ class MuerteTest {
         llega(ServidorFalso.mapaAsignado(150001, "pay_dun00.gat", "127.0.0.1", 5121)); s.alAbrir(red.ultima)
         llega(ServidorFalso.entradaAceptada3(), ServidorFalso.parametro(5, 900))
         s.destinoTrasMorir = { m -> if (m == "pay_dun00") "pay_fild04" else null }
+        // v1.212: y la app da la config para el mapa nuevo (p. ej. sin los ignorados del mapa que deja).
+        var configPedidaPara: String? = null
+        s.configTrasMorir = { d -> configPedidaPara = d; null }
         llega(ServidorFalso.parametro(5, 0))
         assertTrue(ev.any { it is Evento.Muerte && it.mapa == "pay_dun00" })
         pasar(10_000)
@@ -146,5 +149,6 @@ class MuerteTest {
         val pedido = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_PEDIR_MONSTROS || Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
         assertTrue(Lector(pedido, 2).cadena(16).startsWith("pay_fild04"), Lector(pedido, 2).cadena(16))
         assertTrue(ev.filterIsInstance<Evento.Linea>().any { "elijo uno más seguro" in it.texto })
+        assertEquals("pay_fild04", configPedidaPara)
     }
 }

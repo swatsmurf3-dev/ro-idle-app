@@ -211,7 +211,9 @@ object DirectorDeEquipo {
     fun armaSinPerder(nombre: String, firma: String, yo: Luchador, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
                       preferidas: Set<String>, reserva: Long,
                       /** Pega con magia (o apoya): para el valor de las runas que no son de ATK ni de ATK mágico. */
-                      magia: Boolean = false): Plan? {
+                      magia: Boolean = false,
+                      /** Las ya intentadas en las últimas 24 h ([claveDeIntento]): se pasa a la siguiente (v1.212). */
+                      intentadas: Set<String> = emptySet()): Plan? {
         val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }
         val vieja = puesta?.let { datos.objeto(it.itemId) }
         // Una puesta que la app no conoce o con cartas no se cambia (sus efectos no se pueden comparar).
@@ -227,7 +229,7 @@ object DirectorDeEquipo {
             Runas.bono(m?.runas, "matk%") * baseMatk.coerceAtLeast(0) / 100.0
         fun atk(m: EnMochila?, o: DatosDelJuego.Objeto) = atkCon(o, m?.refino ?: 0) + Runas.bono(m?.runas, "atk")
         fun runas(m: EnMochila?) = Runas.valor(m?.runas?.filter { it.id !in RUNAS_DEL_ARMA }, magia, yo.aDistancia)
-        val mejores = mochila.filter { !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
+        val mejores = mochila.filter { !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } && claveDeIntento(it.itemId, 0) !in intentadas }
             .mapNotNull { m -> datos.objeto(m.itemId)?.let { m to it } }
             .filter { (m, o) ->
                 val e = o.equipo ?: return@filter false
@@ -379,6 +381,10 @@ object DirectorDeEquipo {
         }
         for (o in opciones) {
             val e = o.equipo!!
+            // La ya intentada hoy (el servidor no la dejó poner, o ya se compró) no se vuelve a elegir: se pasa a la siguiente
+            // (v1.212: antes solo la build y el arma de la fase lo miraban; una gratis de la mochila que el servidor rechaza iba
+            // primero en cada vuelta, la compra la saltaba por «ya intentó hoy» y nada más del equipo avanzaba).
+            if (claveDeIntento(o.id, 0) in intentadas) continue
             val propia = propia(o)
             val cambio = deLaBuild(e) && e.armaTipo != yo.armaTipo
             if (usaMagia && e.donde and 2 != 0 && magiaDe(o, propia) < magiaDe(armaPuesta, armaPuestaEn)) { sinMejora++; continue }
@@ -433,7 +439,8 @@ object DirectorDeEquipo {
         // limita (aquí rinde lo mismo, en uno más difícil más), y solo si el cálculo de EXP la probó y no rinde menos: el refino
         // pega después de la DEF y del tamaño, así que una puesta refinada puede «perder» en la suma de ATK y pegar más; sin esto,
         // una vuelta se ponía la del Eden y la siguiente la de antes, para siempre. Va detrás de lo que el cálculo dice que rinde más.
-        armaSinPerder(nombre, firma, yo, clase, mochila, datos, if (apoyo || usaMagia) preferidas else emptySet(), reserva, magia = usaMagia || apoyo)
+        armaSinPerder(nombre, firma, yo, clase, mochila, datos, if (apoyo || usaMagia) preferidas else emptySet(), reserva, magia = usaMagia || apoyo,
+            intentadas = intentadas)
             ?.let { p -> when {
                 apoyo || usaMagia -> p
                 (expDeLaMochila[p.objeto.id] ?: -1.0) >= -0.01 -> p.copy(mejora = 0.1)

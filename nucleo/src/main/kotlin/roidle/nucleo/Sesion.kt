@@ -1100,6 +1100,11 @@ class Sesion(
     var volverTrasMorir = true
     /** La app puede cambiar a dónde volver (un mapa más seguro); null = al mismo. */
     var destinoTrasMorir: ((String) -> String?)? = null
+    /**
+     * Y con qué config cazar en ese otro mapa (null = con la de ahora): p. ej. sin los monstruos que se ignoraban para buscar un
+     * objeto en el mapa que deja, que eran los de ese mapa (v1.212). Solo se pide si [destinoTrasMorir] dio otro mapa.
+     */
+    var configTrasMorir: ((String) -> org.json.JSONObject?)? = null
     private var hp: Long = -1
     /** El HP máximo (PAR 6), para no quitarse una pieza a encajar con el HP bajo (v1.200). */
     private var hpMax: Long = -1
@@ -1147,7 +1152,7 @@ class Sesion(
         }
         val destino = destinoTrasMorir?.invoke(m) ?: m
         linea("Reviví: vuelvo a cazar en $destino" + (if (destino != m) " (en $m morí: elijo uno más seguro)" else "") + ".")
-        viajarYCazar(destino, null)
+        viajarYCazar(destino, if (destino != m) configTrasMorir?.invoke(destino) else null)
     }
 
     /** La pone la app: baja y guarda los mapas de casillas para caminar hasta un NPC. */
@@ -1924,6 +1929,8 @@ class Sesion(
                 if (o?.optString("acao") == "teleportar" && o?.optBoolean("ok", true) == false || (texto?.contains("teleportar para o líder") == true && texto.startsWith("não"))) {
                     grupo.falloIrAlLider(ahora); cazarAlLlegar = null
                 }
+                // La entrada directa al grupo de tu líder: si no se pudo, la siguiente espera más (como hace el juego, «ok» false es que no).
+                if (o?.optString("acao") == "entrar") { if (o.optBoolean("ok", true)) grupo.entradaLograda() else grupo.entradaFallida(ahora) }
                 Regex("""n[ií]vel\s+(\d+)\s+passa do teto do grupo:\s*aceita n[ií]vel\s+(\d+)\s+a\s+(\d+)""", RegexOption.IGNORE_CASE)
                     .find(texto.orEmpty())?.let { limite ->
                         val (nivel, minimo, maximo) = limite.destructured
