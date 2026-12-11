@@ -126,7 +126,8 @@ object LoQueHaceLaApp {
     const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
         "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +
         "caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Al terminar o al apagarlo, los monstruos ignorados " +
-        "vuelven a como estaban y el modo de arriba elige el mapa otra vez."
+        "vuelven a como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras " +
+        "caza (como «Coletar todos»), esté encendido o no."
 
     const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados y elige la que " +
         "más cartas útiles da por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el " +

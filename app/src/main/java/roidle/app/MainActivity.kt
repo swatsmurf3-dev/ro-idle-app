@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
         x.pase?.let { e ->
             val pendientes = e.misiones.count { it.pendiente && it.paga && !it.concluida }
             lineas += Triple("PASE DE BATALLA", "Nivel ${e.nivel} de ${e.niveles}" + (if (pendientes > 0) " · $pendientes misiones por hacer" else " · sin misiones pendientes") +
-                (if (e.premiosListos > 0) " · ${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} para recoger en el juego" else ""), if (e.premiosListos > 0) Hud.AMBAR else Hud.TINTA)
+                (if (e.premiosListos > 0) " · ${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} liberado${if (e.premiosListos == 1) "" else "s"}: los recojo" else ""), if (e.premiosListos > 0) Hud.AMBAR else Hud.TINTA)
         }
         ServicioCaza.estadoPracas().firstOrNull { it.first.equals(x.quien, true) }?.let { lineas += Triple("PRAÇAS", it.second, Hud.TINTA) }
         x.albumTexto.takeIf { it.isNotBlank() }?.let { lineas += Triple("ÁLBUM DE CARTAS", it, Hud.TINTA) }
@@ -556,7 +556,8 @@ class MainActivity : ComponentActivity() {
                 k.poner(l, k.rotulo(estado, if (m.concluida || !m.pendiente) Hud.CIAN else if (m.mobId == Registro.paseObjetivo) Hud.AMBAR else Hud.TENUE, 11f), ViewGroup.LayoutParams.WRAP_CONTENT)
                 k.poner(p, l)
             }
-            if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"} para recoger en el juego (Temporada › Pase › Coletar todos).", Hud.AMBAR, 11.5f))
+            // La app los recoge sola (v1.211, como «Coletar todos» de la Temporada), cazando y no más de una vez cada 10 min.
+            if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"}: la app los recoge sola mientras caza (como «Coletar todos» de la Temporada).", Hud.AMBAR, 11.5f))
         }
         if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de batalla en grupo» en Bot › Lo que hace la app para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
         k.poner(col, p)

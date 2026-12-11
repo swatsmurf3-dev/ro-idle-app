@@ -974,13 +974,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val m = ServicioCaza.aMano(act)
         val lista = personajes().filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
         if (lista.isEmpty()) return "No hay nadie cazando."
-        var n = 0
-        lista.forEach { x ->
-            if (conSesion(x) { s -> s.pausadoPorTi = pausar; if (pausar) s.apagarBot() else s.encenderBot() }) { Preferencias.guardarPausado(act, x.nombre, pausar); n++ }
+        // Los que sí recibieron la orden: con uno solo se nombra a ese (antes, al primero de la lista aunque no la hubiera recibido).
+        val hechos = lista.filter { x ->
+            conSesion(x) { s -> s.pausadoPorTi = pausar; if (pausar) s.apagarBot() else s.encenderBot() }.also { if (it) Preferencias.guardarPausado(act, x.nombre, pausar) }
         }
         refrescarYa()
+        val n = hechos.size
         if (n == 0) return "No pude: espera a que entren al mapa."
-        return if (!pausar) "¡De vuelta a cazar!" else if (n == 1) "Pausé a ${lista.first().quien}. Sigue conectado." else "Pausé a los $n. Siguen conectados."
+        return if (!pausar) "¡De vuelta a cazar!" else if (n == 1) "Pausé a ${hechos.single().quien}. Sigue conectado." else "Pausé a los $n. Siguen conectados."
     }
 
     override fun resolverAviso(clave: String, accion: AccionAviso): String? {
