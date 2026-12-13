@@ -275,6 +275,18 @@ Con el próximo diagnóstico confirmar:
       punto de cada atributo…»; el Cazador con el Cinturón [1] y la Zerom encajada.
 
       Detalle en `ESPECIFICACION.md`, sección v1.225.
+29. ✓ v1.226 · **La vista previa y el informe de cada salida.**
+    - *Evidencia:* «Farmear el equipo» se encendía a ciegas: no se sabía a dónde iría, qué buscaría cada uno ni cuánta EXP costaría. Al
+      terminar, el registro solo decía «termina la salida».
+    - *Cómo:*
+      - apagado, debajo del interruptor, lo que haría con las opciones elegidas: el mapa, qué busca cada uno y cada cuánto le cae, las
+        piezas por hora y por día con el tope, y la EXP del grupo mientras dura frente a la de ahora. Las opciones se ven también apagado;
+      - al terminar cada salida (o al cambiar de mapa), lo que dejó: lo que cayó y a quién, si se la puso, las cartas encajadas, la EXP
+        del grupo frente a la de antes de salir y el zeny.
+    - *Comprobar:* en Bot, debajo de «Farmear el equipo» apagado, «Si lo enciendes, saldría a …»; al terminar una salida, «Equipo: informe
+      de la salida a …» en el registro y «Última salida: …» debajo del interruptor.
+
+      Detalle en `ESPECIFICACION.md`, sección v1.226.
 
 ---
 

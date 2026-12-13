@@ -162,5 +162,7 @@ object LoQueHaceLaApp {
         "Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es el líder, se queda con él el tanque). Donde nadie " +
         "aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se sube mucho menos): por eso tienen un tope por día y " +
         "«Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras dura, las cartas y el pase esperan. Al terminar, todos vuelven a seguir al líder, " +
-        "el botín a tu regla y el autopiloto elige el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende."
+        "el botín a tu regla y el autopiloto elige el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. " +
+        "Apagado, debajo dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP " +
+        "costaría); después de cada salida, lo que dejó (lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny)."
 }

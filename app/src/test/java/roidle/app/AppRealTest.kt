@@ -254,8 +254,13 @@ class AppRealTest {
         // Menos «Farmear el equipo» (v1.223): apagado de fábrica y aparte (cuesta EXP). Se enciende solo, con sus opciones.
         assertFalse(parte("farmeo"))
         assertFalse(Preferencias.farmearEquipo(act))
+        // v1.226: sus opciones se ven también apagado (para elegirlas viendo la vista previa) y debajo va lo que dejó la última salida.
+        assertTrue(ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opcionesApagado)
+        FarmeoDeEquipo.ultimoInforme = "Monte Mjolnir (60 min en el mapa): no cayó ninguna de las piezas que buscaba · EXP del grupo: +1,20 M."
         assertNotNull(ctl.parteAutomatica("farmeo", true))
         assertTrue(Preferencias.farmearEquipo(act) && parte("farmeo"))
+        ctl.vista.botApp.partes.first { it.clave == "farmeo" }.detalle.let { assertTrue(it, it.contains("Última salida: Monte Mjolnir (60 min en el mapa)")) }
+        FarmeoDeEquipo.ultimoInforme = ""
         assertEquals(listOf(0, 1), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida }) // en grupo · 1 h
         assertTrue(ctl.opcionAutomatica("farmeo", 0, 1)!!.contains("Sacerdote"))
         assertTrue(Preferencias.farmeoSolo(act))

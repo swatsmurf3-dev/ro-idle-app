@@ -177,6 +177,14 @@ object Autopiloto {
         return grupo to lista
     }
 
+    /**
+     * Cómo está cada uno ahora (v1.226), con los nombres de [grupoParaFarmear] (los de las piezas que buscan): su EXP base ganada desde que
+     * conectó, su zeny y su mochila con lo puesto. Para el informe de cada salida de «Farmear el equipo».
+     */
+    fun fotosDelGrupo(): List<roidle.nucleo.PlanDeFarmeo.Foto> =
+        listOf(roidle.nucleo.PlanDeFarmeo.Foto(nombrePrincipal().ifBlank { "principal" }, Registro.expGanada, Registro.parametro("Zeny"), Registro.mochila)) +
+            Acompanantes.conectados().map { roidle.nucleo.PlanDeFarmeo.Foto(it.quien(), it.expGanada, it.parametro("Zeny"), it.mochila) }
+
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
     private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
 

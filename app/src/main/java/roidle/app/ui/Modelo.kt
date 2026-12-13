@@ -167,12 +167,19 @@ sealed interface CambioBot {
 
 /**
  * Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. [opciones]: lo que
- * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día).
+ * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día; v1.226: también apagado).
  */
 @Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "",
                                       val opciones: List<OpcionesDeParte> = emptyList(),
                                       /** Lo enciende «Todo automático» (v1.223: «Farmear el equipo» no, porque cuesta EXP). */
-                                      val enTodo: Boolean = true)
+                                      val enTodo: Boolean = true,
+                                      /**
+                                       * Una línea debajo (v1.226, «Farmear el equipo»): apagado, lo que haría si lo enciendes; encendido, la salida
+                                       * de ahora; y lo que dejó la última salida.
+                                       */
+                                      val detalle: String = "",
+                                      /** Sus opciones se ven también apagado (v1.226: para elegirlas viendo la vista previa antes de encenderlo). */
+                                      val opcionesApagado: Boolean = false)
 
 /** Una fila de opciones de un interruptor: los textos y cuál está elegida. */
 @Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int)

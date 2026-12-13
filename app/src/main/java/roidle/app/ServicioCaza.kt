@@ -2538,7 +2538,59 @@ class ServicioCaza : Service() {
         else FarmeoDeEquipo.texto = ""
         companeros.forEach { it.configurarPronto = true }
         pasear(s)
+        // La vista previa (v1.226), con las opciones de ahora: apagado se calcula ya; encendido no se muestra (al apagarlo se vuelve a calcular).
+        if (!Preferencias.farmearEquipo(this)) vistaPreviaEquipo() else FarmeoDeEquipo.vistaPreviaEn = 0L
         Registro.avisarPantalla()
+    }
+
+    /**
+     * La vista previa de «Farmear el equipo» (v1.226): con el interruptor apagado, la salida que elegiría ahora con sus opciones (la misma
+     * cuenta que al encenderlo) y lo que costaría en EXP frente a cazar como ahora (la del grupo en el mapa de ahora, con el mismo modelo).
+     * Mientras no se puede calcular (no está cazando, faltan los datos del grupo), se vuelve a probar al minuto.
+     */
+    private fun vistaPreviaEquipo() {
+        val ahora = System.currentTimeMillis()
+        FarmeoDeEquipo.vistaPreviaEn = ahora
+        if (Preferencias.farmearEquipo(this)) return
+        // Sin texto, se queda la de antes (un mandado, un reinicio de mapa): se vuelve a probar al minuto.
+        fun reintentar(t: String? = null) { if (t != null) FarmeoDeEquipo.vistaPrevia = t; FarmeoDeEquipo.vistaPreviaEn = ahora - 14 * 60_000L; Registro.avisarPantalla() }
+        if (Registro.paso != Paso.CAZANDO) return reintentar()
+        if (Registro.grupoMiembro) return reintentar("Si lo enciendes, no saldría: estás en el grupo de otro líder, él decide el mapa.")
+        val comps = if (Preferencias.grupo(this).activo) companeros.filter { conElGrupo(it) } else emptyList()
+        if (comps.isEmpty()) return reintentar("Si lo enciendes, no saldría: es con el grupo, y no hay acompañantes cazando con la principal.")
+        val yo = Registro.luchador() ?: return reintentar()
+        val delGrupo = Autopiloto.grupoParaFarmear(yo) ?: return reintentar()
+        val d = Registro.datos
+        val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
+        val salida = roidle.nucleo.PlanDeFarmeo.elegir(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun,
+            Autopiloto.nivelDeAcceso(yo.nivel), d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
+        val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
+        val expAhora = roidle.nucleo.CazaEnGrupo.rendimiento(Registro.mapaActual, delGrupo.first, d, Registro.catalogo, Preferencias.expRepartidaCache,
+            Registro.calibracion, evitar)?.expHora?.values?.sum()
+        FarmeoDeEquipo.vistaPrevia = roidle.nucleo.PlanDeFarmeo.vistaPrevia(salida,
+            if (salida == null) roidle.nucleo.PlanDeFarmeo.sinSalida(delGrupo.second, d) else "", expAhora, Preferencias.farmeoMinutos(this), d)
+        Registro.avisarPantalla()
+    }
+
+    /**
+     * La EXP base por hora del grupo antes de salir (v1.226, para comparar en el informe): la de verdad de cada uno desde que entró (con
+     * 10 min o más), si no la del motor en su mapa.
+     */
+    private fun expHoraDelGrupo(): Double? =
+        (listOf<Personaje>(PersonajePrincipal(this)) + Acompanantes.conectados().map { PersonajeAcompanante(it) })
+            .mapNotNull { it.expHora()?.first }.takeIf { it.isNotEmpty() }?.sum()
+
+    /**
+     * Cierra el informe de la salida (v1.226): lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny; al registro y a
+     * la pantalla. Si no llegó a estar ni un minuto en el mapa, no hay nada que contar (el registro ya dice por qué terminó).
+     */
+    private fun cerrarInforme() {
+        val seg = FarmeoDeEquipo.seguimiento ?: return
+        FarmeoDeEquipo.seguimiento = null
+        if (seg.enElMapaMs < 60_000L) return
+        val t = seg.informe(Autopiloto.fotosDelGrupo(), System.currentTimeMillis()).texto(Registro.datos)
+        FarmeoDeEquipo.ultimoInforme = t
+        Registro.anotar("Equipo: informe de la salida a $t")
     }
 
     /** Desde cuándo el líder está fuera del mapa de la salida (0 = está). */
@@ -2572,10 +2624,14 @@ class ServicioCaza : Service() {
         val actual = FarmeoDeEquipo.salida
         // El tiempo cuenta en el mapa de la salida (los saltos largos, como un reinicio, no cuentan más de 2 min).
         if (actual != null && FarmeoDeEquipo.enElMapa && farmeoUltimoTic > 0L) {
+            val tramo = minOf(ahora - farmeoUltimoTic, 120_000L).coerceAtLeast(0L)
             val (dia, usado) = Preferencias.farmeoUsado(this)
-            Preferencias.guardarFarmeoUsado(this, hoy, (if (dia == hoy) usado else 0L) + minOf(ahora - farmeoUltimoTic, 120_000L).coerceAtLeast(0L))
+            Preferencias.guardarFarmeoUsado(this, hoy, (if (dia == hoy) usado else 0L) + tramo)
+            FarmeoDeEquipo.seguimiento?.let { it.enElMapaMs += tramo }
         }
         farmeoUltimoTic = if (actual != null && FarmeoDeEquipo.enElMapa) ahora else 0L
+        // La EXP de cada uno para el informe (v1.226), sumada en cada vuelta: la del juego vuelve a 0 al reconectar.
+        if (actual != null) FarmeoDeEquipo.seguimiento?.sumarExp(Autopiloto.fotosDelGrupo())
         val (dia, usado) = Preferencias.farmeoUsado(this)
         val queda = roidle.nucleo.PlanDeFarmeo.quedaMs(tope, hoy, dia, usado)
         if (queda <= 0L) {
@@ -2608,6 +2664,13 @@ class ServicioCaza : Service() {
             // Por qué cada pieza (v1.224): la que recibe una carta que ya tiene, la que rinde más que lo que lleva.
             Registro.anotar("Equipo: por qué esas piezas — ${roidle.nucleo.PlanDeFarmeo.porQue(salida.aportes)}.")
         }
+        // El informe (v1.226): uno por mapa (al cambiar de mapa se cierra el de antes); cómo estaba cada uno al salir y lo que busca, que
+        // suma lo de cada elección (cada 15 min sale de la lista lo que ya cayó).
+        if (FarmeoDeEquipo.seguimiento?.mapa != salida.mapa) {
+            cerrarInforme()
+            FarmeoDeEquipo.seguimiento = FarmeoDeEquipo.Seguimiento(salida.mapa, ahora, Autopiloto.fotosDelGrupo(), expHoraDelGrupo())
+        }
+        FarmeoDeEquipo.seguimiento?.buscar(salida.aportes.map { it.pieza })
         FarmeoDeEquipo.salida = salida
         companeros.forEach { it.configurarPronto = true }
         seguirSalida(s, comps, salida, queda)
@@ -2643,6 +2706,7 @@ class ServicioCaza : Service() {
         FarmeoDeEquipo.texto = motivo.replaceFirstChar { it.uppercase() }
         companeros.forEach { it.configurarPronto = true }
         if (estaba != null) Registro.anotar("Equipo: termina la salida a ${Registro.datos.mapas[estaba.mapa]?.nombre ?: estaba.mapa}: $motivo")
+        cerrarInforme()
         if (paseEnCurso || Registro.paseObjetivo != null) terminarPase(s, null, "Equipo")
         if (estaba != null) revisarAutopiloto()
         Registro.avisarPantalla()
@@ -4581,6 +4645,9 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: encender, apagar o cambiar «Farmear el equipo» (v1.223). */
         fun aplicarEquipoYa(): Boolean = orden { s -> instancia?.aplicarEquipo(s) }
+
+        /** Desde la pantalla (v1.226): calcular ya la vista previa de «Farmear el equipo» (con el interruptor apagado). */
+        fun vistaPreviaEquipoYa(): Boolean = orden { _ -> instancia?.vistaPreviaEquipo() }
 
         /** Desde la pantalla: comer y cocinar (o dejar de hacerlo) ya, en cada personaje conectado (v1.209). */
         fun aplicarCulinariaYa(): Boolean = enServicio { i -> i.revisarCulinaria() }

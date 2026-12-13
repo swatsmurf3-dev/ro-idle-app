@@ -624,8 +624,26 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), if (Preferencias.farmeoSolo(act)) 1 else 0),
                 OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) + " al día" },
                     FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0))),
-            enTodo = false),
+            enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
     ), Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO)
+
+    /**
+     * Debajo de «Farmear el equipo» (v1.226): apagado, lo que haría si lo enciendes (la vista previa: se le pide al servicio con la pantalla
+     * abierta, cada 15 min); encendido, la salida de ahora; y lo que dejó la última salida.
+     */
+    private fun detalleFarmeo(): String {
+        val encendido = Preferencias.farmearEquipo(act)
+        val ahora = System.currentTimeMillis()
+        if (!encendido && ahora - FarmeoDeEquipo.vistaPreviaEn > 15 * 60_000L) {
+            // Se marca antes de pedirla: el servicio la puede calcular (o dejarla para dentro de un minuto) antes de que vuelva el pedido.
+            val antes = FarmeoDeEquipo.vistaPreviaEn
+            FarmeoDeEquipo.vistaPreviaEn = ahora
+            // Sin el servicio (desconectado) no hay vista previa: la de antes ya no vale.
+            if (!ServicioCaza.vistaPreviaEquipoYa()) { FarmeoDeEquipo.vistaPreviaEn = antes; FarmeoDeEquipo.vistaPrevia = "" }
+        }
+        val hoy = if (encendido) FarmeoDeEquipo.texto.takeIf { it.isNotBlank() }?.let { "Ahora: $it" } else FarmeoDeEquipo.vistaPrevia.takeIf { it.isNotBlank() }
+        return listOfNotNull(hoy, FarmeoDeEquipo.ultimoInforme.takeIf { it.isNotBlank() }?.let { "Última salida: $it" }).joinToString("\n")
+    }
 
     override fun todoAutomatico(encender: Boolean): String? {
         LoQueHaceLaApp.todo(act, encender)

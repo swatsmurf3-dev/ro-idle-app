@@ -165,10 +165,14 @@ object Demo {
         ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE),
         ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
-        // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»).
+        // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
             opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), 1),
-                OpcionesDeParte(listOf("30 min al día", "1 h al día", "2 h al día", "4 h al día"), 1)), enTodo = false),
+                OpcionesDeParte(listOf("30 min al día", "1 h al día", "2 h al día", "4 h al día"), 1)), enTodo = false,
+            detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · quedan 45 min de hoy\n" +
+                "Última salida: Depósito de la Fábrica de Juguetes (60 min en el mapa, 70 min desde que salió): cayó Sandalias [1] para " +
+                "KnightSkuner (ya puesta) · encajó Carta Matyr en Sandalias [1] (KnightSkuner) · EXP del grupo: +1,70 M (cazando como antes " +
+                "de salir, ≈ +3,50 M: 1,80 M menos) · zeny: +8.000.", opcionesApagado = true),
     )
 
     fun vista(pausados: Boolean = false): VistaApp {

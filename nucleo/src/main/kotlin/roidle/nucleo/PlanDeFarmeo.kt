@@ -50,8 +50,15 @@ object PlanDeFarmeo {
         val riesgo: Riesgo,
         /** El monstruo que más piezas da (el que se muestra y el objetivo del grupo). */
         val objetivo: Int,
+        /**
+         * La EXP base por hora de cada uno mientras dura (v1.226; por nombre): en grupo, la del grupo cazando solo a los monstruos de las
+         * piezas; cada uno en su zona, la de quien farmea solo y la del grupo que sigue al líder. Para la vista previa: cuánto cuesta.
+         */
+        val expHora: Map<String, Double> = emptyMap(),
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
+        /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
+        val expHoraGrupo: Double get() = expHora.values.sum()
 
         fun texto(datos: DatosDelJuego): String {
             val como = if (modo == Modo.SOLO) "cada uno en su zona: ${farmean.joinToString(", ")}" +
@@ -170,7 +177,7 @@ object PlanDeFarmeo {
             Aporte(p, porHora(p.itemId, r.abatesPorMonstruo, datos) * parte).takeIf { it.porHora > 0 }
         }
         val objetivo = objetivos.maxByOrNull { mob -> todas.sumOf { (r.abatesPorMonstruo[mob] ?: 0.0) * chance(mob, it.itemId, datos) } } ?: objetivos.first()
-        return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo)
+        return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo, r.expHora)
     }
 
     /**
@@ -188,6 +195,7 @@ object PlanDeFarmeo {
         val enMapa = monstruos(mapa, datos, catalogo)
         val farmean = ArrayList<Integrante>()
         val aportes = ArrayList<Aporte>()
+        val exp = LinkedHashMap<String, Double>()
         var abates = 0.0
         var riesgo = Riesgo.SEGURO
         for (c in integrantes) {
@@ -202,7 +210,7 @@ object PlanDeFarmeo {
                 Aporte(p, ph).takeIf { ph > 0 }
             }
             if (propios.isEmpty()) continue
-            farmean += c; aportes += propios; abates += r.abatesHora
+            farmean += c; aportes += propios; abates += r.abatesHora; exp[c.nombre] = r.expHora
             if (r.riesgo.orden > riesgo.orden) riesgo = r.riesgo
         }
         if (farmean.isEmpty()) return null
@@ -222,7 +230,8 @@ object PlanDeFarmeo {
             else integrantes.filter { it.apoyo && it !== lider }.associate { it.nombre to lider.nombre }
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
         val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos) } } ?: enMapa.first()
-        return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo)
+        return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
+            exp + rq.expHora)
     }
 
     /**
@@ -232,6 +241,126 @@ object PlanDeFarmeo {
     fun modoDe(nombre: String, salida: Salida?, liderEnElMapa: Boolean): String =
         if (salida != null && salida.modo == Modo.SOLO && liderEnElMapa && salida.farmean.any { it.equals(nombre.trim(), ignoreCase = true) })
             EditarConfig.FARMAR else EditarConfig.SEGUIR
+
+    /** «1,24 M», «980 k», «640» (v1.226). */
+    fun compacto(v: Double): String {
+        val a = kotlin.math.abs(v)
+        val t = when {
+            a >= 10_000_000 -> String.format(java.util.Locale.US, "%.1f M", a / 1e6)
+            a >= 1_000_000 -> String.format(java.util.Locale.US, "%.2f M", a / 1e6)
+            a >= 10_000 -> String.format(java.util.Locale.US, "%.0f k", a / 1e3)
+            a >= 1_000 -> String.format(java.util.Locale.US, "%.1f k", a / 1e3)
+            else -> String.format(java.util.Locale.US, "%.0f", a)
+        }.replace('.', ',')
+        return (if (v < 0) "−" else "") + t
+    }
+
+    /**
+     * Lo que haría «Farmear el equipo» si lo enciendes (v1.226), para verlo antes: a dónde saldría y cómo, qué busca cada uno y cada cuánto
+     * le cae, cuántas piezas por hora y por día con el tope ([topeMin]) y lo que cuesta en EXP: la del grupo mientras dura ([Salida.expHora])
+     * frente a la de ahora ([expHoraAhora], del mismo modelo, en el mapa donde caza). Sin salida, por qué ([motivo]: [sinSalida]).
+     */
+    fun vistaPrevia(salida: Salida?, motivo: String, expHoraAhora: Double?, topeMin: Int, datos: DatosDelJuego): String {
+        if (salida == null) return "Si lo enciendes, no saldría: $motivo"
+        val porDia = salida.piezasHora * topeMin / 60.0
+        val tope = if (topeMin < 60) "$topeMin min" else "${topeMin / 60} h"
+        val exp = salida.expHoraGrupo
+        val costo = when {
+            exp <= 0 -> ""
+            expHoraAhora == null || expHoraAhora <= 0 -> " · la EXP del grupo, ≈ ${compacto(exp)} por hora mientras dura"
+            else -> {
+                val cambio = (exp / expHoraAhora - 1) * 100
+                " · la EXP del grupo, ≈ ${compacto(exp)} por hora mientras dura (cazando como ahora, ≈ ${compacto(expHoraAhora)}: " +
+                    (if (cambio <= -0.5) "%.0f %% menos)".format(-cambio) else if (cambio >= 0.5) "%.0f %% más)".format(cambio) else "lo mismo)")
+            }
+        }
+        return "Si lo enciendes, saldría a ${salida.texto(datos)} · ≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos " +
+            "(≈ ${"%.1f".format(porDia)} por día con $tope al día)$costo."
+    }
+
+    /** Uno del grupo al empezar o al terminar una salida (v1.226): su EXP base ganada desde que conectó, su zeny y su mochila, con lo puesto. */
+    data class Foto(val quien: String, val expGanada: Double, val zeny: Long?, val mochila: List<EnMochila>)
+
+    /** Una pieza buscada que cayó (v1.226): para quién era ([pieza]), a quién le tocó y si ya la lleva puesta su dueño. */
+    data class Cayo(val pieza: Pieza, val aQuien: String, val puesta: Boolean)
+
+    /** Lo que dejó una salida (v1.226; [informe]). */
+    data class Informe(
+        val mapa: String,
+        /** Desde que salió y en el mapa de la salida (lo que cuenta para el tope del día). */
+        val minutos: Long, val enElMapaMin: Long,
+        val cayeron: List<Cayo>,
+        /** Las que se buscaban y no cayeron. */
+        val faltaron: List<Pieza>,
+        /** Las cartas encajadas mientras duró: quién, la carta y la pieza donde quedó. */
+        val encajadas: List<Triple<String, Int, Int>>,
+        /** La EXP base que ganó el grupo mientras duró, y la que ganaba por hora antes de salir (null = no se sabía). */
+        val exp: Double, val expHoraAntes: Double?,
+        /** Cuánto cambió el zeny de todos (null = no se sabe). */
+        val zeny: Long?,
+    ) {
+        fun texto(datos: DatosDelJuego): String {
+            val lugar = datos.mapas[mapa]?.nombre ?: mapa
+            val tiempo = "$enElMapaMin min en el mapa" + (if (minutos > enElMapaMin) ", $minutos min desde que salió" else "")
+            val cayo = if (cayeron.isEmpty()) "no cayó ninguna de las piezas que buscaba" else "cayó " + cayeron.joinToString(", ") { c ->
+                c.pieza.nombre + if (c.aQuien.equals(c.pieza.quien, ignoreCase = true)) " para ${c.pieza.quien}" + (if (c.puesta) " (ya puesta)" else " (en su mochila)")
+                    else " (la buscaba ${c.pieza.quien} y le tocó a ${c.aQuien})"
+            }
+            val falta = if (faltaron.isEmpty() || cayeron.isEmpty()) "" else " · siguen faltando " + faltaron.joinToString(", ") { "${it.nombre} (${it.quien})" }
+            val cartas = if (encajadas.isEmpty()) "" else " · encajó " + encajadas.joinToString(", ") { (q, c, o) ->
+                "${datos.objeto(c)?.nombre ?: "la carta $c"} en ${EquipoDeBuild.nombreConRanuras(datos.objeto(o), o)} ($q)"
+            }
+            val normal = expHoraAntes?.takeIf { it > 0 && minutos > 0 }?.let { it * minutos / 60.0 }
+            val expTxt = " · EXP del grupo: +${compacto(exp)}" + (normal?.let { n ->
+                " (cazando como antes de salir, ≈ +${compacto(n)}: " + (if (exp < n) "${compacto(n - exp)} menos)" else "nada menos)")
+            } ?: "")
+            val zenyTxt = zeny?.let { " · zeny: ${if (it >= 0) "+" else "−"}${String.format(java.util.Locale.US, "%,d", kotlin.math.abs(it)).replace(',', '.')}" } ?: ""
+            return "$lugar ($tiempo): $cayo$falta$cartas$expTxt$zenyTxt."
+        }
+    }
+
+    /**
+     * Lo que dejó la salida a [mapa] (v1.226): de las piezas [buscadas] (las de todas sus elecciones), las que cayeron (lo que tiene cada uno
+     * de más, en la mochila o puesto, entre [antes] y [despues]), a quién le tocaron y si su dueño se la puso; las que siguen faltando;
+     * las cartas que se encajaron en lo puesto; la EXP base y el zeny que ganó el grupo. Una pieza que le tocó a otro (en bolsa común) cuenta
+     * para quien la buscaba. Solo cuentan los que estaban al salir y siguen; lo que tienen, solo con la mochila leída las dos veces (vacía
+     * al reconectar: si no, parecía que había perdido o ganado todo).
+     */
+    fun informe(mapa: String, buscadas: List<Pieza>, antes: List<Foto>, despues: List<Foto>, minutos: Long, enElMapaMin: Long,
+                expHoraAntes: Double?): Informe {
+        val pares = despues.mapNotNull { f -> antes.firstOrNull { it.quien.equals(f.quien, ignoreCase = true) }?.let { it to f } }
+        val conMochila = pares.filter { (a, f) -> a.mochila.isNotEmpty() && f.mochila.isNotEmpty() }
+        fun cuantas(l: List<EnMochila>, id: Int, puestas: Boolean = false) = l.filter { it.itemId == id && (!puestas || it.equipado) }.sumOf { it.cantidad }
+        val cayeron = ArrayList<Cayo>()
+        val faltaron = ArrayList<Pieza>()
+        for ((id, piezas) in buscadas.distinctBy { it.quien.lowercase() to it.itemId }.groupBy { it.itemId }) {
+            val pendientes = piezas.toMutableList()
+            // Primero, a quien la buscaba y le tocó; después, las que le tocaron a otro, para los que la siguen buscando.
+            val ganadas = conMochila.map { (a, f) -> f.quien to (cuantas(f.mochila, id) - cuantas(a.mochila, id)) }.filter { it.second > 0 }
+                .sortedByDescending { (q, _) -> pendientes.any { it.quien.equals(q, ignoreCase = true) } }
+            // Las que su dueño se puso: las que lleva puestas de más (con un accesorio repetido, la que ya llevaba no cuenta).
+            val puestas = conMochila.associate { (a, f) -> f.quien.lowercase() to cuantas(f.mochila, id, true) - cuantas(a.mochila, id, true) }.toMutableMap()
+            for ((q, n) in ganadas) repeat(n) {
+                val p = pendientes.firstOrNull { it.quien.equals(q, ignoreCase = true) } ?: pendientes.firstOrNull() ?: return@repeat
+                pendientes.remove(p)
+                val k = p.quien.lowercase()
+                val puesta = (puestas[k] ?: 0) > 0
+                if (puesta) puestas[k] = puestas.getValue(k) - 1
+                cayeron += Cayo(p, q, puesta)
+            }
+            faltaron += pendientes
+        }
+        val encajadas = conMochila.flatMap { (a, f) ->
+            val previas = a.mochila.filter { it.equipado }.flatMap { it.cartasPuestas }.groupingBy { it }.eachCount().toMutableMap()
+            f.mochila.filter { it.equipado }.flatMap { o -> o.cartasPuestas.map { o.itemId to it } }.mapNotNull { (o, c) ->
+                val n = previas[c] ?: 0
+                if (n > 0) { previas[c] = n - 1; null } else Triple(f.quien, c, o)
+            }
+        }
+        val exp = pares.sumOf { (a, f) -> (f.expGanada - a.expGanada).coerceAtLeast(0.0) }
+        val zenys = pares.mapNotNull { (a, f) -> val za = a.zeny; val zf = f.zeny; if (za != null && zf != null) zf - za else null }
+        return Informe(mapa, minutos, enElMapaMin, cayeron, faltaron, encajadas, exp, expHoraAntes, zenys.takeIf { it.isNotEmpty() }?.sum())
+    }
 
     /** Lo que queda hoy del tope ([topeMin] minutos por día); lo usado ([usadoMs]) cuenta solo si es de [hoy]. */
     fun quedaMs(topeMin: Int, hoy: String, diaUsado: String, usadoMs: Long): Long =

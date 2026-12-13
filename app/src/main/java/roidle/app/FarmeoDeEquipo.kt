@@ -17,6 +17,50 @@ object FarmeoDeEquipo {
     @Volatile var enElMapa = false
     /** Lo que se muestra: la salida, o por qué no hay. */
     @Volatile var texto = ""
+    /** Lo que haría si lo enciendes (v1.226): a dónde saldría, qué busca cada uno y cada cuánto le cae, y lo que cuesta en EXP. */
+    @Volatile var vistaPrevia = ""
+    /** Cuándo se calculó (con la pantalla abierta, cada 15 min; al cambiar sus opciones, ya). 0 = hay que calcularla. */
+    @Volatile var vistaPreviaEn = 0L
+    /** Lo que dejó la última salida (v1.226; [PlanDeFarmeo.Informe]). */
+    @Volatile var ultimoInforme = ""
+    /** La salida de ahora, para su informe (v1.226). */
+    @Volatile var seguimiento: Seguimiento? = null
+
+    /**
+     * Lo que se lleva de una salida para su informe (v1.226): a qué mapa y desde cuándo, cómo estaba cada uno al salir
+     * ([PlanDeFarmeo.Foto]), la EXP por hora del grupo antes de salir, las piezas que buscó (las de todas sus elecciones en ese mapa) y el
+     * tiempo en el mapa. La EXP de cada uno se suma en cada vuelta: la que cuenta el juego vuelve a 0 al reconectar, y la resta del final
+     * perdía lo de antes.
+     */
+    class Seguimiento(val mapa: String, private val desde: Long, private val antes: List<PlanDeFarmeo.Foto>, private val expHoraAntes: Double?) {
+        private val buscadas = ArrayList<PlanDeFarmeo.Pieza>()
+        private val exp = HashMap<String, Double>()
+        private val ultima = HashMap<String, Double>()
+        /** El tiempo en el mapa de la salida (el mismo que cuenta para el tope del día). */
+        @Volatile var enElMapaMs = 0L
+
+        init { sumarExp(antes) }
+
+        @Synchronized fun buscar(piezas: List<PlanDeFarmeo.Pieza>) {
+            for (p in piezas) if (buscadas.none { it.itemId == p.itemId && it.quien.equals(p.quien, ignoreCase = true) }) buscadas += p
+        }
+
+        @Synchronized fun sumarExp(fotos: List<PlanDeFarmeo.Foto>) {
+            for (f in fotos) {
+                val k = f.quien.lowercase()
+                val u = ultima[k]
+                if (u != null) exp[k] = (exp[k] ?: 0.0) + (if (f.expGanada >= u) f.expGanada - u else f.expGanada)
+                ultima[k] = f.expGanada
+            }
+        }
+
+        @Synchronized fun informe(despues: List<PlanDeFarmeo.Foto>, ahora: Long): PlanDeFarmeo.Informe {
+            sumarExp(despues)
+            return PlanDeFarmeo.informe(mapa, buscadas.toList(), antes.map { it.copy(expGanada = 0.0) },
+                despues.map { it.copy(expGanada = exp[it.quien.lowercase()] ?: 0.0) }, (ahora - desde) / 60_000L, enElMapaMs / 60_000L, expHoraAntes)
+        }
+    }
+
     /** Los que la app pasó a «Farmar»: vuelven a «Seguir» aunque se apague el modo. */
     private val porRestaurar: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 

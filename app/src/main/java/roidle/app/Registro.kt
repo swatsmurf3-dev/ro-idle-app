@@ -1270,6 +1270,8 @@ object Registro {
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
+        // Lo que dejó la última salida de «Farmear el equipo» (v1.226).
+        if (FarmeoDeEquipo.ultimoInforme.isNotBlank()) appendLine("Equipo · última salida: ${FarmeoDeEquipo.ultimoInforme}")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
         if (paseCanalDiagnostico.isNotBlank()) appendLine("Prueba otro canal: $paseCanalDiagnostico")

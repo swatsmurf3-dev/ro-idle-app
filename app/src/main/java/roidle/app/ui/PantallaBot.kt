@@ -73,12 +73,15 @@ fun PantallaBot(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Estado
         TarjetaLista {
             a.partes.forEach { t ->
                 FilaInterruptor(t.texto, t.encendida) { nav.aviso.mostrar(control.parteAutomatica(t.clave, it)) }
-                // Lo que se elige del interruptor encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día).
-                if (t.encendida) t.opciones.forEachIndexed { fila, o ->
+                // Lo que se elige del interruptor encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día; v1.226:
+                // también apagado, para ver con ellas lo que haría antes de encenderlo).
+                if (t.encendida || t.opcionesApagado) t.opciones.forEachIndexed { fila, o ->
                     ControlSegmentado(o.textos, o.elegida, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), tam = 12.5f) {
                         nav.aviso.mostrar(control.opcionAutomatica(t.clave, fila, it))
                     }
                 }
+                // Lo que haría si lo enciendes, la salida de ahora y lo que dejó la última (v1.226: «Farmear el equipo»).
+                if (t.detalle.isNotBlank()) Texto(t.detalle, nunito(12f, 700, c.tinta3, alto = 1.35f), Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp))
                 Separador()
             }
         }

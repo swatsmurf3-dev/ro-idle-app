@@ -5190,3 +5190,75 @@ pesos)
   Las tres son cartas que esperan una pieza que rinde menos que la puesta, no errores.
 - **Los accesorios en los dos lugares** (el estudio de la v1.224): de 7.014 casos, ninguno da distinto según el lugar.
 - El núcleo, en verde: 951 pruebas. La app, en «Pruebas».
+
+## La vista previa y el informe de cada salida (v1.226, 13-dic-2026)
+
+**Pedido** (Angel): «La 2 y 3». Esta versión es la 3: ver lo que haría «Farmear el equipo» antes de encenderlo y, después de cada salida,
+lo que dejó. El interruptor sigue apagado de fábrica (v1.162: «que siempre anden en grupo»).
+
+### Qué cambia
+
+**1. Lo que haría si lo enciendes** (`PlanDeFarmeo.vistaPrevia`)
+- **Debajo de «Farmear el equipo»,** con el interruptor apagado:
+
+  «Si lo enciendes, saldría a Depósito de la Fábrica de Juguetes · en grupo · KnightSkuner: Sandalias [1] (una cada 27 min) · Redingo:
+  Sandalias [1] (una cada 27 min) · ≈ 4,44 piezas por hora entre todos (≈ 4,4 por día con 1 h al día) · la EXP del grupo, ≈ 157 k por
+  hora mientras dura (cazando como ahora, ≈ 314 k: 50 % menos).»
+- **Es la misma cuenta que al encenderlo** (`PlanDeFarmeo.elegir`), con las opciones elegidas: el mapa, en grupo o cada uno en su zona,
+  qué busca cada uno y cada cuánto le cae, y las piezas por día con el tope.
+- **Lo que cuesta:** la EXP base por hora del grupo mientras dura (`Salida.expHora`, nueva) frente a la del grupo en el mapa de ahora,
+  con el mismo modelo (`CazaEnGrupo.rendimiento`). La de la salida:
+  - en grupo, la del grupo cazando solo a los monstruos de las piezas;
+  - cada uno en su zona, la de quien farmea solo y la del grupo que sigue al líder.
+- **Sin salida, por qué:**
+  - «Si lo enciendes, no saldría: nadie tiene piezas de la build por farmear» (o lo que diga `sinSalida`);
+  - «… es con el grupo, y no hay acompañantes cazando con la principal»;
+  - «… estás en el grupo de otro líder, él decide el mapa».
+- **Las opciones se ven también apagado** (en grupo o cada uno solo, y el tope del día). Al cambiarlas, la vista previa se calcula ya.
+- **Cuándo se calcula:** con la pantalla Bot abierta, cada 15 min (como la salida encendida), y al cambiar las opciones o apagarlo. Sin
+  la app conectada no hay. Mientras no se puede calcular (no está cazando, faltan los datos del grupo), queda la de antes y se vuelve a
+  probar al minuto.
+
+**2. Lo que dejó cada salida** (`PlanDeFarmeo.informe`)
+- **Al terminar** (el tope del día, apagarlo, el grupo de otro líder, no llegar al mapa) **o al cambiar de mapa**, va al registro
+  («Equipo: informe de la salida a …») y debajo del interruptor («Última salida: …»):
+
+  «Monte Mjolnir (1) (60 min en el mapa, 70 min desde que salió): cayó Sandálias [1] para KnightSkuner (ya puesta), Manto Sagrado [1] (la
+  buscaba SarenixX y le tocó a Redingo) · siguen faltando Solidéu [1] (SarenixX) · encajó Carta Matyr en Sandalias [1] (KnightSkuner) ·
+  EXP del grupo: +1,70 M (cazando como antes de salir, ≈ +3,50 M: 1,80 M menos) · zeny: +8.000.»
+- **Lo que cayó:** de las piezas que buscó (las de todas sus elecciones en ese mapa: cada 15 min sale de la lista lo que ya cayó), lo que
+  tiene cada uno de más, en la mochila o puesto, entre que salió y el final. Si le tocó a otro (en bolsa común), cuenta para quien la
+  buscaba; primero, a quien la buscaba y le tocó.
+- **Puesta:** si su dueño lleva puesta una más que al salir; si no, «en su mochila». Con un accesorio repetido, el que ya llevaba no
+  cuenta.
+- **Las cartas encajadas:** las que lleva puestas de más.
+- **La EXP del grupo:** la que ganó cada uno, sumada en cada vuelta (la que cuenta el juego vuelve a 0 al reconectar, y la resta del final
+  perdía lo de antes). Se compara con la de antes de salir por los minutos que duró: la de verdad de cada uno desde que entró (con 10 min
+  o más; si no, la del motor en su mapa).
+- **El zeny:** cuánto cambió el de todos (sin el de quien no se sabe).
+- **Un informe por mapa:** al cambiar de mapa, se cierra el de antes. Si no llegó a estar un minuto en el mapa, no hay informe (el
+  registro ya dice por qué terminó).
+- **Solo cuentan los que estaban al salir y siguen.** Lo que tienen, solo con la mochila leída las dos veces: al reconectar, la mochila
+  llega vacía un momento, y parecía que había perdido (o ganado) todo.
+
+### Lo que hay que saber
+
+- **La vista previa es del modelo** (`MotorDeCaza`, `CazaEnGrupo`), con las dos EXP del mismo: la diferencia vale más que cada número.
+- **El informe es lo de verdad,** comparado con la EXP de verdad de antes de salir. Esa incluye lo que se pierde en la tienda y en los
+  viajes, y las salidas anteriores de la sesión: es lo que se ganaba, no lo mejor que se podía.
+- **Lo que cae es al azar:** «una cada 27 min» es lo esperado; en una hora pueden no caer ninguna o caer dos.
+- **Ponérsela puede tardar** hasta la vuelta siguiente del autopiloto: una pieza que cayó al final puede decir «en su mochila» aunque se
+  la ponga después.
+- **El último informe vive en la memoria de la app:** al reiniciarla, queda el del registro.
+
+### Comprobado
+
+- `VistaPreviaEInformeV226Test` (4 pruebas):
+  - la EXP de cada uno mientras dura la salida: en grupo, la del grupo con el filtro de la salida; cada uno en su zona, la de quien
+    farmea solo y la del grupo que sigue al líder;
+  - la vista previa: el mapa, cada pieza con cada cuánto cae, las piezas por hora y por día con el tope (30 min, 1 h, 2 h) y la EXP frente
+    a la de ahora; sin salida, por qué;
+  - el informe: lo que cayó y a quién (también en bolsa común), lo puesto, las cartas encajadas, la EXP, el zeny y su texto;
+  - el informe no cuenta a quien entró a mitad ni una mochila sin leer, y lo puesto es lo que se puso de más (un Rosario repetido).
+- `AppRealTest`: las opciones de «Farmear el equipo» se ven también apagado, y debajo va «Última salida: …».
+- El núcleo, en verde: 955 pruebas. La app, en «Pruebas».
