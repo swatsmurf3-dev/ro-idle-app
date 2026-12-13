@@ -47,6 +47,12 @@ data class Mision(
     val armas: List<Pair<Int, String>> = emptyList(),
     /** Un curso del Eden que el servidor sugiere para su nivel (`sugerido`). */
     val sugerido: Boolean = false,
+    /**
+     * Por qué el servidor no deja aceptarla ahora, en palabras (`recusa` de la tarjeta, del contrato del tablero, del curso del Eden o de
+     * la prueba: sin vaga, nivel, recarga, uno a la vez…); null si no dice nada (v1.214). Antes eso salía como «se hace hablando con un
+     * NPC» y avisaba en el teléfono que faltaba algo dentro del juego.
+     */
+    val rechazo: String? = null,
 ) {
     /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
     val origen: String get() = tipo
@@ -58,16 +64,56 @@ data class Mision(
         else -> "Disponibles"
     }
 
-    /** Como `podeIniciarMissao` del juego (sin contar el límite de aceptadas, que se mira aparte). */
-    val sePuedeAceptar: Boolean get() = ejecutable && !aceptada && esperaSeg <= 0 &&
+    /** Como `podeIniciarMissao` del juego (sin contar el límite de aceptadas, que se mira aparte) y sin un rechazo del servidor. */
+    val sePuedeAceptar: Boolean get() = ejecutable && !aceptada && esperaSeg <= 0 && rechazo == null &&
         (estado == "disponivel" || estado == "em-andamento" || (estado == "concluida" && repetible))
 
     /** El primer objetivo sin cumplir que dice en qué mapa se hace (`destinoDeCaca` del juego). */
     val destino: Objetivo? get() = if (lista) null else objetivos.firstOrNull { !it.completo && !it.mapa.isNullOrBlank() }
 }
 
-data class ListaDeMisiones(val misiones: List<Mision>, val maximoAceptadas: Int?, val aceptadas: Int) {
+data class ListaDeMisiones(
+    val misiones: List<Mision>, val maximoAceptadas: Int?, val aceptadas: Int,
+    /**
+     * Las vagas de cada tipo (v1.214, `execucao.vagas` y `limites` del canal nuevo, con las del tablero y las del Eden): «historia»,
+     * «quadro» y «degrau» → (en uso, máximo). Vacío = no se sabe: se mira el total de aceptadas contra [maximoAceptadas], como antes.
+     */
+    val vagas: Map<String, Pair<Int, Int>> = emptyMap(),
+) {
     val sinVaga: Boolean get() = maximoAceptadas != null && aceptadas >= maximoAceptadas
+
+    /**
+     * Si no hay vaga para aceptar [m] (v1.214). Cada tipo tiene las suyas (1 paso de la Historia, 3 contratos del tablero, 1 curso del
+     * Eden) y la troca de clase, las habilidades, la Jornada, Taekwon, los eventos, las armas y las páginas del Álbum no ocupan ninguna.
+     * Antes se contaba el total de aceptadas contra un máximo: tres contratos del tablero dejaban «sin vaga» a un curso del Eden o a una
+     * prueba de clase, y el piloto se quedaba esperando una vaga que no hacía falta.
+     */
+    fun sinVagaPara(m: Mision): Boolean {
+        val r = ranura(m) ?: return false
+        if (vagas.isEmpty()) return sinVaga
+        val (usadas, max) = vagas[r] ?: return false
+        return max > 0 && usadas >= max
+    }
+
+    companion object {
+        /** Las misiones del Prólogo: ocupan la vaga de la Historia (como `localDoCartao` del juego). */
+        val PROLOGO = setOf("primeiros-passos", "geleia-para-a-academia", "tecido-de-emergencia", "chapeu-de-palha", "casco-para-o-braco", "presilha-da-kafra")
+        /** Las que no ocupan vaga (y las del grupo, que acepta su dueño). */
+        private val SIN_VAGA = setOf("marco", "jornada", "taekwon", "arma", "evento", "album", "eden-grupo", "prueba-grupo")
+
+        /**
+         * La vaga que ocupa [m]: «historia», «quadro» o «degrau»; «» si no se sabe (una tarjeta del juego que no es del Prólogo: la troca
+         * de clase y las habilidades no ocupan, y si el servidor dice otra cosa, lo dice en su `recusa`); null si no ocupa ninguna.
+         */
+        fun ranura(m: Mision): String? = when {
+            m.tipo == "tablero" -> "quadro"
+            m.tipo == "eden" -> "degrau"
+            m.tipo in SIN_VAGA -> null
+            m.id in PROLOGO -> "historia"
+            m.id.startsWith("habilidade-") -> null
+            else -> ""
+        }
+    }
 }
 
 object LectorDeMisiones {
@@ -79,8 +125,44 @@ object LectorDeMisiones {
         val ex = j.optJSONObject("execucao")
         val maximo = ex?.optInt("maximo", 0)?.takeIf { it > 0 }
         val aceptadas = ex?.optJSONArray("aceitas")?.length() ?: misiones.count { it.aceptada }
-        return ListaDeMisiones(misiones, maximo, aceptadas)
+        // Las vagas por tipo (`vagas` en uso, `limites` el máximo), como `contadorDeVaga` del juego.
+        val vagas = HashMap<String, Pair<Int, Int>>()
+        val usadas = ex?.optJSONObject("vagas"); val limites = ex?.optJSONObject("limites")
+        if (usadas != null && limites != null) for (k in listOf("historia", "quadro", "degrau")) {
+            val u = n(usadas, k) ?: continue; val l = n(limites, k) ?: continue
+            if (u >= 0 && l > 0) vagas[k] = u.toInt() to l.toInt()
+        }
+        return ListaDeMisiones(misiones, maximo, aceptadas, vagas)
     }
+
+    /**
+     * El motivo del servidor para no dejar aceptar (`recusa`), en palabras (v1.214): un texto de la tarjeta («Em recarga: 120 s»,
+     * «requer nivel 40», un motivo) o el objeto de un contrato del tablero ({motivo: nivel|ja-aceita|recarga|uma-por-vez|vagas, nivel,
+     * minutos, max}, como `recusaEmTexto` del juego). Null si no hay.
+     */
+    fun rechazo(r: Any?): String? = when (r) {
+        is JSONObject -> {
+            val motivo = r.optString("motivo")
+            when {
+                motivo == "nivel" && r.optInt("nivel", 0) > 0 -> "abre en el nivel ${r.optInt("nivel")}"
+                motivo == "recarga" && r.optInt("minutos", 0) > 0 -> "ya la entregaste: vuelve en ${tiempo(r.optInt("minutos"))}"
+                motivo == "vagas" && r.optInt("max", 0) > 0 -> "ya tienes ${r.optInt("max")} contratos en curso: recibe o abandona uno"
+                motivo.isNotBlank() -> Textos.rechazo(motivo)
+                else -> s(r, "texto")
+            }
+        }
+        is String -> r.trim().takeIf { it.isNotEmpty() && it != "null" }?.let { t ->
+            recargaSeg(t)?.let { "vuelve en ${tiempo((it + 59) / 60)}" }
+                ?: Regex("""^requer\s+n[ií]vel\s+(\d+)""", RegexOption.IGNORE_CASE).find(t)?.let { "abre en el nivel ${it.groupValues[1]}" }
+                ?: Textos.rechazo(t)
+        }
+        else -> null
+    }
+
+    /** «Em recarga: 120 s» (el texto de recarga de una tarjeta, `recargaEscrita` del juego) → 120; null si no es eso. */
+    fun recargaSeg(t: String?): Int? = t?.let { Regex("""^Em recarga:\s*(\d+)\s*s$""").find(it.trim())?.groupValues?.get(1)?.toIntOrNull() }
+
+    private fun tiempo(min: Int): String = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
 
     private fun s(o: JSONObject, k: String): String? = o.optString(k).takeIf { !o.isNull(k) && it.isNotBlank() }
 
@@ -110,23 +192,33 @@ object LectorDeMisiones {
                 s(r, "rotulo") ?: listOfNotNull(n(r, "quantidade")?.toString(), s(r, "tipo")).joinToString(" ")
             }
         }
+        val estado = (s(o, "estado") ?: "").lowercase()
+        // Las tarjetas del canal nuevo dicen qué se puede hacer (`acaoPrincipal`, el botón del juego): con «aceitar» o «iniciar» se acepta;
+        // si no, su `recusa` dice por qué (sin vaga, recarga, nivel). Una disponible sin ninguna de las dos no se acepta desde la ventana
+        // (se empieza hablando con un NPC). Sin el campo (el canal viejo), como antes.
+        val accion = o.optJSONObject("acaoPrincipal")?.let { s(it, "acao") }
+        val aceptable = accion == "aceitar" || accion == "iniciar"
+        val rechazo = if (aceptable) null else rechazo(o.opt("recusa"))
+        val sinAccion = o.has("acaoPrincipal") && estado == "disponivel" && !aceptable && rechazo == null
         return Mision(
             id = o.optString("id"),
             nombre = s(o, "titulo") ?: s(o, "nome") ?: o.optString("id"),
             descripcion = s(o, "descricao") ?: "",
             tipo = s(o, "tipo") ?: "",
-            estado = (s(o, "estado") ?: "").lowercase(),
+            estado = estado,
             aceptada = o.optBoolean("aceita"),
             lista = o.optBoolean("pronta"),
-            ejecutable = o.optBoolean("executavel", true),
+            ejecutable = o.optBoolean("executavel", true) && !sinAccion,
             repetible = o.optBoolean("repetivel"),
-            esperaSeg = o.optInt("cooldownS", 0),
+            esperaSeg = o.optInt("cooldownS", 0).takeIf { it > 0 } ?: (if (aceptable) null else recargaSeg(o.opt("recusa") as? String)) ?: 0,
             dificultad = s(o, "dificuldade") ?: "",
             npc = s(o, "npc"),
             objetivos = objetivos,
             recompensas = recompensas,
             armas = (o.optJSONArray("armas") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optInt("item") > 0 }.map { it.optInt("item") to it.optString("nome", "Arma ${it.optInt("item")}") } },
             sugerido = o.optBoolean("sugerido"),
+            // Lo que ya está en curso o lista no se acepta: su `recusa` no importa.
+            rechazo = rechazo.takeIf { !o.optBoolean("aceita") && !o.optBoolean("pronta") },
         )
     }
 
@@ -184,6 +276,8 @@ class EstadoMisionesV2 {
     private var cenaJson: JSONObject? = null
     /** El Marco de Classe (`tipo:"marco"`): la troca de clase y sus pruebas. */
     private var marcoJson: JSONObject? = null
+    /** El Álbum de Memorias (`tipo:"album"`, v1.214): las páginas rasgadas son mini-misiones sin vaga. */
+    private var albumJson: JSONObject? = null
 
     /** El Marco de Classe tal como llegó (null si el servidor todavía no lo mandó). */
     fun marco(): MarcoDeClase? = MarcoDeClase.leer(marcoJson)
@@ -200,6 +294,7 @@ class EstadoMisionesV2 {
     fun reiniciar() {
         listo = false; rev = 0; tarjetas.clear(); execucao = null; quadro = null; armando = null; historiaJson = null; cenaJson = null
         edenJson = null; jornada.clear(); armasEsp = JSONArray(); taekwon = null; especialesArmando = null; idsV2.clear(); marcoJson = null
+        albumJson = null
     }
 
     /**
@@ -260,11 +355,19 @@ class EstadoMisionesV2 {
                     val x = d.optJSONObject(i) ?: continue
                     for (k in 0 until passos.length()) {
                         val p = passos.optJSONObject(k) ?: continue
-                        if (p.optString("id") == x.optString("id") && p.optString("estado") == "atual" && x.has("atual") && p.optInt("atual") != x.optInt("atual")) { p.put("atual", x.optInt("atual")); cambio = true }
+                        if (p.optString("id") != x.optString("id") || p.optString("estado") != "atual") continue
+                        if (x.has("atual") && p.optInt("atual") != x.optInt("atual")) { p.put("atual", x.optInt("atual")); cambio = true }
+                        // Las partes del paso (v1.214, como `historiaComDelta` del juego): un número por parte, en orden.
+                        val np = x.optJSONArray("partes"); val pp = p.optJSONArray("partes")
+                        if (np != null && pp != null && np.length() == pp.length()) for (q in 0 until np.length()) {
+                            val parte = pp.optJSONObject(q) ?: continue
+                            if (!np.isNull(q) && parte.optInt("atual") != np.optInt(q)) { parte.put("atual", np.optInt(q)); cambio = true }
+                        }
                     }
                 }
                 return Resultado(cambio, false)
             }
+            "album" -> { if (j.optJSONArray("memorias") == null) return Resultado(false, false); albumJson = j; return Resultado(true, false) }
             "cena" -> { if (j.optString("id").isBlank() || j.optJSONArray("falas") == null) return Resultado(false, false); cenaJson = j; return Resultado(true, false) }
             "eden" -> { if (j.optJSONArray("graus") == null) return Resultado(false, false); edenJson = j; return Resultado(true, false) }
             "eden-delta" -> {
@@ -359,7 +462,63 @@ class EstadoMisionesV2 {
                 lista.put(delTablero(m))
             }
         }
-        return JSONObject().put("v", 1).put("missoes", lista).put("execucao", execucao ?: JSONObject()).toString()
+        // Las páginas rasgadas del Álbum de Memorias (v1.214): mini-misiones sin vaga, por el canal nuevo.
+        albumJson?.optJSONArray("memorias")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { p -> delAlbum(p)?.let { lista.put(it) } } }
+        return JSONObject().put("v", 1).put("missoes", lista).put("execucao", execucionConVagas()).toString()
+    }
+
+    /**
+     * La `execucao` con las vagas del tablero y del Eden encima (v1.214, como `vagasDoFio` del juego): el tablero manda las suyas
+     * (`vagas: {usadas, max}`, «quadro») y el Eden también («degrau»); la `execucao` puede traer las tres o ninguna.
+     */
+    private fun execucionConVagas(): JSONObject {
+        val ex = JSONObject((execucao ?: JSONObject()).toString())
+        fun sobrepor(k: String, v: JSONObject?) {
+            v ?: return
+            if (!v.has("usadas") || !v.has("max") || v.optInt("max") <= 0) return
+            val usadas = ex.optJSONObject("vagas") ?: JSONObject().also { ex.put("vagas", it) }
+            val limites = ex.optJSONObject("limites") ?: JSONObject().also { ex.put("limites", it) }
+            usadas.put(k, v.optInt("usadas")); limites.put(k, v.optInt("max"))
+        }
+        sobrepor("quadro", quadro?.optJSONObject("vagas"))
+        sobrepor("degrau", edenJson?.optJSONObject("vagas"))
+        return ex
+    }
+
+    /**
+     * Una página rasgada del Álbum de Memorias (v1.214): `{id: "pagina-rasgada-<monstruo>", tipo: "pagina", estado: oculta|achada|
+     * em-curso|pronta|guardada, titulo, dica (el monstruo), atual, total, acao: aceitar|receber, premio: {expBase, expClasse, zeny}}`.
+     * Cae a veces cazando a los monstruos de las Crónicas y abre una mini-misión sin vaga: cazar más de esa especie (solo cuenta lo
+     * cazado después de aceptarla). Las ocultas (todavía no cayó), las ya guardadas y las memorias de capítulo no son misiones.
+     */
+    private fun delAlbum(p: JSONObject): JSONObject? {
+        if (p.optString("tipo") != "pagina") return null
+        val id = p.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val est = p.optString("estado")
+        if (est != "achada" && est != "em-curso" && est != "pronta") return null
+        idsV2 += id
+        val mob = Regex("""(\d+)$""").find(id)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+        val dica = p.optString("dica").takeIf { !p.isNull("dica") && it.isNotBlank() }
+        val acao = p.optString("acao").takeIf { !p.isNull("acao") && it.isNotBlank() }
+        val c = JSONObject().put("id", id).put("tipo", "album")
+            .put("titulo", p.optString("titulo").takeIf { !p.isNull("titulo") && it.isNotBlank() } ?: "Página rasgada")
+            .put("descricao", "Álbum de Memorias · página rasgada")
+            .put("estado", if (est == "achada") "disponivel" else "em-andamento")
+            .put("aceita", est != "achada").put("pronta", est == "pronta")
+            .put("executavel", est != "achada" || acao == "aceitar").put("repetivel", false)
+        val ob = JSONArray()
+        val total = p.optLong("total", 0L)
+        if (total > 0) ob.put(JSONObject().put("id", mob?.let { "matar-$it" } ?: id).put("descricao", "Cazar $total ${dica ?: "de esa especie"}")
+            .put("progresso", p.optLong("atual", 0L)).put("alvo", total).also { o -> mob?.let { o.put("mob", it) } })
+        c.put("objetivos", ob)
+        val rec = JSONArray()
+        p.optJSONObject("premio")?.let { pr ->
+            listOf("expBase" to " de EXP base", "expClasse" to " de EXP de clase", "zeny" to " zeny").forEach { (k, sufijo) ->
+                pr.optLong(k, 0L).takeIf { it > 0 }?.let { rec.put(JSONObject().put("rotulo", "%,d".format(it) + sufijo)) }
+            }
+        }
+        c.put("recompensas", rec)
+        return c
     }
 
     /**
@@ -377,7 +536,9 @@ class EstadoMisionesV2 {
             .put("aceita", est == "em-andamento" || est == "pronta").put("pronta", est == "pronta")
             .put("executavel", est != "disponivel" || acao == "aceitar").put("repetivel", false)
             .put("sugerido", cu.optBoolean("sugerido"))
-        cu.optString("recusa").takeIf { it.isNotBlank() }?.let { c.put("npc", it) }
+        // Por qué no se puede aceptar (v1.214: antes iba como «npc» y el piloto avisaba «hazlo dentro del juego»).
+        if (est == "bloqueada" || (est == "disponivel" && acao != "aceitar"))
+            cu.optString("recusa").takeIf { !cu.isNull("recusa") && it.isNotBlank() }?.let { c.put("recusa", it) }
         c.put("objetivos", cu.optJSONArray("objetivos") ?: JSONArray())
         val rec = JSONArray()
         cu.optJSONObject("premio")?.let { p -> listOfNotNull(p.optString("titulo").ifBlank { null }, p.optString("extra").ifBlank { null }).forEach { rec.put(JSONObject().put("rotulo", it)) } }
@@ -400,7 +561,8 @@ class EstadoMisionesV2 {
             .put("estado", when (est) { "em-andamento", "pronta" -> "em-andamento"; else -> est })
             .put("aceita", est == "em-andamento" || est == "pronta").put("pronta", est == "pronta")
             .put("executavel", est != "disponivel" || acao == "aceitar").put("repetivel", false)
-        p.optString("recusa").takeIf { it.isNotBlank() && it != "null" }?.let { c.put("npc", it) }
+        if (est == "bloqueada" || (est == "disponivel" && acao != "aceitar"))
+            p.optString("recusa").takeIf { !p.isNull("recusa") && it.isNotBlank() && it != "null" }?.let { c.put("recusa", it) }
         val ob = JSONArray()
         p.optJSONArray("objetivos")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
             val x = JSONObject(o.toString())
@@ -435,49 +597,82 @@ class EstadoMisionesV2 {
     }
 
     /**
-     * Una misión del tablero (`quadro.missoes[]`), como `cartaoDoQuadro` del juego: estado
-     * oferecida (con `acao.acao = aceitar`) | em-curso | pronta; `titulo`, `atual`/`total`, `mapa`/
-     * `mapaRotulo` (o `onde`), `itens` [{id, quantidade, tem}] si es de entregar, `exp`, `expClasse`,
-     * `premio`. Se acepta con `aceitar` y se entrega con `receber`, id «quadro-N».
+     * Un contrato del tablero (`quadro.missoes[]`), como `missaoDaTela` y `cartaoDoQuadro` del juego: `{id, estado: oferecida|em-curso|
+     * pronta|recarga|em-breve, acao: aceitar|receber, alvoNome, mobId, atual, total, mapa, mapaRotulo, entrega: matar-e-entregar|toque,
+     * itens: [{id, quantidade, tem, nome}], expBase, expClasse, premio: {id, quantidade}, recusa: {motivo, nivel, minutos, max}, faltaMs}`.
+     * Se acepta con `aceitar` y se entrega con `receber`, id «quadro-N». También lee la forma vieja (`titulo`, `onde`, `exp`, `acao` objeto).
+     *
+     * v1.214: el contrato de caza tiene su monstruo (`mobId`: se ataca solo a ése, antes a todo el mapa); el de «cazar y entregar» tiene
+     * las dos partes, los abates y los objetos (antes solo los objetos: con los objetos juntos y los abates sin terminar, el piloto se
+     * quedaba «esperando que el servidor la marque lista»); el título es el del juego («Cazar 30× Zangão»), no «Tablero 7».
      */
     private fun delTablero(m: JSONObject): JSONObject {
         val est = m.optString("estado")
-        val id = "quadro-" + m.opt("id")
-        val c = JSONObject()
-        c.put("id", id)
-        c.put("tipo", "tablero")
-        val titulo = listOf("titulo", "nome", "rotulo").firstNotNullOfOrNull { k -> m.optString(k).takeIf { it.isNotBlank() } } ?: "Tablero ${m.opt("id")}"
-        c.put("titulo", titulo)
-        c.put("descricao", m.optString("descricao"))
+        val n = m.opt("id")
+        val id = "quadro-$n"
+        fun texto(k: String) = m.optString(k).takeIf { !m.isNull(k) && it.isNotBlank() }
+        fun largo(k: String) = if (m.has(k) && !m.isNull(k)) m.optLong(k) else null
+        val alvo = texto("alvoNome")
+        val mob = m.optInt("mobId", 0).takeIf { it > 0 }
+        val entrega = texto("entrega")
+        val itens = (m.optJSONArray("itens") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optInt("id") > 0 } }
+        val total = largo("total")
+        val atual = largo("atual")
+        fun nombreDe(it: JSONObject) = it.optString("nome").takeIf { n -> !it.isNull("nome") && n.isNotBlank() } ?: "Objeto ${it.optInt("id")}"
+        // Como `tituloDe` del juego: el contrato no trae título (la forma vieja sí).
+        val titulo = listOf("titulo", "nome", "rotulo").firstNotNullOfOrNull { texto(it) } ?: when {
+            alvo != null -> "Cazar ${total ?: "?"}× $alvo" + if (entrega == "matar-e-entregar") " y entregar los objetos" else ""
+            entrega == "toque" -> "Llevar el encargo"
+            itens.size == 1 -> "Entregar ${itens[0].optLong("quantidade")}× ${nombreDe(itens[0])}"
+            itens.isNotEmpty() -> "Entregar los objetos"
+            else -> "Tablero $n"
+        }
+        val c = JSONObject().put("id", id).put("tipo", "tablero").put("titulo", titulo).put("descricao", m.optString("descricao"))
         val acao = m.optJSONObject("acao")?.optString("acao") ?: m.optString("acao")
-        c.put("estado", when (est) { "em-curso" -> "em-andamento"; "pronta" -> "em-andamento"; "oferecida" -> "disponivel"; else -> est })
-        c.put("aceita", est == "em-curso" || est == "pronta")
+        val tomada = est == "em-curso" || est == "pronta"
+        c.put("estado", when (est) { "em-curso", "pronta" -> "em-andamento"; "oferecida" -> "disponivel"; else -> est })
+        c.put("aceita", tomada)
         c.put("pronta", est == "pronta")
         c.put("executavel", est != "oferecida" || acao == "aceitar")
         c.put("repetivel", true)
-        val onde = m.optJSONObject("onde")
-        val mapa = m.optString("mapa").ifBlank { onde?.optString("mapa") ?: "" }.ifBlank { null }
-        val mapaRotulo = m.optString("mapaRotulo").ifBlank { onde?.optString("rotulo") ?: "" }.ifBlank { null }
-        val objetivos = JSONArray()
-        val itens = m.optJSONArray("itens")
-        if (itens != null && itens.length() > 0) {
-            for (i in 0 until itens.length()) {
-                val it = itens.optJSONObject(i) ?: continue
-                objetivos.put(JSONObject().put("id", "coletar-" + it.optInt("id")).put("descricao", it.optString("nome", "Objeto ${it.optInt("id")}"))
-                    .put("progresso", it.optLong("tem")).put("alvo", it.optLong("quantidade")).put("itemId", it.optInt("id")).put("mapa", mapa ?: JSONObject.NULL))
+        // Por qué no se puede aceptar: la `recusa` del contrato; en recarga, cuánto falta; «em-breve», que todavía no llega.
+        if (!tomada && acao != "aceitar") {
+            val r = m.opt("recusa").takeIf { !m.isNull("recusa") }
+            val falta = largo("faltaMs")?.takeIf { it > 0 }
+            when {
+                r != null -> c.put("recusa", r)
+                est == "recarga" -> c.put("recusa", if (falta != null) JSONObject().put("motivo", "recarga").put("minutos", ((falta + 59_999) / 60_000).toInt()) else "ya lo entregaste; vuelve más tarde")
+                est == "em-breve" -> c.put("recusa", "llega en una actualización del juego")
             }
-        } else {
-            objetivos.put(JSONObject().put("id", id).put("descricao", titulo)
-                .put("progresso", if (m.has("atual")) m.optLong("atual") else JSONObject.NULL)
-                .put("alvo", if (m.has("total")) m.optLong("total") else JSONObject.NULL)
+        }
+        val onde = m.optJSONObject("onde")
+        val mapa = texto("mapa") ?: onde?.optString("mapa")?.takeIf { it.isNotBlank() }
+        val mapaRotulo = texto("mapaRotulo") ?: onde?.optString("rotulo")?.takeIf { it.isNotBlank() }
+        val objetivos = JSONArray()
+        // Solo entrega: sin monstruo y con objetos (los que ya tienes o juntas donde caen); «llevar el encargo» no tiene nada que hacer.
+        val soloEntrega = alvo == null && mob == null && entrega != "toque" && itens.isNotEmpty()
+        if (!soloEntrega && entrega != "toque") {
+            objetivos.put(JSONObject().put("id", mob?.let { "matar-$it" } ?: id).put("descricao", alvo?.let { "Cazar ${total ?: "?"}× $it" } ?: titulo)
+                .put("progresso", atual ?: JSONObject.NULL).put("alvo", total ?: JSONObject.NULL)
+                .put("mapa", mapa ?: JSONObject.NULL).put("mapaRotulo", mapaRotulo ?: JSONObject.NULL).also { o -> mob?.let { o.put("mob", it) } })
+        }
+        for (it in itens) {
+            objetivos.put(JSONObject().put("id", "coletar-" + it.optInt("id")).put("descricao", nombreDe(it))
+                .put("progresso", it.optLong("tem")).put("alvo", it.optLong("quantidade")).put("itemId", it.optInt("id"))
                 .put("mapa", mapa ?: JSONObject.NULL).put("mapaRotulo", mapaRotulo ?: JSONObject.NULL))
         }
         c.put("objetivos", objetivos)
         val rec = JSONArray()
-        listOf("exp" to " de EXP base", "expClasse" to " de EXP de clase").forEach { (k, sufijo) ->
-            if (!m.isNull(k) && m.opt(k) != null) rec.put(JSONObject().put("rotulo", m.opt(k).toString().let { v -> if (v.any { ch -> ch.isLetter() }) v else v + sufijo }))
+        listOf("expBase" to " de EXP base", "exp" to " de EXP base", "expClasse" to " de EXP de clase").forEach { (k, sufijo) ->
+            if (k == "exp" && m.has("expBase")) return@forEach
+            val v = m.opt(k)?.takeIf { !m.isNull(k) }?.toString()?.takeIf { it.isNotBlank() && it != "0" } ?: return@forEach
+            rec.put(JSONObject().put("rotulo", if (v.any { ch -> ch.isLetter() }) v else (v.toLongOrNull()?.let { "%,d".format(it) } ?: v) + sufijo))
         }
-        m.optJSONObject("premio")?.let { p -> rec.put(JSONObject().put("rotulo", p.optString("nome", "Premio"))) } ?: m.optString("premio").takeIf { it.isNotBlank() && it != "null" }?.let { rec.put(JSONObject().put("rotulo", it)) }
+        m.optJSONObject("premio")?.let { p ->
+            val q = p.optLong("quantidade", 1L)
+            val nombre = p.optString("nome").takeIf { !p.isNull("nome") && it.isNotBlank() } ?: p.optInt("id").takeIf { it > 0 }?.let { "objeto $it" } ?: "Premio"
+            rec.put(JSONObject().put("rotulo", if (q > 1) "${q}x $nombre" else nombre))
+        } ?: m.optString("premio").takeIf { it.isNotBlank() && it != "null" }?.let { rec.put(JSONObject().put("rotulo", it)) }
         c.put("recompensas", rec)
         return c
     }
@@ -495,12 +690,36 @@ data class PasoHistoria(
     val actual: Int?, val total: Int?, val mapa: String?, val mapaNombre: String?, val cenaId: String?, val cenaVista: Boolean, val recusa: String?,
     /** Por qué no se puede viajar al mapa del paso (`recusaDaViagem`: el mapa abre en un nivel más alto), en palabras; null si se puede. */
     val recusaViaje: String? = null,
+    /** Las partes del paso (v1.214, `partes: [{rotulo, atual, total}]`): cazar a varios monstruos, cada uno con su cuenta. */
+    val partes: List<ParteDelPaso> = emptyList(),
 ) {
     val esActual: Boolean get() = estado == "atual"
 }
 
-data class Historia(val capitulo: String, val pasos: List<PasoHistoria>) {
+data class ParteDelPaso(val rotulo: String, val actual: Int, val total: Int) {
+    val completa: Boolean get() = total > 0 && actual >= total
+}
+
+/**
+ * [proximoCapitulo] y [proximoNivel]: sin capítulo en curso, el que sigue y el nivel en que abre (`proximo`). [pausada]: la Historia
+ * está parada porque las misiones del juego están en el estilo «Só itens». [terminada]: ya no queda nada («Você chegou ao fim das
+ * Crônicas de Midgard»). v1.214: antes, sin capítulo en curso no había Historia (el piloto decía «esperando la historia del servidor»)
+ * y, con el capítulo terminado, el piloto la quitaba de su cola y el siguiente capítulo no se hacía.
+ */
+data class Historia(
+    val capitulo: String, val pasos: List<PasoHistoria>,
+    val proximoCapitulo: Int? = null, val proximoNivel: Int? = null, val pausada: Boolean = false, val terminada: Boolean = false,
+) {
     val actual: PasoHistoria? get() = pasos.firstOrNull { it.esActual }
+
+    /** Por qué no hay nada que hacer ahora, en palabras (para la pantalla y el piloto); null si hay un paso. */
+    val espera: String? get() = when {
+        terminada -> "Llegaste al fin de las Crónicas de Midgard."
+        pausada -> "La Historia está parada: tus misiones están en el estilo «Só itens» del juego. Vuelve a «Aventura completa» para seguirla."
+        actual != null -> null
+        proximoNivel != null -> "El capítulo ${proximoCapitulo ?: "siguiente"} abre en el nivel $proximoNivel."
+        else -> "Capítulo terminado: espera el siguiente."
+    }
 }
 
 data class Escena(
@@ -540,7 +759,20 @@ object LectorDeHistoria {
 
     fun historia(o: JSONObject?): Historia? {
         o ?: return null
-        val atual = o.optJSONObject("atual") ?: return null
+        val atual = o.optJSONObject("atual")
+        val caps = o.optJSONArray("capitulos")
+        val proximo = o.optJSONObject("proximo")
+        val pausada = o.optBoolean("pausada")
+        // Sin capítulo en curso: el siguiente y su nivel, o el fin (como `montarHistoriaDasCronicas` del juego: sin `atual` ni `proximo`
+        // y el último capítulo concluido).
+        if (atual == null) {
+            val ultimo = caps?.optJSONObject(caps.length() - 1)
+            val terminada = proximo == null && ultimo?.optString("estado") == "concluido"
+            if (proximo == null && !terminada && !pausada) return null
+            val cap = proximo?.optInt("capitulo", 0)?.takeIf { it > 0 }
+            return Historia(cap?.let { "Capítulo $it" } ?: ultimo?.let { s(it, "titulo") } ?: "Historia", emptyList(),
+                proximoCapitulo = cap, proximoNivel = proximo?.optInt("nivel", 0)?.takeIf { it > 0 }, pausada = pausada, terminada = terminada)
+        }
         val a = atual.optJSONArray("passos") ?: return null
         val pasos = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { p ->
             val cena = p.optJSONObject("cena")
@@ -552,10 +784,17 @@ object LectorDeHistoria {
                 mapa = s(p, "mapa"), mapaNombre = s(p, "mapaRotulo"), cenaId = cena?.let { s(it, "id") }, cenaVista = cena?.optBoolean("vista") == true,
                 recusa = recusa(p.opt("recusa")),
                 recusaViaje = recusaDelViaje(p.opt("recusaDaViagem"), s(p, "mapaRotulo") ?: s(p, "mapa")),
+                partes = p.optJSONArray("partes")?.let { pa -> (0 until pa.length()).mapNotNull { pa.optJSONObject(it) }
+                    .filter { it.optInt("total", 0) > 0 }.map { ParteDelPaso(s(it, "rotulo") ?: "", it.optInt("atual", 0), it.optInt("total")) } } ?: emptyList(),
             )
         }
-        val titulo = s(atual, "titulo") ?: atual.optInt("numero").takeIf { it > 0 }?.let { "Capítulo $it" } ?: "Historia"
-        return Historia(titulo, pasos)
+        val numero = atual.optInt("capitulo", 0).takeIf { it > 0 } ?: atual.optInt("numero", 0).takeIf { it > 0 }
+        val titulo = s(atual, "titulo") ?: numero?.let { "Capítulo $it" } ?: "Historia"
+        // El capítulo con todos sus pasos hechos: lo que sigue (si el servidor ya lo dice) o el fin.
+        val hecho = pasos.isNotEmpty() && pasos.none { it.esActual || it.estado == "a-seguir" }
+        val terminada = hecho && proximo == null && caps?.optJSONObject(caps.length() - 1)?.optString("estado") == "concluido"
+        return Historia(titulo, pasos, proximoCapitulo = proximo?.optInt("capitulo", 0)?.takeIf { it > 0 },
+            proximoNivel = proximo?.optInt("nivel", 0)?.takeIf { it > 0 }, pausada = pausada, terminada = terminada)
     }
 
     fun escena(o: JSONObject?): Escena? {

@@ -355,7 +355,7 @@ class ServicioCaza : Service() {
                 paso("su estado") { c.a.ocupacion = ocupacionDe(c.sesion, c) }
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 paso("el Eden") { edenAcompanante(c) }
-                paso("la Jornada") { recibirJornada(c.sesion, c.a.misiones, c.a.paso, "[${c.a.quien()}] ") }
+                paso("lo que se hace solo") { misionesSolas(c.sesion, c.a.misiones, c.a.paso, "[${c.a.quien()}] ", emptyList()) }
                 paso("seguir al líder") {
                     // Fuera del rango de nivel del grupo (el apoyo atrasado, el que renació o los que quedaron muy por encima de la principal
                     // que renació): caza por su cuenta y sale del grupo del juego (si no, nadie recibe la EXP repartida).
@@ -397,7 +397,7 @@ class ServicioCaza : Service() {
             sesion?.let { s ->
                 paso("el cambio de clase") { cambioDeClasePrincipal(s) }
                 paso("el Eden") { edenPrincipal(s) }
-                paso("la Jornada") { recibirJornada(s, Registro.misiones, Registro.paso, "") }
+                paso("lo que se hace solo") { misionesSolas(s, Registro.misiones, Registro.paso, "", Registro.piloto.cola) }
                 paso("la munición") { municionPrincipal(s) }
                 paso("los ensayos del pase") { quitarEnsayosDelPase(s) }
                 paso("la verificación del pase") { revisarVerificacionPase(s) }
@@ -612,7 +612,7 @@ class ServicioCaza : Service() {
                     val (n, ultimo) = it.rechazosMision[e.id] ?: (0 to 0L)
                     it.rechazosMision[e.id] = (if (ahoraR - ultimo > roidle.nucleo.PilotoDeMisiones.RECHAZOS_MS) 1 else n + 1) to ahoraR
                     it.pilotoClase?.rechazada(e.id, e.motivo, ahoraR)
-                    jornadaRechazada(it.sesion, e.id)
+                    solaRechazada(it.sesion, e.id)
                 }
                 // Murió en su prueba de clase: a la tercera en una hora la deja 1 h y avisa. Antes no había tope: revivía, el piloto de
                 // la prueba lo mandaba otra vez al mismo mapa y volvía a morir (perdiendo EXP cada vez).
@@ -3251,7 +3251,7 @@ class ServicioCaza : Service() {
                 if (e.nombre == "Nivel base") { if (nivelVisto in 1 until e.valor) revisarAutopiloto(); nivelVisto = e.valor }
             }
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
-            is Evento.MisionRechazada -> { Registro.piloto.rechazada(e.id, e.motivo, System.currentTimeMillis()); jornadaRechazada(sesion, e.id) }
+            is Evento.MisionRechazada -> { Registro.piloto.rechazada(e.id, e.motivo, System.currentTimeMillis()); solaRechazada(sesion, e.id) }
             is Evento.Muerte -> sesion?.let { alMorir(it, e.mapa) }
             is Evento.Codex -> alCodex(e)
             is Evento.Pase -> sesion?.let { verificarEventoPase(nombrePrincipal,it,e); pasear(it) }
@@ -3384,40 +3384,46 @@ class ServicioCaza : Service() {
             .mapNotNull { (id, n) -> Registro.datos.monstruos[id]?.takeIf { id !in evitar }?.let { it to n } }
     }
 
-    // ── Jornada de Midgard (v1.185) ─────────────────────────────────────────────────────────────
+    // ── Lo que se hace solo: la Jornada, los contratos listos del tablero y las páginas del Álbum (v1.185, v1.214) ────────────
 
-    /** (sesión, misión) → cuándo se pidió recibirla: la misma, una vez cada 2 min. */
-    private val jornadaPedidas = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    /** (sesión, misión) → cuántas veces seguidas el servidor no la dejó recibir: la espera se duplica (30 min, 1 h… hasta 6 h). */
-    private val jornadaRechazos = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** (sesión, acción, misión) → cuándo se pidió: la misma, una vez cada 2 min. */
+    private val solasPedidas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** (sesión, acción, misión) → cuántas veces seguidas el servidor no la dejó: la espera se duplica (30 min, 1 h… hasta 6 h). */
+    private val solasRechazos = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-    private fun claveJornada(s: Sesion, id: String) = "${System.identityHashCode(s)}:$id"
+    private fun claveSola(s: Sesion, acao: String, id: String) = "${System.identityHashCode(s)}:$acao:$id"
 
     /**
-     * El servidor rechazó recibir [id] en la sesión [s]: si era de la Jornada, no se vuelve a pedir enseguida (v1.212: antes se pedía
-     * cada 2 min para siempre, con dos líneas en el registro cada vez, si el servidor la seguía dando por lista).
+     * El servidor rechazó [id] en la sesión [s]: si era algo que se hace solo (recibir la Jornada o un contrato, aceptar o finalizar una
+     * página del Álbum), no se vuelve a pedir enseguida (v1.212: antes se pedía cada 2 min para siempre, con dos líneas en el registro
+     * cada vez, si el servidor la seguía dando por lista).
      */
-    private fun jornadaRechazada(s: Sesion?, id: String) {
-        val k = claveJornada(s ?: return, id)
-        if (jornadaPedidas.containsKey(k)) jornadaRechazos.merge(k, 1, Int::plus)
+    private fun solaRechazada(s: Sesion?, id: String) {
+        s ?: return
+        for (acao in listOf("receber", "aceitar")) {
+            val k = claveSola(s, acao, id)
+            if (solasPedidas.containsKey(k)) solasRechazos.merge(k, 1, Int::plus)
+        }
     }
 
     /**
-     * Las misiones de la Jornada que quedaron listas se reciben solas (la EXP de base y de clase), sin pasar por el piloto de misiones:
-     * la Jornada anda sola y no ocupa vaga. Si el servidor la paga al completarla, no llega ninguna lista y esto no hace nada.
+     * Lo que se hace solo, sin pasar por el piloto de misiones ([roidle.nucleo.MisionesSolas]): recibir la Jornada lista (la EXP de base y
+     * de clase; anda sola y no ocupa vaga), los contratos del tablero listos (siguen ocupando su vaga hasta recibirlos; con «Upar com o
+     * Quadro» el juego acepta el siguiente) y las páginas del Álbum de Memorias (aceptarlas en cuanto caen y finalizarlas). Lo que está en la
+     * cola del piloto lo hace el piloto. Si el servidor paga al completarla, no llega nada listo y esto no hace nada.
      */
-    private fun recibirJornada(s: Sesion, lista: roidle.nucleo.ListaDeMisiones?, paso: Paso, prefijo: String) {
+    private fun misionesSolas(s: Sesion, lista: roidle.nucleo.ListaDeMisiones?, paso: Paso, prefijo: String, cola: Collection<String>) {
         if (paso != Paso.CAZANDO || s.enMandado) return
         val ahora = System.currentTimeMillis()
-        val listas = roidle.nucleo.Jornada.listas(lista)
-        // La que ya no está lista (la recibió) olvida sus rechazos.
+        val pendientes = roidle.nucleo.MisionesSolas.pendientes(lista, cola)
+        // Lo que ya no está pendiente (se recibió o se aceptó) olvida sus rechazos.
         val prefijoSesion = "${System.identityHashCode(s)}:"
-        jornadaRechazos.keys.removeIf { k -> k.startsWith(prefijoSesion) && listas.none { claveJornada(s, it.id) == k } }
-        fun espera(k: String) = jornadaRechazos[k]?.let { n -> minOf(30 * 60_000L shl (n - 1).coerceAtMost(4), 6 * 60 * 60_000L) } ?: 120_000L
-        val m = listas.firstOrNull { val k = claveJornada(s, it.id); (jornadaPedidas[k] ?: 0L) < ahora - espera(k) } ?: return
-        jornadaPedidas[claveJornada(s, m.id)] = ahora
-        Registro.anotar("${prefijo}Jornada de Midgard: recibo «${m.nombre}».")
-        s.misionV2("receber", m.id)
+        solasRechazos.keys.removeIf { k -> k.startsWith(prefijoSesion) && pendientes.none { (acao, m) -> claveSola(s, acao, m.id) == k } }
+        fun espera(k: String) = solasRechazos[k]?.let { n -> minOf(30 * 60_000L shl (n - 1).coerceAtMost(4), 6 * 60 * 60_000L) } ?: 120_000L
+        val (acao, m) = pendientes.firstOrNull { (acao, m) -> val k = claveSola(s, acao, m.id); (solasPedidas[k] ?: 0L) < ahora - espera(k) } ?: return
+        solasPedidas[claveSola(s, acao, m.id)] = ahora
+        Registro.anotar(prefijo + roidle.nucleo.MisionesSolas.texto(acao, m))
+        s.misionV2(acao, m.id)
     }
 
     // ── Cursos del Eden ─────────────────────────────────────────────────────────────────────────
@@ -3884,7 +3890,7 @@ class ServicioCaza : Service() {
         val delGrupo = edenDelGrupo()
         val pruebasGrupo = pruebasDelGrupo()
         val extra = delGrupo + pruebasGrupo
-        val lista = if (extra.isEmpty()) base else roidle.nucleo.ListaDeMisiones(base.misiones + extra, base.maximoAceptadas, base.aceptadas)
+        val lista = if (extra.isEmpty()) base else base.copy(misiones = base.misiones + extra)
         // El curso de un acompañante entra a la cola apenas aparece (antes, solo en la revisión del Eden de cada minuto).
         for (m in delGrupo) if (m.id !in p.cola) { p.agregar(m.id); Registro.anotar("Eden: el grupo caza «${m.nombre}».") }
         // La prueba de clase de un acompañante va antes que los cursos del Eden (después de la prueba de la principal, si hay):

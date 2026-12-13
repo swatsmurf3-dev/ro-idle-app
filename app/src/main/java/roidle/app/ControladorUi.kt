@@ -495,7 +495,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     private fun tipoDeMision(o: String) = when (o) {
-        "tablero" -> "Tablero"; "eden" -> "Eden"; "jornada" -> "Jornada"; "arma" -> "Arma"; "taekwon" -> "Taekwon"; "marco" -> "Clase"; else -> "Historia"
+        "tablero" -> "Tablero"; "eden" -> "Eden"; "jornada" -> "Jornada"; "arma" -> "Arma"; "taekwon" -> "Taekwon"; "marco" -> "Clase"; "album" -> "Álbum"; else -> "Historia"
     }
 
     // ── Bot del juego (borrador por personaje) ───────────────────────────────────────────────────

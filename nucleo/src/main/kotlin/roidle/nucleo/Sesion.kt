@@ -3302,7 +3302,11 @@ object Textos {
         "anterior" -> "primero termina el paso anterior (anterior)"
         "pausada" -> "la Historia está en pausa porque tus misiones están en estilo «Solo objetos» (pausada)"
         "recarga" -> "aún no se puede repetir (recarga)"
-        else -> motivo.ifBlank { "sin motivo" }
+        // Los del tablero (v1.214, `recusaEmTexto` del juego).
+        "vagas" -> "ya tienes el máximo de contratos del tablero en curso; recibe o abandona uno (vagas)"
+        "ja-aceita" -> "ya está en curso (ja-aceita)"
+        "uma-por-vez" -> "esta faixa del tablero acepta un contrato a la vez; termina el que está en curso (uma-por-vez)"
+        else -> LectorDeMisiones.recargaSeg(motivo)?.let { "aún no se puede repetir: vuelve en ${(it + 59) / 60} min (recarga)" } ?: motivo.ifBlank { "sin motivo" }
     }
 
     fun accionDeMision(acao: String): String = when (acao) {

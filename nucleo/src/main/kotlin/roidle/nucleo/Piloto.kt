@@ -306,10 +306,19 @@ class PilotoDeMisiones {
         return decidirUna(m, lista, catalogo, mapaActual, ahora)
     }
 
-    /** El paso actual de la historia; null si ya no hay (se quita de la cola). */
+    /**
+     * El paso actual de la historia; null si ya no hay (se quita de la cola): solo al final de las Crónicas. v1.214: con el capítulo
+     * terminado se espera al siguiente (antes se quitaba de la cola y el capítulo siguiente no se hacía) y, si la Historia está parada
+     * por el estilo «Só itens» del juego, se dice eso.
+     */
     private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto? {
         h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
-        val p = h.actual ?: return null
+        if (h.terminada) return null
+        if (h.pausada) return PasoPiloto.Esperar("Historia: ${h.espera}")
+        val p = h.actual ?: return PasoPiloto.Esperar(when {
+            h.proximoNivel != null && nivelPersonaje in 1 until h.proximoNivel -> "Historia: el capítulo ${h.proximoCapitulo ?: "siguiente"} abre en el nivel ${h.proximoNivel}; sigo cuando llegues."
+            else -> "Historia: capítulo terminado; espero que el servidor abra el siguiente."
+        })
         p.recusa?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") }
         val cena = p.cenaId
         if (cena != null && (p.tipo == "cena" || p.acao == "ver-cena")) {
@@ -331,15 +340,22 @@ class PilotoDeMisiones {
         if (p.mapa != null) {
             // El mapa del paso no abre para su nivel (recusaDaViagem): el viaje no sale; se espera a tener el nivel.
             p.recusaViaje?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}; sigo cuando llegues.") }
-            val obj = Objetivo(p.id, p.titulo, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
+            // Con partes (cazar a varios monstruos), a quién atacar sale de las que faltan (v1.214): sus nombres, no el título del paso.
+            val faltan = p.partes.filter { !it.completa && it.rotulo.isNotBlank() }
+            val texto = if (faltan.isNotEmpty()) faltan.joinToString(" · ") { "${it.rotulo} (${it.actual}/${it.total})" } else p.titulo
+            val obj = Objetivo(p.id, texto, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
             // A quién atacar no se sabe: no se toca lo que ignoras (null), salvo que el catálogo diga quién hay ahí. Si el
             // mapa solo tiene al de la misión (nada que ignorar), se ignora nada: con null seguía lo que tú ignorabas y, si
             // era ese monstruo, la historia no avanzaba.
             val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
             return PasoPiloto.Cazar(HISTORIA, obj, p.mapa.substringBefore('@'), if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, null)
         }
-        return PasoPiloto.Esperar("Historia: «${p.titulo}».")
+        return PasoPiloto.Esperar("Historia: «${p.titulo}»" + (if (p.actual != null && p.total != null) " (${p.actual}/${p.total})" else "") +
+            if (esDeNivel(p.titulo)) ": se cumple subiendo de nivel; el bot sigue cazando." else ".")
     }
+
+    /** «Chegue ao nível 20», «Alcance o nível de classe 10»: un objetivo que se cumple subiendo de nivel (cazando), no hablando con nadie. */
+    private fun esDeNivel(texto: String): Boolean = Regex("""(?i)(^|[^a-z])(n[ií]vel|level|lv)([^a-z]|$)""").containsMatchIn(sinAcentos(texto))
 
     /**
      * [cuentaLaMochila]: lo que la misión pide entregar se cuenta en la mochila (casi todas; no un paso de «achar item» de la
@@ -351,10 +367,13 @@ class PilotoDeMisiones {
         if (m.lista) { entregando += m.id; return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id) }
         if (!m.aceptada) {
             return when {
-                m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía.")
+                m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía" + (m.rechazo?.let { ": ${it.trimEnd('.')}" } ?: "") + ".")
+                // El servidor dice por qué no deja aceptarla (sin vaga, nivel, recarga, uno a la vez): se espera, no es cosa de un NPC (v1.214).
+                m.rechazo != null -> PasoPiloto.Esperar("«${m.nombre}»: ${m.rechazo.trimEnd('.')}; lo vuelvo a mirar cuando cambie.")
                 !m.ejecutable -> PasoPiloto.Npc(m.id, "«${m.nombre}» se hace hablando con un NPC dentro del juego" + (m.npc?.let { " ($it)" } ?: "") + ".")
-                m.esperaSeg > 0 -> PasoPiloto.Esperar("«${m.nombre}» se puede repetir en ${m.esperaSeg / 60} min.")
-                lista.sinVaga -> PasoPiloto.Esperar("Sin vaga para aceptar «${m.nombre}»: entrega o abandona otra.")
+                m.esperaSeg > 0 -> PasoPiloto.Esperar("«${m.nombre}» se puede repetir en ${(m.esperaSeg + 59) / 60} min.")
+                // Cada tipo tiene sus vagas (v1.214): la troca de clase, la Jornada o una página del Álbum no esperan por los contratos.
+                lista.sinVagaPara(m) -> PasoPiloto.Esperar("Sin vaga para aceptar «${m.nombre}»: entrega o abandona otra de su tipo.")
                 m.sePuedeAceptar -> { tocadas += m.id; PasoPiloto.Aceptar(m.id) }
                 else -> PasoPiloto.Esperar("«${m.nombre}» no se puede aceptar ahora (${m.estado}).")
             }
@@ -513,6 +532,9 @@ class PilotoDeMisiones {
             if (abre != null && nivelPersonaje in 1 until abre)
                 return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» vive en mapas que abren desde el nivel $abre; sigo cuando llegues.")
         }
+        // «Chegue ao nível 20» (un paso de las Crónicas): se cumple cazando; no es «hazlo dentro del juego» (v1.214).
+        if (o.monstruo == null && esDeNivel(o.texto))
+            return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}»" + (if (o.progreso().isNotEmpty()) " (${o.progreso()})" else "") + " se cumple subiendo de nivel; el bot sigue cazando.")
         return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: eso no es cazar ni comprar; hazlo dentro del juego.")
     }
 }

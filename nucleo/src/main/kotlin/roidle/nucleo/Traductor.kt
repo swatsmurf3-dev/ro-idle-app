@@ -128,7 +128,7 @@ class TraducirServidor(private val datos: DatosDelJuego) {
 
     fun misiones(l: ListaDeMisiones): ListaDeMisiones = l.copy(misiones = l.misiones.map { mi ->
         mi.copy(
-            nombre = texto(mi.nombre), descripcion = texto(mi.descripcion), npc = mi.npc?.let { texto(it) },
+            nombre = texto(mi.nombre), descripcion = texto(mi.descripcion), npc = mi.npc?.let { texto(it) }, rechazo = mi.rechazo?.let { texto(it) },
             recompensas = mi.recompensas.map { recompensa(it) },
             objetivos = mi.objetivos.map { o -> o.copy(texto = texto(o.texto), mapaNombre = mapa(o.mapa, o.mapaNombre)) },
         )

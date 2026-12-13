@@ -1088,7 +1088,7 @@ object Registro {
             is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); if (seVendeId(e.itemId)) botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
             is Evento.Historia -> {
-                historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }, recusaViaje = it.recusaViaje?.let { r -> tr.texto(r) }) }) }
+                historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }, recusaViaje = it.recusaViaje?.let { r -> tr.texto(r) }, partes = it.partes.map { pt -> pt.copy(rotulo = tr.texto(pt.rotulo)) }) }) }
                 escena = e.escena?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) }, pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
             }
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }

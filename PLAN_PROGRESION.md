@@ -24,7 +24,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega | —, v1.213 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse | —, v1.213, v1.214 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -119,6 +119,19 @@ Con el próximo diagnóstico confirmar:
       sin nada. Espera (y dice por qué) si falta zeny o nivel.
     - *Comprobar:* en los eventos, «Misión «…»: voy a <tienda> a comprar …» y después la misión entregada. Detalle en
       `ESPECIFICACION.md`, sección v1.213.
+17. ✓ v1.214 · **Todas las misiones del juego, tipo por tipo.**
+    - *Evidencia:* Angel: «revises todas las misiones diferentes para que no se escape o tenga error ninguna».
+      - El tablero: atacaba a todo el mapa (sin `mobId`); «cazar y entregar» perdía la caza; los contratos listos que aceptó «Upar com
+        o Quadro» no se recibían y ocupaban la vaga.
+      - Las vagas se contaban en total: tres contratos dejaban sin vaga al Eden y a las pruebas.
+      - Los rechazos del servidor (nivel, recarga, vagas) avisaban «falta algo dentro del juego».
+      - La Historia salía de la cola al terminar un capítulo.
+      - El Álbum de Memorias no se leía.
+    - *Cómo:* el contrato completo (monstruo, título, caza y entrega, EXP); vagas por tipo; el rechazo se espera con su porqué; la Historia
+      espera el capítulo siguiente y lo hace; las páginas del Álbum son misiones sin vaga. Solos: la Jornada, los contratos y las
+      páginas listos se reciben, y las páginas que caen se aceptan.
+    - *Comprobar:* en los eventos, «Tablero: recibo el contrato «…»» y «Álbum de Memorias: acepto la página «…»». En la cola, la
+      Historia con «el capítulo N abre en el nivel X». Detalle en `ESPECIFICACION.md`, sección v1.214.
 
 ---
 

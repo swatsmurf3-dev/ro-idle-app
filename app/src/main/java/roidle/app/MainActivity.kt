@@ -1004,7 +1004,16 @@ class MainActivity : ComponentActivity() {
         k.poner(cab, k.rotulo("HISTORIA · ${h.capitulo}"), peso = 1f)
         k.poner(cab, k.rotulo("${h.pasos.count { it.estado == "feito" }}/${h.pasos.size} PASOS", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
-        if (pasoH == null) { k.poner(p, k.texto("Capítulo terminado. Espera el siguiente.", Hud.TENUE, 13f)); k.poner(col, p); return }
+        // v1.214: sin paso (capítulo terminado, el siguiente abre en un nivel, parada por el estilo «Só itens» o el fin), el porqué; y
+        // «Hacer la historia» sigue ahí para que el piloto haga el capítulo siguiente cuando abra.
+        if (pasoH == null || h.pausada) {
+            k.poner(p, k.texto(h.espera ?: "Capítulo terminado. Espera el siguiente.", Hud.TENUE, 13f))
+            if (!h.terminada) {
+                if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo("EL PILOTO SIGUE LA HISTORIA: HACE EL CAPÍTULO SIGUIENTE CUANDO ABRA", Hud.CIAN, 10.5f))
+                else k.poner(p, k.boton("Hacer la historia", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { hacer(PilotoDeMisionesId) })
+            }
+            k.poner(col, p); return
+        }
         val l = k.fila()
         k.poner(l, k.texto(pasoH.titulo, Hud.TINTA, 16.5f, Hud.titulo()), peso = 1f)
         if (pasoH.total != null && pasoH.total!! > 0) k.poner(l, k.texto("${pasoH.actual ?: 0}/${pasoH.total}", Hud.AMBAR, 14f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1090,7 +1099,7 @@ class MainActivity : ComponentActivity() {
         k.poner(p, f)
         when (m.tipo) {
             "tablero" -> "TABLERO DE MISIONES"; "eden" -> "EDEN · EQUIPAMIENTO"; "jornada" -> "JORNADA DE MIDGARD"
-            "arma" -> "MISIÓN DE ARMA"; "taekwon" -> "MISIÓN TAEKWON"; else -> null
+            "arma" -> "MISIÓN DE ARMA"; "taekwon" -> "MISIÓN TAEKWON"; "marco" -> "PRUEBA DE CLASE"; "album" -> "ÁLBUM DE MEMORIAS · SIN VAGA"; else -> null
         }?.let { k.poner(p, k.rotulo(it + (m.descripcion.takeIf { d -> m.tipo == "eden" && d.isNotBlank() }?.let { d -> " · ${d.uppercase()}" } ?: ""), Hud.AMBAR, 10f)) }
         if (bloqueada) { m.descripcion.takeIf { it.isNotBlank() }?.let { k.poner(p, k.texto(it, Hud.TENUE, 12.5f).apply { maxLines = 3 }) } }
         m.objetivos.forEach { o ->
@@ -1103,10 +1112,13 @@ class MainActivity : ComponentActivity() {
             k.poner(p, c)
         }
         if (m.recompensas.isNotEmpty()) k.poner(p, k.rotulo("RECOMPENSA: " + m.recompensas.joinToString(" · "), Hud.TENUE, 10f))
+        // v1.214: por qué el servidor no deja aceptarla ahora (sin vaga, nivel, recarga…).
+        m.rechazo?.takeIf { !m.aceptada && !m.lista }?.let { k.poner(p, k.texto(it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + ".", Hud.AMBAR, 12.5f)) }
 
         // El piloto: «Hacer» la deja en sus manos (aceptar, cazar cada objetivo y entregar).
         val enCola = Registro.piloto.cola.indexOf(m.id)
-        val sePuedeHacer = !bloqueada && (m.lista || m.aceptada || m.sePuedeAceptar || (!m.ejecutable && m.estado == "disponivel"))
+        // También la que hoy no se puede aceptar (sin vaga, recarga): el piloto espera y la acepta cuando el servidor la deje (v1.214).
+        val sePuedeHacer = !bloqueada && (m.lista || m.aceptada || m.sePuedeAceptar || ((!m.ejecutable || m.rechazo != null) && m.estado == "disponivel"))
         if (enCola >= 0) {
             val l = k.fila(6)
             k.poner(l, k.rotulo(if (enCola == 0) "EL PILOTO LA ESTÁ HACIENDO" else "EN LA COLA DEL PILOTO · #${enCola + 1}", Hud.CIAN, 10.5f), peso = 1f)
@@ -1139,9 +1151,9 @@ class MainActivity : ComponentActivity() {
                 k.poner(acc, k.botonLinea("Abandonar", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE) { orden("Abandonar") { it.mision("abandonar", m.id) } }, peso = 1f)
                 k.poner(p, acc)
             }
-            m.sePuedeAceptar && !datos.sinVaga -> k.poner(p, k.boton("Aceptar") { orden("Aceptar") { it.mision("iniciar", m.id) } })
-            m.sePuedeAceptar && datos.sinVaga -> k.poner(p, k.rotulo("SIN VAGA: ENTREGA O ABANDONA OTRA PARA ACEPTARLA", Hud.AMBAR, 10f))
-            !m.aceptada && !m.ejecutable && m.estado == "disponivel" -> k.poner(p, k.rotulo("SE HACE HABLANDO CON EL NPC DENTRO DEL JUEGO", Hud.TENUE, 10f))
+            m.sePuedeAceptar && !datos.sinVagaPara(m) -> k.poner(p, k.boton("Aceptar") { orden("Aceptar") { it.mision("iniciar", m.id) } })
+            m.sePuedeAceptar && datos.sinVagaPara(m) -> k.poner(p, k.rotulo("SIN VAGA: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA", Hud.AMBAR, 10f))
+            !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" -> k.poner(p, k.rotulo("SE HACE HABLANDO CON EL NPC DENTRO DEL JUEGO", Hud.TENUE, 10f))
         }
         k.poner(col, p)
     }

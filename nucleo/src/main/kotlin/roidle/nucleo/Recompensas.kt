@@ -107,7 +107,8 @@ object PlanDeEden {
         // Con uno aceptado y sin entregar no se acepta otro, aunque ya no le quede nada que cazar (cumplió todo y falta que el servidor
         // lo marque listo): antes se aceptaba otro en ese rato.
         val ocupado = eden.any { it.aceptada && !it.lista }
-        val nuevo = if (!ocupado && !lista.sinVaga) eden.firstOrNull { it.sugerido && it.sePuedeAceptar && cazable(it) }?.id else null
+        // La vaga del Eden (v1.214: antes, el total de aceptadas; tres contratos del tablero dejaban al Eden sin curso).
+        val nuevo = if (!ocupado) eden.firstOrNull { it.sugerido && it.sePuedeAceptar && cazable(it) && !lista.sinVagaPara(it) }?.id else null
         return listos + enCurso + listOfNotNull(nuevo)
     }
 }

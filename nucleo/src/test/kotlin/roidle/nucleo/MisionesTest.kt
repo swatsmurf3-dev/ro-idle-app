@@ -344,7 +344,11 @@ class PilotoTest {
         assertEquals("prt_fild08", c.mapa)
         val aceptar = LectorDeHistoria.historia(JSONObject(historiaJson.replace("\"acao\":\"ver-cena\"", "\"acao\":\"aceitar\"").replace("\"tipo\":\"cena\"", "\"tipo\":\"missao\"")))!!
         assertEquals("aceitar", (p.decidir(l, cat, null, aceptar, null) as PasoPiloto.AccionHistoria).acao)
-        val fin = LectorDeHistoria.historia(JSONObject(historiaJson.replace("\"atual\",", "\"feito\",").replace("\"a-seguir\"", "\"feito\"")))!!
+        // Todos los pasos hechos sin el capítulo cerrado: el servidor todavía no abrió el siguiente; se espera en la cola (v1.214).
+        val todoHecho = historiaJson.replace("\"atual\",", "\"feito\",").replace("\"a-seguir\"", "\"feito\"")
+        val sinSiguiente = LectorDeHistoria.historia(JSONObject(todoHecho))!!
+        assertTrue((p.decidir(l, cat, null, sinSiguiente, null) as PasoPiloto.Esperar).texto.contains("capítulo terminado"))
+        val fin = LectorDeHistoria.historia(JSONObject(todoHecho.replace("[{\"numero\":1}]", "[{\"numero\":1,\"estado\":\"concluido\"}]")))!!
         assertEquals(PasoPiloto.Listo, p.decidir(l, cat, null, fin, null))
     }
 }

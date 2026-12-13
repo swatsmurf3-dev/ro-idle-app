@@ -255,14 +255,15 @@ acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
 
 | tipo | qué es |
 |---|---|
-| `estado` (en partes) / `delta` | las tarjetas: misiones con la misma forma del canal viejo; `execucao` {maximo, aceitas, vagas{historia, quadro, degrau}} |
+| `estado` (en partes) / `delta` | las tarjetas: misiones con la misma forma del canal viejo; `execucao` {maximo, aceitas, vagas{historia, quadro, degrau}, limites{…}}: cada tipo con sus vagas (Historia 1, tablero 3, Eden 1; la troca de clase, las habilidades, la Jornada, Taekwon, eventos, armas y el Álbum no ocupan). Desde v1.214 la app lee de cada tarjeta `acaoPrincipal` {acao: iniciar\|aceitar\|finalizar\|receber} (sin ella, una `disponivel` no se acepta desde la ventana) y `recusa` («Em recarga: N s», «requer nivel N», sin vaga) |
 | `recusa` | {id, motivo}: el servidor rechazó una acción (nivel, vaga, anterior, pausada…) |
-| `quadro` / `quadro-delta` | el **tablero**: misiones `oferecida` (acao aceitar) → `em-curso` (atual/total, mapa) → `pronta`; id «quadro-N»; se aceptan con `aceitar` y se entregan con `receber`; las de entregar traen `itens` [{id, quantidade, tem}] |
-| `historia` / `historia-delta` | la **Historia**: capítulos y pasos `{tipo: cena|missao|cacar|obter, estado: atual|a-seguir|feito, acao: ver-cena|aceitar|receber, atual, total, mapa, cena:{id, vista}}` |
+| `quadro` / `quadro-delta` | el **tablero**: misiones `oferecida` (acao aceitar) → `em-curso` (atual/total, mapa) → `pronta`, o `recarga` / `em-breve`; id «quadro-N»; se aceptan con `aceitar` y se entregan con `receber`. Cada contrato: `alvoNome` y `mobId` (a quién cazar), `entrega` (`matar-e-entregar`: cazar y después entregar los `itens`; `toque`: llevar el encargo), `itens` [{id, quantidade, tem, nome}], `expBase`, `expClasse`, `premio` {id, quantidade}, `recusa` {motivo: nivel\|ja-aceita\|recarga\|uma-por-vez\|vagas}, `faltaMs`; el título lo arma el cliente («Caçar 20× Rocker e entregar os itens»). Con `vagas` {usadas, max}. «Upar com o Quadro» acepta solo el contrato siguiente cuando se recibe el anterior (v1.214) |
+| `historia` / `historia-delta` | la **Historia**: capítulos y pasos `{tipo: cena|missao|cacar|obter, estado: atual|a-seguir|feito, acao: ver-cena|aceitar|receber, atual, total, mapa, cena:{id, vista}, partes:[{rotulo, atual, total}]}`. Sin `atual`: `proximo` {capitulo, nivel} (el siguiente abre en ese nivel); sin `atual` ni `proximo` y el último capítulo `concluido`: el fin. `pausada`: parada por el estilo «Só itens» (v1.214) |
 | `cena` | diálogos de una escena `{id, npc, falas, escolha?:{pergunta, opcoes}}`; se pide con `historia-cena {cena}` y se cierra con `historia-cena-vista {cena, opcao?}` |
 | `eden` / `eden-delta` | el **Eden** (equipamiento): `graus` 1–4 con `cursos` {id, nome, estado: disponivel/em-andamento/pronta/concluida/bloqueada, objetivos [{id, descricao, mob, mapa, progresso, alvo}], acao {aceitar/receber}, armas [{item, nome}], premio}; aceptar/recibir con el id del curso; si hay varias armas, `receber` lleva `arma` (la elige el jugador); delta {curso, passos [{id, progresso}]} |
 | `especiais` (en partes) / `especiais-delta` | **Jornada de Midgard** (`jornada.cartoes`, empieza al cazar un objetivo), **misiones de arma** (`armas`) y **Taekwon** (`taekwon`, acciones por el canal viejo) |
-| `marco`, `album`, `recompensa`, `falas` | pruebas de clase, memorias, aviso de premio y diálogos |
+| `album` | el **Álbum de Memorias** (v1.214): `memorias` [{id, tipo: capitulo\|pagina, estado: oculta\|achada\|em-curso\|pronta\|guardada, titulo, dica, atual, total, acao: aceitar\|receber, premio {expBase, expClasse, zeny}}]. Las páginas rasgadas («pagina-rasgada-<monstruo>») caen cazando: cada una es una mini-misión sin vaga (cazar más de ese monstruo; cuenta lo cazado después de aceptarla); `aceitar` y `receber` con su id |
+| `marco`, `recompensa`, `falas` | pruebas de clase, aviso de premio y diálogos |
 
 **Estilo.** «aventura» (completo) o «itens» (solo objetos): con «itens» la Historia queda en pausa
 (motivo `pausada`). Se cambia con `{acao: estilo, estilo}`.
@@ -275,7 +276,9 @@ entrega: el piloto va a la tienda del NPC que lo vende (v1.213).
 **El piloto** (Piloto.kt): acepta, va al mapa del objetivo (o al mapa del catálogo donde cae el objeto),
 ataca solo al monstruo del objetivo (`matar-N`, el que suelta el objeto, o el nombrado en el texto:
 «Cazar 20 Rocker», «Hornet Hunting»), compra en una tienda lo que se entrega y no conviene cazar (v1.213),
-entrega, abre y cierra escenas, y pide al jugador las elecciones.
+entrega, abre y cierra escenas, y pide al jugador las elecciones. Cada tipo con sus vagas, y el rechazo del
+servidor se espera en vez de avisar que falta un NPC (v1.214). Sin pasar por el piloto se reciben solos la
+Jornada, los contratos listos del tablero y las páginas del Álbum, y se aceptan las páginas que caen (v1.214).
 
 ## Autopiloto (v36)
 
@@ -3869,3 +3872,120 @@ Cambian 12 habilidades; los monstruos, los objetos y los pesos quedan igual.
 - El núcleo, en verde: 818 pruebas. La app, en «Pruebas».
 - **No visto en vivo:** una salida a comprar para una misión, con el NPC de verdad y el zeny que se descuenta. Tampoco el rechazo de
   la Historia con su texto nuevo.
+
+## Todas las misiones del juego, tipo por tipo: que ninguna se escape ni se trabe (v1.214, 13-dic-2026)
+
+**Pedido** (Angel): «Quiero que revises todas las misiones diferentes para que no se escape o tenga error ninguna».
+
+### Los tipos de misión del juego y lo que hacía la app
+
+Leído del cliente y la wiki del 13-dic (cliente 2.0.0-20261212125550, motor 271; sin cambios desde v1.213). Cada tipo, con su vaga en
+el juego y lo que fallaba en la app:
+
+| Tipo | Mensaje | Vaga | Lo que fallaba |
+|---|---|---|---|
+| Historia (Crónicas de Midgard) | `historia` | 1 | Al terminar un capítulo se quitaba de la cola: el siguiente no se hacía. «Só itens» y el nivel del capítulo siguiente no se decían. Un paso de cazar a varios monstruos (`partes`) no se usaba. |
+| Prólogo (6 misiones) | tarjetas | la de la Historia | — |
+| Tablero (contratos) | `quadro` | 3 | Ver abajo: la caza sin `mobId`, «cazar y entregar» sin la caza, títulos, EXP, rechazos y los listos sin recibir. |
+| Eden (cursos) | `eden` | 1 | Tres contratos del tablero lo dejaban «sin vaga». Su rechazo avisaba que faltaba un NPC. |
+| Pruebas de clase | `marco` | — | Su rechazo avisaba que faltaba un NPC. |
+| Jornada de Midgard | `especiais` | — | Se recibía sola (v1.185). |
+| Habilidades, Taekwon, armas, eventos | tarjetas, `especiais` | — | Con el total de aceptadas en el máximo, el piloto esperaba una vaga que no hacía falta. |
+| Álbum de Memorias (páginas rasgadas) | `album` | — | No se leía. |
+
+Lo que se encontró en cada uno:
+
+- **El tablero.** El contrato nuevo no trae título: el juego lo arma con `alvoNome` y `total` («Caçar 20× Rocker»). La app leía
+  `titulo` y mostraba «Tablero 5».
+  - Sin el nombre ni el `mobId`, el piloto no sabía a quién atacar y atacaba a todo el mapa.
+  - Un contrato «cazar y entregar» (`matar-e-entregar`) perdía la caza: con los objetos ya en la mochila, el piloto daba los
+    objetivos por cumplidos y se quedaba esperando.
+  - La EXP llega en `expBase` y `expClasse`, y el premio en un objeto: no se mostraban.
+  - El rechazo del servidor (`recusa` {motivo: nivel, recarga, vagas, uma-por-vez…}) se tomaba por «se hace con un NPC». El piloto
+    paraba y llegaba al teléfono «Misión: falta algo dentro del juego».
+  - El contrato listo que aceptó «Upar com o Quadro» del juego (no el piloto) no se recibía nunca. Seguía ocupando su vaga, y Upar
+    no aceptaba el siguiente.
+- **Las vagas.** El juego cuenta las vagas por tipo: Historia 1, tablero 3 y Eden 1 (`execucao.vagas` y `limites`, más las `vagas` del
+  tablero y del Eden). La app contaba el total de aceptadas contra un máximo. Tres contratos dejaban «sin vaga» a un curso del Eden, a
+  una prueba de clase o a una misión de Taekwon, que no ocupan vaga del tablero.
+- **Las tarjetas del canal nuevo** traen `acaoPrincipal`: si se aceptan (`iniciar`, `aceitar`) o no. Traen también `recusa`, el
+  porqué, como texto: «Em recarga: 120 s», «requer nivel 30». La app no los leía. Una tarjeta en recarga o sin el nivel avisaba que
+  faltaba un NPC.
+- **La Historia sin paso actual.**
+  - Con el capítulo terminado y el siguiente que abre en un nivel (`proximo` {capitulo, nivel}), la app decía «esperando la
+    historia» o la sacaba de la cola. Al llegar al nivel, el capítulo siguiente no se hacía.
+  - Parada por el estilo «Só itens» (`pausada`), no decía por qué.
+  - Un paso que se cumple subiendo de nivel («Chegue ao nível 20») avisaba que faltaba algo dentro del juego.
+- **El Álbum de Memorias.** Cazando a los monstruos de las Crónicas caen a veces páginas rasgadas. Cada una es una mini-misión sin vaga:
+  cazar 30 más de ese monstruo, y solo cuenta lo cazado después de aceptarla. Paga EXP de base, de clase y zeny. Quedaban sin aceptar
+  y sin recibir.
+
+### Qué cambia
+
+- **El tablero completo.**
+  - El título, como el juego: «Cazar 20× Rocker», «Cazar 20× Rocker y entregar los objetos», «Entregar 5× Jellopy», «Entregar los
+    objetos», «Llevar el encargo».
+  - El piloto ataca solo al monstruo del contrato (`mobId`) en su mapa.
+  - «Cazar y entregar» tiene las dos partes. Primero la caza; los objetos que faltan se cazan donde caen o se compran (v1.213).
+  - La recompensa: EXP de base y de clase, y el objeto del premio.
+  - El rechazo, en palabras: «Ya tienes 3 contratos en curso: recibe o abandona uno», «Ya la entregaste: vuelve en 2 h 10 min»,
+    «Abre en el nivel 40».
+- **Cada tipo con sus vagas** (`ListaDeMisiones.sinVagaPara`):
+  - Sin vaga se espera solo si la vaga de ese tipo está llena.
+  - Eden, pruebas, Jornada, Taekwon, armas, habilidades, eventos y Álbum no esperan por los contratos.
+  - Sin las vagas por tipo (un servidor viejo) se cuenta el total como antes.
+  - El plan del Eden también mira la vaga del Eden.
+- **El rechazo se espera, no se avisa.**
+  - Una misión que el servidor no deja aceptar (sin vaga, nivel, recarga, ya aceptada, una a la vez) queda en la cola del piloto con
+    su porqué: ««Cazar 20× Rocker»: abre en el nivel 40; lo vuelvo a mirar cuando cambie.» Ya no manda el aviso de NPC.
+  - La tarjeta lo muestra en ámbar y deja ponerla en la cola: el piloto la acepta cuando el servidor la deje.
+  - «Se hace hablando con el NPC» queda solo para lo que de verdad no se acepta desde la ventana.
+- **La Historia sigue sola de capítulo en capítulo.**
+  - Con el capítulo terminado, el piloto espera en la cola. Dice «el capítulo 4 abre en el nivel 40; sigo cuando llegues» o «espero
+    que el servidor abra el siguiente», y lo hace cuando abre.
+  - Se quita de la cola solo al final de las Crónicas.
+  - Parada por «Só itens», lo dice: hay que volver a «Aventura completa» en el juego.
+  - El paso de cazar a varios monstruos ataca a los que faltan, por las `partes` («Lobo (3/10) · Esporo (0/5)»). El `historia-delta`
+    actualiza esas cuentas.
+  - Un paso de subir de nivel espera cazando: «… se cumple subiendo de nivel; el bot sigue cazando.» Igual un objetivo de misión que
+    pide un nivel.
+  - La pantalla de la Historia dice por qué espera y deja «Hacer la historia» aunque no haya paso, para que siga al abrir el siguiente.
+- **El Álbum de Memorias.**
+  - Las páginas halladas, en curso y listas son misiones («ÁLBUM DE MEMORIAS · SIN VAGA»), con su monstruo, su cuenta y su premio.
+  - Se pueden poner en la cola del piloto: las acepta y caza su monstruo donde vive.
+- **Lo que se hace solo** (`MisionesSolas`; antes, solo la Jornada). Mientras caza, cada personaje (la principal y los acompañantes):
+  - recibe la Jornada lista, los contratos del tablero listos y las páginas del Álbum listas: «Tablero: recibo el contrato «Cazar 20×
+    Rocker».» El contrato recibido libera la vaga, y «Upar com o Quadro» acepta el siguiente;
+  - acepta las páginas del Álbum en cuanto caen, porque solo cuenta lo cazado después: «Álbum de Memorias: acepto la página «…»
+    (cuenta lo que caces desde ahora).»
+  - Lo que está en la cola del piloto lo hace el piloto. Lo que pide elegir un arma, lo elige el jugador.
+  - Cada cosa se pide una vez cada 2 min. Si el servidor la rechaza, la espera se duplica: 30 min, 1 h… hasta 6 h (como la Jornada
+    en v1.212).
+- **Los motivos que faltaban**, en palabras: `vagas`, `ja-aceita`, `uma-por-vez` y «Em recarga: N s».
+
+### Lo que sigue a mano
+
+- **La elección de una escena de la Historia.** No se deshace: el piloto espera y la elige el jugador en la pantalla.
+- **El arma de la recompensa** (Eden, misiones de arma), cuando hay varias: la elige el jugador, como antes.
+- **Las misiones de NPC fuera de la ventana de Misiones** (las recetas de la Culinária): se hacen hablando con el NPC dentro del juego.
+- **La Torre sem Fim** no es una misión: es un modo aparte del juego.
+- **Tomar la Historia o un contrato del tablero sin que se lo pidas.** El piloto hace lo que está en su cola o en «Hacer la historia».
+  Para aceptar contratos solos está «Upar com o Quadro» del juego, y la app ahora los recibe.
+
+### Comprobado
+
+- `TodasLasMisionesTest` (15 pruebas):
+  - `TableroCompletoTest` (4): el monstruo, el título y la EXP; cazar y entregar con sus dos partes; solo entrega, el encargo y la
+    forma vieja; el rechazo en palabras y la espera en vez del aviso de NPC.
+  - `VagasPorTipoTest` (2): tres contratos no dejan sin vaga al Eden ni a la prueba; las vagas por tipo y, sin ellas, el total.
+  - `TarjetasDelCanalNuevoTest` (4): `acaoPrincipal` y `recusa`; el rechazo del Eden y de la prueba; los motivos en palabras; el
+    objetivo de subir de nivel.
+  - `HistoriaQueSigueTest` (3): el capítulo terminado espera el siguiente; el fin y «Só itens»; las partes y el delta.
+  - `AlbumDeMemoriasTest` (2): las páginas como misiones sin vaga, aceptar y cazar su monstruo; lo que se hace solo, y lo de la cola
+    del piloto queda para el piloto.
+- En `MisionesTest`, la prueba de la Historia distingue ahora el capítulo terminado (espera) del fin (se quita).
+- El núcleo, en verde: 833 pruebas. La app, en «Pruebas».
+- **No visto en vivo:**
+  - un contrato listo recibido solo y el siguiente que acepta «Upar com o Quadro»;
+  - una página del Álbum aceptada al caer;
+  - el capítulo siguiente de la Historia tomado al llegar a su nivel.
