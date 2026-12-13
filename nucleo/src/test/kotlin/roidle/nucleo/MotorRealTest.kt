@@ -14,6 +14,9 @@ import kotlin.test.assertTrue
  * 2,8 s de espera).
  * v1.206: el balance de las habilidades del contenido 265 (motor del juego del 9-dic-2026): Crux Divinum ×2, Lâminas ×1,5 con
  * Asesino, las magias del Bruxo ×1,4.
+ * v1.217: el motor del contenido 271 (12-dic-2026), corrido con los mismos personajes: el golpe básico y la velocidad no llevan ajuste
+ * por clase (lo de la wiki del 28-nov no lo aplica el motor; el mismo juego le mostraba al Cruzado un golpe cada 852 ms), la DEX que
+ * anula el lanzamiento es 150 y el bot mete los golpes normales sin alargar el ciclo de la habilidad.
  */
 class MotorRealTest {
     private val datos = DatosDelJuego.delRecurso()
@@ -48,9 +51,10 @@ class MotorRealTest {
 
     @Test fun elGolpeBasicoSaleComoEnElJuego() {
         val p = pelea(cruzado, 1023) // Guerrero Orc: DEF 6, VIT 48
-        cerca(136.41 * 3.3, p.danoPorGolpe, que = "golpe del cruzado al Guerrero Orc (×3,3 del Templario)")
-        // El mismo golpe de una clase sin ese ajuste, como en la calculadora.
-        cerca(136.41, pelea(cruzado.copy(clase = "Knight"), 1023).danoPorGolpe, que = "el mismo golpe sin el ajuste de clase")
+        // El motor del contenido 271 le da 176,59 con Maestría en Espada 10 (+40 por golpe); sin ella, 136,41 como en el 236.
+        cerca(136.41, p.danoPorGolpe, que = "golpe del cruzado al Guerrero Orc")
+        // Sin ajuste por clase (v1.217; la v1.186 le ponía ×3,3 al Templario): lo mismo que un Caballero con lo mismo.
+        assertEquals(p.danoPorGolpe, pelea(cruzado.copy(clase = "Knight"), 1023).danoPorGolpe, 1e-9)
         assertEquals(100.0, p.aciertoPct, 1e-9) // el juego deja llegar al 100 %; antes la app cortaba en 95 %
         // La defensa por VIT de un monstruo es VIT + azar, no la de un jugador.
         assertEquals(49.5, MotorDeCaza.defensaVitMonstruo(48), 1e-9)
@@ -58,11 +62,13 @@ class MotorRealTest {
     }
 
     @Test fun laVelocidadDeAtaqueLlevaElBonoDelJuego() {
-        assertEquals(0.568, cruzado.intervaloSeg, 1e-9)                       // 2 × (474 × 0,6): el Templario ataca 40 % más rápido
-        assertEquals(0.384, cruzado.accionSeg, 1e-9)
-        assertEquals(0.852, cruzado.copy(clase = "Knight").intervaloSeg, 1e-9) // 2 × (474 × 0,9), el 10 % de casi todas
-        assertEquals(0.948, cruzado.copy(clase = "Gunslinger").intervaloSeg, 1e-9) // el Pistolero no lleva bono
-        assertEquals(2 * 331 / 1000.0, cruzado.copy(clase = "Star_Gladiator").intervaloSeg, 1e-9)
+        // 2 × (474 × 0,9): el 10 % de casi todas, también el Templario (el juego le muestra un golpe cada 852 ms; v1.217, antes 568).
+        assertEquals(0.852, cruzado.intervaloSeg, 1e-9)
+        assertEquals(0.526, cruzado.accionSeg, 1e-9)                          // 426 + 100 ms: el Golpe Fulminante, uno cada 0,53 s
+        assertEquals(0.852, cruzado.copy(clase = "Knight").intervaloSeg, 1e-9)
+        assertEquals(0.852, cruzado.copy(clase = "Gunslinger").intervaloSeg, 1e-9) // el Pistolero también lleva el 10 %
+        assertEquals(2 * (474 * 850 / 1000) / 1000.0, cruzado.copy(clase = "Star_Gladiator").intervaloSeg, 1e-9) // 15 %
+        assertEquals(2 * 474 / 1000.0, cruzado.copy(clase = "Ninja").intervaloSeg, 1e-9)                         // nada
         assertEquals("Lord_Knight", AjustesDelJuego.clase(4008)); assertEquals("Crusader", AjustesDelJuego.clase(14)); assertEquals("", AjustesDelJuego.clase(null))
     }
 
@@ -74,8 +80,8 @@ class MotorRealTest {
         // Crux Divinum pega ×2 con Templario y Paladino (contenido 265; en el 246 era ×2,5 y ×2,2).
         cerca(1431.78, EstrategiaDeHabilidades.danoPorUso(cruzado, p, cruz, t), que = "Crux Divinum 10")
         assertEquals(2.0, cruz.ajuste("Crusader"), 1e-9); assertEquals(2.0, cruz.ajuste("Paladin"), 1e-9); assertEquals(1.0, cruz.ajuste("Knight"), 1e-9)
-        // Sin esperas, se usa cada acción (0,38 s con su velocidad; antes la app contaba un golpe entero).
-        assertEquals(0.384, EstrategiaDeHabilidades.ritmo(cruzado, bash).ciclo, 1e-9)
+        // Sin esperas, se usa cada acción (0,53 s con su velocidad, como el motor; antes la app contaba un golpe entero).
+        assertEquals(0.526, EstrategiaDeHabilidades.ritmo(cruzado, bash).ciclo, 1e-9)
         assertEquals(0, EstrategiaDeHabilidades.ritmo(cruzado, bash).basicos)
     }
 
@@ -92,7 +98,8 @@ class MotorRealTest {
     @Test fun elAsesinoPegaMasConHojasDestructoras() {
         val a = Luchador.armar(63, Atributos(74, 66, 12, 2, 34, 3), 2500, srv(254, 0, 250, 500), listOf(EnMochila(1, 1251, 4, 1, 0x22, 0)), datos, "Assassin")
         val p = pelea(a, 1002)
-        cerca(210.13 * 2.05, p.danoPorGolpe, que = "golpe del asesino al Poring (×2,05)")
+        // Sin el ×2,05 de la wiki del 28-nov (v1.217): el motor del contenido 271 da 288,45 con Maestría en Katar 10 y Ataque Doble 10.
+        cerca(210.13, p.danoPorGolpe, que = "golpe del asesino al Poring")
         // Lâminas Destruidoras: ×1,5 con Asesino en el contenido 265 (en el 246, ×3; la calculadora dio 3.360 con ×2).
         cerca(3360.0 * 1.5 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×1,5 con Asesino)")
     }
@@ -104,10 +111,11 @@ class MotorRealTest {
         assertEquals(25, a.atkMunicion); assertEquals(81, a.atkStatus)
         cerca(100.44, pelea(a, 1002).danoPorGolpe, que = "flechazo al Poring")
         cerca(45.67, pelea(a, 1023).danoPorGolpe, 0.04, "flechazo al Guerrero Orc")
-        // Pistolero 55 con Six Shooter (ATK 30) y Balas (10): ATK 133, 123,95 de media; y su golpe no lleva el bono de velocidad.
+        // Pistolero 55 con Six Shooter (ATK 30) y Balas (10): ATK 133, 123,95 de media; su golpe lleva el 10 % de velocidad como
+        // todas las clases (v1.217; motor del juego, `vy`).
         val rev = datos.objetos.first { it.equipo?.armaTipo == "Revolver" && it.equipo?.atk == 30 }.id
         val g = Luchador.armar(55, Atributos(2, 55, 12, 2, 66, 6), 1500, srv(133, 0, 250, 514), listOf(EnMochila(1, rev, 4, 1, 0x22, 0), EnMochila(2, 13200, 10, 500, Municion.RANURA.toLong(), 0)), datos, "Gunslinger")
-        assertEquals(10, g.atkMunicion); assertEquals(1.028, g.intervaloSeg, 1e-9)
+        assertEquals(10, g.atkMunicion); assertEquals(0.924, g.intervaloSeg, 1e-9)
         cerca(123.95, pelea(g, 1002).danoPorGolpe, que = "balazo al Poring")
     }
 
@@ -119,14 +127,15 @@ class MotorRealTest {
         // Con el Bruxo ×1,4 del contenido 265 (en el 246, ×1,25: 8.689).
         cerca(8689.09 * 1.4 / 1.25, EstrategiaDeHabilidades.danoPorUso(b, p, fb, t), que = "Lanzas de Fuego 10")
         val r = EstrategiaDeHabilidades.ritmo(b, fb)
-        // Lanza en 0,65 s (no 1,3), espera 2,8 s (la del Ragnarok original, contenido 246; era 1,5) y mientras mete 3 golpes normales:
-        // un uso cada 3,45 s.
-        assertEquals(0.65, r.lanzamiento, 0.01); assertEquals(3.45, r.ciclo, 0.01); assertEquals(3, r.basicos)
+        // Lanza en 0,76 s (con DEX 74, el 49 % que falta hasta 150, por el 60 %; v1.217: hasta 130 salía 0,65), espera 2,8 s (la del
+        // Ragnarok original) y mientras mete 3 golpes normales, sin alargar el ciclo: un uso cada 3,56 s, como el motor del juego.
+        assertEquals(0.76, r.lanzamiento, 0.01); assertEquals(3.56, r.ciclo, 0.01); assertEquals(3, r.basicos)
         val r1 = EstrategiaDeHabilidades.ritmo(b, datos.habilidad(19, 1, "")!!)
-        assertEquals(0.18, r1.lanzamiento, 0.01); assertEquals(1.43, r1.ciclo, 0.01); assertEquals(1, r1.basicos)
-        // Trueno de Júpiter no tiene espera: se encadena al terminar de lanzar.
+        // Nivel 1: 0,21 + 1 s de espera; el golpe normal (al cumplirse los 0,884 s, más la acción) ya no cabe antes de que vuelva a estar lista.
+        assertEquals(0.21, r1.lanzamiento, 0.01); assertEquals(1.21, r1.ciclo, 0.01); assertEquals(0, r1.basicos)
+        // Trueno de Júpiter no tiene espera: se encadena al terminar de lanzar (2,13 s, como el motor).
         val jt = EstrategiaDeHabilidades.ritmo(b, datos.habilidad(84, 10, "")!!)
-        assertEquals(1.81, jt.ciclo, 0.01); assertEquals(0, jt.basicos)
+        assertEquals(2.13, jt.ciclo, 0.01); assertEquals(0, jt.basicos)
     }
 
     @Test fun losDatosOficialesCorrigenMonstruosYMapas() {

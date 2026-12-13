@@ -4152,3 +4152,108 @@ Copia del cliente y la wiki del 13-dic, sin cambios desde v1.215.
   - lo que nadie vende ni cae se pide en su mochila.
 - El núcleo, en verde: 853 pruebas. La app, en «Pruebas».
 - **No visto en vivo:** un acompañante saliendo a comprar para su curso mientras el grupo caza.
+
+## El motor de la app, revisado contra el del juego (v1.217, 13-dic-2026)
+
+**Pedido** (Angel): «Quiero que revises a fondo el motor, que realmente esté tomando las decisiones adecuadas, que esté haciendo todos
+los cálculos bien.»
+
+### Cómo se revisó
+
+- Con la copia del cliente y la wiki del 13-dic (motor del juego, contenido 271, el mismo de su servidor).
+- Cada fórmula de la app se comparó con el código del motor (`motor.js`) y con su wiki.
+- Además, 25 personajes de prueba (de Aprendiz 10 a Caballero Lord 80; todas las ramas) se armaron igual en la app y en la calculadora
+  del motor (`simularBasico`, `simularSkill`), contra los mismos monstruos.
+- Se comparó golpe por golpe: ATQ, acierto, crítico, intervalo, regeneración, daño de cada habilidad, lanzamiento y ritmo del bot.
+- Las decisiones (mapa por EXP/h y riesgo, habilidad por el SP que alcanza, riesgo por la peor pelea, roles y pociones) ya estaban
+  bien armadas. Lo que fallaba eran los números que les llegaban.
+
+### Qué estaba mal y qué cambia
+
+**Los monstruos** (`juego.json`, clave nueva `monstruosMotor`, sale de `herramientas/datos-del-motor.py`):
+
+- **Esquiva.** Es (nivel + AGI) × su factor de esquiva, que la wiki no publica (la Dríade, ×0,8). Un Caballero 60 le acierta el 92 %
+  (el motor midió 92,3 %); la app decía 66 %.
+- **Acierto** = nivel + DES del monstruo.
+- **Intervalo de sus golpes**: el mayor entre su retraso (entre 0,1 y 8 s) y su animación (la Dríade, 2,52 s).
+- **El corte de daño de la «escada alta»** (28 monstruos; la Kasa en thor_v03 pega el 2,27 %).
+- **Lo que cambia por mapa** (22 monstruos): la Banshee tiene 28.088 HP en abbey01, y 14.044 y corte 0,15 en abbey03. El mapa
+  elegido usa la variante de ese mapa (`DatosDelJuego.monstruo(id, mapa)`).
+
+**Tus golpes:**
+
+- **Sin ajuste de golpe básico por clase.** Las tablas de clase del motor están vacías: ninguna clase pega distinto. La app
+  multiplicaba el básico de varias clases: un Templario 65 pega 176 a un Guerrero Orc y la app le contaba 587. El Acólito (×4,2) y
+  el Mercader (×6,3) salían de una guía de noviembre, anterior al motor de ahora; el motor dio ×1 (Acólito 30, 55 al Lunático).
+- **Velocidad por clase.** Taekwon y Gladiador Estelar ×1,5, Ninja y Soul Linker sin bono; las demás, incluido el Pistolero, igual.
+- **HIT y FLEE sin el servidor** (la ruta y las builds): nivel × 1,35 + DES o AGI. La guía lo dice así: «HIT 40 (30 × 1,35) + 20 =
+  60… 92 %».
+- **Crítico**: (10 + SUE × 10/3)/10 %, ×2 con Katar. El Assassin Cross crita al 115 %.
+- **Ataque Duplo**: 7 % por nivel en Pícaro y Desordeiro con daga; 5 % en los demás.
+- **Perícia em Adaga** del Asesino y el Pícaro: + Ataque Duplo × 2,5 de ATQ con daga.
+- **Flagelo del Mal** contra no muertos y demonios: nivel × (nivel base/20 + 3). **Odio a las Fieras** contra insectos y bestias:
+  4 por nivel.
+
+**Lo que te pegan:**
+
+- **Tu defensa por VIT** como el motor: una parte fija (3·VIT/10 + VIT/2) y una al azar. Con VIT 49, 38 a 39.
+- **Su ATQ** al azar entre el mínimo y el máximo − 1.
+- **Su corte de daño y lo medido en el juego** también en el riesgo simulado (antes solo en el cálculo).
+- **Regeneración**: VIT/5 + HP máx/200 (mínimo 1) cada 6 s.
+- **Esquiva perfecta**: (SUE + 10)/1000.
+- **Cada poción** cura 100 % + 2 % por VIT + 10 % por Aumentar Recuperación de HP + 5 % por Aprender Pociones. Antes solo la VIT:
+  al Alquimista con las dos le contaba la mitad. Se usa en el riesgo, la compra, los roles y el grupo.
+
+**Las habilidades:**
+
+- **Lanzamiento.** Base × (1 − DES/150) × 0,6 × el factor de la clase (Sacerdote 0,7, Sumo Sacerdote 0,8, Sabio 0,9).
+  - La Luz Divina tiene 1 s de base, como dice su wiki: «sai em 0,6 s com 0 de DES».
+- **El ritmo del bot del juego.** Tras la habilidad, golpes normales cada intervalo, desde que termina de lanzar. El ciclo no se
+  alarga. Un Bruxo 85 con Bolas de Fuego 10: 3,56 s y 4 golpes, como el motor.
+- **Las de suelo pegan en oleadas** (`Oleadas`). El último uso espera solo las oleadas que lo terminan.
+  - Tormenta de Hielo: 10; 7,75 contra lo que se congela.
+  - Señor de los Truenos: 4.
+  - Meteoros: 2 + nivel/2.
+  - Muralla de Fuego: nivel + 4.
+  - Magnus relanzado: 2 a 3.
+  - Gran Cruz: 5,7.
+- **Magnus** pega también a los que no son no muertos ni demonios (con su % menor). Antes la app no lo dejaba elegir contra ellos.
+- **Terror Ácido.** (ATQ − VIT del monstruo) × la %, sin DEF, sin refino ni maestrías y sin fallar. Al Guerrero Orc: 552, como el
+  motor (antes 986).
+- **Demostración.** La bomba dura 40 s (60 en el nivel 5) y quema una vez por segundo. No se pone otra encima, así que el bot la
+  pone una vez por monstruo y pega con el arma mientras arde.
+  - Con el Alquimista 60 contra el Guerrero Orc: 431 por segundo, como el motor, y 10 SP por monstruo.
+  - Antes la app contaba un golpe cada 0,6 s: 660 por segundo y 10 SP cada 0,6 s.
+- **Gran Cruz.** Es híbrida: (ATQ tras la DEF + el refino + MATQ tras la DEF mágica) × la %, con el Sagrado dos veces (su wiki:
+  «a tabela de elementos multiplica duas vezes»).
+  - Antes era magia pura con un factor de clase ×2,5. Contra el Guerrero Orc daba casi lo mismo, pero contra los no muertos, donde
+    más se usa, la mitad: al Zumbi, 9.580 contra 18.939 del motor. Ahora 19.036.
+
+**La app (una vez):** lo aprendido de ritmo y pociones de cada mapa, la calibración y los factores medidos de cada personaje eran
+correcciones del cálculo viejo. Se olvidan una vez (`ap_motor_v217`). Las muertes, las horas, la EXP y el botín por abate se quedan.
+
+### Comprobado
+
+- `MotorV217Test` (7 pruebas) con los números del motor del juego:
+  - los monstruos (esquiva, acierto, intervalo, corte y variantes);
+  - tu defensa, regeneración, esquiva perfecta, HIT y FLEE, crítico y pociones;
+  - el básico de Sacerdote, Pícaro y Asesino, y el Sonic Blow;
+  - las magias del Bruxo y su ritmo, y las oleadas de las de suelo;
+  - Magnus, Luz Divina, Terror Ácido, Demostración y Gran Cruz.
+- Las pruebas que fijaban el balance viejo, puestas al día (`MotorRealTest`, `MotorPrecisoTest`, `MotorDelJuegoTest`,
+  `BalanceV206Test`, `ReglasHabilidadesTest`).
+- El núcleo, en verde: 860 pruebas. La app, en «Pruebas».
+- Contra el motor, en los 25 personajes:
+  - básico ×0,98–1,03, acierto, intervalo y regeneración iguales;
+  - cada habilidad ×1,00–1,02 por uso, con el mismo lanzamiento y ciclo.
+
+### Lo que queda distinto
+
+- **Gran Cruz contra blancos de mucha VIT e INT** (el Guerrero Orc): ×0,77–0,87. Contra no muertos, ×0,94–1,01.
+- **Tormenta de Hielo relanzada sin parar**: el motor promedia 8,9 oleadas útiles y la app cuenta 7,75. Solo pesa contra
+  monstruos de mucha vida que se congelan.
+- **El HIT que el Pistolero estima sin el servidor** sale 10 de más (141 contra 131). Con el servidor, el de la ventana manda.
+- **El HIT de más del Ataque Duplo** en los golpes dobles no se cuenta.
+- **El Falcão (HT_BLITZBEAT)** no está en los datos de habilidades de la app.
+- **No visto en vivo:** con el APK nuevo, que los mapas y habilidades elegidos y el riesgo de cada mapa coincidan con lo que pasa
+  cazando. Lo medido se vuelve a aprender solo.

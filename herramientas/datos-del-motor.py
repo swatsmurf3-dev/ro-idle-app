@@ -18,6 +18,9 @@ De ahí salen:
   · mapas[k].pc: casillas pisables del mapa (de su .gat, el mismo archivo que baja el cliente de
     assets.roclassicidle.com.br/data/<mapa>.gat), para saber cuántos monstruos quedan cerca en una habilidad de área.
     Solo si se pasa CARPETA_GAT con los .gat.
+  · monstruosMotor (v1.217): por monstruo, la animación de su golpe (pega cada la mayor entre su espera y esto), la parte de su
+    esquiva que cuenta (0,8 en casi la mitad), el corte del daño que te hace (0,15 en los Acidus…) y lo que cambia en algunos
+    mapas (HP, corte y esquiva).
   · motor: la versión del motor de donde salió todo (contenido y rev), para saber con qué versión del juego calcula la app.
   · expBaseTrans: la EXP de cada nivel de base de la transclase, de la tabla oficial de la wiki (tabelas.json, curvaDeExp.transclasse):
     desde el 50 pide 4 veces la curva original (la normal, el doble). Solo si se pasa tabelas.json.
@@ -183,6 +186,26 @@ if carpeta_gat:
         m["pc"] = pis
         medidos += 1
 
+# ── Lo de cada monstruo que la wiki no publica (v1.217) ─────────────────────────────────────────────────
+# monstruosMotor[id] = [animación del golpe (ms), parte de la esquiva que cuenta, corte del daño que hace, variantes por mapa]
+#   · animación (attackMotion): entre dos golpes suyos pasa la mayor entre su espera (attackDelay, la de la wiki) y esto; 108
+#     monstruos tienen la animación más larga (la Dríade espera 950 y pega cada 2.520).
+#   · esquiva (fatorDeFlee): su FLEE es (nivel + AGI) × esto; 0,8 en casi la mitad de los monstruos de este juego.
+#   · corte (corteDeDanoDaEscadaAlta): lo que queda del daño que te hace (0,15 en los Acidus, 0,0227 en los de Thor).
+#   · variantes: [[mapas], HP, corte, esquiva] en esos mapas (sin corte o sin esquiva = 1): el Laboratorio 2 tiene la mitad de HP
+#     y otro corte, la Mosca Caçadora esquiva menos en la prisión…
+mon_motor = {}
+for x in motor.get("monstros") or []:
+    s = x["snapshot"]
+    b = s["base"]
+    fila = [int(b.get("attackMotion") or 0), float(b.get("fatorDeFlee") or 1), float(s.get("corteDeDanoDaEscadaAlta") or 1)]
+    variantes = [[sorted(v["mapas"]), int(v["hp"]), float(v.get("corteDeDano") or 1), float(v.get("fatorDeFlee") or 1)]
+                 for v in x.get("variantes") or []]
+    if variantes:
+        fila.append(variantes)
+    mon_motor[str(s["mobId"])] = fila
+juego["monstruosMotor"] = mon_motor
+
 trans = None
 if tabelas:
     trans = [int(x) for x in tabelas["curvaDeExp"]["transclasse"]]
@@ -191,5 +214,6 @@ if tabelas:
 juego["motor"] = {"contenido": motor.get("conteudoVersion"), "rev": motor.get("rev")}
 destino.write_text(json.dumps(juego, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"Clases: {len(clases)} · objetos con efectos: {con} (dependen del refino o del arma: {dinamicos}) · "
+      f"monstruos: {len(mon_motor)} ({sum(1 for f in mon_motor.values() if len(f) > 3)} con variantes por mapa) · "
       f"mapas medidos: {medidos} de {len(juego['mapas'])} · curva trascendida: {'sí' if trans else 'no'} · "
       f"contenido del motor {motor.get('conteudoVersion')} (rev {motor.get('rev')}).")

@@ -1,6 +1,7 @@
 package roidle.nucleo
 
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -115,8 +116,11 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         // Reparar solo los valores anómalos conocidos; conservar los ajustes normales del servidor.
         val original = multiplicadores[i]
         val corregido = if (original in 0.009..0.013 && clave in setOf("GS_TRACKING", "GS_RAPIDSHOWER", "GS_FULLBUSTER")) original * 1000.0 else original
+        // La Luz Divina se lanza en 1 s base para el jugador (motor del juego, `cC`; la wiki: «Conjuração de 1 s, que no jogo sai em 0,6 s
+        // com 0 de DES»); la tabla trae los 2 s del clásico (v1.217).
+        val lanzaMs = if (clave == "AL_HOLYLIGHT") min(n[2], 1000) else n[2]
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
-            n[2] / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave,
+            lanzaMs / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave,
             sumas.getOrNull(i))
     }
 
@@ -251,6 +255,54 @@ object DanoEnArea {
     }
 }
 
+/**
+ * Las habilidades de suelo pegan varias oleadas al mismo blanco en cada lanzamiento (motor del juego, `ondasPorUso`, y la unidad de
+ * cada una: duración e intervalo; v1.217). Antes la app contaba una sola: la Ventisca salía casi 8 veces más floja, la Lluvia de
+ * Meteoros hasta 7, Magnus 2 a 3, la Barrera de Fuego 5 a 14 y la Ira de Thor 4, y el bot no las elegía donde rinden.
+ */
+object Oleadas {
+    /**
+     * Magnus relanzado en cuanto se puede (una luz cada 3 s mientras dura, 4 s + 1 por nivel; la nueva corta a la anterior): las luces
+     * que le llegan al blanco por uso, del motor del juego con el bot relanzándola (sola, 2 a 5).
+     */
+    private val MAGNUS = doubleArrayOf(2.0, 2.0, 2.3, 2.3, 2.3, 2.5, 2.5, 2.5, 3.0, 3.0)
+
+    /** Las oleadas de [h] que le llegan en promedio a [m] por lanzamiento (1 = las que no son de suelo). */
+    fun por(h: HabilidadOfensiva, m: MonstruoInfo?): Double = when (h.clave) {
+        // 10 nevadas en 4,6 s; cada 3 golpes congela (no a jefes ni a no muertos) y la siguiente le pega el 25 % (Agua contra congelado).
+        "WZ_STORMGUST" -> if (m == null || m.jefe || m.elemento == SumasDeRazon.ELEMENTO_MUERTO_VIVO) 10.0 else 7.75
+        "WZ_VERMILION" -> 4.0                                  // 4 truenos, uno cada 1,25 s
+        "WZ_METEOR" -> 2.0 + h.nivel.coerceIn(1, 10) / 2       // los meteoros: 2 en el 1, 7 en el 10
+        "MG_FIREWALL" -> h.nivel.coerceIn(1, 10) + 4.0         // los golpes de cada celda: 5 en el 1, 14 en el 10
+        "PR_MAGNUS" -> MAGNUS[(h.nivel - 1).coerceIn(0, 9)]
+        "CR_GRANDCROSS" -> 5.7                                 // la cruz alcanza al blanco unas 6 veces en 0,95 s
+        "AM_DEMONSTRATION" -> duracion(h)                      // la bomba quema una vez por segundo mientras dura
+        else -> 1.0
+    }
+
+    /**
+     * Segundos que la unidad de [h] se queda en el suelo sin que se pueda poner otra encima (0 = las demás). La Demostración dura
+     * 40 s en el 1 y 5 más por nivel, pega cada 1 s y no se repite en la misma celda: el bot la pone una vez por monstruo y mientras
+     * arde le pega con el arma (motor del juego: 391 por segundo de la bomba y 40 del arma de un Alquimista 60 contra un Guerrero Orc).
+     */
+    fun duracion(h: HabilidadOfensiva): Double = when (h.clave) {
+        "AM_DEMONSTRATION" -> 35.0 + 5 * h.nivel.coerceIn(1, 5)
+        else -> 0.0
+    }
+
+    /** Segundos entre una oleada y la siguiente (lo que tarda en caer la que termina al monstruo). */
+    fun cada(h: HabilidadOfensiva): Double = when (h.clave) {
+        "WZ_STORMGUST" -> 0.45
+        "WZ_VERMILION" -> 1.25
+        "WZ_METEOR" -> 1.0
+        "MG_FIREWALL" -> 0.02
+        "PR_MAGNUS" -> 3.0
+        "CR_GRANDCROSS" -> 0.17
+        "AM_DEMONSTRATION" -> 1.0
+        else -> 0.0
+    }
+}
+
 object EstrategiaDeHabilidades {
     /** Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. */
     fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean = ReglasHabilidades.compatibleArma(h.id, yo.armaTipo)
@@ -275,10 +327,13 @@ object EstrategiaDeHabilidades {
 
     /**
      * El ritmo real de una habilidad en este juego (medido con su motor, coincide al centésimo): el lanzamiento es el
-     * 60 % del clásico y se anula con DEX 130; después hay que esperar lo que diga la habilidad (o al menos lo que
+     * 60 % del clásico y se anula con DEX 150; después hay que esperar lo que diga la habilidad (o al menos lo que
      * tarda una acción), y mientras espera el bot NO se queda quieto: mete golpes normales cada vez que su ataque está
-     * listo. Tras cada golpe normal tiene que pasar una acción antes de volver a usar la habilidad.
-     * Golpe Fulminante: 0,53 s por uso (antes la app contaba 0,96). Lanzas de Fuego 10: 2,31 s con 2 golpes en medio.
+     * listo, desde que termina de lanzar, siempre que la acción de ese golpe acabe antes de que la habilidad vuelva a estar
+     * lista. El ciclo es lo que tarda la habilidad en estar lista otra vez: el golpe normal no lo alarga (v1.217, motor del
+     * juego `simularSustentado`; antes la app esperaba a que terminara el último golpe y las Lanzas de Fuego 10 del Bruxo
+     * salían cada 3,98 s, no cada 3,56 s, y Lâminas Destruidoras cada 1,67 s, no 1,5).
+     * Golpe Fulminante: 0,53 s por uso. Lanzas de Fuego 10 del Bruxo 85: 3,56 s con 4 golpes en medio.
      */
     fun ritmo(yo: Luchador, h: HabilidadOfensiva): Ritmo {
         // v1.188: el % del lanzamiento y de la espera que dan las canciones (Poema de Bragi) y el equipo; los espíritus, la espera de su habilidad.
@@ -286,11 +341,14 @@ object EstrategiaDeHabilidades {
         val esperaPct = (100 + yo.esperaPct + yo.efectos.delayPct).coerceAtLeast(0) / 100.0 * (yo.habEspera[h.id] ?: 1.0)
         val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) * lanzaPct + h.fijo
         val accion = yo.accionSeg
-        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), accion)
+        // Una unidad que no se repite en la misma celda (la Demostración) no se vuelve a poner mientras arde (v1.217).
+        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), max(accion, lanza + Oleadas.duracion(h)))
         val i = max(0.05, yo.intervaloSeg)
-        var n = 0; var ultimo = 0.0; var k = 1
-        while (k * i < lista - 1e-6 && k <= 60) { if (k * i >= lanza - 1e-6) { n++; ultimo = k * i }; k++ }
-        return Ritmo(lanza, if (n > 0) max(lista, ultimo + accion) else lista, n)
+        // El primer golpe normal, al cumplirse el intervalo del ataque y no antes de terminar de lanzar.
+        val margen = min(accion, i)
+        val primero = max(i, lanza)
+        val n = if (primero + margen > lista + 1e-6) 0 else floor((lista + 1e-6 - margen - primero) / i).toInt() + 1
+        return Ritmo(lanza, lista, n)
     }
 
     /** Segundos entre un uso y el siguiente. */
@@ -321,8 +379,11 @@ object EstrategiaDeHabilidades {
         // En cada ciclo entran además los golpes normales que el bot mete mientras la habilidad espera.
         val porCiclo = porUso + ritmo.basicos * p.danoPorGolpe
         val usos = ceil(m.hp / porCiclo)
-        // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico).
-        val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento, yo.intervaloSeg))
+        // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico); si
+        // pega en oleadas, hasta la que lo termina (v1.217).
+        val oleadas = Oleadas.por(h, m)
+        val faltan = if (oleadas > 1) ceil((m.hp - (usos - 1) * porCiclo).coerceAtLeast(1.0) / (porUso / oleadas)).coerceIn(1.0, ceil(oleadas)) else 1.0
+        val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento + (faltan - 1) * Oleadas.cada(h), yo.intervaloSeg))
         return (usos - 1) * ritmo.ciclo + ultimo to usos * sp
     }
 
@@ -332,7 +393,11 @@ object EstrategiaDeHabilidades {
     private fun danoPorUsoBase(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Double {
         val m = p.monstruo
         val porUso: Double
-        if (h.magica) {
+        if (h.clave == GRAN_CRUZ) {
+            // v1.217: híbrida, con el Sagrado dos veces y sin el factor de clase de la wiki (×2,5), que con el elemento una sola vez daba
+            // casi lo mismo contra un Guerrero Orc pero la mitad contra los no muertos (donde más se usa).
+            porUso = MotorDeCaza.granCruz(yo, m, t, h.multiplicador * h.factorContra(m, yo.nivel) * yo.efectos.habMult(h.clave), h.elemento ?: 6) * GRAN_CRUZ_MEDIDO
+        } else if (h.magica) {
             val matk = (yo.matkMin + yo.matkMax) / 2.0
             val elem = (h.elemento?.let { t.elemento(it, m.elemento, m.elementoNivel) } ?: 100) / 100.0
             // Por golpe, como el juego (wiki, «cadeia mágica»): MATK × la % del golpe, luego la MDEF en % y luego INT + VIT/2 del
@@ -344,6 +409,10 @@ object EstrategiaDeHabilidades {
             // v1.188: el % del equipo en esta habilidad multiplica la % del golpe (antes de la MDEF) y las cartas de magia contra raza, al final.
             porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem *
                 h.ajuste(yo.clase) * yo.efectos.multMagico(m)
+        } else if (h.clave == TERROR_ACIDO) {
+            // v1.217 (motor del juego y wiki de la habilidad): (ATQ − VIT del monstruo) × la %, sin DEF, sin refino ni maestrías y sin fallar.
+            val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)
+            porUso = MotorDeCaza.terrorAcido(yo, m, t, total * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
         } else {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
             val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)
@@ -352,8 +421,14 @@ object EstrategiaDeHabilidades {
             // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).
             porUso = g * MotorDeCaza.golpe(yo, m, t, total / g * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
         }
-        return porUso
+        // Las de suelo pegan varias oleadas al mismo blanco en cada uso (v1.217).
+        return porUso * Oleadas.por(h, m)
     }
+
+    private const val TERROR_ACIDO = "AM_ACIDTERROR"
+    private const val GRAN_CRUZ = "CR_GRANDCROSS"
+    /** Lo que el motor del juego da de más sobre la fórmula de la Gran Cruz (medido en 17 monstruos: 1,09 en los neutros, 1,03 a 1,05 en los no muertos). */
+    private const val GRAN_CRUZ_MEDIDO = 1.07
 
     /**
      * Elige: solo ataque básico si los monstruos caen en 1–2 golpes o si ninguna habilidad ahorra al

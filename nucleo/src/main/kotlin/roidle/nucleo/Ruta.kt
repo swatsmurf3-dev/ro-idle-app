@@ -245,7 +245,7 @@ object CazaEnGrupo {
         // con más de media por hora. v1.186: antes cualquier daño lo marcaba y los mapas en grupo perdían contra los de uno solo.
         val roja = Pociones.de(emptyList(), datos)
         val regenNatural = max(0.0, MotorDeCaza.regenSeg(tanque.yo) - tanque.yo.curaExtraSeg)
-        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * ciclo) / (roja.curaProm * (1 + tanque.yo.atributos.vit * 0.02)) * abates
+        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * ciclo) / (roja.curaProm * tanque.yo.multPocion) * abates
         val riesgo = when {
             peor >= tanque.yo.hpMax * 0.9 -> Riesgo.MORTAL
             peor >= tanque.yo.hpMax * 0.45 || pocionesTanque > 400 -> Riesgo.ARRIESGADO
