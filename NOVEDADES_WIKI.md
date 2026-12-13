@@ -1,0 +1,852 @@
+# Novedades de la wiki del juego (2 al 13 de diciembre de 2026)
+
+Este documento estudia todo lo nuevo de la wiki interna del juego, del 2 al 13 de diciembre: cómo funciona cada cosa y qué le toca a
+la app. Las fuentes son la copia del 13-dic de la rama `cliente-del-juego` (cliente 2.0.0-20261212125550, wiki a7174a5621, motor
+contenido 271, rev 6409383d6f):
+
+- las páginas de la wiki (`wiki/editorial.json`: guías, sistemas, FAQ, glosario y novedades);
+- el código del cliente (`cliente/Online.js`), para los paquetes y sus campos;
+- el motor de combate (`wiki/motor.js`), para las fórmulas;
+- el código de la app, para ver qué hace hoy.
+
+El estudio no cambia nada de la app. Sirve para leer y decidir.
+
+## En corto
+
+| Fecha | Novedad | Qué es | La app |
+|---|---|---|---|
+| 11-dic | **Torre sem Fim** | 50 pisos en grupo de 4 de clases distintas. 1 entrada gratis por semana, premios la primera vez y un cofre semanal | No la conoce |
+| 2-dic | **Cofre da Cidade** | Se dona zeny a una meta común. Quien donó gana de +10 a +50 % de EXP de base por 2 h | No (Angel: no donar zeny) |
+| 2-dic | **Família y Armazém da Família** | Hasta 4 cuentas comparten un armazém de 600 casillas. Solo el VIP guarda | No |
+| 2-dic | Álbum de Cartas | Registrar una carta da un bono permanente a la cuenta | Sí (v1.190) |
+| 3-dic | Culinária | Cocinar y comer platos | Sí (v1.209). La quest se hace a mano |
+| 4-dic | Armazém en lote | Guardar y sacar muchas cosas de una vez | Sí (v1.207) |
+| 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
+| 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | No (los bonos los aplica el servidor) |
+| 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | **La app usa 130** y calcula lanzamientos más cortos |
+| 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | **Faltan 7** en `buildsOficiales` |
+| 9 al 13-dic | Motor 265 → 271 | Balance de habilidades | Sí (v1.206, v1.210 y v1.213) |
+| 2 al 11-dic | Guías y sistemas actualizados | Missões, Bot, MVPs, Poções, Cartas, VIP, Asa de Mosca, Runas… | Ver cada sección |
+
+## Lo que pide un cambio o una decisión en la app
+
+1. **La DEX que anula el lanzamiento es 150, no 130.** La app cree que los magos lanzan más rápido de lo que lanzan: un 30 % más
+   rápido con DEX 99 y un 62 % con DEX 120. Arreglo: una constante y los números de las pruebas
+   ([detalle](#la-dex-que-anula-el-lanzamiento-150-no-130)).
+2. **Builds oficiales.** La wiki tiene 7 que la app no guardó (Bruxo de Conjuração Rápida, Super Aprendiz de Magia, Ninja de
+   Arremesso…). Una que la app usa, `Rogue/adaga-critico`, ya no existe. Arreglo: correr otra vez
+   `herramientas/equipo-de-builds.py` y ajustar tres asociaciones ([detalle](#9-builds-nuevas-28--33)).
+3. **Torre sem Fim.** Es la novedad grande. La wiki dice que se puede entrar con las 4 cuentas propias si son de 4 clases distintas.
+   La entrada gratis de cada semana da EXP, zeny, Selos de Runa, Elunium y Oridecon. **Decisión de Angel:** que la app suba sola una
+   vez por semana, sin pagar ([detalle](#1-torre-sem-fim-11-dic)).
+4. **Pociones Compactas.** Hacen lo mismo y pesan mucho menos: la Roja pesa 1 en vez de 5. La app compra siempre la más barata por
+   HP, así que nunca elige la Compacta. Encaja en la fase del peso ([detalle](#poções-2-dic)).
+5. **Despensa del homúnculo.** Guarda hasta 1.000 comidas sin peso, y esas comidas no cuentan para las misiones. Solo importa si hay un
+   Alquimista en el grupo ([detalle](#5-el-homúnculo-ressonância-despensa-ração-alquímica-e-intimidad-7-y-9-dic)).
+6. **Sin cambio:**
+   - El Cofre: Angel no quiere donar zeny.
+   - La Família: guardar pide VIP.
+   - Los Selos de Runa: la app no resortea, por pedido de Angel.
+   - Las dos contradicciones de la wiki: la app lee esos valores del servidor ([detalle](#contradicciones-de-la-wiki)).
+
+---
+
+## 1. Torre sem Fim (11-dic)
+
+### Quién entra y cómo
+
+- **Personajes de nivel 50 o más**, en un grupo de **exactamente 4**, todos en el mapa de **Alberta**. Se habla con el **Guardião da
+  Torre**, que también está en el menú de viaje.
+- La wiki lo dice así: «Podem ser as suas 4 contas, desde que sejam 4 classes diferentes».
+- Solo el **líder** inicia la subida. Cada miembro tiene **30 s** para aceptar, y nadie paga hasta que aceptan todos.
+- No se entra de **05:00 a 09:00** (hora de Brasilia), antes del Server Save.
+- **Una clase por grupo.** Las clases de una misma línea cuentan como iguales:
+  - la transclase repite (Caballero y Lord Knight);
+  - el personaje montado y el baby repiten;
+  - una 1ª clase sin 2ª es ella misma (dos Espadachines repiten).
+
+  Son distintos:
+  - las dos 2ª clases de una misma 1ª (Caballero y Cruzado);
+  - Bardo y Odalisca;
+  - Aprendiz y Super Aprendiz.
+
+  La regla solo vale dentro de la Torre.
+- **Hora pico.** Cada cuenta empieza 1 subida y hay un tope global de subidas a la vez, con otro tope fuera del pico. La ventana dice
+  cuántos lugares quedan y hasta qué hora dura el pico.
+
+### Entradas
+
+- **1 entrada gratis por semana y por personaje.** Vuelve el lunes a las 00:00 (Brasilia). Siempre empieza en el piso 1.
+- Hasta **2 entradas más por semana** con el **Ticket da Torre** (3 RO Cash en el RO Shop, ítem 9003013). Cada cuenta compra hasta 2
+  por semana. No se vende ni se intercambia, pero pasa por el Armazém da Família.
+- **Saltar pisos:** solo con ticket, y a un piso que los 4 ya alcanzaron esa semana. Cuesta **5.000.000 z** por jugador hasta el piso
+  24 y **10.000.000 z** del 25 en adelante. Los pisos saltados no dan el Baú do Topo.
+
+### Los pisos
+
+- Del 1 al 25 son el primer mapa (`1@tower`) y del 26 al 50 el segundo (`2@tower`).
+- Al morir el último monstruo, en **5 s** el grupo sube solo con el bot.
+- Hay **12 min por piso** (si se acaban, el piso empieza de nuevo) y **4 h** para toda la subida.
+- Cada 5 pisos hay **MVP**:
+
+  | Piso | MVP | Piso | MVP |
+  |---|---|---|---|
+  | 5 | Besouro-Ladrão Dourado | 30 | Lady Branca |
+  | 10 | Abelha-Rainha | 35 | General Tartaruga |
+  | 15 | Maya y Freeoni | 40 | Samurai Encarnado |
+  | 20 | Drake | 45 | Osíris |
+  | 25 | Flor do Luar | 50 | Faraó y Amon-Ra |
+
+- La wiki trae la lista completa de cada piso: de 30 a 60 monstruos conocidos (Poring y Metaling en el 1, Kraben en el 41, Grizzly en
+  el 49…).
+- Hay **7 especies que solo existen en la Torre**: Ovo de Besouro-Ladrão (nivel 4), Ovo de Dragão (43), Zangão Gigante (56), Vento da
+  Colina (43), Poltergeist (51), Mão de Ferro (47) y Verme Ancião (67). Sus cartas caen al 0,005 %, como las demás.
+
+### Nivel de Amenaza
+
+El líder lo elige al entrar. La tasa se paga **una vez por jugador** y **no se devuelve** si no se llega al final.
+
+| Nivel | HP y ATK de los monstruos | EXP y drop | Tasa por jugador |
+|---|---|---|---|
+| 0 | +0 % | +0 % | gratis |
+| 1 | +25 % | +4 % | 50.000.000 z |
+| 2 | +50 % | +8 % | 75.000.000 z |
+| 3 | +100 % | +12 % | 100.000.000 z |
+| 4 | +150 % | +16 % | 175.000.000 z |
+| 5 | +250 % | +20 % | 250.000.000 z |
+
+### Muerte y reglas adentro
+
+- Quien cae se queda caído hasta que alguien vivo use Ressuscitar o una Folha de Yggdrasil. Al terminar el piso se levanta con HP y SP
+  llenos. Si cae el grupo entero, los 4 vuelven al comienzo del piso.
+- El grupo queda trabado: nadie entra ni sale.
+- No funcionan el teletransporte, la Asa de Mosca (tampoco la Infinita) ni el Dormir.
+- Si se cae la conexión, al volver el personaje aparece en el piso del grupo. Quien sale con el botón puede volver por el Guardião
+  mientras siga la subida.
+- Después del piso 50 hay **60 s** para salir.
+
+### Premios
+
+**La primera vez en cada hito**, una vez por personaje y para siempre. Se reclaman en la ventana de la Torre. Todo queda **atado al
+personaje**, menos el zeny. Las dos cartas sorteadas nunca son iguales. Además, **cada piso nuevo da +1 % de la barra de EXP** de base y
+de clase (no en el nivel máximo).
+
+| Piso | Premio | Título (es de la cuenta) |
+|---|---|---|
+| 5 | 500.000 z | — |
+| 10 | 1 Ticket da Torre | Recruta da Torre |
+| 15 | 1 Selo de Runa | — |
+| 20 | 2 Selos de Runa | Andarilho da Torre |
+| 25 | 2 Selos de Runa | Escalador da Torre |
+| 30 | 1 Selo de Runa y 2.000.000 z | Desafiante da Torre |
+| 35 | 1 Goma de Mascar y 2.500.000 z | — |
+| 40 | 1 Selo de Runa y 1 carta sorteada de los monstros comunes de la Torre | Conquistador da Torre |
+| 45 | 2 Selos de Runa | — |
+| 50 | 2 Selos de Runa y 1 carta sorteada | Mestre da Torre |
+
+**Cada semana, el Baú do Topo**, por personaje:
+
+- Lo dan los pisos 30, 40 y 50, y es igual en cualquier nivel de amenaza.
+- Vuelve el lunes a las 00:00.
+- El que no se reclama llega por el **correo** al cambiar la semana.
+
+| Piso | Baú do Topo |
+|---|---|
+| 30 | 2 Elunium y 2 Oridecon |
+| 40 | 3 Elunium y 3 Oridecon |
+| 50 | 1 Selo de Runa, 5 Elunium y 5 Oridecon |
+
+- **MVP de la Torre:** cada objeto que suelta va a uno de los 4, sorteado entre los que están. La carta del MVP también puede caer.
+  El Velho Álbum de Cartas no cae. El nivel de amenaza suma su bono de drop. Cada abate cuenta en el Codex.
+- **Si el servidor se cae** durante una subida, devuelve la entrada (la gratis, o el ticket por correo) y el zeny pagado.
+- Ítems: Selo de Runa 9000159, Ticket da Torre 9003013, Goma de Mascar 9000123.
+
+### El protocolo
+
+**El viaje** va por `RAGIDLE_CACA_ACAO` (4058):
+
+- primero `{acao: "torre", passo: "ir"}`;
+- al cargar el mapa, `{acao: "torre", passo: "chegou"}`.
+
+La Torre aparece en la pestaña «Instâncias» cuando el catálogo de caza trae `torre: {mapa}`.
+
+**Lo que pide el cliente** (`RAGIDLE_TORRE`, CZ 4130). Todo lleva `v: 1`:
+
+| Acción | Campos |
+|---|---|
+| `abrir` | — |
+| `escolher` | `nivel`, `andarInicial` |
+| `iniciar` | `nivel`, `andarInicial` (solo el líder) |
+| `responder` | `aceita` (sí o no) |
+| `entrar` | — (volver a la subida) |
+| `sair` | — |
+| `torre-resgatar` | `andar` |
+| `torre-resgatar-todos` | — |
+| `torre-resgatar-bau` | `andar` |
+
+**Lo que contesta el servidor** (`RAGIDLE_TORRE`, ZC 4131), según el campo `tipo`:
+
+- **`janela`**: la ventana.
+  - `modo`: `desligada`, `admins` («Em teste: só administradores») o `todos`.
+  - `membros`: cada uno con:
+    - `personagemId`, `nome`, `classe`, `classeId`, `nivel` y `lider`;
+    - `gratisDisponivel`, `ticketsNaMochila` y `ticketsUsadosNaSemana`;
+    - `andarAlcancadoNaSemana`, `recorde {andar, nivel}` y `nivelMaximoPagavel`;
+    - `motivos`.
+  - Los datos de la entrada: `niveis` (`nivel`, `hpEAtaquePct`, `bonusExpEDropPct`, `taxaZeny`), `andaresDePartida` y `precoDoPulo`
+    (`ateOAndar24`, `doAndar25EmDiante`).
+  - El grupo: `motivosDoGrupo`, `corridaEmAndamento`, `andarDaCorrida`, `andaresDaVersao`, `escolhaDoLider` y `vagas`.
+  - `regras`: `gratisPorSemana`, `ticketsPorSemana`, `nivelMinimo`, `grupoMaximo`, `salaVaziaFechaMin` y `serverSave {inicio, fim}`.
+  - `umaClassePorGrupo` y `classesRepetidas`.
+  - `trilha`: el progreso de los premios.
+    - `recordeVida`;
+    - `resgatados`: máscara de bits sobre los hitos 5 a 50;
+    - `expNoMaximo` y `marcos`;
+    - `bau`: `ganhos`, `resgatados` (máscara sobre los pisos 30, 40 y 50) e `itens`.
+    - Los premios vienen por tipo: `zeny`, `ticket`, `selo`, `goma`…
+- **`escolha`**: lo que falta (`faltas`).
+- **`confirmacao`**: `nivel`, `andarInicial`, `pagaCom` (`gratis` o `ticket`), `zeny`, `prazoMs`, `aceitaram` y `membros`.
+- **`corrida`**: la subida en curso.
+  - `fase`: `andar`, `subindo`, `recomecando`, `vitoria` o `fim`.
+  - El estado: `andar`, `nivelDeAmeaca`, `vivos`, `total`, `mvps` y `mvpsVivos`.
+  - El tiempo: `restanteDoAndarMs` y `restanteDaTentativaMs`.
+  - El estado de cada miembro: `vivo`, `caido` o `fora`.
+  - `corrida-vivos` manda solo los vivos.
+- **`aviso`**: `texto` y `bauDoAndar`. `torre-bau-ganho` avisa del cofre ganado.
+- **`resumo`**: el final de la subida.
+  - `motivo`: `vitoria`, `tempo`, `abandono` o `queda`.
+  - `andarMaximo`, `duracaoMs`, `mvpsMortos`, `titulosGanhos` y `recordePessoal`.
+  - `fechar` cierra la ventana.
+- **`torre-resgate`**: `ok`, `entregues`, `faltaram`, `espacosQueFaltam` y `trilha`.
+  - `motivo`: `mochila-cheia`, `nao-liberado`, `ja-resgatado` o `fechada`.
+- **`tv-vagas`**: `livres`, `total`, `pico`, `inicioPico`, `fimPico`, `tetoForaDoPico`, `umaPorConta` y `contaSubiuNoPico`.
+- **`tv-recusa`**: `motivos` (`cheia` o `conta`).
+
+Los motivos por los que un miembro no puede entrar:
+
+| Motivo | Qué significa |
+|---|---|
+| `fora-do-mapa` | No está en Alberta |
+| `offline` | No está conectado |
+| `nivel-baixo` | No llega al nivel 50 |
+| `sem-entrada` | No tiene entrada gratis ni ticket |
+| `limite-de-tickets` | Ya usó las 3 entradas de la semana |
+| `sem-zeny` | Le falta zeny (con `falta`) |
+| `em-outra-corrida` | Está en otra subida |
+| `nao-alcancou-o-andar` | No llegó al piso de partida elegido |
+| `classe-repetida` | Su clase ya está en el grupo |
+
+Los motivos del grupo: `torre-desligada`, `sem-grupo`, `grupo-nao-tem-4`, `so-o-lider-inicia`, `janela-do-server-save`,
+`corrida-em-andamento` y `confirmacao-em-andamento`.
+
+El cliente también trae un buscador de grupo para la Torre: los mensajes `tg-*`, con lista, fila, «Entrar rápido», propuesta,
+castigo y papeles tanque, healer y dps. Está **apagado**: lo enciende `globalThis.__ragidleTorreGrupos === true`, y nada lo pone.
+
+### Qué haría falta en la app
+
+1. Leer `janela` y mostrar en el panel de cada personaje:
+   - si tiene la entrada gratis;
+   - los premios sin reclamar (`trilha`);
+   - por qué no puede entrar (`motivos`).
+2. Si la principal y sus 3 acompañantes son de 4 líneas distintas, tienen nivel 50 o más y les queda la entrada gratis, y fuera de las
+   05:00–09:00:
+   1. llevar a los 4 a Alberta;
+   2. iniciar desde el líder con `nivel: 0` y `andarInicial: 1`;
+   3. aceitar en los otros 3 con `responder` (`aceita: true`).
+3. Durante la subida, dejar que suba el bot del juego. La app no tiene que viajar, vender, usar Asa ni Dormir. Solo vigila la
+   `corrida` para saber quién cayó y cuánto falta.
+4. Al terminar, reclamar con `torre-resgatar-todos` y con `torre-resgatar-bau` piso por piso. La mochila necesita lugar (motivo
+   `mochila-cheia`). El cofre que no se reclame llega por correo, y el correo ya lo recoge la app (v1.211).
+5. Nunca pagar: ni tickets (RO Cash) ni niveles de amenaza (de 50 a 250 millones de zeny por jugador).
+
+---
+
+## 2. Cofre da Cidade (2-dic)
+
+- Cada cuenta dona zeny a una **meta común**. La donación mínima es de **100.000 z**.
+- La ronda se logra con el zeny de la meta **y al menos 1.000 cuentas** donantes, en **72 h** desde la primera donación.
+- **La meta:**
+  - la primera es de **1.500 millones**;
+  - sube un 25 % tras dos rondas seguidas logradas en menos de 24 h;
+  - baja un 25 % tras una ronda devuelta;
+  - nunca baja de 1.000 millones.
+- Se logra **una ronda por día**, y el día cambia a las 19:00 (Brasilia). Con 1.000 donantes ya, solo se acepta lo que falta y el resto
+  vuelve por correo.
+- **El bono:** EXP de base (solo de base) durante **2 h**, para los personajes que donaron. Depende del puesto de la cuenta:
+
+  | Puesto o total donado | Bono |
+  |---|---|
+  | 1º a 5º | +50 % |
+  | 6º a 20º | +40 % |
+  | Del 21º en adelante, 3.000.000 z o más | +35 % |
+  | 1.500.000 z o más | +30 % |
+  | 750.000 z o más | +25 % |
+  | 400.000 z o más | +20 % |
+  | 200.000 z o más | +15 % |
+  | 100.000 z o más | +10 % |
+
+  Se suma a los otros bonos de EXP con un tope total de +150 %. Si se pasa, solo se recorta la parte del Cofre.
+- Si la ronda no se logra, se **devuelve todo por correo**.
+- Hay ranking por cuenta (ronda y semana, top 10) y se puede donar como anónimo. Títulos:
+  - «Doador do Cofre», permanente;
+  - «Benfeitor da Semana», para el top 10 semanal, por 7 días y con aura. El 1º pone su nombre en la placa de Prontera.
+- **Protocolo** `RAGIDLE_COFRE`. El cliente pide (CZ 4128, todo con `v: 1`):
+  - `{acao: "estado"}`, `{acao: "selo"}` y `{acao: "anonimo", anonimo}`;
+  - `{acao: "ranking", aba: "rodada" | "semana"}`;
+  - `{acao: "doar", pedido: "cofre:<base36>.<azar>", valor, anonimo}`. El `pedido` es idempotente.
+- El servidor contesta (ZC 4129) con `tipo` `selo`, `estado`, `ranking` o `placa`.
+  - Fases: `indisponivel`, `desligado`, `sem-rodada`, `andamento` y `semana-cheia`.
+  - `estado` trae:
+    - `minha`: puesto, escalón actual, cuánto falta para el siguiente y si este personaje donó;
+    - `rodada`: `meta`, `arrecadado`, `doadores` y `prazoEmMs`;
+    - `ultima`: `batida` o `devolvida`;
+    - `bonus`: `pct`, `ateMs` y `outrasPct`;
+    - `regras` y el `resultado` de la donación.
+- **La app:** nada. Angel no quiere donar zeny («Haz todos los arreglos excepto el de donar zeny»). El zeny devuelto llega por correo,
+  y la app ya lo recoge.
+
+## 3. Família y Armazém da Família (2-dic)
+
+- **La familia:**
+  - Junta hasta **4 cuentas**. Quien invita es el **Chefe** y la invitación dura 24 h.
+  - Quien entra tiene acceso al armazém **60 min después**.
+  - **Salir** cuesta 100 RO Cash y 7 días de espera. **Sacar** a un miembro le cuesta 100 RO Cash al Chefe.
+- **El armazém:**
+  - Tiene **600 casillas** y pilas de hasta **30.000**.
+  - **Solo el VIP guarda** (se mira al guardar). Cualquier miembro saca, y lo sacado llega por correo.
+  - Se abre en la Kafra de una ciudad («Usar o Armazém») o con `@fstorage` (el VIP, en cualquier lado).
+  - Para abrirlo, el bot tiene que estar apagado y no puede haber tienda abierta, viaje en curso ni otro armazém abierto.
+  - El equipo refinado, con cartas o con runas entra entero (1 casilla).
+  - No entra: lo atado, lo trabado, lo puesto, los tickets de las praças, los tickets VIP ni lo del RO Shop con límite diario o
+    mensual.
+- **Protocolo** `RAGIDLE_FAMILIA`. El cliente pide (CZ 4120, con `v: 1`):
+  - `estado` e `historico`;
+  - `convidar` (`alvo`: el nombre del personaje);
+  - `responder` (`conviteId`, `aceitar`) y `cancelar` (`conviteId`);
+  - `sair` y `remover` (`contaId`).
+
+  El servidor (ZC 4121) manda:
+  - el retrato de la familia, el `resultado` de cada acción y el historial;
+  - el anuncio (`disponivel`, `ligada`);
+  - mientras el armazém está abierto, `{tipo: "armazem", evento: "aberto" | "dica" | "recusa"}`, con `podeGuardar`, `vip` y
+    `bloqueados` (por qué cada casilla de la mochila no entra).
+
+  Lo que se guarda y se saca usa los paquetes del armazém de siempre. Desde la ventana también se pueden **regalar** cosas del RO Shop a
+  otro miembro con RO Cash.
+- **La app:** nada. Sirve para pasar cosas entre las cuentas de Angel (incluso el Ticket da Torre), pero guardar pide VIP y unirse o
+  salir cuesta RO Cash. **Decisión de Angel**, si alguna vez hace falta.
+
+## 4. Álbum de Cartas (2-dic)
+
+- Colección de la cuenta. Registrar una carta **la consume**, cada carta se registra una vez por cuenta y el bono es permanente. Los
+  bonos se suman sin tope. Ejemplos:
+  - Poring: Esquiva +1;
+  - Fabre: HP +10;
+  - Hidra: +1 % contra Humanoide;
+  - Esq. Soldado: Crítico +1;
+  - Esq. Operário: +2 % contra Medio.
+- «Registrar todas» manda hasta 30 por pedido. Las cartas de MVP y de mini jefe vienen desmarcadas y piden otra confirmación.
+- No se registra:
+  - con el armazém, la tienda o un intercambio abiertos;
+  - una carta que está en el armazém, trabada, atada o encajada.
+- Hito: con 50 cartas, el título «Colecionador de Cartas». Los de 100, 150, 200 y 300 dicen «em breve».
+- **La app:** ya lo usa (`RAGIDLE_ALBUM`). Registra desde la mochila y cuenta el álbum en los cálculos (v1.190). No vende las cartas que
+  le faltan.
+
+## 5. El homúnculo: Ressonância, Despensa, Ração Alquímica e intimidad (7 y 9-dic)
+
+### Ressonância (7-dic)
+
+Vale para el Alquimista y el Creador con el homúnculo **llamado y vivo**. Con intimidad **Cordial** (751 o más) el efecto es la mitad.
+Con **Leal** (911 o más) es entero.
+
+| Homúnculo | Cordial | Leal |
+|---|---|---|
+| Lif | Las pociones que tiras curan +5 % | +10 % |
+| Amistr | Recibe el 5 % del daño de monstruos que te llega (solo con tu HP sobre el 50 %; nunca te deja bajo la mitad) | 10 % |
+| Filir | +1,25 % de chance de drop (cartas incluidas) | +2,5 % |
+| Vanilmirth | La Bênção Caótica nunca cura al enemigo | Además puede curar a alguien del grupo a 14 celdas o menos |
+
+- **Lif, «Mãos Destiladas»** (desde Cordial): la Cura pelas Mãos cura a un miembro del grupo a 9 celdas o menos, con la mejor poción
+  compacta que haya en la mochila:
+  - la Branca Compacta (×6,64);
+  - si no hay, la Amarela Compacta (×3,73);
+  - si tampoco, la Vermelha Compacta.
+
+  La poción siempre se gasta. El bot elige al más herido bajo el umbral de cura del homúnculo.
+- En el cliente, el tipo de homúnculo es `(classId − 6001) % 4`: Lif, Amistr, Filir y Vanilmirth (ids 6001 a 6016). Vale con el
+  dueño de clase 18 (Alquimista) o 4019 (Creador).
+
+### Intimidad y comida (página del Bot, 9-dic)
+
+- **La comida:**
+  - Con el bot encendido, el homúnculo come lo suyo de la mochila: Ração para Bichinho la Lif, Zargônio el Amistr, Garleta el Filir y
+    Scell el Vanilmirth.
+  - La primera vez, el bot enciende la **alimentación automática** de la ventana del homúnculo. Desde ahí come solo en cualquier
+    lado, también en la ciudad y con el bot apagado.
+  - Sin comida y con mucha hambre, el bot lo manda a **descansar** para no perderlo. Al haber comida lo llama de vuelta.
+- **La intimidad sube más rápido que en el juego original:**
+  - Cada comida da **17 veces** la intimidad del original, y el hambre la baja **30 veces más despacio**.
+  - La alimentación automática come con hambre 25: en unas **8 h** con el homúnculo afuera pasa de 100 a 911 (Leal).
+  - **Durmiendo también come.** Al despertar recibe las comidas de las horas dormidas: primero de la Despensa, después de la mochila,
+    sin tocar lo guardado para una misión. Solo vale en el Dormir; desconectado, no come.
+  - **Evolucionar no borra la intimidad.** Con la Pedra do Sábio (12040) sigue donde estaba, y el que ya es Leal gana la 4ª habilidad
+    al momento.
+- **Afinidad:** Cordial (751 a 910) da +5 % y Leal (911 o más) +10 % al HP máximo, ATK, MATK y DEF del homúnculo.
+- **Gastar el lazo:** el S.B.R.44 del Filir y la Bioexplosão del Vanilmirth llevan la intimidad al mínimo. En la pestaña
+  «Homúnculo» del bot se elige cuándo:
+  - **Nunca** (lo de fábrica);
+  - **solo contra MVP y jefe**;
+  - **solo con la intimidad sobre** un número.
+
+### Ração Alquímica (9-dic, ítem 9002101)
+
+- Sirve a los 4 homúnculos. El Alquimista o el Creador la hace con Preparar Poção: Ração para Bichinho, Garleta, Scell, Zargônio y una
+  Vasilha de Mistura. El NPC paga 844 z.
+- Cuenta como una comida y da al homúnculo **+10 % de daño** (ATK y MATK) por **30 min**. Comer otra reinicia el tiempo, no suma.
+- La alimentación automática no la gasta, salvo con la casilla **«Ração»** de la ventana marcada. Así come la Ração cuando se acaba
+  el bono y la comida de siempre mientras dura, y saca primero la Ração de la Despensa.
+
+### Despensa (9-dic, `RAGIDLE_DESPENSA` 4156/4157)
+
+- **Qué es:** una reserva en la ventana del homúnculo, solo para sus comidas (Ração para Bichinho, Zargônio, Garleta, Scell y Ração
+  Alquímica).
+  - **Sin peso**, hasta **1.000 unidades** en total.
+  - Es del personaje: queda aunque el homúnculo se vaya.
+  - **No cuenta para las misiones.**
+- **Cómo se usa:**
+  - La alimentación automática come **primero de la Despensa**.
+  - El botón «Alimentar» come de la mochila y, si no hay, de la Despensa.
+  - Si se pide guardar más de lo que cabe, va lo que entra.
+- **El panel del lazo** muestra la intimidad (por ejemplo, 456/1000) y su franja, las horas de juego hasta Leal, para cuántas horas
+  alcanza la comida y lo que falta para evolucionar (Leal y la Pedra do Sábio en la mochila).
+- **Protocolo.** El cliente pide `{v: 1, acao: "abrir" | "fechar"}`, `{acao: "comer", itemId}` y
+  `{acao: "depositar" | "retirar", itemId, quantidade}`. El servidor contesta con:
+  - el homúnculo: `tem`, `intimidade` (0 a 1000), `faixa` y `horasAteLeal` (null si ya es Leal);
+  - la evolución: `evoluido`, `leal` y `pedra`;
+  - la comida: `comida` y `horasDeComida`;
+  - la reserva: `naMochila`, `despensa` ([[itemId, cantidad]]), `total`, `teto` y `aceitas`;
+  - el `resultado` de la acción.
+
+  Las franjas son Odeia muito, Odeia, Estranho, Tímido, Neutro, Cordial y Leal.
+
+### La app y el homúnculo
+
+La app no toca al homúnculo: lo alimenta el servidor. Hoy solo guarda su comida para no venderla: los ids 537, 910, 911 y 912 para la
+línea del Alquimista (`Registro.kt`). La Ração Alquímica (9002101) tampoco se vende, porque los ids desde 9.000.000 nunca se venden.
+
+Mejora posible para la fase del peso: guardar la comida en la Despensa en vez de la mochila. No pesa y la misión no la pide.
+
+## 6. Culinária (3-dic)
+
+La app ya come y cocina (v1.209): las 60 recetas, los kits, la tabla de chance y la práctica. La quest que la abre (Charles Orleans,
+Madeleine Chu y Chulsoo) sigue siendo a mano: es la decisión 7 del PLAN.
+
+---
+
+## 7. Guías nuevas y actualizadas
+
+### Conjuração e DEX (guía nueva, 3-dic)
+
+**La fórmula del juego:** lanzamiento = base × (150 − DEX final) / 150 × 0,6 × las reducciones de los objetos.
+
+- Va después el factor de clase: Sacerdote ×0,7, Sumo Sacerdote ×0,8 y Sabio ×0,9 (el Sabio también ×0,9 en la espera).
+- La INT no lo reduce.
+- El daño recibido **no interrumpe** el lanzamiento de un jugador.
+- La espera después del lanzamiento (Nevasca, 5 s) no baja con DEX.
+
+La tabla de la guía, para las Lanzas de nivel 10: 0,90 s con DEX 60, 0,51 s con DEX 99, 0,20 s con DEX 130 y 0 con DEX 150.
+
+#### La DEX que anula el lanzamiento: 150, no 130
+
+**El motor 271** (`mS`) hace lo mismo que la guía:
+
+- `I = s − DEX`, `lanzamiento × I / s`, con `s = 150` para jugadores y para monstruos;
+- luego `trunc(× 0,6)`;
+- luego la tabla de clase `{Sage: {conjuracao: 90, atraso: 90}, Priest: {conjuracao: 70}, High_Priest: {conjuracao: 80}}`.
+
+**La app** (`Combate.kt:130`, `DEX_SIN_LANZAMIENTO = 130.0`, y `Habilidades.kt:287`) usa base × (1 − DEX/130) × 0,6 × factor de clase.
+Los factores de clase coinciden. Solo cambia el 130.
+
+| DEX | Factor del juego | Factor de la app | La app lo cree más corto en |
+|---|---|---|---|
+| 50 | 0,667 | 0,615 | 8 % |
+| 74 | 0,507 | 0,431 | 15 % |
+| 90 | 0,400 | 0,308 | 23 % |
+| 99 | 0,340 | 0,238 | 30 % |
+| 120 | 0,200 | 0,077 | 62 % |
+| 130 | 0,133 | 0 | instantáneo en la app |
+
+Con las Lanzas 10 de la guía, la app da 0,81 s con DEX 60, 0,36 s con DEX 99 y 0 con DEX 130.
+
+- **Por qué está así.** En noviembre la app coincidía «al centésimo» con el motor de entonces (contenido 236–246). `MotorRealTest`
+  espera 0,65 s para el Bruxo de DEX 74 con Lanzas de Fuego 10, y el motor de ahora da 0,76 s. El juego lo cambió entre medio, y es
+  probable que haya sido con la guía nueva del 3-dic.
+- **Qué afecta.** La app sobreestima el daño por segundo de los que lanzan: Bruxo, Sabio, Sacerdote y Super Aprendiz de magia. Cuanto
+  más DEX, más se aparta. Se nota en el ritmo de cada habilidad (`EstrategiaDeHabilidades.ritmo`), en qué habilidad prefiere, en el
+  mapa que recomienda y en la comparación de builds.
+- **Arreglo:** `DEX_SIN_LANZAMIENTO = 150.0` y poner al día los números de las pruebas que dependen de él. En `MotorRealTest` el
+  lanzamiento pasa de 0,65 a 0,76 s y su ciclo de 3,45 a unos 3,56 s; en el nivel 1, de 0,18 a 0,21 s.
+
+### Poções (2-dic)
+
+- **Las Compactas** recuperan lo mismo que la poción normal y pesan mucho menos. Las vende «Poções e Utilidades», en la plaza de
+  Prontera (156, 195):
+
+  | Poción | Precio | Peso | Peso de la normal |
+  |---|---|---|---|
+  | Vermelha Compacta (545) | 150 z | 1 | 5 |
+  | Amarela Compacta (546) | 600 z | 2 | 8 |
+  | Branca Compacta (547) | 1.650 z | 2 | 10 |
+
+  - La app ya conoce sus curas (`Pociones.CURA`) y la tienda que las vende.
+  - Para comprar elige la más barata por HP (`CompraDePociones.hp`), así que nunca toma una Compacta.
+  - Mejora posible: preferirla cuando el peso aprieta, cerca del 50 % en que el juego deja de regenerar.
+- **Pociones de velocidad de ataque**, de la más débil a la más fuerte:
+  - Concentração;
+  - Despertar (pide nivel 40);
+  - Fúria Selvagem (pide nivel 85).
+
+  Solo vale **la más fuerte**. Beber una más débil con una más fuerte activa se **rechaza y no gasta la botella**. La Bala de Guaraná y
+  la Garrafa de Veneno no entran en esa regla.
+
+### MVPs (11-dic)
+
+- **Reaparición y aura:**
+  - El MVP reaparece entre **73 y 180 min** después. Se anuncia su muerte, no su vuelta.
+  - **El aura** corta a la mitad el daño cuando le pega uno solo. Un segundo atacante la rompe, y vuelve 10 s después de quedar uno
+    solo. El homúnculo y el mercenario cuentan como su dueño.
+  - El MVP está pensado para un grupo de 4.
+- **Nuevo: «Exposto».** Cuando la Remoção Total del Desordeiro (Stalker) le pega a un MVP, a un jefe o a un monstruo de la Torre, todo
+  el daño de los jugadores contra él sube **+10 % durante 6 s**.
+  - No se acumula ni se renueva.
+  - El mismo Desordeiro puede exponerlo otra vez 30 s después de que termine.
+  - El bot del juego ya lo respeta (ver «Bot»).
+- **El ranking de daño:**
+  - el 1º lleva el botín y el premio del MVP;
+  - el 2º y el 3º, los equipos con 10 % de chance y lo demás a la mitad;
+  - del 4º al 10º, lo demás a la mitad.
+
+  La carta del MVP, «Lendária», es solo para el 1º. Los bonos de drop valen (el Evento de Drop no, en la carta del MVP). La EXP del MVP va
+  al que más daño hizo y sigue vivo. El botín va a la mochila o al correo.
+
+### Praça de MVP (6-dic) y Sala de MVP
+
+- **La Praça de MVP:**
+  - Es una Morroc solo tuya con 5 MVPs fijos: Ifrit (99, Fuego 4), Valkyrie Randgris (99, Sagrado 4), Vesper (97, Sagrado 2),
+    Detardeurus (90, Sombrío 3) y Tao Gunka (70, Neutro 3).
+  - Cada uno en una esquina, marcados con una cruz roja en el minimapa.
+  - Vuelven en **1 min**, sin aura y con su vida original. El drop es el de siempre, cartas incluidas.
+  - Pide nivel 70. El NPC está en Prontera (150, 179) y en sus copias.
+  - Morir ahí no quita EXP, pero se pierden los buffs. El tiempo corre solo adentro y vivo, y se renueva a medianoche.
+  - Sin VIP, solo con ticket (1,50 RO Cash, 1 por día, 30 min).
+- **La Moneda de MVP** cae 1 en 20.000 abates y abre la **Sala de MVP**: 30 min, calibrada para nivel 70 solo, unos 25 a 28 min.
+- La app lee de la praça los minutos, los tickets y el motivo (`Plazas.kt`) y no gasta tickets.
+
+### Caça automática (9-dic)
+
+- **La caza:**
+  - Pegan a la vez **3 monstruos como máximo**.
+  - El bot no elige monstruos que no puede herir, salvo con «Atacar mesmo sem causar dano». La Brisa Leve, en automático, cambia el
+    elemento por monstruo.
+  - **Elite:** 1 en 100, con el triple de HP, EXP y drop.
+  - Los mapas se abren por nivel (hasta 97), y el mapa muestra la EXP media por abate.
+  - Sello de peligro: Seguro (7 golpes o más), Cuidado (4 a 6) y Arriscado (1 a 3).
+- **La Asa de Mosca:** 4 s de espera sin VIP. La automática es solo para VIP.
+- **Fuera del juego:**
+  - En segundo plano, o sin conexión, sigue cazando **1 h** y después pasa a Dormir: 70 % de la EXP por hora, solo EXP, por 4 h (8 h
+    con VIP).
+  - 30 min quieto con el bot apagado en un mapa de caza lo manda a la ciudad.
+- **Morir** quita el 1 % de la EXP del nivel siguiente (al Aprendiz, nada).
+
+### Grupo (6-dic)
+
+- **La EXP del grupo:**
+  - Se reparte en partes iguales entre los del **mismo mapa y canal**.
+  - Bono: +26, 40, 50, 60, 70, 76, 84, 90 y 100 % para grupos de 2 a 10. La app usa esa misma tabla (`Ruta.kt`, `CazaEnGrupo`) y prefiere
+    lo que manda el servidor.
+  - Regla de los 15 niveles.
+  - +25 % por cada atacante extra que hizo el 5 % del daño o más.
+- **El líder** puede llamar a los miembros aunque el canal esté lleno.
+- **El Medidor:**
+  - Mide el daño sin el exceso, el daño por segundo y la cura por habilidad (el Arremessar Poção incluido), solo en el mapa propio.
+  - La sesión termina tras 5 min sin combate.
+  - Tiene las pestañas «Última» y «Penúltima».
+  - La app ya lo lee (v1.208).
+
+### VIP y RO Shop (5-dic)
+
+- **El VIP** cuesta 9 RO Cash por 30 días o 45 votos por 7 días.
+- **Lo que da:**
+  - +30 % de EXP, +20 % de drop de objetos y +10 % de drop de cartas;
+  - la Asa de Mosca sin espera y automática en el bot;
+  - el Dormir de 8 h;
+  - las praças de EXP y Zeny de 60 min (30 sin VIP) y la de MVP de 60 min por día (sin VIP, solo con ticket);
+  - el reset a mitad de precio;
+  - el 3er espacio de build;
+  - abrir tienda y dar en los intercambios.
+- **Tickets de las praças:** EXP a 1 RO Cash (2 por día) y MVP a 1,50 (1 por día), +30 min que no vencen.
+- **Asa de Mosca Infinita:** la del líder lleva al grupo del mismo mapa (ver «Asa de Mosca»).
+- Los boosts del RO Shop solo corren fuera de la ciudad y conectado.
+
+### Equipamentos (4-dic)
+
+- **Conjuntos del Éden:**
+  - I (12–25) trae sombrero, capa, botas y uniforme;
+  - II (26–39), arma, botas y uniforme;
+  - III (40+), arma según la clase, botas y uniforme;
+  - IV (60+), arma, sombrero, capa, botas y armadura.
+
+  Los I a III llegan **+5** y el IV **+0** (quien ya lo tenía +5 lo conserva). Ninguno trae runas.
+- Hay armaduras de los kits de clase.
+- Las runas: de 1 a 4 en el equipo que cae y en el de las cajas. El resorteo cuesta 2.000.000 z o 5 RO Cash, y conservar las de antes,
+  250.000 más.
+
+### Cartas (4-dic)
+
+- **La chance de base:** la carta de un monstruo común cae al **0,005 %** (1 en 20.000), también en las guaridas de jefes.
+- **Los bonos:**
+  - VIP +10 %;
+  - Bênção da Fortuna o Goma de Mascar +100 %;
+  - Cartão de Drop +10 %;
+  - Twitch +15 %.
+
+  Todos juntos suman +135 % (1 en 8.511). El Evento de Drop va por encima (+100 %: 1 en 4.255). El Elite triplica (1 en 6.667).
+- Los % del mismo tipo se suman y los de tipos distintos se multiplican.
+- **Remover Cartas** (Prontera 162, 179, y Payon, Geffen, Morroc y Alberta): saca todas las cartas de un equipo puesto por 100.000 z.
+  Falla el 50 % y solo se pierde el zeny.
+
+### Como funciona o dano (4-dic)
+
+**El golpe físico**, en sus **14 etapas**, en este orden:
+
+1. Sorteo de la arma, entre la DEX y el ATK; con arco entra aquí la flecha. Se multiplica por el tamaño.
+2. ATK de status. El refino sobre el nivel seguro suma aquí un extra al azar, y aquí multiplican los objetos de «daño crítico +X %».
+3. % de la habilidad. Fuerza Violenta, Força Violentíssima y Frenesi suman puntos al %.
+4. Suma fija de la habilidad (el Punho Supremo de Asura, por ejemplo).
+5. Bonos de objeto a la habilidad. Si son de la misma habilidad, se suman.
+6. Buffs de ATK en %, que se suman. La maldición quita el 25 %.
+7. El lazo del Espiritualista: duplica solo las Lâminas Destruidoras y el Escudo Bumerangue.
+8. La defensa: DEF en % y después VIT fija. El crítico se salta esta etapa.
+9. El refino.
+10. Las maestrías.
+11. La Lâmina de Aura.
+12. El elemento, junto con los campos del Sabio.
+13. Las estrellas de la arma forjada, las esferas del Monje y el veneno.
+14. Las cartas y los bonos contra el tipo de monstruo: el último multiplicador.
+
+**Las habilidades de varios golpes** hacen la cuenta una vez y la reparten en los números de la pantalla.
+
+**La magia** va así: sorteo del MATK, reparto en algunas de área, % de la magia, suma fija, bono de objeto, MDEF (en % y después INT +
+VIT/2), elemento y bono por raza.
+
+- Siempre acierta y no la cambia el tamaño.
+- No lleva refino, maestría, crítico, buffs de ATK en % ni el lazo.
+
+**Después de la cuenta:**
+
+- el aura del MVP;
+- el bono de daño de Twitch, en el mismo punto.
+
+**Las trampas del Cazador:**
+
+| Trampa | Daño | Elemento |
+|---|---|---|
+| Armadilha Atordoante | nivel × (DEX + 75) × (100 + INT) / 100 | Tierra |
+| Instalar Mina | nivel × (DEX/2 + 50) × (100 + INT) / 100 | Viento |
+| Armadilha Explosiva | nivel × (DEX/2 + 75) × (100 + INT) / 100 | Fuego |
+
+Ignoran la defensa y la esquiva y respetan el elemento.
+
+**Tablas de la guía:**
+
+- Tamaño por tipo de arma.
+- Elemento: 10 × 10 para el nivel 1 del defensor.
+- Refino:
+  - chance del +5 al +10: 48, 32, 32, 16, 16 y 8 %;
+  - si falla, baja 1 nivel con estas chances: 35, 46, 57, 68, 79 y 90 %;
+  - material y precio por tipo de pieza.
+- HIT = nivel × 1,35 + DEX, y acierto = 80 % + HIT − FLEE (entre 5 y 100 %).
+- Crítico = 1 % + 1 % por cada 3 de LUK, menos 1 % por cada 5 de LUK del monstruo. La katar lo duplica.
+- El tope de ASPD del golpe básico es 195.
+
+---
+
+## 8. Sistemas actualizados
+
+### Missões (10-dic)
+
+- **Las pestañas:** Agora, História, Eden y Especial. **Vagas:** 1 de Historia, 3 contratos del Quadro y 1 curso del Éden. Clase,
+  habilidades, Jornada, Taekwon, eventos y armas no ocupan vaga.
+- **Cómo se cuenta:**
+  - Solo cuenta lo cazado **después de aceptar**, y nada pausa la misión.
+  - En grupo cuenta el abate de un compañero **en el mismo mapa**.
+  - Los objetos se cuentan en la mochila.
+- **La Historia:**
+  - El **Prólogo** va del nivel 1 al 10, con 6 misiones del Aprendiz.
+  - Las **Crónicas de Midgard** tienen 6 capítulos de 8 pasos. Abren en los niveles 11, 26, 41, 56, 71 y 86.
+  - La **elección** del final no se deshace.
+  - Las **páginas rasgadas** son una mini-misión por especie, solo en «Aventura completa».
+- **El Quadro do Éden** va del nivel 11 al 99. Cada franja vuelve a su tiempo:
+  - 11–25, uno a la vez, vuelve a las 04:00;
+  - 26–40, 41–55 (uno a la vez), 56–70 y 71–85, al momento;
+  - 86–90 y 91–99, en 3 h.
+
+  «Upar com o Quadro» acepta solo el siguiente contrato **nunca hecho** cuyo monstruo esté en el mapa del bot.
+- **Habilidades de quest (Especial):**
+  - **Sabedoria Extrema** (Professor). La enseña la Arquivista Selene, en la Biblioteca de Juno. La quest «O Códice da Ressonância»
+    pide 40 Ridewords y 15 Páginas Deterioradas de la Torre del Reloj. La espera después de Lanzas de Fuego, Lanzas de Hielo y
+    Relámpago queda en **1,6 s como máximo**.
+  - **Instinto do Aprendiz** (Super Aprendiz). Lo enseña el Querubim Lumi, en la sala del Tzerero de Al De Baran. La quest «O Sussurro
+    do Anjo» pide 35 Alarmes y 15 Ponteiros del 3er piso de la Torre del Reloj.
+    - Cada golpe básico tiene **15 % de chance** de soltar gratis una habilidad aprendida: sin SP, sin zeny y sin atrasar el golpe
+      siguiente.
+    - Se elige en el bot (pestaña Ataque) entre Golpe Fulminante, Mammonita, las tres Lanzas, Espíritos Anciões, Ataque Espiritual,
+      Rajada Congelante y Envenenar.
+    - En automático usa la mejor entre Golpe Fulminante y Mammonita.
+  - En el cliente son `RAG_SABEDORIA_EXTREMA` y `RAG_INSTINTO_DO_APRENDIZ`. No gastan puntos. También está `RAG_TEMPERA`, la «Têmpera»,
+    que sube con Aço Temperado (9002100) con el Mestre Brokk. La wiki todavía no la explica.
+- **La app** hace estas misiones como las demás del tipo «Habilidades» (v1.214). No elige la habilidad del Instinto en la config del
+  bot: queda en automático, que es lo de fábrica.
+- **Al cambiar de clase**, la misión que ya no sirve se abandona sola y su progreso queda guardado.
+- **«Só itens»** esconde la Historia. Las misiones del Aprendiz no avanzan y se pierde su equipo.
+
+### Bot (9-dic)
+
+- **Contra MVP** (Sabio y Professor). Todo viene apagado y nada sube el daño propio:
+  - **Prisão de Teia**: no la gasta con su propio fuego.
+  - **Bruma Ofuscante**: la planta a sus pies contra el MVP que ataca de lejos.
+  - **Desconcentrar**: solo si su lanzamiento termina antes que el del MVP.
+  - **Desencantar**: también le quita la Lex Aeterna del grupo.
+  - **Mudança Elemental**: solo el Professor.
+- **La Remoção Total** del Desordeiro contra MVP, jefe o monstruo de la Torre solo sale cuando el blanco puede quedar Exposto por él.
+- **Los golpes de fábrica** de cada clase y arma, si no se arma la lista. Los de área salen con 2 o más monstruos peleando. Con la vida
+  en el 70 % o más, también cuentan los que están juntos al blanco.
+- **Los buffs** que mantiene el bot duran como mínimo **4 min en el nivel máximo**, y la parte proporcional en los otros: 48 s en el
+  nivel 1 de 5 y 144 s en el 3 de 5.
+- **El Desordeiro** puede poner el **Espreitar** y el **Preservar** en apoyo (opciones en «Habilidades com custo»).
+- **«Proteger a Fé do Anjo»** (Super Aprendiz, encendido de fábrica): ver «Hipnotizador».
+  - Mientras la Fé valga, el bot bebe poción con el 60 % de HP o menos y no tira de monstruos nuevos bajo el 60 % si tiene pociones.
+  - En la config es `guardaDaFe`: sin la clave está encendido. La app copia la config del servidor entera, así que no lo apaga.
+- **La recogida** viene encendida, con radio de 20 celdas. Tiene una lista de objetos ignorados.
+- **El homúnculo:** ver la sección 5.
+- **Los perfiles** guardan configs enteras. Lo que se hace a mano manda: la habilidad tocada sale primero y el bot vuelve solo.
+
+### Hipnotizador (reset, 10-dic)
+
+- **Precios** (el VIP paga la mitad):
+
+  | Reset | Precio |
+  |---|---|
+  | Solo atributos | 1.000.000 z |
+  | Solo habilidades | 1.000.000 z |
+  | Los dos juntos | 750.000 z |
+  | **Registro de muertes** (solo Super Aprendiz) | 1.000.000 z |
+
+  Está en Prontera (166, 196) y junto a las Kafras de las otras ciudades.
+- **Fé do Anjo (nuevo):** el Super Aprendiz con nivel de clase 70 o más gana **+1 a todos los atributos por punto**, de 0 a 10.
+  - Cada muerte quita 2 puntos.
+  - Cada **hora de caza sin morir** devuelve 1. En la ciudad la cuenta se pausa.
+  - El Hipnotizador borra las muertes y la llena. El Espírito do Superaprendiz de un Espiritualista también, con 10 % por lanzamiento.
+- **Lo que vuelve:** las habilidades ganadas gratis, por misión, se quedan. La tienda de votos y el RO Shop venden tickets de reset.
+- **La app** no resetea. En `CambioDeClase.kt`, «resetar» está entre las palabras de peligro.
+
+### Asa de Mosca (5-dic)
+
+- Lleva a un punto al azar del mismo mapa. Solo se compra, en las dos tiendas «Poções e Utilidades» de Prontera.
+- **Asa automática (VIP):**
+  - sin monstruos durante 3 a 20 s (de fábrica, 10);
+  - rodeado por 2 a 10 monstruos;
+  - con vida baja (del 5 al 80 %);
+  - al ver un MVP (apagado de fábrica);
+  - con una reserva que el bot nunca gasta.
+- **Asa de Mosca Infinita** (alquiler de 7, 14 o 30 días):
+  - No se gasta.
+  - La del **líder lleva a los vivos del mismo mapa y canal**, a 3 celdas o menos. No lleva al que está en otro mapa, muerto, con
+    tienda abierta o **peleando con un MVP**.
+  - Si alguien que iría está peleando, la automática por falta de monstruos **espera hasta 30 s**, con avisos en el chat. Las de fuga
+    salen al momento.
+
+### Runas (4-dic)
+
+- **El Selo de Runa** protege una runa del resorteo (1 por runa; al menos una queda sin sello). Hay que tener los 250.000 z de
+  conservar las antiguas. El sello solo se gasta si uno se queda con las nuevas.
+- **Alquimista y Creador:** la arma de su clase saca runas físicas **y** de magia cuando cae de su abate, de su premio de MVP, de su
+  robo o de su caja, o cuando la resortea. El ATK mágico por línea pasa de un 2 % a un 9 % de chance.
+- Las cajas Velha Caixa Azul, Velha Caixa Roxa y Caixa de Presente también dan equipo con runas.
+- **La app** cuenta las runas y no resortea (pedido de Angel, PLAN fase 2.1). La Torre da Selos de Runa: solo servirían si algún día
+  se resortea.
+
+### Mercado y troca (2-dic)
+
+- **El Mercado Central** reemplazó al Leilão y es **solo VIP**.
+  - Cobra el **5 %** al que vende.
+  - Hasta **50 anuncios activos** y **100 por día** por cuenta.
+  - Un anuncio se puede cancelar recién a los **5 min**, y el mismo objeto se vuelve a anunciar **1 h** después.
+- Intercambiar y comprar en tiendas de jugadores pide VIP: el VIP da y el que no tiene VIP solo recibe.
+- **La app** solo le vende al NPC.
+
+---
+
+## 9. Builds nuevas (28 → 33)
+
+La wiki tiene 33 builds oficiales y 99 montajes (antes 28 y 84). `buildsOficiales` de `juego.json` guardó 27. Faltan estas 7:
+
+| Build | Nombre | Rol | Final (STR/AGI/VIT/INT/DEX/LUK) |
+|---|---|---|---|
+| `Wizard/conjuracao` | Bruxo de Conjuração Rápida | Área con lanzamiento corto. Más DEX para que la Nevasca y el Trovão de Júpiter salgan antes, a cambio de vida | 1/1/36/99/90/1 |
+| `Sniper/arco` | Atirador de Elite de Arco | Ráfaga de Flechas con el arco Assalto do Falcão y el halcón (la mediana de 109 jugadores de nivel 90–99) | 1/89/38/1/99/1 |
+| `Assassin_Cross/duas-adagas` | Algoz de Duas Adagas | Una adaga en cada mano, sin crítico, con Encantar com Veneno Mortal. Empieza al renacer | 83/90/33/1/56/1 |
+| `Rogue/ataque-duplo` | Arruaceiro de Adaga (Ataque Duplo) | Ataque normal con Ataque Duplo, sin SP; el Mãos Leves roba solo. «Fácil» y recomendada | 80/90/30/1/54/1 |
+| `Supernovice/magia` | Super Aprendiz de Magia (Lanças) | Lanzas de Hielo y de Fuego con el Cajado del Hipnotizador y la Bênção. «Más de 11 veces» el daño de la de adaga | 1/1/36/99/90/1 |
+| `Gunslinger/granadeiro` | Justiceiro Granadeiro (Mina) | Granadas en el suelo. Menos daño a un solo monstruo y caro | 1/85/45/1/99/1 |
+| `Ninja/arremesso` | Ninja de Arremesso (Kunai) | Kunai de lejos (3 golpes) que cambia de elemento según el monstruo | 99/74/33/3/45/1 |
+
+- **Una de la app ya no está:** `Rogue/adaga-critico`. La app le asocia `arruaceiro-farm` y `arruaceiro-arco` (`BuildsOficiales.kt`).
+  Ahora el Arruaceiro tiene `Rogue/apunhalar` y `Rogue/ataque-duplo`.
+- **Para ponerlas al día:**
+  1. Correr `python3 herramientas/equipo-de-builds.py <carpeta con builds.json e itens.json>`. Hay que descomprimir los `.gz` de
+     `/tmp/cliente/wiki`.
+  2. Ajustar `ASOCIACION` y `PREFIJOS`:
+     - `arruaceiro-*` → `Rogue/ataque-duplo`;
+     - `superaprendiz-mago` → `Supernovice/magia` (hoy cae en la de adaga por el prefijo `superaprendiz`);
+     - `ninja-arremesso` → `Ninja/arremesso` (hoy cae en la mágica por el prefijo `ninja-`).
+  3. Revisar las pruebas que fijan equipo de esas builds.
+- El Bruxo de Conjuração Rápida y el Super Aprendiz de Magia terminan con DEX 90. Con el arreglo de la DEX 150, la app va a calcular
+  bien lo que les rinde esa DEX.
+
+## 10. El motor (265 → 271)
+
+La app está al día: v1.206 con el motor 265, v1.210 con el 267 y v1.213 con el 271. Del 267 al 271 cambiaron 12 habilidades de los
+arqueros, el Paladín y el Lord Knight: Ráfaga de Flechas, Lluvia de Flechas, Flecha Melódica, Tirachinas, Tiro Necesario, Volcán de
+Flechas, Choque Rápido, Perforar, Perforar en Espiral y otras. La tabla está en ESPECIFICACION, «El motor del juego de ahora
+(contenido 271)».
+
+## 11. Lo demás que cambió en el cliente
+
+- **Moderación de los canales del chat** (4-dic): acciones `canais-do-chat`, `canal-do-chat`, `moderar`, `desmoderar` y `motivos`, y
+  tipos `banimento`, `info`, `motivos`, `nome` y `voltar`. Son para moderadores y no tocan a la app.
+- **Objetos de la wiki:** de 1.738 a 1.819. Todos están en `juego.json`. Los nuevos que importan:
+  - Ração Alquímica (9002101);
+  - Aço Temperado (9002100);
+  - Ticket da Torre (9003013);
+  - Selo de Runa (9000159);
+  - Goma de Mascar (9000123).
+- **FAQ y glosario:** sin entradas nuevas de estos sistemas. El glosario suma «Conjuração»: el daño recibido no la interrumpe.
+
+## Contradicciones de la wiki
+
+- **La guía del grupo** dice en el resumen que el bono va de +13 a +50 %, y su tabla dice de +26 a +100 % (de 2 a 10 miembros). La
+  app usa la tabla y, mejor todavía, lo que manda el servidor (`elegiveis` y `premio`).
+- **La Praça de MVP con VIP**: su página dice 30 min por día y la guía del VIP dice 60. La app lee los minutos del catálogo del
+  servidor (`minutosVip`).
+
+## Para decidir (Angel)
+
+1. **¿Arreglo la DEX de conjuración (130 → 150) y sus pruebas?** Es un error de cálculo y no cambia nada del juego. Recomendado.
+2. **¿Pongo al día las builds oficiales (33) y sus asociaciones?** Recomendado. Toca el equipo que la app arma para el Arruaceiro, el
+   Super Aprendiz de magia y el Ninja de arremesso.
+3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y
+   reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
+4. **Pociones Compactas** cuando el peso aprieta: ¿sí o no?
+5. **Despensa:** ¿guardar ahí la comida del homúnculo? Solo importa con un Alquimista en el grupo.
