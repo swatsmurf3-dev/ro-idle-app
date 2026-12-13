@@ -11,6 +11,9 @@ contenido 271, rev 6409383d6f):
 
 El estudio no cambia nada de la app. Sirve para leer y decidir.
 
+La [sección 12](#12-segunda-lectura-13-dic) es una segunda lectura del mismo día. El juego no publicó nada más nuevo, y los datos de la
+app están al día. Encontró un problema en la herramienta de las builds y los perfiles listos del bot para el Bardo y la Odalisca.
+
 ## En corto
 
 | Fecha | Novedad | Qué es | La app |
@@ -24,7 +27,7 @@ El estudio no cambia nada de la app. Sirve para leer y decidir.
 | 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
 | 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | No (los bonos los aplica el servidor) |
 | 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | **La app usa 130** y calcula lanzamientos más cortos |
-| 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | **Faltan 7** en `buildsOficiales` |
+| 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | **Faltan 7** en `buildsOficiales`. Su herramienta borraría 24 bonos del Éden |
 | 9 al 13-dic | Motor 265 → 271 | Balance de habilidades | Sí (v1.206, v1.210 y v1.213) |
 | 2 al 11-dic | Guías y sistemas actualizados | Missões, Bot, MVPs, Poções, Cartas, VIP, Asa de Mosca, Runas… | Ver cada sección |
 
@@ -34,8 +37,10 @@ El estudio no cambia nada de la app. Sirve para leer y decidir.
    rápido con DEX 99 y un 62 % con DEX 120. Arreglo: una constante y los números de las pruebas
    ([detalle](#la-dex-que-anula-el-lanzamiento-150-no-130)).
 2. **Builds oficiales.** La wiki tiene 7 que la app no guardó (Bruxo de Conjuração Rápida, Super Aprendiz de Magia, Ninja de
-   Arremesso…). Una que la app usa, `Rogue/adaga-critico`, ya no existe. Arreglo: correr otra vez
-   `herramientas/equipo-de-builds.py` y ajustar tres asociaciones ([detalle](#9-builds-nuevas-28--33)).
+   Arremesso…). Una que la app usa, `Rogue/adaga-critico`, ya no existe. Arreglo: corregir primero
+   `herramientas/equipo-de-builds.py`, que tal cual borraría el bono de 24 piezas del Éden y del Valhalla. Después, correrla y
+   ajustar tres asociaciones ([detalle](#9-builds-nuevas-28--33) y
+   [la herramienta](#antes-de-poner-al-día-las-builds-la-herramienta-borraría-24-bonos)).
 3. **Torre sem Fim.** Es la novedad grande. La wiki dice que se puede entrar con las 4 cuentas propias si son de 4 clases distintas.
    La entrada gratis de cada semana da EXP, zeny, Selos de Runa, Elunium y Oridecon. **Decisión de Angel:** que la app suba sola una
    vez por semana, sin pagar ([detalle](#1-torre-sem-fim-11-dic)).
@@ -805,13 +810,19 @@ La wiki tiene 33 builds oficiales y 99 montajes (antes 28 y 84). `buildsOficiale
 - **Una de la app ya no está:** `Rogue/adaga-critico`. La app le asocia `arruaceiro-farm` y `arruaceiro-arco` (`BuildsOficiales.kt`).
   Ahora el Arruaceiro tiene `Rogue/apunhalar` y `Rogue/ataque-duplo`.
 - **Para ponerlas al día:**
-  1. Correr `python3 herramientas/equipo-de-builds.py <carpeta con builds.json e itens.json>`. Hay que descomprimir los `.gz` de
+  1. Corregir la herramienta:
+     - que no toque el bono de los objetos que la wiki no lista;
+     - que traduzca «Início» y «mesmas».
+
+     Si no, borra el bono de 24 piezas del Éden y del Valhalla. Ver
+     [la sección 12](#antes-de-poner-al-día-las-builds-la-herramienta-borraría-24-bonos).
+  2. Correr `python3 herramientas/equipo-de-builds.py <carpeta con builds.json e itens.json>`. Hay que descomprimir los `.gz` de
      `/tmp/cliente/wiki`.
-  2. Ajustar `ASOCIACION` y `PREFIJOS`:
+  3. Ajustar `ASOCIACION` y `PREFIJOS`:
      - `arruaceiro-*` → `Rogue/ataque-duplo`;
      - `superaprendiz-mago` → `Supernovice/magia` (hoy cae en la de adaga por el prefijo `superaprendiz`);
      - `ninja-arremesso` → `Ninja/arremesso` (hoy cae en la mágica por el prefijo `ninja-`).
-  3. Revisar las pruebas que fijan equipo de esas builds.
+  4. Revisar las pruebas que fijan equipo de esas builds.
 - El Bruxo de Conjuração Rápida y el Super Aprendiz de Magia terminan con DEX 90. Con el arreglo de la DEX 150, la app va a calcular
   bien lo que les rinde esa DEX.
 
@@ -834,6 +845,93 @@ Flechas, Choque Rápido, Perforar, Perforar en Espiral y otras. La tabla está e
   - Goma de Mascar (9000123).
 - **FAQ y glosario:** sin entradas nuevas de estos sistemas. El glosario suma «Conjuração»: el daño recibido no la interrumpe.
 
+## 12. Segunda lectura (13-dic)
+
+Se volvió a buscar si había algo más nuevo, se leyó lo que faltaba y se comparó la app con la wiki de ahora.
+
+### Lo que no trae nada nuevo
+
+- **El juego no publicó nada después de la copia.** `herramientas/cliente-del-juego.py` dice «Sin cambios»: cliente
+  2.0.0-20261212125550 y wiki a7174a5621.
+- **Notas de parche:** son 6, todas de septiembre. La última es «Fix 0.1.1», del 24-sep.
+- **Las acciones del 1-dic** `aberta`, `cedo`, `fechada` y `sem-rastro` son estados del cliente para la pestaña de la live (Twitch
+  o YouTube). No tocan a la app.
+- **Los datos de la app están al día.** Las tres herramientas del motor, corridas con la copia de hoy, no cambian nada de
+  `juego.json`: `wiki-oficial.py`, `datos-del-motor.py` y `pesos-del-motor.py`. Son 456 monstruos, 2.103 objetos, 232 mapas, 23
+  tiendas, 60 recetas y el motor 271.
+
+### Novidades: tres valores que cambiaron después
+
+Hay 8 novidades, del 11-nov al 3-dic. La del 18-nov («Balanceamento final») trae tres valores que el juego cambió después. La app
+tiene los de ahora o no los usa:
+
+| Qué | La novidade del 18-nov | Ahora (wiki y motor) | La app |
+|---|---|---|---|
+| Carta de monstruo común | 0,01 % | 0,005 % | 0,005 % (`Album.TASA_CARTA_COMUN`, v1.185) |
+| EXP según el nivel de base | 1× hasta el 10, 0,7× del 11 al 30, 0,6× del 31 al 49 y 0,5× del 50 al 99 | 300 % hasta el 10, 100 % del 11 al 30, 80 % del 31 al 49 y 40 % del 50 al 99 (tabla `estagiosDeExp` y `ESTAGIOS_DE_EXP_DO_DONO` del motor) | La de ahora (`TablasDeCombate.etapaExp`, v1.186) |
+| Duración de los buffs del bot | 5 min como mínimo | 4 min en el nivel máximo y la parte proporcional en los otros | No la calcula: los buffs los pone el bot del juego |
+
+### Antes de poner al día las builds: la herramienta borraría 24 bonos
+
+`herramientas/equipo-de-builds.py` reescribe el bono (índice 10) de **todos** los objetos con el de la wiki. La wiki no lista el
+equipo del Éden ni el del Valhalla, que puso `eden-del-motor.py` con los datos del motor. Si se corre tal cual, borra el bono de
+24 piezas, y la app las valora como si no dieran nada:
+
+- **Calzado:** las 3 Botas Valhalla y las Botas IV do Grupo Éden.
+- **Capas:** la Capa Valhalla y la Capa II do Grupo Éden.
+- **Armaduras:** los 3 Uniformes Valhalla y la Armadura do Grupo Éden (HP +500, SP +50, MDEF +5 y +1 a FOR, INT y DES).
+- **Armas:**
+  - los Cajados Valhalla Iniciante e Intermediário, el Cajado III y el Dicionário I;
+  - el Eden Group Foxtail I y los Foxtail Staff II y III;
+  - las 2 Adagas Valhalla y la Adaga III;
+  - los 2 Revólveres Valhalla y el Revólver III;
+  - la Shuriken Huuma I.
+
+Correr `eden-del-motor.py` después no lo arregla:
+- devuelve el bono del calzado, las capas, las armaduras y los revólveres;
+- pero los bastones, el libro, las dagas y la shuriken pierden su MATK;
+- 19 piezas pierden los efectos del motor (índice 11);
+- y entra un objeto que la app no tiene (Lança do Éden I).
+
+**El arreglo** es que `equipo-de-builds.py` no toque el bono de los objetos que la wiki no lista. Se probó en una copia. Con eso, la
+corrida solo cambia tres cosas:
+
+- **Las builds oficiales:** pasan de 27 a 33. Entran las 7 nuevas y sale `Rogue/adaga-critico`.
+- **El bono de 2 objetos** que no tenían. Son los mismos que da el motor:
+  - Luvas de Orleans: DES +2 y MATK +3 %;
+  - Carta Ovo de Besouro-Ladrão: HP +400.
+- **Textos de 4 builds:** `Assassin/katar-critico`, `Assassin/laminas-destruidoras`, `Rogue/apunhalar` y `Hunter/falcao`.
+  - Solo cambia el «por qué» de algunas piezas: «Ya lo tienes de la misión» pasa a «La misma del Início».
+  - El traductor deja en portugués «Início» y «mesmas». Hay que sumarlas a `AJUSTES`: «Inicio» y «mismas».
+
+### Lo nuevo del cliente (de la versión del 11-dic a la del 12-dic)
+
+Son unos 40 textos nuevos, contando los tres idiomas. No se quitó ninguno: el único que falta es un nombre de variable que cambió.
+Los nuevos son de dos cosas:
+
+- **La Torre** (ya está en la sección 1):
+  - la regla de las clases: cada clase entra una sola vez por grupo, y las de la misma línea cuentan como iguales;
+  - el cofre de la cumbre de la semana: «Cofres de esta semana: 30, 40, 50» y «completos, vuelven el lunes»;
+  - «La subida no empezó. No se cobró nada.»;
+  - el modo libre del buscador de grupo: «Libre: cualquier clase, menos {lista}».
+- **Perfiles listos del bot para el Bardo y la Odalisca.**
+  - El bot del juego tiene «perfis prontos»: configs enteras que se ponen con un toque.
+  - El verbo es `perfil-pronto`, con `nome` y `baseRevision`. `perfil-voltar` vuelve a la config de antes.
+  - Ya los había para otras clases, el Super Aprendiz incluido. Esta versión suma 6:
+
+  | Clase | Perfil | Qué hace |
+  |---|---|---|
+  | Bardo y Menestrel | Suporte de grupo (`cancoes-no-grupo`) | Poema de Bragi, Maçãs de Idun y Crepúsculo Sangrento para el grupo. Ataca con la Flecha Melódica (el Menestrel, también con el Vulcão de Flechas) |
+  | Bardo y Menestrel | Instrumento (`dano-de-instrumento`) | Flecha Melódica de lejos, sin canciones |
+  | Bardo y Menestrel | Arco (`dano-de-arco`) | Solo la Rajada de Flechas, sin canciones |
+  | Bardo y Menestrel | Banquete de Njord (`banquete`) | Lo toca solo con una Odalisca o Cigana en el grupo y a su lado. Si no, la Flecha Melódica |
+  | Odalisca y Cigana | Suporte de grupo (`dancas-no-grupo`) | Dança Cigana, Beijo da Sorte y Sibilo para el grupo. Ataca con el Estilingue. Baila la Dança do Ventre si un monstruo que pelea llega a 3 celdas |
+  | Odalisca y Cigana | Chicote (`dano-de-chicote`) | Estilingue de lejos, sin danzas |
+
+  La app no usa los perfiles listos: arma su propia lista de habilidades, también para STRILE, el Arquero que va para Bardo. Sirven
+  para ver qué considera bueno el juego para cada clase. Coinciden con lo que la app ya sabe del bot (`Bot.kt`): una canción o una
+  danza solo suena en las posturas de apoyo y con alguien del grupo cerca.
+
 ## Contradicciones de la wiki
 
 - **La guía del grupo** dice en el resumen que el bono va de +13 a +50 %, y su tabla dice de +26 a +100 % (de 2 a 10 miembros). La
@@ -845,7 +943,8 @@ Flechas, Choque Rápido, Perforar, Perforar en Espiral y otras. La tabla está e
 
 1. **¿Arreglo la DEX de conjuración (130 → 150) y sus pruebas?** Es un error de cálculo y no cambia nada del juego. Recomendado.
 2. **¿Pongo al día las builds oficiales (33) y sus asociaciones?** Recomendado. Toca el equipo que la app arma para el Arruaceiro, el
-   Super Aprendiz de magia y el Ninja de arremesso.
+   Super Aprendiz de magia y el Ninja de arremesso. Antes hay que corregir la herramienta para que no borre el bono del equipo del
+   Éden y del Valhalla (sección 12).
 3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y
    reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
 4. **Pociones Compactas** cuando el peso aprieta: ¿sí o no?
