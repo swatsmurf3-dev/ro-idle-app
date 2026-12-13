@@ -115,6 +115,9 @@ class ServicioCaza : Service() {
         var ultimaConfig = 0L
         /** Cuándo se le mandó por última vez su «No grupo» (v1.223, [ponerModoNoGrupo]). */
         var ultimoModoNoGrupo = 0L
+        /** El «No grupo» que se le pide y cuántas veces seguidas sin que el servidor lo conserve (a la tercera, no se insiste). */
+        var modoNoGrupoPedido = ""
+        var vecesModoNoGrupo = 0
         var restaurarRol = false
         @Volatile var configurarPronto = false
         var ultimoTexto = ""
@@ -1675,10 +1678,19 @@ class ServicioCaza : Service() {
         val a = c.a
         val cfg = a.config ?: return false
         val quiere = FarmeoDeEquipo.modoDe(a.quien(), Preferencias.farmearEquipo(this)) ?: return false
-        if (EditarConfig.modoNoGrupoDe(cfg) == quiere) { if (quiere == EditarConfig.SEGUIR) FarmeoDeEquipo.restaurado(a.quien()); return false }
+        if (quiere != c.modoNoGrupoPedido) { c.modoNoGrupoPedido = quiere; c.vecesModoNoGrupo = 0 }
+        if (EditarConfig.modoNoGrupoDe(cfg) == quiere) { c.vecesModoNoGrupo = 0; if (quiere == EditarConfig.SEGUIR) FarmeoDeEquipo.restaurado(a.quien()); return false }
         if (quiere == EditarConfig.FARMAR && a.farmarPorConta != true) return false
         val ahora = System.currentTimeMillis()
         if (ahora - c.ultimoModoNoGrupo < 30_000) return false
+        // Si el servidor lo acepta pero no lo conserva, se pediría cada 30 s para siempre: a la tercera vez seguida se deja (hasta que
+        // cambie lo que se quiere o lo tome).
+        if (c.vecesModoNoGrupo >= 3) {
+            if (c.vecesModoNoGrupo == 3) { c.vecesModoNoGrupo++; Registro.anotar("[${a.quien()}] Equipo: su bot no se queda con «" +
+                (if (quiere == EditarConfig.FARMAR) "Farmar por conta própria" else "Seguir o líder") + "» (lo pedí 3 veces); dejo de insistir.") }
+            return false
+        }
+        c.vecesModoNoGrupo++
         c.ultimoModoNoGrupo = ahora
         Registro.anotar("[${a.quien()}] Equipo: " + if (quiere == EditarConfig.FARMAR) "farmea su zona del mapa («Farmar por conta própria»)."
             else "vuelve a seguir al líder («Seguir o líder»).")

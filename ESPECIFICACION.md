@@ -4811,7 +4811,8 @@ acompañar a un miembro)», y después «Al terminar haz merge». Lo pedido sale
   - con el interruptor encendido, la app pone «farmar» solo al que farmea su zona, y solo cuando el líder ya llegó. A los demás les
     pone «seguir»;
   - el juego lo vuelve a «seguir» cada vez que alguien entra a un grupo, así que la app lo revisa en cada vuelta, como mucho una vez
-    cada 30 s;
+    cada 30 s. Si el servidor no lo conserva tras 3 pedidos seguidos, deja de insistir y lo dice: «[X] Equipo: su bot no se queda con
+    «Farmar por conta própria» (lo pedí 3 veces); dejo de insistir.»;
   - al líder no lo toca;
   - con el interruptor apagado, solo devuelve a «seguir» a quien ella había pasado a «farmar».
 - **Mientras dura:**
