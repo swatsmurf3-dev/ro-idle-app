@@ -14,12 +14,13 @@ Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP e intervalo de los que ya están y agrega los que faltan;
   · mapas: agrega los mapas de caza que faltan, con su población;
   · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…);
+  · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
   · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales.
 Si en CARPETA están además los archivos de la calculadora del juego (motor-dados.json y motor.js, el motor de combate
 del propio servidor), toma de ahí lo que la wiki no publica: la espera tras usar cada habilidad, su recarga, y la tabla
 de balance del juego (cuánto más o menos pega cada habilidad según la clase: Crux Divinum ×2 con Cruzado, Golpe
 Fulminante ×1,75 con Caballero…).
-No toca builds, tiendas, traducción ni tablas de combate. Se puede correr las veces que haga falta.
+No toca builds, traducción ni tablas de combate. Se puede correr las veces que haga falta.
 """
 import gzip
 import json
@@ -272,6 +273,46 @@ for i in o_itens:
 if recetas:
     juego["culinaria"] = sorted(recetas)
     cambios.append(f"culinaria: {len(recetas)} recetas")
+
+# ── Las tiendas de NPC (v1.213) ─────────────────────────────────────────────────────────────────
+# Lo que vende cada tienda según la wiki oficial (fontes.lojas de cada objeto: la tienda, su mapa, su casilla y el precio). La
+# lista de armar-juego.py salía del volcado de la comunidad: le faltaban objetos (Garleta, Scell y Zargonio en la plaza de
+# Prontera, las piedras de los elementos…), una tienda (Ingredientes, en Comodo) y algunos precios eran otros. Con la lista
+# completa el piloto de misiones sabe dónde comprar lo que una misión pide entregar. Las que ya estaban guardan su id, su nombre
+# y su NPC (el mandado busca al NPC por su casilla); a cada una le queda lo que la wiki dice que vende, con su precio.
+lojas = {}
+for i in o_itens:
+    for l in (i.get("fontes") or {}).get("lojas") or []:
+        if not l.get("mapa") or l.get("x") is None or l.get("y") is None or not l.get("preco"):
+            continue
+        t = lojas.setdefault((l["mapa"], int(l["x"]), int(l["y"])), {"loja": l.get("loja") or "", "cidade": l.get("cidade") or "", "items": {}})
+        t["items"][i["id"]] = int(l["preco"])
+if lojas:
+    tiendas = juego.setdefault("tiendas", [])
+    por_lugar = {(t["mapa"], t["x"], t["y"]): t for t in tiendas}
+    usados = {t["id"] for t in tiendas}
+    al_dia, nuevas = 0, 0
+    for (mapa, x, y), l in sorted(lojas.items()):
+        t = por_lugar.get((mapa, x, y))
+        if t is not None:
+            # En el orden que ya tenía; lo nuevo, al final.
+            antes = [it[0] for it in t["items"]]
+            items = [[iid, l["items"][iid]] for iid in antes if iid in l["items"]] + [[iid, p] for iid, p in l["items"].items() if iid not in antes]
+            if items != t["items"]:
+                t["items"] = items
+                al_dia += 1
+            continue
+        n = 0
+        while f"shop-{n}" in usados:
+            n += 1
+        usados.add(f"shop-{n}")
+        nombre = traducir(l["loja"])
+        if l["cidade"] and l["cidade"] not in l["loja"]:
+            nombre += f" ({l['cidade']})"
+        tiendas.append({"id": f"shop-{n}", "nombre": nombre, "npc": l["loja"], "mapa": mapa, "x": x, "y": y,
+                        "items": [[iid, p] for iid, p in l["items"].items()]})
+        nuevas += 1
+    cambios.append(f"tiendas: {al_dia} al día con la wiki, {nuevas} nuevas ({len(tiendas)} en total)")
 
 # ── Mapas de caza que faltan ────────────────────────────────────────────────────────────────────
 mapas = juego["mapas"]

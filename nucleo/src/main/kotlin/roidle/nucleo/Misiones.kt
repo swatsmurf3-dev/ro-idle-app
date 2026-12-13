@@ -493,6 +493,8 @@ class EstadoMisionesV2 {
 data class PasoHistoria(
     val id: String, val numero: Int, val tipo: String, val titulo: String, val estado: String, val acao: String?,
     val actual: Int?, val total: Int?, val mapa: String?, val mapaNombre: String?, val cenaId: String?, val cenaVista: Boolean, val recusa: String?,
+    /** Por qué no se puede viajar al mapa del paso (`recusaDaViagem`: el mapa abre en un nivel más alto), en palabras; null si se puede. */
+    val recusaViaje: String? = null,
 ) {
     val esActual: Boolean get() = estado == "atual"
 }
@@ -510,6 +512,32 @@ data class Escena(
 object LectorDeHistoria {
     private fun s(o: JSONObject, k: String): String? = o.optString(k).takeIf { !o.isNull(k) && it.isNotBlank() }
 
+    /**
+     * La `recusa` de un paso en palabras (v1.213): el servidor la manda como objeto ({motivo: nivel|vaga|anterior|pausada, nivel}) y
+     * antes quedaba el JSON tal cual («Historia: {"motivo":"nivel","nivel":40}»). Un texto queda como viene.
+     */
+    fun recusa(r: Any?): String? = when (r) {
+        is JSONObject -> {
+            val motivo = r.optString("motivo")
+            val nivel = r.optInt("nivel", 0)
+            when {
+                motivo == "nivel" && nivel > 0 -> "abre en el nivel $nivel"
+                motivo.isNotBlank() -> Textos.rechazo(motivo)
+                else -> s(r, "texto")
+            }
+        }
+        is String -> r.takeIf { it.isNotBlank() && it != "null" }
+        else -> null
+    }
+
+    /** `recusaDaViagem` en palabras: {motivo: "nivel-do-mapa", nivel} → «[mapa] abre en el nivel N»; {texto} → el texto. */
+    fun recusaDelViaje(r: Any?, mapa: String?): String? {
+        if (r !is JSONObject) return (r as? String)?.takeIf { it.isNotBlank() && it != "null" }
+        s(r, "texto")?.let { return it }
+        val nivel = r.optInt("nivel", 0)
+        return if (nivel > 0) "${mapa ?: "el mapa"} abre en el nivel $nivel" else r.optString("motivo").takeIf { it.isNotBlank() }?.let { "no se puede viajar al mapa ($it)" }
+    }
+
     fun historia(o: JSONObject?): Historia? {
         o ?: return null
         val atual = o.optJSONObject("atual") ?: return null
@@ -522,7 +550,8 @@ object LectorDeHistoria {
                 acao = s(p, "acao"), actual = if (p.has("atual") && !p.isNull("atual")) p.optInt("atual") else null,
                 total = if (p.has("total") && !p.isNull("total")) p.optInt("total") else null,
                 mapa = s(p, "mapa"), mapaNombre = s(p, "mapaRotulo"), cenaId = cena?.let { s(it, "id") }, cenaVista = cena?.optBoolean("vista") == true,
-                recusa = s(p, "recusa"),
+                recusa = recusa(p.opt("recusa")),
+                recusaViaje = recusaDelViaje(p.opt("recusaDaViagem"), s(p, "mapaRotulo") ?: s(p, "mapa")),
             )
         }
         val titulo = s(atual, "titulo") ?: atual.optInt("numero").takeIf { it > 0 }?.let { "Capítulo $it" } ?: "Historia"

@@ -24,13 +24,13 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla | — |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega | —, v1.213 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan | v1.179 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
-| Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 265) | v1.206 |
+| Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271) | v1.206, v1.213 |
 | App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
 
 ---
@@ -110,6 +110,15 @@ Con el próximo diagnóstico confirmar:
     el mapa de «Cazar aquí» que se suelta al morir seguido (con sus ignorados), la principal en el grupo de otro de tus personajes sin ir
     y venir con el piloto, la Jornada rechazada y la entrada directa que esperan más, y las invitaciones por el nombre entero. Detalle
     en `ESPECIFICACION.md`, sección v1.212.
+16. ✓ v1.213 · **Misiones que piden comprar algo en un NPC.**
+    - *Evidencia:* Angel: «muchas misiones piden comprar un item con algún NPC, o entregarlo… y eso da error y para la misión». El
+      piloto solo sabía cazar: lo que vende un NPC salía como «hazlo dentro del juego» y la misión quedaba parada; un botín raro que
+      el NPC vende barato se cazaba horas. Entregar ya era solo (el servidor cuenta la mochila; no hay NPC).
+    - *Cómo:* las tiendas de la wiki del juego (lo que vende cada NPC y su precio); el piloto compra lo que se entrega cuando no
+      conviene cazarlo, con el zeny sobre el 10 % que se guarda, todo lo de una tienda en un viaje, y lo deja 30 min tras dos salidas
+      sin nada. Espera (y dice por qué) si falta zeny o nivel.
+    - *Comprobar:* en los eventos, «Misión «…»: voy a <tienda> a comprar …» y después la misión entregada. Detalle en
+      `ESPECIFICACION.md`, sección v1.213.
 
 ---
 

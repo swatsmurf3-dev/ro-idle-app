@@ -1010,7 +1010,8 @@ class MainActivity : ComponentActivity() {
         if (pasoH.total != null && pasoH.total!! > 0) k.poner(l, k.texto("${pasoH.actual ?: 0}/${pasoH.total}", Hud.AMBAR, 14f, Hud.monoNegrita()), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, l)
         k.poner(p, k.rotulo(when (pasoH.tipo) { "cena" -> "ESCENA: DIÁLOGO CON UN NPC"; "cacar" -> "CAZAR" + (pasoH.mapaNombre?.let { " · $it" } ?: ""); "obter" -> "CONSEGUIR"; "missao" -> "MISIÓN"; else -> pasoH.tipo.uppercase() }, Hud.TENUE, 10f))
-        pasoH.recusa?.let { k.poner(p, k.texto(it, Hud.ROJO_SUAVE, 12.5f)) }
+        // v1.213: el motivo viene en palabras (antes, el JSON del servidor tal cual); también si su mapa todavía no abre.
+        listOfNotNull(pasoH.recusa, pasoH.recusaViaje).forEach { k.poner(p, k.texto(it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + ".", Hud.ROJO_SUAVE, 12.5f)) }
         val esc = Registro.escena
         if (esc != null && esc.id == pasoH.cenaId && !esc.vista) {
             if (esc.npc.isNotBlank()) k.poner(p, k.rotulo(esc.npc, Hud.AMBAR, 10.5f))

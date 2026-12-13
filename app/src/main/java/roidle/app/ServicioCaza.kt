@@ -1303,7 +1303,12 @@ class ServicioCaza : Service() {
             val (n, en) = intentosDePonerse["$nombre:$id:$ponerEn"] ?: return false
             return ahora - en < (if (n >= 3) 3_600_000L else 120_000L)
         }
-        val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, mo, Registro.datos, zeny,
+        // Lo que pide una misión aceptada no se lo pone (v1.213): la misión cuenta lo que hay en la mochila y, puesto, ya no contaba (el
+        // piloto lo volvía a comprar). Lo que sobra de lo que pide, sí.
+        val misiones = if (a != null) a.misiones else Registro.misiones
+        val sueltos = mo.filter { !it.equipado }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
+        val ponibles = mo.filter { o -> o.equipado || (sueltos[o.itemId] ?: 0) > Registro.pedidoPorMisiones(o.itemId, misiones) }
+        val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, ponibles, Registro.datos, zeny,
             roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada,
             Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), ::reciente) ?: return
         val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
@@ -3687,8 +3692,24 @@ class ServicioCaza : Service() {
             if (c.pruebaEnGrupo != null) { c.pruebaEnGrupo = null; c.configurarPronto = true }
             proximaRevisionClase.remove(clave)
         }
+        prepararCompras(p, a)
         when (val paso = p.decidir(lista, Registro.catalogo, a.mapa, null, null, ahora)) {
             is roidle.nucleo.PasoPiloto.Aceptar -> una("a:${paso.mision}", 60_000) { s.mision("iniciar", paso.mision) }
+            // Lo que su prueba pide entregar y vende una tienda (v1.213): sale a comprarlo solo y vuelve.
+            is roidle.nucleo.PasoPiloto.Comprar -> {
+                val nombreMision = lista.misiones.firstOrNull { it.id == paso.mision }?.nombre ?: paso.mision
+                val claveCompra = "compra:${paso.mision}:" + paso.compras.joinToString(",") { "${it.itemId}" }
+                if (claveCompra != c.pruebaAccion || ahora - c.pruebaAccionEn > 180_000) {
+                    val porQueNo = comprarParaMision(c, paso, nombreMision)
+                    if (porQueNo == null) { c.pruebaAccion = claveCompra; c.pruebaAccionEn = ahora; p.compraPedida(paso, ahora) }
+                    else if (porQueNo.isNotEmpty()) {
+                        c.pruebaAccion = claveCompra; c.pruebaAccionEn = ahora
+                        Registro.anotar("[${a.quien()}] Misión «$nombreMision»: no salgo a comprar: $porQueNo.")
+                        paso.compras.forEach { p.compraFallida(paso.mision, it.itemId, ahora) }
+                    }
+                }
+                Registro.cambioDeClase[clave] = "Prueba: compro " + paso.compras.joinToString(", ") { "${it.cantidad} × ${Registro.datos.objeto(it.itemId)?.nombre ?: it.itemId}" } + " en ${paso.tienda.nombre}"
+            }
             is roidle.nucleo.PasoPiloto.Entregar -> { alEntregar(); una("e:${paso.mision}", 60_000) { s.mision("finalizar", paso.mision) } }
             is roidle.nucleo.PasoPiloto.Cazar -> {
                 // Con el grupo de la app, la caza el grupo junto (como sus cursos del Eden): el acompañante sigue al líder y la
@@ -3795,6 +3816,62 @@ class ServicioCaza : Service() {
         s.porQueNoSigo = mision?.let { "estoy cazando «$it»" } ?: ""
     }
 
+    /**
+     * Lo que el piloto necesita para comprar lo que piden las misiones (v1.213): las tiendas que conoce la app, el zeny que puede
+     * gastar y cuántos de cada objeto hay en su mochila (sin lo puesto). [a] null = la principal. El zeny: el que tiene más lo que vende
+     * en el mismo viaje, menos el 10 % que guarda siempre, como las pociones (la reserva de «Zeny que nunca se gasta en equipo» es la del
+     * equipo: con los 50.000 z de siempre, un personaje nuevo no compraba ni 10 Hierbas Verdes de 10 z y la misión paraba igual).
+     */
+    private fun prepararCompras(p: roidle.nucleo.PilotoDeMisiones, a: Acompanante?) {
+        p.tiendas = Registro.datos.tiendas
+        val mo = a?.mochila ?: Registro.mochila
+        val zeny = if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")
+        p.zenyLibre = zeny?.let { z ->
+            val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
+            val vendible = Registro.valorVendible(mo, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
+            z + vendible - roidle.nucleo.DirectorDeEquipo.reservaOperativa(z)
+        }
+        p.enMochila = { id -> (a?.mochila ?: Registro.mochila).filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }
+    }
+
+    /**
+     * Sale a comprar lo que una misión pide entregar ([paso], v1.213), con el mandado de tienda de siempre: vende primero lo que se vende,
+     * compra hasta tener lo que pide la misión (guardando el 10 % del zeny, como las pociones, y sin pasar del 70 % del peso) y vuelve a cazar. [c] null = la
+     * principal. null = salió; «» = ahora no puede (viajando, en otro mandado, recién conectado): se intenta en la vuelta siguiente; otro
+     * texto = por qué no (cuenta como compra fallida).
+     */
+    private fun comprarParaMision(c: Companero?, paso: roidle.nucleo.PasoPiloto.Comprar, nombreMision: String): String? {
+        val a = c?.a
+        val ss = c?.sesion ?: sesion?.takeIf { ranurasExternas == null } ?: return ""
+        if (ss.paso != Paso.CAZANDO || !ss.protocoloEstable || ss.enMandado || ss.muerto || ss.viajando) return ""
+        val d = Registro.datos
+        val mo = a?.mochila ?: Registro.mochila
+        val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: return "todavía no sé cuánto zeny tiene"
+        val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
+        val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
+        if (peso == null || pesoMax == null || pesoMax <= 0) return "todavía no sé cuánto peso lleva"
+        val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
+        val cuanto: (roidle.nucleo.EnMochila) -> Int = { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }
+        // Hasta el 70 % del peso, contando lo que vende en el mismo viaje (como «Comprar y poner»).
+        val libre = pesoMax * 70 / 100 - peso
+        if (libre + Registro.pesoVendible(mo, cuanto, vender) < paso.compras.minOf { d.objeto(it.itemId)?.peso ?: 0 }) return "lleva demasiado peso (pasaría del 70 %)"
+        val reserva = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny)
+        // Vuelve a cazar donde estaba (con su canal); si ya está en la ciudad de la tienda, se queda y el piloto lo manda al siguiente mapa.
+        val volver = (ss.mapaParaVolver.ifBlank { a?.mapa ?: Registro.mapaActual }).ifBlank { null }?.takeIf { it.substringBefore('@') != paso.tienda.mapa }
+        val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
+        val mandado = roidle.nucleo.MandadoDeTienda(paso.tienda, vender, paso.compras.map { it.itemId to it.hasta },
+            // El precio de la wiki puede no ser el de la tienda: hasta el doble se paga (el 10 % del zeny no se toca nunca).
+            paso.gasto * 2, volver, if (a != null) a.config else Registro.config, { id -> d.objeto(id)?.peso ?: 0 }, libre,
+            nombreDe = nombre, reservaZeny = reserva,
+            preciosMaximos = paso.compras.associate { it.itemId to (it.precio.toLong() * 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() },
+            cuantoVender = cuanto)
+        if (!ss.irDeCompras(mandado)) return ""
+        val quien = a?.let { "[${it.quien()}] " } ?: ""
+        Registro.anotar("${quien}Misión «$nombreMision»: voy a ${paso.tienda.nombre} a comprar " +
+            paso.compras.joinToString(", ") { "${it.cantidad} × ${nombre(it.itemId)}" } + " (≈ ${"%,d".format(paso.gasto)} z; lo pide para entregar).")
+        return null
+    }
+
     /** Hace lo que decide el piloto (en el hilo de la sesión), sin repetir la misma orden seguido. */
     private fun pilotear(s: Sesion) {
         val p = Registro.piloto
@@ -3828,6 +3905,7 @@ class ServicioCaza : Service() {
         p.nivelPersonaje = Registro.luchador()?.nivel?.let { yo ->
             if (Preferencias.grupo(this).activo && ranurasExternas == null) Autopiloto.nivelDeAcceso(yo) else yo
         } ?: 0
+        prepararCompras(p, null)
         val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena, ahora)
         // En el grupo de otro líder (uno de tus personajes, que el grupo sigue): los cursos del Eden no la sacan del grupo, el líder
         // decide el mapa; su prueba de clase y lo que elegiste tú, sí: va sola y vuelve con el líder al terminar (v1.212: el piloto la
@@ -3908,6 +3986,23 @@ class ServicioCaza : Service() {
                 }
                 "«${nombre(paso.mision)}»: ${paso.objetivo.texto} ${paso.objetivo.progreso()} · ${paso.objetivo.mapaNombre ?: Registro.datos.mapas[paso.mapa]?.nombre ?: paso.mapa}"
             }
+            is roidle.nucleo.PasoPiloto.Comprar -> {
+                val queCosa = paso.compras.joinToString(", ") { "${it.cantidad} × ${Registro.datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}" }
+                // Una salida por compra (la misma no se repite en 3 min): si no sumó nada, el piloto la cuenta como fallida.
+                val clave = "compra:${paso.mision}:" + paso.compras.joinToString(",") { "${it.itemId}" }
+                if (clave != ultimaAccion || ahora - ultimaAccionEn > 180_000) {
+                    val porQueNo = comprarParaMision(null, paso, nombre(paso.mision))
+                    when {
+                        porQueNo == null -> { ultimaAccion = clave; ultimaAccionEn = ahora; p.compraPedida(paso, ahora) }
+                        porQueNo.isNotEmpty() -> {
+                            ultimaAccion = clave; ultimaAccionEn = ahora
+                            Registro.anotar("Misión «${nombre(paso.mision)}»: no salgo a comprar $queCosa: $porQueNo.")
+                            paso.compras.forEach { p.compraFallida(paso.mision, it.itemId, ahora) }
+                        }
+                    }
+                }
+                "«${nombre(paso.mision)}»: compro $queCosa en ${paso.tienda.nombre}."
+            }
             is roidle.nucleo.PasoPiloto.Npc -> {
                 if (avisoNpc != paso.mision) { avisoNpc = paso.mision; avisar(AVISO_MISION, "Misión: falta algo dentro del juego", paso.texto) }
                 paso.texto
@@ -3924,6 +4019,7 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.Aceptar -> paso.mision
             is roidle.nucleo.PasoPiloto.Entregar -> paso.mision
             is roidle.nucleo.PasoPiloto.ElegirArma -> paso.mision
+            is roidle.nucleo.PasoPiloto.Comprar -> paso.mision
             is roidle.nucleo.PasoPiloto.Npc -> paso.mision
             roidle.nucleo.PasoPiloto.Listo -> null
             else -> p.actual

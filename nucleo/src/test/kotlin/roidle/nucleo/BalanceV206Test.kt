@@ -15,10 +15,10 @@ class BalanceV206Test {
     private val t = datos.combate!!
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
-    @Test fun losDatosSonDelMotorDelContenido267() {
+    @Test fun losDatosSonDelMotorDelContenido271() {
         val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
-        // v1.210: el contenido 267 (antes 265).
-        assertEquals(267, j.getJSONObject("motor").getInt("contenido"))
+        // v1.213: el contenido 271 (antes 267, desde la v1.210).
+        assertEquals(271, j.getJSONObject("motor").getInt("contenido"))
     }
 
     @Test fun elContenido267SubeAtaqueTotalDelPistoleroYLasDelNinja() {
@@ -33,9 +33,11 @@ class BalanceV206Test {
         val magnus = datos.habilidad(79, 10, "")!!
         assertEquals(10.0, magnus.multiplicador, 1e-9) // 10 golpes de 100 %
         assertEquals(2.0, magnus.ajuste("Priest"), 1e-9); assertEquals(2.0, magnus.ajuste("High_Priest"), 1e-9)
-        // Decimales donde el factor no es redondo: Chuva de Flechas del Caçador 0,85 × 1,85.
-        assertEquals(1.5725, datos.habilidad(47, 10, "")!!.ajuste("Hunter"), 1e-9)
-        assertEquals(1.495, datos.habilidad(316, 5, "")!!.ajuste("Bard"), 1e-9)
+        // v1.213 (contenido 271): el juego le quitó el ×0,85 a la línea del Arqueiro; Chuva de Flechas del Caçador queda en ×1,85 (antes
+        // 0,85 × 1,85 = 1,5725) y Flecha Melódica del Bardo en ×1,95 (antes 1,495).
+        assertEquals(1.85, datos.habilidad(47, 10, "")!!.ajuste("Hunter"), 1e-9)
+        assertEquals(1.0, datos.habilidad(47, 10, "")!!.ajuste("Archer"), 1e-9)
+        assertEquals(1.95, datos.habilidad(316, 5, "")!!.ajuste("Bard"), 1e-9)
         // Golpe de Boliche da dos golpes (lo dice la wiki verificada: «vezesNoAlvo»).
         assertEquals(10.0, datos.habilidad(62, 10, "")!!.multiplicador, 1e-9)
         // Magnum Break: +10 % de acierto por nivel (antes la app no lo sabía).

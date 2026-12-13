@@ -139,8 +139,8 @@ class HabilidadesWikiTest {
         val ds = datos.habilidad(46, 1, "")!!
         assertEquals(2.0, ds.multiplicador, 1e-9) // 100 % ×2 golpes
         // v1.206 (wiki verificada, contenido 265): el ×0,85 que el juego aplica a casi todas va en el factor de cada clase, con su
-        // balance: Arqueiro ×0,85; Caçador ×0,85 × 2 = 1,7 (antes 1,7 en el % y 1,59 de balance).
-        assertEquals(1.7, ds.ajuste("Hunter"), 1e-9); assertEquals(0.85, ds.ajuste("Archer"), 1e-9)
+        // balance. v1.213 (contenido 271): a la línea del Arqueiro ya no se lo aplica: Arqueiro ×1; Caçador ×2 (antes 0,85 y 1,7).
+        assertEquals(2.0, ds.ajuste("Hunter"), 1e-9); assertEquals(1.0, ds.ajuste("Archer"), 1e-9)
         val cb = datos.habilidad(14, 5, "")!!
         // La espera tras las lanzas es la del Ragnarok original: 0,8 + 0,2 s por nivel (v1.186; antes 1,5 s desde el nivel 4).
         assertTrue(cb.magica); assertEquals(5.0, cb.multiplicador, 1e-9); assertEquals(2.5, cb.lanzamiento, 1e-9); assertEquals(1.8, cb.espera, 1e-9)

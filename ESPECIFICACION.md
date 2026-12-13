@@ -269,11 +269,13 @@ acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
 
 **Entregar objetos** (`coletar-N`): el servidor descuenta los objetos al entregar con el botón; no hay
 NPC. **Hablar con un NPC** en la Historia son escenas por mensajes, no diálogos de NPC. Solo el cambio
-de clase y la segunda profesión (`executavel:false`) se hacen dentro del juego.
+de clase y la segunda profesión (`executavel:false`) se hacen dentro del juego. **Comprar** lo que se
+entrega: el piloto va a la tienda del NPC que lo vende (v1.213).
 
 **El piloto** (Piloto.kt): acepta, va al mapa del objetivo (o al mapa del catálogo donde cae el objeto),
 ataca solo al monstruo del objetivo (`matar-N`, el que suelta el objeto, o el nombrado en el texto:
-«Cazar 20 Rocker», «Hornet Hunting»), entrega, abre y cierra escenas, y pide al jugador las elecciones.
+«Cazar 20 Rocker», «Hornet Hunting»), compra en una tienda lo que se entrega y no conviene cazar (v1.213),
+entrega, abre y cierra escenas, y pide al jugador las elecciones.
 
 ## Autopiloto (v36)
 
@@ -3750,3 +3752,120 @@ grupo puede llamarse como sea). Un desconocido que invite justo en ese rato entr
 - El núcleo, en verde: 801 pruebas. La app, en «Pruebas».
 - **No visto en vivo:** la respuesta del juego a una entrada directa que falla, y el piloto con la principal en el grupo de otro de
   tus personajes.
+
+## Las misiones que piden algo de una tienda: el piloto lo compra solo (v1.213, 13-dic-2026)
+
+**Pedido** (Angel): «Hay muchas misiones que piden comprar un item con algún NPC, o entregarlo etc y eso da error y para la
+misión, necesito que se haga todo eso automáticamente, indaga a fondo».
+
+### Lo que se encontró (copia del cliente y la wiki del 13-dic)
+
+- **Entregar no era el problema.** En este servidor las misiones que piden objetos (`coletar-N`, los contratos del tablero con
+  `itens`, los pasos «Misión» de la Historia) cuentan lo que hay en la mochila y se entregan con el botón (`finalizar` / `receber`),
+  sin NPC. El piloto ya las entregaba solo al quedar listas. Lo que faltaba era **conseguir** el objeto cuando no se caza.
+- **El piloto solo sabía cazar.**
+  - Un objeto sin un mapa abierto donde caiga terminaba en «Falta … eso no es cazar; hazlo dentro del juego». Llegaba el aviso
+    «Misión: falta algo dentro del juego» y la misión quedaba parada. Les pasaba a los que vende un NPC: Garleta, Scell, Zargônio,
+    frascos, ingredientes…
+  - Un objeto que el NPC vende barato pero cae al 0,4 % se cazaba horas: Cristal Azul, Sangre Escarlata, las gemas.
+- **A las tiendas de la app les faltaban cosas.** La wiki del juego dice qué vende cada NPC y a qué precio (`fontes.lojas` de cada
+  objeto). La tienda de consumibles de la plaza de Prontera vende Garleta, Scell y Zargônio, y la app no lo sabía. Faltaba también
+  la tienda de ingredientes de Comodo.
+- **Otros tropiezos del piloto con estas misiones:**
+  - Un objetivo con el mapa de la ciudad donde se compra mandaba al bot a «cazar» en la ciudad.
+  - Si el primer objetivo sin cumplir no tenía dónde cazarse, la misión paraba aunque el siguiente sí se pudiera cazar.
+  - Lo que ya estaba en la mochila no contaba hasta que llegaba la lista nueva del servidor.
+  - El ponerse solo lo de la mochila podía ponerse lo que la misión pide entregar: puesto, la app ya no lo cuenta en la mochila.
+  - El rechazo de un paso de la Historia llega como objeto ({motivo, nivel}) y se mostraba el JSON tal cual: «Historia:
+    {"motivo":"nivel","nivel":40}».
+  - El aviso de que el mapa del paso todavía no abre (`recusaDaViagem`) no se leía: el piloto mandaba al bot a un mapa cerrado.
+
+### Qué cambia
+
+- **Las tiendas, de la wiki del juego.**
+  - `herramientas/wiki-oficial.py` pasa a `juego.json` lo que vende cada NPC y su precio. Las tiendas que ya estaban se quedan con su
+    nombre; las nuevas entran con el del juego.
+  - Quedan 23 tiendas. La nueva es Ingredientes (Comodo): Pez Fresco y las tres salsas.
+  - Lo que faltaba en las de la plaza de Prontera:
+    - Consumibles: Garleta 40 z, Scell 160 z, Zargônio 480 z y la Piedra del Sabio.
+    - Materiales: Cyfar, Botella de Veneno, las Piedras del Fuego, del Hielo y del Viento, y la Esfera de las Sombras.
+    - Municiones: los cinco proyectiles. Mascotas: Flor Vital y Gema en Llamas. Armas de fuego: tres más.
+  - Precios corregidos: Poción Amarilla 100 z, Poción Blanca 200 z, Pergamino en Blanco 2.000 z. Las pociones se compran igual que
+    antes: el mandado paga el precio de la lista real de la tienda.
+- **El piloto compra lo que la misión pide entregar** (paso nuevo `PasoPiloto.Comprar`):
+  - *Cuándo compra en vez de cazar:* cuando una tienda conocida lo vende y cazarlo no conviene:
+    - su mapa es el de la ciudad o no es de caza;
+    - no hay un mapa abierto para su nivel donde caiga, o ahí no lo suelta nadie;
+    - juntar lo que falta pide en promedio 30 abates o más, con la probabilidad del botín.
+  - *Ejemplos:* 3 Cristales Azules al 0,4 % son 750 abates: se compran a 1.000 z. 10 Hierbas Verdes al 20 % son 50: se compran a
+    10 z. 5 Scell al 60 % son 9: se cazan. Sin saber la probabilidad del botín, con el mapa que trae la misión se caza, como antes.
+  - *Qué tienda:* la de la calle antes que las de adentro (el viaje lleva a la ciudad), la de Prontera y la más barata.
+  - *Cuánto:* lo que falta, que es lo que pide menos lo que ya hay en la mochila (o lo que ya cuenta el servidor, si es más). Todo lo
+    de la misma tienda va en un viaje.
+  - *Con qué zeny:* el que tiene más lo que vende en el mismo viaje, menos el 10 % que guarda siempre, como las pociones. La reserva
+    del equipo («Zeny que nunca se gasta en equipo», 50.000 z) no cuenta aquí: con ella, un personaje nuevo no compraba ni 10 Hierbas
+    Verdes.
+  - *La salida:* es el mandado de tienda de siempre.
+    - Vende primero lo que se vende, nunca lo que piden tus misiones aceptadas.
+    - Compra hasta tener lo que pide la misión. Paga hasta el doble del precio de la wiki y no pasa del 70 % del peso.
+    - Vuelve a cazar donde estaba. Con todo en la mochila, el piloto la entrega como siempre.
+    - En el registro: «Misión «…»: voy a <tienda> a comprar N × <objeto> (≈ G z; lo pide para entregar).»
+  - *Si no sale bien:* una compra que en 2,5 min no sumó nada en la mochila cuenta como fallida. Tras dos seguidas, ese objeto se
+    deja 30 min: se caza si se puede, o se espera con «no pude comprar «…» en <tienda>; lo vuelvo a intentar en unos minutos».
+  - *Si no alcanza el zeny:* lo que se puede cazar se caza. Lo que no, espera juntando zeny y lo dice: «… se compra en <tienda>
+    (P z c/u, faltan N); junto zeny: tienes Z z libres sobre tu reserva.» El bot sigue cazando y vendiendo mientras tanto.
+  - *Los acompañantes:* en su prueba de clase compran con su zeny y su mochila. Las pruebas y cursos de otro personaje que caza la
+    principal con el grupo no los compra la principal: lo comprado quedaría en su mochila, no en la del otro.
+  - *Lo que no se compra:* un paso «Conseguir» (`obter`) de la Historia, que cuenta lo que cae después de aceptarlo.
+- **Menos «hazlo dentro del juego».**
+  - Queda solo para lo que de verdad no se puede: un objeto que no vende ninguna tienda conocida ni cae en un mapa del catálogo, o un
+    objetivo que no es cazar ni comprar. El texto dice cuál de los dos es.
+  - Si es cuestión de nivel, espera y lo dice: «… solo cae en mapas que abren desde el nivel N; sigo cuando llegues.» Igual con un
+    monstruo que solo vive en mapas que abren más arriba.
+- **Lo que ya está en la mochila cuenta.** Lo recién comprado o juntado no se sale a cazar mientras llega la lista nueva del servidor.
+  Si el primer objetivo no tiene dónde cazarse, el piloto pasa al siguiente.
+- **Lo que pide una misión aceptada no se lo pone.** El ponerse solo lo de la mochila deja lo que piden tus misiones (puesto, el
+  piloto ya no lo contaba y lo volvía a comprar). Lo que sobra de lo que piden, sí se lo pone.
+- **La Historia dice por qué espera.**
+  - El rechazo, en palabras: «Historia: «O Mensageiro»: abre en el nivel 40.»
+  - Si su mapa todavía no abre: «… Campo de Geffen 09 abre en el nivel 45; sigo cuando llegues.» El piloto ya no manda al bot ahí.
+  - Los dos se ven también en la pantalla de la Historia.
+
+### El motor del juego de ahora (contenido 271)
+
+La copia del 13-dic trae el motor nuevo: contenido 270 y 271; la app tenía el 267. Se pasó con las tres herramientas de siempre.
+Cambian 12 habilidades; los monstruos, los objetos y los pesos quedan igual.
+
+| Habilidad | Antes | Ahora |
+|---|---|---|
+| Ráfaga de Flechas | Arquero 85 %; Cazador, Bardo, Danzarina, Pícaro y sus trans 170 % | 100 % y 200 % |
+| Lluvia de Flechas | Arquero, Bardo, Danzarina y sus trans 85 %; Cazador y Francotirador 157,25 % | 100 % y 185 % |
+| Disparo Violento, Flecha Ilusória, Trampa Congelante | 85 % | 100 % |
+| Flecha Melódica | Bardo 149,5 % | 195 % |
+| Tirachinas | Danzarina 180 %, Gitana 190 %; 1,5 s de casteo | 200 %; 0,5 s |
+| Tiro Necesario | Francotirador 170 %; 0,8 s de espera | 200 %; 0,4 s |
+| Volcán de Flechas | Payaso 110 %; 0,8 s de espera | 150 %; 0,5 s |
+| Choque Rápido | Paladín 100 % | 200 % |
+| Perforar | Lord Knight 185 % | 190 % |
+| Perforar en Espiral | 1,2 a 2 s de espera | sin espera |
+
+### Comprobado
+
+- `CompraDeMisionTest` (15 pruebas):
+  - Compra en vez de «hazlo dentro del juego». El botín raro se compra; el común, o sin saber la probabilidad, se caza.
+  - Varias cosas de la misma tienda en un viaje, hasta donde alcanza el zeny.
+  - Sin zeny: espera si no se puede cazar, caza si se puede.
+  - Lo de la mochila cuenta: no compra dos veces, compra solo lo que falta y pasa al objetivo siguiente.
+  - Los reintentos: uno, el bloqueo de 30 min y la vuelta. Una compra a medias no cuenta como fallida; las salidas repetidas sin
+    sumar, sí.
+  - El objetivo con el mapa de una ciudad se compra y no se caza en la ciudad.
+  - Los textos de nivel y de «no lo vende nadie».
+  - Los contratos del tablero. El paso «Conseguir» de la Historia no se compra; el paso «Misión», sí.
+  - La tienda que se elige. La misión del grupo no la compra la principal.
+  - Las tiendas de `juego.json`: Garleta, Scell, Zargônio, el Cristal Azul en Prontera, el Pez Fresco en Comodo.
+- `HistoriaRecusaTest` (2 pruebas): el rechazo en palabras, en la pantalla y en el piloto, y el mapa que todavía no abre (espera y no
+  va).
+- `BalanceV206Test` y `MotorDeCazaTest`, al día con el motor 271.
+- El núcleo, en verde: 818 pruebas. La app, en «Pruebas».
+- **No visto en vivo:** una salida a comprar para una misión, con el NPC de verdad y el zeny que se descuenta. Tampoco el rechazo de
+  la Historia con su texto nuevo.

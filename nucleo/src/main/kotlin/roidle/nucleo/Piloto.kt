@@ -10,6 +10,13 @@ sealed class PasoPiloto {
      */
     data class Cazar(val mision: String, val objetivo: Objetivo, val mapa: String, val ignorar: List<Int>?, val itemId: Int?) : PasoPiloto()
     data class Esperar(val texto: String) : PasoPiloto()
+    /**
+     * Ir a [tienda] y comprar lo que [mision] pide entregar (v1.213): de cada uno de [compras], los que faltan. Antes eso salía como
+     * «hazlo dentro del juego» (o se cazaba para siempre un objeto que cae al 0,3 % y el NPC vende por 1.000 z).
+     */
+    data class Comprar(val mision: String, val tienda: Tienda, val compras: List<CompraDeMision>) : PasoPiloto() {
+        val gasto: Long get() = compras.sumOf { it.precio.toLong() * it.cantidad }
+    }
     /** Se termina hablando con un NPC dentro del juego: la app no habla con NPCs. */
     data class Npc(val mision: String, val texto: String) : PasoPiloto()
     /** Paso de la historia que se resuelve con una acción del canal nuevo (aceitar, receber). */
@@ -22,6 +29,15 @@ sealed class PasoPiloto {
     /** Para entregar hay que elegir el arma de la recompensa: la elige el jugador. */
     data class ElegirArma(val mision: String, val armas: List<Pair<Int, String>>) : PasoPiloto()
     object Listo : PasoPiloto()
+}
+
+/**
+ * Un objeto que compra el piloto para una misión: [cantidad] más de [itemId] (hay [tengo] en la mochila), a [precio] cada uno según
+ * la wiki (el mandado paga el de la tienda, si no pasa del autorizado), para [objetivo].
+ */
+data class CompraDeMision(val itemId: Int, val cantidad: Int, val tengo: Int, val precio: Int, val objetivo: Objetivo) {
+    /** Lo que tiene que haber en la mochila al terminar: el mandado compra la diferencia. */
+    val hasta: Int get() = tengo + cantidad
 }
 
 /**
@@ -45,6 +61,30 @@ class PilotoDeMisiones {
         const val FALTA_MAX = 60_000L
         /** Cazando en otro mapa porque el de la misión no abre para todos: si el objetivo no sube en esto, vuelve al de la misión. */
         const val SIN_AVANCE_EN_OTRO_MS = 10 * 60_000L
+
+        /**
+         * Abates que en promedio pide juntar lo que falta de un objeto en su mapa (con la probabilidad del botín): desde aquí, si una
+         * tienda lo vende y alcanza el zeny, se compra (v1.213). 3 Cristales Azules al 0,4 % son 750 abates y el NPC los vende a 1.000 z;
+         * 10 Hierbas Verdes al 20 % son 50 (100 z en la tienda). 5 Scell al 60 %, 9: se cazan.
+         */
+        const val ABATES_PARA_COMPRAR = 30.0
+        /**
+         * Una compra pedida que en esto no sumó nada en la mochila cuenta como fallida: el mandado se rinde a los 90 s y lo comprado
+         * entra a la mochila apenas se paga. Menos que los 3 min en que el servicio no repite la misma salida.
+         */
+        const val COMPRA_ESPERA_MS = 150_000L
+        /** Compras fallidas del mismo objeto antes de dejar de intentarlo durante [COMPRAS_FALLIDAS_MS] (se caza, o se espera). */
+        const val COMPRAS_FALLIDAS_MAX = 2
+        const val COMPRAS_FALLIDAS_MS = 30 * 60_000L
+
+        /**
+         * De las tiendas que venden [item], a cuál ir y su precio: primero las de la calle (el viaje lleva al mapa de la ciudad; las de
+         * adentro de un edificio o de la iglesia, después, como las pociones), las de Prontera y la más barata.
+         */
+        fun tiendaPara(tiendas: List<Tienda>, item: Int): Pair<Tienda, Int>? =
+            tiendas.mapNotNull { t -> t.items[item]?.takeIf { it > 0 }?.let { t to it } }
+                .minWithOrNull(compareBy<Pair<Tienda, Int>>({ if (it.first.mapa.contains("_in") || it.first.mapa.contains("church")) 1 else 0 },
+                    { if (it.first.mapa == "prontera") 0 else 1 }, { it.second }))
 
         /**
          * La probabilidad (de 0 a 1) con que el monstruo suelta el objeto (v1.200): la pone la app con el botín del Codex del servidor
@@ -92,6 +132,57 @@ class PilotoDeMisiones {
     /** Nivel del personaje (lo pone el servicio) para no mandar a juntar objetos a un mapa que todavía no abre. */
     @Volatile var nivelPersonaje = 0
 
+    /** Las tiendas de NPC que conoce la app (las pone el servicio): para comprar lo que una misión pide entregar (v1.213). */
+    @Volatile var tiendas: List<Tienda> = emptyList()
+    /** El zeny que se puede gastar en lo que piden las misiones (lo que pasa de tu reserva); null = no se sabe: no se compra. */
+    @Volatile var zenyLibre: Long? = null
+    /**
+     * Cuántos de un objeto hay en la mochila (sin lo puesto); null = no se sabe. Las misiones cuentan lo que hay en la mochila: con
+     * esto, lo recién comprado ya cuenta aunque la lista del servidor no haya llegado (no se compra dos veces ni se sale a cazarlo).
+     */
+    @Volatile var enMochila: ((Int) -> Int)? = null
+
+    /** Compras pedidas por «misión:objeto»: cuántos había en la mochila al pedirla y cuándo. */
+    private val compraPedida = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    /** Compras que no sumaron nada (o que no pudieron ni salir), por «misión:objeto»: cuántas y la última. */
+    private val comprasFallidas = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+
+    /**
+     * El servicio salió a comprar [paso]: si en [COMPRA_ESPERA_MS] la mochila no suma, cuenta como fallida. Si la salida anterior por
+     * lo mismo no sumó nada, esa también cuenta (así las salidas repetidas no tapan una compra que nunca sale).
+     */
+    fun compraPedida(paso: PasoPiloto.Comprar, ahora: Long) {
+        for (c in paso.compras) {
+            val k = "${paso.mision}:${c.itemId}"
+            compraPedida[k]?.let { (antes, _) -> if (c.tengo <= antes) compraFallida(paso.mision, c.itemId, ahora) }
+            compraPedida[k] = c.tengo to ahora
+        }
+    }
+
+    /** No se pudo comprar [item] para [mision] (no salió a la tienda, o volvió sin nada): tras [COMPRAS_FALLIDAS_MAX], se deja un rato. */
+    fun compraFallida(mision: String, item: Int, ahora: Long) {
+        val k = "$mision:$item"
+        compraPedida -= k
+        val (n, ultima) = comprasFallidas[k] ?: (0 to 0L)
+        comprasFallidas[k] = (if (ahora - ultima > COMPRAS_FALLIDAS_MS) 1 else n + 1) to ahora
+    }
+
+    private fun compraBloqueada(mision: String, item: Int, ahora: Long): Boolean =
+        comprasFallidas["$mision:$item"]?.let { (n, ultima) -> n >= COMPRAS_FALLIDAS_MAX && ahora - ultima <= COMPRAS_FALLIDAS_MS } == true
+
+    /**
+     * La compra pedida de [item] para [mision]: si la mochila ya sumó, terminó bien; si pasó [COMPRA_ESPERA_MS] sin sumar, cuenta como
+     * fallida. true = sigue en curso.
+     */
+    private fun compraEnCurso(mision: String, item: Int, tengo: Int, ahora: Long): Boolean {
+        val k = "$mision:$item"
+        val (antes, cuando) = compraPedida[k] ?: return false
+        if (tengo > antes) { compraPedida -= k; comprasFallidas -= k; return false }
+        if (ahora - cuando < COMPRA_ESPERA_MS) return true
+        compraFallida(mision, item, ahora)
+        return false
+    }
+
     /**
      * Las misiones (con su objetivo) que se cazan en otro mapa porque el suyo no abre para el de menor nivel del grupo: el mapa, lo
      * que llevaba el objetivo y desde cuándo está ahí sin que suba (0 = todavía no llega). Las que ahí no avanzaron se descartan.
@@ -130,9 +221,13 @@ class PilotoDeMisiones {
     }
 
     fun agregar(id: String) { if (id !in cola) cola += id }
-    fun quitar(id: String) { cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id }
+    fun quitar(id: String) {
+        cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id
+        compraPedida.keys.removeIf { it.startsWith("$id:") }; comprasFallidas.keys.removeIf { it.startsWith("$id:") }
+    }
     fun limpiar() {
         cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
+        compraPedida.clear(); comprasFallidas.clear()
         // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
         alternativos.clear(); alternativoNoCuenta.clear(); soloEspera = false
     }
@@ -215,7 +310,7 @@ class PilotoDeMisiones {
     private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto? {
         h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
         val p = h.actual ?: return null
-        p.recusa?.let { return PasoPiloto.Esperar("Historia: $it") }
+        p.recusa?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") }
         val cena = p.cenaId
         if (cena != null && (p.tipo == "cena" || p.acao == "ver-cena")) {
             if (esc != null && esc.id == cena) {
@@ -231,8 +326,11 @@ class PilotoDeMisiones {
             if (rechazadaHace(p.id, ahora)) return PasoPiloto.Esperar("Historia: el servidor no deja «${p.titulo}» (${motivoRechazo[p.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
             return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
         }
-        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora) }
+        // Un paso de «achar item» (obter) cuenta lo que cae después de aceptarlo: ahí comprar no sirve ni la mochila dice cuántos van.
+        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora, cuentaLaMochila = p.tipo != "obter") }
         if (p.mapa != null) {
+            // El mapa del paso no abre para su nivel (recusaDaViagem): el viaje no sale; se espera a tener el nivel.
+            p.recusaViaje?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}; sigo cuando llegues.") }
             val obj = Objetivo(p.id, p.titulo, p.actual?.toLong(), p.total?.toLong(), p.mapa, p.mapaNombre, null)
             // A quién atacar no se sabe: no se toca lo que ignoras (null), salvo que el catálogo diga quién hay ahí. Si el
             // mapa solo tiene al de la misión (nada que ignorar), se ignora nada: con null seguía lo que tú ignorabas y, si
@@ -243,7 +341,11 @@ class PilotoDeMisiones {
         return PasoPiloto.Esperar("Historia: «${p.titulo}».")
     }
 
-    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto {
+    /**
+     * [cuentaLaMochila]: lo que la misión pide entregar se cuenta en la mochila (casi todas; no un paso de «achar item» de la
+     * historia, que cuenta lo que cae después de aceptarlo): entonces se puede comprar, y lo que ya hay en la mochila cuenta.
+     */
+    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long, cuentaLaMochila: Boolean = true): PasoPiloto {
         if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora))
             return PasoPiloto.Esperar("El servidor no deja ${if (m.lista) "entregar" else "aceptar"} «${m.nombre}» (${motivoRechazo[m.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
         if (m.lista) { entregando += m.id; return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id) }
@@ -258,7 +360,12 @@ class PilotoDeMisiones {
             }
         }
         tocadas += m.id
-        val obj = m.destino
+        // Lo que hay en la mochila ya cuenta (v1.213): lo recién comprado o juntado no se sale a cazar mientras llega la lista nueva.
+        val cumplido = { o: Objetivo -> o.completo || (cuentaLaMochila && o.itemId != null && o.total != null && o.total > 0 &&
+            (enMochila?.invoke(o.itemId) ?: 0) >= o.total) }
+        // Lo que vende una tienda y no conviene cazar va primero: un viaje a la tienda trae todo lo de la misión que vende (v1.213).
+        if (cuentaLaMochila && !delGrupo(m)) decidirCompra(m, catalogo, cumplido, ahora)?.let { return it }
+        val obj = m.objetivos.firstOrNull { !cumplido(it) && !it.mapa.isNullOrBlank() && !esDeTienda(it) }
         if (obj != null) {
             val mapa = obj.mapa!!.substringBefore('@')
             // Su mapa no abre para el de menor nivel del grupo: se caza en otro donde vive el mismo monstruo (o cae el objeto) que sí abre.
@@ -273,32 +380,139 @@ class PilotoDeMisiones {
         // Un monstruo sin mapa (los cursos del Eden y las pruebas suelen traer solo `mob`): el mapa más tranquilo del catálogo
         // donde vive y que abre para su nivel. Antes eso salía como «hazlo dentro del juego» y el curso se quedaba esperando. Los
         // del grupo («eden-grupo») ya traen el mapa que abre para todos: no se cambia por uno que solo abre para la principal.
-        if (!delGrupo(m)) m.objetivos.firstOrNull { !it.completo && it.monstruo != null && it.mapa.isNullOrBlank() }?.let { o ->
-            val mob = o.monstruo!!
+        // v1.213: el primero que tenga dónde (antes solo se miraba el primero sin cumplir y, si ese no tenía mapa, la misión paraba
+        // aunque el siguiente sí se pudiera cazar).
+        if (!delGrupo(m)) for (o in m.objetivos) {
+            val mob = o.monstruo ?: continue
+            if (cumplido(o) || !o.mapa.isNullOrBlank()) continue
             val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
-                ?.minByOrNull { it.nivelMedio }
-            if (mapa != null) {
-                val ignorar = mapa.monstruos.filter { it.id != mob }.map { it.id }
-                return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, null)
-            }
+                ?.minByOrNull { it.nivelMedio } ?: continue
+            val ignorar = mapa.monstruos.filter { it.id != mob }.map { it.id }
+            return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, null)
         }
-        // Un objeto que entregar sin mapa: el mapa más tranquilo del catálogo donde algún monstruo lo suelta (abierto
-        // para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para siempre). v1.200: entre los que lo
-        // dan al menos a la mitad de la mejor probabilidad ([mapaParaJuntar]).
-        m.objetivos.firstOrNull { !it.completo && it.itemId != null }?.let { o ->
-            val item = o.itemId!!
-            val mapa = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
-                ?.let { mapaParaJuntar(it, item) }
-            if (mapa != null) {
-                val ignorar = mapa.monstruos.filter { item !in it.drops }.map { it.id }
-                return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)
-            }
+        // Un objeto que entregar sin mapa (o que se iba a comprar y no alcanzó): el mapa más tranquilo del catálogo donde algún
+        // monstruo lo suelta (abierto para su nivel y con nivel conocido: uno cerrado haría reintentar el viaje cada 90 s para
+        // siempre). v1.200: entre los que lo dan al menos a la mitad de la mejor probabilidad ([mapaParaJuntar]).
+        for (o in m.objetivos) {
+            val item = o.itemId ?: continue
+            if (cumplido(o)) continue
+            val mapa = mapaDondeCae(item, catalogo) ?: continue
+            val ignorar = mapa.monstruos.filter { item !in it.drops }.map { it.id }
+            return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)
         }
-        val sinMapa = m.objetivos.firstOrNull { !it.completo }
+        val sinMapa = m.objetivos.firstOrNull { !cumplido(it) }
         // El curso o la prueba de un acompañante sin un mapa que abra para todo el grupo: espera (no es «hazlo dentro del juego»).
         if (sinMapa != null && delGrupo(m))
             return PasoPiloto.Esperar("«${m.nombre}»: no encuentro un mapa con «${sinMapa.texto}» que abra para todo el grupo.")
-        return if (sinMapa != null) PasoPiloto.Npc(m.id, "Falta «${sinMapa.texto}» en «${m.nombre}»: eso no es cazar; hazlo dentro del juego.")
+        return if (sinMapa != null) sinCamino(m, sinMapa, catalogo, cuentaLaMochila, ahora)
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")
+    }
+
+    /** El mapa abierto para su nivel (y con nivel conocido) donde juntar [item] ([mapaParaJuntar]); null si no hay. */
+    private fun mapaDondeCae(item: Int, catalogo: Catalogo?): MapaDelCatalogo? =
+        catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
+            ?.let { mapaParaJuntar(it, item) }
+
+    /** El mapa de [o] (sin canal), si trae uno. */
+    private fun mapaDe(o: Objetivo): String? = o.mapa?.substringBefore('@')?.takeIf { it.isNotBlank() }
+
+    /**
+     * El objetivo pide un objeto y su mapa es el de una tienda (una ciudad): es de comprar, no de cazar. Sin esto el piloto mandaba
+     * al bot a «cazar» a la ciudad.
+     */
+    private fun esDeTienda(o: Objetivo): Boolean = o.itemId != null && mapaDe(o)?.let { m -> tiendas.any { it.mapa == m } } == true
+
+    /** ¿Se puede cazar [o]? Con su mapa (si no es el de una tienda), o en un mapa abierto para su nivel donde cae su objeto. */
+    private fun cazable(o: Objetivo, catalogo: Catalogo?): Boolean =
+        (mapaDe(o) != null && !esDeTienda(o)) || o.itemId?.let { mapaDondeCae(it, catalogo) } != null
+
+    /**
+     * Si cazar [faltan] de [item] para [o] no conviene frente a comprarlo (v1.213): su mapa es el de una tienda o no es de caza (no está
+     * en el catálogo), no hay mapa abierto donde cazarlo, ahí no lo suelta nadie, o en promedio pide [ABATES_PARA_COMPRAR] abates o
+     * más. Sin el catálogo o sin la probabilidad del botín, con el mapa que trae la misión se caza (como antes).
+     */
+    private fun mejorComprar(o: Objetivo, item: Int, faltan: Int, catalogo: Catalogo?): Boolean {
+        val suyo = mapaDe(o)
+        if (esDeTienda(o)) return true
+        catalogo ?: return suyo == null
+        val propio = suyo?.let { catalogo.mapa(it) }
+        if (suyo != null && propio == null) return true
+        // Donde se cazaría: el suyo si abre para su nivel; si no (o sin mapa), el mejor abierto donde cae.
+        val mapa = propio?.takeIf { nivelPersonaje <= 0 || it.nivelQueAbre <= nivelPersonaje } ?: mapaDondeCae(item, catalogo) ?: return true
+        if (mapa.monstruos.none { item in it.drops }) return true
+        val n = abates(mapa, item, faltan) ?: return false
+        return n >= ABATES_PARA_COMPRAR
+    }
+
+    /** Abates que en promedio pide juntar [faltan] de [item] en [mapa], con el que mejor lo suelta; null si no se sabe la probabilidad. */
+    private fun abates(mapa: MapaDelCatalogo, item: Int, faltan: Int): Double? {
+        val p = probabilidadDeDrop ?: return null
+        val mejor = mapa.monstruos.filter { item in it.drops }.maxOfOrNull { p(it.id, item) } ?: return null
+        return if (mejor <= 0.0) null else faltan / mejor
+    }
+
+    /**
+     * Comprar lo que pide [m] y no conviene cazar ([mejorComprar]), si una tienda conocida lo vende: todo lo de la misma tienda en un
+     * viaje, hasta donde alcance [zenyLibre]. Si no alcanza ni para uno: lo que se puede cazar, se caza (null); si no, se espera
+     * juntando zeny. Lo que ya se intentó comprar sin éxito [COMPRAS_FALLIDAS_MAX] veces se deja un rato.
+     */
+    private fun decidirCompra(m: Mision, catalogo: Catalogo?, cumplido: (Objetivo) -> Boolean, ahora: Long): PasoPiloto? {
+        if (tiendas.isEmpty()) return null
+        class Opcion(val compra: CompraDeMision, val tienda: Tienda)
+        val opciones = m.objetivos.mapNotNull { o ->
+            val item = o.itemId ?: return@mapNotNull null
+            val total = o.total?.takeIf { it > 0 } ?: return@mapNotNull null
+            if (cumplido(o)) return@mapNotNull null
+            val (tienda, precio) = tiendaPara(tiendas, item) ?: return@mapNotNull null
+            val tengo = enMochila?.invoke(item) ?: 0
+            val faltan = (total - maxOf(o.actual ?: 0L, tengo.toLong())).coerceIn(0L, 30_000L).toInt()
+            if (faltan <= 0) return@mapNotNull null
+            // Primero cómo salió la compra pedida (si no sumó, cuenta como fallida); después, si ya se intentó demasiado.
+            val enCurso = compraEnCurso(m.id, item, tengo, ahora)
+            if (!enCurso && (compraBloqueada(m.id, item, ahora) || !mejorComprar(o, item, faltan, catalogo))) return@mapNotNull null
+            Opcion(CompraDeMision(item, faltan, tengo, precio, o), tienda)
+        }
+        if (opciones.isEmpty()) return null
+        val libre = zenyLibre
+        for ((tienda, deEsta) in opciones.groupBy { it.tienda.id }.values.map { it.first().tienda to it }) {
+            var queda = libre ?: break
+            val compras = ArrayList<CompraDeMision>()
+            for (op in deEsta) {
+                val c = op.compra
+                val n = minOf(c.cantidad.toLong(), queda / c.precio).toInt()
+                if (n <= 0) continue
+                compras += c.copy(cantidad = n); queda -= n.toLong() * c.precio
+            }
+            if (compras.isNotEmpty()) return PasoPiloto.Comprar(m.id, tienda, compras)
+        }
+        // No alcanza para nada: lo que no se puede cazar espera al zeny (el bot sigue cazando y vendiendo mientras tanto).
+        val sinCaza = opciones.firstOrNull { !cazable(it.compra.objetivo, catalogo) } ?: return null
+        val c = sinCaza.compra
+        return PasoPiloto.Esperar("«${m.nombre}»: ${c.objetivo.texto} — se compra en ${sinCaza.tienda.nombre} (${"%,d".format(c.precio)} z c/u, faltan ${c.cantidad}); " +
+            (libre?.let { "junto zeny: tienes ${"%,d".format(maxOf(0L, it))} z libres sobre tu reserva." } ?: "todavía no sé cuánto zeny tienes."))
+    }
+
+    /**
+     * [o] no se puede cazar ni comprar: por qué, en palabras. Si es esperar algo que llega solo (nivel para el mapa, zeny, otro intento de
+     * compra), espera; si no, sí hay que hacerlo dentro del juego.
+     */
+    private fun sinCamino(m: Mision, o: Objetivo, catalogo: Catalogo?, cuentaLaMochila: Boolean, ahora: Long): PasoPiloto {
+        val item = o.itemId
+        if (item != null) {
+            if (cuentaLaMochila) tiendaPara(tiendas, item)?.let { (t, _) ->
+                if (compraBloqueada(m.id, item, ahora))
+                    return PasoPiloto.Esperar("«${m.nombre}»: no pude comprar «${o.texto}» en ${t.nombre}; lo vuelvo a intentar en unos minutos.")
+            }
+            val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }
+            if (abre != null && nivelPersonaje in 1 until abre)
+                return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» solo cae en mapas que abren desde el nivel $abre; sigo cuando llegues.")
+            return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda que conozca ni cae en un mapa del catálogo; consíguelo dentro del juego.")
+        }
+        o.monstruo?.let { mob ->
+            val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }
+            if (abre != null && nivelPersonaje in 1 until abre)
+                return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» vive en mapas que abren desde el nivel $abre; sigo cuando llegues.")
+        }
+        return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: eso no es cazar ni comprar; hazlo dentro del juego.")
     }
 }
