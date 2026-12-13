@@ -571,14 +571,16 @@ object Leer {
                     val cartas = List(4) { e.u32().toInt() }
                     // Vencimiento 4, bindOnEquip 2, sprite 2, cuántas opciones 1, las 5 runas (25) y las marcas 1: 67 en total (antes
                     // saltaba 36 y leía un byte de más por objeto: la lista entera se perdía).
-                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); e.saltar(1)
-                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas)
+                    // Las marcas: 1 identificada, 2 rota (v1.218), 4 en la pestaña Etc.
+                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); val marcas = e.u8()
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas, danada = marcas and 2 != 0)
                 }
                 else -> {
                     e.saltar(4); val puesto = e.u32()
                     val cartas = List(4) { e.u32().toInt() }
-                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); val refino = e.u8(); e.saltar(2)
-                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas)
+                    // Tras el refino, el grado (1) y las marcas (1): 2 = rota (v1.218), como `IsDamaged` del cliente.
+                    e.saltar(4 + 2 + 2 + 1); val runas = Runas.leer(e); val refino = e.u8(); e.saltar(1); val marcas = e.u8()
+                    EnMochila(indice, item, tipo, 1, puesto, refino, cartas, runas, danada = marcas and 2 != 0)
                 }
             }
         }

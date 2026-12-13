@@ -14,6 +14,15 @@ El estudio no cambia nada de la app. Sirve para leer y decidir.
 La [sección 12](#12-segunda-lectura-13-dic) es una segunda lectura del mismo día. El juego no publicó nada más nuevo, y los datos de la
 app están al día. Encontró un problema en la herramienta de las builds y los perfiles listos del bot para el Bardo y la Odalisca.
 
+La [sección 13](#13-las-notas-de-parche-del-servidor-21-nov-al-11-dic) lee las 25 notas de parche del servidor, del 21-nov al 11-dic.
+De ahí salen las correcciones de la v1.218:
+- el refinador ahora se llama «Refino», y por eso los personajes no lo encontraban;
+- las cartas ya no se venden al NPC;
+- la app ve la pieza rota.
+
+El HIT y la FLEE con el nivel ×1,35 y la DEX 150 del lanzamiento ya los puso la v1.217 (el motor de la app revisado contra el del
+juego).
+
 ## En corto
 
 | Fecha | Novedad | Qué es | La app |
@@ -26,16 +35,15 @@ app están al día. Encontró un problema en la herramienta de las builds y los 
 | 4-dic | Armazém en lote | Guardar y sacar muchas cosas de una vez | Sí (v1.207) |
 | 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
 | 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | No (los bonos los aplica el servidor) |
-| 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | **La app usa 130** y calcula lanzamientos más cortos |
+| 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | Sí (v1.217). Antes usaba 130 y calculaba lanzamientos más cortos |
 | 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | **Faltan 7** en `buildsOficiales`. Su herramienta borraría 24 bonos del Éden |
 | 9 al 13-dic | Motor 265 → 271 | Balance de habilidades | Sí (v1.206, v1.210 y v1.213) |
 | 2 al 11-dic | Guías y sistemas actualizados | Missões, Bot, MVPs, Poções, Cartas, VIP, Asa de Mosca, Runas… | Ver cada sección |
 
 ## Lo que pide un cambio o una decisión en la app
 
-1. **La DEX que anula el lanzamiento es 150, no 130.** La app cree que los magos lanzan más rápido de lo que lanzan: un 30 % más
-   rápido con DEX 99 y un 62 % con DEX 120. Arreglo: una constante y los números de las pruebas
-   ([detalle](#la-dex-que-anula-el-lanzamiento-150-no-130)).
+1. **La DEX que anula el lanzamiento es 150, no 130. Hecho en la v1.217.** La app creía que los magos lanzaban más rápido de lo que
+   lanzan: un 30 % más rápido con DEX 99 y un 62 % con DEX 120 ([detalle](#la-dex-que-anula-el-lanzamiento-150-no-130)).
 2. **Builds oficiales.** La wiki tiene 7 que la app no guardó (Bruxo de Conjuração Rápida, Super Aprendiz de Magia, Ninja de
    Arremesso…). Una que la app usa, `Rogue/adaga-critico`, ya no existe. Arreglo: corregir primero
    `herramientas/equipo-de-builds.py`, que tal cual borraría el bono de 24 piezas del Éden y del Valhalla. Después, correrla y
@@ -53,6 +61,9 @@ app están al día. Encontró un problema en la herramienta de las builds y los 
    - La Família: guardar pide VIP.
    - Los Selos de Runa: la app no resortea, por pedido de Angel.
    - Las dos contradicciones de la wiki: la app lee esos valores del servidor ([detalle](#contradicciones-de-la-wiki)).
+7. **Las notas de parche del servidor.** Lo que pedían cambiar ya está en la v1.217 y la v1.218. Quedan para decidir el reset de habilidades
+   gratis hasta el 10/01/2027, la reparación sola de la pieza rota y «Farmar por conta própria»
+   ([detalle](#13-las-notas-de-parche-del-servidor-21-nov-al-11-dic)).
 
 ---
 
@@ -464,6 +475,9 @@ La tabla de la guía, para las Lanzas de nivel 10: 0,90 s con DEX 60, 0,51 s con
 
 #### La DEX que anula el lanzamiento: 150, no 130
 
+**Hecho en la v1.217** (el motor de la app revisado contra el del juego): `DEX_SIN_LANZAMIENTO = 150.0`. Lo que sigue es cómo estaba
+antes.
+
 **El motor 271** (`mS`) hace lo mismo que la guía:
 
 - `I = s − DEX`, `lanzamiento × I / s`, con `s = 150` para jugadores y para monstruos;
@@ -853,7 +867,8 @@ Se volvió a buscar si había algo más nuevo, se leyó lo que faltaba y se comp
 
 - **El juego no publicó nada después de la copia.** `herramientas/cliente-del-juego.py` dice «Sin cambios»: cliente
   2.0.0-20261212125550 y wiki a7174a5621.
-- **Notas de parche:** son 6, todas de septiembre. La última es «Fix 0.1.1», del 24-sep.
+- **Notas de parche de la wiki:** son 6, todas de septiembre. La última es «Fix 0.1.1», del 24-sep. Las del servidor, que son las
+  que ve el jugador, son 25 y llegan al 11-dic ([sección 13](#13-las-notas-de-parche-del-servidor-21-nov-al-11-dic)).
 - **Las acciones del 1-dic** `aberta`, `cedo`, `fechada` y `sem-rastro` son estados del cliente para la pestaña de la live (Twitch
   o YouTube). No tocan a la app.
 - **Los datos de la app están al día.** Las tres herramientas del motor, corridas con la copia de hoy, no cambian nada de
@@ -932,6 +947,82 @@ Los nuevos son de dos cosas:
   para ver qué considera bueno el juego para cada clase. Coinciden con lo que la app ya sabe del bot (`Bot.kt`): una canción o una
   danza solo suena en las posturas de apoyo y con alguien del grupo cerca.
 
+## 13. Las notas de parche del servidor (21-nov al 11-dic)
+
+Las notas que el jugador ve en la pestaña «Novidades» del juego no son las de la wiki. Están en el servidor, en
+`ragidle/novidades/notas.json`: son 25, de la 1.0.1 (21-nov) a la 1.1.12 (11-dic). Las de la wiki (`patch-notes.json`) se
+quedaron en septiembre (sección 12).
+
+Se leyeron las 25 y se comparó la app con cada una. Al 13-dic no hay ninguna después de la 1.1.12, ni cliente ni wiki nuevos. Desde
+la v1.218, la copia del juego guarda estas notas (`novidades/notas.json`), y `HISTORIAL.md` dice «Nota de parche nueva: …» cuando
+sale otra.
+
+### Lo que corrigieron la v1.217 y la v1.218
+
+| Nota | Qué cambió en el juego | Qué hacía la app | Ahora |
+|---|---|---|---|
+| 1.1.7 (07-dic) | Los NPC de servicio se llaman por lo que hacen. El refinador de la plaza de Prontera es «Refino» (antes «Hollgrehenn») y el purificador, «Purificar Minério» (antes «Dietrich») | Buscaba el nombre de antes. No lo veía y a los 45 s volvía a cazar sin refinar: **por eso los personajes no encontraban al NPC de refino** | v1.218: lo busca por el nombre de ahora o el de antes |
+| 1.0.7 (26-nov) y 1.0.10 (28-nov) | El NPC no compra cartas. El equipo que cae de monstruos se vende a 15 z como mínimo | Ofrecía al NPC las cartas repetidas, que no las compraba. Tenía el precio de venta viejo en 715 objetos | v1.218: el precio de venta sale de la wiki. La carta repetida va al armazém |
+| 1.0.6 (24-nov) | Los monstruos rompen arma, armadura, elmo y escudo. La pieza rota no se puede poner hasta repararla (NPC «Conserto» o el Consertar Arma del Ferreiro) | No leía la marca de rota y podía pedir ponérsela una y otra vez | v1.218: la lee, no la pide, avisa una vez y elige la siguiente pieza sana |
+| 1.1.12 (11-dic) | El nivel cuenta ×1,35 en el HIT y la FLEE de los personajes (antes, ×1,5) | Sin el número del servidor, sumaba el nivel ×1 | v1.217: ×1,35, también en la subida de nivel que proyecta el asesor |
+
+### Lo que ya estaba bien
+
+- **Los precios de las tiendas** (1.1.2): la Poção Amarela a 100 z y la Branca a 200 z.
+- **El refino +6 a +10** (1.0.10): 3.400 z la armadura.
+- **El Oridecon y el Elunium «da Conta» en la forja** (1.1.6): la app ya los cuenta.
+- **Sin castigo de EXP por monstruo de nivel más bajo** (1.0.8): la app usa la tabla de EXP por diferencia de nivel que manda el
+  servidor en su catálogo (`taxas`), así que ya la tiene.
+- **El peso máximo, 10 veces el clásico** (1.0.3): la app lo lee del servidor.
+- **El tiempo gratis de las praças, por personaje** (1.0.2): la app lo lee de la Guardiã en cada personaje y nunca usa tickets.
+- **La lista «Nunca vender ao NPC»** (1.1.10) **y la pieza con carta trabada para la venta** (1.1.2): el servidor deja esos objetos
+  fuera de la lista de venta que manda la tienda, y la app solo vende lo que esa lista trae.
+- **El reparto de EXP del grupo** (1.0.11): todos los del mismo mapa y dentro de la franja de nivel, aunque estén quietos. La app ya
+  respeta la franja.
+- **La troca automática de flechas** (1.0.12): es VIP y viene apagada. La app no la prende, así que su cambio de munición no pausa
+  nada.
+- **El «update das runas» deshecho** (1.1.12): la app no resortea runas.
+- **El personaje sin bot vuelve a su punto de guardado a los 30 min** (1.1.10): la app tiene el bot prendido.
+
+### Nota por nota
+
+| Nota | Fecha | Lo principal | Para la app |
+|---|---|---|---|
+| 1.0.1 | 21-nov | La Asa del líder lleva al grupo. Praças de muertos vivientes para el Acólito. Tickets de las praças por personaje (2 de EXP y 2 de Zeny por día) | Nada |
+| 1.0.2 | 22-nov | Servidor nuevo contra el lag. Tiempo gratis de las praças por personaje, que vuelve a la medianoche de Brasília. Expansão de Carga de +6.000 | Nada |
+| 1.0.3 | 22-nov | Carga 10 veces la del clásico. Las transclases vuelven a la Praça de EXP | Nada: el peso lo da el servidor |
+| 1.0.4 | 23-nov | Botín del MVP por posición. Descarte en lote del Éden. Misiones que no pierden el objeto | Nada |
+| 1.0.5 | 23-nov | MVPs con más habilidades del clásico. Filtros del Mercado. Misiones del Éden al nivel justo. El Bardo y la Odalisca cantan solo cuando hace falta | Nada |
+| 1.0.6 | 24-nov | Mapas más llenos. Fila de la Praça de EXP a la vista. **El equipo se rompe y se repara**, como en el clásico | **v1.218** (la pieza rota) |
+| 1.0.7 | 26-nov | 8 ciudades en la pestaña Ciudades. **Las cartas salen de la venta al NPC**. Bot con «Fugir de MVP» y «Guardar SP para os buffs» | **v1.218** (las cartas) |
+| 1.0.8 | 27-nov | Têmpera del Ferreiro. 3 intentos en la Sala de MVP. VIP contado en horas. El Mago y el Gatuno vuelven al clásico. Sin castigo de EXP por monstruo más bajo. Los cajados del Éden dan MATK +15 % | El MATK de los cajados va con la puesta al día de las builds |
+| 1.0.9 | 27-nov | Black Friday. Segunda página de habilidades. Lança do Éden I de dos manos (ATK 165). Las semanales del Pase cuentan cualquier monstruo | La lanza va con las builds |
+| 1.0.10 | 28-nov | Tasa del 5 % en la troca. Refino y re-roll de runas más caros. Conjunto IV del Éden +0. **Equipo de monstruo a 15 z en el NPC** (antes, 50) | **v1.218** (el precio de venta) |
+| 1.0.11 | 29-nov | La troca vuelve sin tasa. Página 3 de habilidades para la cuenta. El bot vuelve a «Seguir o líder» al entrar en un grupo. EXP del grupo aunque estén quietos | Nada |
+| 1.0.12 | 30-nov | Monge y Mestre más fuertes. Glast Heim 01 con monstruos en las cuatro casas. Prueba del Justiceiro nueva. La flecha puesta a mano pausa la troca automática | Nada: la troca es VIP y viene apagada |
+| 1.1.0 | 01-dic | Cofre da Cidade. Monstruos repartidos por el mapa, como en el clásico. Chat nuevo. Armazém da Família | Cofre y Família: secciones 2 y 3 |
+| 1.1.1 | 02-dic | Reglas nuevas del Cofre. Ajustes del Álbum de Cartas. Revivir en la Sala de MVP a 1.000.000 | Nada |
+| 1.1.2 | 03-dic | Poção Amarela a 100 z y Branca a 200 z. La pieza con carta nace trabada para la venta. Removedor de Cartas para lo que no se lleva puesto | Nada: ya al día |
+| 1.1.3 | 03-dic | Culinária. Armazém en lote. La tienda pasa de Comprar a Vender sin cerrar. El bot copia la caza del líder | Ya hecho (v1.207 y v1.209) |
+| 1.1.4 | 04-dic | Navidad en Prontera. El canal 1 con menos monstruos | Nada |
+| 1.1.5 | 05-dic | La Asa de Mosca ya no cae en un portal | Nada |
+| 1.1.6 | 06-dic | **Farmar por conta própria** en el grupo. Medidor del grupo. La forja acepta el Oridecon «da Conta» | Para decidir |
+| 1.1.7 | 07-dic | Wiki en el sitio y hoja de ruta. Arruaceiro y Desordeiro. **Los NPC de las ciudades con su nombre en un globo** | **v1.218** (el refinador y el purificador) |
+| 1.1.8 | 08-dic | La wiki muestra los tiempos de cada habilidad | Nada |
+| 1.1.9 | 09-dic | Homúnculo (sección 5). Filtro por runas en la venta y el Mercado | Nada |
+| 1.1.10 | 10-dic | Ninja, Justiceiro, Algoz y Professor más fuertes. Lista «Nunca vender ao NPC». El personaje sin bot vuelve a su punto de guardado a los 30 min | Nada |
+| 1.1.11 | 11-dic | La ventana de Status, más liviana | Nada |
+| 1.1.12 | 11-dic | Paladino más fuerte. **HIT y FLEE ×1,35**. La línea del Arquero vuelve al 100 %. **Reset de habilidades gratis hasta el 10/01/2027**. Buffs del bot de 4 min en el nivel máximo. Se deshace el «update das runas» | **v1.217** (HIT y FLEE). El reset, para decidir |
+
+### Para decidir
+
+- **El reset de habilidades gratis hasta el 10/01/2027**, en el Hipnotizador, para los personajes que ya existían el 11-dic. Después
+  vuelve a costar 1.000.000 z. Sirve para repartir otra vez los puntos de habilidad. Por ejemplo, KnightSkuner tiene Rapidez con Dos
+  Manos Nv 6, y con lanza no la usa.
+- **La reparación sola.** Hoy la app avisa de la pieza rota, pero no la lleva al NPC «Conserto».
+- **«Farmar por conta própria».** Cada uno del grupo caza su zona del mapa, sin disputar monstruos, y la EXP se sigue repartiendo. La
+  app hoy caza todo el grupo junto.
+
 ## Contradicciones de la wiki
 
 - **La guía del grupo** dice en el resumen que el bono va de +13 a +50 %, y su tabla dice de +26 a +100 % (de 2 a 10 miembros). La
@@ -941,7 +1032,7 @@ Los nuevos son de dos cosas:
 
 ## Para decidir (Angel)
 
-1. **¿Arreglo la DEX de conjuración (130 → 150) y sus pruebas?** Es un error de cálculo y no cambia nada del juego. Recomendado.
+1. ~~**¿Arreglo la DEX de conjuración (130 → 150) y sus pruebas?**~~ Hecho en la v1.217.
 2. **¿Pongo al día las builds oficiales (33) y sus asociaciones?** Recomendado. Toca el equipo que la app arma para el Arruaceiro, el
    Super Aprendiz de magia y el Ninja de arremesso. Antes hay que corregir la herramienta para que no borre el bono del equipo del
    Éden y del Valhalla (sección 12).
@@ -949,3 +1040,8 @@ Los nuevos son de dos cosas:
    reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
 4. **Pociones Compactas** cuando el peso aprieta: ¿sí o no?
 5. **Despensa:** ¿guardar ahí la comida del homúnculo? Solo importa con un Alquimista en el grupo.
+6. **Reset de habilidades gratis hasta el 10/01/2027:** ¿lo hace la app sola, una vez por personaje, según su build, o lo haces tú?
+   Después cuesta 1.000.000 z (sección 13).
+7. **La pieza rota:** ¿que la app la lleve sola al NPC «Conserto» y pague? Hoy avisa. Recomiendo esperar a ver en vivo la primera, para
+   conocer el diálogo y el precio.
+8. **«Farmar por conta própria»:** ¿que cada personaje del grupo cace su zona del mapa? La EXP se sigue repartiendo.

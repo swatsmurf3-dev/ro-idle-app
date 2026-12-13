@@ -163,6 +163,20 @@ Con el próximo diagnóstico confirmar:
       suelo; lo medido con el cálculo viejo se olvida una vez.
     - *Comprobar:* los mapas y habilidades que elige y el riesgo de cada mapa contra lo que pasa cazando. Detalle en
       `ESPECIFICACION.md`, sección v1.217.
+21. ✓ v1.218 · **El refinador «Refino» y lo que piden las notas de parche del servidor.**
+    - *Evidencia:* Angel: «mis personajes no encuentran el NPC para refinar». Desde el juego 1.1.7 (07-dic) el servidor llama a los NPC
+      de servicio por lo que hacen: el refinador es «Refino» (antes Hollgrehenn) y el purificador «Purificar Minério» (antes Dietrich).
+      La app buscaba los nombres de antes. Las 25 notas del servidor (21-nov al 11-dic) traían además:
+      - las cartas fuera de la venta al NPC;
+      - el equipo que se rompe.
+      (El HIT y la FLEE ×1,35 por nivel ya los puso la v1.217.)
+    - *Cómo:*
+      - el NPC por su nombre de ahora o el de antes, el más cercano;
+      - el precio de venta al NPC sale de la wiki (cartas a 0, equipo de monstruo a 15);
+      - la pieza rota no se pide poner, se avisa y se elige la siguiente sana;
+      - la copia del juego trae las notas del servidor.
+    - *Comprobar:* en los eventos vuelve «Refino: +N → +M logrado». Ninguna carta sale en lo vendido. Si algo se rompe, «… está
+      rota …». Detalle en `ESPECIFICACION.md`, sección v1.218.
 
 ---
 
@@ -330,3 +344,9 @@ fases 1 a 4 estén hechas.
    Quadro» (los acepta solo, sin cambiar de mapa), y la app ya los recibe (v1.214).
 7. **La quest de la Culinária** (Charles Orleans, Madeleine Chu y Chulsoo): para hacerla sola, la app necesita dónde está cada uno
    (mapa y coordenadas) y qué se contesta en cada diálogo. No viene en nada que la app pueda leer (v1.215).
+8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el
+   Consertar Arma de un Ferreiro del grupo) y pague? Recomiendo que sí, cuando se vea en vivo la primera pieza rota, para conocer el
+   diálogo y el precio.
+9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
+   11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
+   ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.

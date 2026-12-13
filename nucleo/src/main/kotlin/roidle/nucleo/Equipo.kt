@@ -13,6 +13,11 @@ data class EnMochila(
     val cartas: List<Int> = emptyList(),
     /** Las runas de la pieza (v1.185): solo el equipo que cayó de monstruos las trae. */
     val runas: List<Runa> = emptyList(),
+    /**
+     * Rota (v1.218; juego 1.0.6, «equipamento que quebra»): la marca `IsDamaged` de las listas del equipo. El juego la quita y no
+     * deja volver a ponérsela hasta repararla con el NPC «Conserto» o con el Consertar Arma de un Ferreiro.
+     */
+    val danada: Boolean = false,
 ) {
     val equipado: Boolean get() = puesto != 0L
     /**

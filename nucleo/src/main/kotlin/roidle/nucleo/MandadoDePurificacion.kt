@@ -1,8 +1,9 @@
 package roidle.nucleo
 
 /**
- * Un único pedido de purificación (5 minerales brutos → 1 puro) con Dietrich en Prontera, solo con su opción
- * «Purificar tudo» y el inventario confirmados. Nunca se elige otra opción ni se repite el pedido.
+ * Un único pedido de purificación (5 minerales brutos → 1 puro) con el NPC «Purificar Minério» de Prontera (hasta el 07-dic,
+ * «Dietrich»; [NpcDeServicio.PURIFICAR]), solo con su opción «Purificar tudo» y el inventario confirmados. Nunca se elige otra
+ * opción ni se repite el pedido.
  */
 class MandadoDePurificacion(val regreso:String,
     /** Dónde buscarlo si al llegar no se ve (la plaza, junto al refinador). */
@@ -22,7 +23,7 @@ class MandadoDePurificacion(val regreso:String,
     private var ultimoViaje=-1L
     /** El NPC ya cerró su diálogo (y se le contestó): no hace falta volver a cerrarlo. */
     private var dialogoCerrado=false
-    /** Dietrich mostró un menú que la app no contestó (v1.211): se cancela con 255 (cerrarlo podía elegir su última opción). */
+    /** El purificador mostró un menú que la app no contestó (v1.211): se cancela con 255 (cerrarlo podía elegir su última opción). */
     private var menuPendiente=false
     private fun soltarDialogo(m:ManosDelMandado){
         if(npc!=0L && !dialogoCerrado)m.enviar(if(menuPendiente)TiendaPaquetes.cancelarMenu(npc) else TiendaPaquetes.cerrarDialogo(npc))
@@ -66,9 +67,10 @@ class MandadoDePurificacion(val regreso:String,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
-                if(edad>45000){finalizar(m,"Dietrich no visible o sin camino");return}
+                if(edad>45000){finalizar(m,"el NPC Purificar Minério no se ve cerca de $npcX,$npcY o no tiene camino");return}
                 val p=m.posicion?:return
-                val n=m.entidades().singleOrNull{it.esNpc && it.nombre.equals("Dietrich",true)}
+                // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Dietrich»).
+                val n=NpcDeServicio.buscar(m.entidades(),NpcDeServicio.PURIFICAR,npcX,npcY)
                 if(n!=null && maxOf(kotlin.math.abs(p.first-n.x),kotlin.math.abs(p.second-n.y))<=3){
                     npc=n.gid;pasar(m,Fase.MENU);m.enviar(TiendaPaquetes.hablar(npc));return
                 }

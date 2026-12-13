@@ -15,7 +15,7 @@ object PlanDeRefino {
     /** El material de la cuenta que reemplaza a [material] (null si no tiene). */
     fun deLaCuenta(material: Int): Int? = DE_LA_CUENTA[material]
     data class Purificacion(val oridecon: Int, val elunium: Int, val sobraOridecon: Int, val sobraElunium: Int) {
-        fun texto(): String = "Dietrich: purificar todo gratis; +$oridecon Oridecon, +$elunium Elunium; sobran $sobraOridecon y $sobraElunium brutos"
+        fun texto(): String = "Purificar Minério: purificar todo gratis; +$oridecon Oridecon, +$elunium Elunium; sobran $sobraOridecon y $sobraElunium brutos"
     }
     enum class Estado { LISTO, PURIFICAR, FALTA_MATERIAL, FALTA_ZENY }
     data class Paso(val indice: Int, val itemId: Int, val ranura: Long, val paso: TablaDeRefino.Paso,
@@ -25,7 +25,7 @@ object PlanDeRefino {
             val material = datos.objeto(paso.material)?.nombre ?: "#${paso.material}"
             val situacion = when (estado) {
                 Estado.LISTO -> "material y presupuesto disponibles"
-                Estado.PURIFICAR -> "primero Dietrich"
+                Estado.PURIFICAR -> "primero el NPC Purificar Minério"
                 Estado.FALTA_MATERIAL -> "faltan materiales"
                 Estado.FALTA_ZENY -> "reserva de zeny protegida"
             }
@@ -42,7 +42,7 @@ object PlanDeRefino {
     private fun puros(mochila: List<EnMochila>, material: Int): Int =
         cantidad(mochila, material) + (deLaCuenta(material)?.let { cantidad(mochila, it) } ?: 0)
 
-    /** Si alcanza el material para [necesita] (material → cantidad): el común, el de la cuenta y los brutos que Dietrich purifica. */
+    /** Si alcanza el material para [necesita] (material → cantidad): el común, el de la cuenta y los brutos que purifica el NPC Purificar Minério (antes, Dietrich). */
     fun alcanza(mochila: List<EnMochila>, necesita: Map<Int, Int>, datos: DatosDelJuego): Boolean {
         val brutos = datos.refino?.brutos ?: emptyMap()
         return necesita.all { (m, n) -> puros(mochila, m) + (brutos[m]?.let { cantidad(mochila, it) } ?: 0) / PROPORCION >= n }
@@ -152,8 +152,8 @@ object PlanDeRefino {
 }
 
 /**
- * Cuándo se vuelve a intentar purificar con Dietrich (v1.181). Antes, una vez cada 24 h pasara lo que pasara: si la visita fallaba
- * (no llegó, no vio a Dietrich, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse (la Lanza +4
+ * Cuándo se vuelve a intentar purificar con el NPC Purificar Minério (Dietrich hasta el 07-dic; v1.181). Antes, una vez cada 24 h pasara lo que pasara: si la visita fallaba
+ * (no llegó, no vio al NPC, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse (la Lanza +4
  * de KnightSkuner, toda la noche con 11 Oridecon brutos). Ahora, en 1 h; tras 3 intentos seguidos que no purificaron, en 24 h.
  */
 object EsperaDePurificacion {

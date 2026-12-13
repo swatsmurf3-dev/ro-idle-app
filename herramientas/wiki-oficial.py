@@ -13,7 +13,8 @@ equivoca en varios (el ATK con separador de miles «1.145 ~ 1.585» quedaba 1–
 Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP e intervalo de los que ya están y agrega los que faltan;
   · mapas: agrega los mapas de caza que faltan, con su población;
-  · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…);
+  · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…) y
+    pone al día el precio de venta al NPC de los que ya estaban (las cartas a 0, el equipo de monstruo a 15 como mínimo);
   · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
   · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales.
 Si en CARPETA están además los archivos de la calculadora del juego (motor-dados.json y motor.js, el motor de combate
@@ -261,6 +262,20 @@ for iid in sorted(necesarios):
                     precio.get("compra") or 0, round((i.get("peso") or 0) * 10)])
     agregados += 1
 cambios.append(f"objetos: {agregados} nuevos ({len(objetos)} en total)")
+
+# El precio de venta al NPC de los que ya estaban (v1.218), como lo da la wiki: el volcado traía el del clásico. Desde el juego 1.0.7
+# el NPC no compra cartas (la wiki las da a 0) y desde la 1.0.10 el equipo que cae de monstruos se vende a 15 como mínimo; la app
+# creía 10 y ofrecía al NPC cartas que no compra. La compra ([8]) no se toca: la wiki solo la da para lo que vende una tienda.
+precios = 0
+for o in objetos:
+    i = por_item.get(o[0])
+    if i is None:
+        continue
+    venta = (i.get("preco") or {}).get("venda") or 0
+    if o[5] != venta:
+        o[5] = venta
+        precios += 1
+cambios.append(f"objetos: {precios} con el precio de venta al NPC de la wiki")
 
 # ── Las recetas de la Culinária (v1.209) ────────────────────────────────────────────────────────
 # [comida, nivel del libro, [[ingrediente, cuántos], …]], de la wiki (fontes.forja con sistema «culinaria»: el libro va con 0, no

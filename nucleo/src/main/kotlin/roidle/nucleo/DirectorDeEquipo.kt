@@ -3,7 +3,7 @@ package roidle.nucleo
 /** Decisiones conservadoras: los datos de referencia identifican, no autorizan gastos. */
 object DirectorDeEquipo {
     // Refino seguro y purificación automáticos. Protocolo comprobado contra el cliente 2.0.0-20261125 (Online.js): la forja
-    // de Hollgrehenn (plaza de Prontera 163,193) abre con 2720, se elige la pieza con 2721, el servidor manda la lista
+    // del NPC Refino (antes Hollgrehenn; plaza de Prontera 163,193) abre con 2720, se elige la pieza con 2721, el servidor manda la lista
     // (2722) y su ficha (4051: motivo «pode», tasa 10000 = 100 %), se refina con 2723 y el resultado llega en 392. La pieza
     // puesta no entra (motivo «esta-vestida»): se quita antes y se vuelve a poner. Hasta +10: fallar no rompe, puede bajar un nivel.
     const val forjaAutomaticaValidada = true

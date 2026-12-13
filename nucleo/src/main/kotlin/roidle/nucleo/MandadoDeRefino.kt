@@ -1,13 +1,13 @@
 package roidle.nucleo
 
 /**
- * Una visita a la forja de Hollgrehenn (plaza de Prontera). La pieza puesta no entra (el servidor responde
+ * Una visita al refinador de la plaza de Prontera (el NPC «Refino»; hasta el 07-dic, «Hollgrehenn»). La pieza puesta no entra (el servidor responde
  * «esta-vestida»): se quita, se refina y se vuelve a poner antes de cazar. La que se prepara en la mochila (v1.184: se refina
  * antes de ponérsela, para que supere a la puesta) va directo y se queda en la mochila: ponérsela lo decide la revisión del equipo.
  *
  * En la misma visita sube todos los niveles seguros que alcancen ([siguiente] dice si el próximo paso sigue siendo de
  * 100 % y si quedan material y zeny). Cada gasto se hace solo con una ficha del servidor que coincide con el paso
- * planeado; nunca se repite un pedido sin respuesta. El NPC debe ser visible y coincidir por nombre.
+ * planeado; nunca se repite un pedido sin respuesta. El NPC debe ser visible y coincidir por nombre ([NpcDeServicio.REFINO]).
  */
 class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     private val reserva: Long, val regreso: String,
@@ -102,9 +102,10 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
-                if(edad>45000){cancelar(m,"no pude llegar a Hollgrehenn");return}
+                if(edad>45000){cancelar(m,"no pude llegar al NPC Refino (o no lo veo cerca de $npcX,$npcY)");return}
                 val pos=m.posicion ?: return
-                val n=m.entidades().singleOrNull { it.esNpc && it.nombre.equals("Hollgrehenn",true) }
+                // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Hollgrehenn»).
+                val n=NpcDeServicio.buscar(m.entidades(),NpcDeServicio.REFINO,npcX,npcY)
                 if(n!=null && distancia(pos,n.x,n.y)<=3){
                     npc=n.gid;pasar(m,Fase.ABRIR);m.enviar(TiendaPaquetes.hablar(n.gid));return
                 }
@@ -149,7 +150,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         }
     }
     private var siguientes = 0
-    /** Si Hollgrehenn habla antes de abrir la forja, se le da «siguiente» (hasta 3 veces; no gasta nada). */
+    /** Si el refinador habla antes de abrir la forja, se le da «siguiente» (hasta 3 veces; no gasta nada). */
     fun siguiente(m:ManosDelMandado,gid:Long){
         if(fase!=Fase.ABRIR||gid!=npc||siguientes>=3)return
         siguientes++;m.enviar(Escritor(6).u16(185).u32(gid).bytes())

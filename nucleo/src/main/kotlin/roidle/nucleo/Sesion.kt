@@ -511,7 +511,7 @@ class Sesion(
         habSaltadas.clear(); habSaltadasVeces.clear()
     }
 
-    /** [cerca]: dónde buscar a Dietrich si al llegar no se ve (la plaza de Prontera, junto al refinador). */
+    /** [cerca]: dónde buscar al NPC Purificar Minério si al llegar no se ve (la plaza de Prontera, junto al refinador). */
     fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
         if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente || turnoDePraca != null ||
@@ -521,7 +521,7 @@ class Sesion(
         return true
     }
 
-    /** Por qué no puede ir ahora a Prontera, a la forja o con Dietrich (null = puede). En palabras, para la pantalla. */
+    /** Por qué no puede ir ahora a Prontera, a la forja o a purificar (null = puede). En palabras, para la pantalla. */
     fun porQueNoVaALaForja(): String? {
         if (!DirectorDeEquipo.forjaAutomaticaValidada) return "el refino automático está desactivado"
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
@@ -598,7 +598,7 @@ class Sesion(
 
     /**
      * Una visita a la forja para [plan] (y los niveles seguros siguientes que diga [siguiente]). [refinador]: dónde está
-     * Hollgrehenn en la plaza de Prontera.
+     * el NPC Refino en la plaza de Prontera.
      */
     fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long,
                       siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
@@ -872,7 +872,7 @@ class Sesion(
     fun ocupacion(): String? = when {
         pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "praça"}"
         refinoActivo?.terminado == false -> "en el refinador"
-        purificacionActiva?.terminado == false -> "purificando con Dietrich"
+        purificacionActiva?.terminado == false -> "purificando minerales"
         armazemActivo?.terminado == false -> "en el armazém de la Kafra"
         mandado?.terminado == false -> "en la tienda"
         muerto -> "muerta"
@@ -1159,7 +1159,19 @@ class Sesion(
     var fuenteDeCasillas: FuenteDeCasillas? = null
 
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
-    fun ponerse(indice: Int, donde: Int) { if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && encajeActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde)) }
+    fun ponerse(indice: Int, donde: Int) {
+        // Una pieza rota no entra hasta repararla (v1.218): el pedido se perdería y la revisión del equipo lo repetiría.
+        mochila.objeto(indice)?.takeIf { it.danada }?.let { avisarRota(it); return }
+        if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && encajeActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde))
+    }
+
+    /** Las piezas rotas ya avisadas (por índice; v1.218): se dice una vez, y otra si se repara y se vuelve a romper. */
+    private val rotasAvisadas: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private fun avisarRota(o: EnMochila) {
+        if (!rotasAvisadas.add(o.indice)) return
+        val nombre = datosDelJuego?.objeto(o.itemId)?.nombre ?: "La pieza ${o.itemId}"
+        linea("$nombre está rota (el juego la quitó y no deja ponérsela): repárala con el NPC Conserto o con el Consertar Arma de un Ferreiro.")
+    }
 
     /**
      * La Culinária (v1.209), en cada tic de caza: come la comida que le falta y cocina con lo que lleva, una cosa a la vez (tras usar
@@ -2077,7 +2089,7 @@ class Sesion(
             Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
                 val r = Leer.recogido(p)
                 // En la tienda, lo que entra es lo comprado (el juego lo avisa igual que lo recogido): no es botín; tampoco lo que
-                // dan la forja, Dietrich o el Mestre. Lo recogido adentro de una praça sí (antes no contaba: también es un mandado).
+                // dan la forja, la purificación o el Mestre. Lo recogido adentro de una praça sí (antes no contaba: también es un mandado).
                 val noEsBotin = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
                     claseActiva?.terminado == false || armazemActivo?.terminado == false || cocina.cocinando != null
                 if (r.resultado == 0 && r.cantidad > 0) {
@@ -2095,7 +2107,11 @@ class Sesion(
             Id.ZC_SPLIT_ITEMLIST_NORMAL, Id.ZC_SPLIT_ITEMLIST_EQUIP, Id.ZC_SPLIT_ITEMLIST_EQUIP2 -> {
                 // invType 0 es la mochila; 2, el armazém al abrirlo (v1.207); el carrito (1) no se usa.
                 val (tipo, objetos) = Leer.lista(p)
-                if (tipo == 0) { mochila.poner(objetos); avisarMochila() } else if (tipo == 2) armazem.agregarLista(objetos)
+                if (tipo == 0) {
+                    mochila.poner(objetos); avisarMochila()
+                    // El equipo que se rompió (v1.218; juego 1.0.6): se avisa una vez; reparado, se olvida el aviso.
+                    objetos.forEach { if (it.danada) avisarRota(it) else rotasAvisadas.remove(it.indice) }
+                } else if (tipo == 2) armazem.agregarLista(objetos)
             }
             Id.ZC_SPLIT_ITEMLIST_SET -> try { if (p.lector(variable = true).u8() == 2) armazem.empezarLista() } catch (e: FaltanBytes) {}
             Id.ZC_NOTIFY_STOREITEM_COUNTINFO -> p.lector(variable = false).let { r ->

@@ -15,6 +15,9 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `RESUMEN.md`, `protocolo.json`, `wiki-resumen.json`: lo de la copia de ahora.
 - `cliente/Online.js.gz` (el juego) y `cliente-anterior/Online.js.gz` (la versión anterior): `zcat … | grep -o "…"`.
 - `wiki/`: guías y sistemas (`editorial.json`), notas de parche, monstruos, ítems, mapas, habilidades, clases y tablas.
+- `novidades/notas.json` (`.gz` si crece): las notas de parche del servidor, las que el jugador ve en «Novidades» (las de la wiki se
+  quedaron en septiembre). Cada una con `versao`, `data`, `titulo`, `resumo`, `html` y `secoes`. Si `HISTORIAL.md` dice «Nota de
+  parche nueva», leerla entera: ahí salen los nombres nuevos de los NPC, los precios y las reglas que la app imita.
 - `wiki/motor-dados.json.gz` y `wiki/motor.js.gz`: el motor de combate del juego (el mismo de su servidor). De ahí salen el bono
   de clase, las tablas de HP, SP y EXP de clase, el balance de cada habilidad por clase y lo que hace cada pieza y carta. Si
   `HISTORIAL.md` dice que cambió el motor (o hay abierto el issue «El motor del juego cambió y la app sigue con el anterior», que

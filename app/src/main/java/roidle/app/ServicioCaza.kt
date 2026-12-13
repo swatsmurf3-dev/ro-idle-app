@@ -1307,7 +1307,8 @@ class ServicioCaza : Service() {
         // piloto lo volvía a comprar). Lo que sobra de lo que pide, sí.
         val misiones = if (a != null) a.misiones else Registro.misiones
         val sueltos = mo.filter { !it.equipado }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
-        val ponibles = mo.filter { o -> o.equipado || (sueltos[o.itemId] ?: 0) > Registro.pedidoPorMisiones(o.itemId, misiones) }
+        // La pieza rota no entra hasta repararla (v1.218): se elige la siguiente sana, y no queda el hueco esperando a la rota.
+        val ponibles = mo.filter { o -> o.equipado || (!o.danada && (sueltos[o.itemId] ?: 0) > Registro.pedidoPorMisiones(o.itemId, misiones)) }
         val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, ponibles, Registro.datos, zeny,
             roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada,
             Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), ::reciente) ?: return
@@ -2751,7 +2752,7 @@ class ServicioCaza : Service() {
      * El refino y la purificación, con su propio reloj (cada minuto) y por personaje (v1.181). Antes iban al final de la vuelta del
      * autopiloto (cada 3 min), después de la config de combate y de las compras, y con la principal y todo el grupo libres a la vez:
      * una vuelta que aplicaba config, un acompañante con la config pendiente o una compra se lo saltaban, y una purificación fallida
-     * esperaba 24 h. La noche de KnightSkuner, la Lanza +4 → +5 lista («primero Dietrich») no se refinó nunca. Ahora cada personaje va a
+     * esperaba 24 h. La noche de KnightSkuner, la Lanza +4 → +5 lista («primero Dietrich», hoy el NPC Purificar Minério) no se refinó nunca. Ahora cada personaje va a
      * la forja en cuanto él está libre, sin esperar a los demás.
      *
      * Todo lo puesto hasta +10, por igual: una visita empieza por la pieza que más abajo está (los pasos seguros, primero) y sube lo
@@ -2850,8 +2851,8 @@ class ServicioCaza : Service() {
                     if (ss.iniciarPurificacion(refinador)) {
                         // No cuenta como visita a la forja: el refino que esperaba este mineral sale en cuanto vuelve (antes, 10 min después).
                         pref.edit().putLong(clave,ahora).putInt("purificarBrutos:$nombre", brutos).putInt("purificarSeguidos:$nombre", seguidos + 1).apply()
-                        Autopiloto.estadoForja = "Última acción: purificar minerales de $nombre con Dietrich (5 brutos → 1 puro) para refinar."
-                        Registro.anotar("Forja [$nombre]: voy a purificar minerales con Dietrich para el refino.")
+                        Autopiloto.estadoForja = "Última acción: purificar minerales de $nombre con el NPC Purificar Minério (5 brutos → 1 puro) para refinar."
+                        Registro.anotar("Forja [$nombre]: voy a purificar minerales con el NPC Purificar Minério para el refino.")
                         return
                     }
                     no("no pude empezar la purificación (ocupado o conexión aún no estable)"); continue
@@ -3023,7 +3024,7 @@ class ServicioCaza : Service() {
         val material = d.objeto(paso.paso.material)?.nombre ?: "el material"
         when (paso.estado) {
             roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL -> return "le falta $material"
-            roidle.nucleo.PlanDeRefino.Estado.PURIFICAR -> return "tiene $material bruto: primero hay que purificarlo con Dietrich"
+            roidle.nucleo.PlanDeRefino.Estado.PURIFICAR -> return "tiene $material bruto: primero hay que purificarlo con el NPC Purificar Minério"
             roidle.nucleo.PlanDeRefino.Estado.FALTA_ZENY -> return "no le alcanza el zeny sin tocar su reserva"
             roidle.nucleo.PlanDeRefino.Estado.LISTO -> Unit
         }

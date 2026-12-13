@@ -4257,3 +4257,117 @@ correcciones del cálculo viejo. Se olvidan una vez (`ap_motor_v217`). Las muert
 - **El Falcão (HT_BLITZBEAT)** no está en los datos de habilidades de la app.
 - **No visto en vivo:** con el APK nuevo, que los mapas y habilidades elegidos y el riesgo de cada mapa coincidan con lo que pasa
   cazando. Lo medido se vuelve a aprender solo.
+
+## El refinador se llama «Refino» y lo que piden las notas de parche del servidor (v1.218, 13-dic-2026)
+
+**Pedido** (Angel): «Sigue leyendo las notas de más parches y después revisa el porque actualmente mis personajes no encuentran el
+NPC para refinar». Después: «Cuando termines revisa si hay más notas pendientes, si hay haz las correcciones correspondientes y luego
+haz merge».
+
+### Qué estaba mal
+
+Base: la copia del cliente y la wiki del 13-dic (cliente 2.0.0-20261212125550, wiki a7174a5621, motor 271) y las 25 notas de parche
+del servidor (`ragidle/novidades/notas.json`, del 21-nov al 11-dic). Después no salió ninguna nota, ni cliente ni wiki nuevos.
+
+- **No encontraban al refinador.**
+  - Desde el juego 1.1.7 (07-dic, «NPCs das cidades — Balão com nome»), el servidor llama a los NPC de servicio por lo que hacen.
+  - El refinador de la plaza de Prontera ahora es «Refino» (antes «Hollgrehenn»). El purificador de minerales es «Purificar Minério»
+    (antes «Dietrich»).
+  - La app buscaba el nombre exacto de antes. Llegaba a la plaza, no lo veía y a los 45 s volvía a cazar: «Refino: no pude llegar a
+    Hollgrehenn» o «Purificación: Dietrich no visible o sin camino».
+  - Ningún otro mandado busca por nombre: las tiendas y la Kafra van por posición, y los Mestres de clase por pistas.
+- **Las cartas se ofrecían al NPC.**
+  - Desde el 1.0.7 el NPC no compra cartas. Desde el 1.0.10, el equipo que cae de monstruos se vende a 15 z como mínimo.
+  - `wiki-oficial.py` solo agregaba objetos nuevos. Los que ya estaban seguían con el precio de venta del volcado viejo:
+    - 414 cartas a 10 z (la wiki dice 0);
+    - unas 290 armas y piezas a 10 z (la wiki dice 15);
+    - algunas pociones y materiales con otro precio.
+  - Las cartas repetidas que el álbum ya tenía salían a la venta, y el NPC no las compraba.
+- **El equipo que se rompe.**
+  - Desde el 1.0.6, los monstruos vuelven a romper arma, armadura, elmo y escudo.
+  - El juego quita la pieza rota y no deja ponérsela hasta repararla.
+  - La app no leía esa marca en las listas del equipo, así que podía pedir ponérsela una y otra vez.
+- **La copia del juego no traía estas notas.**
+  - La pestaña de novedades del juego lee `ragidle/novidades/notas.json`.
+  - La copia solo bajaba las notas de la wiki (`patch-notes.json`), que se quedaron en septiembre.
+
+### Qué cambia
+
+- **El refinador y el purificador, por su nombre de ahora o el de antes** (`NpcDeServicio`).
+  - El refinador: «Refino», «Hollgrehenn» o «Ferreiro de Refino» (el nombre con que lo busca la wiki).
+  - El purificador: «Purificar Minério» o «Dietrich».
+  - No importan las mayúsculas ni las tildes. Si se ve más de uno, se elige el más cercano a donde suele estar (163,193).
+  - Los textos usan el nombre nuevo:
+    - «Refino: no pude llegar al NPC Refino (o no lo veo cerca de 163,193)»;
+    - «Purificación: el NPC Purificar Minério no se ve…»;
+    - «primero el NPC Purificar Minério»;
+    - la ayuda de «Comprar y refinar equipo».
+  - En `juego.json`, `refino.refinador.nome` pasa a «Refino».
+- **El precio de venta al NPC sale de la wiki** (`wiki-oficial.py`).
+  - Cambian 715 objetos, y la herramienta lo repite en cada corrida.
+  - Cartas a 0: ya no se venden. La repetida que el álbum ya tiene y que su build no pide va al armazém de la cuenta, para el
+    Mercado o el Bazar.
+  - El equipo de monstruo, a 15 z.
+  - El precio de compra no se toca: la wiki solo lo da para lo que vende una tienda.
+- **La pieza rota** (`EnMochila.danada`).
+  - Se lee la marca `IsDamaged` (el 2 de las marcas) de las listas EQUIP y EQUIP2, como hace el cliente.
+  - La sesión no pide ponerse una pieza rota y lo avisa una vez: «X está rota (el juego la quitó y no deja ponérsela): repárala
+    con el NPC Conserto o con el Consertar Arma de un Ferreiro».
+  - Al elegir qué ponerse de la mochila, la app salta la rota y toma la siguiente sana.
+  - Reparada, se puede poner otra vez.
+  - La app todavía no la lleva a reparar sola (queda en el PLAN).
+- **La copia del juego trae las notas del servidor** (`herramientas/cliente-del-juego.py`).
+  - Guarda `novidades/notas.json`.
+  - Si las notas cambian, copia aunque el cliente y la wiki sigan iguales.
+  - `HISTORIAL.md` dice «Nota de parche nueva: …» o «Notas de parche corregidas: …».
+  - `versao.json` guarda la fecha de las notas (`notas`).
+  - La primera corrida después del merge hace una copia nueva solo para sumarlas.
+
+### Lo que dicen las otras notas y no pide cambios
+
+- **El HIT y la FLEE ×1,35 por nivel** (1.1.12) y **la DEX 150 que anula el lanzamiento**: los puso la v1.217 (el motor de la app
+  revisado contra el del juego).
+- **Ya estaban al día:**
+  - los precios de las pociones del 1.1.2 (Amarela 100 z, Branca 200 z, en las tiendas de `juego.json`);
+  - el refino +6 a +10 del 1.0.10 (3.400 z la armadura);
+  - la carta de monstruo común al 0,005 %.
+- **La app nunca vende:**
+  - las prendas visuales (1.0.1): no están en sus datos;
+  - lo refinado o con carta (1.1.2);
+  - lo del Éden (1.0.4).
+- **La lista «Nunca vender ao NPC»** (1.1.10): el servidor deja esos objetos fuera de la lista de venta que manda la tienda, y la app
+  solo vende lo que esa lista trae.
+- **El reparto de EXP del grupo** (1.0.11): ya se reparte dentro de la franja de nivel, que la app ya respeta.
+- **La troca automática de flechas** (1.0.12, ponerse una a mano la pausa): es VIP y viene apagada. La app no la enciende, así que
+  su cambio de munición no pausa nada.
+- **El «update das runas» deshecho** (1.1.12): la app cuenta las runas y no las resortea.
+- **El personaje sin bot vuelve a su punto de guardado a los 30 min** (1.1.10): la app tiene el bot prendido.
+- **Para decidir** (`NOVEDADES_WIKI.md`, sección 13):
+  - el reset de habilidades gratis hasta el 10/01/2027;
+  - «Farmar por conta própria» en el grupo.
+- **Va con la puesta al día de las builds, que está pendiente:** la Lança do Éden I y el MATK +15 % de los cajados del Éden (1.0.8
+  y 1.0.9).
+
+### Comprobado
+
+- `NpcDeServicioTest` (5 pruebas):
+  - el nombre de ahora y el de antes, sin mayúsculas ni tildes;
+  - otro servicio o un jugador con el mismo nombre no cuentan;
+  - con dos, el más cercano;
+  - el refino llega al NPC «Refino» y abre la forja;
+  - sin verlo, vuelve a cazar sin gastar y dice a quién buscaba;
+  - la purificación le habla a «Purificar Minério» aunque «Refino» esté al lado.
+- `EquipoRotoTest` (2 pruebas):
+  - las dos listas marcan la pieza rota;
+  - la sesión no pide ponerse la rota y avisa una vez;
+  - la sana sí se la pone, y reparada otra vez también.
+- `VentaTest` (app): las cartas no se venden al NPC, y la repetida va entera al armazém.
+- `cliente-del-juego.py`, tres corridas contra la copia de hoy:
+  - la primera, con las 25 notas;
+  - otra igual: «Sin cambios»;
+  - con la 1.1.12 quitada de la anterior: «Nota de parche nueva: … 1.1.12» y «corregidas: 1.1.11».
+- El núcleo, en verde: 867 pruebas, con la v1.217 ya juntada. La app, en «Pruebas».
+- **No visto en vivo:**
+  - el NPC «Refino» en la plaza. Su posición se supone la de siempre (163,193): la Prontera de Natal del 1.1.4 conservó el suelo y
+    el minimapa. Si estuviera en otro lado, la app camina hacia el que vea;
+  - una pieza rota.

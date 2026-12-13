@@ -76,7 +76,6 @@ class VentaTest {
             13203, 13250,        // esferas y shurikens: su arma usa balas
             2601, 2602,          // Anillo y Brinco: su clase se los puede poner, pero su build no los pide
             13102,               // Rayo Rojo: un revólver, no es de su build de rifle
-            4001,                // Carta Poring: el álbum ya la tiene y su build no la pide
         )
         val mal = seVenden.filter { !vende(pila(it, if (datos.objeto(it)?.equipo != null) 1 else 5), rifle, pistolero) }
         assertTrue("se guardaban: " + mal.joinToString { nombre(it) }, mal.isEmpty())
@@ -97,6 +96,18 @@ class VentaTest {
         assertFalse(vende(pila(2601, puesto = 8L), rifle, pistolero))
         assertFalse(vende(pila(2601, refino = 4), rifle, pistolero))
         assertFalse(vende(pila(2601, cartas = listOf(4001, 0, 0, 0)), rifle, pistolero))
+    }
+
+    @Test fun lasCartasYaNoSeVendenAlNpcYLasRepetidasVanAlArmazem() {
+        // v1.218: desde el juego 1.0.7 el NPC no compra cartas (la wiki las da a 0 z; la app creía 10 y se las ofrecía). La que el álbum ya
+        // tiene y su build no pide va al armazém de la cuenta (para el Mercado o el Bazar), entera.
+        assertEquals(0, datos.objeto(4001)?.ventaNpc)
+        val poring = pila(4001, 5)
+        assertFalse(vende(poring, rifle, pistolero))
+        assertEquals(5, Registro.paraElArmazem(poring, config, null, album(), pistolero, listOf(poring), rifle, emptySet()))
+        // La que le falta al álbum sigue en la mochila (el bot la registra).
+        val fabre = pila(4002, 1)
+        assertEquals(0, Registro.paraElArmazem(fabre, config, null, album(), pistolero, listOf(fabre), rifle, emptySet()))
     }
 
     @Test fun lasCasillasDeVentaSiguenMandando() {

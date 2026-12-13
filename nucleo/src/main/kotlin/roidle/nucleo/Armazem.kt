@@ -388,7 +388,7 @@ class MandadoDeArmazem(
 
 /**
  * El refino entre la mochila y el armazém (v1.207). En la mochila quedan [DEJAR] de cada material que usa la forja (el del siguiente
- * paso de lo puesto y de lo que se prepara) y [DEJAR] de su mineral bruto (Dietrich los purifica cuando se acaba el puro); lo demás
+ * paso de lo puesto y de lo que se prepara) y [DEJAR] de su mineral bruto (el NPC Purificar Minério los purifica cuando se acaba el puro); lo demás
  * va al armazém, y lo que la forja no usa va entero (pesan 20 cada uno: 50 minerales brutos eran media mochila). Al volver a la
  * Kafra, si a la mochila le falta de lo que usa la forja, se retira hasta [DEJAR]: primero el puro; el bruto solo si con el puro no
  * llega.
