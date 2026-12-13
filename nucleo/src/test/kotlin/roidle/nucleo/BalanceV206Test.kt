@@ -57,7 +57,9 @@ class BalanceV206Test {
         val p = MotorDeCaza.pelea(sac, poring, t, 1.0, 100) { 0 }
         val elem = t.elemento(6, poring.elemento, poring.elementoNivel) / 100.0
         val porGolpe = kotlin.math.max(1.0, 300 * 0.5 * (100 - poring.mdef) / 100.0 - (poring.int + poring.vit / 2)) * elem
-        assertEquals(10 * porGolpe * 2.0, EstrategiaDeHabilidades.danoPorUso(sac, p, magnus, t), 1e-6)
+        // 10 golpes por luz y, relanzándola, 3 luces por uso en el nivel 10 (v1.217: motor del juego, `ondasPorUso`).
+        assertEquals(3.0, Oleadas.por(magnus, poring), 1e-9)
+        assertEquals(3 * 10 * porGolpe * 2.0, EstrategiaDeHabilidades.danoPorUso(sac, p, magnus, t), 1e-6)
     }
 
     @Test fun almaEspiritualSumaContraMuertosVivientesYEsoterismoPorNivelDeBase() {

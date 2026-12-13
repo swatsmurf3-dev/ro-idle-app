@@ -58,9 +58,12 @@ object ReglasHabilidades {
     fun ataqueSimulable(id: Int): Boolean =
         id !in control && id !in canciones && id !in duos && id !in pidenEsconderse && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
 
+    /**
+     * Esconjurar solo sirve contra no muertos que no son jefes. Magnus pega a todos (v1.217: motor del juego, `magnusNaoFerePuro` en
+     * falso, y la wiki: «neste servidor fere também os outros alvos»; a los que no son no muertos ni demonios, con su % menor).
+     */
     fun objetivoValido(id: Int, m: MonstruoInfo): Boolean = when (id) {
         77 -> m.elemento == 9 && !m.jefe
-        79 -> m.elemento == 9 || m.raza.equals("Demon", true)
         else -> true
     }
 

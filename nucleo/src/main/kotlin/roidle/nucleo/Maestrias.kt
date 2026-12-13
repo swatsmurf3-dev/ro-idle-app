@@ -16,7 +16,7 @@ object Maestrias {
     const val MAESTRIA_DOS_MANOS = 3     // +4 por nivel con espada de dos manos
     const val RECUPERAR_HP = 4           // cada 10 s: 5·nv + 0,2 %·nv del HP máximo
     const val RECUPERAR_SP = 9           // cada 10 s quieto: 6·nv + 0,4 %·nv del SP máximo
-    const val ATAQUE_DOBLE = 48          // 5 % por nivel de golpe doble con daga
+    const val ATAQUE_DOBLE = 48          // golpe doble con daga: 5 % por nivel (7 % Pícaro y Acosador)
     const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza
     const val RAPIDEZ_DOS_MANOS = 60     // buff: −30 % de retraso con espada de dos manos
     const val MAESTRIA_MAZA = 65         // +3 por nivel con maza
@@ -28,6 +28,12 @@ object Maestrias {
     const val MAESTRIA_KATAR = 134       // +3 por nivel con katar
     const val GRITO_DE_GUERRA = 155      // buff: +4 STR
     const val PUNO_DE_HIERRO = 259       // +3 por nivel con nudillos o puños
+    const val FLAGELO = 23               // Flagelo do Mal: nivel × (nivel de base / 20 + 3) contra no muertos y demonios
+    const val ODIO_FERAS = 126           // Ódio às Feras (Caçador): +4 por nivel contra insectos y bestias
+    const val APRENDER_POCIONES = 227    // Aprender Poções: +5 % por nivel a lo que curan las pociones
+
+    /** Las clases de la rama del Ladrón que con daga suman 2,5 de ATK por nivel de Ataque Doble (motor del juego, `nc`; v1.217). */
+    private val DAGA_DEL_LADRON = setOf("assassin", "assassincross", "rogue", "stalker")
 
     private val CON_HACHA_O_MAZA = setOf("1hAxe", "2hAxe", "Mace", "2hMace")
 
@@ -40,10 +46,14 @@ object Maestrias {
     /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
     private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511)
 
-    /** El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). */
-    fun atkDeArma(arma: String, niveles: Map<Int, Int>): Int {
+    /**
+     * El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). Con daga, el Asesino, el Algoz,
+     * el Desordeiro y el Perseguidor suman además 2,5 por nivel de Ataque Doble (sin decimales; motor del juego, v1.217) según su [clase].
+     */
+    fun atkDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Int {
         fun nv(id: Int) = niveles[id] ?: 0
-        return (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
+        val dagaDelLadron = if (arma == "Dagger" && AjustesDelJuego.clave(clase) in DAGA_DEL_LADRON) nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10 else 0
+        return dagaDelLadron + (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
             (if (arma == "2hSword") 4 * nv(MAESTRIA_DOS_MANOS) else 0) +
             (if (arma == "1hSpear" || arma == "2hSpear") 4 * nv(MAESTRIA_LANZA) else 0) +
             (if (arma == "Mace" || arma == "2hMace") 3 * nv(MAESTRIA_MAZA) else 0) +
@@ -97,9 +107,15 @@ object Maestrias {
     fun katarDeArma(arma: String, niveles: Map<Int, Int>): Double =
         if (arma == "Katar") (1 + 2 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)) / 100.0 else 0.0
 
-    /** La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). */
-    fun dobleDeArma(arma: String, niveles: Map<Int, Int>): Double = when (arma) {
-        "Dagger" -> 0.05 * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
+    /** Las clases cuyo Ataque Doble con daga sale el 7 % por nivel (motor del juego, `md`); las demás, el 5 %. */
+    private val DOBLE_DEL_PICARO = setOf("rogue", "stalker")
+
+    /**
+     * La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). v1.217: el Pícaro y el
+     * Acosador con daga, 7 % por nivel (70 % en el 10; antes 50 % y su golpe salía un 10 % más bajo que en el juego).
+     */
+    fun dobleDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Double = when (arma) {
+        "Dagger" -> (if (AjustesDelJuego.clave(clase) in DOBLE_DEL_PICARO) 0.07 else 0.05) * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
         "Revolver" -> 0.05 * (niveles[511] ?: 0).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
         else -> 0.0
     }
@@ -124,12 +140,16 @@ object Maestrias {
         suma(MAESTRIA_KATAR, 3, arma == "Katar", "Maestría en Katar")
         suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", "Puño de Hierro")
         suma(PUNO_FIRME, 4, true, "Puño Firme")
-        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "Pericia en Armamento +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
-        val doble = when {
-            arma == "Dagger" -> 0.05 * nv(ATAQUE_DOBLE).coerceIn(0, 10)
-            arma == "Revolver" -> 0.05 * nv(511).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
-            else -> 0.0
+        if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
+            val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10
+            atk += d; notas += "Ataque Doble con daga +$d ATK"
         }
+        if (nv(FLAGELO) > 0) notas += "Flagelo do Mal Nv ${nv(FLAGELO)} (no muertos y demonios)"
+        if (nv(ODIO_FERAS) > 0) notas += "Ódio às Feras Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
+        val pocion = 10 * nv(RECUPERAR_HP) + 5 * nv(APRENDER_POCIONES)
+        if (pocion > 0) notas += "pociones +$pocion% de cura"
+        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "Pericia en Armamento +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
+        val doble = dobleDeArma(arma, niveles, yo.clase)
         if (doble > 0) notas += (if (arma == "Revolver") "Reacción en Cadena (estimada)" else "Ataque Doble") + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
         if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "Ataque Doble con katar: la otra mano +${Math.round(katar * 100)}%"
@@ -154,13 +174,15 @@ object Maestrias {
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,
             atkMaestria = yo.atkMaestria + atk, multDano = yo.multDano * mult,
-            atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles),
+            atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles, yo.clase),
             nivelesPasivos = yo.nivelesPasivos + niveles.filterKeys { it in DE_ARMA },
             aceleraCon = yo.aceleraCon + (if (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot) setOf("2hSword") else emptySet()) +
                 (if (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot) CON_HACHA_O_MAZA else emptySet()),
             sinCastigoDeTamano = yo.sinCastigoDeTamano || perfecto, dobleGolpe = max(yo.dobleGolpe, doble),
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
             katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
+            nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
+            curaPocionPct = max(yo.curaPocionPct, pocion),
         )
     }
 

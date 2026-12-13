@@ -74,9 +74,11 @@ object Proyeccion {
             hpMax = HpDeClase.proyectar(clase, yo.hpMax, yo.nivel, a.vit, nivel2, atr2.vit),
             atkStatus = yo.atkStatus + atkEst(atr2, yo.aDistancia) - atkEst(a, yo.aDistancia),
             defVit = yo.defVit + (atr2.vit - a.vit),
-            hit = yo.hit + dN + (atr2.dex - a.dex),
-            flee = yo.flee + dN + (atr2.agi - a.agi),
-            criticoPct = yo.criticoPct + (atr2.luk - a.luk) * 0.3,
+            // El nivel cuenta ×1,35 en el HIT y en la esquiva y el crítico sube 1 % cada 3 de LUK (el doble con katar), como el motor
+            // del juego (v1.217; antes el nivel sumaba tal cual y la LUK 0,3 por punto).
+            hit = yo.hit + Luchador.nivelPorEsquiva(nivel2) - Luchador.nivelPorEsquiva(yo.nivel) + (atr2.dex - a.dex),
+            flee = yo.flee + Luchador.nivelPorEsquiva(nivel2) - Luchador.nivelPorEsquiva(yo.nivel) + (atr2.agi - a.agi),
+            criticoPct = yo.criticoPct + (Luchador.criticoEstimado(atr2.luk) - Luchador.criticoEstimado(a.luk)) * (if (yo.armaTipo == "Katar") 2 else 1),
             // El ATK mágico sube con la INT (v1.186: antes se quedaba el de hoy y la ruta de un mago salía mucho más lenta).
             matkMin = if (yo.matkMax > 0) yo.matkMin + matkMinEst(atr2) - matkMinEst(a) else yo.matkMin,
             matkMax = if (yo.matkMax > 0) yo.matkMax + matkMaxEst(atr2) - matkMaxEst(a) else yo.matkMax,
@@ -169,9 +171,9 @@ object Proyeccion {
             // la nueva (antes un asesino probando una daga seguía con su Maestría en Katar). Con dos manos no hay escudo: sin
             // Guardia automática.
             val cambiaTipo = tipo != tipoAntes
-            val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos)) else yo.atkMaestria
-            val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos) else yo.atkMaestriaArma
-            val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos) else yo.dobleGolpe
+            val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase)) else yo.atkMaestria
+            val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase) else yo.atkMaestriaArma
+            val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos, yo.clase) else yo.dobleGolpe
             val katar = if (cambiaTipo) Maestrias.katarDeArma(tipo, yo.nivelesPasivos) else yo.katarExtra
             val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo
             // Rapidez a Dos Manos o Adrenalina (30 % más rápido) solo con su tipo de arma: se quita al dejarlo y se pone al tomarlo.
@@ -181,9 +183,15 @@ object Proyeccion {
                 tipoAntes !in yo.aceleraCon && tipo in yo.aceleraCon -> 0.7
                 else -> 1.0
             }
+            // La katar dobla toda la probabilidad de crítico (motor del juego; v1.217): al tomarla o dejarla, el crítico va o vuelve.
+            val critico = when {
+                tipo == "Katar" && tipoAntes != "Katar" -> yo.criticoPct * 2
+                tipoAntes == "Katar" && tipo != "Katar" -> yo.criticoPct / 2
+                else -> yo.criticoPct
+            }
             return conBonos(yo.copy(
                 atkMaestria = atkMaestria, atkMaestriaArma = atkMaestriaArma, dobleGolpe = doble, katarExtra = katar, bloqueo = bloqueo,
-                atkStatus = atkStatus,
+                atkStatus = atkStatus, criticoPct = critico,
                 atkArma = max(0, yo.atkArma - (infoArma?.atk ?: 0) + e.atk),
                 atkRefino = 0,
                 armaTipo = tipo, armaNivel = e.nivel,

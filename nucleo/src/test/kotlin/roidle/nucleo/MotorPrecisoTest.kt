@@ -36,14 +36,17 @@ class MotorPrecisoTest {
         val yo = espadachin()
         val m = datos.monstruos.getValue(1023)
         fun golpe(clase: String) = MotorDeCaza.pelea(yo.copy(clase = clase), m, t, 1.0, 100) { 0 }.danoPorGolpe
-        assertEquals(3.3, golpe("Crusader") / golpe("Swordman"), 1e-9)
-        assertEquals(10.0, golpe("Priest") / golpe("Swordman"), 1e-9)
-        assertEquals(4.2, golpe("Acolyte") / golpe("Swordman"), 1e-9)
-        assertEquals(1.6, golpe("Lord_Knight") / golpe("Swordman"), 1e-9)
-        assertEquals(1.0, golpe("Knight") / golpe("Swordman"), 1e-9)
-        assertEquals(400, AjustesDelJuego.bonoVelocidad("Paladin")); assertEquals(350, AjustesDelJuego.bonoVelocidad("Monk"))
-        assertEquals(100, AjustesDelJuego.bonoVelocidad("Knight")); assertEquals(300, AjustesDelJuego.bonoVelocidad("Taekwon"))
-        assertEquals(0, AjustesDelJuego.bonoVelocidad("Gunslinger"))
+        // v1.217 (contenido 271): el motor del juego no tiene ajuste del golpe básico por clase (lo del Templario ×3,3, el Sacerdote
+        // ×10, el Lorde ×1,6 o el Noviço ×4,2 era de la wiki del 28-nov y de una guía del 18-nov; su calculadora no lo aplica).
+        for (c in listOf("Acolyte", "Merchant", "Crusader", "Priest", "Lord_Knight", "Knight", "Monk", "Assassin", "Blacksmith", "High_Priest"))
+            assertEquals(1.0, golpe(c) / golpe("Swordman"), 1e-9, c)
+        // La velocidad: el 10 % de casi todas, 15 % Taekwon y Gladiador Estelar, nada Ninja y Espiritualista (motor del juego, `vy`).
+        for (c in listOf("Paladin", "Monk", "Knight", "Priest", "Gunslinger", "Assassin_Cross")) assertEquals(100, AjustesDelJuego.bonoVelocidad(c), c)
+        assertEquals(150, AjustesDelJuego.bonoVelocidad("Taekwon")); assertEquals(150, AjustesDelJuego.bonoVelocidad("Star_Gladiator"))
+        assertEquals(0, AjustesDelJuego.bonoVelocidad("Ninja")); assertEquals(0, AjustesDelJuego.bonoVelocidad("Soul_Linker"))
+        // El crítico del golpe básico: 115 % solo el Algoz; la rama del Ladrón ya no pega ×1,5.
+        assertEquals(1.15, AjustesDelJuego.criticoBasicoMult("Assassin_Cross"), 1e-9)
+        for (c in listOf("Assassin", "Thief", "Rogue", "Stalker", "Knight")) assertEquals(1.0, AjustesDelJuego.criticoBasicoMult(c), 1e-9, c)
         // Las habilidades no llevan el ajuste del golpe básico.
         val bash = datos.habilidad(5, 10, "")!!
         val p = MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 }

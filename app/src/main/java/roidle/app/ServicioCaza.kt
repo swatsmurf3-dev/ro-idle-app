@@ -3381,7 +3381,7 @@ class ServicioCaza : Service() {
     private fun monstruosDe(mapa: String, config: org.json.JSONObject?): List<Pair<roidle.nucleo.MonstruoInfo, Int>> {
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         return Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.spawn.orEmpty()
-            .mapNotNull { (id, n) -> Registro.datos.monstruos[id]?.takeIf { id !in evitar }?.let { it to n } }
+            .mapNotNull { (id, n) -> Registro.datos.monstruo(id, mapa)?.takeIf { id !in evitar }?.let { it to n } }
     }
 
     // ── Lo que se hace solo: la Jornada, los contratos listos del tablero y las páginas del Álbum (v1.185, v1.214) ────────────

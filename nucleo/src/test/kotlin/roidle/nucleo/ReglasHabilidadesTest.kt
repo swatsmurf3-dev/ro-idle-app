@@ -12,7 +12,8 @@ class ReglasHabilidadesTest {
         assertTrue(ReglasHabilidades.objetivoValido(77, m))
         assertFalse(ReglasHabilidades.objetivoValido(77, m.copy(jefe = true)))
         assertFalse(ReglasHabilidades.objetivoValido(77, m.copy(elemento = 0)))
-        assertFalse(ReglasHabilidades.objetivoValido(79, m.copy(elemento = 0, raza = "Plant")))
+        // Magnus pega a todos (v1.217: motor del juego y wiki, «neste servidor fere também os outros alvos»), con menos % a los demás.
+        assertTrue(ReglasHabilidades.objetivoValido(79, m.copy(elemento = 0, raza = "Plant")))
         assertTrue(ReglasHabilidades.objetivoValido(79, m.copy(elemento = 0, raza = "Demon")))
         val n = ReglasHabilidades.usosEsconjurar(luchador(), m, 10, datos.combate!!)
         assertTrue(n in 1.0..10.0)

@@ -54,6 +54,12 @@ class DatosDelJuego(
     // Con las cartas del equipo por fase (v1.185): una que se va a encajar no se vende aunque el álbum ya la tenga.
     val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } + b.equipoCompleto.flatMap { f -> f.cartas.map { it.item } } }.toSet() }
 
+    /**
+     * El monstruo [id] tal como está en [mapa] (v1.217): algunos cambian de HP, de corte de daño o de esquiva según el mapa (el
+     * Laboratorio 2 tiene la mitad de HP; [MonstruoInfo.en]). Sin mapa, el de siempre.
+     */
+    fun monstruo(id: Int, mapa: String?): MonstruoInfo? = monstruos[id]?.en(mapa)
+
     /** Una habilidad de ataque a [nivel]: con los números de la wiki; si no está, la tabla fija. */
     fun habilidad(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? =
         habilidadesWiki[id]?.en(nivel)?.copy(nombre = nombre.ifBlank { habilidadesWiki[id]!!.nombre }) ?: TablaHabilidades.de(id, nivel, nombre, clave)
@@ -160,7 +166,10 @@ class DatosDelJuego(
             }
             // Las armas del Eden (la Guitarra I entre ellas) vienen en juego.json desde la v1.172 (herramientas/eden-del-motor.py).
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()
-            val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
+            // Con lo que la wiki no publica y el motor del juego sí (v1.217): el retraso real de sus golpes, su esquiva, el corte de su daño
+            // y lo que cambia en algunos mapas.
+            val monMotor = j.optJSONObject("monstruosMotor")
+            val mons = j.optJSONObject("monstruos")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to MonstruoInfo.leer(k.toInt(), m.getJSONArray(k), monMotor?.optJSONArray(k)) } } ?: emptyMap()
             val habs = j.optJSONObject("habilidades")?.let { m -> m.keys().asSequence().associate { k -> k.toInt() to HabilidadWiki.leer(k.toInt(), m.getJSONArray(k)) } } ?: emptyMap()
             // Cada build de la app con el equipo completo (por fase y ranura) de la build oficial del juego de su clase.
             val oficiales = BuildsOficiales.leer(j.optJSONArray("buildsOficiales"))

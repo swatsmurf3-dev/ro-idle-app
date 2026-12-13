@@ -64,14 +64,16 @@ class MotorDelJuegoTest {
         assertEquals(38.0, sin, 1.0)
         assertEquals(45.0, con, 1.0)
         assertEquals(1.2, con / sin, 0.001)
-        // «Com nível de classe 10, o mesmo Espadachim sai com um pouco mais: golpe perto de 46 … acerto de 83%» (STR +1 y DEX +1).
+        // «Com nível de classe 10, o mesmo Espadachim sai com um pouco mais: golpe perto de 46» (STR +1 y DEX +1).
         val job10 = espadachin(10)
         val subida = MotorDeCaza.golpe(job10, orco, t) - con
         assertTrue(subida in 1.0..2.5, "con el nivel de clase 10 sube $subida")
         val p1 = MotorDeCaza.pelea(espadachin(1), orco, t, 1.0, 100) { 0 }
         val p10 = MotorDeCaza.pelea(job10, orco, t, 1.0, 100) { 0 }
-        assertEquals(82.0, p1.aciertoPct, 0.01)
-        assertEquals(83.0, p10.aciertoPct, 0.01)
+        // La guía (contenido 271): «HIT 40 (30 × 1,35 = 40,5, sem a parte quebrada) + 20 = 60. FLEE do Orc 24 + 24 = 48.
+        // Chance: 80 + 60 − 48 = 92%» (antes el HIT era nivel + DEX y daba 82). Con el nivel de clase 10, DEX +1: 93.
+        assertEquals(92.0, p1.aciertoPct, 0.01)
+        assertEquals(93.0, p10.aciertoPct, 0.01)
         // La Hidra no hace nada contra un monstruo que no es humanoide (Lunático: bestia).
         val lunatico = d.monstruos.getValue(1063)
         assertEquals(1.0, espadachin(1).efectos.multFisico(lunatico, false), 1e-9)

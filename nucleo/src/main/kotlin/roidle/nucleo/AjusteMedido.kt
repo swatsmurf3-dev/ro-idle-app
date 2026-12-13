@@ -60,7 +60,7 @@ object AjusteMedido {
                  evitar: Set<Int> = emptySet()): List<Factor> {
         val t = datos.combate ?: return emptyList()
         val base = mapa.substringBefore('@').removeSuffix(".gat")
-        val spawn = datos.mapas[base]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe && it.id !in evitar }?.let { it to n } }
+        val spawn = datos.mapas[base]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruo(id, base)?.takeIf { !it.jefe && it.id !in evitar }?.let { it to n } }
         if (spawn.isEmpty()) return emptyList()
         val total = spawn.sumOf { it.second }.toDouble()
         val peleas = spawn.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / total }

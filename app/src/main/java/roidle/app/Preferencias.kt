@@ -273,6 +273,18 @@ object Preferencias {
             Autopiloto.memoria.olvidarRitmo()
             x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_v186", true).apply()
         }
+        // v1.217: el motor se puso al día con el del juego (contenido 271): sin ajuste de golpe básico ni de velocidad por clase,
+        // la esquiva, el intervalo, el recorte de daño y las variantes por mapa de cada monstruo, la defensa por VIT al recibir,
+        // las oleadas de las habilidades de suelo y el ritmo del bot. Lo medido de ritmo y pociones de cada mapa, la calibración y
+        // los factores de daño de cada personaje eran correcciones del cálculo viejo: se olvidan una vez (las muertes, las horas,
+        // la EXP y el botín por abate se quedan).
+        if (!x.getBoolean("ap_motor_v217", false)) {
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.POCIONES)
+            Autopiloto.memoria.olvidarRitmo()
+            val e = x.edit()
+            x.all.keys.filter { it.startsWith("medidor_") }.forEach { e.remove(it) }
+            e.putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_v217", true).apply()
+        }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

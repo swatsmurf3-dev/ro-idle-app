@@ -817,7 +817,7 @@ object Registro {
             else if (roidle.nucleo.CompraDePociones.faltaSp(config,false,parametro("SP"),spMax(),mochila))
                 roidle.nucleo.CompraDePociones.spReserva(tienda,spMax(),nombre) else null
         return listOfNotNull(
-            roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, nombre),
+            roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, yo?.curaPocionPct ?: 0, nombre),
             listOfNotNull(roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre, spMax()), spMinimo).maxByOrNull { it.cantidad },
         )
     }
@@ -913,7 +913,7 @@ object Registro {
         val configuradas = roidle.nucleo.LecturaCombate.ataques(cfgA)
         val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null,
             acomp.habilidades(datos).filter { h -> h.id in configuradas }, acomp.spMax()) }
-        val cura = pocA.curaProm * (1 + yo.atributos.vit * 0.02)
+        val cura = pocA.curaProm * yo.multPocion
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         // El mismo daño por segundo en el plan y al elegir en la tienda (con 0 en la tienda compraba una más chica).
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
@@ -926,7 +926,7 @@ object Registro {
         val hpQuedan = acomp.mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
         val spPrimero = hpQuedan >= 8 && roidle.nucleo.CompraDePociones.faltaSp(cfgA, apoyaA, acomp.parametro("SP"), acomp.spMax(), acomp.mochila)
         val compras = listOfNotNull(
-            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre),
+            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre),
             listOfNotNull(roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax()), spMinimo).maxByOrNull { it.cantidad },
         ).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
         var c = cfgA
@@ -941,7 +941,7 @@ object Registro {
         val dinero = zeny + valorVendible(acomp.mochila, { cuantoVender(it, acomp.misiones) }) { acomp.sePuedeVender(it) }
         return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
-            elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, nombre) },
+            elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
             cuantoVender = { cuantoVender(it, acomp.misiones) })
     }

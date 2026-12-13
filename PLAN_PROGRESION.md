@@ -30,7 +30,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan | v1.179 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
-| Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271) | v1.206, v1.213 |
+| Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
 | App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
 
 ---
@@ -155,6 +155,14 @@ Con el próximo diagnóstico confirmar:
       tienda de siempre, con su zeny); el panel muestra el nombre con su dueño.
     - *Comprobar:* en los eventos, «[SarenixX] Misión «Mazmorra de Hielo (de SarenixX)»: voy a Ingredientes (Comodo) a comprar 1 ×
       Salsa Dulce». Detalle en `ESPECIFICACION.md`, sección v1.216.
+20. ✓ v1.217 · **El motor de la app, revisado contra el del juego.**
+    - *Evidencia:* pedido de Angel («que esté haciendo todos los cálculos bien»); 25 personajes armados igual en la app y en la
+      calculadora del motor (contenido 271). Había clases con el golpe básico multiplicado (Templario 65: 587 en vez de 176), la
+      esquiva de los monstruos sin su factor (Dríade: 66 % en vez de 92 %), Terror Ácido, Demostración y Gran Cruz mal contados.
+    - *Cómo:* datos de los monstruos del motor, fórmulas del motor y su wiki, el ritmo del bot del juego y las oleadas de las de
+      suelo; lo medido con el cálculo viejo se olvida una vez.
+    - *Comprobar:* los mapas y habilidades que elige y el riesgo de cada mapa contra lo que pasa cazando. Detalle en
+      `ESPECIFICACION.md`, sección v1.217.
 
 ---
 

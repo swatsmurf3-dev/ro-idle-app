@@ -60,20 +60,24 @@ object SimuladorDeRiesgo {
         val busqueda = max(0.5, r.segPorAbate * r.abatesPorPelea - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
         // Lo natural solo bajo el 70 % de peso (como en el motor) y lo que te curan.
         val regenSeg = MotorDeCaza.regenSeg(yo)
-        val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
+        val cura = pocion.curaProm * yo.multPocion
         val hpMax = yo.hpMax.toDouble()
         val rnd = Random(semilla)
         fun elegir(): Int { var x = rnd.nextDouble() * total; for (i in pesos.indices) { x -= pesos[i]; if (x <= 0) return i }; return pesos.size - 1 }
         // Lo de cada monstruo, calculado una vez (v1.186: antes en cada golpe y con listas nuevas en cada pelea).
-        val defMult = (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0
-        val defVit = MotorDeCaza.defensaVit(yo.defVit)
-        fun teAcierta(m: MonstruoInfo) = ((80.0 + m.nivel + m.dex - yo.flee).coerceIn(5.0, 100.0)) / 100.0 * (1 - yo.bloqueo)
-        val aciertoPelea = DoubleArray(peleas.size) { teAcierta(peleas[it].monstruo) }
-        val aciertoAg = DoubleArray(agresivos.size) { teAcierta(agresivos[it].first) }
+        // Como el motor del juego (v1.217): su ATK al azar entre el mínimo y el máximo − 1, tu DEF en % (hasta 100), tu defensa por VIT con
+        // su parte al azar, lo que quitan tus cartas, su corte (los de la «escada alta») y lo medido en el juego; antes aquí faltaban el
+        // corte y lo medido, y el riesgo simulado no era el del cálculo.
+        val defMult = (100 - yo.defEquipo.coerceIn(0, 100)) / 100.0
+        val (vitFijo, vitAzar) = MotorDeCaza.defensaVitPartes(yo.defVit)
+        val aciertoPelea = DoubleArray(peleas.size) { MotorDeCaza.teAcierta(yo, peleas[it].monstruo) }
+        val aciertoAg = DoubleArray(agresivos.size) { MotorDeCaza.teAcierta(yo, agresivos[it].first) }
         fun golpeDe(m: MonstruoInfo): Double {
-            val crudo = m.atkMin + rnd.nextDouble() * max(0, m.atkMax - m.atkMin)
+            val crudo = if (m.atkMax > m.atkMin) m.atkMin + rnd.nextInt(m.atkMax - m.atkMin) else m.atkMin
+            val defVit = vitFijo + (if (vitAzar > 0) rnd.nextInt(vitAzar + 1) else 0)
             // Lo que quitan las cartas y el equipo del daño que recibes (por raza, tamaño, elemento y clase), como en el motor (v1.188).
-            return max(1.0, (crudo * defMult - defVit * (0.7 + 0.6 * rnd.nextDouble())) * yo.efectos.reduccion(m))
+            val tras = max(1.0, (crudo * defMult - defVit) * yo.efectos.reduccion(m))
+            return max(1.0, tras * m.corte) * yo.recibidoMedido
         }
         // Hasta dos atacantes por pelea: el que matas (si ataca) y un agresivo que se suma.
         val atacante = arrayOfNulls<MonstruoInfo>(2)

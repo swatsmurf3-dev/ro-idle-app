@@ -111,14 +111,14 @@ object PuntosDelCodex {
         if ("acerto" in pesos) {
             // Cada monstruo: si su acierto crudo está entre el 5 % y el 100 %, un punto más vale 100/crudo % de daño; fuera de eso
             // (ya acierta siempre, o en el piso del 5 %) no cambia nada.
-            val vale = caza.sumOf { (mo, n) -> val crudo = 80.0 + yo.hit - (mo.nivel + mo.agi); (if (crudo >= 5.0 && crudo < 100.0) 100.0 / crudo else 0.0) * n } / total
+            val vale = caza.sumOf { (mo, n) -> val crudo = 80.0 + yo.hit - mo.flee; (if (crudo >= 5.0 && crudo < 100.0) 100.0 / crudo else 0.0) * n } / total
             m["acerto"] = (pesos["ataque"] ?: 0.0) * vale
         }
         val pegan = caza.filter { it.first.ataca }
         val nPegan = pegan.sumOf { it.second }.toDouble()
         if ("esquiva" in pesos && nPegan > 0) {
             // Un punto de esquiva quita un golpe de cada 100 solo si su acierto crudo está entre más del 5 % y el 100 % (incluido).
-            val cambia = pegan.filter { (mo, _) -> val crudo = 80.0 + mo.nivel + mo.dex - yo.flee; crudo > 5.0 && crudo <= 100.0 }.sumOf { it.second }
+            val cambia = pegan.filter { (mo, _) -> val crudo = 80.0 + mo.hit - yo.flee; crudo > 5.0 && crudo <= 100.0 }.sumOf { it.second }
             m["esquiva"] = (pesos["esquiva"] ?: 0.0) * cambia / nPegan
         }
         return m

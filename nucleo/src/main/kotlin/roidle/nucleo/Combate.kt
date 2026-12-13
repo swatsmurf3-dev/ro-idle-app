@@ -15,7 +15,11 @@ import kotlin.math.min
  * no salen en los números que manda el servidor, y monstruos agresivos que se suman mientras peleas.
  */
 
-/** Un monstruo de la wiki (juego.json `monstruos`). */
+/**
+ * Un monstruo de la wiki (juego.json `monstruos`) con lo que la wiki no publica y el motor del juego sí (`monstruosMotor`, v1.217):
+ * [intervaloMs] es el retraso real entre sus golpes, [factorEsquiva] la parte de su esquiva que cuenta, [corte] lo que queda del daño
+ * que te hace y [variantes] lo que cambia en algunos mapas ([en]).
+ */
 data class MonstruoInfo(
     val id: Int, val nombre: String, val nombrePt: String, val nivel: Int, val hp: Int,
     val atkMin: Int, val atkMax: Int, val def: Int, val mdef: Int,
@@ -24,19 +28,74 @@ data class MonstruoInfo(
     val exp: Int, val expClase: Int, val intervaloMs: Int, val agresivo: Boolean, val jefe: Boolean, val ataca: Boolean,
     /** (objeto, probabilidad en diezmilésimas) según la wiki. */
     val dropsWiki: List<Pair<Int, Int>>,
+    /**
+     * La parte de su esquiva que cuenta (v1.217; motor del juego, `fatorDeFlee`): su FLEE es (nivel + AGI) × esto. 0,8 en 227 de los 456
+     * monstruos: la Dríade esquiva 100 y no 125, el Grand Peco 99 y no 124. Antes la app acertaba un 67 % donde el juego acierta un 93 %.
+     */
+    val factorEsquiva: Double = 1.0,
+    /**
+     * Lo que queda del daño que te hace (v1.217; motor del juego, `corteDeDanoDaEscadaAlta`): 0,15 en los Acidus, los Dimik y los del
+     * Laboratorio 2, 0,23 en los del Laboratorio 3, 0,0227 en los de Thor; 1 en el resto. Antes la app contaba ese daño entero (hasta 44
+     * veces de más) y daba por mortales esos mapas.
+     */
+    val corte: Double = 1.0,
+    /** Lo que cambia en algunos mapas (v1.217): HP, corte y esquiva por mapa ([en]). */
+    val variantes: Map<String, Variante> = emptyMap(),
 ) {
+    /** El monstruo en algunos mapas: el Laboratorio 2 tiene la mitad de HP y corta el daño, la Mosca Caçadora esquiva menos en la prisión… */
+    data class Variante(val hp: Int, val corte: Double, val factorEsquiva: Double)
+
     /** Su botín: el del Codex del servidor si llegó ([DropsDelServidor]); si no, el de la wiki. */
     val drops: List<Pair<Int, Int>> get() = DropsDelServidor.de(id, dropsWiki)
 
+    /** Su HIT: nivel + DEX (motor del juego). */
+    val hit: Int get() = nivel + dex
+
+    /** Su FLEE: (nivel + AGI) × [factorEsquiva], sin decimales (motor del juego). */
+    val flee: Int get() = Math.floor((nivel + agi) * Math.round(factorEsquiva * 100) / 100.0).toInt()
+
+    /** Los ya armados por mapa (no son parte del monstruo: no cuentan en su igualdad). */
+    private val enMapas: java.util.concurrent.ConcurrentHashMap<String, MonstruoInfo> by lazy { java.util.concurrent.ConcurrentHashMap() }
+
+    /** Este monstruo tal como está en [mapa] (con o sin canal, con o sin «.gat»); él mismo si ahí no cambia o sin mapa. */
+    fun en(mapa: String?): MonstruoInfo {
+        if (variantes.isEmpty() || mapa.isNullOrBlank()) return this
+        val base = mapa.substringBefore('@').removeSuffix(".gat")
+        val v = variantes[base] ?: return this
+        return enMapas.getOrPut(base) { copy(hp = max(1, v.hp), corte = v.corte, factorEsquiva = v.factorEsquiva, variantes = emptyMap()) }
+    }
+
     companion object {
-        fun leer(id: Int, a: JSONArray): MonstruoInfo {
+        /** El tope de la espera de un monstruo en el motor del juego (ms). */
+        private const val ESPERA_MIN_MS = 100
+        private const val ESPERA_MAX_MS = 8000
+
+        /**
+         * [motor]: su fila de `monstruosMotor` (animación, esquiva, corte y variantes; v1.217). Pega cada la mayor entre su espera (la de la
+         * wiki) y su animación: la Dríade espera 950 y pega cada 2.520, el Acidus Dourado 168 y 1.008. Sin esa fila, como antes: la espera,
+         * no menos de 300.
+         */
+        fun leer(id: Int, a: JSONArray, motor: JSONArray? = null): MonstruoInfo {
             val d = a.optJSONArray(24) ?: JSONArray()
+            val espera = a.optInt(20, 1500)
+            val intervalo = if (motor == null) max(300, espera) else max(espera.coerceIn(ESPERA_MIN_MS, ESPERA_MAX_MS), motor.optInt(0))
+            fun parte(x: Double) = if (x.isNaN() || x <= 0) 1.0 else x
+            val variantes = HashMap<String, Variante>()
+            motor?.optJSONArray(3)?.let { vs ->
+                for (i in 0 until vs.length()) {
+                    val v = vs.optJSONArray(i) ?: continue
+                    val mapas = v.optJSONArray(0) ?: continue
+                    val x = Variante(v.optInt(1, a.optInt(3, 1)), parte(v.optDouble(2, 1.0)), parte(v.optDouble(3, 1.0)))
+                    for (k in 0 until mapas.length()) variantes[mapas.getString(k)] = x
+                }
+            }
             return MonstruoInfo(
                 id, a.optString(0), a.optString(1), a.optInt(2, 1), max(1, a.optInt(3, 1)), a.optInt(4), a.optInt(5),
                 a.optInt(6), a.optInt(7), a.optInt(8, 1), a.optInt(9, 1), a.optInt(10, 1), a.optInt(11, 1), a.optInt(12, 1), a.optInt(13, 1),
-                a.optInt(14), max(1, a.optInt(15, 1)), a.optInt(16, 1), a.optString(17), a.optInt(18), a.optInt(19), max(300, a.optInt(20, 1500)),
+                a.optInt(14), max(1, a.optInt(15, 1)), a.optInt(16, 1), a.optString(17), a.optInt(18), a.optInt(19), intervalo,
                 a.optInt(21) == 1, a.optInt(22) == 1, a.optInt(23, 1) == 1,
                 (0 until d.length()).mapNotNull { d.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) },
+                factorEsquiva = parte(motor?.optDouble(1, 1.0) ?: 1.0), corte = parte(motor?.optDouble(2, 1.0) ?: 1.0), variantes = variantes,
             )
         }
     }
@@ -90,33 +149,24 @@ object AjustesDelJuego {
      */
     private val normalizadas = java.util.concurrent.ConcurrentHashMap<String, String>()
     private fun n(clase: String) = normalizadas.getOrPut(clase) { clase.replace("_", "").lowercase() }
-    private val SIN_BONO = setOf("gunslinger", "ninja", "soullinker")
+    private val SIN_BONO = setOf("ninja", "soullinker")
     private val PATADA = setOf("taekwon", "stargladiator")
-    private val LADRONES = setOf("thief", "thiefhigh", "babythief", "assassin", "assassincross", "babyassassin", "rogue", "stalker", "babyrogue")
 
     /**
-     * Las clases que atacan más rápido en este juego (wiki oficial, contenido 246 del 28-nov-2026: «ataca 40% mais rápido»…): las
-     * milésimas que se quitan al retraso de cada golpe, en vez del 10 % de casi todas. v1.186.
+     * Milésimas que el juego le quita al retraso de cada golpe (la ventana de estado no lo muestra; motor del juego, `vy`): 10 % más
+     * rápido para casi todos, 15 % para Taekwon y Gladiador Estelar y nada para Ninja y Espiritualista. v1.217: el contenido 271 no
+     * tiene ningún otro bono por clase (la wiki del 28-nov decía Templario y Paladín 40 %, Monje 35 %…, el motor nunca lo aplicó y la
+     * wiki de ahora ya no lo dice; el mismo juego mostraba al Cruzado 65 un golpe cada 852 ms y la app le contaba 568). El Pistolero
+     * lleva el 10 % como todos.
      */
-    private val VELOCIDAD = mapOf("crusader" to 400, "paladin" to 400, "priest" to 300, "highpriest" to 250, "monk" to 350,
-        "rogue" to 150, "stalker" to 150, "supernovice" to 200)
+    fun bonoVelocidad(clase: String): Int = n(clase).let { if (it in PATADA) 150 else if (it in SIN_BONO) 0 else 100 }
 
-    /**
-     * Milésimas que el juego le quita al retraso de cada golpe (la ventana de estado no lo muestra): 10 % más rápido
-     * para casi todos, 30 % para Taekwon y Gladiador Estelar, nada para Pistolero, Ninja y Espiritualista, y lo de [VELOCIDAD].
+    /*
+     * El golpe básico no lleva ajuste por clase (v1.217). La v1.186 le ponía el de la wiki del 28-nov (Sacerdote ×10, Templario ×3,3,
+     * Monje ×1,95, Asesino ×2,05…, y Noviço ×4,2 y Mercador ×6,3 «no começo», de la guía «Escolhendo sua classe» del 18-nov), pero el
+     * motor del juego del contenido 271 tiene vacía su tabla de golpe básico por clase (`rn`, y las de vida, defensa y velocidad por
+     * clase) y su calculadora da el golpe sin nada de eso: un Templario 65 pega 176 a un Guerrero Orc y la app le contaba 587.
      */
-    fun bonoVelocidad(clase: String): Int = n(clase).let { VELOCIDAD[it] ?: if (it in PATADA) 300 else if (it in SIN_BONO) 0 else 100 }
-
-    /**
-     * Cuánto más pega el golpe básico (no las habilidades) de cada clase en este juego (wiki oficial, contenido 246: «o ataque básico
-     * do Sacerdote bate 10×», «o Noviço bate 4,2× no ataque básico»…). Va con el crítico; las demás clases, 1. v1.186: antes la app
-     * no lo sabía y un Templario salía matando en 9 golpes lo que el juego mata en 3.
-     */
-    private val BASICO = mapOf("acolyte" to 4.2, "priest" to 10.0, "highpriest" to 8.8, "monk" to 1.95, "merchant" to 6.3,
-        "crusader" to 3.3, "paladin" to 3.8, "assassin" to 2.05, "rogue" to 1.55, "supernovice" to 1.65, "lordknight" to 1.6,
-        "hunter" to 1.3, "taekwon" to 4.0, "stargladiator" to 2.9)
-
-    fun basicoMult(clase: String): Double = BASICO[n(clase)] ?: 1.0
 
     /**
      * El retraso mínimo de la ventana de estado: ASPD 190, el tope del clásico (como acepta la lectura del servidor y los
@@ -126,16 +176,22 @@ object AjustesDelJuego {
 
     /** El lanzamiento dura el 60 % del clásico (y menos para Sacerdote, Sumo Sacerdote y Sabio). */
     fun factorLanzamiento(clase: String): Double = 0.6 * when (n(clase)) { "priest" -> 0.7; "highpriest" -> 0.8; "sage" -> 0.9; else -> 1.0 }
-    /** Con esta DEX el lanzamiento es instantáneo (150 en el clásico). */
-    const val DEX_SIN_LANZAMIENTO = 130.0
+    /**
+     * Con esta DEX el lanzamiento es instantáneo: 150, como en el clásico (motor del juego `lS`; la guía «Conjuração e DEX»: «a barra
+     * fica (150 menos a sua DEX) dividido por 150»). v1.217: era 130 y cada magia salía hasta un 15 % más rápida de lo que es.
+     */
+    const val DEX_SIN_LANZAMIENTO = 150.0
     /** La espera tras usar una habilidad (el Sabio espera un 10 % menos). */
     fun factorEspera(clase: String): Double = if (n(clase) == "sage") 0.9 else 1.0
     /** La recarga propia de cada habilidad dura el 80 %. */
     const val FACTOR_RECARGA = 0.8
     /** Lo mínimo entre dos acciones además del retraso del golpe (ms). */
     const val ACCION_MINIMA_MS = 100
-    /** El crítico de la rama del Ladrón pega ×1,5. */
-    fun criticoMult(clase: String): Double = if (n(clase) in LADRONES) 1.5 else 1.0
+    /**
+     * El crítico del golpe básico (no de las habilidades) del Algoz pega el 115 % (motor del juego, `percentualDoCriticoDoBasico`); las
+     * demás clases, 100 %. v1.217: la rama del Ladrón ya no pega ×1,5 en el crítico (el motor del juego lo dejó en 1).
+     */
+    fun criticoBasicoMult(clase: String): Double = if (n(clase) == "assassincross") 1.15 else 1.0
     /** El Aprendiz pega el doble. */
     fun danoMult(clase: String): Double = if (n(clase) == "novice") 2.0 else 1.0
     /** Para buscar la clase en el balance de una habilidad. */
@@ -247,7 +303,21 @@ data class Luchador(
     val habSp: Map<Int, Double> = emptyMap(),
     val habEspera: Map<Int, Double> = emptyMap(),
     val habSpFijo: Map<Int, Int> = emptyMap(),
+    /**
+     * Niveles de Flagelo do Mal (contra no muertos y demonios) y de Ódio às Feras del Caçador (contra insectos y bestias): suman después de
+     * la DEF del monstruo (v1.217; motor del juego). Antes no se contaban: el Sacerdote 60 contra un Zombi pegaba 60 menos por golpe.
+     */
+    val nivelFlagelo: Int = 0,
+    val nivelOdioFeras: Int = 0,
+    /** % de más que curan sus pociones por habilidades: +10 por nivel de Aumentar Recuperação de HP, +5 por nivel de Aprender Poções (v1.217). */
+    val curaPocionPct: Int = 0,
 ) {
+    /**
+     * Cuánto curan sus pociones de HP respecto de lo que dice cada una: 100 % + 2 % por punto de VIT + lo de sus habilidades
+     * ([curaPocionPct]), como el motor del juego (v1.217; antes solo la VIT).
+     */
+    val multPocion: Double get() = Pociones.bono(atributos.vit, curaPocionPct)
+
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
      * ([AjustesDelJuego.bonoVelocidad]); nunca por debajo de ASPD 195.
@@ -334,6 +404,12 @@ data class Luchador(
         fun amotionBase(clase: String, tipo: String): Int =
             AMOTION_POR_CLASE[AjustesDelJuego.clave(clase).removePrefix("baby")]?.get(tipo) ?: AMOTION_BASE[tipo] ?: 700
 
+        /** Lo que suma el nivel de base al HIT y a la esquiva: nivel × 1,35 sin decimales (motor del juego). */
+        fun nivelPorEsquiva(nivel: Int): Int = nivel * 135 / 100
+
+        /** El % de crítico por la LUK (y [equipo], en %): (10 + LUK × 10 / 3 sin decimales) / 10, como el motor del juego. */
+        fun criticoEstimado(luk: Int, equipo: Double = 0.0): Double = (10 + luk * 10 / 3) / 10.0 + equipo
+
         /** ATK que da cada refino del arma (pre-renovación, por nivel de arma). */
         fun refinoArma(nivel: Int): Int = when (nivel) { 1 -> 2; 2 -> 3; 3 -> 5; 4 -> 7; else -> 0 }
 
@@ -397,9 +473,13 @@ data class Luchador(
                 armaTipo = tipo, armaNivel = wlv,
                 defEquipo = sv("DEF") ?: Math.round(defEst).toInt(),
                 defVit = sv("DEF VIT") ?: s.vit,
-                hit = sv("HIT") ?: (nivel + s.dex + if (sumarEquipo) ef.hit else 0),
-                flee = sv("FLEE") ?: (nivel + s.agi + if (sumarEquipo) ef.flee else 0),
-                criticoPct = sv("Crítico")?.toDouble() ?: (1 + s.luk * 0.3 + if (sumarEquipo) ef.crit else 0.0),
+                // Sin lo del servidor, como el motor del juego (v1.217): el nivel cuenta ×1,35 en el HIT y en la esquiva (la guía «Como
+                // funciona o dano»: «nível de base × 1,35, sem a parte quebrada»); antes la app sumaba el nivel tal cual (20 a 30 de menos
+                // a partir del 60) y la ruta veía fallar golpes que entran. El crítico, 1 % + 1 % cada 3 de LUK sin decimales, el doble
+                // con katar.
+                hit = sv("HIT") ?: (nivelPorEsquiva(nivel) + s.dex + if (sumarEquipo) ef.hit else 0),
+                flee = sv("FLEE") ?: (nivelPorEsquiva(nivel) + s.agi + if (sumarEquipo) ef.flee else 0),
+                criticoPct = sv("Crítico")?.toDouble() ?: (criticoEstimado(s.luk, if (sumarEquipo) ef.crit else 0.0) * if (tipo == "Katar") 2 else 1),
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
                 aDistancia = distancia,
                 fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
@@ -424,6 +504,9 @@ object Pociones {
     /** HP promedio que cura cada poción (pre-renovación), antes del bono de VIT. Las condensadas curan igual y pesan menos. */
     val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 545 to 55, 546 to 205, 547 to 365, 507 to 23, 508 to 45, 509 to 145,
         512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55, 9000112 to 365)
+    /** Lo que multiplica la cura de una poción de HP: (100 + 2 × VIT + [extraPct]) % (motor del juego, `YO`). */
+    fun bono(vit: Int, extraPct: Int = 0): Double = (100 + 2 * max(0, vit) + extraPct) / 100.0
+
     /** SP promedio que devuelve cada poción de SP. */
     val SP = mapOf(505 to 50, 533 to 20, 9000111 to 50)
 
@@ -602,15 +685,28 @@ object MotorDeCaza {
 
     private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
 
-    /** Defensa por VIT promedio de un jugador (pre-renovación): VIT/2 + la mitad de VIT·(VIT−15)/150 si es positivo. */
-    fun defensaVit(vit: Int): Double = vit / 2.0 + max(0.0, vit * (vit - 15) / 150.0) / 2.0
+    /**
+     * Defensa por VIT promedio de un jugador cuando le pegan (motor del juego, `hf`): 3 × VIT / 10 + VIT / 2 (sin decimales) más un azar
+     * entre 0 y VIT² / 150 − 3 × VIT / 10 − 1. v1.217: la app usaba otra cuenta y con VIT 49 te quitaba 30 en vez de 38,5.
+     */
+    fun defensaVit(vit: Int): Double = defensaVitPartes(vit).let { (fijo, azar) -> fijo + azar / 2.0 }
+
+    /** La defensa por VIT de un jugador en dos partes: lo fijo (3 × VIT / 10 + VIT / 2) y el tope de lo que se suma al azar (desde 0). */
+    fun defensaVitPartes(vit: Int): Pair<Int, Int> {
+        val a = max(0, vit)
+        val fijo = 3 * a / 10
+        return (fijo + a / 2) to max(0, a * a / 150 - fijo - 1)
+    }
 
     /**
-     * HP por segundo que recuperas cazando: lo natural (1 + HPmáx/200 + VIT/5 cada 6 s) solo el tiempo bajo el 70 % de peso
-     * ([Viajes.conRegen]; con más peso el juego no regenera) y lo que te curan (sacerdote, recuperación), que no depende del peso.
+     * HP por segundo que recuperas cazando: lo natural solo el tiempo bajo el 70 % de peso ([Viajes.conRegen]; con más peso el juego no
+     * regenera) y lo que te curan (sacerdote, recuperación), que no depende del peso. Lo natural, como el motor del juego (v1.217): VIT/5
+     * + HPmáx/200 (al menos 1), sin decimales, cada 6 s; antes sumaba 1 de más y los decimales (entre un 5 y un 40 % de más).
      */
-    fun regenSeg(yo: Luchador, v: Viajes? = viajes): Double =
-        (1 + yo.hpMax / 200.0 + yo.atributos.vit / 5.0) / 6.0 * (v?.conRegen ?: 1.0) + yo.curaExtraSeg
+    fun regenSeg(yo: Luchador, v: Viajes? = viajes): Double = regenNatural(yo) * (v?.conRegen ?: 1.0) + yo.curaExtraSeg
+
+    /** La regeneración natural de HP por segundo (sin peso ni curas). */
+    fun regenNatural(yo: Luchador): Double = (max(0, yo.atributos.vit) / 5 + max(1, yo.hpMax / 200)) / 6.0
 
     /** Daño por segundo que te hace [m] mientras te ataca (con lo que te acierta, tu DEF y tu bloqueo). */
     fun dpsContra(yo: Luchador, m: MonstruoInfo): Double {
@@ -618,12 +714,26 @@ object MotorDeCaza {
         return teAcierta(yo, m) * golpeSuyo(yo, m) / (max(100, m.intervaloMs) / 1000.0)
     }
 
-    /** La probabilidad de que [m] te acierte un golpe normal (con tu FLEE y tu bloqueo). */
-    fun teAcierta(yo: Luchador, m: MonstruoInfo): Double = clamp(80.0 + m.nivel + m.dex - yo.flee, 5.0, 100.0) / 100.0 * (1 - yo.bloqueo)
+    /**
+     * La probabilidad de que [m] te acierte un golpe normal: 80 + su HIT − tu FLEE (entre 5 y 100 %), menos tu esquiva perfecta (1 + LUK/10 %:
+     * el juego la mira antes; v1.217) y tu bloqueo.
+     */
+    fun teAcierta(yo: Luchador, m: MonstruoInfo): Double =
+        clamp(80.0 + m.hit - yo.flee, 5.0, 100.0) / 100.0 * (1 - esquivaPerfecta(yo)) * (1 - yo.bloqueo)
 
-    /** Lo que te quita un golpe normal de [m] que entra, con lo medido en el juego ([Luchador.recibidoMedido], v1.193). */
-    fun golpeSuyo(yo: Luchador, m: MonstruoInfo): Double =
-        max(1.0, ((m.atkMin + m.atkMax) / 2.0 * (100 - yo.defEquipo.coerceIn(0, 99)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m)) * yo.recibidoMedido
+    /** La esquiva perfecta de [yo] contra golpes normales: (LUK + 10) por mil (motor del juego). */
+    fun esquivaPerfecta(yo: Luchador): Double = clamp((yo.atributos.luk + 10) / 1000.0, 0.0, 1.0)
+
+    /**
+     * Lo que te quita un golpe normal de [m] que entra: su ATK (al azar entre el mínimo y el máximo − 1), menos tu DEF (en %, hasta 100) y tu
+     * defensa por VIT, por lo que te reducen tus cartas y por su corte ([MonstruoInfo.corte]: los de la «escada alta» pegan el 15 % o menos;
+     * v1.217), con lo medido en el juego ([Luchador.recibidoMedido], v1.193).
+     */
+    fun golpeSuyo(yo: Luchador, m: MonstruoInfo): Double {
+        val atk = if (m.atkMax > m.atkMin) (m.atkMin + m.atkMax - 1) / 2.0 else m.atkMin.toDouble()
+        val tras = max(1.0, (atk * (100 - yo.defEquipo.coerceIn(0, 100)) / 100.0 - defensaVit(yo.defVit)) * yo.efectos.reduccion(m))
+        return max(1.0, tras * m.corte) * yo.recibidoMedido
+    }
 
     /**
      * Los agresivos de un mapa (los que te atacan solos al pasar cerca, sin jefes) con cuántos hay de cada uno, y la probabilidad
@@ -635,7 +745,7 @@ object MotorDeCaza {
 
     fun agresivos(mapa: String, datos: DatosDelJuego): Agresivos {
         val info = datos.mapas[mapa] ?: return Agresivos(emptyList(), 0.0)
-        val todos = info.spawn.mapNotNull { (id, n) -> datos.monstruos[id]?.let { it to n } }.filter { !it.first.jefe }
+        val todos = info.spawn.mapNotNull { (id, n) -> datos.monstruo(id, mapa)?.let { it to n } }.filter { !it.first.jefe }
         val ag = todos.filter { it.first.agresivo && it.first.ataca }
         val nTotal = todos.sumOf { it.second }.coerceAtLeast(1)
         val p = min(0.45, ag.sumOf { it.second } / nTotal.toDouble() * min(1.0, nTotal / 60.0) * 0.5)
@@ -674,8 +784,50 @@ object MotorDeCaza {
         val defPct = m.def.coerceIn(0, 99) * (1 - ignora)
         val defVit = if (yo.sinDefVitMonstruo) 0.0 else defensaVitMonstruo(m.vit) * (1 - ignora)
         // Las cartas y el equipo (v1.188): al final, multiplican todo, refino incluido.
-        return (max(1.0, base * razonTotal * (100 - defPct) / 100.0 - defVit + yo.atkRefino) + yo.atkMaestria) *
+        return (max(1.0, base * razonTotal * (100 - defPct) / 100.0 - defVit + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
             elem * AjustesDelJuego.danoMult(yo.clase) * yo.efectos.multFisico(m, yo.aDistancia)
+    }
+
+    /**
+     * Un Terror Ácido con [razon] (su % por el nivel): (ATQ de los atributos + el del arma por el tamaño − la VIT del monstruo) × la %,
+     * sin la DEF ni la defensa por VIT, sin refino ni maestrías, y no falla (v1.217; motor del juego y wiki de la habilidad: «a VIT do
+     * alvo sai do ATQ antes da %», «O ATQ do refino e o das perícias de arma não somam»). Antes salía como un golpe normal con su %: el
+     * Alquimista 60 de la prueba le sacaba 986 a un Guerrero Orc y el juego, 552.
+     */
+    /**
+     * Un golpe de la Gran Cruz (Crux Magnum) con [razon] (su % por el nivel): (ATQ tras la DEF y la defensa por VIT + el refino + MATQ tras
+     * la DEF mágica y la de INT y VIT) × la %, con la tabla de elementos dos veces; sin crítico, sin maestrías y sin cartas (v1.217; motor
+     * del juego y su wiki: «a tabela de elementos multiplica duas vezes», «as perícias de arma não somam»).
+     */
+    fun granCruz(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double, elemento: Int): Double {
+        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val wMax = yo.atkArma.toDouble()
+        val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
+        val atk = yo.atkStatus + (wMin + wMax) / 2 * tamano + yo.sobreRefinoProm
+        val fisico = atk * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino
+        val magico = (yo.matkMin + yo.matkMax) / 2.0 * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)
+        val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
+        return max(1.0, fisico + magico) * razon * elem * elem
+    }
+
+    fun terrorAcido(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double, elemento: Int = yo.elementoAtaque): Double {
+        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val wMax = yo.atkArma.toDouble()
+        val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
+        val base = yo.atkStatus + (wMin + wMax) / 2 * tamano - m.vit
+        val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
+        return max(1.0, base * (razon + (yo.multDano - 1))) * elem * AjustesDelJuego.danoMult(yo.clase) * yo.efectos.multFisico(m, true)
+    }
+
+    /**
+     * Lo que suman Flagelo do Mal y Ódio às Feras contra [m] (después de la DEF, como las maestrías; motor del juego, v1.217): el Flagelo
+     * nivel × (nivel de base / 20 + 3) sin decimales contra no muertos (por elemento) y demonios; Ódio às Feras 4 por nivel contra insectos
+     * y bestias.
+     */
+    fun contraRaza(yo: Luchador, m: MonstruoInfo): Int {
+        val flagelo = if (yo.nivelFlagelo > 0 && (m.elemento == 9 || m.raza == "Demon")) (yo.nivelFlagelo * (yo.nivel / 20.0 + 3)).toInt() else 0
+        val feras = if (yo.nivelOdioFeras > 0 && (m.raza == "Insect" || m.raza == "Brute")) 4 * yo.nivelOdioFeras else 0
+        return flagelo + feras
     }
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
@@ -683,19 +835,21 @@ object MotorDeCaza {
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
-        // El golpe básico de la clase en este juego (Templario ×3,3, Sacerdote ×10…) y, con katar, el de la otra mano: van en el golpe
-        // normal y en el crítico, no en las habilidades (v1.186).
-        val basico = AjustesDelJuego.basicoMult(yo.clase) * (1 + yo.katarExtra) * yo.basicoMedido
+        // Con katar, el golpe de la otra mano, y lo medido del golpe básico: van en el golpe normal y en el crítico, no en las
+        // habilidades (v1.186).
+        val basico = (1 + yo.katarExtra) * yo.basicoMedido
         val normalUno = golpe(yo, m, t) * basico
         // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
         val normal = normalUno * (1 + yo.dobleGolpe)
-        // El crítico pega con el arma al máximo y se salta la DEF (y la rama del Ladrón, ×1,5).
-        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria) * elem *
-            AjustesDelJuego.criticoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico *
+        // El crítico pega con el arma al máximo y se salta la DEF; el golpe básico crítico del Algoz, el 115 % (v1.217: la rama del Ladrón
+        // ya no pega ×1,5 en el crítico, motor del juego).
+        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) * elem *
+            AjustesDelJuego.criticoBasicoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico *
             yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
-        // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %.
-        val pAcierto = clamp(80.0 + yo.hit - (m.nivel + m.agi), 5.0, 100.0) / 100.0
+        // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
+        // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
+        val pAcierto = clamp(80.0 + yo.hit - m.flee, 5.0, 100.0) / 100.0
         val porGolpe = pCrit * critico + (1 - pCrit) * pAcierto * normal
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
         val pEntra = pCrit + (1 - pCrit) * pAcierto
@@ -809,7 +963,8 @@ object MotorDeCaza {
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
-        val spawn = info.spawn.mapNotNull { (id, n) -> datos.monstruos[id]?.let { it to n } }.filter { !it.first.jefe }
+        // Cada monstruo como está en este mapa (v1.217: algunos cambian de HP, corte o esquiva según el mapa).
+        val spawn = info.spawn.mapNotNull { (id, n) -> datos.monstruo(id, mapa)?.let { it to n } }.filter { !it.first.jefe }
         if (spawn.isEmpty()) return null
         val objetivos = spawn.filter { it.first.id !in evitar }
         if (objetivos.isEmpty()) return null
@@ -881,7 +1036,8 @@ object MotorDeCaza {
         // cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
         val pierde = prom { it.danoRecibido + it.extraAgresivos } * ELITE_PROMEDIO - regen * ciclo
-        val cura = pocion.curaProm * (1 + yo.atributos.vit * 0.02)
+        // Lo que cura cada poción con su VIT y sus habilidades (v1.217: Aumentar Recuperação de HP y Aprender Poções también suman).
+        val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
         // La peor pelea: la del monstruo que más pega y, si pasa al menos una vez por hora, esa misma pelea con el agresivo que
         // más pega encima (antes solo contaba al que matas, y un mapa con agresivos salía más seguro de lo que es).

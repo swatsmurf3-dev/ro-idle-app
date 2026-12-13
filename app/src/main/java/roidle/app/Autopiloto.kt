@@ -259,7 +259,7 @@ object Autopiloto {
         // La prueba ofensiva del pase tampoco debe saltarse la reserva de SP.
         roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax(), reanudar = false)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
-        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion)
+        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion, la.curaPocionPct)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
         // Su recogida va encendida: el juego le da el botín de lo que mata igual (apagada solo se pierde lo del suelo).
         val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
@@ -574,7 +574,7 @@ object Autopiloto {
                     c2 = roidle.nucleo.EditarConfig.pociones(c2, "pocoesHp", (listOf(pa.pocion.id) + act).distinct(), pa.umbral)
                 }
                 // Pociones de su papel: el tanque bebe al 50 % aunque haya quien lo cure, con todas las que lleva.
-                val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion)
+                val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion, yo.curaPocionPct)
                     .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
                 if (conPoc != null) c2 = conPoc
                 // Solo si de verdad cambia algo (también las pociones): la poción del riesgo y el orden del papel podían dejarla igual a la

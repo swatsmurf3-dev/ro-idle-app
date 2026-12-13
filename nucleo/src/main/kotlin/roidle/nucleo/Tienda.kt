@@ -516,8 +516,9 @@ class MandadoDeTienda(
 object CompraDePociones {
     data class Compra(val id: Int, val cantidad: Int, val razon: String)
 
-    fun hp(tienda: Tienda, hpMax: Int, vit: Int, hpPorHora: Double, danoPorSeg: Double, nombre: (Int) -> String): Compra? {
-        val bono = 1 + vit * 0.02
+    /** [extraPct]: lo que suman a cada poción sus habilidades ([Luchador.curaPocionPct]). */
+    fun hp(tienda: Tienda, hpMax: Int, vit: Int, hpPorHora: Double, danoPorSeg: Double, extraPct: Int = 0, nombre: (Int) -> String): Compra? {
+        val bono = Pociones.bono(vit, extraPct)
         val candidatas = tienda.items.filter { (id, precio) -> id in Pociones.CURA && id < 9_000_000 && precio > 0 }.map { (id, precio) -> Triple(id, Pociones.CURA.getValue(id) * bono, precio) }
         if (candidatas.isEmpty()) return null
         // El tamaño justo para su HP: entre el 12 % y el 40 % de su HP máximo, y al menos lo que le pegan en 2 s.
