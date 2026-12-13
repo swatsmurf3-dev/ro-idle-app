@@ -504,6 +504,12 @@ object Pociones {
     /** HP promedio que cura cada poción (pre-renovación), antes del bono de VIT. Las condensadas curan igual y pesan menos. */
     val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 545 to 55, 546 to 205, 547 to 365, 507 to 23, 508 to 45, 509 to 145,
         512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55, 9000112 to 365)
+    /**
+     * La Compacta de cada poción de HP (v1.220; guía «Poções» del 2-dic): cura lo mismo y pesa mucho menos (Roja 1 en vez de 5,
+     * Amarilla 2 en vez de 8, Blanca 2 en vez de 10), y cuesta más (150, 600 y 1.650 z en la plaza de Prontera). La Naranja no tiene.
+     */
+    val COMPACTA = mapOf(501 to 545, 503 to 546, 504 to 547)
+
     /** Lo que multiplica la cura de una poción de HP: (100 + 2 × VIT + [extraPct]) % (motor del juego, `YO`). */
     fun bono(vit: Int, extraPct: Int = 0): Double = (100 + 2 * max(0, vit) + extraPct) / 100.0
 

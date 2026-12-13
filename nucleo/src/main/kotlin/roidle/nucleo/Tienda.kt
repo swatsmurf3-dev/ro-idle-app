@@ -203,10 +203,17 @@ class MandadoDeTienda(
     private val preciosMaximos: Map<Int, Int> = emptyMap(),
     /** Cuántos de cada pila se venden (lo que pide una misión aceptada se guarda: se vende solo lo que sobra). */
     private val cuantoVender: (EnMochila) -> Int = { it.cantidad },
+    /**
+     * El zeny que las Pociones Compactas no tocan (v1.220; la reserva del equipo y del refino): con esto, si el peso aprieta, completa
+     * la poción de HP con su Compacta ([CompraDePociones.conCompactas]). Null = solo normales.
+     */
+    private val reservaCompactas: Long? = null,
 ) {
     private var pesoVendido = 0L
+    /** La config con la que vuelve: la de [configAlVolver], con la Compacta en la lista del bot si se compró (v1.220). */
+    private var configDeVuelta: JSONObject? = configAlVolver
     /** A dónde vuelve a cazar al terminar (y con qué config): si la conexión se corta a medias, la sesión lo retoma. */
-    val regreso: Pair<String, JSONObject?>? get() = volverA?.let { it to configAlVolver }
+    val regreso: Pair<String, JSONObject?>? get() = volverA?.let { it to configDeVuelta }
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
 
     var fase = Fase.VIAJAR
@@ -251,7 +258,7 @@ class MandadoDeTienda(
         if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
         fase = Fase.FALLO
-        volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
+        volverA?.let { m.volverACazar(it, configDeVuelta) } ?: configDeVuelta?.let { m.guardarConfig(it) }
     }
 
     fun tic(m: ManosDelMandado) {
@@ -291,7 +298,7 @@ class MandadoDeTienda(
                 m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
                 // Terminada antes de volver: la vuelta es un viaje nuevo y no debe soltar esta compra como «a medias».
                 fase = Fase.LISTO
-                volverA?.let { m.volverACazar(it, configAlVolver) } ?: configAlVolver?.let { m.guardarConfig(it) }
+                volverA?.let { m.volverACazar(it, configDeVuelta) } ?: configDeVuelta?.let { m.guardarConfig(it) }
             }
             Fase.LISTO, Fase.FALLO -> Unit
         }
@@ -411,9 +418,11 @@ class MandadoDeTienda(
         var presupuesto = minOf(topeDeGasto, (m.zeny - reservaZeny).coerceAtLeast(0))
         var peso = if (pesoLibre == Long.MAX_VALUE) Long.MAX_VALUE else pesoLibre + pesoVendido
         // La poción de HP se elige otra vez con la lista real: la de la wiki puede no estar o costar otra cosa.
+        var porHoraHp = 0.0
         val deseado = comprar.map { (item, quiero) ->
             if (item in Pociones.CURA && elegirHp != null) {
                 val real = elegirHp.invoke(tienda.copy(items = precios))
+                if (real != null) porHoraHp = real.porHora
                 if (real != null && real.id != item) {
                     m.linea("Tienda: ${if (item in precios) "con los precios de la tienda conviene" else "esta tienda no vende ${nombreDe(item)}; compro"} ${nombreDe(real.id)} (${precios[real.id]} z).")
                     real.id to real.cantidad
@@ -422,11 +431,31 @@ class MandadoDeTienda(
         }
         val compra = ArrayList<Pair<Int, Int>>()
         val porQueNo = ArrayList<String>()
+        val presupuestoInicial = presupuesto
         for ((item, quiero) in deseado.groupBy { it.first }.map { (id,ls)->id to (ls.maxOf { it.second }) }) {
             val precio = precios[item]
             if (precio == null || precio <= 0) { porQueNo += "${nombreDe(item)}: la tienda no la vende"; continue }
             if (preciosMaximos[item]?.let { precio > it } == true) { porQueNo += "${nombreDe(item)}: precio real $precio supera el autorizado"; continue }
             val tengo = m.mochila().cantidad(item)
+            // v1.220: si el peso no deja llevar normales ni para 20 min de caza, completa con su Compacta (sin tocar la reserva).
+            val compacta = Pociones.COMPACTA[item]?.takeIf { reservaCompactas != null && peso != Long.MAX_VALUE && (precios[it] ?: 0) > 0 }
+            if (compacta != null && reservaCompactas != null) {
+                val tengoC = m.mochila().cantidad(compacta)
+                // Con lo que ya se compra en esta vuelta (una pieza de equipo, la poción de SP) descontado del zeny.
+                val tope = minOf(presupuesto / 2, (m.zeny - (presupuestoInicial - presupuesto) - reservaCompactas).coerceAtLeast(0))
+                val mezcla = CompraDePociones.conCompactas(item, compacta, quiero - tengo - tengoC, porHoraHp, peso.coerceAtLeast(0), presupuesto, tope, precios, pesoDe)
+                if (mezcla != null) {
+                    val (n, c) = mezcla
+                    val pc = precios.getValue(compacta)
+                    m.linea("Tienda: con el peso libre no llevo ${nombreDe(item)} ni para 20 min de caza: completo con $c × ${nombreDe(compacta)} " +
+                        "(pesa ${pesoDe(compacta) / 10.0} en vez de ${pesoDe(item) / 10.0}; $pc z en vez de $precio z).")
+                    if (n > 0) { compra += item to n; presupuesto -= n.toLong() * precio; peso -= n.toLong() * pesoDe(item) }
+                    compra += compacta to c; presupuesto -= c.toLong() * pc; peso -= c.toLong() * pesoDe(compacta)
+                    // El bot toma solo las 6 primeras de su lista: la Compacta justo después de la normal, para que la beba.
+                    configDeVuelta = configDeVuelta?.let { EditarConfig.conPocion(it, "pocoesHp", item, compacta) }
+                    continue
+                }
+            }
             val porPeso = pesoDe(item).takeIf { it > 0 && peso != Long.MAX_VALUE }?.let { (peso.coerceAtLeast(0) / it).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() } ?: Int.MAX_VALUE
             val porZeny = (presupuesto / precio).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
             val cant = minOf(quiero - tengo, porZeny, porPeso, 65535) // cantidad u16 del protocolo
@@ -514,7 +543,8 @@ class MandadoDeTienda(
  * alcanza para todos los abates. Cantidad: lo que se gasta en 1,5 h, entre 30 y 300 (HP) o hasta 200 (SP).
  */
 object CompraDePociones {
-    data class Compra(val id: Int, val cantidad: Int, val razon: String)
+    /** [porHora]: cuántas de [id] bebe por hora (0 = no se sabe); con eso la tienda decide si completa con Compactas (v1.220). */
+    data class Compra(val id: Int, val cantidad: Int, val razon: String, val porHora: Double = 0.0)
 
     /** [extraPct]: lo que suman a cada poción sus habilidades ([Luchador.curaPocionPct]). */
     fun hp(tienda: Tienda, hpMax: Int, vit: Int, hpPorHora: Double, danoPorSeg: Double, extraPct: Int = 0, nombre: (Int) -> String): Compra? {
@@ -530,7 +560,46 @@ object CompraDePociones {
             ?: candidatas.maxByOrNull { it.second }!!
         val cant = (if (hpPorHora > 0) Math.ceil(hpPorHora * 1.5 / p.second).toInt() else 0).coerceIn(30, 300)
         return Compra(p.first, cant, "${nombre(p.first)}: cura ~${p.second.toInt()} HP por ${p.third} z (${"%.1f".format(p.second / p.third)} HP/z)" +
-            if (buenas.isEmpty()) "" else "; la más barata que cura lo suficiente para tu HP y el daño del mapa")
+            (if (buenas.isEmpty()) "" else "; la más barata que cura lo suficiente para tu HP y el daño del mapa"), maxOf(0.0, hpPorHora) / p.second)
+    }
+
+    /**
+     * Con menos de estas pociones el personaje vuelve a la tienda: las de 20 min de caza, 8 como mínimo (lo mismo que miran
+     * ServicioCaza y Acompanante para ir a reponer).
+     */
+    fun umbralDeViaje(porHora: Double): Int = maxOf(8, (porHora / 3).toInt())
+
+    /**
+     * Las Pociones Compactas cuando el peso aprieta (v1.220; guía «Poções»: curan lo mismo y pesan mucho menos, pero cuestan más:
+     * «Vale a pena quando o peso é o problema»). Cuestan de 6 a 10 veces más por HP y el viaje a la tienda es corto, así que solo
+     * entran cuando con las normales que caben en [libre] (peso ×10) el personaje volvería a la tienda en menos de 20 min de caza
+     * (lo de [umbralDeViaje] a [porHora]). Entonces completa hasta 30 min de caza, con todas las normales que quepan junto a
+     * ellas: la mezcla más barata. En Compactas gasta como mucho [topeCompactas]; con todo, no más de [presupuesto].
+     *
+     * [falta]: cuántas quiere todavía (lo de 1,5 h menos lo que lleva). Devuelve (normales, compactas), o null si no hacen falta o
+     * no se pueden pagar: entonces compra solo normales, como siempre.
+     */
+    fun conCompactas(normal: Int, compacta: Int, falta: Int, porHora: Double, libre: Long, presupuesto: Long, topeCompactas: Long,
+                     precios: Map<Int, Int>, peso: (Int) -> Int): Pair<Int, Int>? {
+        val pN = precios[normal]?.toLong() ?: return null
+        val pC = precios[compacta]?.toLong() ?: return null
+        val wN = peso(normal).toLong(); val wC = peso(compacta).toLong()
+        if (pN <= 0 || pC <= 0 || wN <= 0 || wC <= 0 || wC >= wN || porHora <= 0 || falta <= 0 || libre <= 0) return null
+        val caben = minOf(libre / wN, falta.toLong(), presupuesto / pN).toInt()
+        // Las de 20 min de caza: con menos, volvería a la tienda enseguida. Si las normales llegan (o es todo lo que falta), como siempre.
+        if (caben >= minOf(falta, umbralDeViaje(porHora))) return null
+        val objetivo = minOf(falta, maxOf(umbralDeViaje(porHora), Math.ceil(porHora / 2).toInt()))
+        // La mezcla más barata que llega al objetivo: las Compactas justas para que lo demás quepa en normales. Si no llega, las más.
+        var mejor: Pair<Int, Int>? = null
+        for (total in objetivo downTo caben + 1) {
+            val c = maxOf(1L, Math.ceil((total * wN - libre).toDouble() / (wN - wC)).toLong()).coerceAtMost(total.toLong()).toInt()
+            val n = total - c
+            if (n * wN + c * wC > libre) continue
+            if (c * pC > topeCompactas || n * pN + c * pC > presupuesto) continue
+            mejor = n to c
+            break
+        }
+        return mejor
     }
 
     /**

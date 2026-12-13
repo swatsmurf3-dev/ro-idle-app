@@ -872,7 +872,9 @@ object Registro {
             alNoPoderPonerse = { id -> Autopiloto.descartadas = Autopiloto.descartadas + id; alGuardarAutopiloto?.invoke() },
             reservaZeny = if (extra != null) roidle.nucleo.DirectorDeEquipo.reservaReal(zeny,Autopiloto.reserva) else roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
             preciosMaximos = extra?.let { mapOf(it.second to gastoExtra.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }.orEmpty(),
-            cuantoVender = { cuantoVender(it, misiones) })
+            cuantoVender = { cuantoVender(it, misiones) },
+            // v1.220: si el peso aprieta, completa con Pociones Compactas sin tocar la reserva del equipo y del refino.
+            reservaCompactas = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva))
     }
 
     /** Una tanda útil de pociones: 8 de [pocion], en peso (×10). */
@@ -943,7 +945,8 @@ object Registro {
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
-            cuantoVender = { cuantoVender(it, acomp.misiones) })
+            cuantoVender = { cuantoVender(it, acomp.misiones) },
+            reservaCompactas = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva))
     }
 
     /** La poción que el mandado repone y cuántas quedan en la mochila. */

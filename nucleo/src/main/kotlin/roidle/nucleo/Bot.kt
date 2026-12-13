@@ -194,6 +194,18 @@ object EditarConfig {
         return n.put("sobrevivencia", sob)
     }
 
+    /**
+     * [compacta] justo después de [normal] en la lista [cual] (v1.220): el bot toma solo las 6 primeras y bebe la primera que tenga,
+     * así que la Compacta comprada entra en la lista y se bebe cuando se acaba la normal (que pesa más). Sin [normal], las dos al
+     * principio.
+     */
+    fun conPocion(c: JSONObject, cual: String, normal: Int, compacta: Int): JSONObject {
+        val (act, abajoDe) = pocionesDe(c, cual)
+        val i = act.indexOf(normal)
+        val nueva = if (i < 0) listOf(normal, compacta) + act else act.take(i + 1) + compacta + act.drop(i + 1)
+        return pociones(c, cual, nueva.distinct(), abajoDe)
+    }
+
     fun recoger(c: JSONObject, ligada: Boolean, radio: Int): JSONObject {
         val n = copiar(c)
         val col = n.optJSONObject("coleta") ?: JSONObject().put("ignorar", JSONArray())

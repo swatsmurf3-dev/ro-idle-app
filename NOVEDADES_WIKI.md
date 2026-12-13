@@ -52,8 +52,9 @@ juego).
 3. **Torre sem Fim.** Es la novedad grande. La wiki dice que se puede entrar con las 4 cuentas propias si son de 4 clases distintas.
    La entrada gratis de cada semana da EXP, zeny, Selos de Runa, Elunium y Oridecon. **Decisión de Angel:** que la app suba sola una
    vez por semana, sin pagar ([detalle](#1-torre-sem-fim-11-dic)).
-4. **Pociones Compactas.** Hacen lo mismo y pesan mucho menos: la Roja pesa 1 en vez de 5. La app compra siempre la más barata por
-   HP, así que nunca elige la Compacta. Encaja en la fase del peso ([detalle](#poções-2-dic)).
+4. **Pociones Compactas. Hecho en la v1.220.** Hacen lo mismo y pesan mucho menos: la Roja pesa 1 en vez de 5. La app compraba
+   siempre la más barata por HP, así que nunca elegía la Compacta. Ahora completa con Compactas cuando con las normales que caben
+   volvería a la tienda en menos de 20 min de caza ([detalle](#poções-2-dic)).
 5. **Despensa del homúnculo.** Guarda hasta 1.000 comidas sin peso, y esas comidas no cuentan para las misiones. Solo importa si hay un
    Alquimista en el grupo ([detalle](#5-el-homúnculo-ressonância-despensa-ração-alquímica-e-intimidad-7-y-9-dic)).
 6. **Sin cambio:**
@@ -520,7 +521,9 @@ Con las Lanzas 10 de la guía, la app da 0,81 s con DEX 60, 0,36 s con DEX 99 y 
 
   - La app ya conoce sus curas (`Pociones.CURA`) y la tienda que las vende.
   - Para comprar elige la más barata por HP (`CompraDePociones.hp`), así que nunca toma una Compacta.
-  - Mejora posible: preferirla cuando el peso aprieta, cerca del 50 % en que el juego deja de regenerar.
+  - Mejora posible: preferirla cuando el peso aprieta. (El juego deja de regenerar al 70 % del peso, no al 50 %: FAQ y glosario.)
+  - **Hecho en la v1.220:** solo cuando con las normales que caben volvería a la tienda en menos de 20 min de caza, hasta 30 min, y sin
+    tocar la reserva del equipo y del refino. Cuestan de 6 a 10 veces más por HP: usarlas siempre no compensa el viaje que ahorran.
 - **Pociones de velocidad de ataque**, de la más débil a la más fuerte:
   - Concentração;
   - Despertar (pide nivel 40);
@@ -1046,7 +1049,7 @@ sale otra.
    Éden y del Valhalla (sección 12).
 3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y
    reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
-4. **Pociones Compactas** cuando el peso aprieta: ¿sí o no?
+4. ~~**Pociones Compactas** cuando el peso aprieta: ¿sí o no?~~ Sí (Angel: «4»). Hecho en la v1.220.
 5. **Despensa:** ¿guardar ahí la comida del homúnculo? Solo importa con un Alquimista en el grupo.
 6. **Reset de habilidades gratis hasta el 10/01/2027:** ¿lo hace la app sola, una vez por personaje, según su build, o lo haces tú?
    Después cuesta 1.000.000 z (sección 13).

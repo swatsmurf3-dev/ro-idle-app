@@ -547,7 +547,9 @@ object ConfigDeRol {
         val enMochila = mochila.filter { it in Pociones.CURA }.distinct()
         // En el orden en que debe tomarlas: primero las del tamaño justo para su HP (el bot toma la primera que tenga).
         val bono = Pociones.bono(vit, extraPct)
-        val items = Pociones.ordenar((act + enMochila).distinct(), hpMax, { (Pociones.CURA[it] ?: 0) * bono }, precio = precio).take(6)
+        // La Compacta que ya no lleva sale de la lista (v1.220): la tienda la pone cuando la compra y no debe ocupar uno de los 6 lugares.
+        val vigentes = act.filter { it !in Pociones.COMPACTA.values || it in enMochila }
+        val items = Pociones.ordenar((vigentes + enMochila).distinct(), hpMax, { (Pociones.CURA[it] ?: 0) * bono }, precio = precio).take(6)
         if (items.isEmpty()) return null
         val u = maxOf(umbral, umbralMinimoDePocion(rol, enGrupo))
         if (items == act && u == umbral) return null

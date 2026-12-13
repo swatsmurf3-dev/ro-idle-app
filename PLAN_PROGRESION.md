@@ -187,6 +187,16 @@ Con el próximo diagnóstico confirmar:
       - el equipo del Éden del motor 271, con sus efectos y la Lança do Éden I.
     - *Comprobar:* el Arruaceiro arma lo de «Ataque Duplo». Entre bastones, la app elige por la INT, la DEX y el ATK, no por un MATK
       fijo que el juego ya no da. Detalle en `ESPECIFICACION.md`, sección v1.219.
+23. ✓ v1.220 · **Las Pociones Compactas cuando el peso aprieta.**
+    - *Evidencia:* guía «Poções» (2-dic): curan lo mismo, pesan de 4 a 5 veces menos y cuestan de 6 a 10 veces más por HP. La app nunca
+      las compraba y, con la mochila llena de lo que guarda, volvía a la tienda enseguida.
+    - *Cómo:*
+      - solo si con las normales que caben volvería a la tienda en menos de 20 min de caza;
+      - completa hasta 30 min con la mezcla más barata;
+      - en Compactas, como mucho la mitad de lo de las pociones y sin tocar la reserva del equipo y del refino;
+      - la Compacta entra en la lista del bot después de su normal y sale cuando se acaba.
+    - *Comprobar:* en el registro, «completo con N × Poción … Compacta» solo con la mochila muy llena. El personaje deja de ir y volver
+      de la tienda cada pocos minutos. Detalle en `ESPECIFICACION.md`, sección v1.220.
 
 ---
 

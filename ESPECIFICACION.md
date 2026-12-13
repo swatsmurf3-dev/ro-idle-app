@@ -4453,3 +4453,84 @@ Base: la wiki y el motor de la copia del 13-dic (wiki a7174a5621, motor 271) y l
 - El de apoyo se sigue poniendo el bastón del Éden en vez del de la tienda, y no en vez del Bastón del Superviviente.
 - Las dos herramientas, corridas dos veces: el mismo resultado.
 - El núcleo, en verde: 872 pruebas. La app, en «Pruebas».
+
+## Las Pociones Compactas cuando el peso aprieta (v1.220, 13-dic-2026)
+
+**Pedido** (Angel): «4», el mismo de la v1.219. Esta versión trae «las Pociones Compactas».
+
+### Qué estaba mal
+
+- La guía «Poções» del juego (2-dic) dice que las Compactas curan lo mismo que la poción normal y pesan mucho menos:
+
+  | Poción | Precio en la plaza | Peso | La normal |
+  |---|---|---|---|
+  | Roja Compacta (545) | 150 z | 1 | 15 z, peso 5 |
+  | Amarilla Compacta (546) | 600 z | 2 | 100 z, peso 8 |
+  | Blanca Compacta (547) | 1.650 z | 2 | 200 z, peso 10 |
+
+  «Vale a pena quando o peso é o problema.»
+- La app compraba siempre la más barata por HP, así que nunca tomaba una Compacta. Con la mochila llena de lo que guarda (cartas,
+  refino, lo de su build), solo le cabían unas pocas pociones normales y volvía a la tienda enseguida.
+- Además, el bot del juego solo toma las 6 primeras pociones de su lista. Una Compacta comprada podía quedar afuera y no beberse.
+
+### Cuándo conviene, en números
+
+Las Compactas cuestan de 6 a 10 veces más por HP, y el viaje a la tienda es corto (unos 2,5 min). Ejemplo: un personaje que bebe 40
+Amarillas por hora y tiene lugar para 8:
+
+- Con normales, caza 12 min y vuelve a la tienda: caza el 83 % del tiempo y gasta unos 3.300 z por hora en pociones.
+- Completando con Compactas hasta 30 min de caza (4 normales y 16 Compactas), caza el 92 % del tiempo y gasta unos 18.500 z por
+  hora: un 11 % más de caza por unos 15.000 z más por hora.
+- Llevar todo en Compactas para 1,5 h costaría 6 veces más en pociones.
+
+Por eso la app no las usa siempre que el peso limita. Las usa solo cuando, con las normales que caben, volvería a la tienda en menos de
+20 min de caza. Ahí es donde más se nota: con lugar para 3 pociones caza 4,5 min y viaja 2,5. Y no gasta en ellas lo que guarda para
+el equipo y el refino.
+
+### Qué cambia
+
+- **La elección en la tienda** (`CompraDePociones.conCompactas`, en el mandado de la tienda, con los precios reales y el peso libre
+  después de vender):
+  - **Cuándo:** solo si la poción de HP elegida tiene Compacta (Roja, Amarilla o Blanca; la Naranja no) y la tienda la vende. Además,
+    las normales que caben tienen que dar menos de 20 min de caza: menos de lo que la manda a la tienda, las de 20 min con 8 como
+    mínimo (`umbralDeViaje`, el mismo de ServicioCaza).
+  - **Cuántas:** completa hasta 30 min de caza, o lo que le falte si es menos. Usa la mezcla más barata: las Compactas justas para que
+    el resto quepa en normales.
+  - **Con qué zeny:** en Compactas gasta como mucho la mitad de lo que tiene para pociones, y nunca toca la reserva del equipo y del
+    refino. Es la misma reserva que respeta la compra de equipo: la del autopiloto o la cuarta parte del zeny, la mayor. Si no alcanza,
+    menos Compactas; sin zeny sobre la reserva, solo normales, como antes.
+  - **Lo que dice:** «Tienda: con el peso libre no llevo Poción Amarilla ni para 20 min de caza: completo con 16 × Poción Amarilla
+    Compacta (pesa 2.0 en vez de 8.0; 600 z en vez de 100 z).»
+  - Vale para la principal y los acompañantes, también en el viaje que compra una pieza de equipo. Lo que esa pieza cuesta se descuenta
+    antes de ver cuánto queda sobre la reserva.
+- **La lista del bot** (`EditarConfig.conPocion`):
+  - la Compacta comprada entra justo después de su normal. El bot toma la primera que tenga, así que bebe primero la normal, que pesa
+    más;
+  - cuando se acaban, la lógica de papeles la saca de la lista (`ConfigDeRol.pociones`), para que no ocupe uno de los 6 lugares.
+- **Sin cambio:** la decisión de ir a la tienda y el peso libre para pociones (hasta el 68 %, y una tanda mínima hasta el 75 %).
+  Cuando ni 8 normales caben, la app sigue sin ir. Con Compactas el margen sería solo del 72 al 74 % del peso, y el armazém de la Kafra
+  (v1.207) ya baja la mochila antes.
+
+### Lo que hay que saber
+
+- **El peso que corta la regeneración es el 70 %**, no el 50 %: lo dicen la FAQ y el glosario de la wiki, y la app ya lo usa desde la
+  v1.186. El estudio decía «cerca del 50 %»: ya está corregido.
+- **Con un Alquimista con Lif en Cordial o más**, sus «Mãos Destiladas» curan al grupo con la mejor Compacta de la mochila del
+  Alquimista y la gastan siempre. Si ese Alquimista compra Compactas, también las usará su Lif.
+
+### Comprobado
+
+- `PocionesCompactasTest` (9 pruebas):
+  - las tres Compactas curan como su normal, pesan la cuarta parte o menos y las vende la plaza de Prontera;
+  - con lugar para normales para 20 min, sin saber cuántas bebe, sin la Compacta en la tienda o sin nada que falte: no las compra;
+  - con lugar para 8 Amarillas, a 40 por hora: 4 normales y 16 Compactas, que pesan exactamente lo libre;
+  - con la Roja, a 60 por hora y lugar para 10: 5 normales y 25 Compactas;
+  - si falta poco, solo lo que falta;
+  - el tope de zeny las reduce (15 en vez de 20), y sin lugar en el tope, solo normales;
+  - en la tienda:
+    - compra la mezcla y la Compacta entra en la lista del bot después de la normal;
+    - sin la reserva para Compactas, solo normales;
+    - con 55.000 z y 50.000 de reserva, 8 Compactas en vez de 16;
+    - sin zeny sobre la reserva, ninguna;
+  - la Compacta sale de la lista cuando ya no la lleva.
+- El núcleo, en verde: 881 pruebas. La app, en «Pruebas».
