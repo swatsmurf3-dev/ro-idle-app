@@ -875,7 +875,7 @@ tiene los de ahora o no los usa:
 
 `herramientas/equipo-de-builds.py` reescribe el bono (índice 10) de **todos** los objetos con el de la wiki. La wiki no lista el
 equipo del Éden ni el del Valhalla, que puso `eden-del-motor.py` con los datos del motor. Si se corre tal cual, borra el bono de
-24 piezas, y la app las valora como si no dieran nada:
+24 piezas, y la app deja de contar esos bonos al elegir equipo:
 
 - **Calzado:** las 3 Botas Valhalla y las Botas IV do Grupo Éden.
 - **Capas:** la Capa Valhalla y la Capa II do Grupo Éden.
