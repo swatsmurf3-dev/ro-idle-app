@@ -26,6 +26,9 @@ juego).
 La [sección 14](#14-farmar-por-conta-própria-6-dic) estudia «Farmar por conta própria», la opción del bot para que cada uno del grupo
 cace su zona del mapa. Explica cómo funciona, qué se gana y qué se pierde, y qué haría falta en la app.
 
+[FARMEO_DE_EQUIPO.md](FARMEO_DE_EQUIPO.md) sigue con el equipo: de dónde sale, qué busca cada uno de los cuatro según su build, dónde le
+cae y cuánto tarda, y una propuesta para farmearlo con esa opción.
+
 ## En corto
 
 | Fecha | Novedad | Qué es | La app |
@@ -1194,3 +1197,5 @@ la zona, no se sabe.
    - Farmear da más abates (sirve para misiones, pase y cartas).
    - En EXP gana o pierde según el tamaño de la zona, que el juego no dice.
    - Recomiendo primero una prueba medida con quienes matan rápido, nunca con el que solo apoya.
+   - Para el equipo de cada uno, la propuesta está en [FARMEO_DE_EQUIPO.md](FARMEO_DE_EQUIPO.md): una prueba de una hora en el Monte
+     Mjolnir (1), y antes saber el nivel de cada uno y si alguna cuenta tiene VIP.
