@@ -72,9 +72,10 @@ class EquipoDeBuildTest {
         val plan = assertNotNull(DirectorDeEquipo.planDeLaBuild("Nimbe", "f", r, 100_000, 25_000, datos))
         assertNull(plan.indice)
         val ids = listOf(plan.objeto.id) + plan.lote.map { it.objeto.id }
-        // Sandalias 800, Roupa de Bajo 2.000, Capucha 2.000 y Cuatro-Ojos 40.000: 44.800 (el Cinturón de 40.000 ya no cabe en el 60 %).
-        assertEquals(listOf(2401, 2339, 2501, 2243), ids)
-        assertEquals(44_800, plan.total)
+        // Sandalias 800, Roupa de Bajo 2.000, Capucha 2.000 y Rosario 30.000: 34.800 (el Cuatro-Ojos de 40.000 ya no cabe en el 60 %).
+        // v1.224: sin la Carta Zerom, el Rosario (rinde 3,5) y no el Cinturón [1] de 40.000, que sin su carta rinde 0,5.
+        assertEquals(listOf(2401, 2339, 2501, 2608), ids)
+        assertEquals(34_800, plan.total)
         assertTrue(plan.total <= 60_000)
         assertTrue(plan.tienda!!.mapa == "prontera")
         // Con poco zeny, solo lo que cabe sin tocar la reserva.

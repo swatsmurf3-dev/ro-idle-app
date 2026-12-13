@@ -238,6 +238,24 @@ Con el próximo diagnóstico confirmar:
       - al acabar el tope, «Equipo: termina la salida…», y todos vuelven a seguir al líder.
 
       Detalle en `ESPECIFICACION.md`, sección v1.223.
+27. ✓ v1.224 · **La lista completa de cada uno.**
+    - *Evidencia:* la lista de «Farmear el equipo» tomaba solo lo que la guía de la build marcaba «cae», y casi nunca salía nada: la guía
+      compra la alternativa de la plaza. Y, cuando algo caía, la guía no cambiaba una pieza de la build puesta por otra de la build:
+      quedaba en la mochila. Un recorrido de las 52 builds del 12 al 99 lo mostró, con compras de más (el Manteau, los Cinturones [1]).
+    - *Cómo:*
+      - la lista: las piezas de la build que solo caen y la guía se pondría (con las cartas que ya tiene, de la fase siguiente si ya se
+        pueden poner, la principal del arma del que apoya), cada una con por qué;
+      - la guía compara las piezas de la build entre sí (lo que rinden y el orden de la lista) y se pone lo que cayó;
+      - las compras siguen el orden de la build, y no se compra lo que solo gana por el orden ni lo que espera su carta;
+      - los accesorios: el mismo resultado en cualquiera de los dos lugares, una carta para un solo lugar (también en el mismo viaje), la
+        ranura libre para lo que más rinde;
+      - las cartas también en una alternativa que la guía deja puesta; una carta de la build nunca resta en la cuenta.
+    - *Comprobar:*
+      - al empezar una salida, «Equipo: por qué esas piezas — …» con lo que farmea cada uno;
+      - lo que cae, puesto en la vuelta siguiente, y su carta encajada;
+      - sin salida, el porqué («ningún mapa donde caen deja al grupo a salvo» o «nadie tiene piezas de la build por farmear»).
+
+      Detalle en `ESPECIFICACION.md`, sección v1.224.
 
 ---
 

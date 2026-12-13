@@ -4880,3 +4880,171 @@ acompañar a un miembro)», y después «Al terminar haz merge». Lo pedido sale
   - «Todo automático» sigue encendido con él apagado, y al apagarse lo apaga;
   - sus opciones se guardan y se aplican.
 - El núcleo, en verde: 923 pruebas. La app, en «Pruebas».
+
+## La lista completa de cada uno (v1.224, 13-dic-2026)
+
+**Pedido** (Angel): «Haz la 6, detallalo e investiga bien para que funcione perfecto». La 6 de las mejoras que propuse después de la
+v1.223: completar la lista de lo que farmea cada uno. «Que funcione perfecto» es la cadena entera: la lista → la salida → cae → la guía
+se la pone → la carta se encaja → no se vende.
+
+### Qué cambia
+
+**1. La lista de cada uno** (`EquipoDeBuild.paraFarmear`; `PlanDeFarmeo.piezas` la usa)
+- **Antes:** solo lo que la guía de la build marcaba «cae». Casi nunca salía nada: la guía compra la alternativa de la plaza de Prontera,
+  y la pieza que solo cae quedaba fuera.
+- **Ahora,** por cada ranura de la fase, las piezas de la build que:
+  - no tiene;
+  - no se venden en la plaza de Prontera y caen de algún monstruo;
+  - la guía se pondría si cayeran: rinden más que lo mejor que lleva, tiene o compraría para esa ranura.
+- **También entran:**
+  - las de una fase siguiente que ya se puede poner (las Botas de Vidar al 66, de la fase final);
+  - las alternativas con encaje, solo si ya tiene la carta (el Solideo [1] con la Carta Sauce Anciano). El encaje vacío no cuenta: no
+    se farmea una pieza por una ranura sin carta;
+  - el arma principal de la fase, para quien no simula su arma (el que apoya o pega con magia): el Princípios da Magia del Sacerdote.
+- **No entran:** lo que se compra, lo que no cae, lo que no mejora nada y la ranura con una pieza de fuera de la build que tiene cartas
+  (la guía la deja).
+- **Cada pieza dice por qué:** «con la Carta Raydric que ya tienes, rinde más que Manteau (puesta)».
+
+**2. La guía se pone lo que cayó** (`EquipoDeBuild.revisar`)
+- **Antes:** con una pieza de la build puesta, no la cambiaba nunca por otra de la build. Lo que caía se quedaba en la mochila.
+- **Ahora** compara las piezas de la build entre sí (`Valoracion`):
+  - lo que rinde cada una: con su refino, sus runas, sus cartas encajadas y las de la build que recibiría;
+  - la preferencia de la build (`PREFERENCIA`): el orden de su lista, como un punto de DEF entre la primera y la última.
+- **Así cambia:**
+  - a la que cayó y rinde más (las Botas de Vidar sobre las Botas +7);
+  - a la que recibe una carta que ya tiene (el Solideo [1] con la Sauce Anciano sobre el Solideo);
+  - si rinden casi igual, a la que la build pone antes (la Maçã de Guilherme Tell sobre el Turbante a +0, no sobre uno refinado).
+- **Una pieza con cartas, o de una fase siguiente,** solo se cambia por una que rinda más sin contar el orden de la lista. Encajada, la
+  carta no sale. La Cota de Malla [1] que farmeó al 12 no se cambia al 35 por la Cota de Malla, que rinde igual.
+
+**3. Las compras siguen el orden de la build**
+- **Con una pieza de la build puesta,** la guía compra otra de la plaza solo si cumple las dos cosas:
+  - la fase la pone antes que la puesta;
+  - rinde más de verdad, a +0 y sin runas.
+- **Ejemplos:**
+  - el Caballero cambia al 35 los Zapatos por las Botas (no si los Zapatos están a +5);
+  - al 20 no compra las Botas (36.000 z): la fase del Inicio pide Sandalias o Zapatos, y las Botas son desde el 30;
+  - el Monje lleva el Sombrero del 10 al 26 y compra el Solideo al 27, cuando la build lo pone primero.
+- **Lo que ya no se compra:**
+  - una pieza con encaje sin su carta, para una ranura vacía. Sin la Espora, el Rosario; con ella, el Cinturón [1]. Antes compraba el
+    Cinturón [1] y enseguida lo cambiaba por un Rosario: 40.000 z perdidos;
+  - lo que solo gana por el orden de la lista:
+    - 64.000 z en el Manteau, mientras el Manteau [1] que farmeó espera la Carta Raydric;
+    - 108.000 z en el Manto Sagrado, para cambiar el Manto Sagrado [1].
+
+  El orden de la lista solo decide una compra si la nueva recibe ahora una carta que ya tiene: el Cinturón [1] con la Zerom frente al
+  Rosario.
+
+**4. Los accesorios**
+- **Cada lugar con su lista:** el Asesino lleva el Broche [1] solo, y el Broche o el Rosario. Un Rosario que cae va al lugar libre, no
+  al del Broche [1].
+- **Da lo mismo en qué lugar está cada uno (8 o 128).** Los accesorios puestos se emparejan con las piezas de la fase: las más piezas
+  posibles con uno de su lista y, entre esas, cada uno donde la lista lo pone antes. Antes la primera pieza tomaba el primero de su lista:
+  - el Caballero al 34 con el Cinturón [1] y el Rosario (las dos listas llevan el Cinturón [1]; el Rosario, solo la primera) compraba
+    otro Rosario (30.000 z) o no, según cuál estuviera a la izquierda;
+  - con unos Guantes y un Rosario puestos, el Broche [1] se quedaba con el Rosario y la otra pieza compraba otro Rosario.
+- **Un accesorio de una fase siguiente va con la pieza de la que viene.** El Brinco del Alquimista al 28 (la fase del 46 lo pone con el
+  Anillo) queda en el lugar del Anillo o el Cinturón [1], y el Broche [1] de la mochila va a la ranura libre. Antes compraba un Cinturón
+  [1] (40.000 z) que el Broche [1] sacaba enseguida.
+- **Una carta, un dueño:**
+  - con dos Cinturones [1] puestos y una sola Espora, la Espora es de uno. El otro se compara sin ella y deja su lugar al Rosario;
+  - en el mismo viaje, tampoco: con una sola Carta Zerom no se compran dos Cinturones [1] contando la misma carta;
+  - la carta va primero en la pieza que la build pone antes en su lista (`Encaje.orden`; la guía cuenta igual). Antes iba en la primera
+    de la mochila: el Superaprendiz al 75, con el Cinturón [1] antes que el Broche [1], compraba el Brazalete de Aprendiz [1] para
+    recibir la carta, y la carta se encajaba después en el Broche [1].
+- **La ranura libre, para la pieza que más rinde.** El Bardo al 28 compraba en el mismo viaje el Cinturón [1] para la libre (sin la
+  Zerom rinde 0,5) y un Rosario para el lugar del Broche [1]; el Rosario iba a la libre y el Cinturón [1] quedaba en la mochila. Ahora
+  el Rosario va a la libre y el Broche [1] se queda hasta que caigan los Guantes o llegue la carta.
+- **No compra lo que otro lugar deja libre.** El Herrero al 28, con los Guantes, la Carta Tarou y una ranura libre, compraba un Cinturón
+  [1] para cambiar los Guantes (por la carta) y otro para la libre; los Guantes pasaban a la libre y el segundo Cinturón [1] quedaba en la
+  mochila. Ahora compra uno y los Guantes pasan a la libre.
+- **Lo de la mochila que sirve a los dos lugares va al que más gana.** El Ninja al 72, con el Broche [1] y la Carta Kukre en un lugar y
+  el Broche en el otro, se pone el Anillo Elemental Menor que cayó en lugar del Broche. Antes lo ponía en lugar del primero y la carta
+  volvía a la mochila.
+- **Un accesorio de las dos listas cambia de pieza si así se pone algo gratis.** El Ninja con el Anillo Elemental Menor y el Broche
+  puestos, y el Broche [1] con la Carta Kukre en la mochila, se pone el Broche [1] en lugar del Broche (SP +10 más) y encaja la carta. Antes
+  se quedaba todo como estaba. Solo si lo que queda puesto rinde más, no por el orden de las listas.
+
+**5. Las cartas** (`Encaje`)
+- **Antes:** solo en la pieza principal, si era la misma en todas las fases siguientes.
+- **Ahora también en una alternativa** (las Sandalias [1] para la Eggyra, el Manteau [1] para la Raydric), si cumple las dos cosas:
+  - está en la lista de esta fase y de todas las siguientes que piden esa ranura (`Encaje.definitivas`);
+  - la guía se queda con ella: no la va a cambiar, ni a preparar otra para cambiarla, ni a comprar otra mejor para esa ranura. Con la
+    duda, la carta espera.
+- **El arma y la munición,** como antes: solo la principal.
+- **Una carta de la build nunca resta en la cuenta** (`valorDeCarta` ≥ 0). La Carta Obispo Decadente (ATK mágico +10 %, SP −50 %)
+  valía −20. La guía le sacaba al Superaprendiz los Zapatos del Aprendiz [1] que la build pone para ella, y la carta no se encajaba
+  nunca. Lo que da para pegar (el ATK mágico %, el daño contra una raza) la cuenta no lo mide: esas cartas las elige la build.
+
+**6. El arma principal del que apoya** (`DirectorDeEquipo.armaPrincipal`)
+- **Ahora:** el Princípios da Magia [2] que cayó se pone en lugar del Bastón del Superviviente o el Cetro [1], que la build pone
+  detrás.
+- **Antes:** el Director no lo elegía, porque es de otro tipo y el Bastón trae HP +300.
+- **Condiciones:** lo puesto tiene que ser otra arma de la lista de la fase, sin cartas. Un arma de fuera de la lista (la del Eden) la
+  sigue decidiendo el Director como antes. Con la principal puesta, no vuelve a una de más atrás.
+
+**7. Los textos**
+- Al empezar una salida: «Equipo: por qué esas piezas — Apoyo: Botas de Vidar (rinde más que Zapatos (puesta)); …».
+- Sin salida, por qué:
+  - «Por farmear: … Pero ningún mapa donde caen deja al grupo a salvo…»;
+  - o «Nadie tiene piezas de la build por farmear: lo que le falta a cada uno se compra en la plaza de Prontera, ya lo tiene o no rinde
+    más que lo que lleva…».
+
+### Lo que hay que saber
+
+- **La cuenta vale cada atributo como un punto de DEF.** Cuando dos piezas casi empatan, decide el orden de la build:
+  - el Sacerdote puede quedarse con dos Rosarios sin usar la Espora (Cinturón [1] + Espora rinde lo mismo que el Rosario);
+  - el Cazador DEX se queda con dos Rosarios y no usa la Carta Zerom, aunque para él DES +3 vale más.
+- **Una carta puede quedar en una pieza que después se cambia.** Pasa si cae otra que rinde más. Encajada, la carta no sale:
+  - la Cota de Malla [1] con la PecoPeco sale por la Armadura de Goibne (14 frente a 13,5);
+  - el Ninja, con el segundo Anillo Elemental Menor, deja en la mochila el Broche [1] con la Carta Kukre: todos los atributos +1 rinde
+    más que AGI +2 y SP +10.
+- **Una carta puede esperar para siempre:** el Asesino se queda con la Armadura de Goibne (14) y no con el Traje de Ladrón [1] con la
+  PecoPeco (12,5 más el orden de la build).
+- **Se farmean piezas de una fase siguiente** que ya se pueden poner (el Corsário y el Anillo Espiritual al 12). Si la salida conviene,
+  lo deciden el mapa y el riesgo.
+- **Cambios gratis entre fases:** por ejemplo, del Manto Sagrado [1] al Manto Sagrado y de vuelta. No cuestan zeny.
+- **En grupo con «Bolsa comum», la pieza puede tocarle a otro** que no la usa. Es la mejora 3, que no se hizo.
+
+### Comprobado
+
+- `ListaCompletaV224Test` (16 pruebas, con las builds reales):
+  - la lista del Sacerdote de apoyo, del Caballero y del Pistolero (lo que solo cae y rinde más; con la carta, la alternativa);
+  - la guía se pone lo que cayó; una pieza con cartas se cambia solo por una que rinde más;
+  - el Anillo Espiritual va en lugar de un Rosario, en su misma ranura;
+  - las compras en el orden de la build (Botas al 35 y no al 20, el Solideo del Monje al 27, el Rosario o el Cinturón [1] según la
+    Espora, el Manteau que no se compra);
+  - los dos accesorios del Asesino, cada uno con lo suyo;
+  - los mismos accesorios en el otro lugar dan lo mismo (el Caballero al 34; la carta del Superaprendiz al 75, en los dos lugares y en
+    los dos órdenes de la mochila);
+  - lo de la mochila que sirve a los dos accesorios va al lugar que más gana (el Anillo Elemental Menor del Ninja; el Broche [1] con la
+    Kukre en lugar del Broche, y la carta se encaja); el Alquimista al 28 no compra el Cinturón [1];
+  - la carta se encaja en la alternativa que la guía deja puesta, no en la que va a cambiar; encajada, la guía no vuelve a la otra;
+  - la Carta Obispo Decadente no saca los Zapatos del Aprendiz [1] y se encaja en ellos;
+  - el Sacerdote se pone el Princípios da Magia que cayó y no vuelve al Bastón;
+  - lo que se farmea y lo que deja la guía no se vende;
+  - la salida usa la lista completa y dice por qué.
+
+  Cada una de las pruebas de los accesorios falla sin su arreglo.
+- `RevisionV150Test`: con una sola carta para los accesorios no se compran dos Cinturones [1] en el mismo viaje (el Bardo al 30, con
+  y sin la Zerom; el Templario con dos Rosarios y la Carta Louva-a-Dios). La de dos accesorios iguales pasa al Cazador DEX (dos
+  Rosarios): el Bardo ahora compra el Rosario y el Cinturón [1], uno de cada.
+- `EquipoDeBuildTest`: el viaje de compras del Pistolero al 27 lleva el Rosario y no el Cinturón [1] de 40.000 z (sin la Carta Zerom
+  rinde 0,5).
+- **Un recorrido de punta a punta de las 52 builds con equipo por fases** (estudio aparte, no queda en el repositorio):
+  - **cómo:** del nivel 12 al 99, compra en un viaje todo lo que compra la guía (como la app), deja caer de a una lo que pide la lista y
+    encaja las cartas de la fase;
+  - **qué revisa:**
+    - que la guía se ponga lo farmeado;
+    - que nada vaya y vuelva;
+    - que no compre algo que no se pone;
+    - que no saque una pieza recién encajada;
+    - que no deje una carta sin encajar teniendo la pieza para ella;
+  - **resultado:** sin problemas, salvo la PecoPeco del Asesino de arriba. El recorrido encontró los errores que arregla esta versión:
+    las compras fuera de orden, el Broche, una carta contada para dos accesorios, el Manteau y el Manto Sagrado, la Obispo Decadente y
+    los Cinturones [1] que se compraban y no se ponían (el Bardo, el Herrero y el Alquimista al 28).
+- **Los accesorios en los dos lugares** (otro estudio aparte): cada build y fase con dos accesorios, cada par de accesorios de sus
+  listas puesto de las dos formas (8 y 128), sin nada más, con otra pieza de sus listas en la mochila y con la carta de la fase. Se deja
+  que la guía cambie y encaje hasta que se queda quieta, y se comparan lo puesto, lo comprado y lo que se farmea. 7.014 casos: antes, 486
+  daban distinto según el lugar; ahora, ninguno, y ninguno va y vuelve.
+- El núcleo, en verde: 940 pruebas. La app, en «Pruebas».

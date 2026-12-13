@@ -111,18 +111,37 @@ class RevisionV150Test {
     }
 
     @Test fun `dos accesorios iguales de la build van juntos, y lo ya intentado se salta`() {
-        val bardo = datos.builds.first { it.id == "bardo-suporte" }
-        val r = assertNotNull(EquipoDeBuild.revisar(bardo, 30, "Archer", listOf(EnMochila(2, 1701, 5, 1, 34, 0)), datos))
-        val cinturones = r.lineas.filter { it.objeto == 2627 && it.estado == EquipoDeBuild.Estado.COMPRAR }
-        assertEquals(2, cinturones.size, r.lineas.joinToString { "${it.ranura}:${it.objeto}:${it.estado}" })
+        // El Cazador del 20 al 32: Rosario o Cinturón [1] en los dos accesorios.
+        val cazador = datos.builds.first { it.id == "cacador-dex" }
+        val r = assertNotNull(EquipoDeBuild.revisar(cazador, 25, "Archer", listOf(EnMochila(2, 1701, 5, 1, 34, 0)), datos))
+        val rosarios = r.lineas.filter { it.objeto == 2608 && it.estado == EquipoDeBuild.Estado.COMPRAR }
+        assertEquals(2, rosarios.size, r.lineas.joinToString { "${it.ranura}:${it.objeto}:${it.estado}" })
         val plan = assertNotNull(DirectorDeEquipo.planDeLaBuild("STRILE", "f", r, 10_000_000, 100_000, datos))
         val piezas = listOf(plan.objeto.id) + plan.lote.map { it.objeto.id }
-        assertEquals(2, piezas.count { it == 2627 }, plan.razon)
+        assertEquals(2, piezas.count { it == 2608 }, plan.razon)
         val sinUno = assertNotNull(DirectorDeEquipo.planDeLaBuild("STRILE", "f", r, 10_000_000, 100_000, datos,
-            intentadas = setOf(DirectorDeEquipo.claveDeIntento(2627, cinturones.first().ponerEn))))
-        assertEquals(1, (listOf(sinUno.objeto.id) + sinUno.lote.map { it.objeto.id }).count { it == 2627 })
+            intentadas = setOf(DirectorDeEquipo.claveDeIntento(2608, rosarios.first().ponerEn))))
+        assertEquals(1, (listOf(sinUno.objeto.id) + sinUno.lote.map { it.objeto.id }).count { it == 2608 })
         assertEquals("2627:8", DirectorDeEquipo.claveDeIntento(2627, 8))
         assertEquals("1907", DirectorDeEquipo.claveDeIntento(1907, 0))
+    }
+
+    @Test fun `con una sola carta para los accesorios no se compran dos Cinturones en el mismo viaje`() {
+        // v1.224. El Bardo del 25 al 45: Cinturón [1] o Guantes, y Cinturón [1] o Rosario, con una Carta Zerom para los accesorios.
+        val bardo = datos.builds.first { it.id == "bardo-suporte" }
+        fun compras(mochila: List<EnMochila>) = assertNotNull(EquipoDeBuild.revisar(bardo, 30, "Archer", mochila, datos)).lineas
+            .filter { it.ranura == RanuraDeBuild.ACCESORIO && it.estado == EquipoDeBuild.Estado.COMPRAR }.map { it.objeto }.sorted()
+        val arco = EnMochila(2, 1701, 5, 1, 34, 0)
+        // Sin la carta: el Cinturón [1] donde el otro es de los que caen (los Guantes) y el Rosario, que rinde más, en el otro lugar.
+        assertEquals(listOf(2608, 2627), compras(listOf(arco)))
+        // Con la carta: un Cinturón [1] la recibe; el otro lugar, el Rosario (antes, dos Cinturones [1] contando la misma carta).
+        assertEquals(listOf(2608, 2627), compras(listOf(arco, EnMochila(3, 4064, 6, 1, 0, 0))))
+        // El Templario del 27 al 46 con dos Rosarios puestos y una Carta Louva-a-Dios: un solo Cinturón [1] (antes, cada lugar veía la
+        // carta libre y compraba uno: 40.000 z de más en el mismo viaje).
+        val templario = datos.builds.first { it.id == "templario-crux" }
+        val dosRosarios = listOf(EnMochila(4, 2608, 5, 1, 8, 0), EnMochila(5, 2608, 5, 1, 128, 0), EnMochila(3, 4079, 6, 1, 0, 0))
+        val r = assertNotNull(EquipoDeBuild.revisar(templario, 30, "Swordman", dosRosarios, datos)).lineas.filter { it.ranura == RanuraDeBuild.ACCESORIO }
+        assertEquals(listOf(2627), r.filter { it.estado == EquipoDeBuild.Estado.COMPRAR }.map { it.objeto }, r.joinToString { "${it.objeto}:${it.estado}" })
     }
 
     @Test fun `la munición de la cuenta y la que cae se reconoce, pesa 1 y sin munición la compra usa todo el peso`() {

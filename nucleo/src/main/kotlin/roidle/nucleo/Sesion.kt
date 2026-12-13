@@ -276,8 +276,11 @@ class Sesion(
         if (!encajarCartas() || !encajarSolo() || encajeActivo != null || enMandado || muerto || viajando || configuracionPendiente) return
         // Con el HP bajo no se quita una pieza (v1.200: un tanque sin escudo podía morir justo ahí).
         if (hpMax > 0 && hp >= 0 && hp * 100 < hpMax * 70) return
-        val plan = Encaje.siguiente(build, nivelBase, mochila.todo(), datos) { carta, pieza -> (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora } ?: return
-        linea("Cartas: encajo ${plan.texto} (la build la pide y la pieza ya no se cambia; encajada no sale).")
+        // Con la guía de la build (v1.224): también en una alternativa que la guía deja puesta, con su clase, su zeny y la reserva más baja
+        // que usa la app (así ve todo lo que la guía podría preparar para cambiarla: con la duda, no se encaja).
+        val plan = Encaje.siguiente(build, nivelBase, mochila.todo(), datos, SeguirBuild.CLASES[claseActual], zeny, DirectorDeEquipo.reservaReal(zeny, 0),
+            DirectorDeEquipo.forjaAutomaticaValidada) { carta, pieza -> (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora } ?: return
+        linea("Cartas: encajo ${plan.texto} (la build la pide y la guía se queda con esa pieza; encajada no sale).")
         encajeActivo = MandadoDeCarta(plan).also { it.tic(manos) }
     }
 

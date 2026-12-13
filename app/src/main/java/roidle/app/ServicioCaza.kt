@@ -2596,15 +2596,18 @@ class ServicioCaza : Service() {
             delGrupo == null -> { FarmeoDeEquipo.texto = "Esperando los datos del grupo."; null }
             else -> roidle.nucleo.PlanDeFarmeo.elegir(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
                 Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados)
-                ?: run { FarmeoDeEquipo.texto = "No hay piezas de la build que farmear donde el grupo aguante (o caen menos de una cada 5 h)."; null }
+                ?: run { FarmeoDeEquipo.texto = roidle.nucleo.PlanDeFarmeo.sinSalida(delGrupo.second, d); null }
         }
         if (salida == null) {
             if (actual != null) terminarSalida(s, FarmeoDeEquipo.texto)
             return false
         }
-        if (actual?.mapa != salida.mapa || actual.modo != salida.modo || actual.farmean != salida.farmean)
+        if (actual?.mapa != salida.mapa || actual.modo != salida.modo || actual.farmean != salida.farmean) {
             Registro.anotar("Equipo: salgo a ${salida.texto(d)} (≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos; " +
                 "quedan ${queda / 60_000} min de hoy).")
+            // Por qué cada pieza (v1.224): la que recibe una carta que ya tiene, la que rinde más que lo que lleva.
+            Registro.anotar("Equipo: por qué esas piezas — ${roidle.nucleo.PlanDeFarmeo.porQue(salida.aportes)}.")
+        }
         FarmeoDeEquipo.salida = salida
         companeros.forEach { it.configurarPronto = true }
         seguirSalida(s, comps, salida, queda)

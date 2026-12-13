@@ -259,6 +259,12 @@ Nada de esto separa al grupo, cambia la regla del botín ni reparte los monstruo
 >   «cae». No es la cuenta del Asesor.
 > - Los puntos 4, 5 y 6 quedan como se proponen.
 
+> **✓ v1.224** · la lista completa (punto 1). Con la de la v1.223 casi nunca salía nada: la guía compra la alternativa de la plaza y
+> la pieza que solo cae quedaba fuera. Ahora entran las piezas de la build que solo caen y la guía se pondría si cayeran: las
+> alternativas con encaje cuando ya tiene la carta, las de la fase siguiente que ya se pueden poner y la principal del arma del que
+> apoya. Cada una dice por qué. Y la cadena entera funciona: cae → la guía se la pone → la carta se encaja → no se vende. Detalle en
+> `ESPECIFICACION.md`, sección v1.224.
+
 Un interruptor nuevo, **«Farmear el equipo de cada uno»**, apagado de fábrica. Con él encendido:
 
 1. **La lista de cada uno.** Para cada personaje, la app arma la lista de lo que le sirve:

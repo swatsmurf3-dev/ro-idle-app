@@ -2,8 +2,9 @@ package roidle.nucleo
 
 /**
  * «Farmear el equipo» (v1.223, apagado de fábrica; FARMEO_DE_EQUIPO.md §5.2). Salidas, con un tope de minutos por día, a un mapa donde
- * caen las piezas de la build que le faltan a cada uno: las que la guía de su build marca «cae» ([EquipoDeBuild.Estado.CAE]). Las cartas
- * no: caen 1 de cada 20.000 y se dejan al azar, a la Torre y al piloto del Álbum.
+ * caen las piezas de la build que le faltan a cada uno ([EquipoDeBuild.paraFarmear], v1.224: las que solo caen y la guía se pondría si
+ * cayeran, también las alternativas para las cartas que ya tiene y las de la fase siguiente que ya se puede poner; antes solo las que la guía
+ * marcaba «cae», que casi nunca salían). Las cartas no: caen 1 de cada 20.000 y se dejan al azar, a la Torre y al piloto del Álbum.
  *
  * Dos maneras, a elegir:
  * - [Modo.GRUPO]: van todos juntos («Seguir o líder») y cazan solo a los monstruos que sueltan esas piezas, como el farmeo de cartas.
@@ -30,8 +31,8 @@ object PlanDeFarmeo {
         val evitar: Set<Int> = emptySet(), val farmarPorConta: Boolean = false,
     )
 
-    /** Una pieza de la build de [quien] que no tiene y cae de monstruos. */
-    data class Pieza(val quien: String, val itemId: Int, val nombre: String)
+    /** Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere ([EquipoDeBuild.Objetivo]). */
+    data class Pieza(val quien: String, val itemId: Int, val nombre: String, val razon: String = "")
 
     /** Cuántas de [pieza] le llegan a su dueño por hora (ya contando la regla del botín). */
     data class Aporte(val pieza: Pieza, val porHora: Double)
@@ -81,12 +82,31 @@ object PlanDeFarmeo {
         return if (h >= 1) "%.1f h".format(h) else "%.0f min".format(h * 60)
     }
 
-    /** Las piezas de la build de [i] que no tiene y caen de monstruos (las de la fase de su nivel). */
+    /**
+     * Las piezas de la build de [i] que no tiene, caen de monstruos y se pondría si cayeran ([EquipoDeBuild.paraFarmear]; el arma, si es de
+     * los que no simulan su arma: [Integrante.apoyo] o una build de magia).
+     */
     fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> =
-        EquipoDeBuild.revisar(i.build, i.yo.nivel, i.clase, i.mochila, datos)?.lineas.orEmpty()
-            .filter { it.estado == EquipoDeBuild.Estado.CAE && datos.objeto(it.objeto)?.tipo != "Carta" }
-            .map { Pieza(i.nombre, it.objeto, EquipoDeBuild.nombreConRanuras(datos.objeto(it.objeto), it.objeto)) }
+        EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo)
+            .filter { datos.objeto(it.itemId)?.tipo != "Carta" }
+            .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon) }
             .distinctBy { it.itemId }
+
+    /**
+     * Por qué no hay salida, para la pantalla (v1.224): a nadie le falta una pieza que caiga y rinda más que lo que tiene, o lo que falta no cae
+     * donde el grupo aguanta (o cae menos de [MINIMO_PIEZAS_HORA] por hora).
+     */
+    fun sinSalida(integrantes: List<Integrante>, datos: DatosDelJuego): String {
+        val listas = integrantes.associate { it.nombre to piezas(it, datos) }.filterValues { it.isNotEmpty() }
+        if (listas.isEmpty()) return "Nadie tiene piezas de la build por farmear: lo que le falta a cada uno se compra en la plaza de Prontera, ya lo tiene " +
+            "o no rinde más que lo que lleva (las alternativas con encaje cuentan cuando ya tiene la carta)."
+        return "Por farmear: " + listas.entries.joinToString(" · ") { (q, l) -> "$q: " + l.joinToString(", ") { it.nombre } } +
+            ". Pero ningún mapa donde caen deja al grupo a salvo (riesgo hasta «con pociones») o da al menos una pieza cada 5 h."
+    }
+
+    /** Lo que busca cada uno y por qué, para el registro (v1.224). */
+    fun porQue(aportes: List<Aporte>): String = aportes.map { it.pieza }.distinctBy { it.quien to it.itemId }.groupBy { it.quien }.entries
+        .joinToString(" · ") { (q, l) -> "$q: " + l.joinToString("; ") { p -> p.nombre + (if (p.razon.isNotBlank()) " (${p.razon})" else "") } }
 
     /** Los monstruos de [mapa] (la wiki y el catálogo del servidor). */
     fun monstruos(mapa: String, datos: DatosDelJuego, catalogo: Catalogo?): Set<Int> =

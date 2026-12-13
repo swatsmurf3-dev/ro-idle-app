@@ -5,6 +5,12 @@ package roidle.nucleo
  * lleva puesta ahí, solo si es la definitiva (la misma en esta fase y en todas las siguientes que piden esa ranura) y tiene un
  * encaje libre. Encajada no sale sola (wiki: solo el Removedor de Cartas, 100.000 zeny y falla la mitad de las veces): por eso nunca
  * en una pieza de paso. Lo que la build no pide no se encaja: lo registra el álbum.
+ *
+ * v1.224: en la armadura, los cascos, el escudo, la capa, el calzado y los accesorios, también en una alternativa de la build (las
+ * Sandalias [1] para la Carta Eggyra, el Manteau [1] para la Raydric), si está en la lista de esta fase y de todas las siguientes que
+ * piden esa ranura ([definitivas]) y la guía de la build se queda con ella ([EquipoDeBuild.revisar] no la cambia por otra). La guía
+ * cuenta esa carta al comparar las piezas, así que con la carta encajada sigue eligiendo la misma. El arma y la munición, como antes:
+ * solo la principal.
  */
 object Encaje {
     /** Encajar [carta] (índice [cartaIndice] en la mochila) en [pieza], de la ranura [ranura]. [texto]: «Carta X en Y +4». */
@@ -28,6 +34,16 @@ object Encaje {
         val principales = conRanura(build, nivel, r).map { f -> f.piezas.filter { it.ranura == r }.map { it.item }.toSet() }
         if (principales.isEmpty()) return null
         return principales.reduce { a, b -> a intersect b }.singleOrNull()
+    }
+
+    /**
+     * Las piezas de [r] que la build no deja atrás desde [nivel] (v1.224): las que están en la lista de esta fase y en la de todas las
+     * siguientes que piden esa ranura, sea la principal o una alternativa. Vacío si ninguna fase la pide.
+     */
+    fun definitivas(build: Build, nivel: Int, r: RanuraDeBuild): Set<Int> {
+        val listas = conRanura(build, nivel, r).map { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas }.toSet() }
+        if (listas.isEmpty()) return emptySet()
+        return listas.reduce { a, b -> a intersect b }
     }
 
     /**
@@ -55,21 +71,36 @@ object Encaje {
     }
 
     /**
-     * La próxima carta que conviene encajar, o null. [evitar] (carta, índice de la pieza): se intentó hace poco y falló. Solo en la pieza
-     * definitiva puesta ([definitiva]) con encaje libre, y solo tantas como pida la build de aquí en adelante ([cuantas]).
+     * La próxima carta que conviene encajar, o null. [evitar] (carta, índice de la pieza): se intentó hace poco y falló. Solo en una pieza
+     * puesta con encaje libre, y solo tantas como pida la build de aquí en adelante ([cuantas]). Qué pieza: con [clase] (v1.224), una de
+     * las [definitivas] que la guía de la build deja puesta (con [zeny], [reserva] y [refinoPosible], como la guía que la pone: si la va a
+     * cambiar por otra de la mochila o a preparar otra para cambiarla, no se encaja); el arma y la munición, y sin [clase], solo la
+     * principal ([definitiva]). Tampoco si la guía va a comprar otra mejor para esa ranura: con la duda, la carta espera.
      */
-    fun siguiente(build: Build?, nivel: Int, mochila: List<EnMochila>, datos: DatosDelJuego, evitar: (Int, Int) -> Boolean = { _, _ -> false }): Plan? {
+    fun siguiente(build: Build?, nivel: Int, mochila: List<EnMochila>, datos: DatosDelJuego, clase: String? = null, zeny: Long? = null,
+                  reserva: Long = 0, refinoPosible: Boolean = true, evitar: (Int, Int) -> Boolean = { _, _ -> false }): Plan? {
         build ?: return null
         val fase = build.equipoEn(nivel) ?: return null
+        // Lo que la guía cambiaría (solo si hace falta: casi siempre no hay carta que encajar).
+        val cambios by lazy {
+            EquipoDeBuild.revisar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible)?.lineas.orEmpty()
+                .filter { it.estado == EquipoDeBuild.Estado.EN_MOCHILA || it.estado == EquipoDeBuild.Estado.PREPARAR ||
+                    (it.estado == EquipoDeBuild.Estado.COMPRAR && !it.vacia) }
+                .fold(0L) { m, l -> m or (l.ponerEn.takeIf { it != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: 0).toLong() }
+        }
         for (c in fase.cartas.distinctBy { it.item to it.ranura }) {
             val carta = mochila.firstOrNull { it.itemId == c.item && !it.equipado && it.cantidad > 0 } ?: continue
-            val definitiva = definitiva(build, nivel, c.ranura) ?: continue
+            val conGuia = clase != null && c.ranura != RanuraDeBuild.ARMA && c.ranura != RanuraDeBuild.MUNICION
+            val validas = if (conGuia) definitivas(build, nivel, c.ranura) else setOfNotNull(definitiva(build, nivel, c.ranura))
+            if (validas.isEmpty()) continue
             val pide = cuantas(build, nivel, c.ranura, c.item)
             if (pide <= 0) continue
-            val pieza = mochila.filter { o -> o.equipado && o.cantidad == 1 && o.puesto.toInt() and c.ranura.mascara != 0 && o.itemId == definitiva }
+            val pieza = mochila.filter { o -> o.equipado && o.cantidad == 1 && o.puesto.toInt() and c.ranura.mascara != 0 && o.itemId in validas }
+                .sortedBy { orden(fase, c.ranura, it.itemId) }
                 .firstOrNull { o ->
                     val huecos = datos.objeto(o.itemId)?.equipo?.huecos ?: 0
-                    o.cartasPuestas.size < huecos && o.cartasPuestas.count { it == c.item } < pide && !evitar(c.item, o.indice)
+                    o.cartasPuestas.size < huecos && o.cartasPuestas.count { it == c.item } < pide && !evitar(c.item, o.indice) &&
+                        (!conGuia || cambios and o.puesto == 0L)
                 } ?: continue
             val texto = "${datos.objeto(c.item)?.nombre ?: "carta ${c.item}"} en ${EquipoDeBuild.nombreConRanuras(datos.objeto(pieza.itemId), pieza.itemId)}" +
                 (if (pieza.refino > 0) " +${pieza.refino}" else "")
@@ -77,6 +108,15 @@ object Encaje {
         }
         return null
     }
+
+    /**
+     * En qué orden reciben las cartas las piezas puestas de [r] (v1.224; los dos accesorios): primero la que la build pone antes en su
+     * lista de [fase] (la que ya no cambia); con empate, la primera de la mochila. Lo mismo cuenta la guía ([EquipoDeBuild.revisar]). Antes,
+     * solo el orden de la mochila: el Superaprendiz al 75 con el Cinturón [1] (la alternativa del Brazalete de Aprendiz [1]) antes que el
+     * Broche [1] y una sola carta compraba el Brazalete para recibirla, y la carta se encajaba después en el Broche [1].
+     */
+    fun orden(fase: EquipoDeFase, r: RanuraDeBuild, id: Int): Int =
+        fase.piezas.filter { it.ranura == r }.map { it.todas.indexOf(id) }.filter { it >= 0 }.minOrNull() ?: Int.MAX_VALUE
 
     /** CZ_REQ_ITEMCOMPOSITION_LIST: qué piezas aceptan la carta del índice [carta] (como al tocar la carta en la mochila). */
     fun pedirLista(carta: Int): ByteArray = Escritor(4).u16(CZ_LISTA).u16(carta).bytes()

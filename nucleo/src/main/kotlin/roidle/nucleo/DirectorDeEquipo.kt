@@ -315,6 +315,31 @@ object DirectorDeEquipo {
         return null
     }
 
+    /**
+     * La principal del arma de la fase, de la mochila, para quien no se simula (el que apoya y el que pega con magia; v1.224): el Princípios
+     * da Magia [2] que cayó farmeando, en lugar del Bastón del Superviviente o el Cetro [1] de la tienda, que la build pone detrás. Solo si lo
+     * puesto es otra arma de la lista de la fase y no tiene cartas: [armaSinPerder] no la elegía (es de otro tipo, y el Bastón trae HP +300
+     * que el libro no tiene). Un arma fuera de la lista (la del Eden) la sigue decidiendo [armaSinPerder]. [EquipoDeBuild.paraFarmear] la
+     * pone en la lista de lo que se farmea con estas mismas condiciones.
+     */
+    fun armaPrincipal(nombre: String, firma: String, r: EquipoDeBuild.Revision, nivel: Int, clase: String?, mochila: List<EnMochila>,
+                      datos: DatosDelJuego, reserva: Long, intentadas: Set<String> = emptySet()): Plan? {
+        val pieza = r.fase.piezas.firstOrNull { it.ranura == RanuraDeBuild.ARMA } ?: return null
+        val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }
+        if (puesta != null && (puesta.cartas.any { it > 0 } || pieza.todas.indexOf(puesta.itemId) <= 0)) return null
+        if (claveDeIntento(pieza.item, 0) in intentadas) return null
+        val o = datos.objeto(pieza.item) ?: return null
+        val e = o.equipo ?: return null
+        if (e.nivelMinimo > nivel || !claseValida(e, clase, nivel)) return null
+        val propia = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
+            .maxWithOrNull(compareBy({ it.refino }, { Runas.valor(it.runas, true, false) })) ?: return null
+        if (!reemplazoSeguro(o, mochila, datos, propia.indice, cambioDeBuild = true)) return null
+        val antes = puesta?.let { datos.objeto(it.itemId)?.nombre }
+        return Plan(nombre, firma, o, propia.indice, null, 0, 0.0, reserva, null,
+            "${o.nombre} · la principal del arma de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila" +
+                (antes?.let { " · $it, que la build pone detrás, queda en la mochila" } ?: ""), cambioDeBuild = true, deLaBuild = true)
+    }
+
     /** Solo objetos con ranura, clase y efectos básicos modelables. El retorno es proyectado, nunca observado. */
     fun evaluar(nombre: String, yo: Luchador, clase: String?, build: Build?, apoyo: Boolean,
         mapa: String, mochila: List<EnMochila>, datos: DatosDelJuego, cat: Catalogo?,
@@ -497,11 +522,19 @@ object DirectorDeEquipo {
                 else -> null
             } }
             ?.takeIf { p -> candidatos.none { it.objeto.id == p.objeto.id && it.indice == p.indice } }?.let { candidatos += it }
+        // La principal del arma de la fase que cayó (v1.224), para quien no se simula su arma (el que apoya, el que pega con magia o tiene build
+        // de magia, el Sacerdote): antes que otra de la mochila. Con la principal ya puesta, no vuelve a una de más atrás de la lista de la fase
+        // (si no, [armaPrincipal] se la volvería a poner y cambiaría de arma en cada vuelta).
+        val principalPrimero = revision != null && (apoyo || usaMagia || magiaBuild || PlanDeFarmeo.esSacerdote(clase))
+        val piezaArma = revision?.fase?.piezas?.firstOrNull { it.ranura == RanuraDeBuild.ARMA }
+        if (principalPrimero && piezaArma != null && armaPuestaEn?.itemId == piezaArma.item)
+            candidatos.removeAll { (it.objeto.equipo?.donde ?: 0) and 2 != 0 && it.objeto.id in piezaArma.alternativas }
+        val planPrincipal = if (principalPrimero) armaPrincipal(nombre, firma, revision!!, yo.nivel, clase, mochila, datos, reserva, intentadas) else null
         val generico = candidatos.sortedWith(compareBy<Plan>({ it.precio != 0 }, { -(it.mejora / (1 + it.precio/10000.0)) }, { it.precio })).firstOrNull()
         // Primero lo gratis (ponerse lo de la mochila: la build antes que el arma); después, las piezas baratas de la build (hasta
         // el 15 % del saldo en el viaje) antes que un arma; si no, el arma que más rinde y luego lo demás de la build.
         // El arma que necesita la build para su papel (instrumento del bardo) va antes que todo lo demás.
-        val mejor = planArma?.takeIf { it.indice != null } ?: planBuild?.takeIf { it.indice != null } ?: generico?.takeIf { it.precio == 0 }
+        val mejor = planArma?.takeIf { it.indice != null } ?: planPrincipal ?: planBuild?.takeIf { it.indice != null } ?: generico?.takeIf { it.precio == 0 }
             ?: planArma ?: planBuild?.takeIf { it.total <= zeny * 15 / 100 } ?: generico ?: planBuild
         return Informe(conFirma(mejor),listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion, revision)
     }
