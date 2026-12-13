@@ -24,7 +24,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse | —, v1.213, v1.214 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado | —, v1.213, v1.214, v1.215 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -132,6 +132,21 @@ Con el próximo diagnóstico confirmar:
       páginas listos se reciben, y las páginas que caen se aceptan.
     - *Comprobar:* en los eventos, «Tablero: recibo el contrato «…»» y «Álbum de Memorias: acepto la página «…»». En la cola, la
       Historia con «el capítulo N abre en el nivel X». Detalle en `ESPECIFICACION.md`, sección v1.214.
+18. ✓ v1.215 · **Las misiones sin esperar al jugador.**
+    - *Evidencia:* Angel: «quiero que pueda hacer todo tipo de misiones automáticamente, que detecte que item debe comprar y a quien
+      entregarlo… que no haya problema con ninguna misión». Y «La 1»: que el piloto elija en las escenas. Lo que paraba:
+      - la elección de la escena;
+      - la Historia y el Prólogo en el estilo «Só itens»;
+      - lo que no se vende ni cae, aunque estuviera guardado en el armazém;
+      - las pruebas de clase del Mestre, que avisaban «habla con un NPC».
+    - *Cómo:*
+      - el piloto elige la primera opción de la escena;
+      - pasa las misiones a «Aventura completa»;
+      - saca del armazém lo que tienes guardado antes de comprarlo;
+      - deja las pruebas de clase al cambio de clase de la app.
+      - La quest de la Culinária (Charles Orleans) queda a mano: sus NPC no vienen en nada que la app pueda leer.
+    - *Comprobar:* en los eventos, «Historia: «…» → elijo «…»», «Misiones: … las paso a «Aventura completa»» y «Misión «…»: voy al
+      armazém de la Kafra a sacar …». Detalle en `ESPECIFICACION.md`, sección v1.215.
 
 ---
 

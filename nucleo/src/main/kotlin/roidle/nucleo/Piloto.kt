@@ -17,6 +17,12 @@ sealed class PasoPiloto {
     data class Comprar(val mision: String, val tienda: Tienda, val compras: List<CompraDeMision>) : PasoPiloto() {
         val gasto: Long get() = compras.sumOf { it.precio.toLong() * it.cantidad }
     }
+    /**
+     * Ir al armazém de la Kafra y sacar lo que [mision] pide entregar y ya tienes guardado (v1.215): de cada uno de [retiros], los que
+     * faltan (hasta lo que hay). Va antes que comprarlo o cazarlo cuando cazarlo no conviene: antes se compraba lo que tenías guardado y
+     * lo que no se vende ni cae quedaba en «consíguelo dentro del juego» aunque estuviera en tu armazém.
+     */
+    data class Retirar(val mision: String, val retiros: List<RetiroDeMision>) : PasoPiloto()
     /** Se termina hablando con un NPC dentro del juego: la app no habla con NPCs. */
     data class Npc(val mision: String, val texto: String) : PasoPiloto()
     /** Paso de la historia que se resuelve con una acción del canal nuevo (aceitar, receber). */
@@ -24,12 +30,23 @@ sealed class PasoPiloto {
     data class PedirEscena(val cena: String) : PasoPiloto()
     /** Escena sin pregunta: solo diálogos; se da por vista. */
     data class CerrarEscena(val cena: String) : PasoPiloto()
-    /** La escena pregunta algo: lo elige el jugador. */
-    data class Elegir(val escena: Escena) : PasoPiloto()
-    /** Para entregar hay que elegir el arma de la recompensa: la elige el jugador. */
+    /**
+     * La escena pregunta algo (el camino del capítulo): desde v1.215 lo elige el piloto, la primera opción ([opcion], que dice [rotulo]).
+     * El servidor no dice qué da cada una (solo `{id, rotulo}`); antes se esperaba al jugador y la Historia se quedaba en esa escena.
+     */
+    data class Escoger(val cena: String, val opcion: String, val rotulo: String, val pregunta: String?) : PasoPiloto()
+    /**
+     * Las misiones están en el estilo «Só itens» del juego y eso para lo que hay en la cola (la Historia, el Prólogo): se pasan a
+     * «Aventura completa» (v1.215), como el botón de arriba de la ventana Misiones. El progreso de la Historia queda guardado.
+     */
+    object EstiloAventura : PasoPiloto()
+    /** Para entregar hay que elegir el arma de la recompensa: la elige el servicio por la build ([ArmaDeRecompensa.elegir]). */
     data class ElegirArma(val mision: String, val armas: List<Pair<Int, String>>) : PasoPiloto()
     object Listo : PasoPiloto()
 }
+
+/** Un objeto que el piloto saca del armazém para una misión (v1.215): [cantidad] de [itemId] (hay [tengo] en la mochila), para [objetivo]. */
+data class RetiroDeMision(val itemId: Int, val cantidad: Int, val tengo: Int, val objetivo: Objetivo)
 
 /**
  * Un objeto que compra el piloto para una misión: [cantidad] más de [itemId] (hay [tengo] en la mochila), a [precio] cada uno según
@@ -54,6 +71,23 @@ class PilotoDeMisiones {
         /** Rechazos del servidor a aceptar o entregar la misma misión antes de dejar de insistir (durante [RECHAZOS_MS]). */
         const val RECHAZOS_MAX = 2
         const val RECHAZOS_MS = 600_000L
+        /**
+         * El cambio a «Aventura completa» (v1.215): tras pedirlo se espera [ESTILO_ESPERA] a que el servidor lo aplique; si
+         * [ESTILO_MAX] pedidos en [ESTILO_VENTANA] no lo cambian, se deja de insistir (y se dice).
+         */
+        const val ESTILO_ESPERA = 90_000L
+        const val ESTILO_MAX = 3
+        const val ESTILO_VENTANA = 1_800_000L
+        /**
+         * Lo que se espera a que la mochila sume tras salir al armazém por una misión (viaje a Prontera, la Kafra y la vuelta), y las
+         * visitas que no sumaron antes de dejarlo un rato (se compra o se caza).
+         */
+        const val RETIRO_ESPERA_MS = 360_000L
+        const val RETIROS_FALLIDOS_MAX = 2
+        const val RETIROS_FALLIDOS_MS = 30 * 60_000L
+        /** Una opción de escena mandada tantas veces (en [ESCOGER_VENTANA]) sin que la escena avance: se deja de mandar. */
+        const val ESCOGER_MAX = 3
+        const val ESCOGER_VENTANA = 600_000L
         /**
          * Una misión de la cola que deja de venir en la lista (y que el piloto no mandó entregar) se espera esto antes de
          * quitarla: tras un viaje o una reconexión la lista llega por partes y una lista a medias vaciaba la cola.
@@ -142,6 +176,86 @@ class PilotoDeMisiones {
      */
     @Volatile var enMochila: ((Int) -> Int)? = null
 
+    /** Cuándo se pidió pasar las misiones a «Aventura completa» (v1.215): los últimos [ESTILO_MAX]. */
+    private val estilosPedidos = java.util.concurrent.CopyOnWriteArrayList<Long>()
+    /** Opciones de escena mandadas, por escena: cuántas veces y la última (v1.215). */
+    private val escogidas = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+
+    /**
+     * El servicio pidió «Aventura completa»: se espera a que el servidor la aplique. Los rechazos que eran por el estilo se olvidan (la
+     * misión se vuelve a intentar enseguida, no a los 10 min).
+     */
+    fun estiloPedido(ahora: Long) {
+        estilosPedidos += ahora
+        while (estilosPedidos.size > ESTILO_MAX) estilosPedidos.removeAt(0)
+        motivoRechazo.filterValues { porElEstilo(it) }.keys.forEach { rechazos -= it; motivoRechazo -= it }
+    }
+
+    /** El servicio mandó la opción de la escena [cena]: si la escena sigue igual tras [ESCOGER_MAX], se deja de mandar. */
+    fun escogida(cena: String, ahora: Long) {
+        val (n, ultima) = escogidas[cena] ?: (0 to 0L)
+        escogidas[cena] = (if (ahora - ultima > ESCOGER_VENTANA) 1 else n + 1) to ahora
+    }
+
+    /** El motivo dice que lo para el estilo «Só itens» del juego (la recusa «pausada» o el texto del servidor). */
+    private fun porElEstilo(motivo: String?): Boolean =
+        motivo != null && ("(pausada)" in motivo || Regex("""(?i)\bs[oó] itens\b|solo objetos""").containsMatchIn(motivo))
+
+    /**
+     * Pasar las misiones a «Aventura completa» ([que] la necesita), salvo si se acaba de pedir (se espera al servidor) o si ya se pidió
+     * [ESTILO_MAX] veces en [ESTILO_VENTANA] sin efecto (se dice y se espera).
+     */
+    private fun aAventura(que: String, ahora: Long): PasoPiloto {
+        val ultimo = estilosPedidos.lastOrNull()
+        return when {
+            ultimo != null && ahora - ultimo < ESTILO_ESPERA ->
+                PasoPiloto.Esperar("$que: pasé tus misiones a «Aventura completa» (estaban en «Só itens»); espero que el servidor la aplique.")
+            estilosPedidos.size >= ESTILO_MAX && ahora - estilosPedidos.first() <= ESTILO_VENTANA ->
+                PasoPiloto.Esperar("$que: tus misiones siguen en el estilo «Só itens» aunque pedí $ESTILO_MAX veces «Aventura completa»; cámbialo arriba de la ventana Misiones del juego.")
+            else -> PasoPiloto.EstiloAventura
+        }
+    }
+
+    /**
+     * Cuántos de un objeto hay en el armazém de la Kafra (lo visto en la última visita; lo pone el servicio, solo para la principal);
+     * null = no se sabe o no se puede ir: no se saca nada.
+     */
+    @Volatile var enArmazem: ((Int) -> Int)? = null
+    /** Visitas al armazém pedidas por «misión:objeto»: cuántos había en la mochila y cuándo. */
+    private val retiroPedido = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    /** Visitas que no sumaron nada (o que no pudieron ni salir), por «misión:objeto»: cuántas y la última. */
+    private val retirosFallidos = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+
+    /** El servicio salió al armazém por [paso]: si en [RETIRO_ESPERA_MS] la mochila no suma, cuenta como fallida. */
+    fun retiroPedido(paso: PasoPiloto.Retirar, ahora: Long) {
+        for (r in paso.retiros) {
+            val k = "${paso.mision}:${r.itemId}"
+            retiroPedido[k]?.let { (antes, _) -> if (r.tengo <= antes) retiroFallido(paso.mision, r.itemId, ahora) }
+            retiroPedido[k] = r.tengo to ahora
+        }
+    }
+
+    /** No se pudo sacar [item] del armazém para [mision]: tras [RETIROS_FALLIDOS_MAX], se deja un rato (se compra o se caza). */
+    fun retiroFallido(mision: String, item: Int, ahora: Long) {
+        val k = "$mision:$item"
+        retiroPedido -= k
+        val (n, ultima) = retirosFallidos[k] ?: (0 to 0L)
+        retirosFallidos[k] = (if (ahora - ultima > RETIROS_FALLIDOS_MS) 1 else n + 1) to ahora
+    }
+
+    private fun retiroBloqueado(mision: String, item: Int, ahora: Long): Boolean =
+        retirosFallidos["$mision:$item"]?.let { (n, ultima) -> n >= RETIROS_FALLIDOS_MAX && ahora - ultima <= RETIROS_FALLIDOS_MS } == true
+
+    /** Como [compraEnCurso], para la visita al armazém. */
+    private fun retiroEnCurso(mision: String, item: Int, tengo: Int, ahora: Long): Boolean {
+        val k = "$mision:$item"
+        val (antes, cuando) = retiroPedido[k] ?: return false
+        if (tengo > antes) { retiroPedido -= k; retirosFallidos -= k; return false }
+        if (ahora - cuando < RETIRO_ESPERA_MS) return true
+        retiroFallido(mision, item, ahora)
+        return false
+    }
+
     /** Compras pedidas por «misión:objeto»: cuántos había en la mochila al pedirla y cuándo. */
     private val compraPedida = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
     /** Compras que no sumaron nada (o que no pudieron ni salir), por «misión:objeto»: cuántas y la última. */
@@ -224,10 +338,11 @@ class PilotoDeMisiones {
     fun quitar(id: String) {
         cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id
         compraPedida.keys.removeIf { it.startsWith("$id:") }; comprasFallidas.keys.removeIf { it.startsWith("$id:") }
+        retiroPedido.keys.removeIf { it.startsWith("$id:") }; retirosFallidos.keys.removeIf { it.startsWith("$id:") }
     }
     fun limpiar() {
         cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
-        compraPedida.clear(); comprasFallidas.clear()
+        compraPedida.clear(); comprasFallidas.clear(); retiroPedido.clear(); retirosFallidos.clear(); escogidas.clear()
         // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
         alternativos.clear(); alternativoNoCuenta.clear(); soloEspera = false
     }
@@ -254,7 +369,7 @@ class PilotoDeMisiones {
     private fun rechazadaHace(id: String, ahora: Long): Boolean =
         rechazos[id]?.let { (n, ultimo) -> n >= RECHAZOS_MAX && ahora - ultimo <= RECHAZOS_MS } == true
 
-    private fun esEspera(p: PasoPiloto) = p is PasoPiloto.Esperar || p is PasoPiloto.Npc || p is PasoPiloto.Elegir || p is PasoPiloto.ElegirArma
+    private fun esEspera(p: PasoPiloto) = p is PasoPiloto.Esperar || p is PasoPiloto.Npc
 
     /**
      * Una misión de un acompañante que caza el grupo junto: su curso del Eden («eden-grupo») o su prueba de clase
@@ -314,21 +429,24 @@ class PilotoDeMisiones {
     private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto? {
         h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
         if (h.terminada) return null
-        if (h.pausada) return PasoPiloto.Esperar("Historia: ${h.espera}")
+        // Parada por el estilo «Só itens»: se pasa a «Aventura completa» (v1.215; antes esperaba a que lo cambiaras tú).
+        if (h.pausada) return aAventura("Historia", ahora)
         val p = h.actual ?: return PasoPiloto.Esperar(when {
             h.proximoNivel != null && nivelPersonaje in 1 until h.proximoNivel -> "Historia: el capítulo ${h.proximoCapitulo ?: "siguiente"} abre en el nivel ${h.proximoNivel}; sigo cuando llegues."
             else -> "Historia: capítulo terminado; espero que el servidor abra el siguiente."
         })
-        p.recusa?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") }
+        p.recusa?.let { return if (porElEstilo(it)) aAventura("Historia", ahora) else PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") }
         val cena = p.cenaId
         if (cena != null && (p.tipo == "cena" || p.acao == "ver-cena")) {
             if (esc != null && esc.id == cena) {
                 return when {
                     esc.vista -> PasoPiloto.Esperar("Historia: escena vista, esperando el siguiente paso.")
-                    esc.pideEleccion -> PasoPiloto.Elegir(esc)
+                    esc.pideEleccion -> escoger(esc, ahora)
                     else -> PasoPiloto.CerrarEscena(esc.id)
                 }
             }
+            // Ya se eligió [ESCOGER_MAX] veces y la escena no avanza: tampoco se vuelve a pedir (el servicio la daba por vista sin opción).
+            if (escogidasDeMas(cena, ahora) > 0) return PasoPiloto.Esperar("Historia: elegí en «${p.titulo}» y la escena no avanza; elígelo en Misiones dentro del juego.")
             return if (!p.cenaVista) PasoPiloto.PedirEscena(cena) else PasoPiloto.Esperar("Historia: «${p.titulo}».")
         }
         if (p.acao == "aceitar" || p.acao == "receber") {
@@ -354,6 +472,22 @@ class PilotoDeMisiones {
             if (esDeNivel(p.titulo)) ": se cumple subiendo de nivel; el bot sigue cazando." else ".")
     }
 
+    /**
+     * La escena pregunta algo (el camino del capítulo): el piloto elige la primera opción (v1.215). El servidor solo manda `{id, rotulo}`
+     * de cada una, sin lo que da: no hay con qué preferir otra. Si ya se mandó [ESCOGER_MAX] veces y la escena sigue igual, se espera.
+     */
+    private fun escoger(esc: Escena, ahora: Long): PasoPiloto {
+        val (id, rotulo) = esc.opciones.first()
+        val intentos = escogidasDeMas(esc.id, ahora)
+        if (intentos > 0)
+            return PasoPiloto.Esperar("Historia: elegí «$rotulo» en «${esc.pregunta ?: "la escena"}» $intentos veces y la escena no avanza; elígelo en Misiones dentro del juego.")
+        return PasoPiloto.Escoger(esc.id, id, rotulo, esc.pregunta)
+    }
+
+    /** Cuántas veces se mandó la opción de [cena] en [ESCOGER_VENTANA], si ya son [ESCOGER_MAX] o más; 0 si todavía se puede mandar. */
+    private fun escogidasDeMas(cena: String, ahora: Long): Int =
+        escogidas[cena]?.takeIf { (n, ultima) -> n >= ESCOGER_MAX && ahora - ultima <= ESCOGER_VENTANA }?.first ?: 0
+
     /** «Chegue ao nível 20», «Alcance o nível de classe 10»: un objetivo que se cumple subiendo de nivel (cazando), no hablando con nadie. */
     private fun esDeNivel(texto: String): Boolean = Regex("""(?i)(^|[^a-z])(n[ií]vel|level|lv)([^a-z]|$)""").containsMatchIn(sinAcentos(texto))
 
@@ -362,15 +496,23 @@ class PilotoDeMisiones {
      * historia, que cuenta lo que cae después de aceptarlo): entonces se puede comprar, y lo que ya hay en la mochila cuenta.
      */
     private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long, cuentaLaMochila: Boolean = true): PasoPiloto {
-        if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora))
+        if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora)) {
+            // El Prólogo y las del Aprendiz no andan en el estilo «Só itens»: se pasa a «Aventura completa» (v1.215).
+            if (porElEstilo(motivoRechazo[m.id])) return aAventura("«${m.nombre}»", ahora)
             return PasoPiloto.Esperar("El servidor no deja ${if (m.lista) "entregar" else "aceptar"} «${m.nombre}» (${motivoRechazo[m.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
+        }
         if (m.lista) { entregando += m.id; return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id) }
         if (!m.aceptada) {
             return when {
+                porElEstilo(m.rechazo) -> aAventura("«${m.nombre}»", ahora)
                 m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía" + (m.rechazo?.let { ": ${it.trimEnd('.')}" } ?: "") + ".")
                 // El servidor dice por qué no deja aceptarla (sin vaga, nivel, recarga, uno a la vez): se espera, no es cosa de un NPC (v1.214).
                 m.rechazo != null -> PasoPiloto.Esperar("«${m.nombre}»: ${m.rechazo.trimEnd('.')}; lo vuelvo a mirar cuando cambie.")
-                !m.ejecutable -> PasoPiloto.Npc(m.id, "«${m.nombre}» se hace hablando con un NPC dentro del juego" + (m.npc?.let { " ($it)" } ?: "") + ".")
+                // Una prueba de clase que no se acepta desde la ventana (la da el Mestre): la hace el cambio de clase de la app, que va con
+                // el Mestre cuando la build que elegiste llega al nivel de clase (v1.215; antes decía «habla con un NPC»).
+                !m.ejecutable && esDeClase(m) -> PasoPiloto.Esperar("«${m.nombre}» no se acepta en la ventana Misiones: la da el Mestre de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo pide.")
+                !m.ejecutable -> PasoPiloto.Npc(m.id, "«${m.nombre}» no se acepta en la ventana Misiones: se empieza hablando con " + (m.npc?.let { "«$it»" } ?: "un NPC") +
+                    " dentro del juego. Cuando la aceptes, el piloto la sigue solo (caza, compra y entrega).")
                 m.esperaSeg > 0 -> PasoPiloto.Esperar("«${m.nombre}» se puede repetir en ${(m.esperaSeg + 59) / 60} min.")
                 // Cada tipo tiene sus vagas (v1.214): la troca de clase, la Jornada o una página del Álbum no esperan por los contratos.
                 lista.sinVagaPara(m) -> PasoPiloto.Esperar("Sin vaga para aceptar «${m.nombre}»: entrega o abandona otra de su tipo.")
@@ -382,6 +524,8 @@ class PilotoDeMisiones {
         // Lo que hay en la mochila ya cuenta (v1.213): lo recién comprado o juntado no se sale a cazar mientras llega la lista nueva.
         val cumplido = { o: Objetivo -> o.completo || (cuentaLaMochila && o.itemId != null && o.total != null && o.total > 0 &&
             (enMochila?.invoke(o.itemId) ?: 0) >= o.total) }
+        // Lo que ya tienes en el armazém y no conviene cazar se saca de ahí (v1.215: gratis, antes que comprarlo).
+        if (cuentaLaMochila && !delGrupo(m)) decidirRetiro(m, catalogo, cumplido, ahora)?.let { return it }
         // Lo que vende una tienda y no conviene cazar va primero: un viaje a la tienda trae todo lo de la misión que vende (v1.213).
         if (cuentaLaMochila && !delGrupo(m)) decidirCompra(m, catalogo, cumplido, ahora)?.let { return it }
         val obj = m.objetivos.firstOrNull { !cumplido(it) && !it.mapa.isNullOrBlank() && !esDeTienda(it) }
@@ -427,6 +571,15 @@ class PilotoDeMisiones {
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")
     }
 
+    /**
+     * Una prueba de clase (del Marco de Classe, o la de un acompañante) o una tarjeta de la sección Classe del juego (la troca, la segunda
+     * profesión, el renacimiento; por su nombre en portugués, como lo manda el servidor): de esas se ocupa el cambio de clase de la app
+     * ([PlanDeClase]).
+     */
+    private fun esDeClase(m: Mision): Boolean = m.tipo == "marco" || m.tipo == "prueba-grupo" ||
+        Regex("""\b(troca de classe|segunda profiss|renasc|transcend|prova de (voca|especializa))""")
+            .containsMatchIn(sinAcentos("${m.id.replace('-', ' ')} ${m.nombre} ${m.descripcion}"))
+
     /** El mapa abierto para su nivel (y con nivel conocido) donde juntar [item] ([mapaParaJuntar]); null si no hay. */
     private fun mapaDondeCae(item: Int, catalogo: Catalogo?): MapaDelCatalogo? =
         catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelMedio > 0 && (nivelPersonaje <= 0 || mp.nivelQueAbre <= nivelPersonaje) }
@@ -468,6 +621,28 @@ class PilotoDeMisiones {
         val p = probabilidadDeDrop ?: return null
         val mejor = mapa.monstruos.filter { item in it.drops }.maxOfOrNull { p(it.id, item) } ?: return null
         return if (mejor <= 0.0) null else faltan / mejor
+    }
+
+    /**
+     * Sacar del armazém lo que pide [m], si lo tienes guardado ([enArmazem]) y cazarlo no conviene ([mejorComprar]: no cae en un mapa
+     * abierto, su mapa es una ciudad, o pide 30 abates o más): todo lo de la misión en una visita. Lo que ya se intentó sacar sin éxito
+     * [RETIROS_FALLIDOS_MAX] veces se deja un rato (lo visto en el armazém puede ser viejo: lo sacaste tú).
+     */
+    private fun decidirRetiro(m: Mision, catalogo: Catalogo?, cumplido: (Objetivo) -> Boolean, ahora: Long): PasoPiloto? {
+        val guardado = enArmazem ?: return null
+        val retiros = m.objetivos.mapNotNull { o ->
+            val item = o.itemId ?: return@mapNotNull null
+            val total = o.total?.takeIf { it > 0 } ?: return@mapNotNull null
+            if (cumplido(o)) return@mapNotNull null
+            val hay = guardado(item).takeIf { it > 0 } ?: return@mapNotNull null
+            val tengo = enMochila?.invoke(item) ?: 0
+            val faltan = (total - maxOf(o.actual ?: 0L, tengo.toLong())).coerceIn(0L, 30_000L).toInt()
+            if (faltan <= 0) return@mapNotNull null
+            val enCurso = retiroEnCurso(m.id, item, tengo, ahora)
+            if (!enCurso && (retiroBloqueado(m.id, item, ahora) || !mejorComprar(o, item, faltan, catalogo))) return@mapNotNull null
+            RetiroDeMision(item, minOf(faltan, hay), tengo, o)
+        }
+        return if (retiros.isEmpty()) null else PasoPiloto.Retirar(m.id, retiros)
     }
 
     /**
@@ -525,7 +700,10 @@ class PilotoDeMisiones {
             val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }
             if (abre != null && nivelPersonaje in 1 until abre)
                 return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» solo cae en mapas que abren desde el nivel $abre; sigo cuando llegues.")
-            return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda que conozca ni cae en un mapa del catálogo; consíguelo dentro del juego.")
+            if (cuentaLaMochila && (enArmazem?.invoke(item) ?: 0) > 0 && retiroBloqueado(m.id, item, ahora))
+                return PasoPiloto.Esperar("«${m.nombre}»: no pude sacar «${o.texto}» del armazém; lo vuelvo a intentar en unos minutos.")
+            return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda de NPC, no cae de los monstruos de los mapas " +
+                "de caza y no lo vi en tu armazém (puede salir de cajas, de la Culinária o del mercado). Ponlo en la mochila y el piloto entrega la misión solo.")
         }
         o.monstruo?.let { mob ->
             val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }
@@ -535,6 +713,6 @@ class PilotoDeMisiones {
         // «Chegue ao nível 20» (un paso de las Crónicas): se cumple cazando; no es «hazlo dentro del juego» (v1.214).
         if (o.monstruo == null && esDeNivel(o.texto))
             return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}»" + (if (o.progreso().isNotEmpty()) " (${o.progreso()})" else "") + " se cumple subiendo de nivel; el bot sigue cazando.")
-        return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: eso no es cazar ni comprar; hazlo dentro del juego.")
+        return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no es cazar, juntar ni comprar; hazlo dentro del juego y el piloto sigue con lo demás de la misión.")
     }
 }

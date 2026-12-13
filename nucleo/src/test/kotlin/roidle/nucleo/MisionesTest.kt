@@ -319,7 +319,7 @@ class PilotoTest {
         {"numero":2,"id":"m1","tipo":"cacar","titulo":"Caçar Porings","estado":"a-seguir","mapa":"prt_fild08","atual":0,"total":10}]}}"""
 
     @Test
-    fun `la historia abre la escena, la cierra si no pregunta y espera si pregunta`() {
+    fun `la historia abre la escena, la cierra si no pregunta y elige la primera opcion si pregunta`() {
         val v2 = EstadoMisionesV2()
         v2.aplicar("""{"v":1,"tipo":"estado","rev":1,"cartoes":[]}""")
         assertTrue(v2.aplicar(historiaJson).cambio)
@@ -331,8 +331,8 @@ class PilotoTest {
         v2.aplicar("""{"v":1,"tipo":"cena","id":"cena-1","npc":{"nome":"Guia"},"falas":[{"texto":"Olá"}]}""")
         assertEquals(PasoPiloto.CerrarEscena("cena-1"), p.decidir(l, cat, null, h, v2.escena()))
         v2.aplicar("""{"v":1,"tipo":"cena","id":"cena-1","npc":{"nome":"Guia"},"falas":[{"texto":"Escolha"}],"escolha":{"pergunta":"Qual caminho?","opcoes":[{"id":"a","rotulo":"Floresta"},{"id":"b","rotulo":"Deserto"}]}}""")
-        val e = p.decidir(l, cat, null, h, v2.escena()) as PasoPiloto.Elegir
-        assertEquals(listOf("Floresta", "Deserto"), e.escena.opciones.map { it.second })
+        // v1.215: el piloto elige solo (la primera opción: el servidor no dice qué da cada una); antes esperaba al jugador.
+        assertEquals(PasoPiloto.Escoger("cena-1", "a", "Floresta", "Qual caminho?"), p.decidir(l, cat, null, h, v2.escena()))
     }
 
     @Test

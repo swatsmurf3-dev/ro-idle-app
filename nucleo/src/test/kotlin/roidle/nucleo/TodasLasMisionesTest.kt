@@ -229,7 +229,7 @@ class HistoriaQueSigueTest {
     }
 
     @Test
-    fun `al final de las Cronicas se quita y parada por el estilo lo dice`() {
+    fun `al final de las Cronicas se quita y parada por el estilo pasa a Aventura completa`() {
         val fin = """"capitulos":[{"numero":5,"estado":"concluido"},{"numero":6,"estado":"concluido"}]"""
         val (_, h) = historia("""{"v":1,"tipo":"historia",$fin,"atual":null,"proximo":null,"vaga":{}}""")
         assertTrue(h!!.terminada); assertEquals("Llegaste al fin de las Crónicas de Midgard.", h.espera)
@@ -238,7 +238,8 @@ class HistoriaQueSigueTest {
         assertFalse(PilotoDeMisiones.HISTORIA in p.cola)
         val (_, parada) = historia("""{"v":1,"tipo":"historia",$capitulos,"pausada":true,"atual":{"capitulo":1,"passos":[{"numero":2,"id":"c1-p2","tipo":"cacar","estado":"atual","mapa":"pay_fild04","atual":0,"total":10}]},"vaga":{}}""")
         val q = PilotoDeMisiones().also { it.agregar(PilotoDeMisiones.HISTORIA) }
-        assertTrue("Só itens" in (q.decidir(ListaDeMisiones(emptyList(), null, 0), cat, null, parada) as PasoPiloto.Esperar).texto)
+        // v1.215: se pasa a «Aventura completa» (antes solo lo decía y esperaba a que lo cambiaras tú).
+        assertEquals(PasoPiloto.EstiloAventura, q.decidir(ListaDeMisiones(emptyList(), null, 0), cat, null, parada, ahora = 1_000_000L))
     }
 
     @Test

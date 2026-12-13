@@ -266,17 +266,20 @@ acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
 | `marco`, `recompensa`, `falas` | pruebas de clase, aviso de premio y diálogos |
 
 **Estilo.** «aventura» (completo) o «itens» (solo objetos): con «itens» la Historia queda en pausa
-(motivo `pausada`). Se cambia con `{acao: estilo, estilo}`.
+(motivo `pausada`). Se cambia con `{acao: estilo, estilo}`. Con la Historia o el Prólogo en su cola, el
+piloto lo pasa a «aventura» (v1.215).
 
 **Entregar objetos** (`coletar-N`): el servidor descuenta los objetos al entregar con el botón; no hay
-NPC. **Hablar con un NPC** en la Historia son escenas por mensajes, no diálogos de NPC. Solo el cambio
-de clase y la segunda profesión (`executavel:false`) se hacen dentro del juego. **Comprar** lo que se
-entrega: el piloto va a la tienda del NPC que lo vende (v1.213).
+NPC. **Hablar con un NPC** en la Historia son escenas por mensajes, no diálogos de NPC. El cambio de
+clase y la segunda profesión (`executavel:false`) los hace el cambio de clase de la app con el Mestre
+(v1.185). **Comprar** lo que se entrega: el piloto va a la tienda del NPC que lo vende (v1.213), o lo saca
+del armazém si ya lo tienes (v1.215).
 
 **El piloto** (Piloto.kt): acepta, va al mapa del objetivo (o al mapa del catálogo donde cae el objeto),
 ataca solo al monstruo del objetivo (`matar-N`, el que suelta el objeto, o el nombrado en el texto:
 «Cazar 20 Rocker», «Hornet Hunting»), compra en una tienda lo que se entrega y no conviene cazar (v1.213),
-entrega, abre y cierra escenas, y pide al jugador las elecciones. Cada tipo con sus vagas, y el rechazo del
+entrega, abre y cierra escenas, y elige la primera opción cuando la escena pregunta (v1.215; antes la
+pedía al jugador). Cada tipo con sus vagas, y el rechazo del
 servidor se espera en vez de avisar que falta un NPC (v1.214). Sin pasar por el piloto se reciben solos la
 Jornada, los contratos listos del tablero y las páginas del Álbum, y se aceptan las páginas que caen (v1.214).
 
@@ -3965,8 +3968,10 @@ Lo que se encontró en cada uno:
 
 ### Lo que sigue a mano
 
-- **La elección de una escena de la Historia.** No se deshace: el piloto espera y la elige el jugador en la pantalla.
-- **El arma de la recompensa** (Eden, misiones de arma), cuando hay varias: la elige el jugador, como antes.
+- **La elección de una escena de la Historia.** No se deshace: el piloto espera y la elige el jugador en la pantalla. (v1.215: ya
+  la elige el piloto, la primera opción.)
+- **El arma de la recompensa** (Eden, misiones de arma), cuando hay varias: la elige el jugador, como antes. (Corregido en v1.215:
+  esto estaba mal. `ArmaDeRecompensa.elegir` ya la elegía siempre por la build y nunca esperaba al jugador.)
 - **Las misiones de NPC fuera de la ventana de Misiones** (las recetas de la Culinária): se hacen hablando con el NPC dentro del juego.
 - **La Torre sem Fim** no es una misión: es un modo aparte del juego.
 - **Tomar la Historia o un contrato del tablero sin que se lo pidas.** El piloto hace lo que está en su cola o en «Hacer la historia».
@@ -3989,3 +3994,96 @@ Lo que se encontró en cada uno:
   - un contrato listo recibido solo y el siguiente que acepta «Upar com o Quadro»;
   - una página del Álbum aceptada al caer;
   - el capítulo siguiente de la Historia tomado al llegar a su nivel.
+
+## Las misiones sin esperar al jugador: escenas, estilo, armazém y pruebas de clase (v1.215, 13-dic-2026)
+
+**Pedido** (Angel, a las dos preguntas de v1.214): «La 1 pero quiero que pueda hacer todo tipo de misiones automáticamente, que
+detecte que item debe comprar y a quien entregarlo, eso fue lo que pedí, que no haya problema con ninguna misión».
+- «La 1»: que el piloto elija solo en las escenas de la Historia.
+- La 2 (que el piloto tome la Historia y los contratos sin pedirlo) no se tomó.
+
+### Cómo se compra y se entrega en el juego
+
+- **Entregar.** Todas las misiones de la ventana Misiones se aceptan con «Aceitar» y se entregan con «Receber» o «Finalizar» en la
+  misma ventana. El servidor cuenta los objetos de la mochila y los descuenta al entregar: no hay un NPC a quien llevarlos (wiki
+  «Missões»). Eso ya lo hacía el piloto.
+- **Qué objeto pide.** Viene en los objetivos de la misión (`itemId`, `alvo`).
+- **Dónde se consigue.** Lo decide el piloto:
+  - cazarlo donde cae;
+  - comprarlo en la tienda del NPC que lo vende (v1.213);
+  - desde v1.215, sacarlo del armazém si ya lo tienes.
+- **Las escenas de la Historia** son mensajes del servidor, no diálogos con un NPC del mapa.
+
+### Lo que todavía paraba una misión
+
+Copia del cliente y la wiki del 13-dic, sin cambios desde v1.213.
+
+- **La elección de una escena.** Hay una por capítulo de las Crónicas, y esperaba al jugador. El servidor manda solo `{id, rotulo}`
+  de cada opción, sin lo que da cada una.
+- **El estilo «Só itens».** Para la Historia (`pausada`) y el Prólogo (las misiones del Aprendiz). El piloto decía que había que
+  volver a «Aventura completa» y esperaba. En el juego se cambia en cualquier momento, y el progreso de la Historia queda guardado
+  (wiki «Missões»).
+- **Lo que no vende ninguna tienda ni cae de los monstruos de los mapas de caza** (sale de cajas, de la Culinária o del mercado).
+  Salía «consíguelo dentro del juego», aunque estuviera en el armazém.
+- **Las pruebas de clase que da el Mestre** (sin «aceitar» en la ventana). Avisaban «se hace hablando con un NPC», pero las hace el
+  cambio de clase de la app (v1.185).
+- **El arma de la recompensa.** La v1.214 decía que la elegía el jugador, y no era así: `ArmaDeRecompensa.elegir` ya la elegía
+  siempre por la build.
+
+### Qué cambia
+
+- **Las escenas que preguntan** (`PasoPiloto.Escoger`).
+  - Con la Historia en la cola, el piloto elige la primera opción (`historia-cena-vista {cena, opcao}`) y lo anota: «Historia:
+    «Quem você ajuda?» → elijo «A guarda de Payon».». Ya no cuenta como espera.
+  - Si el servidor no la toma en 3 intentos (en 10 min), deja de mandarla y de pedir la escena, y lo dice.
+  - En la pantalla de la Historia las opciones siguen ahí: «El piloto elige la primera opción; si prefieres otra, tócala antes».
+- **El estilo** (`PasoPiloto.EstiloAventura`, `Sesion.estiloMisiones`).
+  - Cuándo: la Historia de la cola está parada por «Só itens», o el servidor rechaza un paso o una misión del Prólogo por el estilo
+    (`pausada`, «Só itens»).
+  - Qué hace: el piloto pasa las misiones a «Aventura completa» (`{v:1, acao:"estilo", estilo:"aventura"}`) y espera 90 s a que el
+    servidor lo aplique.
+  - El rechazo por el estilo se olvida, y la misión se acepta enseguida.
+  - Tras 3 pedidos sin efecto en 30 min, deja de insistir y dice que se cambie arriba de la ventana Misiones.
+- **El armazém** (`PasoPiloto.Retirar`, `RetiroDeMision`).
+  - Qué saca: lo que una misión pide entregar, que tienes guardado (lo visto en la última visita al armazém de la Kafra) y que no
+    conviene cazar. Va antes que comprarlo.
+  - Cómo: la visita de siempre (`MandadoDeArmazem`), que esta vez solo retira, hasta el 80 % del peso, y vuelve a cazar. Sin lugar
+    ni para uno, no sale.
+  - Si la mochila no suma en 6 min, cuenta como fallida. Tras 2, se deja 30 min y se compra o se caza.
+  - Solo la principal, y fuera del grupo de otro líder.
+- **Las pruebas de clase** (`tipo marco` y las tarjetas de troca, segunda profesión, renacimiento y trascendencia).
+  - Sin «aceitar» en la ventana, el piloto espera y dice que la hace el cambio de clase de la app.
+  - La tarjeta dice «La da el Mestre de la clase: la hace el cambio de clase de la app».
+- **Los avisos que quedan, más claros.**
+  - Lo que no se consigue solo: «Falta «X» en «Y»: no lo vende ninguna tienda de NPC, no cae de los monstruos de los mapas de caza y
+    no lo vi en tu armazém (puede salir de cajas, de la Culinária o del mercado). Ponlo en la mochila y el piloto entrega la misión
+    solo.»
+  - Una misión que se empieza con un NPC fuera de la ventana lo nombra: «se empieza hablando con «Arquivista Selene» dentro del
+    juego. Cuando la aceptes, el piloto la sigue solo».
+
+### Lo que no se puede hacer solo
+
+- **La quest de la Culinária.** La hacen el chef Charles Orleans (en la cocina del castillo de Prontera), Madeleine Chu y Chulsoo (en
+  Payon).
+  - Es un guion de NPC fuera de la ventana Misiones.
+  - Dónde están sus NPC y qué contestarles no viene en nada que la app pueda leer: ni la wiki, ni el cliente, ni el motor, ni el
+    servidor de archivos del juego (no tiene `navi_npc`).
+  - Se hace a mano, una vez. Después, la Culinária de la app (v1.209) cocina sola con los kits y los libros.
+- **Tomar la Historia o los contratos sin pedirlo** (la pregunta 2 de v1.214). No se tomó: el piloto hace lo que está en su cola o
+  en «Hacer la historia».
+
+### Comprobado
+
+- `MisionesSinTrabasTest` (11 pruebas):
+  - `EscenasYEstiloTest` (5): la primera opción; tres intentos sin avance; «Aventura completa» con su espera y su tope; la recusa
+    `pausada` de un paso; el Prólogo rechazado por el estilo, que después se acepta enseguida.
+  - `PruebasDeClaseYNpcTest` (3): la prueba del Mestre y la tarjeta de la troca esperan al cambio de clase; la misión de NPC lo
+    nombra.
+  - `RetiroDelArmazemTest` (3): lo que no cae ni se vende sale del armazém; lo guardado va antes que la tienda, y lo que se caza fácil
+    se caza; tras dos visitas sin nada, la tienda, y con lo pedido en la mochila no se vuelve.
+- En `MisionesTest` y `TodasLasMisionesTest`, la escena que pregunta y la Historia parada esperan ahora el paso nuevo.
+- El núcleo, en verde: 844 pruebas. La app, en «Pruebas».
+- **No visto en vivo:**
+  - la elección de una escena real;
+  - el cambio de estilo;
+  - una visita al armazém por una misión.

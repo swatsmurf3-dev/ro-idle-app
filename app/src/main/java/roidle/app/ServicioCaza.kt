@@ -3838,6 +3838,46 @@ class ServicioCaza : Service() {
             z + vendible - roidle.nucleo.DirectorDeEquipo.reservaOperativa(z)
         }
         p.enMochila = { id -> (a?.mochila ?: Registro.mochila).filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }
+        // Lo que se vio en el armazém de la Kafra (v1.215): lo que pide una misión y tienes guardado se saca de ahí. Solo la principal fuera
+        // del grupo de otro líder (la visita la saca del grupo, como el armazém automático).
+        p.enArmazem = if (a != null || Registro.grupoMiembro || ranurasExternas != null) null else
+            contenidoArmazem(getSharedPreferences("armazem", Context.MODE_PRIVATE), Registro.nombrePersonaje).takeIf { it.isNotEmpty() }?.let { c -> { id: Int -> c[id] ?: 0 } }
+    }
+
+    /**
+     * Sale al armazém de la Kafra a sacar lo que pide una misión ([paso], v1.215), con la visita de siempre ([roidle.nucleo.MandadoDeArmazem]):
+     * solo retira (sin pasar del 80 % del peso) y vuelve a cazar donde estaba. null = salió; «» = ahora no puede (viajando, en otro
+     * mandado, recién conectado): se intenta en la vuelta siguiente; otro texto = por qué no (cuenta como visita fallida).
+     */
+    private fun retirarParaMision(s: Sesion, paso: roidle.nucleo.PasoPiloto.Retirar, nombreMision: String): String? {
+        if (s.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.muerto || s.viajando) return ""
+        s.porQueNoVaAlArmazem()?.let { return it }
+        // Para la tarifa de la Kafra (la dice al abrir; sin zeny no abre y la visita se pierde).
+        if ((Registro.parametro("Zeny") ?: 0L) < 1_000) return "no tiene zeny para la tarifa de la Kafra"
+        val pesoMax = Registro.parametro("Peso máximo")?.takeIf { it > 0 } ?: return "todavía no sé cuánto peso lleva"
+        val d = Registro.datos
+        val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
+        // Sin lugar ni para uno (hasta el 80 % del peso), el viaje no traería nada: cuenta como fallida y el piloto compra o caza.
+        if (pesoMax * 80 / 100 - (Registro.parametro("Peso") ?: pesoMax) < paso.retiros.minOf { (d.objeto(it.itemId)?.peso ?: 0).toLong() })
+            return "lleva demasiado peso (pasaría del 80 %)"
+        val retirar: (List<roidle.nucleo.EnMochila>, List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { _, arm ->
+            var libre = (pesoMax * 80 / 100 - (Registro.parametro("Peso") ?: pesoMax)).coerceAtLeast(0)
+            paso.retiros.flatMap { r ->
+                val peso = (d.objeto(r.itemId)?.peso ?: 0).toLong()
+                var quedan = r.cantidad
+                // Las pilas sueltas (sin refino ni cartas: esas no cuentan para entregar).
+                arm.filter { it.itemId == r.itemId && it.cantidad > 0 && it.refino == 0 && it.cartas.none { c -> c > 0 } }.sortedBy { it.indice }.mapNotNull { pila ->
+                    val porPeso = if (peso > 0) (libre / peso).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else Int.MAX_VALUE
+                    val n = minOf(quedan, pila.cantidad, porPeso)
+                    if (n <= 0) null else { quedan -= n; libre -= n * peso; pila.indice to n }
+                }
+            }
+        }
+        val m = roidle.nucleo.MandadoDeArmazem(s.mapaParaVolver, { emptyList() }, retirar, nombreDe = nombre)
+        if (!s.iniciarArmazem(m)) return s.porQueNoVaAlArmazem() ?: ""
+        getSharedPreferences("armazem", Context.MODE_PRIVATE).edit().putLong("visita:${Registro.nombrePersonaje}", System.currentTimeMillis()).apply()
+        Registro.anotar("Misión «$nombreMision»: voy al armazém de la Kafra a sacar " + paso.retiros.joinToString(", ") { "${it.cantidad} × ${nombre(it.itemId)}" } + " (lo pide para entregar).")
+        return null
     }
 
     /**
@@ -3959,9 +3999,24 @@ class ServicioCaza : Service() {
                     "«${nombre(paso.mision)}» lista: elige el arma de recompensa abajo."
                 }
             }
-            is roidle.nucleo.PasoPiloto.Elegir -> {
-                if (avisoNpc != "e:" + paso.escena.id) { avisoNpc = "e:" + paso.escena.id; avisar(AVISO_MISION, "La historia te pregunta algo", (paso.escena.pregunta ?: "Elige una opción") + " — elígelo en Misiones.") }
-                "Historia: ${paso.escena.pregunta ?: "elige una opción"} (elígelo abajo)."
+            is roidle.nucleo.PasoPiloto.Escoger -> {
+                // La escena pregunta algo (el camino del capítulo): el piloto elige la primera opción (v1.215; antes esperaba al jugador).
+                una("es:${paso.cena}", 20_000) {
+                    Registro.anotar("Historia: ${paso.pregunta?.let { "«$it»" } ?: "la escena pregunta algo"} → elijo «${paso.rotulo}».")
+                    p.escogida(paso.cena, ahora)
+                    s.verEscena(paso.cena, paso.opcion)
+                }
+                "Historia: elijo «${paso.rotulo}»."
+            }
+            roidle.nucleo.PasoPiloto.EstiloAventura -> {
+                // La Historia (o el Prólogo) no anda en el estilo «Só itens»: se pasa a «Aventura completa» (v1.215), como el botón de arriba
+                // de la ventana Misiones. El progreso de la Historia queda guardado.
+                una("estilo", 60_000) {
+                    Registro.anotar("Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    p.estiloPedido(ahora)
+                    s.estiloMisiones("aventura")
+                }
+                "Historia: paso tus misiones a «Aventura completa» para seguirla."
             }
             is roidle.nucleo.PasoPiloto.Aceptar -> { una("a:${paso.mision}", 20_000) { s.mision("iniciar", paso.mision) }; "Aceptando «${nombre(paso.mision)}»." }
             is roidle.nucleo.PasoPiloto.Entregar -> { una("e:${paso.mision}", 20_000) { s.mision("finalizar", paso.mision) }; "Entregando «${nombre(paso.mision)}»." }
@@ -4009,6 +4064,23 @@ class ServicioCaza : Service() {
                 }
                 "«${nombre(paso.mision)}»: compro $queCosa en ${paso.tienda.nombre}."
             }
+            is roidle.nucleo.PasoPiloto.Retirar -> {
+                val queCosa = paso.retiros.joinToString(", ") { "${it.cantidad} × ${Registro.datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}" }
+                // Una salida por visita (la misma no se repite en 6 min): si no sumó nada, el piloto la cuenta como fallida.
+                val clave = "retiro:${paso.mision}:" + paso.retiros.joinToString(",") { "${it.itemId}" }
+                if (clave != ultimaAccion || ahora - ultimaAccionEn > 360_000) {
+                    val porQueNo = retirarParaMision(s, paso, nombre(paso.mision))
+                    when {
+                        porQueNo == null -> { ultimaAccion = clave; ultimaAccionEn = ahora; p.retiroPedido(paso, ahora) }
+                        porQueNo.isNotEmpty() -> {
+                            ultimaAccion = clave; ultimaAccionEn = ahora
+                            Registro.anotar("Misión «${nombre(paso.mision)}»: no voy al armazém por $queCosa: $porQueNo.")
+                            paso.retiros.forEach { p.retiroFallido(paso.mision, it.itemId, ahora) }
+                        }
+                    }
+                }
+                "«${nombre(paso.mision)}»: saco $queCosa del armazém de la Kafra."
+            }
             is roidle.nucleo.PasoPiloto.Npc -> {
                 if (avisoNpc != paso.mision) { avisoNpc = paso.mision; avisar(AVISO_MISION, "Misión: falta algo dentro del juego", paso.texto) }
                 paso.texto
@@ -4026,6 +4098,7 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.Entregar -> paso.mision
             is roidle.nucleo.PasoPiloto.ElegirArma -> paso.mision
             is roidle.nucleo.PasoPiloto.Comprar -> paso.mision
+            is roidle.nucleo.PasoPiloto.Retirar -> paso.mision
             is roidle.nucleo.PasoPiloto.Npc -> paso.mision
             roidle.nucleo.PasoPiloto.Listo -> null
             else -> p.actual

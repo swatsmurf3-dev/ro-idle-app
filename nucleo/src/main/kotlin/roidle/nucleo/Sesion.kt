@@ -2559,6 +2559,17 @@ class Sesion(
         enviar(Armar.czPedirMisionesV2())
     }
 
+    /**
+     * El estilo de las misiones (v1.215): «aventura» (Aventura completa: la Historia anda) o «itens» (Só itens: la Historia queda parada),
+     * como el selector de arriba de la ventana Misiones (`{v:1, acao:"estilo", estilo}` por el canal nuevo). El progreso queda guardado.
+     */
+    fun estiloMisiones(estilo: String) {
+        if (paso != Paso.CAZANDO || estilo !in setOf("aventura", "itens")) return
+        linea("Misiones: paso al estilo «${if (estilo == "aventura") "Aventura completa" else "Só itens"}».")
+        enviar(Armar.json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", "estilo").put("estilo", estilo).toString()))
+        enviar(Armar.czPedirMisionesV2())
+    }
+
     /** Pide los diálogos de una escena de la historia. */
     fun pedirEscena(cena: String) {
         if (paso != Paso.CAZANDO) return

@@ -1009,7 +1009,9 @@ class MainActivity : ComponentActivity() {
         if (pasoH == null || h.pausada) {
             k.poner(p, k.texto(h.espera ?: "Capítulo terminado. Espera el siguiente.", Hud.TENUE, 13f))
             if (!h.terminada) {
-                if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo("EL PILOTO SIGUE LA HISTORIA: HACE EL CAPÍTULO SIGUIENTE CUANDO ABRA", Hud.CIAN, 10.5f))
+                // v1.215: parada por el estilo, el piloto pasa las misiones a «Aventura completa» y la sigue.
+                if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo(if (h.pausada) "EL PILOTO PASA TUS MISIONES A «AVENTURA COMPLETA» Y SIGUE LA HISTORIA"
+                    else "EL PILOTO SIGUE LA HISTORIA: HACE EL CAPÍTULO SIGUIENTE CUANDO ABRA", Hud.CIAN, 10.5f))
                 else k.poner(p, k.boton("Hacer la historia", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { hacer(PilotoDeMisionesId) })
             }
             k.poner(col, p); return
@@ -1027,6 +1029,8 @@ class MainActivity : ComponentActivity() {
             esc.falas.takeLast(2).forEach { k.poner(p, k.texto("«$it»", Hud.TINTA, 13f)) }
             if (esc.pideEleccion) {
                 k.poner(p, k.texto(esc.pregunta ?: "Elige:", Hud.AMBAR, 14f, Hud.titulo()))
+                // v1.215: con la Historia en la cola, el piloto elige solo la primera opción; aquí se puede tocar otra antes.
+                if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo("EL PILOTO ELIGE LA PRIMERA OPCIÓN; SI PREFIERES OTRA, TÓCALA ANTES", Hud.CIAN, 10f))
                 esc.opciones.forEach { (id, rotulo) ->
                     k.poner(p, k.botonLinea(rotulo, Hud.AMBAR, Hud.TINTA, 46) { orden("Elegir") { it.verEscena(esc.id, id) }; aviso("Elegiste: $rotulo") })
                 }
@@ -1153,7 +1157,11 @@ class MainActivity : ComponentActivity() {
             }
             m.sePuedeAceptar && !datos.sinVagaPara(m) -> k.poner(p, k.boton("Aceptar") { orden("Aceptar") { it.mision("iniciar", m.id) } })
             m.sePuedeAceptar && datos.sinVagaPara(m) -> k.poner(p, k.rotulo("SIN VAGA: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA", Hud.AMBAR, 10f))
-            !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" -> k.poner(p, k.rotulo("SE HACE HABLANDO CON EL NPC DENTRO DEL JUEGO", Hud.TENUE, 10f))
+            // v1.215: la prueba de clase la da el Mestre y la hace el cambio de clase de la app; las demás se empiezan con su NPC.
+            !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" && (m.tipo == "marco" || m.tipo == "prueba-grupo") ->
+                k.poner(p, k.rotulo("LA DA EL MESTRE DE LA CLASE: LA HACE EL CAMBIO DE CLASE DE LA APP", Hud.TENUE, 10f))
+            !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" ->
+                k.poner(p, k.rotulo("SE EMPIEZA HABLANDO CON " + (m.npc?.uppercase() ?: "SU NPC") + " DENTRO DEL JUEGO; ACEPTADA, EL PILOTO LA SIGUE SOLO", Hud.TENUE, 10f))
         }
         k.poner(col, p)
     }
