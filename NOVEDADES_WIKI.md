@@ -23,6 +23,9 @@ De ahí salen las correcciones de la v1.218:
 El HIT y la FLEE con el nivel ×1,35 y la DEX 150 del lanzamiento ya los puso la v1.217 (el motor de la app revisado contra el del
 juego).
 
+La [sección 14](#14-farmar-por-conta-própria-6-dic) estudia «Farmar por conta própria», la opción del bot para que cada uno del grupo
+cace su zona del mapa. Explica cómo funciona, qué se gana y qué se pierde, y qué haría falta en la app.
+
 ## En corto
 
 | Fecha | Novedad | Qué es | La app |
@@ -34,6 +37,7 @@ juego).
 | 3-dic | Culinária | Cocinar y comer platos | Sí (v1.209). La quest se hace a mano |
 | 4-dic | Armazém en lote | Guardar y sacar muchas cosas de una vez | Sí (v1.207) |
 | 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
+| 6-dic | **Farmar por conta própria** | En el grupo, cada uno caza su zona del mapa y la EXP se sigue repartiendo (nota 1.1.6; la wiki no lo explica) | No. Para decidir (sección 14) |
 | 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | La Despensa sí (v1.221). Los bonos los aplica el servidor |
 | 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | Sí (v1.217). Antes usaba 130 y calculaba lanzamientos más cortos |
 | 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | Sí (v1.219), con la herramienta corregida |
@@ -1040,7 +1044,121 @@ sale otra.
   Manos Nv 6, y con lanza no la usa.
 - **La reparación sola.** Hoy la app avisa de la pieza rota, pero no la lleva al NPC «Conserto».
 - **«Farmar por conta própria».** Cada uno del grupo caza su zona del mapa, sin disputar monstruos, y la EXP se sigue repartiendo. La
-  app hoy caza todo el grupo junto.
+  app hoy caza todo el grupo junto. Estudiado en la [sección 14](#14-farmar-por-conta-própria-6-dic).
+
+## 14. «Farmar por conta própria» (6-dic)
+
+Angel pidió entender cómo funciona antes de decidir. Las fuentes son dos:
+- la nota de parche 1.1.6 (6-dic);
+- el menú del bot del cliente, igual en el del 12-dic y en el del 13-dic (2.0.0-20261213115504).
+
+La wiki no lo explica: ni la guía «Jogar em grupo» ni la página del Bot, tampoco en la wiki del 13-dic. El motor de combate no lo
+tiene, porque el reparto de zonas lo hace el servidor.
+
+### Cómo funciona
+
+- **Dónde:** en el menú del Bot, pestaña **Postura**, apartado **No grupo**. Tiene dos opciones: **Seguir o líder** (la de fábrica) y
+  **Farmar por conta própria**.
+- **Qué hace**, según la nota: «Você caça uma área do mapa só sua, no canal do líder, sem disputar monstro com o grupo, e a EXP do
+  grupo continua dividida.»
+  - Cada uno elige para sí: es parte de la config de su bot.
+  - Con «Seguir», el bot caza cerca del líder (su estado es «Seguindo o líder»). «Farmar» no tiene un estado propio.
+- **Cuánto dura:**
+  - Vale mientras sigas en ese grupo. Reconectar, cambiar de mapa o cambiar de canal no lo deshace.
+  - Cada vez que uno entra a un grupo, su bot vuelve a «Seguir o líder» (notas 1.0.11 y 1.1.6).
+- **En el protocolo:**
+  - El servidor avisa que la opción existe con `capacidades.farmarPorConta: true` en el estado del bot. Si no viene, el cliente
+    esconde el selector.
+  - Se guarda como `modoNoGrupo: "seguir"` o `"farmar"` en la config del bot, con el verbo `aplicar`, como cualquier otro cambio del
+    menú. Sin el campo, vale «seguir».
+- **No confundir** con «Copiar caçada do líder» (`copiarCacaDoLider`, nota 1.1.3). Con esa, el bot ataca solo los monstruos de la
+  lista del líder. La app tampoco la usa, porque arma la lista de cada uno.
+
+### Qué sigue igual y qué se pierde
+
+Quien farmea sigue en el mismo mapa y en el canal del líder. Con las reglas de la guía «Jogar em grupo», queda así:
+
+- **Sigue igual:**
+  - la EXP se reparte en partes iguales, con el bono del grupo (+50 % con 4) y la regla de los 15 niveles;
+  - los abates cuentan para las misiones y la Jornada de todos (mismo mapa, cualquier canal) y para el Codex (mismo canal).
+- **Se pierde:**
+  - **El bono de quien ayuda en el abate.** Un monstruo al que le pegan varios da +25 % de EXP por cada atacante de más que hizo al
+    menos el 5 % del daño. Con 4 pegándole al mismo, la EXP sale ×1,75. Solo, ×1.
+  - **Las curas y los buffs.** La Bênção y el Aumentar Agilidade llegan a los que están a 14 celdas o menos. El que solo apoya (postura
+    «Só suporte») no ataca y sigue al líder, así que no cura a los que farmean lejos.
+  - **El tanque.** Quien farmea recibe todos los golpes de sus monstruos.
+- **Probable, sin confirmar:** la Asa de Mosca Infinita del líder lleva solo a los que están a 3 celdas o menos (sección 8). Entonces
+  no lleva a los que farmean.
+
+### Lo que no se sabe
+
+- **Qué tan grande es «tu zona» y cuántos monstruos tiene.** Lo decide el servidor, y ni el cliente, ni la wiki, ni el motor lo dicen.
+  Es el número que decide si conviene (ver la cuenta).
+- Si la opción del líder cuenta, o si el líder siempre caza normal.
+- Si los que farmean vuelven con el líder cuando él llama al grupo o viaja, y si después regresan solos a su zona.
+- Qué pasa si sale un MVP en el mapa con el grupo repartido.
+
+### La cuenta, con el modelo de la app
+
+La app elige el mapa del grupo con `CazaEnGrupo.rendimiento` (`Ruta.kt`), que supone el grupo junto:
+- matan cada monstruo con la suma del daño de los 4;
+- el tiempo de buscar el siguiente es el del líder;
+- cada abate tiene el ×1,75 de los atacantes.
+
+El mismo modelo con cada uno cazando solo: cada pelea dura 4 veces más que con el grupo junto, pero hay 4 peleas a la vez, y la EXP
+se reparte sin el ×1,75.
+
+Comparé las dos maneras con 4 personajes que pegan parecido, en un mapa de 100 monstruos. «Pelea sola» es lo que tarda uno en matar un
+monstruo sin ayuda. La zona puede ser de dos maneras:
+- **Igual de llena:** cada uno encuentra monstruos tan rápido como en el mapa entero (2,4 s).
+- **Un cuarto del mapa:** la zona tiene la cuarta parte de los monstruos (5,1 s para encontrar uno).
+
+| Pelea sola | EXP por cabeza (zona igual de llena) | EXP por cabeza (un cuarto del mapa) | Abates del grupo (igual de llena) | Abates del grupo (un cuarto) |
+|---|---|---|---|---|
+| 1 s | +77 % | −1 % | +211 % | +74 % |
+| 2 s | +50 % | −7 % | +162 % | +63 % |
+| 4 s | +21 % | −15 % | +111 % | +49 % |
+| 8 s | −4 % | −23 % | +68 % | +34 % |
+| 15 s | −20 % | −30 % | +41 % | +22 % |
+
+En mapas de 60 y de 150 monstruos sale parecido. Con la zona igual de llena, la EXP empata con peleas de 6 a 9 s.
+
+Lo que dice la tabla:
+- **EXP:** farmear conviene solo donde el grupo mata mucho más rápido de lo que encuentra (mapas fáciles para su nivel), y solo si tu
+  zona no tiene muchos menos monstruos. Donde los monstruos aguantan, el ×1,75 de cazar juntos gana.
+- **Abates:** farmear da más abates por hora en todos los casos de la tabla, porque el +25 % por atacante sube solo la EXP. Por eso
+  sirve:
+  - para las misiones de matar, el pase y la Jornada (los abates de cada uno cuentan para todos);
+  - para las cartas (más abates, más tiradas);
+  - para el zeny y el botín, aunque con más peso.
+- **El límite:** cada uno tiene que matar y aguantar solo en ese mapa, sin curas.
+
+Esto es el modelo de la app, no una medición. Supone que en «Seguir» los 4 le pegan al mismo monstruo. Y lo que más pesa, el tamaño de
+la zona, no se sabe.
+
+### Qué haría falta en la app
+
+1. Leer `capacidades.farmarPorConta` del estado del bot. Hoy la app solo lee `capacidades.limites`.
+2. Poner `modoNoGrupo: "farmar"` en el bot de cada miembro que farmee, con `aplicar`. Hay que ponerlo otra vez cada vez que entra al
+   grupo, porque el juego lo vuelve a «Seguir».
+   - La app ya respeta lo que se ponga a mano en el juego: cambia una copia de la config que manda el servidor, y no borra el campo.
+   - Lo borra el juego cada vez que ese personaje vuelve a entrar a un grupo.
+3. Decidir por miembro y por mapa:
+   - solo quien mata y aguanta solo ahí. La app ya calcula el rendimiento y el riesgo de cada uno solo en el mapa
+     (`MotorDeCaza.rendimiento`, que `Ruta.kt` usa por dentro);
+   - nunca el que solo apoya, ni el tanque que cubre al grupo.
+4. Volver a «Seguir» para el MVP, la Torre y cualquier caza que necesite al grupo junto.
+5. Medir en el mismo mapa una hora en cada modo. Comparar la EXP por hora de cada uno, las muertes y las pociones con
+   `HistorialRendimiento` (por ventana y por mapa) y con el Medidor del grupo, que cuenta al grupo en todo el mapa.
+
+### Recomendación
+
+- **Para la EXP, todavía no como regla general.** Sin saber el tamaño de la zona, puede ganar o perder.
+- **Primero, una prueba medida.** Dos personajes que maten rápido en «Farmar», en un mapa fácil para su nivel, una hora, contra otra
+  hora en «Seguir».
+- **Donde más promete:** las cazas de misiones, del pase y de cartas, con monstruos que el grupo mata rápido. Ahí cuentan los abates,
+  y farmear da más.
+- Si la prueba sale bien, la app lo haría sola en esos casos y solo con quien aguanta solo. En el resto volvería a «Seguir».
 
 ## Contradicciones de la wiki
 
@@ -1065,4 +1183,8 @@ sale otra.
    Después cuesta 1.000.000 z (sección 13).
 7. **La pieza rota:** ¿que la app la lleve sola al NPC «Conserto» y pague? Hoy avisa. Recomiendo esperar a ver en vivo la primera, para
    conocer el diálogo y el precio.
-8. **«Farmar por conta própria»:** ¿que cada personaje del grupo cace su zona del mapa? La EXP se sigue repartiendo.
+8. **«Farmar por conta própria»:** ¿que cada personaje del grupo cace su zona del mapa? La EXP se sigue repartiendo. Estudiado en la
+   [sección 14](#14-farmar-por-conta-própria-6-dic):
+   - Farmear da más abates (sirve para misiones, pase y cartas).
+   - En EXP gana o pierde según el tamaño de la zona, que el juego no dice.
+   - Recomiendo primero una prueba medida con quienes matan rápido, nunca con el que solo apoya.
