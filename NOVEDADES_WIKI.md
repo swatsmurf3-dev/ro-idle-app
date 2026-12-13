@@ -1080,7 +1080,9 @@ Quien farmea sigue en el mismo mapa y en el canal del líder. Con las reglas de 
 
 - **Sigue igual:**
   - la EXP se reparte en partes iguales, con el bono del grupo (+50 % con 4) y la regla de los 15 niveles;
-  - los abates cuentan para las misiones y la Jornada de todos (mismo mapa, cualquier canal) y para el Codex (mismo canal).
+  - los abates cuentan para las misiones y la Jornada de todos (mismo mapa, cualquier canal) y para el Codex (mismo canal);
+  - también para el pase de cada uno, según su nivel (página del Passe de Batalha: «Em grupo, o abate conta para cada membro pelo
+    nível dele»).
 - **Se pierde:**
   - **El bono de quien ayuda en el abate.** Un monstruo al que le pegan varios da +25 % de EXP por cada atacante de más que hizo al
     menos el 5 % del daño. Con 4 pegándole al mismo, la EXP sale ×1,75. Solo, ×1.
@@ -1153,6 +1155,10 @@ la zona, no se sabe.
 
 ### Recomendación
 
+- **Lo que ya decidiste.** En la v1.162 pediste quitar los ensayos que separaban al grupo («solo lo hace más lento: que siempre
+  anden en grupo»; `PASE_FORMACION.md`). En aquellos ensayos, la app los separaba con órdenes propias: pasos cortos, otro canal o el
+  bot en pausa. Farmar es distinto: lo hace el servidor, con una zona propia, en el mismo canal y con la EXP repartida. Pero donde los monstruos aguantan, la cuenta da lo mismo que viste:
+  separados se gana menos EXP. Por eso, si se hace, que sea con un interruptor apagado de fábrica.
 - **Para la EXP, todavía no como regla general.** Sin saber el tamaño de la zona, puede ganar o perder.
 - **Primero, una prueba medida.** Dos personajes que maten rápido en «Farmar», en un mapa fácil para su nivel, una hora, contra otra
   hora en «Seguir».
