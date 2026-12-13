@@ -309,3 +309,8 @@ fases 1 a 4 estén hechas.
 4. **Renacimiento a 99:** ¿automático o con aviso? Recomiendo con aviso y tu OK.
 5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
    lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el armazém de la Kafra».
+6. **Misiones que el piloto toma solo** (pregunta de v1.214; en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su
+   cola sin que se lo pidas? Hoy hace lo que pones en su cola o en «Hacer la historia». Para los contratos, el juego tiene «Upar com o
+   Quadro» (los acepta solo, sin cambiar de mapa), y la app ya los recibe (v1.214).
+7. **La quest de la Culinária** (Charles Orleans, Madeleine Chu y Chulsoo): para hacerla sola, la app necesita dónde está cada uno
+   (mapa y coordenadas) y qué se contesta en cada diálogo. No viene en nada que la app pueda leer (v1.215).
