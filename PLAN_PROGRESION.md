@@ -24,7 +24,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado | —, v1.213, v1.214, v1.215 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo | —, v1.213, v1.214, v1.215, v1.216 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -147,6 +147,14 @@ Con el próximo diagnóstico confirmar:
       - La quest de la Culinária (Charles Orleans) queda a mano: sus NPC no vienen en nada que la app pueda leer.
     - *Comprobar:* en los eventos, «Historia: «…» → elijo «…»», «Misiones: … las paso a «Aventura completa»» y «Misión «…»: voy al
       armazém de la Kafra a sacar …». Detalle en `ESPECIFICACION.md`, sección v1.215.
+19. ✓ v1.216 · **Los cursos del Eden del grupo compran lo que piden.**
+    - *Evidencia:* captura de Angel: «Mazmorra de Hielo (de SarenixX)»: no encuentro un mapa con «Entregar 1 Salsa Dulce (compre en la
+      tienda Ingredientes, en Comodo)» que abra para todo el grupo; el panel mostraba «grupo:0:eden-eq-4-gelo». Los objetivos de
+      entregar del Eden no traen el id del objeto: ni la principal lo compraba, y lo juntado no quedaba reservado.
+    - *Cómo:* el objeto sale del texto del objetivo; el curso de cada acompañante cuenta en su mochila y lo compra él (el mandado de
+      tienda de siempre, con su zeny); el panel muestra el nombre con su dueño.
+    - *Comprobar:* en los eventos, «[SarenixX] Misión «Mazmorra de Hielo (de SarenixX)»: voy a Ingredientes (Comodo) a comprar 1 ×
+      Salsa Dulce». Detalle en `ESPECIFICACION.md`, sección v1.216.
 
 ---
 

@@ -260,7 +260,7 @@ acciones van por CZ 4110 `{v:1, acao, id}`. Mensajes del 4111 (`tipo`):
 | `quadro` / `quadro-delta` | el **tablero**: misiones `oferecida` (acao aceitar) → `em-curso` (atual/total, mapa) → `pronta`, o `recarga` / `em-breve`; id «quadro-N»; se aceptan con `aceitar` y se entregan con `receber`. Cada contrato: `alvoNome` y `mobId` (a quién cazar), `entrega` (`matar-e-entregar`: cazar y después entregar los `itens`; `toque`: llevar el encargo), `itens` [{id, quantidade, tem, nome}], `expBase`, `expClasse`, `premio` {id, quantidade}, `recusa` {motivo: nivel\|ja-aceita\|recarga\|uma-por-vez\|vagas}, `faltaMs`; el título lo arma el cliente («Caçar 20× Rocker e entregar os itens»). Con `vagas` {usadas, max}. «Upar com o Quadro» acepta solo el contrato siguiente cuando se recibe el anterior (v1.214) |
 | `historia` / `historia-delta` | la **Historia**: capítulos y pasos `{tipo: cena|missao|cacar|obter, estado: atual|a-seguir|feito, acao: ver-cena|aceitar|receber, atual, total, mapa, cena:{id, vista}, partes:[{rotulo, atual, total}]}`. Sin `atual`: `proximo` {capitulo, nivel} (el siguiente abre en ese nivel); sin `atual` ni `proximo` y el último capítulo `concluido`: el fin. `pausada`: parada por el estilo «Só itens» (v1.214) |
 | `cena` | diálogos de una escena `{id, npc, falas, escolha?:{pergunta, opcoes}}`; se pide con `historia-cena {cena}` y se cierra con `historia-cena-vista {cena, opcao?}` |
-| `eden` / `eden-delta` | el **Eden** (equipamiento): `graus` 1–4 con `cursos` {id, nome, estado: disponivel/em-andamento/pronta/concluida/bloqueada, objetivos [{id, descricao, mob, mapa, progresso, alvo}], acao {aceitar/receber}, armas [{item, nome}], premio}; aceptar/recibir con el id del curso; si hay varias armas, `receber` lleva `arma` (la elige el jugador); delta {curso, passos [{id, progresso}]} |
+| `eden` / `eden-delta` | el **Eden** (equipamiento): `graus` 1–4 con `cursos` {id, nome, estado: disponivel/em-andamento/pronta/concluida/bloqueada, objetivos [{id, descricao, mob, mapa, progresso, alvo}] (los de entregar no traen el id del objeto: sale del texto, v1.216), acao {aceitar/receber}, armas [{item, nome}], premio}; aceptar/recibir con el id del curso; si hay varias armas, `receber` lleva `arma` (la elige el jugador); delta {curso, passos [{id, progresso}]} |
 | `especiais` (en partes) / `especiais-delta` | **Jornada de Midgard** (`jornada.cartoes`, empieza al cazar un objetivo), **misiones de arma** (`armas`) y **Taekwon** (`taekwon`, acciones por el canal viejo) |
 | `album` | el **Álbum de Memorias** (v1.214): `memorias` [{id, tipo: capitulo\|pagina, estado: oculta\|achada\|em-curso\|pronta\|guardada, titulo, dica, atual, total, acao: aceitar\|receber, premio {expBase, expClasse, zeny}}]. Las páginas rasgadas («pagina-rasgada-<monstruo>») caen cazando: cada una es una mini-misión sin vaga (cazar más de ese monstruo; cuenta lo cazado después de aceptarla); `aceitar` y `receber` con su id |
 | `marco`, `recompensa`, `falas` | pruebas de clase, aviso de premio y diálogos |
@@ -4007,7 +4007,7 @@ detecte que item debe comprar y a quien entregarlo, eso fue lo que pedí, que no
 - **Entregar.** Todas las misiones de la ventana Misiones se aceptan con «Aceitar» y se entregan con «Receber» o «Finalizar» en la
   misma ventana. El servidor cuenta los objetos de la mochila y los descuenta al entregar: no hay un NPC a quien llevarlos (wiki
   «Missões»). Eso ya lo hacía el piloto.
-- **Qué objeto pide.** Viene en los objetivos de la misión (`itemId`, `alvo`).
+- **Qué objeto pide.** Viene en los objetivos de la misión (`itemId`, `alvo`). (v1.216: los del Eden no lo traen; sale del texto.)
 - **Dónde se consigue.** Lo decide el piloto:
   - cazarlo donde cae;
   - comprarlo en la tienda del NPC que lo vende (v1.213);
@@ -4087,3 +4087,68 @@ Copia del cliente y la wiki del 13-dic, sin cambios desde v1.213.
   - la elección de una escena real;
   - el cambio de estilo;
   - una visita al armazém por una misión.
+
+## Los cursos del Eden del grupo: lo que piden de una tienda lo compra cada uno (v1.216, 13-dic-2026)
+
+**Pedido** (Angel, con una captura de Misiones): el piloto decía «Mazmorra de Hielo (de SarenixX)»: no encuentro un mapa con
+«Entregar 1 Salsa Dulce (compre en la tienda Ingredientes, en Comodo)» que abra para todo el grupo. Arriba del panel salía
+«grupo:0:eden-eq-4-gelo» y en «Siguen», «grupo:2:eden-eq-4-gelo». Después: «Al arreglar todos los errores haz merge».
+
+### Qué estaba mal
+
+Copia del cliente y la wiki del 13-dic, sin cambios desde v1.215.
+
+- **El curso del Eden de un acompañante no compraba nada.**
+  - El piloto de la principal caza junto con el grupo el curso de cada acompañante («grupo:ranura:curso»). Para esos cursos se
+    saltaba la compra.
+  - Lo que una tienda vende y no cae de ningún monstruo, como la Salsa Dulce de Ingredientes en Comodo, terminaba en «no encuentro
+    un mapa…» para siempre.
+  - Además, lo que el curso pide entregar se contaba en la mochila de la principal, y el servidor lo cuenta en la del acompañante.
+- **Los objetivos de entregar del Eden no traen el id del objeto.**
+  - Cada objetivo trae solo `{id, descricao, mob, mapa, progresso, alvo}`. El texto dice «Entregar 1 Molho Doce (compre na loja
+    Ingredientes, em Comodo)».
+  - Sin el id, el curso de la principal tampoco compraba: terminaba en «hazlo dentro del juego».
+  - Lo ya juntado para el curso (los 30 Cubos de Hielo) no quedaba reservado y la tienda podía venderlo.
+- **El panel del piloto** mostraba el id de lo del grupo en vez de su nombre.
+
+### Qué cambia
+
+- **El objeto sale del texto** (`TraducirServidor.objetoDelTexto`).
+  - Para cada objetivo sin id que dice «Entregar / Junte e entregue / Traga / Colete… N <objeto>», se busca el nombre del objeto
+    en portugués, antes de traducir.
+  - Se toma el nombre más largo que sea de un objeto («Cubo de Gelo para o Mestre» → Cubo de Gelo).
+  - Con dos objetos del mismo nombre: el que vende una tienda; si no, el que no es equipo; si no, el de menor id.
+  - Con el id, el objeto cuenta en la mochila, queda reservado (no se vende) y se compra o se caza donde cae, atacando solo a quien
+    lo suelta.
+- **El curso de un acompañante cuenta y compra con lo suyo** (`PilotoDeMisiones.Bolsa`, `bolsaDelGrupo`).
+  - El servicio le pasa al piloto de la principal la mochila (sin lo puesto) y el zeny libre de cada acompañante. El zeny libre es lo
+    que tiene, más lo que vende en el viaje, menos el 10 % que guarda.
+  - Lo que su curso pide cuenta en su mochila. Si una tienda lo vende y cazarlo no conviene, el piloto decide comprarlo y el servicio
+    manda a ese acompañante a la tienda: el mandado de siempre, que vende primero y vuelve con el grupo.
+  - La principal sigue donde está. Se anota «[SarenixX] Misión «…»: voy a Ingredientes (Comodo) a comprar 1 × Salsa Dulce».
+  - Si la mochila de él no suma en 2,5 min, cuenta como fallida. Tras 2, se deja 30 min y se dice «no pude comprar…».
+  - Sin zeny que alcance: «junto zeny: tiene X z libres sobre su reserva».
+  - Con lo comprado en su mochila, el curso espera que el servidor lo marque listo, y lo entrega él con el arma de su build (como
+    antes).
+  - Su prueba de clase la sigue comprando su propio piloto: el de la principal dice «lo compra él con su prueba».
+- **Por qué espera un curso del grupo**, en vez de siempre «no encuentro un mapa…»: se compra en tal tienda, no pude comprar, solo
+  cae en mapas que abren desde el nivel N. Lo que nadie vende ni cae avisa «Ponlo en su mochila».
+- **El panel del piloto.**
+  - El título y «Siguen» muestran el nombre con su dueño: «Mazmorra de Hielo (de SarenixX)». El progreso es el de su curso.
+  - Con la Historia parada por «Só itens» y fuera de la cola: «Con «Hacer la historia», el piloto pasa tus misiones a «Aventura
+    completa» y la sigue».
+
+### Comprobado
+
+- `CursosDelGrupoTest` (9 pruebas):
+  - el objeto sale del texto, y el texto traducido es el de la captura;
+  - el curso de la principal compra la Salsa en Comodo;
+  - el del acompañante la compra él, aunque la principal tenga una;
+  - con la Salsa en su mochila espera que el servidor lo marque listo;
+  - sin zeny, junta zeny;
+  - sin saber su mochila, no compra;
+  - tras dos compras fallidas, espera;
+  - su prueba la compra su propio piloto;
+  - lo que nadie vende ni cae se pide en su mochila.
+- El núcleo, en verde: 853 pruebas. La app, en «Pruebas».
+- **No visto en vivo:** un acompañante saliendo a comprar para su curso mientras el grupo caza.

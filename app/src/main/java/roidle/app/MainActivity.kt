@@ -1012,7 +1012,11 @@ class MainActivity : ComponentActivity() {
                 // v1.215: parada por el estilo, el piloto pasa las misiones a «Aventura completa» y la sigue.
                 if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo(if (h.pausada) "EL PILOTO PASA TUS MISIONES A «AVENTURA COMPLETA» Y SIGUE LA HISTORIA"
                     else "EL PILOTO SIGUE LA HISTORIA: HACE EL CAPÍTULO SIGUIENTE CUANDO ABRA", Hud.CIAN, 10.5f))
-                else k.poner(p, k.boton("Hacer la historia", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { hacer(PilotoDeMisionesId) })
+                else {
+                    // v1.216: qué hace el botón con la Historia parada por el estilo (antes no se decía).
+                    if (h.pausada) k.poner(p, k.rotulo("CON «HACER LA HISTORIA», EL PILOTO PASA TUS MISIONES A «AVENTURA COMPLETA» Y LA SIGUE", Hud.TENUE, 10f))
+                    k.poner(p, k.boton("Hacer la historia", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { hacer(PilotoDeMisionesId) })
+                }
             }
             k.poner(col, p); return
         }
@@ -1056,8 +1060,10 @@ class MainActivity : ComponentActivity() {
         k.poner(cab, k.rotulo("PILOTO DE MISIONES"), peso = 1f)
         k.poner(cab, k.rotulo(if (piloto.pausado) "EN PAUSA" else "EN MARCHA", if (piloto.pausado) Hud.AMBAR else Hud.CIAN), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
-        val actual = piloto.actual?.let { id -> datos.misiones.firstOrNull { it.id == id } }
-        k.poner(p, k.texto(actual?.nombre ?: if (piloto.actual == PilotoDeMisionesId) "Historia · ${Registro.historia?.capitulo ?: ""}" else piloto.actual ?: "", Hud.TINTA, 20f, Hud.titulo()))
+        // La de un acompañante («grupo:ranura:misión») sale con su nombre y su progreso (v1.216; antes, su id).
+        val actual = piloto.actual?.let { id -> datos.misiones.firstOrNull { it.id == id } ?: misionDelGrupo(id)?.second }
+        val titulo = piloto.actual?.let { id -> if (id == PilotoDeMisionesId) "Historia · ${Registro.historia?.capitulo ?: ""}" else nombreEnElPiloto(id, datos) } ?: ""
+        k.poner(p, k.texto(titulo, Hud.TINTA, 20f, Hud.titulo()))
         if (Registro.pilotoTexto.isNotBlank()) k.poner(p, k.texto(Registro.pilotoTexto, Hud.CIAN, 13f, Hud.mono()))
         actual?.let { m ->
             val total = m.objetivos.mapNotNull { it.total }.sum()
@@ -1067,7 +1073,7 @@ class MainActivity : ComponentActivity() {
                 k.poner(p, l); k.poner(p, k.barra(hecho.toFloat() / total, Hud.CIAN, 6))
             }
         }
-        val siguen = piloto.cola.drop(1).map { id -> if (id == PilotoDeMisionesId) "Historia" else datos.misiones.firstOrNull { it.id == id }?.nombre ?: id }
+        val siguen = piloto.cola.drop(1).map { id -> nombreEnElPiloto(id, datos) }
         if (siguen.isNotEmpty()) k.poner(p, k.rotulo("SIGUEN: " + siguen.joinToString(" · "), Hud.TENUE, 10f))
         val acc = k.fila(6)
         k.poner(acc, k.botonLinea(if (piloto.pausado) "Reanudar" else "Pausar", Hud.CIAN, Hud.CIAN, 44) {

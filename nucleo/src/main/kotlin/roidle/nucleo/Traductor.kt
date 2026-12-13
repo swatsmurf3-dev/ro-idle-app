@@ -111,6 +111,38 @@ class TraducirServidor(private val datos: DatosDelJuego) {
         datos.objetos.associate { sinAcentos(it.nombrePt) to it.nombre }
     }
 
+    /**
+     * Nombre del objeto en portugués → su id (v1.216), para los objetivos que no traen el id: tal cual (en minúsculas) y sin acentos. Con
+     * dos del mismo nombre, el que vende una tienda; si no, el que no es equipo (una misión pide la «Maçã», no la «Maça»); si no, el de
+     * menor id.
+     */
+    private val idPorNombre: Pair<Map<String, Int>, Map<String, Int>> by lazy {
+        val enTienda = datos.tiendas.flatMap { it.items.keys }.toSet()
+        val equipo = setOf("Arma", "Equipo", "Armadura", "Carta", "Munición", "Equipo de mascota", "Accesorio de mascote")
+        val exacto = HashMap<String, Int>(); val llano = HashMap<String, Int>()
+        datos.objetos.filter { it.nombrePt.isNotBlank() }.sortedWith(compareBy({ it.id !in enTienda }, { it.tipo in equipo }, { it.id })).forEach { o ->
+            exacto.putIfAbsent(o.nombrePt.trim().lowercase(), o.id); llano.putIfAbsent(sinAcentos(o.nombrePt.trim()), o.id)
+        }
+        exacto to llano
+    }
+
+    /**
+     * El objeto que pide entregar un objetivo que no trae su id (v1.216): los cursos del Eden mandan solo el texto, «Entregar 1 Molho Doce
+     * (compre na loja Ingredientes, em Comodo)». Sin el id el piloto no lo compraba ni lo cazaba, no se contaba en la mochila y la tienda
+     * vendía lo ya juntado. Se busca el nombre más largo que sea de un objeto («Cubo de Gelo para o Mestre» → «Cubo de Gelo»). null si
+     * el texto no es de entregar o juntar, o si no se reconoce el objeto.
+     */
+    fun objetoDelTexto(t: String): Int? {
+        val m = VERBO_DE_ENTREGA.find(t.substringBefore('(').trim().trimEnd('.', '!', ';', ':', ',').trim()) ?: return null
+        val palabras = m.groupValues[1].trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val (exacto, llano) = idPorNombre
+        for (n in palabras.size downTo 1) {
+            val nombre = palabras.take(n).joinToString(" ")
+            (exacto[nombre.lowercase()] ?: llano[sinAcentos(nombre)])?.let { return it }
+        }
+        return null
+    }
+
     fun texto(t: String?): String = tr?.texto(t) ?: (t ?: "")
 
     fun monstruo(id: Int?, nombre: String?): String =
@@ -130,7 +162,8 @@ class TraducirServidor(private val datos: DatosDelJuego) {
         mi.copy(
             nombre = texto(mi.nombre), descripcion = texto(mi.descripcion), npc = mi.npc?.let { texto(it) }, rechazo = mi.rechazo?.let { texto(it) },
             recompensas = mi.recompensas.map { recompensa(it) },
-            objetivos = mi.objetivos.map { o -> o.copy(texto = texto(o.texto), mapaNombre = mapa(o.mapa, o.mapaNombre)) },
+            // El objeto de un «Entregar N …» sin id (los cursos del Eden), del texto en portugués antes de traducirlo (v1.216).
+            objetivos = mi.objetivos.map { o -> o.copy(texto = texto(o.texto), mapaNombre = mapa(o.mapa, o.mapaNombre), itemId = o.itemId ?: objetoDelTexto(o.texto)) },
         )
     })
 
@@ -146,4 +179,9 @@ class TraducirServidor(private val datos: DatosDelJuego) {
         pociones = b.pociones?.map { it.copy(nombre = objetoPorNombre[sinAcentos(it.nombre)] ?: datos.objeto(it.id)?.nombre ?: texto(it.nombre)) },
         skills = b.skills?.map { it.copy(nombre = texto(it.nombre)) },
     )
+
+    private companion object {
+        /** «Entregar 1 Molho Doce», «Junte e entregue 10 Jellopy», «Traga 5× Pena»: el verbo, la cantidad y (lo que queda) el objeto. */
+        val VERBO_DE_ENTREGA = Regex("""(?i)^(?:junte e entregue|entregar|entregue|traga|trazer|junte|juntar|colete|coletar|consiga|conseguir|obtenha|obter|leve|levar|re[uú]na|reunir|recolha|recolher)\s+\d+\s*[x×]?\s+(.+)$""")
+    }
 }

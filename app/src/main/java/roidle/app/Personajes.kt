@@ -21,6 +21,27 @@ fun delGrupoEnElPiloto(actual: String?): Pair<Int, Boolean>? {
 }
 
 /**
+ * La misión de un acompañante que el piloto de la principal tiene en su cola («grupo:ranura:misión»: su curso del Eden o su prueba de
+ * clase): de quién es y la misión (null si ya no está en su lista). null si [id] no es del grupo o ese acompañante no está.
+ */
+fun misionDelGrupo(id: String?): Pair<Acompanante, roidle.nucleo.Mision?>? {
+    if (id == null || !id.startsWith("grupo:")) return null
+    val partes = id.split(':', limit = 3)
+    val a = partes.getOrNull(1)?.toIntOrNull()?.let { Acompanantes.de(it) } ?: return null
+    return a to a.misiones?.misiones?.firstOrNull { it.id == partes.getOrNull(2) }
+}
+
+/**
+ * El nombre para la pantalla de una misión de la cola del piloto (v1.216): la Historia, la de un acompañante con su dueño («Mazmorra de
+ * Hielo (de SarenixX)») o la tuya. Antes, lo del grupo salía con su id («grupo:0:eden-eq-4-gelo»).
+ */
+fun nombreEnElPiloto(id: String, datos: roidle.nucleo.ListaDeMisiones): String = when {
+    id == roidle.nucleo.PilotoDeMisiones.HISTORIA -> "Historia"
+    id.startsWith("grupo:") -> misionDelGrupo(id)?.let { (a, m) -> "${m?.nombre ?: "Su misión"} (de ${a.quien()})" } ?: "Misión de un acompañante"
+    else -> datos.misiones.firstOrNull { it.id == id }?.nombre ?: id
+}
+
+/**
  * Un personaje tuyo (la principal o un acompañante) leído igual para la pantalla: el resumen del grupo y la ficha de Estado, y las
  * tarjetas de BOT, lo usan sin saber cuál es. Solo lee: no cambia nada del personaje.
  */

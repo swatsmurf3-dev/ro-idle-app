@@ -111,6 +111,9 @@ class PilotoDeMisiones {
         const val COMPRAS_FALLIDAS_MAX = 2
         const val COMPRAS_FALLIDAS_MS = 30 * 60_000L
 
+        /** La ranura del acompañante de una misión del grupo («grupo:ranura:curso»); null si no es del grupo. */
+        fun ranuraDelGrupo(id: String): Int? = if (id.startsWith("grupo:")) id.split(':', limit = 3).getOrNull(1)?.toIntOrNull() else null
+
         /**
          * De las tiendas que venden [item], a cuál ir y su precio: primero las de la calle (el viaje lleva al mapa de la ciudad; las de
          * adentro de un edificio o de la iglesia, después, como las pociones), las de Prontera y la más barata.
@@ -175,6 +178,18 @@ class PilotoDeMisiones {
      * esto, lo recién comprado ya cuenta aunque la lista del servidor no haya llegado (no se compra dos veces ni se sale a cazarlo).
      */
     @Volatile var enMochila: ((Int) -> Int)? = null
+
+    /**
+     * Lo de un acompañante para su curso del Eden que caza el grupo («grupo:ranura:curso», v1.216): cuántos de un objeto hay en SU mochila
+     * (sin lo puesto) y el zeny que puede gastar. Lo que su curso pide entregar cuenta en su mochila, no en la de la principal.
+     */
+    class Bolsa(val enMochila: (Int) -> Int, val zenyLibre: Long?)
+
+    /**
+     * La [Bolsa] del acompañante de cada ranura (la pone el servicio para la principal); null = no se sabe. Con ella, lo que su curso pide
+     * y vende una tienda lo compra él (v1.216: antes el curso esperaba para siempre «no encuentro un mapa… que abra para todo el grupo»).
+     */
+    @Volatile var bolsaDelGrupo: ((Int) -> Bolsa?)? = null
 
     /** Cuándo se pidió pasar las misiones a «Aventura completa» (v1.215): los últimos [ESTILO_MAX]. */
     private val estilosPedidos = java.util.concurrent.CopyOnWriteArrayList<Long>()
@@ -521,13 +536,19 @@ class PilotoDeMisiones {
             }
         }
         tocadas += m.id
+        // El curso del Eden de un acompañante (v1.216): lo que pide entregar cuenta en SU mochila y lo compra él. Su prueba de clase la
+        // compra su propio piloto (aquí no se cuenta ninguna mochila: la de la principal no es la suya).
+        val grupo = delGrupo(m)
+        val bolsa = if (m.tipo == "eden-grupo") ranuraDelGrupo(m.id)?.let { bolsaDelGrupo?.invoke(it) } else null
+        val mochila = if (grupo) bolsa?.enMochila else enMochila
         // Lo que hay en la mochila ya cuenta (v1.213): lo recién comprado o juntado no se sale a cazar mientras llega la lista nueva.
         val cumplido = { o: Objetivo -> o.completo || (cuentaLaMochila && o.itemId != null && o.total != null && o.total > 0 &&
-            (enMochila?.invoke(o.itemId) ?: 0) >= o.total) }
+            (mochila?.invoke(o.itemId) ?: 0) >= o.total) }
         // Lo que ya tienes en el armazém y no conviene cazar se saca de ahí (v1.215: gratis, antes que comprarlo).
-        if (cuentaLaMochila && !delGrupo(m)) decidirRetiro(m, catalogo, cumplido, ahora)?.let { return it }
+        if (cuentaLaMochila && !grupo) decidirRetiro(m, catalogo, cumplido, ahora)?.let { return it }
         // Lo que vende una tienda y no conviene cazar va primero: un viaje a la tienda trae todo lo de la misión que vende (v1.213).
-        if (cuentaLaMochila && !delGrupo(m)) decidirCompra(m, catalogo, cumplido, ahora)?.let { return it }
+        if (cuentaLaMochila && (!grupo || bolsa != null))
+            decidirCompra(m, catalogo, cumplido, ahora, mochila, if (grupo) bolsa?.zenyLibre else zenyLibre)?.let { return it }
         val obj = m.objetivos.firstOrNull { !cumplido(it) && !it.mapa.isNullOrBlank() && !esDeTienda(it) }
         if (obj != null) {
             val mapa = obj.mapa!!.substringBefore('@')
@@ -564,9 +585,8 @@ class PilotoDeMisiones {
             return PasoPiloto.Cazar(m.id, o.copy(mapa = mapa.id, mapaNombre = mapa.nombre), mapa.id, ignorar, item)
         }
         val sinMapa = m.objetivos.firstOrNull { !cumplido(it) }
-        // El curso o la prueba de un acompañante sin un mapa que abra para todo el grupo: espera (no es «hazlo dentro del juego»).
-        if (sinMapa != null && delGrupo(m))
-            return PasoPiloto.Esperar("«${m.nombre}»: no encuentro un mapa con «${sinMapa.texto}» que abra para todo el grupo.")
+        // El curso o la prueba de un acompañante sin cómo cazarlo con todo el grupo ni comprarlo: por qué (v1.216).
+        if (sinMapa != null && grupo) return sinCaminoDelGrupo(m, sinMapa, catalogo, bolsa, ahora)
         return if (sinMapa != null) sinCamino(m, sinMapa, catalogo, cuentaLaMochila, ahora)
         else PasoPiloto.Esperar("«${m.nombre}»: objetivos cumplidos, esperando que el servidor la marque lista.")
     }
@@ -650,7 +670,8 @@ class PilotoDeMisiones {
      * viaje, hasta donde alcance [zenyLibre]. Si no alcanza ni para uno: lo que se puede cazar, se caza (null); si no, se espera
      * juntando zeny. Lo que ya se intentó comprar sin éxito [COMPRAS_FALLIDAS_MAX] veces se deja un rato.
      */
-    private fun decidirCompra(m: Mision, catalogo: Catalogo?, cumplido: (Objetivo) -> Boolean, ahora: Long): PasoPiloto? {
+    private fun decidirCompra(m: Mision, catalogo: Catalogo?, cumplido: (Objetivo) -> Boolean, ahora: Long,
+                              mochila: ((Int) -> Int)?, libre: Long?): PasoPiloto? {
         if (tiendas.isEmpty()) return null
         class Opcion(val compra: CompraDeMision, val tienda: Tienda)
         val opciones = m.objetivos.mapNotNull { o ->
@@ -658,7 +679,7 @@ class PilotoDeMisiones {
             val total = o.total?.takeIf { it > 0 } ?: return@mapNotNull null
             if (cumplido(o)) return@mapNotNull null
             val (tienda, precio) = tiendaPara(tiendas, item) ?: return@mapNotNull null
-            val tengo = enMochila?.invoke(item) ?: 0
+            val tengo = mochila?.invoke(item) ?: 0
             val faltan = (total - maxOf(o.actual ?: 0L, tengo.toLong())).coerceIn(0L, 30_000L).toInt()
             if (faltan <= 0) return@mapNotNull null
             // Primero cómo salió la compra pedida (si no sumó, cuenta como fallida); después, si ya se intentó demasiado.
@@ -667,7 +688,6 @@ class PilotoDeMisiones {
             Opcion(CompraDeMision(item, faltan, tengo, precio, o), tienda)
         }
         if (opciones.isEmpty()) return null
-        val libre = zenyLibre
         for ((tienda, deEsta) in opciones.groupBy { it.tienda.id }.values.map { it.first().tienda to it }) {
             var queda = libre ?: break
             val compras = ArrayList<CompraDeMision>()
@@ -683,7 +703,30 @@ class PilotoDeMisiones {
         val sinCaza = opciones.firstOrNull { !cazable(it.compra.objetivo, catalogo) } ?: return null
         val c = sinCaza.compra
         return PasoPiloto.Esperar("«${m.nombre}»: ${c.objetivo.texto} — se compra en ${sinCaza.tienda.nombre} (${"%,d".format(c.precio)} z c/u, faltan ${c.cantidad}); " +
-            (libre?.let { "junto zeny: tienes ${"%,d".format(maxOf(0L, it))} z libres sobre tu reserva." } ?: "todavía no sé cuánto zeny tienes."))
+            (if (delGrupo(m)) libre?.let { "junto zeny: tiene ${"%,d".format(maxOf(0L, it))} z libres sobre su reserva." } ?: "todavía no sé cuánto zeny tiene."
+            else libre?.let { "junto zeny: tienes ${"%,d".format(maxOf(0L, it))} z libres sobre tu reserva." } ?: "todavía no sé cuánto zeny tienes."))
+    }
+
+    /**
+     * [o] del curso o de la prueba de un acompañante no se puede cazar con todo el grupo ni comprar: por qué (v1.216; antes siempre
+     * «no encuentro un mapa… que abra para todo el grupo», también para un objeto que vende una tienda).
+     */
+    private fun sinCaminoDelGrupo(m: Mision, o: Objetivo, catalogo: Catalogo?, bolsa: Bolsa?, ahora: Long): PasoPiloto {
+        val item = o.itemId ?: return PasoPiloto.Esperar("«${m.nombre}»: no encuentro un mapa con «${o.texto}» que abra para todo el grupo.")
+        tiendaPara(tiendas, item)?.let { (t, _) ->
+            return PasoPiloto.Esperar(when {
+                // Su prueba la compra él con su propio piloto (la de la principal no sale a comprar por él).
+                m.tipo != "eden-grupo" -> "«${m.nombre}»: «${o.texto}» se compra en ${t.nombre}; lo compra él con su prueba."
+                bolsa == null -> "«${m.nombre}»: «${o.texto}» se compra en ${t.nombre}; espero a saber qué lleva y cuánto zeny tiene."
+                compraBloqueada(m.id, item, ahora) -> "«${m.nombre}»: no pude comprar «${o.texto}» en ${t.nombre}; lo vuelvo a intentar en unos minutos."
+                else -> "«${m.nombre}»: «${o.texto}» se compra en ${t.nombre}; todavía no alcanza su zeny."
+            })
+        }
+        val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { item in it.drops } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }
+        if (abre != null && nivelPersonaje in 1 until abre)
+            return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» solo cae en mapas que abren desde el nivel $abre para todo el grupo; sigo cuando lleguen.")
+        return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda de NPC ni cae de los monstruos de los mapas " +
+            "de caza (puede salir de cajas, de la Culinária o del mercado). Ponlo en su mochila y el piloto sigue solo.")
     }
 
     /**

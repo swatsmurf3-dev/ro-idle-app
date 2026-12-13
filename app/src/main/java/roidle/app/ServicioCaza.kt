@@ -3830,18 +3830,29 @@ class ServicioCaza : Service() {
      */
     private fun prepararCompras(p: roidle.nucleo.PilotoDeMisiones, a: Acompanante?) {
         p.tiendas = Registro.datos.tiendas
-        val mo = a?.mochila ?: Registro.mochila
-        val zeny = if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")
-        p.zenyLibre = zeny?.let { z ->
-            val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
-            val vendible = Registro.valorVendible(mo, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
-            z + vendible - roidle.nucleo.DirectorDeEquipo.reservaOperativa(z)
-        }
+        p.zenyLibre = zenyParaMisiones(a)
         p.enMochila = { id -> (a?.mochila ?: Registro.mochila).filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }
+        // Los cursos del Eden de los acompañantes que caza el grupo (v1.216): lo que piden cuenta en la mochila de cada uno y lo compra él.
+        p.bolsaDelGrupo = if (a != null) null else { ranura: Int ->
+            companeros.firstOrNull { it.a.ranura == ranura }?.a?.let { ac ->
+                roidle.nucleo.PilotoDeMisiones.Bolsa({ id -> ac.mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }, zenyParaMisiones(ac))
+            }
+        }
         // Lo que se vio en el armazém de la Kafra (v1.215): lo que pide una misión y tienes guardado se saca de ahí. Solo la principal fuera
         // del grupo de otro líder (la visita la saca del grupo, como el armazém automático).
         p.enArmazem = if (a != null || Registro.grupoMiembro || ranurasExternas != null) null else
             contenidoArmazem(getSharedPreferences("armazem", Context.MODE_PRIVATE), Registro.nombrePersonaje).takeIf { it.isNotEmpty() }?.let { c -> { id: Int -> c[id] ?: 0 } }
+    }
+
+    /**
+     * El zeny que [a] (null = la principal) puede gastar en lo que piden sus misiones: el que tiene más lo que vende en el mismo viaje,
+     * menos el 10 % que guarda siempre; null = todavía no se sabe.
+     */
+    private fun zenyParaMisiones(a: Acompanante?): Long? {
+        val z = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: return null
+        val vender: (roidle.nucleo.EnMochila) -> Boolean = if (a != null) { o -> a.sePuedeVender(o) } else { o -> Registro.sePuedeVender(o) }
+        val vendible = Registro.valorVendible(a?.mochila ?: Registro.mochila, { o -> Registro.cuantoVender(o, if (a != null) a.misiones else Registro.misiones) }, vender)
+        return z + vendible - roidle.nucleo.DirectorDeEquipo.reservaOperativa(z)
     }
 
     /**
@@ -4049,20 +4060,24 @@ class ServicioCaza : Service() {
             }
             is roidle.nucleo.PasoPiloto.Comprar -> {
                 val queCosa = paso.compras.joinToString(", ") { "${it.cantidad} × ${Registro.datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}" }
+                // El curso del Eden de un acompañante (v1.216): lo compra él, que es quien lo entrega (cuenta en su mochila).
+                val ranura = roidle.nucleo.PilotoDeMisiones.ranuraDelGrupo(paso.mision)
+                val comp = ranura?.let { r -> companeros.firstOrNull { it.a.ranura == r } }
                 // Una salida por compra (la misma no se repite en 3 min): si no sumó nada, el piloto la cuenta como fallida.
                 val clave = "compra:${paso.mision}:" + paso.compras.joinToString(",") { "${it.itemId}" }
                 if (clave != ultimaAccion || ahora - ultimaAccionEn > 180_000) {
-                    val porQueNo = comprarParaMision(null, paso, nombre(paso.mision))
+                    val porQueNo = if (ranura != null && comp == null) "su acompañante no está conectado" else comprarParaMision(comp, paso, nombre(paso.mision))
                     when {
                         porQueNo == null -> { ultimaAccion = clave; ultimaAccionEn = ahora; p.compraPedida(paso, ahora) }
                         porQueNo.isNotEmpty() -> {
                             ultimaAccion = clave; ultimaAccionEn = ahora
-                            Registro.anotar("Misión «${nombre(paso.mision)}»: no salgo a comprar $queCosa: $porQueNo.")
+                            Registro.anotar("${comp?.let { "[${it.a.quien()}] " } ?: ""}Misión «${nombre(paso.mision)}»: no salgo a comprar $queCosa: $porQueNo.")
                             paso.compras.forEach { p.compraFallida(paso.mision, it.itemId, ahora) }
                         }
                     }
                 }
-                "«${nombre(paso.mision)}»: compro $queCosa en ${paso.tienda.nombre}."
+                if (comp != null) "«${nombre(paso.mision)}»: ${comp.a.quien()} compra $queCosa en ${paso.tienda.nombre}."
+                else "«${nombre(paso.mision)}»: compro $queCosa en ${paso.tienda.nombre}."
             }
             is roidle.nucleo.PasoPiloto.Retirar -> {
                 val queCosa = paso.retiros.joinToString(", ") { "${it.cantidad} × ${Registro.datos.objeto(it.itemId)?.nombre ?: "objeto ${it.itemId}"}" }
