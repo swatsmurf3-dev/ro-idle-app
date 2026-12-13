@@ -4534,3 +4534,65 @@ el equipo y el refino.
     - sin zeny sobre la reserva, ninguna;
   - la Compacta sale de la lista cuando ya no la lleva.
 - El núcleo, en verde: 881 pruebas. La app, en «Pruebas».
+
+## La Despensa del homúnculo (v1.221, 13-dic-2026)
+
+**Pedido** (Angel): «4», el mismo de la v1.219. Esta versión trae «la Despensa del homúnculo».
+
+### Qué es (juego, 9-dic)
+
+- Una reserva en la ventana del homúnculo, solo para sus comidas: Ração para Bichinho (537), Garleta (910), Scell (911), Zargônio
+  (912) y Ração Alquímica (9002101). Está fuera de la mochila y **no pesa**. Caben 1.000 en total.
+- La alimentación automática del servidor come **primero de la Despensa** y después de la mochila. Al despertar del Dormir pasa lo
+  mismo, sin tocar la comida de la mochila que pide una misión aceptada.
+- Lo guardado ahí **no cuenta para las misiones**. Es del personaje: queda aunque el homúnculo se vaya.
+- Las comidas pesan 0,1 cada una: 200 Rações para Bichinho pesan 20.
+
+### Qué estaba mal
+
+La app no la usaba. La línea del Alquimista guarda entera la comida del homúnculo (no la vende), así que la cargaba en la mochila
+y ocupaba peso de botín.
+
+### Qué cambia
+
+- **Quién:** la línea del Alquimista (Alquimista, Creador y Alquimista Bebé: clases 18, 4019 y 4041), la principal o un acompañante.
+- **Si el juego la ofrece:** como el cliente, la app solo la abre si el servidor la anuncia. El anuncio viene en el estado entero
+  de las habilidades (`despensaDoHomunculo: 1`, ZC 4090, a veces en pedazos). La app lo pide con el mismo paquete que manda el
+  cliente al abrir la ventana de habilidades (CZ 4089), una vez por servidor de mapa.
+- **Cada 30 min cazando**, con la conexión estable y sin mandado, viaje, muerte ni configuración pendiente:
+  1. abre la Despensa (`abrir`) y escribe el panel del lazo, como mucho cada 6 h: «Homúnculo: intimidad 456/1000 (Neutro), Leal en
+     ~3,5 h de juego, comida para ~12 h…»;
+  2. **saca lo que piden las misiones** y está guardado pero no en la mochila. Guardado, la misión no lo cuenta;
+  3. **guarda la comida del homúnculo que sobra**: deja en la mochila 10 y lo que piden las misiones. Las 10 son para preparar a mano
+     la Ração Alquímica, que pide una de cada comida en la mochila. Guarda hasta lo que entra, y nada si sobran menos de 10;
+  4. si la comida alcanza para menos de 2 h, avisa una vez cada 6 h. Sin comida y con mucha hambre, el bot del juego manda al
+     homúnculo a descansar;
+  5. cierra la Despensa (`fechar`).
+- **Un pedido a la vez**, como la ventana del juego. Espera la respuesta hasta 10 s; sin respuesta o con un «no», cierra y vuelve en
+  30 min. Como mucho 4 pedidos por vuelta, y nunca dos veces el mismo, aunque la mochila tarde en enterarse.
+- **Lo que no toca:** las otras comidas (sirven para preparar la Ração Alquímica) y la Ração Alquímica misma (la alimentación
+  automática solo la come con su casilla marcada).
+- **Lo que dice:** «Despensa del homúnculo: guardé 190 Ración para Bichito; ahí no pesan (en la mochila dejo 10 y lo que piden las
+  misiones). Ahora tiene 220/1000.»
+
+### Lo que hay que saber
+
+- **No compra comida:** la app nunca la compró. Si avisa que queda poca, hay que comprarla a mano. La Ração para Bichinho está en la
+  plaza de Prontera (1.000 z). La Garleta, el Scell y el Zargônio, en Juno (Mercader de Herramientas) y en los interiores de Geffen
+  (Negociante) y de Lighthalzen (Mercader).
+- No se probó en vivo: el protocolo sale del cliente del juego (`criarDespensa` y `lerDespensa`) y de la página del Bot de la wiki.
+
+### Comprobado
+
+- `DespensaTest` (11 pruebas):
+  - el estado como lo lee el cliente, con y sin homúnculo, ya Leal, el resultado de guardar y sacar, y lo que no vale;
+  - los pedidos como la ventana, y el del estado de las habilidades (2 bytes);
+  - cuánto guarda: de 200 deja 10; con una misión que pide 50, deja 60; solo lo que entra; nada si sobran menos de 10, con la
+    Despensa llena, sin homúnculo o con una comida que no admite;
+  - cuánto saca: lo que falta para las misiones, hasta lo guardado;
+  - el anuncio, también en pedazos; un pedazo fuera de orden corta la secuencia;
+  - en la sesión, un Alquimista: pide el anuncio con la conexión estable, abre, saca 20 Garletas para una misión, guarda 190, cierra
+    y vuelve a los 30 min;
+  - sin anuncio no abre, y lo vuelve a preguntar en otro servidor de mapa. Si no contesta en 10 s, cierra y avisa;
+  - con poca comida, avisa; otra clase no pide nada.
+- El núcleo, en verde: 892 pruebas. La app, en «Pruebas».

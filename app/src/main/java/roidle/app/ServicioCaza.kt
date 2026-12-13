@@ -287,6 +287,8 @@ class ServicioCaza : Service() {
         s.datosDelJuego = Registro.datos
         // Encajar las cartas de la build va con el interruptor del equipo, con cualquier modo (v1.204: antes solo en «Automático»).
         s.encajarCartas = { Autopiloto.progresionEquipo }
+        // La Despensa del homúnculo (v1.221): lo que piden las misiones aceptadas se queda en la mochila (guardado ahí, no cuenta).
+        s.paraMisiones = { id -> Registro.pedidoPorMisiones(id, Registro.misiones) }
         Registro.albumPrincipal = s.album
         // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
         s.codexAutomatico = Preferencias.codexAutomatico(this)
@@ -646,6 +648,7 @@ class ServicioCaza : Service() {
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
         s2.datosDelJuego = Registro.datos
         s2.encajarCartas = { Autopiloto.progresionEquipo }
+        s2.paraMisiones = { id -> Registro.pedidoPorMisiones(id, a.misiones) }
         a.album = s2.album
         s2.codexAutomatico = Preferencias.codexAutomatico(this)
         s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.conAciertoYEsquiva(roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)),

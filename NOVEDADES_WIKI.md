@@ -34,7 +34,7 @@ juego).
 | 3-dic | Culinária | Cocinar y comer platos | Sí (v1.209). La quest se hace a mano |
 | 4-dic | Armazém en lote | Guardar y sacar muchas cosas de una vez | Sí (v1.207) |
 | 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
-| 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | No (los bonos los aplica el servidor) |
+| 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | La Despensa sí (v1.221). Los bonos los aplica el servidor |
 | 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | Sí (v1.217). Antes usaba 130 y calculaba lanzamientos más cortos |
 | 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | Sí (v1.219), con la herramienta corregida |
 | 9 al 13-dic | Motor 265 → 271 | Balance de habilidades | Sí (v1.206, v1.210 y v1.213) |
@@ -55,8 +55,9 @@ juego).
 4. **Pociones Compactas. Hecho en la v1.220.** Hacen lo mismo y pesan mucho menos: la Roja pesa 1 en vez de 5. La app compraba
    siempre la más barata por HP, así que nunca elegía la Compacta. Ahora completa con Compactas cuando con las normales que caben
    volvería a la tienda en menos de 20 min de caza ([detalle](#poções-2-dic)).
-5. **Despensa del homúnculo.** Guarda hasta 1.000 comidas sin peso, y esas comidas no cuentan para las misiones. Solo importa si hay un
-   Alquimista en el grupo ([detalle](#5-el-homúnculo-ressonância-despensa-ração-alquímica-e-intimidad-7-y-9-dic)).
+5. **Despensa del homúnculo. Hecho en la v1.221.** Guarda hasta 1.000 comidas sin peso, y esas comidas no cuentan para las misiones.
+   La línea del Alquimista guarda ahí cada 30 min la comida del homúnculo que sobra en la mochila y saca lo que piden las misiones
+   ([detalle](#5-el-homúnculo-ressonância-despensa-ração-alquímica-e-intimidad-7-y-9-dic)).
 6. **Sin cambio:**
    - El Cofre: Angel no quiere donar zeny.
    - La Família: guardar pide VIP.
@@ -449,10 +450,16 @@ Con **Leal** (911 o más) es entero.
 
 ### La app y el homúnculo
 
-La app no toca al homúnculo: lo alimenta el servidor. Hoy solo guarda su comida para no venderla: los ids 537, 910, 911 y 912 para la
+La app no alimenta al homúnculo: lo alimenta el servidor. Guarda su comida para no venderla: los ids 537, 910, 911 y 912 para la
 línea del Alquimista (`Registro.kt`). La Ração Alquímica (9002101) tampoco se vende, porque los ids desde 9.000.000 nunca se venden.
 
-Mejora posible para la fase del peso: guardar la comida en la Despensa en vez de la mochila. No pesa y la misión no la pide.
+**Desde la v1.221 usa la Despensa** (`Despensa.kt`), solo si el juego la anuncia en el estado de las habilidades
+(`despensaDoHomunculo: 1`). Cada 30 min cazando:
+- saca lo que piden las misiones aceptadas y está guardado;
+- guarda la comida de su homúnculo que sobra en la mochila, dejando 10 y lo que piden las misiones;
+- avisa si la comida alcanza para menos de 2 h.
+
+No toca las otras comidas ni la Ração Alquímica, y no compra comida.
 
 ## 6. Culinária (3-dic)
 
@@ -1050,7 +1057,7 @@ sale otra.
 3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y
    reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
 4. ~~**Pociones Compactas** cuando el peso aprieta: ¿sí o no?~~ Sí (Angel: «4»). Hecho en la v1.220.
-5. **Despensa:** ¿guardar ahí la comida del homúnculo? Solo importa con un Alquimista en el grupo.
+5. ~~**Despensa:** ¿guardar ahí la comida del homúnculo?~~ Sí (Angel: «4»). Hecho en la v1.221.
 6. **Reset de habilidades gratis hasta el 10/01/2027:** ¿lo hace la app sola, una vez por personaje, según su build, o lo haces tú?
    Después cuesta 1.000.000 z (sección 13).
 7. **La pieza rota:** ¿que la app la lleve sola al NPC «Conserto» y pague? Hoy avisa. Recomiendo esperar a ver en vivo la primera, para

@@ -197,6 +197,16 @@ Con el próximo diagnóstico confirmar:
       - la Compacta entra en la lista del bot después de su normal y sale cuando se acaba.
     - *Comprobar:* en el registro, «completo con N × Poción … Compacta» solo con la mochila muy llena. El personaje deja de ir y volver
       de la tienda cada pocos minutos. Detalle en `ESPECIFICACION.md`, sección v1.220.
+24. ✓ v1.221 · **La Despensa del homúnculo.**
+    - *Evidencia:* página del Bot y ventana del homúnculo (9-dic): una reserva sin peso de 1.000 comidas, de donde la alimentación
+      automática come primero. La app cargaba toda la comida del homúnculo en la mochila.
+    - *Cómo:*
+      - solo la línea del Alquimista, y solo si el juego la anuncia;
+      - cada 30 min cazando: saca lo que piden las misiones y guarda la comida del homúnculo que sobra (deja 10 y lo de las
+        misiones);
+      - un pedido a la vez, y al terminar la cierra; avisa si la comida alcanza para menos de 2 h.
+    - *Comprobar:* en el registro del Alquimista, «Despensa del homúnculo: guardé N …» y el panel «Homúnculo: intimidad …». La mochila
+      pesa menos. Detalle en `ESPECIFICACION.md`, sección v1.221.
 
 ---
 

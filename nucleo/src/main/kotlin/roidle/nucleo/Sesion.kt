@@ -718,6 +718,149 @@ class Sesion(
         if (albumAbierto) { albumAbierto = false; pedirAlAlbum("fechar") }
     }
 
+    // ── La Despensa del homúnculo (v1.221) ──────────────────────────────────────────────────────────────
+
+    /** Lo pone la app: cuántos de un objeto piden las misiones aceptadas (eso no se guarda: en la Despensa la misión no lo cuenta). */
+    @Volatile var paraMisiones: (Int) -> Long = { 0L }
+    /** Lo último que mandó la Despensa (para el diagnóstico); null si no se abrió en esta conexión. */
+    @Volatile var despensa: Despensa.Estado? = null
+        private set
+    private val anuncioDespensa = Despensa.Anuncio()
+    /** Si el servidor la ofrece: null = no se sabe todavía en este servidor de mapa (se pide el estado de las habilidades). */
+    private var despensaAnunciada: Boolean? = null
+    private var despensaRevisadaEn = Long.MIN_VALUE / 2
+    private var despensaAbierta = false
+    /** Lo que se espera: «habilidades» (el anuncio), «abrir», «depositar» o «retirar». */
+    private var despensaEsperando: String? = null
+    private var despensaPedidoEn = 0L
+    /** Lo pedido en esta vuelta (acción e id): no se repite aunque la mochila tarde en enterarse. */
+    private val despensaHechos = HashSet<Pair<String, Int>>()
+    /** Cuándo se escribió el panel del lazo (intimidad, horas hasta Leal y de comida): una vez cada 6 h como mucho. */
+    private var despensaPanelEn = Long.MIN_VALUE / 2
+    private var despensaAvisoComidaEn = Long.MIN_VALUE / 2
+
+    /** Otra conexión al servidor de mapa: como `novaConexao` del cliente, el anuncio se vuelve a pedir y la ventana queda cerrada. */
+    private fun despensaNuevaConexion() {
+        anuncioDespensa.reiniciar(); despensaAnunciada = null
+        despensaAbierta = false; despensaEsperando = null; despensaHechos.clear()
+    }
+
+    private fun esperarDespensa(que: String) { despensaEsperando = que; despensaPedidoEn = ahora }
+
+    private fun cerrarDespensa() {
+        despensaEsperando = null
+        if (despensaAbierta) { despensaAbierta = false; Despensa.pedir("fechar")?.let { enviar(it) } }
+    }
+
+    /**
+     * Cada 30 min cazando, con un Alquimista o un Creador (el homúnculo es suyo): si el servidor ofrece la Despensa, la abre, saca lo
+     * que piden las misiones y guarda la comida del homúnculo que sobra en la mochila (deja 10 y lo de las misiones). Un pedido a la
+     * vez, como la ventana del juego; al terminar, la cierra.
+     */
+    private fun revisarDespensa() {
+        if (claseActual !in Despensa.CLASES || !protocoloEstable) return
+        despensaEsperando?.let { que ->
+            val espera = if (que == "habilidades") Despensa.ESPERA_HABILIDADES_MS else Despensa.ESPERA_MS
+            if (ahora - despensaPedidoEn < espera) return
+            if (que == "habilidades") { despensaEsperando = null; despensaRevisadaEn = ahora; return } // sin respuesta: en 30 min otra vez
+            linea("Despensa del homúnculo: el servidor no contestó; vuelvo a mirar en 30 min.")
+            cerrarDespensa()
+            return
+        }
+        // Una vuelta que quedó abierta sin nada pendiente (no debería pasar): se cierra.
+        if (despensaAbierta) { cerrarDespensa(); return }
+        if (ahora - despensaRevisadaEn < Despensa.CADA_MS || enMandado || muerto || viajando || configuracionPendiente) return
+        when (despensaAnunciada) {
+            null -> { esperarDespensa("habilidades"); enviar(Despensa.pedirHabilidades()) }
+            false -> despensaRevisadaEn = ahora
+            true -> {
+                despensaRevisadaEn = ahora; despensaHechos.clear()
+                Despensa.pedir("abrir")?.let { despensaAbierta = true; esperarDespensa("abrir"); enviar(it) }
+            }
+        }
+    }
+
+    private fun recibirHabilidades(texto: String) {
+        val anunciada = anuncioDespensa.recibir(texto) ?: return
+        if (anunciada && despensaAnunciada != true && claseActual in Despensa.CLASES) {
+            linea("Despensa del homúnculo: el juego la ofrece; guardo ahí la comida del homúnculo que sobra en la mochila (no pesa).")
+            // Recién anunciada (aunque la respuesta llegue tarde o sin pedirla): se abre en el tic siguiente, no en 30 min.
+            despensaRevisadaEn = Long.MIN_VALUE / 2
+        }
+        despensaAnunciada = anunciada
+        if (despensaEsperando == "habilidades") {
+            despensaEsperando = null
+            if (!anunciada) despensaRevisadaEn = ahora
+        }
+    }
+
+    private fun recibirDespensa(texto: String) {
+        val e = Despensa.leer(texto) ?: return
+        despensa = e
+        val r = e.resultado
+        when {
+            // Al abrir llega el estado (si trae un resultado viejo, no importa).
+            despensaEsperando == "abrir" -> {
+                despensaEsperando = null
+                if (ahora - despensaPanelEn >= 6 * 3_600_000L) {
+                    despensaPanelEn = ahora
+                    linea("Homúnculo: ${Despensa.panel(e)}. Despensa ${e.total}/${e.tope}.")
+                }
+            }
+            // Como la ventana del juego: el estado con resultado es la respuesta al pedido en vuelo.
+            r != null && (despensaEsperando == "depositar" || despensaEsperando == "retirar") -> {
+                despensaEsperando = null
+                val (cual, id, n) = despensaUltimo ?: Triple(r.acao, 0, 0)
+                val nombre = datosDelJuego?.objeto(id)?.nombre ?: "objeto $id"
+                if (!r.ok) {
+                    linea("Despensa del homúnculo: no pude ${if (cual == "depositar") "guardar" else "sacar"} $nombre (${r.texto}); vuelvo a mirar en 30 min.")
+                    cerrarDespensa()
+                    return
+                }
+                linea(if (cual == "depositar") "Despensa del homúnculo: guardé $n $nombre; ahí no pesan (en la mochila dejo ${Despensa.DEJAR_EN_MOCHILA} y lo que piden las misiones). Ahora tiene ${e.total}/${e.tope}."
+                      else "Despensa del homúnculo: saqué $n $nombre para una misión (guardada ahí, la misión no la cuenta).")
+            }
+            // Una novedad que manda sola (el homúnculo comió) o una respuesta tardía: nada que hacer.
+            else -> return
+        }
+        if (!despensaAbierta) return
+        siguienteEnDespensa(e)
+    }
+
+    private var despensaUltimo: Triple<String, Int, Int>? = null
+
+    private fun pedirALaDespensa(acao: String, id: Int, n: Int): Boolean {
+        val b = Despensa.pedir(acao, id, n) ?: return false
+        despensaHechos += acao to id
+        despensaUltimo = Triple(acao, id, n)
+        esperarDespensa(acao)
+        enviar(b)
+        return true
+    }
+
+    /** Lo siguiente de la vuelta: sacar lo de las misiones, guardar lo que sobra y, si no queda nada, avisar si falta comida y cerrar. */
+    private fun siguienteEnDespensa(e: Despensa.Estado) {
+        if (!enMandado && !muerto && !viajando && despensaHechos.size < Despensa.PEDIDOS_POR_VUELTA) {
+            val misiones = paraMisiones
+            Despensa.aRetirar(e, { mochila.cantidad(it) }, misiones).firstOrNull { ("retirar" to it.first) !in despensaHechos }?.let { (id, n) ->
+                if (pedirALaDespensa("retirar", id, n)) return
+            }
+            val comida = e.comida
+            if (comida != null && ("depositar" to comida) !in despensaHechos) {
+                val n = Despensa.aGuardar(e, minOf(mochila.cantidad(comida), e.enMochila ?: Int.MAX_VALUE), misiones(comida))
+                if (n > 0 && pedirALaDespensa("depositar", comida, n)) return
+            }
+        }
+        val horas = e.horasDeComida
+        if (e.tem && horas != null && horas < Despensa.POCAS_HORAS && ahora - despensaAvisoComidaEn > 6 * 3_600_000L) {
+            despensaAvisoComidaEn = ahora
+            val nombre = e.comida?.let { datosDelJuego?.objeto(it)?.nombre ?: "objeto $it" } ?: "su comida"
+            linea("Homúnculo: le queda comida para ~${Despensa.horasEnTexto(horas)} h ($nombre: ${e.comida?.let { e.guardado[it] } ?: 0} en la Despensa, " +
+                "${e.comida?.let { mochila.cantidad(it) } ?: 0} en la mochila). Sin comida y con mucha hambre, el bot del juego lo manda a descansar.")
+        }
+        cerrarDespensa()
+    }
+
     private val manos = object : ManosDelMandado {
         override val ahora: Long get() = this@Sesion.ahora
         override val mapaActual: String get() = mapaSinExtension()
@@ -1528,6 +1671,7 @@ class Sesion(
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
                 if (!enMandado) avanzarBuild()
                 revisarAlbum()
+                revisarDespensa()
                 // Muerto no se cuenta el tiempo del encaje: el servidor no atiende quitar ni poner hasta revivir (v1.200).
                 if (hp != 0L) encajeActivo?.takeIf { !it.terminado }?.tic(manos)
                 revisarCartas()
@@ -1708,6 +1852,7 @@ class Sesion(
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.nuevoServidor(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 medidorPedidoEn = 0L // y al medidor se lo pide de nuevo en este servidor, con la conexión ya estable (v1.208)
+                despensaNuevaConexion() // la Despensa: el anuncio se vuelve a pedir en este servidor (v1.221)
                 cerrarAnterior() // ya no hace falta el servidor de personajes
                 enviar(Armar.czNotifyActorInit())
                 cambiarPaso(Paso.CAZANDO)
@@ -2080,6 +2225,8 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
+            Despensa.ZC -> recibirDespensa(Leer.json(p))
+            Despensa.ZC_HABILIDADES -> recibirHabilidades(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 it.pracas?.let { l -> pracas = l; pracasConocidas = l; pracasEn = ahora }
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
