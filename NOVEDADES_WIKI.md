@@ -36,7 +36,7 @@ juego).
 | 6-dic | Medidor | Daño y curación del grupo | Sí (v1.208) |
 | 7 y 9-dic | **Ressonância, Despensa y Ração Alquímica** | Bonos del homúnculo según la intimidad. Despensa sin peso de 1.000 unidades. Una comida con +10 % de daño | No (los bonos los aplica el servidor) |
 | 3-dic | Guía «Conjuração e DEX» | El lanzamiento se anula con **DEX 150** | Sí (v1.217). Antes usaba 130 y calculaba lanzamientos más cortos |
-| 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | **Faltan 7** en `buildsOficiales`. Su herramienta borraría 24 bonos del Éden |
+| 4-dic | Builds 28 → 33 | Bruxo de Conjuração Rápida, Super Aprendiz de Magia y otras | Sí (v1.219), con la herramienta corregida |
 | 9 al 13-dic | Motor 265 → 271 | Balance de habilidades | Sí (v1.206, v1.210 y v1.213) |
 | 2 al 11-dic | Guías y sistemas actualizados | Missões, Bot, MVPs, Poções, Cartas, VIP, Asa de Mosca, Runas… | Ver cada sección |
 
@@ -44,7 +44,7 @@ juego).
 
 1. **La DEX que anula el lanzamiento es 150, no 130. Hecho en la v1.217.** La app creía que los magos lanzaban más rápido de lo que
    lanzan: un 30 % más rápido con DEX 99 y un 62 % con DEX 120 ([detalle](#la-dex-que-anula-el-lanzamiento-150-no-130)).
-2. **Builds oficiales.** La wiki tiene 7 que la app no guardó (Bruxo de Conjuração Rápida, Super Aprendiz de Magia, Ninja de
+2. **Builds oficiales. Hecho en la v1.219.** La wiki tiene 7 que la app no guardó (Bruxo de Conjuração Rápida, Super Aprendiz de Magia, Ninja de
    Arremesso…). Una que la app usa, `Rogue/adaga-critico`, ya no existe. Arreglo: corregir primero
    `herramientas/equipo-de-builds.py`, que tal cual borraría el bono de 24 piezas del Éden y del Valhalla. Después, correrla y
    ajustar tres asociaciones ([detalle](#9-builds-nuevas-28--33) y
@@ -840,6 +840,9 @@ La wiki tiene 33 builds oficiales y 99 montajes (antes 28 y 84). `buildsOficiale
 - El Bruxo de Conjuração Rápida y el Super Aprendiz de Magia terminan con DEX 90. Con el arreglo de la DEX 150, la app va a calcular
   bien lo que les rinde esa DEX.
 
+**Hecho en la v1.219:** la herramienta corregida, las 33 builds en `juego.json` y las tres asociaciones. Detalle en
+`ESPECIFICACION.md`, sección v1.219.
+
 ## 10. El motor (265 → 271)
 
 La app está al día: v1.206 con el motor 265, v1.210 con el 267 y v1.213 con el 271. Del 267 al 271 cambiaron 12 habilidades de los
@@ -887,6 +890,10 @@ tiene los de ahora o no los usa:
 | Duración de los buffs del bot | 5 min como mínimo | 4 min en el nivel máximo y la parte proporcional en los otros | No la calcula: los buffs los pone el bot del juego |
 
 ### Antes de poner al día las builds: la herramienta borraría 24 bonos
+
+**Hecho en la v1.219:** `equipo-de-builds.py` ya no toca el bono de lo que la wiki no lista, y `eden-del-motor.py` conserva los
+efectos del motor (índice 11). Con el motor 271 corrido después, los cajados quedan con MATK +15 % (como dice el juego 1.0.8), el
+Dicionário, las adagas y la shuriken sin MATK, y entra la Lança do Éden I. Lo de abajo es como estaba antes.
 
 `herramientas/equipo-de-builds.py` reescribe el bono (índice 10) de **todos** los objetos con el de la wiki. La wiki no lista el
 equipo del Éden ni el del Valhalla, que puso `eden-del-motor.py` con los datos del motor. Si se corre tal cual, borra el bono de
@@ -995,8 +1002,8 @@ sale otra.
 | 1.0.5 | 23-nov | MVPs con más habilidades del clásico. Filtros del Mercado. Misiones del Éden al nivel justo. El Bardo y la Odalisca cantan solo cuando hace falta | Nada |
 | 1.0.6 | 24-nov | Mapas más llenos. Fila de la Praça de EXP a la vista. **El equipo se rompe y se repara**, como en el clásico | **v1.218** (la pieza rota) |
 | 1.0.7 | 26-nov | 8 ciudades en la pestaña Ciudades. **Las cartas salen de la venta al NPC**. Bot con «Fugir de MVP» y «Guardar SP para os buffs» | **v1.218** (las cartas) |
-| 1.0.8 | 27-nov | Têmpera del Ferreiro. 3 intentos en la Sala de MVP. VIP contado en horas. El Mago y el Gatuno vuelven al clásico. Sin castigo de EXP por monstruo más bajo. Los cajados del Éden dan MATK +15 % | El MATK de los cajados va con la puesta al día de las builds |
-| 1.0.9 | 27-nov | Black Friday. Segunda página de habilidades. Lança do Éden I de dos manos (ATK 165). Las semanales del Pase cuentan cualquier monstruo | La lanza va con las builds |
+| 1.0.8 | 27-nov | Têmpera del Ferreiro. 3 intentos en la Sala de MVP. VIP contado en horas. El Mago y el Gatuno vuelven al clásico. Sin castigo de EXP por monstruo más bajo. Los cajados del Éden dan MATK +15 % | **v1.219** (el MATK de los cajados) |
+| 1.0.9 | 27-nov | Black Friday. Segunda página de habilidades. Lança do Éden I de dos manos (ATK 165). Las semanales del Pase cuentan cualquier monstruo | **v1.219** (la lanza) |
 | 1.0.10 | 28-nov | Tasa del 5 % en la troca. Refino y re-roll de runas más caros. Conjunto IV del Éden +0. **Equipo de monstruo a 15 z en el NPC** (antes, 50) | **v1.218** (el precio de venta) |
 | 1.0.11 | 29-nov | La troca vuelve sin tasa. Página 3 de habilidades para la cuenta. El bot vuelve a «Seguir o líder» al entrar en un grupo. EXP del grupo aunque estén quietos | Nada |
 | 1.0.12 | 30-nov | Monge y Mestre más fuertes. Glast Heim 01 con monstruos en las cuatro casas. Prueba del Justiceiro nueva. La flecha puesta a mano pausa la troca automática | Nada: la troca es VIP y viene apagada |
@@ -1033,7 +1040,8 @@ sale otra.
 ## Para decidir (Angel)
 
 1. ~~**¿Arreglo la DEX de conjuración (130 → 150) y sus pruebas?**~~ Hecho en la v1.217.
-2. **¿Pongo al día las builds oficiales (33) y sus asociaciones?** Recomendado. Toca el equipo que la app arma para el Arruaceiro, el
+2. ~~**¿Pongo al día las builds oficiales (33) y sus asociaciones?**~~ Hecho en la v1.219 (Angel: «4»), con el ATK mágico de los
+   cajados del Éden y la Lança do Éden I del motor 271. Antes: recomendado. Toca el equipo que la app arma para el Arruaceiro, el
    Super Aprendiz de magia y el Ninja de arremesso. Antes hay que corregir la herramienta para que no borre el bono del equipo del
    Éden y del Valhalla (sección 12).
 3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y

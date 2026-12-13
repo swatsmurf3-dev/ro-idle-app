@@ -36,7 +36,11 @@ object BuildsOficiales {
         }
     }
 
-    /** La oficial de cada build de la app, por estilo (las que no están: por prefijo y, si no, la primera de su clase). */
+    /**
+     * La oficial de cada build de la app, por estilo (las que no están: por prefijo y, si no, la primera de su clase). v1.219: la
+     * wiki quitó `Rogue/adaga-critico` (el Arruaceiro va a `Rogue/ataque-duplo`) y sumó `Supernovice/magia` y `Ninja/arremesso`
+     * (antes el Super Aprendiz mago caía en la de adaga y el Ninja de arremesso en la mágica, por el prefijo).
+     */
     private val ASOCIACION = mapOf(
         "cavaleiro-tyr" to "Knight/duas-maos", "cavaleiro-agi" to "Knight/duas-maos", "cavaleiro-lanca" to "Knight/lanca",
         "templario-crux" to "Crusader/fe", "templario-gc" to "Crusader/crux-magnum", "templario-lanca" to "Crusader/fe",
@@ -46,7 +50,8 @@ object BuildsOficiales {
         "sacerdote-batalha" to "Priest/batalha", "sacerdote-critico" to "Priest/batalha",
         "monge-combo" to "Monk/combo",
         "assassino-katar" to "Assassin/laminas-destruidoras", "assassino-critico" to "Assassin/katar-critico",
-        "arruaceiro-farm" to "Rogue/adaga-critico", "arruaceiro-arco" to "Rogue/adaga-critico",
+        "arruaceiro-farm" to "Rogue/ataque-duplo", "arruaceiro-arco" to "Rogue/ataque-duplo",
+        "superaprendiz-mago" to "Supernovice/magia", "ninja-arremesso" to "Ninja/arremesso",
         "justiceiro-escopeta" to "Gunslinger/espingarda",
         "taekwon-chutes" to "Star_Gladiator/chutes",
     )

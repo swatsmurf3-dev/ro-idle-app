@@ -177,6 +177,16 @@ Con el próximo diagnóstico confirmar:
       - la copia del juego trae las notas del servidor.
     - *Comprobar:* en los eventos vuelve «Refino: +N → +M logrado». Ninguna carta sale en lo vendido. Si algo se rompe, «… está
       rota …». Detalle en `ESPECIFICACION.md`, sección v1.218.
+22. ✓ v1.219 · **Las 33 builds oficiales y las armas del Éden del motor 271.**
+    - *Evidencia:* Angel: «4» (poner al día las builds oficiales, la Torre, las Pociones Compactas y la Despensa). La wiki de
+      diciembre trae 33 builds (la app tenía 27) y quitó la que usaba el Arruaceiro. La herramienta de las builds borraba el bono del
+      equipo del Éden. La app elegía equipo con el MATK fijo de los cajados del Éden, que desde el juego 1.0.8 dan +15 %.
+    - *Cómo:*
+      - la herramienta solo toca lo que la wiki lista;
+      - las 33 builds, y el Arruaceiro, el Super Aprendiz mago y el Ninja de arremesso con su oficial nueva;
+      - el equipo del Éden del motor 271, con sus efectos y la Lança do Éden I.
+    - *Comprobar:* el Arruaceiro arma lo de «Ataque Duplo». Entre bastones, la app elige por la INT, la DEX y el ATK, no por un MATK
+      fijo que el juego ya no da. Detalle en `ESPECIFICACION.md`, sección v1.219.
 
 ---
 

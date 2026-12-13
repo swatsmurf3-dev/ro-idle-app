@@ -14,6 +14,10 @@ Las armas (v1.172): antes solo iban 15 de las 32, como «armas de referencia» y
 Intermedio de casi todos los tipos y la Guitarra I, así que la app no sabía qué eran, no las comparaba y nunca se las ponía. Lo del
 Eden viene refinado de fábrica y no se puede refinar más (confirmado en el juego: no da la opción), aunque el motor marque como
 refinables los dos sombreros. El refino que trae cada pieza lo lee la app de la mochila.
+
+v1.219: al actualizar una pieza se conservan sus efectos del motor (índice 11, de datos-del-motor.py); antes se perdían. Con el
+motor 271, los cajados del Éden y del Valhalla dan ATQ mágico +15 % en vez del fijo (juego 1.0.8), el diccionario, las dagas y la
+shuriken no traen ATQ mágico, y entra la Lança do Éden I de dos manos (juego 1.0.9).
 """
 import json
 import pathlib
@@ -97,6 +101,8 @@ for pid, o in sorted(piezas.items()):
               list(o.get("jobs") or []), int(o.get("slots") or 0), int(o.get("equipLevelMin") or 0), genero]
     fila = [pid, nombre_es(o["name"]), o["name"], "Arma" if arma else "Armadura", [], 0, equipo, [], 0, int(o.get("weight") or 0), bonus]
     if pid in por_id:
+        # Lo que va después del bono (los efectos del motor, índice 11) lo pone otra herramienta: se conserva.
+        fila += juego["objetos"][por_id[pid]][11:]
         juego["objetos"][por_id[pid]] = fila
         actualizadas.append(o["name"])
     else:

@@ -194,9 +194,10 @@ object DirectorDeEquipo {
     private fun atkCon(o: DatosDelJuego.Objeto, refino: Int): Int = (o.equipo?.atk ?: 0) + refino * Luchador.refinoArma(o.equipo?.nivel ?: 0)
 
     /**
-     * El ATK mágico que da un arma, en una sola cuenta: el fijo (los bastones del Eden: +125) más el porcentaje (los de la tienda:
-     * +15 %) sobre el ATK mágico de sus atributos ([baseMatk]). Por separado, el bastón de la tienda «ganaba» siempre en el
-     * porcentaje y el del Eden nunca se ponía.
+     * El ATK mágico que da un arma, en una sola cuenta: el fijo más el porcentaje (los cajados: +15 %) sobre el ATK mágico de sus
+     * atributos ([baseMatk]). Por separado, el bastón de la tienda «ganaba» siempre en el porcentaje y el del Eden nunca se ponía.
+     * v1.219: desde el juego 1.0.8 los cajados del Éden y del Valhalla también dan +15 % en vez del fijo (+125 a +195), y con el
+     * motor 271 el diccionario, las dagas y la shuriken del Éden no traen ATQ mágico; entre cajados decide la INT (y la DEX).
      */
     fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int): Double =
         (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0

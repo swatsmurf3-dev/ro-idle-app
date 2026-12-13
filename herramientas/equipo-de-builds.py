@@ -13,7 +13,9 @@ clase y completa con eso lo que les faltaba (las de la app solo traían algunas 
 Guarda:
   · buildsOficiales: [{id, classe, nome, fases: [{nome, de, ate, equipo: [[ranura, objeto, [alternativas], porqué]],
     cartas: [[ranura, carta, porqué]]}]}] con los textos traducidos al español;
-  · el bono de cada objeto (índice 10 de cada objeto: {"des": 2}, {"sor": 2, "mdef": 5}…), tal cual lo da el juego.
+  · el bono de cada objeto que la wiki lista (índice 10 de cada objeto: {"des": 2}, {"sor": 2, "mdef": 5}…), tal cual lo da el
+    juego. Los que la wiki no lista (el equipo del Éden y del Valhalla, que pone eden-del-motor.py con los datos del motor) quedan
+    como están: antes se les borraba el bono (v1.219).
 Se puede correr las veces que haga falta.
 """
 import json
@@ -69,6 +71,9 @@ AJUSTES = [
     (r"\bManteña a\b", "Mantén el"), (r"\bManteña el\b", "Mantén el"), (r"\bManteña\b", "Mantén"), (r"\bEl ranura\b", "La ranura"),
     (r"\bel ranura\b", "la ranura"), (r"\bun ranura\b", "una ranura"), (r"\bMismo gafas\b", "Las mismas gafas"), (r"\bsofre\b", "sufre"),
     (r"\btrava sus skills\b", "bloquea tus habilidades"), (r"\bskills\b", "habilidades"), (r"\bque tenga\b", "que tengas"),
+    # v1.219: los textos de la wiki de diciembre («La misma del Início», «las mesmas»).
+    (r"\bInício\b", "Inicio"), (r"\bmesmas\b", "mismas"), (r"\bmesmos\b", "mismos"), (r"\bcomezando\b", "empezando"),
+    (r"\bLanzamiento Rápida\b", "Lanzamiento Rápido"), (r"\bAsesino cruz\b", "Asesino Cruz"), (r"\bestá en su ruta\b", "está en tu ruta"),
 ]
 
 
@@ -108,8 +113,11 @@ if faltan:
     print(f"Aviso: {len(faltan)} objetos de las builds no están en juego.json: {sorted(faltan)[:20]}")
 
 # El bono de cada objeto (índice 10). Los objetos van como arreglos posicionales: se rellenan los índices que falten.
+# Solo el de los objetos que la wiki lista: los demás (el Éden y el Valhalla, del motor) se dejan como están (v1.219).
 con_bono = 0
 for o in objetos:
+    if o[0] not in itens:
+        continue
     bono = (itens.get(o[0]) or {}).get("bonus") or {}
     bono = {k: int(v) for k, v in bono.items() if isinstance(v, (int, float)) and v != 0}
     while len(o) < 10:

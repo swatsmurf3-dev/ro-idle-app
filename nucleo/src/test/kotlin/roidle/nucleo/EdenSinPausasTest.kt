@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -94,9 +95,10 @@ class EdenSinPausasTest {
     @Test
     fun `un arma del Eden de la mochila se puede poner, pero no comprar a ciegas`() {
         val diccionario = datos.objeto(1583)!!
-        // v1.172: ya no es una referencia: viene del motor del juego, con su ATK mágico.
+        // v1.172: ya no es una referencia: viene del motor del juego. v1.219: con el motor 271 no trae ATK mágico (el juego solo
+        // se lo cuenta a las armas «renewal»), así que ya no se le pone un +110 que no da.
         assertTrue(!datos.armaEsReferencia(1583) && DirectorDeEquipo.esDelEden(diccionario))
-        assertEquals(135, diccionario.equipo?.atk); assertEquals(110, diccionario.bonus["matk"])
+        assertEquals(135, diccionario.equipo?.atk); assertNull(diccionario.bonus["matk"])
         val mochila = listOf(EnMochila(7, 1583, 4, 1, 0L, 0))
         assertTrue(DirectorDeEquipo.reemplazoSeguro(diccionario, mochila, datos, indiceNuevo = 7))
         assertFalse(DirectorDeEquipo.reemplazoSeguro(diccionario, mochila, datos))

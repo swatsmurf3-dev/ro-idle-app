@@ -4371,3 +4371,85 @@ del servidor (`ragidle/novidades/notas.json`, del 21-nov al 11-dic). Después no
   - el NPC «Refino» en la plaza. Su posición se supone la de siempre (163,193): la Prontera de Natal del 1.1.4 conservó el suelo y
     el minimapa. Si estuviera en otro lado, la app camina hacia el que vea;
   - una pieza rota.
+
+## Las 33 builds oficiales de la wiki y las armas del Éden como las da el motor (v1.219, 13-dic-2026)
+
+**Pedido** (Angel): «4», el punto de la lista «Para decidir» de la v1.218: «poner al día las builds oficiales (33), la subida semanal
+gratis de la Torre, las Pociones Compactas y la Despensa del homúnculo». Esta versión trae las builds. Lo demás va en las siguientes.
+
+### Qué estaba mal
+
+Base: la wiki y el motor de la copia del 13-dic (wiki a7174a5621, motor 271) y las notas de parche 1.0.8 y 1.0.9 del servidor.
+
+- **La app tenía 27 builds oficiales, y la wiki de diciembre trae 33.**
+  - Faltaban 7: `Wizard/conjuracao`, `Sniper/arco`, `Assassin_Cross/duas-adagas`, `Rogue/ataque-duplo`, `Supernovice/magia`,
+    `Gunslinger/granadeiro` y `Ninja/arremesso`.
+  - La wiki quitó `Rogue/adaga-critico`, y la app le asociaba el Arruaceiro (`arruaceiro-farm` y `arruaceiro-arco`).
+  - El Super Aprendiz mago tomaba el equipo de la build de adaga, por el prefijo `superaprendiz`. El Ninja de arremesso tomaba el de
+    la mágica, por el prefijo `ninja-`. No había oficial de su estilo.
+  - Cuatro builds cambiaron textos: `Assassin/katar-critico`, `Assassin/laminas-destruidoras`, `Hunter/falcao` y `Rogue/apunhalar`.
+    Por ejemplo, «Ya lo tienes de la misión» pasa a «La misma del Inicio».
+- **La herramienta de las builds borraba bonos.** `herramientas/equipo-de-builds.py` reescribía el bono (índice 10) de todos los
+  objetos con el de la wiki. La wiki no lista el equipo del Éden ni el del Valhalla, así que una corrida tal cual dejaba sin bono 24
+  piezas: botas, capas, armaduras y armas.
+- **Las armas del Éden, con el ATK mágico de antes del juego 1.0.8.**
+  - Para elegir equipo, la app les daba un ATK mágico fijo:
+    - los bastones, de +125 a +195;
+    - el diccionario, +110;
+    - las dagas, de +60 a +80;
+    - la shuriken, +50.
+  - Desde el 1.0.8 («Cajados do Éden agora dão ATQM +15 %… no lugar do MATK fixo»), y en el motor 271, es así:
+    - los bastones y las colas de zorro dan ATK mágico +15 %, como el Bastón de la tienda, más su INT (y su DEX);
+    - el diccionario, las dagas y la shuriken no dan ATK mágico (el motor solo se lo cuenta a las armas «renewal»).
+  - El combate ya lo contaba bien: usa los efectos del motor (índice 11). Lo que estaba mal era la elección de equipo:
+    - un bastón del Éden siempre le ganaba al de la tienda;
+    - el diccionario y las dagas parecían dar ATK mágico.
+- **`eden-del-motor.py` borraba los efectos del motor.** Al reescribir la fila de una pieza del Éden, perdía el índice 11 (los
+  efectos que pone `datos-del-motor.py`).
+- **Faltaba la Lanza del Edén I** (juego 1.0.9): de dos manos, ATK 165, para la línea del Espadachín desde el nivel 60.
+
+### Qué cambia
+
+- **`equipo-de-builds.py`**:
+  - solo toca el bono de los objetos que la wiki lista; los demás quedan como están;
+  - traduce los textos nuevos: «Início», «mesmas», «Lanzamiento Rápido», «Asesino Cruz»…
+- **Corrida contra la wiki del 13-dic:**
+  - 33 builds oficiales (814 piezas);
+  - dos objetos ganan el bono que no tenían, el mismo que da el motor:
+    - Guantes de Orleans: DEX +2 y ATK mágico +3 %;
+    - Carta Huevo de Escarabajo-Ladrón: HP +400;
+  - nada más cambia.
+- **Asociaciones** (`BuildsOficiales.kt`):
+  - `arruaceiro-farm` y `arruaceiro-arco` → `Rogue/ataque-duplo`;
+  - `superaprendiz-mago` → `Supernovice/magia`;
+  - `ninja-arremesso` → `Ninja/arremesso`.
+  - El Bruxo sigue con `Wizard/area`: las dos del Hechicero solo difieren en el sombrero del final.
+  - Las builds calculadas con el motor (Bardo, Caballero, Cazador, Templario, Bruxo, Monje, Odalisca, Justiciero, Sabio y Sacerdote)
+    traen su propio equipo y no cambian.
+- **`eden-del-motor.py`**:
+  - conserva el índice 11 de cada fila;
+  - corrida contra el motor 271: 44 piezas puestas al día y una nueva, la Lanza del Edén I;
+  - de las 44, cambia solo el bono de 11 armas:
+    - los 6 bastones: `matk%` 15 en vez del fijo;
+    - el diccionario, las 3 dagas y la shuriken: sin ATK mágico.
+  - Ahora la única pieza con ATK mágico fijo es la Carta Larva de Centopéia (+3).
+- **Al elegir entre bastones** (`DirectorDeEquipo.magiaDeArma`), el del Éden y el de la tienda suman el mismo ATK mágico. Decide lo
+  demás: la INT, la DEX y el ATK. El del Éden sigue ganándole al Bastón de la tienda cuando no se pierde nada, porque trae INT.
+
+### Comprobado
+
+- `BuildsOficialesV219Test` (5 pruebas):
+  - las 33 builds, sin `Rogue/adaga-critico`, con arma en cada fase (menos la línea del Taekwon) y sin los textos en portugués;
+  - las asociaciones nuevas, y el Super Aprendiz de adaga y el Ninja mágico donde estaban;
+  - los bonos nuevos y el de la Armadura del Grupo Edén, intacto;
+  - los 6 bastones con +15 % y su INT, sin fijo;
+  - el diccionario, las dagas y la shuriken sin ATK mágico;
+  - el Bastón de la tienda y el del Éden suman lo mismo;
+  - la Lanza del Edén I: de dos manos, del Éden, sin refino y sin tienda.
+- `EquipoDelEdenV172Test` y `EdenSinPausasTest`, puestas al día:
+  - 33 armas del Éden y 45 piezas;
+  - el bastón con +15 %;
+  - el diccionario sin ATK mágico.
+- El de apoyo se sigue poniendo el bastón del Éden en vez del de la tienda, y no en vez del Bastón del Superviviente.
+- Las dos herramientas, corridas dos veces: el mismo resultado.
+- El núcleo, en verde: 872 pruebas. La app, en «Pruebas».

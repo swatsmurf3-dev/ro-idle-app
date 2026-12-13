@@ -18,22 +18,27 @@ class EquipoDelEdenV172Test {
     private val nivel1 = listOf(13423 to "Sabre Valhalla Iniciante", 1192 to "Espada Valhalla Iniciante", 16004 to "Maça Valhalla Iniciante",
         1650 to "Cajado Valhalla Iniciante", 1747 to "Arco Valhalla Iniciante", 13050 to "Adaga Valhalla Iniciante", 13112 to "Revólver Valhalla Iniciante")
 
-    @Test fun `las 32 armas del Eden vienen con los numeros del motor del juego`() {
+    @Test fun `las 33 armas del Eden vienen con los numeros del motor del juego`() {
         val eden = d.objetos.filter { it.equipo?.grupo == "Weapon" && DirectorDeEquipo.esDelEden(it) }
-        assertEquals(32, eden.size, eden.joinToString { it.nombre })
+        // v1.219: 33 con la Lanza del Edén I (juego 1.0.9), de dos manos, para la línea del Espadachín desde el 60.
+        assertEquals(33, eden.size, eden.joinToString { it.nombre })
+        val lanza = d.objeto(9000001)!!.equipo!!
+        assertTrue(lanza.armaTipo == "2hSpear" && lanza.atk == 165 && lanza.nivelMinimo == 60 && "Knight" in lanza.clases, lanza.toString())
         assertTrue(eden.none { d.armaEsReferencia(it.id) })
         // Ninguna se vende en tienda: no se pueden comprar.
         assertTrue(eden.none { AsesorDeEquipo.dondeComprar(it.id, d) != null })
         val maza = d.objeto(16004)!!.equipo!!
         assertTrue(maza.armaTipo == "Mace" && maza.atk == 142 && maza.nivelMinimo == 26 && maza.donde == 2 && "Acolyte" in maza.clases, maza.toString())
         val baston = d.objeto(1650)!!
-        assertEquals("Staff", baston.equipo?.armaTipo); assertEquals(125, baston.bonus["matk"]); assertEquals(2, baston.bonus["int"])
+        // v1.219: desde el juego 1.0.8 (y en el motor 271) los cajados del Éden dan ATK mágico +15 %, no el fijo (+125).
+        assertEquals("Staff", baston.equipo?.armaTipo); assertEquals(15, baston.bonus["matk%"]); assertNull(baston.bonus["matk"])
+        assertEquals(2, baston.bonus["int"])
         assertEquals("M", d.objeto(1931)!!.equipo?.genero); assertEquals("F", d.objeto(1986)!!.equipo?.genero)
         val revolver = d.objeto(13112)!!
         assertEquals(4, revolver.equipo?.atk); assertEquals(-5, revolver.bonus["hit"])
         // Nada del Eden se refina (en el juego no da la opción), tampoco los dos sombreros que el motor marca como refinables.
         val todoElEden = d.objetos.filter { DirectorDeEquipo.esDelEden(it) }
-        assertEquals(44, todoElEden.size)
+        assertEquals(45, todoElEden.size)
         assertTrue(todoElEden.none { it.equipo!!.refinable }, todoElEden.filter { it.equipo!!.refinable }.joinToString { it.nombre })
         // Las de Iniciante e Intermedio no dicen «Eden» en el nombre, pero son del Eden; la Flor de Valhalla no es equipo.
         assertTrue(DirectorDeEquipo.esDelEden(d.objeto(16005)))
@@ -129,7 +134,7 @@ class EquipoDelEdenV172Test {
             return DirectorDeEquipo.evaluar("Apoyo", yo, "Acolyte", apoyo, true, PlanificadorDeRuta.mapasPara(30, d, null).first(), mochila, d, null,
                 50_000, 10_000, 24.0, 5, emptySet(), Pociones.de(emptyList(), d), 1.0, null, 200).plan
         }
-        // Con el Bastón (ATK 15, ATK mágico +15 %): el del Eden da más ATK, ATK mágico +125 e INT +2.
+        // Con el Bastón (ATK 15, ATK mágico +15 %): el del Eden da más ATK, el mismo +15 % e INT +2 (v1.219: antes, +125 fijo).
         val p = assertNotNull(plan(1601))
         assertEquals(1650, p.objeto.id, p.razon); assertEquals(2, p.indice); assertTrue("rinde igual o más en todo" in p.razon, p.razon)
         // Con el Bastón del Superviviente (DEX +2, HP +300): el del Eden no los tiene; se queda.
