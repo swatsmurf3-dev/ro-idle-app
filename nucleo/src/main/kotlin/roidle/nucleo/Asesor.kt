@@ -136,6 +136,20 @@ object Proyeccion {
     }
 
     /**
+     * [yo] con los atributos [d] de más (v1.225), sin quitar nada: para medir con el motor cuánto vale cada uno ([PesosDeRunas]). STR, AGI,
+     * DEX, INT y LUK con lo que sale de ellos ([Buffs.atributos]: ATK, precisión, esquiva, velocidad, crítico, ATK mágico); la VIT, que eso
+     * no cambia, con su HP (+1 % por punto, como [HpDeClase]) y su defensa; la INT, también con su SP (+1 % por punto, [spMax]).
+     */
+    fun conAtributos(yo: Luchador, d: Atributos, spMax: Int = 0): Luchador {
+        val a = yo.atributos
+        val l = Buffs.atributos(yo, str = d.str, agi = d.agi, dex = d.dex, int = d.int, luk = d.luk)
+        val conVit = if (d.vit == 0) l else l.copy(atributos = l.atributos.copy(vit = a.vit + d.vit), defVit = yo.defVit + d.vit,
+            hpMax = max(1, (yo.hpMax * (100.0 + a.vit + d.vit) / (100.0 + a.vit)).toInt()))
+        return if (d.int == 0 || spMax <= 0) conVit
+            else conVit.copy(spMaxExtra = conVit.spMaxExtra + Math.round(spMax * d.int / (100.0 + a.int)).toInt())
+    }
+
+    /**
      * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
      * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
      */

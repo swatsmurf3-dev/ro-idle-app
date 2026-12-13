@@ -124,14 +124,44 @@ object Runas {
     fun claveDe(id: Int): String? = CLAVES[id]
 
     /**
+     * La clave con que se mide un bono que los datos del juego escriben de dos formas (v1.225): la recuperación de SP y de HP y el daño
+     * crítico de las piezas y cartas («regenSp%», «regenHp%», «danoCritico%») son los de las runas («spreg%», «hpreg%», «critDano%»).
+     */
+    fun alias(clave: String): String = when (clave) {
+        "regenSp%" -> "spreg%"
+        "regenHp%" -> "hpreg%"
+        "danoCritico%" -> "critDano%"
+        else -> clave
+    }
+
+    /**
+     * Lo que vale un punto de [clave] sin medir (v1.225), en las unidades de [EquipoDeBuild.valor] (DEF 1 = 1): los pesos fijos de [valor]
+     * según cómo pega ([magia], [distancia]); los de [EquipoDeBuild.valorDeBonos] para lo demás. Una runa vale con estos pesos lo mismo que
+     * con [valor] (lo comprueba RunasConMotorTest).
+     */
+    fun pesoFijo(clave: String, magia: Boolean, distancia: Boolean): Double = when (val k = alias(clave)) {
+        "cura%" -> 0.1
+        "esquivaPerfeita" -> 0.5
+        "matk%" -> if (magia) 0.6 else 0.0
+        "matk" -> if (magia) 0.15 else 0.0
+        "posConjuracao%" -> if (magia) -0.3 else 0.0
+        "conjuracao%" -> if (magia) -0.4 else -0.05
+        "custoSp%" -> if (magia) -0.2 else -0.1
+        "atk%" -> if (magia) 0.0 else 0.5
+        "critDano%" -> if (magia) 0.0 else 0.2
+        "aspd" -> if (magia) 0.0 else 1.0
+        "distancia%" -> if (!magia && distancia) 0.5 else 0.0
+        else -> EquipoDeBuild.valorDeBonos(mapOf(k to 1))
+    }
+
+    /**
      * Lo que valen las runas con los pesos de [perfil]: los medidos con el motor para ese personaje ([PesosDeRunas], v1.223); un efecto
-     * que no se midió (o sin medir todavía), con los fijos de siempre ([valor]).
+     * que no se midió, con los fijos de siempre en puntos de su DEF ([PerfilDeRunas.peso], v1.225). Sin medir todavía, los fijos ([valor]).
      */
     fun valor(runas: List<Runa>?, perfil: PerfilDeRunas): Double {
         if (runas.isNullOrEmpty()) return 0.0
-        val pesos = perfil.pesos ?: return valor(runas, perfil.magia, perfil.distancia)
-        val (medidas, otras) = runas.partition { r -> CLAVES[r.id]?.let { it in pesos } == true }
-        return medidas.sumOf { r -> aporte(r) * (pesos[CLAVES[r.id]] ?: 0.0) } + valor(otras, perfil.magia, perfil.distancia)
+        if (perfil.pesos == null) return valor(runas, perfil.magia, perfil.distancia)
+        return runas.sumOf { r -> CLAVES[r.id]?.let { aporte(r) * perfil.peso(it) } ?: 0.0 }
     }
 
     /** Las runas de las 5 casillas (índice, valor y rareza: `short, short, char`) de [r]; las vacías (índice 0) no se guardan. */
@@ -142,10 +172,20 @@ object Runas {
     }.filter { it.id > 0 }
 }
 
-/** Cómo valora las runas un personaje: si pega con magia o a distancia y, si ya se midieron, lo que vale cada efecto ([PesosDeRunas]). */
+/**
+ * Cómo valora un personaje las runas y, desde la v1.225, los bonos de sus piezas y cartas ([EquipoDeBuild.valor]): si pega con magia o a
+ * distancia y, si ya se midieron, lo que vale cada efecto y cada atributo ([PesosDeRunas]).
+ */
 data class PerfilDeRunas(val magia: Boolean = false, val distancia: Boolean = false, val pesos: Map<String, Double>? = null) {
-    /** Lo que vale un punto de [clave]: el medido o, sin medir, el fijo de siempre ([EquipoDeBuild.valorDeBonos]). */
-    fun peso(clave: String): Double = pesos?.get(clave) ?: EquipoDeBuild.valorDeBonos(mapOf(clave to 1))
+    /**
+     * Lo que vale para él un punto de DEF (v1.225): la unidad de [EquipoDeBuild.valor] con sus pesos. Sin medir, 1; medido, el de la Defesa:
+     * lo de siempre para quien recibe los golpes y la cuarta parte para los demás ([PesosDeRunas.SIN_GOLPES]). La DEF de la pieza, su
+     * refino, sus encajes y la preferencia de la build valen eso, como la runa de Defesa.
+     */
+    val unidad: Double get() = pesos?.get("def") ?: 1.0
+
+    /** Lo que vale un punto de [clave]: el medido o, sin medir, el fijo ([Runas.pesoFijo]) en puntos de su DEF ([unidad]). */
+    fun peso(clave: String): Double = Runas.alias(clave).let { k -> pesos?.get(k) ?: (Runas.pesoFijo(k, magia, distancia) * unidad) }
 }
 
 /**
@@ -164,6 +204,20 @@ object PesosDeRunas {
     val DEFENSIVAS = setOf("def", "flee", "hp", "mdef")
     /** Lo que vale la defensa para quien no recibe los golpes (en el grupo, detrás del tanque). */
     const val SIN_GOLPES = 0.25
+    /** Los atributos (v1.225): lo que vale un punto de cada uno para las piezas y cartas que los dan ([EquipoDeBuild.valor]), medido como las runas. */
+    val ATRIBUTOS = listOf("for", "agi", "vit", "int", "des", "sor")
+    /**
+     * Con cuántos puntos de más se mide cada atributo: el promedio de lo que da un punto con cada uno. El motor cuenta los golpes enteros
+     * para matar (y el SP de a tics), así que con una sola medida el resultado salta: al Caballero de nivel 50 de la prueba, +5 de FUE no le
+     * quitan ningún golpe (0 por punto) y +10 le quitan uno (0,75 por punto). Con el promedio, lo que vale un punto mientras sube de nivel y
+     * los escalones se mueven (0,52).
+     */
+    val PUNTOS = listOf(5, 10, 20, 30)
+    /**
+     * Lo que protege cada atributo, como la defensa ([defensa]): la VIT da HP y defensa (1 por punto, lo de siempre); la AGI, esquiva (0,3
+     * por punto, como la esquiva). Para quien recibe los golpes, al menos eso; para los demás, la cuarta parte.
+     */
+    private val PROTEGE = mapOf("vit" to 1.0, "agi" to 0.3)
     /** Con lo mismo puesto y en el mismo mapa, se vuelve a medir cada media hora (el motor aprende de lo medido cazando). */
     const val VIGENCIA_MS = 30 * 60_000L
 
@@ -180,31 +234,48 @@ object PesosDeRunas {
     /** Lo de siempre de una clave que protege, según quién recibe los golpes. */
     private fun defensa(clave: String, recibeGolpes: Boolean) = EquipoDeBuild.valorDeBonos(mapOf(clave to 1)) * (if (recibeGolpes) 1.0 else SIN_GOLPES)
 
+    /** Lo que protege el atributo [clave] ([PROTEGE]), según quién recibe los golpes. */
+    private fun protege(clave: String, recibeGolpes: Boolean) = (PROTEGE[clave] ?: 0.0) * (if (recibeGolpes) 1.0 else SIN_GOLPES)
+
     /**
      * El que solo apoya: el motor no mide sus curas ni sus bendiciones (en el grupo no pega). Pesos fijos que suben lo que le sostiene el SP
-     * (estimados: Recuperação de SP, SP, Custo de SP y Conjuração, para curar más y más rápido).
+     * (estimados: Recuperação de SP, SP, Custo de SP y Conjuração, para curar más y más rápido). Los atributos (v1.225), con las mismas
+     * cuentas: un punto de INT es un 1 % más de SP (0,4, como el SP %), de su recuperación (0,1) y de lo que cura (0,1); uno de DEX, un
+     * 0,7 % menos de conjuración (0,25); la FUE y la SOR casi nada; la VIT y la AGI, lo que protegen ([PROTEGE]). Antes cada atributo valía
+     * 1, como un punto de DEF: al Sacerdote de apoyo le valía más el Rosario (SOR +2 y DEF mágica +5) que el Cinturón [1] con la Carta
+     * Espora (VIT +2) que pone su build.
      */
     fun deApoyo(magia: Boolean, recibeGolpes: Boolean): Map<String, Double> = mapOf(
         "spreg%" to 0.1, "sp" to 0.05, "sp%" to 0.4, "custoSp%" to -0.4, "conjuracao%" to -0.4, "matk%" to (if (magia) 0.6 else 0.1),
-        "atk" to 0.05, "hit" to 0.05, "crit" to 0.05, "aspd%" to 0.1) + DEFENSIVAS.associateWith { defensa(it, recibeGolpes) }
+        "atk" to 0.05, "hit" to 0.05, "crit" to 0.05, "aspd%" to 0.1,
+        "int" to 0.6, "des" to 0.25, "for" to 0.05, "sor" to 0.05, "vit" to protege("vit", recibeGolpes), "agi" to protege("agi", recibeGolpes)) +
+        DEFENSIVAS.associateWith { defensa(it, recibeGolpes) }
 
     /**
      * Mide los pesos de [yo] en [mapa] (null si el motor no da EXP ahí): por cada runa de [PRUEBA], lo que sube su EXP por hora (en %)
      * dividido por lo que suma la runa. En el grupo, entre los [atacantes]: lo que mata él es su parte de lo que mata el grupo (cazando
      * solo, una Lendária de Recuperação de SP le sube a KnightSkuner un 20 %; al grupo de cuatro, un 5 %). Lo que protege, al menos lo de
-     * siempre ([defensa]). Nunca negativo.
+     * siempre ([defensa]). Nunca negativo. Y cada atributo (v1.225; [ATRIBUTOS]): el promedio con cada cantidad de [PUNTOS] de más, con lo
+     * que sale de ellos ([Proyeccion.conAtributos]); la VIT y la AGI, al menos lo que protegen ([PROTEGE]).
      */
     fun medir(yo: Luchador, mapa: String, datos: DatosDelJuego, cat: Catalogo?, evitar: Set<Int>, pocion: Pocion, calibracion: Double,
               habilidades: List<HabilidadOfensiva>?, spMax: Int, recibeGolpes: Boolean, atacantes: Int = 1): Map<String, Double>? {
         val base = MotorDeCaza.rendimiento(mapa, yo, datos, cat, evitar, pocion, calibracion, null, habilidades, spMax)?.expHora ?: return null
         if (base <= 0) return null
         val out = HashMap<String, Double>()
+        fun porPunto(con: Luchador, puntos: Int): Double? {
+            val exp = MotorDeCaza.rendimiento(mapa, con, datos, cat, evitar, pocion, calibracion, null, habilidades, spMax)?.expHora ?: return null
+            return kotlin.math.max(0.0, (exp / base - 1) * 100) / atacantes.coerceAtLeast(1) / puntos
+        }
         for (r in PRUEBA) {
             val k = Runas.claveDe(r.id) ?: continue
             val aporte = Runas.bono(listOf(r), k).takeIf { it != 0 } ?: continue
-            val exp = MotorDeCaza.rendimiento(mapa, Proyeccion.conRunas(yo, listOf(r), datos), datos, cat, evitar, pocion, calibracion, null, habilidades, spMax)?.expHora ?: continue
-            val porPunto = kotlin.math.max(0.0, (exp / base - 1) * 100) / atacantes.coerceAtLeast(1) / aporte
-            out[k] = if (k in DEFENSIVAS) kotlin.math.max(porPunto, defensa(k, recibeGolpes)) else porPunto
+            val p = porPunto(Proyeccion.conRunas(yo, listOf(r), datos), aporte) ?: continue
+            out[k] = if (k in DEFENSIVAS) kotlin.math.max(p, defensa(k, recibeGolpes)) else p
+        }
+        for (k in ATRIBUTOS) {
+            val p = PUNTOS.mapNotNull { n -> porPunto(Proyeccion.conAtributos(yo, Atributos.de(k, n), spMax), n) }.takeIf { it.isNotEmpty() }?.average() ?: continue
+            out[k] = kotlin.math.max(p, protege(k, recibeGolpes))
         }
         return out
     }
@@ -216,6 +287,13 @@ object PesosDeRunas {
         porNombre[nombre] = Triple(clave, ahora, p)
         return p
     }
+
+    /**
+     * «DEX 1,20 · AGI 0,45 · VIT 0,25 …»: lo que vale un punto de cada atributo (v1.225), del que más al que menos; los que no valen nada
+     * no se nombran.
+     */
+    fun textoAtributos(pesos: Map<String, Double>): String = ATRIBUTOS.mapNotNull { k -> pesos[k]?.takeIf { it >= 0.005 }?.let { k to it } }
+        .sortedByDescending { it.second }.joinToString(" · ") { (k, v) -> "${EquipoDeBuild.nombreDeBono(k)} ${"%.2f".format(v)}" }
 
     /** «Recuperação de SP +50 %: 5,0 · SP máx. +80: 3,3 …»: lo que vale cada Lendária de prueba, de la que más a la que menos. */
     fun texto(pesos: Map<String, Double>): String = PRUEBA.mapNotNull { r ->

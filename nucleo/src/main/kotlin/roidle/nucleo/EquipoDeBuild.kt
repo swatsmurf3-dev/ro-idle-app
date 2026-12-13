@@ -90,11 +90,43 @@ object EquipoDeBuild {
      */
     fun valorDeCarta(o: DatosDelJuego.Objeto?): Double {
         o ?: return 0.0
+        return maxOf(0.0, valorDeBonos(o.bonus) + protegeCarta(o))
+    }
+
+    /** Lo que la carta protege aparte de sus bonos ([valorDeCarta]): menos daño Neutro o de todo tamaño, y la cuarta parte del de una raza. */
+    private fun protegeCarta(o: DatosDelJuego.Objeto): Double {
         val e = o.efectos
         val neutro = maxOf(e?.relem?.getOrNull(0) ?: 0, e?.rtam?.minOrNull() ?: 0, e?.rtodo ?: 0)
         val raza = e?.rraza?.values?.maxOrNull() ?: 0
         // Los bonos que el motor ya trae como «neutro%» no se cuentan dos veces.
-        return maxOf(0.0, valorDeBonos(o.bonus) + (if ("neutro%" in o.bonus) 0.0 else neutro * 0.5) + raza * 0.5 * 0.25)
+        return (if ("neutro%" in o.bonus) 0.0 else neutro * 0.5) + raza * 0.5 * 0.25
+    }
+
+    /**
+     * Lo que vale una pieza para él (v1.225), con lo que vale cada bono para él ([perfil]: medido con el motor, [PesosDeRunas]), en puntos de
+     * su DEF: la DEF de la pieza, su refino y sus encajes valen lo que un punto de DEF para él ([PerfilDeRunas.unidad]: lo de siempre para
+     * quien recibe los golpes, la cuarta parte para los demás); cada bono, lo medido ([valorDeBonos]); el refino de un arma, el ATK que da.
+     * Sin pesos medidos, lo de siempre ([valor]). Antes un atributo valía 1, como un punto de DEF, para todos: al Cazador de DEX la Carta
+     * Zerom (DEX +3) en el Cinturón [1] le valía lo mismo que el Rosario (SOR +2 y DEF mágica +5) y se quedaba con los dos Rosarios.
+     */
+    fun valor(o: DatosDelJuego.Objeto?, refino: Int, perfil: PerfilDeRunas?): Double {
+        if (perfil?.pesos == null) return valor(o, refino)
+        o ?: return 0.0
+        val e = o.equipo
+        val u = perfil.unidad
+        val refinado = if (e != null && e.donde and 2 != 0) refino * Luchador.refinoArma(e.nivel) * perfil.peso("atk") else refino * 0.7 * u
+        return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(o.bonus, perfil)
+    }
+
+    /** [valorDeBonos] con lo que vale cada bono para él ([PerfilDeRunas.peso]; v1.225); sin pesos medidos, lo de siempre. */
+    fun valorDeBonos(b: Map<String, Int>, perfil: PerfilDeRunas?): Double =
+        if (perfil?.pesos == null) valorDeBonos(b) else b.entries.sumOf { (k, v) -> v * perfil.peso(k) }
+
+    /** [valorDeCarta] con lo que vale cada bono para él (v1.225): lo que protege, en puntos de su DEF. Sin pesos medidos, lo de siempre. */
+    fun valorDeCarta(o: DatosDelJuego.Objeto?, perfil: PerfilDeRunas?): Double {
+        if (perfil?.pesos == null) return valorDeCarta(o)
+        o ?: return 0.0
+        return maxOf(0.0, valorDeBonos(o.bonus, perfil) + protegeCarta(o) * perfil.unidad)
     }
 
     /**
@@ -127,26 +159,36 @@ object EquipoDeBuild {
      * preferencia de la build ([PREFERENCIA]).
      */
     private class Valoracion(val build: Build, val fase: EquipoDeFase, val nivel: Int, val mochila: List<EnMochila>, val datos: DatosDelJuego,
-                             libresDadas: Map<RanuraDeBuild, List<Int>>? = null) {
-        // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]).
-        val perfil = Runas.perfilDe(build, datos)
+                             libresDadas: Map<RanuraDeBuild, List<Int>>? = null,
+                             /** Lo que vale cada bono y cada runa para él; null = lo medido para su build ([Runas.perfilDe]). */
+                             perfilDado: PerfilDeRunas? = null) {
+        // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]); y cada bono de sus piezas y sus
+        // cartas (v1.225). El mismo en las copias ([sinLasDe]): si se mide otra vez mientras tanto, la revisión no mezcla dos medidas.
+        val perfil = perfilDado ?: Runas.perfilDe(build, datos)
+        /** Un punto de DEF para él (v1.225; [PerfilDeRunas.unidad]): lo que valen la preferencia de la build y un encaje vacío. */
+        private val unidad = perfil.unidad
+        /** Lo que vale [o] a +[refino] (sin runas ni cartas) para él ([valor]). */
+        fun vale(o: DatosDelJuego.Objeto?, refino: Int = 0) = valor(o, refino, perfil)
+        private val cartas = HashMap<Int, Double>()
+        /** Lo que vale para él la carta [id] encajada ([valorDeCarta]). */
+        fun carta(id: Int): Double = cartas.getOrPut(id) { valorDeCarta(datos.objeto(id), perfil) }
         val cartasLibres = libresDadas ?: cartasParaEncajar(build, nivel, fase, mochila)
         private val definitivas = HashMap<RanuraDeBuild, Set<Int>>()
         /** Las piezas de [r] que pueden recibir la carta ([Encaje.definitivas]): una de paso no la recibe (encajada no sale). */
         fun definitivas(r: RanuraDeBuild): Set<Int> = definitivas.getOrPut(r) { Encaje.definitivas(build, nivel, r) }
         fun runasDe(o: EnMochila) = Runas.valor(o.runas, perfil)
-        fun valorDe(o: EnMochila) = valor(datos.objeto(o.itemId), o.refino) + runasDe(o)
+        fun valorDe(o: EnMochila) = vale(datos.objeto(o.itemId), o.refino) + runasDe(o)
         /** Lo de las cartas ya encajadas en [o]. */
-        fun cartasDe(o: EnMochila) = o.cartasPuestas.sumOf { valorDeCarta(datos.objeto(it)) }
+        fun cartasDe(o: EnMochila) = o.cartasPuestas.sumOf { carta(it) }
         private fun libres(itemId: Int, encajadas: Int) = ((datos.objeto(itemId)?.equipo?.huecos ?: 0) - encajadas).coerceAtLeast(0)
         /** Las cartas de la build que [itemId] recibiría en la ranura [r] (las que más valen primero), o ninguna si no es de las [definitivas]. */
         fun cartasQueRecibe(itemId: Int, r: RanuraDeBuild, encajadas: Int = 0): List<Int> {
             val n = libres(itemId, encajadas)
             if (n == 0 || itemId !in definitivas(r)) return emptyList()
-            return cartasLibres[r].orEmpty().sortedByDescending { valorDeCarta(datos.objeto(it)) }.take(n)
+            return cartasLibres[r].orEmpty().sortedByDescending { carta(it) }.take(n)
         }
         /** Lo que suman las cartas de la build que [itemId] recibiría en la ranura [r]. */
-        fun recibe(itemId: Int, r: RanuraDeBuild, encajadas: Int = 0): Double = cartasQueRecibe(itemId, r, encajadas).sumOf { valorDeCarta(datos.objeto(it)) }
+        fun recibe(itemId: Int, r: RanuraDeBuild, encajadas: Int = 0): Double = cartasQueRecibe(itemId, r, encajadas).sumOf { carta(it) }
         /** Si lleva o recibiría una carta de la build en [r]. */
         fun conCarta(itemId: Int, r: RanuraDeBuild, encajadas: Int = 0) = encajadas > 0 || cartasQueRecibe(itemId, r).isNotEmpty()
         /**
@@ -159,7 +201,7 @@ object EquipoDeBuild {
             val n = pieza.todas.size
             if (i < 0 || n <= 1) return 0.0
             if (!carta && libres(itemId, 0) > 0 && fase.cartas.any { it.ranura == pieza.ranura }) return 0.0
-            return PREFERENCIA * (n - 1 - i) / (n - 1)
+            return PREFERENCIA * unidad * (n - 1 - i) / (n - 1)
         }
         /** Lo que rinde [o] en la ranura de [r]: la pieza, sus cartas y las de la build que recibiría. */
         fun puntaje(o: EnMochila, r: RanuraDeBuild) = valorDe(o) + cartasDe(o) + recibe(o.itemId, r, o.cartasPuestas.size)
@@ -168,10 +210,10 @@ object EquipoDeBuild {
             puntaje(o, pieza.ranura) + preferencia(pieza, o.itemId, conCarta(o.itemId, pieza.ranura, o.cartasPuestas.size))
         /** Una que no tiene (de tienda o que cae), a +0 y sin runas, con las cartas que recibiría y la preferencia. */
         fun efectivoNueva(itemId: Int, pieza: PiezaDeBuild) =
-            valor(datos.objeto(itemId)) + recibe(itemId, pieza.ranura) + preferencia(pieza, itemId, conCarta(itemId, pieza.ranura))
+            vale(datos.objeto(itemId)) + recibe(itemId, pieza.ranura) + preferencia(pieza, itemId, conCarta(itemId, pieza.ranura))
         /** Lo que suman sus encajes vacíos en [valor] (medio punto cada uno): sin carta que ponerles, no se farmea por ellos. */
         fun huecosVacios(itemId: Int, encajadas: Int, r: RanuraDeBuild) =
-            if (conCarta(itemId, r, encajadas)) 0.0 else libres(itemId, encajadas) * 0.5
+            if (conCarta(itemId, r, encajadas)) 0.0 else libres(itemId, encajadas) * 0.5 * unidad
         /** Los accesorios que pide esta fase, de todas sus piezas de accesorio. */
         private val accesoriosDeLaFase = fase.piezas.filter { it.ranura == RanuraDeBuild.ACCESORIO }.flatMap { it.todas }.toSet()
         /**
@@ -193,10 +235,17 @@ object EquipoDeBuild {
             pieza.todas.sortedBy { id -> if (esperaCarta(pieza, id, if (id == puesta?.itemId) puesta.cartasPuestas.size else 0)) 1 else 0 }
         /**
          * Las piezas de [pieza] que van antes que [puesta] (de la build) en [ordenDeCompra]: las que la guía compraría para cambiarla. Si
-         * [puesta] es de una fase siguiente (no está en la lista de esta fase), todas las de esta fase.
+         * [puesta] es de una fase siguiente (no está en la lista de esta fase), todas las de esta fase. Y, si [puesta] no tiene cartas, las de
+         * después que reciben ahora una carta de la build que ya tiene (v1.225): el Cazador de DEX pone primero el Rosario y después el
+         * Cinturón [1], que con la Carta Zerom (DEX +3) le rinde más; lo tenía que encontrar en la mochila. Se compra solo si rinde más de
+         * verdad, con el orden de la build ([comprariaPara]): con la cuenta fija, el Rosario se queda.
          */
-        fun antesQue(pieza: PiezaDeBuild, puesta: EnMochila): List<Int> =
-            ordenDeCompra(pieza, puesta).let { o -> o.indexOf(puesta.itemId).let { if (it >= 0) o.take(it) else o } }
+        fun antesQue(pieza: PiezaDeBuild, puesta: EnMochila): List<Int> {
+            val o = ordenDeCompra(pieza, puesta)
+            val i = o.indexOf(puesta.itemId)
+            if (i < 0) return o
+            return o.take(i) + (if (puesta.cartasPuestas.isEmpty()) o.drop(i + 1).filter { conCarta(it, pieza.ranura) } else emptyList())
+        }
         /**
          * Si conviene comprar [id] para cambiar [puesta] (de la build) en el lugar de [pieza] (v1.224), a +0 y sin runas, frente a la puesta
          * con lo suyo y su preferencia ([efectivo]: la del Cinturón [1] que recibe la Carta Espora que ya tiene; ninguna si es de una fase
@@ -209,7 +258,7 @@ object EquipoDeBuild {
         fun comprariaPara(pieza: PiezaDeBuild, id: Int, puesta: EnMochila, sale: Double = 0.0): Boolean {
             val r = pieza.ranura
             val suya = if (puesta.cartasPuestas.isEmpty() && puesta.itemId in pieza.todas && conCarta(id, r)) preferencia(pieza, id, true) else 0.0
-            return valor(datos.objeto(id)) + recibe(id, r) - sale + suya > efectivo(puesta, pieza) + 0.01
+            return vale(datos.objeto(id)) + recibe(id, r) - sale + suya > efectivo(puesta, pieza) + 0.01
         }
         /**
          * La misma valoración sin las cartas de accesorio que se llevan [otros] (v1.224): accesorios puestos que se quedan y las reciben, o
@@ -222,9 +271,9 @@ object EquipoDeBuild {
             for (o in otros) {
                 val n = libres(o.itemId, o.cartasPuestas.size)
                 if (n == 0 || o.itemId !in definitivas(RanuraDeBuild.ACCESORIO)) continue
-                quedan.sortedByDescending { valorDeCarta(datos.objeto(it)) }.take(n).forEach { quedan.remove(it) }
+                quedan.sortedByDescending { carta(it) }.take(n).forEach { quedan.remove(it) }
             }
-            return Valoracion(build, fase, nivel, mochila, datos, cartasLibres + (RanuraDeBuild.ACCESORIO to quedan.toList()))
+            return Valoracion(build, fase, nivel, mochila, datos, cartasLibres + (RanuraDeBuild.ACCESORIO to quedan.toList()), perfil)
         }
         /**
          * Para comparar lo del lugar de [ya] (null: una ranura de accesorio libre o con uno de fuera de la build) entre los accesorios
@@ -248,9 +297,12 @@ object EquipoDeBuild {
     fun valorDe(o: EnMochila, datos: DatosDelJuego, perfil: Pair<Boolean, Boolean> = false to false): Double =
         valor(datos.objeto(o.itemId), o.refino) + Runas.valor(o.runas, perfil.first, perfil.second)
 
-    /** [valorDe] con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]). */
+    /**
+     * [valorDe] con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]); y cada bono de la pieza
+     * (v1.225; [valor]).
+     */
     fun valorDe(o: EnMochila, datos: DatosDelJuego, perfil: PerfilDeRunas): Double =
-        valor(datos.objeto(o.itemId), o.refino) + Runas.valor(o.runas, perfil)
+        valor(datos.objeto(o.itemId), o.refino, perfil) + Runas.valor(o.runas, perfil)
 
     /** El nombre con sus ranuras para cartas («Abrigo [1]»): hay piezas con el mismo nombre con y sin ranura. */
     fun nombreConRanuras(o: DatosDelJuego.Objeto?, id: Int = 0): String =
@@ -291,10 +343,11 @@ object EquipoDeBuild {
     /**
      * [zeny] y [reserva]: para saber si el refino automático podrá subir una pieza (null = no se sabe, se supone que sí);
      * [refinoPosible] = false cuando no hay viajes a la forja (el refino automático apagado; desde la v1.173 las misiones y el pase
-     * ya no los frenan).
+     * ya no los frenan). [perfil]: lo que vale cada bono y cada runa para él (v1.225; el Director lo pasa recién medido); null = lo
+     * medido para su build ([Runas.perfilDe]), o lo de siempre si no se midió.
      */
     fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
-                zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true): Revision? {
+                zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true, perfil: PerfilDeRunas? = null): Revision? {
         build ?: return null
         val fase = build.equipoEn(nivel) ?: return null
         val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
@@ -306,7 +359,8 @@ object EquipoDeBuild {
         // Con sus runas (v1.185): la pieza que cayó con buenas runas le gana a la misma de tienda (que no trae).
         // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]).
         // Entre piezas de la build, con sus cartas y la preferencia de la build (v1.224; [Valoracion]).
-        val v = Valoracion(build, fase, nivel, mochila, datos)
+        // Con lo que vale cada bono para él, medido con el motor si ya se midió (v1.225; [valor]).
+        val v = Valoracion(build, fase, nivel, mochila, datos, perfilDado = perfil)
         fun runasDe(o: EnMochila) = v.runasDe(o)
         fun valorDe(o: EnMochila) = v.valorDe(o)
         // Las ranuras con una pieza de la build o con cartas: una pieza de varias ranuras (un casco de arriba y medio) no las pisa.
@@ -360,7 +414,7 @@ object EquipoDeBuild {
             var costo = 0L
             var nivelR = desde
             var pasos = 0
-            while (valor(o, nivelR) + runas <= meta + 0.01) {
+            while (v.vale(o, nivelR) + runas <= meta + 0.01) {
                 // Seguro también para el servidor: si su ficha dijo menos de 100 % (o que la pieza no se refina), no se cuenta con ese paso,
                 // igual que el plan de refino (v1.200: antes la revisión la marcaba «para preparar» y la forja nunca la refinaba; quedaba atascada
                 // y la puesta tampoco se refinaba).
@@ -378,7 +432,7 @@ object EquipoDeBuild {
 
         /** Si [puesta] llega a rendir más que [meta] refinándola ([nivelParaSuperar]); con sus cartas y las que recibiría (v1.224). */
         fun llegaRefinando(puesta: EnMochila, meta: Double): Boolean =
-            nivelParaSuperar(puesta.itemId, puesta.refino, meta, rindePuesta(puesta) - valor(datos.objeto(puesta.itemId), puesta.refino), puesta) != null
+            nivelParaSuperar(puesta.itemId, puesta.refino, meta, rindePuesta(puesta) - v.vale(datos.objeto(puesta.itemId), puesta.refino), puesta) != null
 
         /** « (runas: HP máx. +250 (Legendaria))» si las trae: para que se vea por qué rinde más. */
         fun conRunas(o: EnMochila) = if (o.runas.isEmpty()) "" else " (runas: ${Runas.lista(o.runas)})"
@@ -457,9 +511,9 @@ object EquipoDeBuild {
             val puestaSinHuecos = va.puntaje(puesta, r) - va.huecosVacios(puesta.itemId, puesta.cartasPuestas.size, r)
             for (c in candidatas.sortedByDescending { it.efectivo }) {
                 val obj = datos.objeto(c.o.itemId) ?: continue
-                val extra = c.puntaje - valor(obj, c.o.refino)
-                if (valor(obj, puesta.refino) + extra - va.huecosVacios(c.o.itemId, c.o.cartasPuestas.size, r) <= puestaSinHuecos + 0.01) continue
-                val a = nivelParaSuperar(c.o.itemId, c.o.refino, meta, gana(c) - valor(obj, c.o.refino), c.o) ?: continue
+                val extra = c.puntaje - va.vale(obj, c.o.refino)
+                if (va.vale(obj, puesta.refino) + extra - va.huecosVacios(c.o.itemId, c.o.cartasPuestas.size, r) <= puestaSinHuecos + 0.01) continue
+                val a = nivelParaSuperar(c.o.itemId, c.o.refino, meta, gana(c) - va.vale(obj, c.o.refino), c.o) ?: continue
                 return c to a
             }
             return null
@@ -533,7 +587,7 @@ object EquipoDeBuild {
             // No cambiar por algo que rinde menos que lo puesto (una pieza fuera de la build pero mejor, con refino o bonos).
             // La de tienda no trae runas; la puesta, con las suyas.
             // Con las cartas de la build que recibiría (v1.224: el Cinturón [1] con la Espora que ya tiene).
-            fun mejorQueLoPuesto(id: Int) = puesta == null || valor(datos.objeto(id)) + va.recibe(id, pieza.ranura) + 0.01 >= valorDe(puesta)
+            fun mejorQueLoPuesto(id: Int) = puesta == null || va.vale(datos.objeto(id)) + va.recibe(id, pieza.ranura) + 0.01 >= valorDe(puesta)
             /**
              * Una de la tienda que rinde menos que lo puesto a +0 (el equipo del Eden: no se refina ni tiene ranuras) pero que
              * lo supera refinada con pasos seguros (100 %), con el material ya en la mochila: el nivel al que hay que llevarla.
@@ -561,7 +615,7 @@ object EquipoDeBuild {
                     // Rinde menos que lo puesto (el equipo del Eden que se puso con misiones, una pieza ya refinada): se refina en la
                     // mochila hasta superarla y entonces se pone (v1.184; antes se ponía a +0 y se refinaba puesta). Si el refino no la
                     // sube por encima, lo puesto se queda (y no se compra otra igual: ya la tiene).
-                    val a = nivelParaSuperar(id, propia.refino, metaPuesta, rinde - valor(datos.objeto(id), propia.refino), propia) ?: continue
+                    val a = nivelParaSuperar(id, propia.refino, metaPuesta, rinde - va.vale(datos.objeto(id), propia.refino), propia) ?: continue
                     usados += propia.indice
                     return Linea(pieza.ranura, pieza, Estado.PREPARAR, id, "${nombre(id)}${if (propia.refino > 0) " +${propia.refino}" else ""}: la tienes en la mochila; " +
                         "la refino ahí a +$a (pasos seguros, con el material que ya tiene) y, cuando supere a ${nombre(puesta.itemId)}" +
@@ -681,7 +735,8 @@ object EquipoDeBuild {
             // Las cartas de accesorio, repartidas entre los dos lugares como las encaja [Encaje] (v1.224; [Valoracion.paraElLugarDe]).
             val accesoriosPuestos = accesorios.toList()
             val pendientes = ArrayList<PiezaDeBuild>()
-            val parejas = emparejar(piezasAcc, accesorios, enBuild, siguientes).toMutableList()
+            val vaciasAcc = listOf(RanuraDeBuild.ACCESORIO_1, RanuraDeBuild.ACCESORIO_2).count { r -> accesorios.none { it.puesto.toInt() and r != 0 } }
+            val parejas = emparejar(piezasAcc, accesorios, enBuild, siguientes, accesoriosSueltos(mochila, datos, nivel, clase), vaciasAcc).toMutableList()
             // Lo que la guía ya eligió para los otros lugares (comprar o ponerse de la mochila): las cartas que recibe tienen dueño. Las compras
             // van en un viaje: con dos lugares y una sola Carta Zerom, no se compran dos Cinturones [1] contando la misma carta.
             val elegidos = ArrayList<EnMochila>()
@@ -801,7 +856,7 @@ object EquipoDeBuild {
              */
             fun oLiberado(p: PiezaDeBuild, l: Linea, va: Valoracion): Linea {
                 if (l.estado != Estado.COMPRAR) return l
-                val compra = valor(datos.objeto(l.objeto)) + va.recibe(l.objeto, RanuraDeBuild.ACCESORIO)
+                val compra = va.vale(datos.objeto(l.objeto)) + va.recibe(l.objeto, RanuraDeBuild.ACCESORIO)
                 val libre = liberados.filter { it.itemId in va.lasDe(p, enBuild) && va.puntaje(it, RanuraDeBuild.ACCESORIO) + 0.01 >= compra }
                     .maxByOrNull { va.puntaje(it, RanuraDeBuild.ACCESORIO) } ?: return l
                 liberados.remove(libre)
@@ -861,11 +916,16 @@ object EquipoDeBuild {
         fun mejor(p: PiezaDeBuild): Double {
             val suyas = va.lasDe(p, deLaBuild)
             val propias = mochila.filter { o -> !o.equipado && o.cantidad > 0 && o.itemId in suyas && equipable(o.itemId) }.map { va.puntaje(it, r) }
-            val tienda = p.todas.filter { equipable(it) && tiendaEnProntera(it, datos) != null }.map { valor(datos.objeto(it)) + va.recibe(it, r) }
+            val tienda = p.todas.filter { equipable(it) && tiendaEnProntera(it, datos) != null }.map { va.vale(datos.objeto(it)) + va.recibe(it, r) }
             return (propias + tienda).maxOrNull() ?: 0.0
         }
         return pendientes.sortedByDescending { mejor(it) }
     }
+
+    /** Los accesorios de la mochila (sin poner) que se puede poner ya (v1.225; [emparejar]). */
+    private fun accesoriosSueltos(mochila: List<EnMochila>, datos: DatosDelJuego, nivel: Int, clase: String?): List<EnMochila> =
+        mochila.filter { o -> !o.equipado && o.cantidad > 0 && datos.objeto(o.itemId)?.equipo?.let { e ->
+            e.donde and 136 != 0 && e.donde and 2 == 0 && e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel) } == true }
 
     /**
      * Qué accesorio puesto le toca a cada pieza de accesorio de la fase ([piezas], en orden), para la guía y para lo que se farmea (v1.224):
@@ -876,17 +936,33 @@ object EquipoDeBuild {
      *   Rosario, con los Guantes, que cambiaba comprando otro Rosario;
      * - el Alquimista al 28 con el Brinco (la fase del 46 lo pone con el Anillo) y una ranura libre: el Brinco iba al lugar del Broche [1] o
      *   el Cinturón [1] y la libre, al del Anillo o el Cinturón [1]: compraba un Cinturón [1] teniendo el Broche [1] en la mochila.
+     * [sueltos]: los accesorios de la mochila que se puede poner, y [libres], las ranuras de accesorio vacías (v1.225): con empate, la pieza
+     * que queda sin pareja y va a una ranura vacía es la que se llena con uno de ellos.
      */
-    private fun emparejar(piezas: List<PiezaDeBuild>, accesorios: MutableList<EnMochila>, deLaBuild: Set<Int>, siguientes: List<EquipoDeFase>): List<EnMochila?> {
-        // Las más piezas posibles con uno de su lista y, entre esas, cada uno donde la lista lo pone antes; con empate, la primera pieza con
-        // el primer accesorio, como antes. No depende de en qué lugar (8 o 128) esté cada uno: antes la primera pieza tomaba el primero de
-        // su lista y el Caballero al 34 con el Cinturón [1] y el Rosario (las dos listas llevan el Cinturón [1]; el Rosario, solo la
-        // primera) compraba otro Rosario o no según cuál estuviera a la izquierda.
+    private fun emparejar(piezas: List<PiezaDeBuild>, accesorios: MutableList<EnMochila>, deLaBuild: Set<Int>, siguientes: List<EquipoDeFase>,
+                          sueltos: List<EnMochila> = emptyList(), libres: Int = 0): List<EnMochila?> {
+        // Las más piezas posibles con uno de su lista; después, las más que van a una ranura vacía y se llenan con lo de la mochila (v1.225:
+        // el Ninja al 72 con el Anillo Elemental Menor, de las dos listas, puesto, la otra ranura vacía y el Broche [1] en la mochila: el
+        // Anillo era de la primera pieza, la del Broche [1], y la vacía esperaba un Broche que cayera; el Broche [1] no se ponía y se farmeaba
+        // el Broche. Sin ranura vacía, la que queda sin pareja va en lugar de uno de fuera de la build solo si rinde más: eso no cambia); y entre
+        // esas, cada uno donde la lista lo pone antes; con empate, la primera pieza con el primer accesorio, como antes. No depende de en qué
+        // lugar (8 o 128) esté cada uno: antes la primera pieza tomaba el primero de su lista y el Caballero al 34 con el Cinturón [1] y el
+        // Rosario (las dos listas llevan el Cinturón [1]; el Rosario, solo la primera) compraba otro Rosario o no según cuál estuviera a la
+        // izquierda.
+        /** Cuántas de las piezas sin pareja de [l] (desde la pieza [i]) se llenan cada una con uno distinto de [sueltos], hasta [libres]. */
+        fun conLaMochila(i: Int, l: List<EnMochila?>): Int {
+            if (libres <= 0 || sueltos.isEmpty()) return 0
+            val tomados = HashSet<Int>()
+            return l.withIndex().count { (j, a) -> a == null &&
+                sueltos.firstOrNull { it.indice !in tomados && it.itemId in piezas[i + j].todas }?.also { tomados += it.indice } != null }
+                .coerceAtMost(libres)
+        }
         fun asignar(i: Int, quedan: List<EnMochila>): List<EnMochila?> {
             if (i == piezas.size) return emptyList()
             val opciones = quedan.filter { it.itemId in piezas[i].todas } + listOf(null)
             return opciones.map { a -> listOf(a) + asignar(i + 1, if (a == null) quedan else quedan - a) }
                 .maxWithOrNull(compareBy<List<EnMochila?>> { l -> l.count { it != null } }
+                    .thenBy { l -> conLaMochila(i, l) }
                     .thenByDescending { l -> l.withIndex().sumOf { (j, a) -> a?.let { piezas[i + j].todas.indexOf(it.itemId) } ?: 0 } })!!
         }
         val parejas = asignar(0, accesorios.toList()).toMutableList()
@@ -920,10 +996,12 @@ object EquipoDeBuild {
      * principal de la fase y solo para quien no simula su arma ([apoyo] o una build de magia): la del que pega la elige el cálculo de EXP
      * por hora (con las cartas que no se modelan).
      */
-    fun paraFarmear(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, apoyo: Boolean = false): List<Objetivo> {
+    fun paraFarmear(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, apoyo: Boolean = false,
+                    /** Lo que vale cada bono y cada runa para él (v1.225), como en [revisar]. */
+                    perfil: PerfilDeRunas? = null): List<Objetivo> {
         build ?: return emptyList()
         val fase = build.equipoEn(nivel) ?: return emptyList()
-        val v = Valoracion(build, fase, nivel, mochila, datos)
+        val v = Valoracion(build, fase, nivel, mochila, datos, perfilDado = perfil)
         val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
         fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
         fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
@@ -966,7 +1044,7 @@ object EquipoDeBuild {
             // ([conseguir]). Lo que no compraría no frena el farmeo: la que cae se la pondría igual.
             val compraria = if (ocupa != null && ocupa.itemId in todaLaBuild) va.antesQue(pieza, ocupa).filter { va.comprariaPara(pieza, it, ocupa) }
                 else va.ordenDeCompra(pieza).filter { id -> equipable(id, m) && tiendaEnProntera(id, datos) != null &&
-                    (ocupa == null || valor(datos.objeto(id)) + va.recibe(id, r) + 0.01 >= va.valorDe(ocupa)) }.take(1)
+                    (ocupa == null || va.vale(datos.objeto(id)) + va.recibe(id, r) + 0.01 >= va.valorDe(ocupa)) }.take(1)
             for (id in compraria) if (equipable(id, m)) tiendaEnProntera(id, datos)?.let { (t, _) ->
                 opciones += Opcion(va.efectivoNueva(id, pieza), true, "${nombre(id)} (se compra en ${t.nombre})")
             }
@@ -1000,7 +1078,7 @@ object EquipoDeBuild {
             val ocupadas = accesorios.fold(0) { m, a -> m or (a.puesto.toInt() and 136) }
             var libres = listOf(RanuraDeBuild.ACCESORIO_1, RanuraDeBuild.ACCESORIO_2).count { ocupadas and it == 0 }
             val sueltas = ArrayList<PiezaDeBuild>()
-            for ((p, ya) in piezasAcc.zip(emparejar(piezasAcc, accesorios, deLaBuildAcc, siguientes))) {
+            for ((p, ya) in piezasAcc.zip(emparejar(piezasAcc, accesorios, deLaBuildAcc, siguientes, accesoriosSueltos(mochila, datos, nivel, clase), libres))) {
                 if (ya != null) evaluar(p, ya, 136, unaBasta = false, v.paraElLugarDe(ya, accesoriosPuestos)) else sueltas += p
             }
             for (p in porLoQueRinden(sueltas, v.paraElLugarDe(null, accesoriosPuestos), mochila, datos, nivel, clase, deLaBuildAcc)) {

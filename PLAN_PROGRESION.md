@@ -256,6 +256,25 @@ Con el próximo diagnóstico confirmar:
       - sin salida, el porqué («ningún mapa donde caen deja al grupo a salvo» o «nadie tiene piezas de la build por farmear»).
 
       Detalle en `ESPECIFICACION.md`, sección v1.224.
+28. ✓ v1.225 · **Las piezas y las cartas con el motor.**
+    - *Evidencia:* el valor de una pieza contaba un punto de cualquier atributo como uno de DEF, para todos. El Cazador de DEX se quedaba
+      con dos Rosarios en lugar del Cinturón [1] con la Carta Zerom, y el Sacerdote de apoyo, con el Rosario en lugar del Cinturón [1]
+      con la Espora (v1.224, «Lo que hay que saber»).
+    - *Cómo:*
+      - lo que vale un punto de cada atributo, medido con el motor como las runas (el promedio con 5, 10, 20 y 30 puntos de más); la
+        VIT y la AGI, al menos lo que protegen; el que solo apoya, estimado;
+      - un punto de DEF vale entero para quien recibe los golpes y la cuarta parte para los demás: la DEF, el refino, los encajes y la
+        preferencia de la build, también;
+      - lo usan la guía de la build, el encaje, la lista de farmeo y lo que se vende (que sobra solo si sobra también con la cuenta de
+        siempre);
+      - la guía compra una pieza que la build pone después si recibe ahora una carta que ya tiene y rinde más de verdad;
+      - un accesorio de la mochila va a la ranura vacía aunque otro puesto sea de las dos listas (el Broche [1] del Ninja).
+    - *Resultado:* el Cazador y el Sacerdote compran el Cinturón [1] y encajan su carta. El Asesino se sigue quedando con la Armadura de
+      Goibne (VIT +2 y DEF 7 frente a AGI +1 y DEF 6 del Traje de Ladrón [1]), y la PecoPeco espera.
+    - *Comprobar:* en Diagnóstico, el panel «RUNAS Y ATRIBUTOS» con «[X], un punto de: …»; en el informe del equipo, «Lo que vale un
+      punto de cada atributo…»; el Cazador con el Cinturón [1] y la Zerom encajada.
+
+      Detalle en `ESPECIFICACION.md`, sección v1.225.
 
 ---
 
@@ -312,7 +331,7 @@ Con el próximo diagnóstico confirmar:
 - Se mantiene la regla «todo a +10 por igual». ✓ v1.201: salvo la pieza a la que le pongas «Refina sola hasta» en su detalle (el
   límite es por personaje y objeto; en el tope vuelve a +10). Desde el mismo detalle, «Intentar» hace un solo intento a mano.
 
-### 2.5 Un solo valor para comparar piezas · ✓ v1.185 (con runas; una pieza con cartas sigue sin cambiarse)
+### 2.5 Un solo valor para comparar piezas · ✓ v1.185 (con runas; una pieza con cartas sigue sin cambiarse); v1.225: cada atributo y cada bono valen lo que mide el motor para cada uno
 
 - Hoy el valor de una pieza suma defensa, refino y bonos.
 - Agregar runas (2.1), cartas encajadas (2.2) y si es la pieza de la build o del Eden.

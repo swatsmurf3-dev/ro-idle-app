@@ -354,7 +354,13 @@ object DirectorDeEquipo {
          */
         recibeGolpes: Boolean = true,
         /** Los del grupo que pegan (v1.223): lo que le sube a él la EXP es su parte de lo del grupo ([PesosDeRunas.medir]). 1 = caza solo. */
-        atacantes: Int = 1): Informe {
+        atacantes: Int = 1,
+        /**
+         * Guardar lo medido para su build (v1.225; [PesosDeRunas.guardar]): con eso valoran sus piezas la guía, el encaje, la lista de
+         * farmeo y lo que se vende fuera de aquí. La app lo pide; sin pedirlo (las pruebas), lo medido solo vale en esta revisión y una
+         * prueba no cambia lo que ve otra.
+         */
+        guardarPesos: Boolean = false): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -362,21 +368,27 @@ object DirectorDeEquipo {
         fun conFirma(p: Plan?) = p?.copy(firmaSinMapa = firmaSinMapa)
         // Lo que vale cada runa para él (v1.223), medido con el motor en su mapa, con sus habilidades y su SP; el que solo apoya, con pesos
         // fijos que suben lo del SP (el motor no mide sus curas). Antes de revisar la build: con esto elige entre dos copias de una pieza.
-        val (magiaBuild, _) = Runas.perfil(build, datos)
+        val (magiaBuild, distanciaBuild) = Runas.perfil(build, datos)
         val pesos = if (apoyo) PesosDeRunas.deApoyo(magiaBuild, recibeGolpes)
             else if (nombre.isBlank() || mapa !in datos.mapas) null
             else PesosDeRunas.medirGuardado(nombre, listOf(firma, spMax, habilidades?.map { it.id }?.sorted(), recibeGolpes, atacantes).joinToString("|")) {
                 PesosDeRunas.medir(yo, mapa, datos, cat, evitar, pocion, calibracion, habilidades, spMax, recibeGolpes, atacantes)
             }
-        if (pesos != null) PesosDeRunas.guardar(build?.id, pesos)
+        if (pesos != null && guardarPesos) PesosDeRunas.guardar(build?.id, pesos)
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
-        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora)
+        // Con lo que vale cada bono de sus piezas y cartas para él, recién medido (v1.225; [EquipoDeBuild.valor]).
+        val perfilGuia = PerfilDeRunas(magiaBuild, distanciaBuild, pesos ?: PesosDeRunas.de(build?.id))
+        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora, perfilGuia)
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
         if (pesos != null && !apoyo) PesosDeRunas.texto(pesos).takeIf { it.isNotBlank() }?.let {
             notas += "Lo que vale una runa Legendaria (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la defensa, en DEF): $it"
+        }
+        if (pesos != null) PesosDeRunas.textoAtributos(pesos).takeIf { it.isNotBlank() }?.let {
+            notas += "Lo que vale un punto de cada atributo de sus piezas y cartas" + (if (apoyo) " (estimado: el motor no mide sus curas)"
+                else " (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la VIT y la AGI, al menos lo que protegen)") + ": $it"
         }
         // Los tipos que fija el papel de la build son estrictos; los de la fase, una preferencia más (ver armasDeLaFase).
         val fijas = armasFijas(build, apoyo, clase, datos)

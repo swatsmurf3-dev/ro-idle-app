@@ -132,6 +132,11 @@ data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val
 
     companion object {
         val NOMBRES = listOf("STR", "AGI", "VIT", "INT", "DEX", "LUK")
+        /** Las claves de cada atributo en los bonos de los datos del juego, en el mismo orden. */
+        val CLAVES = listOf("for", "agi", "vit", "int", "des", "sor")
+
+        /** [n] puntos de un solo atributo, por su clave en los bonos («des» para la DEX; v1.225). Ninguno si la clave no es de atributo. */
+        fun de(clave: String, n: Int): Atributos = Atributos(0, 0, 0, 0, 0, 0).let { a -> CLAVES.indexOf(clave).let { i -> if (i < 0) a else a.con(i, n) } }
     }
 }
 

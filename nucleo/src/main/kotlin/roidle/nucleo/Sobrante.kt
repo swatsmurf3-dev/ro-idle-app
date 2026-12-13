@@ -42,28 +42,31 @@ object Sobrante {
         val puestos = mochila.filter { it.equipado }
         // Con un arma de dos manos el escudo no se compara (la build puede volver a una mano).
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
-        fun v(x: EnMochila) = EquipoDeBuild.valorDe(x, datos, perfil)
+        // Con lo que vale cada bono de la pieza para él (v1.225; [EquipoDeBuild.valor]) y con la cuenta de siempre (sus bonos con pesos
+        // fijos): vender no tiene vuelta, y lo medido cambia con el mapa y el grupo (el que hoy no recibe los golpes puede cazar solo
+        // mañana). Sobra solo si sobra con las dos.
+        val medida = { x: EnMochila -> EquipoDeBuild.valorDe(x, datos, perfil) }
+        val fija = { x: EnMochila -> EquipoDeBuild.valor(datos.objeto(x.itemId), x.refino) + Runas.valor(x.runas, perfil) }
+        val cuentas = if (perfil.pesos == null) listOf(medida) else listOf(medida, fija)
         if (o.itemId in piezas) {
             // Cuántas pide a la vez alguna de sus fases (dos accesorios iguales): con menos copias que eso, la que falta es esta.
             val pide = if (e.donde == 136) build.equipoCompleto.maxOfOrNull { f -> f.piezas.count { it.ranura == RanuraDeBuild.ACCESORIO && o.itemId in it.todas } } ?: 1 else 1
             if (mochila.count { it.indice != o.indice && it.itemId == o.itemId && it.cantidad > 0 } < maxOf(1, pide)) return false
-            return copiaQueSobra(o, e, puestos, ::v) { Runas.valor(it.runas, perfil) }
+            return cuentas.all { v -> copiaQueSobra(o, e, puestos, v) { Runas.valor(it.runas, perfil) } }
         }
         fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.claseValida(eq, c, 99) } } ?: false
-        val sale = if (e.donde == 136) {
-            // Accesorio: va en cualquiera de las dos; se compara con el que menos rinde (con una libre, se pondría ahí).
-            val acc = puestos.filter { it.puesto.toInt() and 136 != 0 }
+        // Accesorio: va en cualquiera de las dos; se compara con el que menos rinde (con una libre, se pondría ahí).
+        val acc = puestos.filter { it.puesto.toInt() and 136 != 0 }
+        val ocupan = puestos.filter { it.puesto.toInt() and e.donde != 0 }
+        if (e.donde == 136) {
             if (acc.size < 2 || acc.any { !sirveDespues(it) }) return false
-            acc.minOf { v(it) }
         } else {
-            val ocupan = puestos.filter { it.puesto.toInt() and e.donde != 0 }
             if (ocupan.isEmpty() || ocupan.any { !sirveDespues(it) }) return false
             // Lo puesto ocupa más ranuras que esta pieza (un casco de arriba, medio y abajo): al cambiarlo, esta podría ir en la que
             // queda libre. Se guarda.
             if (ocupan.any { it.puesto.toInt() and e.donde.inv() and 0x3FF != 0 }) return false
-            ocupan.sumOf { v(it) }
         }
-        return v(o) <= sale + 0.01
+        return cuentas.all { v -> v(o) <= (if (e.donde == 136) acc.minOf { v(it) } else ocupan.sumOf { v(it) }) + 0.01 }
     }
 
     /**

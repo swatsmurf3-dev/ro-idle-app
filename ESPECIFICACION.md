@@ -5048,3 +5048,145 @@ se la pone → la carta se encaja → no se vende.
   que la guía cambie y encaje hasta que se queda quieta, y se comparan lo puesto, lo comprado y lo que se farmea. 7.014 casos: antes, 486
   daban distinto según el lugar; ahora, ninguno, y ninguno va y vuelve.
 - El núcleo, en verde: 940 pruebas. La app, en «Pruebas».
+
+## Las piezas y las cartas con el motor (v1.225, 13-dic-2026)
+
+**Pedido** (Angel): «La 2 y 3», de las mejoras que propuse después de la v1.224. Esta versión es la 2: valorar las piezas como las runas,
+con el motor. La 3 (la vista previa y el informe de cada salida) va en la siguiente.
+
+### Qué cambia
+
+**1. Lo que vale un punto de cada atributo, medido con el motor** (`PesosDeRunas.medir`)
+- **Antes:** en el valor de una pieza (`EquipoDeBuild.valor`) un punto de cualquier atributo valía 1, como un punto de DEF, para todos.
+  Al Cazador de DEX le valían lo mismo la DES, la SOR y la VIT.
+- **Ahora** el Director mide, con las runas (v1.223), cada atributo: cuánto le sube a cada uno la EXP por hora, en su mapa, con sus
+  habilidades y su SP, con 5, 10, 20 y 30 puntos de más. Cada atributo, con lo que sale de él (`Proyeccion.conAtributos`):
+  - la FUE, la AGI, la DES, la INT y la SOR, como en las bendiciones (`Buffs.atributos`): el ATK, la precisión, la esquiva, la velocidad,
+    el crítico y el ATK mágico;
+  - la VIT, con su HP (+1 % por punto) y su defensa;
+  - la INT, también con su SP (+1 % por punto).
+
+  Un punto vale el promedio de lo que da con cada cantidad.
+  - **Por qué el promedio:** el motor cuenta los golpes enteros para matar. Con una sola medida el resultado salta: al Caballero de
+    nivel 50 de la prueba, +5 de FUE no le quitan ningún golpe (0 por punto) y +10 le quitan uno (0,75 por punto). Con el promedio,
+    0,52.
+  - **La VIT y la AGI** valen al menos lo que protegen: la VIT, 1 (el HP y la defensa, lo de siempre); la AGI, 0,3 (como la esquiva).
+    Enteras para quien recibe los golpes, la cuarta parte para los demás.
+  - **El que solo apoya** (el motor no mide sus curas): estimados con las mismas cuentas que sus runas (`PesosDeRunas.deApoyo`): INT
+    0,6 (más SP, su recuperación y lo que cura), DES 0,25 (la conjuración), FUE y SOR 0,05; la VIT y la AGI, lo que protegen.
+- **Ejemplos** (de las pruebas):
+  - KnightSkuner al 70 (Caballero, en el grupo, detrás del tanque): INT 0,67 · STR 0,46 · DEX 0,31 · VIT 0,25 · AGI 0,08 · LUK 0,05.
+    La INT le sostiene el SP de sus habilidades;
+  - Redingo al 70 (Cruzado, el tanque): VIT 1,00 · STR 0,39 · INT 0,35 · AGI 0,30 · DEX 0,25 · LUK 0,04;
+  - un Cazador de DEX al 50 en el Campo de Geffen 02: solo, DEX 1,32 · VIT 1,00 · INT 0,91 · AGI 0,30 · LUK 0,14 · STR 0,02; en el
+    grupo, DEX 0,44 · INT 0,30 · VIT 0,25 …;
+  - en las 52 builds, del 12 al 99: la FUE del Caballero, 0,52 a 0,58; la DES del Cazador, 1,0 a 1,65, y la del Pistolero, 1,0 a 2,2;
+    la FUE del Asesino, 0,8 a 1,4.
+- **Cuánto cuesta:** 24 corridas más del motor (6 atributos, 4 cantidades) cada vez que se mide, como mucho cada 30 min con lo mismo
+  puesto. En la computadora de las pruebas, de 1 a 37 ms por personaje.
+
+**2. Las piezas y las cartas valen eso** (`EquipoDeBuild.valor`, `valorDeCarta` y la `Valoracion` de la guía)
+- **Cada bono** de una pieza o una carta vale lo medido para él. Lo que no se mide (la DEF mágica, el % de HP, la esquiva perfecta…)
+  vale lo de siempre en puntos de su DEF.
+- **Un punto de DEF** (`PerfilDeRunas.unidad`) vale lo medido de la Defesa: 1 para quien recibe los golpes, 0,25 para los demás. Valen
+  eso:
+  - la DEF de la pieza y su refino (0,7 por nivel, si no es arma);
+  - cada encaje (0,5);
+  - lo que una carta protege aparte (menos daño Neutro o de una raza);
+  - la preferencia de la build entre sus piezas (`PREFERENCIA`).
+
+  Antes, todo eso valía lo mismo para el tanque y para el que pega detrás.
+- **El refino de un arma** vale el ATK que da (`Luchador.refinoArma`), con lo medido del ATK.
+- **Los bonos con dos nombres:** la recuperación de SP y de HP y el daño crítico de las piezas y cartas («regenSp%», «regenHp%»,
+  «danoCritico%») valen lo medido de las runas («spreg%», «hpreg%», «critDano%»; `Runas.alias`).
+- **Las runas:** lo que no se midió de una runa vale lo de siempre en puntos de su DEF, como en las piezas (antes, lo de siempre
+  entero).
+- **Sin pesos medidos** (antes de la primera medición, o sin mapa), todo vale exactamente lo de antes.
+
+**3. Dónde se usa**
+- **El Director** mide y la guía de la build (`revisar`) usa lo recién medido en esa misma revisión. La app además lo guarda para la
+  build de cada uno (`guardarPesos`). Con lo guardado valoran sus piezas:
+  - el encaje de cartas (`Encaje`);
+  - lo que se pone de la mochila;
+  - la lista de «Farmear el equipo» (`paraFarmear`);
+  - lo que se vende (`Sobrante`).
+
+  Las pruebas no lo guardan: una no cambia lo que ve otra.
+- **Lo que se vende** (`Sobrante`): sobra solo si sobra con lo medido **y** con la cuenta de siempre. Vender no tiene vuelta, y lo
+  medido cambia con el mapa y el grupo: el que hoy no recibe los golpes puede cazar solo mañana. Unas Botas Negras (DEF 4, AGI +1) no se
+  venden aunque, con una AGI medida en 0, rindan menos que las Botas puestas.
+- **El informe del equipo** suma: «Lo que vale un punto de cada atributo de sus piezas y cartas (% de EXP por hora del grupo; la VIT y la
+  AGI, al menos lo que protegen): DEX 0,44 · INT 0,30 · VIT 0,25 · …». Al que solo apoya: «(estimado: el motor no mide sus curas)».
+- **Avanzado › Diagnóstico:** el panel pasa a «RUNAS Y ATRIBUTOS · LO QUE VALEN PARA CADA UNO Y LO QUE CAE», con una línea más por
+  personaje: «KnightSkuner, un punto de: INT 0,67 · STR 0,46 · DEX 0,31 · VIT 0,25».
+
+**4. Las compras: la pieza que recibe una carta que ya tiene** (`Valoracion.antesQue`)
+- **Antes:** con una pieza de la build puesta, la guía compraba otra solo si la build la ponía antes (v1.224). El Cazador de DEX pone
+  primero el Rosario y después el Cinturón [1]: con la Carta Zerom, el Cinturón [1] tenía que aparecer en la mochila.
+- **Ahora** también se compra una que la build pone después, si cumple las tres cosas:
+  - recibe ahora una carta de la build que ya tiene;
+  - la puesta no tiene cartas;
+  - rinde más de verdad, contando el orden de la build (`comprariaPara`).
+
+  Con la cuenta fija, el Rosario sigue ganando (rinde lo mismo y la build lo pone primero): sin pesos medidos, no cambia nada.
+
+**5. Los tres casos de la v1.224**
+- **El Cazador de DEX** compra el Cinturón [1] (uno, para su carta), se lo pone en lugar de uno de sus dos Rosarios (LUK +2, DEF mágica
+  +5) y encaja la Carta Zerom (DEX +3), solo y en el grupo. En el recorrido de las builds, al 35, cuando llega la carta.
+- **El Sacerdote de apoyo** compra el Cinturón [1] y encaja la Carta Espora (VIT +2) en lugar del Rosario. Su build pone primero el
+  Cinturón [1]: con la cuenta fija empataban y se quedaba el Rosario.
+- **El Asesino se sigue quedando con la Armadura de Goibne** (DEF 7, VIT +2, HP +10 %) y no con el Traje de Ladrón [1] (DEF 6, AGI +1)
+  con la PecoPeco (HP +10 %), aunque la build ponga primero el Traje. Para que ganara el Traje, un punto de AGI tendría que valer lo que
+  1,5 de DEF: 1,5 cazando solo (le mide de 0,30 a 0,54) y 0,38 en el grupo (de 0,10 a 0,18). La carta espera.
+
+**6. Un accesorio de la mochila para la ranura vacía** (`EquipoDeBuild.emparejar`; lo encontró el recorrido de las builds, también sin
+pesos)
+- **Antes:** el Ninja al 72, con el Anillo Elemental Menor puesto (de las dos listas de accesorios), la otra ranura vacía y el Broche [1]
+  en la mochila, emparejaba el Anillo con la pieza del Broche [1]. La vacía esperaba un Broche que cayera: el Broche [1] no se ponía y la
+  lista farmeaba el Broche.
+- **Ahora,** si dos formas de emparejar empatan, gana la que deja sin pareja la pieza que se llena con lo de la mochila en una ranura
+  vacía: el Anillo va con la pieza del Broche, y el Broche [1] a la vacía. La lista ya no pide el Broche, y sí otro Anillo (rinde más que
+  el Broche [1]), que al caer se pone.
+- **Sin ranura vacía no cambia nada:** lo que queda sin pareja va en lugar de uno de fuera de la build solo si rinde más, como antes. Que
+  ahí decidiera la mochila (lo probé) hacía que la lista farmeara una pieza que la guía después no se ponía: el Asesino al 50, con el
+  Rosario y los Guantes puestos y el Broche [1] en la mochila, farmeaba el Broche para el lugar de los Guantes y, con el Broche en la
+  mochila, la guía volvía a emparejar los Guantes con la otra pieza.
+
+### Lo que hay que saber
+
+- **Lo que vale cada atributo sale del modelo de la app** (`MotorDeCaza`), no de una medición en el juego, como las runas.
+- **Lo que no se mide vale lo de siempre:** la DEF mágica, el % de HP, la esquiva perfecta, el daño a distancia. Lo que da para pegar a
+  una raza o un elemento lo siguen eligiendo las builds (las cartas de la build nunca restan).
+- **Cambia con el mapa y el grupo:** lo medido de un mapa fácil vale poco (si de un golpe ya mata, la FUE no sube nada: el Monje al 66),
+  y en el grupo, cada uno cuenta su parte. Por eso lo que se vende pide las dos cuentas.
+- **Una carta puede esperar:** con lo medido, las Botas de Vidar le ganan a las Sandalias [1] con la Carta Sohee (el Cruzado de Crux
+  Magnum, desde el 66) o con la Eggyra (el Caballero de Impacto de Tyr, en el grupo). La carta queda en la mochila mientras las Vidar
+  rindan más.
+
+### Comprobado
+
+- `PesosDeAtributosV225Test` (11 pruebas, con las builds reales):
+  - sin pesos medidos, las piezas y las cartas valen lo de siempre (todas las del juego);
+  - lo que no se midió vale lo de siempre en puntos de su DEF (más de 300 piezas, las cartas, y cada runa con cada forma de pegar);
+  - un punto de cada atributo con lo que sale de él;
+  - cada atributo vale lo que mide el motor, y la VIT y la AGI al menos lo que protegen (KnightSkuner y Redingo);
+  - al Cazador de DEX la Zerom en el Cinturón [1] le gana al Rosario (solo y en el grupo): se lo pone de la mochila o lo compra (uno), y
+    la carta se encaja. Sin medir, no lo compra;
+  - al Sacerdote de apoyo, la Espora en el Cinturón [1], también comprándolo;
+  - al Asesino la Goibne le sigue ganando al Traje de Ladrón [1] con la PecoPeco;
+  - lo que sobra solo con lo medido no se vende;
+  - el Director usa lo medido en su revisión y solo lo guarda si la app lo pide;
+  - con una ranura de accesorio vacía, lo de la mochila que le sirve va ahí y no se farmea otro (el Ninja, en los dos lugares);
+  - sin ranura vacía, lo de la mochila no cambia con qué pieza va cada accesorio puesto (el Asesino con el Rosario y con el Anillo de
+    Plata, en los dos lugares), y lo que se farmea se lo pone al caer.
+
+  Las dos de los accesorios y la compra del Cazador fallan sin su arreglo.
+- `RunasConMotorTest`: lo que no se midió de una runa vale lo de siempre en puntos de su DEF (a KnightSkuner, la cuarta parte).
+- **El recorrido de las 52 builds** de la v1.224 (estudio aparte), del 12 al 99:
+  - **sin pesos:** solo la PecoPeco del Asesino, del 58 al 99. El caso del Ninja al 72 ya no sale;
+  - **con lo medido, cada uno solo:** también las Sandalias [1] con la Sohee del Cruzado de Crux Magnum (del 66 al 99);
+  - **con lo medido, en el grupo:** también las Sandalias [1] con la Eggyra del Caballero de Impacto de Tyr (del 66 al 99).
+
+  Las tres son cartas que esperan una pieza que rinde menos que la puesta, no errores.
+- **Los accesorios en los dos lugares** (el estudio de la v1.224): de 7.014 casos, ninguno da distinto según el lugar.
+- El núcleo, en verde: 951 pruebas. La app, en «Pruebas».

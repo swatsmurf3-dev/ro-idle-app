@@ -692,12 +692,15 @@ class MainActivity : ComponentActivity() {
             val res = Registro.runasCaidas.resumen()
             if (pesos.isEmpty() && res.piezas == 0) return@run
             val pr = k.panel(gap = 6)
-            k.poner(pr, k.rotulo("RUNAS · LO QUE VALEN PARA CADA UNO Y LO QUE CAE"))
+            k.poner(pr, k.rotulo("RUNAS Y ATRIBUTOS · LO QUE VALEN PARA CADA UNO Y LO QUE CAE"))
             pesos.forEach { (nombre, p) ->
                 val t = roidle.nucleo.PesosDeRunas.texto(p).split(" · ").take(4).joinToString(" · ")
                 if (t.isNotBlank()) k.poner(pr, k.texto("$nombre: $t", Hud.TENUE, 12f))
+                // v1.225: lo que vale un punto de cada atributo en sus piezas y cartas.
+                val a = roidle.nucleo.PesosDeRunas.textoAtributos(p).split(" · ").take(4).joinToString(" · ")
+                if (a.isNotBlank()) k.poner(pr, k.texto("$nombre, un punto de: $a", Hud.TENUE, 12f))
             }
-            if (pesos.isNotEmpty()) k.poner(pr, k.texto("Cuánto le sube la EXP por hora (en %) una runa Legendaria; la defensa, en puntos de DEF (entera para quien recibe los golpes). Con esto elige qué copia ponerse y cuál vender.", Hud.APAGADO, 11f))
+            if (pesos.isNotEmpty()) k.poner(pr, k.texto("Cuánto le sube la EXP por hora (en %) una runa Legendaria y un punto de cada atributo; la defensa, en puntos de DEF (entera para quien recibe los golpes). Con esto elige qué copia ponerse, qué pieza y qué carta, y qué vender.", Hud.APAGADO, 11f))
             res.lineas().forEach { k.poner(pr, k.texto(it, Hud.TENUE, 12f)) }
             k.poner(col, pr)
         }

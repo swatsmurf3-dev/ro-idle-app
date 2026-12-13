@@ -78,10 +78,11 @@ class RunasConMotorTest {
     }
 
     @Test
-    fun `con pesos medidos, las runas valen lo medido y lo que no se midio, lo de siempre`() {
+    fun `con pesos medidos, las runas valen lo medido y lo que no se midio, lo de siempre en puntos de su DEF`() {
         val perfil = PerfilDeRunas(pesos = mapOf("spreg%" to 0.1, "def" to 0.25))
         assertEquals(5.0 + 3.0, Runas.valor(listOf(Runa(12, 50, 3), Runa(20, 12, 3)), perfil), 1e-9)
-        assertEquals(Runas.valor(listOf(Runa(24, 8, 3))), Runas.valor(listOf(Runa(24, 8, 3)), perfil), 1e-9)
+        // v1.225: lo que no se midió vale lo de siempre en puntos de su DEF (a este, un punto de DEF le vale 0,25), como las piezas.
+        assertEquals(Runas.valor(listOf(Runa(24, 8, 3))) * 0.25, Runas.valor(listOf(Runa(24, 8, 3)), perfil), 1e-9)
         // Sin pesos, los fijos de siempre: la Defesa primero.
         assertTrue(Runas.valor(listOf(Runa(20, 12, 3)), PerfilDeRunas()) > Runas.valor(listOf(Runa(12, 50, 3)), PerfilDeRunas()))
     }
