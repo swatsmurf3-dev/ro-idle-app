@@ -5,11 +5,14 @@ Angel pidió tres cosas antes de cambiar nada:
 - calcular dónde consigue cada personaje lo mejor para su build;
 - usar «Farmar por conta própria» para que cada uno mejore su equipo, y explicar primero cómo quedaría.
 
-**Este documento no cambia nada de la app.** Las fuentes son tres:
+Después preguntó si se puede calcular qué runas salen en el equipo que cae. Eso está en la sección 9.
+
+**Este documento no cambia nada de la app.** Las fuentes:
 - La wiki del juego (copia del 13-dic): las guías «Equipamentos», «Cartas», «Refino», «Rota de up», «Como ganhar zeny»,
   «Mercado e troca» y «Jogar em grupo», y las páginas de Runas y VIP.
 - Los monstruos, mapas y objetos que usa la app (motor 271).
 - El motor de caza de la app: `MotorDeCaza.rendimiento` para uno solo y `CazaEnGrupo.rendimiento` para el grupo junto.
+- Para las runas (sección 9), también el motor del juego (`wiki/motor.js.gz`), las notas de parche y el cliente del 13-dic.
 
 Cada personaje lleva su build oficial, el equipo de tienda de esa build refinado a +4, sus habilidades y las Poções Branca, Amarela y
 Azul. No sé en qué nivel están hoy, así que calculé en 60, 70 y 80, siempre con los atributos de la build. Los números salen del
@@ -31,6 +34,9 @@ explica qué es «Farmar».
 - **Las cartas no se farmean.** Cae 1 de cada 20.000 abates. Cada carta de la build le tarda a cada personaje de 20 a 500 horas.
 - **El problema más grande es a quién le cae la pieza.** Sin VIP, las cuentas no se pasan objetos. Con la «Bolsa comum», que la app
   pone de fábrica, la pieza le toca a cualquiera de los cuatro.
+- **Una buena runa puede valer más que una pieza nueva.** El juego no publica con qué probabilidad sale cada una, pero la app ya las lee y lo
+  puede medir: en el Laboratorio (2) caen 16 piezas por hora. Según el modelo, a KnightSkuner, Redingo y Stravline les sirven sobre todo
+  las de SP, y una Lendária útil en cada pieza subiría al grupo un 43 %. Hoy la app las valora mal (sección 9).
 - **La app ya calcula casi todo esto, pero no lo hace sola.** El Asesor calcula, para el personaje principal, qué pieza de drop le
   conviene, dónde cae y en cuántas horas se paga. Hoy la app solo lo muestra, con un botón para ir a farmearla.
 
@@ -259,7 +265,7 @@ ese monstruo les pega.
 
 **Otra opción: las runas.** Las Sandálias[1] caen unas 5 veces por hora en el Desierto de Sograt. Cada una sale con runas nuevas: es
 como volver a sortear las runas gratis, en vez de pagar los 2.000.000 z. La app ya se pone la copia con mejores runas y vende lo que
-sobra.
+sobra, pero hoy valora mal las de SP (sección 9.7).
 
 ### 5.3 Lo que habría que agregar a la app
 
@@ -291,7 +297,7 @@ sobra.
 - **En qué nivel está cada uno hoy** y con qué equipo. Usé el de la build oficial.
 - **Si alguna cuenta tiene VIP.** Con VIP, la pieza que le cae al que no la necesita se puede pasar (de un VIP a cualquiera), y casi
   todo este problema desaparece.
-- **Qué tan seguido sale una runa Rara o Lendária.**
+- **Con qué probabilidad sale cada runa.** El juego no lo publica, pero se puede medir (sección 9.2).
 - **Si el líder también farmea su zona** o caza normal (sección 14).
 
 ## 8. Recomendación
@@ -307,3 +313,177 @@ sobra.
    Contando las Sandálias que saca cada uno, se sabe qué tan grande es la zona. Viendo quién se queda con qué, se confirma la regla del
    botín. Con eso se decide el tope de las salidas.
 5. **Después, solo si la prueba sale bien:** el interruptor de la sección 5.2, apagado de fábrica, con el tope que tú elijas.
+6. **Las runas, antes que las salidas:** anotar las de cada pieza que cae y valorarlas con el motor (sección 9.7, puntos 1 y 2). No
+   cambia cómo cazan, y con eso se sabe si alguna salida vale la pena.
+
+## 9. Las runas: qué puede salir, cuánto vale y cómo se mide
+
+Angel preguntó si se puede calcular qué runas o atributos salen en el equipo que cae, para que el farmeo mejore el equipo completo. En
+corto:
+- **Qué puede salir:** sí, se sabe entero.
+- **Con qué probabilidad:** no, el juego no lo publica. Pero la app lo puede medir.
+- **Cuánto vale cada runa para cada uno:** sí, con el motor de la app.
+
+### 9.1 Qué puede salir
+
+De una copia a otra de la misma pieza, lo que cambia son las runas.
+
+- **De 1 a 4 runas por pieza**, y la misma puede salir más de una vez.
+- **13 efectos, y solo esos.** El motor del juego (el mismo de su servidor) convierte cada runa en su efecto y para con un error si llega
+  otra: «runa com index desconhecido… catalogo em `game/runas.ts`». Ese catálogo, que es el que tendría las probabilidades, no es
+  público.
+- **Los valores**, de la página «Runas» de la wiki. Incomum y Raro quedan entre las dos columnas; la wiki no da sus números.
+
+| Runa | Comum | Lendário |
+|---|---|---|
+| HP máximo | +10 a 30 | +220 a 400 |
+| SP máximo | +5 a 10 | +60 a 100 |
+| Ataque | +1 a 2 | +12 a 20 |
+| Defesa | +1 a 2 | +10 a 15 |
+| Precisão | +1 a 2 | +10 a 15 |
+| Esquiva | +1 a 2 | +10 a 15 |
+| Crítico | +1 | +7 a 10 |
+| Ataque mágico | +1 a 2 % | +8 a 10 % |
+| Recuperação de SP | +5 a 10 % | +40 a 60 % |
+| SP máximo % | +1 a 2 % | +10 a 12 % |
+| Custo de SP | −1 a 2 % | −8 a 10 % |
+| Conjuração | −1 a 2 % | −8 a 10 % |
+| Velocidade de ataque | +1 % | +4 a 5 % |
+
+- **Las reglas que se saben:**
+  - El arma física tiende a sacar runas físicas, y la mágica, de magia. Los libros sacan físicas, menos los que dan ATK mágico (nota
+    1.1.1).
+  - El arma de un Alquimista o un Criador saca de los dos tipos, y el Ataque mágico pasa de cerca del 2 % al 9 % por runa (nota 1.1.9 y la
+    wiki). Es el único número de probabilidad que publica el juego.
+  - Las de Conjuração y las de Custo de SP suman como mucho 30 % en todo el equipo (nota 1.0.11).
+  - Una runa ya sorteada no cambia (nota 1.1.9).
+  - Traen runas lo que cae de monstruos, lo robado (nota 1.0.1) y lo de las cajas Velha Caixa Azul, Velha Caixa Roxa y Caixa de
+    Presente. No traen lo de tienda ni lo del Éden (la wiki y la nota 1.0.8).
+- **Nuevo en el cliente de hoy, sin anuncio todavía: la «Oficina de Chapéus».**
+  - Hace un sombrero con su receta: zeny, una tasa e ingredientes.
+  - Deja elegir de 0 a 4 runas, que se pagan aparte, en zeny o en RO Cash.
+  - Las runas se sortean igual: «As runas são sorteadas na confecção».
+  - El precio de cada cantidad de runas lo manda el servidor al abrir la ventana.
+
+### 9.2 Con qué probabilidad: no se sabe, pero se puede medir
+
+- Ni la wiki, ni el cliente, ni el motor dicen cuántas runas trae una pieza, qué rareza sale ni qué efecto.
+- **La app ya lee las runas de cada pieza que recoge**: vienen en el aviso de lo recogido (`Leer.recogido`, en `Paquetes.kt`, con
+  `Runas.leer`). Solo falta anotarlas.
+- **Cuántas muestras hay:** en el Laboratorio Biológico (2), el grupo mata unos 513 monstruos por hora y le caen 16 piezas de equipo por
+  hora, cada una con 1 a 4 runas. Con unas 500 piezas (unas 30 horas de caza normal) ya se sabe bastante bien:
+  - cuántas runas trae una pieza;
+  - qué tan seguido sale cada rareza y cada efecto, en armas físicas, en armas mágicas y en lo demás;
+  - los valores de Incomum y Raro, que la wiki no da.
+
+### 9.3 Cuánto vale cada runa para cada uno
+
+Con el motor de la app, a nivel 70, con el equipo de la build a +4 y el grupo junto en el Laboratorio Biológico (2): 502 mil de EXP por
+hora por cabeza sin runas. A cada uno le puse una sola runa Lendária, con el valor del medio, en una pieza. Lo que sube es la EXP del
+grupo por cabeza, la de los cuatro.
+
+| Una runa Lendária | KnightSkuner | Redingo | Stravline |
+|---|---|---|---|
+| Recuperação de SP +50 % | +5,0 % | +2,6 % | +3,7 % |
+| SP máximo +80 | +3,3 % | +1,0 % | +0,8 % |
+| Ataque +16 | +2,3 % | +1,4 % | +1,1 % |
+| Precisão +12 | +1,7 % | +0,9 % | nada |
+| Custo de SP −9 % | +1,0 % | +0,5 % | +0,7 % |
+| Velocidade de ataque +4 % | +0,7 % | +0,6 % | +1,1 % |
+| SP máximo +11 % | nada | +1,0 % | +0,8 % |
+| Crítico +8 | +0,2 % | +0,4 % | nada |
+| HP, Defesa, Esquiva, Ataque mágico o Conjuração | nada | nada (Defesa y Esquiva le bajan el riesgo) | nada |
+
+- **Por qué el SP.** A los tres que pegan el SP les alcanza para pocas habilidades; el resto del tiempo pegan con el golpe normal.
+  KnightSkuner, con INT 1 y 222 de SP, recupera 3 de SP cada 8 segundos. La runa de Recuperação de SP multiplica eso, y el motor del juego la cuenta igual (`bSPrecovRate`).
+- **El SP máximo cuenta a saltos.** La recuperación natural suma 1 por cada 100 de SP máximo. A KnightSkuner, +80 lo lleva de 222 a 302
+  y le sirve; +11 % lo lleva a 246 y no le cambia nada.
+- **Una Comum da mucho menos.** La de Recuperação de SP (+8 %) le da a KnightSkuner +0,8 %, y la de Ataque (+2), +0,1 %.
+- **Redingo, el tanque.** HP, Defesa y Esquiva no le suben la EXP al grupo, pero le bajan el riesgo:
+  - con 5 Lendárias de Defesa (su DEF pasa de 35 a 95), el Laboratorio (2) pasa de «arriesgado» a «seguro»;
+  - con 10 de Esquiva, a «con pociones»;
+  - con HP no cambia, ni con 10.
+- **SarenixX.** En el grupo no pega, así que el modelo no le ve valor a ninguna runa: no mide las curas ni las bendiciones. Por su build
+  le servirían SP, Recuperação de SP, Custo de SP y Conjuração, para curar más y más rápido. Eso hay que pesarlo aparte.
+- **Para comparar:** la Maçã le da a Stravline +3 de DEX y sube el grupo un 0,9 % (sección 3.3). Una sola Lendária de Recuperação de SP
+  en Stravline da +3,7 %, como cuatro Maçãs.
+
+### 9.4 Si todo tuviera buenas runas
+
+**Una Lendária útil en cada pieza que llevan** (4 o 5 piezas cada uno; el cálculo elige, una por una, la que más sube):
+
+| | Las runas | EXP del grupo por cabeza |
+|---|---|---|
+| KnightSkuner | 2 de Recuperação de SP, 1 de SP máximo y 1 de Ataque | +17,6 % |
+| Redingo | 4 de Recuperação de SP y 1 de SP máximo | +14,4 % |
+| Stravline | 4 de Recuperação de SP | +14,7 % |
+| Los cuatro a la vez | | +43 %: de 502 mil a 719 mil |
+
+- El mejor mapa sigue siendo el Laboratorio Biológico (2), con el mismo riesgo.
+- Solos también suben: KnightSkuner y Redingo pasan ahí de «te puede matar» a «arriesgado», porque matan más rápido. No alcanza para
+  farmear solos en ese mapa.
+- **El techo**, con 4 Lendárias útiles en cada pieza: 1,40 millones por cabeza (+178 %). Eso no sale sin volver a sortear; sirve de tope.
+
+### 9.5 Qué tan seguido caen piezas que les sirven
+
+En el Laboratorio Biológico (2), con el grupo junto, caen 16 piezas por hora. Estas son las que cada uno se puede poner, por clase y
+nivel:
+
+| | En total | Armas | Armadura | Calzado |
+|---|---|---|---|---|
+| KnightSkuner | 13 por hora | 10 | 2,0 | 0,8 |
+| Redingo | 13 | 10 | 2,0 | 0,8 |
+| SarenixX | 6,4 | 3,2 | 2,1 | 0,8 |
+| Stravline | 2,5 | 0 | 1,4 | 0,8 |
+
+- **Las armas que caen ahí no son de sus builds.** Son la Espada Matadora[3], el Machado[4], el Demolidor[2], la Maça de Guerra[2] y el
+  Machado de Batalha[4]. No cae ninguna lanza para KnightSkuner, ninguna espada de una mano para Redingo ni ningún rifle para Stravline.
+  SarenixX sí tiene un Cajado[3] cada 0,8 h.
+- **La armadura y el calzado sirven a los cuatro:** la Túnica[1] cae cada hora, las Sandálias[1] cada 1,3 h y el Casaco de Pele[1] cada
+  3,8 h. Son unas 2,8 piezas por hora para el grupo. Con la «Bolsa comum», a cada uno le toca la cuarta parte, unas 0,7 por hora. El
+  motor decide si la pieza entera, con sus runas, le gana a la que lleva.
+- **En los mapas fáciles caen más, pero con mucha menos EXP.** Por ejemplo, KnightSkuner solo en el Monte Mjolnir (1) recoge unas 4
+  piezas por hora de calzado, capa y armadura, con 40 mil de EXP por hora.
+
+### 9.6 Cuánto tardaría en salir una buena: un ejemplo con números inventados
+
+El juego no publica las probabilidades, así que esto solo sirve para ver el tamaño de las cuentas. Supongo que cada pieza trae 1, 2, 3 o
+4 runas con la misma chance, y que los 13 efectos salen igual de seguido.
+
+| Si las Lendárias fueran… | Una Lendária de los 6 efectos que le sirven a KnightSkuner | En el grupo, con 0,7 piezas por hora para él |
+|---|---|---|
+| 1 de cada 10 runas | 1 de cada 9 piezas | cada 13 h |
+| 1 de cada 20 runas | 1 de cada 18 piezas | cada 26 h |
+| 1 de cada 100 runas | 1 de cada 87 piezas | cada 5 días |
+
+- Una de Recuperação de SP en particular sale unas 6 veces menos.
+- **Mejorar con runas lleva días de caza, no horas.** Por eso, lo primero es que la app no pierda ninguna pieza buena: que la valore bien,
+  se la ponga y la guarde.
+- **¿Conviene una salida a un mapa fácil?** Con los números del ejemplo, una hora de los cuatro en el Monte Mjolnir (1), cada uno
+  farmeando lo suyo, se pagaría en unas 45 horas de caza del grupo (1 de cada 10), 90 horas (1 de cada 20) o 430 horas (1 de cada 100).
+  Con las probabilidades medidas, la app lo sabría de verdad.
+
+### 9.7 Lo que haría falta en la app
+
+1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
+   medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.
+2. **Valorar cada pieza con el motor**, para cada uno que se la pueda poner, con la pieza entera (base, refino, cartas y runas), en la EXP
+   del grupo. Hoy no lo hace bien:
+   - `Runas.valor` usa pesos fijos que ponen la Defesa primero: una Lendária de Defesa vale 12 y una de Recuperação de SP vale 2,5. Para
+     KnightSkuner el motor dice lo contrario: la de Defesa no le sube nada y la de SP le sube un 5 %.
+   - `Proyeccion.conPieza`, con la que el Asesor y el Director de equipo prueban una pieza, suma las runas de Ataque, Precisão, Esquiva,
+     Crítico, HP, Defesa, velocidad y Ataque mágico, pero no las de SP, Recuperação de SP, Custo de SP ni Conjuração.
+
+   Así, la app se puede quedar con la copia equivocada y vender la buena.
+3. **Con lo medido, cada ranura de cada uno tendría su cuenta:** cuánto gana en promedio con cada pieza nueva que cae, cuántas horas
+   faltan para mejorarla y cuándo ya no vale la pena buscar más (la ranura queda «terminada»).
+4. **Dónde cazar, sumando las dos cosas:** la EXP del mapa más lo que mejoran, en promedio, las piezas que caen ahí. Casi siempre ganará
+   el mapa del grupo. Las salidas serían para lo que no cae ahí: el arma de cada build (la lanza de KnightSkuner, la espada de Redingo, el
+   rifle de Stravline).
+5. **Guardar** lo que mejora a alguno de los cuatro, o le servirá al subir de nivel, y **vender** lo demás. Pasar una pieza a otra cuenta
+   sigue necesitando VIP.
+6. **No volver a sortear runas** (2.000.000 z; «que no gaste en runas»). La Oficina de Chapéus, cuando abra, se decide aparte y con sus
+   precios.
+
+Las cuentas de esta sección salen de un estudio temporal con el motor de la app (`ZzEstudioRunasTest`, no se subió). Igual que el resto
+del documento, son del modelo, no de una medición.
