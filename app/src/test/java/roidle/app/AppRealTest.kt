@@ -123,9 +123,9 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        // Ocho interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária): el mapa y las pociones van con el modo, ya no
-        // con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "pase", "cartas"), v.botApp.partes.map { it.clave })
+        // Nueve interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre): el mapa y las pociones
+        // van con el modo, ya no con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -218,6 +218,11 @@ class AppRealTest {
         assertEquals(Autopiloto.Modo.CONFIRMAR, Autopiloto.modo)
         assertNotNull(ctl.parteAutomatica("pracas", false))
         assertFalse(Preferencias.usarPracas(act))
+        // La Torre (v1.222): encendida de entrada; se apaga y se guarda.
+        assertTrue(parte("torre"))
+        assertNotNull(ctl.parteAutomatica("torre", false))
+        assertFalse(Preferencias.usarTorre(act))
+        assertFalse(parte("torre"))
         ctl.parteAutomatica("album", false)
         assertFalse(Preferencias.albumAutomatico(act))
         // El armazém (v1.207): encendido de entrada, se apaga solo y se guarda.

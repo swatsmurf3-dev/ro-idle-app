@@ -27,7 +27,7 @@ juego).
 
 | Fecha | Novedad | Qué es | La app |
 |---|---|---|---|
-| 11-dic | **Torre sem Fim** | 50 pisos en grupo de 4 de clases distintas. 1 entrada gratis por semana, premios la primera vez y un cofre semanal | No la conoce |
+| 11-dic | **Torre sem Fim** | 50 pisos en grupo de 4 de clases distintas. 1 entrada gratis por semana, premios la primera vez y un cofre semanal | Sí (v1.222): la subida gratis de cada semana |
 | 2-dic | **Cofre da Cidade** | Se dona zeny a una meta común. Quien donó gana de +10 a +50 % de EXP de base por 2 h | No (Angel: no donar zeny) |
 | 2-dic | **Família y Armazém da Família** | Hasta 4 cuentas comparten un armazém de 600 casillas. Solo el VIP guarda | No |
 | 2-dic | Álbum de Cartas | Registrar una carta da un bono permanente a la cuenta | Sí (v1.190) |
@@ -49,9 +49,9 @@ juego).
    `herramientas/equipo-de-builds.py`, que tal cual borraría el bono de 24 piezas del Éden y del Valhalla. Después, correrla y
    ajustar tres asociaciones ([detalle](#9-builds-nuevas-28--33) y
    [la herramienta](#antes-de-poner-al-día-las-builds-la-herramienta-borraría-24-bonos)).
-3. **Torre sem Fim.** Es la novedad grande. La wiki dice que se puede entrar con las 4 cuentas propias si son de 4 clases distintas.
-   La entrada gratis de cada semana da EXP, zeny, Selos de Runa, Elunium y Oridecon. **Decisión de Angel:** que la app suba sola una
-   vez por semana, sin pagar ([detalle](#1-torre-sem-fim-11-dic)).
+3. **Torre sem Fim. Hecho en la v1.222.** Es la novedad grande. La wiki dice que se puede entrar con las 4 cuentas propias si son de 4
+   clases distintas. La entrada gratis de cada semana da EXP, zeny, Selos de Runa, Elunium y Oridecon. La app sube sola una vez por
+   semana con los 4, sin pagar nada, y reclama los premios ([detalle](#1-torre-sem-fim-11-dic)).
 4. **Pociones Compactas. Hecho en la v1.220.** Hacen lo mismo y pesan mucho menos: la Roja pesa 1 en vez de 5. La app compraba
    siempre la más barata por HP, así que nunca elegía la Compacta. Ahora completa con Compactas cuando con las normales que caben
    volvería a la tienda en menos de 20 min de caza ([detalle](#poções-2-dic)).
@@ -261,6 +261,8 @@ El cliente también trae un buscador de grupo para la Torre: los mensajes `tg-*`
 castigo y papeles tanque, healer y dps. Está **apagado**: lo enciende `globalThis.__ragidleTorreGrupos === true`, y nada lo pone.
 
 ### Qué haría falta en la app
+
+**Hecho en la v1.222** (`Torre.kt`), salvo el panel del punto 1: lo que pasa sale en el registro. Detalle en `ESPECIFICACION.md`.
 
 1. Leer `janela` y mostrar en el panel de cada personaje:
    - si tiene la entrada gratis;
@@ -1054,8 +1056,9 @@ sale otra.
    cajados del Éden y la Lança do Éden I del motor 271. Antes: recomendado. Toca el equipo que la app arma para el Arruaceiro, el
    Super Aprendiz de magia y el Ninja de arremesso. Antes hay que corregir la herramienta para que no borre el bono del equipo del
    Éden y del Valhalla (sección 12).
-3. **Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada) y
-   reclame los premios? Antes hay que ver en vivo la ventana (`modo` y `vagas`) y si las 4 clases del grupo cuentan como distintas.
+3. ~~**Torre sem Fim:** ¿que la app haga sola la subida gratis de cada semana con las 4 cuentas (nivel de amenaza 0, sin pagar nada)
+   y reclame los premios?~~ Sí (Angel: «4»). Hecho en la v1.222. La app lee de la ventana el `modo`, los lugares y las clases
+   repetidas, y no sube si algo no está bien.
 4. ~~**Pociones Compactas** cuando el peso aprieta: ¿sí o no?~~ Sí (Angel: «4»). Hecho en la v1.220.
 5. ~~**Despensa:** ¿guardar ahí la comida del homúnculo?~~ Sí (Angel: «4»). Hecho en la v1.221.
 6. **Reset de habilidades gratis hasta el 10/01/2027:** ¿lo hace la app sola, una vez por personaje, según su build, o lo haces tú?

@@ -239,7 +239,8 @@ class Sesion(
     val historialForja = HistorialDeForja()
 
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-        pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false || armazemActivo?.terminado == false
+        pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false || armazemActivo?.terminado == false ||
+        torreActiva?.terminado == false
 
     // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
     /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
@@ -718,6 +719,164 @@ class Sesion(
         if (albumAbierto) { albumAbierto = false; pedirAlAlbum("fechar") }
     }
 
+    // ── La Torre sem Fim (v1.222) ───────────────────────────────────────────────────────────────────────
+
+    /** Lo pone la app (el interruptor «Torre»): hacer sola la subida gratis de cada semana con tus 4 personajes. */
+    @Volatile var torreAutomatica = false
+    /** La subida en curso (o la última, para la pantalla). */
+    @Volatile var torreActiva: MandadoDeTorre? = null
+        private set
+    /** La última ventana de la Torre que llegó (para el diagnóstico). */
+    @Volatile var torre: Torre.Janela? = null
+        private set
+    private var torreAtendida: MandadoDeTorre? = null
+    /** Cuándo el líder vuelve a revisar si toca la subida (cada hora; tras un intento fallido, más). */
+    private var torreProxima = 0L
+    private var torreFallos = 0
+    /** Cuándo el líder pidió la ventana desde donde caza (0 = no espera una). */
+    private var torrePedidaEn = 0L
+    private var torrePlanAtendido = 0L
+    /** La última vez que se fue a Alberta sin ver la ventana antes (el servidor no la mostró de lejos): una vez al día. */
+    private var torreACiegasEn = Long.MIN_VALUE / 2
+    private val torreAvisos = HashMap<String, Long>()
+    private var torreCaidoAvisado = false
+    /** La última config que mandó el bot: para entrar a la Torre sin especies vetadas y volver con ella. */
+    @Volatile private var ultimaConfigDelBot: org.json.JSONObject? = null
+
+    /** Un aviso de la Torre: el mismo, como mucho cada 6 h. */
+    private fun avisarTorre(texto: String) {
+        val antes = torreAvisos[texto]
+        if (antes != null && ahora - antes < 6 * 3_600_000L) return
+        torreAvisos[texto] = ahora
+        linea("Torre sem Fim: $texto.")
+    }
+
+    /** Cazando, con la conexión estable y sin nada a medias: puede ir a la Torre. */
+    private val libreParaLaTorre: Boolean get() = paso == Paso.CAZANDO && protocoloEstable && !enMandado && !muerto && !viajando &&
+        !configuracionPendiente && !pausadoPorTi && regresoPendiente == null && turnoDePraca == null && filaDePraca == null
+
+    /**
+     * En cada tic cazando: anota si está libre para la Torre, va si el plan del líder la incluye y, si es el líder del grupo del juego,
+     * revisa una vez por hora si toca la subida gratis de la semana: primero lo que sabe la app ([Torre.motivoLocal], la hora) y después
+     * la ventana del juego, pedida desde donde caza ([decidirTorre]). Nunca con un líder fuera de la app.
+     */
+    private fun revisarTorre() {
+        torreActiva?.takeIf { it.terminado && it !== torreAtendida }?.let { v -> torreAtendida = v; alTerminarTorre(v) }
+        val libre = torreAutomatica && libreParaLaTorre
+        if (libre) SubidaDeTorre.anotar(Torre.Personaje(miNombre, nivelBase, claseActual), ahora) else SubidaDeTorre.quitar(miNombre)
+        if (!torreAutomatica) {
+            // Apagada: quien va de camino vuelve a cazar (quien ya está adentro termina la subida); al encenderla, el líder revisa enseguida.
+            torreActiva?.takeIf { !it.terminado && !it.adentro }?.apagar(manos)
+            torrePedidaEn = 0L; torreProxima = 0L; torreFallos = 0
+            return
+        }
+        // El plan del líder que me incluye (de los últimos 5 min): voy; si en 1 min no quedo libre, se lo digo para que no me espere.
+        SubidaDeTorre.plan?.takeIf { it.id != torrePlanAtendido && it.incluye(miNombre) && !it.esLider(miNombre) && it.cancelado == null && ahora - it.desde in 0..300_000 }?.let { p ->
+            when {
+                libre -> { torrePlanAtendido = p.id; irALaTorre(false, p) }
+                ahora - p.desde > 60_000 -> {
+                    torrePlanAtendido = p.id
+                    val porque = ocupacion() ?: "no estoy libre"
+                    p.noVan[miNombre] = porque
+                    linea("Torre sem Fim: no puedo ir con el grupo ahora ($porque).")
+                }
+            }
+        }
+        // La ventana pedida de lejos no llegó en 1 min: el servidor quizá solo la muestra junto al Guardião. Se va igual, una vez al día.
+        if (torrePedidaEn != 0L && ahora - torrePedidaEn > 60_000) {
+            torrePedidaEn = 0L
+            if (libre && ahora - torreACiegasEn > 24 * 3_600_000L) {
+                torreACiegasEn = ahora
+                linea("Torre sem Fim: el juego no me mostró la ventana desde aquí; vamos los 4 a Alberta a verla con el Guardião.")
+                subirALaTorre()
+            }
+            return
+        }
+        if (!libre || torrePedidaEn != 0L || ahora < torreProxima) return
+        val g = estadoGrupo
+        if (!configDeGrupo.activo || configDeGrupo.liderExterno || g?.enGrupo != true || g.lider?.yo != true) return
+        torreProxima = ahora + 3_600_000L
+        if (SubidaDeTorre.semanaHecha == Torre.semana(ahora)) return
+        val motivo = Torre.motivoLocal(g, Torre.Personaje(miNombre, nivelBase, claseActual)) { SubidaDeTorre.libre(it, ahora) }
+            ?: Torre.motivoDeHora(ahora, torre?.serverSave)
+        if (motivo != null) { avisarTorre("no subo ahora: $motivo"); return }
+        torrePedidaEn = ahora
+        enviar(Torre.abrir())
+    }
+
+    /** RAGIDLE_TORRE (ZC 4131): a la subida en curso; si no hay, la ventana que pidió el líder decide si van. */
+    private fun recibirTorre(t: String) {
+        val msg = Torre.leer(t) ?: return
+        if (msg is Torre.Janela) torre = msg
+        torreActiva?.takeIf { !it.terminado }?.let { it.recibir(manos, msg); return }
+        if (msg is Torre.Janela && torrePedidaEn != 0L) { torrePedidaEn = 0L; decidirTorre(msg) }
+    }
+
+    /** Con la ventana vista de lejos (no cuenta que no estén en Alberta): van los 4, o se dice por qué no. */
+    private fun decidirTorre(j: Torre.Janela) {
+        val g = estadoGrupo ?: return
+        if (!libreParaLaTorre) return
+        val m = Torre.motivoParaNoSubir(j, miNombre, g.miembros.map { it.nombre }, ahora, lejos = true)
+        when {
+            m == null -> {
+                linea("Torre sem Fim: los 4 tienen la entrada gratis de la semana; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).")
+                subirALaTorre()
+            }
+            m.semanaHecha -> { SubidaDeTorre.hacerLaSemana(Torre.semana(ahora)); avisarTorre("${m.texto}; hasta el lunes no subo") }
+            else -> avisarTorre("no subo ahora: ${m.texto}")
+        }
+    }
+
+    /** El líder arma el plan (los 4 del grupo) y va; los demás lo toman en su tic. */
+    private fun subirALaTorre() {
+        val g = estadoGrupo ?: return
+        irALaTorre(true, SubidaDeTorre.planear(miNombre, g.miembros.map { it.nombre }, ahora))
+    }
+
+    /**
+     * Empieza su subida. Adentro, la config sin especies vetadas (un monstruo ignorado dejaría el piso sin terminar) y al volver la de
+     * antes. [yaAdentro]: está en la Torre sin mandado (se reconectó o se reinició la app): vuelve a donde cazaba al terminar.
+     */
+    private fun irALaTorre(lider: Boolean, plan: SubidaDeTorre.Plan?, yaAdentro: Boolean = false) {
+        val cfg = ultimaConfigDelBot
+        val adentro = cfg?.takeIf { EditarConfig.evitadosDe(it).isNotEmpty() || !it.optBoolean("cacar", true) }
+            ?.let { EditarConfig.evitar(it, emptyList()).put("cacar", true) }
+        val regreso = if (yaAdentro) regresoPendiente?.first ?: ultimoLugarDeCaza else mapaParaVolver
+        torreActiva = MandadoDeTorre(lider, miNombre, gid, plan, regreso, adentro, if (adentro != null) cfg else null, yaAdentro)
+        torreActiva?.tic(manos, botLigado, muerto, pausadoPorTi)
+    }
+
+    /** Terminó una subida: si entraron (o el juego dijo que no queda entrada gratis), la semana está hecha; si no, el líder espera más. */
+    private fun alTerminarTorre(v: MandadoDeTorre) {
+        when (v.resultado) {
+            MandadoDeTorre.Resultado.SUBIO, MandadoDeTorre.Resultado.SEMANA_HECHA -> { torreFallos = 0; SubidaDeTorre.hacerLaSemana(Torre.semana(ahora)) }
+            MandadoDeTorre.Resultado.CORTE -> if (v.lider) torreProxima = ahora + 10 * 60_000L
+            else -> if (v.lider) {
+                torreFallos++
+                torreProxima = ahora + listOf(6, 12, 24)[minOf(torreFallos, 3) - 1] * 3_600_000L
+            }
+        }
+    }
+
+    /** Cambió el mapa: la subida en curso lo sabe; en la Torre sin mandado (se reconectó o se reinició la app), la sigue. */
+    private fun torreMapaCambiado() {
+        val crudo = mapa.removeSuffix(".gat")
+        torreActiva?.takeIf { !it.terminado }?.let { it.mapaCambiado(manos, crudo); return }
+        if (Torre.esMapaDeLaTorre(crudo)) irALaTorre(false, null, yaAdentro = true)
+    }
+
+    /** En una línea, cómo va la Torre (para el diagnóstico). */
+    fun resumenTorre(): String {
+        val v = torreActiva
+        return when {
+            v != null && v.adentro -> "subiendo: piso ${v.piso.takeIf { it > 0 } ?: "?"} (${(ahora - v.adentroDesde) / 60_000} min)"
+            v != null && !v.terminado -> "yendo a la Torre (${v.fase.name.lowercase()})"
+            SubidaDeTorre.semanaHecha == Torre.semana(ahora) -> "la subida de esta semana ya está hecha" + (v?.pisoMaximo?.takeIf { it > 0 }?.let { " (piso $it)" } ?: "")
+            !torreAutomatica -> "apagada"
+            else -> "esperando la subida gratis de la semana" + (v?.fallo?.let { " · la última no subió: $it" } ?: "")
+        }
+    }
+
     // ── La Despensa del homúnculo (v1.221) ──────────────────────────────────────────────────────────────
 
     /** Lo pone la app: cuántos de un objeto piden las misiones aceptadas (eso no se guarda: en la Despensa la misión no lo cuenta). */
@@ -1013,6 +1172,7 @@ class Sesion(
 
     /** Qué la tiene ocupada, en palabras («en la tienda», «en la Praça de EXP»…); null = nada. */
     fun ocupacion(): String? = when {
+        torreActiva?.terminado == false -> if (torreActiva?.adentro == true) "en la Torre sem Fim" else "yendo a la Torre sem Fim"
         pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "praça"}"
         refinoActivo?.terminado == false -> "en el refinador"
         purificacionActiva?.terminado == false -> "purificando minerales"
@@ -1175,6 +1335,9 @@ class Sesion(
         // grupo lo lleva con el líder.
         val ocupado = enMandado || canalPedido != null || muerteMapa != null || turnoDePraca != null || viajeConConfig
         for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado, seguirAlLider = !noSeguirAlLider)) {
+            // Yendo a la Torre o adentro (v1.222) los 4 van juntos y el grupo queda trabado: nada de seguir, llamar, invitar, sacar, salir
+            // ni pasar la corona (un grupo que cambia no puede entrar); solo pedir el estado.
+            if (torreActiva?.terminado == false && a != CoordinadorDeGrupo.Accion.PedirEstado) continue
             if (pruebaCanalPase && (a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider || a == CoordinadorDeGrupo.Accion.Llamar)) continue
             // El líder está en su praça (solo suya): no se le sigue; se sigue cazando aquí hasta que salga.
             if ((a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider) && CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider)) continue
@@ -1260,6 +1423,12 @@ class Sesion(
     private fun revisarMuerte() {
         val m = muerteMapa ?: return
         if (hp <= 0) {
+            // En la Torre no se vuelve al punto de guardado (v1.222): quien cae espera a que lo levanten o termine el piso (el servidor lo
+            // levanta con HP y SP llenos). Pedirlo la sacaría de la subida.
+            if (torreActiva?.adentro == true || Torre.esMapaDeLaTorre(mapa.removeSuffix(".gat"))) {
+                if (!torreCaidoAvisado) { torreCaidoAvisado = true; linea("Caí en la Torre: espero a que me levanten o termine el piso (ahí no se vuelve al punto de guardado).") }
+                return
+            }
             // En grupo con alguien vivo cerca, se espera más: el sacerdote puede resucitarte (no pierdes el viaje).
             val conQuienMeReviva = estadoGrupo?.let { g -> g.enGrupo && g.miembros.any { !it.yo && it.online && it.vivo && it.lugar == mapaConCanal } } == true
             // El pedido se repite cada 30 s: si se perdió (la conexión callada), quedaba caído para siempre.
@@ -1270,6 +1439,7 @@ class Sesion(
             }
             return
         }
+        torreCaidoAvisado = false
         // Murió a mitad de un encaje: primero se vuelve a poner la pieza y después vuelve a cazar (v1.200: antes, con el encaje como
         // mandado, se olvidaba la vuelta y se quedaba en el punto de guardado).
         if (encajeActivo?.terminado == false) return
@@ -1672,6 +1842,7 @@ class Sesion(
                 if (!enMandado) avanzarBuild()
                 revisarAlbum()
                 revisarDespensa()
+                revisarTorre()
                 // Muerto no se cuenta el tiempo del encaje: el servidor no atiende quitar ni poner hasta revivir (v1.200).
                 if (hp != 0L) encajeActivo?.takeIf { !it.terminado }?.tic(manos)
                 revisarCartas()
@@ -1686,6 +1857,7 @@ class Sesion(
                 ticCocina()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
+                torreActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, muerto, pausadoPorTi)
                 claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
                 contarVisitaDeClase()
                 // Desde que sale hacia la Guardiã (no solo adentro): si no, el grupo podía seguirla a la ciudad de la Guardiã.
@@ -1865,6 +2037,7 @@ class Sesion(
                 enviar(Armar.czPedirCatalogo()); ultimoPedidoDeCatalogo = ahora
                 pedirMisiones()
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                torreMapaCambiado()
                 entradaSolaDesdeLaFila()
                 llegue()
             }
@@ -1892,6 +2065,7 @@ class Sesion(
                 if (medidorPedidoEn != 0L) { medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir")) }
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                torreMapaCambiado()
                 entradaSolaDesdeLaFila()
                 llegue()
             }
@@ -1990,6 +2164,7 @@ class Sesion(
                 if (a.mobId > 0) {
                     entidades.remove(a.gid)
                     if (a.compartido) abatesCompartidos++ else { abatesPropios++; pracaActiva?.alAbate() }
+                    torreActiva?.alAbate(ahora)
                     abates++
                     alEvento(Evento.Abate(a.mobId, abates, a.compartido))
                 }
@@ -2226,6 +2401,7 @@ class Sesion(
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
             Despensa.ZC -> recibirDespensa(Leer.json(p))
+            Torre.ZC -> recibirTorre(Leer.json(p))
             Despensa.ZC_HABILIDADES -> recibirHabilidades(Leer.json(p))
             Id.ZC_RAGIDLE_CATALOGO -> catalogo.agregar(Leer.json(p))?.let {
                 it.pracas?.let { l -> pracas = l; pracasConocidas = l; pracasEn = ahora }
@@ -2592,7 +2768,8 @@ class Sesion(
         // Tampoco en una visita a la Kafra o al Mestre (v1.211): la visita volvía a su ciudad a los 20 s con el bot encendido por la
         // llegada y, al terminar, volvía al mapa de antes (deshacía tu viaje); la del Mestre además contaba como fallida.
         (armazemActivo?.takeIf { !it.terminado }?.let { "guardando en el armazém de la Kafra" }
-            ?: claseActiva?.takeIf { !it.terminado }?.let { "en la visita al Mestre para el cambio de clase" })?.let { ocupado ->
+            ?: claseActiva?.takeIf { !it.terminado }?.let { "en la visita al Mestre para el cambio de clase" }
+            ?: torreActiva?.takeIf { !it.terminado }?.let { "en la Torre sem Fim (la subida no se deja a medias)" })?.let { ocupado ->
             linea("No viajo a ${Lugar.base(mapa)}: estoy $ocupado; al terminar vuelvo a cazar solo (después elige el mapa otra vez).")
             return
         }
@@ -3177,6 +3354,7 @@ class Sesion(
         if (e.tipo == "resposta" && e.requestId != null && verbo == null) return
         if (verbo == "aplicar" && e.requestId != aplicarId) return
         e.ligado?.let { botLigado = it }
+        e.config?.let { ultimaConfigDelBot = it }
         e.revision?.let { if (e.config != null || e.tipo == "resposta") revisionConfig = it }
         if (e.tipo == "resposta") {
             if (refrescoConfigId != null && e.requestId == refrescoConfigId) {
@@ -3328,6 +3506,8 @@ class Sesion(
         // Lo que iba a hacer al terminar el mandado o el viaje: se retoma al reconectar.
         val regreso = mandado?.takeIf { !it.terminado }?.regreso
             ?: pracaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
+            // De la Torre, solo antes de entrar o reclamando: adentro, al volver aparece en el piso del grupo (la subida sigue).
+            ?: torreActiva?.takeIf { !it.terminado && !it.adentro && it.regreso.isNotBlank() }?.let { it.regreso to it.configAlVolver }
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: armazemActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
@@ -3353,6 +3533,7 @@ class Sesion(
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null
+        torreActiva?.interrumpir(); torrePedidaEn = 0L; SubidaDeTorre.quitar(miNombre)
         // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto. Queda como fallida (v1.200: antes se quedaba a
         // medias para siempre y la app no sabía que no compró).
         mandado?.cortar()

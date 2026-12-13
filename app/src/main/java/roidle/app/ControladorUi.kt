@@ -615,6 +615,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
         ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
     ), Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO)
@@ -633,6 +634,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "armazem" -> if (encender) "Guarda en el armazém de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al armazém: lo que guardas se queda en la mochila."
             "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
             "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
+            "torre" -> if (encender) "Sube sola la Torre sem Fim una vez por semana con la entrada gratis de los 4 (nunca paga)."
+                else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."
             "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
             "cartas" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")

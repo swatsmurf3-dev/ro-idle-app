@@ -15,7 +15,7 @@ import android.content.Context
  */
 object LoQueHaceLaApp {
     /** Los interruptores, en el orden de la pantalla. */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
@@ -24,6 +24,7 @@ object LoQueHaceLaApp {
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
+        "torre" -> Preferencias.usarTorre(c)
         "pase" -> Preferencias.paseActivo(c)
         "cartas" -> Preferencias.farmearCartas(c)
         else -> false
@@ -56,6 +57,7 @@ object LoQueHaceLaApp {
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
+            "torre" -> Preferencias.guardarUsarTorre(c, encender)
             "pase" -> Preferencias.guardarPaseActivo(c, encender)
             "cartas" -> Preferencias.guardarFarmearCartas(c, encender)
         }
@@ -67,6 +69,8 @@ object LoQueHaceLaApp {
             "codex" -> ServicioCaza.aplicarCodex(encender)
             "pase" -> ServicioCaza.aplicarPaseYa()
             "cartas" -> ServicioCaza.aplicarCartasYa()
+            // Apagada, quien va de camino a la Torre vuelve a cazar ya; quien está adentro termina la subida.
+            "torre" -> ServicioCaza.aplicarTorre(encender)
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
@@ -123,6 +127,15 @@ object LoQueHaceLaApp {
         "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
         "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de mortos-vivos, curando como " +
         "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
+
+    const val EXPLICA_TORRE = "Una vez por semana sube la Torre sem Fim con la entrada gratis de tus 4 personajes. Tienen que estar " +
+        "los 4 cazando en la app, en un grupo de exactamente 4 con uno de ellos de líder, con nivel 50 o más y de 4 líneas de clase " +
+        "distintas (Cavaleiro y Lorde cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
+        "el Guardião da Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
+        "confirmación dice gratis y 0 zeny: nunca usa tickets ni paga niveles de amenaza ni saltos de piso. Adentro caza el bot (sin " +
+        "monstruos ignorados: el piso se pasa matándolos a todos) y quien cae espera a que lo levanten o termine el piso. Al salir " +
+        "reclama los premios de los hitos y el Baú do Topo y vuelve a su mapa. No empieza de 01:00 a 09:00 (Brasilia), por el Server " +
+        "Save. Apagado, no va; quien va de camino vuelve a cazar y quien ya está adentro termina la subida."
 
     const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
         "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +

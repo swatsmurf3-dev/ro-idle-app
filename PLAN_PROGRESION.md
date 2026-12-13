@@ -207,6 +207,17 @@ Con el próximo diagnóstico confirmar:
       - un pedido a la vez, y al terminar la cierra; avisa si la comida alcanza para menos de 2 h.
     - *Comprobar:* en el registro del Alquimista, «Despensa del homúnculo: guardé N …» y el panel «Homúnculo: intimidad …». La mochila
       pesa menos. Detalle en `ESPECIFICACION.md`, sección v1.221.
+25. ✓ v1.222 · **La subida gratis de la Torre sem Fim.**
+    - *Evidencia:* página de la Torre (11-dic): 1 entrada gratis por semana y por personaje, en grupo de 4 de líneas distintas, con
+      premios la primera vez en cada hito y el Baú do Topo cada semana. La app no la conocía.
+    - *Cómo:*
+      - el líder del grupo (de la app) revisa cada hora: los 4 en la app y libres, nivel 50, 4 líneas y fuera de 01:00–09:00;
+      - pregunta al juego de lejos y van los 4 a Alberta; inicia con nivel 0 desde el piso 1, y cada uno acepta solo si es gratis;
+      - adentro caza el bot (sin vetadas) y nadie vuelve al punto de guardado; al salir reclama los premios y vuelve a cazar;
+      - nunca paga: ni tickets, ni niveles de amenaza, ni saltos de piso. Interruptor «Subir la Torre sem Fim (gratis)».
+    - *Comprobar:* el lunes (o cuando estén los 4), «Torre sem Fim: los 4 tienen la entrada gratis…», «Torre: piso N…» y «Torre:
+      reclamé los premios…». Si no sube, «Torre sem Fim: no subo ahora: …» dice por qué. Detalle en `ESPECIFICACION.md`, sección
+      v1.222.
 
 ---
 

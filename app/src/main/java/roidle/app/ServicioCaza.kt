@@ -17,6 +17,7 @@ import roidle.nucleo.EditarConfig
 import roidle.nucleo.Evento
 import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
+import roidle.nucleo.SubidaDeTorre
 import roidle.nucleo.TablaDeTamanos
 import roidle.nucleo.VersionDelCliente
 import roidle.nucleo.VigilanciaAtaque
@@ -289,6 +290,12 @@ class ServicioCaza : Service() {
         s.encajarCartas = { Autopiloto.progresionEquipo }
         // La Despensa del homúnculo (v1.221): lo que piden las misiones aceptadas se queda en la mochila (guardado ahí, no cuenta).
         s.paraMisiones = { id -> Registro.pedidoPorMisiones(id, Registro.misiones) }
+        // La Torre sem Fim (v1.222): la subida gratis de cada semana con los 4. La semana hecha se guarda: tras reiniciarse, no vuelve a
+        // Alberta hasta el lunes.
+        s.torreAutomatica = Preferencias.usarTorre(this)
+        val app = applicationContext
+        Preferencias.torreSemana(app).let { if (it > SubidaDeTorre.semanaHecha) SubidaDeTorre.semanaHecha = it }
+        SubidaDeTorre.alHacerLaSemana = { Preferencias.guardarTorreSemana(app, it) }
         Registro.albumPrincipal = s.album
         // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
         s.codexAutomatico = Preferencias.codexAutomatico(this)
@@ -649,6 +656,7 @@ class ServicioCaza : Service() {
         s2.datosDelJuego = Registro.datos
         s2.encajarCartas = { Autopiloto.progresionEquipo }
         s2.paraMisiones = { id -> Registro.pedidoPorMisiones(id, a.misiones) }
+        s2.torreAutomatica = Preferencias.usarTorre(this)
         a.album = s2.album
         s2.codexAutomatico = Preferencias.codexAutomatico(this)
         s2.pesosCodex = { roidle.nucleo.PuntosDelCodex.conAciertoYEsquiva(roidle.nucleo.PuntosDelCodex.pesos(a.rol?.rol, roidle.nucleo.PuntosDelCodex.claseMagica(a.claseId)),
@@ -4525,6 +4533,11 @@ class ServicioCaza : Service() {
         fun aplicarAlbum(activo: Boolean): Boolean = enServicio { i ->
             i.sesion?.albumAutomatico = activo
             i.companeros.forEach { it.sesion.albumAutomatico = activo }
+        }
+        /** Desde la pantalla: subir sola (o no) la Torre sem Fim cada semana (v1.222). Apagada, quien va de camino vuelve a cazar. */
+        fun aplicarTorre(activo: Boolean): Boolean = enServicio { i ->
+            i.sesion?.torreAutomatica = activo
+            i.companeros.forEach { it.sesion.torreAutomatica = activo }
         }
         /** Desde la pantalla: gastar solos (o no) los puntos del Codex de cada personaje. */
         fun aplicarCodex(activo: Boolean): Boolean = enServicio { i ->

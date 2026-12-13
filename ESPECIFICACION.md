@@ -4596,3 +4596,109 @@ y ocupaba peso de botín.
   - sin anuncio no abre, y lo vuelve a preguntar en otro servidor de mapa. Si no contesta en 10 s, cierra y avisa;
   - con poca comida, avisa; otra clase no pide nada.
 - El núcleo, en verde: 892 pruebas. La app, en «Pruebas».
+
+## La subida gratis de la Torre sem Fim (v1.222, 13-dic-2026)
+
+**Pedido** (Angel): «4», el mismo de la v1.219. Esta versión trae «la subida semanal gratis de la Torre», la última de las cuatro.
+
+### Qué es (juego, 11-dic)
+
+- 50 pisos en un grupo de **exactamente 4**, de nivel 50 o más y de **4 líneas de clase distintas** («Uma classe por grupo»: la
+  transclase, el montado y el bebé repiten; Cavaleiro y Templário son distintas). Los 4 tienen que estar en Alberta, con el Guardião
+  da Torre. El viaje es gratis desde la pestaña Instâncias.
+- Cada personaje tiene **1 entrada gratis por semana**, que vuelve el lunes a las 00:00 de Brasilia. Con ella se empieza siempre en
+  el piso 1, con el nivel de amenaza 0.
+- Lo que cuesta, y la app **nunca** usa:
+  - los Tickets da Torre (RO Cash, hasta 2 entradas más por semana);
+  - los niveles de amenaza 1 a 5 (de 50 a 250 millones de zeny por jugador, sin devolución);
+  - saltar pisos (con ticket y 5 o 10 millones).
+- Adentro:
+  - el piso se pasa matando todos los monstruos, y a los 5 s el grupo sube solo;
+  - hay 12 min por piso (si se acaban, el piso empieza de nuevo) y 4 h para toda la subida;
+  - quien cae no vuelve al punto de guardado: espera a que lo levanten o a que termine el piso;
+  - no hay teletransporte, Asa de Mosca ni Dormir, y el grupo queda trabado;
+  - si se cae la conexión, al volver aparece en el piso del grupo.
+- Premios:
+  - la primera vez en los pisos 5, 10… 50, un premio para siempre, que hay que reclamar;
+  - en los pisos 30, 40 y 50, cada semana, el Baú do Topo (si no se reclama, llega por correo el lunes).
+- No se entra de 05:00 a 09:00 de Brasilia, por el Server Save.
+
+### Qué cambia
+
+- **Quién:** los 4 personajes de un grupo del juego cuyo líder es la principal o un acompañante, los 4 cazando en la app. Un líder
+  fuera de la app (el navegador) no la inicia.
+- **El interruptor:** «Subir la Torre sem Fim (gratis)», en Bot › Lo que hace la app, va al lado de las praças. Está encendido de
+  entrada y «Todo automático» también lo enciende. Al apagarlo, quien va de camino vuelve a cazar y quien ya está adentro termina la
+  subida.
+- **Cada hora, el líder revisa lo que sabe la app:**
+  - el grupo tiene 4 y todos están conectados;
+  - los otros 3 están en la app y libres (cazando, sin mandado, viaje, muerte ni config a medias);
+  - todos tienen nivel 50 o más y son de 4 líneas distintas;
+  - la hora: no empieza de 01:00 a 09:00 de Brasilia, porque una subida dura hasta 4 h y a las 05:00 cierra el Server Save.
+
+  Si falta algo, lo dice, el mismo aviso como mucho cada 6 h: «Torre sem Fim: no subo ahora: Sombra no está cazando en la app ahora
+  (o tiene apagada la Torre).»
+- **Después pregunta al juego desde donde caza** (`abrir`):
+  - si alguno ya no tiene la entrada gratis, la semana queda hecha y no vuelve a preguntar hasta el lunes;
+  - si los 4 pueden, van (de lejos no cuenta que no estén en Alberta);
+  - si el juego no muestra la ventana de lejos en 1 min, van igual a Alberta a verla con el Guardião, como mucho una vez al día.
+- **El viaje:**
+  - cada uno pausa el bot, pide el viaje con el Guardião (`{acao:"torre", passo:"ir"}`) y, al llegar a Alberta, avisa que llegó
+    (`chegou`);
+  - los otros 3 toman el plan del líder en su tic;
+  - si alguno no queda libre en 1 min, avisa y el líder la cancela.
+- **El líder inicia** cuando la ventana muestra a los 4 en Alberta, con la entrada gratis y sin otros motivos: `iniciar` con nivel 0
+  desde el piso 1 (la app no tiene otra forma de iniciar). Espera hasta 3 min a que lleguen, y abre la ventana cada 15 s.
+- **La confirmación:** cada uno la acepta una vez, y solo si dice nivel 0, piso 1, gratis y 0 zeny. Cualquier otra la rechaza
+  (`aceita: false`) y cancela la subida: los 4 vuelven a cazar.
+- **Adentro:**
+  - el bot va encendido (si lo apagaste tú, no);
+  - la config va sin monstruos ignorados, porque uno ignorado dejaría el piso sin terminar; al volver, vuelve la de antes;
+  - quien cae espera, sin pedir volver al punto de guardado;
+  - no viaja (el viaje que pida el piloto espera) y no toca el grupo (solo pide su estado).
+
+  Sale (`sair`) cuando:
+  - terminó la subida (`resumo`) y en 70 s no salió;
+  - lleva 30 min en el mismo piso;
+  - lleva 10 min sin matar nada, si el servidor no manda los pisos;
+  - pasaron 4 h 10 min.
+- **Al salir:** abre la ventana y reclama los hitos alcanzados (`torre-resgatar-todos`) y cada Baú do Topo ganado
+  (`torre-resgatar-bau`). Con la mochila llena, quedan para la próxima. Después vuelve a cazar donde estaba.
+- **La semana hecha** se guarda: tras reiniciarse, la app no vuelve a Alberta. Si no subieron, el líder espera 6, 12 y 24 h antes de
+  intentarlo otra vez; si se cortó la conexión antes de entrar, 10 min.
+- **Si se reconecta adentro**, o se reinicia la app a mitad de la subida, la sigue y al terminar vuelve a donde cazaba.
+- **Lo que dice:**
+  - «Torre sem Fim: los 4 tienen la entrada gratis de la semana; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).»
+  - «Torre: piso 2 (vivos 4/4).»
+  - «Torre: terminó la subida (se acabaron las 4 h): piso 12 en 4:00:00, 2 MVP, ¡récord personal!; títulos: Recruta da Torre.»
+  - «Torre: reclamé los premios de los pisos 5, 10.»
+
+### Lo que hay que saber
+
+- **No se probó en vivo.** El protocolo sale del cliente del juego (RAGIDLE_TORRE, CZ 4130 y ZC 4131: `lerMensagemDaTorre`, los
+  `pedidoDe*` y `lerTrilha`) y de la página de la Torre en la wiki.
+- No se sabe si el juego muestra la ventana lejos del Guardião. Si no la muestra, la app va a Alberta a verla, una vez al día.
+- Depende de lo que diga el servidor de cada uno (`motivos`): cualquier motivo que no sea estar lejos frena la subida.
+- **Subir no garantiza pasar muchos pisos:** lo hace el bot del juego con la config de cada uno. Si cae el grupo entero, el piso
+  empieza de nuevo; a los 30 min en el mismo piso, la app sale. La entrada de la semana igual se gasta, y los hitos alcanzados quedan.
+- La app no muestra la Torre en el panel de cada personaje: lo que pasa sale en el registro.
+
+### Comprobado
+
+- `TorreTest` (17 pruebas):
+  - la ventana como la lee el cliente (los 4, los lugares de la hora pico, los premios y las clases repetidas), lo que no vale y los
+    pedidos;
+  - las líneas de clase como `PPe` del cliente, la semana que cambia el lunes a las 00:00 de Brasilia y las horas del Server Save
+    (también las que mande el servidor);
+  - cuándo sube y cuándo no, con cada motivo. La semana queda hecha solo sin la entrada gratis, no si alguien está desconectado;
+  - solo acepta la confirmación gratis: no con ticket, zeny, nivel 1 ni otro piso. Los premios por reclamar, y lo que revisa la app
+    antes de preguntar;
+  - las 4 sesiones juntas:
+    - preguntan de lejos, viajan, esperan al que falta e inician con nivel 0 desde el piso 1;
+    - aceptan una vez y entran con el bot, sin monstruos ignorados;
+    - el líder cae sin pedir volver al punto de guardado;
+    - salen, reclaman los hitos, vuelven a cazar con su config, y la semana queda hecha;
+  - la confirmación que cobra se rechaza y todos vuelven. Sin la entrada gratis, nada hasta el lunes;
+  - fuera de hora, o con uno que apagó la Torre, no pregunta. Al apagarla, quien va de camino vuelve;
+  - si se reconecta adentro, la sigue. Si uno no puede ir, el líder la cancela.
+- El núcleo, en verde: 909 pruebas. La app, en «Pruebas».

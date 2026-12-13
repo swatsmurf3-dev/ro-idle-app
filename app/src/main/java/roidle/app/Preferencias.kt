@@ -323,6 +323,13 @@ object Preferencias {
     fun usarPracas(c: Context): Boolean = p(c).getBoolean("usar_pracas", true)
     fun guardarUsarPracas(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_pracas", v).apply() }
 
+    /** La Torre sem Fim (v1.222): subir sola la subida gratis de cada semana con los 4 personajes (por omisión, sí; nunca paga). */
+    fun usarTorre(c: Context): Boolean = p(c).getBoolean("usar_torre", true)
+    fun guardarUsarTorre(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_torre", v).apply() }
+    /** La semana de la Torre ya hecha (`Torre.semana`): tras reiniciarse, la app no vuelve a Alberta hasta el lunes. */
+    fun torreSemana(c: Context): Long = p(c).getLong("torre_semana", Long.MIN_VALUE)
+    fun guardarTorreSemana(c: Context, v: Long) { p(c).edit().putLong("torre_semana", v).apply() }
+
     /** Álbum de Cartas: registrar solas las comunes que falten y reclamar los hitos (por omisión, sí). */
     fun albumAutomatico(c: Context): Boolean = p(c).getBoolean("album_automatico", true)
     fun guardarAlbumAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
