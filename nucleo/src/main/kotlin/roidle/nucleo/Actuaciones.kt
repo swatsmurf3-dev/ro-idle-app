@@ -242,7 +242,7 @@ object Actuaciones {
         if (!p.tanque) return null
         val sl = gente.firstOrNull { it.nombre != p.nombre && it.yo.clase == "Soul_Linker" && (it.niveles[KAAHI] ?: 0) > 0 && (it.niveles[ESP_ESPIRITUALISTA] ?: 0) > 0 }
             ?: return null
-        val regen = EstrategiaDeHabilidades.regenSp(p.spMax, p.yo.atributos.int) * p.yo.regenSpMult
+        val regen = EstrategiaDeHabilidades.regenSp(p.spMax, p.yo.atributos.int) * p.yo.multRegenSp
         val hp = regen * 40.0
         if (hp <= 0) return null
         return p.yo.copy(curaExtraSeg = p.yo.curaExtraSeg + hp) to "Kaahi de ${sl.nombre}: ≈ +${"%.0f".format(hp)} HP/s (lo que paga su SP)"

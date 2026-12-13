@@ -74,6 +74,11 @@ data class EstadoBot(
     val avisos: List<String> = emptyList(),
     /** Topes del servidor (`capacidades.limites`): skillsNaListaGeral, skillsPorMonstro, skillsDeSuporte, pocoesPorLista. */
     val limites: Map<String, Int>? = null,
+    /**
+     * `capacidades.farmarPorConta` (nota 1.1.6): el servidor ofrece «Farmar por conta própria» en el grupo (`modoNoGrupo`). Null = no vino
+     * el campo (el cliente del juego esconde el selector).
+     */
+    val farmarPorConta: Boolean? = null,
 ) {
     /** Una línea para la pantalla: «Atacando Lunático», «Buscando objetivo»… */
     fun frase(): String {
@@ -165,6 +170,7 @@ data class EstadoBot(
                 },
                 avisos = j.optJSONArray("avisos")?.let { a -> (0 until a.length()).map { problema(a.get(it)) }.filter { it.isNotBlank() } } ?: emptyList(),
                 limites = j.optJSONObject("capacidades")?.optJSONObject("limites")?.let { l -> l.keys().asSequence().filter { k -> l.opt(k) is Number }.associateWith { k -> l.optInt(k) } },
+                farmarPorConta = j.optJSONObject("capacidades")?.takeIf { it.has("farmarPorConta") }?.optBoolean("farmarPorConta"),
             )
         }
 
@@ -222,6 +228,19 @@ object EditarConfig {
     }
 
     fun evitar(c: JSONObject, especies: List<Int>): JSONObject = copiar(c).put("especiesVetadas", JSONArray(especies.distinct()))
+
+    /**
+     * «No grupo» (pestaña Postura del bot, nota 1.1.6): [farmar] = «Farmar por conta própria» (caza una zona del mapa solo suya, en el canal
+     * del líder, y la EXP del grupo sigue repartida); si no, «Seguir o líder», la de fábrica. El juego la vuelve a «Seguir» cada vez que
+     * el personaje entra a un grupo.
+     */
+    fun modoNoGrupo(c: JSONObject, farmar: Boolean): JSONObject = copiar(c).put("modoNoGrupo", if (farmar) FARMAR else SEGUIR)
+
+    /** Lo que tiene puesto: sin el campo vale «seguir». */
+    fun modoNoGrupoDe(c: JSONObject): String = c.optString("modoNoGrupo").ifBlank { SEGUIR }
+
+    const val SEGUIR = "seguir"
+    const val FARMAR = "farmar"
 
     fun cazar(c: JSONObject, si: Boolean): JSONObject = copiar(c).put("cacar", si)
 

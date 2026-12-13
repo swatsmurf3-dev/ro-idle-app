@@ -113,6 +113,8 @@ class ServicioCaza : Service() {
         var firmaRecogida = 0
         var vecesRecogida = 0
         var ultimaConfig = 0L
+        /** Cuándo se le mandó por última vez su «No grupo» (v1.223, [ponerModoNoGrupo]). */
+        var ultimoModoNoGrupo = 0L
         var restaurarRol = false
         @Volatile var configurarPronto = false
         var ultimoTexto = ""
@@ -241,6 +243,8 @@ class ServicioCaza : Service() {
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
                 Registro.historial.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("datos",null))
+                Registro.runasCaidas.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("runas",null))
+                runasGuardadas = Registro.runasCaidas.version
                 if (ranurasExternas != null) {
                     require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
                     arrancarAcompanantes(config)
@@ -332,6 +336,7 @@ class ServicioCaza : Service() {
                 val ahora = android.os.SystemClock.elapsedRealtime()
                 if (Registro.capturarHistorial(ahora)) historialSinGuardar = true
                 // Como mucho cada 5 min y al detenerse (v1.211): son unos 300 KB y antes se reescribían enteros cada 15–60 s.
+                if (Registro.runasCaidas.version != runasGuardadas) historialSinGuardar = true
                 if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
             } catch (e: Throwable) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
@@ -348,7 +353,7 @@ class ServicioCaza : Service() {
         h.scheduleWithFixedDelay({ try { Actualizador.alReloj(this, momentoTranquilo()) } catch (e: Throwable) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
         // También con una carta todavía puesta de objetivo tras apagarlo: si el pase no avanza, sus avisos no llegan y quedaba puesta.
-        h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta) sesion?.let { pasear(it) } } catch (e: Throwable) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
+        h.scheduleWithFixedDelay({ try { if (Preferencias.farmearCartas(this) || Registro.objetivoDeCarta || Preferencias.farmearEquipo(this) || FarmeoDeEquipo.salida != null) sesion?.let { pasear(it) } } catch (e: Throwable) { Registro.anotar("Cartas: ${e.message}") } }, 30, 30, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({
             for (c in companeros) {
                 // Cada paso con su propio try: antes uno solo para todos, y un error en uno de los primeros (el cambio de clase, el
@@ -424,10 +429,16 @@ class ServicioCaza : Service() {
     @Volatile private var historialSinGuardar = false
     @Volatile private var historialGuardadoEn = 0L
 
+    /** La versión del registro de runas que ya se guardó (v1.223). */
+    @Volatile private var runasGuardadas = 0
+
     private fun guardarHistorial() {
         historialSinGuardar = false
         historialGuardadoEn = android.os.SystemClock.elapsedRealtime()
-        getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto()).apply()
+        val runas = Registro.runasCaidas.version
+        getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto())
+            .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }.apply()
+        runasGuardadas = runas
     }
 
     /** El último error anotado de cada paso del reloj (quién|paso → texto, cuándo): la misma línea no se repite cada segundo. */
@@ -1512,6 +1523,8 @@ class ServicioCaza : Service() {
         val apoya = a.esApoyoPuro()
         s2.puestoDeApoyo = a.ranura.takeIf { apoya }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.configuracionPendiente) return
+        // «Farmear el equipo» (v1.223): su «No grupo» va primero, con o sin autopiloto; la config de rol, en la vuelta siguiente.
+        if (ponerModoNoGrupo(c)) return
         // Haciendo su prueba de cambio de clase (solo, el grupo no lo mueve): su config es la de alguien que caza solo, aunque en el
         // grupo solo apoye. Al entrar o salir de la prueba se vuelve a armar enseguida.
         // Con el grupo cazando su prueba, sigue en el grupo pero también ataca (para sus objetos y lo que pida matar él).
@@ -1525,8 +1538,11 @@ class ServicioCaza : Service() {
         // Al salir de la prueba se vuelve a armar su config de siempre una vez aunque el autopiloto esté apagado (si no, se quedaba
         // con la de la prueba: ignorando todo menos el monstruo de la prueba).
         if (modoPrueba != c.modoConfigPrueba) { if (modoPrueba.isEmpty()) c.restaurarRol = true; c.modoConfigPrueba = modoPrueba; c.configurarPronto = true; if (!enPrueba) c.ignorarPrueba = null }
-        val paseActivo = (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this)) && paseEnCurso && Registro.paseObjetivo != null &&
-            !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo
+        // La salida a farmear el equipo en grupo usa el filtro del pase (solo a los monstruos de las piezas); cada uno en su zona, no: el
+        // que farmea caza su zona entera con lo que ignora siempre (v1.223).
+        val paseActivo = (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this) || Preferencias.farmearEquipo(this)) && paseEnCurso && Registro.paseObjetivo != null &&
+            !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo &&
+            FarmeoDeEquipo.salida?.modo != roidle.nucleo.PlanDeFarmeo.Modo.SOLO
         val filtroPase = paseMapa?.takeIf { paseActivo && !solo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
         val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
         if (!paseActivo && original != null && a.config != null && !solo) {
@@ -1601,7 +1617,8 @@ class ServicioCaza : Service() {
         }
         r.aviso?.let { if (it != c.ultimaFalta) { c.ultimaFalta = it; Registro.anotar("[$quien] $it") } }
         s2.puestoDeApoyo = a.ranura.takeIf { a.esApoyoPuro() }
-        val cfg = r.config
+        // Con su «No grupo» como lo pide el farmeo del equipo: si no, esta config (armada de la de antes) se lo devolvía.
+        val cfg = r.config?.let { x -> FarmeoDeEquipo.modoDe(a.quien(), Preferencias.farmearEquipo(this))?.let { EditarConfig.modoNoGrupo(x, it == EditarConfig.FARMAR) } ?: x }
         var enviada = false
         if (cfg != null) {
             // Si el servidor acepta la config pero no conserva algo de ella, se pediría lo mismo cada minuto para siempre:
@@ -1647,6 +1664,26 @@ class ServicioCaza : Service() {
         c.restaurarRol = false
         c.ultimoTexto = r.texto
         Registro.avisarPantalla()
+    }
+
+    /**
+     * «No grupo» del bot del acompañante (v1.223): «Farmar por conta própria» si farmea su zona en la salida de «Farmear el equipo» (y su
+     * bot lo ofrece), «Seguir o líder» si no. El juego lo vuelve a «Seguir» cada vez que entra a un grupo: se revisa en cada vuelta. True
+     * si mandó la config (la de rol espera a la respuesta del servidor).
+     */
+    private fun ponerModoNoGrupo(c: Companero): Boolean {
+        val a = c.a
+        val cfg = a.config ?: return false
+        val quiere = FarmeoDeEquipo.modoDe(a.quien(), Preferencias.farmearEquipo(this)) ?: return false
+        if (EditarConfig.modoNoGrupoDe(cfg) == quiere) { if (quiere == EditarConfig.SEGUIR) FarmeoDeEquipo.restaurado(a.quien()); return false }
+        if (quiere == EditarConfig.FARMAR && a.farmarPorConta != true) return false
+        val ahora = System.currentTimeMillis()
+        if (ahora - c.ultimoModoNoGrupo < 30_000) return false
+        c.ultimoModoNoGrupo = ahora
+        Registro.anotar("[${a.quien()}] Equipo: " + if (quiere == EditarConfig.FARMAR) "farmea su zona del mapa («Farmar por conta própria»)."
+            else "vuelve a seguir al líder («Seguir o líder»).")
+        c.sesion.guardarConfig(EditarConfig.modoNoGrupo(cfg, quiere == EditarConfig.FARMAR))
+        return true
     }
 
     /** La principal sale a una tienda: cada acompañante va a la misma, vende lo suyo y repone pociones. */
@@ -2287,11 +2324,17 @@ class ServicioCaza : Service() {
         val conPase = Preferencias.paseActivo(this)
         // Farmear las cartas del Álbum (v1.179): con este mismo piloto y antes que el pase (hay evento y caen más rápido).
         val conCartas = Preferencias.farmearCartas(this)
+        // Farmear el equipo (v1.223): salidas con un tope por día, antes que las cartas y el pase.
+        val conEquipo = Preferencias.farmearEquipo(this)
+        if (!conEquipo && FarmeoDeEquipo.salida != null) terminarSalida(s, "apagaste «Farmear el equipo».")
         // Con el objetivo del pase todavía puesto (de antes de reiniciar el servicio) también se termina: si no, el autopiloto
         // y el equipo seguían frenados «por el pase» sin pase.
-        if (!conPase && !conCartas) { if (paseEnCurso || evitadosAntesDelPase() != null || Registro.paseObjetivo != null) terminarPase(s, null) else Registro.objetivoDeCarta = false; return }
+        if (!conPase && !conCartas && !conEquipo) { if (paseEnCurso || evitadosAntesDelPase() != null || Registro.paseObjetivo != null) terminarPase(s, null) else Registro.objetivoDeCarta = false; return }
+        // Hasta que el líder llega al mapa de la salida (o si sale de él más de 3 min: la Torre, una praça), todos lo siguen.
+        marcarEnElMapa(s)
         if (Registro.paso != Paso.CAZANDO || s.enMandado || s.viajando || s.muerto) return
         if (Registro.grupoMiembro) {
+            if (FarmeoDeEquipo.salida != null) terminarSalida(s, "estás en el grupo de otro líder.")
             // En el grupo de otro líder el pase no manda: se deja (devuelve tus ignorados y suelta al autopiloto).
             if (paseEnCurso || Registro.paseObjetivo != null) terminarPase(s, null)
             Registro.paseTexto = "Estás en el grupo de otro líder: él decide el mapa."; return
@@ -2309,6 +2352,9 @@ class ServicioCaza : Service() {
         // descartado sigue descartado (antes se borraba también, y un monstruo dejado por 2 muertes se volvía a probar).
         if (nivelMin > paseNivelDescartes) paseDescartados.clear()
         paseNivelDescartes = nivelMin
+        // La salida a farmear el equipo, primero (tiene su tope por día); mientras dura, las cartas y el pase esperan.
+        if (conEquipo && farmearEquipo(s, comps, yo, nivelMin)) return
+        if (!conPase && !conCartas) { if (paseEnCurso || Registro.paseObjetivo != null || evitadosAntesDelPase() != null) terminarPase(s, null); return }
         // Las cartas primero: la común del Álbum que más cartas útiles da por hora al grupo, cazando solo a su monstruo.
         if (conCartas) {
             elegirCarta(comps, yo, nivelMin)?.let { (o, m) ->
@@ -2463,6 +2509,130 @@ class ServicioCaza : Service() {
         Registro.avisarPantalla()
     }
 
+    // ── Farmear el equipo (v1.223) ───────────────────────────────────────────────────────────────
+
+    /** Cuándo se eligió la salida por última vez (se vuelve a mirar cada 15 min) y el último tic en su mapa (para el tope del día). */
+    private var farmeoEvaluadoEn = 0L
+    private var farmeoUltimoTic = 0L
+
+    /** Encender, apagar o cambiar las opciones de «Farmear el equipo» (desde la pantalla): se vuelve a elegir ya. */
+    private fun aplicarEquipo(s: Sesion) {
+        farmeoEvaluadoEn = 0L
+        farmeoMapasDescartados.clear()
+        if (Preferencias.farmearEquipo(this)) Registro.anotar("Equipo: farmeo las piezas de la build que le faltan a cada uno, " +
+            (if (Preferencias.farmeoSolo(this)) "cada uno en su zona donde aguante solo (el Sacerdote, con el líder)" else "con el grupo junto") +
+            ", hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(this))} por día.")
+        else if (FarmeoDeEquipo.salida != null) terminarSalida(s, "apagaste «Farmear el equipo».")
+        else FarmeoDeEquipo.texto = ""
+        companeros.forEach { it.configurarPronto = true }
+        pasear(s)
+        Registro.avisarPantalla()
+    }
+
+    /** Desde cuándo el líder está fuera del mapa de la salida (0 = está). */
+    private var farmeoFueraDesde = 0L
+
+    /**
+     * El líder está en el mapa de la salida: hasta que llega, todos lo siguen. Si sale más de 3 min (la Torre, una praça, el final de la
+     * salida), vuelven a seguirlo; un mandado corto (la tienda, el refino) no los junta: si no, cada viaje les cambiaba la config dos veces.
+     */
+    private fun marcarEnElMapa(s: Sesion) {
+        val salida = FarmeoDeEquipo.salida
+        val ahora = System.currentTimeMillis()
+        val aqui = salida != null && Registro.mapaActual == salida.mapa
+        if (aqui) farmeoFueraDesde = 0L else if (FarmeoDeEquipo.enElMapa && farmeoFueraDesde == 0L) farmeoFueraDesde = ahora
+        val en = salida != null && (aqui || (FarmeoDeEquipo.enElMapa && ahora - farmeoFueraDesde < 3 * 60_000L))
+        if (en != FarmeoDeEquipo.enElMapa) { FarmeoDeEquipo.enElMapa = en; companeros.forEach { it.configurarPronto = true } }
+        s.botinParaQuienLoRecoge = en && salida?.modo == roidle.nucleo.PlanDeFarmeo.Modo.SOLO
+    }
+
+    /**
+     * La salida a farmear el equipo ([roidle.nucleo.PlanDeFarmeo]): con tiempo en el tope del día, el mapa donde más piezas de la build les
+     * caen a los que las necesitan, en grupo o cada uno en su zona (lo que elegiste; donde nadie aguanta solo, en grupo). Se vuelve a
+     * elegir cada 15 min (lo que ya cayó sale de la lista). El viaje y el filtro, los del farmeo de cartas ([cazarObjetivo]). True
+     * mientras la salida manda.
+     */
+    private fun farmearEquipo(s: Sesion, comps: List<Companero>, yo: roidle.nucleo.Luchador, nivelMin: Int): Boolean {
+        val d = Registro.datos
+        val ahora = System.currentTimeMillis()
+        val hoy = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ahora))
+        val tope = Preferencias.farmeoMinutos(this)
+        val actual = FarmeoDeEquipo.salida
+        // El tiempo cuenta en el mapa de la salida (los saltos largos, como un reinicio, no cuentan más de 2 min).
+        if (actual != null && FarmeoDeEquipo.enElMapa && farmeoUltimoTic > 0L) {
+            val (dia, usado) = Preferencias.farmeoUsado(this)
+            Preferencias.guardarFarmeoUsado(this, hoy, (if (dia == hoy) usado else 0L) + minOf(ahora - farmeoUltimoTic, 120_000L).coerceAtLeast(0L))
+        }
+        farmeoUltimoTic = if (actual != null && FarmeoDeEquipo.enElMapa) ahora else 0L
+        val (dia, usado) = Preferencias.farmeoUsado(this)
+        val queda = roidle.nucleo.PlanDeFarmeo.quedaMs(tope, hoy, dia, usado)
+        if (queda <= 0L) {
+            if (actual != null) terminarSalida(s, "se acabó el tope de hoy (${FarmeoDeEquipo.textoMinutos(tope)}).")
+            FarmeoDeEquipo.texto = "Hoy ya se usó el tope (${FarmeoDeEquipo.textoMinutos(tope)}); mañana sigue."
+            return false
+        }
+        if (ahora - farmeoEvaluadoEn < 15 * 60_000L) {
+            if (actual == null) return false
+            seguirSalida(s, comps, actual, queda)
+            return true
+        }
+        farmeoEvaluadoEn = ahora
+        val delGrupo = if (comps.isEmpty()) null else Autopiloto.grupoParaFarmear(yo)
+        val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
+        val salida: roidle.nucleo.PlanDeFarmeo.Salida? = when {
+            comps.isEmpty() -> { FarmeoDeEquipo.texto = "Es con el grupo: no hay acompañantes cazando con la principal."; null }
+            delGrupo == null -> { FarmeoDeEquipo.texto = "Esperando los datos del grupo."; null }
+            else -> roidle.nucleo.PlanDeFarmeo.elegir(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
+                Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados)
+                ?: run { FarmeoDeEquipo.texto = "No hay piezas de la build que farmear donde el grupo aguante (o caen menos de una cada 5 h)."; null }
+        }
+        if (salida == null) {
+            if (actual != null) terminarSalida(s, FarmeoDeEquipo.texto)
+            return false
+        }
+        if (actual?.mapa != salida.mapa || actual.modo != salida.modo || actual.farmean != salida.farmean)
+            Registro.anotar("Equipo: salgo a ${salida.texto(d)} (≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos; " +
+                "quedan ${queda / 60_000} min de hoy).")
+        FarmeoDeEquipo.salida = salida
+        companeros.forEach { it.configurarPronto = true }
+        seguirSalida(s, comps, salida, queda)
+        return true
+    }
+
+    /** Los mapas a los que no se llegó (3 viajes), para no volver a elegirlos (hasta que se cambie el interruptor o sus opciones). */
+    private val farmeoMapasDescartados = HashSet<String>()
+
+    /** Lleva o deja al grupo en el mapa de la salida, con el filtro y el viaje del farmeo de cartas. */
+    private fun seguirSalida(s: Sesion, comps: List<Companero>, salida: roidle.nucleo.PlanDeFarmeo.Salida, queda: Long) {
+        val d = Registro.datos
+        if (paseMob != salida.objetivo) { paseMob = salida.objetivo; paseMapaDe = null }
+        val m = roidle.nucleo.PilotoDelPase.Mapa(salida.mapa, salida.abatesHora, salida.ignorar, salida.riesgo)
+        paseMapa = m
+        FarmeoDeEquipo.texto = salida.texto(d) + " · quedan ${queda / 60_000} min de hoy"
+        cazarObjetivo(s, comps, salida.objetivo, m, "Equipo", FarmeoDeEquipo.texto, salida.aportes.map { it.pieza.quien }.toSet(),
+            "para el equipo: " + salida.aportes.map { it.pieza.quien }.distinct().joinToString(", "))
+        // Si no se llegó al mapa (3 viajes), [cazarObjetivo] deja el objetivo: se descarta el mapa y se elige otro ya.
+        if (paseMob == null && paseMapa == null) {
+            farmeoMapasDescartados += salida.mapa
+            terminarSalida(s, "no llegué a ${d.mapas[salida.mapa]?.nombre ?: salida.mapa}; elijo otro.")
+            farmeoEvaluadoEn = 0L
+        }
+        marcarEnElMapa(s)
+    }
+
+    /** Termina la salida: todos vuelven a seguir al líder, el botín a tu regla y el autopiloto vuelve a elegir el mapa. */
+    private fun terminarSalida(s: Sesion, motivo: String) {
+        val estaba = FarmeoDeEquipo.salida
+        FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; farmeoUltimoTic = 0L; farmeoFueraDesde = 0L
+        s.botinParaQuienLoRecoge = false
+        FarmeoDeEquipo.texto = motivo.replaceFirstChar { it.uppercase() }
+        companeros.forEach { it.configurarPronto = true }
+        if (estaba != null) Registro.anotar("Equipo: termina la salida a ${Registro.datos.mapas[estaba.mapa]?.nombre ?: estaba.mapa}: $motivo")
+        if (paseEnCurso || Registro.paseObjetivo != null) terminarPase(s, null, "Equipo")
+        if (estaba != null) revisarAutopiloto()
+        Registro.avisarPantalla()
+    }
+
     /** La carta que se farmea y dónde (ver [roidle.nucleo.PilotoDeCartas]), lo que rinde, cuándo se eligió y, si no hay ninguna, por qué. */
     private var cartaActual: Pair<roidle.nucleo.PilotoDeCartas.Objetivo, roidle.nucleo.PilotoDelPase.Mapa>? = null
     private var cartaRinde = 0.0
@@ -2532,7 +2702,7 @@ class ServicioCaza : Service() {
         Registro.paseTexto = aviso ?: ""
         if (estaba && aviso != null) {
             Registro.anotar("$etiqueta: $aviso")
-            avisar(AVISO_PASE, if (etiqueta == "Pase") "Pase de batalla" else "Farmear cartas", aviso)
+            avisar(AVISO_PASE, when (etiqueta) { "Pase" -> "Pase de batalla"; "Equipo" -> "Farmear el equipo"; else -> "Farmear cartas" }, aviso)
             revisarAutopiloto()
         }
         Registro.avisarPantalla()
@@ -4393,6 +4563,9 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: encender o apagar el farmeo de cartas del Álbum. */
         fun aplicarCartasYa(): Boolean = orden { s -> instancia?.aplicarCartas(s) }
+
+        /** Desde la pantalla: encender, apagar o cambiar «Farmear el equipo» (v1.223). */
+        fun aplicarEquipoYa(): Boolean = orden { s -> instancia?.aplicarEquipo(s) }
 
         /** Desde la pantalla: comer y cocinar (o dejar de hacerlo) ya, en cada personaje conectado (v1.209). */
         fun aplicarCulinariaYa(): Boolean = enServicio { i -> i.revisarCulinaria() }

@@ -311,7 +311,20 @@ data class Luchador(
     val nivelOdioFeras: Int = 0,
     /** % de más que curan sus pociones por habilidades: +10 por nivel de Aumentar Recuperação de HP, +5 por nivel de Aprender Poções (v1.217). */
     val curaPocionPct: Int = 0,
+    /**
+     * El SP máximo que suma o quita la pieza que se prueba ponerse (v1.223; [Proyeccion.conPieza]): el SP del servidor ya trae lo puesto.
+     * El % va en [spMaxPct]. Antes una pieza o una runa de SP no cambiaba nada en el cálculo.
+     */
+    val spMaxExtra: Int = 0,
 ) {
+    /**
+     * Cuánto se multiplica su recuperación natural de SP: Magnificat ([regenSpMult]) por la Recuperação de SP del equipo, sus cartas y sus
+     * runas (v1.223; el motor del juego, `bSPrecovRate`). Antes la del equipo no contaba: una runa Lendária de +50 % no cambiaba nada.
+     */
+    val multRegenSp: Double get() = regenSpMult * (1 + efectos.regenSpPct / 100.0).coerceAtLeast(0.0)
+
+    /** El SP máximo con lo que suma lo que se prueba ponerse ([spMaxExtra]); 0 (sin dato) se queda en 0. */
+    fun spCon(spMax: Int): Int = if (spMax > 0) (spMax + spMaxExtra).coerceAtLeast(1) else spMax
     /**
      * Cuánto curan sus pociones de HP respecto de lo que dice cada una: 100 % + 2 % por punto de VIT + lo de sus habilidades
      * ([curaPocionPct]), como el motor del juego (v1.217; antes solo la VIT).
@@ -1005,7 +1018,8 @@ object MotorDeCaza {
         val ag = agresivos(mapa, datos)
         // Habilidades: ¿conviene usarlas aquí o basta el golpe normal? Si conviene, las peleas se acortan.
         // El SP máximo con la Dança Cigana del grupo (v1.188).
-        val spConCanciones = if (yo.spMaxPct != 0) spMax * (100 + yo.spMaxPct) / 100 else spMax
+        // Con lo que suma la pieza que se prueba ponerse (v1.223): su SP fijo y su % ([Luchador.spMaxExtra], [Luchador.spMaxPct]).
+        val spConCanciones = yo.spCon(spMax).let { if (yo.spMaxPct != 0) it * (100 + yo.spMaxPct) / 100 else it }
         // Las de área (v1.188): cuántos otros alcanza cada uso aquí (los agresivos que se suman y los vecinos por la densidad del mapa).
         val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spConCanciones, busqueda) { h -> DanoEnArea.otros(h, mapa, datos, ag.pSuma) } }
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
@@ -1146,7 +1160,7 @@ object MotorDeCaza {
         // aplica igual. Multiplicado tal cual, un mapa donde el cálculo daba casi cero seguía en casi cero aunque se gastaran.
         val pocionesH = max(0.0, (pocionesHora + 0.5) * fPociones - 0.5) * fViaje
         val objetoHora = objetoId?.let { id ->
-            peleas.indices.sumOf { i -> pesos[i] * (peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0) / 10000.0 } / total * abates * ELITE_PROMEDIO
+            peleas.indices.sumOf { i -> pesos[i] * datos.chancePorAbate(id, peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0, peleas[i].monstruo.jefe) / 10000.0 } / total * abates * ELITE_PROMEDIO
         } ?: 0.0
         return Rendimiento(
             mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,

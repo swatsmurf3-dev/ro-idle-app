@@ -36,7 +36,9 @@ object Sobrante {
         val e = datos.objeto(o.itemId)?.equipo ?: return false
         // Solo las ranuras de siempre (no los visuales: 1024 en adelante), sin armas ni munición.
         if (e.grupo != "Armor" || e.donde == 0 || e.donde and 0x3FF.inv() != 0 || e.donde and 2 != 0) return false
-        val (_, piezas, perfil) = deLaBuild(build, datos)
+        val (_, piezas, fijo) = deLaBuild(build, datos)
+        // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]).
+        val perfil = PerfilDeRunas(fijo.first, fijo.second, PesosDeRunas.de(build.id))
         val puestos = mochila.filter { it.equipado }
         // Con un arma de dos manos el escudo no se compara (la build puede volver a una mano).
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
@@ -45,7 +47,7 @@ object Sobrante {
             // Cuántas pide a la vez alguna de sus fases (dos accesorios iguales): con menos copias que eso, la que falta es esta.
             val pide = if (e.donde == 136) build.equipoCompleto.maxOfOrNull { f -> f.piezas.count { it.ranura == RanuraDeBuild.ACCESORIO && o.itemId in it.todas } } ?: 1 else 1
             if (mochila.count { it.indice != o.indice && it.itemId == o.itemId && it.cantidad > 0 } < maxOf(1, pide)) return false
-            return copiaQueSobra(o, e, puestos, ::v) { Runas.valor(it.runas, perfil.first, perfil.second) }
+            return copiaQueSobra(o, e, puestos, ::v) { Runas.valor(it.runas, perfil) }
         }
         fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.claseValida(eq, c, 99) } } ?: false
         val sale = if (e.donde == 136) {

@@ -445,7 +445,7 @@ object EstrategiaDeHabilidades {
         val hayArea = disponibles.any { DanoEnArea.deArea(yo, it) && area(it) >= 0.05 }
         if (golpes <= 2.2 && !hayArea) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
-        val regen = regenSp(spMax, yo.atributos.int) * yo.regenSpMult
+        val regen = regenSp(spMax, yo.atributos.int) * yo.multRegenSp
         // La Recuperación de SP solo quieto: mientras pelea, no mientras busca al siguiente (v1.186).
         val regenQuieto = regenSpHabilidad(yo.nivelRecuperarSp, spMax)
         var mejor: Estrategia? = null

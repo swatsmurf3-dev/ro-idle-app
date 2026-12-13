@@ -125,6 +125,21 @@ object Preferencias {
     /** Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase y antes que el pase (por omisión, no). */
     fun farmearCartas(c: Context): Boolean = p(c).getBoolean("farmear_cartas", false)
     fun guardarFarmearCartas(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
+    /**
+     * «Farmear el equipo» (v1.223): salidas, con un tope por día, a donde caen las piezas de la build que le faltan a cada uno. Por
+     * omisión, no; «Todo automático» no lo enciende (cuesta EXP).
+     */
+    fun farmearEquipo(c: Context): Boolean = p(c).getBoolean("farmear_equipo", false)
+    fun guardarFarmearEquipo(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_equipo", si).apply() }
+    /** Cada uno en su zona («Farmar por conta própria») en vez de todos juntos. */
+    fun farmeoSolo(c: Context): Boolean = p(c).getBoolean("farmeo_solo", false)
+    fun guardarFarmeoSolo(c: Context, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }
+    /** El tope por día, en minutos. */
+    fun farmeoMinutos(c: Context): Int = p(c).getInt("farmeo_minutos", 60)
+    fun guardarFarmeoMinutos(c: Context, m: Int) { p(c).edit().putInt("farmeo_minutos", m).apply() }
+    /** Lo usado del tope: el día (aaaa-mm-dd) y los ms en el mapa de la salida. */
+    fun farmeoUsado(c: Context): Pair<String, Long> = (p(c).getString("farmeo_dia", "") ?: "") to p(c).getLong("farmeo_usado_ms", 0L)
+    fun guardarFarmeoUsado(c: Context, dia: String, ms: Long) { p(c).edit().putString("farmeo_dia", dia).putLong("farmeo_usado_ms", ms).apply() }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
     fun pruebaCanalPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_canal",false)

@@ -45,7 +45,8 @@ sealed class Evento {
     /** Atributos base y puntos libres, cuando cambian. */
     data class Puntos(val atributos: Atributos?, val puntosAtributo: Int, val puntosHabilidad: Int) : Evento()
     /** El personaje recogió un objeto (el bot o a mano). */
-    data class Recogido(val itemId: Int, val cantidad: Int) : Evento()
+    /** Lo recogido cazando; [runas]: las de la pieza de equipo (v1.223: para anotarlas, [RegistroDeRunas]). */
+    data class Recogido(val itemId: Int, val cantidad: Int, val runas: List<Runa> = emptyList()) : Evento()
     /** La mochila cambió: [objetos] es una copia (lo puesto y lo que lleva). */
     data class Mochila(val objetos: List<EnMochila>) : Evento()
     /** La Historia del juego y la escena abierta (canal nuevo de misiones). */
@@ -1157,10 +1158,17 @@ class Sesion(
         return grupo.quienFalta(ahora, miNombre, estadoGrupo)
     }
 
+    /**
+     * Mientras el grupo farmea el equipo cada uno en su zona (v1.223, [PlanDeFarmeo.Modo.SOLO]): el botín es de quien lo recoge («Quem
+     * pega, fica»), para que la pieza que cae en la zona de cada uno sea suya. Al terminar, la regla que tengas elegida.
+     */
+    @Volatile var botinParaQuienLoRecoge = false
+
     private fun configEfectiva(): ConfigDeGrupo {
         val c = configDeGrupo
         val yo = miNombre
-        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes))
+        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes),
+            botinComun = c.botinComun && !botinParaQuienLoRecoge)
     }
 
     /** Muerto o volviendo de morir (el grupo no lo sigue mientras tanto). */
@@ -2416,7 +2424,7 @@ class Sesion(
                 val noEsBotin = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
                     claseActiva?.terminado == false || armazemActivo?.terminado == false || cocina.cocinando != null
                 if (r.resultado == 0 && r.cantidad > 0) {
-                    if (!noEsBotin) { alEvento(Evento.Recogido(r.itemId, r.cantidad)); meLlegaron++ }
+                    if (!noEsBotin) { alEvento(Evento.Recogido(r.itemId, r.cantidad, r.runas)); meLlegaron++ }
                     mochila.recogido(r.indice, r.itemId, r.cantidad, r.tipo, r.refino, r.cartas, r.runas); avisarMochila()
                 }
             }

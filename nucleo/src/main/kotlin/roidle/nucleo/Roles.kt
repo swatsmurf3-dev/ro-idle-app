@@ -331,7 +331,7 @@ object HabilidadesPorMonstruo {
         // Presupuesto de SP por hora: lo que regeneras (y la Recuperación de SP mientras pelea, como en el motor: v1.186), menos lo que
         // se guarda para apoyo.
         val segPeleaHora = r.peleas.sumOf { p -> p.segundos * abatesHora * (cuantos[p.monstruo.id] ?: 1) / total }
-        var presupuesto = (EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult * 3600 +
+        var presupuesto = (EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.multRegenSp * 3600 +
             EstrategiaDeHabilidades.regenSpHabilidad(yo.nivelRecuperarSp, spMax) * segPeleaHora) * (1 - spReservadoPct)
         /** [h]: la que más ahorra por punto de SP; [rapida]: la que más rápido mata (si es otra). */
         data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double,
@@ -808,6 +808,7 @@ object ConfigDeRol {
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
         fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
+            "en el grupo" to EditarConfig.modoNoGrupoDe(c),
             "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(c)
     }

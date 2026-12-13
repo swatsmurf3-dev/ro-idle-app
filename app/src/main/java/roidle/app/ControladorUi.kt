@@ -46,6 +46,7 @@ import roidle.app.ui.MisionVista
 import roidle.app.ui.MonstruoEvitable
 import roidle.app.ui.ObjetoBuscable
 import roidle.app.ui.OpcionBuild
+import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.ParteAutomatica
 import roidle.app.ui.PaseVista
 import roidle.app.ui.PasoRefinoVista
@@ -618,6 +619,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
+        // v1.223: en grupo o cada uno solo, y el tope del día; «Todo automático» no lo enciende.
+        ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), if (Preferencias.farmeoSolo(act)) 1 else 0),
+                OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) + " al día" },
+                    FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0))),
+            enTodo = false),
     ), Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO)
 
     override fun todoAutomatico(encender: Boolean): String? {
@@ -640,7 +647,26 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
             "cartas" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.paseActivo(act)) "Farmeo de cartas apagado. El pase sigue encendido: el grupo puede seguir cazando un solo monstruo por una misión del pase." else null
+            "farmeo" -> if (encender) "Sale a farmear las piezas de la build que les faltan, hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} al día" +
+                (if (Registro.activo) "." else "; empieza al conectar.")
+                else "Farmear el equipo apagado: si estaban en una salida, vuelven a seguir al líder y a subir."
             else -> null
+        }
+    }
+
+    /** Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno solo, y el tope del día. Se aplican ya. */
+    override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
+        if (clave != "farmeo") return null
+        when (fila) {
+            0 -> Preferencias.guardarFarmeoSolo(act, opcion == 1)
+            1 -> FarmeoDeEquipo.MINUTOS.getOrNull(opcion)?.let { Preferencias.guardarFarmeoMinutos(act, it) }
+        }
+        ServicioCaza.aplicarEquipoYa()
+        refrescarYa()
+        return when (fila) {
+            0 -> if (opcion == 1) "Cada uno solo: farmea su zona el que aguanta solo ahí; el líder no se separa y el Sacerdote va con él. " +
+                "Donde nadie aguanta solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
+            else -> "Hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} de salidas por día."
         }
     }
 

@@ -14,7 +14,7 @@ import android.content.Context
  * (Apagado · Me pregunta · Automático) decide solo el mapa, las pociones y las habilidades.
  */
 object LoQueHaceLaApp {
-    /** Los interruptores, en el orden de la pantalla. */
+    /** Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP). */
     val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
@@ -27,6 +27,7 @@ object LoQueHaceLaApp {
         "torre" -> Preferencias.usarTorre(c)
         "pase" -> Preferencias.paseActivo(c)
         "cartas" -> Preferencias.farmearCartas(c)
+        "farmeo" -> Preferencias.farmearEquipo(c)
         else -> false
     }
 
@@ -44,8 +45,10 @@ object LoQueHaceLaApp {
     fun todo(c: Context, encender: Boolean) {
         Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
         if (encender) Autopiloto.mapaFijado = null
-        CLAVES.forEach { guardar(c, it, encender) }
-        CLAVES.forEach { aplicar(it, encender) }
+        // «Farmear el equipo» (v1.223) no se enciende con todo, pero sí se apaga: «Todo apagado» deja todo apagado.
+        val claves = if (encender) CLAVES else CLAVES + "farmeo"
+        claves.forEach { guardar(c, it, encender) }
+        claves.forEach { aplicar(it, encender) }
     }
 
     private fun guardar(c: Context, clave: String, encender: Boolean) {
@@ -60,6 +63,7 @@ object LoQueHaceLaApp {
             "torre" -> Preferencias.guardarUsarTorre(c, encender)
             "pase" -> Preferencias.guardarPaseActivo(c, encender)
             "cartas" -> Preferencias.guardarFarmearCartas(c, encender)
+            "farmeo" -> Preferencias.guardarFarmearEquipo(c, encender)
         }
     }
 
@@ -69,6 +73,7 @@ object LoQueHaceLaApp {
             "codex" -> ServicioCaza.aplicarCodex(encender)
             "pase" -> ServicioCaza.aplicarPaseYa()
             "cartas" -> ServicioCaza.aplicarCartasYa()
+            "farmeo" -> ServicioCaza.aplicarEquipoYa()
             // Apagada, quien va de camino a la Torre vuelve a cazar ya; quien está adentro termina la subida.
             "torre" -> ServicioCaza.aplicarTorre(encender)
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
@@ -148,4 +153,14 @@ object LoQueHaceLaApp {
         "mapa más rápido y seguro, y cuántos la necesitan). El grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la " +
         "necesite. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta (para " +
         "que el grupo deje de cazar un solo monstruo, apaga los dos)."
+
+    const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: caen 1 " +
+        "de cada 20.000) y lleva al grupo al mapa abierto para todos donde más de esas piezas les caen por hora a los que las necesitan. " +
+        "«En grupo»: van todos juntos y cazan solo a los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa " +
+        "común la pieza le toca a cualquiera por turnos). «Cada uno solo»: el que aguanta solo ahí caza su zona del mapa con «Farmar por " +
+        "conta própria» y el botín pasa a «Quem pega, fica» mientras dura: lo que cae en su zona es suyo. El líder nunca se separa y el " +
+        "Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es el líder, se queda con él el tanque). Donde nadie " +
+        "aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se sube mucho menos): por eso tienen un tope por día y " +
+        "«Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras dura, las cartas y el pase esperan. Al terminar, todos vuelven a seguir al líder, " +
+        "el botín a tu regla y el autopiloto elige el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende."
 }

@@ -153,15 +153,20 @@ data class Efectos(
             )
         }
 
-        /** Todo lo puesto (sin la munición, que va aparte) con sus cartas. */
+        /**
+         * Todo lo puesto (sin la munición, que va aparte) con sus cartas y, desde la v1.223, lo de sus runas que el servidor no muestra
+         * ([Runas.efectos]: Recuperação de SP, costo de SP, conjuración…), con el tope del juego.
+         */
         fun de(equipo: List<EnMochila>, datos: DatosDelJuego): Efectos {
             var t = NADA
+            var runas = NADA
             for (o in equipo) {
                 if (!o.equipado || o.puesto and Municion.RANURA.toLong() != 0L) continue
                 datos.objeto(o.itemId)?.efectos?.let { t += it }
                 for (c in o.cartas) if (c > 0) datos.objeto(c)?.efectos?.let { t += it }
+                if (o.runas.isNotEmpty()) runas += Runas.efectos(o.runas)
             }
-            return t
+            return t + Runas.conTope(runas)
         }
     }
 }

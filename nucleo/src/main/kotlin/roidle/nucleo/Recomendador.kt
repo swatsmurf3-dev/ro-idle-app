@@ -45,10 +45,18 @@ class DatosDelJuego(
     private fun probabilidades(): Map<Int, Double> {
         cacheProb?.takeIf { it.first == DropsDelServidor.version }?.let { return it.second }
         val m = HashMap<Int, Double>()
-        monstruos.values.forEach { mo -> mo.drops.forEach { (item, ch) -> val p = ch / 10000.0; if (p > (m[item] ?: 0.0)) m[item] = p } }
+        monstruos.values.forEach { mo -> mo.drops.forEach { (item, ch) -> val p = chancePorAbate(item, ch, mo.jefe) / 10000.0; if (p > (m[item] ?: 0.0)) m[item] = p } }
         cacheProb = DropsDelServidor.version to m
         return m
     }
+
+    /**
+     * La probabilidad por abate, en diezmilésimas, de que caiga [item] con la [chance] de los datos (v1.223). La carta de un monstruo
+     * común viene con 1 (la tasa estimada, o el 0,5 de la wiki redondeado a 1) y cae al 0,5: 1 de cada 20 000, como en el Álbum. Antes
+     * las horas de farmeo del Asesor, la meta «Objeto» y el «uno cada…» de la guía la contaban el doble.
+     */
+    fun chancePorAbate(item: Int, chance: Int, jefe: Boolean = false): Double =
+        if (chance == 1 && !jefe && objeto(item)?.tipo == "Carta") PilotoDeCartas.TASA_CARTA_COMUN else chance.toDouble()
 
     /** Ids de equipo y cartas que recomienda alguna build. */
     // Con las cartas del equipo por fase (v1.185): una que se va a encajar no se vende aunque el álbum ya la tenga.
@@ -81,7 +89,7 @@ class DatosDelJuego(
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList(),
                         /** Casillas pisables del mapa (de su .gat; v1.188): para saber cuántos monstruos quedan cerca de una habilidad de área. 0 = sin dato. */
                         val pisables: Int = 0)
-    /** [estimado]: carta; el juego no publica su tasa y se usa la pre-renovación (0,01 % por abate). */
+    /** [estimado]: carta; el juego no publica su tasa y se usa la de la guía (0,005 % por abate, [PilotoDeCartas.TASA_CARTA_COMUN]; v1.223). */
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String,
         /** Dónde cae según la wiki; [dondeCae] es lo que se usa (rehecho con el Codex del servidor si llegó). */
@@ -155,7 +163,9 @@ class DatosDelJuego(
             for (i in 0 until a.length()) {
                 val o = a.getJSONArray(i)
                 val donde = o.optJSONArray(4)?.let { d ->
-                    (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1), it.optDouble(2), it.optInt(3) == 1, it.optInt(3) == 2) } }
+                    // La de las cartas (estimada) viene con 1 en 10 000: va con la del Álbum (v1.223).
+                    (0 until d.length()).map { x -> d.getJSONArray(x).let { DondeCae(it.getString(0), it.optDouble(1) * (if (it.optInt(3) == 2) PilotoDeCartas.TASA_CARTA_COMUN else 1.0),
+                        it.optDouble(2), it.optInt(3) == 1, it.optInt(3) == 2) } }
                 } ?: emptyList()
                 val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5),
                     e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10)) }

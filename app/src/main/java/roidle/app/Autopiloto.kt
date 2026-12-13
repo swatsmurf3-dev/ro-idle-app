@@ -150,6 +150,33 @@ object Autopiloto {
             comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(Registro.datos), a.spMax()) }, comps)
     }
 
+    /**
+     * El grupo para «Farmear el equipo» (v1.223): los mismos miembros con que se elige el mapa del grupo (con los buffs que se dan) y, de
+     * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot y si ofrece
+     * «Farmar». Para cazar solo, sin los buffs de los demás (no le llegan lejos del grupo). La principal, el líder, primero.
+     */
+    fun grupoParaFarmear(yo: roidle.nucleo.Luchador): Pair<List<roidle.nucleo.CazaEnGrupo.Miembro>, List<roidle.nucleo.PlanDeFarmeo.Integrante>>? {
+        val d = Registro.datos
+        val comps = perfilesAcompanantes(d)
+        if (comps.isEmpty()) return null
+        val grupo = miembrosDelGrupo(yo) ?: return null
+        val principal = grupo.first()
+        val claseP = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
+        val lista = listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
+            apoyo = !principal.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(claseP), tanque = principal.tanque,
+            habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config))) +
+            comps.mapNotNull { (a, pa, la) ->
+                val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
+                val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+                val pocion = roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+                roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
+                    apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
+                    habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true)
+            }
+        return grupo to lista
+    }
+
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
     private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
 
@@ -699,6 +726,7 @@ object Autopiloto {
             dm == null -> "Mapa: no encontré un mapa seguro que convenga con tus números de ahora; sigues donde estás."
             dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}."
             enPiloto -> "Mapa: convendría $conviene, pero el piloto de misiones decide el mapa mientras está activo."
+            FarmeoDeEquipo.salida != null -> "Mapa: convendría $conviene, pero «Farmear el equipo» está en una salida (${FarmeoDeEquipo.texto.substringBefore(" · ")})."
             Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero " + (if (Registro.objetivoDeCarta) "el farmeo de cartas está cazando una carta del álbum." else "el pase de batalla está cazando una misión.")
             Registro.grupoMiembro -> "Mapa: lo decide el líder de tu grupo."
             explorandoTodavia && !cerradoParaAlguien -> "Mapa: estoy midiendo este mapa (15 min) antes de decidir otra vez."
@@ -717,15 +745,23 @@ object Autopiloto {
             // La forja también va con misiones o el pase cazando (viajes de segundos): se cuenta con refinar una pieza para superar a
             // la del Eden siempre que el refino automático esté encendido.
             val refinoAhora = roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada
+            // Lo que vale cada runa (v1.223): la Defesa, la Esquiva y el HP, para quien recibe los golpes (el tanque, o el que caza solo);
+            // la EXP que suben las demás, como su parte de la del grupo (entre los que pegan).
+            val enGrupoRunas = enGrupoConMas()
+            val atacantes = if (enGrupoRunas) roles.values.count { it.rol != roidle.nucleo.Rol.APOYO }.coerceAtLeast(1) else 1
+            fun solo(n: String) = !enGrupoRunas || FarmeoDeEquipo.cazaSolo(n)
+            fun recibeGolpes(n: String) = solo(n) || roles[n]?.rol == roidle.nucleo.Rol.TANQUE
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
-                aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora)
+                aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
+                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes)
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
-                    aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora)
+                    aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
+                    recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes)
             }
         }
         planesEquipo = planes

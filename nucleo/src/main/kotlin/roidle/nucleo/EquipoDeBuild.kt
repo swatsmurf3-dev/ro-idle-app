@@ -84,6 +84,10 @@ object EquipoDeBuild {
     fun valorDe(o: EnMochila, datos: DatosDelJuego, perfil: Pair<Boolean, Boolean> = false to false): Double =
         valor(datos.objeto(o.itemId), o.refino) + Runas.valor(o.runas, perfil.first, perfil.second)
 
+    /** [valorDe] con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]). */
+    fun valorDe(o: EnMochila, datos: DatosDelJuego, perfil: PerfilDeRunas): Double =
+        valor(datos.objeto(o.itemId), o.refino) + Runas.valor(o.runas, perfil)
+
     /** El nombre con sus ranuras para cartas («Abrigo [1]»): hay piezas con el mismo nombre con y sin ranura. */
     fun nombreConRanuras(o: DatosDelJuego.Objeto?, id: Int = 0): String =
         (o?.nombre ?: "objeto $id") + (o?.equipo?.huecos?.takeIf { it > 0 }?.let { " [$it]" } ?: "")
@@ -136,8 +140,9 @@ object EquipoDeBuild {
         fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
         fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
         // Con sus runas (v1.185): la pieza que cayó con buenas runas le gana a la misma de tienda (que no trae).
-        val perfil = Runas.perfil(build, datos)
-        fun runasDe(o: EnMochila) = Runas.valor(o.runas, perfil.first, perfil.second)
+        // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]).
+        val perfil = Runas.perfilDe(build, datos)
+        fun runasDe(o: EnMochila) = Runas.valor(o.runas, perfil)
         fun valorDe(o: EnMochila) = valor(datos.objeto(o.itemId), o.refino) + runasDe(o)
         // Las ranuras con una pieza de la build o con cartas: una pieza de varias ranuras (un casco de arriba y medio) no las pisa.
         val enLaBuild = RanuraDeBuild.values().flatMap { deEstaFaseOSiguiente(it) }.toSet()

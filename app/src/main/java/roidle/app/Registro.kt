@@ -27,6 +27,15 @@ object Registro {
     @Volatile var combateObservado: JSONObject? = null
         private set
     val historial = roidle.nucleo.HistorialRendimiento()
+    /** Las runas de cada pieza de equipo que cae, de todos (v1.223; se guarda con el historial). */
+    val runasCaidas = roidle.nucleo.RegistroDeRunas()
+
+    /** Anota la pieza de equipo que recogió [quien] cazando (con sus runas, aunque no traiga). */
+    fun anotarPieza(itemId: Int, runas: List<roidle.nucleo.Runa>, quien: String, claseId: Int?, mapa: String) {
+        if (quien.isBlank()) return
+        roidle.nucleo.RegistroDeRunas.pieza(itemId, runas, datos, quien, claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }.orEmpty(), mapa,
+            System.currentTimeMillis())?.let { runasCaidas.anotar(it) }
+    }
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
@@ -1088,7 +1097,10 @@ object Registro {
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             // Para medir contra el cálculo: solo lo que se vende (igual que el zeny por hora).
-            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); if (seVendeId(e.itemId)) botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble() }
+            is Evento.Recogido -> {
+                botin.agregar(e.itemId, e.cantidad); if (seVendeId(e.itemId)) botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble()
+                if (paso == Paso.CAZANDO) anotarPieza(e.itemId, e.runas, nombrePersonaje, clase, mapaActual)
+            }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
             is Evento.Historia -> {
                 historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }, recusaViaje = it.recusaViaje?.let { r -> tr.texto(r) }, partes = it.partes.map { pt -> pt.copy(rotulo = tr.texto(pt.rotulo)) }) }) }
@@ -1256,7 +1268,8 @@ object Registro {
         }
         // Los tuyos que no están en el grupo y por qué, según el líder (v1.210).
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
-        if (paseTexto.isNotBlank()) appendLine("${if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
+        if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
+        else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
         if (paseVerificacion.isNotBlank()) appendLine("Verificación real del pase:\n$paseVerificacion")
         if (paseCanalDiagnostico.isNotBlank()) appendLine("Prueba otro canal: $paseCanalDiagnostico")

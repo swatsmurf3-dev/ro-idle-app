@@ -531,7 +531,7 @@ class MainActivity : ComponentActivity() {
         it.nombre + it.paso + it.nivel + roidle.nucleo.Lugar.base(it.mapa) + it.botLigado + it.rol?.rol + it.build?.id + it.config?.toString()?.hashCode() + it.falta + it.avisoEntrada + it.grupo?.enGrupo
     } + "|" + Registro.grupo?.elegibles + "|" + Registro.grupo?.exp + Registro.grupo?.diferenciaEntrada + Registro.grupo?.itens + "|" + Registro.grupo?.miembros?.joinToString { it.nombre + roidle.nucleo.Lugar.base(it.mapa) + it.online }
 
-    private fun paseFirma() = Registro.paseTexto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
+    private fun paseFirma() = Registro.paseTexto + "|" + FarmeoDeEquipo.texto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
     /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está en Bot › Lo que hace la app). */
     private fun armarPase(col: LinearLayout) {
@@ -543,7 +543,9 @@ class MainActivity : ComponentActivity() {
         k.poner(cab, k.rotulo("PASE DE BATALLA · SUS MISIONES"), peso = 1f)
         k.poner(cab, k.rotulo(if (activo) "● LAS HACE EL GRUPO" else "● APAGADO", if (activo) Hud.CIAN else Hud.APAGADO, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
-        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto((if (Registro.objetivoDeCarta) "Ahora, cartas del álbum: " else "") + Registro.paseTexto, Hud.CIAN, 13f))
+        // Con «Farmear el equipo» encendido y sin salida ahora, por qué (v1.223).
+        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto((if (FarmeoDeEquipo.salida != null) "Ahora, el equipo: " else if (Registro.objetivoDeCarta) "Ahora, cartas del álbum: " else "") + Registro.paseTexto, Hud.CIAN, 13f))
+        else if (Preferencias.farmearEquipo(this) && FarmeoDeEquipo.texto.isNotBlank()) k.poner(p, k.texto("Farmear el equipo: " + FarmeoDeEquipo.texto, Hud.TENUE, 12.5f))
         for ((quien, e) in personajes) {
             e ?: continue
             k.poner(p, k.rotulo("${quien.uppercase()} · NIVEL DEL PASE ${e.nivel}/${e.niveles}" +
@@ -682,6 +684,22 @@ class MainActivity : ComponentActivity() {
                 notas.forEach { k.poner(pe, k.texto(it, Hud.TENUE, 12f)) }
             }
             k.poner(col, pe)
+        }
+
+        // Las runas (v1.223): lo que vale cada una para cada uno (medido con el motor) y lo medido de lo que cae.
+        run {
+            val pesos = roidle.nucleo.PesosDeRunas.medidos()
+            val res = Registro.runasCaidas.resumen()
+            if (pesos.isEmpty() && res.piezas == 0) return@run
+            val pr = k.panel(gap = 6)
+            k.poner(pr, k.rotulo("RUNAS · LO QUE VALEN PARA CADA UNO Y LO QUE CAE"))
+            pesos.forEach { (nombre, p) ->
+                val t = roidle.nucleo.PesosDeRunas.texto(p).split(" · ").take(4).joinToString(" · ")
+                if (t.isNotBlank()) k.poner(pr, k.texto("$nombre: $t", Hud.TENUE, 12f))
+            }
+            if (pesos.isNotEmpty()) k.poner(pr, k.texto("Cuánto le sube la EXP por hora (en %) una runa Legendaria; la defensa, en puntos de DEF (entera para quien recibe los golpes). Con esto elige qué copia ponerse y cuál vender.", Hud.APAGADO, 11f))
+            res.lineas().forEach { k.poner(pr, k.texto(it, Hud.TENUE, 12f)) }
+            k.poner(col, pr)
         }
 
         // Equipo que convendría según el asesor anterior.

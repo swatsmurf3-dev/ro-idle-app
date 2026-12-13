@@ -52,6 +52,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var grupoDelBot: List<roidle.nucleo.MiembroDelBot> = emptyList()
     @Volatile var faltas: List<roidle.nucleo.FaltaDelBot> = emptyList()
     @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
+    /** Su bot ofrece «Farmar por conta própria» (`capacidades.farmarPorConta`, v1.223); null = todavía no se sabe. */
+    @Volatile var farmarPorConta: Boolean? = null
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     private val parametros = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Lo último que la app decidió para él (para mostrarlo). */
@@ -225,7 +227,7 @@ class Acompanante(val ranura: Int) {
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
             is Evento.CambioDePaso -> { paso = e.paso; if (e.paso != Paso.CAZANDO) { telemetria.limpiar(); Registro.historial.interrumpir("acompanante:$ranura"); Registro.historial.interrumpir("grupo") }; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }
-            is Evento.Recogido -> botin.agregar(e.itemId, e.cantidad)
+            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); if (paso == Paso.CAZANDO) Registro.anotarPieza(e.itemId, e.runas, nombre, claseId, mapa) }
             is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
             is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Mochila -> mochila = e.objetos
@@ -255,6 +257,7 @@ class Acompanante(val ranura: Int) {
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; e.estado.skills?.let { skills = it }
                 e.estado.grupo?.let { grupoDelBot = it }
                 e.estado.limites?.let { limitesDelBot = it }
+                e.estado.farmarPorConta?.let { farmarPorConta = it }
                 e.estado.faltas?.let { nuevas ->
                     if (nuevas != faltas) {
                         faltas = nuevas

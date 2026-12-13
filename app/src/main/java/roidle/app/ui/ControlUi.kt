@@ -32,6 +32,8 @@ interface ControlUi {
 
     fun todoAutomatico(encender: Boolean): String?
     fun parteAutomatica(clave: String, encender: Boolean): String?
+    /** La opción [opcion] de la fila [fila] del interruptor [clave] ([ParteAutomatica.opciones]; v1.223). */
+    fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
 

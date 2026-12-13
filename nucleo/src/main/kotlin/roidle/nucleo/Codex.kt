@@ -61,7 +61,7 @@ object DropsDelServidor {
                 for ((item, ch, raro) in l) {
                     val r = porObjeto.getOrPut(item) { DoubleArray(3) }
                     r[1] += 100.0 * n / tot
-                    if (raro) r[2] = 1.0 else r[0] += 100.0 * (n / tot) * (ch / 10000.0)
+                    if (raro) r[2] = 1.0 else r[0] += 100.0 * (n / tot) * (datos.chancePorAbate(item, ch, datos.monstruos[mob]?.jefe == true) / 10000.0)
                 }
             }
             for ((item, r) in porObjeto) {

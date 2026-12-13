@@ -123,9 +123,9 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        // Nueve interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre): el mapa y las pociones
-        // van con el modo, ya no con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas"), v.botApp.partes.map { it.clave })
+        // Diez interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre; v1.223, el de farmear el
+        // equipo): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -251,7 +251,24 @@ class AppRealTest {
         ctl.todoAutomatico(true)
         assertTrue(ctl.vista.botApp.todo)
         assertEquals(Autopiloto.Modo.AUTO, Autopiloto.modo)
+        // Menos «Farmear el equipo» (v1.223): apagado de fábrica y aparte (cuesta EXP). Se enciende solo, con sus opciones.
+        assertFalse(parte("farmeo"))
+        assertFalse(Preferencias.farmearEquipo(act))
+        assertNotNull(ctl.parteAutomatica("farmeo", true))
+        assertTrue(Preferencias.farmearEquipo(act) && parte("farmeo"))
+        assertEquals(listOf(0, 1), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida }) // en grupo · 1 h
+        assertTrue(ctl.opcionAutomatica("farmeo", 0, 1)!!.contains("Sacerdote"))
+        assertTrue(Preferencias.farmeoSolo(act))
+        ctl.opcionAutomatica("farmeo", 1, 2)
+        assertEquals(120, Preferencias.farmeoMinutos(act))
+        assertEquals(listOf(1, 2), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida })
+        assertTrue(ctl.vista.botApp.todo) // no cuenta para «Todo automático»
+        ctl.parteAutomatica("farmeo", false)
+        assertFalse(Preferencias.farmearEquipo(act))
+        // «Todo apagado» sí lo apaga.
+        ctl.parteAutomatica("farmeo", true)
         ctl.todoAutomatico(false)
+        assertFalse(Preferencias.farmearEquipo(act))
         assertEquals(1, ctl.vista.botApp.modo)
         assertTrue(ctl.vista.botApp.partes.none { it.encendida })
         assertFalse(Preferencias.paseActivo(act) || Preferencias.farmearCartas(act) || Preferencias.codexAutomatico(act) || Preferencias.armazemAutomatico(act) ||

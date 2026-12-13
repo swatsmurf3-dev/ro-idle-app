@@ -74,7 +74,7 @@ object Buffs {
         if (nv <= 0) return 0.0
         val porCura = ((yo.nivel + yo.atributos.int) / 8) * (4 + 8 * nv).toDouble()
         val sp = 10.0 + 3 * nv
-        val porSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.regenSpMult / sp * porCura
+        val porSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.multRegenSp / sp * porCura
         return minOf(porCura / 1.5, porSp)
     }
 

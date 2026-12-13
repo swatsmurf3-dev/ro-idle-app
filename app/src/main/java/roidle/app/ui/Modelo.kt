@@ -165,8 +165,17 @@ sealed interface CambioBot {
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
 
-/** Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. */
-@Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "")
+/**
+ * Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. [opciones]: lo que
+ * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día).
+ */
+@Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "",
+                                      val opciones: List<OpcionesDeParte> = emptyList(),
+                                      /** Lo enciende «Todo automático» (v1.223: «Farmear el equipo» no, porque cuesta EXP). */
+                                      val enTodo: Boolean = true)
+
+/** Una fila de opciones de un interruptor: los textos y cuál está elegida. */
+@Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int)
 
 /**
  * «Lo que hace la app» (v1.204: el único lugar con estos controles; antes la rueda › Ajustes del autopiloto tenía otra copia de cada
@@ -180,7 +189,7 @@ sealed interface CambioBot {
     val explicacionModo: String = "",
 ) {
     /** «Todo automático»: el modo en Automático y cada interruptor encendido. */
-    val todo: Boolean get() = modo == 2 && partes.all { it.encendida }
+    val todo: Boolean get() = modo == 2 && partes.filter { it.enTodo }.all { it.encendida }
 }
 
 // ── Cuentas › Actualizaciones ──────────────────────────────────────────────────────────────────

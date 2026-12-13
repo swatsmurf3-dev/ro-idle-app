@@ -114,10 +114,35 @@ object DirectorDeEquipo {
         copiaMejor(nueva, puesta) || copiaMejor(nueva, puesta, magia = true) || copiaMejor(nueva, puesta, distancia = true)
 
     /**
+     * Lo que vale una copia de una pieza para quien la usa (v1.223): su refino (el ATK que da en un arma, la DEF en lo demás) y sus runas,
+     * con los pesos de [perfil] (los medidos con el motor, [PesosDeRunas]). Con esto se elige qué copia probar; el motor decide después
+     * si se la pone (con la pieza entera: base, refino y runas).
+     */
+    fun valorDeCopia(m: EnMochila, datos: DatosDelJuego, perfil: PerfilDeRunas): Double {
+        val e = datos.objeto(m.itemId)?.equipo
+        val refino = when {
+            e == null || m.refino <= 0 -> 0.0
+            e.donde and 2 != 0 -> m.refino * Luchador.refinoArma(e.nivel) * perfil.peso("atk")
+            else -> m.refino * 0.7 * perfil.peso("def")
+        }
+        return refino + Runas.valor(m.runas, perfil)
+    }
+
+    /**
+     * [copiaMejor] con lo que vale cada runa para él (v1.223): una copia +0 con una Lendária de Recuperação de SP puede rendir más que la
+     * puesta +4 sin runas, y lo prueba el motor. Sin pesos medidos, la regla de siempre (el refino primero; después las runas, con pesos fijos).
+     */
+    fun copiaMejor(nueva: EnMochila?, puesta: EnMochila, datos: DatosDelJuego, perfil: PerfilDeRunas): Boolean =
+        if (perfil.pesos == null) copiaMejor(nueva, puesta, perfil.magia, perfil.distancia)
+        else nueva != null && valorDeCopia(nueva, datos, perfil) > valorDeCopia(puesta, datos, perfil) + 0.01
+
+    /**
      * [cambioDeBuild]: el arma nueva es del tipo que pide la build. Solo entonces se puede dejar un arma identificada por
      * referencia externa (como los revólveres del Edén): el cálculo usa su ATK de referencia y la vieja queda en la mochila.
      */
-    fun reemplazoSeguro(o: DatosDelJuego.Objeto, mochila: List<EnMochila>, datos: DatosDelJuego, indiceNuevo: Int? = null, cambioDeBuild: Boolean = false): Boolean {
+    fun reemplazoSeguro(o: DatosDelJuego.Objeto, mochila: List<EnMochila>, datos: DatosDelJuego, indiceNuevo: Int? = null, cambioDeBuild: Boolean = false,
+                        /** Lo que vale cada runa para él (v1.223): con él, otra copia de la puesta se compara con [copiaMejor]. */
+                        perfil: PerfilDeRunas? = null): Boolean {
         val e = o.equipo ?: return false
         // El equipo del Eden lo dan sus cursos: no se compra (solo se pone el de la mochila).
         if (indiceNuevo == null && esDelEden(o)) return false
@@ -140,7 +165,8 @@ object DirectorDeEquipo {
         // Solo por una de la mochila (la del curso siguiente): el ATK de referencia de algunas del Eden no es fiable (el Revlover I
         // figura con 4) y cualquiera de la tienda parecía mejor.
         fun eden(o: EnMochila) = indiceNuevo != null && datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
-        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !copiaMejorParaAlguien(nueva, it)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
+        fun mejor(n: EnMochila, puesta: EnMochila) = if (perfil != null) copiaMejor(n, puesta, datos, perfil) else copiaMejorParaAlguien(n, puesta)
+        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !mejor(nueva, it)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
                     (datos.armaEsReferencia(it.itemId) && !cambioDeManos && !eden(it)) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         if (!cambioDeManos && e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false
@@ -296,18 +322,37 @@ object DirectorDeEquipo {
         pocion: Pocion, calibracion: Double, habilidades: List<HabilidadOfensiva>?, spMax: Int,
         aprendidas: List<HabilidadOfensiva>? = null, intentadas: Set<String> = emptySet(),
         /** false = no hay viajes a la forja (el refino automático apagado): no se cuenta con refinar para superar al Eden. */
-        refinoAhora: Boolean = true): Informe {
+        refinoAhora: Boolean = true,
+        /**
+         * Recibe los golpes (v1.223): el tanque del grupo, o el que caza solo. Para él, la Defesa, la Esquiva y el HP de las runas valen lo de
+         * siempre; para los demás, la cuarta parte ([PesosDeRunas]).
+         */
+        recibeGolpes: Boolean = true,
+        /** Los del grupo que pegan (v1.223): lo que le sube a él la EXP es su parte de lo del grupo ([PesosDeRunas.medir]). 1 = caza solo. */
+        atacantes: Int = 1): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
         val firmaSinMapa = firma(nombre,yo.nivel,clase,build,"",mochila)
         fun conFirma(p: Plan?) = p?.copy(firmaSinMapa = firmaSinMapa)
+        // Lo que vale cada runa para él (v1.223), medido con el motor en su mapa, con sus habilidades y su SP; el que solo apoya, con pesos
+        // fijos que suben lo del SP (el motor no mide sus curas). Antes de revisar la build: con esto elige entre dos copias de una pieza.
+        val (magiaBuild, _) = Runas.perfil(build, datos)
+        val pesos = if (apoyo) PesosDeRunas.deApoyo(magiaBuild, recibeGolpes)
+            else if (nombre.isBlank() || mapa !in datos.mapas) null
+            else PesosDeRunas.medirGuardado(nombre, listOf(firma, spMax, habilidades?.map { it.id }?.sorted(), recibeGolpes, atacantes).joinToString("|")) {
+                PesosDeRunas.medir(yo, mapa, datos, cat, evitar, pocion, calibracion, habilidades, spMax, recibeGolpes, atacantes)
+            }
+        if (pesos != null) PesosDeRunas.guardar(build?.id, pesos)
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
         val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora)
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
+        if (pesos != null && !apoyo) PesosDeRunas.texto(pesos).takeIf { it.isNotBlank() }?.let {
+            notas += "Lo que vale una runa Legendaria (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la defensa, en DEF): $it"
+        }
         // Los tipos que fija el papel de la build son estrictos; los de la fase, una preferencia más (ver armasDeLaFase).
         val fijas = armasFijas(build, apoyo, clase, datos)
         val preferidas = fijas.ifEmpty { armasDeLaFase(build, yo.nivel, clase, datos) }
@@ -346,9 +391,12 @@ object DirectorDeEquipo {
         // Cómo pega (para las runas que solo le sirven a uno): con magia si su build es de bastón o libro y lanza magia; a distancia.
         val magiaPerfil = habilidades.orEmpty().any { it.magica } &&
             (if (preferidas.isNotEmpty()) preferidas.any { it in ArmaDeRecompensa.MAGIA } else yo.armaTipo in ArmaDeRecompensa.MAGIA)
-        // La copia que más rinde: refino y runas (v1.185; antes solo el refino).
+        // La copia que más rinde: refino y runas (v1.185; antes solo el refino). Con lo que vale cada runa para él, medido con el motor
+        // (v1.223): el refino en el ATK o la DEF que da, y las runas con sus pesos.
+        val perfilRunas = PerfilDeRunas(magiaPerfil, yo.aDistancia, pesos)
         fun propia(o: DatosDelJuego.Objeto) = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
-            .maxWithOrNull(compareBy({ it.refino }, { Runas.valor(it.runas, magiaPerfil, yo.aDistancia) }))
+            .let { l -> if (pesos != null) l.maxByOrNull { valorDeCopia(it, datos, perfilRunas) }
+                else l.maxWithOrNull(compareBy({ it.refino }, { Runas.valor(it.runas, magiaPerfil, yo.aDistancia) })) }
         var sinFuente = 0; var sinRetorno = 0; var sinMejora = 0; var fueraPresupuesto = 0
         // Si el arma puesta no es del tipo que pide la build (o no hay arma), se buscan también las de ese tipo: así un
         // Pistolero con build de rifle puede pasar del revólver al rifle cuando el cálculo dice que rinde más.
@@ -361,7 +409,8 @@ object DirectorDeEquipo {
         val opciones = (datos.objetos + referenciasPropias).filter { o ->
             val e = o.equipo ?: return@filter false
             e.grupo in setOf("Weapon","Armor") && (e.atk > 0 || e.def > 0) && claseValida(e,clase,yo.nivel) && (revision == null || e.donde and 2 != 0) &&
-                reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e)) && puestos.none { it.itemId == o.id && !copiaMejor(propia(o), it, magiaPerfil, yo.aDistancia) } &&
+                reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e),perfilRunas.takeIf { pesos != null }) &&
+                puestos.none { it.itemId == o.id && !copiaMejor(propia(o), it, datos, perfilRunas) } &&
                 (e.donde and 2 == 0 || (!apoyo && yo.armaTipo != "Unknown" &&
                     // Las de su mismo tipo siempre (salvo que el papel de la build fije otro); las del tipo de la build, también.
                     (deLaBuild(e) || e.armaTipo == yo.armaTipo && (fijas.isEmpty() || e.armaTipo in fijas))))

@@ -7,7 +7,12 @@ Angel pidió tres cosas antes de cambiar nada:
 
 Después preguntó si se puede calcular qué runas salen en el equipo que cae. Eso está en la sección 9.
 
-**Este documento no cambia nada de la app.** Las fuentes:
+**Este documento no cambia nada de la app.** Lo que se hizo después, en la v1.223 (`ESPECIFICACION.md`, sección v1.223):
+- el error de las cartas (sección 6);
+- las runas anotadas y valoradas con el motor, también las de SP (sección 9.7, puntos 1 y 2);
+- el interruptor «Farmear el equipo» (sección 5.2), con la opción de ir en grupo o cada uno solo. El Sacerdote siempre va con alguien.
+
+Las fuentes:
 - La wiki del juego (copia del 13-dic): las guías «Equipamentos», «Cartas», «Refino», «Rota de up», «Como ganhar zeny»,
   «Mercado e troca» y «Jogar em grupo», y las páginas de Runas y VIP.
 - Los monstruos, mapas y objetos que usa la app (motor 271).
@@ -239,6 +244,21 @@ Nada de esto separa al grupo, cambia la regla del botín ni reparte los monstruo
 
 ### 5.2 La propuesta
 
+> **✓ v1.223**, con estos cambios (pedido de Angel: «que el farmeo tenga opcion de farmear en grupo o solo, (el sacerdote si debe
+> acompañar a un miembro)»):
+> - Solo hay salidas, con el tope que eliges (30 min a 4 h por día); no hay farmeo aparte en el mapa donde ya están. Si ahí caen
+>   piezas, la salida puede ser a ese mismo mapa.
+> - **«En grupo»:** van todos juntos y cazan solo a los monstruos que sueltan las piezas. El botín sigue con tu regla.
+> - **«Cada uno solo»:** el que aguanta solo farmea su zona con «Farmar por conta própria», y el botín pasa a «Quem pega, fica».
+>   - El que farmea caza su zona entera, con lo que ignora siempre, no solo los monstruos de su pieza: no se sabe qué tan grande es
+>     la zona (sección 7).
+>   - El líder no se separa. El Sacerdote, o el que solo apoya, sigue al líder; si el Sacerdote es el líder, se queda con él el
+>     tanque.
+>   - Donde nadie aguanta solo, la salida es en grupo.
+> - La lista de cada uno (punto 1) sale de la guía de su build: las piezas de su fase que caen de monstruos, las que la guía marca
+>   «cae». No es la cuenta del Asesor.
+> - Los puntos 4, 5 y 6 quedan como se proponen.
+
 Un interruptor nuevo, **«Farmear el equipo de cada uno»**, apagado de fábrica. Con él encendido:
 
 1. **La lista de cada uno.** Para cada personaje, la app arma la lista de lo que le sirve:
@@ -279,6 +299,8 @@ sobra, pero hoy valora mal las de SP (sección 9.7).
 
 ## 6. Un error: las cartas en los «objetos por hora»
 
+> **✓ Arreglado en la v1.223:** `DatosDelJuego.chancePorAbate` usa el 0,5 en todos esos cálculos, como el Álbum.
+
 - La wiki da la chance de las cartas como 0,5 por cada 10.000 (0,005 %, 1 de cada 20.000).
 - `herramientas/wiki-oficial.py` guarda la chance en números enteros por cada 10.000, con `max(1, round(chance))`. El 0,5 queda en 1:
   1 de cada 10.000.
@@ -302,7 +324,7 @@ sobra, pero hoy valora mal las de SP (sección 9.7).
 
 ## 8. Recomendación
 
-1. **Arreglar el error de las cartas** (sección 6). Es corto y no cambia ninguna decisión del grupo.
+1. ✓ v1.223 · **Arreglar el error de las cartas** (sección 6). Es corto y no cambia ninguna decisión del grupo.
 2. **Antes de hacer más, saber dos cosas de ti:** el nivel de cada uno y si alguna cuenta tiene VIP.
 3. **No farmear cartas a propósito.** Que sigan saliendo al azar, por la Torre y por el piloto del Álbum.
 4. **Una prueba medida de una hora** en el Monte Mjolnir (1), donde los cuatro aguantan solos:
@@ -312,8 +334,9 @@ sobra, pero hoy valora mal las de SP (sección 9.7).
 
    Contando las Sandálias que saca cada uno, se sabe qué tan grande es la zona. Viendo quién se queda con qué, se confirma la regla del
    botín. Con eso se decide el tope de las salidas.
-5. **Después, solo si la prueba sale bien:** el interruptor de la sección 5.2, apagado de fábrica, con el tope que tú elijas.
-6. **Las runas, antes que las salidas:** anotar las de cada pieza que cae y valorarlas con el motor (sección 9.7, puntos 1 y 2). No
+5. ✓ v1.223 · **Después, solo si la prueba sale bien:** el interruptor de la sección 5.2, apagado de fábrica, con el tope que tú
+   elijas. Angel lo pidió sin esperar la prueba; la prueba del punto 4 sigue sirviendo para saber qué tan grande es la zona.
+6. ✓ v1.223 · **Las runas, antes que las salidas:** anotar las de cada pieza que cae y valorarlas con el motor (sección 9.7, puntos 1 y 2). No
    cambia cómo cazan, y con eso se sabe si alguna salida vale la pena.
 
 ## 9. Las runas: qué puede salir, cuánto vale y cómo se mide
@@ -464,6 +487,9 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
   Con las probabilidades medidas, la app lo sabría de verdad.
 
 ### 9.7 Lo que haría falta en la app
+
+> **✓ v1.223:** los puntos 1 (`RegistroDeRunas` y el panel «RUNAS» de Diagnóstico) y 2 (`PesosDeRunas`, y las runas de SP en el
+> motor). Los demás siguen pendientes.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
    medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.

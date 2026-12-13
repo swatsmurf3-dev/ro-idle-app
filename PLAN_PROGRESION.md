@@ -218,12 +218,32 @@ Con el próximo diagnóstico confirmar:
     - *Comprobar:* el lunes (o cuando estén los 4), «Torre sem Fim: los 4 tienen la entrada gratis…», «Torre: piso N…» y «Torre:
       reclamé los premios…». Si no sube, «Torre sem Fim: no subo ahora: …» dice por qué. Detalle en `ESPECIFICACION.md`, sección
       v1.222.
+26. ✓ v1.223 · **Las runas con el motor, la chance de las cartas y «Farmear el equipo».**
+    - *Evidencia:* el estudio `FARMEO_DE_EQUIPO.md`:
+      - la app contaba el doble la chance de las cartas (sección 6);
+      - valoraba las runas con pesos fijos que ponían la Defesa primero, y las de SP no contaban (sección 9.7);
+      - no usaba «Farmar por conta própria» (sección 5.2).
+    - *Cómo:*
+      - la carta de un monstruo común, al 0,5 por cada 10.000, como el Álbum;
+      - las runas de SP y lo que el servidor no muestra (Recuperação, Custo de SP, Conjuração), en el motor;
+      - lo que vale cada runa para cada uno, medido con el motor en su mapa. La defensa vale entera para quien recibe los golpes;
+      - cada pieza que cae se anota con sus runas, y lo medido sale en Diagnóstico;
+      - el interruptor «Farmear el equipo», apagado de fábrica y fuera de «Todo automático»:
+        - salidas con tope por día a donde caen las piezas de la build que faltan;
+        - «En grupo» (solo los monstruos de las piezas) o «Cada uno solo» («Farmar por conta própria» y «Quem pega, fica»);
+        - el líder no se separa, y el Sacerdote siempre va con alguien.
+    - *Comprobar:*
+      - en Diagnóstico, el panel «RUNAS» con lo que vale cada runa y lo que cae;
+      - encendido el farmeo, «Equipo: salgo a …» y, en «Cada uno solo», «[X] Equipo: farmea su zona…»;
+      - al acabar el tope, «Equipo: termina la salida…», y todos vuelven a seguir al líder.
+
+      Detalle en `ESPECIFICACION.md`, sección v1.223.
 
 ---
 
 ## Fase 2 · Equipo: la progresión principal
 
-### 2.1 Runas (nuevo) · ✓ v1.185, pasos 1 y 2 (el 3, resortear, no: pedido de Angel); v1.189: la copia igual con mejores runas también reemplaza a la pieza de la build puesta, y dos copias con runas distintas ya no frenan el refino
+### 2.1 Runas (nuevo) · ✓ v1.185, pasos 1 y 2 (el 3, resortear, no: pedido de Angel); v1.189: la copia igual con mejores runas también reemplaza a la pieza de la build puesta, y dos copias con runas distintas ya no frenan el refino; v1.223: lo que vale cada runa, medido con el motor (con las de SP), y lo que cae, anotado
 
 - **Cómo son en el juego** (wiki del 27-nov):
   - Todo equipo que cae de monstruos trae de 1 a 4 runas: HP, SP, ATK, DEF, Precisión, Esquiva, Crítico, ATK mágico %,

@@ -168,6 +168,8 @@ object CazaEnGrupo {
         val riesgo: Riesgo, val repartida: Boolean,
         /** Lo que vale lo que cae y se guarda (no se vende). */
         val guardadoHoraGrupo: Double = 0.0,
+        /** Cuántos de cada monstruo mata el grupo por hora (v1.223: para las piezas que caen; [PlanDeFarmeo]). */
+        val abatesPorMonstruo: Map<Int, Double> = emptyMap(),
     )
 
     fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
@@ -254,7 +256,8 @@ object CazaEnGrupo {
         }
         // Lo guardado por abate, como el del líder (su cálculo ya lo trae por hora).
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
-        return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates)
+        return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,
+            ids.indices.associate { i -> ids[i] to abates * pesos[i] / total })
     }
 }
 

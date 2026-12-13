@@ -113,11 +113,26 @@ object Proyeccion {
         val pctEntra = (entra.bonus["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (entra.bonus["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
         val cambiaMagia = pctSale != pctEntra || fijoSale != fijoEntra
         fun conMagia(v: Int) = if (v <= 0) v else max(0, ((v - fijoSale) * (100.0 + pctEntra) / (100.0 + pctSale).coerceAtLeast(1.0)).toInt() + fijoEntra)
+        // El SP máximo (v1.223): el fijo y el %, de la pieza y de sus runas. La Recuperação de SP, el costo de SP y la conjuración van en
+        // los efectos de lo puesto ([Efectos.de], con las runas), que [conPieza] rehace con la pieza nueva.
         return l.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
+            spMaxExtra = l.spMaxExtra + cambio("sp"), spMaxPct = l.spMaxPct + cambio("sp%"),
             atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, l.hpMax + cambio("hp")),
             amotionMs = if (aspd == 0) l.amotionMs else max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * (100 - aspd) / 100.0).toInt()),
             matkMin = if (cambiaMagia) conMagia(l.matkMin) else l.matkMin,
             matkMax = if (cambiaMagia) conMagia(l.matkMax) else l.matkMax)
+    }
+
+    private val SIN_NADA = DatosDelJuego.Objeto(0, "", "", "", emptyList())
+
+    /**
+     * [yo] con [runas] de más, sin quitar nada (v1.223): para medir con el motor cuánto vale cada efecto ([PesosDeRunas]). Lo que el
+     * servidor muestra (ATK, HP, SP…) como en [conPieza]; lo que no (Recuperação de SP, costo de SP, conjuración), en sus efectos.
+     */
+    fun conRunas(yo: Luchador, runas: List<Runa>, datos: DatosDelJuego): Luchador {
+        if (runas.isEmpty()) return yo
+        val l = conBonos(yo.copy(defEquipo = (yo.defEquipo + Runas.bono(runas, "def")).coerceAtLeast(0)), emptyList(), SIN_NADA, datos, runas)
+        return l.copy(efectos = l.efectos + Runas.efectos(runas))
     }
 
     /**

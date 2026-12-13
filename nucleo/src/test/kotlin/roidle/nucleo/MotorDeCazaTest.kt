@@ -167,6 +167,21 @@ class CartasTest {
         println("Carta Lunático: ${"%.3f".format(porHora)} por hora (una cada ${"%.1f".format(1 / porHora)} h)")
         assertTrue(porHora > 0)
     }
+
+    @Test
+    fun `la carta de un monstruo común cae al 0,005 por ciento y no al doble (v1_223)`() {
+        assertEquals(0.5, datos.chancePorAbate(4006, 1), 1e-9)
+        assertEquals(1.0, datos.chancePorAbate(4006, 1, jefe = true), 1e-9) // la de un jefe no se toca
+        assertEquals(1.0, datos.chancePorAbate(705, 1), 1e-9) // ni lo que no es carta
+        assertEquals(25.0, datos.chancePorAbate(4006, 25), 1e-9) // ni una tasa publicada
+        // «Dónde cae» (estimado): juego.json la guarda con 1 en 10 000 (0,0047 por cada 100 en el Campo 01).
+        assertEquals(0.0047 * 0.5, datos.objeto(4006)!!.dondeCae.first { it.mapa == "prt_fild01" }.por100, 1e-9)
+        // Los objetos por hora: en el Campo 01 la Carta Lunático y la Nariz de Payaso (12 en 10 000) solo las suelta el Lunático.
+        val yo = Luchador.armar(25, Atributos(29, 7, 17, 1, 17, 1), 463, emptyMap(), listOf(EnMochila(1, 1101, 4, 1, 0x02, 0)), datos)
+        val carta = MotorDeCaza.rendimiento("prt_fild01", yo, datos, null, objetoId = 4006)!!.objetoHora
+        val nariz = MotorDeCaza.rendimiento("prt_fild01", yo, datos, null, objetoId = 2262)!!.objetoHora
+        assertEquals(0.5 / 12, carta / nariz, 1e-6)
+    }
 }
 
 class BotinEspecialTest {

@@ -4702,3 +4702,180 @@ y ocupaba peso de botín.
   - fuera de hora, o con uno que apagó la Torre, no pregunta. Al apagarla, quien va de camino vuelve;
   - si se reconecta adentro, la sigue. Si uno no puede ir, el líder la cancela.
 - El núcleo, en verde: 909 pruebas. La app, en «Pruebas».
+
+---
+
+## Las runas con el motor y «Farmear el equipo» (v1.223, 13-dic-2026)
+
+**Pedido** (Angel): «Si haz estos arreglos y lo anterior, que el farmeo tenga opcion de farmear en grupo o solo, (el sacerdote si debe
+acompañar a un miembro)», y después «Al terminar haz merge». Lo pedido sale del estudio `FARMEO_DE_EQUIPO.md`:
+- «estos arreglos»: los dos primeros puntos de las runas (sección 9.7): anotar las de cada pieza que cae y valorarlas con el motor,
+  también las de SP;
+- «lo anterior»: el error de las cartas (sección 6) y el interruptor para farmear el equipo (sección 5.2), apagado de fábrica;
+- lo nuevo: el farmeo, en grupo o cada uno solo, y el Sacerdote siempre con alguien.
+
+### Qué cambia
+
+**1. La chance de las cartas** (sección 6 del estudio)
+- La carta de un monstruo común cae 1 de cada 20.000 abates (0,5 por cada 10.000), como dice la wiki. Los datos la guardan con 1 por
+  cada 10.000: el 0,5 redondeado, o la tasa estimada. La app la contaba el doble en:
+  - las horas de farmeo del Asesor;
+  - la meta «Objeto» de la pestaña Cazar (los objetos por hora del motor);
+  - el «uno cada…» de la guía de la build y el «Dónde cae» de cada carta;
+  - las chances del Codex del servidor.
+- Ahora todos usan `DatosDelJuego.chancePorAbate`: la carta con 1 de un monstruo que no es jefe cuenta 0,5, la tasa del Álbum
+  (`PilotoDeCartas.TASA_CARTA_COMUN`). Las de los jefes, lo que no es carta y las tasas publicadas no cambian.
+
+**2. Las runas de SP cuentan en el motor** (sección 9.7, punto 2)
+- **Lo puesto** (`Efectos.de`) suma lo de las runas que el servidor no muestra en los números del personaje (`Runas.efectos`):
+  - la Recuperação de SP;
+  - el Custo de SP y la Conjuração, hasta −30 % entre todas, como el motor del juego (`Runas.conTope`);
+  - la espera tras lanzar, el daño crítico y a distancia, y la curación.
+- **La recuperación natural de SP** multiplica Magnificat por la Recuperação de SP del equipo, sus cartas y sus runas
+  (`Luchador.multRegenSp`, el `bSPrecovRate` del juego). Antes la del equipo no contaba: una Lendária de +50 % no cambiaba nada.
+- **Al probar una pieza** (`Proyeccion.conPieza`) también cambia el SP máximo, el fijo y el %, de la pieza y de sus runas
+  (`Luchador.spMaxExtra`). Antes no cambiaba.
+
+**3. Lo que vale cada runa, medido con el motor** (sección 9.3)
+- **Cómo se mide** (`PesosDeRunas.medir`):
+  - para cada personaje, en su mapa, con sus habilidades y su SP: cuánto sube su EXP por hora una Lendária de cada uno de los 13
+    efectos, con el valor del medio de la wiki;
+  - un 1 % de EXP por hora vale 1, como un punto de DEF en el valor de las piezas;
+  - en el grupo cuenta su parte de la EXP del grupo, repartida entre los que pegan. El que caza solo, o farmea su zona, cuenta entero.
+- **La defensa:**
+  - la Defesa, la Esquiva, el HP y la Defesa mágica casi no cambian la EXP;
+  - valen lo de siempre para quien recibe los golpes (el tanque, o el que caza solo) y la cuarta parte para los demás.
+- **El que solo apoya:** el motor no mide sus curas. Lleva pesos fijos que suben lo del SP (`PesosDeRunas.deApoyo`).
+- **Cuándo se mide:** al revisar el equipo. Lo medido se guarda hasta 30 min, mientras no cambien lo puesto, el nivel, el mapa, el SP,
+  las habilidades ni su papel en el grupo.
+- **Para qué se usa:**
+  - **qué copia probar:** el Director de equipo compara el ATK o la DEF que da el refino y las runas con sus pesos (`valorDeCopia`).
+    Así, una copia +0 con una Lendária de Recuperação de SP puede ganarle a la puesta +4. Después, el motor decide si se la pone,
+    con la pieza entera;
+  - **qué se vende:** `Sobrante` y la guía de la build valoran las runas con los mismos pesos;
+  - **el informe del equipo** dice: «Lo que vale una runa Legendaria (% de EXP por hora del grupo; la defensa, en DEF): Recuperação
+    de SP +50 %: 5,0 · …».
+- Sin medir todavía, o con un efecto que no se midió, se usan los pesos fijos de siempre.
+
+**4. Las runas de cada pieza que cae** (secciones 9.2 y 9.7, punto 1)
+- **Qué se anota** (`RegistroDeRunas`, hasta 8.000 piezas): cada pieza de equipo que recoge cazando cualquiera de los personajes, con
+  - sus runas;
+  - el mapa y la clase de quien la recogió;
+  - si es arma, y su ranura.
+- **Se guarda** con el historial de combate, como mucho cada 5 min, y sigue después de reiniciar la app.
+- **Avanzado › Diagnóstico**, panel «RUNAS · LO QUE VALEN PARA CADA UNO Y LO QUE CAE», muestra:
+  - de cada personaje, las 4 runas Legendarias que más le valen;
+  - cuántas piezas cayeron y cuántas runas trae cada una;
+  - qué tan seguido sale cada rareza, y cada efecto en armas y en lo demás;
+  - las Legendarias vistas, con sus valores;
+  - con pocas runas, cuánto puede alejarse cada % del real.
+- No cambia cómo cazan.
+
+**5. «Farmear el equipo»** (sección 5.2, con lo que pidió Angel)
+- **El interruptor:** es nuevo, en Bot › Lo que hace la app, y viene **apagado**. Las salidas cuestan EXP, así que «Todo automático»
+  no lo enciende y lo deja fuera de su cuenta: «Todo automático» se ve encendido aunque este esté apagado. Apagar «Todo automático»
+  sí lo apaga.
+- **Sus opciones,** debajo del interruptor encendido:
+  - «En grupo» (de fábrica) o «Cada uno solo»;
+  - el tope por día: 30 min, 1 h (de fábrica), 2 h o 4 h. Cuenta el tiempo con el líder en el mapa de la salida.
+- **La lista de cada uno:** las piezas de la fase de su build que no tiene y caen de monstruos, las que su guía marca «cae». Las cartas
+  no van.
+- **El mapa** se elige entre los mapas donde cae alguna. Tiene que estar abierto para todos (cuenta el nivel más bajo) y el grupo tiene
+  que aguantar ahí (riesgo hasta «con pociones»). Se elige el que más piezas útiles da por hora a los que las necesitan.
+  - Se revisa cada 15 min y al cambiar las opciones; lo que ya cayó sale de la lista.
+  - Solo cambia de mapa si otro da al menos 1,5 veces más.
+  - Si ningún mapa da una pieza cada 5 h, no sale.
+- **«En grupo»:**
+  - van todos juntos detrás del líder y cazan solo a los monstruos que sueltan las piezas, con el mismo filtro del farmeo de cartas;
+  - siguen las curas y el tanque;
+  - el botín, con tu regla: en bolsa común, cada pieza le toca a uno del grupo por turnos.
+- **«Cada uno solo»:**
+  - farmea su zona del mapa, con «Farmar por conta própria», quien cumple las tres cosas:
+    - tiene ahí alguna pieza de su lista;
+    - aguanta solo, con riesgo hasta «con pociones»;
+    - su bot ofrece ese modo (`capacidades.farmarPorConta`).
+
+    Caza su zona entera, con lo que ignora siempre;
+  - **el líder nunca se separa:** lleva al grupo;
+  - **el Sacerdote siempre acompaña a alguien:** sigue al líder, como el que solo apoya. Si el Sacerdote es el líder, se queda con él
+    el tanque, o el de más HP;
+  - los demás siguen al líder y cazan el mapa entero;
+  - mientras dura, el botín pasa a «Quem pega, fica»: lo que cae en la zona de cada uno es suyo;
+  - si en ese mapa nadie aguanta solo, la salida es «En grupo».
+- **El viaje:**
+  - es el del farmeo de cartas, y hasta que el líder llega al mapa, todos lo siguen;
+  - si el líder sale del mapa más de 3 min (la Torre, una praça), vuelven a seguirlo. Un mandado corto (la tienda, el refino) no
+    los junta;
+  - si en 3 viajes no llega, ese mapa queda descartado y se elige otro.
+- **El «No grupo» de cada bot** (`modoNoGrupo`):
+  - con el interruptor encendido, la app pone «farmar» solo al que farmea su zona, y solo cuando el líder ya llegó. A los demás les
+    pone «seguir»;
+  - el juego lo vuelve a «seguir» cada vez que alguien entra a un grupo, así que la app lo revisa en cada vuelta, como mucho una vez
+    cada 30 s;
+  - al líder no lo toca;
+  - con el interruptor apagado, solo devuelve a «seguir» a quien ella había pasado a «farmar».
+- **Mientras dura:**
+  - las cartas y el pase esperan;
+  - el autopiloto no cambia el mapa («Mapa: convendría …, pero «Farmear el equipo» está en una salida (…)»).
+- **Al terminar** (se acabó el tope del día, lo apagaste, no quedan piezas que farmear o la principal está en el grupo de otro líder):
+  - todos vuelven a seguir al líder;
+  - el botín vuelve a tu regla, y lo ignorado, a lo de antes;
+  - el autopiloto vuelve a elegir el mapa.
+- **Cuando cae una pieza**, pasa lo de siempre: se la pone a quien le sirve, con sus runas, y lo que sobra se vende.
+- **Lo que dice:**
+  - «Equipo: salgo a Monte Mjolnir (1) · cada uno en su zona: Redingo · SarenixX va con KnightSkuner · Redingo: Sandálias [1] (una
+    cada 32 min) · … (≈ 3,87 piezas por hora entre todos; quedan 60 min de hoy).»
+  - «[Redingo] Equipo: farmea su zona del mapa («Farmar por conta própria»).» y, al terminar, «… vuelve a seguir al líder («Seguir o
+    líder»).»
+  - «Equipo: termina la salida a Monte Mjolnir (1): se acabó el tope de hoy (1 h).»
+  - En Avanzado › Autopiloto, en el panel del pase:
+    - durante una salida, «Ahora, el equipo: …»;
+    - con el interruptor encendido y sin salida, «Farmear el equipo: …» y el porqué.
+
+    En el resumen del registro sale como «Equipo: …».
+
+### Lo que hay que saber
+
+- **No se probó en vivo.** `modoNoGrupo` y `capacidades.farmarPorConta` salen del cliente del juego (NOVEDADES_WIKI, sección 14).
+- **No se sabe qué tan grande es la zona de cada uno.** Las piezas por hora de quien farmea solo suponen que caza su zona como cazaría
+  el mapa entero.
+- **Las salidas cuestan EXP:** en los mapas fáciles se sube mucho menos. Por eso tienen tope por día y el interruptor viene apagado
+  (v1.162: «que siempre anden en grupo»).
+- **En «Cada uno solo», «Quem pega, fica» vale para todo el grupo,** también para los que van con el líder.
+- **Un MVP o la Torre no cortan la salida.** El líder va, y si pasa más de 3 min fuera del mapa, todos vuelven a seguirlo. Un
+  acompañante que está en un mandado mantiene su modo hasta volver.
+- **Con pocas piezas, lo medido de las runas cambia mucho:** con 100 runas, cada % puede estar hasta 10 puntos lejos del real.
+- **Lo que vale cada runa sale del modelo de la app** (`MotorDeCaza`), no de una medición.
+
+### Comprobado
+
+- `MotorDeCazaTest`:
+  - la carta de un monstruo común cae al 0,005 %, no al doble;
+  - las de los jefes, lo que no es carta y las tasas publicadas no cambian;
+  - en el Campo 01, la Carta Lunático por hora es 0,5/12 de la Nariz de Payaso.
+- `RunasConMotorTest` (6 pruebas):
+  - las runas que el servidor no muestra entran en los efectos de lo puesto, con el tope del 30 %;
+  - probar una pieza con runas de SP cambia el SP máximo, su recuperación y su costo;
+  - a KnightSkuner, la Recuperação de SP le vale más que la Defesa; al tanque, la Defesa le vale lo de siempre;
+  - con pesos medidos, las runas valen lo medido; lo que no se midió, lo de siempre;
+  - una copia +0 con una Lendária de Recuperação de SP le gana a la puesta +4 si el motor lo dice;
+  - los pesos se guardan mientras no cambie lo puesto, y el que solo apoya sube lo del SP.
+- `RegistroDeRunasTest` (2 pruebas):
+  - anota solo el equipo, lo guarda y lo resume;
+  - sin piezas, lo dice.
+- `PlanDeFarmeoTest` (5 pruebas):
+  - la lista de cada uno: las Sandálias[1] para el Caballero; el Solidéu[1] y el Manto Sagrado[1] para el Sacerdote; si ya está en la
+    mochila, no va;
+  - «En grupo»: van todos juntos y cazan solo a los monstruos de las piezas;
+  - «Cada uno solo», en el Monte Mjolnir (1):
+    - farmea Redingo, y el líder no;
+    - el Sacerdote va con el líder;
+    - sin «Farmar» en el bot, no farmea nadie;
+    - donde nadie aguanta solo, salen en grupo;
+  - si el Sacerdote es el líder, se queda con él el tanque;
+  - el modo de cada bot, el tope del día, la config del bot (`modoNoGrupo`), la diferencia que ve el rol y lo que manda el servidor.
+- `AppRealTest`:
+  - el interruptor nuevo va último y «Todo automático» no lo enciende;
+  - «Todo automático» sigue encendido con él apagado, y al apagarse lo apaga;
+  - sus opciones se guardan y se aplican.
+- El núcleo, en verde: 923 pruebas. La app, en «Pruebas».

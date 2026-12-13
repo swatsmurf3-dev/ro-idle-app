@@ -165,6 +165,10 @@ object Demo {
         ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE),
         ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
+        // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»).
+        ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), 1),
+                OpcionesDeParte(listOf("30 min al día", "1 h al día", "2 h al día", "4 h al día"), 1)), enTodo = false),
     )
 
     fun vista(pausados: Boolean = false): VistaApp {
