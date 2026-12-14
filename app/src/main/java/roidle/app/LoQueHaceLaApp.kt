@@ -98,6 +98,8 @@ object LoQueHaceLaApp {
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
         "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
         "Purificar Minério. " +
+        "Con «Lo que rinda más» también compra en la plaza y farmea lo de fuera de la build que rinde claramente más (un punto de DEF o el " +
+        "10 % más que lo de la build en esa ranura, con lo que vale cada bono para él medido con el motor); con «Solo la build», solo lo suyo. " +
         "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
         "compra, no refina, no encaja ni se pone nada solo."
 

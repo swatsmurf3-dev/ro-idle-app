@@ -113,11 +113,22 @@ object Proyeccion {
         val pctEntra = (entra.bonus["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (entra.bonus["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
         val cambiaMagia = pctSale != pctEntra || fijoSale != fijoEntra
         fun conMagia(v: Int) = if (v <= 0) v else max(0, ((v - fijoSale) * (100.0 + pctEntra) / (100.0 + pctSale).coerceAtLeast(1.0)).toInt() + fijoEntra)
+        // La VIT (v1.230): +1 % de HP por punto y su defensa, como [conAtributos]; antes no contaba y el Yelmo de Goibne (VIT +3) se proyectaba
+        // como uno sin nada. El HP en %, de la pieza y de sus runas, sobre el de ahora: se quita el de lo que sale y se pone el de la que entra.
+        val vit = cambio("vit")
+        val vitAntes = yo.atributos.vit
+        val conVit = if (vit == 0) l else l.copy(atributos = l.atributos.copy(vit = vitAntes + vit), defVit = l.defVit + vit,
+            hpMax = max(1, (l.hpMax * (100.0 + vitAntes + vit) / (100.0 + vitAntes).coerceAtLeast(1.0)).toInt()))
+        val hpPctSale = de("hp%"); val hpPctEntra = (entra.bonus["hp%"] ?: 0) + Runas.bono(runasEntra, "hp%")
+        val hp = if (hpPctSale == hpPctEntra) conVit.hpMax else (conVit.hpMax * (100.0 + hpPctEntra) / (100.0 + hpPctSale).coerceAtLeast(1.0)).toInt()
+        // La DEF de los bonos de la pieza (la de algunas armas: la Espada Ancha, DEF +5); la de las runas ya va con la de la pieza ([defDe]).
+        val defBonos = (entra.bonus["def"] ?: 0) - sale.sumOf { datos.objeto(it.itemId)?.bonus?.get("def") ?: 0 }
         // El SP máximo (v1.223): el fijo y el %, de la pieza y de sus runas. La Recuperação de SP, el costo de SP y la conjuración van en
         // los efectos de lo puesto ([Efectos.de], con las runas), que [conPieza] rehace con la pieza nueva.
-        return l.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
+        return conVit.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
             spMaxExtra = l.spMaxExtra + cambio("sp"), spMaxPct = l.spMaxPct + cambio("sp%"),
-            atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, l.hpMax + cambio("hp")),
+            atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, hp + cambio("hp")),
+            defEquipo = (l.defEquipo + defBonos).coerceAtLeast(0),
             amotionMs = if (aspd == 0) l.amotionMs else max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * (100 - aspd) / 100.0).toInt()),
             matkMin = if (cambiaMagia) conMagia(l.matkMin) else l.matkMin,
             matkMax = if (cambiaMagia) conMagia(l.matkMax) else l.matkMax)
@@ -173,8 +184,9 @@ object Proyeccion {
     }
 
     /**
-     * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
-     * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
+     * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de dos manos) o si la app no sabe qué
+     * da (un arma sin ATK). Desde la v1.230 también la pieza sin DEF que solo trae bonos (un accesorio, un casco de abajo): sus atributos,
+     * su HP, su SP, su precisión… ([conBonos]).
      */
     fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList()): Luchador? {
         val sinEfectos = conPiezaSinEfectos(yo, equipado, obj, datos, runas) ?: return null
@@ -207,7 +219,7 @@ object Proyeccion {
 
     private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>): Luchador? {
         val e = obj.equipo ?: return null
-        if (e.donde == 0 || (e.atk == 0 && e.def == 0)) return null
+        if (e.donde == 0 || (e.donde and 2 != 0 && e.atk == 0 && e.def == 0)) return null
         val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }
         if (e.donde and 2 != 0) {
             val infoArma = arma?.let { datos.objeto(it.itemId)?.equipo }

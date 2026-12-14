@@ -32,7 +32,23 @@ object EquipoDeBuild {
                       */
                      val refinarA: Int = 0)
 
-    data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>) {
+    /** De dónde sale una pieza de fuera de la build (v1.230): la plaza de Prontera, o un monstruo común de un mapa que ya abre a su nivel. */
+    enum class Fuente { TIENDA, CAE }
+
+    /**
+     * Lo mejor de fuera de la build que puede conseguir para una ranura (v1.230; [revisar] con calcularFuera). [valor]: lo que rinde para
+     * él, sin sus encajes (las cartas solo se encajan en las piezas de la build) y con los conjuntos que completa; [frente]: lo que supera
+     * (lo puesto, o lo que la guía se pone o compra ahí, de la build con su preferencia; lo que cae, también lo de la build que cae en un
+     * mapa que ya abre); [sale]: lo puesto que deja (en su ranura; un casco de arriba y medio, también el del medio); [ranuras]: las que
+     * ocupa. De tienda, [tienda] y [precio]; si cae, [mapa] (donde más cae de los que ya abren) y [por100] (por cada 100 monstruos).
+     */
+    data class Alcanzable(val itemId: Int, val ranura: RanuraDeBuild, val fuente: Fuente, val valor: Double, val frente: Double,
+                          val sale: List<EnMochila>, val ranuras: Int, val tienda: Tienda? = null, val precio: Int = 0,
+                          val mapa: String? = null, val por100: Double = 0.0)
+
+    data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>,
+                        /** Lo mejor de fuera de la build por ranura (v1.230; vacío si no se pidió): una por fuente y ranura. */
+                        val fuera: List<Alcanzable> = emptyList()) {
         val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
         fun titulo(): String = "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " +
             if (faltan == 0) "equipo completo" else "faltan $faltan piezas"
@@ -402,7 +418,19 @@ object EquipoDeBuild {
      * medido para su build ([Runas.perfilDe]), o lo de siempre si no se midió.
      */
     fun revisar(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
-                zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true, perfil: PerfilDeRunas? = null): Revision? {
+                zeny: Long? = null, reserva: Long = 0, refinoPosible: Boolean = true, perfil: PerfilDeRunas? = null,
+                /**
+                 * «Lo que rinda más» (v1.230; el interruptor «Comprar y refinar equipo»): lo de fuera de la build que se vende en la plaza de
+                 * Prontera y rinde claramente más que lo que la build le da en esa ranura se compra ([Revision.fuera]). false = solo la build.
+                 */
+                fueraDeLaBuild: Boolean = false,
+                /** Calcular lo mejor de fuera de la build ([Revision.fuera]) aunque no se compre (la pantalla y lo que se farmea). */
+                calcularFuera: Boolean = fueraDeLaBuild,
+                /**
+                 * La prueba con el motor de lo de fuera de la build que se compraría (v1.230; [DirectorDeEquipo.evaluar]: que la EXP por hora
+                 * en su mapa no baje ni suba el riesgo). La que no pasa no se compra y la guía sigue con lo de la build. null = sin prueba.
+                 */
+                probarFuera: ((Alcanzable) -> Boolean)? = null): Revision? {
         build ?: return null
         val fase = build.equipoEn(nivel) ?: return null
         val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
@@ -939,6 +967,28 @@ object EquipoDeBuild {
                 lineas += elegido(oLiberado(p, conseguir(p, 136, false, cambiable.puesto.toInt() and 136, cambiable, va), va))
             }
         }
+        val fuera = if (calcularFuera) mejorFuera(build, fase, nivel, clase, mochila, datos, v, lineas, protegidas, dosManos, ::rindePuesta) { puesta, meta ->
+            puesta.itemId in enLaBuild && llegaRefinando(puesta, meta) } else emptyList()
+        var compradasFuera = 0
+        if (fueraDeLaBuild) for (a in fuera.filter { it.fuente == Fuente.TIENDA }) {
+            // Lo gratis primero: si la guía ya se pone algo de la mochila (o lo prepara) en una de sus ranuras, la compra espera a la próxima
+            // revisión (si lo de fuera sigue rindiendo más que eso). Una compra de la build en su lugar se cambia por esta: rinde claramente más.
+            // Dos de fuera que se pisan (un casco de arriba y medio y uno del medio), solo la primera.
+            if (a.ranuras and compradasFuera != 0) continue
+            val suyas = lineas.filter { it.ranura.mascara and a.ranuras != 0 }
+            if (suyas.any { it.estado == Estado.EN_MOCHILA || it.estado == Estado.PREPARAR }) continue
+            if (probarFuera != null && !probarFuera(a)) continue
+            compradasFuera = compradasFuera or a.ranuras
+            val pieza = fase.piezas.firstOrNull { it.ranura == a.ranura } ?: PiezaDeBuild(a.ranura, a.itemId, emptyList(), "fuera de la build")
+            val queSale = a.sale.joinToString(" y ") { nombre(it.itemId) + (if (it.refino > 0) " +${it.refino}" else "") }.ifBlank { "nada (ranura vacía)" }
+            val bonos = bonosTexto(datos.objeto(a.itemId)).takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+            val linea = Linea(a.ranura, pieza, Estado.COMPRAR, a.itemId, "${nombre(a.itemId)}$bonos: se compra en ${a.tienda!!.nombre} por " +
+                "${"%,d".format(a.precio)} z; no es de la build, pero rinde claramente más que $queSale (que queda en la mochila).",
+                tienda = a.tienda, precio = a.precio, vacia = a.sale.isEmpty(), fueraDeBuild = true)
+            val i = lineas.indexOfFirst { it in suyas }
+            lineas.removeAll(suyas)
+            if (i >= 0) lineas.add(minOf(i, lineas.size), linea) else lineas += linea
+        }
         val tengo = mochila.groupBy { it.itemId }
         val cartas = fase.cartas.map { c ->
             val n = datos.objeto(c.item)?.nombre ?: "carta ${c.item}"
@@ -953,7 +1003,121 @@ object EquipoDeBuild {
                 else -> "sin dónde cae conocido."
             } + (if (c.porque.isNotBlank()) " ${c.porque}" else "")
         }
-        return Revision(build, fase, lineas, cartas)
+        return Revision(build, fase, lineas, cartas, fuera)
+    }
+
+    /**
+     * Lo mejor de fuera de la build para cada ranura que no es de arma ni de accesorio (v1.230; [Alcanzable]): la pieza que se vende en la
+     * plaza de Prontera o cae de un monstruo común en un mapa que ya abre a su nivel, que se puede poner ya (clase y nivel), que no tiene (lo
+     * de la mochila lo pone la guía si rinde más) y que no pisa una ranura protegida ([protegidas]: con una pieza de la build o con cartas;
+     * la suya sí, si no tiene cartas). Tiene que superar por un margen ([margenFuera]) lo que la build le da en esas ranuras: lo puesto o lo
+     * que la guía se pone o compra ([lineas]), con la preferencia de la build; la que cae, también lo de la build que cae en un mapa que ya
+     * abre. Así la build desempata: lo de fuera entra solo si rinde claramente más. Y no la de la build puesta que la supera refinándola con
+     * pasos seguros ([llega]: la guía la refina). Los accesorios no (sus dos lugares van con la build). Una por fuente y ranura, la que más
+     * gana; lo que cae, solo si gana más que lo que se compraría.
+     */
+    private fun mejorFuera(build: Build, fase: EquipoDeFase, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego,
+                           v: Valoracion, lineas: List<Linea>, protegidas: Int, dosManos: Boolean, rindePuesta: (EnMochila) -> Double,
+                           llega: (EnMochila, Double) -> Boolean): List<Alcanzable> {
+        // Solo con lo que vale cada bono para él medido con el motor (o los pesos del que apoya): con los de siempre un punto de STR vale lo
+        // mismo para todos y al Pistolero le salía el Sombrero de Magni (STR +2).
+        if (v.perfil.pesos == null) return emptyList()
+        val u = v.perfil.unidad
+        val puestos = mochila.filter { it.equipado }
+        val ranuras = listOf(RanuraDeBuild.ARMADURA, RanuraDeBuild.CALZADO, RanuraDeBuild.CAPA, RanuraDeBuild.ARRIBA, RanuraDeBuild.MEDIO,
+            RanuraDeBuild.ABAJO, RanuraDeBuild.ESCUDO).filter { it != RanuraDeBuild.ESCUDO || !dosManos }
+        val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
+        fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
+        val todaLaBuild = build.equipoCompleto.flatMap { f -> f.piezas.flatMap { it.todas } }.toSet()
+        val tiene = mochila.filter { it.cantidad > 0 }.map { it.itemId }.toSet()
+        fun equipable(e: DatosDelJuego.Equipo) = e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel)
+        /** Donde más cae de un monstruo común (no de un MVP: el bot no los ataca), de los mapas que ya abren a su nivel; null si no cae así. */
+        fun dondeMas(o: DatosDelJuego.Objeto): DatosDelJuego.DondeCae? =
+            o.dondeCae.filter { !it.legendario && it.por100 >= MINIMO_POR100_FUERA && (datos.mapas[it.mapa]?.abre ?: Int.MAX_VALUE) <= nivel }
+                .sortedByDescending { it.por100 }
+                .firstOrNull { dc -> datos.mapas[dc.mapa]?.spawn.orEmpty().any { (mob, _) ->
+                    datos.monstruos[mob]?.let { m -> !m.jefe && m.drops.any { it.first == o.id && it.second > 0 } } == true } }
+        /** Lo que rinde para él una de fuera de la build: sin sus encajes (no se le encajan cartas) y con los conjuntos que completa. */
+        fun rindeFuera(o: DatosDelJuego.Objeto) = v.vale(o) - (o.equipo?.huecos ?: 0) * 0.5 * u + v.conjuntoDeNueva(o.id)
+        /** Lo que la build le da en [r]: lo que la guía se pone o compra ahí, o lo puesto; la de la build, con su preferencia. */
+        fun deLaBuild(r: RanuraDeBuild): Double {
+            val pieza = fase.piezas.firstOrNull { it.ranura == r }
+            fun conPreferencia(o: EnMochila) = if (pieza != null && o.itemId in pieza.todas) v.efectivo(o, pieza) else rindePuesta(o)
+            val l = lineas.lastOrNull { it.ranura == r }
+            val guia = when (l?.estado) {
+                Estado.EN_MOCHILA, Estado.PREPARAR -> mochila.firstOrNull { it.indice == l.indice }?.let { conPreferencia(it) }
+                Estado.COMPRAR -> if (pieza != null && !l.fueraDeBuild) v.efectivoNueva(l.objeto, pieza) else null
+                else -> null
+            }
+            val puesta = puestos.firstOrNull { it.puesto.toInt() and r.mascara != 0 }?.let { conPreferencia(it) } ?: 0.0
+            return maxOf(guia ?: 0.0, puesta)
+        }
+        /** Lo mejor de la build que cae en un mapa que ya abre para [r] (y no tiene): se farmea primero. */
+        fun deLaBuildQueCae(r: RanuraDeBuild): Double {
+            val pieza = fase.piezas.firstOrNull { it.ranura == r }
+            return deEstaFaseOSiguiente(r).mapNotNull { id ->
+                val o = datos.objeto(id) ?: return@mapNotNull null
+                val e = o.equipo ?: return@mapNotNull null
+                if (id in tiene || e.donde and r.mascara == 0 || !equipable(e) || dondeMas(o) == null) return@mapNotNull null
+                (if (pieza != null) v.efectivoNueva(id, pieza) else v.vale(o)) - v.huecosVacios(id, 0, r)
+            }.maxOrNull() ?: 0.0
+        }
+        val base = ranuras.associateWith { deLaBuild(it) }
+        val conCartas = puestos.filter { it.cartas.any { c -> c > 0 } }.fold(0) { m, o -> m or o.puesto.toInt() }
+        val mejores = HashMap<Pair<RanuraDeBuild, Fuente>, Pair<Alcanzable, Double>>()
+        for (o in datos.objetos) {
+            val e = o.equipo ?: continue
+            if (e.donde == 0 || e.donde and (2 or 136 or 32768) != 0 || o.id in todaLaBuild || o.id in tiene || !equipable(e)) continue
+            val cubre = ranuras.filter { it.mascara and e.donde != 0 }
+            val r = cubre.firstOrNull() ?: continue
+            // Un escudo con arma de dos manos no (ya no está en [ranuras]); nada que pise una ranura con cartas, ni otra con una de la build.
+            if (e.donde and 32 != 0 && dosManos) continue
+            if (e.donde and conCartas != 0 || e.donde and (protegidas and r.mascara.inv()) != 0) continue
+            val tienda = tiendaEnProntera(o.id, datos)
+            val cae = if (tienda == null) dondeMas(o) else null
+            if (tienda == null && cae == null) continue
+            val frente = cubre.sumOf { base[it] ?: 0.0 } + (if (cae != null) maxOf(0.0, deLaBuildQueCae(r) - (base[r] ?: 0.0)) else 0.0)
+            val valor = rindeFuera(o)
+            if (valor <= frente + margenFuera(frente, u)) continue
+            val sale = puestos.filter { it.puesto.toInt() and e.donde != 0 }
+            // La de la build puesta que la supera refinándola con pasos seguros: la guía la refina (y lo de fuera, puesto, se vendería).
+            if (sale.size == 1 && llega(sale.single(), valor - (frente - (base[r] ?: 0.0)))) continue
+            val fuente = if (tienda != null) Fuente.TIENDA else Fuente.CAE
+            val a = Alcanzable(o.id, r, fuente, valor, frente, sale, e.donde, tienda?.first, tienda?.second ?: 0, cae?.mapa, cae?.por100 ?: 0.0)
+            val gana = valor - frente
+            val k = r to fuente
+            if ((mejores[k]?.second ?: Double.NEGATIVE_INFINITY) < gana) mejores[k] = a to gana
+        }
+        return ranuras.flatMap { r ->
+            val tienda = mejores[r to Fuente.TIENDA]
+            val cae = mejores[r to Fuente.CAE]?.takeIf { c -> tienda == null || c.second > tienda.second + 0.01 }
+            listOfNotNull(tienda?.first, cae?.first)
+        }
+    }
+
+    /**
+     * Lo que tiene que caer, por cada 100 monstruos del mapa, una pieza de fuera de la build para buscarla (v1.230): con menos (la Sapatilha de
+     * Cristal, 0,01) no cae casi nunca y solo ocuparía la lista.
+     */
+    const val MINIMO_POR100_FUERA = 0.05
+
+    /**
+     * Lo que una pieza de fuera de la build tiene que rendir de más para entrar (v1.230): un punto de su DEF ([PerfilDeRunas.unidad]) o el
+     * 10 % de lo que reemplaza, lo que sea más. Con eso la build desempata: lo que rinde casi igual no se compra ni se farmea.
+     */
+    fun margenFuera(frente: Double, unidad: Double): Double = maxOf(unidad, 0.1 * frente)
+
+    /** «Calzado: Zapatos de Fricco (AGI +2) · cae en Thanatos (2), ~0,20 por cada 100 monstruos · rinde más que Botas (puesta)» (v1.230). */
+    fun textoFuera(a: Alcanzable, datos: DatosDelJuego): String {
+        val o = datos.objeto(a.itemId)
+        val bonos = bonosTexto(o).takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+        val fuente = when (a.fuente) {
+            Fuente.TIENDA -> "se vende en ${a.tienda?.nombre ?: "la plaza de Prontera"} por ${"%,d".format(a.precio)} z"
+            Fuente.CAE -> "cae en ${a.mapa?.let { datos.mapas[it]?.nombre ?: it } ?: "?"}, ~%.2f por cada 100 monstruos".format(a.por100)
+        }
+        val frente = a.sale.joinToString(" y ") { nombreConRanuras(datos.objeto(it.itemId), it.itemId) + (if (it.refino > 0) " +${it.refino}" else "") }
+            .ifBlank { null }?.let { "rinde más que $it (puesta)" } ?: "la ranura está vacía"
+        return "${a.ranura.nombre}: ${nombreConRanuras(o, a.itemId)}$bonos · $fuente · $frente"
     }
 
     /**
@@ -1055,7 +1219,12 @@ object EquipoDeBuild {
      */
     fun paraFarmear(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, apoyo: Boolean = false,
                     /** Lo que vale cada bono y cada runa para él (v1.225), como en [revisar]. */
-                    perfil: PerfilDeRunas? = null): List<Objetivo> {
+                    perfil: PerfilDeRunas? = null,
+                    /**
+                     * «Lo que rinda más» (v1.230): también lo de fuera de la build que cae de un monstruo común en un mapa que ya abre y rinde
+                     * claramente más que lo que la build le da en esa ranura ([Revision.fuera]; se lo pone la guía cuando cae).
+                     */
+                    fueraDeLaBuild: Boolean = false): List<Objetivo> {
         build ?: return emptyList()
         val fase = build.equipoEn(nivel) ?: return emptyList()
         val v = Valoracion(build, fase, nivel, mochila, datos, perfilDado = perfil, clase = clase)
@@ -1181,6 +1350,14 @@ object EquipoDeBuild {
             salida += Objetivo(id, r, "completa el conjunto ${Conjuntos.nombre(c, datos)} (${Conjuntos.texto(c.para(clase), datos)}) con lo que ya " +
                 "tienes; " + (ocupa?.let { "rinde más que ${conRefino(it)} (puesta)" } ?: "la ranura está vacía"))
         }
+        // Lo de fuera de la build que cae y rinde claramente más que lo que la build le da (v1.230): la guía se lo pone cuando cae
+        // ([revisar]: lo de la mochila que rinde más que lo puesto).
+        if (fueraDeLaBuild) revisar(build, nivel, clase, mochila, datos, perfil = perfil, calcularFuera = true)?.fuera.orEmpty()
+            .filter { it.fuente == Fuente.CAE && salida.none { o -> o.itemId == it.itemId } }.forEach { a ->
+                val frente = a.sale.joinToString(" y ") { conRefino(it) }.ifBlank { null }?.let { "rinde más que $it (puesta)" } ?: "la ranura está vacía"
+                val bonos = bonosTexto(datos.objeto(a.itemId)).takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                salida += Objetivo(a.itemId, a.ranura, "fuera de la build$bonos: $frente")
+            }
         return salida.distinctBy { it.itemId }
     }
 }

@@ -610,7 +610,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * pociones y las habilidades.
      */
     private fun botApp(): BotAppVista = BotAppVista(listOf(
-        ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO),
+        // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más.
+        ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0))),
         ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
@@ -673,8 +675,20 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    /** Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona, y el tope del día. Se aplican ya. */
+    /**
+     * Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona, y el tope del día; y las de «Comprar y refinar equipo»
+     * (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más. Se aplican ya.
+     */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
+        if (clave == "equipo" && fila == 0) {
+            Autopiloto.fueraDeLaBuild = opcion == 1
+            Preferencias.guardarAutopiloto(act)
+            refrescarYa()
+            return if (opcion == 1) "Lo que rinda más: también compra en la plaza de Prontera y farmea lo de fuera de la build que rinde claramente " +
+                "más que lo de la build en esa ranura (con lo que vale cada bono para él medido con el motor; si es una compra, el cálculo de EXP por " +
+                "hora en su mapa no la tiene que ver peor). Con lo que rinde casi igual, va lo de la build."
+                else "Solo la build: compra y farmea solo las piezas de su build. Lo de fuera de la build que ya tenga y rinda más se lo sigue poniendo."
+        }
         if (clave != "farmeo") return null
         when (fila) {
             0 -> Preferencias.guardarFarmeoSolo(act, opcion == 1)

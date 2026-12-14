@@ -68,8 +68,11 @@ object DirectorDeEquipo {
         val piezas = lote.mapNotNull { l -> datos.objeto(l.objeto)?.let { Compra(it, l.precio, l.ponerEn, l.refinarA == 0) } }
         if (piezas.size != lote.size) return null
         val primera = piezas.first()
+        // Lo de fuera de la build (v1.230), dicho: «Zapatos de Fricco (12.000 z, fuera de la build: rinde más)».
+        val fuera = lote.filter { it.fueraDeBuild }.map { it.objeto }.toSet()
         return Plan(nombre, firma, primera.objeto, null, tienda, primera.precio, 0.0, reserva, null,
-            "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z)" } +
+            "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z" +
+                (if (it.objeto.id in fuera) ", fuera de la build: rinde más" else "") + ")" } +
                 " en ${tienda.nombre} · ${"%,d".format(total)} z en total, sin tocar la reserva",
             lote = piezas.drop(1), ponerEn = primera.ponerEn, deLaBuild = true, ponerse = primera.ponerse)
     }
@@ -360,7 +363,12 @@ object DirectorDeEquipo {
          * farmeo y lo que se vende fuera de aquí. La app lo pide; sin pedirlo (las pruebas), lo medido solo vale en esta revisión y una
          * prueba no cambia lo que ve otra.
          */
-        guardarPesos: Boolean = false): Informe {
+        guardarPesos: Boolean = false,
+        /**
+         * «Lo que rinda más» (v1.230): también comprar lo de fuera de la build que rinde claramente más que lo que la build le da en esa ranura
+         * ([EquipoDeBuild.revisar]), si el cálculo de EXP por hora en su mapa no lo ve peor ni con más riesgo.
+         */
+        fueraDeLaBuild: Boolean = false): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -379,7 +387,19 @@ object DirectorDeEquipo {
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
         // Con lo que vale cada bono de sus piezas y cartas para él, recién medido (v1.225; [EquipoDeBuild.valor]).
         val perfilGuia = PerfilDeRunas(magiaBuild, distanciaBuild, pesos ?: PesosDeRunas.de(build?.id))
-        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora, perfilGuia)
+        // Lo puesto, en su mapa (para comparar lo de fuera de la build y, abajo, las armas).
+        val antes by lazy { if (apoyo || mapa !in datos.mapas) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax) }
+        // Lo de fuera de la build que se compraría (v1.230): con el motor, que la EXP por hora en su mapa no baje (medio por ciento de margen,
+        // la cuenta tiene redondeos) ni suba el riesgo. El que apoya no se simula: le basta lo que valen sus bonos ([PesosDeRunas.deApoyo]).
+        val probarFuera: ((EquipoDeBuild.Alcanzable) -> Boolean)? = if (apoyo) null else { a ->
+            val o = datos.objeto(a.itemId)
+            val base = antes
+            val despues = o?.let { Proyeccion.conPieza(yo, mochila, it, datos) }?.let {
+                MotorDeCaza.rendimiento(mapa, it, datos, cat, evitar, pocion, calibracion, null, habilidades, spMax) }
+            base != null && despues != null && despues.riesgo.orden <= base.riesgo.orden && despues.expHora >= base.expHora * 0.995
+        }
+        val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora, perfilGuia,
+            fueraDeLaBuild = fueraDeLaBuild, probarFuera = probarFuera)
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
@@ -395,7 +415,6 @@ object DirectorDeEquipo {
         val preferidas = fijas.ifEmpty { armasDeLaFase(build, yo.nivel, clase, datos) }
         val tengo = mochila.map { it.itemId }.toSet()
         val puestos = mochila.filter { it.equipado }
-        val antes = if (apoyo) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax)
         // Lo puesto con todas sus aprendidas (el motor usa solo las que esa arma permite): contra esto se mide un arma de otro tipo.
         val antesConAprendidas by lazy { if (apoyo || aprendidas == null) antes else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,aprendidas,spMax) }
         val meta = if (revision != null) emptyList() else build?.equipo.orEmpty().flatMap { it.objetos }.distinct()

@@ -594,12 +594,17 @@ object Registro {
             x.build == null -> "sin build: el cambio de clase no se hace solo"
             else -> "nada pendiente"
         }
-        val r = roidle.nucleo.EquipoDeBuild.revisar(x.build, nivel, clase, x.mochila, datos)
+        // Con lo mejor de fuera de la build (v1.230), lo compre o no: las líneas, las de la build (la compra de fuera la decide el director
+        // con el motor); lo de fuera, en su propia línea.
+        val r = roidle.nucleo.EquipoDeBuild.revisar(x.build, nivel, clase, x.mochila, datos, calcularFuera = true)
         if (r != null) {
             val falta = r.lineas.firstOrNull { it.estado !in setOf(roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.SE_QUEDA, roidle.nucleo.EquipoDeBuild.Estado.LO_DECIDE_EL_ARMA) }
             l += "Equipo" to (r.titulo().substringAfter(": ") + (falta?.let { " · ${it.texto}" } ?: ""))
             val cartas = r.cartas.filterNot { "ya está puesta" in it }
             l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas" else cartas.first()
+            // Lo mejor de fuera de la build que rinde claramente más (v1.230), y si lo busca.
+            if (r.fuera.isNotEmpty()) l += "Fuera de la build" to (r.fuera.joinToString(" · ") { roidle.nucleo.EquipoDeBuild.textoFuera(it, datos) } +
+                if (Autopiloto.fueraDeLaBuild) "" else " (no lo busca: «Solo la build» en Comprar y refinar equipo)")
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }

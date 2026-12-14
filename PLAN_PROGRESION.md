@@ -469,10 +469,12 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   - cuentan al elegir el equipo con lo que tiene;
   - la pieza que falta se farmea, también fuera de la build;
   - el panel «Progresión» los nombra.
-- **8.2 Optimizador por ranura con el motor** para los cuatro:
-  - toda pieza que puede usar, de cualquier fuente, también fuera de la lista de la build;
-  - las mejores, probadas con el motor;
-  - las que solo dan bonos (accesorios, VIT, HP %) también se proyectan.
+- ✓ v1.230 · **8.2 Lo mejor alcanzable, también fuera de la build** (opción «Lo que rinda más» de «Comprar y refinar equipo»):
+  - por ranura, lo de la plaza de Prontera o de un monstruo común (en un mapa que ya abre) que rinde claramente más que lo de la build,
+    con lo que vale cada bono para él medido con el motor;
+  - lo de la plaza se compra si el motor no lo ve peor en su mapa; lo que cae, se farmea; el panel lo muestra siempre;
+  - la proyección cuenta la VIT, el HP % y las piezas que solo traen bonos;
+  - los accesorios siguen con la build (sus dos lugares).
 - **8.3 El que apoya** (Sacerdote): lo que valen sus curas y su SP frente al daño que recibe el grupo; el % de cura cuenta.
 - **8.4 Fuentes que faltan:**
   - la Goma de Mascar y el Cartão de Drop al empezar una salida a farmear;

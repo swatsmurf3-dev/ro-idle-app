@@ -36,6 +36,8 @@ object PlanDeFarmeo {
         val lider: Boolean = false, val apoyo: Boolean = false, val tanque: Boolean = false,
         val habilidades: List<HabilidadOfensiva> = emptyList(), val spMax: Int = 0, val pocion: Pocion? = null,
         val evitar: Set<Int> = emptySet(), val farmarPorConta: Boolean = false,
+        /** «Lo que rinda más» (v1.230): también lo de fuera de la build que cae y rinde claramente más ([EquipoDeBuild.paraFarmear]). */
+        val fueraDeLaBuild: Boolean = false,
     )
 
     /** Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere ([EquipoDeBuild.Objetivo]). */
@@ -112,7 +114,7 @@ object PlanDeFarmeo {
      * los que no simulan su arma: [Integrante.apoyo] o una build de magia).
      */
     fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> =
-        EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo)
+        EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild)
             .filter { datos.objeto(it.itemId)?.tipo != "Carta" }
             .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon) }
             .distinctBy { it.itemId }

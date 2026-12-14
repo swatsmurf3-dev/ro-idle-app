@@ -41,6 +41,11 @@ object Autopiloto {
     /** Una compra solo se hace sola si se paga en menos de estas horas de caza. */
     @Volatile var topeHoras = 10.0
     @Volatile var progresionEquipo = true
+    /**
+     * «Lo que rinda más» (v1.230; la opción de «Comprar y refinar equipo»): también compra y farmea lo de fuera de la build que rinde
+     * claramente más que lo que la build le da en esa ranura ([roidle.nucleo.EquipoDeBuild.revisar]); false = «Solo la build».
+     */
+    @Volatile var fueraDeLaBuild = true
     @Volatile var mejoraEquipoPct = 5
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
     /** Por qué la progresión de equipo actuó o no en la última revisión (lo lee la pantalla). */
@@ -165,14 +170,16 @@ object Autopiloto {
         fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
         val lista = listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
             apoyo = !principal.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(claseP), tanque = principal.tanque,
-            habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config))) +
+            habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config),
+            fueraDeLaBuild = fueraDeLaBuild)) +
             comps.mapNotNull { (a, pa, la) ->
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
                 val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
                 val pocion = roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
                 roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
                     apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
-                    habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true)
+                    habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
+                    fueraDeLaBuild = fueraDeLaBuild)
             }
         return grupo to lista
     }
@@ -761,7 +768,7 @@ object Autopiloto {
             fun recibeGolpes(n: String) = solo(n) || roles[n]?.rol == roidle.nucleo.Rol.TANQUE
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
-                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true)
+                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild)
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
@@ -769,7 +776,8 @@ object Autopiloto {
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
-                    recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true)
+                    recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true,
+                    fueraDeLaBuild = fueraDeLaBuild)
             }
         }
         planesEquipo = planes

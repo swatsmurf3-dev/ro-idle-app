@@ -5539,3 +5539,80 @@ necesita VIP». Esta versión hace los dos primeros (el plan entero está en `PL
   - el panel: completos, al alcance y a los que les falta una pieza que se consigue.
 - `BalanceV206Test`: los datos son del motor del contenido 273.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## Lo mejor alcanzable, también fuera de la build (v1.230, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que el bot sepa dónde y cómo conseguir el mejor equipo para su build y que cada uno vaya
+mejorando. Este es el paso 2 de la fase 8 (`PLAN_PROGRESION.md`): mirar todo lo que puede usar, de cualquier fuente, también fuera de la
+lista de la build, y probar lo mejor con el motor.
+
+### Lo que pasaba
+
+- **Con build, la app solo buscaba las piezas de la build.** Lo de fuera de la build entraba solo si ya estaba en la mochila (el equipo del
+  Eden, lo que cayó) y rendía más que lo puesto. No compraba ni farmeaba nada que la build no nombrara, aunque rindiera mucho más.
+- **La proyección no sabía qué da una pieza sin ATK ni DEF** (un accesorio, un casco de abajo con bonos): devolvía «no sé». Y no contaba la
+  VIT ni el HP en %: el Yelmo de Goibne (VIT +3) se proyectaba como un yelmo sin nada.
+
+### Qué cambia
+
+**1. Lo mejor de fuera de la build, ranura por ranura** (`EquipoDeBuild.revisar`, `Revision.fuera`, `Alcanzable`)
+- Ranuras: armadura, calzado, capa, los tres cascos y el escudo (no con arma de dos manos). Los accesorios no: sus dos lugares siguen con
+  la build. El arma tampoco: la elige el cálculo de EXP por hora.
+- Candidatas: lo que se puede poner ya (clase y nivel), que no tiene y que:
+  - se vende en la plaza de Prontera, o
+  - cae de un monstruo común (no de un MVP) en un mapa que ya abre a su nivel, al menos 0,05 de cada 100 monstruos
+    (`MINIMO_POR100_FUERA`). La Sapatilha de Cristal (0,01) no entra: no caería casi nunca.
+- No pisa una ranura con una pieza de la build o con cartas: un casco de arriba y medio no saca las Gafas de la build. Lo puesto con
+  cartas no se cambia.
+- Vale lo que rinde para él: con lo que vale cada bono medido con el motor (v1.225), sin sus encajes (las cartas solo se encajan en las
+  piezas de la build) y con los conjuntos que completa (v1.229).
+- **Tiene que superar por un margen lo que la build le da en esa ranura** (`margenFuera`): un punto de su DEF o el 10 %, lo que sea más.
+  - Lo que la build le da: lo puesto, o lo que la guía se pone o compra ahí, con la preferencia de la build (un punto).
+  - Lo que cae, además, frente a lo de la build que cae en un mapa que ya abre: se farmea primero lo de la build.
+  - Así la build desempata: lo que rinde casi igual no entra. Los Zapatos de Fricco (DEF 3, AGI +2) no le ganan a las Botas de la build.
+- Si la pieza de la build puesta le gana refinándola con pasos seguros, tampoco: la guía la refina.
+- **Solo con lo medido.** Con los pesos de siempre un punto de STR vale lo mismo para todos, y al Pistolero le salía el Sombrero de Magni
+  (STR +2). El que apoya usa sus pesos de apoyo (`PesosDeRunas.deApoyo`).
+- Una por fuente y ranura, la que más gana. Lo que cae, solo si gana más que lo que se compraría.
+
+**2. La opción «Lo que rinda más»** (Bot › Lo que hace la app › «Comprar y refinar equipo»: «Solo la build» · «Lo que rinda más»)
+- Viene en «Lo que rinda más». Con «Solo la build» queda como antes: compra y farmea solo lo de la build. Lo de fuera de la build que ya
+  tenga y rinda más se lo sigue poniendo.
+- **Lo de la plaza se compra** (`DirectorDeEquipo.evaluar`, `fueraDeLaBuild`):
+  - va en el viaje de compra de la build, sin tocar la reserva;
+  - si la guía ya se pone algo de la mochila en esa ranura, la compra espera a la próxima revisión;
+  - antes, el motor la prueba en su mapa: la EXP por hora no puede bajar (más de medio por ciento) ni subir el riesgo. Si no pasa, la guía
+    sigue con lo de la build. El que apoya no se simula: le basta lo que valen sus bonos;
+  - el plan lo dice: «Botas (36.000 z, fuera de la build: rinde más)».
+- **Lo que cae se farmea** (`EquipoDeBuild.paraFarmear`, `PlanDeFarmeo.Integrante.fueraDeLaBuild`): «Yelmo de Goibne: fuera de la build
+  (VIT +3 · DEF mágica +3): rinde más que Yelmo (puesta)». Cuando cae, la guía se lo pone (lo de la mochila que rinde más que lo puesto).
+
+**3. En el panel «Progresión»**, la línea «Fuera de la build» (`EquipoDeBuild.textoFuera`), con o sin la opción:
+«Casco de arriba: Yelmo de Goibne (VIT +3 · DEF mágica +3) · cae en Guarida de los Jefes III, ~0,54 por cada 100 monstruos · rinde más
+que Yelmo (puesta)». Con «Solo la build» agrega «(no lo busca…)».
+
+**4. La proyección sabe más** (`Proyeccion.conPieza`; la usan el cálculo de armas, el Asesor y ahora la prueba de lo de fuera de la build)
+- La pieza sin ATK ni DEF que solo trae bonos se proyecta: sus atributos, su HP, su SP, su precisión… (el Rosario sube la LUK y con ella
+  el crítico).
+- La VIT: +1 % de HP por punto y su defensa. El HP en %: el de lo que sale se quita y se pone el de la que entra.
+- La DEF de los bonos de un arma (la Espada Ancha, DEF +5).
+
+### Lo que hay que saber
+
+- **Con las builds del grupo casi nada de la plaza le gana a lo de la build**: las builds ya traen lo mejor de la tienda. Lo que aparece
+  es lo que cae: con pesos medidos, al nivel 85 el Yelmo de Goibne (VIT +3; Guarida de los Jefes III) para el Caballero, el Templario y el
+  Sacerdote, y la Insignia del Caballero (AGI +2; Skellington) para el Templario. Al 50 y al 70, nada: la build ya es lo mejor alcanzable.
+- **Lo que vale cada pieza sale de los pesos medidos** con el motor en su mapa (los guarda el director para su build). Un personaje
+  recién conectado todavía no los tiene: hasta que se miden, no se busca nada de fuera de la build.
+
+### Comprobado
+
+- `FueraDeLaBuildV230Test` (5 pruebas):
+  - la proyección: el Yelmo de Goibne suma VIT +3, su defensa y +3 % de HP; el Rosario (sin DEF) se proyecta y sube el crítico;
+  - el Caballero al 85, con lo medido: el Yelmo de Goibne de la Guarida de los Jefes III frente al Yelmo con su preferencia, en el panel y
+    en «Por farmear» con «Lo que rinda más»; con «Solo la build», no; en el plan de farmeo del grupo, también;
+  - sin lo medido, al 70 (el mapa no abre), si cae muy poco (la Sapatilha) o si rinde casi igual (los Zapatos de Fricco), no;
+  - con una build que solo pide la Camisa de Algodón, la guía compra la Armadura Metálica de la plaza con «Lo que rinda más»; con «Solo la
+    build», no (pero la muestra); si la prueba con el motor no la ve mejor, tampoco; el plan de compra lo dice;
+  - el director la compra si el motor no la ve peor en su mapa.
+- El núcleo, en verde. La app, en «Pruebas».
