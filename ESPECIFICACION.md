@@ -6875,3 +6875,131 @@ grupo (Nv 21): salgo para no dejarlo fuera del reparto de EXP (lo que me queda d
   - sin poder cambiar ahora, no entra; ya en el espacio de pelea, entra directo.
 - `ApoyoAtrasadoTest` y `RevisionV200Test`, con el regreso a 14.
 - El núcleo: 193 archivos de prueba, 1.077 pruebas, todas bien. La app, en «Pruebas».
+
+## La build trascendida de la Bailarina de grupo (v1.245, 14-dic-2026)
+
+**Pedido** (Angel): «Accidentalmente hice el personaje del bardo mujer y solo puedo seleccionar bailarina, funciona igual al grupo?».
+La respuesta fue que sí, con «Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)» elegida antes del job 40. Después pidió: «Haz la
+parte trascendida de la Bailarina (Gitana)». Es un punto más de la fase 9 de `PLAN_PROGRESION.md`, como el Ministril de la v1.241.
+
+### Lo que pasaba
+
+- Desde la v1.241, los cuatro del grupo nuevo tenían su build con parte trascendida: el espadachín, el arquero, el Sacerdote y el
+  Bardo. Con el personaje mujer, la artista del grupo es la Bailarina, y esa build no tenía parte trascendida.
+- Al renacer, la Gitana seguía «Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)» tal cual:
+  - sin los 52 puntos de atributo de más;
+  - con los 20 puntos de habilidad de más del job 70 gastados en relleno.
+
+### Qué cambia
+
+**1. La build** `odalisca-suporte` → **Gitana — Híbrida (látigo, Flecha Honda 1 y danzas)**
+- El camino, el equipo y las cartas son los de la Bailarina: Látigo de Rante +5, y desde el 70 Látigo de la Reina +4.
+- Habilidades, 117 puntos:
+  - Aprendiz T: Habilidad Básica 9.
+  - Arquero T, 39 puntos hasta el job 40: Ojo de Búho 10, Mejorar Concentración 10, Disparo Doble 10 y Ojo de Buitre 9.
+  - Gitana, 69 puntos: las de la Bailarina, más Ojo de Buitre 10 y el relleno.
+    - Las de la Bailarina: Lecciones de Baile 10, Flecha Honda 1, Sutileza 1, Baile Feo 3, Servicio para Ti 10, Beso de Diosa 10,
+      Ballet en Foco 10 y Nomeolvides 4.
+    - El relleno: Nomeolvides hasta 10, Lluvia de Flechas 10 y Tarot del Destino 3.
+- Atributos:
+  - los puntos de más van a DEX hasta el 58 y a AGI desde el 59;
+  - INT 50 y VIT 30, como la Bailarina;
+  - al 99: AGI 76, VIT 30, INT 50, DEX 99 y LUK 11 (la Bailarina: 72/30/50/99/4).
+
+**2. Lo que gana el grupo, y lo que no** (fórmulas del juego, con la ficha del motor al 99)
+- Las danzas no suben. La Bailarina ya tiene las tres a 10, y ninguna de las habilidades nuevas de la Gitana sirve en este grupo.
+
+| Danza | Gitana | Bailarina |
+|---|---|---|
+| Servicio para Ti | +35 % de SP máximo y −60 % de SP por habilidad | lo mismo |
+| Beso de Diosa | +26 de crítico | lo mismo |
+| Ballet en Foco | +45 de precisión | +44 |
+
+- La LUK 11 del 99 es para Beso de Diosa:
+  - la clase de la Gitana da +2 de LUK al job 70 y la de la Bailarina, +8 al job 50;
+  - con 10 o más en la ficha, Beso de Diosa da +26, como el de la Bailarina;
+  - con LUK 7 y AGI 77 daría +25, por 1.287 abates por hora contra 1.285.
+- Lo que gana la Gitana es lo suyo. Sola, contra la Bailarina de la misma build, en abates por hora:
+  - +26 % al 55, +38 % al 70, +13 % al 85 y +21 % al 99;
+  - HP, un 23–25 % más (al 99, 7.294 contra 5.879);
+  - Kavach Icarus al 85: 31 Pociones Blancas por minuto (la Bailarina, 40).
+- Por qué ese reparto de los puntos:
+  - DEX primero hasta el 58: al 55 da 1.671 abates por hora, contra 1.623 con AGI primero;
+  - AGI desde el 59: al 70 da 3.077, contra 3.037 con DEX hasta el 72 como el Ministril, y con menos Pociones Blancas (10,8 contra
+    12,4 por minuto).
+
+**3. Lo que no lleva, y por qué**
+- **Volcán Flecha:**
+  - mientras baila, el juego solo le deja usar Flecha Honda, Sutileza y Anhelo de Libertad (`AllowWhenPerforming` en el motor);
+  - en grupo baila todo el tiempo;
+  - el planificador de ataque de la app podría elegirla contra un monstruo, y la Gitana se quedaría sin pegarle.
+- **Las otras de la Gitana no sirven en este grupo:**
+  - Anhelo de Libertad pide un dúo en curso con un Bardo o un Ministril;
+  - Control de Marionetas no deja usar otra habilidad mientras dura;
+  - Báculo de Hermode pide estar cerca de un Portal;
+  - Dicha Protectora es un dúo.
+
+**4. En el bot no cambia nada.** La Gitana (4021) es una Bailarina para la app:
+- su rol es apoyo con ataque;
+- en grupo pone las tres danzas y tira la Flecha Honda;
+- sola, no baila.
+- Nomeolvides es de control: la app no la programa.
+- Lluvia de Flechas solo sale con arco: con látigo, la app no la usa.
+- Tarot del Destino va apagada en el bot del juego, y la app tampoco la usa.
+
+**5. Las herramientas** (`herramientas/builds-trascendidas/`)
+- `numeros.mjs`:
+  - las fases de la Gitana y de la Bailarina;
+  - el equipo de la Bailarina por nivel;
+  - el caso `gitana`, con las flechas del elemento de cada monstruo, como el del Ministril.
+- `node variantes.mjs gitana`: los números de la build contra la Bailarina, y las variantes probadas:
+  - DEX hasta el final, AGI primero y DEX hasta el 72 como el Ministril;
+  - al 99, LUK 7 y AGI 77.
+- `disenar.mjs`:
+  - la build con sus textos y la línea de las danzas para el grupo;
+  - la Gitana ya va con los nombres del juego en español, de `juego.json › nombresHabilidades`: en la lista de habilidades, en el
+    orden y en los textos;
+  - el informe toma los nombres de la lista de habilidades de cada build.
+- `validar.mjs`: acepta el nombre del juego de cada habilidad, además del de la app.
+
+### Lo que hay que saber
+
+- Ahora hay 6 builds con parte trascendida. Faltan 33 de las 39 que pueden renacer (fase 9.4 del plan).
+- Hasta el ~51 sigue siendo Arquero T, con arco y Disparo Doble:
+  - los látigos (solo Bailarina y Gitana) esperan al cambio de clase;
+  - la Flecha Honda llega al job 5: pide Lecciones de Baile 3.
+- Ojo de Buitre 10 llega hacia el 74 (job 51).
+- Los cálculos son sola: Flecha Honda y golpe normal con el látigo. En grupo baila todo el tiempo y no da golpe normal: solo sale la
+  Flecha Honda, una por punto de SP.
+- Flecha Honda se queda en 1, como en la Bailarina: cuesta 1 SP.
+- Sin un Bardo o un Ministril en el grupo no hay dúos: con una sola artista, la Gitana baila sus tres danzas y nada más.
+- Nombres:
+  - la Gitana es la primera build trascendida escrita con los nombres del juego en todo: Habilidad Básica, Ojo de Búho, Mejorar
+    Concentración, Disparo Doble, Ojo de Buitre, Lecciones de Baile, Sutileza, Baile Feo, Servicio para Ti, Beso de Diosa, Ballet en
+    Foco, Nomeolvides y Volcán Flecha;
+  - las otras cinco siguen como estaban, con los nombres de la app, que se corrigen al cargarse (`NombresDelJuego`);
+  - los monstruos de los cálculos llevan el nombre del motor (Orc Arqueiro, Archdam, Zakudam), como las demás builds calculadas.
+
+### Comprobado
+
+- `BuildsTrascendidasV245Test` (5 pruebas):
+  - la Bailarina de grupo trae su parte trascendida, con el camino, el equipo y las cartas de la Bailarina;
+  - `paraClase` da la Bailarina (20) hasta el renacimiento y la Gitana desde Aprendiz T (4001, 4004, 4021);
+  - las tres danzas van a 10 (la Bailarina ya las tenía a 10) y Flecha Honda a 1;
+  - Volcán Flecha, Anhelo de Libertad, Control de Marionetas, Báculo de Hermode y Dicha Protectora no tienen puntos;
+  - el relleno: Nomeolvides 10, Lluvia de Flechas 10 y Tarot del Destino 3; 117 puntos en total, con los nombres del juego;
+  - los puntos de más:
+    - al 55, más DEX que la Bailarina; al 70, más AGI;
+    - al 99, DEX 99, INT 50, VIT 30 y LUK 8 o más;
+  - las danzas, con la ficha del motor de cada una: Servicio para Ti y Beso de Diosa dan lo mismo que las de la Bailarina, y Ballet
+    en Foco uno más;
+  - con látigo, Lluvia de Flechas no se puede usar y Flecha Honda sí. Una Gitana es Bailarina para el bot (apoyo con ataque):
+    - en grupo, las tres danzas entran como apoyo; sin grupo, ninguna;
+    - Lluvia de Flechas, Nomeolvides, Tarot del Destino y la Flecha Honda nunca van a la lista de apoyo;
+  - la sesión de una Gitana sigue la parte trascendida, y el registro lo dice.
+- `BuildsTrascendidasV239Test` incluye ahora a la Bailarina:
+  - las fases caben en `puntos(n) + 52`;
+  - con el árbol de habilidades del servidor, la app aprende 9, 39 y 69 puntos y llega a todas.
+- `node disenar.mjs` y `node validar.mjs`: 6 builds, 0 errores, 0 avisos. Las otras cinco salen igual que antes.
+- Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`), sale lo mismo byte a byte.
+- El núcleo: 194 archivos de prueba, 1.082 pruebas, todas bien. La app, en «Pruebas».

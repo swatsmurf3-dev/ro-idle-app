@@ -21,6 +21,10 @@ const NOMBRES = { LK_AURABLADE: 'Aura de Espada', CR_SHIELDCHARGE: 'Golpe de Esc
   KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón',
   CG_TAROTCARD: 'Tarot del Destino' };
 
+// Los nombres del juego en español (juego.json › nombresHabilidades, de la traducción oficial): también valen (la Gitana, v1.245).
+const JUEGO = path.resolve(carpetaBase, '../../../nucleo/src/main/resources/roidle/nucleo/juego.json');
+const OFICIAL = new Map(fs.existsSync(JUEGO) ? Object.entries(JSON.parse(fs.readFileSync(JUEGO, 'utf8')).nombresHabilidades ?? {}).map(([id, n]) => [Number(id), n]) : []);
+
 // Las builds base (las calculadas de la app): de ahí sale el equipo que hereda la trascendida.
 const bases = new Map();
 for (const f of fs.readdirSync(carpetaBase).filter(f => f.endsWith('.json'))) for (const b of JSON.parse(fs.readFileSync(path.join(carpetaBase, f), 'utf8')).builds ?? []) bases.set(b.id, b);
@@ -70,7 +74,7 @@ for (const b of doc.builds ?? []) {
       vistos.set(h[0], h[1]);
       if (B.SKILL_ID.get(h[3]) !== h[0]) E(n, `${h[3]}: su id es ${B.SKILL_ID.get(h[3])}, no ${h[0]}`);
       const nom = NOMBRES[h[3]] ?? B.nombreHabilidad(h[3]);
-      if (h[2] !== nom) A(n, `${h[3]}: nombre «${h[2]}» (la app la llama «${nom}»)`);
+      if (h[2] !== nom && h[2] !== OFICIAL.get(h[0])) A(n, `${h[3]}: nombre «${h[2]}» (la app la llama «${nom}»${OFICIAL.has(h[0]) ? ` y el juego «${OFICIAL.get(h[0])}»` : ''})`);
       if (PROHIBIDAS[h[3]]) E(n, `${h[3]} no va: ${PROHIBIDAS[h[3]]}`);
     }
     for (const [id, nv] of b.etapas ?? []) {

@@ -572,13 +572,20 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     retraso para el grupo.
   - Sola, +10–26 % de abates por hora.
   - Sin Volcán de Flechas: mientras canta, el juego no la deja usar.
-- **9.4 Las demás builds** (pendiente): faltan 34 de las 39 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.245 · **La Bailarina del grupo** (el personaje del Bardo quedó mujer: solo puede ser Bailarina). Angel: «Haz la parte trascendida
+  de la Bailarina (Gitana)».
+  - «Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)» → Gitana, con las mismas danzas a 10: para el grupo no hay danza nueva (la
+    Bailarina ya tiene las tres a 10) y LUK 11 al 99 para que Beso de Diosa dé lo mismo.
+  - Sola, +13–38 % de abates por hora y un 23–25 % más de HP.
+  - Sin Volcán Flecha: mientras baila, el juego no la deja usar.
+- **9.4 Las demás builds** (pendiente): faltan 33 de las 39 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
   - los atributos siguen la tabla trascendida;
   - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote;
-  - el Ministril en grupo canta las cuatro canciones y tira Flecha Melódica, nunca Lluvia de Flechas ni Tarot del Destino.
+  - el Ministril en grupo canta las cuatro canciones y tira Flecha Melódica, nunca Lluvia de Flechas ni Tarot del Destino;
+  - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino.
 
 ---
 

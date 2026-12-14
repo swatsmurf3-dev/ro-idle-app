@@ -1,5 +1,6 @@
-// Arma salida/trascendidas.json y salida/trascendidas.md: la parte trascendida de cinco builds de la app, con los números del
-// motor del juego que dejó variantes.mjs en salida/numeros.json (y el Sumo Sacerdote y las canciones del Ministril, que se calculan aquí).
+// Arma salida/trascendidas.json y salida/trascendidas.md: la parte trascendida de seis builds de la app, con los números del
+// motor del juego que dejó variantes.mjs en salida/numeros.json (y el Sumo Sacerdote, las canciones del Ministril y las danzas de la
+// Gitana, que se calculan aquí).
 import fs from 'fs';
 import { B } from './arnes.mjs';
 import { FASES, BASE, CASOS, atributosAl, JOB_T, JOB_N } from './numeros.mjs';
@@ -9,13 +10,17 @@ const NOMBRES = { LK_AURABLADE: 'Aura de Espada', CR_SHIELDCHARGE: 'Golpe de Esc
   KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón',
   CG_TAROTCARD: 'Tarot del Destino' };
 const nombre = c => NOMBRES[c] ?? B.nombreHabilidad(c);
+// Los nombres del juego en español (juego.json › nombresHabilidades, de la traducción oficial): la Gitana (v1.245) ya va con ellos.
+const JUEGO = JSON.parse(fs.readFileSync('/home/user/ro-idle-app/nucleo/src/main/resources/roidle/nucleo/juego.json', 'utf8'));
+const OFICIAL = new Map(Object.entries(JUEGO.nombresHabilidades ?? {}).map(([id, n]) => [Number(id), n]));
+const oficial = c => OFICIAL.get(B.SKILL_ID.get(c)) ?? nombre(c);
 /** [[CODIGO, nivel], …] en el orden de aprender → etapas [id, nivel] y habilidades [id, nivelFinal, nombre, código]. */
-function orden(pasos) {
+function orden(pasos, nombre_ = nombre) {
   const etapas = pasos.map(([c, n]) => { const id = B.SKILL_ID.get(c); if (!id) throw new Error('sin id ' + c); return [id, n]; });
   const final = new Map();
   for (const [c, n] of pasos) final.set(c, Math.max(final.get(c) ?? 0, n));
   const llega = new Map(); pasos.forEach(([c, n], i) => { if (n === final.get(c) && !llega.has(c)) llega.set(c, i); });
-  const habilidades = [...final.keys()].sort((a, b) => llega.get(a) - llega.get(b)).map(c => [B.SKILL_ID.get(c), final.get(c), nombre(c), c]);
+  const habilidades = [...final.keys()].sort((a, b) => llega.get(a) - llega.get(b)).map(c => [B.SKILL_ID.get(c), final.get(c), nombre_(c), c]);
   return { etapas, habilidades };
 }
 const es = (x, d = 0) => Number(x).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
@@ -203,14 +208,55 @@ const builds = [];
     calculos: [...calculos('menestrel', 'Ministril', 'El Bardo', () => 'Flecha Melódica 1', (L, alvo) => `${L >= 70 ? 'Laúd Oriental +4' : 'Guitarra +5'} con ${B.nombreObjeto(CASOS.menestrel.trans(L).municion(alvo))}`),
       `Nv 99 · canciones para el grupo · ficha AGI ${ft.agi}, VIT ${ft.vit}, DEX ${ft.dex}, INT ${ft.int} (el Bardo: ${fb.agi}, ${fb.vit}, ${fb.dex}, ${fb.int}) · Crepúsculo Sangriento 10: +${ct.crep} % de velocidad de ataque (+${cb.crep} %) · Manzanas de Idun 10: +${ct.idun} % de HP y ${ct.cura} HP cada 6 s (+${cb.idun} % y ${cb.cura}) · Asovio 10: +${ct.flee} de FLEE (+${cb.flee}) · Poema de Bragi 10: −${ct.lanza} % de conjuración y −${ct.espera} % de retraso (la 4 del Bardo: −${cb.lanza} % y −${cb.espera} %)`] });
 }
+{ // ── Cigana (Gitana, v1.245): la de la Bailarina, la artista del grupo cuando el personaje es mujer ──
+  const o = orden([['NV_BASIC', 9], ['AC_OWL', 10], ['AC_VULTURE', 1], ['AC_CONCENTRATION', 1], ['AC_DOUBLE', 10], ['AC_CONCENTRATION', 10], ['AC_VULTURE', 9],
+    ['DC_DANCINGLESSON', 3], ['DC_THROWARROW', 1], ['DC_DANCINGLESSON', 10], ['BD_ADAPTATION', 1], ['DC_UGLYDANCE', 3],
+    ['DC_SERVICEFORYOU', 10], ['DC_FORTUNEKISS', 10], ['DC_HUMMING', 10], ['DC_DONTFORGETME', 4], ['AC_VULTURE', 10], ['DC_DONTFORGETME', 10], ['AC_SHOWER', 10], ['CG_TAROTCARD', 3]], oficial);
+  const V = N.gitana, T = L => N.base.gitana[L].t, Bb = L => N.base.gitana[L].b;
+  // Lo que dan sus danzas al grupo: las fórmulas del juego (motor: skill_unitsetting; Actuaciones.kt) con la ficha del motor al 99.
+  const ficha = trans => {
+    const c = CASOS.gitana[trans ? 'trans' : 'base'](99), atr = atributosAl(trans ? FASES.gitana : BASE.gitana, 99, trans);
+    const equipo = c.equipo.map(e => ({ ...e, cartas: (e.cartas ?? []).slice(0, B.ITEM.get(e.id)?.slots ?? 0) }));
+    const p = B.personaje({ job: c.job, nivel: 99, jobNivel: (trans ? JOB_T : JOB_N)[99], atr, equipo, skills: c.skills, municion: 1752 });
+    return B.motor.simularBasico({ snapshot: p, alvo: 1668, status: c.status }).stats.atributos;
+  };
+  const q = Math.trunc, lec = 10, nv = 10;
+  const baila = a => ({ sp: 15 + nv + q(a.int / 10) + lec / 2, uso: 20 + 3 * nv + q(a.int / 10) + lec / 2, crit: 10 + nv + q(a.luk / 10) + lec / 2,
+    hit: 1 + 2 * nv + q(a.dex / 10) + lec });
+  const ft = ficha(true), fb = ficha(false), ct = baila(ft), cb = baila(fb), c7 = baila({ ...ft, luk: ft.luk - (T(99).atr[5] - V[99].luk7.atr[5]) });
+  const hp = NIV.map(L => sube(T(L).por[0].hp, Bb(L).por[0].hp));
+  const arma = L => L >= 70 ? 'Látigo de la Reina +4' : 'Látigo de Rante +5';
+  builds.push({ id: 'odalisca-suporte', clase: 'Gypsy', camino: ['Novice_High', 'Archer_High', 'Gypsy'],
+    nombre: 'Gitana — Híbrida (látigo, Flecha Honda 1 y danzas)',
+    resumen: `Lo que sigue al renacer de «Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)»: las mismas danzas a 10 (Servicio para Ti, Beso de Diosa y Ballet en Foco) y la misma Flecha Honda 1. Para el grupo no hay danza nueva: la Bailarina ya tiene las tres a 10. Lo que gana es lo suyo: mata un ${rango('gitana')} más que la Bailarina al mismo nivel y tiene un ${Math.min(...hp)}–${Math.max(...hp)} % más de HP. Los puntos de más van a DEX hasta el 58 y a AGI después.`,
+    fases: FASES.gitana, ...o,
+    porque: [
+      `Las danzas no suben: a la Bailarina sus 49 puntos ya le alcanzan para Servicio para Ti, Beso de Diosa y Ballet en Foco a 10, y de las habilidades nuevas de la Gitana ninguna sirve en este grupo. Lo que cambia es la ficha. Al 99 (AGI ${ft.agi}, DEX ${ft.dex}, INT ${ft.int}, LUK ${ft.luk} y Lecciones de Baile 10) da ${ct.sp === cb.sp && ct.uso === cb.uso ? 'lo mismo que la Bailarina' : `casi lo mismo que la Bailarina (+${cb.sp} % y −${cb.uso} %)`} con Servicio para Ti (+${ct.sp} % de SP máximo y −${ct.uso} % de SP por habilidad) y ${ct.crit === cb.crit ? 'lo mismo' : `+${ct.crit} contra +${cb.crit}`} con Beso de Diosa (+${ct.crit} de crítico), y con Ballet en Foco, +${ct.hit} de precisión contra +${cb.hit}: su clase le da más DEX.`,
+      'Volcán Flecha no va: mientras baila, el juego solo le deja usar Flecha Honda, Sutileza y Anhelo de Libertad, y en grupo baila todo el tiempo. Si la app la eligiera contra un monstruo, la Gitana se quedaría sin pegarle. Anhelo de Libertad pide un dúo en curso (con un Bardo o un Ministril), Control de Marionetas no deja usar otra habilidad mientras dura, Báculo de Hermode pide estar cerca de un Portal y Dicha Protectora es un dúo: ninguna sirve en este grupo.',
+      `Los 52 puntos de más: DEX primero hasta el 58 (al 55, ${es(T(55).total)} abates/hora contra ${es(V[55].agiDex.total)} con AGI primero) y AGI desde el 59 (al 70, ${es(T(70).total)} contra ${es(V[70].comoMenestrel.total)} con DEX hasta el 72 como el Ministril, y menos Pociones Blancas: ${es(pot(T(70)), 1)} contra ${es(pot(V[70].comoMenestrel), 1)} por minuto). Al 99, LUK ${T(99).atr[5]} (la Bailarina, ${Bb(99).atr[5]}): su clase le da +2 de LUK y la de la Bailarina +8, y con 10 o más en la ficha Beso de Diosa da +${ct.crit} de crítico, como el de la Bailarina; con LUK ${V[99].luk7.atr[5]} y AGI ${V[99].luk7.atr[1]} daría +${c7.crit}, por ${es(V[99].luk7.total)} abates/hora contra ${es(T(99).total)}. INT 50 y VIT 30, como la Bailarina.`,
+      `Contra la Bailarina de la misma build (mismo látigo, flechas y objetivos; sola, con Flecha Honda y golpe normal; abates por hora): ${comp('gitana')}. HP al 99: ${es(T(99).por[0].hp)} contra ${es(Bb(99).por[0].hp)}.`,
+      'Habilidades: del Arquero T, Ojo de Búho 10, Mejorar Concentración 10, Disparo Doble 10 y Ojo de Buitre 9 (los 39 puntos de antes del cambio). De la Gitana: las de la Bailarina (Lecciones de Baile 10, Flecha Honda 1, Sutileza, Baile Feo 3, Servicio para Ti 10, Beso de Diosa 10, Ballet en Foco 10 y Nomeolvides 4) con Ojo de Buitre 10, Nomeolvides 10 y de relleno Lluvia de Flechas 10 y Tarot del Destino 3.',
+    ],
+    cuidados: [
+      'Flecha Honda se queda en 1, como en la Bailarina: el bot la usa al nivel aprendido y la 1 cuesta 1 SP.',
+      'En grupo baila todo el tiempo y no da golpe normal: solo sale la Flecha Honda, una por punto de SP. Sola no baila y pega también con el látigo.',
+      'Hasta el ~51 sigue siendo Arquero T, con arco y Disparo Doble: los látigos (solo Bailarina y Gitana) esperan al cambio de clase, y la Flecha Honda, al job 5 (pide Lecciones de Baile 3).',
+      `Sola, Kavach Icarus sigue costando unas ${es(T(85).por[0].golesHp, 0)} Pociones Blancas por minuto al 85 (${es(Bb(85).por[0].golesHp, 0)} la Bailarina); en grupo los golpes van al tanque.`,
+      'Ojo de Buitre 10 llega hacia el 74 (job 51). Nomeolvides (de control: la app no la programa), Lluvia de Flechas (solo sale con arco) y Tarot del Destino (el bot del juego la trae apagada) son relleno: el bot no las usa. El plan de equipo y cartas por nivel es el de la build de la Bailarina.',
+      'Calculada con el motor de combate del juego: sola, monstruo pegando y Pociones Blancas al 50 % del HP; Mejorar Concentración 10 puesto y la flecha del elemento de cada monstruo. Las danzas, con las fórmulas del juego y la ficha del motor. ' + NOTA_JOB('Arquero'),
+    ],
+    calculos: [...calculos('gitana', 'Gitana', 'La Bailarina', () => 'Flecha Honda 1', (L, alvo) => `${arma(L)} con ${B.nombreObjeto(CASOS.gitana.trans(L).municion(alvo))}`),
+      `Nv 99 · danzas para el grupo · ficha AGI ${ft.agi}, DEX ${ft.dex}, INT ${ft.int}, LUK ${ft.luk} (la Bailarina: ${fb.agi}, ${fb.dex}, ${fb.int}, ${fb.luk}) · Servicio para Ti 10: +${ct.sp} % de SP y −${ct.uso} % de SP por habilidad (+${cb.sp} % y −${cb.uso} %) · Beso de Diosa 10: +${ct.crit} de crítico (+${cb.crit}) · Ballet en Foco 10: +${ct.hit} de precisión (+${cb.hit})`] });
+}
 fs.writeFileSync('salida/trascendidas.json', JSON.stringify({ grupo: 'trascendidas', builds }, null, 1) + '\n');
 // ── El informe ──
-const md = ['# Builds trascendidas', '', 'La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero y la del Bardo de grupo (v1.241). Cada una sigue a su build base después del renacimiento:',
+const md = ['# Builds trascendidas', '', 'La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero, la del Bardo de grupo (v1.241) y la de la Bailarina de grupo (v1.245). Cada una sigue a su build base después del renacimiento:',
   'Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos) y la 2ª trascendida (69 puntos); 52 puntos de atributo más que la base en cada nivel. Números del motor de combate del juego (salida/numeros.json).', ''];
 for (const b of builds) {
   md.push(`## ${b.nombre}`, '', `\`${b.id}\` · ${b.camino.join(' › ')}`, '', b.resumen, '', '**Atributos por fase** (STR/AGI/VIT/INT/DEX/LUK)', '');
   md.push('| Niveles | STR | AGI | VIT | INT | DEX | LUK |', '|---|---|---|---|---|---|---|', ...b.fases.map(f => `| ${f[0]}–${f[1]} | ${f.slice(2).join(' | ')} |`), '');
-  md.push('**Orden de las habilidades**', '', b.etapas.map(([id, nv]) => `${nombre(B.SKILL_COD.get(id))} ${nv}`).join(' → '), '', '**Por qué**', '', ...b.porque.map(x => `- ${x}`), '', '**Cuidados**', '', ...b.cuidados.map(x => `- ${x}`), '', '**Cálculos**', '', ...b.calculos.map(x => `- ${x}`), '');
+  const nh = new Map(b.habilidades.map(h => [h[0], h[2]]));
+  md.push('**Orden de las habilidades**', '', b.etapas.map(([id, nv]) => `${nh.get(id) ?? nombre(B.SKILL_COD.get(id))} ${nv}`).join(' → '), '', '**Por qué**', '', ...b.porque.map(x => `- ${x}`), '', '**Cuidados**', '', ...b.cuidados.map(x => `- ${x}`), '', '**Cálculos**', '', ...b.calculos.map(x => `- ${x}`), '');
 }
 fs.writeFileSync('salida/trascendidas.md', md.join('\n'));
 for (const b of builds) console.log(b.id, '→', b.nombre, '|', b.habilidades.length, 'habilidades,', b.etapas.length, 'etapas');

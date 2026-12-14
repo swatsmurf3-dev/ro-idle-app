@@ -35,6 +35,10 @@ export const FASES = {
   // Ministril (v1.241): las del Bardo, con DEX primero hasta el 72 y AGI desde el 73; al 99, AGI 80 y DEX 97 (la ficha pasa de 100 de AGI).
   menestrel: ajustar([[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 46, 30, 50, 91, 1], [87, 99, 1, 80, 30, 50, 97, 4]],
     (i, a) => i < 5 ? [['dex', 99], ['agi', 99]] : i < 6 ? [['agi', 99], ['dex', 99]] : [['agi', 99], ['dex', 99], ['luk', 99]]),
+  // Gitana (v1.245): las de la Bailarina, con DEX primero hasta el 58 y AGI desde el 59; al 99, LUK 8 o más (con el +2 de su clase,
+  // 10: Beso de Diosa da lo mismo que el de la Bailarina, que trae +8 de LUK de la suya).
+  gitana: ajustar([[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 53, 30, 50, 87, 1], [87, 99, 1, 72, 30, 50, 99, 8]],
+    (i, a) => i < 4 ? [['dex', 99], ['agi', 99]] : [['agi', 99], ['dex', 99], ['luk', 99]]),
 };
 export const BASE = {
   lorde: [[1, 20, 30, 1, 8, 1, 16, 1], [21, 40, 36, 1, 15, 20, 35, 1], [41, 55, 49, 1, 20, 40, 35, 1], [56, 70, 58, 1, 30, 60, 35, 1], [71, 85, 65, 20, 30, 80, 35, 1], [86, 99, 74, 45, 30, 90, 35, 1]],
@@ -42,6 +46,7 @@ export const BASE = {
   atirador: [[1, 20, 1, 8, 1, 1, 37, 1], [21, 33, 1, 18, 5, 4, 48, 1], [34, 45, 1, 32, 15, 7, 54, 1], [46, 58, 1, 41, 15, 12, 59, 27], [59, 72, 1, 62, 25, 14, 59, 36], [73, 86, 1, 73, 25, 14, 79, 36], [87, 99, 1, 78, 30, 14, 99, 36]],
   sumo: [[1, 20, 1, 1, 12, 35, 1, 1], [21, 40, 1, 1, 25, 54, 10, 1], [41, 55, 1, 1, 40, 62, 25, 1], [56, 70, 1, 1, 53, 77, 30, 1], [71, 85, 1, 1, 65, 95, 30, 1], [86, 99, 1, 1, 88, 99, 40, 1]],
   menestrel: [[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 46, 30, 50, 91, 1], [87, 99, 1, 72, 30, 50, 99, 4]],
+  gitana: [[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 53, 30, 50, 87, 1], [87, 99, 1, 72, 30, 50, 99, 4]],
 };
 // Nivel de clase esperado por nivel base (simulación con la ruta del juego y la EXP de clase de sus monstruos).
 export const JOB_T = { 55: 30, 70: 47, 85: 62, 99: 70 }, JOB_N = { 55: 28, 70: 45, 85: 50, 99: 50 };
@@ -54,6 +59,10 @@ const EQ_BARDO = L => [L >= 70 ? { id: 1918, refino: 4 } : { id: 1907, refino: 5
   { id: L >= 70 ? 2516 : 2503, cartas: [4133] }, { id: L >= 70 ? 2418 : 2405, cartas: [4097] }, { id: 2627, cartas: [4064] }, { id: 2627, cartas: [4064] }];
 // La Flecha Melódica usa solo el elemento de la flecha: Cristal contra los de Fuego, Fuego contra los de Tierra, Piedra contra los de Viento.
 const FLECHA_BARDO = { 1213: 1754, 1189: 1752, 1072: 1754, 1656: 1756, 1668: 1752, 1979: 1752 };
+// El de la Bailarina (odalisca-suporte): Látigo de Rante +5 del 46 al 69 y Látigo de la Reina +4, Bufanda de halcón y Botas de Vidar desde el 70.
+const EQ_BAILARINA = L => [L >= 70 ? { id: 1970, refino: 4 } : { id: 1956, refino: 5 }, { id: 2224 }, { id: 2330, cartas: [4031] }, { id: 2103, cartas: [4058] },
+  { id: L >= 70 ? 2516 : 2503, cartas: [4133] }, { id: L >= 70 ? 2418 : 2405, cartas: [4097] }, { id: 2627, cartas: [4064] }, { id: 2627, cartas: [4064] }];
+const SK_BAILARINA = { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 10, DC_DANCINGLESSON: 10, DC_THROWARROW: 1, BD_ADAPTATION: 1, DC_UGLYDANCE: 3 };
 const SK_BARDO = { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 10, BA_MUSICALLESSON: 10, BA_MUSICALSTRIKE: 1, BD_ADAPTATION: 1, BA_DISSONANCE: 3, BA_ASSASSINCROSS: 10 };
 
 export const CASOS = {
@@ -94,6 +103,14 @@ export const CASOS = {
       skills: { ...SK_BARDO, AC_VULTURE: L >= 85 ? 10 : 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
     base: L => ({ job: 'Bard', equipo: EQ_BARDO(L), skill: 'BA_MUSICALSTRIKE', nv: 1, municion: a => FLECHA_BARDO[a],
       skills: { ...SK_BARDO, AC_SHOWER: 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
+  },
+  // Sola: Flecha Honda 1 y golpe normal con el látigo (en grupo baila y solo sale la Flecha Honda). Ojo de Buitre 10 hacia el ~74 (job 51).
+  gitana: {
+    objetivos: { 55: [1213, 1189], 70: [1213, 1072], 85: [1656, 1668], 99: [1979, 1668] },
+    trans: L => ({ job: 'Gypsy', equipo: EQ_BAILARINA(L), skill: 'DC_THROWARROW', nv: 1, municion: a => FLECHA_BARDO[a],
+      skills: { ...SK_BAILARINA, AC_VULTURE: L >= 85 ? 10 : 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
+    base: L => ({ job: 'Dancer', equipo: EQ_BAILARINA(L), skill: 'DC_THROWARROW', nv: 1, municion: a => FLECHA_BARDO[a],
+      skills: { ...SK_BAILARINA, AC_SHOWER: 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
   },
 };
 

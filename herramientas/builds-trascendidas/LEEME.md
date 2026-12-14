@@ -5,8 +5,8 @@ habilidades del Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos
 camino y el mismo equipo que la build base. Calculadas con el motor de combate del juego, como las de `builds-calculadas/`.
 
 Hoy: `cavaleiro-lanca` (Lord Caballero), `templario-crux` (Paladín), `sacerdote-suporte` (Sumo Sacerdote), `cacador-dex`
-(Francotirador) y, desde la v1.241, `bardo-suporte` (Ministril, el Bardo de grupo). El informe con los números está en
-`salida/trascendidas.md`.
+(Francotirador), desde la v1.241 `bardo-suporte` (Ministril, el Bardo de grupo) y desde la v1.245 `odalisca-suporte` (Gitana, la
+Bailarina de grupo). El informe con los números está en `salida/trascendidas.md`.
 
 ## Cómo llega a la app
 
@@ -28,7 +28,7 @@ lo hereda de la base.
 ```
 python3 herramientas/builds-trascendidas/preparar.py /tmp/cliente /tmp/trans   # la copia del cliente (ver CLAUDE.md)
 cd /tmp/trans/trans
-node variantes.mjs lorde        # (y paladino, atirador, menestrel; uno por vez, tarda) números del motor → salida/numeros.json
+node variantes.mjs lorde        # (y paladino, atirador, menestrel, gitana; uno por vez, tarda) números del motor → salida/numeros.json
 node disenar.mjs                # textos y builds → salida/trascendidas.json y .md
 node validar.mjs salida/trascendidas.json   # 0 errores para entregar
 ```
@@ -38,7 +38,8 @@ node validar.mjs salida/trascendidas.json   # 0 errores para entregar
 - `numeros.mjs`: las fases de cada build y de su base, cómo reparte la app los puntos nivel por nivel (`atributosAl`), el nivel de
   clase supuesto (`JOB_T`, `JOB_N`) y los casos (monstruos, equipo, habilidades por nivel).
 - `variantes.mjs`: todos los números que citan los textos (la build contra su base, y las variantes probadas: Perforar en Espiral,
-  Lanza Dínamo, Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento, DEX o AGI primero en el Ministril…).
+  Lanza Dínamo, Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento, DEX o AGI primero en el Ministril y la
+  Gitana, la LUK de la Gitana para Beso de Diosa…).
   `verificar.mjs` los imprime para revisar.
 - `nivel-de-clase.mjs`: el nivel de clase por nivel base con la ruta de caza del juego, normal y trascendido.
 - `validar.mjs`: lo que el juego no permite o la app no puede seguir (árbol y requisitos del camino trascendido, los 39 puntos de
@@ -48,4 +49,6 @@ node validar.mjs salida/trascendidas.json   # 0 errores para entregar
 Nombres: los de la app donde los tiene en español. Los nuevos, y los que la app tiene a medias en portugués (Castigo Divina, Escudo
 Bumerangue, Escudo Reflector, Tiro Necesario, Vigor), salen de la traducción oficial del juego (`i18n/es/catalogo.json.gz`). Por
 ejemplo: Aura de Espada, Escudo Reflectante, Visión Total, Golpe de Escudo, Escudo Bumerán, Tiro Certero, Asalto del Halcón,
-Lanza Bumerán, Aguante, Ministril y Tarot del Destino.
+Lanza Bumerán, Aguante, Ministril y Tarot del Destino. La Gitana (v1.245) ya va entera con los nombres del juego
+(`juego.json › nombresHabilidades`: Ojo de Búho, Mejorar Concentración, Servicio para Ti, Beso de Diosa, Ballet en Foco…), y
+`validar.mjs` acepta el nombre del juego de cada habilidad además del de la app.
