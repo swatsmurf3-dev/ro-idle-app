@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
     // Guía de builds
     private var buildAbierta: String? = null
     private var objetoAbierto: Int? = null
+    /** En la guía de una build con parte trascendida (v1.239): cuál se ve (null = la que sigue el personaje según su clase). */
+    private var verTrascendida: Boolean? = null
 
     // Misiones
     private var grupoMisiones = 0
@@ -349,28 +351,36 @@ class MainActivity : ComponentActivity() {
 
     private fun armarGuiaBuilds(col: LinearLayout) {
         val todas = Registro.datos.builds
-        val abierta = buildAbierta?.let { id -> todas.firstOrNull { it.id == id } }
-        if (abierta == null) {
+        val elegida = buildAbierta?.let { id -> todas.firstOrNull { it.id == id } }
+        if (elegida == null) {
             val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val tuyas = roidle.nucleo.SeguirBuild.buildsPara(todas, clase)
             val sigues = Preferencias.build(this, Registro.nombrePersonaje)
             k.poner(col, k.rotulo(if (clase != null && tuyas.size < todas.size) "BUILDS PARA TU CAMINO (${Registro.claseNombre()?.uppercase() ?: clase}) · ${tuyas.size}" else "${todas.size} BUILDS DE LA WIKI", Hud.TENUE, 10.5f))
             (tuyas + (todas - tuyas.toSet())).forEach { b ->
                 val p = k.panel(if (b.id == sigues) Hud.CIAN else Hud.LINEA, gap = 4)
-                p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; repintar() }
+                p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; verTrascendida = null; repintar() }
                 val f = k.fila()
                 k.poner(f, k.texto(b.nombre, if (b in tuyas) Hud.TINTA else Hud.TENUE, 15f, Hud.titulo()), peso = 1f)
                 if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
                 k.poner(p, f)
                 k.poner(p, k.rotulo(b.camino.joinToString(" › ") + (if (b.calculada) " · CALCULADA CON EL MOTOR DEL JUEGO" else "") + (if (b.equipoCompleto.isNotEmpty()) " · EQUIPO COMPLETO EN ${b.equipoCompleto.size} FASES · ${b.equipoCompleto.sumOf { it.cartas.size }} CARTAS"
-                    else " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS"), Hud.TENUE, 9.5f))
+                    else " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS") + (if (b.trascendida != null) " · CON SU PARTE TRASCENDIDA" else ""), Hud.TENUE, 9.5f))
                 k.poner(col, p)
             }
             return
         }
-        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; repintar() })
+        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; verTrascendida = null; repintar() })
+        // La parte trascendida (v1.239): de entrada, la que sigue el personaje según su clase; con el selector, la otra.
+        val trans = elegida.trascendida
+        val mostrarTrans = trans != null && (verTrascendida ?: (Registro.clase?.let { it in roidle.nucleo.Trascendidas.CLASES } == true))
+        val abierta = if (mostrarTrans) trans!! else elegida
+        if (trans != null) {
+            k.poner(col, k.segmentos(listOf("Antes de renacer", "Trascendida"), if (mostrarTrans) 1 else 0) { verTrascendida = it == 1; repintar() })
+            k.poner(col, k.rotulo("Después del renacimiento la app sigue sola la parte trascendida: el mismo equipo, 52 puntos de atributo más y las habilidades del camino trascendido.", Hud.APAGADO, 9.5f))
+        }
         val cab = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
-        k.poner(cab, k.rotulo(abierta.camino.joinToString(" › ")))
+        k.poner(cab, k.rotulo((if (mostrarTrans) roidle.nucleo.Trascendidas.camino(elegida).takeLast(3) else abierta.camino).joinToString(" › ")))
         k.poner(cab, k.texto(abierta.nombre, Hud.TINTA, 19f, Hud.titulo()))
         if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
         abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
@@ -421,7 +431,8 @@ class MainActivity : ComponentActivity() {
             fase.cartas.forEach { c -> filaObjetoDeBuild(p, c.item, "Carta · ${c.ranura.nombre}", listOfNotNull(roidle.nucleo.EquipoDeBuild.bonosTexto(Registro.datos.objeto(c.item)).ifBlank { null }, c.porque.ifBlank { null }).joinToString(" ")) }
             k.poner(col, p)
         }
-        if (abierta.equipoCompleto.isNotEmpty()) k.poner(col, k.rotulo((if (abierta.calculada) "EQUIPO ELEGIDO CON EL MOTOR DEL JUEGO PARA ESTA BUILD."
+        // El equipo es el de la build base también en su parte trascendida: lo dice la base.
+        if (abierta.equipoCompleto.isNotEmpty()) k.poner(col, k.rotulo((if (elegida.calculada) "EQUIPO ELEGIDO CON EL MOTOR DEL JUEGO PARA ESTA BUILD."
             else "EQUIPO SEGÚN LA BUILD OFICIAL DEL JUEGO PARA SU CLASE (${abierta.buildOficial ?: ""}).") + " LA APP PONE LO DE LA MOCHILA Y COMPRA EN LA PLAZA DE PRONTERA; LO QUE CAE DE MONSTRUOS QUEDA DE OBJETIVO.", Hud.APAGADO, 9.5f))
         if (abierta.equipoCompleto.isEmpty()) abierta.equipo.forEach { fase ->
             val p = k.panel(gap = 8)

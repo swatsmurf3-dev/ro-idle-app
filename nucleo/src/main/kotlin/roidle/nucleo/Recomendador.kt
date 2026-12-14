@@ -243,7 +243,9 @@ class DatosDelJuego(
             val porIdObj = objs.associateBy { it.id }
             // Y las calculadas con el motor del juego (reemplazan a las de su mismo id; las nuevas se agregan): ya traen su equipo.
             val conCalculadas = BuildsCalculadas.aplicar(BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), j.optJSONArray("buildsCalculadas"))
-            val todas = BuildsOficiales.completar(conCalculadas, oficiales) { porIdObj[it] ?: ArmasReferencia.objetos[it] }
+            val completas = BuildsOficiales.completar(conCalculadas, oficiales) { porIdObj[it] ?: ArmasReferencia.objetos[it] }
+            // Y lo que sigue después del renacimiento (v1.239), ya con el equipo de la base, que la parte trascendida hereda.
+            val todas = BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas"))
             return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),

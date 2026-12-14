@@ -24,7 +24,8 @@ object AsesorDeBuild {
     }
     fun ordenar(builds: List<Build>, clase: Int?, nivel: Int, atributos: Atributos, aprendidas: Map<Int, Int>): List<Evaluacion> {
         val n = clase?.let { SeguirBuild.CLASES[it] } ?: return emptyList()
-        return builds.filter { n in it.camino }.map { evaluar(it,nivel,atributos,aprendidas,clase) }
+        // Ya renacido, contra la parte trascendida de cada build que la trae (v1.239): sus 52 puntos de más y sus habilidades.
+        return builds.filter { n in it.camino }.map { evaluar(it.paraClase(clase),nivel,atributos,aprendidas,clase) }
             .sortedWith(compareBy<Evaluacion> { it.bloqueos.size }.thenBy { it.puntosFuera }.thenBy { it.puntosSkillFuera }.thenBy { it.faltanAtributos }.thenBy { it.faltanSkills })
     }
 }

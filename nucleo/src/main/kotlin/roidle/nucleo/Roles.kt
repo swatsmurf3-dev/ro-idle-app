@@ -92,9 +92,10 @@ object CatalogoDeApoyo {
     /**
      * Lo que el juego ofrece como «apoyo» pero no se mantiene solo: esconderse (un personaje escondido no pelea ni
      * sigue al líder), revelar (gasta SP cada 10 s sin nada que revelar) y Santuario (gasta una Gema Azul cada vez).
-     * Si lo quieres, se enciende a mano en el bot.
+     * Si lo quieres, se enciende a mano en el bot. Tampoco Berserk (359) ni Sacrificio del Mártir (368) de las trascendidas
+     * (v1.239): el bot del juego las trae apagadas.
      */
-    val NO_AUTOMATICOS = setOf(51, 135, 389, 24, 10, 70)
+    val NO_AUTOMATICOS = setOf(51, 135, 389, 24, 10, 70, 359, 368)
 
     /**
      * Por qué una habilidad aprendida NO está en el bot a propósito (null = no hay una razón fija: mirar el mapa o el rol).
@@ -104,6 +105,9 @@ object CatalogoDeApoyo {
         51, 135, 389 -> "no se usa sola: escondido no pelea ni sigue al grupo"
         24, 10 -> "no se usa sola: gasta SP sin nada que revelar"
         70 -> "no se usa sola: gasta una Gema Azul cada vez"
+        359 -> "no se usa sola: no deja beber pociones y al terminar deja el HP al mínimo"
+        368 -> "no se usa sola: cada golpe cuesta HP"
+        73 -> "con Assumptio no se pone: el juego quita una al poner la otra"
         137 -> "no se usa sola: solo sale estando escondido"
         67 -> "solo para magos: se da si hay uno en el grupo"
         500 -> "monedas: desde el nivel 4 se enciende sola si algo las gasta"
@@ -197,7 +201,18 @@ object CatalogoDeApoyo {
         HabilidadDeApoyo(327, "Sibilo", "buff", true),
         HabilidadDeApoyo(329, "Beso de la Suerte", "buff", true),
         HabilidadDeApoyo(330, "Danza Gitana", "buff", true),
+        // Las de las builds trascendidas (v1.239), por si el juego no las anuncia como apoyo: Aura de Espada del Lord Caballero,
+        // Escudo Reflectante del Paladín, Visión Total del Francotirador (las tres, propias) y Assumptio del Sumo Sacerdote (al
+        // tanque, como Kyrie: [destinoDe]).
+        HabilidadDeApoyo(355, "Aura de Espada", "buff", false),
+        HabilidadDeApoyo(252, "Escudo Reflectante", "buff", false),
+        HabilidadDeApoyo(380, "Visión Total", "buff", false),
+        HabilidadDeApoyo(361, "Assumptio", "buff", true),
     ).associateBy { it.id }
+
+    /** Kyrie Eleison y Assumptio se quitan una a la otra en el juego: con Assumptio en la lista, Kyrie no va (v1.239). */
+    const val KYRIE = 73
+    const val ASSUMPTIO = 361
 }
 
 /**
@@ -486,6 +501,9 @@ object ConfigDeRol {
             }
             out += CatalogoDeApoyo.prioridad(h.tipo, id) to o
         }
+        // Kyrie y Assumptio se quitan una a la otra (v1.239): con Assumptio puesta, Kyrie fuera (si no, cada vuelta quitaba la otra y se
+        // iba el SP). Assumptio reduce a la mitad todo el daño; Kyrie solo para unos golpes.
+        if (out.any { it.second.optInt("skillId") == CatalogoDeApoyo.ASSUMPTIO }) out.removeAll { it.second.optInt("skillId") == CatalogoDeApoyo.KYRIE }
         // En el orden en que el bot debe usarlas (sortedBy es estable: a igual prioridad, el orden del servidor).
         return out.sortedBy { it.first }.map { it.second }
     }

@@ -31,7 +31,19 @@ data class Build(
     val etapas: List<Pair<Int, Int>> = emptyList(),
     /** Lo que calculó el motor, en palabras («Nv 70 · Raydric · …»). */
     val calculos: List<String> = emptyList(),
+    /**
+     * Lo que sigue después del renacimiento (v1.239, herramientas/builds-trascendidas.py): atributos con los 52 puntos de más y
+     * habilidades del Aprendiz T, la 1ª clase T y la 2ª trascendida, con el mismo camino y el mismo equipo que esta. Null si la
+     * build no la trae: un trascendido sigue la de su clase base, como antes.
+     */
+    val trascendida: Build? = null,
 ) {
+    /**
+     * La build que vale para la clase [job] del juego: la parte trascendida si el personaje ya renació (Aprendiz T, la 1ª clase T o
+     * la 2ª trascendida) y la build la trae; si no, ella misma.
+     */
+    fun paraClase(job: Int?): Build = trascendida?.takeIf { job != null && job in Trascendidas.CLASES } ?: this
+
     /** La fase del equipo completo para [nivel] (si se pasó de todas, la última). */
     fun equipoEn(nivel: Int): EquipoDeFase? = equipoCompleto.firstOrNull { nivel in it.desde..it.hasta }
         ?: equipoCompleto.lastOrNull { nivel > it.hasta } ?: equipoCompleto.firstOrNull()
@@ -90,6 +102,17 @@ data class Build(
             val camino = lista("camino").let { a -> (0 until a.length()).map { a.getString(it) } }
             return Build(o.getString("id"), o.optString("nombre"), camino, o.optString("resumen"), fases, hab, guia, cartas, textos("cuidados"), textos("porque"),
                 equipoCompleto = equipo, calculada = true, etapas = etapas, calculos = textos("calculos"))
+        }
+
+        /**
+         * La parte trascendida de [base] (formato de herramientas/builds-trascendidas.py: el de las calculadas sin equipo). Se queda
+         * con el camino de la base (el cambio de clase le suma el renacimiento con [Trascendidas.camino], y el equipo mira la clase
+         * base) y con su equipo y cartas; trae sus fases, habilidades con etapas, textos y cálculos.
+         */
+        fun leerTrascendida(o: JSONObject, base: Build): Build {
+            val t = leerCalculada(o)
+            return base.copy(nombre = t.nombre.ifBlank { base.nombre }, resumen = t.resumen, fases = t.fases, habilidades = t.habilidades,
+                cuidados = t.cuidados, porque = t.porque, calculada = true, etapas = t.etapas, calculos = t.calculos, trascendida = null)
         }
     }
 }

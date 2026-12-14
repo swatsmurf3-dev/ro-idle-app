@@ -1026,7 +1026,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val afin = atr?.let { a -> try { roidle.nucleo.AsesorDeBuild.ordenar(lista, x.claseId, nivel, a, x.skills.associate { it.id to it.nivel }).firstOrNull()?.build?.id } catch (e: Exception) { null } }
         val actual = x.build
         return lista.map { b ->
-            OpcionBuild(b.id, b.nombre, listOfNotNull(b.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
+            // Ya renacido, con el nombre y las fases de la parte trascendida si la build la trae (v1.239).
+            val v = b.paraClase(x.claseId)
+            OpcionBuild(b.id, v.nombre, listOfNotNull(v.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
                 b.id == actual?.id)
         } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act))
     }
@@ -1235,7 +1237,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             else -> {
                 Preferencias.guardarBuild(act, Registro.nombrePersonaje, b?.id)
                 ServicioCaza.orden { it.seguirBuild(b) }
-                Autopiloto.build = b
+                Autopiloto.build = b?.paraClase(Registro.clase)
             }
         }
         refrescarYa()

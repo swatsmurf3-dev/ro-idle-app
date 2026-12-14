@@ -709,7 +709,9 @@ class ServicioCaza : Service() {
         val (b, aviso) = Preferencias.resolverBuild(this, p.nombre, clase, p.nivelBase, roidle.nucleo.Atributos(p.str, p.agi, p.vit, p.int, p.dex, p.luk))
         if (aviso != null && avisosDeBuild.add(p.nombre.lowercase() + "|" + aviso)) Registro.anotar(aviso)
         s.seguirBuild(b)
-        if (a == null) Autopiloto.build = b else a.build = b
+        // Ya renacido, la parte trascendida de la build si la trae (v1.239): sus habilidades y atributos para el bot y la pantalla.
+        val sigue = b?.paraClase(p.clase)
+        if (a == null) Autopiloto.build = sigue else a.build = sigue
     }
 
     // ── Moverse juntos ──────────────────────────────────────────────────────────────────────────
@@ -4782,7 +4784,7 @@ class ServicioCaza : Service() {
 
         /** Desde la pantalla: la build de un acompañante (se guarda para su personaje). */
         fun elegirBuildAcompanante(ranura: Int, b: roidle.nucleo.Build?): Boolean = enServicio { i ->
-            i.companeros.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(i, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b }
+            i.companeros.firstOrNull { it.a.ranura == ranura }?.let { c -> Preferencias.guardarBuild(i, c.a.nombre, b?.id); c.sesion.seguirBuild(b); c.a.build = b?.paraClase(c.sesion.claseActual) }
         }
 
         /** Desde la pantalla: canjear un cupón en la principal y en cada acompañante conectado (uno cada 2 s). */

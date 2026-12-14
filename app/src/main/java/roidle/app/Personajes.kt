@@ -208,7 +208,7 @@ class PersonajePrincipal(private val c: Context) : Personaje() {
     override val paso get() = Registro.paso
     override val botLigado get() = Registro.bot?.ligado
     override val mapa get() = Registro.mapaActual
-    override val build get() = Preferencias.build(c, Registro.nombrePersonaje)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } } ?: Autopiloto.build
+    override val build get() = Preferencias.build(c, Registro.nombrePersonaje)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.paraClase(Registro.clase) ?: Autopiloto.build
     override val mochila get() = Registro.mochila
     override val conectadoDesde get() = Registro.conectadoDesde
     override val expGanada get() = Registro.expGanada

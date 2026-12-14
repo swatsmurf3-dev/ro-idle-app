@@ -1,0 +1,49 @@
+# Builds trascendidas
+
+Lo que sigue cada build después del renacimiento (v1.239): atributos con los 52 puntos de más de la trascendencia y las
+habilidades del Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos) y la 2ª trascendida (69 puntos), con el mismo
+camino y el mismo equipo que la build base. Calculadas con el motor de combate del juego, como las de `builds-calculadas/`.
+
+Hoy: `cavaleiro-lanca` (Lord Caballero), `templario-crux` (Paladín), `sacerdote-suporte` (Sumo Sacerdote) y `cacador-dex`
+(Francotirador). El informe con los números está en `salida/trascendidas.md`.
+
+## Cómo llega a la app
+
+`python3 herramientas/builds-trascendidas.py herramientas/builds-trascendidas/salida` escribe `juego.json › buildsTrascendidas`.
+El núcleo (`BuildsTrascendidas`) engancha cada una en `Build.trascendida` de la build con su mismo id, si su `clase` es la
+trascendida de la última clase de la base (Lord_Knight → Knight). Con un personaje ya renacido (Aprendiz T, 1ª clase T o 2ª
+trascendida) la sesión y el bot siguen esa parte (`Build.paraClase`); antes del renacimiento, la base como siempre.
+
+## Formato (`salida/trascendidas.json`)
+
+`{"grupo": "trascendidas", "builds": [...]}`; cada build: `id` (el de la base), `clase` (la 2ª trascendida), `camino`
+(`["Novice_High", 1ª clase T, clase]`, solo para validar: la app se queda con el de la base), `nombre`, `resumen`, `fases`
+`[[desde, hasta, STR, AGI, VIT, INT, DEX, LUK]]` (que quepan en `puntos(n) + 52`), `habilidades` `[[id, nivel, nombre, código]]`,
+`etapas` `[[id, nivel]]` (el orden completo, desde `NV_BASIC` 9), `porque`, `cuidados` y `calculos` (ya en palabras). Sin equipo:
+lo hereda de la base.
+
+## Rehacerlas o hacer otras
+
+```
+python3 herramientas/builds-trascendidas/preparar.py /tmp/cliente /tmp/trans   # la copia del cliente (ver CLAUDE.md)
+cd /tmp/trans/trans
+node variantes.mjs lorde        # (y paladino, atirador; uno por vez, tarda) números del motor → salida/numeros.json
+node disenar.mjs                # textos y builds → salida/trascendidas.json y .md
+node validar.mjs salida/trascendidas.json   # 0 errores para entregar
+```
+
+- `arnes.mjs`: puntos con los 52 de más, la medida «hora» del motor (monstruo pegando, Poción Blanca al 50 % del HP) y el SP de los
+  buffs propios cobrado aparte.
+- `numeros.mjs`: las fases de cada build y de su base, cómo reparte la app los puntos nivel por nivel (`atributosAl`), el nivel de
+  clase supuesto (`JOB_T`, `JOB_N`) y los casos (monstruos, equipo, habilidades por nivel).
+- `variantes.mjs`: todos los números que citan los textos (la build contra su base, y las variantes probadas: Perforar en Espiral,
+  Lanza Dínamo, Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento…). `verificar.mjs` los imprime para revisar.
+- `nivel-de-clase.mjs`: el nivel de clase por nivel base con la ruta de caza del juego, normal y trascendido.
+- `validar.mjs`: lo que el juego no permite o la app no puede seguir (árbol y requisitos del camino trascendido, los 39 puntos de
+  la 1ª clase T antes de la 2ª, 117 en total, fases que caben y nunca bajan, Berserk prohibida, el equipo de la base usable por la
+  trascendida, nombres en español).
+
+Nombres: los de la app donde los tiene en español. Los nuevos, y los que la app tiene a medias en portugués (Castigo Divina, Escudo
+Bumerangue, Escudo Reflector, Tiro Necesario, Vigor), salen de la traducción oficial del juego (`i18n/es/catalogo.json.gz`). Por
+ejemplo: Aura de Espada, Escudo Reflectante, Visión Total, Golpe de Escudo, Escudo Bumerán, Tiro Certero, Asalto del Halcón,
+Lanza Bumerán y Aguante.

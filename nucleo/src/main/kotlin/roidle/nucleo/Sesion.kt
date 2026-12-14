@@ -2955,15 +2955,26 @@ class Sesion(
         enviar(Armar.czPedirMisionesV2())
     }
 
-    /** Sigue [b] con los puntos libres (null = dejar de seguir). */
+    /**
+     * Sigue [b] con los puntos libres (null = dejar de seguir). Si el personaje ya renació y la build trae su parte trascendida
+     * (v1.239), sigue esa: sus atributos cuentan los 52 puntos de más y sus habilidades, las del camino trascendido.
+     */
     fun seguirBuild(b: Build?) {
-        build = b
+        val sigue = b?.paraClase(claseActual)
+        build = sigue
         habSaltadas.clear(); habSaltadasVeces.clear(); habPedida = null; atrPedido = null; atrSaltados.clear()
         // Si gastar los puntos para el cambio sigue valiendo con la build nueva lo vuelve a decir la app (cada 30 s); mientras, no.
         gastarPuntosParaCambio = false
         gastarPuntosSobrantes = false
-        linea(if (b == null) "Build: ya no reparto puntos." else "Build: sigo «${b.nombre}» con los puntos libres.")
+        linea(when {
+            b == null || sigue == null -> "Build: ya no reparto puntos."
+            sigue !== b -> "Build: sigo «${sigue.nombre}», lo que sigue a «${b.nombre}» después del renacimiento, con los puntos libres."
+            else -> "Build: sigo «${sigue.nombre}» con los puntos libres."
+        })
     }
+
+    /** La build que sigue ahora (la parte trascendida, si ya renació y la build la trae). */
+    val buildQueSigue: Build? get() = build
 
     private fun avisarMochila() = alEvento(Evento.Mochila(mochila.todo()))
 
@@ -3031,7 +3042,7 @@ class Sesion(
         val sobrantes = !gastarPuntosParaCambio && gastarPuntosSobrantes &&
             build?.habilidades?.let { hs -> hs.isNotEmpty() && hs.all { (nivelesHab[it.id] ?: 0) >= it.nivel } } == true
         if (sobrantes) {
-            val id = (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas } ?: return null
+            val id = habilidadDeRelleno() ?: return null
             avisoBuild("Build: ya tengo todas las habilidades de la build en su nivel y es la última clase: los $puntosHabilidad puntos que sobran van a las útiles que se pueden subir.")
             return Build.HabilidadDeBuild(id, (nivelesHab[id] ?: 0) + 1, "la habilidad $id", "")
         }
@@ -3041,11 +3052,15 @@ class Sesion(
         build?.let { b -> SeguirBuild.siguienteHabilidad(b, nivelesHab) }
             ?.takeIf { it.id in habSaltadas && it.id in habSubibles && (habSaltadasVeces[it.id] ?: 0) < 3 }
             ?.let { h -> habSaltadas -= h.id; return h }
-        val id = (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas }
+        val id = habilidadDeRelleno()
         if (id == null) { avisoBuild("Build: el cambio de clase pide gastar los $puntosHabilidad puntos de habilidad y el servidor no deja subir ninguna."); return null }
         avisoBuild("Build: la build ya no pide más habilidades de esta clase y el cambio de clase pide gastar los $puntosHabilidad puntos: los pongo en las que se pueden subir.")
         return Build.HabilidadDeBuild(id, (nivelesHab[id] ?: 0) + 1, "la habilidad $id", "")
     }
+
+    /** La que se sube de relleno: primero las útiles, después cualquiera que el servidor deje (nunca Berserk ni el Sacrificio). */
+    private fun habilidadDeRelleno(): Int? =
+        (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas && it !in NUNCA_DE_RELLENO }
 
     fun pedirMisiones() {
         if (paso != Paso.CAZANDO) return
@@ -3606,6 +3621,12 @@ class Sesion(
          * Aumentar Capacidad (36) y Habilidad Básica (1).
          */
         val UTILES_PARA_RELLENO = listOf(1, 2, 3, 55, 65, 4, 9, 48, 49, 43, 44, 23, 22, 36)
+
+        /**
+         * Lo que nunca se sube de relleno (v1.239), aunque el servidor lo deje: Berserk (359: no deja beber pociones y al terminar
+         * deja el HP al mínimo) y Sacrificio del Mártir (368: cada golpe cuesta HP). El bot del juego las trae apagadas.
+         */
+        val NUNCA_DE_RELLENO = setOf(359, 368)
 
         /** Cuántos paquetes del servidor de mapa se anotan en la bitácora por conexión. */
         const val MAX_ANOTADOS = 12

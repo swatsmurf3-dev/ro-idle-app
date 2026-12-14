@@ -6187,3 +6187,123 @@ el Broche de la Libélula, 45 % → 30 %; el equipo de los monstruos comunes, a 
   sueltan el PecoPeco y el Porcellio), las dos listas de farmeo del Sacerdote (con el Velo de Morpheu), la del Asesino (con el
   Anillo) y el Crepúsculo del Bardo (a él, +2 %).
 - La app, en «Pruebas».
+
+## Las builds trascendidas (v1.239, 14-dic-2026)
+
+**Pedido** (Angel): «Todavía falta detallar las builds para el renacimiento etc, correcto?»; y después: «Si agregala, haz las builds
+que uso actualmente y una de arquero». Es la fase 9 de `PLAN_PROGRESION.md`.
+
+### Lo que pasaba
+
+- Desde la v1.185 el personaje renace solo (Base 99 y Job 50) y pasa por Aprendiz T, la 1ª clase T y la 2ª trascendida con el camino
+  de su build. Pero seguía la build de su clase base:
+  - las fases de atributos de la base no cuentan los 52 puntos de más de la trascendencia;
+  - las habilidades de la 2ª trascendida (Aura de Espada, Escudo Reflectante, Assumptio, Visión Total…) no estaban en ninguna build,
+    y los 20 puntos de habilidad de más del job 70 se iban de relleno.
+- El bot solo conocía como apoyo esas habilidades si el juego las anunciaba como tales. Assumptio y Kyrie Eleison se quitan una a la
+  otra en el juego, y nada impedía que el bot tuviera las dos.
+- Berserk y Sacrificio del Mártir no estaban excluidas: si el juego las ofrecía como apoyo, entraban al bot, y se podían aprender de
+  relleno.
+
+### Qué cambia
+
+**1. La parte trascendida de una build** (`Build.trascendida`, `juego.json › buildsTrascendidas`)
+- Una build puede traer lo que sigue después del renacimiento:
+  - nombre y resumen;
+  - atributos por fase y habilidades con su orden (`etapas`);
+  - porqué, cuidados y cálculos.
+- El camino, el equipo y las cartas son los de la base.
+- `BuildsTrascendidas.aplicar` (al leer los datos) la engancha en la build con su mismo id. Solo si su clase es la trascendida de la
+  última clase de la base (Lord_Knight → Knight).
+- `Build.paraClase(job)` da la parte trascendida si el personaje está en una clase trascendida (Aprendiz T en adelante, 4001–4022). Si
+  no, da la base.
+
+**2. La app la sigue sola**
+- La sesión (`Sesion.seguirBuild`) reparte los puntos con la parte que vale para su clase.
+- El servicio vuelve a aplicar la build con cada ficha nueva, también con la del cambio de clase: al renacer pasa sola a la parte
+  trascendida. El registro dice: «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento, con los
+  puntos libres.»
+- La build elegida sigue siendo la misma (mismo id). El cambio de clase sigue el mismo camino y pide lo mismo: que la build la hayas
+  elegido tú.
+- El autopiloto, los acompañantes y la pantalla usan la misma parte (`Autopiloto.build`, `Acompanante.build`,
+  `PersonajePrincipal.build`).
+- `AsesorDeBuild` compara a un renacido con la parte trascendida de cada build.
+
+**3. En la pantalla**
+- En la guía de builds, la lista marca «CON SU PARTE TRASCENDIDA».
+- Dentro de la build, el selector «Antes de renacer / Trascendida». De entrada muestra la que sigue el personaje.
+- La parte trascendida muestra:
+  - su camino (Aprendiz T › 1ª clase T › 2ª trascendida);
+  - sus atributos y habilidades;
+  - su porqué, sus cuidados y sus cálculos.
+- El equipo es el de la base.
+- En BOT (la pantalla nueva), un renacido ve el nombre y las fases de la parte trascendida.
+
+**4. Las habilidades trascendidas en el bot** (`CatalogoDeApoyo`, `ConfigDeRol`)
+- Si el juego no las clasifica:
+  - Aura de Espada (355), Escudo Reflectante (252) y Visión Total (380) van como apoyo propio;
+  - Assumptio (361) va al grupo, al tanque como Kyrie.
+- Con Assumptio en la lista, Kyrie Eleison no va: el juego quita una al poner la otra, y en cada vuelta se iría el SP. El diagnóstico
+  dice: «con Assumptio no se pone: el juego quita una al poner la otra».
+- Berserk (359) y Sacrificio del Mártir (368):
+  - no van solas en el bot: se encienden a mano, como esconderse o Santuario;
+  - no se aprenden de relleno (`Sesion.NUNCA_DE_RELLENO`).
+- Bloqueo (249) sigue como antes: solo para el tanque del grupo. Sola, la app no lo pone.
+
+**5. Las cuatro builds** (números del motor de combate del juego; abates por hora frente a la base al mismo nivel, del 55 al 99)
+- `cavaleiro-lanca` → **Lord Caballero — Lanza, Perforar y Aura de Espada (a pie)**: Perforar 10 sostenido con INT, y Aura de
+  Espada 5.
+  - +20–35 % (al 70, Grand Orc y Kaho: 935 contra 777).
+  - Sin Perforar en Espiral ni Lanza Dínamo (gastan el SP de Perforar), y sin Berserk.
+- `templario-crux` → **Paladín — Crux Divinum y Escudo Reflectante**: Escudo Reflectante 10, que devuelve el 40 % del daño cuerpo a
+  cuerpo. +14–57 %.
+- `sacerdote-suporte` → **Sumo Sacerdote — Apoyo de grupo con Assumptio y Meditatio**: Assumptio 5 en lugar de Kyrie, y Meditatio 10.
+  Al 99, frente al Sacerdote:
+  - Curar, 2.721 por uso (2.184);
+  - SP que recupera con Magnificat, 1.923 por minuto (1.323).
+- `cacador-dex` → **Francotirador — DEX/AGI con Visión Total y halcón**: Visión Total 10. +31–42 %.
+- Stravline (Justiceiro) no renace: el Justiceiro no tiene clase trascendida.
+
+**6. Las herramientas**
+- `herramientas/builds-trascendidas/`:
+  - los scripts que las calculan con el motor del juego (`LEEME.md`);
+  - `preparar.py`, que arma la carpeta de trabajo desde una copia del cliente;
+  - la salida: `salida/trascendidas.json`, el informe `trascendidas.md` y `numeros.json`.
+- `herramientas/builds-trascendidas.py` valida y escribe `juego.json › buildsTrascendidas`. Comprueba:
+  - que exista la build base;
+  - que la clase sea su trascendida;
+  - que los cálculos estén en palabras.
+
+### Lo que hay que saber
+
+- Solo estas 4 tienen parte trascendida. Las otras 35 builds que pueden renacer siguen con la base después del renacimiento (fase 9.4
+  del plan).
+- El equipo es el de la build base. Al renacer, lo que pide nivel espera en la mochila: la Alabarda, el 33; la Armadura Metálica, el
+  40. La Flamberge y el Arco de Caza esperan al cambio a la 2ª trascendida.
+- El Paladín no tiene Bloqueo cuando caza solo: la app solo lo pone al tanque del grupo. Sus cálculos son con Bloqueo, como los del
+  Cruzado.
+- En el Francotirador, Tiro Certero (382) es relleno. Aun así, el planificador de ataque puede elegirla si estima que rinde más, como
+  con cualquier habilidad aprendida.
+- Nombres:
+  - los textos de las trascendidas usan la traducción oficial del juego: Golpe de Escudo, Escudo Bumerán, Escudo Reflectante, Tiro
+    Certero, Aguante;
+  - algunas builds base tienen todavía los nombres de antes: Castigo Divina, Escudo Bumerangue, Escudo Reflector, Tiro Necesario,
+    Vigor.
+
+### Comprobado
+
+- `BuildsTrascendidasV239Test` (7 pruebas):
+  - las 4 builds de hoy traen su parte trascendida, con el camino, el equipo y las cartas de la base;
+  - `paraClase` da la base hasta el renacimiento y la trascendida desde Aprendiz T;
+  - las fases caben en `puntos(n) + 52`, sin huecos y sin bajar nada;
+  - con el árbol de habilidades del servidor de cada clase, la app aprende 9, 39 y 69 puntos (117 en total) y llega a todas. El Lord
+    Caballero empieza la 2ª trascendida con Pericia con Lanza y Perforar;
+  - la sesión sigue la parte trascendida como Paladín (4015) y como Espadachín T (4002), y la base como Cruzado (14). El registro lo
+    dice;
+  - el asesor pone primero `cavaleiro-lanca` a un Lord Caballero y lo compara con su parte trascendida;
+  - Assumptio deja fuera a Kyrie, también al mezclar con la configuración del servidor. Berserk y Sacrificio nunca van; Aura de
+    Espada, Escudo Reflectante y Visión Total, sí.
+- `node disenar.mjs` y `node validar.mjs`: 4 builds, 0 errores, 0 avisos.
+- Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`) y con el `juego.json` de la
+  v1.238, sale lo mismo, byte a byte.
+- El núcleo (ya con lo de la v1.238): 184 archivos de prueba, 1.028 pruebas, todas bien. La app, en «Pruebas».

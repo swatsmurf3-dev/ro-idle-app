@@ -396,6 +396,7 @@ Con el próximo diagnóstico confirmar:
    - *Hoy:* las misiones ya muestran el camino (Aprendiz T → Espadachín T → Lord).
    - *Cómo:* automatizar como el cambio de clase, pero con tu OK: sale del grupo, la Valquiria y la build trascendida.
    - Cuando alguien se acerque a 99.
+   - ✓ v1.239 · La build trascendida: ver la fase 9.
 
 ---
 
@@ -502,6 +503,41 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
 
 ---
 
+## Fase 9 · Builds trascendidas (pedido del 14-dic)
+
+Angel: «Todavía falta detallar las builds para el renacimiento etc, correcto?» y «Si agregala, haz las builds que uso actualmente y una
+de arquero». Desde la v1.185 el renacimiento es automático, pero el renacido seguía la build de su clase base. Así no usaba sus 52
+puntos de atributo de más, las habilidades de su clase trascendida ni los 20 puntos de habilidad de más del job 70.
+
+- ✓ v1.239 · **9.1 La parte trascendida de una build.** Cada build puede traer la suya (`juego.json › buildsTrascendidas`). La arma
+  `herramientas/builds-trascendidas.py` desde `herramientas/builds-trascendidas/salida/`.
+  - Lleva el mismo camino, equipo y cartas de la base, más:
+    - sus atributos por fase, con 52 puntos más;
+    - su orden de habilidades: Aprendiz T 9 puntos, la 1ª clase T 39 (hasta el job 40) y la 2ª trascendida 69;
+    - su porqué, sus cuidados y sus cálculos con el motor del juego.
+  - Desde Aprendiz T, la app reparte los puntos con esa parte sola. La build elegida no cambia: es la misma, con el mismo id.
+  - En Builds se ve con el selector «Antes de renacer / Trascendida». En BOT, el nombre y las fases son los de la parte que sigue.
+- ✓ v1.239 · **9.2 Las habilidades trascendidas en el bot:**
+  - Aura de Espada, Escudo Reflectante y Visión Total, como apoyo propio.
+  - Assumptio, al tanque como Kyrie. Con Assumptio, Kyrie no va: el juego quita una al poner la otra.
+  - Berserk y Sacrificio del Mártir no van solas en el bot ni se aprenden de relleno.
+  - Bloqueo sigue solo para el tanque del grupo: sola, la app no lo pone.
+- ✓ v1.239 · **9.3 Las builds que se usan hoy y una de arquero** (abates por hora contra la base al mismo nivel, del 55 al 99):
+  - KnightSkuner, «Caballero — Lanza y Perforar» → Lord Caballero, con Perforar y Aura de Espada 5: +20–35 %.
+  - Redingo, «Cruzado — Crux Divinum» → Paladín, con Escudo Reflectante 10: +14–57 %.
+  - SarenixX, «Sacerdote — Apoyo de grupo» → Sumo Sacerdote, con Assumptio 5 y Meditatio 10. Curar, +6–25 % por uso; el SP que
+    recupera con Magnificat, +18–45 %.
+  - «Cazador — DEX/AGI» → Francotirador, con Visión Total 10: +31–42 %.
+  - Stravline (Justiceiro) no renace: el Justiceiro no tiene clase trascendida.
+- **9.4 Las demás builds** (pendiente): faltan 35 de las 39 que pueden renacer. Se hacen con las mismas herramientas
+  (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
+- **Comprobar en vivo:**
+  - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
+  - los atributos siguen la tabla trascendida;
+  - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote.
+
+---
+
 ## Orden recomendado
 
 | Versión | Contenido |
@@ -523,7 +559,8 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
 2. **Cartas:** ¿encajo solo las cartas de la build en su pieza? Es irreversible sin el removedor. Recomiendo que sí, solo en la pieza
    definitiva de la fase.
 3. **Álbum contra encajar:** las cartas de la build se encajan y las demás van al álbum. ¿De acuerdo?
-4. **Renacimiento a 99:** ¿automático o con aviso? Recomiendo con aviso y tu OK.
+4. ✓ v1.185, automático («el renacimiento automático está bien»); v1.239, con su build trascendida (fase 9) · **Renacimiento a 99:**
+   ¿automático o con aviso? Recomiendo con aviso y tu OK.
 5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
    lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el armazém de la Kafra».
 6. **Misiones que el piloto toma solo** (pregunta de v1.214; en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su
