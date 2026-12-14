@@ -34,7 +34,7 @@ class MontadoV240Test {
         val sinSaber = Maestrias.aplicar(caballero(lanza, null), niveles, emptySet())
         assertEquals(aPie.atkMaestria + 10, montado.atkMaestria)
         assertEquals(aPie.atkMaestria, sinSaber.atkMaestria)
-        assertTrue("Maestría en Lanza (montado) +50 ATK" in montado.notasHabilidades, montado.notasHabilidades.toString())
+        assertTrue("Maestría de Lanza (montado) +50 ATK" in montado.notasHabilidades, montado.notasHabilidades.toString())
         assertEquals(50, montado.atkMaestriaArma)
     }
 

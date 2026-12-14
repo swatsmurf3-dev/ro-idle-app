@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         // (como «Todo automático») guardaba los valores de fábrica encima de los tuyos.
         if (!Autopiloto.cargado) try { Preferencias.cargarAutopiloto(this) } catch (e: Exception) { }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
+        roidle.nucleo.CatalogoOficial.precargar()
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV

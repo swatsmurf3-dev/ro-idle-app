@@ -58,7 +58,7 @@ class BardosV238Test {
         assertEquals(odalisca.yo.criticoPct + 2, ella.criticoPct, 1e-9)
         assertEquals(3, ella.spMaxPct)
         assertEquals(-5, ella.spUsoPct)
-        assertTrue(ella.notasHabilidades.any { it.startsWith("Sibilo: precisión +3") && "la suya, al 10 %" in it }, ella.notasHabilidades.toString())
+        assertTrue(ella.notasHabilidades.any { it.startsWith("Ballet en Foco: precisión +3") && "la suya, al 10 %" in it }, ella.notasHabilidades.toString())
         // Con el Espíritu de los Artistas de un Espiritualista del grupo, entero.
         val sl = persona("Espiritualista", luchador("Soul_Linker", 1601), niveles = mapOf(Actuaciones.ESP_ARTISTAS to 5))
         val conEspiritu = Buffs.deGrupo(listOf(odalisca, mago, sl)).getValue("Odalisca")

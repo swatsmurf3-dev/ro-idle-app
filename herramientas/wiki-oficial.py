@@ -21,8 +21,9 @@ Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
   · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales;
   · nombres (v1.240): si junto a CARPETA está la traducción del propio juego (i18n/es/catalogo.json.gz de la copia del cliente),
-    los objetos, monstruos, mapas, habilidades y tiendas quedan con el nombre que ve quien juega en español, y en
-    nombresHabilidades el de cada habilidad (con él la app nombra las de las builds como el juego).
+    los objetos, monstruos, mapas, habilidades, tiendas y clases (v1.242) quedan con el nombre que ve quien juega en español, y en
+    nombresHabilidades el de cada habilidad (con él la app nombra las de las builds como el juego). El catálogo mismo queda en
+    roidle/nucleo/catalogo-es.json (v1.242): con él el teléfono traduce lo que manda el servidor como el cliente.
 Si en CARPETA están además los archivos de la calculadora del juego (motor-dados.json y motor.js, el motor de combate
 del propio servidor), toma de ahí lo que la wiki no publica: la espera tras usar cada habilidad, su recarga, y la tabla
 de balance del juego (cuánto más o menos pega cada habilidad según la clase: Crux Divinum ×2 con Cruzado, Golpe
@@ -61,18 +62,22 @@ def leer(nombre, clave):
 
 def catalogo_oficial():
     """La traducción del propio juego al español (v1.240): i18n/es/catalogo.json(.gz) de la copia del cliente, al lado de CARPETA
-    (la carpeta wiki/), con la manera en que la usa el cliente (herramientas/catalogo_oficial.py). None si no está."""
+    (la carpeta wiki/), con la manera en que la usa el cliente (herramientas/catalogo_oficial.py), y dónde está. (None, None) si no
+    está."""
     for base in (carpeta.parent / "i18n" / "es", carpeta / "i18n" / "es"):
         for n in ("catalogo.json.gz", "catalogo.json"):
             if (base / n).exists():
                 try:
-                    return catalogo_oficial_de(base / n)
+                    return catalogo_oficial_de(base / n), base / n
                 except ValueError as e:
                     sys.exit(f"{base / n}: {e}")
-    return None
+    return None, None
 
 
-OFICIAL = catalogo_oficial()
+OFICIAL, OFICIAL_RUTA = catalogo_oficial()
+# El catálogo tal cual para el teléfono (v1.242): con él la app traduce lo que manda el servidor como el cliente
+# (roidle/nucleo/catalogo-es.json, que lee CatalogoOficial.kt). Sin comprimir: el APK ya lo comprime y git guarda solo lo que cambia.
+CATALOGO_APP = destino.parent / "catalogo-es.json"
 
 
 def nombre_oficial(pt):
@@ -651,10 +656,11 @@ if OFICIAL is not None:
             h[0] = nombre_oficial(s_["nome"])
             otro["habilidades"] += 1
     # Y el de todas las habilidades, no solo las de ataque: con él las builds nombran cada habilidad como el juego («Disparo Doble»,
-    # «Maestría de Lanza», «Habilidad Básica»). Solo las que el catálogo traduce: las que no («Curar», «Kyrie Eleison») se escriben
-    # igual en los dos idiomas y quedan con el nombre de la build.
-    nombres_hab = {str(s_["num"]): OFICIAL.traducir(s_["nome"]) for s_ in sorted(o_skills, key=lambda x: x.get("num") or 0)
-                   if s_.get("num") is not None and s_.get("nome") and OFICIAL.traducir(s_["nome"])}
+    # «Maestría de Lanza», «Habilidad Básica»). Las que el catálogo no traduce («Curar», «Kyrie Eleison», «Medicar») el juego en
+    # español las muestra como vienen: van con ese nombre (v1.242; antes quedaban fuera), así la tabla tiene todas y las pruebas
+    # pueden comparar con ella cada nombre que escribe la app.
+    nombres_hab = {str(s_["num"]): OFICIAL.traducir(s_["nome"]) or s_["nome"] for s_ in sorted(o_skills, key=lambda x: x.get("num") or 0)
+                   if s_.get("num") is not None and s_.get("nome")}
     nombres_hab_antes = juego.get("nombresHabilidades") or {}
     juego["nombresHabilidades"] = nombres_hab
     for (mapa, x, y), l in sorted(lojas.items()):
@@ -665,10 +671,27 @@ if OFICIAL is not None:
         if t["nombre"] != rotulo:
             t["nombre"] = rotulo
             otro["tiendas"] += 1
+    # Las clases (v1.242): «nome» queda el de la wiki en portugués (el que manda el servidor: con él se reconocen el Mestre y el menú
+    # del cambio de clase) y «n», el que ve quien juega en español («Odalisca» → «Bailarina», «Templário» → «Cruzado», «Lorde» →
+    # «Lord Caballero»).
+    otro["clases"] = 0
+    for c in juego.get("clases") or []:
+        n = OFICIAL.traducir(c.get("nome") or "") or c.get("nome") or c.get("id")
+        if c.get("n") != n:
+            c["n"] = n
+            otro["clases"] += 1
     cambios.append(f"nombres oficiales (catálogo del juego: {len(OFICIAL.exatos)} textos y {len(OFICIAL.modelos)} modelos): " +
                    ", ".join(f"{n} {k}" for k, n in otro.items()) + " con otro nombre; " +
                    f"{len(nombres_hab)} habilidades con nombre para las builds " +
                    f"({sum(1 for k, v in nombres_hab.items() if nombres_hab_antes.get(k) != v)} distintos de los de antes)")
+    crudo = OFICIAL_RUTA.read_bytes()
+    crudo = json.loads((gzip.decompress(crudo) if OFICIAL_RUTA.suffix == ".gz" else crudo).decode("utf-8"))
+    para_la_app = json.dumps(crudo, ensure_ascii=False, separators=(",", ":"))
+    antes_app = CATALOGO_APP.read_text(encoding="utf-8") if CATALOGO_APP.exists() else None
+    if antes_app != para_la_app:
+        CATALOGO_APP.write_text(para_la_app, encoding="utf-8")
+    cambios.append(f"traducción del juego para el teléfono ({CATALOGO_APP.name}): " +
+                   ("igual que antes" if antes_app == para_la_app else "nueva" if antes_app is None else "al día con la copia"))
 else:
     cambios.append("nombres: sin i18n/es/catalogo.json.gz junto a la carpeta, quedan como estaban")
 

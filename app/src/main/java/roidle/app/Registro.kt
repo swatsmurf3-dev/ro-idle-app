@@ -151,7 +151,13 @@ object Registro {
 
     val datos: DatosDelJuego by lazy { DatosDelJuego.delRecurso() }
     /** Lo que manda el servidor en portugués, en español. */
-    val tr: roidle.nucleo.TraducirServidor by lazy { roidle.nucleo.TraducirServidor(datos) }
+    // La traducción del propio juego (v1.242): en la pantalla, solo si ya está leída (si no, el traductor de la app mientras tanto);
+    // fuera de ella (lo que llega del servidor), la espera.
+    val tr: roidle.nucleo.TraducirServidor by lazy {
+        roidle.nucleo.TraducirServidor(datos) {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) roidle.nucleo.CatalogoOficial.siEstaListo() else roidle.nucleo.CatalogoOficial.compartido
+        }
+    }
 
     // ── Motor de caza ────────────────────────────────────────────────────────────────────────────
     /** Cuánto se estira el tiempo entre abates según lo medido cazando (1 = sin medir). La guarda el servicio. */
@@ -184,14 +190,15 @@ object Registro {
 
     /** Nombre de la clase en español (los ids del juego). */
     fun claseNombre(): String? = clase?.let { claseNombre(it) }
-    // Las trascendidas con su nombre del juego (Lorde, Aprendiz T…), no el de su clase base (v1.185).
-    fun claseNombre(id: Int): String? = CLASES_ES[id] ?: datos.clases.values.firstOrNull { it.job == id }?.nombre ?: roidle.nucleo.SeguirBuild.CLASES[id]
+    // Las trascendidas con su nombre del juego (Lord Caballero, Principiante T.…), no el de su clase base (v1.185). Desde la v1.242, todas
+    // como las ve quien juega en español (juego.json › clases › n, del catálogo del juego): «Principiante», «Comerciante».
+    fun claseNombre(id: Int): String? = datos.clases.values.firstOrNull { it.job == id }?.nombreEs ?: CLASES_ES[id] ?: roidle.nucleo.SeguirBuild.CLASES[id]
 
     private val CLASES_ES = mapOf(
-        0 to "Aprendiz", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Mercader", 6 to "Ladrón",
+        0 to "Principiante", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Comerciante", 6 to "Ladrón",
         7 to "Caballero", 8 to "Sacerdote", 9 to "Hechicero", 10 to "Herrero", 11 to "Cazador", 12 to "Asesino",
         14 to "Cruzado", 15 to "Monje", 16 to "Sabio", 17 to "Pícaro", 18 to "Alquimista", 19 to "Bardo", 20 to "Bailarina",
-        23 to "Superaprendiz", 24 to "Pistolero", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Gladiador Estelar", 4049 to "Vinculador de Almas",
+        23 to "Superprincipiante", 24 to "Pistolero", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Maestro de Taekwon", 4049 to "Vinculador de Almas",
     )
     private var medidaMapa: String? = null
     private var medidaAbates = 0

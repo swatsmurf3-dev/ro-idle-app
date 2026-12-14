@@ -455,6 +455,11 @@ fases 1 a 4 estén hechas.
   Detalle en `ESPECIFICACION.md`, sección v1.201.
 - ✓ v1.202 · **La pantalla nueva carga los datos** aunque haya una pieza visual puesta (antes se quedaba en HP 0/0 y sin equipo). Si una
   parte falla, lo demás se sigue viendo y el Registro dice qué parte y dónde. Detalle en `ESPECIFICACION.md`, sección v1.202.
+- ✓ v1.240, v1.242 · **Los nombres como en el juego en español** (la traducción del propio juego, de la copia del cliente):
+  - v1.240: los objetos, monstruos, mapas y tiendas, y las habilidades de las builds;
+  - v1.242: las clases, las notas del combate y de los buffs, los textos de las guías (se corrigen al cargarse) y lo que manda el
+    servidor (misiones, avisos), con el catálogo del juego en el teléfono.
+  - *Comprobar en vivo:* una misión sale como en el juego («Cazar 20 Lunatic»); la prueba de clase, «Prueba de Vocación: Espadachín».
 
 ---
 

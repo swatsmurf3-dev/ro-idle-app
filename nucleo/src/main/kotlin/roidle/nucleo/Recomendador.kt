@@ -248,7 +248,10 @@ class DatosDelJuego(
             // Las habilidades de cada build y de su parte trascendida, con el nombre que les da el juego en español (v1.240).
             val nombresHab = j.optJSONObject("nombresHabilidades")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to m.optString(k) } }
                 .filter { it.second.isNotBlank() }.toMap() } ?: emptyMap()
-            val todas = BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas")).map { it.conNombresOficiales(nombresHab) }
+            // Y sus textos (nombre, por qué, cuidados, equipo, cálculos), con los nombres de habilidades y clases del juego (v1.242).
+            val clases = ClaseDelJuego.leerTodas(j.optJSONArray("clases"))
+            val nombres = NombresDelJuego(nombresHab, clases.values.associate { it.job to it.nombreEs }) { mons[it]?.nombre }
+            val todas = nombres.corregir(BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas")).map { it.conNombresOficiales(nombresHab) })
             return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
@@ -256,7 +259,7 @@ class DatosDelJuego(
                 j.optJSONArray("expBase")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 j.optJSONArray("puntosPorNivel")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(),
                 j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
-                ClaseDelJuego.leerTodas(j.optJSONArray("clases")),
+                clases,
                 j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 Culinaria.leer(j.optJSONArray("culinaria")),
                 Conjuntos.leer(j.optJSONArray("conjuntos")))

@@ -54,8 +54,8 @@ class CursosDelGrupoTest {
     fun `el objeto de un Entregar del Eden sale del texto del servidor`() {
         val o = curso().misiones.single().objetivos
         assertEquals(listOf(null, 7066, 7453, 519), o.map { it.itemId })
-        // Como sale en Misiones (el texto traducido no cambia).
-        assertEquals("Entregar 1 Salsa Dulce (compre en la tienda Ingredientes, en Comodo)", o[2].texto)
+        // Como sale en Misiones (el texto traducido no cambia; desde la v1.242, como en el juego en español).
+        assertEquals("Entregar 1 Salsa dulce (se compra en la tienda Ingredientes, en Comodo)", o[2].texto)
         assertEquals(7453, tr.objetoDelTexto("Entregar 1 Molho Doce (compre na loja Ingredientes, em Comodo)"))
         assertEquals(909, tr.objetoDelTexto("Junte e entregue 10 Jellopy."))
         assertEquals(7066, tr.objetoDelTexto("Entregar 30× Cubo de Gelo"))

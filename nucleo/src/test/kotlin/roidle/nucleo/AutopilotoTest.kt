@@ -238,7 +238,7 @@ class MaestriasTest {
         val antes = MotorDeCaza.rendimiento("pay_dun00", yo, datos, null)!!
         val despues = MotorDeCaza.rendimiento("pay_dun00", conBuff, datos, null)!!
         assertTrue(despues.abatesHora > antes.abatesHora * 1.15, "${despues.abatesHora} vs ${antes.abatesHora}")
-        assertTrue(conBuff.notasHabilidades.any { "Maestría a Dos Manos" in it })
+        assertTrue(conBuff.notasHabilidades.any { "Maestría de Mandoble" in it })
     }
 
     @Test

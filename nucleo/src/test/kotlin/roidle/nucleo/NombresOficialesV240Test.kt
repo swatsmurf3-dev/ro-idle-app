@@ -37,7 +37,7 @@ class NombresOficialesV240Test {
         val lanza = d.builds.first { it.id == "cavaleiro-lanca" }
         assertEquals("Maestría de Lanza", lanza.habilidades.first { it.id == Maestrias.MAESTRIA_LANZA }.nombre)
         assertEquals("Habilidad Básica", lanza.habilidades.first { it.id == 1 }.nombre)
-        // Las que se escriben igual en los dos idiomas no están en la tabla: quedan con el nombre de la build.
+        // Las que se escriben igual en los dos idiomas también están en la tabla (v1.242: todas las del juego, con el nombre portugués si el catálogo no la traduce).
         assertEquals("Curar", d.builds.first { it.id == "sacerdote-suporte" }.habilidades.first { it.id == 28 }.nombre)
         // También las de las builds escritas en la app (las del Pistolero decían «Ráfaga Certera»).
         assertEquals("Secuencia Frenética", d.builds.first { it.id == "justiceiro-pistola" }.habilidades.first { it.id == 515 }.nombre)

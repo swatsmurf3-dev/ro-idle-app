@@ -141,7 +141,7 @@ object Buffs {
                     l = efecto(l, id, nv, +1); notas += "${nombre(id)} $nv (del grupo)"
                 }
                 KYRIE -> if (p.tanque) { val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0; l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison del grupo ≈ +%.0f HP/s".format(porSeg) }
-                MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat del grupo: SP ×2" }
+                MAGNIFICAT -> { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magníficat del grupo: SP ×2" }
                 // Las canciones y danzas van abajo, con los atributos y las lecciones de quien las toca (v1.188).
                 in ReglasHabilidades.canciones -> {}
                 // No se suma con Rapidez, el Crepúsculo Sangrento ni los espíritus de velocidad: vale la mayor (v1.188). Puesta (su icono), el
@@ -150,12 +150,12 @@ object Buffs {
                     val puesta = p.activos[Actuaciones.EFST_ADRENALINA] != null || p.activos[Actuaciones.EFST_ADRENALINA_TOTAL] != null
                     Actuaciones.acelerar(l, 20, puesta)?.let { nl ->
                         l = nl
-                        if (!puesta) notas += if (l.armaTipo in CON_HACHA_O_MAZA) "Adrenalina Pura del grupo: ataque 20% más rápido"
-                            else "Adrenalina Concentrada del grupo (espíritu del Herrero): ataque 20% más rápido"
+                        if (!puesta) notas += if (l.armaTipo in CON_HACHA_O_MAZA) "Ráfaga de Adrenalina del grupo: ataque 20% más rápido"
+                            else "Ráfaga de Adrenalina Avanzada del grupo (Espíritu de Herrero): ataque 20% más rápido"
                     }
                 }
-                Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Manejo Perfecto del grupo" }
-                Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Fuerza Violenta del grupo +5% daño" }
+                Maestrias.MANEJO_PERFECTO -> if (!l.sinCastigoDeTamano) { l = l.copy(sinCastigoDeTamano = true); notas += "Perfección de Arma del grupo" }
+                Maestrias.FUERZA_VIOLENTA -> if (l.multDano <= 1.0) { l = l.copy(multDano = l.multDano * 1.05); notas += "Propulsión Máxima del grupo +5% daño" }
             }
         }
         // Canciones y danzas (cada una, la de quien la toque mejor), el dúo, el espíritu de su clase y Kaahi al tanque (v1.188).
@@ -190,14 +190,14 @@ object Buffs {
             val porSeg = l.hpMax * (0.10 + 0.02 * nv) / 12.0
             l = l.copy(curaExtraSeg = l.curaExtraSeg + porSeg); notas += "Kyrie Eleison ≈ +%.0f HP/s".format(porSeg)
         }
-        recibe[MAGNIFICAT]?.let { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magnificat: SP ×2" }
+        recibe[MAGNIFICAT]?.let { l = l.copy(regenSpMult = max(l.regenSpMult, 2.0)); notas += "Magníficat: SP ×2" }
         recibe[GUARDIA]?.let { nv ->
-            val b = BLOQUEO[nv.coerceIn(0, 10)]; l = l.copy(bloqueo = max(l.bloqueo, b)); notas += "Guardia automática bloquea ${(b * 100).toInt()}%"
+            val b = BLOQUEO[nv.coerceIn(0, 10)]; l = l.copy(bloqueo = max(l.bloqueo, b)); notas += "Guardia bloquea ${(b * 100).toInt()}%"
         }
         return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
     }
 
-    fun nombre(id: Int) = CatalogoDeApoyo.TABLA[id]?.nombre ?: when (id) { CONCENTRACION -> "Concentración"; else -> "habilidad $id" }
+    fun nombre(id: Int) = CatalogoDeApoyo.TABLA[id]?.nombre ?: when (id) { CONCENTRACION -> "Mejorar Concentración"; else -> "habilidad $id" }
 
     /** El efecto de un buff ([signo] +1 lo pone, −1 lo quita). */
     fun efecto(yo: Luchador, id: Int, nv: Int, signo: Int): Luchador = when (id) {

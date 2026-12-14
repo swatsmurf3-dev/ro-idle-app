@@ -139,7 +139,7 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_TORRE = "Una vez por semana sube la Torre sem Fim con la entrada gratis de tus 4 personajes. Tienen que estar " +
         "los 4 cazando en la app, en un grupo de exactamente 4 con uno de ellos de líder, con nivel 50 o más y de 4 líneas de clase " +
-        "distintas (Cavaleiro y Lorde cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
+        "distintas (Caballero y Lord Caballero cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
         "el Guardião da Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
         "confirmación dice gratis y 0 zeny: nunca usa tickets ni paga niveles de amenaza ni saltos de piso. Adentro caza el bot (sin " +
         "monstruos ignorados: el piso se pasa matándolos a todos) y quien cae espera a que lo levanten o termine el piso. Al salir " +

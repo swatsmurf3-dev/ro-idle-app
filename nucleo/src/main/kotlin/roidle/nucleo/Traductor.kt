@@ -101,8 +101,12 @@ class Traductor(
     }
 }
 
-/** Traduce lo que manda el servidor usando también los nombres ya traducidos de la wiki. */
-class TraducirServidor(private val datos: DatosDelJuego) {
+/**
+ * Traduce lo que manda el servidor usando también los nombres ya traducidos de la wiki. Desde la v1.242, primero como el propio juego
+ * en español ([oficial]: su catálogo, con el algoritmo del cliente): «Cazar 20 Lunatic», «Prueba de Vocación: Espadachín». Lo que el
+ * juego deja en portugués lo sigue traduciendo el traductor de la app, como antes.
+ */
+class TraducirServidor(private val datos: DatosDelJuego, private val oficial: () -> CatalogoOficial? = { CatalogoOficial.compartido }) {
     private val tr = datos.traductor
     private val monstruoPorNombre: Map<String, String> by lazy {
         datos.monstruos.values.associate { sinAcentos(it.nombrePt) to it.nombre }
@@ -143,7 +147,7 @@ class TraducirServidor(private val datos: DatosDelJuego) {
         return null
     }
 
-    fun texto(t: String?): String = tr?.texto(t) ?: (t ?: "")
+    fun texto(t: String?): String = t?.let { oficial()?.traducir(it) } ?: tr?.texto(t) ?: (t ?: "")
 
     fun monstruo(id: Int?, nombre: String?): String =
         id?.let { datos.monstruos[it]?.nombre } ?: nombre?.let { monstruoPorNombre[sinAcentos(it)] } ?: texto(nombre)

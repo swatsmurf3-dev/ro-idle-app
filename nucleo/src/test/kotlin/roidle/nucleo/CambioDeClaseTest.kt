@@ -76,7 +76,7 @@ class CambioDeClaseTest {
         assertTrue(PlanDeClase.decidir(null, false, "Novice", 5, 6, m, datos.clases) is PasoDeClase.Nada)
         // La de Espadachim, aunque la de Mago esté a medias.
         val p = PlanDeClase.decidir(tyr, true, "Novice", 10, 12, m, datos.clases)
-        assertEquals(PasoDeClase.Prueba("prova-espadachim", "Prova de Vocação: Espadachim", "Espadachim"), p)
+        assertEquals(PasoDeClase.Prueba("prova-espadachim", "Prova de Vocação: Espadachim", "Espadachín"), p)
         // Con una build de Mago, la de Mago.
         assertEquals("prova-mago", (PlanDeClase.decidir(build("bruxo-aoe"), true, "Novice", 10, 12, m, datos.clases) as PasoDeClase.Prueba).id)
         // Sin el Marco todavía, espera.

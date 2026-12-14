@@ -42,6 +42,24 @@ object Maestrias {
     const val BRANDIR_LANZA = 57         // Blandir Lanza (Brandir Lança): solo sale montado en el Peco Peco (`Requires.State: Riding`)
     const val MONTARIA = 63              // Montaria: la que deja subir al Peco Peco
     const val CORRER = 411               // Velocidad del Taekwon (Corrida): +10 ATK por nivel sin arma
+    const val ACCION_EN_CADENA = 511      // del Pistolero: golpe doble con revólver (estimado)
+
+    /**
+     * Cómo se llama en el juego en español cada habilidad de las notas (v1.242: antes «Maestría en Espada», «Grito de Guerra», «Puño
+     * Firme»…). Una prueba los compara con `nombresHabilidades` de juego.json.
+     */
+    val NOMBRES: Map<Int, String> = mapOf(
+        MAESTRIA_ESPADA to "Maestría de Espada", MAESTRIA_DOS_MANOS to "Maestría de Mandoble", RECUPERAR_HP to "Aumentar Recuperación de HP",
+        RECUPERAR_SP to "Aumentar Recuperación de SP", ATAQUE_DOBLE to "Doble Ataque", MAESTRIA_LANZA to "Maestría de Lanza",
+        RAPIDEZ_DOS_MANOS to "Mandoble Acelerado", MAESTRIA_MAZA to "Maestría de Maza", PUNO_FIRME to "Vinculación de Empuñadura",
+        PERICIA_ARMAMENTO to "Investigación de Armamento", ADRENALINA to "Ráfaga de Adrenalina", MANEJO_PERFECTO to "Perfección de Arma",
+        FUERZA_VIOLENTA to "Propulsión Máxima", MAESTRIA_KATAR to "Maestría de Katar", GRITO_DE_GUERRA to "Rugido de Batalla",
+        PUNO_DE_HIERRO to "Puños de Hierro", FLAGELO to "Flagelo del Demonio", ODIO_FERAS to "Azote Bestial", MAESTRIA_HACHA to "Maestría de Hacha",
+        ESTUDIO_LIBROS to "Estudio", LECCIONES_MUSICA to "Lecciones de Música", LECCIONES_DANZA to "Lecciones de Baile",
+        BRANDIR_LANZA to "Blandir Lanza", MONTARIA to "Montar Peco Peco", CORRER to "Velocidad", ACCION_EN_CADENA to "Acción en Cadena",
+    )
+    fun nombre(id: Int): String = NOMBRES[id] ?: "habilidad $id"
+
     /** El ícono de estado «Riding» (EFST 27 de la tabla del cliente): montado en el Peco Peco. */
     const val EFST_MONTADO = 27
 
@@ -157,35 +175,35 @@ object Maestrias {
             val n = nv(id); if (n <= 0 || !aplica) return
             atk += n * porNivel; notas += "$nombre +${n * porNivel} ATK"
         }
-        suma(MAESTRIA_ESPADA, 4, arma == "1hSword" || arma == "Dagger", "Maestría en Espada")
-        suma(MAESTRIA_DOS_MANOS, 4, arma == "2hSword", "Maestría a Dos Manos")
+        suma(MAESTRIA_ESPADA, 4, arma == "1hSword" || arma == "Dagger", nombre(MAESTRIA_ESPADA))
+        suma(MAESTRIA_DOS_MANOS, 4, arma == "2hSword", nombre(MAESTRIA_DOS_MANOS))
         suma(MAESTRIA_LANZA, lanzaPorNivel(yo.montado == true), arma == "1hSpear" || arma == "2hSpear",
-            if (yo.montado == true) "Maestría en Lanza (montado)" else "Maestría en Lanza")
-        suma(MAESTRIA_MAZA, 3, arma == "Mace" || arma == "2hMace", "Maestría en Maza")
-        suma(MAESTRIA_KATAR, 3, arma == "Katar", "Maestría en Katar")
-        suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", "Puño de Hierro")
-        suma(MAESTRIA_HACHA, 3, arma == "1hAxe" || arma == "2hAxe", "Maestría en Hacha")
-        suma(ESTUDIO_LIBROS, LIBROS_POR_NIVEL, arma == "Book", "Estudio de Libros")
-        suma(LECCIONES_MUSICA, 4, arma == "Musical", "Lecciones de Música")
-        suma(LECCIONES_DANZA, 4, arma == "Whip", "Lecciones de Baile")
-        suma(CORRER, 10, arma == "Fist", "Velocidad")
-        suma(PUNO_FIRME, 4, true, "Puño Firme")
+            if (yo.montado == true) "${nombre(MAESTRIA_LANZA)} (montado)" else nombre(MAESTRIA_LANZA))
+        suma(MAESTRIA_MAZA, 3, arma == "Mace" || arma == "2hMace", nombre(MAESTRIA_MAZA))
+        suma(MAESTRIA_KATAR, 3, arma == "Katar", nombre(MAESTRIA_KATAR))
+        suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", nombre(PUNO_DE_HIERRO))
+        suma(MAESTRIA_HACHA, 3, arma == "1hAxe" || arma == "2hAxe", nombre(MAESTRIA_HACHA))
+        suma(ESTUDIO_LIBROS, LIBROS_POR_NIVEL, arma == "Book", nombre(ESTUDIO_LIBROS))
+        suma(LECCIONES_MUSICA, 4, arma == "Musical", nombre(LECCIONES_MUSICA))
+        suma(LECCIONES_DANZA, 4, arma == "Whip", nombre(LECCIONES_DANZA))
+        suma(CORRER, 10, arma == "Fist", nombre(CORRER))
+        suma(PUNO_FIRME, 4, true, nombre(PUNO_FIRME))
         if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
             val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10
-            atk += d; notas += "Ataque Doble con daga +$d ATK"
+            atk += d; notas += "${nombre(ATAQUE_DOBLE)} con daga +$d ATK"
         }
-        if (nv(FLAGELO) > 0) notas += "Flagelo del Demonio Nv ${nv(FLAGELO)} (no muertos y demonios)"
-        if (nv(ODIO_FERAS) > 0) notas += "Azote Bestial Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
+        if (nv(FLAGELO) > 0) notas += "${nombre(FLAGELO)} Nv ${nv(FLAGELO)} (no muertos y demonios)"
+        if (nv(ODIO_FERAS) > 0) notas += "${nombre(ODIO_FERAS)} Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
         val pocion = 10 * nv(RECUPERAR_HP) + 5 * nv(APRENDER_POCIONES)
         if (pocion > 0) notas += "pociones +$pocion% de cura"
-        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "Pericia en Armamento +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
+        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
         val doble = dobleDeArma(arma, niveles, yo.clase)
-        if (doble > 0) notas += (if (arma == "Revolver") "Reacción en Cadena (estimada)" else "Ataque Doble") + " ${(doble * 100).toInt()}%"
+        if (doble > 0) notas += (if (arma == "Revolver") "${nombre(ACCION_EN_CADENA)} (estimada)" else nombre(ATAQUE_DOBLE)) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
-        if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "Ataque Doble con katar: la otra mano +${Math.round(katar * 100)}%"
-        if (nv(RECUPERAR_SP) > 0) notas += "Recuperación de SP Nv ${nv(RECUPERAR_SP)} (quieto)"
+        if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "${nombre(ATAQUE_DOBLE)} con katar: la otra mano +${Math.round(katar * 100)}%"
+        if (nv(RECUPERAR_SP) > 0) notas += "${nombre(RECUPERAR_SP)} Nv ${nv(RECUPERAR_SP)} (quieto)"
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0
-        if (cura > 0) notas += "Recuperación de HP +%.1f HP/s".format(cura)
+        if (cura > 0) notas += "${nombre(RECUPERAR_HP)} +%.1f HP/s".format(cura)
 
         var amotion = yo.amotionMs
         val sinBuff = amotionSinBuff(yo)
@@ -195,13 +213,13 @@ object Maestrias {
             (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot && arma in CON_HACHA_O_MAZA)
         if (acelera && !yaRapido) { amotion = max(AjustesDelJuego.AMOTION_MINIMA_MS, (amotion * 0.7).toInt()); notas += "ataque 30% más rápido (buff)" }
         val mult = if (nv(FUERZA_VIOLENTA) > 0 && FUERZA_VIOLENTA in usaElBot) 1 + 0.05 * nv(FUERZA_VIOLENTA) else 1.0
-        if (mult > 1) notas += "Fuerza Violenta +${((mult - 1) * 100).toInt()}% daño"
+        if (mult > 1) notas += "${nombre(FUERZA_VIOLENTA)} +${((mult - 1) * 100).toInt()}% daño"
         val perfecto = nv(MANEJO_PERFECTO) > 0 && MANEJO_PERFECTO in usaElBot
-        if (perfecto) notas += "Manejo Perfecto"
+        if (perfecto) notas += nombre(MANEJO_PERFECTO)
         if (yo.medioComoGrande && !perfecto && !yo.sinCastigoDeTamano) notas += "montado con lanza: al mediano como al grande"
-        if (yo.montado == false && nv(BRANDIR_LANZA) > 0 && BRANDIR_LANZA in usaElBot) notas += "Blandir Lanza: solo sale montado en el Peco Peco"
+        if (yo.montado == false && nv(BRANDIR_LANZA) > 0 && BRANDIR_LANZA in usaElBot) notas += "${nombre(BRANDIR_LANZA)}: solo sale montado en el Peco Peco"
         val grito = if (nv(GRITO_DE_GUERRA) > 0 && GRITO_DE_GUERRA in usaElBot) 4 else 0
-        if (grito > 0) notas += "Grito de Guerra +4 STR"
+        if (grito > 0) notas += "${nombre(GRITO_DE_GUERRA)} +4 STR"
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,

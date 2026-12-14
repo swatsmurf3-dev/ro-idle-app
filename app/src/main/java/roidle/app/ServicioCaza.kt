@@ -184,6 +184,8 @@ class ServicioCaza : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // La traducción del propio juego (v1.242), leída en segundo plano antes de que llegue la primera misión.
+        roidle.nucleo.CatalogoOficial.precargar()
         if (intent?.action == ACCION_DETENER) {
             // Desconectaste: una versión nueva que instales después no vuelve a conectar sola (v1.211).
             Preferencias.guardarReanudar(this, 0)
@@ -3639,10 +3641,10 @@ class ServicioCaza : Service() {
         val clave = nombre.lowercase()
         // Cómo terminó la visita al Mestre: se avisa una vez.
         s.claseActiva?.takeIf { it.terminado && mandadosDeClaseVistos.add(it) }?.let { m ->
-            if (m.exito) { avisar(AVISO_CLASE, "$nombre ahora es ${m.nombre}", "Cambió de clase con el Mestre y sigue con su build."); Registro.cambioDeClase[clave] = "Ya es ${m.nombre}." }
+            if (m.exito) { avisar(AVISO_CLASE, "$nombre ahora es ${m.destino.nombreEs}", "Cambió de clase con el Mestre y sigue con su build."); Registro.cambioDeClase[clave] = "Ya es ${m.destino.nombreEs}." }
             else avisar(AVISO_CLASE, "$nombre no cambió de clase", m.motivo.replaceFirstChar { it.uppercase() } + ". Lo vuelvo a intentar más tarde; el diagnóstico trae lo que dijo el Mestre.")
         }
-        s.claseActiva?.takeIf { !it.terminado }?.let { Registro.cambioDeClase[clave] = "Con el Mestre para ser ${it.nombre}."; return null }
+        s.claseActiva?.takeIf { !it.terminado }?.let { Registro.cambioDeClase[clave] = "Con el Mestre para ser ${it.destino.nombreEs}."; return null }
         if (ahora < (proximaRevisionClase[clave] ?: 0L)) return null
         proximaRevisionClase[clave] = ahora + 30_000
         // La clase real (v1.185: con las trascendidas por su nombre, para el renacimiento y el camino trascendido).
@@ -3666,8 +3668,8 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoDeClase.Nada -> if (Registro.cambioDeClase[clave]?.startsWith("Ya es ") == true) Registro.cambioDeClase[clave]!! else ""
             is roidle.nucleo.PasoDeClase.FaltaBuild -> paso.texto
             is roidle.nucleo.PasoDeClase.Esperar -> paso.texto
-            is roidle.nucleo.PasoDeClase.Prueba -> Registro.cambioDeClase[clave]?.takeIf { it.startsWith("Prueba") } ?: "Prueba para ${paso.destino}: «${paso.titulo}»."
-            is roidle.nucleo.PasoDeClase.IrAlMestre -> "Prueba lista: toca ir con el Mestre para ser ${paso.nombre}."
+            is roidle.nucleo.PasoDeClase.Prueba -> Registro.cambioDeClase[clave]?.takeIf { it.startsWith("Prueba") } ?: "Prueba para ${paso.destino}: «${Registro.tr.texto(paso.titulo)}»."
+            is roidle.nucleo.PasoDeClase.IrAlMestre -> "Prueba lista: toca ir con el Mestre para ser ${paso.destino.nombreEs}."
         }
         if (paso is roidle.nucleo.PasoDeClase.FaltaBuild && avisosDeClase[clave] != paso.texto) {
             avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
@@ -3716,8 +3718,8 @@ class ServicioCaza : Service() {
         val clase = roidle.nucleo.Trascendidas.nombre(s.claseActual) ?: return true
         val otras = roidle.nucleo.PlanDeClase.otras(clase, paso.destino.id, Registro.datos.clases)
         val porQue = s.iniciarCambioDeClase(paso, otras)
-        if (porQue == null) { Registro.cambioDeClase[nombre.lowercase()] = "Con el Mestre para ser ${paso.nombre}."; avisar(AVISO_CLASE, "$nombre va con el Mestre", "Va a ser ${paso.nombre} (la clase de su build).") }
-        else Registro.cambioDeClase[nombre.lowercase()] = "Listo para ser ${paso.nombre}; espero ($porQue)."
+        if (porQue == null) { Registro.cambioDeClase[nombre.lowercase()] = "Con el Mestre para ser ${paso.destino.nombreEs}."; avisar(AVISO_CLASE, "$nombre va con el Mestre", "Va a ser ${paso.destino.nombreEs} (la clase de su build).") }
+        else Registro.cambioDeClase[nombre.lowercase()] = "Listo para ser ${paso.destino.nombreEs}; espero ($porQue)."
         return true
     }
 
@@ -3876,12 +3878,12 @@ class ServicioCaza : Service() {
                 automaticasEnCola += paso.id
                 if (paso.id !in p.cola) {
                     p.cola.add(0, paso.id)
-                    Registro.anotar("Cambio de clase: «${paso.titulo}» va primero en el piloto de misiones (para ser ${paso.destino}).")
+                    Registro.anotar("Cambio de clase: «${Registro.tr.texto(paso.titulo)}» va primero en el piloto de misiones (para ser ${paso.destino}).")
                     // Un aviso por prueba (antes salía cada 30 s: el piloto manda al final de la cola lo que solo espera hace más
                     // de 2 min, y esto la volvía a poner primera con otro aviso).
                     if (avisosDeClase[Registro.nombrePersonaje.lowercase()] != "prueba:" + paso.id) {
                         avisosDeClase[Registro.nombrePersonaje.lowercase()] = "prueba:" + paso.id
-                        avisar(AVISO_CLASE, "${Registro.nombrePersonaje}: prueba de clase", "Hace «${paso.titulo}» para ser ${paso.destino}.")
+                        avisar(AVISO_CLASE, "${Registro.nombrePersonaje}: prueba de clase", "Hace «${Registro.tr.texto(paso.titulo)}» para ser ${paso.destino}.")
                     }
                     pilotear(s)
                 } else if (p.cola.firstOrNull() != paso.id && (!p.esperando(paso.id) || System.currentTimeMillis() - pruebaAlFrenteEn >= 10 * 60_000L)) {
@@ -3995,9 +3997,9 @@ class ServicioCaza : Service() {
                     c.pruebaDeClase != paso.id -> {
                         soltarPrueba(c)
                         c.pruebaDeClase = paso.id; c.pilotoClase = roidle.nucleo.PilotoDeMisiones().also { it.agregar(paso.id) }; c.pruebaAccion = ""
-                        Registro.anotar("[${a.quien()}] Cambio de clase: hago «${paso.titulo}» para ser ${paso.destino}" +
+                        Registro.anotar("[${a.quien()}] Cambio de clase: hago «${Registro.tr.texto(paso.titulo)}» para ser ${paso.destino}" +
                             (if (grupoAyudaPruebas()) " (el grupo la caza conmigo)." else " (solo: el grupo no me mueve mientras tanto)."))
-                        if (c.pruebaAvisada != paso.id) { c.pruebaAvisada = paso.id; avisar(AVISO_CLASE, "${a.nombre}: prueba de clase", "Hace «${paso.titulo}» para ser ${paso.destino}.") }
+                        if (c.pruebaAvisada != paso.id) { c.pruebaAvisada = paso.id; avisar(AVISO_CLASE, "${a.nombre}: prueba de clase", "Hace «${Registro.tr.texto(paso.titulo)}» para ser ${paso.destino}.") }
                     }
                     // Su piloto se quedó sin la prueba (una lista a medias la quitó): se vuelve a poner. Antes quedaba sin nada que
                     // hacer y fuera del grupo para siempre (sin seguir al líder: un apoyo dejaba al grupo sin curas).

@@ -6516,3 +6516,134 @@ montada y los nombres del juego en español, de otra sesión del mismo día.)
 - `node disenar.mjs` y `node validar.mjs`, con el `juego.json` de la v1.240: 5 builds, 0 errores, 0 avisos.
 - Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`), sale lo mismo byte a byte.
 - El núcleo, ya con lo de la v1.240: 188 archivos de prueba, 1.042 pruebas, todas bien. La app, en «Pruebas».
+
+## Los nombres del juego en lo que escribe la app y en lo que manda el servidor (v1.242, 14-dic-2026)
+
+**Pedido** (Angel): «Continúa con lo restante»: lo que la v1.240 dejó en «Lo que queda». Esta versión hace los dos primeros puntos:
+los nombres de los textos de la app y lo que manda el servidor. El ASPD montado al probar otra arma y el reparto de la Guarida van en
+la v1.243. (La v1.241 fue la del Bardo de grupo, de otra sesión del mismo día.)
+
+### Lo que pasaba
+
+- Desde la v1.240, los datos (objetos, monstruos, mapas, tiendas) y la lista de habilidades de cada build ya tenían el nombre del
+  juego en español. El resto de lo que escribe la app, no:
+  - las clases, en portugués o con el nombre de la app: «Odalisca», «Templário», «Bruxo», «Aprendiz T» (en el juego, «Bailarina»,
+    «Cruzado», «Hechicero», «Principiante T.»);
+  - las notas del combate y de los buffs: «Maestría en Espada», «Grito de Guerra», «Manejo Perfecto», «Sibilo». Algunas, en
+    portugués: «Assovio», «Beijo da Sorte», «Maçãs de Idun», «Rufar dos Tambores»;
+  - los textos de las guías (nombre, resumen, por qué, cuidados, equipo y cálculos): «Odalisca — Híbrida (látigo, Tirachinas 1 y
+    danzas)», «para la Flecha Melódica», «el Crux Magnum». En los cálculos, códigos como «AC_DOUBLE 10» y monstruos en portugués
+    («Senhora Orc»).
+- Lo que manda el servidor (misiones, la historia, los NPC, los avisos) lo traducía el traductor de la app, palabra por palabra:
+  «Prueba de Vocación: Espadachim», «Cazar 20 Lunático». El catálogo del juego traduce esos textos con sus modelos, pero el teléfono no
+  lo tenía.
+
+### Qué cambia
+
+**1. Las clases con el nombre del juego.** `wiki-oficial.py` guarda en `juego.json › clases` el nombre de cada clase en el catálogo
+(`n`): 39 de las 46 cambian.
+- Espadachim → Espadachín, Noviço → Acólito, Mercador → Comerciante, Gatuno → Ladrón, Templário → Cruzado, Odalisca → Bailarina,
+  Arruaceiro → Pícaro, Justiceiro → Pistolero, Lorde → Lord Caballero, Mestre → Campeón, Professor → Erudito, Criador → Bioquímico,
+  Aprendiz → Principiante.
+- Lo usa todo lo que muestra una clase (`ClaseDelJuego.nombreEs`): la pantalla del personaje, el cambio de clase («Prueba para
+  Espadachín: «Prueba de Vocación: Espadachín»») y el registro.
+- Para reconocer la prueba y al NPC, la app sigue con el nombre en portugués, que es el que manda el servidor.
+
+**2. Las notas del combate y de los buffs**, con el nombre de la habilidad en el juego (`Maestrias.NOMBRES`, `Actuaciones.NOMBRES` y
+la tabla de apoyo, `CatalogoDeApoyo`):
+- las maestrías: «Maestría de Espada +40 ATK» (antes «Maestría en Espada»), «Maestría de Mandoble» («Maestría a Dos Manos»),
+  «Rugido de Batalla +4 STR» («Grito de Guerra»), «Doble Ataque» («Ataque Doble»), «Investigación de Armamento» («Pericia en
+  Armamento»), «Estudio» («Estudio de Libros»), «Acción en Cadena (estimada)» («Reacción en Cadena»);
+- lo del grupo: «Ráfaga de Adrenalina» («Adrenalina Pura»), «Perfección de Arma» («Manejo Perfecto»), «Propulsión Máxima» («Fuerza
+  Violenta»), «Magníficat», «Guardia» («Guardia automática»), «Mejorar Concentración» («Concentración»);
+- las canciones y danzas: «Tablatura Perfecta» (Assovio), «Asesino del Desierto» (Crepúsculo Sangrento), «Manzanas de Idun»,
+  «Ballet en Foco» (Sibilo), «Beso de Diosa» (Beijo da Sorte), «Servicio para Ti» (Dança Cigana);
+- los dúos: «Percepción Mental» (Banquete de Njord), «Ritmo Lento» (Ritmo Caótico), «Tambor Ensordecedor» (Rufar dos Tambores),
+  «Fraseo Armónico» (Anel dos Nibelungos);
+- los espíritus: «Espíritu de Caballero: Aceleración de Una Mano (+30%)» (antes «Espíritu del Caballero: Rapidez con Uma Mão»);
+- la lista de apoyo del bot: «Aumentar AGI», «Ángelus», «Medicar», «Recuperación», «Resucitar», «Mandoble Acelerado», «Protección
+  Arcana»;
+- el autopiloto: «Acción Triple» (antes «Ataque Triple»).
+
+**3. Los textos de las guías, al cargarse** (`NombresDelJuego`). Las guías de `juego.json` y las escritas en la app quedan como están
+escritas; la app las corrige al leerlas:
+- Los nombres viejos de las habilidades (274 en la tabla: los de la app y los portugueses, como «Tirachinas», «Crux Divinum»,
+  «Asovio» o «Maçãs de Idun») y los de las clases pasan al del juego. El nombre del juego sale de `juego.json` (`nombresHabilidades` y
+  las clases): si el juego lo cambia, la guía lo sigue.
+- El artículo de delante sigue al nombre nuevo: «el Bloqueo» → «la Guardia», «del Crux Magnum» → «de la Gran Cruz». Los nombres que
+  en el juego son un verbo van sin artículo: «el Concentrar» → «Mejorar Concentración», «del Afanar» → «de Robar Moneda».
+- Lo que ya tiene el nombre del juego no se toca, ni sus pedazos: «Aumentar Recuperación de SP» no cambia por llevar adentro
+  «Recuperación de SP».
+- «Ráfaga» suelta es la de la build: el Disparo Doble del Arquero o la Secuencia Frenética del Pistolero.
+- Las listas con barra, sin repetir lo común: «Encantar con Llama/Escarcha/Vendaval/Terremoto» → «Dotar
+  Brasa/Tsunami/Tornado/Terremoto».
+- «Redención» era la Devoción del Cruzado, pero en el juego «Redención» es otra habilidad (la del Sacerdote). La única frase que la
+  usaba queda «Devoción y Providencia»; suelta, «Redención» no cambia.
+- Los nombres de clase en portugués que también son otra cosa quedan: el «Mestre» del cambio de clase, monstruos como el «Orc
+  Arqueiro».
+- En los cálculos, los códigos pasan al nombre («AC_DOUBLE 10» → «Disparo Doble 10») y los monstruos al del juego, por su número
+  («Senhora Orc (1273)» → «Orc Lady (1273)», y el mismo nombre más adelante en la línea).
+- Ejemplos: «Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)», «para el Ataque Musical», «La Guardia solo funciona con
+  escudo», «Maestría de Caballería y Montar Peco Peco» (antes «Pericia en Montura y Montura»), «Un Hechicero de nivel 80».
+- Cambian 772 de los 8.515 textos: 134 nombres distintos, 1.178 veces. Los que más: Tirachinas → Flecha Honda (84), Aprendiz →
+  Principiante (75), Flecha Melódica → Ataque Musical (73), Concentrar → Mejorar Concentración (67) y Crux Divinum → Cruz Sagrada
+  (46). De las 194 líneas de cálculos, 135 traían códigos y 93 un monstruo con otro nombre.
+- `nombresHabilidades` trae ahora las 539 habilidades del juego (antes 419). Las que el catálogo no traduce van con el nombre en
+  portugués, que es el que muestra el juego («Kyrie Eleison», «Medicar»).
+
+**4. Lo que manda el servidor, como en el juego en español** (`CatalogoOficial`):
+- El teléfono trae el catálogo del juego: `roidle/nucleo/catalogo-es.json`, 2,8 MB con 21.903 textos y 2.933 modelos. Lo pone
+  `wiki-oficial.py` desde la copia del cliente.
+- `CatalogoOficial` lo usa como el cliente, igual que `herramientas/catalogo_oficial.py`: primero el texto exacto, después los modelos
+  con huecos, por segmentos y por listas.
+- `TraducirServidor` traduce primero con el catálogo. Lo que el juego deja en portugués lo sigue traduciendo el traductor de la app,
+  como antes.
+- Vale para las misiones (nombre, descripción, NPC, objetivos y recompensas), la historia, las pruebas de clase, los avisos y las
+  habilidades del bot.
+- Ejemplos: «Prueba de Vocación: Espadachín» (antes «… Espadachim»), «Cazar 20 Lunatic» (antes «Cazar 20 Lunático»: ahora el
+  objetivo nombra al monstruo como el mapa), «5x Poción Roja», «Recolectar 12 Crisálida», «… Júntalo y entrégalo».
+- Se lee en segundo plano al abrir la app y al arrancar el servicio de caza. En la pantalla, mientras no esté leído, traduce el
+  traductor de la app.
+
+**5. Las herramientas y `CLAUDE.md`**
+- `herramientas/casos-del-catalogo.py` arma los casos de `CatalogoOficialV242Test` (507 textos) con `catalogo_oficial.py`. Si cambia
+  el catálogo, se vuelven a armar.
+- `CLAUDE.md`:
+  - sección nueva, «Los nombres del juego»: dónde se corrigen las guías, qué tablas llevan los nombres de lo que escribe la app y qué
+    hacer con un nombre nuevo;
+  - `wiki-oficial.py` también deja el catálogo para el teléfono.
+
+### Lo que queda
+
+- Para la v1.243, lo que falta de la v1.240:
+  - montado, el ASPD y el peso son los que dice el servidor: al probar otra arma, la app no recalcula la parte de la Maestría de
+    Caballería;
+  - en la Guarida, el reparto supone que los demás matan tan rápido como tú y cazan los mismos monstruos.
+- En la prosa de las guías, los monstruos, objetos y mapas quedan como están escritos. Las cartas no se llaman como el monstruo
+  («Carta Rana Thara», el monstruo «Thara Frog»), y un nombre suelto no dice cuál de los dos es.
+- Quedan algunas formas cortas («Búho», «Águila», «Kyrie», «Magnus») y palabras en portugués del traductor viejo en algunas guías
+  («no misture», «ajudan»).
+
+### Comprobado
+
+- `wiki-oficial.py` con la copia del 14-dic: 539 habilidades con nombre para las builds (120 más que antes) y el nombre de las 46
+  clases. El catálogo, igual. Ningún nombre de la lista de habilidades de las builds cambia.
+- En las guías se buscaron los nombres en portugués de las 539 habilidades y lo que hacía con ellos el traductor de la app. Todos los
+  que aparecen están en la tabla. Solo sale «Barrera», que es parte del nombre del juego «Barrera de Hielo».
+- `NombresDelJuegoV242Test` (7 pruebas):
+  - las 539 habilidades y las clases del juego;
+  - las notas de las maestrías, los buffs, las canciones y la tabla de apoyo son las del juego;
+  - textos de ejemplo: el artículo, los verbos, lo que ya es del juego, «Ráfaga» según la build, las listas con barra y «Redención»;
+  - los cálculos sin códigos y con el monstruo del juego;
+  - ninguna guía cargada con nombres viejos;
+  - cada nombre nuevo con artículo delante tiene su género;
+  - las tablas apuntan a habilidades y clases que existen, y todo nombre de habilidad de las builds que no es el del juego está en la
+    tabla.
+- `CatalogoOficialV242Test` (3 pruebas): los 507 casos traducen igual que la herramienta en Python, lo que manda el servidor sale como
+  en el juego, y lo que el juego deja en portugués va con el traductor de la app.
+- Cambian 6 pruebas que fijaban los textos de antes:
+  - la de las maestrías («Maestría de Mandoble»), la de los bardos («Ballet en Foco: precisión +3»), la de la lanza montada
+    («Maestría de Lanza (montado) +50 ATK») y la del cambio de clase (el destino, «Espadachín»);
+  - la del traductor («Júntalo y entrégalo») y la de los cursos del grupo («Salsa dulce (se compra en la tienda Ingredientes, en
+    Comodo)»), como en el juego.
+- El núcleo, ya con lo de la v1.241: 190 archivos de prueba, 1.052 pruebas, todas bien. La app, en «Pruebas».

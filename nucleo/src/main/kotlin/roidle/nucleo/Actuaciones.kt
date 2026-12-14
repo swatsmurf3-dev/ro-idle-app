@@ -54,6 +54,27 @@ object Actuaciones {
     const val ESP_TRANSCENDENTAIS = 494
     const val ESP_ESPIRITUALISTA = 461
     const val KAAHI = 463
+    private const val RAPIDEZ_UNA_MANO = 495
+    private const val ADRENALINA_AVANZADA = 459
+    private const val LUZ_SAGRADA = 156
+    private const val ESCUDO_BUMERAN = 251
+    private const val IMPACTO_SONICO = 136
+
+    /**
+     * Cómo se llama en el juego en español cada canción, dúo y espíritu de las notas (v1.242: antes iban en portugués o con los
+     * nombres viejos de la app, «Assovio», «Crepúsculo Sangrento», «Espíritu del Cruzado: Escudo Bumerangue»). Una prueba los
+     * compara con `nombresHabilidades` de juego.json.
+     */
+    val NOMBRES: Map<Int, String> = mapOf(
+        ASSOVIO to "Tablatura Perfecta", CREPUSCULO to "Asesino del Desierto", BRAGI to "Poema de Bragi", IDUN to "Manzanas de Idun",
+        SIBILO to "Ballet en Foco", BEIJO to "Beso de Diosa", DANCA_CIGANA to "Servicio para Ti", NJORD to "Percepción Mental",
+        CAOS to "Ritmo Lento", TAMBORES to "Tambor Ensordecedor", NIBELUNGOS to "Fraseo Armónico",
+        ESP_CAVALEIRO to "Espíritu de Caballero", ESP_FERREIRO to "Espíritu de Herrero", ESP_SACERDOTE to "Espíritu de Sacerdote",
+        ESP_TEMPLARIO to "Espíritu de Cruzado", ESP_MERCENARIO to "Espíritu de Asesino", ESP_MONGE to "Espíritu de Monje",
+        ESP_TRANSCENDENTAIS to "Espíritu de Trascendente", RAPIDEZ_UNA_MANO to "Aceleración de Una Mano",
+        ADRENALINA_AVANZADA to "Ráfaga de Adrenalina Avanzada", LUZ_SAGRADA to "Luz Sagrada", ESCUDO_BUMERAN to "Escudo Bumerán",
+        IMPACTO_SONICO to "Impacto Sónico",
+    )
 
     private val ARTISTAS = setOf("Bard", "Dancer", "Clown", "Gypsy")
     private val COMBOS = setOf(272, 273, 371, 372)
@@ -108,33 +129,33 @@ object Actuaciones {
         val milesimas = Math.round(parte * 1000).toInt()
         fun p(v: Int) = if (milesimas >= 1000) v else (v * milesimas / 1000.0).toInt()
         return when (id) {
-            ASSOVIO -> { if (yaPuesta) return null; val f = p(n + a.agi / 10 + lec / 2); if (f <= 0) return null; l.copy(flee = l.flee + f) to "Assovio: esquiva +$f" }
+            ASSOVIO -> { if (yaPuesta) return null; val f = p(n + a.agi / 10 + lec / 2); if (f <= 0) return null; l.copy(flee = l.flee + f) to "${NOMBRES.getValue(ASSOVIO)}: esquiva +$f" }
             CREPUSCULO -> {
                 if (l.armaTipo in SIN_CREPUSCULO) return null
                 val pct = p(5 + n + a.agi / 20 + lec / 2)
                 // No suma con Rapidez, Adrenalina y afines: vale la mayor.
-                (acelerar(l, pct, yaPuesta) ?: return null) to "Crepúsculo Sangrento: velocidad +$pct%$ya"
+                (acelerar(l, pct, yaPuesta) ?: return null) to "${NOMBRES.getValue(CREPUSCULO)}: velocidad +$pct%$ya"
             }
             BRAGI -> {
                 val lanza = p(3 * n + a.dex / 10 + lec)
                 val espera = p((if (n >= 10) 50 else 3 * n) + a.int / 5 + 2 * lec)
                 if (lanza <= 0 && espera <= 0) return null
-                l.copy(lanzamientoPct = l.lanzamientoPct - lanza, esperaPct = l.esperaPct - espera) to "Poema de Bragi: lanzamiento −$lanza%, espera −$espera%"
+                l.copy(lanzamientoPct = l.lanzamientoPct - lanza, esperaPct = l.esperaPct - espera) to "${NOMBRES.getValue(BRAGI)}: lanzamiento −$lanza%, espera −$espera%"
             }
             IDUN -> {
                 val pct = p(5 + 2 * n + a.vit / 10 + lec / 2)
                 val cura = p(30 + 5 * n + a.vit / 2 + 5 * lec) / 6.0
                 // El HP máximo de más ya está en el del servidor si la tiene puesta; la cura, no.
                 l.copy(hpMax = if (yaPuesta) l.hpMax else l.hpMax * (100 + pct) / 100, curaExtraSeg = l.curaExtraSeg + cura) to
-                    "Maçãs de Idun: HP +$pct%, +${"%.0f".format(cura)} HP/s$ya"
+                    "${NOMBRES.getValue(IDUN)}: HP +$pct%, +${"%.0f".format(cura)} HP/s$ya"
             }
-            SIBILO -> { if (yaPuesta) return null; val h = p(1 + 2 * n + a.dex / 10 + lec); if (h <= 0) return null; l.copy(hit = l.hit + h) to "Sibilo: precisión +$h" }
-            BEIJO -> { if (yaPuesta) return null; val c = p(10 + n + a.luk / 10 + lec / 2); if (c <= 0) return null; l.copy(criticoPct = l.criticoPct + c) to "Beijo da Sorte: crítico +$c" }
+            SIBILO -> { if (yaPuesta) return null; val h = p(1 + 2 * n + a.dex / 10 + lec); if (h <= 0) return null; l.copy(hit = l.hit + h) to "${NOMBRES.getValue(SIBILO)}: precisión +$h" }
+            BEIJO -> { if (yaPuesta) return null; val c = p(10 + n + a.luk / 10 + lec / 2); if (c <= 0) return null; l.copy(criticoPct = l.criticoPct + c) to "${NOMBRES.getValue(BEIJO)}: crítico +$c" }
             DANCA_CIGANA -> {
                 val sp = p(15 + n + a.int / 10 + lec / 2)
                 val uso = p(20 + 3 * n + a.int / 10 + lec / 2)
                 // El SP máximo de más ya está en el del servidor si la tiene puesta; el costo de SP, no.
-                l.copy(spMaxPct = if (yaPuesta) l.spMaxPct else l.spMaxPct + sp, spUsoPct = l.spUsoPct - uso) to "Dança Cigana: SP +$sp%, costo de SP −$uso%$ya"
+                l.copy(spMaxPct = if (yaPuesta) l.spMaxPct else l.spMaxPct + sp, spUsoPct = l.spUsoPct - uso) to "${NOMBRES.getValue(DANCA_CIGANA)}: SP +$sp%, costo de SP −$uso%$ya"
             }
             else -> null
         }
@@ -145,10 +166,10 @@ object Actuaciones {
         val n = nv.coerceIn(1, 5)
         if (yaPuesta && (id == TAMBORES || id == NIBELUNGOS)) return null
         return when (id) {
-            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "Rufar dos Tambores: ATK +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
-            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "Anel dos Nibelungos: ATK +${50 + 25 * n}"
-            NJORD -> l.copy(expPct = l.expPct + 15 + 7 * n) to "Banquete de Njord: EXP +${15 + 7 * n}%"
-            CAOS -> l.copy(sinDefVitMonstruo = true) to "Ritmo Caótico: sin la DEF de VIT de los monstruos"
+            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "${NOMBRES.getValue(TAMBORES)}: ATK +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
+            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "${NOMBRES.getValue(NIBELUNGOS)}: ATK +${50 + 25 * n}"
+            NJORD -> l.copy(expPct = l.expPct + 15 + 7 * n) to "${NOMBRES.getValue(NJORD)}: EXP +${15 + 7 * n}%"
+            CAOS -> l.copy(sinDefVitMonstruo = true) to "${NOMBRES.getValue(CAOS)}: sin la DEF de VIT de los monstruos"
             else -> null
         }
     }
@@ -222,22 +243,22 @@ object Actuaciones {
         return when {
             c in setOf("Knight", "Lord_Knight") && sabe(ESP_CAVALEIRO) && (p.niveles[60] ?: 0) >= 10 && l.armaTipo == "1hSword" && "1hSword" !in l.aceleraCon ->
                 acelerar(l, 30, p.activos[EFST_RAPIDEZ_UNA_MANO] != null)?.let { it.copy(aceleraCon = it.aceleraCon + "1hSword") to
-                    "Espíritu del Caballero: Rapidez con Uma Mão (+30%)" }
+                    "${NOMBRES.getValue(ESP_CAVALEIRO)}: ${NOMBRES.getValue(RAPIDEZ_UNA_MANO)} (+30%)" }
             c in setOf("Blacksmith", "Whitesmith") && sabe(ESP_FERREIRO) && (p.niveles[111] ?: 0) >= 5 && l.armaTipo != "Bow" && l.armaTipo !in l.aceleraCon ->
                 acelerar(l, 30, p.activos[EFST_ADRENALINA_TOTAL] != null)?.let { it.copy(aceleraCon = it.aceleraCon + l.armaTipo) to
-                    "Espíritu del Herrero: Adrenalina Concentrada (+30% con cualquier arma)" }
+                    "${NOMBRES.getValue(ESP_FERREIRO)}: ${NOMBRES.getValue(ADRENALINA_AVANZADA)} (+30% con cualquier arma)" }
             c in setOf("Priest", "High_Priest") && sabe(ESP_SACERDOTE) ->
-                l.copy(habExtra = l.habExtra + (156 to 5.0 * (l.habExtra[156] ?: 1.0)), habSp = l.habSp + (156 to 5.0)) to "Espíritu del Sacerdote: Luz Divina ×5"
+                l.copy(habExtra = l.habExtra + (156 to 5.0 * (l.habExtra[156] ?: 1.0)), habSp = l.habSp + (156 to 5.0)) to "${NOMBRES.getValue(ESP_SACERDOTE)}: ${NOMBRES.getValue(LUZ_SAGRADA)} ×5"
             c in setOf("Crusader", "Paladin") && sabe(ESP_TEMPLARIO) ->
-                l.copy(habExtra = l.habExtra + (251 to 2.0 * (l.habExtra[251] ?: 1.0)), habEspera = l.habEspera + (251 to 0.5)) to "Espíritu del Cruzado: Escudo Bumerangue ×2"
+                l.copy(habExtra = l.habExtra + (251 to 2.0 * (l.habExtra[251] ?: 1.0)), habEspera = l.habEspera + (251 to 0.5)) to "${NOMBRES.getValue(ESP_TEMPLARIO)}: ${NOMBRES.getValue(ESCUDO_BUMERAN)} ×2"
             c in setOf("Assassin", "Assassin_Cross") && sabe(ESP_MERCENARIO) ->
-                l.copy(habExtra = l.habExtra + (136 to 2.0 * (l.habExtra[136] ?: 1.0)), habEspera = l.habEspera + (136 to 0.5)) to "Espíritu del Asesino: Lâminas Destruidoras ×2"
+                l.copy(habExtra = l.habExtra + (136 to 2.0 * (l.habExtra[136] ?: 1.0)), habEspera = l.habEspera + (136 to 0.5)) to "${NOMBRES.getValue(ESP_MERCENARIO)}: ${NOMBRES.getValue(IMPACTO_SONICO)} ×2"
             c in setOf("Monk", "Champion") && sabe(ESP_MONGE) ->
-                l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "Espíritu del Monje: los combos cuestan 2 de SP"
+                l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "${NOMBRES.getValue(ESP_MONGE)}: los combos cuestan 2 de SP"
             c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) && p.activos[EFST_ENLACE] == null -> {
                 val s = minOf(50, max(0, l.nivel - 10))
                 Buffs.atributos(l, str = s, agi = s, dex = s, int = s, luk = s).let { it.copy(atributos = it.atributos.copy(vit = it.atributos.vit + s), defVit = it.defVit + s) } to
-                    "Espíritu de los Transcendentales: +$s a cada atributo"
+                    "${NOMBRES.getValue(ESP_TRANSCENDENTAIS)}: +$s a cada atributo"
             }
             else -> null
         }

@@ -34,15 +34,28 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   ```
   (monstruos con su botín, mapas con su población y su reaparición, «dónde cae» cada objeto, % y factor por clase de cada habilidad,
   efectos y pesos a `juego.json`; la versión del motor queda en su clave `motor`). `wiki-oficial.py` también pone los nombres como
-  en el juego en español (objetos, monstruos, mapas, habilidades, tiendas y `nombresHabilidades` para las builds) con
-  `i18n/es/catalogo.json.gz`, el de la copia junto a `wiki/` (`herramientas/catalogo_oficial.py` lo usa como el cliente). Después,
-  las pruebas que fijan números del balance (y las de los drops: `GuaridaV238Test`, `MaterialesMejoraTest`, las listas de farmeo; y
-  si cambian los nombres, las que los citan: `NombresOficialesV240Test`, las listas de farmeo). Si cambian los drops citados en
-  las guías calculadas, corregir el % en `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
+  en el juego en español (objetos, monstruos, mapas, habilidades, tiendas, clases y `nombresHabilidades` para las builds) con
+  `i18n/es/catalogo.json.gz`, el de la copia junto a `wiki/` (`herramientas/catalogo_oficial.py` lo usa como el cliente), y deja ese
+  catálogo en `nucleo/src/main/resources/roidle/nucleo/catalogo-es.json`: con él el teléfono traduce lo que manda el servidor
+  (`CatalogoOficial`). Después, las pruebas que fijan números del balance (y las de los drops: `GuaridaV238Test`,
+  `MaterialesMejoraTest`, las listas de farmeo; y si cambian los nombres, las que los citan: `NombresOficialesV240Test`,
+  `NombresDelJuegoV242Test`, las listas de farmeo; si cambia el catálogo, los casos de `CatalogoOficialV242Test`:
+  `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
+  `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
+
+## Los nombres del juego
+
+Lo que ve el jugador va con los nombres del juego en español. Los textos de las guías (`juego.json` y las escritas en la app) se
+corrigen al cargarse (`NombresDelJuego`: los nombres viejos de habilidades y clases, y en los cálculos los códigos y los monstruos).
+Lo que escribe la app (notas del combate y de los buffs, mensajes) va ya con el nombre del juego (`Maestrias.NOMBRES`,
+`Actuaciones.NOMBRES`, `CatalogoDeApoyo.TABLA`, `ClaseDelJuego.nombreEs`). Un nombre de habilidad o de clase que no sea el del
+juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva artículo delante): `NombresDelJuegoV242Test`
+avisa. Las pruebas que citan textos de la app usan el nombre del juego. Los monstruos, objetos y mapas dentro de la prosa de las
+guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana Thara», el monstruo «Thara Frog»).
 
 ## El plan vigente
 

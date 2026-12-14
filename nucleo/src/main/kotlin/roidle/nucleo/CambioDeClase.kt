@@ -14,8 +14,13 @@ data class MestreDeClase(val nombre: String, val nombreEnJuego: String?, val map
 /** Lo que pide el cambio a una clase: nivel de clase (y de base), si hay que gastar los puntos, el Mestre y la prueba. */
 data class TrocaDeClaseDato(val nivelClase: Int, val nivelBase: Int?, val gastarPuntos: Boolean, val mestre: MestreDeClase?, val prueba: String?, val pruebaTitulo: String?, val pide: List<String>)
 
-/** Una clase del juego: su id (como en las builds: Swordman, Knight…), su número (job), su nombre en portugués y su cambio. */
-data class ClaseDelJuego(val id: String, val job: Int, val nombre: String, val de: List<String>, val para: List<String>, val troca: TrocaDeClaseDato?) {
+/**
+ * Una clase del juego: su id (como en las builds: Swordman, Knight…), su número (job), su nombre en portugués (el del servidor: con él se
+ * reconocen el Mestre y su menú) y su cambio. [nombreEs]: como la ve quien juega en español («Cruzado», «Bailarina», «Lord Caballero»;
+ * juego.json › clases › n, del catálogo del juego; v1.242), para lo que se muestra.
+ */
+data class ClaseDelJuego(val id: String, val job: Int, val nombre: String, val de: List<String>, val para: List<String>, val troca: TrocaDeClaseDato?,
+                         val nombreEs: String = nombre) {
     companion object {
         private fun lista(a: JSONArray?) = a?.let { x -> (0 until x.length()).mapNotNull { x.optString(it).takeIf { s -> s.isNotBlank() } } } ?: emptyList()
         private fun texto(o: JSONObject?, k: String) = o?.takeIf { !it.isNull(k) }?.optString(k)?.takeIf { it.isNotBlank() }
@@ -30,7 +35,8 @@ data class ClaseDelJuego(val id: String, val job: Int, val nombre: String, val d
                     m?.let { x -> texto(x, "mapa")?.let { mapa -> MestreDeClase(texto(x, "nome") ?: "", texto(x, "nomeNoJogo"), mapa, x.optInt("x"), x.optInt("y")) } },
                     texto(p, "missao"), texto(p, "titulo"), lista(p?.optJSONArray("pede")))
             }
-            return ClaseDelJuego(id, o.optInt("job", -1), texto(o, "nome") ?: id, lista(o.optJSONArray("de")), lista(o.optJSONArray("para")), troca)
+            val nombre = texto(o, "nome") ?: id
+            return ClaseDelJuego(id, o.optInt("job", -1), nombre, lista(o.optJSONArray("de")), lista(o.optJSONArray("para")), troca, texto(o, "n") ?: nombre)
         }
 
         fun leerTodas(a: JSONArray?): Map<String, ClaseDelJuego> =
@@ -172,9 +178,9 @@ object PlanDeClase {
         val datos = clases.values.firstOrNull { igual(it.id, sig) }
         val troca = datos?.troca ?: return PasoDeClase.Nada("No conozco el cambio a $sig.")
         // v1.185: el renacimiento (Aprendiz T) y las trascendidas se hacen solas, como los demás cambios (Angel: «automático está bien»).
-        if (nivelClase < troca.nivelClase) return PasoDeClase.Nada("Le faltan ${troca.nivelClase - nivelClase} niveles de clase para ${datos.nombre}.")
-        if (troca.nivelBase != null && nivelBase in 1 until troca.nivelBase) return PasoDeClase.Nada("${datos.nombre} pide nivel base ${troca.nivelBase}.")
-        if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombre}: confirma su build en BOT (el cambio de clase es definitivo y solo sigue la que elijas tú).")
+        if (nivelClase < troca.nivelClase) return PasoDeClase.Nada("Le faltan ${troca.nivelClase - nivelClase} niveles de clase para ${datos.nombreEs}.")
+        if (troca.nivelBase != null && nivelBase in 1 until troca.nivelBase) return PasoDeClase.Nada("${datos.nombreEs} pide nivel base ${troca.nivelBase}.")
+        if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombreEs}: confirma su build en BOT (el cambio de clase es definitivo y solo sigue la que elijas tú).")
         marco ?: return PasoDeClase.Esperar("Esperando el Marco de Classe del servidor.")
         val t = marco.troca
         val oferta = t?.ofertas?.firstOrNull { igual(it.clase, datos.id) }
@@ -182,15 +188,15 @@ object PlanDeClase {
         val prueba = marco.prueba(oferta?.pruebaId) ?: marco.prueba(troca.prueba)
         if (prueba != null && prueba.estado != "concluida") {
             return if (prueba.estado == "bloqueada" && prueba.acao == null) PasoDeClase.Esperar("${prueba.titulo}: ${prueba.recusa ?: "bloqueada todavía"}.")
-                else PasoDeClase.Prueba(prueba.id, prueba.titulo, datos.nombre)
+                else PasoDeClase.Prueba(prueba.id, prueba.titulo, datos.nombreEs)
         }
-        if (t == null || oferta == null) return PasoDeClase.Esperar("El servidor todavía no ofrece ${datos.nombre}" + (t?.recusa?.let { " ($it)" } ?: "") + ".")
-        if (t.estado != "disponivel") return PasoDeClase.Esperar("${datos.nombre}: " + (t.faltas.firstOrNull() ?: t.recusa ?: "todavía no disponible") + ".")
+        if (t == null || oferta == null) return PasoDeClase.Esperar("El servidor todavía no ofrece ${datos.nombreEs}" + (t?.recusa?.let { " ($it)" } ?: "") + ".")
+        if (t.estado != "disponivel") return PasoDeClase.Esperar("${datos.nombreEs}: " + (t.faltas.firstOrNull() ?: t.recusa ?: "todavía no disponible") + ".")
         // El renacimiento viene «disponible» aunque le falte algo (gastar los puntos de habilidad, bajarse del Peco…): el juego no deja
         // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.200: antes se iba igual, no renacía y se reintentaba cada 10 min.
-        if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombre}: falta " + t.faltas.joinToString("; ") + ".")
+        if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombreEs}: falta " + t.faltas.joinToString("; ") + ".")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
-        val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombre}.")
+        val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombreEs}.")
         return PasoDeClase.IrAlMestre(datos, oferta.nombre.ifBlank { datos.nombre }, troca.mestre, oferta.mestre ?: aviso?.mestre, mapa, oferta.viagem ?: aviso?.viagem)
     }
 }

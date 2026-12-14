@@ -415,7 +415,7 @@ object Autopiloto {
         roidle.nucleo.ConfigDeRol.reservarApoyo(cfg, base, spActual, spMax)
         val informe = if (reserva) plan?.copy(razon = "Reserva de SP: ataques activos en pausa hasta recuperar 45% (apoyos conservados)")
         else if (roidle.nucleo.ConfigDeRol.tripleNativo(perfil, rol)) plan?.copy(
-            razon = plan.razon + " · Ataque Triple: rotación nativa por monedas, sin estimación de DPS"
+            razon = plan.razon + " · Acción Triple: rotación nativa por monedas, sin estimación de DPS"
         ) else plan
         return cfg to informe
     }

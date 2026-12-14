@@ -80,10 +80,11 @@ class TraductorTest {
     fun `traduce las misiones del servidor al español`() {
         assertEquals("Cazar 25 Poring", t.texto("Caçar 25 Poring"))
         assertEquals("Habla con un Maestro de Profesión y elige tu clase", t.texto("Fale com um Mestre de Profissão e escolha sua classe"))
-        assertEquals("El Guía necesita Jellopy de Poring para la clase de alquimia. Júntalos y entrégalos.",
+        // v1.242: como en el juego en español (su catálogo); antes, el traductor de la app («Júntalos y entrégalos», «240 de EXP base»).
+        assertEquals("El Guía necesita Jellopy de Poring para la clase de alquimia. Júntalo y entrégalo.",
             t.texto("O Guia precisa de Jellopy de Poring para a aula de alquimia. Junte e entregue."))
         assertEquals("5x Poción Roja", t.recompensa("5x Poção Vermelha"))
-        assertEquals("240 de EXP base", t.texto("240 de EXP de base"))
+        assertEquals("240 de EXP de base", t.texto("240 de EXP de base"))
     }
 
     @Test

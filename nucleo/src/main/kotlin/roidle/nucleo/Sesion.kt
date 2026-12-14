@@ -506,7 +506,7 @@ class Sesion(
         if (viajando) return "está viajando"
         if (turnoDePraca != null || pruebaCanalPase) return "tiene turno en su praça"
         claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, regresoDeClase(), otras)
-        linea("Cambio de clase: voy con ${ir.nombreMestre ?: ir.mestre?.nombre ?: "el Mestre"} (${ir.mapa}) para ser ${ir.nombre}.")
+        linea("Cambio de clase: voy con ${ir.nombreMestre ?: ir.mestre?.nombre ?: "el Mestre"} (${ir.mapa}) para ser ${ir.destino.nombreEs}.")
         claseActiva?.tic(manos, botLigado, claseActual)
         contarVisitaDeClase()
         return null
@@ -2423,7 +2423,7 @@ class Sesion(
             } catch (e: FaltanBytes) {}
             Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
                 destinosDeClase = d
-                if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${it.nombre} (${it.mestre ?: "Mestre"} en ${it.mapa})" } + ".")
+                if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${CatalogoOficial.compartido?.traducir(it.nombre) ?: it.nombre} (${it.mestre ?: "Mestre"} en ${it.mapa})" } + ".")
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
