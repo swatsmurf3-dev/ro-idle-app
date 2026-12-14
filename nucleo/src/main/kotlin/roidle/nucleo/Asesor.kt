@@ -217,6 +217,32 @@ object Proyeccion {
         return r.copy(efectos = ef + r.album, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam)
     }
 
+    /**
+     * [yo] con [pieza], una de su mochila, puesta con su refino, sus cartas y sus runas (v1.236; el equipo según el mapa), en [donde] (la ranura:
+     * la de un accesorio, 8 o 128; 0 = la suya). [conPieza] la proyecta como de tienda (a +0 y sin cartas): aquí entran la DEF de su refino y lo
+     * que sus cartas suman a lo que muestra el servidor (atributos, HP, DEF, precisión…), y lo de las cartas de lo que sale se va (ya estaba en
+     * tus números). Lo que se aplica al pegar o al recibir (el % contra una raza, lo que quita el Sapo de Thara) va en sus efectos, con sus
+     * cartas. Sin armas: las elige el cálculo de armas. Null si no se puede poner (escudo con arma de dos manos) o no es equipo.
+     */
+    fun conPiezaPropia(yo: Luchador, equipado: List<EnMochila>, pieza: EnMochila, datos: DatosDelJuego, donde: Int = 0, spMax: Int = 0): Luchador? {
+        val obj = datos.objeto(pieza.itemId) ?: return null
+        val e = obj.equipo ?: return null
+        if (e.donde and 2 != 0 || e.donde == 0) return null
+        val ranura = if (donde != 0 && donde and e.donde == donde) donde else e.donde
+        val o = if (ranura == e.donde) obj else obj.copy(equipo = e.copy(donde = ranura))
+        val sinCartas = conPieza(yo, equipado, o, datos, pieza.runas) ?: return null
+        // Lo que sale: lo mismo que quita [conPieza] (un accesorio sin ranura dada, el de menos DEF).
+        val salen = quita(equipado, ranura).let { if (ranura == 136) it.sortedBy { x -> defDe(x, datos) }.take(1) else it }
+        fun cartas(l: List<Int>) = l.filter { it > 0 }.mapNotNull { datos.objeto(it)?.efectos }.fold(Efectos()) { a, b -> a + b }
+        val refino = if (e.grupo == "Armor") (pieza.refino * 0.7).toInt() else 0
+        var l = if (refino == 0) sinCartas else sinCartas.copy(defEquipo = sinCartas.defEquipo + refino)
+        l = conEstadisticas(l, cartas(salen.flatMap { it.cartas }), -1, spMax)
+        l = conEstadisticas(l, cartas(pieza.cartas), 1, spMax)
+        // Los efectos de lo puesto, ya con la pieza de verdad (sus cartas y sus runas): [conPieza] los hizo con una a +0 y sin cartas.
+        val nuevo = equipado.filter { it.equipado && it !in salen } + pieza.copy(puesto = ranura.toLong())
+        return l.copy(efectos = Efectos.de(nuevo, datos, yo.clase) + l.album)
+    }
+
     private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>): Luchador? {
         val e = obj.equipo ?: return null
         if (e.donde == 0 || (e.donde and 2 != 0 && e.atk == 0 && e.def == 0)) return null

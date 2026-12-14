@@ -495,7 +495,10 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
 - ✓ v1.235 · **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los
   cambios de equipo). En el panel «Progresión»: «Hoy» y «Con su equipo» (el de ahora frente al anterior en su mapa, 30 min o más con
   cada uno). La EXP que quita el juego al morir ya no cuenta como subir de nivel.
-- **8.7 Equipo según el mapa:** guardar las piezas alternativas y cambiarlas al cambiar de mapa si el peso lo permite.
+- ✓ v1.236 · **8.7 Equipo según el mapa:** lo de la mochila (con su refino, sus cartas y sus runas) que en el mapa donde caza rinde más,
+  medido con el motor (+3 % de EXP por hora o, para quien recibe los golpes, menos riesgo o un 15 % menos de pociones), se lo pone y se
+  recuerda para ese mapa: ahí la revisión de la build no se lo quita; en otro mapa vuelve lo de la build. Lo que rinde más en sus mapas
+  de siempre se guarda (no se vende ni va al armazém) mientras quepa en el 10 % del peso máximo; la forja no lo refina.
 
 ---
 

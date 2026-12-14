@@ -69,6 +69,23 @@ object Registro {
         private set
     /** El progreso de cada día por personaje (v1.235; [roidle.nucleo.ProgresoDiario]). */
     val progreso = roidle.nucleo.ProgresoDiario()
+    /** Lo que cada personaje se pone según el mapa (v1.236; [roidle.nucleo.EquipoDelMapa.Memoria]). */
+    val equipoDelMapa = roidle.nucleo.EquipoDelMapa.Memoria()
+    private val guardadasCache = java.util.concurrent.ConcurrentHashMap<String, Triple<Int, Long, Set<Int>>>()
+
+    /**
+     * Las piezas que [nombre] guarda para sus mapas (v1.236; [roidle.nucleo.EquipoDelMapa.Memoria.guardar]): no se venden ni van al armazém
+     * mientras quepan en el 10 % de su peso máximo. Se pregunta por cada objeto de la mochila: se recuerda 2 s.
+     */
+    fun guardadasPorMapa(nombre: String, mochilaDe: List<roidle.nucleo.EnMochila>, pesoMaximo: Long?): Set<Int> {
+        if (nombre.isBlank() || !Autopiloto.progresionEquipo) return emptySet()
+        val ahora = System.currentTimeMillis()
+        val v = equipoDelMapa.version
+        guardadasCache[nombre]?.let { (ver, en, s) -> if (ver == v && ahora - en in 0L..2_000L) return s }
+        val s = equipoDelMapa.guardar(nombre, mochilaDe, datos, pesoMaximo, ahora)
+        guardadasCache[nombre] = Triple(v, ahora, s)
+        return s
+    }
     @Volatile var catalogo: Catalogo? = null
 
     /**
@@ -290,6 +307,9 @@ object Registro {
         if (comps.any { it.mapa != mapaActual || it.botLigado != true }) return null
         return (listOf(perfilHistorial()) + comps.map { it.perfilHistorial() }).sorted().joinToString("|") + "|exp:" + g.exp
     }
+    /** Todas las piezas que pide [build] en alguna fase (v1.236: lo puesto por el mapa que no es de ellas no se refina). */
+    fun piezasDeLaBuild(build: roidle.nucleo.Build?): Set<Int> = build?.equipoCompleto?.flatMap { f -> f.piezas.flatMap { it.todas } }?.toSet().orEmpty()
+
     /** El día de hoy en el teléfono («2026-12-14»): el progreso se suma por día (v1.235). */
     fun hoy(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
 
@@ -595,7 +615,7 @@ object Registro {
 
     /** ¿La principal vende [o] en la tienda? Con su config, sus misiones, su álbum, su mochila y su build elegida (ver la de abajo). */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build,
-        cocinero = cocinero(parametro("Nivel base"), atributos))
+        cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")))
 
     /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
     fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
@@ -641,7 +661,9 @@ object Registro {
         val prep = roidle.nucleo.EquipoDeBuild.preparacion(r, datos, compraria)
         val primero = if (Autopiloto.refinoPorIgual) null else roidle.nucleo.EquipoDeBuild.refinoPrimero(r.build, nivel, apoyo, datos)
         val limite: (roidle.nucleo.EnMochila) -> Int = { p -> c?.let { Preferencias.limiteRefino(it, x.nombre, p.itemId) } ?: Int.MAX_VALUE }
-        val pasos = roidle.nucleo.PlanDeRefino.evaluar(x.mochila, datos, z ?: 0L, res, apoyo, prep.piezas, prep.reemplazar, limite, primero)
+        // Lo puesto por el mapa que no es de su build no se refina (v1.236), como en la forja.
+        val sinRefinar = equipoDelMapa.sinRefinar(x.nombre, x.mochila, piezasDeLaBuild(r.build))
+        val pasos = roidle.nucleo.PlanDeRefino.evaluar(x.mochila, datos, z ?: 0L, res, apoyo, prep.piezas, prep.reemplazar or sinRefinar, limite, primero)
         val zenyHora = if (apoyo) null else x.rendimiento()?.zenyHora
         val m = roidle.nucleo.EquipoDeBuild.proximasMejoras(r, nivel, clase, x.mochila, datos, z, Autopiloto.reserva, pasos, Autopiloto.fueraDeLaBuild, zenyHora)
         if (m.isEmpty()) return null
@@ -692,6 +714,8 @@ object Registro {
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
         // El progreso del día (v1.235): lo de hoy y lo que rinde con su equipo de ahora frente al anterior, en su mapa.
         l += lineasDeProgreso(x)
+        // El equipo según el mapa (v1.236): lo que se pone en cada mapa y lo que guarda para ellos.
+        equipoDelMapa.texto(x.nombre, datos, x.mochila)?.let { l += "Equipo según el mapa" to it }
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }
         l += "Runas" to textoRunas(x.mochila) { x.sePuedeVender(it) }.ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
@@ -792,13 +816,17 @@ object Registro {
                       /** false: también lo que el NPC no compra (v1.207, para [paraElArmazem]). */
                       conPrecio: Boolean = true,
                       /** Quien cocina: la Culinária guarda solo los ingredientes de lo que cocinaría (v1.211). */
-                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null): Boolean {
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null,
+                      /** Lo que guarda para sus mapas (v1.236; [guardadasPorMapa]): no se vende. */
+                      guardadas: Set<Int> = emptySet()): Boolean {
         val id = o.itemId
         val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
         if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
         // Lo puesto, lo de la cuenta y lo refinado o con cartas (se perdería lo invertido) no se venden nunca; tampoco lo que el NPC no compra.
         if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
+        // Lo que se pone en alguno de sus mapas (v1.236), mientras quepa en el peso.
+        if (id in guardadas) return false
         val obj = datos.objeto(id) ?: return false
         if (conPrecio && obj.ventaNpc <= 0) return false
         val esCarta = id in 4001..4999 || "carta" in sinAcentos(obj.tipo)
@@ -885,19 +913,20 @@ object Registro {
      */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas?,
                       clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>,
-                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null): Int {
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet()): Int {
         val id = o.itemId
         if (o.equipado || o.cantidad <= 0 || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || id in roidle.nucleo.Praca.MONEDAS) return 0
         datos.objeto(id) ?: return 0
-        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero)) return 0
+        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero, guardadas = guardadas)) return 0
         if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos)
-        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero)) return 0
+        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero, guardadas = guardadas)) return 0
         return cuantoVender(o, misiones)
     }
 
     /** Lo de la principal que va al armazém (ver la de arriba); [mochilaDe]: su mochila (la de la sesión, ya en la Kafra). */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
-        paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa, cocinero(parametro("Nivel base"), atributos))
+        paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa, cocinero(parametro("Nivel base"), atributos),
+            guardadasPorMapa(nombrePersonaje, mochilaDe, parametro("Peso máximo")))
 
     /** Cuánto pesa lo que iría al armazém de [mochila] con [cuanto] (de cada pila). */
     fun pesoParaElArmazem(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int): Long =

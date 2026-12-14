@@ -90,6 +90,17 @@ class ProgresoDiario {
     }
 
     /**
+     * Los mapas donde más cazó [personaje] en los días que se guardan (v1.236; el equipo según el mapa), de más a menos horas: los que
+     * tienen [minimoS] o más, hasta [cuantos].
+     */
+    @Synchronized fun mapasFrecuentes(personaje: String, cuantos: Int = 3, minimoS: Double = 3600.0): List<String> {
+        val quien = personaje.trim().lowercase()
+        return sumas.entries.filter { it.key.personaje == quien && it.key.mapa.isNotBlank() }.groupBy { it.key.mapa }
+            .mapValues { (_, l) -> l.sumOf { it.value.segundos } }.filterValues { it >= minimoS }
+            .entries.sortedByDescending { it.value }.take(cuantos).map { it.key }
+    }
+
+    /**
      * Lo que rinde [personaje] en [mapa] (solo o en grupo, [grupo]) con el equipo [equipo] frente al equipo anterior en ese mapa y en
      * esas condiciones: el último otro equipo con [MINIMO_S] o más cazando ahí, en los días que se guardan. null si con alguno de los
      * dos hay menos de eso.

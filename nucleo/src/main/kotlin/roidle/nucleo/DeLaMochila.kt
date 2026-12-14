@@ -14,14 +14,22 @@ object DeLaMochila {
      * La primera pieza que conviene ponerse ahora, o null. [recientes] (objeto, ranura) dice si ya se intentó hace poco (no se
      * repite mientras el servidor contesta). Primero la revisión de la build (armadura, cascos, capa, calzado, escudo y
      * accesorios, con lo que no es de la build pero rinde más); después el arma de [plan] (del autopiloto) si ese plan es de algo
-     * de la mochila y sigue valiendo con lo que lleva puesto ([firmaSinMapa]), aunque haya cambiado de mapa.
+     * de la mochila y sigue valiendo con lo que lleva puesto ([firmaSinMapa]), aunque haya cambiado de mapa. [fijas] (v1.236): las ranuras
+     * (máscara) de lo que lleva puesto por el mapa donde caza ([EquipoDelMapa]); la revisión no las cambia mientras siga en ese mapa.
      */
     fun siguiente(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long,
-                  refinoPosible: Boolean, plan: DirectorDeEquipo.Plan?, firmaSinMapa: String, recientes: (Int, Int) -> Boolean): Ponerse? {
+                  refinoPosible: Boolean, plan: DirectorDeEquipo.Plan?, firmaSinMapa: String, recientes: (Int, Int) -> Boolean): Ponerse? =
+        siguiente(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible, plan, firmaSinMapa, 0, recientes)
+
+    /** [siguiente] sin cambiar las ranuras [fijas] (máscara; v1.236). */
+    fun siguiente(build: Build?, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long,
+                  refinoPosible: Boolean, plan: DirectorDeEquipo.Plan?, firmaSinMapa: String, fijas: Int,
+                  recientes: (Int, Int) -> Boolean): Ponerse? {
         if (mochila.isEmpty()) return null
         EquipoDeBuild.revisar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible)?.lineas
             ?.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !recientes(it.objeto, it.ponerEn) &&
-                mochila.any { o -> o.indice == it.indice && o.itemId == it.objeto && !o.equipado } }
+                mochila.any { o -> o.indice == it.indice && o.itemId == it.objeto && !o.equipado } &&
+                ((it.ponerEn.takeIf { r -> r != 0 } ?: datos.objeto(it.objeto)?.equipo?.donde ?: it.ranura.mascara) and fijas) == 0 }
             ?.let { l ->
                 val donde = l.ponerEn.takeIf { it != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: return@let null
                 return Ponerse(l.indice!!, donde, l.objeto, l.texto)

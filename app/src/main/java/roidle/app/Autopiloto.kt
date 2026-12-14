@@ -201,6 +201,37 @@ object Autopiloto {
     private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
 
     /**
+     * El equipo según el mapa (v1.236; [roidle.nucleo.EquipoDelMapa]): lo que cada uno se pondría ahora en su mapa, por nombre. Lo calcula la
+     * vuelta del autopiloto y lo pone el servicio ([ServicioCaza]) si sigue en ese mapa y con esa pieza en la mochila.
+     */
+    val equipoDelMapa = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.EquipoDelMapa.Eleccion>()
+
+    /**
+     * Lo de la mochila de [nombre] que en [mapa] rinde más que lo puesto, medido con el motor (sin lo que piden sus misiones aceptadas), y lo
+     * que rinde más en los otros dos mapas donde más caza ([roidle.nucleo.ProgresoDiario.mapasFrecuentes]): eso se guarda para cuando vuelva
+     * (no se vende mientras quepa en el peso).
+     */
+    private fun elegirPorMapa(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, mochila: List<roidle.nucleo.EnMochila>, mapa: String,
+                              misiones: roidle.nucleo.ListaDeMisiones?, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double,
+                              hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int, recibeGolpes: Boolean) {
+        if (nombre.isBlank()) return
+        val d = Registro.datos
+        val cat = Registro.catalogo
+        val ahora = System.currentTimeMillis()
+        val sueltos = mochila.filter { !it.equipado }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
+        val candidatas = roidle.nucleo.EquipoDelMapa.candidatas(mochila, d, clase, yo.nivel)
+            .filter { (sueltos[it.itemId] ?: 0) > Registro.pedidoPorMisiones(it.itemId, misiones) }
+        val aqui = mapa.substringBefore('@').removeSuffix(".gat")
+        val e = roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, aqui, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas,
+            Registro.equipoDelMapa.enPausa(nombre, aqui, ahora))
+        if (e != null) equipoDelMapa[nombre] = e else equipoDelMapa.remove(nombre)
+        if (candidatas.isEmpty()) return
+        for (otro in Registro.progreso.mapasFrecuentes(nombre).filter { it != aqui }.take(2))
+            roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, otro, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas)
+                ?.let { Registro.equipoDelMapa.anotar(nombre, it, ahora, puesta = false) }
+    }
+
+    /**
      * El nivel del que menos tiene entre los que cazan contigo: tus acompañantes conectados (estén donde estén en este
      * momento) y los del grupo del juego en línea. Ningún mapa que abra por encima se propone ni se elige.
      */
@@ -791,7 +822,20 @@ object Autopiloto {
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
                     refinoPorIgual = refinoPorIgual)
             }
-        }
+            // El equipo según el mapa (v1.236): lo de la mochila que en su mapa rinde más que lo puesto (lo pone el servicio). El que solo
+            // apoya no (el motor no mide sus curas).
+            if (cfg != null && Registro.bot?.ligado == true && roles[nombre]?.rol != roidle.nucleo.Rol.APOYO)
+                elegirPorMapa(nombre, yo, clase, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
+                    Registro.spMax(), recibeGolpes(nombre))
+            else equipoDelMapa.remove(nombre)
+            for ((a,_,la) in comps) {
+                if (a.config == null || a.botLigado != true || a.esApoyoPuro()) { equipoDelMapa.remove(a.nombre); continue }
+                val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
+                val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
+                elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
+                    roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
+            }
+        } else equipoDelMapa.clear()
         planesEquipo = planes
         if (!progresionEquipo) recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
         recs.firstOrNull { it.tienda == null && (it.horasRetorno ?: 99.0) <= topeHoras * 2 }?.let { nuevas += Accion.Farmear(it) }

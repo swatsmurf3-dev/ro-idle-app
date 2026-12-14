@@ -250,7 +250,9 @@ class ServicioCaza : Service() {
                 Registro.historial.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("datos",null))
                 Registro.runasCaidas.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("runas",null))
                 Registro.progreso.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("progreso",null))
+                Registro.equipoDelMapa.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("mapas",null))
                 runasGuardadas = Registro.runasCaidas.version
+                mapasGuardados = Registro.equipoDelMapa.version
                 if (ranurasExternas != null) {
                     require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
                     arrancarAcompanantes(config)
@@ -345,6 +347,8 @@ class ServicioCaza : Service() {
                 if (Registro.anotarProgreso()) historialSinGuardar = true
                 // Como mucho cada 5 min y al detenerse (v1.211): son unos 300 KB y antes se reescribían enteros cada 15–60 s.
                 if (Registro.runasCaidas.version != runasGuardadas) historialSinGuardar = true
+                // Lo elegido por el mapa (v1.236), con el historial.
+                if (Registro.equipoDelMapa.version != mapasGuardados) historialSinGuardar = true
                 if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
             } catch (e: Throwable) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
@@ -439,15 +443,18 @@ class ServicioCaza : Service() {
 
     /** La versión del registro de runas que ya se guardó (v1.223). */
     @Volatile private var runasGuardadas = 0
+    @Volatile private var mapasGuardados = 0
 
     private fun guardarHistorial() {
         historialSinGuardar = false
         historialGuardadoEn = android.os.SystemClock.elapsedRealtime()
         val runas = Registro.runasCaidas.version
+        val mapas = Registro.equipoDelMapa.version
         getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto())
-            .putString("progreso", Registro.progreso.aTexto())
+            .putString("progreso", Registro.progreso.aTexto()).putString("mapas", Registro.equipoDelMapa.aTexto())
             .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }.apply()
         runasGuardadas = runas
+        mapasGuardados = mapas
     }
 
     /** El último error anotado de cada paso del reloj (quién|paso → texto, cuándo): la misma línea no se repite cada segundo. */
@@ -1340,9 +1347,30 @@ class ServicioCaza : Service() {
         val sueltos = mo.filter { !it.equipado }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
         // La pieza rota no entra hasta repararla (v1.218): se elige la siguiente sana, y no queda el hueco esperando a la rota.
         val ponibles = mo.filter { o -> o.equipado || (!o.danada && (sueltos[o.itemId] ?: 0) > Registro.pedidoPorMisiones(o.itemId, misiones)) }
+        // El equipo según el mapa (v1.236): lo que el autopiloto eligió para el mapa donde caza (rinde más ahí, medido con el motor), si sigue
+        // en ese mapa y con esa pieza en la mochila. Mientras cace ahí, la revisión de la build no se lo quita (las ranuras fijas).
+        val mapa = (if (a != null) a.mapa else Registro.mapaActual).substringBefore('@').removeSuffix(".gat")
+        Registro.equipoDelMapa.usar(nombre, mapa, mo, ahora)
+        Autopiloto.equipoDelMapa[nombre]?.let { e ->
+            val o = ponibles.firstOrNull { it.indice == e.pieza.indice && it.itemId == e.pieza.itemId && !it.equipado }
+            if (e.mapa != mapa || o == null) { Autopiloto.equipoDelMapa.remove(nombre); return@let }
+            val ponerEn = if (e.donde == 8 || e.donde == 128) e.donde else 0
+            if (reciente(o.itemId, ponerEn)) return@let
+            val k = "$nombre:${o.itemId}:$ponerEn"
+            val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
+            intentosDePonerse[k] = (n + 1) to ahora
+            Autopiloto.equipoDelMapa.remove(nombre)
+            Registro.equipoDelMapa.anotar(nombre, e, ahora, puesta = true)
+            val texto = e.texto(Registro.datos)
+            Registro.anotar((if (a != null) "[${a.quien()}] " else "") + "Equipo según el mapa (${Registro.datos.mapas[mapa]?.nombre ?: mapa}): me pongo $texto.")
+            Autopiloto.estadoProgresion = "Última acción: $nombre se puso, por el mapa, $texto."
+            s.ponerse(o.indice, e.donde)
+            return
+        }
+        val fijas = Registro.equipoDelMapa.fijas(nombre, mapa, mo)
         val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, ponibles, Registro.datos, zeny,
             roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada,
-            Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), ::reciente) ?: return
+            Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), fijas, ::reciente) ?: return
         val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
         val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
         intentosDePonerse[k] = (n + 1) to ahora
@@ -3116,8 +3144,11 @@ class ServicioCaza : Service() {
                 puedeComprar && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 &&
                     roidle.nucleo.DirectorDeEquipo.claveDeIntento(l.objeto, l.ponerEn) !in intentadas
             }
-            val prep = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
+            val prep0 = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
                 it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
+            // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
+            val prep = prep0.copy(reemplazar = prep0.reemplazar or
+                Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(if (ac != null) ac.build else Autopiloto.build)))
             // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope.
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
             // El turno del refino arriesgado (v1.233): el arma y lo definitivo de su build primero, salvo «Refino: todo por igual».

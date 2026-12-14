@@ -5964,4 +5964,71 @@ mejora («Próximas mejoras») va en la siguiente.
   - dice lo que cambió del equipo; la munición y los trajes no cuentan;
   - al morir, la EXP que baja no cuenta como subir de nivel; el tramo con la muerte solo la suma;
   - guarda 14 días y se lee como se guardó.
+- El núcleo, en verde. La app, en «Pruebas»: la primera vuelta no compiló (el progreso quedó declarado entre los abates propios y su
+  `private set`); se corrigió en el commit siguiente, antes de pasar a `main`.
+
+## El equipo según el mapa (v1.236, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que vayan mejorando como personajes. Este es el paso 7 de la fase 8
+(`PLAN_PROGRESION.md`): el equipo según el mapa.
+
+### Lo que pasaba
+
+- La build y su revisión eligen una pieza por ranura para todos los mapas. Una pieza de la mochila que rinde más en un mapa (el Escudo
+  [1] con la Carta Sapo de Thara, donde casi todo es humanoide) no se ponía nunca. Si no era de la build, se vendía en el siguiente
+  viaje a la tienda.
+- La proyección de una pieza (`Proyeccion.conPieza`) la tomaba siempre como de tienda: a +0 y sin cartas. Lo que suman sus cartas (la
+  Carta Pupa: HP +700) no contaba, y lo de las cartas de la que sale tampoco se quitaba.
+
+### Qué cambia
+
+**1. La pieza propia, proyectada con todo** (`Proyeccion.conPiezaPropia`)
+- La DEF de su refino.
+- Lo que suman sus cartas a lo que muestra el servidor (atributos, HP, DEF, precisión…). Lo de las cartas de lo que sale se quita (ya
+  estaba en sus números).
+- Lo que se aplica al pegar o al recibir (el % contra una raza, lo que quita el Sapo de Thara), en sus efectos.
+- Un accesorio, en la ranura que se pida. Las armas no: las elige el cálculo de armas.
+
+**2. La elección, con el motor, en el mapa donde caza** (`EquipoDelMapa.elegir`, en cada vuelta del autopiloto, con «Comprar y
+refinar equipo»)
+- Prueba cada pieza de la mochila que se puede poner en lugar de lo que lleva en esa ranura. Solo las sanas, de su clase y su nivel; sin
+  armas, munición ni lo que piden sus misiones.
+- La elige si:
+  - sube la EXP por hora un 3 % o más sin subir el riesgo; o
+  - para quien recibe los golpes (el tanque o el que caza solo): baja el riesgo, o gasta al menos un 15 % menos de pociones, sin que la
+    EXP por hora baje más de medio por ciento.
+- Primero lo que baja el riesgo; después, lo que más EXP da.
+- El que solo apoya no: el motor no mide sus curas.
+- El servicio se la pone si sigue en ese mapa y con la pieza en la mochila, y lo anota: «Equipo según el mapa (Alrededores de Geffen
+  (12)): me pongo Escudo [1] con la Carta Sapo de Thara en lugar de Escudo: 31 % menos pociones.»
+
+**3. Lo elegido se recuerda por personaje y mapa** (`EquipoDelMapa.Memoria`, con el historial de combate)
+- Mientras caza en ese mapa, la revisión de la build no se lo quita (`DeLaMochila` con las ranuras fijas). En otro mapa vuelve lo de la
+  build.
+- En ese mapa no se vuelve a cambiar la misma ranura antes de 30 min: la proyección y los números del servidor pueden no coincidir.
+- Lo de la mochila también se prueba en los otros dos mapas donde más caza (1 h o más en los últimos 14 días;
+  `ProgresoDiario.mapasFrecuentes`). Lo que rinde más ahí se guarda para cuando vuelva.
+- Lo guardado no se vende ni va al armazém mientras quepa en el 10 % de su peso máximo, lo más reciente primero. Se olvida a los 7 días
+  sin usarlo.
+- La forja no refina lo puesto por el mapa que no es de su build (es de un solo mapa, y en la forja ya no está en ese mapa). Tampoco
+  sale en «Próximas mejoras».
+
+**4. En el panel «Progresión»:** «Equipo según el mapa»: lo elegido en cada mapa, con lo que gana, y lo que se guarda para cuando cace
+ahí.
+
+### Lo que hay que saber
+
+- Las cartas solo se encajan en las piezas de la build, y lo que cae de los monstruos no trae cartas. Una pieza con cartas en la
+  mochila suele ser una que pusiste tú.
+- Sin el peso máximo todavía (recién conectado), no se guarda nada aparte: se vende como antes.
+
+### Comprobado
+
+- `EquipoDelMapaV236Test` (4 pruebas):
+  - la pieza propia se proyecta con su refino y sus cartas; lo de las cartas que salen se va; el Sapo de Thara va en sus efectos;
+  - un Cruzado con el Escudo [1] con el Sapo de Thara en la mochila: con los Cobolds (todos humanoides) se lo pone (31 % menos
+    pociones); en el Campo de Prontera (sin humanoides), no; con la ranura en pausa, tampoco; ni la rota ni la de otra clase o nivel;
+  - lo elegido se recuerda por mapa; ahí la revisión no cambia esa ranura y sí las demás; la forja no refina lo que no es de la build;
+    se guarda mientras quepa en el 10 % del peso; se olvida a los 7 días; se guarda y se lee igual;
+  - los mapas donde más caza, de más a menos horas.
 - El núcleo, en verde. La app, en «Pruebas».
