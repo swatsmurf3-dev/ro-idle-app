@@ -63,11 +63,12 @@ object Registro {
     @Volatile var abatesSesion: Int? = null
     // Contador local de avisos propios, separado del diagnóstico acumulado del servidor.
     @Volatile var abatesPropiosHistorial: Int = 0
+        private set
     /** Las muertes desde que abrió la app (v1.235; para el progreso del día: solo crece). */
     @Volatile var muertesSesion = 0
+        private set
     /** El progreso de cada día por personaje (v1.235; [roidle.nucleo.ProgresoDiario]). */
     val progreso = roidle.nucleo.ProgresoDiario()
-        private set
     @Volatile var catalogo: Catalogo? = null
 
     /**

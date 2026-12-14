@@ -65,6 +65,7 @@ class Acompanante(val ranura: Int) {
     @Volatile var bot: roidle.nucleo.EstadoBot? = null
     @Volatile var abatesSesion: Int? = null
     @Volatile var abatesPropiosHistorial: Int = 0
+        private set
     /** Sus muertes desde que abrió la app (v1.235; para el progreso del día: solo crece). */
     @Volatile var muertesSesion = 0
         private set
