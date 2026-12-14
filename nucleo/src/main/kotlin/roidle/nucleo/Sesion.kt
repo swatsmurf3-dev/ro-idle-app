@@ -228,6 +228,12 @@ class Sesion(
 
     /** La Culinária de este personaje (v1.209; la pone la app): qué atributos come y cocina, y las recetas; null = apagada. */
     @Volatile var culinaria: Culinaria.Config? = null
+    /**
+     * La salida a farmear el equipo está en su mapa y este personaje pega (v1.232; lo pone el servicio): usa la Goma de Mascar si la
+     * tiene y no hay ya un bono de drop ([BonoDeDrop]).
+     */
+    @Volatile var quiereBonoDeDrop = false
+    private val goma = BonoDeDrop.Uso()
     /** Lo que comió y cocinó en esta sesión (v1.209, para el panel). */
     val cocina = EstadoDeCocina()
 
@@ -1536,6 +1542,15 @@ class Sesion(
         }
     }
 
+    /**
+     * La Goma de Mascar (v1.232), en cada tic de caza: con la salida a farmear en su mapa, si no hay ya un bono de drop. Como la Culinária:
+     * con el bot cazando y la conexión estable, fuera de mandados, y 3 s después de usar otra cosa (comparten la espera).
+     */
+    private fun ticBonoDeDrop() {
+        if (!protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || ahora - cocina.ultimoUso < 3_000) return
+        if (goma.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
+    }
+
     /** Llegó la lista de la cocina: se elige la receta del plan; si no está, se cancela (el kit ya se gastó) y no cocina en 1 h. */
     private fun listaDeCocina(ids: List<Int>) {
         val p = cocina.cocinando?.takeIf { it.elegidaEn == 0L } ?: return
@@ -1865,6 +1880,7 @@ class Sesion(
                 if (protocoloEstable && (medidorPedidoEn == 0L || ahora - maxOf(medidorPedidoEn, medidor.recibidoEn) > 10 * 60_000)) {
                     medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir"))
                 }
+                ticBonoDeDrop()
                 ticCocina()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)

@@ -480,10 +480,12 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   - lo que le hace falta al tanque en su mapa, con el grupo;
   - INT, curación %, Recuperação de SP, SP y costo de SP valen lo que suben lo que cura, por la parte que hace falta (la más alta del
     último día).
-- **8.4 Fuentes que faltan:**
-  - la Goma de Mascar y el Cartão de Drop al empezar una salida a farmear;
-  - la carta de la Torre (pisos 40 y 50) en el plan de cartas;
-  - la Oficina de Chapéus, leída y evaluada sin gastar en runas.
+- ✓ v1.232 · **8.4 Fuentes que faltan:**
+  - la Goma de Mascar: la usan los que pegan al llegar al mapa de una salida a farmear, si no hay ya un bono de drop;
+  - el Cartão de Drop, no: es un bono de la tienda de votos (5 votos) y la app no gasta votos (con ellos se compra también el VIP);
+  - la carta de la Torre (pisos 40 y 50): sale sorteada entre los comunes de la Torre y no se puede buscar; la Torre ya la cobra;
+  - la Oficina de Chapéus, todavía no: es del 11-dic, sus sombreros no están en el contenido del juego y no se sabe dónde está su NPC.
+    Queda para cuando el juego la publique (sin runas).
 - **8.5 Plan de mejoras por personaje:**
   - ganancia, costo y cuándo, la mejor relación primero;
   - comprar y refinar a +4 lo de la fase siguiente antes de llegar;

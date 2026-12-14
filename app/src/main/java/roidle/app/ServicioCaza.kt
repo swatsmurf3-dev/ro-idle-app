@@ -2627,6 +2627,18 @@ class ServicioCaza : Service() {
         val en = salida != null && (aqui || (FarmeoDeEquipo.enElMapa && ahora - farmeoFueraDesde < 3 * 60_000L))
         if (en != FarmeoDeEquipo.enElMapa) { FarmeoDeEquipo.enElMapa = en; companeros.forEach { it.configurarPronto = true } }
         s.botinParaQuienLoRecoge = en && salida?.modo == roidle.nucleo.PlanDeFarmeo.Modo.SOLO
+        marcarBonoDeDrop(s, en)
+    }
+
+    /**
+     * La Goma de Mascar (v1.232): con la salida en su mapa, la usan los que pegan (cada sesión la usa si la tiene y no hay ya un bono de
+     * drop). Un acompañante que no está con el grupo (su praça, su clase), no.
+     */
+    private fun marcarBonoDeDrop(s: Sesion, en: Boolean) {
+        val usan = FarmeoDeEquipo.usanBonoDeDrop
+        fun usa(nombre: String) = en && nombre.trim().lowercase() in usan
+        s.quiereBonoDeDrop = usa(Autopiloto.nombrePrincipal().ifBlank { "principal" })
+        companeros.forEach { it.sesion.quiereBonoDeDrop = conElGrupo(it) && usa(it.a.quien()) }
     }
 
     /**
@@ -2692,6 +2704,7 @@ class ServicioCaza : Service() {
         }
         FarmeoDeEquipo.seguimiento?.buscar(salida.aportes.map { it.pieza })
         FarmeoDeEquipo.salida = salida
+        FarmeoDeEquipo.usanBonoDeDrop = roidle.nucleo.BonoDeDrop.quienes(delGrupo?.second.orEmpty())
         companeros.forEach { it.configurarPronto = true }
         seguirSalida(s, comps, salida, queda)
         return true
@@ -2732,6 +2745,7 @@ class ServicioCaza : Service() {
         val estaba = FarmeoDeEquipo.salida
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; farmeoUltimoTic = 0L; farmeoFueraDesde = 0L; avisosSalida = ""
         s.botinParaQuienLoRecoge = false
+        marcarBonoDeDrop(s, false)
         FarmeoDeEquipo.texto = motivo.replaceFirstChar { it.uppercase() }
         companeros.forEach { it.configurarPronto = true }
         if (estaba != null) Registro.anotar("Equipo: termina la salida a ${Registro.datos.mapas[estaba.mapa]?.nombre ?: estaba.mapa}: $motivo")

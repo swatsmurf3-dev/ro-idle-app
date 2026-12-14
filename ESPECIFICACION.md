@@ -5718,3 +5718,57 @@ que le quitan por segundo (`tanque`, `danoTanqueSeg`).
   - **El director:** la nota de Curar, la de lo que vale cada cosa y los pesos guardados. En un mapa fácil sigue contando lo de antes y lo
     dice. Sin Curar, los fijos.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## La Goma de Mascar en las salidas a farmear (v1.232, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que el bot sepa dónde y cómo conseguir el mejor equipo. Este es el paso 4 de la fase 8
+(`PLAN_PROGRESION.md`): las fuentes que faltaban.
+
+### Lo que pasaba
+
+- **La Goma de Mascar quedaba en la mochila.** La Torre sem Fim la da una vez por personaje en el piso 35 (con 2,5 millones de zeny),
+  ligada a él. Da +100 % de drop, también en las cartas, y la app no la usaba nunca.
+
+### Qué cambia
+
+**1. La Goma, al llegar al mapa de la salida** (`BonoDeDrop`, `Sesion.quiereBonoDeDrop`)
+- Cuando la salida de «Farmear el equipo» está en su mapa, cada uno que pega usa su Goma si:
+  - la tiene en la mochila;
+  - no tiene ya un bono de drop puesto (el estado 252 del juego, «Bônus de Drop (Goma ou Bênção)»: la Goma y la Bênção da Fortuna no se
+    suman).
+- **El que solo apoya no la usa:** no mata, y el bono no le serviría (`BonoDeDrop.quienes`: los integrantes de la salida que no son
+  apoyo).
+- Como la Culinária: con el bot cazando y la conexión estable, fuera de mandados, ni muerto ni de viaje, y 3 s después de usar otra cosa.
+- **Espera a ver el bono puesto.** Si en 15 s no aparece:
+  - si la Goma se gastó, no usa otra en 30 min (el bono puede estar con otro nombre);
+  - si no se gastó, el juego no la dejó usar: lo intenta otra vez en 30 min.
+- Con la salida todavía en su mapa y el bono ya terminado, usa otra si tiene. Al terminar la salida, ninguno la usa.
+- El registro de cada uno lo dice: «Goma de Mascar: la uso para la salida a farmear (+100 % de drop; era la única)» y «bono de drop
+  puesto».
+
+**2. Lo que no se usa solo**
+- **La Bênção da Fortuna** (el mismo bono, de la tienda de cash): se usa a mano.
+- **El Cartão de Drop** (+10 % por 2 h) no es un objeto: es un bono de la tienda de votos y cuesta 5 votos. La app no gasta votos,
+  porque con ellos se compra también el VIP.
+
+### Lo que hay que saber
+
+- **La carta de los pisos 40 y 50 de la Torre** sale sorteada entre los monstruos comunes de la Torre (nunca la misma en los dos). No se
+  puede buscar una en particular; la Torre de la app ya la cobra con lo demás.
+- **La Oficina de Chapéus todavía no se puede usar.** Es nueva (11-dic): es la ventana de los NPC de las misiones de sombreros (el
+  Chapeleiro, el Abuelo, el Cherokee…), donde se hace el sombrero con la receta y, si se quiere, con runas. Pero:
+  - sus sombreros (el de Vaquero, el Sombrero, el Gorro de Piel…) no están en el contenido del juego (ni en la wiki ni en los datos de la
+    app);
+  - no se sabe dónde está su NPC (ni el cliente, ni la wiki, ni las notas de parche lo dicen).
+  
+  Queda para cuando el juego la publique. Ya se sabe cómo se pide y qué contesta, y sería sin runas.
+- No se sabe cuánto dura la Goma en este juego (en el original, 30 min). Si se acaba con la salida en su mapa y tiene otra, usa la otra.
+
+### Comprobado
+
+- `BonoDeDropV232Test` (4 pruebas):
+  - la usa solo con la salida en su mapa y sin el bono puesto; la Bênção no se usa sola;
+  - la usan los que pegan, no el que solo apoya;
+  - espera el bono y no gasta otra si no lo ve; cuando el bono se acaba, usa la otra;
+  - si el juego no la usa, lo dice y espera; si no se pudo mandar, no cuenta como usada.
+- El núcleo, en verde. La app, en «Pruebas».
