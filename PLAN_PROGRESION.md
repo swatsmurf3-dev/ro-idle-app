@@ -529,12 +529,19 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     recupera con Magnificat, +18–45 %.
   - «Cazador — DEX/AGI» → Francotirador, con Visión Total 10: +31–42 %.
   - Stravline (Justiceiro) no renace: el Justiceiro no tiene clase trascendida.
-- **9.4 Las demás builds** (pendiente): faltan 35 de las 39 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.241 · **El Bardo del grupo nuevo** (espadachín, arquero, Sacerdote y Bardo). Angel: «Detalla la builds del bardo entonces que
+  sería la faltante para el grupo».
+  - «Bardo — Apoyo con instrumento» → Ministril, con Poema de Bragi 10 (el Bardo llega a 4): −54 % de conjuración y −81 % de
+    retraso para el grupo.
+  - Sola, +10–26 % de abates por hora.
+  - Sin Volcán de Flechas: mientras canta, el juego no la deja usar.
+- **9.4 Las demás builds** (pendiente): faltan 34 de las 39 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
   - los atributos siguen la tabla trascendida;
-  - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote.
+  - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote;
+  - el Ministril en grupo canta las cuatro canciones y tira Flecha Melódica, nunca Lluvia de Flechas ni Tarot del Destino.
 
 ---
 

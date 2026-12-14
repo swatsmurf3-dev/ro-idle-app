@@ -6399,3 +6399,120 @@ tener el canal más vacío), a ti o a tu grupo te toca uno de cada N + 1.
   mapa, las mejoras, el refino, el progreso diario, los pesos, el traductor y la pantalla del personaje («Pilar», antes «Pilares»).
   También cambia la de los bardos: «Lecciones de Música +40 ATK».
 - La app, en «Pruebas».
+
+## La build trascendida del Bardo de grupo (v1.241, 14-dic-2026)
+
+**Pedido** (Angel): «Para armar un grupo de 4 dónde quiero un espadachin y un arquero, que otros 2 serían los complementos
+perfectos?». La respuesta fue Sacerdote y Hechicero, o Sacerdote y Bardo. Después pidió: «Detalla la builds del bardo entonces que
+sería la faltante para el grupo». Es un punto más de la fase 9 de `PLAN_PROGRESION.md`. (La v1.240 fue la de la lanza
+montada y los nombres del juego en español, de otra sesión del mismo día.)
+
+### Lo que pasaba
+
+- Desde la v1.239, tres de los cuatro del grupo ya tenían su build con parte trascendida: el espadachín (Caballero o Cruzado), el
+  arquero (Cazador) y el Sacerdote. El Bardo no.
+- Al renacer, el Ministril seguía «Bardo — Apoyo con instrumento (Flecha Melódica 1 y canciones)» tal cual:
+  - sin los 52 puntos de atributo de más;
+  - con Poema de Bragi en 4, porque al Bardo no le alcanzan los puntos para más;
+  - con los 20 puntos de habilidad de más del job 70 gastados en relleno.
+
+### Qué cambia
+
+**1. La build** `bardo-suporte` → **Ministril — Apoyo con instrumento (Flecha Melódica 1 y Poema de Bragi 10)**
+- El camino, el equipo y las cartas son los del Bardo: Guitarra +5, y desde el 70 Laúd Oriental +4.
+- Habilidades, 117 puntos:
+  - Aprendiz T: Habilidades Básicas 9.
+  - Arquero T, 39 puntos hasta el job 40: Ojos de Búho 10, Concentrar 10, Ráfaga de Flechas 10 y Ojos de Águila 9.
+  - Ministril, 69 puntos: las del Bardo con todo a 10, más Ojos de Águila 10 y el relleno.
+    - Las del Bardo: Lecciones de Música 10, Flecha Melódica 1, Calentamiento 1, Disonancia 3, Crepúsculo Sangriento 10,
+      Manzanas de Idun 10 y Asovio 10.
+    - Poema de Bragi 10.
+    - El relleno: Lluvia de Flechas 10 y Tarot del Destino 3.
+- Atributos:
+  - los puntos de más van a DEX hasta el 72 y a AGI desde el 73;
+  - INT 50 y VIT 30, como el Bardo;
+  - al 99: AGI 80, VIT 30, INT 50, DEX 97 y LUK 5 (el Bardo: 72/30/50/99/4).
+
+**2. Lo que gana el grupo** (fórmulas del juego, con la ficha del motor al 99)
+
+| Canción | Ministril | Bardo |
+|---|---|---|
+| Poema de Bragi | 10: −54 % de conjuración y −81 % de retraso tras la habilidad | 4: −36 % y −43 % |
+| Crepúsculo Sangriento | +25 % de velocidad de ataque | +24 % |
+| Manzanas de Idun | +33 % de HP máximo y 146 HP cada 6 s | lo mismo |
+| Asovio | +25 de FLEE | +23 |
+
+- Crepúsculo Sangriento no vale con arco ni con pistola.
+- Sola, contra el Bardo de la misma build, en abates por hora: +24 % al 55, +26 % al 70, +10 % al 85 y +12 % al 99.
+- HP al 99: 7.294 contra 5.879.
+
+**3. Lo que no lleva, y por qué**
+- **Volcán de Flechas:**
+  - mientras canta, el juego solo deja usar Flecha Melódica, Calentamiento, Lanzar Flecha y Anhelo de Libertad (`AllowWhenPerforming`
+    en el motor);
+  - en grupo canta todo el tiempo;
+  - el planificador de ataque de la app podría elegirla contra un monstruo, y el Ministril se quedaría sin pegarle.
+- **Las otras del Ministril no sirven en este grupo:**
+  - Anhelo de Libertad pide un dúo en curso con una Gitana;
+  - Control de Marionetas no deja usar otra habilidad mientras dura;
+  - Báculo de Hermode pide estar cerca de un Portal;
+  - Dicha Protectora es un dúo.
+
+**4. En el bot no cambia nada.** El Ministril (4020) es un Bardo para la app:
+- su rol es apoyo con ataque;
+- en grupo pone las cuatro canciones y tira la Flecha Melódica;
+- solo, no canta.
+- Lluvia de Flechas solo sale con arco: con instrumento, la app no la usa.
+- Tarot del Destino va apagada en el bot del juego, y la app tampoco la usa.
+
+**5. Las herramientas** (`herramientas/builds-trascendidas/`)
+- `numeros.mjs`:
+  - las fases del Ministril y del Bardo;
+  - el equipo del Bardo por nivel;
+  - las flechas del elemento de cada monstruo (`municion` puede ser una función del objetivo);
+  - el caso `menestrel`.
+- `node variantes.mjs menestrel`: los números de la build contra el Bardo, y las variantes probadas (DEX o AGI primero; AGI 77 y
+  DEX 99 al 99).
+- `disenar.mjs`: la build con sus textos y la línea de las canciones para el grupo.
+- `validar.mjs`: conoce Tarot del Destino, de la traducción oficial del juego.
+- Con el `juego.json` de la v1.240, `base.mjs` toma los nombres oficiales de las habilidades de ataque:
+  - en las otras 4 builds cambia el nombre guardado de tres habilidades (Puñalada de Lanza, Cruz Sagrada y Disparo Doble), el mismo
+    que la app ya les ponía al cargarlas. Sus textos no cambian;
+  - en los cálculos del Ministril, las flechas llevan su nombre oficial («Flecha de cristal»).
+
+### Lo que hay que saber
+
+- Ahora hay 5 builds con parte trascendida. Faltan 34 de las 39 que pueden renacer (fase 9.4 del plan).
+- Hasta el ~51 sigue siendo Arquero T, con arco y Ráfaga de Flechas:
+  - la Guitarra y el Laúd Oriental (solo Bardo y Ministril) esperan al cambio de clase;
+  - la Flecha Melódica espera a Lecciones de Música 3 (job 4).
+- Ojos de Águila 10 llega hacia el 80 (job 57).
+- Los cálculos son sola: Flecha Melódica y golpe normal. En grupo canta todo el tiempo y no da golpe normal: solo sale la Flecha
+  Melódica, una por punto de SP.
+- Flecha Melódica se queda en 1, como en el Bardo: cuesta 1 SP.
+- Nombres:
+  - en la lista de habilidades salen los del juego en español (v1.240). Los que cambian: Ataque Musical (Flecha Melódica), Asesino
+    del Desierto (Crepúsculo Sangriento), Tablatura Perfecta (Asovio), Sutileza (Calentamiento), Ojo de Buitre (Ojos de Águila),
+    Disparo Doble (Ráfaga de Flechas) y Mejorar Concentración (Concentrar). Volcán de Flechas es Volcán Flecha;
+  - el nombre de la build y sus textos usan los de la app, como el Bardo y las demás guías (la v1.240 lo dejó en «Lo que queda»);
+  - los monstruos de los cálculos llevan el nombre del motor (Orc Arqueiro, Archdam, Zakudam), como las demás builds calculadas.
+
+### Comprobado
+
+- `BuildsTrascendidasV241Test` (4 pruebas):
+  - el Bardo de grupo trae su parte trascendida, con el camino, el equipo y las cartas del Bardo;
+  - `paraClase` da el Bardo (19) hasta el renacimiento y el Ministril desde Aprendiz T (4001, 4004, 4020);
+  - las cuatro canciones van a 10 y Flecha Melódica a 1 (el Bardo: Poema de Bragi 4);
+  - Volcán de Flechas, Control de Marionetas, Báculo de Hermode, Anhelo de Libertad y Dicha Protectora no tienen puntos;
+  - 117 puntos en total;
+  - con instrumento, Lluvia de Flechas no se puede usar y Flecha Melódica sí. Un Ministril es Bardo para el bot (apoyo con
+    ataque):
+    - en grupo, las cuatro canciones entran como apoyo; sin grupo, ninguna;
+    - Lluvia de Flechas, Tarot del Destino y la Flecha Melódica nunca van a la lista de apoyo;
+  - la sesión de un Ministril sigue la parte trascendida, y el registro lo dice.
+- `BuildsTrascendidasV239Test` incluye ahora al Bardo:
+  - las fases caben en `puntos(n) + 52`;
+  - con el árbol de habilidades del servidor, la app aprende 9, 39 y 69 puntos y llega a todas.
+- `node disenar.mjs` y `node validar.mjs`, con el `juego.json` de la v1.240: 5 builds, 0 errores, 0 avisos.
+- Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`), sale lo mismo byte a byte.
+- El núcleo, ya con lo de la v1.240: 188 archivos de prueba, 1.042 pruebas, todas bien. La app, en «Pruebas».

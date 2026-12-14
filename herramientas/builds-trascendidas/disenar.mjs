@@ -1,12 +1,13 @@
-// Arma salida/trascendidas.json y salida/trascendidas.md: la parte trascendida de cuatro builds de la app, con los números del
-// motor del juego que dejó variantes.mjs en salida/numeros.json (y el Sumo Sacerdote, que se calcula aquí).
+// Arma salida/trascendidas.json y salida/trascendidas.md: la parte trascendida de cinco builds de la app, con los números del
+// motor del juego que dejó variantes.mjs en salida/numeros.json (y el Sumo Sacerdote y las canciones del Ministril, que se calculan aquí).
 import fs from 'fs';
 import { B } from './arnes.mjs';
-import { FASES, BASE, atributosAl, JOB_T, JOB_N } from './numeros.mjs';
+import { FASES, BASE, CASOS, atributosAl, JOB_T, JOB_N } from './numeros.mjs';
 
 const N = JSON.parse(fs.readFileSync('salida/numeros.json', 'utf8'));
 const NOMBRES = { LK_AURABLADE: 'Aura de Espada', CR_SHIELDCHARGE: 'Golpe de Escudo', CR_SHIELDBOOMERANG: 'Escudo Bumerán', CR_REFLECTSHIELD: 'Escudo Reflectante',
-  KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón' };
+  KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón',
+  CG_TAROTCARD: 'Tarot del Destino' };
 const nombre = c => NOMBRES[c] ?? B.nombreHabilidad(c);
 /** [[CODIGO, nivel], …] en el orden de aprender → etapas [id, nivel] y habilidades [id, nivelFinal, nombre, código]. */
 function orden(pasos) {
@@ -29,7 +30,7 @@ const ATR = '(STR/AGI/VIT/INT/DEX/LUK)';
 function calculos(n, clase, claseBase, skillTxt, arma) {
   return NIV.flatMap(L => {
     const { t, b } = N.base[n][L];
-    return t.por.map((x, i) => [`Nv ${L}`, `${x.nombre} (${x.alvo})`, x.soloGolpe ? 'golpe normal (la habilidad no le gana)' : skillTxt(L), arma(L),
+    return t.por.map((x, i) => [`Nv ${L}`, `${x.nombre} (${x.alvo})`, x.soloGolpe ? 'golpe normal (la habilidad no le gana)' : skillTxt(L), arma(L, x.alvo),
       x.soloGolpe || !x.danoUso ? null : `${es(x.danoUso)} por uso`, `${es(x.abatesHora / 60, 1)} abates por minuto`,
       `${es(x.abatesHora)} abates por hora; atributos ${t.atr.join('/')} ${ATR}, ${clase} job ${t.jobNivel}; HP ${es(x.hp)}, SP ${es(x.sp)}; ` +
       `${es(x.golesHp ?? 0, 1)} Pociones Blancas/min con el monstruo pegando. ${claseBase} de la misma build (job ${b.jobNivel}, ${b.atr.join('/')}): ` +
@@ -163,9 +164,48 @@ const builds = [];
     ],
     calculos: calculos('atirador', 'Francotirador', 'El Cazador', () => 'Ráfaga de Flechas 10 con Visión Total 10', () => 'Arco de Caza con Flecha de Caza') });
 }
+{ // ── Menestrel (Ministril, v1.241): la del Bardo de grupo ──
+  const o = orden([['NV_BASIC', 9], ['AC_OWL', 10], ['AC_VULTURE', 1], ['AC_CONCENTRATION', 1], ['AC_DOUBLE', 10], ['AC_CONCENTRATION', 10], ['AC_VULTURE', 9],
+    ['BA_MUSICALLESSON', 3], ['BA_MUSICALSTRIKE', 1], ['BA_MUSICALLESSON', 10], ['BD_ADAPTATION', 1], ['BA_DISSONANCE', 3],
+    ['BA_ASSASSINCROSS', 10], ['BA_APPLEIDUN', 10], ['BA_WHISTLE', 10], ['BA_POEMBRAGI', 10], ['AC_VULTURE', 10], ['AC_SHOWER', 10], ['CG_TAROTCARD', 3]]);
+  const V = N.menestrel, T = L => N.base.menestrel[L].t, Bb = L => N.base.menestrel[L].b;
+  // Lo que dan sus canciones al grupo: las fórmulas del juego (motor: skill_unitsetting; Actuaciones.kt) con la ficha del motor al 99.
+  const ficha = trans => {
+    const c = CASOS.menestrel[trans ? 'trans' : 'base'](99), atr = atributosAl(trans ? FASES.menestrel : BASE.menestrel, 99, trans);
+    const equipo = c.equipo.map(e => ({ ...e, cartas: (e.cartas ?? []).slice(0, B.ITEM.get(e.id)?.slots ?? 0) }));
+    const p = B.personaje({ job: c.job, nivel: 99, jobNivel: (trans ? JOB_T : JOB_N)[99], atr, equipo, skills: c.skills, municion: 1752 });
+    return B.motor.simularBasico({ snapshot: p, alvo: 1668, status: c.status }).stats.atributos;
+  };
+  const q = Math.trunc, lec = 10;
+  const canta = (a, bragi) => ({ crep: 15 + q(a.agi / 20) + lec / 2, idun: 25 + q(a.vit / 10) + lec / 2, cura: 80 + q(a.vit / 2) + 5 * lec,
+    flee: 10 + q(a.agi / 10) + lec / 2, lanza: 3 * bragi + q(a.dex / 10) + lec, espera: (bragi >= 10 ? 50 : 3 * bragi) + q(a.int / 5) + 2 * lec });
+  const ft = ficha(true), fb = ficha(false), ct = canta(ft, 10), cb = canta(fb, 4);
+  const hp = NIV.map(L => sube(T(L).por[0].hp, Bb(L).por[0].hp));
+  builds.push({ id: 'bardo-suporte', clase: 'Clown', camino: ['Novice_High', 'Archer_High', 'Clown'],
+    nombre: 'Ministril — Apoyo con instrumento (Flecha Melódica 1 y Poema de Bragi 10)',
+    resumen: `Lo que sigue al renacer de «Bardo — Apoyo con instrumento (Flecha Melódica 1 y canciones)»: las mismas canciones y la Flecha Melódica 1, con Poema de Bragi 10 (el Bardo llega a 4): −${ct.lanza} % de conjuración y −${ct.espera} % de retraso tras la habilidad para el grupo. Los puntos de más van a DEX hasta el 72 y a AGI después. Mata un ${rango('menestrel')} más que el Bardo al mismo nivel y tiene un ${Math.min(...hp)}–${Math.max(...hp)} % más de HP.`,
+    fases: FASES.menestrel, ...o,
+    porque: [
+      `Poema de Bragi 10 es lo que más cambia para el grupo: al Bardo sus 49 puntos solo le dan para la 4; con los 69 del Ministril van las cuatro canciones a 10. Con la ficha del 99 (AGI ${ft.agi}, VIT ${ft.vit}, DEX ${ft.dex}, INT ${ft.int} y Lecciones de Música 10): Poema de Bragi −${ct.lanza} % de conjuración y −${ct.espera} % de retraso tras la habilidad (el Bardo con la 4: −${cb.lanza} % y −${cb.espera} %), Crepúsculo Sangriento +${ct.crep} % de velocidad de ataque (no con arco ni pistola; el Bardo, +${cb.crep} %), Manzanas de Idun +${ct.idun} % de HP máximo y ${ct.cura} HP cada 6 s, y Asovio +${ct.flee} de FLEE (el Bardo, +${cb.flee}).`,
+      'Volcán de Flechas no va: mientras canta, el juego solo deja usar Flecha Melódica, Calentamiento, Lanzar Flecha y Anhelo de Libertad, y en grupo canta todo el tiempo. Si la app la eligiera contra un monstruo, el Ministril se quedaría sin pegarle. Anhelo de Libertad pide un dúo en curso (con una Gitana), Control de Marionetas no deja usar otra habilidad mientras dura, Báculo de Hermode pide estar cerca de un Portal y Dicha Protectora es un dúo: ninguna sirve en este grupo.',
+      `Los 52 puntos de más: DEX primero hasta el 72 (al 55, ${es(T(55).total)} abates/hora contra ${es(V[55].agiDex.total)} con AGI primero) y AGI desde el 73 (al 85, ${es(T(85).total)} contra ${es(V[85].dexAgi.total)} con DEX hasta el final). Al 99, AGI 80 y DEX 97 en vez de 77 y 99: ${es(T(99).total)} contra ${es(V[99].fin99.total)}, y la ficha pasa de 100 de AGI (Crepúsculo y Asovio, +1). INT 50 y VIT 30, como el Bardo.`,
+      `Contra el Bardo de la misma build (mismo instrumento, flechas y objetivos; sola, con Flecha Melódica y golpe normal; abates por hora): ${comp('menestrel')}. HP al 99: ${es(T(99).por[0].hp)} contra ${es(Bb(99).por[0].hp)}.`,
+      'Habilidades: del Arquero T, Ojos de Búho 10, Concentrar 10, Ráfaga de Flechas 10 y Ojos de Águila 9 (los 39 puntos de antes del cambio). Del Ministril: las del Bardo (Lecciones de Música 10, Flecha Melódica 1, Calentamiento, Disonancia 3, Crepúsculo Sangriento 10, Manzanas de Idun 10 y Asovio 10) con Poema de Bragi 10, Ojos de Águila 10 y de relleno Lluvia de Flechas 10 y Tarot del Destino 3.',
+    ],
+    cuidados: [
+      'Flecha Melódica se queda en 1, como en el Bardo: el bot la usa al nivel aprendido y la 1 cuesta 1 SP.',
+      'En grupo canta todo el tiempo y no da golpe normal: solo sale la Flecha Melódica, una por punto de SP. Sola no canta y pega también con el instrumento.',
+      'Hasta el ~51 sigue siendo Arquero T, con arco y Ráfaga de Flechas: la Guitarra y el Laúd Oriental (solo Bardo y Ministril) esperan al cambio de clase, y la Flecha Melódica, a Lecciones de Música 3 (job 4).',
+      `Sola, Kavach Icarus sigue costando unas ${es(T(85).por[0].golesHp, 0)} Pociones Blancas por minuto al 85 (${es(Bb(85).por[0].golesHp, 0)} el Bardo); en grupo los golpes van al tanque.`,
+      'Ojos de Águila 10 llega hacia el 80 (job 57). Lluvia de Flechas (solo sale con arco) y Tarot del Destino (el bot del juego la trae apagada) son relleno: el bot no las usa. El plan de equipo y cartas por nivel es el de la build del Bardo.',
+      'Calculada con el motor de combate del juego: sola, monstruo pegando y Pociones Blancas al 50 % del HP; Concentrar 10 puesto y la flecha del elemento de cada monstruo. Las canciones, con las fórmulas del juego y la ficha del motor. ' + NOTA_JOB('Arquero'),
+    ],
+    calculos: [...calculos('menestrel', 'Ministril', 'El Bardo', () => 'Flecha Melódica 1', (L, alvo) => `${L >= 70 ? 'Laúd Oriental +4' : 'Guitarra +5'} con ${B.nombreObjeto(CASOS.menestrel.trans(L).municion(alvo))}`),
+      `Nv 99 · canciones para el grupo · ficha AGI ${ft.agi}, VIT ${ft.vit}, DEX ${ft.dex}, INT ${ft.int} (el Bardo: ${fb.agi}, ${fb.vit}, ${fb.dex}, ${fb.int}) · Crepúsculo Sangriento 10: +${ct.crep} % de velocidad de ataque (+${cb.crep} %) · Manzanas de Idun 10: +${ct.idun} % de HP y ${ct.cura} HP cada 6 s (+${cb.idun} % y ${cb.cura}) · Asovio 10: +${ct.flee} de FLEE (+${cb.flee}) · Poema de Bragi 10: −${ct.lanza} % de conjuración y −${ct.espera} % de retraso (la 4 del Bardo: −${cb.lanza} % y −${cb.espera} %)`] });
+}
 fs.writeFileSync('salida/trascendidas.json', JSON.stringify({ grupo: 'trascendidas', builds }, null, 1) + '\n');
 // ── El informe ──
-const md = ['# Builds trascendidas', '', 'La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX) y una de arquero. Cada una sigue a su build base después del renacimiento:',
+const md = ['# Builds trascendidas', '', 'La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero y la del Bardo de grupo (v1.241). Cada una sigue a su build base después del renacimiento:',
   'Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos) y la 2ª trascendida (69 puntos); 52 puntos de atributo más que la base en cada nivel. Números del motor de combate del juego (salida/numeros.json).', ''];
 for (const b of builds) {
   md.push(`## ${b.nombre}`, '', `\`${b.id}\` · ${b.camino.join(' › ')}`, '', b.resumen, '', '**Atributos por fase** (STR/AGI/VIT/INT/DEX/LUK)', '');

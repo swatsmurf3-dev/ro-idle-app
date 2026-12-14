@@ -23,8 +23,10 @@ class BuildsTrascendidasV239Test {
     private val PRIMERA = mapOf("Swordman" to 2..8, "Archer" to 43..47, "Acolyte" to 22..35)
 
     @Test fun `las cuatro builds de hoy traen su parte trascendida, con el camino y el equipo de la base`() {
-        assertEquals(setOf("cavaleiro-lanca", "templario-crux", "sacerdote-suporte", "cacador-dex"), conTrans.map { it.id }.toSet())
-        val nombres = mapOf("cavaleiro-lanca" to "Lord Caballero", "templario-crux" to "Paladín", "sacerdote-suporte" to "Sumo Sacerdote", "cacador-dex" to "Francotirador")
+        // Desde la v1.241 también el Bardo de grupo (BuildsTrascendidasV241Test).
+        assertTrue(conTrans.map { it.id }.containsAll(setOf("cavaleiro-lanca", "templario-crux", "sacerdote-suporte", "cacador-dex")))
+        val nombres = mapOf("cavaleiro-lanca" to "Lord Caballero", "templario-crux" to "Paladín", "sacerdote-suporte" to "Sumo Sacerdote", "cacador-dex" to "Francotirador",
+            "bardo-suporte" to "Ministril")
         for (b in conTrans) {
             val t = b.trascendida!!
             assertTrue(t.nombre.startsWith(nombres.getValue(b.id)), t.nombre)

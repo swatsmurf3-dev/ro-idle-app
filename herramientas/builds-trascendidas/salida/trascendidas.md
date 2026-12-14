@@ -1,6 +1,6 @@
 # Builds trascendidas
 
-La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX) y una de arquero. Cada una sigue a su build base después del renacimiento:
+La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero y la del Bardo de grupo (v1.241). Cada una sigue a su build base después del renacimiento:
 Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos) y la 2ª trascendida (69 puntos); 52 puntos de atributo más que la base en cada nivel. Números del motor de combate del juego (salida/numeros.json).
 
 ## Lord Caballero — Lanza, Perforar y Aura de Espada (a pie)
@@ -22,7 +22,7 @@ Lo que sigue al renacer de «Caballero — Lanza y Perforar con INT (a pie)»: e
 
 **Orden de las habilidades**
 
-Habilidades Básicas 9 → Pericia con Espada 10 → Golpe Fulminante 5 → Aumentar Recuperación de HP 10 → Golpe Fulminante 10 → Impacto Explosivo 5 → Pericia con Espada de Dos Manos 4 → Pericia con Lanza 1 → Perforar 10 → Pericia con Lanza 10 → Pericia con Espada de Dos Manos 5 → Aura de Espada 5 → Impacto Explosivo 10 → Provocar 8 → Lanza Bumerán 5 → Contraataque 5 → Rapidez con Dos Manos 10 → Estocada 10
+Habilidades Básicas 9 → Pericia con Espada 10 → Golpe Fulminante 5 → Aumentar Recuperación de HP 10 → Golpe Fulminante 10 → Impacto Explosivo 5 → Pericia con Espada de Dos Manos 4 → Pericia con Lanza 1 → Perforar 10 → Pericia con Lanza 10 → Pericia con Espada de Dos Manos 5 → Aura de Espada 5 → Impacto Explosivo 10 → Provocar 8 → Lanza Bumerán 5 → Contraataque 5 → Rapidez con Dos Manos 10 → Puñalada de Lanza 10
 
 **Por qué**
 
@@ -71,7 +71,7 @@ Lo que sigue al renacer de «Cruzado — Crux Divinum (espada y escudo)»: caza 
 
 **Orden de las habilidades**
 
-Habilidades Básicas 9 → Golpe Fulminante 5 → Pericia con Espada 10 → Golpe Fulminante 10 → Aumentar Recuperación de HP 10 → Impacto Explosivo 9 → Fe 7 → Crux Divinum 10 → Fe 10 → Bloqueo 10 → Medicar 1 → Protección Divina 3 → Flagelo del Mal 5 → Curar 10 → Golpe de Escudo 3 → Escudo Bumerán 3 → Escudo Reflectante 10 → Flagelo del Mal 9
+Habilidades Básicas 9 → Golpe Fulminante 5 → Pericia con Espada 10 → Golpe Fulminante 10 → Aumentar Recuperación de HP 10 → Impacto Explosivo 9 → Fe 7 → Cruz Sagrada 10 → Fe 10 → Bloqueo 10 → Medicar 1 → Protección Divina 3 → Flagelo del Mal 5 → Curar 10 → Golpe de Escudo 3 → Escudo Bumerán 3 → Escudo Reflectante 10 → Flagelo del Mal 9
 
 **Por qué**
 
@@ -164,7 +164,7 @@ Lo que sigue al renacer de «Cazador — DEX/AGI con Ráfaga de Flechas y halcó
 
 **Orden de las habilidades**
 
-Habilidades Básicas 9 → Ojos de Búho 10 → Ojos de Águila 1 → Concentrar 10 → Ráfaga de Flechas 10 → Ojos de Águila 9 → Ojos de Águila 10 → Flagelo de las Fieras 1 → Adiestrar Ave 1 → Ataque Aéreo 5 → Garras de Acero 10 → Visión Total 10 → Lluvia de Flechas 10 → Flagelo de las Fieras 10 → Tiro Certero 5 → Asalto del Halcón 5 → Trampa Resbaladiza 1 → Trampa Aturdidora 1 → Trampa Luminosa 1 → Trampa Sonífera 1 → Trampa Congelante 1 → Instalar Trampa 1 → Trampa Extenuante 1 → Instalar Mina 1 → Trampa Explosiva 4
+Habilidades Básicas 9 → Ojos de Búho 10 → Ojos de Águila 1 → Concentrar 10 → Disparo Doble 10 → Ojos de Águila 9 → Ojos de Águila 10 → Flagelo de las Fieras 1 → Adiestrar Ave 1 → Ataque Aéreo 5 → Garras de Acero 10 → Visión Total 10 → Lluvia de Flechas 10 → Flagelo de las Fieras 10 → Tiro Certero 5 → Asalto del Halcón 5 → Trampa Resbaladiza 1 → Trampa Aturdidora 1 → Trampa Luminosa 1 → Trampa Sonífera 1 → Trampa Congelante 1 → Instalar Trampa 1 → Trampa Extenuante 1 → Instalar Mina 1 → Trampa Explosiva 4
 
 **Por qué**
 
@@ -192,3 +192,54 @@ Habilidades Básicas 9 → Ojos de Búho 10 → Ojos de Águila 1 → Concentrar
 - Nv 85 · Archdam (1668) · Ráfaga de Flechas 10 con Visión Total 10 · Arco de Caza con Flecha de Caza · 3.642 por uso · 9,8 abates por minuto · 588 abates por hora; atributos 1/72/25/14/78/45 (STR/AGI/VIT/INT/DEX/LUK), Francotirador job 62; HP 5.931, SP 538; 4,0 Pociones Blancas/min con el monstruo pegando. El Cazador de la misma build (job 50, 1/72/25/14/77/36): 431 abates por hora, 7,3 pociones/min
 - Nv 99 · Zakudam (1979) · Ráfaga de Flechas 10 con Visión Total 10 · Arco de Caza con Flecha de Caza · 4.101 por uso · 7,2 abates por minuto · 435 abates por hora; atributos 1/78/30/14/99/45 (STR/AGI/VIT/INT/DEX/LUK), Francotirador job 70; HP 8.174, SP 629; 0,0 Pociones Blancas/min con el monstruo pegando. El Cazador de la misma build (job 50, 1/78/30/14/99/36): 304 abates por hora, 3,6 pociones/min
 - Nv 99 · Archdam (1668) · golpe normal (la habilidad no le gana) · Arco de Caza con Flecha de Caza · 12,9 abates por minuto · 774 abates por hora; atributos 1/78/30/14/99/45 (STR/AGI/VIT/INT/DEX/LUK), Francotirador job 70; HP 8.174, SP 629; 0,0 Pociones Blancas/min con el monstruo pegando. El Cazador de la misma build (job 50, 1/78/30/14/99/36): 545 abates por hora, 0,0 pociones/min
+
+## Ministril — Apoyo con instrumento (Flecha Melódica 1 y Poema de Bragi 10)
+
+`bardo-suporte` · Novice_High › Archer_High › Clown
+
+Lo que sigue al renacer de «Bardo — Apoyo con instrumento (Flecha Melódica 1 y canciones)»: las mismas canciones y la Flecha Melódica 1, con Poema de Bragi 10 (el Bardo llega a 4): −54 % de conjuración y −81 % de retraso tras la habilidad para el grupo. Los puntos de más van a DEX hasta el 72 y a AGI después. Mata un 10–26 % más que el Bardo al mismo nivel y tiene un 22–25 % más de HP.
+
+**Atributos por fase** (STR/AGI/VIT/INT/DEX/LUK)
+
+| Niveles | STR | AGI | VIT | INT | DEX | LUK |
+|---|---|---|---|---|---|---|
+| 1–20 | 1 | 3 | 1 | 1 | 48 | 1 |
+| 21–33 | 1 | 18 | 8 | 1 | 55 | 1 |
+| 34–45 | 1 | 18 | 10 | 21 | 65 | 1 |
+| 46–58 | 1 | 22 | 18 | 38 | 72 | 1 |
+| 59–72 | 1 | 33 | 30 | 44 | 82 | 1 |
+| 73–86 | 1 | 55 | 30 | 50 | 91 | 1 |
+| 87–99 | 1 | 80 | 30 | 50 | 97 | 5 |
+
+**Orden de las habilidades**
+
+Habilidades Básicas 9 → Ojos de Búho 10 → Ojos de Águila 1 → Concentrar 1 → Disparo Doble 10 → Concentrar 10 → Ojos de Águila 9 → Lecciones de Música 3 → Ataque Musical 1 → Lecciones de Música 10 → Calentamiento 1 → Disonancia 3 → Crepúsculo Sangriento 10 → Manzanas de Idun 10 → Asovio 10 → Poema de Bragi 10 → Ojos de Águila 10 → Lluvia de Flechas 10 → Tarot del Destino 3
+
+**Por qué**
+
+- Poema de Bragi 10 es lo que más cambia para el grupo: al Bardo sus 49 puntos solo le dan para la 4; con los 69 del Ministril van las cuatro canciones a 10. Con la ficha del 99 (AGI 103, VIT 32, DEX 143, INT 55 y Lecciones de Música 10): Poema de Bragi −54 % de conjuración y −81 % de retraso tras la habilidad (el Bardo con la 4: −36 % y −43 %), Crepúsculo Sangriento +25 % de velocidad de ataque (no con arco ni pistola; el Bardo, +24 %), Manzanas de Idun +33 % de HP máximo y 146 HP cada 6 s, y Asovio +25 de FLEE (el Bardo, +23).
+- Volcán de Flechas no va: mientras canta, el juego solo deja usar Flecha Melódica, Calentamiento, Lanzar Flecha y Anhelo de Libertad, y en grupo canta todo el tiempo. Si la app la eligiera contra un monstruo, el Ministril se quedaría sin pegarle. Anhelo de Libertad pide un dúo en curso (con una Gitana), Control de Marionetas no deja usar otra habilidad mientras dura, Báculo de Hermode pide estar cerca de un Portal y Dicha Protectora es un dúo: ninguna sirve en este grupo.
+- Los 52 puntos de más: DEX primero hasta el 72 (al 55, 1.724 abates/hora contra 1.601 con AGI primero) y AGI desde el 73 (al 85, 2.726 contra 2.640 con DEX hasta el final). Al 99, AGI 80 y DEX 97 en vez de 77 y 99: 1.388 contra 1.372, y la ficha pasa de 100 de AGI (Crepúsculo y Asovio, +1). INT 50 y VIT 30, como el Bardo.
+- Contra el Bardo de la misma build (mismo instrumento, flechas y objetivos; sola, con Flecha Melódica y golpe normal; abates por hora): 1.724 contra 1.393 al 55 (+24 %), 3.031 contra 2.401 al 70 (+26 %), 2.726 contra 2.474 al 85 (+10 %) y 1.388 contra 1.237 al 99 (+12 %). HP al 99: 7.294 contra 5.879.
+- Habilidades: del Arquero T, Ojos de Búho 10, Concentrar 10, Ráfaga de Flechas 10 y Ojos de Águila 9 (los 39 puntos de antes del cambio). Del Ministril: las del Bardo (Lecciones de Música 10, Flecha Melódica 1, Calentamiento, Disonancia 3, Crepúsculo Sangriento 10, Manzanas de Idun 10 y Asovio 10) con Poema de Bragi 10, Ojos de Águila 10 y de relleno Lluvia de Flechas 10 y Tarot del Destino 3.
+
+**Cuidados**
+
+- Flecha Melódica se queda en 1, como en el Bardo: el bot la usa al nivel aprendido y la 1 cuesta 1 SP.
+- En grupo canta todo el tiempo y no da golpe normal: solo sale la Flecha Melódica, una por punto de SP. Sola no canta y pega también con el instrumento.
+- Hasta el ~51 sigue siendo Arquero T, con arco y Ráfaga de Flechas: la Guitarra y el Laúd Oriental (solo Bardo y Ministril) esperan al cambio de clase, y la Flecha Melódica, a Lecciones de Música 3 (job 4).
+- Sola, Kavach Icarus sigue costando unas 38 Pociones Blancas por minuto al 85 (44 el Bardo); en grupo los golpes van al tanque.
+- Ojos de Águila 10 llega hacia el 80 (job 57). Lluvia de Flechas (solo sale con arco) y Tarot del Destino (el bot del juego la trae apagada) son relleno: el bot no las usa. El plan de equipo y cartas por nivel es el de la build del Bardo.
+- Calculada con el motor de combate del juego: sola, monstruo pegando y Pociones Blancas al 50 % del HP; Concentrar 10 puesto y la flecha del elemento de cada monstruo. Las canciones, con las fórmulas del juego y la ficha del motor. Nivel de clase simulado con la ruta de caza: Arquero T job 40 hacia el 51; la 2ª trascendida job 30 al 55, 47 al 70, 62 al 85 y 70 hacia el 95.
+
+**Cálculos**
+
+- Nv 55 · Grand Orc (1213) · Flecha Melódica 1 · Guitarra +5 con Flecha de cristal · 973 por uso · 13,9 abates por minuto · 836 abates por hora; atributos 1/21/18/37/68/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 30; HP 2.024, SP 594; 18,2 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 28, 1/19/18/37/62/1): 692 abates por hora, 18,4 pociones/min
+- Nv 55 · Orc Arqueiro (1189) · Flecha Melódica 1 · Guitarra +5 con Flecha de fuego · 1.051 por uso · 14,8 abates por minuto · 888 abates por hora; atributos 1/21/18/37/68/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 30; HP 2.024, SP 594; 9,8 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 28, 1/19/18/37/62/1): 701 abates por hora, 9,9 pociones/min
+- Nv 70 · Grand Orc (1213) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de cristal · 1.239 por uso · 22,5 abates por minuto · 1.351 abates por hora; atributos 1/32/29/43/80/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 47; HP 3.749, SP 861; 7,0 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 45, 1/32/30/43/74/1): 1.182 abates por hora, 8,6 pociones/min
+- Nv 70 · Kaho (1072) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de cristal · 1.713 por uso · 28,0 abates por minuto · 1.680 abates por hora; atributos 1/32/29/43/80/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 47; HP 3.749, SP 861; 5,1 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 45, 1/32/30/43/74/1): 1.218 abates por hora, 6,9 pociones/min
+- Nv 85 · Kavach Icarus (1656) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de piedra · 1.779 por uso · 33,9 abates por minuto · 2.035 abates por hora; atributos 1/54/30/50/90/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 62; HP 5.469, SP 1.091; 38,2 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/46/30/50/90/1): 1.882 abates por hora, 44,4 pociones/min
+- Nv 85 · Archdam (1668) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de fuego · 873 por uso · 11,5 abates por minuto · 691 abates por hora; atributos 1/54/30/50/90/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 62; HP 5.469, SP 1.091; 6,6 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/46/30/50/90/1): 591 abates por hora, 8,6 pociones/min
+- Nv 99 · Zakudam (1979) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de fuego · 849 por uso · 7,9 abates por minuto · 477 abates por hora; atributos 1/80/30/50/97/5 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 70; HP 7.294, SP 1.275; 0,0 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/72/30/50/99/4): 426 abates por hora, 0,3 pociones/min
+- Nv 99 · Archdam (1668) · Flecha Melódica 1 · Laúd Oriental +4 con Flecha de fuego · 946 por uso · 15,2 abates por minuto · 911 abates por hora; atributos 1/80/30/50/97/5 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 70; HP 7.294, SP 1.275; 0,0 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/72/30/50/99/4): 811 abates por hora, 0,0 pociones/min
+- Nv 99 · canciones para el grupo · ficha AGI 103, VIT 32, DEX 143, INT 55 (el Bardo: 88, 33, 140, 55) · Crepúsculo Sangriento 10: +25 % de velocidad de ataque (+24 %) · Manzanas de Idun 10: +33 % de HP y 146 HP cada 6 s (+33 % y 146) · Asovio 10: +25 de FLEE (+23) · Poema de Bragi 10: −54 % de conjuración y −81 % de retraso (la 4 del Bardo: −36 % y −43 %)

@@ -2,15 +2,16 @@
 // Escribe salida/numeros.json (lo lee disenar.mjs).
 import fs from 'fs';
 import { B } from './arnes.mjs';
-import { FASES, CASOS, medirCaso } from './numeros.mjs';
+import { FASES, BASE, CASOS, medirCaso } from './numeros.mjs';
+import { ajustar } from './fases.mjs';
 function variante(nombre, L, mod, fases = null) {
   const orig = CASOS[nombre].trans, origF = FASES[nombre];
   CASOS[nombre].trans = l => mod(orig(l)); if (fases) FASES[nombre] = fases;
   try { return medirCaso(nombre, L, 'trans'); } finally { CASOS[nombre].trans = orig; FASES[nombre] = origF; }
 }
 const solo = m => ({ total: m.total, atr: m.atr, jobNivel: m.jobNivel, por: m.por.map(x => ({ alvo: x.alvo, nombre: x.nombre, abatesHora: x.abatesHora, danoUso: x.danoUso, golesHp: x.golesHp, hp: x.hp, sp: x.sp, soloGolpe: !!x.soloGolpe })) });
-const out = { base: {}, lorde: {}, paladino: {}, atirador: {} };
-const que = process.argv[2] ? process.argv[2].split(',') : ['lorde', 'paladino', 'atirador'];
+const out = { base: {}, lorde: {}, paladino: {}, atirador: {}, menestrel: {} };
+const que = process.argv[2] ? process.argv[2].split(',') : ['lorde', 'paladino', 'atirador', 'menestrel'];
 for (const n of que) {
   out.base[n] = {};
   for (const L of [55, 70, 85, 99]) { out.base[n][L] = { t: solo(medirCaso(n, L, 'trans')), b: solo(medirCaso(n, L, 'base')) }; console.error(n, L, 'listo'); }
@@ -44,6 +45,13 @@ if (que.includes('atirador')) for (const L of [70, 85, 99]) {
     tiroSinVR: solo(variante('atirador', L, c => ({ ...sinVR(c), skill: 'SN_SHARPSHOOTING', nv: 5, skills: { ...c.skills, SN_SHARPSHOOTING: 5 } }))),
     asaltoSinVR: solo(variante('atirador', L, c => ({ ...sinVR(c), skill: 'SN_FALCONASSAULT', nv: 5, skills: { ...c.skills, SN_FALCONASSAULT: 5 } }))),
   };
+}
+if (que.includes('menestrel')) {
+  // Los 52 puntos: DEX hasta el final o AGI desde el principio (contra DEX hasta el 72 y AGI después), y el 99 con AGI 77 y DEX 99.
+  const dexAgi = ajustar(BASE.menestrel, [['dex', 99], ['agi', 99]]), agiDex = ajustar(BASE.menestrel, [['agi', 99], ['dex', 99]]);
+  const fin99 = [...FASES.menestrel.slice(0, -1), [87, 99, 1, 77, 30, 50, 99, 4]];
+  for (const L of [55, 70, 85, 99]) out.menestrel[L] = { dexAgi: solo(variante('menestrel', L, c => c, dexAgi)), agiDex: solo(variante('menestrel', L, c => c, agiDex)) };
+  out.menestrel[99].fin99 = solo(variante('menestrel', 99, c => c, fin99));
 }
 const f = 'salida/numeros.json', prev = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
 for (const k of Object.keys(out)) prev[k] = { ...(prev[k] ?? {}), ...out[k] };

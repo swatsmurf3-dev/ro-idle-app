@@ -1,4 +1,4 @@
-// Los números de las cuatro builds trascendidas (y de su build base al mismo nivel) con el motor del juego.
+// Los números de las builds trascendidas (y de su build base al mismo nivel) con el motor del juego.
 import { B, medir, pt, mantenimiento } from './arnes.mjs';
 import { ajustar } from './fases.mjs';
 
@@ -32,12 +32,16 @@ export const FASES = {
   paladino: ajustar([[1, 20, 19, 1, 19, 13, 26, 1], [21, 35, 33, 1, 21, 23, 26, 1], [36, 46, 44, 1, 24, 30, 26, 1], [47, 60, 57, 1, 29, 39, 33, 1], [61, 75, 71, 1, 36, 49, 41, 1], [76, 89, 85, 1, 41, 58, 49, 1], [90, 99, 98, 1, 48, 65, 54, 1]], (i, a) => [['str', a[0] + 5], ['int', a[3] + 6], ['vit', 99]]),
   atirador: ajustar([[1, 20, 1, 8, 1, 1, 46, 1], [21, 33, 1, 18, 5, 4, 48, 1], [34, 45, 1, 32, 15, 7, 54, 1], [46, 58, 1, 41, 15, 12, 59, 27], [59, 72, 1, 62, 25, 14, 59, 36], [73, 86, 1, 73, 25, 14, 79, 42], [87, 99, 1, 78, 30, 14, 99, 45]], (i, a) => i < 3 ? [['dex', 99], ['agi', 99]] : [['luk', 99], ['agi', 99]]),
   sumo: ajustar([[1, 20, 1, 1, 12, 35, 1, 1], [21, 40, 1, 1, 25, 54, 10, 1], [41, 55, 1, 1, 40, 62, 25, 1], [56, 70, 1, 1, 53, 77, 30, 1], [71, 85, 1, 1, 65, 95, 30, 1], [86, 99, 1, 1, 88, 99, 40, 1]], [['int', 99], ['vit', 99], ['dex', 99]]),
+  // Ministril (v1.241): las del Bardo, con DEX primero hasta el 72 y AGI desde el 73; al 99, AGI 80 y DEX 97 (la ficha pasa de 100 de AGI).
+  menestrel: ajustar([[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 46, 30, 50, 91, 1], [87, 99, 1, 80, 30, 50, 97, 4]],
+    (i, a) => i < 5 ? [['dex', 99], ['agi', 99]] : i < 6 ? [['agi', 99], ['dex', 99]] : [['agi', 99], ['dex', 99], ['luk', 99]]),
 };
 export const BASE = {
   lorde: [[1, 20, 30, 1, 8, 1, 16, 1], [21, 40, 36, 1, 15, 20, 35, 1], [41, 55, 49, 1, 20, 40, 35, 1], [56, 70, 58, 1, 30, 60, 35, 1], [71, 85, 65, 20, 30, 80, 35, 1], [86, 99, 74, 45, 30, 90, 35, 1]],
   paladino: [[1, 20, 19, 1, 19, 13, 11, 1], [21, 35, 33, 1, 21, 23, 19, 1], [36, 46, 44, 1, 24, 30, 25, 1], [47, 60, 57, 1, 29, 39, 33, 1], [61, 75, 71, 1, 36, 49, 41, 1], [76, 89, 85, 1, 41, 58, 49, 1], [90, 99, 94, 1, 48, 64, 54, 1]],
   atirador: [[1, 20, 1, 8, 1, 1, 37, 1], [21, 33, 1, 18, 5, 4, 48, 1], [34, 45, 1, 32, 15, 7, 54, 1], [46, 58, 1, 41, 15, 12, 59, 27], [59, 72, 1, 62, 25, 14, 59, 36], [73, 86, 1, 73, 25, 14, 79, 36], [87, 99, 1, 78, 30, 14, 99, 36]],
   sumo: [[1, 20, 1, 1, 12, 35, 1, 1], [21, 40, 1, 1, 25, 54, 10, 1], [41, 55, 1, 1, 40, 62, 25, 1], [56, 70, 1, 1, 53, 77, 30, 1], [71, 85, 1, 1, 65, 95, 30, 1], [86, 99, 1, 1, 88, 99, 40, 1]],
+  menestrel: [[1, 20, 1, 1, 1, 1, 40, 1], [21, 33, 1, 18, 8, 1, 48, 1], [34, 45, 1, 18, 10, 21, 58, 1], [46, 58, 1, 20, 18, 38, 66, 1], [59, 72, 1, 33, 30, 44, 76, 1], [73, 86, 1, 46, 30, 50, 91, 1], [87, 99, 1, 72, 30, 50, 99, 4]],
 };
 // Nivel de clase esperado por nivel base (simulación con la ruta del juego y la EXP de clase de sus monstruos).
 export const JOB_T = { 55: 30, 70: 47, 85: 62, 99: 70 }, JOB_N = { 55: 28, 70: 45, 85: 50, 99: 50 };
@@ -45,6 +49,12 @@ export const JOB_T = { 55: 30, 70: 47, 85: 62, 99: 70 }, JOB_N = { 55: 28, 70: 4
 const EQ_LANZA = c => [{ id: 1463, refino: 5, cartas: [c] }, { id: 2228 }, { id: 2242 }, { id: 2316 }, { id: 2505 }, { id: 2405 }, { id: 2627, cartas: [4064] }, { id: 2627, cartas: [4064] }];
 const EQ_CRUZ = [{ id: 1129, refino: 5 }, { id: 2106, refino: 4 }, { id: 2228 }, { id: 2242 }, { id: 2316, refino: 4 }, { id: 2505 }, { id: 2405 }, { id: 2627, cartas: [4079] }, { id: 2627, cartas: [4079] }];
 const EQ_ARCO = [{ id: 1718 }, { id: 2224 }, { id: 2330, cartas: [4031] }, { id: 2503, cartas: [4133] }, { id: 2405 }, { id: 2608, cartas: [4064] }, { id: 2608, cartas: [4064] }];
+// El del Bardo (bardo-suporte): Guitarra +5 del 46 al 69 y Laúd Oriental +4, Sobrepeliz del Halcón y Botas de Vidar desde el 70.
+const EQ_BARDO = L => [L >= 70 ? { id: 1918, refino: 4 } : { id: 1907, refino: 5 }, { id: 2224 }, { id: 2330, cartas: [4031] }, { id: 2103, cartas: [4058] },
+  { id: L >= 70 ? 2516 : 2503, cartas: [4133] }, { id: L >= 70 ? 2418 : 2405, cartas: [4097] }, { id: 2627, cartas: [4064] }, { id: 2627, cartas: [4064] }];
+// La Flecha Melódica usa solo el elemento de la flecha: Cristal contra los de Fuego, Fuego contra los de Tierra, Piedra contra los de Viento.
+const FLECHA_BARDO = { 1213: 1754, 1189: 1752, 1072: 1754, 1656: 1756, 1668: 1752, 1979: 1752 };
+const SK_BARDO = { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 10, BA_MUSICALLESSON: 10, BA_MUSICALSTRIKE: 1, BD_ADAPTATION: 1, BA_DISSONANCE: 3, BA_ASSASSINCROSS: 10 };
 
 export const CASOS = {
   lorde: {
@@ -77,6 +87,14 @@ export const CASOS = {
       skills: { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 10, HT_BEASTBANE: 10, HT_FALCON: 1, HT_BLITZBEAT: 5, HT_STEELCROW: 10 },
       status: [{ status: 'Concentrate', nivel: 10 }] }),
   },
+  // Sola: Flecha Melódica 1 y golpe normal (en grupo canta y solo sale la Flecha Melódica). Ojos de Águila 10 recién al ~75 (job 56).
+  menestrel: {
+    objetivos: { 55: [1213, 1189], 70: [1213, 1072], 85: [1656, 1668], 99: [1979, 1668] },
+    trans: L => ({ job: 'Clown', equipo: EQ_BARDO(L), skill: 'BA_MUSICALSTRIKE', nv: 1, municion: a => FLECHA_BARDO[a],
+      skills: { ...SK_BARDO, AC_VULTURE: L >= 85 ? 10 : 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
+    base: L => ({ job: 'Bard', equipo: EQ_BARDO(L), skill: 'BA_MUSICALSTRIKE', nv: 1, municion: a => FLECHA_BARDO[a],
+      skills: { ...SK_BARDO, AC_SHOWER: 9 }, status: [{ status: 'Concentrate', nivel: 10 }] }),
+  },
 };
 
 /** Abates por hora de un caso a nivel L contra sus objetivos (Visão Real cobrada con su tiempo arriba según el SP). */
@@ -85,7 +103,8 @@ export function medirCaso(nombre, L, cual) {
   const atr = atributosAl(trans ? FASES[nombre] : BASE[nombre], L, trans);
   const jobNivel = (trans ? JOB_T : JOB_N)[L];
   const por = c.objetivos[L].map(alvo => {
-    const m = (skill, status) => medir({ job: cfg.job, nivel: L, jobNivel, atr, equipo: cfg.equipo, skills: cfg.skills, status, ...(skill ? { skill, nv: cfg.nv } : {}), alvo, municion: cfg.municion ?? null });
+    const municion = typeof cfg.municion === 'function' ? cfg.municion(alvo) : (cfg.municion ?? null);
+    const m = (skill, status) => medir({ job: cfg.job, nivel: L, jobNivel, atr, equipo: cfg.equipo, skills: cfg.skills, status, ...(skill ? { skill, nv: cfg.nv } : {}), alvo, municion });
     let con = m(cfg.skill, cfg.status), sin = m(null, cfg.status);
     // Buffs que el SP no alcanza a mantener (Visión Real del Atirador): arriba solo una parte del tiempo.
     const caros = cfg.status.filter(s => s.status === 'Truesight');

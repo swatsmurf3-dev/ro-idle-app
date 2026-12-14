@@ -18,7 +18,8 @@ const BASE_DE = { Lord_Knight: 'Knight', Paladin: 'Crusader', High_Priest: 'Prie
 const PROHIBIDAS = { LK_BERSERK: 'Frenesi no deja beber pociones y deja el HP al mínimo al terminar' };
 // Nombres en español que la app muestra (los del juego vienen en portugués para las de 2ª trascendida).
 const NOMBRES = { LK_AURABLADE: 'Aura de Espada', CR_SHIELDCHARGE: 'Golpe de Escudo', CR_SHIELDBOOMERANG: 'Escudo Bumerán', CR_REFLECTSHIELD: 'Escudo Reflectante',
-  KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón' };
+  KN_SPEARBOOMERANG: 'Lanza Bumerán', SN_SIGHT: 'Visión Total', SN_SHARPSHOOTING: 'Tiro Certero', SN_FALCONASSAULT: 'Asalto del Halcón',
+  CG_TAROTCARD: 'Tarot del Destino' };
 
 // Las builds base (las calculadas de la app): de ahí sale el equipo que hereda la trascendida.
 const bases = new Map();
