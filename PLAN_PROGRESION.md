@@ -306,11 +306,19 @@ Con el próximo diagnóstico confirmar:
       - para subir de nivel no conviene, porque con el grupo de Angel pierde de 5 a 44 % de EXP donde suben;
       - para piezas, cartas y misiones de matar puede servir, en mapas fáciles donde cada uno aguanta solo;
       - la Asa del líder se lleva a los que farmean, según las reglas escritas.
-    - *Pendiente de Angel*, cuáles de estos arreglos:
-      1. que la vista previa de «Cada uno en su zona» cuente la EXP como el juego (hoy queda de 11 a 24 % abajo);
-      2. que la app lea la Asa automática del líder antes de salir en su zona, y avise o salga en grupo;
-      3. que en su zona cada uno cace solo los monstruos de sus piezas;
-      4. que apague «Copiar caçada do líder» al que farmea mientras dura la salida.
+    - *Los arreglos* (Angel pidió los tres primeros: «Haz los tres arreglos»):
+      1. ✓ v1.228: la EXP de «Cada uno en su zona» como la reparte el juego (un fondo, la misma parte para cada uno con el bono de
+         todos); antes quedaba de 11 a 24 % abajo;
+      2. ✓ v1.228: la app lee la Asa automática del líder (y si la cuenta tiene VIP) y avisa; no la cambia;
+      3. ✓ v1.228: en su zona cada uno caza solo los monstruos de sus piezas (nunca jefes): los Guantes, una cada 11,7 h en vez de
+         25,1 h;
+      4. no pedido: que apague «Copiar caçada do líder» al que farmea. La v1.228 solo avisa si la tiene encendida (con ella, el filtro
+         del arreglo 3 no serviría).
+    - *Comprobar:* con «Cada uno en su zona», la vista previa y «Ahora» dicen «Redingo (solo Momia)»; el registro, «[Redingo] Equipo:
+      en su zona caza solo Momia…»; con la Asa automática de la principal encendida, «Ojo: el Bot de … tiene encendida la Asa de
+      Mosca automática…».
+
+      Detalle en `ESPECIFICACION.md`, sección v1.228.
 
 ---
 

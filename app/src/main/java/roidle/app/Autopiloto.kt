@@ -86,7 +86,7 @@ object Autopiloto {
     @Volatile var planPrincipal: roidle.nucleo.HabilidadesPorMonstruo.Plan? = null
     /** Para guardar la config del acompañante y su preferencia de grupo (lo pone el servicio). */
 
-    private fun nombrePrincipal() = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" ·").trim() }
+    fun nombrePrincipal() = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" ·").trim() }
 
     private fun apoyosDe(l: List<roidle.nucleo.SkillDelBot>) = l.filter { it.suporte.isNotBlank() }.associate { it.id to (it.suporte to it.alGrupo) }
 

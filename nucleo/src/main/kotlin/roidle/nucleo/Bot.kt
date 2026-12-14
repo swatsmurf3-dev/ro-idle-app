@@ -79,6 +79,11 @@ data class EstadoBot(
      * el campo (el cliente del juego esconde el selector).
      */
     val farmarPorConta: Boolean? = null,
+    /**
+     * `consumiveis.asa.vip` del mensaje (v1.228; no es la config): la cuenta tiene VIP y el bot usa la Asa de Mosca sola
+     * ([EditarConfig.asaAutomatica]). Sin VIP, el menú del juego dice «Só funciona com VIP». Null = no vino el campo.
+     */
+    val asaVip: Boolean? = null,
 ) {
     /** Una línea para la pantalla: «Atacando Lunático», «Buscando objetivo»… */
     fun frase(): String {
@@ -171,6 +176,7 @@ data class EstadoBot(
                 avisos = j.optJSONArray("avisos")?.let { a -> (0 until a.length()).map { problema(a.get(it)) }.filter { it.isNotBlank() } } ?: emptyList(),
                 limites = j.optJSONObject("capacidades")?.optJSONObject("limites")?.let { l -> l.keys().asSequence().filter { k -> l.opt(k) is Number }.associateWith { k -> l.optInt(k) } },
                 farmarPorConta = j.optJSONObject("capacidades")?.takeIf { it.has("farmarPorConta") }?.optBoolean("farmarPorConta"),
+                asaVip = j.optJSONObject("consumiveis")?.optJSONObject("asa")?.takeIf { it.has("vip") }?.optBoolean("vip"),
             )
         }
 
@@ -241,6 +247,36 @@ object EditarConfig {
 
     const val SEGUIR = "seguir"
     const val FARMAR = "farmar"
+
+    /**
+     * La Asa de Mosca automática del bot (v1.228): los gatillos encendidos, como los lee el menú del juego (`consumiveis.asa` de la config).
+     * Con `ligada` apagada (o sin el campo, de fábrica), ninguno vale, aunque traigan número. [sinMonstruoSeg]: sin monstruos tantos
+     * segundos (de fábrica, 10); [rodeadoPor]: con tantos monstruos alrededor; [vidaBajo]: con la vida bajo ese %; [alVerMvp]: al ver un MVP.
+     * El bot la usa sola solo con VIP ([EstadoBot.asaVip]).
+     */
+    data class AsaAutomatica(val sinMonstruoSeg: Int = 0, val rodeadoPor: Int = 0, val vidaBajo: Int = 0, val alVerMvp: Boolean = false) {
+        val encendida: Boolean get() = sinMonstruoSeg > 0 || rodeadoPor > 0 || vidaBajo > 0 || alVerMvp
+
+        /** «sin monstruos 10 s, rodeado por 3, vida bajo 30 %, al ver un MVP» (solo los encendidos). */
+        fun texto(): String = listOfNotNull(
+            sinMonstruoSeg.takeIf { it > 0 }?.let { "sin monstruos $it s" }, rodeadoPor.takeIf { it > 0 }?.let { "rodeado por $it" },
+            vidaBajo.takeIf { it > 0 }?.let { "vida bajo $it %" }, "al ver un MVP".takeIf { alVerMvp },
+        ).joinToString(", ")
+    }
+
+    fun asaAutomatica(c: JSONObject): AsaAutomatica {
+        val a = c.optJSONObject("consumiveis")?.optJSONObject("asa") ?: return AsaAutomatica()
+        if (!a.optBoolean("ligada", false)) return AsaAutomatica()
+        // Como `lerConsumiveis` del cliente: sin el campo, lo de fábrica (10 s sin monstruos; lo demás, 0).
+        fun n(k: String, fabrica: Int = 0) = (if (a.opt(k) is Number) a.optInt(k) else fabrica).coerceAtLeast(0)
+        return AsaAutomatica(n("semAlvoPorSegundos", 10), n("cercadoPor"), n("hpAbaixoDe"), a.optBoolean("aoVerMvp", false))
+    }
+
+    /**
+     * «Copiar caçada do líder» (pestaña Caçada del bot, nota 1.1.3; v1.228): con el líder en el mapa, el bot ataca la lista del líder y no la
+     * suya. Apagada de fábrica.
+     */
+    fun copiaLaCazaDelLider(c: JSONObject): Boolean = c.optBoolean("copiarCacaDoLider", false)
 
     fun cazar(c: JSONObject, si: Boolean): JSONObject = copiar(c).put("cacar", si)
 

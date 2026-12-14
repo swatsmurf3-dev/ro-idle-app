@@ -52,13 +52,14 @@ class VistaPreviaEInformeV226Test {
         assertEquals(setOf("KnightSkuner", "SarenixX", "Redingo"), s.expHora.keys)
         assertEquals(r.expHora.values.sum(), s.expHoraGrupo, 1e-6)
         assertTrue(s.expHoraGrupo > 0)
-        // Cada uno en su zona: la de quien farmea solo (su caza en el mapa) y la del grupo que sigue al líder.
+        // Cada uno en su zona (v1.228): Redingo caza solo a los monstruos de sus piezas, y la EXP es la del juego: lo de todos va a un
+        // fondo (lo suyo y lo del grupo del líder sin su bono de 2) y cada uno se lleva la misma parte, con el bono de los 3.
         val z = assertNotNull(PlanDeFarmeo.enSuZona("mjolnir_01", l, l.associate { it.nombre to PlanDeFarmeo.piezas(it, d) }, g, d, null, true, 1.0))
         assertEquals(setOf("Redingo"), z.farmean)
-        val solo = assertNotNull(MotorDeCaza.rendimiento("mjolnir_01", cruzado, d, null, emptySet(), pocion, 1.0, null, habCruzado, spCruzado))
-        assertEquals(solo.expHora, z.expHora.getValue("Redingo"), 1e-6)
+        val solo = assertNotNull(MotorDeCaza.rendimiento("mjolnir_01", cruzado, d, null, z.ignorarDe.getValue("Redingo").toSet(), pocion, 1.0, null, habCruzado, spCruzado))
         val conElLider = assertNotNull(CazaEnGrupo.rendimiento("mjolnir_01", g.filter { it.nombre != "Redingo" }, d, null, true, 1.0, emptySet()))
-        assertEquals(conElLider.expHora.getValue("KnightSkuner"), z.expHora.getValue("KnightSkuner"), 1e-6)
+        val fondo = solo.expHora + conElLider.expHora.values.sum() / (1 + CazaEnGrupo.bonoDe(2) / 100.0)
+        for (n in listOf("KnightSkuner", "SarenixX", "Redingo")) assertEquals(fondo / 3 * (1 + CazaEnGrupo.bonoDe(3) / 100.0), z.expHora.getValue(n), 1e-6)
         assertEquals(setOf("KnightSkuner", "SarenixX", "Redingo"), z.expHora.keys)
     }
 

@@ -5337,3 +5337,106 @@ lo que dejó. El interruptor sigue apagado de fábrica (v1.162: «que siempre an
   - sin nada por farmear, lo de antes.
 - `ListaCompletaV224Test`: la lista del Sacerdote de apoyo, sin el Corsário ni el Anillo Espiritual.
 - El núcleo, en verde: 961 pruebas. La app, en «Pruebas».
+
+## «Cada uno en su zona», como en el juego (v1.228, 14-dic-2026)
+
+**Pedido** (Angel): «Haz los tres arreglos y al terminar haz merge». Son los tres primeros de la «Recomendación» de `NOVEDADES_WIKI.md`,
+sección 14 (la cuenta del 14-dic). El cuarto, apagar «Copiar caçada do líder» a los que farmean, no se pidió.
+
+### Lo que pasaba
+
+- **La EXP de la vista previa quedaba abajo.**
+  - Al que farmea le quedaba lo suyo entero, sin dividir ni bono, y lo del líder se dividía solo entre los suyos.
+  - Pero en el juego los que farmean siguen en el mapa y el canal del líder, así que cuentan en cada abate («Rateio igual»: es elegible
+    quien está vivo, en el mismo mapa y el mismo canal).
+  - Con 4, quedaba de 11 a 13 % abajo con uno que farmea y de 22 a 24 % con dos. Y por cabeza, mal: en las Pirámides (F3) decía
+    Stravline 133 k y los demás 245 k; en el juego, todos ≈ 247 k.
+- **La Asa automática del líder se los lleva.** Lo dicen la guía «Asa de Mosca» (5-dic) y las notas 1.0.1 y 1.1.6:
+  - la Asa del bot del líder se lleva a todos los del grupo vivos en su mapa y su canal (caen a 3 celdas de él), también a los que
+    farmean por su cuenta;
+  - la de «sin monstruos» espera hasta 30 s si alguno pelea o va hacia un monstruo, y después se los lleva igual, a media pelea;
+  - las de escape (vida baja, rodeado, al ver un MVP) salen enseguida;
+  - no se lleva al que pelea con un MVP, tiene la tienda abierta, está muerto o en otro mapa o canal;
+  - la guía lo resuelve así: «Quem prefere caçar sozinho no mesmo mapa sai do grupo, ou o líder desliga a Asa automática». El bot la
+    usa solo con VIP.
+- **El que farmea cazaba todo el mapa.**
+  - Cazaba con lo que ignora siempre, por miedo a quedarse sin nada que matar en una zona chica.
+  - Pero el camino hasta el siguiente monstruo de su pieza es el mismo, y cazando todo además pelea con los que no la sueltan.
+  - Los Guantes de Stravline en las Pirámides (F3): una cada 22,6 h; cazando solo a las Momias, una cada 10,8 h.
+
+### Qué cambia
+
+**1. La EXP, como la reparte el juego** (`PlanDeFarmeo.enSuZona`)
+- Vale con la EXP repartida y no más de 15 niveles entre todos (los que farmean, incluidos).
+- Lo que mata cada uno que farmea y lo del grupo del líder van a un fondo. Lo del líder entra sin su bono de grupo y con el de los que
+  ayudan en el abate.
+- Cada uno se lleva la misma parte, con el bono de todos (con 3, +40 %; con 4, +50 %).
+- Sin EXP repartida o con más de 15 niveles, como antes: a cada uno lo suyo.
+- Es la EXP que dice la vista previa: «la EXP del grupo, ≈ … por hora mientras dura».
+
+**2. La Asa automática del líder, leída y avisada** (`EditarConfig.asaAutomatica`, `EstadoBot.asaVip`, `PlanDeFarmeo.avisoAsa`)
+- La app lee la Asa del bot de la principal (`consumiveis.asa` de su config) como el menú del juego:
+  - con «ligada» apagada no vale ningún gatillo;
+  - sin el campo, 10 s sin monstruos;
+  - los gatillos: sin monstruos, rodeado, vida baja y al ver un MVP.
+- Lee también si la cuenta tiene VIP (`consumiveis.asa.vip` del mensaje del bot, aparte de la config). Sin VIP, el bot no la usa.
+- Si la salida es de cada uno en su zona y la Asa está encendida, avisa en la vista previa, en «Ahora» mientras dura la salida y en el
+  registro (una vez, y otra si cambia):
+
+  «Ojo: el Bot de KnightSkuner tiene encendida la Asa de Mosca automática (sin monstruos 10 s), y en el juego la Asa del líder se lleva
+  a todos los del grupo que están en su mapa, también a los que farmean su zona (Redingo): la de «sin monstruos» espera hasta 30 s si
+  están peleando y después se los lleva igual, a media pelea. La guía del juego dice que el líder la apague. Para que farmeen sin
+  cortes, apágala en el Bot de KnightSkuner mientras dura la salida (la app no la toca).»
+- Sin saber si es VIP, agrega «si su cuenta tiene VIP (sin VIP el bot no la usa)». Sin VIP o apagada, nada.
+- Con solo los gatillos de escape, el aviso no habla de la espera de 30 s.
+- La app no la cambia: lo decide Angel.
+
+**3. En su zona, solo a los monstruos de sus piezas**
+- La cuenta (`PlanDeFarmeo.enSuZona`, `Salida.ignorarDe` y `objetivosDe`):
+  - cada uno que farmea caza solo a los monstruos comunes del mapa que sueltan sus piezas, nunca a un jefe;
+  - lo demás del mapa queda ignorado;
+  - el riesgo, las piezas por hora y la EXP se cuentan con ese filtro;
+  - los agresivos que ignora igual le pegan: están en su riesgo, como siempre.
+- El bot (`FarmeoDeEquipo.filtroDe`, `ServicioCaza.configurarAcompanante`):
+  - ya en «Farmar» y en el mapa de la salida, la app le pone esa lista, con o sin autopiloto;
+  - su lista de antes se guarda, como la del pase, y vuelve al terminar la salida, si el líder sale más de 3 min del mapa o si deja de
+    farmear;
+  - el registro dice «[Redingo] Equipo: en su zona caza solo Momia (los que sueltan sus piezas); lo demás del mapa, ignorado.».
+- El texto de la salida dice qué caza: «Pirámides de Morocc (F3) · cada uno en su zona: Redingo (solo Momia) · SarenixX va con
+  KnightSkuner · Redingo: Guantes (una cada 11.7 h)».
+- «Copiar caçada do líder» (`EditarConfig.copiaLaCazaDelLider`, `PlanDeFarmeo.avisoCopiar`):
+  - con ella encendida, el bot de quien farmea ataca la lista del líder y no la suya, y el filtro no serviría. El juego lo explica así:
+    «No grupo, o Bot ataca exatamente os monstros que o líder marcou na caçada dele, ignorando a sua lista. Vale enquanto o líder estiver
+    neste mapa»;
+  - la app avisa igual que con la Asa, sin cambiarla: «Ojo: Redingo tiene encendida «Copiar caçada do líder»: … apágala en su Bot
+    (pestaña Caçada) mientras dura la salida (la app no la toca).».
+
+### Lo que hay que saber
+
+- **La app no toca las dos opciones del juego que se avisan.** Se apagan en el menú del Bot de cada uno:
+  - la Asa, en «Consumíveis», en el de la principal;
+  - «Copiar caçada do líder», en «Caçada», en el de quien farmea.
+- **El mínimo para salir sigue en una pieza cada 5 h entre todos.**
+  - Con un grupo como el de Angel, los Guantes en su zona quedan en una cada 11,7 h: todavía no sale.
+  - Pero ahora «en su zona» es lo más: «Por farmear: Redingo: Guantes (lo más, una cada 11,7 h: Pirámides de Morocc (F3), en su zona)».
+- **Las horas son del modelo** (`MotorDeCaza`, `CazaEnGrupo`): sirven para comparar; lo que cae es al azar.
+
+### Comprobado
+
+- `ZonaV228Test` (9 pruebas). El grupo es el de `FarmeoSinSalidaV227Test`, y Redingo busca los Guantes en las Pirámides (F3):
+  - caza solo a la Momia (suelta los Guantes y no es jefe); lo demás del mapa queda ignorado y el líder sigue con lo de siempre;
+  - el texto dice «Redingo (solo Momia)»;
+  - `ignorarDe` no mira mayúsculas ni espacios, y da null para el líder, en grupo y sin salida;
+  - los Guantes: una cada 11,7 h cazando solo a las Momias, contra una cada 25,1 h cazando todo el mapa; la salida cuenta lo primero;
+  - la EXP: un fondo (lo de Redingo y lo del líder sin su +26 %) y un tercio para cada uno con +40 %, 296 k por hora el grupo (antes se
+    contaba 242 k);
+  - sin EXP repartida, o con el Sacerdote a nivel 70 (24 niveles menos), cada uno lo suyo;
+  - la Asa se lee como en el menú del juego (apagada con «ligada» en false, 10 s de fábrica, los gatillos en el texto), y también el VIP
+    del mensaje del bot y «Copiar caçada do líder»;
+  - el aviso de la Asa: con la espera de 30 s solo si está la de «sin monstruos», «si su cuenta tiene VIP» si no se sabe, y nada sin VIP,
+    apagada, en grupo o sin salida;
+  - el aviso de Copiar sale solo para los que farmean;
+  - la vista previa lleva los avisos al final.
+- `VistaPreviaEInformeV226Test`: la EXP de cada uno en su zona, con el fondo.
+- `FarmeoSinSalidaV227Test`: «en su zona», una cada 11,7 h.
+- El núcleo, en verde: 970 pruebas. La app, en «Pruebas».

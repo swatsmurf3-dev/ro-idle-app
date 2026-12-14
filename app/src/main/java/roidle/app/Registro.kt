@@ -57,6 +57,8 @@ object Registro {
     @Volatile var grupoDelBot: List<roidle.nucleo.MiembroDelBot> = emptyList()
     @Volatile var faltas: List<roidle.nucleo.FaltaDelBot> = emptyList()
     @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
+    /** La cuenta de la principal tiene VIP y su bot usa la Asa de Mosca solo (v1.228; [EstadoBot.asaVip]). Null = aún no se sabe. */
+    @Volatile var asaVip: Boolean? = null
     @Volatile var monstruos: List<MonstruoDelBot> = emptyList()
     @Volatile var abatesSesion: Int? = null
     // Contador local de avisos propios, separado del diagnóstico acumulado del servidor.
@@ -1126,6 +1128,7 @@ object Registro {
                 b.monstruos?.let { monstruos = it }
                 b.grupo?.let { grupoDelBot = it }
                 b.limites?.let { limitesDelBot = it }
+                b.asaVip?.let { asaVip = it }
                 b.faltas?.let { nuevas ->
                     if (nuevas != faltas) {
                         faltas = nuevas

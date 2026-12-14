@@ -14,8 +14,15 @@ package roidle.nucleo
  *   que solo apoya) siempre acompaña a alguien: sigue al líder; si el Sacerdote es el líder, se queda con él el tanque (o el de más HP).
  *   Donde nadie aguanta solo, la salida es en grupo.
  *
- * Los que farmean solo cazan su zona entera, con lo que ignoran siempre (no solo los monstruos de su pieza): el tamaño de la zona no se
- * sabe (NOVEDADES_WIKI §14) y con un filtro tan corto podían quedarse sin nada que matar o dejar sin respuesta a un agresivo.
+ * Los que farmean cazan en su zona solo a los monstruos que sueltan sus piezas (v1.228, [Salida.ignorarDe]; los jefes nunca). Antes cazaban
+ * su zona entera con lo que ignoran siempre, por miedo a quedarse sin nada que matar en una zona chica: pero con la zona que sea, el
+ * camino hasta el siguiente monstruo de su pieza es el mismo, y cazando todo además pelea con los que no la sueltan (la cuenta del 14-dic,
+ * NOVEDADES_WIKI §14: en las Pirámides (F3), una pieza cada 10,8 h contra 22,6 h). Los agresivos que ignora igual le pegan: están en su
+ * riesgo, como siempre.
+ *
+ * La EXP, como la reparte el juego (v1.228): los que farmean siguen en el mapa y el canal del líder, así que con la EXP repartida todo lo
+ * que mata cada uno va al mismo fondo y se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera, sin
+ * dividir ni bono, y el resto se dividía entre los del líder: la vista previa quedaba de 11 a 24 % abajo.
  */
 object PlanDeFarmeo {
     enum class Modo { GRUPO, SOLO }
@@ -52,17 +59,28 @@ object PlanDeFarmeo {
         val objetivo: Int,
         /**
          * La EXP base por hora de cada uno mientras dura (v1.226; por nombre): en grupo, la del grupo cazando solo a los monstruos de las
-         * piezas; cada uno en su zona, la de quien farmea solo y la del grupo que sigue al líder. Para la vista previa: cuánto cuesta.
+         * piezas; cada uno en su zona, lo de todos en un fondo y la misma parte para cada uno, como en el juego (v1.228). Para la vista
+         * previa: cuánto cuesta.
          */
         val expHora: Map<String, Double> = emptyMap(),
+        /**
+         * Cada uno en su zona (v1.228): lo que ignora el bot de cada uno que farmea (por nombre), todo el mapa menos los monstruos que
+         * sueltan sus piezas ([objetivosDe]).
+         */
+        val ignorarDe: Map<String, List<Int>> = emptyMap(),
+        /** Los monstruos que caza cada uno que farmea (v1.228; por nombre): los que sueltan sus piezas. */
+        val objetivosDe: Map<String, List<Int>> = emptyMap(),
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
         /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
         val expHoraGrupo: Double get() = expHora.values.sum()
 
         fun texto(datos: DatosDelJuego): String {
-            val como = if (modo == Modo.SOLO) "cada uno en su zona: ${farmean.joinToString(", ")}" +
-                (if (acompanan.isNotEmpty()) " · " + acompanan.entries.joinToString(", ") { (a, b) -> "$a va con $b" } else "")
+            // Cada uno que farmea, con lo que caza en su zona (v1.228): «Redingo (solo Momia)».
+            val como = if (modo == Modo.SOLO) "cada uno en su zona: " + farmean.joinToString(", ") { f ->
+                f + (objetivosDe[f].orEmpty().mapNotNull { datos.monstruos[it]?.nombre }.distinct().takeIf { it.isNotEmpty() }
+                    ?.let { " (solo ${it.joinToString(", ")})" } ?: "")
+            } + (if (acompanan.isNotEmpty()) " · " + acompanan.entries.joinToString(", ") { (a, b) -> "$a va con $b" } else "")
                 else "en grupo"
             val porQuien = aportes.groupBy { it.pieza.quien }.entries.joinToString(" · ") { (q, l) ->
                 "$q: " + l.sortedByDescending { it.porHora }.joinToString(", ") { "${it.pieza.nombre} (una cada ${cada(it.porHora)})" }
@@ -214,8 +232,9 @@ object PlanDeFarmeo {
 
     /**
      * Cada uno en su zona: farmea solo quien no es el líder ni el Sacerdote (ni el que se queda con el Sacerdote líder), tiene «Farmar» en
-     * su bot, tiene alguna pieza en [mapa] y caza ahí solo sin más riesgo que «con pociones». Los demás siguen con el líder (todo el mapa,
-     * lo que el líder ignora siempre), y ese grupo también tiene que aguantar. Null si nadie puede farmear solo ahí.
+     * su bot, tiene alguna pieza en [mapa] que suelte un monstruo común y caza ahí solo, nada más que a esos monstruos (v1.228), sin más
+     * riesgo que «con pociones». Los demás siguen con el líder (todo el mapa, lo que el líder ignora siempre), y ese grupo también tiene
+     * que aguantar. La EXP, la del juego: con la EXP repartida, un fondo para todos (v1.228). Null si nadie puede farmear solo ahí.
      */
     fun enSuZona(
         mapa: String, integrantes: List<Integrante>, listas: Map<String, List<Pieza>>, grupo: List<CazaEnGrupo.Miembro>,
@@ -225,32 +244,53 @@ object PlanDeFarmeo {
         val conElSacerdote = if (!lider.apoyo) null else integrantes.filter { it !== lider && !it.apoyo }
             .let { l -> l.firstOrNull { it.tanque } ?: l.maxByOrNull { it.yo.hpMax } }
         val enMapa = monstruos(mapa, datos, catalogo)
+        // Los jefes nunca son objetivo de quien farmea solo (su pieza, si también la suelta un común, la busca en el común).
+        fun comun(mob: Int) = datos.monstruos[mob]?.jefe != true
         val farmean = ArrayList<Integrante>()
         val aportes = ArrayList<Aporte>()
-        val exp = LinkedHashMap<String, Double>()
+        val propia = LinkedHashMap<String, Double>()
+        val ignorarDe = LinkedHashMap<String, List<Int>>()
+        val objetivosDe = LinkedHashMap<String, List<Int>>()
         var abates = 0.0
         var riesgo = Riesgo.SEGURO
         for (c in integrantes) {
             if (c === lider || c.apoyo || c === conElSacerdote || !c.farmarPorConta) continue
-            val suyas = listas[c.nombre].orEmpty().filter { p -> enMapa.any { chance(it, p.itemId, datos) > 0 } }
+            val suyas = listas[c.nombre].orEmpty().filter { p -> enMapa.any { comun(it) && chance(it, p.itemId, datos) > 0 } }
             if (suyas.isEmpty()) continue
+            // Solo los monstruos que sueltan sus piezas (v1.228): el resto del mapa, ignorado.
+            val objetivos = enMapa.filter { mob -> comun(mob) && suyas.any { chance(mob, it.itemId, datos) > 0 } }.toSet()
+            val ignora = enMapa - objetivos
             val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
-            val r = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, c.evitar, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
+            val r = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
             if (r.riesgo.orden > Riesgo.POCIONES.orden || r.abatesHora <= 0) continue
             val propios = suyas.mapNotNull { p ->
-                val ph = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, c.evitar, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
+                val ph = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
                 Aporte(p, ph).takeIf { ph > 0 }
             }
             if (propios.isEmpty()) continue
-            farmean += c; aportes += propios; abates += r.abatesHora; exp[c.nombre] = r.expHora
+            farmean += c; aportes += propios; abates += r.abatesHora; propia[c.nombre] = r.expHora
+            ignorarDe[c.nombre] = ignora.sorted(); objetivosDe[c.nombre] = objetivos.sorted()
             if (r.riesgo.orden > riesgo.orden) riesgo = r.riesgo
         }
         if (farmean.isEmpty()) return null
         val nombres = farmean.map { it.nombre.lowercase() }.toSet()
         val quedan = grupo.filter { it.nombre.lowercase() !in nombres }
-        val rq = CazaEnGrupo.rendimiento(mapa, quedan, datos, catalogo, expRepartida, calibracion, lider.evitar) ?: return null
+        // La regla de los 15 niveles es de todo el grupo (los que farmean también cuentan): pasada, nadie divide.
+        val niveles = integrantes.map { it.yo.nivel }
+        val repartida = expRepartida && niveles.max() - niveles.min() <= 15
+        val rq = CazaEnGrupo.rendimiento(mapa, quedan, datos, catalogo, repartida, calibracion, lider.evitar) ?: return null
         if (rq.riesgo.orden > Riesgo.POCIONES.orden || rq.abatesHora <= 0) return null
         if (rq.riesgo.orden > riesgo.orden) riesgo = rq.riesgo
+        // La EXP como la reparte el juego (v1.228; guía «Jogar em grupo», «Rateio igual»): es elegible quien está vivo en el mapa y el canal
+        // del abate, y los que farmean están en los del líder. Lo que matan todos va a un fondo (lo del grupo del líder sin su bono, con el
+        // de los que ayudan en el abate) que se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera, sin
+        // dividir ni bono, y lo del líder se dividía solo entre los suyos: con 4, la vista previa quedaba de 11 a 24 % abajo.
+        val exp: Map<String, Double> = if (rq.repartida) {
+            val fondo = propia.values.sum() + rq.expHora.values.sum() / (1 + CazaEnGrupo.bonoDe(quedan.size) / 100.0)
+            val todos = farmean.map { it.nombre } + quedan.map { it.nombre }
+            val parte = fondo / todos.size * (1 + CazaEnGrupo.bonoDe(todos.size) / 100.0)
+            todos.associateWith { parte }
+        } else propia + rq.expHora
         // Con el líder, para quien lo recoge: a uno de los que pegan.
         val atacan = quedan.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         for (q in integrantes) if (q.nombre.lowercase() in atacan)
@@ -263,8 +303,15 @@ object PlanDeFarmeo {
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
         val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos) } } ?: enMapa.first()
         return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
-            exp + rq.expHora)
+            exp, ignorarDe, objetivosDe)
     }
+
+    /**
+     * Lo que va en la lista de ignorados del bot de [nombre] (v1.228): si farmea su zona en [salida], todo el mapa menos los monstruos de
+     * sus piezas ([Salida.ignorarDe]); si no, null (lo de siempre).
+     */
+    fun ignorarDe(nombre: String, salida: Salida?): List<Int>? =
+        salida?.takeIf { it.modo == Modo.SOLO }?.ignorarDe?.entries?.firstOrNull { it.key.equals(nombre.trim(), ignoreCase = true) }?.value
 
     /**
      * Lo que va en «No grupo» del bot de [nombre]: «farmar» si farmea en [salida] y el líder ya llegó al mapa; si no, «seguir». El líder no
@@ -273,6 +320,40 @@ object PlanDeFarmeo {
     fun modoDe(nombre: String, salida: Salida?, liderEnElMapa: Boolean): String =
         if (salida != null && salida.modo == Modo.SOLO && liderEnElMapa && salida.farmean.any { it.equals(nombre.trim(), ignoreCase = true) })
             EditarConfig.FARMAR else EditarConfig.SEGUIR
+
+    /**
+     * El aviso de la Asa de Mosca automática del líder (v1.228; guía «Asa de Mosca» del 5-dic y notas 1.0.1 y 1.1.6), cuando la salida es de
+     * cada uno en su zona y el bot de [lider] la tiene encendida ([EditarConfig.asaAutomatica]). La Asa del líder se lleva a todos los del
+     * grupo que están vivos en su mapa y su canal, también a los que farmean por su cuenta: la de «sin monstruos» espera hasta 30 s si alguno
+     * pelea o va hacia un monstruo y después se los lleva igual, a media pelea; las de escape (vida baja, rodeado, al ver un MVP) salen
+     * enseguida. La guía lo dice: «quem prefere caçar sozinho no mesmo mapa sai do grupo, ou o líder desliga a Asa automática». La app no la
+     * cambia (Angel decide): solo avisa. Null si no hace falta: en grupo, apagada o la cuenta sin VIP (el bot solo la usa con VIP; [vip]
+     * null = no se sabe, y el aviso lo dice).
+     */
+    fun avisoAsa(salida: Salida?, lider: String, asa: EditarConfig.AsaAutomatica, vip: Boolean?): String? {
+        if (salida == null || salida.modo != Modo.SOLO || salida.farmean.isEmpty() || !asa.encendida || vip == false) return null
+        val siVip = if (vip == null) ", si su cuenta tiene VIP (sin VIP el bot no la usa)" else ""
+        val espera = if (asa.sinMonstruoSeg > 0) ": la de «sin monstruos» espera hasta 30 s si están peleando y después se los lleva igual, a media pelea" else ""
+        return "Ojo: el Bot de $lider tiene encendida la Asa de Mosca automática (${asa.texto()})$siVip, y en el juego la Asa del líder se lleva " +
+            "a todos los del grupo que están en su mapa, también a los que farmean su zona (${salida.farmean.joinToString(", ")})$espera. " +
+            "La guía del juego dice que el líder la apague. Para que farmeen sin cortes, apágala en el Bot de $lider mientras dura la salida " +
+            "(la app no la toca)."
+    }
+
+    /**
+     * El aviso de «Copiar caçada do líder» (v1.228; pestaña Caçada del bot, nota 1.1.3): con el líder en el mapa, el bot de quien la tiene
+     * encendida ataca los monstruos que marcó el líder, «ignorando a sua lista», y en su zona cazaría lo del líder y no solo los monstruos de
+     * sus piezas. [copian]: los del grupo que la tienen encendida. La app no la cambia: solo avisa. Null si ninguno de los que farmean la tiene.
+     */
+    fun avisoCopiar(salida: Salida?, copian: Collection<String>): String? {
+        if (salida == null || salida.modo != Modo.SOLO) return null
+        val quienes = salida.farmean.filter { f -> copian.any { it.trim().equals(f, ignoreCase = true) } }
+        if (quienes.isEmpty()) return null
+        val uno = quienes.size == 1
+        return "Ojo: ${quienes.joinToString(" y ")} ${if (uno) "tiene" else "tienen"} encendida «Copiar caçada do líder»: con el líder en el " +
+            "mapa, su Bot ataca los monstruos que marcó el líder y no su lista, así que en su zona cazaría todo y no solo los de sus piezas. " +
+            "Para que cace${if (uno) "" else "n"} solo esos, apágala en su Bot (pestaña Caçada) mientras dura la salida (la app no la toca)."
+    }
 
     /** «1,24 M», «980 k», «640» (v1.226). */
     fun compacto(v: Double): String {
@@ -290,9 +371,11 @@ object PlanDeFarmeo {
     /**
      * Lo que haría «Farmear el equipo» si lo enciendes (v1.226), para verlo antes: a dónde saldría y cómo, qué busca cada uno y cada cuánto
      * le cae, cuántas piezas por hora y por día con el tope ([topeMin]) y lo que cuesta en EXP: la del grupo mientras dura ([Salida.expHora])
-     * frente a la de ahora ([expHoraAhora], del mismo modelo, en el mapa donde caza). Sin salida, por qué ([motivo]: [sinSalida]).
+     * frente a la de ahora ([expHoraAhora], del mismo modelo, en el mapa donde caza). Sin salida, por qué ([motivo]: [sinSalida]). Al final,
+     * los [avisos] (v1.228: [avisoAsa], [avisoCopiar]).
      */
-    fun vistaPrevia(salida: Salida?, motivo: String, expHoraAhora: Double?, topeMin: Int, datos: DatosDelJuego): String {
+    fun vistaPrevia(salida: Salida?, motivo: String, expHoraAhora: Double?, topeMin: Int, datos: DatosDelJuego,
+                    avisos: List<String> = emptyList()): String {
         if (salida == null) return "Si lo enciendes, no saldría: $motivo"
         val porDia = salida.piezasHora * topeMin / 60.0
         val tope = if (topeMin < 60) "$topeMin min" else "${topeMin / 60} h"
@@ -307,7 +390,7 @@ object PlanDeFarmeo {
             }
         }
         return "Si lo enciendes, saldría a ${salida.texto(datos)} · ≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos " +
-            "(≈ ${"%.1f".format(porDia)} por día con $tope al día)$costo."
+            "(≈ ${"%.1f".format(porDia)} por día con $tope al día)$costo." + avisos.joinToString("") { " $it" }
     }
 
     /** Uno del grupo al empezar o al terminar una salida (v1.226): su EXP base ganada desde que conectó, su zeny y su mochila, con lo puesto. */

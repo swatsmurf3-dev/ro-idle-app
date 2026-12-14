@@ -1238,7 +1238,7 @@ las Pirámides (F3), dio una cada:
 - No cambia qué salida elige, porque eso va por piezas por hora. Solo cambia los números que muestra.
 - El informe de después de cada salida mide lo ganado de verdad, así que ese está bien.
 
-### Lo que ya hace la app (v1.223 a v1.227)
+### Lo que ya hace la app (v1.223 a v1.228)
 
 Lo que esta sección pedía el 6-dic, y en qué quedó:
 1. ✓ v1.223: lee `capacidades.farmarPorConta` del estado del bot.
@@ -1254,7 +1254,14 @@ Lo que esta sección pedía el 6-dic, y en qué quedó:
 
 Además, mientras dura la salida en su zona, el botín pasa a «Quem pega, fica».
 
-Lo que no hace: no lee la Asa del líder ni «Copiar caçada do líder», y la vista previa cuenta mal la EXP (punto 4 de arriba).
+Desde la v1.228 (Angel: «Haz los tres arreglos»):
+- la vista previa cuenta la EXP como el juego: un fondo con lo de todos y la misma parte para cada uno, con el bono de todos;
+- en su zona, cada uno caza solo a los monstruos que sueltan sus piezas, nunca a un jefe (los Guantes, una cada 11,7 h en vez de 25,1 h
+  con el grupo de la prueba);
+- lee la Asa automática de la principal (y si la cuenta tiene VIP) y avisa si se llevaría a los que farmean;
+- avisa si el que farmea tiene «Copiar caçada do líder» encendida (con ella, el filtro no serviría).
+
+Las dos opciones del juego solo se avisan: la app no las cambia.
 
 ### Recomendación
 
@@ -1268,12 +1275,12 @@ Revisada el 14-dic con la cuenta de tu grupo:
 - **Lo que más le sumaría:** que en su zona cace solo los monstruos de sus piezas (en las Pirámides (F3), 10,8 h por pieza contra
   22,6 h).
 - **Lo que puede arruinar una salida sin que la app se entere:** la Asa automática del líder (VIP) y «Copiar caçada do líder».
-- **Arreglos posibles**, para decidir:
-  1. Que la vista previa cuente la EXP de «Cada uno en su zona» con el reparto del juego.
-  2. Que la app lea la Asa del líder antes de salir en su zona. Si tiene la automática por falta de monstruos, que avise o salga en
-     grupo.
-  3. Que en su zona cace solo los monstruos de sus piezas, como el grupo.
-  4. Que la app apague «Copiar caçada do líder» al que farmea mientras dura la salida, y la devuelva al terminar.
+- **Arreglos posibles** (Angel pidió los tres primeros, hechos en la v1.228):
+  1. ✓ Que la vista previa cuente la EXP de «Cada uno en su zona» con el reparto del juego.
+  2. ✓ Que la app lea la Asa del líder antes de salir en su zona y avise (no la cambia).
+  3. ✓ Que en su zona cace solo los monstruos de sus piezas, como el grupo.
+  4. No pedido: que la app apague «Copiar caçada do líder» al que farmea mientras dura la salida, y la devuelva al terminar. La v1.228
+     solo avisa si está encendida.
 
 ## Contradicciones de la wiki
 
@@ -1303,8 +1310,8 @@ Revisada el 14-dic con la cuenta de tu grupo:
    - **Para subir de nivel, no.** Con tu grupo, pierde de 5 a 44 % de EXP en los mapas donde suben, y ahí los que farmean no aguantan
      solos.
    - **Para piezas, cartas y misiones de matar, sí puede servir**, en mapas fáciles donde cada uno aguanta solo.
-   - **Arreglos posibles, para decidir:**
-     1. Que la vista previa cuente bien la EXP de «Cada uno en su zona». Hoy queda de 11 a 24 % abajo.
-     2. Que la app lea la Asa automática del líder antes de salir en su zona, y avise o salga en grupo.
-     3. Que en su zona cada uno cace solo los monstruos de sus piezas.
-     4. Que apague «Copiar caçada do líder» al que farmea mientras dura la salida.
+   - **Los arreglos:** los tres primeros, hechos en la v1.228 (Angel: «Haz los tres arreglos»):
+     1. ✓ la vista previa cuenta bien la EXP de «Cada uno en su zona» (quedaba de 11 a 24 % abajo);
+     2. ✓ la app lee la Asa automática del líder y avisa (no la cambia);
+     3. ✓ en su zona cada uno caza solo los monstruos de sus piezas;
+     4. no pedido: apagar «Copiar caçada do líder» al que farmea. La v1.228 solo avisa.

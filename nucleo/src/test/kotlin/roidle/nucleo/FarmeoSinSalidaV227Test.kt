@@ -98,8 +98,9 @@ class FarmeoSinSalidaV227Test {
     }
 
     @Test fun `en su zona dice cada cuanto le caeria a quien farmea solo`() {
-        // Redingo (no es el líder ni el Sacerdote) busca los Guantes. En las Pirámides F3 farmea su zona (todo el mapa, con lo que ignora
-        // siempre); en la F4 el grupo que sigue al líder no aguanta el mapa entero y van juntos, solo a las Momias. Lo más, el mejor de los dos.
+        // Redingo (no es el líder ni el Sacerdote) busca los Guantes. En las Pirámides F3 farmea su zona (v1.228: solo a las Momias, las que
+        // los sueltan; antes, todo el mapa); en la F4 el grupo que sigue al líder no aguanta el mapa entero y van juntos, solo a las Momias.
+        // Lo más, el mejor de los dos.
         val l = integrantes("Redingo")
         val e = PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.SOLO, botinComun = true, nivelMin = 92, datos = d, catalogo = null, expRepartida = true)
         assertNull(e.salida)

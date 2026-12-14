@@ -82,6 +82,26 @@ object FarmeoDeEquipo {
     /** Ya quedó en «Seguir»: deja de vigilarlo. */
     fun restaurado(nombre: String) { porRestaurar -= clave(nombre) }
 
+    /**
+     * Lo que ignora el bot de [nombre] mientras farmea su zona (v1.228): todo el mapa menos los monstruos que sueltan sus piezas
+     * ([PlanDeFarmeo.ignorarDe]). Null si ahora no farmea (lo de siempre).
+     */
+    fun filtroDe(nombre: String): List<Int>? = if (cazaSolo(nombre)) PlanDeFarmeo.ignorarDe(nombre, salida) else null
+
+    /**
+     * Los avisos de una salida de cada uno en su zona (v1.228): la Asa de Mosca automática del líder (la principal) encendida y los que
+     * farmean con «Copiar caçada do líder» encendida. La app no cambia ninguna de las dos: avisa (Angel decide).
+     */
+    fun avisos(salida: PlanDeFarmeo.Salida?): List<String> {
+        if (salida?.modo != PlanDeFarmeo.Modo.SOLO) return emptyList()
+        val lider = Autopiloto.nombrePrincipal().ifBlank { "la principal" }
+        val copian = Acompanantes.conectados().filter { a -> a.config?.let { EditarConfig.copiaLaCazaDelLider(it) } == true }.map { it.quien() }
+        return listOfNotNull(
+            Registro.config?.let { PlanDeFarmeo.avisoAsa(salida, lider, EditarConfig.asaAutomatica(it), Registro.asaVip) },
+            PlanDeFarmeo.avisoCopiar(salida, copian),
+        )
+    }
+
     /** «30 min», «1 h», «2 h»… */
     fun textoMinutos(m: Int): String = if (m < 60) "$m min" else "${m / 60} h"
 }

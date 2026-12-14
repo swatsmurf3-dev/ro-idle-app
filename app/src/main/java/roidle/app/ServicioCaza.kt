@@ -130,6 +130,8 @@ class ServicioCaza : Service() {
         var vecesMismaConfig = 0
         var ultimoEnvioConfig = 0L
         var claveAtaquePase = ""
+        /** Lo que caza en su zona (v1.228; [FarmeoDeEquipo.filtroDe]): al cambiar, su config se arma enseguida. */
+        var claveZona = ""
         var desdeAtaquePase = 0L
         var impactosPase = -1L
         var ensayoAtaquePase = false
@@ -1541,14 +1543,28 @@ class ServicioCaza : Service() {
         // Al salir de la prueba se vuelve a armar su config de siempre una vez aunque el autopiloto esté apagado (si no, se quedaba
         // con la de la prueba: ignorando todo menos el monstruo de la prueba).
         if (modoPrueba != c.modoConfigPrueba) { if (modoPrueba.isEmpty()) c.restaurarRol = true; c.modoConfigPrueba = modoPrueba; c.configurarPronto = true; if (!enPrueba) c.ignorarPrueba = null }
-        // La salida a farmear el equipo en grupo usa el filtro del pase (solo a los monstruos de las piezas); cada uno en su zona, no: el
-        // que farmea caza su zona entera con lo que ignora siempre (v1.223).
+        // La salida a farmear el equipo en grupo usa el filtro del pase (solo a los monstruos de las piezas). Cada uno en su zona, el
+        // suyo (v1.228; antes cazaba su zona entera con lo que ignora siempre): el que farmea, ya en «Farmar» y en el mapa de la salida,
+        // caza solo a los monstruos que sueltan sus piezas. Su lista de antes se guarda como la del pase y vuelve al terminar.
         val paseActivo = (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this) || Preferencias.farmearEquipo(this)) && paseEnCurso && Registro.paseObjetivo != null &&
             !Registro.grupoMiembro && !Registro.piloto.activo && ranurasExternas == null && Preferencias.grupo(this).activo &&
             FarmeoDeEquipo.salida?.modo != roidle.nucleo.PlanDeFarmeo.Modo.SOLO
         val filtroPase = paseMapa?.takeIf { paseActivo && !solo && a.mapa == it.mapa && sesion?.mapaConCanal == s2.mapaConCanal }?.ignorar
+        val filtroZona = FarmeoDeEquipo.filtroDe(a.quien())?.takeIf {
+            !solo && Preferencias.farmearEquipo(this) && a.config?.let { cfg -> EditarConfig.modoNoGrupoDe(cfg) } == EditarConfig.FARMAR &&
+                a.mapa == FarmeoDeEquipo.salida?.mapa
+        }
+        val filtro = filtroPase ?: filtroZona
+        val claveZona = filtroZona?.joinToString(",") ?: ""
+        if (claveZona != c.claveZona) {
+            c.claveZona = claveZona; c.configurarPronto = true
+            if (filtroZona != null) Registro.anotar("[${a.quien()}] Equipo: en su zona caza solo " +
+                (FarmeoDeEquipo.salida?.objetivosDe?.entries?.firstOrNull { it.key.equals(a.quien(), ignoreCase = true) }?.value.orEmpty()
+                    .mapNotNull { Registro.datos.monstruos[it]?.nombre }.distinct().joinToString(", ").ifBlank { "a los monstruos de sus piezas" }) +
+                " (los que sueltan sus piezas); lo demás del mapa, ignorado.")
+        }
         val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
-        if (!paseActivo && original != null && a.config != null && !solo) {
+        if (!paseActivo && filtroZona == null && original != null && a.config != null && !solo) {
             if (EditarConfig.evitadosDe(a.config!!).toSet() == original.toSet()) {
                 Preferencias.guardarEvitarAntesDelPase(this,a.nombre,null)
                 c.configurarPronto = true
@@ -1560,8 +1576,8 @@ class ServicioCaza : Service() {
         }
         // (Con el pase en otro mapa no se tocaba su config, tampoco en su prueba: se quedaba con la de apoyo y no mataba nada.)
         if (paseActivo && filtroPase == null && !solo) return
-        if (!paseActivo && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol && !solo && !pruebaConGrupo) return
-        if (filtroPase != null && original == null && a.nombre.isNotBlank() && a.config != null)
+        if (!paseActivo && filtroZona == null && Autopiloto.modo == Autopiloto.Modo.APAGADO && !a.soloApoyo && ranurasExternas == null && !c.restaurarRol && !solo && !pruebaConGrupo) return
+        if (filtro != null && original == null && a.nombre.isNotBlank() && a.config != null)
             Preferencias.guardarEvitarAntesDelPase(this,a.nombre,EditarConfig.evitadosDe(a.config!!))
         val ahora = System.currentTimeMillis()
         val claveAtaque = if (filtroPase != null) "${Registro.paseObjetivo}:${s2.mapaConCanal}:${a.rol?.rol}" else ""
@@ -1612,7 +1628,7 @@ class ServicioCaza : Service() {
         val forzado = c.configurarPronto
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtroPase,c.ensayoAtaquePase,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
+        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null, filtro,c.ensayoAtaquePase && filtroPase != null,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
             enPrueba = solo, ignorarPrueba = if (enPrueba) c.ignorarPrueba else null, atacaEnGrupo = pruebaConGrupo) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
@@ -1635,7 +1651,7 @@ class ServicioCaza : Service() {
             // plan iba y venía entre dos casi iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal») y se guardaba cada vez.
             // Lo que pide un cambio de verdad (rol, apoyo, mapa, el pase, pociones) va enseguida.
             val difs = roidle.nucleo.ConfigDeRol.diferencias(a.config, cfg)
-            val soloAtaques = filtroPase == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") } &&
+            val soloAtaques = filtro == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") } &&
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } &&
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp") }
             when {
@@ -2570,7 +2586,8 @@ class ServicioCaza : Service() {
         val expAhora = roidle.nucleo.CazaEnGrupo.rendimiento(Registro.mapaActual, delGrupo.first, d, Registro.catalogo, Preferencias.expRepartidaCache,
             Registro.calibracion, evitar)?.expHora?.values?.sum()
         FarmeoDeEquipo.vistaPrevia = roidle.nucleo.PlanDeFarmeo.vistaPrevia(salida,
-            if (salida == null) roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d) else "", expAhora, Preferencias.farmeoMinutos(this), d)
+            if (salida == null) roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d) else "", expAhora, Preferencias.farmeoMinutos(this), d,
+            FarmeoDeEquipo.avisos(salida))
         Registro.avisarPantalla()
     }
 
@@ -2683,14 +2700,23 @@ class ServicioCaza : Service() {
     /** Los mapas a los que no se llegó (3 viajes), para no volver a elegirlos (hasta que se cambie el interruptor o sus opciones). */
     private val farmeoMapasDescartados = HashSet<String>()
 
+    /** Los avisos de la salida que ya se anotaron (v1.228; [FarmeoDeEquipo.avisos]): se anotan otra vez solo si cambian. */
+    private var avisosSalida = ""
+
     /** Lleva o deja al grupo en el mapa de la salida, con el filtro y el viaje del farmeo de cartas. */
     private fun seguirSalida(s: Sesion, comps: List<Companero>, salida: roidle.nucleo.PlanDeFarmeo.Salida, queda: Long) {
         val d = Registro.datos
         if (paseMob != salida.objetivo) { paseMob = salida.objetivo; paseMapaDe = null }
         val m = roidle.nucleo.PilotoDelPase.Mapa(salida.mapa, salida.abatesHora, salida.ignorar, salida.riesgo)
         paseMapa = m
-        FarmeoDeEquipo.texto = salida.texto(d) + " · quedan ${queda / 60_000} min de hoy"
-        cazarObjetivo(s, comps, salida.objetivo, m, "Equipo", FarmeoDeEquipo.texto, salida.aportes.map { it.pieza.quien }.toSet(),
+        val texto = salida.texto(d) + " · quedan ${queda / 60_000} min de hoy"
+        // Los avisos de cada uno en su zona (v1.228): la Asa automática del líder, «Copiar caçada do líder». En la pantalla mientras
+        // dure; al registro, cuando cambian.
+        val avisos = FarmeoDeEquipo.avisos(salida)
+        val firma = avisos.joinToString("|")
+        if (firma != avisosSalida) { avisosSalida = firma; avisos.forEach { Registro.anotar("Equipo: $it") } }
+        FarmeoDeEquipo.texto = texto + avisos.joinToString("") { " · $it" }
+        cazarObjetivo(s, comps, salida.objetivo, m, "Equipo", texto, salida.aportes.map { it.pieza.quien }.toSet(),
             "para el equipo: " + salida.aportes.map { it.pieza.quien }.distinct().joinToString(", "))
         // Si no se llegó al mapa (3 viajes), [cazarObjetivo] deja el objetivo: se descarta el mapa y se elige otro ya.
         if (paseMob == null && paseMapa == null) {
@@ -2704,7 +2730,7 @@ class ServicioCaza : Service() {
     /** Termina la salida: todos vuelven a seguir al líder, el botín a tu regla y el autopiloto vuelve a elegir el mapa. */
     private fun terminarSalida(s: Sesion, motivo: String) {
         val estaba = FarmeoDeEquipo.salida
-        FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; farmeoUltimoTic = 0L; farmeoFueraDesde = 0L
+        FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; farmeoUltimoTic = 0L; farmeoFueraDesde = 0L; avisosSalida = ""
         s.botinParaQuienLoRecoge = false
         FarmeoDeEquipo.texto = motivo.replaceFirstChar { it.uppercase() }
         companeros.forEach { it.configurarPronto = true }
