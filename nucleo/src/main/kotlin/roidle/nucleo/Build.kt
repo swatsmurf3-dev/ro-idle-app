@@ -56,6 +56,17 @@ data class Build(
     /** La fase de [nivel]: la que lo contiene; si se pasó de todas, la última. */
     fun fase(nivel: Int): Fase? = fases.firstOrNull { nivel in it.desde..it.hasta } ?: fases.lastOrNull { nivel > it.hasta } ?: fases.firstOrNull()
 
+    /**
+     * Con cada habilidad nombrada como en el juego en español ([nombres], por id: `nombresHabilidades` de juego.json, de la traducción
+     * del propio juego; v1.240), también las de su parte [trascendida]. Las que no están quedan con el nombre de la build.
+     */
+    fun conNombresOficiales(nombres: Map<Int, String>): Build {
+        if (nombres.isEmpty()) return this
+        val hs = habilidades.map { h -> nombres[h.id]?.takeIf { it != h.nombre }?.let { h.copy(nombre = it) } ?: h }
+        val t = trascendida?.conNombresOficiales(nombres)
+        return if (hs == habilidades && t === trascendida) this else copy(habilidades = hs, trascendida = t)
+    }
+
     companion object {
         fun leer(o: JSONObject): Build {
             val fases = o.getJSONArray("fases").let { a ->

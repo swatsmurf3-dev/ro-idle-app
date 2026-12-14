@@ -266,8 +266,8 @@ object Proyeccion {
             // la nueva (antes un asesino probando una daga seguía con su Maestría en Katar). Con dos manos no hay escudo: sin
             // Guardia automática.
             val cambiaTipo = tipo != tipoAntes
-            val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase)) else yo.atkMaestria
-            val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase) else yo.atkMaestriaArma
+            val atkMaestria = if (cambiaTipo) max(0, yo.atkMaestria - yo.atkMaestriaArma + Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase, yo.montado == true)) else yo.atkMaestria
+            val atkMaestriaArma = if (cambiaTipo) Maestrias.atkDeArma(tipo, yo.nivelesPasivos, yo.clase, yo.montado == true) else yo.atkMaestriaArma
             val doble = if (cambiaTipo) Maestrias.dobleDeArma(tipo, yo.nivelesPasivos, yo.clase) else yo.dobleGolpe
             val katar = if (cambiaTipo) Maestrias.katarDeArma(tipo, yo.nivelesPasivos) else yo.katarExtra
             val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo

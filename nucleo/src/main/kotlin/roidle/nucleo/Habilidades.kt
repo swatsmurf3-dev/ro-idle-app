@@ -304,8 +304,12 @@ object Oleadas {
 }
 
 object EstrategiaDeHabilidades {
-    /** Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. */
-    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean = ReglasHabilidades.compatibleArma(h.id, yo.armaTipo)
+    /**
+     * Compatibilidad clásica de armas de fuego: solo se recomienda lo que puede usar el arma equipada. v1.240: Blandir Lanza, solo montado en
+     * el Peco Peco (motor del juego, `Requires.State: Riding`); si no se sabe ([Luchador.montado] null), cuenta como antes.
+     */
+    fun compatible(yo: Luchador, h: HabilidadOfensiva): Boolean =
+        ReglasHabilidades.compatibleArma(h.id, yo.armaTipo) && !(h.id == Maestrias.BRANDIR_LANZA && yo.montado == false)
 
     /** Restricciones adicionales para la selección automática; no niega capacidades manuales del juego. */
     fun utilizable(yo: Luchador, h: HabilidadOfensiva, spMax: Int): Boolean =

@@ -245,7 +245,10 @@ class DatosDelJuego(
             val conCalculadas = BuildsCalculadas.aplicar(BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), j.optJSONArray("buildsCalculadas"))
             val completas = BuildsOficiales.completar(conCalculadas, oficiales) { porIdObj[it] ?: ArmasReferencia.objetos[it] }
             // Y lo que sigue después del renacimiento (v1.239), ya con el equipo de la base, que la parte trascendida hereda.
-            val todas = BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas"))
+            // Las habilidades de cada build y de su parte trascendida, con el nombre que les da el juego en español (v1.240).
+            val nombresHab = j.optJSONObject("nombresHabilidades")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to m.optString(k) } }
+                .filter { it.second.isNotBlank() }.toMap() } ?: emptyMap()
+            val todas = BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas")).map { it.conNombresOficiales(nombresHab) }
             return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),

@@ -258,9 +258,9 @@ class PesosDeAtributosV225Test {
             assertEquals((136 - donde).toInt(), acc.single { it.estado == EquipoDeBuild.Estado.EN_MOCHILA }.ponerEn)
             val farmeo = alCaer("ninja-arremesso", 72, "Ninja", m)
             assertTrue(farmeo.none { (f, _) -> f.itemId == BROCHE }, farmeo.toString())
-            // Lo que pide es otro Anillo, que rinde más que el Broche [1], y al caer se lo pone.
+            // Lo que pide es otro Anillo, que rinde más que el Clip [1] (el Broche), y al caer se lo pone.
             val anillo = farmeo.single { (f, _) -> f.itemId == ANILLO }
-            assertTrue("Broche [1]" in anillo.first.razon, anillo.first.razon)
+            assertTrue("Clip [1]" in anillo.first.razon, anillo.first.razon)
             for ((f, puesto) in farmeo) assertTrue(puesto, "${f.itemId}: ${f.razon}")
         }
     }

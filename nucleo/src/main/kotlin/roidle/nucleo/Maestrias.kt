@@ -4,8 +4,9 @@ import kotlin.math.max
 
 /**
  * Lo que las habilidades suman a tus números y el servidor no muestra en ATK/ASPD (pre-renovación):
- * - Pasivas, siempre: maestrías de arma (ATK que no reduce la DEF; desde la v1.238 también las de hacha, libro, instrumento y látigo),
- *   Pericia en Armamento (ATK y HIT), Puño Firme, Ataque Doble (daga) y Recuperación de HP.
+ * - Pasivas, siempre: maestrías de arma (ATK que no reduce la DEF; desde la v1.238 también las de hacha, libro, instrumento y látigo;
+ *   desde la v1.240 la de lanza montado en el Peco Peco y la Velocidad del Taekwon sin arma), Pericia en Armamento (ATK y HIT), Puño Firme, Ataque Doble
+ *   (daga) y Recuperación de HP.
  * - Buffs, solo si el bot los usa (están en su lista de habilidades o de apoyo): Rapidez con Dos Manos
  *   y Adrenalina Pura (−30 % de retraso con su arma), Fuerza Violenta (+5 % de daño por nivel), Manejo
  *   Perfecto (sin castigo de tamaño) y Grito de Guerra (+4 STR).
@@ -17,7 +18,7 @@ object Maestrias {
     const val RECUPERAR_HP = 4           // cada 10 s: 5·nv + 0,2 %·nv del HP máximo
     const val RECUPERAR_SP = 9           // cada 10 s quieto: 6·nv + 0,4 %·nv del SP máximo
     const val ATAQUE_DOBLE = 48          // golpe doble con daga: 5 % por nivel (7 % Pícaro y Acosador)
-    const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza
+    const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza; +5 montado en el Peco Peco (v1.240)
     const val RAPIDEZ_DOS_MANOS = 60     // buff: −30 % de retraso con espada de dos manos
     const val MAESTRIA_MAZA = 65         // +3 por nivel con maza
     const val PUNO_FIRME = 105           // +4 ATK
@@ -28,8 +29,8 @@ object Maestrias {
     const val MAESTRIA_KATAR = 134       // +3 por nivel con katar
     const val GRITO_DE_GUERRA = 155      // buff: +4 STR
     const val PUNO_DE_HIERRO = 259       // +3 por nivel con nudillos o puños
-    const val FLAGELO = 23               // Flagelo do Mal: nivel × (nivel de base / 20 + 3) contra no muertos y demonios
-    const val ODIO_FERAS = 126           // Ódio às Feras (Caçador): +4 por nivel contra insectos y bestias
+    const val FLAGELO = 23               // Flagelo del Demonio (Flagelo do Mal): nivel × (nivel de base / 20 + 3) contra no muertos y demonios
+    const val ODIO_FERAS = 126           // Azote Bestial (Ódio às Feras, del Cazador): +4 por nivel contra insectos y bestias
     const val APRENDER_POCIONES = 227    // Aprender Poções: +5 % por nivel a lo que curan las pociones
     // v1.238, de la tabla de maestrías del motor del juego (`Bs`): las que la app no contaba.
     const val MAESTRIA_HACHA = 226       // +3 por nivel con hacha (Alquimista)
@@ -37,6 +38,15 @@ object Maestrias {
     const val LECCIONES_MUSICA = Actuaciones.LECCIONES_MUSICA // +4 por nivel con instrumento (parche 1.1.13)
     const val LECCIONES_DANZA = Actuaciones.LECCIONES_DANZA   // +4 por nivel con látigo (parche 1.1.13)
     private const val LIBROS_POR_NIVEL = 5
+    // v1.240, también de la tabla del motor (`Bs`, battle.cpp:2349-2352 y 2373-2375).
+    const val BRANDIR_LANZA = 57         // Blandir Lanza (Brandir Lança): solo sale montado en el Peco Peco (`Requires.State: Riding`)
+    const val MONTARIA = 63              // Montaria: la que deja subir al Peco Peco
+    const val CORRER = 411               // Velocidad del Taekwon (Corrida): +10 ATK por nivel sin arma
+    /** El ícono de estado «Riding» (EFST 27 de la tabla del cliente): montado en el Peco Peco. */
+    const val EFST_MONTADO = 27
+
+    /** Lo que da cada nivel de Maestría en Lanza: 5 montado en el Peco Peco, 4 a pie (motor del juego, `atkPorNivelMontado`). */
+    fun lanzaPorNivel(montado: Boolean): Int = if (montado) 5 else 4
 
     /** Las clases de la rama del Ladrón que con daga suman 2,5 de ATK por nivel de Ataque Doble (motor del juego, `nc`; v1.217). */
     private val DAGA_DEL_LADRON = setOf("assassin", "assassincross", "rogue", "stalker")
@@ -51,26 +61,28 @@ object Maestrias {
 
     /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
     private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511,
-        MAESTRIA_HACHA, ESTUDIO_LIBROS, LECCIONES_MUSICA, LECCIONES_DANZA)
+        MAESTRIA_HACHA, ESTUDIO_LIBROS, LECCIONES_MUSICA, LECCIONES_DANZA, CORRER)
 
     /**
      * El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). Con daga, el Asesino, el Algoz,
      * el Desordeiro y el Perseguidor suman además 2,5 por nivel de Ataque Doble (sin decimales; motor del juego, v1.217) según su [clase].
-     * v1.238: también la Maestría en Hacha, el Estudio de Libros y las Lições de Música y de Dança (desde el parche 1.1.13).
+     * v1.238: también la Maestría en Hacha, el Estudio de Libros y las Lecciones de Música y de Baile (desde el parche 1.1.13). v1.240:
+     * la lanza da 5 por nivel [montado] en el Peco Peco, y sin arma la Velocidad del Taekwon suma 10 por nivel.
      */
-    fun atkDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Int {
+    fun atkDeArma(arma: String, niveles: Map<Int, Int>, clase: String = "", montado: Boolean = false): Int {
         fun nv(id: Int) = niveles[id] ?: 0
         val dagaDelLadron = if (arma == "Dagger" && AjustesDelJuego.clave(clase) in DAGA_DEL_LADRON) nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10 else 0
         return dagaDelLadron + (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
             (if (arma == "2hSword") 4 * nv(MAESTRIA_DOS_MANOS) else 0) +
-            (if (arma == "1hSpear" || arma == "2hSpear") 4 * nv(MAESTRIA_LANZA) else 0) +
+            (if (arma == "1hSpear" || arma == "2hSpear") lanzaPorNivel(montado) * nv(MAESTRIA_LANZA) else 0) +
             (if (arma == "Mace" || arma == "2hMace") 3 * nv(MAESTRIA_MAZA) else 0) +
             (if (arma == "Katar") 3 * nv(MAESTRIA_KATAR) else 0) +
             (if (arma == "Knuckle" || arma == "Fist") 3 * nv(PUNO_DE_HIERRO) else 0) +
             (if (arma == "1hAxe" || arma == "2hAxe") 3 * nv(MAESTRIA_HACHA) else 0) +
             (if (arma == "Book") LIBROS_POR_NIVEL * nv(ESTUDIO_LIBROS) else 0) +
             (if (arma == "Musical") 4 * nv(LECCIONES_MUSICA) else 0) +
-            (if (arma == "Whip") 4 * nv(LECCIONES_DANZA) else 0)
+            (if (arma == "Whip") 4 * nv(LECCIONES_DANZA) else 0) +
+            (if (arma == "Fist") 10 * nv(CORRER) else 0)
     }
 
     /** Las armas con las que sirve cada habilidad que depende del arma (maestrías, buffs de velocidad, Ataque Doble). */
@@ -147,21 +159,23 @@ object Maestrias {
         }
         suma(MAESTRIA_ESPADA, 4, arma == "1hSword" || arma == "Dagger", "Maestría en Espada")
         suma(MAESTRIA_DOS_MANOS, 4, arma == "2hSword", "Maestría a Dos Manos")
-        suma(MAESTRIA_LANZA, 4, arma == "1hSpear" || arma == "2hSpear", "Maestría en Lanza")
+        suma(MAESTRIA_LANZA, lanzaPorNivel(yo.montado == true), arma == "1hSpear" || arma == "2hSpear",
+            if (yo.montado == true) "Maestría en Lanza (montado)" else "Maestría en Lanza")
         suma(MAESTRIA_MAZA, 3, arma == "Mace" || arma == "2hMace", "Maestría en Maza")
         suma(MAESTRIA_KATAR, 3, arma == "Katar", "Maestría en Katar")
         suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", "Puño de Hierro")
         suma(MAESTRIA_HACHA, 3, arma == "1hAxe" || arma == "2hAxe", "Maestría en Hacha")
         suma(ESTUDIO_LIBROS, LIBROS_POR_NIVEL, arma == "Book", "Estudio de Libros")
-        suma(LECCIONES_MUSICA, 4, arma == "Musical", "Lições de Música")
-        suma(LECCIONES_DANZA, 4, arma == "Whip", "Lições de Dança")
+        suma(LECCIONES_MUSICA, 4, arma == "Musical", "Lecciones de Música")
+        suma(LECCIONES_DANZA, 4, arma == "Whip", "Lecciones de Baile")
+        suma(CORRER, 10, arma == "Fist", "Velocidad")
         suma(PUNO_FIRME, 4, true, "Puño Firme")
         if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
             val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10
             atk += d; notas += "Ataque Doble con daga +$d ATK"
         }
-        if (nv(FLAGELO) > 0) notas += "Flagelo do Mal Nv ${nv(FLAGELO)} (no muertos y demonios)"
-        if (nv(ODIO_FERAS) > 0) notas += "Ódio às Feras Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
+        if (nv(FLAGELO) > 0) notas += "Flagelo del Demonio Nv ${nv(FLAGELO)} (no muertos y demonios)"
+        if (nv(ODIO_FERAS) > 0) notas += "Azote Bestial Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
         val pocion = 10 * nv(RECUPERAR_HP) + 5 * nv(APRENDER_POCIONES)
         if (pocion > 0) notas += "pociones +$pocion% de cura"
         if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "Pericia en Armamento +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
@@ -184,13 +198,15 @@ object Maestrias {
         if (mult > 1) notas += "Fuerza Violenta +${((mult - 1) * 100).toInt()}% daño"
         val perfecto = nv(MANEJO_PERFECTO) > 0 && MANEJO_PERFECTO in usaElBot
         if (perfecto) notas += "Manejo Perfecto"
+        if (yo.medioComoGrande && !perfecto && !yo.sinCastigoDeTamano) notas += "montado con lanza: al mediano como al grande"
+        if (yo.montado == false && nv(BRANDIR_LANZA) > 0 && BRANDIR_LANZA in usaElBot) notas += "Blandir Lanza: solo sale montado en el Peco Peco"
         val grito = if (nv(GRITO_DE_GUERRA) > 0 && GRITO_DE_GUERRA in usaElBot) 4 else 0
         if (grito > 0) notas += "Grito de Guerra +4 STR"
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,
             atkMaestria = yo.atkMaestria + atk, multDano = yo.multDano * mult,
-            atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles, yo.clase),
+            atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles, yo.clase, yo.montado == true),
             nivelesPasivos = yo.nivelesPasivos + niveles.filterKeys { it in DE_ARMA },
             aceleraCon = yo.aceleraCon + (if (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot) setOf("2hSword") else emptySet()) +
                 (if (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot) CON_HACHA_O_MAZA else emptySet()),

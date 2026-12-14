@@ -50,14 +50,14 @@ class ListaCompletaV224Test {
         // v1.238: el Velo de Morpheu cae de la Aliza en kh_dun02 (0,2 %); hasta la v1.237 «dónde cae» no lo tenía y no se farmeaba.
         assertEquals(setOf(GOIBNE, VELO, VIDAR, PRINCIPIOS), l.map { it.itemId }.toSet(), l.toString())
         assertTrue(l.none { it.itemId in setOf(CORSARIO, ANILLO) }, l.toString())
-        assertEquals("rinde más que Sobrepeliz (puesta)", l.first { it.itemId == VELO }.razon)
+        assertEquals("rinde más que Bufanda (puesta)", l.first { it.itemId == VELO }.razon)
         // Las alternativas con encaje no se farmean sin su carta (el encaje vacío no cuenta).
         assertTrue(l.none { it.itemId in setOf(SOLIDEO_1, MANTO_1, ZAPATOS_1) }, l.toString())
-        assertEquals("rinde más que Zapatos (puesta)", l.first { it.itemId == VIDAR }.razon)
+        assertEquals("rinde más que Calzado (puesta)", l.first { it.itemId == VIDAR }.razon)
         assertTrue("principal del arma" in l.first { it.itemId == PRINCIPIOS }.razon, l.toString())
         // Con la Carta Sauce Anciano, el Solideo [1] entra (con ella rinde más que el Corsário que la build pone detrás).
         val conSauce = lista("sacerdote-suporte", 70, "Priest", sacerdote() + suelta(SAUCE), apoyo = true)
-        assertEquals("con la Carta Sauce Anciano que ya tienes, rinde más que Solideo (puesta)", conSauce.first { it.itemId == SOLIDEO_1 }.razon)
+        assertEquals("con la Carta Sauce anciano que ya tienes, rinde más que Birreta (puesta)", conSauce.first { it.itemId == SOLIDEO_1 }.razon)
         // El arma, solo para quien no simula su arma: el Pistolero o el Caballero la dejan al cálculo de EXP.
         assertTrue(lista("sacerdote-suporte", 70, "Priest", sacerdote(), apoyo = false).any { it.itemId == PRINCIPIOS }, "build de magia: también")
     }
@@ -97,7 +97,7 @@ class ListaCompletaV224Test {
         // El Solideo [1] cuando ya tiene la Carta Sauce Anciano.
         val sol = guia("sacerdote-suporte", 50, "Priest", sacerdote() + suelta(SOLIDEO_1) + suelta(SAUCE)).first { it.ranura == RanuraDeBuild.ARRIBA }
         assertEquals(EquipoDeBuild.Estado.EN_MOCHILA, sol.estado); assertEquals(SOLIDEO_1, sol.objeto)
-        assertTrue("Carta Sauce Anciano" in sol.texto, sol.texto)
+        assertTrue("Carta Sauce anciano" in sol.texto, sol.texto)
         // Sin la carta, el Solideo se queda (el encaje vacío no la hace mejor).
         assertEquals(EquipoDeBuild.Estado.PUESTO, guia("sacerdote-suporte", 50, "Priest", sacerdote().filter { it.itemId != SOLIDEO } +
             puesta(SOLIDEO, 256, refino = 4) + suelta(SOLIDEO_1)).first { it.ranura == RanuraDeBuild.ARRIBA }.estado)
@@ -146,7 +146,7 @@ class ListaCompletaV224Test {
         val capa = listOf(puesta(MANTEAU_1, 4), puesta(METALICA, 16), puesta(YELMO, 256))
         assertEquals(EquipoDeBuild.Estado.PUESTO, guia("cavaleiro-lanca", 50, "Knight", capa).first { it.ranura == RanuraDeBuild.CAPA }.estado)
         assertEquals(EquipoDeBuild.Estado.PUESTO, guia("cavaleiro-lanca", 50, "Knight", capa + suelta(RAYDRIC)).first { it.ranura == RanuraDeBuild.CAPA }.estado)
-        assertEquals("Carta Raydric en Manteau [1]", encaje("cavaleiro-lanca", 50, "Knight", capa + suelta(RAYDRIC))?.texto)
+        assertEquals("Carta Raydric en Manto [1]", encaje("cavaleiro-lanca", 50, "Knight", capa + suelta(RAYDRIC))?.texto)
         // El Cinturón [1] sin la Espora (la build lo pone primero por la carta): el Rosario de la tienda, que sin ella rinde más; con la
         // Espora, se queda y la recibe.
         val acc = listOf(puesta(CINTURON_1, 8), puesta(ROSARIO, 128), puesta(MANTO, 16))
@@ -177,7 +177,7 @@ class ListaCompletaV224Test {
         assertEquals(0.0, EquipoDeBuild.valorDeCarta(d.objeto(obispo)))
         val m = listOf(puesta(zapatosAprendiz, 64), suelta(2401), suelta(obispo))
         assertEquals(EquipoDeBuild.Estado.PUESTO, guia("superaprendiz-mago", 72, "Supernovice", m).first { it.ranura == RanuraDeBuild.CALZADO }.estado)
-        assertEquals("Carta Obispo Decadente en Zapatos del Aprendiz [1]", encaje("superaprendiz-mago", 72, "Supernovice", m)?.texto)
+        assertEquals("Carta Obispo caído en Calzado para Principiantes [1]", encaje("superaprendiz-mago", 72, "Supernovice", m)?.texto)
         // Encajada, tampoco la cambia por la otra de la build que rinde menos.
         val conCarta = listOf(puesta(zapatosAprendiz, 64, cartas = listOf(obispo)), suelta(2401), suelta(2420))
         assertEquals(EquipoDeBuild.Estado.PUESTO, guia("superaprendiz-mago", 72, "Supernovice", conCarta).first { it.ranura == RanuraDeBuild.CALZADO }.estado)
@@ -195,7 +195,7 @@ class ListaCompletaV224Test {
         // Los Guantes de la fase siguiente, en lugar del Broche [1] (DES +2 frente a SP +10). La Carta Tarou no lo cambia: la fase final
         // deja el Broche [1] y la carta encajada no sale, así que no se encaja ([Encaje.cuantas] = 0) y no cuenta.
         val guantes = lista("assassino-katar", 20, "Thief", m)
-        assertEquals("rinde más que Broche [1] (puesta)", guantes.single { it.itemId == 2604 }.razon)
+        assertEquals("rinde más que Clip [1] (puesta)", guantes.single { it.itemId == 2604 }.razon)
         val conGuantes = listOf(puesta(2604, 8), puesta(ROSARIO, 128), puesta(2335, 16), suelta(2607))
         for (extra in listOf(emptyList(), listOf(suelta(4028))))
             assertTrue(guia("assassino-katar", 20, "Thief", conGuantes + extra).filter { it.ranura == RanuraDeBuild.ACCESORIO }.all { it.estado == EquipoDeBuild.Estado.PUESTO },
@@ -228,7 +228,7 @@ class ListaCompletaV224Test {
             assertTrue(guia("ninja-arremesso", 72, "Ninja", m).filter { it.ranura == RanuraDeBuild.ACCESORIO }.all { it.estado == EquipoDeBuild.Estado.PUESTO })
             // Puesto, la carta se encaja en él y la guía no lo saca.
             val puesto = listOf(puesta(anilloElemental, a), puesta(brocheConRanura, b), suelta(broche), suelta(kukre))
-            assertEquals("Carta Kukre en Broche [1]", encaje("ninja-arremesso", 72, "Ninja", puesto)?.texto)
+            assertEquals("Carta Kukre en Clip [1]", encaje("ninja-arremesso", 72, "Ninja", puesto)?.texto)
             assertTrue(guia("ninja-arremesso", 72, "Ninja", puesto).filter { it.ranura == RanuraDeBuild.ACCESORIO }.all { it.estado == EquipoDeBuild.Estado.PUESTO })
         }
         // El Alquimista al 28 con el Brinco (la fase del 46 lo pone con el Anillo), una ranura libre y el Broche [1] en la mochila: el Brinco
@@ -256,20 +256,20 @@ class ListaCompletaV224Test {
             val m = (if (primero) listOf(broche, cinturon) else listOf(cinturon, broche)) + suelta(siroma)
             val g = guia("superaprendiz-mago", 75, "Supernovice", m).filter { it.ranura == RanuraDeBuild.ACCESORIO }
             assertTrue(g.none { it.estado == EquipoDeBuild.Estado.COMPRAR && it.objeto == brazalete }, g.joinToString { "${it.estado} ${it.objeto}" })
-            assertEquals("Carta Siroma en Broche [1]", encaje("superaprendiz-mago", 75, "Supernovice", m)?.texto)
+            assertEquals("Carta Siroma en Clip [1]", encaje("superaprendiz-mago", 75, "Supernovice", m)?.texto)
         }
     }
 
     @Test fun `la carta se encaja en la alternativa que la guia deja puesta y no en la que va a cambiar`() {
         val manteau1 = listOf(puesta(METALICA, 16), puesta(YELMO, 256), puesta(MANTEAU_1, 4), puesta(BOTAS, 64), suelta(RAYDRIC))
-        assertEquals("Carta Raydric en Manteau [1]", encaje("cavaleiro-lanca", 66, "Knight", manteau1)?.texto)
+        assertEquals("Carta Raydric en Manto [1]", encaje("cavaleiro-lanca", 66, "Knight", manteau1)?.texto)
         // Con el Manteau (la principal) en la mochila también: con la Raydric, el Manteau [1] rinde más y la guía lo deja.
-        assertEquals("Carta Raydric en Manteau [1]", encaje("cavaleiro-lanca", 66, "Knight", manteau1 + suelta(MANTEAU))?.texto)
+        assertEquals("Carta Raydric en Manto [1]", encaje("cavaleiro-lanca", 66, "Knight", manteau1 + suelta(MANTEAU))?.texto)
         // Sin saber la clase, la regla de siempre: solo en la principal.
         assertNull(encaje("cavaleiro-lanca", 66, null, manteau1))
         // Los Zapatos [1] con la Sohee en la mochila y las Botas de Vidar también: la guía se pone las Vidar; la Sohee espera.
         val zapatos1 = listOf(puesta(ZAPATOS_1, 64), puesta(MANTO, 16), suelta(SOHEE))
-        assertEquals("Carta Sohee en Zapatos [1]", encaje("sacerdote-suporte", 70, "Priest", zapatos1)?.texto)
+        assertEquals("Carta Sohee en Calzado [1]", encaje("sacerdote-suporte", 70, "Priest", zapatos1)?.texto)
         assertNull(encaje("sacerdote-suporte", 70, "Priest", zapatos1 + suelta(VIDAR)))
         // Las Sandalias [1] con la Eggyra: la guía compra las Botas (rinden más); la Eggyra no se gasta en unas Sandalias de paso.
         assertNull(encaje("cavaleiro-lanca", 50, "Knight", listOf(puesta(SANDALIAS_1, 64), puesta(METALICA, 16), suelta(EGGYRA))))
@@ -326,7 +326,7 @@ class ListaCompletaV224Test {
         // v1.227: sin el Corsário ni el Anillo Espiritual (solo caen de MVP). v1.238: con el Velo de Morpheu (cae de la Aliza).
         assertEquals(setOf(GOIBNE, VELO, VIDAR, PRINCIPIOS), piezas.map { it.itemId }.toSet())
         assertTrue(piezas.all { it.razon.isNotBlank() })
-        assertTrue("Botas de Vidar (rinde más que Zapatos (puesta))" in PlanDeFarmeo.porQue(piezas.map { PlanDeFarmeo.Aporte(it, 0.1) }))
+        assertTrue("Botas de Vidar (rinde más que Calzado (puesta))" in PlanDeFarmeo.porQue(piezas.map { PlanDeFarmeo.Aporte(it, 0.1) }))
         // Sin nada que farmear, la pantalla lo dice (antes: «no hay piezas … donde el grupo aguante», aunque la lista estuviera vacía).
         val nada = PlanDeFarmeo.Integrante("Apoyo", yo, "Priest", null, sacerdote(), apoyo = true)
         assertTrue(PlanDeFarmeo.sinSalida(listOf(nada), d).startsWith("Nadie tiene piezas de la build por farmear"))

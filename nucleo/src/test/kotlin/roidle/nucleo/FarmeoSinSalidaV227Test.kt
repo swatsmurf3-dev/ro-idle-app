@@ -50,9 +50,9 @@ class FarmeoSinSalidaV227Test {
     }
 
     @Test fun `lo que solo sueltan los MVP no se farmea`() {
-        // El Anillo Espiritual: el Ifrit (Volcán de Thor F3) y el Obispo Decadente (Abadía Maldita 2), los dos jefes.
+        // El Anillo espiritual: el Ifrit (Volcán de Thor F3) y el Fallen Bishop Hibram (Abadía Maldita 2), los dos jefes.
         val anillo = d.quienesLoSueltan(2677)
-        assertEquals(listOf("Ifrit", "Obispo Decadente"), anillo.map { it.nombre })
+        assertEquals(listOf("Ifrit", "Fallen Bishop Hibram"), anillo.map { it.nombre })
         assertTrue(anillo.all { it.jefe })
         assertFalse(d.caeDeComunes(2677))
         // Los Guantes: solo la Momia (Pirámides de Morocc F3 y F4).
@@ -69,15 +69,15 @@ class FarmeoSinSalidaV227Test {
         val l = r.lineas.first { it.objeto == 2677 }
         println(l.texto)
         assertEquals(EquipoDeBuild.Estado.OTRA_FUENTE, l.estado)
-        assertTrue("Anillo Espiritual: solo cae de MVP (Ifrit, Obispo Decadente): no se farmea (objetivo)." in l.texto, l.texto)
+        assertTrue("Anillo espiritual: solo cae de MVP (Ifrit, Fallen Bishop Hibram): no se farmea (objetivo)." in l.texto, l.texto)
         // Antes: «cae en Volcán de Thor (F3)…», como si se farmeara.
         assertFalse("cae en" in l.texto, l.texto)
-        // Los Guantes siguen diciendo dónde caen.
+        // Los Guantes (el Guante) siguen diciendo dónde caen.
         val g = assertNotNull(EquipoDeBuild.revisar(build("k", "Knight", RanuraDeBuild.ACCESORIO to 2604), 94, "Knight", eqKnight, d))
         val lg = g.lineas.first { it.objeto == 2604 }
         println(lg.texto)
         assertEquals(EquipoDeBuild.Estado.CAE, lg.estado)
-        assertTrue(lg.texto.startsWith("Guantes: cae en Pirámides de Morocc (F3)"), lg.texto)
+        assertTrue(lg.texto.startsWith("Guante: cae en Interior de la pirámide (F3)"), lg.texto)
     }
 
     @Test fun `sin salida dice lo mas que caeria cada pieza y donde`() {
@@ -91,9 +91,9 @@ class FarmeoSinSalidaV227Test {
         assertTrue(ph > 0 && ph < PlanDeFarmeo.MINIMO_PIEZAS_HORA)
         val t = PlanDeFarmeo.porQueNo(e, l, d)
         println(t)
-        assertEquals("Por farmear: KnightSkuner: Guantes (lo más, una cada ${PlanDeFarmeo.cada(ph)}: ${d.mapas[mapa.mapa]!!.nombre}, en grupo). " +
+        assertEquals("Por farmear: KnightSkuner: Guante (lo más, una cada ${PlanDeFarmeo.cada(ph)}: ${d.mapas[mapa.mapa]!!.nombre}, en grupo). " +
             "Para salir, un mapa seguro (riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos.", t)
-        // Ni el Anillo Espiritual del Sacerdote.
+        // Ni el Anillo espiritual del Sacerdote.
         assertFalse("Anillo" in t, t)
     }
 
@@ -113,10 +113,10 @@ class FarmeoSinSalidaV227Test {
         val fin = ". Para salir, un mapa seguro (riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos."
         val t = PlanDeFarmeo.porQueNo(e, l, d)
         println(t)
-        assertEquals("Por farmear: Redingo: Guantes (lo más, una cada ${PlanDeFarmeo.cada(deRedingo(mejor))}: ${d.mapas[mejor.mapa]!!.nombre}, " +
+        assertEquals("Por farmear: Redingo: Guante (lo más, una cada ${PlanDeFarmeo.cada(deRedingo(mejor))}: ${d.mapas[mejor.mapa]!!.nombre}, " +
             (if (mejor === zona) "en su zona" else "en grupo") + ")" + fin, t)
         // Si la de su zona fuera la mejor: «en su zona».
-        assertEquals("Por farmear: Redingo: Guantes (lo más, una cada ${PlanDeFarmeo.cada(deRedingo(zona))}: Pirámides de Morocc (F3), en su zona)" + fin,
+        assertEquals("Por farmear: Redingo: Guante (lo más, una cada ${PlanDeFarmeo.cada(deRedingo(zona))}: Interior de la pirámide (F3), en su zona)" + fin,
             PlanDeFarmeo.porQueNo(e.copy(opciones = listOf(zona)), l, d))
     }
 
@@ -126,7 +126,7 @@ class FarmeoSinSalidaV227Test {
         val e = PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.GRUPO, botinComun = true, nivelMin = 30, datos = d, catalogo = null, expRepartida = true)
         assertNull(e.salida)
         assertTrue(e.opciones.isEmpty())
-        assertEquals("Por farmear: KnightSkuner: Guantes (donde cae, el grupo no aguanta o no le abre a todos). Para salir, un mapa seguro " +
+        assertEquals("Por farmear: KnightSkuner: Guante (donde cae, el grupo no aguanta o no le abre a todos). Para salir, un mapa seguro " +
             "(riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos.", PlanDeFarmeo.porQueNo(e, l, d))
     }
 

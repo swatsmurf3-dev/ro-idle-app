@@ -323,7 +323,16 @@ data class Luchador(
      * El % va en [spMaxPct]. Antes una pieza o una runa de SP no cambiaba nada en el cálculo.
      */
     val spMaxExtra: Int = 0,
+    /**
+     * Montado en el Peco Peco (v1.240; el ícono de estado 27 del juego, «Riding»): la Maestría en Lanza da 5 por nivel en vez de 4, con lanza
+     * al mediano le pega como al grande ([medioComoGrande]) y Blandir Lanza solo sale así (motor del juego). null = no se sabe (un personaje
+     * armado desde cero): sin esos bonos, y Blandir Lanza cuenta como antes.
+     */
+    val montado: Boolean? = null,
 ) {
+    /** Montado con lanza: al mediano le pega como al grande (v1.240; motor del juego, `medioComoGrande`, status.cpp:4238-4244). */
+    val medioComoGrande: Boolean get() = montado == true && (armaTipo == "1hSpear" || armaTipo == "2hSpear")
+
     /**
      * Cuánto se multiplica su recuperación natural de SP: Magnificat ([regenSpMult]) por la Recuperação de SP del equipo, sus cartas y sus
      * runas (v1.223; el motor del juego, `bSPrecovRate`). Antes la del equipo no contaba: una runa Lendária de +50 % no cambiaba nada.
@@ -717,10 +726,21 @@ object MotorDeCaza {
      * cada [reaparicionSeg] más lo que tarda su abate, así que no pasan de monstruos × 3600 / (reaparición + segundos por abate): en la
      * Guarida I, con sus 28 y 15 min, unos 110 por hora aunque cada uno caiga en 10 s (antes la app contaba 360). Con [reaparicionSeg] 0 (el
      * respawn de siempre, de 40 a 60 s, que ya va en la búsqueda), [abatesHora] tal cual.
+     *
+     * v1.240: los que vuelven son para todos los que cazan en el canal. Con [otros] jugadores más (los del canal sin ti ni tu grupo:
+     * [otrosEnElCanal]), a ti (o a tu grupo) te toca uno de cada 1 + [otros]: en la Guarida I con 3 más, unos 28 por hora en vez de 110.
      */
-    fun conReaparicion(abatesHora: Double, reaparicionSeg: Int, monstruos: Double): Double =
+    fun conReaparicion(abatesHora: Double, reaparicionSeg: Int, monstruos: Double, otros: Int = 0): Double =
         if (reaparicionSeg <= 0 || monstruos <= 0 || abatesHora <= 0 || !abatesHora.isFinite()) abatesHora
-        else min(abatesHora, monstruos * 3600.0 / (reaparicionSeg + 3600.0 / abatesHora))
+        else min(abatesHora, monstruos * 3600.0 / (reaparicionSeg + 3600.0 / abatesHora) / (1 + otros.coerceAtLeast(0)))
+
+    /**
+     * Con cuántos compites en [mapa]: los del canal según la app ([jugadoresDe]: el canal al que fue, sin ti ni tu grupo) o, si no, la
+     * parte del total del mapa que suele tener el canal más vacío ([Competencia.enCanal]). Alarga la búsqueda y, donde los monstruos
+     * tardan en volver, reparte los que vuelven ([conReaparicion]).
+     */
+    fun otrosEnElCanal(mapa: String, catalogo: Catalogo?): Int =
+        jugadoresDe?.invoke(mapa) ?: Competencia.enCanal(catalogo?.jugadores?.get(mapa) ?: 0)
 
     private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
 
@@ -795,6 +815,13 @@ object MotorDeCaza {
      * Defensa por VIT promedio de un MONSTRUO: VIT + al azar entre 0 y (VIT/20)² − 1. No es la del jugador: antes la
      * app usaba aquella y el golpe salía de un 10 a un 35 % más alto que en el juego.
      */
+    /**
+     * Lo que pega tu arma contra el tamaño de [m] (1 = entero): la tabla del juego por tipo de arma, sin castigo con Manejo Perfecto o una
+     * carta que lo quite. Montado en el Peco Peco con lanza, al mediano como al grande (v1.240; motor del juego, `medioComoGrande`): +33 %.
+     */
+    fun castigoDeTamano(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate): Double =
+        if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, if (yo.medioComoGrande && m.tamano == 1) 2 else m.tamano) / 100.0
+
     fun defensaVitMonstruo(vit: Int): Double = vit + max(0, (vit / 20) * (vit / 20) - 1) / 2.0
 
     /**
@@ -802,7 +829,7 @@ object MotorDeCaza {
      * por golpe) y [elemento] del ataque: la % va antes de la DEF; el refino y la maestría, después y sin multiplicar.
      */
     fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = yo.elementoAtaque): Double {
-        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val tamano = castigoDeTamano(yo, m, t)
         var wMax = yo.atkArma.toDouble()
         var wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
         var municion = 0.0
@@ -839,7 +866,7 @@ object MotorDeCaza {
      * del juego y su wiki: «a tabela de elementos multiplica duas vezes», «as perícias de arma não somam»).
      */
     fun granCruz(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double, elemento: Int): Double {
-        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val tamano = castigoDeTamano(yo, m, t)
         val wMax = yo.atkArma.toDouble()
         val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
         val atk = yo.atkStatus + (wMin + wMax) / 2 * tamano + yo.sobreRefinoProm
@@ -850,7 +877,7 @@ object MotorDeCaza {
     }
 
     fun terrorAcido(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double, elemento: Int = yo.elementoAtaque): Double {
-        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val tamano = castigoDeTamano(yo, m, t)
         val wMax = yo.atkArma.toDouble()
         val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
         val base = yo.atkStatus + (wMin + wMax) / 2 * tamano - m.vit
@@ -870,7 +897,7 @@ object MotorDeCaza {
     }
 
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
-        val tamano = if (yo.sinCastigoDeTamano) 1.0 else t.tamano(yo.armaTipo, m.tamano) / 100.0
+        val tamano = castigoDeTamano(yo, m, t)
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
@@ -1031,7 +1058,7 @@ object MotorDeCaza {
 
         // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia. La gente es la del canal al
         // que entra la app (el más vacío): la que vio al elegir canal o, si no, la parte del total del mapa que suele tocar.
-        val gente = jugadoresDe?.invoke(mapa) ?: Competencia.enCanal(catalogo?.jugadores?.get(mapa) ?: 0)
+        val gente = otrosEnElCanal(mapa, catalogo)
         val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
 
         // Los agresivos del mapa (el modelo de abajo): también cuentan para el daño en área.
@@ -1059,9 +1086,9 @@ object MotorDeCaza {
         // Con una de área, cada pelea (y su búsqueda) da varios abates (v1.188).
         val porPelea = if (estrategia != null && estrategia.usarHabilidades) estrategia.objetivos.coerceAtLeast(1.0) else 1.0
         val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion / porPelea
-        // En la Guarida de los Jefes vuelven de 10 a 20 min después de caer (v1.238): no se matan más de los que vuelven. El tiempo de un
-        // abate al siguiente lleva esa espera (y en ella también se regenera).
-        val abatesHora = conReaparicion(3600.0 / ciclo, info.reaparicionSeg, total)
+        // En la Guarida de los Jefes vuelven de 10 a 20 min después de caer (v1.238): no se matan más de los que vuelven, y con otros
+        // cazando en el canal se reparten (v1.240). El tiempo de un abate al siguiente lleva esa espera (y en ella también se regenera).
+        val abatesHora = conReaparicion(3600.0 / ciclo, info.reaparicionSeg, total, gente)
         val segPorAbate = 3600.0 / abatesHora
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
@@ -1116,7 +1143,7 @@ object MotorDeCaza {
         var muestras = 0; var nExp = 0; var nBotin = 0; var nPociones = 0
         val mem = if (corregir) correccion else null
         if (mem != null) {
-            val c = mem.creencia(mapa, jugadoresDe?.invoke(mapa) ?: gente, calibracion)
+            val c = mem.creencia(mapa, gente, calibracion)
             muestras = c.muestras
             if (c.muestras > 0) fAbates = (c.ratio * calibracion).coerceIn(0.3, 3.0)
             mem.factor(mapa, MemoriaDeMapas.Medida.EXP).let { (e, n) -> fExp = e; nExp = n }
@@ -1151,7 +1178,8 @@ object MotorDeCaza {
             val notas = ArrayList<String>()
             if (conEspera < sinEspera * 0.99)
                 notas += "Aquí los monstruos tardan ~%.0f min en volver después de caer: como mucho ~%.0f abates por hora (sin esa espera serían ~%.0f).".format(
-                    info.reaparicionSeg / 60.0, conEspera, sinEspera)
+                    info.reaparicionSeg / 60.0, conEspera, sinEspera) +
+                    (if (gente > 0) " Con $gente jugador${if (gente == 1) "" else "es"} más en tu canal, te toca uno de cada ${gente + 1} de los que vuelven." else "")
             peleasNotas.filter { it.segundos > 60 }.takeIf { it.isNotEmpty() }?.let { l ->
                 notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
             }

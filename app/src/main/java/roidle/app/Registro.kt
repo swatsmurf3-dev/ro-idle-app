@@ -224,7 +224,9 @@ object Registro {
         val hp = parametro("HP máximo")?.toInt() ?: return null
         val extra = roidle.nucleo.Atributos.NOMBRES.map { parametro("$it extra")?.toInt() ?: 0 }
         val atr = roidle.nucleo.Atributos(base.str + extra[0], base.agi + extra[1], base.vit + extra[2], base.int + extra[3], base.dex + extra[4], base.luk + extra[5])
+        // Montado en el Peco Peco (v1.240): el ícono de estado «Riding» que manda el juego.
         val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
+            .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
             .conAlbum(albumPrincipal)

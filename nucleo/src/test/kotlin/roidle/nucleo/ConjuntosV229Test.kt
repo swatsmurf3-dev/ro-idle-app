@@ -118,8 +118,8 @@ class ConjuntosV229Test {
         val l = EquipoDeBuild.paraFarmear(sacerdote, 70, "Priest", base() + puesta(VIDAR, 64) + puesta(VALI, 4), d, apoyo = true)
         val odin = assertNotNull(l.firstOrNull { it.itemId == ODIN }, l.toString())
         assertEquals(RanuraDeBuild.ARMADURA, odin.ranura)
-        assertTrue(odin.razon.startsWith("completa el conjunto Bendición de Odin + Botas de Vidar + Manteau de Vali (VIT +5"), odin.razon)
-        assertTrue("rinde más que Manto Sagrado (puesta)" in odin.razon, odin.razon)
+        assertTrue(odin.razon.startsWith("completa el conjunto Bendición de Odín + Botas de Vidar + Manto de Vali (VIT +5"), odin.razon)
+        assertTrue("rinde más que Toga del santo (puesta)" in odin.razon, odin.razon)
         // Con una sola de las otras dos, no: el conjunto queda lejos.
         val conUna = EquipoDeBuild.paraFarmear(sacerdote, 70, "Priest", base() + puesta(VIDAR, 64) + puesta(SOBREPELIZ, 4), d, apoyo = true)
         assertTrue(conUna.none { it.itemId == ODIN }, conUna.toString())
@@ -130,11 +130,11 @@ class ConjuntosV229Test {
 
     @Test fun `el panel dice los completos, los que se completan con la mochila y a los que les falta una pieza`() {
         val completo = Conjuntos.resumen(listOf(puesta(ROSARIO, 8), puesta(ANILLO, 128)), d, "Priest")
-        assertTrue(completo.startsWith("completo: Rosario + Anillo Espiritual (regeneración de SP % +9"), completo)
+        assertTrue(completo.startsWith("completo: Rosario + Anillo espiritual (regeneración de SP % +9"), completo)
         val conLaMochila = Conjuntos.resumen(listOf(puesta(VIDAR, 64), puesta(VALI, 4), suelta(ODIN)), d, "Priest")
-        assertTrue(conLaMochila.startsWith("se completa poniéndose Bendición de Odin: Bendición de Odin + Botas de Vidar + Manteau de Vali"), conLaMochila)
+        assertTrue(conLaMochila.startsWith("se completa poniéndose Bendición de Odín: Bendición de Odín + Botas de Vidar + Manto de Vali"), conLaMochila)
         val falta = Conjuntos.resumen(listOf(puesta(VIDAR, 64), puesta(VALI, 4)), d, "Priest")
-        assertTrue("le falta 1: Bendición de Odin (con Botas de Vidar + Manteau de Vali: VIT +5" in falta, falta)
+        assertTrue("le falta 1: Bendición de Odín (con Botas de Vidar + Manto de Vali: VIT +5" in falta, falta)
         assertEquals("", Conjuntos.resumen(listOf(puesta(MANTO, 16)), d, "Priest"))
         // Al Rosario solo le falta el Anillo Espiritual, pero solo cae de MVP: no se nombra.
         assertEquals("", Conjuntos.resumen(listOf(puesta(ROSARIO, 8)), d, "Priest"))

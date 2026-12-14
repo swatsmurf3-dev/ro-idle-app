@@ -67,7 +67,7 @@ class EquipoDelMapaV236Test {
         assertEquals(32, e.donde)
         assertEquals(listOf(ESCUDO), e.salen.map { it.itemId })
         assertTrue(e.despues.riesgo.orden < e.antes.riesgo.orden || e.pocionesPct <= -EquipoDelMapa.MENOS_POCIONES_PCT, e.texto(d))
-        assertTrue(e.texto(d).startsWith("Escudo [1] con la Carta Sapo de Thara en lugar de Escudo"), e.texto(d))
+        assertTrue(e.texto(d).startsWith("Escudo [1] con la Carta Rana Thara en lugar de Escudo"), e.texto(d))
         // Con la ranura en pausa (la cambió hace poco en este mapa), no.
         assertNull(EquipoDelMapa.elegir(yo, mochila, d, null, "gef_fild12", emptySet(), pocion, 1.0, null, 0, true, candidatas, bloqueadas = 32))
         // En el Campo de Prontera (Lunáticos, Pupas, Porings: ningún humanoide) rinde igual: se queda lo de la build.
@@ -125,7 +125,7 @@ class EquipoDelMapaV236Test {
         val copia = EquipoDelMapa.Memoria().apply { cargar(m.aTexto()) }
         assertEquals(m.de("Redingo"), copia.de("Redingo"))
         val texto = assertNotNull(copia.texto("Redingo", d, despues))
-        assertTrue(texto.startsWith("en Alrededores de Geffen (12): Escudo [1] con la Carta Sapo de Thara en lugar de Escudo"), texto)
+        assertTrue(texto.startsWith("en Campo de Geffen (12): Escudo [1] con la Carta Rana Thara en lugar de Escudo"), texto)
         copia.anotar("Redingo", e.copy(mapa = "prt_fild11"), t0 + 9 * 86_400_000L, puesta = false)
         assertEquals(listOf("prt_fild11"), copia.de("Redingo").map { it.mapa })
         assertTrue(copia.texto("Redingo", d, despues)!!.endsWith("se guarda para cuando cace ahí"))

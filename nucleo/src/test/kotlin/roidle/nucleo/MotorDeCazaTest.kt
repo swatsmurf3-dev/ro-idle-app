@@ -89,7 +89,7 @@ class TraductorTest {
     @Test
     fun `los monstruos y mapas usan el nombre de la wiki`() {
         assertEquals(datos.monstruos.getValue(1063).nombre, t.monstruo(1063, "Lunático"))
-        assertEquals("Bebé Salvaje", t.monstruo(null, "Bebê Selvagem"))
+        assertEquals("Savage Babe", t.monstruo(null, "Bebê Selvagem"))  // v1.240: el nombre oficial en español (el del juego)
         assertEquals(datos.mapas.getValue("prt_fild08").nombre, t.mapa("prt_fild08", "Campo de Prontera"))
     }
 }

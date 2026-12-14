@@ -19,7 +19,10 @@ Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…) y
     pone al día el precio de venta al NPC de los que ya estaban (las cartas a 0, el equipo de monstruo a 15 como mínimo);
   · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
-  · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales.
+  · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales;
+  · nombres (v1.240): si junto a CARPETA está la traducción del propio juego (i18n/es/catalogo.json.gz de la copia del cliente),
+    los objetos, monstruos, mapas, habilidades y tiendas quedan con el nombre que ve quien juega en español, y en
+    nombresHabilidades el de cada habilidad (con él la app nombra las de las builds como el juego).
 Si en CARPETA están además los archivos de la calculadora del juego (motor-dados.json y motor.js, el motor de combate
 del propio servidor), toma de ahí lo que la wiki no publica: la espera tras usar cada habilidad, su recarga, y la tabla
 de balance del juego (cuánto más o menos pega cada habilidad según la clase: Crux Divinum ×2 con Cruzado, Golpe
@@ -34,6 +37,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from traductor import traducir  # noqa: E402
+from catalogo_oficial import cargar as catalogo_oficial_de  # noqa: E402
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)
@@ -53,6 +57,35 @@ def texto(nombre):
 
 def leer(nombre, clave):
     return json.loads(texto(nombre))[clave]
+
+
+def catalogo_oficial():
+    """La traducción del propio juego al español (v1.240): i18n/es/catalogo.json(.gz) de la copia del cliente, al lado de CARPETA
+    (la carpeta wiki/), con la manera en que la usa el cliente (herramientas/catalogo_oficial.py). None si no está."""
+    for base in (carpeta.parent / "i18n" / "es", carpeta / "i18n" / "es"):
+        for n in ("catalogo.json.gz", "catalogo.json"):
+            if (base / n).exists():
+                try:
+                    return catalogo_oficial_de(base / n)
+                except ValueError as e:
+                    sys.exit(f"{base / n}: {e}")
+    return None
+
+
+OFICIAL = catalogo_oficial()
+
+
+def nombre_oficial(pt):
+    """El nombre como lo ve quien juega en español (v1.240): traducido como lo traduce el juego con su catálogo; lo que el juego deja
+    sin traducir, tal cual (Poring, Drops, Archdam), y aquí también. Sin el catálogo, el traductor de la app, como antes."""
+    if OFICIAL is None:
+        return traducir(pt)
+    return OFICIAL.traducir(pt) or pt
+
+
+def rotulo_oficial(pt):
+    """Un rótulo de la wiki (el de una tienda): como lo traduce el juego; si el juego no lo traduce, el traductor de la app."""
+    return (OFICIAL.traducir(pt) if OFICIAL is not None else None) or traducir(pt)
 
 
 o_monstruos = leer("monstros.json", "monstros")
@@ -255,7 +288,7 @@ for m in o_monstruos:
     else:
         drops = drops_de(m)
         comportamiento = m.get("comportamento") or []
-        monstruos[k] = [traducir(m["nome"]), m["nome"], *numeros, ELEM.get(m["elemento"], 0), m["elementoNivel"], TAM.get(m["tamanho"], 1),
+        monstruos[k] = [nombre_oficial(m["nome"]), m["nome"], *numeros, ELEM.get(m["elemento"], 0), m["elementoNivel"], TAM.get(m["tamanho"], 1),
                         RAZA.get(m["raca"], ""), m["exp"]["base"], m["exp"]["classe"], m["intervaloDeAtaque"] or 1500,
                         1 if m["agressivo"] else 0, 0 if m["tipo"] == "comum" else 1,
                         1 if m["agressivo"] or "Ataca quando atacado" in comportamiento else 0, drops]
@@ -286,7 +319,7 @@ for iid in sorted(necesarios):
                   {"Masculino": "M", "Feminino": "F"}.get(i.get("genero"), "")]
     precio = i.get("preco") or {}
     # [id, nombre, nombre en portugués, tipo, dónde cae (lo rehace el Codex del servidor), venta al NPC, equipo, tiendas, compra, peso ×10]
-    objetos.append([iid, traducir(i["nome"]), i["nome"], traducir(i.get("tipo") or ""), [], precio.get("venda") or 0, equipo, [],
+    objetos.append([iid, nombre_oficial(i["nome"]), i["nome"], traducir(i.get("tipo") or ""), [], precio.get("venda") or 0, equipo, [],
                     precio.get("compra") or 0, round((i.get("peso") or 0) * 10)])
     agregados += 1
 cambios.append(f"objetos: {agregados} nuevos ({len(objetos)} en total)")
@@ -349,10 +382,10 @@ if lojas:
         while f"shop-{n}" in usados:
             n += 1
         usados.add(f"shop-{n}")
-        nombre = traducir(l["loja"])
+        rotulo = rotulo_oficial(l["loja"])
         if l["cidade"] and l["cidade"] not in l["loja"]:
-            nombre += f" ({l['cidade']})"
-        tiendas.append({"id": f"shop-{n}", "nombre": nombre, "npc": l["loja"], "mapa": mapa, "x": x, "y": y,
+            rotulo += f" ({rotulo_oficial(l['cidade'])})"
+        tiendas.append({"id": f"shop-{n}", "nombre": rotulo, "npc": l["loja"], "mapa": mapa, "x": x, "y": y,
                         "items": [[iid, p] for iid, p in l["items"].items()]})
         nuevas += 1
     cambios.append(f"tiendas: {al_dia} al día con la wiki, {nuevas} nuevas ({len(tiendas)} en total)")
@@ -403,7 +436,7 @@ for mp in o_mapas:
     if mp.get("mvp") and isinstance(mp["mvp"], dict) and mp["mvp"].get("mob") and str(mp["mvp"]["mob"]) in monstruos:
         sp.append([mp["mvp"]["mob"], 1])
     if mp["id"] not in mapas:
-        mapas[mp["id"]] = {"n": traducir(mp["rotulo"]), "sp": sp}
+        mapas[mp["id"]] = {"n": nombre_oficial(mp["rotulo"]), "sp": sp}
         mapas_nuevos += 1
     else:
         nuevo = con_el_orden(mapas[mp["id"]].get("sp") or [], sp)
@@ -457,13 +490,13 @@ fuentes = {}
 for k, m in mapas.items():
     sp = m.get("sp") or []
     tot = sum(c for _, c in sp) or 1
-    por_item = {}
+    en_el_mapa = {}
     for mob, c in sp:
         v = monstruos.get(str(mob))
         if not v:
             continue
         for item, ch in v[24]:
-            r = por_item.setdefault(item, [0.0, 0.0, 0])
+            r = en_el_mapa.setdefault(item, [0.0, 0.0, 0])
             r[1] += 100 * c / tot
             if (mob, item) in sin_numero:
                 r[2] = max(r[2], 1)
@@ -471,7 +504,7 @@ for k, m in mapas.items():
             r[0] += 100 * (c / tot) * (ch / 10000) * factor_guarida(m, mob, ch)
             if item in cartas:
                 r[2] = 2
-    for item, (por100, parte, marca) in por_item.items():
+    for item, (por100, parte, marca) in en_el_mapa.items():
         fuentes.setdefault(item, []).append([k, round(por100, 4), round(parte, 1), 2 if marca == 2 else (1 if marca == 1 and not por100 else 0)])
 con_donde = 0
 for o in objetos:
@@ -560,7 +593,7 @@ for s in o_skills:
         filas.append(fila)
     elemento = ELEM.get(d.get("elemento"), ELEM.get(s.get("elemento"), -1))
     area = 1 if d.get("area") or any(n.get("area") for n in por_nivel) else 0
-    nueva = [viejo[0] if viejo else traducir(s["nome"]), s["id"], "M" if d["tipo"] == "magico" else "F", area, elemento, filas]
+    nueva = [viejo[0] if viejo else nombre_oficial(s["nome"]), s["id"], "M" if d["tipo"] == "magico" else "F", area, elemento, filas]
     # Golpes según el tamaño del monstruo (Perforar: pequeño 1, mediano 2, grande 3): el total de arriba es con el mediano.
     gpt = por_nivel[0].get("golpesPorTamanho")
     nueva.append([gpt.get("Pequeno", 1), gpt.get("Médio", 1), gpt.get("Grande", 1)] if gpt else 0)
@@ -580,6 +613,64 @@ cambios.append(f"habilidades: {rehechas} corregidas, {agregadas} nuevas ({len(ha
 if tabla_motor:
     juego["pasivas"] = sorted(h["id"] for h in tabla_motor.values() if h.get("tipoAlvo") == "Passive")
     cambios.append(f"pasivas: {len(juego['pasivas'])}")
+
+# ── Los nombres oficiales en español (v1.240) ──────────────────────────────────────────────────────
+# La traducción del propio juego (i18n/es/catalogo.json.gz de la copia del cliente): los nombres como los ve quien juega en español
+# («Lunatic», «Manto de Morfeo», «Bellota», «Blandir Lanza»). Antes la app traducía con su traductor palabra por palabra y salían
+# nombres que el juego no usa («Lunático», «Velo de Morpheu», «Avelana», «Queijo Gratinado con Tentáculos»). El nombre en
+# portugués ([2] de los objetos, [1] de los monstruos) queda el de la wiki, el mismo que manda el servidor (con él la app traduce
+# lo que dice el juego). Lo que no está en la wiki queda como estaba.
+if OFICIAL is not None:
+    otro = {"objetos": 0, "monstruos": 0, "mapas": 0, "habilidades": 0, "tiendas": 0}
+    for o in objetos:
+        i = por_item.get(o[0])
+        pt = i["nome"] if i else o[2]
+        nuevo = [nombre_oficial(pt), pt]
+        if [o[1], o[2]] != nuevo:
+            o[1], o[2] = nuevo
+            otro["objetos"] += 1
+    for m in o_monstruos:
+        v = monstruos.get(str(m["id"]))
+        if v is not None and [v[0], v[1]] != [nombre_oficial(m["nome"]), m["nome"]]:
+            v[0], v[1] = nombre_oficial(m["nome"]), m["nome"]
+            otro["monstruos"] += 1
+    # Los mapas: la wiki los rotula con el número con cero («Arredores de Geffen (01)») y el motor del juego como en el catálogo
+    # («Arredores de Geffen (1)» → «Campo de Geffen (1)»): el que esté traducido; si ninguno, el de la wiki tal cual.
+    rotulo_del_motor = dict(re.findall(r'\{mapa:"([^"]+)",arquivoDeSpawn:"[^"]*",rotulo:"([^"]+)"', texto("motor.js") or ""))
+    for mp in o_mapas:
+        m = mapas.get(mp["id"])
+        if m is None or not mp.get("rotulo"):
+            continue
+        n = OFICIAL.traducir(mp["rotulo"]) or OFICIAL.traducir(rotulo_del_motor.get(mp["id"], "")) or mp["rotulo"]
+        if m.get("n") != n:
+            m["n"] = n
+            otro["mapas"] += 1
+    for s_ in o_skills:
+        h = habilidades.get(str(s_.get("num")))
+        if h is not None and h[0] != nombre_oficial(s_["nome"]):
+            h[0] = nombre_oficial(s_["nome"])
+            otro["habilidades"] += 1
+    # Y el de todas las habilidades, no solo las de ataque: con él las builds nombran cada habilidad como el juego («Disparo Doble»,
+    # «Maestría de Lanza», «Habilidad Básica»). Solo las que el catálogo traduce: las que no («Curar», «Kyrie Eleison») se escriben
+    # igual en los dos idiomas y quedan con el nombre de la build.
+    nombres_hab = {str(s_["num"]): OFICIAL.traducir(s_["nome"]) for s_ in sorted(o_skills, key=lambda x: x.get("num") or 0)
+                   if s_.get("num") is not None and s_.get("nome") and OFICIAL.traducir(s_["nome"])}
+    nombres_hab_antes = juego.get("nombresHabilidades") or {}
+    juego["nombresHabilidades"] = nombres_hab
+    for (mapa, x, y), l in sorted(lojas.items()):
+        t = por_lugar.get((mapa, x, y)) if lojas else None
+        if t is None or not l["loja"]:
+            continue
+        rotulo = rotulo_oficial(l["loja"]) + (f" ({rotulo_oficial(l['cidade'])})" if l["cidade"] and l["cidade"] not in l["loja"] else "")
+        if t["nombre"] != rotulo:
+            t["nombre"] = rotulo
+            otro["tiendas"] += 1
+    cambios.append(f"nombres oficiales (catálogo del juego: {len(OFICIAL.exatos)} textos y {len(OFICIAL.modelos)} modelos): " +
+                   ", ".join(f"{n} {k}" for k, n in otro.items()) + " con otro nombre; " +
+                   f"{len(nombres_hab)} habilidades con nombre para las builds " +
+                   f"({sum(1 for k, v in nombres_hab.items() if nombres_hab_antes.get(k) != v)} distintos de los de antes)")
+else:
+    cambios.append("nombres: sin i18n/es/catalogo.json.gz junto a la carpeta, quedan como estaban")
 
 destino.write_text(json.dumps(juego, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print("\n".join(cambios))

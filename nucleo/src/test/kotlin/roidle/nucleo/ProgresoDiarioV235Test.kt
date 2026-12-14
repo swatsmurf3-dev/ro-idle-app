@@ -93,7 +93,7 @@ class ProgresoDiarioV235Test {
         val antes = ProgresoDiario.firma(cota + EnMochila(9, 2608, 5, 1, 8, 0))
         val con = cota.map { if (it.itemId == 2314) it.copy(cartas = listOf(4058)) else it } + EnMochila(10, 2627, 5, 1, 128, 0)
         val l = ProgresoDiario.cambios(antes, ProgresoDiario.firma(con)) { nombre(it) }
-        assertEquals(listOf("Cota de Malla con la ${nombre(4058)}", "Cinturón [1] (antes, nada)", "sin Rosario"), l)
+        assertEquals(listOf("Cota de malla con la ${nombre(4058)}", "Cinturón [1] (antes, nada)", "sin Rosario"), l)
         // La munición y los trajes no cuentan en la firma.
         assertEquals(ProgresoDiario.firma(cota), ProgresoDiario.firma(cota + EnMochila(11, 13200, 10, 300, 32768, 0) + EnMochila(12, 19500, 5, 1, 1024, 0)))
     }

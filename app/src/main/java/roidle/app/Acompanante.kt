@@ -111,6 +111,7 @@ class Acompanante(val ranura: Int) {
         val ex = roidle.nucleo.Atributos.NOMBRES.map { parametros["$it extra"]?.toInt() ?: 0 }
         val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
         val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
+            .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
             .conAlbum(album)
     }

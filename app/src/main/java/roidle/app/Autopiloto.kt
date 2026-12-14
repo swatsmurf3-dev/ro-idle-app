@@ -496,7 +496,20 @@ object Autopiloto {
      * que suele tener el canal más vacío (no el total: la app siempre entra al canal con menos gente).
      */
     fun jugadores(mapa: String): Int = synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] }
-        ?: roidle.nucleo.Competencia.enCanal(Registro.catalogo?.jugadores?.get(mapa) ?: 0, memoria.parteDelCanal)
+        ?: roidle.nucleo.Competencia.enCanal(otrosDelCatalogo(mapa), memoria.parteDelCanal)
+
+    /**
+     * Los del mapa según el catálogo, sin los nuestros (v1.240): en el mapa donde ya está (al abrir la app cazando ahí, antes de
+     * ver los canales), el total del catálogo lo cuenta a él y a los del grupo que están ahí. En la Guarida de los Jefes los que
+     * vuelven se reparten con los demás ([roidle.nucleo.MotorDeCaza.conReaparicion]): contándose a sí mismo, se repartía consigo.
+     */
+    private fun otrosDelCatalogo(mapa: String): Int {
+        val total = Registro.catalogo?.jugadores?.get(mapa) ?: 0
+        val base = roidle.nucleo.Lugar.base(mapa)
+        if (total <= 0 || roidle.nucleo.Lugar.base(Registro.mapaActual) != base) return total
+        val delGrupo = Registro.grupo?.takeIf { it.enGrupo }?.miembros?.count { !it.yo && it.online && roidle.nucleo.Lugar.base(it.mapa) == base } ?: 0
+        return (total - 1 - delGrupo).coerceAtLeast(0)
+    }
 
     /** Una medida de 5 min (la llama Registro.medir): abates reales contra los calculados sin calibrar. */
     fun medir(mapa: String, abatesReales: Double, abatesCalculadosSinCalibrar: Double, minutos: Double) {

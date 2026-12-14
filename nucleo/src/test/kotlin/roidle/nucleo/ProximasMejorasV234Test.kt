@@ -42,11 +42,11 @@ class ProximasMejorasV234Test {
     @Test fun `junta compras y refinos con lo que rinden, lo que cuestan y cuando`() {
         val m = mejoras(redingo(10), 600_000)
         val textos = m.map { it.texto }
-        // Las compras: los Rosarios de su fase y lo de antemano, en lugar de lo puesto. La Armadura Metálica a +0 no le gana a la Cota de
-        // Malla +4: no se compra de antemano.
+        // Las compras: los Rosarios de su fase y lo de antemano, en lugar de lo puesto. La Armadura de placas (la Metálica) a +0 no le
+        // gana a la Cota de malla +4: no se compra de antemano.
         assertEquals(2, textos.count { it == "Rosario" }, textos.toString())
-        assertTrue("Escudo en lugar de Broquel, de antemano" in textos && "Manteau en lugar de Sobrepeliz, de antemano" in textos, textos.toString())
-        assertTrue(textos.none { it.startsWith("Armadura Metálica") }, textos.toString())
+        assertTrue("Escudo en lugar de Broquel, de antemano" in textos && "Manto en lugar de Bufanda, de antemano" in textos, textos.toString())
+        assertTrue(textos.none { it.startsWith("Armadura de placas") }, textos.toString())
         // Los refinos: el siguiente nivel de cada pieza puesta (la Tsurugi a +1, seguro; las Botas a +5, arriesgado).
         val tsurugi = m.single { it.texto.startsWith("Tsurugi") }
         assertEquals("Tsurugi [1] → +1 (refino, seguro)", tsurugi.texto)
@@ -68,7 +68,7 @@ class ProximasMejorasV234Test {
         assertEquals("faltan 86,667 z (~4,3 h cazando)", escudo.cuando)
         assertTrue(!escudo.ya)
         // Sin Elunium, el refino de la armadura espera el material.
-        val cota = m.single { it.texto.startsWith("Cota de Malla +4") }
+        val cota = m.single { it.texto.startsWith("Cota de malla +4") }
         assertTrue(cota.cuando.matches(Regex("falta Elunium \\(tiene 0 de \\d+\\)")), cota.cuando)
         // El Rosario (30.000 z) sí alcanza: pide 50.000 z.
         assertTrue(m.first { it.texto == "Rosario" }.ya)

@@ -253,7 +253,8 @@ object CazaEnGrupo {
             }
         }
         // En la Guarida de los Jefes no se matan más de los que vuelven (v1.238; [MotorDeCaza.conReaparicion]), y en la espera también se regenera.
-        val abates = MotorDeCaza.conReaparicion(3600.0 / ciclo, datos.mapas[mapa]?.reaparicionSeg ?: 0, total)
+        // Con otros jugadores en el canal, al grupo le toca su parte de los que vuelven (v1.240).
+        val abates = MotorDeCaza.conReaparicion(3600.0 / ciclo, datos.mapas[mapa]?.reaparicionSeg ?: 0, total, MotorDeCaza.otrosEnElCanal(mapa, catalogo))
         val segPorAbate = 3600.0 / abates
         // Un Elite (triple de vida) en la peor pelea si sale al menos una vez por hora, como en el cálculo de uno solo (v1.186).
         for (i in ids.indices) if (abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0)

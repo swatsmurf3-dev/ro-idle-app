@@ -92,13 +92,13 @@ class PantallaConVisualesTest {
                 "Nivel de clase" to 50L, "Zeny" to 12_813_302L, "Peso" to 1200L, "Peso máximo" to 2500L))
         }
         Registro.mochila = listOf(
-            EnMochila(1, 1484, 4, 1, 0x22L, 5),       // Pilares +5 (dos manos)
+            EnMochila(1, 1484, 4, 1, 0x22L, 5),       // Pilar +5 (dos manos)
             EnMochila(2, 2311, 4, 1, 0x10L, 4),       // Abrigo de Piel +4
-            EnMochila(3, 2560, 4, 1, 0x4L, 5),        // Capa Valhalla +5
-            EnMochila(4, 2270, 4, 1, 0x1L, 0),        // Hoja Romántica (cabeza abajo)
+            EnMochila(3, 2560, 4, 1, 0x4L, 5),        // Manto del Grupo del Edén I +5
+            EnMochila(4, 2270, 4, 1, 0x1L, 0),        // Hoja romántica (cabeza abajo)
             EnMochila(5, 2601, 4, 1, 0x8L, 0),        // Anillo
             EnMochila(6, 9002002, 4, 1, 0x2000L, 0),  // Aura del Alfa (visual)
-            EnMochila(7, 9000309, 4, 1, 0x800L, 0),   // Espíritu Olímpico (visual)
+            EnMochila(7, 9000309, 4, 1, 0x800L, 0),   // Espíritu olímpico (visual)
             EnMochila(8, 504, 0, 300, 0L, 0),         // Poción Blanca
         )
     }
@@ -116,13 +116,13 @@ class PantallaConVisualesTest {
         assertEquals(12_813_302L, p.resumen.zeny)
         assertEquals(48, p.resumen.pesoPct)
         val equipo = p.equipo.associateBy { it.ranura }
-        assertEquals("Pilares", equipo["Arma"]?.nombre)
+        assertEquals("Pilar", equipo["Arma"]?.nombre)  // v1.240: los nombres oficiales del juego en español
         assertEquals(5, equipo["Arma"]?.refino)
         assertEquals("Abrigo de Piel", equipo["Cuerpo"]?.nombre)
-        assertEquals("Hoja Romántica", equipo["Boca"]?.nombre)
+        assertEquals("Hoja romántica", equipo["Boca"]?.nombre)
         assertNotNull(equipo["Capa"])
         // Las visuales no ocupan una ranura de las de siempre.
-        assertTrue(p.equipo.none { it.nombre == "Aura del Alfa" || it.nombre == "Espíritu Olímpico" })
+        assertTrue(p.equipo.none { it.nombre == "Aura del Alfa" || it.nombre == "Espíritu olímpico" })
     }
 
     @Test
@@ -137,7 +137,7 @@ class PantallaConVisualesTest {
         val p = act.controlador.vista.personajes.single()
         assertEquals(8155L, p.hp)
         assertEquals(12_813_302L, p.resumen.zeny)
-        assertEquals("Pilares", p.equipo.associateBy { it.ranura }["Arma"]?.nombre)
+        assertEquals("Pilar", p.equipo.associateBy { it.ranura }["Arma"]?.nombre)
     }
 
     /** Una mochila que falla al recorrerla: un error cualquiera en lo que se arma con ella (el equipo, la mochila, el resumen…). */

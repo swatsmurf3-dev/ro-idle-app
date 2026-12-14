@@ -120,7 +120,7 @@ class RefinoYAdelantoV233Test {
             10.0, 5, emptySet(), Pociones.de(listOf(501), d), 1.0, null, sp, refinoPorIgual = porIgual).notas
         val turno = notas(false).firstOrNull { it.startsWith("Refino arriesgado: primero el arma y lo que su build deja hasta el final") }
         assertNotNull(turno, notas(false).toString())
-        assertTrue("después, lo que cambia en una fase siguiente (" in turno && "Cota de Malla" in turno && "Botas" !in turno, turno)
+        assertTrue("después, lo que cambia en una fase siguiente (" in turno && "Cota de malla" in turno && "Botas" !in turno, turno)
         assertTrue(notas(true).none { it.startsWith("Refino arriesgado") })
     }
 }

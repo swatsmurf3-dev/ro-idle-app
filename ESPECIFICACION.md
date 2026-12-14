@@ -6307,3 +6307,95 @@ que uso actualmente y una de arquero». Es la fase 9 de `PLAN_PROGRESION.md`.
 - Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`) y con el `juego.json` de la
   v1.238, sale lo mismo, byte a byte.
 - El núcleo (ya con lo de la v1.238): 184 archivos de prueba, 1.028 pruebas, todas bien. La app, en «Pruebas».
+
+## La lanza montada, los nombres del juego en español y la Guarida con otros (v1.240, 14-dic-2026)
+
+**Pedido** (Angel): «Continúa con lo restante»: lo que la v1.238 dejó en «Lo que queda». (La v1.239 fue la de las builds
+trascendidas, de otra sesión del mismo día.)
+
+### Lo que pasaba
+
+- Montado en el Peco Peco, la Maestría de Lanza suma 5 de ATK por nivel (el motor del juego, `atkPorNivelMontado`); la app contaba 4.
+  Montado con lanza, además, al mediano se le pega como al grande (100 % en vez de 75 %), y la app no lo sabía.
+- Blandir Lanza (Brandir Lança) solo sale montado (`Requires.State: Riding`); a pie, la app la contaba igual.
+- La Velocidad del Taekwon (Corrida) suma 10 de ATK por nivel sin arma, y no se contaba.
+- Los nombres los ponía el traductor palabra por palabra de la app: «Lunático», «Velo de Morpheu», «Fábrica de Robos», «Maestro Espada
+  y Lanca». El juego en español dice «Lunatic», «Manto de Morfeo», «Fábrica de Robots» y «Espadas y Lanzas». Algunas notas del combate
+  seguían en portugués («Lições de Música», «Flagelo do Mal»).
+- En la Guarida de los Jefes, el tope de abates de la v1.238 suponía que cazabas solo. Los monstruos que vuelven se reparten con los
+  demás del canal.
+
+### Qué cambia
+
+**1. Montado en el Peco Peco** (el motor del juego, `pc_isriding`). La app lo sabe por el ícono de estado «Riding» (27) que manda el
+juego, del principal y de los acompañantes (`Luchador.montado`). Si no lo sabe, cuenta como antes.
+- **La Maestría de Lanza suma 5 por nivel montado** (battle.cpp:2349-2352): con nivel 10, +50 de ATK en vez de +40. La nota dice
+  «Maestría en Lanza (montado) +50 ATK». También cuenta al probar otra arma (`Asesor`).
+- **Con lanza, al mediano le pega como al grande** (status.cpp:4238-4244, `medioComoGrande`): contra los medianos, de 75 % a 100 %.
+  Vale en los golpes, la Gran Cruz, el Terror Ácido y la pelea (`MotorDeCaza.castigoDeTamano`). La nota dice «montado con lanza: al
+  mediano como al grande».
+- **Blandir Lanza solo sale montado**: a pie, el bot no la elige (`EstrategiaDeHabilidades.compatible`). Si está en su lista, la nota
+  avisa: «Blandir Lanza: solo sale montado en el Peco Peco».
+- **La Velocidad del Taekwon suma 10 de ATK por nivel sin arma** (battle.cpp:2373-2375): con nivel 10, +100.
+
+**2. Los nombres como en el juego en español**, de la traducción del propio juego (`i18n/es/catalogo.json.gz` de la copia del cliente):
+- `herramientas/catalogo_oficial.py` usa el catálogo como el cliente. Primero busca el texto exacto. Después, los modelos con huecos
+  (los de más letras primero). Por último, por segmentos y por lista. Lo que el catálogo no traduce, el juego lo muestra tal cual.
+- `wiki-oficial.py` les pone ese nombre a los objetos (cambian 1.538), los monstruos (257), los mapas (175), las habilidades de ataque
+  (89) y las tiendas (22). El nombre en portugués queda el de la wiki, que es el que manda el servidor: con él la app sigue traduciendo
+  lo que dice el juego.
+  - Los monstruos, en el juego en español, siguen en inglés: «Lunatic», «Savage Babe», «Fallen Bishop Hibram».
+  - Objetos: «Manto de Morfeo» (antes Velo de Morpheu), «Clip [1]» (Broche [1]), «Bufanda» (Sobrepeliz), «Manto» (Manteau), «Toga del
+    santo» (Manto Sagrado), «Calzado» (Zapatos), «Birreta» (Solideo), «Carta Rana Thara» (Carta Sapo de Thara).
+  - Mapas: «Campo de Geffen (12)», «Interior de la pirámide (F3)», «Fábrica de Robots (2)». Los que el catálogo no traduce quedan con
+    el rótulo de la wiki, que casi siempre es igual en los dos idiomas.
+  - Tiendas, con su rótulo oficial: «Espadas y Lanzas (plaza de Prontera)» (antes «Maestro Espada y Lanca»). Las de la plaza no están
+    en el catálogo y su rótulo lo traduce el traductor de la app. La tienda se sigue reconociendo por su NPC.
+- **Las habilidades de las builds también**: `juego.json` trae `nombresHabilidades`, las 419 habilidades que el catálogo traduce.
+  Cada build toma esos nombres al cargarse (`Build.conNombresOficiales`), incluidas las calculadas y las escritas en la app (las del
+  Pistolero). También la parte trascendida de la v1.239: «Maestría de Lanza» (antes «Pericia con Lanza»), «Cruz Sagrada» (antes
+  «Crux Divinum»), «Ojo de Buitre» (antes «Ojos de Águila»). Otros ejemplos: «Disparo Doble» (antes «Ráfaga de Flechas»), «Habilidad
+  Básica». Las que se escriben igual en los dos idiomas («Curar», «Kyrie Eleison») quedan como estaban.
+- **Las notas del combate que seguían en portugués**, en español: «Lecciones de Música», «Lecciones de Baile», «Flagelo del Demonio» y
+  «Azote Bestial».
+- Lo que el juego deja raro queda igual que en el juego: la tienda de armas de Prontera se llama «Espadas e Instrumentos», y la
+  mochila de mascota, «Inventario».
+
+**3. La Guarida con otros jugadores** (`MotorDeCaza.conReaparicion`): los monstruos que vuelven son para todos los del canal. Con N
+jugadores más (los del canal, sin ti ni tu grupo: los del canal que la app vio al entrar o, si no lo vio, la parte del mapa que suele
+tener el canal más vacío), a ti o a tu grupo te toca uno de cada N + 1.
+- Un Caballero 94 contra 8 monstruos de la Guarida I: 31 abates por hora solo; con 3 jugadores más en el canal, 8.
+- La nota lo dice: «Con 3 jugadores más en tu canal, te toca uno de cada 4 de los que vuelven».
+- Vale en el motor, en grupo, en el autopiloto y en el plan de farmeo.
+- Al abrir la app cazando en un mapa, antes de ver los canales, la cuenta del catálogo ya no te incluye a ti ni a los de tu grupo que
+  están ahí (`Autopiloto.jugadores`). Antes, en la Guarida, te repartías contigo mismo.
+
+**4. `CLAUDE.md`**: `wiki-oficial.py` también toma los nombres de `i18n/es/catalogo.json.gz`, que en la copia está junto a `wiki/`.
+
+### Lo que queda
+
+- Los textos escritos en la app siguen con sus nombres:
+  - las clases: «Odalisca» y «Templário» (en el juego, «Bailarina» y «Cruzado»);
+  - la mayoría de las notas del combate y de los buffs: «Maestría en Espada» y «Grito de Guerra» (en el juego, «Maestría de Espada»
+    y «Rugido de Batalla»);
+  - los textos de las guías: los «por qué» de las calculadas y las guías del Pistolero.
+- Lo que manda el servidor (misiones, avisos) lo sigue traduciendo el traductor de la app. Los modelos del catálogo también traducen
+  esos textos, pero el teléfono no los tiene.
+- Montado, el ASPD y el peso son los que dice el servidor. Al probar otra arma, la app no recalcula la parte de la Maestría de
+  Caballería.
+- En la Guarida, el reparto supone que los demás matan tan rápido como tú y cazan los mismos monstruos.
+
+### Comprobado
+
+- `wiki-oficial.py` con la copia del 14-dic (el catálogo, con 21.903 textos y 2.933 modelos): cambian de nombre 1.538 objetos, 257
+  monstruos, 175 mapas, 89 habilidades y 22 tiendas, y quedan 419 habilidades con nombre para las builds. Corrido otra vez: sin
+  cambios.
+- El núcleo, ya con lo de la v1.239: 187 archivos de prueba, 1.038 pruebas, todas bien. Las nuevas:
+  - `MontadoV240Test`: la lanza montada a 5, al mediano como al grande, Blandir Lanza solo montado, la Velocidad sin arma;
+  - `NombresOficialesV240Test`: los nombres de los datos, lo que nombra el servidor, las habilidades de las builds (también las de
+    la parte trascendida);
+  - `GuaridaConOtrosV240Test`: el reparto en el motor con su nota, en grupo, y sin cambios en el campo de siempre.
+- Cambian 9 pruebas del núcleo y una de la app que fijaban los nombres de antes: la lista de farmeo, los conjuntos, el equipo del
+  mapa, las mejoras, el refino, el progreso diario, los pesos, el traductor y la pantalla del personaje («Pilar», antes «Pilares»).
+  También cambia la de los bardos: «Lecciones de Música +40 ATK».
+- La app, en «Pruebas».
