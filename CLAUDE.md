@@ -3,8 +3,9 @@
 ## La información nueva del juego
 
 La copia del cliente del juego y de su wiki interna vive en la rama `cliente-del-juego`. La actualiza sola el workflow
-«Copia del cliente del juego» (`.github/workflows/cliente-del-juego.yml`, cada 6 h si cambió la versión del cliente o de la
-wiki; se puede correr a mano desde Actions). Antes de tocar el protocolo, el Codex, las misiones o los datos del juego:
+«Copia del cliente del juego» (`.github/workflows/cliente-del-juego.yml`, cada 6 h si cambió la versión del cliente, la de la
+wiki, las notas de parche o lo que el cliente baja aparte; se puede correr a mano desde Actions). Antes de tocar el protocolo,
+el Codex, las misiones o los datos del juego:
 
 ```
 git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/cliente && git archive FETCH_HEAD | tar -x -C /tmp/cliente
@@ -15,6 +16,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `RESUMEN.md`, `protocolo.json`, `wiki-resumen.json`: lo de la copia de ahora.
 - `cliente/Online.js.gz` (el juego) y `cliente-anterior/Online.js.gz` (la versión anterior): `zcat … | grep -o "…"`.
 - `wiki/`: guías y sistemas (`editorial.json`), notas de parche, monstruos, ítems, mapas, habilidades, clases y tablas.
+- Lo que el cliente baja aparte (desde la v1.237): `datos/` (las fichas de los ítems con peso, rareza, mejor chance de drop, tipo
+  y trabas; qué clases usan cada ítem; las áreas de las habilidades), `i18n/es/catalogo.json.gz` (la traducción oficial del juego
+  al español: los nombres de ítems, monstruos, mapas, clases y textos como los ve el jugador en español; `i18n/en/`, al inglés),
+  `wiki/exemplos.json` (personajes de ejemplo del motor) y `wiki/motor.json` (la revisión del código del motor).
 - `novidades/notas.json` (`.gz` si crece): las notas de parche del servidor, las que el jugador ve en «Novidades» (las de la wiki se
   quedaron en septiembre). Cada una con `versao`, `data`, `titulo`, `resumo`, `html` y `secoes`. Si `HISTORIAL.md` dice «Nota de
   parche nueva», leerla entera: ahí salen los nombres nuevos de los NPC, los precios y las reglas que la app imita.

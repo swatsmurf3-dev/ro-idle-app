@@ -11,6 +11,11 @@ Uso: python3 herramientas/cliente-del-juego.py <carpeta-anterior> <carpeta-nueva
   motor de combate del juego (motor-dados.json y motor.js; su versión va en versao.json y, si cambió, en HISTORIAL.md) y las
   notas de parche del servidor (novidades/notas.json: las que muestra la pestaña de novedades del juego; las de la wiki se quedaron
   en septiembre). Lo grande va comprimido (.gz). Guarda también el Online.js anterior (cliente-anterior/) para comparar el código.
+- Baja además lo que el cliente pide aparte (EXTRAS, v1.237): las fichas de los ítems, qué clases usan cada ítem, las áreas de
+  las habilidades (datos/), la traducción oficial del juego al español y al inglés (i18n/), los personajes de ejemplo y el
+  manifiesto del motor (wiki/exemplos.json y wiki/motor.json, con la revisión de su código) y la última nota (novidades/ultima.json).
+  Se bajan en cada vuelta: si cambia alguno, se copia aunque el cliente y la wiki sigan iguales. Si uno no se puede bajar, queda el
+  de la copia anterior y el historial lo dice.
 - Saca del Online.js los paquetes propios (RAGIDLE, con su número), las acciones (`acao`), los tipos de mensaje y los atributos
   del Codex (protocolo.json), y de la wiki los conteos y los títulos de guías, sistemas, novedades y notas (wiki-resumen.json).
   Lo que aparece o desaparece contra la copia anterior va arriba de HISTORIAL.md.
@@ -20,6 +25,7 @@ Solo usa la biblioteca estándar. La usa el workflow «Copia del cliente del jue
 """
 import datetime
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -33,6 +39,19 @@ WIKI = BASE + "ragidle/wiki/"
 # Las notas de parche que lee la pestaña de novedades del juego (`notasDasNovidades` del Online.js: `baseDasNovidades` + notas.json;
 # solo si fallan usa las de la wiki, patch-notes.json). v1.218.
 NOVIDADES = BASE + "ragidle/novidades/"
+# Lo que el cliente baja aparte de la wiki y del motor (v1.237): en el servidor, en la copia y qué es. Son unos 5,5 MB por vuelta;
+# su huella (sha-256) va en versao.json.
+EXTRAS = (
+    ("ragidle/fichas-de-item.json", "datos/fichas-de-item.json",
+     "las fichas de los ítems: peso, rareza, mejor chance de drop, tipo y trabas"),
+    ("ragidle/classes-dos-itens.json", "datos/classes-dos-itens.json", "qué clases usan cada ítem"),
+    ("ragidle/areas-de-skill.json", "datos/areas-de-skill.json", "las áreas de las habilidades"),
+    ("ragidle/i18n/es/catalogo.json", "i18n/es/catalogo.json", "la traducción oficial del juego al español"),
+    ("ragidle/i18n/en/catalogo.json", "i18n/en/catalogo.json", "la traducción oficial del juego al inglés"),
+    ("ragidle/wiki/exemplos.json", "wiki/exemplos.json", "los personajes de ejemplo del motor"),
+    ("ragidle/wiki/motor.json", "wiki/motor.json", "el manifiesto del motor, con la revisión de su código"),
+    ("ragidle/novidades/ultima.json", "novidades/ultima.json", "la última nota de parche"),
+)
 CABECERAS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
     "Cache-Control": "no-cache",
@@ -115,6 +134,62 @@ def lineas_de_notas(antes, ahora):
     cambiadas = [n for k, n in actuales.items() if k in previas and json.dumps(n, sort_keys=True) != json.dumps(previas[k], sort_keys=True)]
     if cambiadas:
         lineas.append("- Notas de parche corregidas: " + ", ".join(str(n.get("versao") or n.get("slug")) for n in sorted(cambiadas, key=orden)) + ".")
+    return lineas
+
+
+def huella(datos):
+    return hashlib.sha256(datos).hexdigest()[:16]
+
+
+def bajar_extras(ahora_ms):
+    """Los archivos de EXTRAS que se pudieron bajar ({destino: datos}) y los avisos de los que no (tienen que ser JSON)."""
+    bajados, avisos = {}, []
+    for origen, destino, _ in EXTRAS:
+        try:
+            datos = bajar_codigo(f"{BASE}{origen}?t={ahora_ms // 600_000 * 600_000}")
+            json.loads(datos)
+            bajados[destino] = datos
+        except Exception as e:  # noqa: BLE001 — el resto de la copia vale igual
+            avisos.append(f"- No pude bajar {origen} ({e}): si estaba, queda el de la copia anterior.")
+    return bajados, avisos
+
+
+def detalle_extra(destino, datos):
+    """Cuánto trae un archivo extra, para HISTORIAL.md."""
+    try:
+        d = json.loads(datos)
+    except Exception:  # noqa: BLE001
+        return ""
+    miles = lambda n: f"{n:,}".replace(",", ".")  # noqa: E731
+    if destino.startswith("i18n/"):
+        return f"{miles(len(d.get('exatos') or {}))} frases y {miles(len(d.get('modelos') or []))} modelos"
+    if destino.endswith(("fichas-de-item.json", "classes-dos-itens.json")):
+        return f"{miles(len(d.get('itens') or {}))} ítems"
+    if destino.endswith("areas-de-skill.json"):
+        return f"{len(d.get('aneis') or {})} habilidades"
+    if destino.endswith("exemplos.json"):
+        return f"{len(d.get('personagens') or [])} personajes"
+    if destino.endswith("motor.json"):
+        return f"código {d.get('revDoCodigo')}, datos {d.get('revDosDados')}"
+    if destino.endswith("ultima.json"):
+        return f"{d.get('versao')} del {d.get('data')}"
+    return ""
+
+
+def lineas_de_extras(previas, bajados):
+    """Los archivos extra que se copian por primera vez o que cambiaron, para HISTORIAL.md."""
+    que = {destino: q for _, destino, q in EXTRAS}
+
+    def texto(d):
+        det = detalle_extra(d, bajados[d])
+        return f"`{d}` ({que[d]}{': ' + det if det else ''})"
+    nuevos = [d for d in bajados if d not in previas]
+    cambiados = [d for d in bajados if d in previas and previas[d] != huella(bajados[d])]
+    lineas = []
+    if nuevos:
+        lineas.append("- Archivos que ahora también se copian: " + "; ".join(texto(d) for d in nuevos) + ".")
+    if cambiados:
+        lineas.append("- Archivos extra que cambiaron: " + "; ".join(texto(d) for d in cambiados) + ".")
     return lineas
 
 
@@ -217,8 +292,15 @@ def main(anterior, nueva):
         notas_datos, notas = None, None
         aviso_notas = f"- No pude bajar las notas de parche del servidor (novidades/notas.json): {e}"
     gerado = notas.get("geradoEm") if notas else None
-    if not forzar and previa.get("cliente") == cliente and previa.get("wiki") == rev and (gerado is None or previa.get("notas") == gerado):
-        print(f"Sin cambios: cliente {cliente}, wiki {rev}, notas {previa.get('notas')}.")
+    # Lo que el cliente baja aparte (EXTRAS): si cambia alguno, también se copia. Los que no se pudieron bajar no cuentan.
+    extras, avisos_extras = bajar_extras(ahora_ms)
+    previas_extras = previa.get("extras") or {}
+    extras_iguales = all(previas_extras.get(d) == huella(x) for d, x in extras.items())
+    if (not forzar and previa.get("cliente") == cliente and previa.get("wiki") == rev and (gerado is None or previa.get("notas") == gerado)
+            and extras_iguales):
+        print(f"Sin cambios: cliente {cliente}, wiki {rev}, notas {previa.get('notas')}, extras iguales.")
+        for aviso in avisos_extras:
+            print(aviso)
         salida(cambio="no", version=cliente)
         return
 
@@ -271,6 +353,24 @@ def main(anterior, nueva):
     if notas_datos is not None:
         archivos.append(guardar(nueva, "novidades/notas.json", notas_datos))
 
+    # Lo que el cliente baja aparte (EXTRAS). El que no se pudo bajar queda como en la copia anterior, con su huella.
+    huellas = {}
+    for _, destino, _ in EXTRAS:
+        if destino in extras:
+            archivos.append(guardar(nueva, destino, extras[destino]))
+            huellas[destino] = huella(extras[destino])
+            continue
+        for ruta in (destino + ".gz", destino):
+            if os.path.exists(os.path.join(anterior, ruta)):
+                os.makedirs(os.path.dirname(os.path.join(nueva, ruta)), exist_ok=True)
+                shutil.copy(os.path.join(anterior, ruta), os.path.join(nueva, ruta))
+                if destino in previas_extras:
+                    huellas[destino] = previas_extras[destino]
+                break
+    # La revisión del código del motor (motor.js) va con la de sus datos: puede cambiar sola.
+    if motor and "wiki/motor.json" in extras:
+        motor["codigo"] = json.loads(extras["wiki/motor.json"]).get("revDoCodigo")
+
     # El Online.js anterior, para comparar el código entre las dos últimas versiones.
     anterior_online = os.path.join(anterior, "cliente", "Online.js.gz")
     if previa.get("cliente") and previa.get("cliente") != cliente and os.path.exists(anterior_online):
@@ -278,6 +378,9 @@ def main(anterior, nueva):
         shutil.copy(anterior_online, os.path.join(nueva, "cliente-anterior", "Online.js.gz"))
         with open(os.path.join(nueva, "cliente-anterior", "VERSION"), "w", encoding="utf-8") as f:
             f.write(previa["cliente"] + "\n")
+    elif previa.get("cliente") == cliente and os.path.isdir(os.path.join(anterior, "cliente-anterior")):
+        # El mismo cliente (la copia es por las notas, la wiki o lo de aparte): sigue el anterior de la copia anterior.
+        shutil.copytree(os.path.join(anterior, "cliente-anterior"), os.path.join(nueva, "cliente-anterior"))
 
     proto = protocolo(texto)
     rwiki = resumen_wiki(manifesto, wiki)
@@ -288,12 +391,17 @@ def main(anterior, nueva):
         antes = f" (antes: contenido {motor_antes.get('contenido')}, rev {motor_antes.get('rev')})" if motor_antes else " (primera copia del motor)"
         lineas.append(f"- Motor del juego: contenido {motor.get('contenido')}, rev {motor.get('rev')}{antes}. Para pasarlo a la app: "
                       "`python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz \"\" /tmp/cliente/wiki/tabelas.json`.")
+    if motor.get("codigo") and motor_antes.get("codigo") and motor["codigo"] != motor_antes["codigo"]:
+        lineas.append(f"- Código del motor (`wiki/motor.js`): rev {motor['codigo']} (antes: {motor_antes['codigo']}).")
     if aviso_motor:
         lineas.append(aviso_motor)
     lineas += lineas_de_notas(leer_json_o_gz(os.path.join(anterior, "novidades", "notas.json")), notas)
     if aviso_notas:
         lineas.append(aviso_notas)
-    fecha = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if previa:
+        lineas += lineas_de_extras(previas_extras, extras)
+    lineas += avisos_extras
+    fecha =datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     if not previa:
         lineas = [f"- Primera copia: {len(proto['zc'])} paquetes ZC y {len(proto['cz'])} CZ propios, {len(proto['acoes'])} acciones, "
                   f"{len(rwiki['guias'])} guías y {len(rwiki['notas'])} notas de parche en la wiki."] + lineas
@@ -318,7 +426,7 @@ def main(anterior, nueva):
         json.dump(rwiki, f, ensure_ascii=False, indent=1)
     with open(os.path.join(nueva, "versao.json"), "w", encoding="utf-8") as f:
         json.dump({"cliente": cliente, "wiki": rev, "copiadoEn": fecha, "cargador": v, "motor": motor or motor_antes,
-                   "notas": gerado or previa.get("notas")}, f, ensure_ascii=False, indent=1)
+                   "notas": gerado or previa.get("notas"), "extras": huellas}, f, ensure_ascii=False, indent=1)
 
     tabla = "\n".join(f"| `{r}` | {n:,} |".replace(",", ".") for r, n in archivos)
     texto_motor = f"contenido {motor.get('contenido')}, rev {motor.get('rev')}" if motor else "no se pudo bajar"
@@ -334,6 +442,10 @@ def main(anterior, nueva):
 - Motor del juego (`wiki/motor-dados.json.gz` y `wiki/motor.js.gz`): {texto_motor}.
   `herramientas/datos-del-motor.py` pasa a la app su bono de clase, sus tablas de clase y los efectos de cada pieza y carta.
 - Notas de parche del servidor (`novidades/notas.json`, las de la pestaña de novedades del juego): {texto_notas}.
+- Lo que el cliente baja aparte: `datos/` (las fichas de los ítems con peso, rareza, mejor chance de drop, tipo y trabas; qué
+  clases usan cada ítem; las áreas de las habilidades), `i18n/` (la traducción oficial del juego al español y al inglés),
+  `wiki/exemplos.json` (personajes de ejemplo del motor), `wiki/motor.json` (la revisión del código del motor) y
+  `novidades/ultima.json`.
 - Copiado el {fecha} por el workflow «Copia del cliente del juego» (cada 6 h mira si cambió).
 - `HISTORIAL.md`: qué cambió entre copias (paquetes, acciones, tipos, atributos del Codex, guías, novedades y notas).
 - `protocolo.json` y `wiki-resumen.json`: lo extraído de esta copia.

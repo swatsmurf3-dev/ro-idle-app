@@ -6034,3 +6034,62 @@ ahí.
     se guarda mientras quepa en el 10 % del peso; se olvida a los 7 días; se guarda y se lee igual;
   - los mapas donde más caza, de más a menos horas.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## La copia del juego, completa (v1.237, 14-dic-2026)
+
+**Pedido** (Angel): buscar, bajar e investigar la información más actualizada del juego, o un script que la baje completa.
+
+### Lo que pasaba
+
+- La copia del cliente (`herramientas/cliente-del-juego.py`, rama `cliente-del-juego`) bajaba el cliente, la wiki de su manifiesto,
+  el motor y las notas de parche. El cliente pide además 8 archivos que no se copiaban (los mismos que usa `MotorWikiActivity`).
+- Una copia por las notas, con el mismo cliente, perdía `cliente-anterior/`.
+
+### Qué cambia
+
+**1. Se copia todo lo que el cliente pide** (`EXTRAS`):
+- `datos/fichas-de-item.json`: la ficha de cada ítem (2.325): peso, rareza, mejor chance de drop, tipo y trabas (no se tira, no se
+  cambia, no se vende…);
+- `datos/classes-dos-itens.json`: qué clases usan cada ítem (934);
+- `datos/areas-de-skill.json`: el área de cada habilidad por nivel (39);
+- `i18n/es/catalogo.json.gz` e `i18n/en/catalogo.json.gz`: la traducción oficial del juego al español (21.903 frases y 2.933
+  modelos) y al inglés;
+- `wiki/exemplos.json` (los personajes de ejemplo del motor), `wiki/motor.json` (el manifiesto del motor, con la revisión de su
+  código) y `novidades/ultima.json` (la última nota).
+
+Se bajan en cada vuelta (unos 5,5 MB; la copia entera tarda unos 10 s) y su huella (sha-256) va en `versao.json` (`extras`). Si
+cambia alguno, se copia aunque el cliente, la wiki y las notas sigan iguales, y `HISTORIAL.md` dice cuál y cuánto trae. Si uno no
+se puede bajar, queda el de la copia anterior con su huella, y el historial lo dice.
+
+**2. La revisión del código del motor** (`revDoCodigo`) va en `versao.json` (`motor.codigo`). Si cambia, el historial lo dice.
+
+**3. `cliente-anterior/` se conserva** cuando la copia es por otra cosa y el cliente sigue igual.
+
+**4. `CLAUDE.md`** describe los archivos nuevos.
+
+### Lo que encontró la copia nueva (pendiente para la app)
+
+`wiki-oficial.py` con la copia de ahora no cambia nada: monstruos, objetos, precios, tiendas, habilidades y mapas están al día, y el
+motor es el 273. Lo que no mira:
+- **Los drops de los monstruos son los del volcado de noviembre** (`armar-juego.py`): `wiki-oficial.py` corrige los monstruos pero
+  no sus drops.
+  - El equipo que sueltan los monstruos comunes cae a 2/3 desde la 1.0.10 (28-nov): 538 drops.
+  - En la Guarida de los Jefes todo cae a la mitad, y el equipo a un tercio: 300 drops. Por ejemplo, el Yelmo de Goibne cae al 10 %
+    del Pesar de Thanatos; las guías calculadas dicen 15 %.
+  - El Minério de Oridecon y el de Elunium caen de 219 monstruos (0,5 % cada uno). La app no lo sabe, aunque los cuenta como
+    materiales de mejora (`materialesMejora`).
+  - El Velho Álbum de Cartas y unos pocos materiales cambiaron.
+- **3 mapas tienen otra población**: la Fábrica de Einbroch (2) tiene 100 Papel (la app, 50); la Guarida III suma al Líder Cobold y
+  al ArchAngeling, y la IV a la Valkyrie. `wiki-oficial.py` solo agrega los mapas que faltan; no rehace los que ya están.
+- **El respawn de la Guarida** (10 a 20 min) no está en el motor de caza: ahí calcula muchos más abates por hora de los que hay.
+- **La traducción oficial al español** nombra distinto 1.364 de los 1.962 objetos que traduce (la app dice «Tirachinas», el juego
+  «Flecha Honda»). De los monstruos traduce 271, y a 232 les deja el nombre en inglés.
+
+### Comprobado
+
+- Copia completa desde el juego (cliente 2.0.0-20261213115504, wiki 1d7ddfb014): los 8 archivos nuevos, con lo que trae cada uno en
+  el historial.
+- Segunda corrida contra esa copia: «Sin cambios … extras iguales» (cambio=no).
+- Con un archivo que da 404: queda el de la copia anterior, con su huella, y el historial lo dice.
+- Con el mismo cliente, `cliente-anterior/` sigue en la copia nueva.
+- No toca la app ni el núcleo.
