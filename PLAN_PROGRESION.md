@@ -475,7 +475,11 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   - lo de la plaza se compra si el motor no lo ve peor en su mapa; lo que cae, se farmea; el panel lo muestra siempre;
   - la proyección cuenta la VIT, el HP % y las piezas que solo traen bonos;
   - los accesorios siguen con la build (sus dos lugares).
-- **8.3 El que apoya** (Sacerdote): lo que valen sus curas y su SP frente al daño que recibe el grupo; el % de cura cuenta.
+- ✓ v1.231 · **8.3 El que apoya** (Sacerdote): lo que valen sus curas y su SP frente al daño que recibe el grupo; el % de cura cuenta.
+  - su Curar cuenta lo puesto (curación %, costo de SP, SP);
+  - lo que le hace falta al tanque en su mapa, con el grupo;
+  - INT, curación %, Recuperação de SP, SP y costo de SP valen lo que suben lo que cura, por la parte que hace falta (la más alta del
+    último día).
 - **8.4 Fuentes que faltan:**
   - la Goma de Mascar y el Cartão de Drop al empezar una salida a farmear;
   - la carta de la Torre (pisos 40 y 50) en el plan de cartas;

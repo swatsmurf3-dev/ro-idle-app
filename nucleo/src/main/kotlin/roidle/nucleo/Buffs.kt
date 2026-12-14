@@ -65,18 +65,40 @@ object Buffs {
                        val niveles: Map<Int, Int> = emptyMap())
 
     const val CURAR = 28
+    /** Como mucho una cura cada tanto (s). */
+    const val SEG_POR_CURA = 1.5
+    /** La parte de lo que cura alguien que le llega al tanque (también cura a los demás). */
+    const val PARTE_AL_TANQUE = 0.7
 
     /**
-     * HP por segundo que puede curar alguien con Curar (pre-renovación): cada cura da ((nivel + INT) / 8) × (4 + 8·nv)
-     * y cuesta 10 + 3·nv de SP; como mucho una cada ~1,5 s y lo que alcance su SP (su recuperación).
+     * Lo que cura alguien con Curar (v1.231): [porCura] HP cada cura, [spPorCura] el SP que cuesta, [spSeg] el SP que recupera por segundo y
+     * [porSeg] las HP por segundo que sostiene.
      */
-    fun curaPorSegundo(yo: Luchador, nv: Int, spMax: Int): Double {
-        if (nv <= 0) return 0.0
-        val porCura = ((yo.nivel + yo.atributos.int) / 8) * (4 + 8 * nv).toDouble()
-        val sp = 10.0 + 3 * nv
-        val porSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.multRegenSp / sp * porCura
-        return minOf(porCura / 1.5, porSp)
+    data class Curas(val porCura: Double, val spPorCura: Double, val spSeg: Double, val porSeg: Double) {
+        /** Lo limita el SP (casi siempre): no le alcanza para curar cada [SEG_POR_CURA] s. */
+        val limitaSp: Boolean get() = porCura > 0 && porSeg < porCura / SEG_POR_CURA - 1e-9
     }
+
+    /**
+     * Lo que cura alguien con Curar (pre-renovación, como el motor del juego): cada cura da ((nivel + INT) / 8) × (4 + 8·nv) más su curación %
+     * (piezas, cartas, runas y conjuntos: `bHealPower`) y cuesta 10 + 3·nv de SP más su costo de SP (Dança Cigana, piezas, cartas, runas);
+     * como mucho una cada [SEG_POR_CURA] s y lo que alcance su SP: lo que recupera, con su SP máximo (y lo que suma lo que se prueba
+     * ponerse), su INT, su Recuperação de SP y Magnificat. v1.231: antes no contaba nada de lo puesto: la Carta Lady Blanca (+30 % de
+     * curación, +15 % de SP) no cambiaba lo que curaba.
+     */
+    fun curas(yo: Luchador, nv: Int, spMax: Int): Curas {
+        if (nv <= 0) return Curas(0.0, 0.0, 0.0, 0.0)
+        val base = ((yo.nivel + yo.atributos.int) / 8) * (4 + 8 * nv)
+        val porCura = max(0, base + base * yo.efectos.curaPct / 100).toDouble()
+        val sp = (10.0 + 3 * nv) * (100 + yo.spUsoPct + yo.efectos.spUsoPct).coerceAtLeast(0) / 100.0
+        val spEf = yo.spCon(spMax).let { if (yo.spMaxPct != 0) it * (100 + yo.spMaxPct) / 100 else it }
+        val spSeg = EstrategiaDeHabilidades.regenSp(spEf, yo.atributos.int) * yo.multRegenSp + EstrategiaDeHabilidades.regenSpHabilidad(yo.nivelRecuperarSp, spEf)
+        val porSeg = if (sp <= 0.0) porCura / SEG_POR_CURA else minOf(porCura / SEG_POR_CURA, spSeg / sp * porCura)
+        return Curas(porCura, sp, spSeg, porSeg)
+    }
+
+    /** HP por segundo que puede curar alguien con Curar ([curas]). */
+    fun curaPorSegundo(yo: Luchador, nv: Int, spMax: Int): Double = curas(yo, nv, spMax).porSeg
 
     /** Tus propios buffs (solo): quita los activos que nadie mantiene y suma los que te pones tú. */
     fun propios(yo: Luchador, da: Map<Int, Dado>, activos: Map<Int, Int>, solo: Boolean = true): Luchador =
@@ -108,7 +130,7 @@ object Buffs {
         // Al tanque lo curan los demás con Curar (al grupo): lo que dé su SP, con margen porque también curan a otros.
         // La simulación de riesgo concentra el daño en un miembro. No duplicar el SP de curación en todos.
         if (p.tanque) {
-            val cura = gente.filter { it !== p && it.da[CURAR]?.alGrupo == true }.sumOf { curaPorSegundo(it.yo, it.da[CURAR]!!.nivel, it.spMax) } * 0.7
+            val cura = gente.filter { it !== p && it.da[CURAR]?.alGrupo == true }.sumOf { curaPorSegundo(it.yo, it.da[CURAR]!!.nivel, it.spMax) } * PARTE_AL_TANQUE
             if (cura > 0) { l = l.copy(curaExtraSeg = l.curaExtraSeg + cura); notas += "Curar del grupo ≈ +%.0f HP/s".format(cura) }
         }
         for ((id, nv) in otros) {

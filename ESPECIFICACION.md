@@ -5616,3 +5616,105 @@ que Yelmo (puesta)». Con «Solo la build» agrega «(no lo busca…)».
     build», no (pero la muestra); si la prueba con el motor no la ve mejor, tampoco; el plan de compra lo dice;
   - el director la compra si el motor no la ve peor en su mapa.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## Lo que vale el equipo del que apoya, con sus curas (v1.231, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): paso 3 de la fase 8 (`PLAN_PROGRESION.md`). Que el que apoya (el Sacerdote) valore sus piezas,
+cartas y runas por lo que curan y por su SP, frente al daño que recibe el grupo; y que la curación % cuente.
+
+### Lo que pasaba
+
+- **Sus pesos eran fijos y estimados** (`PesosDeRunas.deApoyo`): la INT 0,6, el costo de SP −0,4 y la curación % 0,025 (como para
+  cualquiera, en puntos de su DEF). La Carta Lady Blanca (curación +30 %, costo de SP +15 %) sumaba −3 y no valía nada, aunque sube lo que
+  cura.
+- **Su Curar no contaba nada de lo puesto** (`Buffs.curaPorSegundo`): ni la curación % de piezas, cartas, runas y conjuntos, ni el costo
+  de SP, ni el SP que suma lo que se prueba. En el grupo, lo que el Sacerdote le cura al tanque no cambiaba con su equipo.
+- **Pesaban lo mismo en cualquier mapa**: donde el tanque casi no pierde HP y donde no le alcanza lo que cura.
+
+### Qué cambia
+
+**1. Lo que cura** (`Buffs.curas`), como el motor del juego:
+- cada cura: (nivel + INT) / 8 × (4 + 8 × nivel de Curar), más la curación % (sin decimales);
+- su costo: 10 + 3 × nivel de SP, con su costo de SP;
+- el SP que recupera: con su SP máximo, la INT, la Recuperação de SP y Magnificat;
+- lo que sostiene: como mucho una cura cada 1,5 s y lo que alcanza su SP. Casi siempre lo limita el SP. SarenixX al 70 con INT 80: 1.512 por
+  cura, 40 SP, recupera 3 SP/s, unos 113 HP/s.
+
+El grupo (`Buffs.deGrupo`) le cuenta al tanque el 70 % de esto, ahora con lo puesto.
+
+**2. Lo que le hace falta al tanque** (`CazaEnGrupo.necesidadDeCura`, `NecesidadDeCura`). El cálculo del grupo ahora da el tanque y lo
+que le quitan por segundo (`tanque`, `danoTanqueSeg`).
+- Lo que le quitan cazando con el grupo en su mapa: los monstruos y los agresivos que se suman, en promedio con la búsqueda.
+- Menos lo que recupera solo y lo que le curan los demás (Kyrie, el Curar de otro, Kaahi…).
+- Con Redingo, KnightSkuner y SarenixX al 70: unos 151 HP/s en el Cementerio de Glast Heim, unos 105 en la Iglesia Abandonada y casi nada
+  en la Cueva de Payon.
+
+**3. Los pesos del que cura** (`PesosDeRunas.deApoyo` con su personaje, `PesosDeRunas.curar`)
+- Se mide cuánto sube lo que sostiene su Curar con un poco más de INT, curación %, Recuperação de SP, SP % y SP, y cuánto baja con más
+  costo de SP.
+- Ese % de más se multiplica por la parte que le hace falta al tanque (`parteQueHaceFalta`): lo que le falta contra el 70 % de lo que cura.
+  - Si le hace falta todo, vale 1: un 1 % más de curas vale como un 1 % más de EXP por hora para los que pegan.
+  - Nunca menos de 0,2. Sin el tanque en su mapa, 0,5.
+- Como lo limita el SP, un 10 % más de curación, un 10 % más de recuperación o un 10 % menos de costo suben casi lo mismo (alrededor de 1
+  por punto). Un punto de INT da las dos cosas (alrededor de 1,9). El costo de SP se mide para los dos lados, porque lo que cura va con
+  1 / el costo.
+- Lo demás (la DEX, la VIT, la DEF…) sigue con los pesos fijos de siempre.
+- Con estos pesos, si le hace falta todo:
+
+  | Pieza o carta | Vale |
+  |---|---|
+  | Carta Faraón | 31 |
+  | Carta Lady Blanca | 14 |
+  | Princípios de la Magia | 13 |
+  | Anillo de Diabolus | 8,5 |
+  | Carta Sohee | 7,7 |
+  | Botas Valhalla Avanzadas | 6,7 |
+  | Rosario, Carta Espora | 0,5 cada uno |
+
+  La Espora en el Cinturón [1] le sigue ganando al Rosario: ninguno de los dos se mide con Curar.
+- **Se recuerda un día** (`parteRecordada`): cuenta la parte más alta de las últimas 24 h. Así un rato en un mapa fácil no baja lo que
+  valen sus curas. Si bajara, la guía podría quitarse en el mapa fácil lo que compró para uno difícil, la venta lo vendería y al volver lo
+  compraría otra vez.
+
+**4. El director lo usa** (`DirectorDeEquipo.evaluar`, con `nivelCurar` y `necesidadDeCura`)
+- `Autopiloto` le pasa el nivel de Curar y lo que necesita el tanque, con los mismos del grupo con que se elige el mapa.
+- Al que apoya y tiene Curar lo mide así y guarda los pesos para su build. Con ellos valoran sus piezas la guía, el encaje, la lista de
+  farmeo, lo de fuera de la build y la venta.
+- Lo explica en dos notas:
+  - «Curar: ~113 HP/s sostenidos (1.512 por cura, 40 SP; recupera 3,0 SP/s: lo limita el SP) · Redingo pierde ~105 HP/s en Iglesia
+    Abandonada (Glast Heim) (después de lo que recupera solo y lo que le curan los demás): le hace falta el 100% de lo que le llega». En un
+    mapa fácil agrega «; cuenta el 100% (lo más del último día: no cambia de equipo con cada mapa)».
+  - «Lo que vale cada cosa de sus piezas, cartas y runas para su Curar (…): costo de SP % −1,04 · regeneración de SP % 1,00 · curación %
+    1,00 · SP % 0,31 · SP 0,03».
+- Sin Curar, usa los pesos fijos de siempre, ahora con la curación % en 0,1.
+
+### Lo que hay que saber
+
+- Lo que le cura al tanque se cuenta como sostenido, con lo que alcanza su SP. Con todo el SP puede curar más por un rato, en la pelea más
+  dura. Por eso lo que cura nunca vale menos de 0,2, aunque sobre.
+- La parte se recuerda en la memoria de la app: al reiniciarla, se vuelve a medir.
+
+### Comprobado
+
+- `CurasDelApoyoV231Test` (7 pruebas):
+  - **Curar con lo puesto:**
+    - 1.512 por cura y 40 SP, limitado por el SP;
+    - la Lady Blanca: 1.965 por cura y 46 SP, un 13 % más sostenido;
+    - el Anillo de Diabolus puesto: +5 %;
+    - Magnificat: el doble;
+    - sin Curar: nada.
+  - **El grupo:** da a Redingo como tanque y lo que le quitan en el Cementerio. Lo del Sacerdote que ya le contaba se resta, y lo que le
+    falta es lo que le quitan menos lo que recupera. En un mapa sin datos: nada.
+  - **Los pesos:**
+    - curación %, recuperación y costo de SP, alrededor de 1;
+    - la INT, más de 1,5 veces la curación;
+    - lo que no se mide, lo fijo;
+    - con la mitad de la parte, la mitad;
+    - la parte: 1, 0,5, lo mínimo y la mitad sin datos;
+    - sin Curar: nada.
+  - **La parte se recuerda 24 h**, por personaje.
+  - **Lo que valen:** la Lady Blanca, de 0 a más de 10; el Anillo de Diabolus, más que el Rosario.
+  - **La v1.225 se mantiene:** con los pesos medidos, la Espora en el Cinturón [1] le sigue ganando al Rosario.
+  - **El director:** la nota de Curar, la de lo que vale cada cosa y los pesos guardados. En un mapa fácil sigue contando lo de antes y lo
+    dice. Sin Curar, los fijos.
+- El núcleo, en verde. La app, en «Pruebas».

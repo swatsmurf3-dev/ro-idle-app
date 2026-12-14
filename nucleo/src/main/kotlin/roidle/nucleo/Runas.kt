@@ -227,7 +227,7 @@ object PesosDeRunas {
     /** Los últimos pesos medidos para [build] (dos con la misma build comparten los del último que se midió). */
     fun de(build: String?): Map<String, Double>? = build?.let { porBuild[it] }
     fun guardar(build: String?, pesos: Map<String, Double>) { if (build != null) porBuild[build] = pesos }
-    fun olvidar() { porBuild.clear(); porNombre.clear() }
+    fun olvidar() { porBuild.clear(); porNombre.clear(); partes.clear() }
     /** Los últimos pesos medidos de cada uno (para la pantalla). */
     fun medidos(): Map<String, Map<String, Double>> = porNombre.entries.associate { it.key to it.value.third }.toSortedMap()
 
@@ -247,9 +247,80 @@ object PesosDeRunas {
      */
     fun deApoyo(magia: Boolean, recibeGolpes: Boolean): Map<String, Double> = mapOf(
         "spreg%" to 0.1, "sp" to 0.05, "sp%" to 0.4, "custoSp%" to -0.4, "conjuracao%" to -0.4, "matk%" to (if (magia) 0.6 else 0.1),
-        "atk" to 0.05, "hit" to 0.05, "crit" to 0.05, "aspd%" to 0.1,
+        "atk" to 0.05, "hit" to 0.05, "crit" to 0.05, "aspd%" to 0.1, "cura%" to 0.1,
         "int" to 0.6, "des" to 0.25, "for" to 0.05, "sor" to 0.05, "vit" to protege("vit", recibeGolpes), "agi" to protege("agi", recibeGolpes)) +
         DEFENSIVAS.associateWith { defensa(it, recibeGolpes) }
+
+    /**
+     * El que apoya y cura (v1.231): lo de [deApoyo] y, medido con lo que cura su Curar ([Buffs.curas]), lo que le suben un punto de INT, de
+     * curación %, de Recuperação de SP, de SP y de SP % y lo que le baja uno de costo de SP: el % de más que sostiene, por [parte] (la de lo
+     * que cura que le hace falta al tanque: [parteQueHaceFalta], [parteRecordada]). Así un 1 % más de curas cuando el tanque las necesita
+     * todas vale 1, como un 1 % más de EXP por hora para los que pegan. Casi siempre lo limita el SP: una cura cada pocos segundos, lo que
+     * alcanza lo que recupera. Entonces sube lo mismo con un 10 % más de curación que con un 10 % más de recuperación o un 10 % menos de
+     * costo, y la INT da las dos cosas. Antes la curación % valía 0,025 (como la de cualquiera, en puntos de su DEF) y a la Carta Lady
+     * Blanca (curación +30 %, costo de SP +15 %) le pesaba más el costo; ahora suma lo que sube lo que cura (un 13 % más).
+     */
+    fun deApoyo(magia: Boolean, recibeGolpes: Boolean, yo: Luchador, nivelCurar: Int, spMax: Int, parte: Double): Map<String, Double> =
+        deApoyo(magia, recibeGolpes) + curar(yo, nivelCurar, spMax, parte).orEmpty()
+
+    /** Lo que se mide con Curar: la INT, la curación, la Recuperação de SP, el costo de SP, el SP % y el SP. */
+    val DE_CURAR = listOf("int", "cura%", "spreg%", "custoSp%", "sp%", "sp")
+    /**
+     * Lo menos que vale lo que cura aunque al tanque le sobre (cazando así no le hace falta, pero en la pelea más dura y en un mapa más
+     * difícil, sí).
+     */
+    const val MINIMO_CURA = 0.2
+    /** Sin saber lo que recibe el tanque (sin grupo o sin el mapa): la mitad. */
+    const val CURA_SIN_DATOS = 0.5
+    /**
+     * Cuánto se recuerda la parte más alta ([parteRecordada]): un rato en un mapa fácil no baja lo que valen sus curas. Si bajara, la guía
+     * podía quitarse en un mapa fácil lo que se compró para uno difícil (y la venta, venderlo) y volver a comprarlo al volver.
+     */
+    const val RECUERDA_PARTE_MS = 24 * 3_600_000L
+    private val partes = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Long, Double>>>()
+
+    /**
+     * La parte de lo que cura [porSeg] que le hace falta al tanque: lo que le falta (lo que le quitan, menos lo que recupera solo y lo que le
+     * curan los demás) contra lo que le llega de él ([Buffs.PARTE_AL_TANQUE]). Todo: 1; le sobra la mitad: 0,5; nunca menos de [MINIMO_CURA].
+     * Sin [necesidad], [CURA_SIN_DATOS].
+     */
+    fun parteQueHaceFalta(porSeg: Double, necesidad: NecesidadDeCura?): Double =
+        if (necesidad == null) CURA_SIN_DATOS else (necesidad.falta / (porSeg * Buffs.PARTE_AL_TANQUE).coerceAtLeast(1e-9)).coerceIn(MINIMO_CURA, 1.0)
+
+    /**
+     * La parte con que se valoran las curas de [nombre]: la más alta de las últimas [RECUERDA_PARTE_MS], con la de ahora ([parte]; null = sin
+     * saber lo que recibe el tanque ahora: la recordada o, si no hay, [CURA_SIN_DATOS]).
+     */
+    fun parteRecordada(nombre: String, parte: Double?, ahora: Long = System.currentTimeMillis()): Double {
+        val vigentes = partes[nombre].orEmpty().filter { ahora - it.first < RECUERDA_PARTE_MS } + listOfNotNull(parte?.let { ahora to it })
+        // Solo hace falta la más alta: se quitan las que una posterior iguala o supera (vencen antes).
+        val quedan = ArrayList<Pair<Long, Double>>()
+        for (e in vigentes) { while (quedan.isNotEmpty() && quedan.last().second <= e.second) quedan.removeAt(quedan.size - 1); quedan += e }
+        partes[nombre] = quedan
+        return quedan.maxOfOrNull { it.second } ?: CURA_SIN_DATOS
+    }
+
+    /**
+     * Lo que vale un punto de cada cosa de [DE_CURAR] para [yo] (el % de más que sostiene su Curar, por [parte]); null si no cura. Como los
+     * atributos ([PUNTOS]), el promedio con varias cantidades: la cura y lo que recupera suben a escalones (cada 8 de nivel + INT, cada 6 de
+     * INT, cada 100 de SP).
+     */
+    fun curar(yo: Luchador, nivelCurar: Int, spMax: Int, parte: Double): Map<String, Double>? {
+        val base = Buffs.curas(yo, nivelCurar, spMax).porSeg.takeIf { it > 0 } ?: return null
+        fun porPunto(l: Luchador, puntos: Int) = (Buffs.curas(l, nivelCurar, spMax).porSeg / base - 1) * 100 / puntos * parte
+        fun con(e: Efectos) = yo.copy(efectos = yo.efectos + e)
+        fun prom(f: (Int) -> Double) = PUNTOS.map(f).average()
+        return mapOf(
+            "int" to prom { n -> porPunto(Proyeccion.conAtributos(yo, Atributos.de("int", n), spMax), n) },
+            "cura%" to prom { n -> porPunto(con(Efectos(curaPct = n)), n) },
+            "spreg%" to prom { n -> porPunto(con(Efectos(regenSpPct = n)), n) },
+            // En negativo, como en los datos del juego («custoSp%» +15 = un 15 % más caro). Lo que cura va con 1 / el costo: con lo que baja
+            // con n de más y lo que sube con n de menos (si no, con −30 % salía un 43 % más y el promedio, 1,2 por punto en vez de 1).
+            "custoSp%" to prom { n -> (porPunto(con(Efectos(spUsoPct = n)), n) + porPunto(con(Efectos(spUsoPct = -n)), -n)) / 2 },
+            "sp%" to prom { n -> porPunto(yo.copy(spMaxPct = yo.spMaxPct + n), n) },
+            "sp" to prom { n -> porPunto(yo.copy(spMaxExtra = yo.spMaxExtra + 10 * n), 10 * n) },
+        )
+    }
 
     /**
      * Mide los pesos de [yo] en [mapa] (null si el motor no da EXP ahí): por cada runa de [PRUEBA], lo que sube su EXP por hora (en %)
@@ -294,6 +365,13 @@ object PesosDeRunas {
      */
     fun textoAtributos(pesos: Map<String, Double>): String = ATRIBUTOS.mapNotNull { k -> pesos[k]?.takeIf { it >= 0.005 }?.let { k to it } }
         .sortedByDescending { it.second }.joinToString(" · ") { (k, v) -> "${EquipoDeBuild.nombreDeBono(k)} ${"%.2f".format(v)}" }
+
+    /**
+     * «curación % 0,80 · Recuperação de SP % 0,80 · costo de SP % −0,85 …» (v1.231): lo que vale un punto de cada cosa que se mide con Curar
+     * ([DE_CURAR], sin la INT, que va con los atributos), de la que más a la que menos.
+     */
+    fun textoCurar(pesos: Map<String, Double>): String = DE_CURAR.filter { it != "int" }.mapNotNull { k -> pesos[k]?.takeIf { kotlin.math.abs(it) >= 0.005 }?.let { k to it } }
+        .sortedByDescending { kotlin.math.abs(it.second) }.joinToString(" · ") { (k, v) -> "${EquipoDeBuild.nombreDeBono(k)} ${"%.2f".format(v)}" }
 
     /** «Recuperação de SP +50 %: 5,0 · SP máx. +80: 3,3 …»: lo que vale cada Lendária de prueba, de la que más a la que menos. */
     fun texto(pesos: Map<String, Double>): String = PRUEBA.mapNotNull { r ->

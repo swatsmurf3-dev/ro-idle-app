@@ -170,6 +170,12 @@ object CazaEnGrupo {
         val guardadoHoraGrupo: Double = 0.0,
         /** Cuántos de cada monstruo mata el grupo por hora (v1.223: para las piezas que caen; [PlanDeFarmeo]). */
         val abatesPorMonstruo: Map<Int, Double> = emptyMap(),
+        /**
+         * El tanque (el que recibe los golpes) y las HP por segundo que le quitan, en promedio con la búsqueda, antes de lo que le curan y
+         * de lo que recupera solo (v1.231: lo que tiene que curar el que apoya; [necesidadDeCura]).
+         */
+        val tanque: String? = null,
+        val danoTanqueSeg: Double = 0.0,
     )
 
     fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
@@ -199,6 +205,9 @@ object CazaEnGrupo {
         var peor = 0.0
         // Lo que pierde el tanque por abate y lo de cada monstruo (para el Elite), antes de su regeneración natural.
         var pierdeAbate = 0.0
+        // Lo que le quitan al tanque sin contar lo que le curan, y el tiempo de cada pelea con su búsqueda (v1.231).
+        var brutoTanque = 0.0
+        var segPeleas = 0.0
         val recibePorMonstruo = DoubleArray(ids.size)
         for (i in ids.indices) {
             val id = ids[i]; val w = pesos[i] / total
@@ -213,6 +222,7 @@ object CazaEnGrupo {
             val extra = solos.indices.sumOf { j -> if (dps[j] <= 0) 0.0 else dps[j] / suma * (solos[j].second.abatesPorPelea - 1).coerceAtLeast(0.0) }
             val porPelea = 1 + extra
             ciclo += (seg * MotorDeCaza.ELITE_PROMEDIO + busqueda) * w / porPelea
+            segPeleas += (seg * MotorDeCaza.ELITE_PROMEDIO + busqueda) * w
             // El monstruo que apanha de más de uno da +25 % de EXP por cada atacante de más que hizo al menos el 5 % del daño (v1.186;
             // wiki, «Bônus de quem ajuda no abate»): con todos pegando, 3 atacantes son ×1,5. Los que caen por el área solo los pegan
             // los de área (v1.188).
@@ -232,7 +242,9 @@ object CazaEnGrupo {
             // Lo que recibe el tanque en la pelea (el monstruo y, en promedio, los agresivos que se suman) menos lo que le curan
             // mientras (sacerdote, Kyrie, recuperación).
             if (pt != null && pt.segundos > 0) {
-                val recibe = max(0.0, (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos - tanque.yo.curaExtraSeg * seg)
+                val bruto = (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos
+                brutoTanque += bruto * w * MotorDeCaza.ELITE_PROMEDIO
+                val recibe = max(0.0, bruto - tanque.yo.curaExtraSeg * seg)
                 // En una pelea de área le pegan varios a la vez (hasta 3; v1.188): para la peor pelea.
                 peor = max(peor, recibe * (if (porPelea > 1.0001) atacantesArea else 1.0))
                 pierdeAbate += recibe * w * MotorDeCaza.ELITE_PROMEDIO
@@ -257,8 +269,31 @@ object CazaEnGrupo {
         // Lo guardado por abate, como el del líder (su cálculo ya lo trae por hora).
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
         return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,
-            ids.indices.associate { i -> ids[i] to abates * pesos[i] / total })
+            ids.indices.associate { i -> ids[i] to abates * pesos[i] / total }, tanque.nombre, if (segPeleas > 0) brutoTanque / segPeleas else 0.0)
     }
+
+    /**
+     * Lo que tiene que curar [quien] (el que apoya, con Curar en [nivelCurar]) cazando con [miembros] en [mapa] (v1.231): lo que le quitan al
+     * tanque por segundo, lo que recupera solo y lo que le curan los demás (lo suyo, que [Buffs.deGrupo] ya le cuenta al tanque, se resta).
+     * null si el grupo no caza ahí.
+     */
+    fun necesidadDeCura(mapa: String, miembros: List<Miembro>, quien: String, nivelCurar: Int, datos: DatosDelJuego, catalogo: Catalogo?,
+                        calibracion: Double = 1.0, evitar: Set<Int> = emptySet()): NecesidadDeCura? {
+        val r = rendimiento(mapa, miembros, datos, catalogo, false, calibracion, evitar) ?: return null
+        val t = miembros.firstOrNull { it.nombre == r.tanque } ?: return null
+        val suya = miembros.firstOrNull { it.nombre == quien && it !== t }?.let { Buffs.curaPorSegundo(it.yo, nivelCurar, it.spMax) * Buffs.PARTE_AL_TANQUE } ?: 0.0
+        return NecesidadDeCura(mapa, t.nombre, r.danoTanqueSeg, max(0.0, MotorDeCaza.regenSeg(t.yo) - t.yo.curaExtraSeg), max(0.0, t.yo.curaExtraSeg - suya))
+    }
+}
+
+/**
+ * Lo que necesita curar el que apoya (v1.231; [CazaEnGrupo.necesidadDeCura]): las HP por segundo que le quitan a [tanque] en [mapa] cazando
+ * con el grupo ([danoSeg]: los monstruos y los agresivos que se suman, en promedio con la búsqueda), lo que recupera solo ([regenSeg]) y lo
+ * que le curan los demás ([otrasSeg]: Kyrie, el Curar de otros, la Canción de Kaahi…).
+ */
+data class NecesidadDeCura(val mapa: String, val tanque: String, val danoSeg: Double, val regenSeg: Double, val otrasSeg: Double) {
+    /** Lo que le queda por curar al que apoya (HP/s). */
+    val falta: Double get() = max(0.0, danoSeg - regenSeg - otrasSeg)
 }
 
 /** La ruta al 99 del grupo: cada uno con su clase, build y EXP; se elige el mapa donde el grupo avanza más. */

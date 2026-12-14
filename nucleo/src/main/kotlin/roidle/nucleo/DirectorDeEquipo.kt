@@ -343,6 +343,24 @@ object DirectorDeEquipo {
                 (antes?.let { " · $it, que la build pone detrás, queda en la mochila" } ?: ""), cambioDeBuild = true, deLaBuild = true)
     }
 
+    /**
+     * «Curar: ~113 HP/s sostenidos (1.512 por cura, 40 SP; recupera 3,0 SP/s: lo limita el SP) · Redingo pierde ~105 HP/s en Iglesia Abandonada
+     * (después de lo que recupera solo y lo que le curan los demás): le hace falta el 93 % de lo que le llega» (v1.231). [parte]: con la que
+     * se valoran sus curas ([PesosDeRunas.parteRecordada]); si es más que la de ahora, se dice.
+     */
+    fun textoCuras(c: Buffs.Curas, n: NecesidadDeCura?, parte: Double, datos: DatosDelJuego): String {
+        val propio = "Curar: ~%,.0f HP/s sostenidos (%,.0f por cura, %.0f SP; recupera %.1f SP/s: %s)".format(c.porSeg, c.porCura, c.spPorCura, c.spSeg,
+            if (c.limitaSp) "lo limita el SP" else "una cada ${"%.1f".format(Buffs.SEG_POR_CURA)} s")
+        val ahora = n?.let { PesosDeRunas.parteQueHaceFalta(c.porSeg, it) }
+        val tanque = if (n == null) "sin el tanque del grupo en su mapa"
+            else "${n.tanque} pierde ~%,.0f HP/s en %s (después de lo que recupera solo y lo que le curan los demás): le hace falta el %.0f%% de lo que le llega"
+                .format(n.falta, datos.mapas[n.mapa]?.nombre ?: n.mapa, ahora!! * 100) +
+                (if (ahora <= PesosDeRunas.MINIMO_CURA + 1e-9) " (lo menos que se cuenta)" else "")
+        val cuenta = if (ahora != null && parte <= ahora + 1e-9) "" else if (n == null && parte == PesosDeRunas.CURA_SIN_DATOS) "; cuenta la mitad de lo que cura"
+            else "; cuenta el %.0f%% (lo más del último día: no cambia de equipo con cada mapa)".format(parte * 100)
+        return "$propio · $tanque$cuenta"
+    }
+
     /** Solo objetos con ranura, clase y efectos básicos modelables. El retorno es proyectado, nunca observado. */
     fun evaluar(nombre: String, yo: Luchador, clase: String?, build: Build?, apoyo: Boolean,
         mapa: String, mochila: List<EnMochila>, datos: DatosDelJuego, cat: Catalogo?,
@@ -368,7 +386,13 @@ object DirectorDeEquipo {
          * «Lo que rinda más» (v1.230): también comprar lo de fuera de la build que rinde claramente más que lo que la build le da en esa ranura
          * ([EquipoDeBuild.revisar]), si el cálculo de EXP por hora en su mapa no lo ve peor ni con más riesgo.
          */
-        fueraDeLaBuild: Boolean = false): Informe {
+        fueraDeLaBuild: Boolean = false,
+        /**
+         * El que apoya (v1.231): el nivel de su Curar y lo que tiene que curarle al tanque del grupo en su mapa
+         * ([CazaEnGrupo.necesidadDeCura]). Con Curar, lo que valen su INT, su curación y lo de su SP se mide con lo que cura
+         * ([PesosDeRunas.curar]); sin Curar, los pesos fijos de siempre.
+         */
+        nivelCurar: Int = 0, necesidadDeCura: NecesidadDeCura? = null): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -377,7 +401,14 @@ object DirectorDeEquipo {
         // Lo que vale cada runa para él (v1.223), medido con el motor en su mapa, con sus habilidades y su SP; el que solo apoya, con pesos
         // fijos que suben lo del SP (el motor no mide sus curas). Antes de revisar la build: con esto elige entre dos copias de una pieza.
         val (magiaBuild, distanciaBuild) = Runas.perfil(build, datos)
-        val pesos = if (apoyo) PesosDeRunas.deApoyo(magiaBuild, recibeGolpes)
+        // El que apoya y cura (v1.231): lo de sus curas, por la parte que le hace falta al tanque (la más alta del último día).
+        val curas = if (apoyo && nivelCurar > 0) Buffs.curas(yo, nivelCurar, spMax).takeIf { it.porSeg > 0 } else null
+        val parteCura = curas?.let { c ->
+            val ahora = necesidadDeCura?.let { PesosDeRunas.parteQueHaceFalta(c.porSeg, it) }
+            if (nombre.isBlank()) ahora ?: PesosDeRunas.CURA_SIN_DATOS else PesosDeRunas.parteRecordada(nombre, ahora)
+        }
+        val pesos = if (curas != null && parteCura != null) PesosDeRunas.deApoyo(magiaBuild, recibeGolpes, yo, nivelCurar, spMax, parteCura)
+            else if (apoyo) PesosDeRunas.deApoyo(magiaBuild, recibeGolpes)
             else if (nombre.isBlank() || mapa !in datos.mapas) null
             else PesosDeRunas.medirGuardado(nombre, listOf(firma, spMax, habilidades?.map { it.id }?.sorted(), recibeGolpes, atacantes).joinToString("|")) {
                 PesosDeRunas.medir(yo, mapa, datos, cat, evitar, pocion, calibracion, habilidades, spMax, recibeGolpes, atacantes)
@@ -406,8 +437,13 @@ object DirectorDeEquipo {
         if (pesos != null && !apoyo) PesosDeRunas.texto(pesos).takeIf { it.isNotBlank() }?.let {
             notas += "Lo que vale una runa Legendaria (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la defensa, en DEF): $it"
         }
+        if (curas != null && parteCura != null) notas += textoCuras(curas, necesidadDeCura, parteCura, datos)
+        if (pesos != null && curas != null) PesosDeRunas.textoCurar(pesos).takeIf { it.isNotBlank() }?.let {
+            notas += "Lo que vale cada cosa de sus piezas, cartas y runas para su Curar (% de más de lo que cura, por la parte que le hace falta al tanque): $it"
+        }
         if (pesos != null) PesosDeRunas.textoAtributos(pesos).takeIf { it.isNotBlank() }?.let {
-            notas += "Lo que vale un punto de cada atributo de sus piezas y cartas" + (if (apoyo) " (estimado: el motor no mide sus curas)"
+            notas += "Lo que vale un punto de cada atributo de sus piezas y cartas" + (if (apoyo && curas != null) " (la INT, con lo que cura; los demás, estimados)"
+                else if (apoyo) " (estimado: el motor no mide sus curas)"
                 else " (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la VIT y la AGI, al menos lo que protegen)") + ": $it"
         }
         // Los tipos que fija el papel de la build son estrictos; los de la fase, una preferencia más (ver armasDeLaFase).
