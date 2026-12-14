@@ -249,6 +249,7 @@ class ServicioCaza : Service() {
                 Preferencias.cargarAutopiloto(this)
                 Registro.historial.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("datos",null))
                 Registro.runasCaidas.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("runas",null))
+                Registro.progreso.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("progreso",null))
                 runasGuardadas = Registro.runasCaidas.version
                 if (ranurasExternas != null) {
                     require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
@@ -340,6 +341,8 @@ class ServicioCaza : Service() {
             try {
                 val ahora = android.os.SystemClock.elapsedRealtime()
                 if (Registro.capturarHistorial(ahora)) historialSinGuardar = true
+                // El progreso del día de cada personaje (v1.235), con el historial.
+                if (Registro.anotarProgreso()) historialSinGuardar = true
                 // Como mucho cada 5 min y al detenerse (v1.211): son unos 300 KB y antes se reescribían enteros cada 15–60 s.
                 if (Registro.runasCaidas.version != runasGuardadas) historialSinGuardar = true
                 if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
@@ -442,6 +445,7 @@ class ServicioCaza : Service() {
         historialGuardadoEn = android.os.SystemClock.elapsedRealtime()
         val runas = Registro.runasCaidas.version
         getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto())
+            .putString("progreso", Registro.progreso.aTexto())
             .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }.apply()
         runasGuardadas = runas
     }

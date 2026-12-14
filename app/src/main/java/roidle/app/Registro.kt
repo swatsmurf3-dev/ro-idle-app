@@ -63,6 +63,10 @@ object Registro {
     @Volatile var abatesSesion: Int? = null
     // Contador local de avisos propios, separado del diagnóstico acumulado del servidor.
     @Volatile var abatesPropiosHistorial: Int = 0
+    /** Las muertes desde que abrió la app (v1.235; para el progreso del día: solo crece). */
+    @Volatile var muertesSesion = 0
+    /** El progreso de cada día por personaje (v1.235; [roidle.nucleo.ProgresoDiario]). */
+    val progreso = roidle.nucleo.ProgresoDiario()
         private set
     @Volatile var catalogo: Catalogo? = null
 
@@ -228,14 +232,11 @@ object Registro {
             "EXP base" -> {
                 val antes = ultimaExp; ultimaExp = valor
                 if (antes == null) return
-                val ganada = if (valor >= antes) (valor - antes).toDouble() else {
-                    // Subió de nivel: lo que faltaba del nivel anterior más lo de ahora.
-                    val nv = (parametros["Nivel base"] ?: 1L).toInt()
-                    // La curva de su clase (v1.188: los renacidos siguen la de la transclase, 4 veces la original desde el 50).
-                    val tabla = datos.curvaDe(clase?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true)
-                    val faltaba = (tabla.getOrNull(nv - 1) ?: tabla.getOrNull(nv) ?: 0L) - antes
-                    (maxOf(0L, faltaba) + valor).toDouble()
-                }
+                // Si bajó, subió de nivel (lo que faltaba del nivel anterior más lo de ahora) o murió (v1.235: el juego quita el 1 % de la
+                // EXP del nivel; antes contaba como subir de nivel). La curva de su clase (v1.188: los renacidos siguen la de la
+                // transclase, 4 veces la original desde el 50).
+                val ganada = roidle.nucleo.ExpGanada.entre(antes, valor, (parametros["Nivel base"] ?: 1L).toInt(),
+                    datos.curvaDe(clase?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true))
                 expVentana += ganada
                 expGanada += ganada
             }
@@ -288,6 +289,61 @@ object Registro {
         if (comps.any { it.mapa != mapaActual || it.botLigado != true }) return null
         return (listOf(perfilHistorial()) + comps.map { it.perfilHistorial() }).sorted().joinToString("|") + "|exp:" + g.exp
     }
+    /** El día de hoy en el teléfono («2026-12-14»): el progreso se suma por día (v1.235). */
+    fun hoy(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+
+    /** Si [nombre] caza en grupo en [mapa] (v1.235): con el grupo armado y otro de los tuyos cazando en ese mapa. */
+    private fun cazaEnGrupo(nombre: String, mapa: String): Boolean {
+        if (grupo?.enGrupo != true || mapa.isBlank()) return false
+        return (listOf(nombrePersonaje to mapaActual) + Acompanantes.lista.map { it.nombre to it.mapa })
+            .any { (n, m) -> n.isNotBlank() && !n.equals(nombre, ignoreCase = true) && m == mapa }
+    }
+
+    /**
+     * Una foto de cada personaje para el progreso del día (v1.235; cada 15 s, con el historial): si caza, dónde, con qué equipo, si en
+     * grupo, y su EXP ganada, sus abates propios, sus muertes y sus pociones de cura. Con el pase o el piloto de misiones no cuenta
+     * como caza (cazan un solo monstruo). true si sumó algo.
+     */
+    fun anotarProgreso(): Boolean {
+        val ahora = System.currentTimeMillis()
+        val dia = hoy()
+        val dirigido = paseObjetivo != null || piloto.activo
+        fun pociones(m: List<roidle.nucleo.EnMochila>) = m.filter { it.itemId in roidle.nucleo.Pociones.CURA && !it.equipado }.sumOf { it.cantidad }
+        var sumo = false
+        if (nombrePersonaje.isNotBlank()) {
+            val caza = !dirigido && paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && mapaActual.isNotBlank()
+            sumo = progreso.anotar(nombrePersonaje, dia, roidle.nucleo.ProgresoDiario.Foto(ahora, caza, mapaActual,
+                roidle.nucleo.ProgresoDiario.firma(mochila), cazaEnGrupo(nombrePersonaje, mapaActual), expGanada, abatesPropiosHistorial,
+                muertesSesion, pociones(mochila)))
+        }
+        for (a in Acompanantes.lista) {
+            if (a.nombre.isBlank()) continue
+            val caza = !dirigido && a.paso == Paso.CAZANDO && a.botLigado == true && a.mapa.isNotBlank()
+            sumo = progreso.anotar(a.nombre, dia, roidle.nucleo.ProgresoDiario.Foto(ahora, caza, a.mapa, roidle.nucleo.ProgresoDiario.firma(a.mochila),
+                cazaEnGrupo(a.nombre, a.mapa), a.expGanada, a.abatesPropiosHistorial, a.muertesSesion, pociones(a.mochila))) || sumo
+        }
+        return sumo
+    }
+
+    /**
+     * Las líneas del progreso de [x] en el panel (v1.235): lo de hoy (y el último día anterior con datos) y, en su mapa, lo que rinde con
+     * su equipo de ahora frente al anterior.
+     */
+    private fun lineasDeProgreso(x: Personaje): List<Pair<String, String>> {
+        val l = ArrayList<Pair<String, String>>()
+        val hoy = hoy()
+        val dia = progreso.delDia(x.nombre, hoy)
+        val antes = progreso.dias(x.nombre).firstOrNull { it < hoy }?.let { it to progreso.delDia(x.nombre, it) }
+        if (dia.segundos > 0 || dia.muertes > 0 || antes != null)
+            l += "Hoy" to (if (dia.segundos > 0 || dia.muertes > 0) roidle.nucleo.ProgresoDiario.texto(dia) else "todavía sin cazar") +
+                (antes?.let { (d, s) -> " · el $d: ${roidle.nucleo.ProgresoDiario.texto(s)}" } ?: "")
+        if (x.mapa.isNotBlank()) progreso.comparar(x.nombre, x.mapa, roidle.nucleo.ProgresoDiario.firma(x.mochila), cazaEnGrupo(x.nombre, x.mapa))?.let { c ->
+            l += "Con su equipo" to roidle.nucleo.ProgresoDiario.texto(c, datos.mapas[c.mapa]?.nombre ?: c.mapa) { id ->
+                roidle.nucleo.EquipoDeBuild.nombreConRanuras(datos.objeto(id), id) }
+        }
+        return l
+    }
+
     @Synchronized fun capturarHistorial(ahora: Long): Boolean {
         val mapa = mapaActual
         var cambio = false
@@ -633,6 +689,8 @@ object Registro {
             // Las próximas mejoras (v1.234): lo que compra y lo que refina, con lo que rinde, lo que cuesta y cuándo.
             proximasMejoras(x, r, nivel, clase, c)?.let { l += "Próximas mejoras" to it }
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
+        // El progreso del día (v1.235): lo de hoy y lo que rinde con su equipo de ahora frente al anterior, en su mapa.
+        l += lineasDeProgreso(x)
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }
         l += "Runas" to textoRunas(x.mochila) { x.sePuedeVender(it) }.ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
@@ -1125,7 +1183,7 @@ object Registro {
                 mapaActual = e.mapa
             }
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total)
-            is Evento.Muerte -> Autopiloto.murio(e.mapa)
+            is Evento.Muerte -> { muertesSesion++; Autopiloto.murio(e.mapa) }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
             is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)

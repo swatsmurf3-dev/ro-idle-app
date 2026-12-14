@@ -492,8 +492,9 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
     refinado con los pasos seguros;
   - ✓ v1.233 · el refino arriesgado primero en el arma y en lo definitivo (con «Refino: todo por igual», como antes);
   - ✓ v1.234 · «Próximas mejoras» en el panel «Progresión» (las 5 primeras).
-- **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los cambios
-  de equipo).
+- ✓ v1.235 · **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los
+  cambios de equipo). En el panel «Progresión»: «Hoy» y «Con su equipo» (el de ahora frente al anterior en su mapa, 30 min o más con
+  cada uno). La EXP que quita el juego al morir ya no cuenta como subir de nivel.
 - **8.7 Equipo según el mapa:** guardar las piezas alternativas y cambiarlas al cambiar de mapa si el peso lo permite.
 
 ---

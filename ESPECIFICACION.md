@@ -5905,3 +5905,63 @@ mejora («Próximas mejoras») va en la siguiente.
   - dice lo que falta para comprar (con las horas) y para refinar (el material);
   - sin nada que comprar ni refinar, no hay mejoras.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## El progreso de cada día, y el equipo de ahora frente al anterior (v1.235, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que vayan mejorando como personajes. Este es el paso 6 de la fase 8
+(`PLAN_PROGRESION.md`): medir que mejoran.
+
+### Lo que pasaba
+
+- No había forma de ver si un cambio de equipo subió lo que rinde. El historial de combate guarda ventanas de un minuto con el daño y los
+  abates, pero no la EXP, las muertes ni las pociones. Además, su perfil cambia al subir de nivel, así que no compara un equipo con otro.
+- **La EXP ganada contaba mal las muertes.** Al morir, el juego quita el 1 % de la EXP que pide el nivel (lo dice su wiki). La app tomaba
+  esa bajada como una subida de nivel y sumaba casi un nivel entero a la EXP ganada (y a la EXP por hora).
+
+### Qué cambia
+
+**1. El progreso de cada día** (`ProgresoDiario`; `Registro.anotarProgreso`, cada 15 s con el historial)
+- Por personaje (la principal y los acompañantes), por día, mapa, equipo puesto y si caza en grupo, suma:
+  - el tiempo cazando;
+  - la EXP;
+  - los abates propios;
+  - las muertes;
+  - las pociones de cura que bebe (las que compra no).
+- Solo cuenta lo cazado: con el bot, en un mapa, sin tienda. Con el pase o el piloto de misiones no cuenta (cazan un solo monstruo).
+- Una muerte cuenta aunque la foto siguiente ya lo vea en la ciudad. Ese tramo no suma nada más.
+- Vuelve a contar desde ahí si un contador baja (otra sesión) o si pasan más de 95 s entre dos fotos.
+- Se guardan los últimos 14 días, con el historial de combate (cada 5 min y al detenerse).
+- El equipo de cada suma es lo puesto, con su refino y sus cartas. La munición y los trajes no cuentan: no cambian lo que rinde.
+
+**2. En el panel «Progresión»**
+- **«Hoy»:** el tiempo cazando, la EXP (y por hora), los abates (y por hora), las muertes y las pociones. También lo del último día
+  anterior con datos.
+- **«Con su equipo»:** en su mapa, y en las mismas condiciones (solo o en grupo), compara lo que rinde con el equipo de ahora y con el
+  anterior. Cuenta lo de los 14 días y pide 30 min o más con cada uno. Muestra:
+  - la EXP y los abates por hora de cada equipo, y cuánto cambió;
+  - las muertes y las pociones por hora;
+  - qué cambió del equipo: «Escudo en lugar de Broquel +4», «Botas +4 → +5», «Cota de Malla con la Carta…», «Cinturón [1] (antes,
+    nada)», «sin Rosario».
+
+**3. La EXP ganada, al morir** (`ExpGanada.entre`)
+- Si la EXP baja como mucho el 2 % de lo que pide el nivel, murió: no se cuenta nada. Si baja más, subió de nivel: se cuenta lo que
+  faltaba más lo de ahora, como antes.
+- Vale para la principal y para los acompañantes.
+
+### Lo que hay que saber
+
+- En grupo, la EXP se reparte y los abates propios dependen de los demás. Por eso la comparación en grupo es solo con lo de grupo, en el
+  mismo mapa.
+- Lo que rinde un mapa también cambia con la gente en el canal y con el nivel. La comparación ayuda a ver la tendencia; no mide solo
+  el equipo.
+
+### Comprobado
+
+- `ProgresoDiarioV235Test` (5 pruebas):
+  - suma lo cazado entre fotos seguidas y vuelve a contar si un contador baja o hay un hueco; las pociones compradas no cuentan; la
+    muerte, aunque la foto siguiente ya no lo vea cazando;
+  - compara el mismo mapa con el equipo de ahora y el anterior (30 min o más con cada uno); no mezcla solo con grupo ni otro mapa;
+  - dice lo que cambió del equipo; la munición y los trajes no cuentan;
+  - al morir, la EXP que baja no cuenta como subir de nivel; el tramo con la muerte solo la suma;
+  - guarda 14 días y se lee como se guardó.
+- El núcleo, en verde. La app, en «Pruebas».

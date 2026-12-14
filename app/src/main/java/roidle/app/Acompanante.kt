@@ -65,6 +65,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var bot: roidle.nucleo.EstadoBot? = null
     @Volatile var abatesSesion: Int? = null
     @Volatile var abatesPropiosHistorial: Int = 0
+    /** Sus muertes desde que abrió la app (v1.235; para el progreso del día: solo crece). */
+    @Volatile var muertesSesion = 0
         private set
     @Volatile var conectadoDesde = 0L
     @Volatile var puntosAtributo = 0
@@ -240,11 +242,9 @@ class Acompanante(val ranura: Int) {
             is Evento.Parametro -> {
                 if (e.nombre == "EXP base") {
                     val antes = ultimaExp; ultimaExp = e.valor
-                    if (antes != null) expGanada += if (e.valor >= antes) (e.valor - antes).toDouble() else {
-                        val nv = (nivel ?: 1L).toInt()
-                        val curva = Registro.datos.curvaDe(claseId?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true)
-                        (maxOf(0L, (curva.getOrNull(nv - 1) ?: 0L) - antes) + e.valor).toDouble()
-                    }
+                    // Si bajó, subió de nivel o murió (v1.235: al morir no se cuenta como subir de nivel).
+                    if (antes != null) expGanada += roidle.nucleo.ExpGanada.entre(antes, e.valor, (nivel ?: 1L).toInt(),
+                        Registro.datos.curvaDe(claseId?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true))
                 }
                 if (e.nombre == "Zeny" && zenyInicial == null) zenyInicial = e.valor
                 if (e.nombre == "Nivel base" && nivelInicial == null) nivelInicial = e.valor
@@ -275,6 +275,7 @@ class Acompanante(val ranura: Int) {
                 if (!e.compartido) abatesPropiosHistorial++
             }
             is Evento.Muerte -> {
+                muertesSesion++
                 Registro.anotar("[${quien()}] murió en ${e.mapa}.")
                 // Murió en el mapa donde caza tu principal (con el grupo): cuenta como muerte de ese mapa al elegir mapa. Antes
                 // solo se anotaba y las muertes de los acompañantes nunca llegaban a la elección de mapa del grupo.
