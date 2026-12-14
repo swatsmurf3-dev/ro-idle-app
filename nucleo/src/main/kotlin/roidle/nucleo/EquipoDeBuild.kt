@@ -1189,6 +1189,124 @@ object EquipoDeBuild {
     }
 
     /**
+     * Una mejora que viene (v1.234; «Próximas mejoras» en el panel «Progresión»):
+     * - [texto]: qué, y en lugar de qué;
+     * - [gana]: lo que rinde de más para él, en las unidades de [valor] (con lo medido con el motor, 1 ≈ 1 % de EXP por hora; la defensa,
+     *   lo que vale para él);
+     * - [costo]: el zeny; en el refino, lo que cuesta un nivel en promedio (el intento entre la probabilidad, con el material a lo que
+     *   paga el NPC por él);
+     * - [cuando]: «ya» o lo que falta; [ya]: alcanza con lo que tiene;
+     * - [relacion]: lo que rinde por cada 10.000 z (en el refino arriesgado, descontando lo que se pierde si falla y baja); 0 en lo que
+     *   cae (no cuesta zeny).
+     */
+    data class Mejora(val texto: String, val gana: Double, val costo: Long, val cuando: String, val ya: Boolean, val relacion: Double) {
+        fun resumen(): String = "$texto: +${unDecimal(gana)}" + (if (costo > 0) " por ${"%,d".format(costo)} z" else "") +
+            (if (cuando.isNotBlank()) " · $cuando" else "")
+    }
+
+    /** 0,4 o 12 (una cifra decimal con coma, como las horas). */
+    fun unDecimal(x: Double): String = Despensa.horasEnTexto(x)
+
+    /**
+     * Las próximas mejoras de su equipo (v1.234), de la que más rinde por zeny a la que menos:
+     * - lo que compra la guía ([Revision.lineas] y [Revision.adelanto]) y lo que pide nivel y se vende en la plaza (sin las armas: las
+     *   elige el cálculo de armas);
+     * - el siguiente nivel de refino de cada pieza puesta ([refinos]: los pasos de [PlanDeRefino.evaluar], como los ve la forja);
+     * - con [conFuera] («Lo que rinda más»), lo de fuera de la build ([Revision.fuera]).
+     * Lo que cae (de la build o de fuera), al final, por lo que rinde. [zeny] null: no se sabe cuándo alcanza. [reservaMinima]: la de
+     * «Límites» (el viaje a la tienda gasta hasta el 60 % del saldo sin bajar de la reserva, la mayor entre esa y el 25 % del saldo; la
+     * forja, hasta un cuarto). [zenyPorHora]: para decir en cuánto se junta lo que falta.
+     */
+    fun proximasMejoras(r: Revision, nivel: Int, clase: String?, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long?,
+                        reservaMinima: Long, refinos: List<PlanDeRefino.Paso>, conFuera: Boolean = false, zenyPorHora: Double? = null,
+                        perfil: PerfilDeRunas? = null): List<Mejora> {
+        val v = Valoracion(r.build, r.fase, nivel, mochila, datos, perfilDado = perfil, clase = clase)
+        val puestos = mochila.filter { it.equipado }
+        fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
+        fun conRefino(o: EnMochila) = nombre(o.itemId) + (if (o.refino > 0) " +${o.refino}" else "")
+        fun rinde(o: EnMochila): Double = RanuraDeBuild.values().firstOrNull { it.mascara and o.puesto.toInt() != 0 }?.let { v.puntaje(o, it) }
+            ?: (v.valorDe(o) + v.cartasDe(o))
+        val reserva = reservaMinima.coerceAtLeast(0)
+        fun cuando(necesita: Long): Pair<String, Boolean> {
+            val z = zeny ?: return "" to false
+            val falta = necesita - z
+            if (falta <= 0) return "ya" to true
+            val horas = zenyPorHora?.takeIf { it > 0 }?.let { " (~${Despensa.horasEnTexto(falta / it)} h cazando)" } ?: ""
+            return "faltan ${"%,d".format(falta)} z$horas" to false
+        }
+        // El viaje a la tienda: el precio sin pasar del 60 % del saldo ni bajar de la reserva.
+        fun paraComprar(precio: Long) = cuando(maxOf((precio * 10 + 5) / 6, precio + reserva))
+        val mejoras = ArrayList<Mejora>()
+        val vistas = HashSet<Int>()
+        for (l in r.lineas + r.adelanto) {
+            if (l.ranura == RanuraDeBuild.ARMA || l.ranura == RanuraDeBuild.MUNICION) continue
+            if (l.estado != Estado.COMPRAR && l.estado != Estado.PIDE_NIVEL) continue
+            val o = datos.objeto(l.objeto) ?: continue
+            val e = o.equipo ?: continue
+            if (l.estado == Estado.PIDE_NIVEL && e.nivelMinimo <= nivel) continue
+            val precio = (if (l.estado == Estado.COMPRAR) l.precio else tiendaEnProntera(l.objeto, datos)?.second ?: 0).toLong()
+            if (precio <= 0) continue
+            val m = if (l.ponerEn != 0) l.ponerEn else e.donde
+            val salen = if (l.vacia) emptyList() else puestos.filter { it.puesto.toInt() and m != 0 }
+            val gana = v.vale(o, l.refinarA) + v.recibe(l.objeto, l.ranura) + v.conjuntoDeNueva(l.objeto) - salen.sumOf { rinde(it) }
+            if (gana <= 0.01) continue
+            val (cuando, ya) = if (l.estado == Estado.PIDE_NIVEL) "al nivel ${e.nivelMinimo}" to false else paraComprar(precio)
+            val texto = nombre(l.objeto) + (if (salen.isEmpty()) "" else " en lugar de ${salen.joinToString(" y ") { conRefino(it) }}") +
+                (if (l in r.adelanto) ", de antemano" else "") + (if (l.fueraDeBuild) ", fuera de la build" else "")
+            mejoras += Mejora(texto, gana, precio, cuando, ya, gana * 10_000.0 / precio)
+            vistas += l.objeto
+        }
+        if (conFuera) for (a in r.fuera) {
+            if (a.itemId in vistas) continue
+            val gana = a.valor - a.frente
+            if (gana <= 0.01) continue
+            val texto = nombre(a.itemId) + (a.sale.joinToString(" y ") { conRefino(it) }.ifBlank { null }?.let { " en lugar de $it" } ?: "") +
+                ", fuera de la build"
+            mejoras += when (a.fuente) {
+                Fuente.TIENDA -> paraComprar(a.precio.toLong()).let { (cuando, ya) ->
+                    Mejora(texto, gana, a.precio.toLong(), cuando, ya, if (a.precio > 0) gana * 10_000.0 / a.precio else 0.0) }
+                Fuente.CAE -> Mejora(texto, gana, 0, "cae en ${a.mapa?.let { datos.mapas[it]?.nombre ?: it } ?: "?"} " +
+                    "(~${"%.2f".format(a.por100)} por cada 100 monstruos)", false, 0.0)
+            }
+            vistas += a.itemId
+        }
+        // Lo de la build que cae: lo que rinde frente a lo puesto en su ranura.
+        for (l in r.lineas) {
+            if (l.estado != Estado.CAE || l.ranura == RanuraDeBuild.ARMA || l.objeto in vistas) continue
+            val o = datos.objeto(l.objeto) ?: continue
+            val m = if (l.ponerEn != 0) l.ponerEn else o.equipo?.donde ?: continue
+            val salen = if (l.vacia) emptyList() else puestos.filter { it.puesto.toInt() and m != 0 }
+            val gana = v.vale(o) + v.recibe(l.objeto, l.ranura) + v.conjuntoDeNueva(l.objeto) - salen.sumOf { rinde(it) }
+            if (gana <= 0.01) continue
+            mejoras += Mejora(nombre(l.objeto) + (if (salen.isEmpty()) "" else " en lugar de ${salen.joinToString(" y ") { conRefino(it) }}"), gana, 0,
+                l.texto.substringAfter(": ").substringBefore(" (objetivo"), false, 0.0)
+            vistas += l.objeto
+        }
+        // El siguiente nivel de cada pieza puesta: la forja, hasta un cuarto del saldo sin bajar de la reserva.
+        for (p in refinos) {
+            if (p.ranura == 0L) continue
+            val pieza = puestos.firstOrNull { it.indice == p.indice } ?: continue
+            val o = datos.objeto(p.itemId) ?: continue
+            val g = v.vale(o, p.paso.a) - v.vale(o, p.paso.de)
+            if (g <= 0.001) continue
+            val chance = ((RefinoServidor.tasaVista(p.itemId, p.paso.de)?.div(100.0)) ?: p.paso.chancePct).coerceIn(1.0, 100.0) / 100.0
+            val material = datos.objeto(p.paso.material)
+            val intento = p.paso.zeny.toLong() + p.paso.porIntento.toLong() * (material?.ventaNpc ?: 0)
+            val neto = g * (chance - (1 - chance) * p.paso.bajaPct / 100.0)
+            val (cuando, ya) = when (p.estado) {
+                PlanDeRefino.Estado.LISTO -> "ya" to true
+                PlanDeRefino.Estado.PURIFICAR -> "al purificar los minerales" to false
+                PlanDeRefino.Estado.FALTA_MATERIAL -> "falta ${material?.nombre ?: "material"} (tiene ${p.puros} de ${p.paso.porIntento})" to false
+                PlanDeRefino.Estado.FALTA_ZENY -> cuando(maxOf(p.paso.zeny.toLong() * 4, p.paso.zeny + reserva)).let { (c, _) -> c.ifBlank { "falta zeny" } to false }
+            }
+            val probabilidad = if (chance >= 1.0) "seguro" else "${Math.round(chance * 100)} %"
+            mejoras += Mejora("${conRefino(pieza)} → +${p.paso.a} (refino, $probabilidad)", g, Math.round(intento / chance), cuando, ya,
+                if (intento > 0) neto * 10_000.0 / intento else 0.0)
+        }
+        return mejoras.sortedWith(compareBy({ if (it.costo <= 0) 1 else 0 }, { -it.relacion }, { -it.gana }))
+    }
+
+    /**
      * Las piezas de accesorio sin accesorio de la build puesto ([pendientes]) en el orden en que toman las ranuras libres (v1.224): primero la
      * que más rinde con lo que tiene o se vende en la plaza de Prontera. Las que quedan van en lugar de un accesorio de fuera de la build, si
      * lo superan. Antes la primera de la fase tomaba la ranura libre: el Bardo al 28 (una ranura libre y el Broche [1] del inicio) compraba en

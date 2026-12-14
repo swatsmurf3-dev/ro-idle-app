@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
     /** El panel «Progresión» (v1.185): lo siguiente de cada parte del progreso del personaje y qué lo frena. */
     private fun bloqueProgresion(col: LinearLayout, x: Personaje) {
-        val lineas = try { Registro.progresion(x) } catch (e: Exception) { return }
+        val lineas = try { Registro.progresion(x, this) } catch (e: Exception) { return }
         if (lineas.isEmpty()) return
         val p = k.panel(gap = 6)
         k.poner(p, k.rotulo("PROGRESIÓN · LO QUE SIGUE Y QUÉ LO FRENA"))

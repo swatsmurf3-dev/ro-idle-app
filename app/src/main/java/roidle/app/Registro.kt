@@ -572,10 +572,32 @@ object Registro {
         mochila.filter { !it.equipado && vender(it) }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
 
     /**
+     * «Próximas mejoras» (v1.234; [roidle.nucleo.EquipoDeBuild.proximasMejoras]): las 5 que más rinden por zeny, con lo que la forja y el
+     * viaje a la tienda ven (su zeny, la reserva, el turno del refino y el límite de cada pieza); lo que cae, al final. null si no hay.
+     */
+    private fun proximasMejoras(x: Personaje, r: roidle.nucleo.EquipoDeBuild.Revision, nivel: Int, clase: String?, c: android.content.Context?): String? {
+        val z = x.parametro("Zeny")
+        val res = z?.let { roidle.nucleo.DirectorDeEquipo.reservaReal(it, Autopiloto.reserva) } ?: 0L
+        val apoyo = x.esApoyoPuro()
+        val compraria: (roidle.nucleo.EquipoDeBuild.Linea) -> Boolean = { l ->
+            z != null && Autopiloto.progresionEquipo && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 }
+        val prep = roidle.nucleo.EquipoDeBuild.preparacion(r, datos, compraria)
+        val primero = if (Autopiloto.refinoPorIgual) null else roidle.nucleo.EquipoDeBuild.refinoPrimero(r.build, nivel, apoyo, datos)
+        val limite: (roidle.nucleo.EnMochila) -> Int = { p -> c?.let { Preferencias.limiteRefino(it, x.nombre, p.itemId) } ?: Int.MAX_VALUE }
+        val pasos = roidle.nucleo.PlanDeRefino.evaluar(x.mochila, datos, z ?: 0L, res, apoyo, prep.piezas, prep.reemplazar, limite, primero)
+        val zenyHora = if (apoyo) null else x.rendimiento()?.zenyHora
+        val m = roidle.nucleo.EquipoDeBuild.proximasMejoras(r, nivel, clase, x.mochila, datos, z, Autopiloto.reserva, pasos, Autopiloto.fueraDeLaBuild, zenyHora)
+        if (m.isEmpty()) return null
+        val medido = roidle.nucleo.Runas.perfilDe(r.build, datos).pesos != null
+        return m.take(5).mapIndexed { i, it -> "${i + 1}) ${it.resumen()}" }.joinToString("  ") +
+            if (medido) "  (lo que rinde: 1 ≈ 1 % de EXP por hora, medido con el motor)" else "  (lo que rinde, en puntos de DEF: falta medirlo con el motor)"
+    }
+
+    /**
      * El panel «Progresión» de un personaje (v1.185): lo siguiente de cada parte de su progreso y qué lo frena, con lo que la app ya
      * calcula (la revisión de la build, la forja, las runas, el Codex, el álbum, la Jornada, el peso). [x]: el principal o un acompañante.
      */
-    fun progresion(x: Personaje): List<Pair<String, String>> {
+    fun progresion(x: Personaje, c: android.content.Context? = null): List<Pair<String, String>> {
         // Lo mismo durante 5 s (la pantalla se repinta seguido; revisar la build y lo que pesa no es gratis).
         val clave = "${x.nombre}|${System.identityHashCode(x.mochila)}|${x.nivel}|${x.claseId}"
         progresionCache[x.nombre]?.let { (cuando, k, l) -> if (k == clave && System.currentTimeMillis() - cuando < 5_000) return l }
@@ -608,6 +630,8 @@ object Registro {
             // Lo de la fase siguiente que compra de antemano (v1.233), con lo que sobre después de lo de la fase de ahora.
             if (r.adelanto.isNotEmpty()) l += "De antemano" to r.adelanto.joinToString(" · ") { it.texto.substringAfter("): ") } +
                 " (fase ${r.build.equipoCompleto.firstOrNull { it.desde > r.fase.hasta }?.let { "${it.nombre}, desde el nivel ${it.desde}" } ?: "siguiente"})"
+            // Las próximas mejoras (v1.234): lo que compra y lo que refina, con lo que rinde, lo que cuesta y cuándo.
+            proximasMejoras(x, r, nivel, clase, c)?.let { l += "Próximas mejoras" to it }
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }

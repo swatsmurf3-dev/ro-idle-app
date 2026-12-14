@@ -5846,3 +5846,62 @@ mejora («Próximas mejoras») va en la siguiente.
     cambiar ya no se refina;
   - el informe del director dice el turno, y no lo dice con «todo por igual».
 - El núcleo, en verde. La app, en «Pruebas».
+
+## «Próximas mejoras»: lo que rinde, lo que cuesta y cuándo (v1.234, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que vayan mejorando como personajes. Esto termina el paso 5 de la fase 8
+(`PLAN_PROGRESION.md`).
+
+### Lo que pasaba
+
+- El panel «Progresión» decía lo siguiente de cada parte (el equipo, las cartas, el refino) por separado. No decía qué mejora rinde
+  más, cuánto cuesta ni cuándo llega.
+
+### Qué cambia
+
+**«Próximas mejoras»**, una línea nueva del panel «Progresión» (`EquipoDeBuild.proximasMejoras`, `EquipoDeBuild.Mejora`)
+- Junta:
+  - lo que compra la guía: lo de su fase, lo de antemano y, con «Lo que rinda más», lo de fuera de la build;
+  - lo que pide nivel y se vende en la plaza;
+  - el siguiente nivel de refino de cada pieza puesta, como lo ve la forja (con el turno del refino, la reserva y el límite de cada
+    pieza);
+  - lo que cae: de la build, y de fuera con «Lo que rinda más».
+- De cada una dice:
+  - **lo que rinde de más para él**, con lo que vale cada bono para él. Medido con el motor, 1 ≈ 1 % de EXP por hora; la defensa vale
+    lo que vale para él. Una compra se cuenta frente a lo que sale;
+  - **lo que cuesta**: el precio, o lo que cuesta un nivel de refino en promedio (el intento entre la probabilidad, con el material a lo
+    que paga el NPC por él);
+  - **cuándo**:
+    - «ya», si alcanza con lo que tiene;
+    - «faltan N z» y, con lo que gana por hora en su mapa, las horas cazando;
+    - «al nivel N»;
+    - en el refino, el material que falta o «al purificar los minerales».
+- **El orden:** lo que más rinde por zeny primero. El refino arriesgado descuenta lo que se pierde si falla y baja un nivel. Lo que cae
+  no cuesta zeny: va al final, por lo que rinde.
+- El panel muestra las 5 primeras.
+- Las armas no entran: las elige el cálculo de armas.
+
+### Lo que hay que saber
+
+- El «cuándo» de una compra sigue la regla del viaje a la tienda: hasta el 60 % del saldo, sin bajar de la reserva (la de «Límites»
+  o el 25 % del saldo, la mayor). Si varias alcanzan una por una pero no todas juntas, el viaje lleva primero lo de su fase.
+- El «cuándo» de un refino sigue la regla de la forja: hasta un cuarto del saldo, sin bajar de la reserva.
+- Sin los pesos medidos con el motor, lo que rinde va en puntos de DEF y el panel lo dice. En ese caso, un nivel de refino del arma
+  vale lo mismo que uno de armadura; medido, vale el ATK que da.
+- Las horas salen de lo que el motor calcula que gana por hora en su mapa. Para el que solo apoya no hay horas.
+- Ejemplo, en las pruebas (Redingo en el 44, con 600.000 z, Elunium y Oridecon, sin los pesos medidos):
+  1. los refinos seguros del Broquel, las Gafas de Protección y la Sobrepeliz;
+  2. los dos Rosarios de su fase;
+  3. la Tsurugi a +1;
+  4. las Botas y la Cota de Malla de +4 a +5 (48 %);
+  5. el Manteau y el Escudo, de antemano.
+
+  Todo, «ya».
+
+### Comprobado
+
+- `ProximasMejorasV234Test` (3 pruebas):
+  - junta compras y refinos con lo que rinden, lo que cuestan y cuándo, en orden; lo arriesgado rinde menos por zeny que lo seguro;
+  - dice lo que falta para comprar (con las horas) y para refinar (el material);
+  - sin nada que comprar ni refinar, no hay mejoras.
+- El núcleo, en verde. La app, en «Pruebas».

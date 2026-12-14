@@ -486,12 +486,12 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   - la carta de la Torre (pisos 40 y 50): sale sorteada entre los comunes de la Torre y no se puede buscar; la Torre ya la cobra;
   - la Oficina de Chapéus, todavía no: es del 11-dic, sus sombreros no están en el contenido del juego y no se sabe dónde está su NPC.
     Queda para cuando el juego la publique (sin runas).
-- **8.5 Plan de mejoras por personaje:**
-  - ganancia, costo y cuándo, la mejor relación primero;
+- ✓ v1.234 · **8.5 Plan de mejoras por personaje:**
+  - ✓ v1.234 · ganancia, costo y cuándo, la mejor relación primero;
   - ✓ v1.233 · comprar lo de la fase siguiente antes de llegar (a 3 niveles o menos, con lo que sobra de lo de su fase), puesto y
     refinado con los pasos seguros;
   - ✓ v1.233 · el refino arriesgado primero en el arma y en lo definitivo (con «Refino: todo por igual», como antes);
-  - «Próximas mejoras» en la pantalla.
+  - ✓ v1.234 · «Próximas mejoras» en el panel «Progresión» (las 5 primeras).
 - **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los cambios
   de equipo).
 - **8.7 Equipo según el mapa:** guardar las piezas alternativas y cambiarlas al cambiar de mapa si el peso lo permite.
