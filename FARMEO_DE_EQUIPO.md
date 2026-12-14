@@ -10,7 +10,7 @@ Después preguntó si se puede calcular qué runas salen en el equipo que cae. E
 **Este documento no cambia nada de la app.** Lo que se hizo después, en la v1.223 (`ESPECIFICACION.md`, sección v1.223):
 - el error de las cartas (sección 6);
 - las runas anotadas y valoradas con el motor, también las de SP (sección 9.7, puntos 1 y 2);
-- el interruptor «Farmear el equipo» (sección 5.2), con la opción de ir en grupo o cada uno solo. El Sacerdote siempre va con alguien.
+- el interruptor «Farmear el equipo» (sección 5.2), con la opción de ir en grupo o cada uno solo (desde la v1.227, «Cada uno en su zona»). El Sacerdote siempre va con alguien.
 
 Las fuentes:
 - La wiki del juego (copia del 13-dic): las guías «Equipamentos», «Cartas», «Refino», «Rota de up», «Como ganhar zeny»,
@@ -249,7 +249,7 @@ Nada de esto separa al grupo, cambia la regla del botín ni reparte los monstruo
 > - Solo hay salidas, con el tope que eliges (30 min a 4 h por día); no hay farmeo aparte en el mapa donde ya están. Si ahí caen
 >   piezas, la salida puede ser a ese mismo mapa.
 > - **«En grupo»:** van todos juntos y cazan solo a los monstruos que sueltan las piezas. El botín sigue con tu regla.
-> - **«Cada uno solo»:** el que aguanta solo farmea su zona con «Farmar por conta própria», y el botín pasa a «Quem pega, fica».
+> - **«Cada uno solo»** (desde la v1.227, «Cada uno en su zona»: es el mapa del líder)**:** el que aguanta solo farmea su zona con «Farmar por conta própria», y el botín pasa a «Quem pega, fica».
 >   - El que farmea caza su zona entera, con lo que ignora siempre, no solo los monstruos de su pieza: no se sabe qué tan grande es
 >     la zona (sección 7).
 >   - El líder no se separa. El Sacerdote, o el que solo apoya, sigue al líder; si el Sacerdote es el líder, se queda con él el

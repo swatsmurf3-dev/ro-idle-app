@@ -2562,13 +2562,15 @@ class ServicioCaza : Service() {
         val delGrupo = Autopiloto.grupoParaFarmear(yo) ?: return reintentar()
         val d = Registro.datos
         val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
-        val salida = roidle.nucleo.PlanDeFarmeo.elegir(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun,
+        // Sin salida, lo más que le caería a cada uno y dónde (v1.227; antes, solo que ningún mapa llegaba).
+        val e = roidle.nucleo.PlanDeFarmeo.evaluar(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun,
             Autopiloto.nivelDeAcceso(yo.nivel), d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
+        val salida = e.salida
         val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
         val expAhora = roidle.nucleo.CazaEnGrupo.rendimiento(Registro.mapaActual, delGrupo.first, d, Registro.catalogo, Preferencias.expRepartidaCache,
             Registro.calibracion, evitar)?.expHora?.values?.sum()
         FarmeoDeEquipo.vistaPrevia = roidle.nucleo.PlanDeFarmeo.vistaPrevia(salida,
-            if (salida == null) roidle.nucleo.PlanDeFarmeo.sinSalida(delGrupo.second, d) else "", expAhora, Preferencias.farmeoMinutos(this), d)
+            if (salida == null) roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d) else "", expAhora, Preferencias.farmeoMinutos(this), d)
         Registro.avisarPantalla()
     }
 
@@ -2650,9 +2652,10 @@ class ServicioCaza : Service() {
         val salida: roidle.nucleo.PlanDeFarmeo.Salida? = when {
             comps.isEmpty() -> { FarmeoDeEquipo.texto = "Es con el grupo: no hay acompañantes cazando con la principal."; null }
             delGrupo == null -> { FarmeoDeEquipo.texto = "Esperando los datos del grupo."; null }
-            else -> roidle.nucleo.PlanDeFarmeo.elegir(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
+            // Sin salida, lo más que le caería a cada uno y dónde (v1.227).
+            else -> roidle.nucleo.PlanDeFarmeo.evaluar(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
                 Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados)
-                ?: run { FarmeoDeEquipo.texto = roidle.nucleo.PlanDeFarmeo.sinSalida(delGrupo.second, d); null }
+                .let { e -> e.salida ?: run { FarmeoDeEquipo.texto = roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d); null } }
         }
         if (salida == null) {
             if (actual != null) terminarSalida(s, FarmeoDeEquipo.texto)

@@ -5262,3 +5262,74 @@ lo que dejó. El interruptor sigue apagado de fábrica (v1.162: «que siempre an
   - el informe no cuenta a quien entró a mitad ni una mochila sin leer, y lo puesto es lo que se puso de más (un Rosario repetido).
 - `AppRealTest`: las opciones de «Farmear el equipo» se ven también apagado, y debajo va «Última salida: …».
 - El núcleo, en verde: 955 pruebas. La app, en «Pruebas».
+
+## Por qué no salen a farmear, pieza por pieza (v1.227, 14-dic-2026)
+
+**Pedido** (Angel): «active la opción de que casen solos o por separado Pero todos siguen en el mismo mapa». El resumen de la app decía:
+«Equipo: Por farmear: SarenixX: Anillo Espiritual · Stravline: Guantes. Pero ningún mapa donde caen deja al grupo a salvo (riesgo hasta
+«con pociones») o da al menos una pieza cada 5 h.»
+
+### Lo que pasaba
+
+- **No había salida.** «Farmear el equipo» estaba encendido, pero ningún mapa llegaba al mínimo: una pieza cada 5 h entre todos
+  (`PlanDeFarmeo.MINIMO_PIEZAS_HORA`). Sin salida, el grupo sigue en el mapa que elige el autopiloto.
+- **El Anillo Espiritual solo cae de MVP:** el Ifrit (30 %, Volcán de Thor F3) y el Obispo Decadente (5 %, Abadía Maldita 2). El bot no
+  ataca a los jefes (`MotorDeCaza.rendimiento`), así que nunca se farmea. Pero la lista (`EquipoDeBuild.paraFarmear`) y la guía de la
+  build solo miraban que cayera en algún mapa: salía «por farmear» y, en la guía, «cae en Volcán de Thor (F3)».
+- **Los Guantes de Stravline solo caen de la Momia** (3 de cada 10.000), en las Pirámides de Morocc F3 y F4. Con el motor, para un grupo
+  como el de Angel (nivel 92 a 94):
+  - en grupo, cazando solo a las Momias, ≈ una cada 4,4 h entre todos; en bolsa común le toca a cualquiera: ≈ una cada 17 h para
+    Stravline;
+  - Stravline en su zona (todo el mapa, con lo que ignora siempre), ≈ una cada 23 h (≈ 11 h si cazara solo a las Momias).
+
+  Ninguna llega a una cada 5 h. KnightSkuner y Redingo no tienen nada por farmear.
+- **«Cada uno solo» nunca los lleva a mapas distintos.** Es «Farmar por conta própria» del juego: cada uno caza una zona del mapa solo
+  suya, en el canal del líder (`NOVEDADES_WIKI.md`, sección 14). El nombre hacía pensar otra cosa.
+
+### Qué cambia
+
+**1. Lo que solo sueltan los MVP no se farmea** (`DatosDelJuego.quienesLoSueltan`, `caeDeComunes`)
+- Los monstruos que sueltan una pieza en los mapas donde cae: si son todos jefes, no se farmea.
+- Son 105 de las 1.020 piezas que caen de monstruos: por ejemplo el Anillo Espiritual, el Sombrero de Corsário (el Drake), las Grevas,
+  la Balista o la Gungnir. Ninguna pieza se queda sin monstruo: las demás siguen igual.
+- Sale de la lista de cada uno (`EquipoDeBuild.paraFarmear`) y de «Por farmear». El Sacerdote de apoyo de la v1.224 ya no busca el
+  Corsário ni el Anillo Espiritual.
+- La guía de la build dice «Anillo Espiritual: solo cae de MVP (Ifrit, Obispo Decadente): no se farmea (objetivo).». Antes decía «cae
+  en Volcán de Thor (F3)…». Lo mismo con las cartas de la build que solo sueltan los MVP.
+
+**2. Sin salida, pieza por pieza** (`PlanDeFarmeo.evaluar`, `porQueNo`)
+- `evaluar` es la cuenta de `elegir`, pero devuelve también cada mapa seguro que probó, aunque dé menos del mínimo.
+- Con eso, cada pieza dice lo más que caería, dónde y cómo:
+
+  «Por farmear: Stravline: Guantes (lo más, una cada 17,4 h: Pirámides de Morocc (F3), en grupo). Para salir, un mapa seguro (riesgo
+  hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos.»
+- «En grupo» es con la regla del botín (en bolsa común, la parte de quien la busca); «en su zona», cazando solo en el mapa del líder.
+- Si donde cae ningún mapa es seguro o abierto para todos: «Guantes (donde cae, el grupo no aguanta o no le abre a todos)».
+- Sin nada por farmear, lo de antes: «Nadie tiene piezas de la build por farmear…».
+- Se ve encendido («Ahora: …» y el resumen) y apagado (la vista previa: «Si lo enciendes, no saldría: …»).
+
+**3. La opción se llama «Cada uno en su zona»** (antes «Cada uno solo»)
+- Al elegirla: «Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por conta própria»
+  en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta solo, van en grupo.»
+- La ayuda de «Farmear el equipo» dice lo mismo, que lo de MVP no se busca y el mínimo para salir.
+
+### Lo que hay que saber
+
+- **A otro mapa, solo fuera del grupo.** En el juego, el que farmea por su cuenta sigue en el mapa del líder. Mandarlo a otro mapa lo
+  sacaría del grupo: perdería la EXP compartida y el bono. Queda como decisión de Angel.
+- **El mínimo sigue en una pieza cada 5 h** entre todos. Con piezas tan raras como los Guantes, la salida costaría EXP casi un día
+  entero por pieza.
+- **Las horas son del modelo** (`MotorDeCaza`, `CazaEnGrupo`): sirven para comparar; lo que cae es al azar.
+
+### Comprobado
+
+- `FarmeoSinSalidaV227Test` (6 pruebas, con un grupo como el de Angel: Knight 94, Sacerdote 92 y Cruzado 94):
+  - el Anillo Espiritual solo lo sueltan el Ifrit y el Obispo Decadente; los Guantes, la Momia; la lista no trae el Anillo y sí los
+    Guantes;
+  - la guía: «solo cae de MVP (Ifrit, Obispo Decadente): no se farmea»; los Guantes siguen con «cae en Pirámides de Morocc (F3)»;
+  - en grupo, sin salida: «Guantes (lo más, una cada 19,6 h: Pirámides de Morocc (F3), en grupo)», sin el Anillo;
+  - cada uno en su zona: el Cruzado farmea su zona en la F3; lo más, el mejor de los mapas que se probaron, con «en su zona» o «en grupo»;
+  - a nivel 30 (las Pirámides no abren): «donde cae, el grupo no aguanta o no le abre a todos»;
+  - sin nada por farmear, lo de antes.
+- `ListaCompletaV224Test`: la lista del Sacerdote de apoyo, sin el Corsário ni el Anillo Espiritual.
+- El núcleo, en verde: 961 pruebas. La app, en «Pruebas».

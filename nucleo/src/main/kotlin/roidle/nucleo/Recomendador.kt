@@ -51,6 +51,17 @@ class DatosDelJuego(
     }
 
     /**
+     * Los monstruos que sueltan [item] en los mapas donde cae (v1.227), primero los comunes: el bot no ataca a los jefes (los MVP;
+     * [MotorDeCaza.rendimiento]), y lo que solo sueltan ellos no se farmea. El Anillo Espiritual solo cae del Ifrit y del Obispo Decadente.
+     */
+    fun quienesLoSueltan(item: Int): List<MonstruoInfo> = objeto(item)?.dondeCae.orEmpty().filter { !it.legendario && it.por100 > 0 }
+        .flatMap { dc -> mapas[dc.mapa]?.spawn.orEmpty().mapNotNull { (mob, _) -> monstruos[mob] } }.distinctBy { it.id }
+        .filter { m -> m.drops.any { it.first == item && it.second > 0 } }.sortedBy { it.jefe }
+
+    /** Si [item] cae de algún monstruo que no es jefe (v1.227; [quienesLoSueltan]). */
+    fun caeDeComunes(item: Int): Boolean = quienesLoSueltan(item).any { !it.jefe }
+
+    /**
      * La probabilidad por abate, en diezmilésimas, de que caiga [item] con la [chance] de los datos (v1.223). La carta de un monstruo
      * común viene con 1 (la tasa estimada, o el 0,5 de la wiki redondeado a 1) y cae al 0,5: 1 de cada 20 000, como en el Álbum. Antes
      * las horas de farmeo del Asesor, la meta «Objeto» y el «uno cada…» de la guía la contaban el doble.

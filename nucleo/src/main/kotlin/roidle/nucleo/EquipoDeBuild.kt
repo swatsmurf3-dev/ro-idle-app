@@ -326,6 +326,8 @@ object EquipoDeBuild {
     }
 
     private fun dondeCae(o: DatosDelJuego.Objeto, nivel: Int, datos: DatosDelJuego): String? {
+        // Lo que solo sueltan los MVP no se farmea (v1.227; [deMvp]).
+        if (!datos.caeDeComunes(o.id)) return null
         val c = o.dondeCae.filter { !it.legendario && it.por100 > 0 }
         val abierto = c.filter { (datos.mapas[it.mapa]?.abre ?: Int.MAX_VALUE) <= nivel }.maxByOrNull { it.por100 }
         val cualquiera = abierto ?: c.minByOrNull { datos.mapas[it.mapa]?.abre ?: Int.MAX_VALUE }
@@ -334,6 +336,14 @@ object EquipoDeBuild {
         return "cae en ${mapa?.nombre ?: cualquiera.mapa}" + (mapa?.abre?.takeIf { it > nivel }?.let { " (abre en el nivel $it)" } ?: "") +
             " · ~%.2f por cada 100 monstruos".format(cualquiera.por100)
     }
+
+    /**
+     * «solo cae de MVP (Ifrit, Obispo Decadente): no se farmea» (v1.227): el bot no ataca a los jefes, y la guía decía «cae en el Volcán
+     * de Thor (F3)» como si se pudiera farmear. Null si cae de algún monstruo común o de ninguno.
+     */
+    private fun deMvp(o: DatosDelJuego.Objeto, datos: DatosDelJuego): String? =
+        datos.quienesLoSueltan(o.id).takeIf { l -> l.isNotEmpty() && l.all { it.jefe } }
+            ?.let { l -> "solo cae de MVP (${l.joinToString(", ") { it.nombre }}): no se farmea" }
 
     /** Una tienda de la plaza de Prontera que la vende (la app solo camina hasta NPCs con coordenadas en ese mapa). */
     fun tiendaEnProntera(id: Int, datos: DatosDelJuego): Pair<Tienda, Int>? =
@@ -646,7 +656,8 @@ object EquipoDeBuild {
             val cae = o?.let { dondeCae(it, nivel, datos) }
             return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).", vacia = vacia)
             else Linea(pieza.ranura, pieza, Estado.OTRA_FUENTE, meta,
-                "${nombre(meta)}: " + (if (o?.tiendas?.isNotEmpty() == true) "se vende fuera de la plaza de Prontera (${o.tiendas.first()})" else "sale de misiones o cajas") + " (objetivo).", vacia = vacia)
+                "${nombre(meta)}: " + (o?.let { deMvp(it, datos) } ?: if (o?.tiendas?.isNotEmpty() == true) "se vende fuera de la plaza de Prontera (${o.tiendas.first()})"
+                    else "sale de misiones o cajas") + " (objetivo).", vacia = vacia)
         }
 
         val lineas = ArrayList<Linea>()
@@ -887,7 +898,7 @@ object EquipoDeBuild {
             val n = datos.objeto(c.item)?.nombre ?: "carta ${c.item}"
             val puesta = puestos.any { c.item in it.cartas }
             val enMochila = tengo[c.item]?.sumOf { it.cantidad } ?: 0
-            val donde = datos.objeto(c.item)?.let { dondeCae(it, nivel, datos) }
+            val donde = datos.objeto(c.item)?.let { dondeCae(it, nivel, datos) ?: deMvp(it, datos) }
             "${c.ranura.nombre}: $n — " + when {
                 puesta -> "ya está puesta."
                 // v1.185: la encaja sola la sesión ([Encaje]) en la pieza definitiva de la build, puesta y con encaje libre.
@@ -1010,7 +1021,8 @@ object EquipoDeBuild {
         val dosManos = puestos.any { it.puesto and 34L == 34L }
         fun equipable(id: Int, m: Int) = datos.objeto(id)?.equipo?.let { e ->
             e.donde and m != 0 && e.donde and 2 == 0 && e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel) } == true
-        fun cae(id: Int) = datos.objeto(id)?.dondeCae.orEmpty().any { !it.legendario && it.por100 > 0 }
+        // De un monstruo común (v1.227): lo que solo sueltan los MVP no se farmea (el bot no los ataca) y salía en «Por farmear».
+        fun cae(id: Int) = datos.caeDeComunes(id)
         val salida = ArrayList<Objetivo>()
 
         /** Una opción que ya tiene para la ranura: lo que vale sin sus encajes vacíos, si se le gana con la preferencia de la build, y qué es. */

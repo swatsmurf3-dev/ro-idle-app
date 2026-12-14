@@ -140,21 +140,53 @@ object PlanDeFarmeo {
         integrantes: List<Integrante>, grupo: List<CazaEnGrupo.Miembro>, modo: Modo, botinComun: Boolean,
         nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
         actual: String? = null, descartados: Set<String> = emptySet(),
-    ): Salida? {
-        if (integrantes.isEmpty() || grupo.isEmpty()) return null
+    ): Salida? = evaluar(integrantes, grupo, modo, botinComun, nivelMin, datos, catalogo, expRepartida, calibracion, actual, descartados).salida
+
+    /**
+     * Lo que se miró para elegir la salida (v1.227): la elegida ([salida], null si ninguna llega), cada mapa que se probó ([opciones]: los
+     * seguros, también los que dan menos de [MINIMO_PIEZAS_HORA]) y la lista de cada uno. Para decir, sin salida, cuánto le caería a cada
+     * uno ([porQueNo]).
+     */
+    data class Evaluacion(val salida: Salida?, val opciones: List<Salida>, val listas: Map<String, List<Pieza>>)
+
+    /** Como [elegir], con lo que se miró ([Evaluacion]). */
+    fun evaluar(
+        integrantes: List<Integrante>, grupo: List<CazaEnGrupo.Miembro>, modo: Modo, botinComun: Boolean,
+        nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
+        actual: String? = null, descartados: Set<String> = emptySet(),
+    ): Evaluacion {
+        if (integrantes.isEmpty() || grupo.isEmpty()) return Evaluacion(null, emptyList(), emptyMap())
         val listas = integrantes.associate { it.nombre to piezas(it, datos) }
         val todas = listas.values.flatten()
-        if (todas.isEmpty()) return null
+        if (todas.isEmpty()) return Evaluacion(null, emptyList(), listas)
         val mapas = todas.flatMap { p -> datos.objeto(p.itemId)?.dondeCae.orEmpty().filter { !it.legendario && it.por100 > 0 }.map { it.mapa } }
             .distinct().filter { m -> m !in descartados && datos.mapas[m]?.spawn?.isNotEmpty() == true && AccesoDelGrupo.entran(m, nivelMin, datos, catalogo) }
         val opciones = mapas.mapNotNull { m ->
             (if (modo == Modo.SOLO) enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion) else null)
                 ?: juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion)
         }
-        val mejor = opciones.maxByOrNull { it.piezasHora } ?: return null
+        val mejor = opciones.maxByOrNull { it.piezasHora } ?: return Evaluacion(null, opciones, listas)
         val sigue = actual?.let { a -> opciones.firstOrNull { it.mapa == a } }
         val elegida = if (sigue != null && mejor.piezasHora < sigue.piezasHora * CAMBIO) sigue else mejor
-        return elegida.takeIf { it.piezasHora >= MINIMO_PIEZAS_HORA }
+        return Evaluacion(elegida.takeIf { it.piezasHora >= MINIMO_PIEZAS_HORA }, opciones, listas)
+    }
+
+    /**
+     * Por qué no hay salida, pieza por pieza (v1.227): lo más que le cae a cada uno en los mapas seguros que se probaron (cada cuánto, dónde
+     * y cómo: en grupo, con la regla del botín, o en su zona), o que donde cae el grupo no aguanta o no le abre a todos. Antes decía solo
+     * «ningún mapa… o da al menos una pieza cada 5 h», sin cuánto faltaba. Sin piezas por farmear, [sinSalida].
+     */
+    fun porQueNo(e: Evaluacion, integrantes: List<Integrante>, datos: DatosDelJuego): String {
+        val listas = e.listas.filterValues { it.isNotEmpty() }
+        if (listas.isEmpty()) return sinSalida(integrantes, datos)
+        val piezas = listas.entries.joinToString(" · ") { (q, l) -> "$q: " + l.joinToString(", ") { p ->
+            val mejor = e.opciones.mapNotNull { s -> s.aportes.filter { it.pieza.quien == p.quien && it.pieza.itemId == p.itemId }.sumOf { it.porHora }
+                .takeIf { it > 0 }?.let { s to it } }.maxByOrNull { it.second }
+            p.nombre + (mejor?.let { (s, ph) -> " (lo más, una cada ${cada(ph)}: ${datos.mapas[s.mapa]?.nombre ?: s.mapa}, " +
+                (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") + ")" }
+                ?: " (donde cae, el grupo no aguanta o no le abre a todos)")
+        } }
+        return "Por farmear: $piezas. Para salir, un mapa seguro (riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos."
     }
 
     /** Todos juntos en [mapa], cazando solo a los monstruos que sueltan alguna pieza de la lista. */

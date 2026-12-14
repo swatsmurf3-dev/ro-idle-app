@@ -619,9 +619,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
-        // v1.223: en grupo o cada uno solo, y el tope del día; «Todo automático» no lo enciende.
+        // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), y el tope del
+        // día; «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), if (Preferencias.farmeoSolo(act)) 1 else 0),
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0),
                 OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) + " al día" },
                     FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0))),
             enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
@@ -672,7 +673,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    /** Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno solo, y el tope del día. Se aplican ya. */
+    /** Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona, y el tope del día. Se aplican ya. */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
         if (clave != "farmeo") return null
         when (fila) {
@@ -682,8 +683,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ServicioCaza.aplicarEquipoYa()
         refrescarYa()
         return when (fila) {
-            0 -> if (opcion == 1) "Cada uno solo: farmea su zona el que aguanta solo ahí; el líder no se separa y el Sacerdote va con él. " +
-                "Donde nadie aguanta solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
+            0 -> if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por " +
+                "conta própria» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
+                "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
             else -> "Hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} de salidas por día."
         }
     }

@@ -287,6 +287,19 @@ Con el próximo diagnóstico confirmar:
       de la salida a …» en el registro y «Última salida: …» debajo del interruptor.
 
       Detalle en `ESPECIFICACION.md`, sección v1.226.
+30. ✓ v1.227 · **Por qué no salen a farmear, pieza por pieza.**
+    - *Evidencia:* Angel encendió «Cada uno solo» y todos seguían en el mismo mapa. El resumen decía «Por farmear: SarenixX: Anillo
+      Espiritual · Stravline: Guantes. Pero ningún mapa…», sin decir cuánto faltaba. El Anillo Espiritual solo cae de MVP (el bot no
+      los ataca), y la opción hacía pensar en mapas distintos.
+    - *Cómo:*
+      - lo que solo sueltan los MVP no se farmea, y la guía ya no dice «cae en…»;
+      - sin salida, cada pieza dice lo más que caería, dónde y cómo;
+      - la opción pasa a llamarse «Cada uno en su zona»: es el mapa del líder, como en el juego.
+    - *Comprobar:* en Bot, debajo de «Farmear el equipo», «Por farmear: Stravline: Guantes (lo más, una cada … h: Pirámides de Morocc
+      (F3), en grupo)…»; la opción, «Cada uno en su zona»; el Anillo Espiritual ya no sale.
+    - *Pendiente de Angel:* si quiere que los que farmean vayan a otro mapa (fuera del grupo: pierden la EXP compartida).
+
+      Detalle en `ESPECIFICACION.md`, sección v1.227.
 
 ---
 

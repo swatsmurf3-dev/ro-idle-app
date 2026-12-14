@@ -167,7 +167,7 @@ object Demo {
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
         // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno solo"), 1),
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1),
                 OpcionesDeParte(listOf("30 min al día", "1 h al día", "2 h al día", "4 h al día"), 1)), enTodo = false,
             detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · quedan 45 min de hoy\n" +
                 "Última salida: Depósito de la Fábrica de Juguetes (60 min en el mapa, 70 min desde que salió): cayó Sandalias [1] para " +

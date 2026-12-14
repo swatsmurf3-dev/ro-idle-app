@@ -154,15 +154,18 @@ object LoQueHaceLaApp {
         "necesite. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta (para " +
         "que el grupo deje de cazar un solo monstruo, apaga los dos)."
 
-    const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: caen 1 " +
-        "de cada 20.000) y lleva al grupo al mapa abierto para todos donde más de esas piezas les caen por hora a los que las necesitan. " +
-        "«En grupo»: van todos juntos y cazan solo a los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa " +
-        "común la pieza le toca a cualquiera por turnos). «Cada uno solo»: el que aguanta solo ahí caza su zona del mapa con «Farmar por " +
-        "conta própria» y el botín pasa a «Quem pega, fica» mientras dura: lo que cae en su zona es suyo. El líder nunca se separa y el " +
-        "Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es el líder, se queda con él el tanque). Donde nadie " +
-        "aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se sube mucho menos): por eso tienen un tope por día y " +
-        "«Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras dura, las cartas y el pase esperan. Al terminar, todos vuelven a seguir al líder, " +
-        "el botín a tu regla y el autopiloto elige el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. " +
-        "Apagado, debajo dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP " +
-        "costaría); después de cada salida, lo que dejó (lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny)."
+    const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: " +
+        "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
+        "para todos donde más de esas piezas les caen por hora a los que las necesitan. «En grupo»: van todos juntos y cazan solo a " +
+        "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa común la pieza le toca a cualquiera por " +
+        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmar por " +
+        "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
+        "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
+        "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
+        "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +
+        "dura, las cartas y el pase esperan. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
+        "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
+        "menos una pieza cada 5 h entre todos; si no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
+        "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +
+        "después de cada salida, lo que dejó (lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny)."
 }
