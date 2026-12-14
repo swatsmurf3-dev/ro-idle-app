@@ -12,16 +12,16 @@ import kotlin.test.assertTrue
 class ApoyoAtrasadoTest {
     private val d = DatosDelJuego.delRecurso()
 
-    @Test fun `el apoyo a mas de 15 niveles del mas alto sale a subir y vuelve al quedar a 12 o menos`() {
+    @Test fun `el apoyo a mas de 15 niveles del mas alto sale a subir y vuelve al quedar a 14 o menos`() {
         // El caso de Angel: acólito 25 con el espadachín en 49.
         assertTrue(ApoyoAtrasado.atrasado(estaba = false, apoyoPuro = true, nivel = 25, delGrupo = listOf(49, 33, 30)))
         // A 15 o menos sigue en el reparto: con el grupo.
         assertFalse(ApoyoAtrasado.atrasado(false, true, 34, listOf(49, 33, 30)))
         // El que pega mata solo: no sale (solo el apoyo puro).
         assertFalse(ApoyoAtrasado.atrasado(false, false, 25, listOf(49)))
-        // Ya fuera: sigue hasta quedar a 12 o menos (al cazar solo su papel cambia; no va y viene en el borde de 15).
-        assertTrue(ApoyoAtrasado.atrasado(estaba = true, apoyoPuro = false, nivel = 36, delGrupo = listOf(49)))
-        assertFalse(ApoyoAtrasado.atrasado(estaba = true, apoyoPuro = false, nivel = 37, delGrupo = listOf(49)))
+        // Ya fuera: sigue hasta quedar a 14 o menos (v1.244; antes 12. Al cazar solo su papel cambia; no va y viene en el borde de 15).
+        assertTrue(ApoyoAtrasado.atrasado(estaba = true, apoyoPuro = false, nivel = 34, delGrupo = listOf(49)))
+        assertFalse(ApoyoAtrasado.atrasado(estaba = true, apoyoPuro = false, nivel = 35, delGrupo = listOf(49)))
         // Sin datos de los demás, nada.
         assertFalse(ApoyoAtrasado.atrasado(false, true, 25, emptyList()))
     }

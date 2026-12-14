@@ -121,8 +121,11 @@ object AccesoDelGrupo {
  * más (espadachín 49, magos 33 y 30, acólito 25). Caza por su cuenta, con Curar contra no muertos si lo tiene, hasta volver al rango.
  */
 object ApoyoAtrasado {
-    /** Vuelve con el grupo al quedar a esto o menos del más alto (menos que [CoordinadorDeGrupo.DIFERENCIA_MAX], para no ir y venir). */
-    const val VUELVE_A = 12
+    /**
+     * Vuelve con el grupo al quedar a esto o menos del más alto: un nivel menos que [CoordinadorDeGrupo.DIFERENCIA_MAX], para no ir y venir
+     * (v1.244: antes 12; con el reparto, el de abajo sube mucho más rápido que el de arriba: necesita mucha menos EXP por nivel).
+     */
+    const val VUELVE_A = 14
 
     /**
      * Si [nivel] quedó fuera del reparto: más de [CoordinadorDeGrupo.DIFERENCIA_MAX] por debajo del más alto de [delGrupo]. Entra solo

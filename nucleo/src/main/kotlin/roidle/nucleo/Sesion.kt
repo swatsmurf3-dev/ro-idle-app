@@ -182,6 +182,34 @@ class Sesion(
 
     // Seguir una build
     private var build: Build? = null
+
+    // ── Las builds de puntos del juego (v1.244): el espacio de pelea del apoyo puro ──────────────────
+    /** El último retrato de las builds de puntos (los 5 espacios y cuál está en uso); null hasta que llegue en esta conexión. */
+    @Volatile var vagas: VagasDeAtributos.Retrato? = null
+        private set
+    private var vagasEn = 0L
+    private var vagasPedidasEn = 0L
+    /** Pedidos del retrato sin respuesta en esta conexión: con 3, el juego no lo manda y los puntos se reparten como siempre. */
+    private var vagasSinRespuesta = 0
+    /**
+     * El espacio que la app quiere ahora ([VagasDeAtributos.APOYO] o [VagasDeAtributos.PELEA], de [VagaDePelea.quiere]; lo pone cada
+     * segundo); null = la app no toca los espacios de este personaje.
+     */
+    @Volatile var vagaQueQuiero: Int? = null
+    /** Por qué lo quiere (para la bitácora). */
+    @Volatile var porQueLaVaga: String = ""
+    /** La build de los puntos en el espacio de pelea (la pone la app junto con [vagaQueQuiero]). */
+    @Volatile var buildDePelea: Build? = null
+    private var vagaActiva: MandadoDeVaga? = null
+    private var vagaAtendida: MandadoDeVaga? = null
+    private var vagaFallidaHasta = 0L
+    private var vagaFallos = 0
+    private var avisoDeVaga = ""
+    /**
+     * La sesión la pasó al espacio de pelea: si después la app deja de manejar sus espacios ([vagaQueQuiero] null, por ejemplo porque su
+     * papel cambió), vuelve al de apoyo, donde están sus puntos de siempre. Si no, se quedaba en el 2 y la build de siempre le ponía INT ahí.
+     */
+    private var vagaPuestaPorMi = false
     private var atributos: Atributos? = null
     /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
     val mochila = Mochila()
@@ -247,7 +275,7 @@ class Sesion(
 
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
         pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false || armazemActivo?.terminado == false ||
-        torreActiva?.terminado == false
+        torreActiva?.terminado == false || vagaActiva?.terminado == false
 
     // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
     /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
@@ -402,12 +430,22 @@ class Sesion(
      * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí).
      */
     fun irAPraca(p: Praca, mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false): Boolean {
+                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false, vagaAdentro: Int? = null): Boolean {
         // Con turno de la fila (dura 1 min) basta estar conectada: la red «asentada» pide 60 s y el lugar se perdía.
         if (paso != Paso.CAZANDO || !(protocoloEstable || (conTurno && conectada)) || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
         if (regresoPendiente != null || esMapaDeCaza?.invoke(mapaSinExtension()) == false || pausadoPorTi) return false
         if (!p.libre && !aunqueNoEsteLibre) return false
         val regreso = mapaParaVolver.ifBlank { return false }
+        // Con otro espacio de las builds de puntos para adentro (v1.244: el de pelea del apoyo puro, que adentro caza sola): primero cambia,
+        // con el bot ya apagado, y entra apenas el juego lo confirme. Si ahora no se puede cambiar, no entra (la app lo vuelve a intentar).
+        if (vagaAdentro != null && vagas?.activa != vagaAdentro) {
+            val r = vagas ?: return false
+            if (!VagaDePelea.puedeManejar(r) || ahora < vagaFallidaHasta || esperaDeVaga() > 0) return false
+            vagaActiva = MandadoDeVaga(vagaAdentro, regreso, "para entrar a la ${p.nombre} con los atributos de pelea") {
+                irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre, romano, conTurno)
+            }.also { it.tic(manos, botLigado) }
+            return true
+        }
         pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver, romano)
         pracaActiva?.tic(manos, botLigado, pausadoPorTi)
         return true
@@ -417,7 +455,8 @@ class Sesion(
      * Entra con el turno de la fila (la app ya revisó que puede ir). La praça es la de EXP del último catálogo, con el piso
      * del turno; si ese catálogo dice que se acabó su tiempo, no va (entraría con ticket) y suelta el lugar.
      */
-    fun irAPracaConTurno(mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null): Boolean {
+    fun irAPracaConTurno(mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
+                         vagaAdentro: Int? = null): Boolean {
         val (faixa, hasta) = turnoDePraca ?: return false
         if (ahora > hasta) return false
         // Al terminar una visita se borra [pracas] hasta que llegue el catálogo nuevo; el turno no lo espera (dura 1 min).
@@ -426,8 +465,19 @@ class Sesion(
             linea("Praça de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
             salirDeLaFilaDePraca(); return false
         }
-        if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true)) return false
+        if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true,
+                vagaAdentro = vagaAdentro)) return false
         turnoDePraca = null
+        return true
+    }
+
+    /**
+     * Adentro de la Praça de EXP, en grupo, quedó [PracaDeExpEnGrupo.DIFERENCIA] o más arriba del de menor nivel (v1.244): sale y vuelve a
+     * cazar con el grupo; lo que le queda de hoy lo usa cuando el de abajo lo alcance. true si salió.
+     */
+    fun salirDePracaPorElGrupo(motivo: String): Boolean {
+        val v = pracaActiva?.takeIf { it.fase == MandadoDePraca.Fase.DENTRO && it.praca.id == "exp" } ?: return false
+        v.porElGrupo(manos, motivo)
         return true
     }
 
@@ -1865,7 +1915,9 @@ class Sesion(
                 // El estado completo (con los abates de la sesión) cada minuto.
                 if (ahora - ultimoPedidoDeEstado > 60_000) pedirBot("pedir")
                 if (ahora - ultimoPedidoDeMisiones > intervaloMisiones) pedirMisiones()
-                if (!enMandado) avanzarBuild()
+                // Adentro de una praça también (v1.244): antes los niveles que se suben ahí esperaban sus puntos hasta salir (30–60 min).
+                if (!enMandado || pracaActiva?.fase == MandadoDePraca.Fase.DENTRO) avanzarBuild()
+                revisarVagas()
                 revisarAlbum()
                 revisarDespensa()
                 revisarTorre()
@@ -2427,6 +2479,7 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
+            VagasDeAtributos.ZC -> recibirVagas(Leer.json(p))
             Despensa.ZC -> recibirDespensa(Leer.json(p))
             Torre.ZC -> recibirTorre(Leer.json(p))
             Despensa.ZC_HABILIDADES -> recibirHabilidades(Leer.json(p))
@@ -2986,6 +3039,82 @@ class Sesion(
     /** Una sola vez por motivo, para no llenar la bitácora. */
     private fun avisoBuild(t: String) { if (t != ultimoAvisoBuild) { ultimoAvisoBuild = t; linea(t) } }
 
+    /** ZC_RAGIDLE_BUILDS (4009): el retrato de las builds de puntos (al pedirlo y tras cada cambio). */
+    private fun recibirVagas(texto: String) {
+        val r = VagasDeAtributos.leer(texto) ?: return
+        vagas = r; vagasEn = ahora; vagasSinRespuesta = 0
+        // Un cambio hecho llega solo como respuesta a lo que pidió esta sesión (también si llegó tarde, tras darlo por perdido).
+        r.resultado?.takeIf { it.acao == "trocar" && it.ok }?.let { vagaPuestaPorMi = r.activa == VagasDeAtributos.PELEA }
+        vagaActiva?.takeIf { !it.terminado }?.respuesta(manos, r)
+        vagaActiva?.takeIf { it.terminado && it !== vagaAtendida }?.let { vagaAtendida = it; alTerminarVaga(it) }
+    }
+
+    /** Lo que falta de la espera del juego entre cambios de espacio (ms). */
+    private fun esperaDeVaga(): Long = vagas?.let { maxOf(0L, it.esperaRestanteMs - (ahora - vagasEn)) } ?: 0L
+
+    private fun alTerminarVaga(v: MandadoDeVaga) {
+        if (v.ok) {
+            vagaFallos = 0; vagaFallidaHasta = 0L
+            // Los puntos de la otra distribución: lo que no se dejó subir antes no vale para esta.
+            atrSaltados.clear(); atrPedido = null
+            return
+        }
+        if (v.cortado) return
+        vagaFallos++
+        // La espera que pidió el juego; si no la dijo, 2 min (30 min tras 3 seguidas: algo no lo deja).
+        vagaFallidaHasta = ahora + (v.restanteMs?.plus(2_000) ?: if (vagaFallos >= 3) 30 * 60_000L else 2 * 60_000L)
+    }
+
+    private fun avisarVaga(t: String) { if (t != avisoDeVaga) { avisoDeVaga = t; linea(t) } }
+
+    /**
+     * Las builds de puntos (v1.244), cada segundo cazando, mientras la app maneje los espacios de este personaje ([vagaQueQuiero]): pide
+     * el retrato (al conectar y cada 10 min) y, sin otro mandado, pasa al espacio que quiere: pausa el bot, cambia y vuelve a cazar.
+     */
+    private fun revisarVagas() {
+        vagaActiva?.let { v ->
+            if (!v.terminado) { v.tic(manos, botLigado); if (!v.terminado) return }
+            if (v !== vagaAtendida) { vagaAtendida = v; alTerminarVaga(v) }
+        }
+        val quiero = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null) ?: return
+        if (!protocoloEstable || vagasSinRespuesta >= 3) return
+        if (ahora - vagasPedidasEn > (if (vagas == null) 60_000L else 10 * 60_000L)) {
+            if (vagas == null && vagasPedidasEn > 0 && ++vagasSinRespuesta >= 3) {
+                linea("Builds de puntos: el juego no manda los espacios de atributos; reparto los puntos como siempre.")
+                return
+            }
+            vagasPedidasEn = ahora; enviar(VagasDeAtributos.pedir())
+        }
+        val r = vagas ?: return
+        if (r.activa == quiero || ahora < vagaFallidaHasta) return
+        if (!VagaDePelea.puedeManejar(r)) {
+            avisarVaga("Builds de puntos: no cambio de espacio porque " + (if (r.activa !in setOf(VagasDeAtributos.APOYO, VagasDeAtributos.PELEA)) "usas el espacio ${r.activa}"
+                else "el espacio 2 tiene tus puntos guardados (con INT o SUE)") + "; los dejo como están.")
+            return
+        }
+        if (enMandado || muerto || viajando || configuracionPendiente || pausadoPorTi || pruebaCanalPase || regresoPendiente != null) return
+        if (esMapaDeCaza?.invoke(mapaSinExtension()) == false || esperaDeVaga() > 0) return
+        val regreso = mapaParaVolver.ifBlank { return }
+        val porque = if (vagaQueQuiero == null) "ya no cazo con el espacio de pelea: vuelvo a mis atributos de siempre"
+            else porQueLaVaga.ifBlank { if (quiero == VagasDeAtributos.PELEA) "para cazar sola" else "de vuelta con el grupo" }
+        vagaActiva = MandadoDeVaga(quiero, regreso, porque).also { it.tic(manos, botLigado) }
+    }
+
+    /**
+     * La build de los puntos de atributo (v1.244): en el espacio de pelea, [buildDePelea] (cazando sola o adentro de su praça, adonde entró
+     * con él); con la app volviendo al de apoyo, ninguna (los puntos se reparten allá); sin el retrato de los espacios todavía (y la app
+     * manejándolos), ninguna. Nunca la de siempre en el espacio de pelea: le pondría INT y dejaría de servir. Las habilidades siguen la
+     * build de siempre: los espacios solo guardan atributos.
+     */
+    private fun buildDeAtributos(): Build? {
+        val b = build ?: return null
+        val quiero = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null) ?: return b
+        val r = vagas ?: return if (vagasSinRespuesta >= 3) b else null
+        if (!VagaDePelea.puedeManejar(r) || r.activa != VagasDeAtributos.PELEA) return b
+        val enPraca = pracaActiva?.terminado == false
+        return if (quiero == VagasDeAtributos.PELEA || enPraca) buildDePelea?.paraClase(claseActual) else null
+    }
+
     private fun avanzarBuild() {
         val b = build ?: return
         if (ahora < esperarBuildHasta) return
@@ -3003,22 +3132,26 @@ class Sesion(
             atrPedido = null
         }
         val atr = atributos
-        if (puntosAtributo > 0) {
+        // Los atributos, con la build de su espacio de las builds de puntos (v1.244: la de pelea en el espacio 2 del apoyo puro).
+        val ba = buildDeAtributos()
+        if (puntosAtributo > 0 && ba == null) {
+            avisoBuild("Build: guardo $puntosAtributo puntos de atributo hasta saber en qué espacio de las builds de puntos estoy (o hasta volver al de apoyo).")
+        } else if (puntosAtributo > 0 && ba != null) {
             if (atr == null) {
                 avisoBuild("Build: tengo $puntosAtributo puntos de atributo pero el servidor no mandó tus atributos; espero.")
             } else {
                 val saltar = atrSaltados.filterValues { it > ahora }.keys
-                val i = SeguirBuild.siguienteAtributo(b, nivelBase.coerceAtLeast(1), atr, puntosAtributo, saltar)
+                val i = SeguirBuild.siguienteAtributo(ba, nivelBase.coerceAtLeast(1), atr, puntosAtributo, saltar)
                 if (i != null) {
-                    if (SeguirBuild.buildCumplida(b, nivelBase.coerceAtLeast(1), atr))
+                    if (SeguirBuild.buildCumplida(ba, nivelBase.coerceAtLeast(1), atr))
                         avisoBuild("Build: ya tengo todo lo que pide la build; los puntos que sobran van a sus atributos, en proporción a lo que pide cada uno.")
                     enviar(Armar.czSubirAtributo(i))
                     atrPedido = i
                     esperarBuildHasta = ahora + 4_000
                     return
                 }
-                val fase = b.fase(nivelBase.coerceAtLeast(1))
-                avisoBuild(if (SeguirBuild.buildCumplida(b, nivelBase.coerceAtLeast(1), atr))
+                val fase = ba.fase(nivelBase.coerceAtLeast(1))
+                avisoBuild(if (SeguirBuild.buildCumplida(ba, nivelBase.coerceAtLeast(1), atr))
                     "Build: guardo $puntosAtributo puntos de atributo: la build ya está completa y el siguiente punto de sus atributos cuesta más de lo que tengo (o ya están en 99)."
                 else "Build: guardo $puntosAtributo puntos de atributo para lo que falta de la build (la fase Nv ${fase?.desde}–${fase?.hasta} y las siguientes): el siguiente punto cuesta más de lo que tengo${if (saltar.isNotEmpty()) " o espero a que el servidor deje subirlo" else ""}.")
             }
@@ -3553,6 +3686,7 @@ class Sesion(
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: armazemActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: vagaActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
             // Si renació justo antes de caerse (ya es Aprendiz T), al Campo de Prontera y no al mapa de antes (v1.185).
             ?: claseActiva?.takeIf { !it.terminado }?.let { (if (it.renacer && claseActual == 4001) MandadoDeClase.MAPA_TRAS_RENACER else it.regreso) to null }
             ?: cazarAlLlegar?.let { it to configAlLlegar }
@@ -3576,6 +3710,8 @@ class Sesion(
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null
         torreActiva?.interrumpir(); torrePedidaEn = 0L; SubidaDeTorre.quitar(miNombre)
+        // El cambio de espacio de las builds de puntos no sigue en otra conexión; el retrato se pide de nuevo (v1.244).
+        vagaActiva?.interrumpir("se cortó la conexión"); vagas = null; vagasPedidasEn = 0L; vagasSinRespuesta = 0
         // Nunca continuar una compra/venta sobre otra conexión tras un resultado incierto. Queda como fallida (v1.200: antes se quedaba a
         // medias para siempre y la app no sabía que no compró).
         mandado?.cortar()

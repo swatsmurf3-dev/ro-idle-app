@@ -236,7 +236,8 @@ class MandadoDePraca(
      * [SE_DETUVO]: cazaba y dejó de cazar (no es que la praça no sirva: se reintenta pronto).
      * [SIN_VARIANTE]: el apoyo puro pidió la de mortos-vivos y la Guardiã no la ofrece (se reintenta mañana).
      */
-    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA, SIN_MUNICION, SE_DETUVO, SIN_VARIANTE }
+    /** [GRUPO] (v1.244): salió de la de EXP al quedar [PracaDeExpEnGrupo.DIFERENCIA] niveles arriba del de menor nivel del grupo. */
+    enum class Resultado { BIEN, LLENA, CORTE, PAUSA, MUERTE, NO_ENTRO, NO_CAZA, SIN_MUNICION, SE_DETUVO, SIN_VARIANTE, GRUPO }
     var fase = Fase.PAUSAR
         private set
     val terminado: Boolean get() = fase == Fase.LISTO || fase == Fase.FILA
@@ -303,6 +304,16 @@ class MandadoDePraca(
     fun sinMunicion(m: ManosDelMandado) {
         if (fase != Fase.DENTRO) return
         terminar(m, "se me acabó la munición adentro: salgo a comprar y vuelvo (el tiempo de hoy solo corre adentro)", Resultado.SIN_MUNICION)
+    }
+
+    /**
+     * En grupo, adentro de la de EXP quedó [PracaDeExpEnGrupo.DIFERENCIA] o más arriba del de menor nivel (v1.244; antes solo se miraba al
+     * entrar, y adentro se subían 5 o 10 niveles de una): sale y vuelve a cazar. El tiempo de hoy solo corre adentro: lo que queda se usa
+     * cuando el de abajo lo alcance.
+     */
+    fun porElGrupo(m: ManosDelMandado, motivo: String) {
+        if (fase != Fase.DENTRO || praca.id != "exp") return
+        terminar(m, "$motivo: salgo para no dejarlo fuera del reparto de EXP (lo que me queda de hoy lo uso cuando me alcance)", Resultado.GRUPO)
     }
 
     /**

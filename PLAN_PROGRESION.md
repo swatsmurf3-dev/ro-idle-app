@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto | v1.17x |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte, la praça de EXP espera | v1.177–178 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel | v1.177–178, v1.244 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -333,6 +333,24 @@ Con el próximo diagnóstico confirmar:
       - en la Guarida con gente: el registro «Guarida: … cada uno se llevó ~N% de lo que tú.».
 
       Detalle en `ESPECIFICACION.md`, sección v1.243.
+33. ✓ v1.244 · **El sacerdote que no alcanza al grupo.** Angel: «Ya me sacan 20 niveles o más al sacerdote… Piensa en una
+    solución.»
+    - *Lo que pasaba:*
+      - con sus atributos de apoyo (INT 35, VIT 12) Darilk casi no mata: medido con el motor, 14 mil EXP/h a nivel 20, sola y en la
+        praça;
+      - los demás entraban a la Praça de EXP con menos de 10 de diferencia y adentro subían varios niveles de una.
+    - *Cómo:*
+      - cazando sola (fuera del reparto, con el mapa del líder cerrado o en su praça) usa el espacio 2 de las «Builds de puntos» del
+        juego, con FUE y DES: 58 mil EXP/h a nivel 20 y 153 mil a nivel 25. Con el grupo, el espacio 1 con sus puntos de apoyo;
+      - adentro de la Praça de EXP, quien queda 10 o más arriba del de menor nivel sale y vuelve con el grupo;
+      - vuelve al grupo a 14 niveles (antes 12); los puntos se reparten también adentro de la praça.
+    - *Comprobar:*
+      - en el registro de Darilk: «Builds de puntos: paso al espacio 2 (cazo sola para alcanzar al grupo…)» y «ya estoy en el espacio
+        2»; en el juego, el espacio 2 con FUE y DES y el 1 con INT 35;
+      - su EXP por hora cazando sola, de 4 a 5 veces la de antes;
+      - en la praça con el grupo, los de arriba salen al quedar 10 por encima de ella.
+
+      Detalle en `ESPECIFICACION.md`, sección v1.244.
 
 ---
 

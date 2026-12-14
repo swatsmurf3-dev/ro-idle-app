@@ -890,4 +890,140 @@ class SesionTest {
         assertTrue(!sesion.enMandado)
         assertTrue(sesion.pracaActiva!!.fallo!!.contains("sin ticket"), sesion.pracaActiva!!.fallo)
     }
+
+    // ── Las builds de puntos: el espacio de pelea del apoyo puro (v1.244) ──────────────────────────────
+
+    /** El retrato de las builds de puntos: el espacio 1 con los puntos de apoyo de Darilk y el 2 con [segunda] (null = vacío). */
+    private fun retratoDeVagas(activa: Int, segunda: String = "null", resultado: String = "", espera: Long = 0): ByteArray {
+        val lista = (1..5).joinToString(",") { n ->
+            val atr = when (n) { 1 -> "[1,1,12,35,2,1]"; 2 -> segunda; else -> "null" }
+            val tipo = when (n) { 1, 2 -> "gratis"; 3 -> "vip"; else -> "paga" }
+            """{"vaga":$n,"nome":"Build $n","tipo":"$tipo","ativa":${n == activa},"liberada":${n <= 2},"atributos":$atr}"""
+        }
+        return ServidorFalso.json(VagasDeAtributos.ZC, """{"v":1,"ativa":$activa,"vip":false,"precoMinor":500,"saldoMinor":0,"esperaRestanteMs":$espera,"vagas":[$lista]""" +
+            (if (resultado.isNotEmpty()) ""","resultado":$resultado""" else "") + "}")
+    }
+    private fun trocaOk(vaga: Int) = """{"acao":"trocar","ok":true,"texto":"Build $vaga aplicada.","vaga":$vaga}"""
+    private fun pedidosDeVaga(): List<org.json.JSONObject> = red.enviados.map { it.second }.filter { Lector(it).u16() == VagasDeAtributos.CZ }
+        .map { org.json.JSONObject(Lector(it, 4).resto()) }
+    private fun subidasDeAtributo(): List<Int> = red.enviados.map { it.second }.filter { Lector(it).u16() == Id.CZ_STATUS_CHANGE }.map { Lector(it, 2).u16() }
+
+    /** Como la app con Darilk (Acólito de apoyo puro, v1.244): su build de siempre y el espacio que quiere. */
+    private fun apoyoPuro(quiere: Int) {
+        sesion.seguirBuild(BuildsDePrueba.deLaComunidad("sacerdote-suporte"))
+        sesion.buildDePelea = VagaDePelea.build
+        sesion.vagaQueQuiero = quiere
+        sesion.porQueLaVaga = if (quiere == VagasDeAtributos.PELEA) "cazo sola para alcanzar al grupo" else "con el grupo"
+    }
+
+    @Test
+    fun `el apoyo puro que caza sola pasa al espacio de pelea y ahi reparte FUE y DES`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.PELEA)
+        llega(ServidorFalso.parametro(11, 20), ServidorFalso.estado(9, Atributos(1, 1, 12, 35, 2, 1)))
+        pasar(2_000)
+        assertEquals(listOf("pedir"), pedidosDeVaga().map { it.getString("acao") })
+        assertTrue(subidasDeAtributo().isEmpty(), "sin saber en qué espacio está, guarda los puntos")
+        assertTrue("hasta saber en qué espacio de las builds de puntos estoy" in lineas(), lineas())
+        // En el espacio 1 (el de apoyo): pausa el bot y, fuera de combate, pide el 2.
+        llega(retratoDeVagas(1))
+        pasar(1_000)
+        assertTrue(sesion.enMandado)
+        assertEquals("desligar", ultimaOrden()!!.getString("verbo"))
+        assertTrue("Builds de puntos: paso al espacio 2 (cazo sola para alcanzar al grupo)" in lineas(), lineas())
+        pasar(13_000)
+        assertEquals(org.json.JSONObject().put("v", 1).put("acao", "trocar").put("vaga", 2).toString(), pedidosDeVaga().last().toString())
+        llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
+        assertTrue("Builds de puntos: ya estoy en el espacio 2" in lineas(), lineas())
+        assertTrue(!sesion.enMandado)
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo")) // vuelve a cazar donde estaba
+        assertTrue("Ya estoy en prt_fild01@c2" in lineas(), lineas())
+        // El espacio 2 vacío deja todos los puntos libres: van a FUE y DES, nunca a INT.
+        llega(ServidorFalso.estado(87, Atributos(1, 1, 1, 1, 1, 1)))
+        val antes = subidasDeAtributo().size
+        pasar(5_000)
+        val nuevas = subidasDeAtributo().drop(antes)
+        assertTrue(nuevas.isNotEmpty() && nuevas.all { it == 13 || it == 17 }, "subió $nuevas")
+        // Si la app deja de manejar sus espacios (por ejemplo, su papel cambió), vuelve al de apoyo: no se queda en el 2 con INT encima.
+        sesion.vagaQueQuiero = null; sesion.buildDePelea = null
+        llega(ServidorFalso.atributoSubido(nuevas.last(), 1, 2))
+        vivo(40_000)
+        assertEquals(2, pedidosDeVaga().last().optInt("vaga"), "espera el minuto del juego entre cambios")
+        vivo(40_000)
+        assertEquals(1, pedidosDeVaga().last().optInt("vaga"))
+        assertTrue("ya no cazo con el espacio de pelea: vuelvo a mis atributos de siempre" in lineas(), lineas())
+    }
+
+    @Test
+    fun `con tus puntos guardados en el espacio 2 o con otro espacio en uso no toca nada`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.PELEA)
+        pasar(2_000)
+        llega(retratoDeVagas(1, segunda = "[1,1,20,40,5,1]"))
+        llega(ServidorFalso.parametro(11, 20), ServidorFalso.estado(9, Atributos(1, 1, 12, 35, 2, 1)))
+        pasar(20_000)
+        assertTrue(pedidosDeVaga().none { it.getString("acao") == "trocar" }, pedidosDeVaga().toString())
+        assertTrue("el espacio 2 tiene tus puntos guardados (con INT o SUE); los dejo como están" in lineas(), lineas())
+        // Los puntos siguen con su build de siempre en el espacio que usa.
+        assertTrue(subidasDeAtributo().isNotEmpty())
+        llega(retratoDeVagas(3))
+        pasar(20_000)
+        assertTrue(pedidosDeVaga().none { it.getString("acao") == "trocar" }, pedidosDeVaga().toString())
+        assertTrue("no cambio de espacio porque usas el espacio 3" in lineas(), lineas())
+    }
+
+    @Test
+    fun `a su praca entra con el espacio de pelea, adentro reparte FUE y DES y al salir vuelve al de apoyo`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.APOYO) // con el grupo
+        pasar(2_000)
+        llega(retratoDeVagas(1))
+        val exp = sesion.pracas!!.first { it.id == "exp" }
+        assertTrue(sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA))
+        assertTrue(sesion.enMandado)
+        assertEquals(null, sesion.pracaActiva) // primero el espacio
+        assertEquals("desligar", ultimaOrden()!!.getString("verbo"))
+        pasar(13_000)
+        assertEquals(2, pedidosDeVaga().last().getInt("vaga"))
+        llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
+        assertEquals("exp", sesion.pracaActiva!!.praca.id) // entra apenas el juego confirma
+        pasar(9_000)
+        assertEquals("ir", cacaAcoes().last().getString("passo"))
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        llega(dialogo(9001, "[Guardiã da Praça]"), menu(9001, "Praça de EXP I:Praça de EXP II:Agora não"))
+        llega(ServidorFalso.cambioDeMapa("praca_exp01.gat", 50, 50))
+        assertEquals(MandadoDePraca.Fase.DENTRO, sesion.pracaActiva!!.fase)
+        // Adentro sube: los puntos van al espacio de pelea (antes esperaban hasta salir).
+        llega(ServidorFalso.parametro(11, 21), ServidorFalso.estado(20, Atributos(1, 1, 1, 1, 1, 1)))
+        val antes = subidasDeAtributo().size
+        pasar(2_000)
+        val nuevas = subidasDeAtributo().drop(antes)
+        assertTrue(nuevas.isNotEmpty() && nuevas.all { it == 13 || it == 17 }, "subió $nuevas")
+        vivo(60_000)
+        assertTrue(pedidosDeVaga().none { it.optInt("vaga") == 1 }, "adentro no cambia de espacio")
+        // Se acabó su tiempo: vuelve a su mapa y ahí, al espacio de apoyo.
+        llega(ServidorFalso.cambioDeMapa("prontera.gat", 150, 179))
+        llega(ServidorFalso.cambioDeMapa("prt_fild01.gat"))
+        vivo(20_000)
+        assertEquals(1, pedidosDeVaga().last().optInt("vaga"))
+        assertTrue("Builds de puntos: paso al espacio 1 (con el grupo)" in lineas(), lineas())
+    }
+
+    @Test
+    fun `sin poder cambiar de espacio ahora, no entra a la praca`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.APOYO)
+        val exp = sesion.pracas!!.first { it.id == "exp" }
+        assertTrue(!sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA), "sin el retrato todavía")
+        pasar(2_000)
+        llega(retratoDeVagas(1, espera = 30_000))
+        assertTrue(!sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA), "con la espera del juego")
+        llega(retratoDeVagas(1, segunda = "[1,1,20,40,5,1]"))
+        assertTrue(!sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA), "con tus puntos en el 2")
+        assertTrue(!sesion.enMandado)
+        // Ya en el espacio de pelea, entra directo.
+        llega(retratoDeVagas(2))
+        assertTrue(sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA))
+        assertEquals("exp", sesion.pracaActiva!!.praca.id)
+    }
 }

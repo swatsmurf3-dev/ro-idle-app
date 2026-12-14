@@ -87,7 +87,8 @@ class ServicioCaza : Service() {
         var avisoCerrado = ""
         /**
          * Apoyo puro fuera del reparto de EXP del grupo (más de 15 niveles por debajo del más alto): caza por su cuenta para subir, con
-         * Curar contra no muertos si lo tiene, hasta quedar a 12 o menos (ver [roidle.nucleo.ApoyoAtrasado]).
+         * Curar contra no muertos si lo tiene, hasta quedar a 14 o menos (ver [roidle.nucleo.ApoyoAtrasado]). El de la línea del Acólito,
+         * con el espacio de pelea de las builds de puntos (v1.244, [roidle.nucleo.VagaDePelea]).
          */
         @Volatile var atrasado = false
         /**
@@ -99,6 +100,8 @@ class ServicioCaza : Service() {
         @Volatile var apoyoAparte = false
         /** Dónde caza para subir, calculado para su nivel (se rehace al subir). */
         var mapaParaSubir: Pair<Int, String?>? = null
+        /** Con qué atributos eligió [mapaParaSubir]: true = el espacio de pelea (v1.244; sin Curar como ataque). */
+        var subeConPelea: Boolean? = null
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
         var edenAviso = ""
@@ -398,6 +401,10 @@ class ServicioCaza : Service() {
                     // intentaba entrar a un mapa que no le abre y se quedaba parado. Con el Mestre no hace falta: va en un mandado.
                     val enSuPrueba = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
                     c.sesion.noSeguirAlLider = enSuPrueba || c.mapaCerrado != null || c.atrasado
+                    // El espacio de las builds de puntos (v1.244): el apoyo puro de la línea del Acólito caza sola (fuera del reparto o con el
+                    // mapa del líder cerrado para ella) con el de pelea (FUE, DES, AGI) y con el grupo vuelve al de apoyo. Con los atributos de
+                    // apoyo casi no mata y el grupo la dejaba atrás.
+                    elegirVaga(c.sesion, c.a.claseId, c.a.esApoyoPuro() || c.apoyoAparte, c.atrasado || c.mapaCerrado != null)
                     c.sesion.porQueNoSigo = when {
                         enSuPrueba -> "estoy en mi prueba de clase"
                         c.atrasado -> "cazo aparte por el nivel"
@@ -822,6 +829,22 @@ class ServicioCaza : Service() {
     }
 
     /**
+     * El espacio de las builds de puntos que quiere [s] (v1.244, [roidle.nucleo.VagaDePelea]): el apoyo puro de la línea del Acólito, el de
+     * pelea cuando caza sola ([sola]) y el de apoyo con el grupo; los demás, ninguno (la app no toca sus espacios). Lo hace su sesión: pausa
+     * el bot, cambia (gratis, el juego lo deja una vez por minuto) y vuelve a cazar; los puntos del espacio de pelea, con su build.
+     */
+    private fun elegirVaga(s: Sesion, clase: Int?, apoyoPuro: Boolean, sola: Boolean) {
+        val v = roidle.nucleo.VagaDePelea.quiere(clase, apoyoPuro, sola)
+        s.buildDePelea = if (v != null) roidle.nucleo.VagaDePelea.build else null
+        s.porQueLaVaga = when (v) {
+            roidle.nucleo.VagasDeAtributos.PELEA -> "cazo sola para alcanzar al grupo: con FUE y DES mato mucho más que con INT"
+            roidle.nucleo.VagasDeAtributos.APOYO -> "con el grupo, con mis atributos de apoyo"
+            else -> ""
+        }
+        s.vagaQueQuiero = v
+    }
+
+    /**
      * El apoyo atrasado caza por su cuenta para subir: en el mapa de su nivel que le abre y es seguro, con Curar contra no muertos si lo
      * tiene (su config es la de quien caza solo: el que solo apoya también ataca, y con no muertos usa Curar como ataque). Se elige de nuevo
      * al subir de nivel.
@@ -830,7 +853,11 @@ class ServicioCaza : Service() {
         val a = c.a; val s2 = c.sesion
         val nivel = a.nivel?.toInt() ?: return
         val d = Registro.datos; val cat = Registro.catalogo
-        val curar = a.skills.any { it.id == 28 && it.nivel > 0 }
+        // Con el espacio de pelea de las builds de puntos (v1.244) pega con la maza: Curar con INT 1 casi no hiere. El mapa se elige de nuevo
+        // al cambiar de espacio.
+        val pelea = s2.vagaQueQuiero == roidle.nucleo.VagasDeAtributos.PELEA && s2.vagas?.let { roidle.nucleo.VagaDePelea.puedeManejar(it) } == true
+        if (c.subeConPelea != pelea) { c.subeConPelea = pelea; c.mapaParaSubir = null }
+        val curar = a.skills.any { it.id == 28 && it.nivel > 0 } && !pelea
         val destino = c.mapaParaSubir?.takeIf { it.first == nivel && it.second?.let { m -> vetado(c, m) } != true }?.second ?: run {
             val yo = a.luchador(d)
             // Sin los mapas donde murió dos veces en una hora (v1.200).
@@ -852,7 +879,8 @@ class ServicioCaza : Service() {
         if (ahora - c.ultimoSeguir < 60_000) return
         c.ultimoSeguir = ahora
         val conCurar = curar && roidle.nucleo.ApoyoAtrasado.parteNoMuertos(destino, d) >= 0.4
-        Registro.anotar("[${a.quien()}] Para alcanzar al grupo cazo en ${d.mapas[destino]?.nombre ?: destino}" + (if (conCurar) " (Curar como ataque contra los no muertos)." else "."))
+        Registro.anotar("[${a.quien()}] Para alcanzar al grupo cazo en ${d.mapas[destino]?.nombre ?: destino}" +
+            (if (conCurar) " (Curar como ataque contra los no muertos)." else if (pelea) " (con el espacio de pelea: FUE, DES y AGI, a golpes)." else "."))
         s2.viajarYCazar(destino, null)
     }
 
@@ -964,6 +992,8 @@ class ServicioCaza : Service() {
     private val pracaRevisada = HashMap<String, Long>()
     private val pracaEsperaHasta = HashMap<String, Long>()
     private val pracaVista = HashMap<String, roidle.nucleo.MandadoDePraca>()
+    /** La visita que ya quedó guardada para retomarla (v1.244: la que entra tras cambiar de espacio se guarda al empezar). */
+    private val pracaGuardada = HashMap<String, roidle.nucleo.MandadoDePraca>()
     private val pracaVistaFase = HashMap<String, roidle.nucleo.MandadoDePraca.Fase>()
     private val pracaSeDetuvo = HashMap<String, Int>()
     /** Visitas seguidas en que el bot no cazó adentro, por personaje y praça: la espera crece (2 h, 6 h, 18 h, 24 h). */
@@ -975,6 +1005,11 @@ class ServicioCaza : Service() {
         val nombre = Registro.nombrePersonaje
         alTerminarPraca(s, nombre, "")
         retomarPracaPendiente(s, nombre, "")
+        val nivelPropio = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel
+        salirDeLaPracaSiSeAleja(s, nivelPropio)
+        // La principal de apoyo puro de la línea del Acólito (v1.244): con el grupo, su espacio de apoyo; a su praça entra con el de pelea.
+        val apoyoPuro = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
+        elegirVaga(s, Registro.clase, apoyoPuro, sola = false)
         // La principal: sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de cartas sí va, de a uno (v1.190): el
         // tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el pase casi nunca para, la principal no
         // entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con sus 30 + 30 min libres al final del día).
@@ -990,15 +1025,16 @@ class ServicioCaza : Service() {
             if (s.turnoDePraca != null) { Registro.anotar("Praça de EXP: me tocó en la fila, pero $quienDecide; suelto el lugar."); s.salirDeLaFilaDePraca() }
             return
         }
-        val apoya = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
+        val apoya = apoyoPuro
         revisarPraca(s, nombre, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
-            Registro.parametro("HP"), Registro.parametro("HP máximo"), nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
+            Registro.parametro("HP"), Registro.parametro("HP máximo"), nivel = nivelPropio, pelea = conPelea(s, Registro.clase, apoya)) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
     }
 
     private fun pracaAcompanante(c: Companero) {
         val a = c.a
         alTerminarPraca(c.sesion, a.nombre, "[${a.quien()}] ")
         retomarPracaPendiente(c.sesion, a.nombre, "[${a.quien()}] ")
+        salirDeLaPracaSiSeAleja(c.sesion, a.nivel?.toInt())
         if (a.paso != Paso.CAZANDO) return
         // Con el pase cazando: de a uno y solo si el monstruo no es de su misión; los demás siguen con el pase (que recalcula su mapa
         // sin él). Antes ninguno iba y, como el pase casi nunca para, sus praças se perdían cada día.
@@ -1023,8 +1059,9 @@ class ServicioCaza : Service() {
         // atrasado sigue entrando a la de mortos-vivos con Curar (en la común no hace daño), aunque al cazar solo su papel cambie.
         val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
             c.atrasado || c.mapaCerrado != null
-        revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, a.esApoyoPuro() || c.apoyoAparte, a.skills.any { it.id == 28 && it.nivel > 0 },
-            a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre, nivel = a.nivel?.toInt()) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
+        val apoyo = a.esApoyoPuro() || c.apoyoAparte
+        revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, apoyo, a.skills.any { it.id == 28 && it.nivel > 0 },
+            a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre, nivel = a.nivel?.toInt(), pelea = conPelea(c.sesion, a.claseId, apoyo)) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }
 
     /**
@@ -1034,12 +1071,37 @@ class ServicioCaza : Service() {
      */
     private fun principalEnPracaAhora(): Boolean = sesion?.pracaActiva?.let { !it.terminado } == true
 
+    /**
+     * Si el apoyo puro de [s] entra a su praça con el espacio de pelea de las builds de puntos (v1.244): de la línea del Acólito y con los
+     * espacios que la app puede manejar (el 2 vacío o de pelea).
+     */
+    private fun conPelea(s: Sesion, clase: Int?, apoyoPuro: Boolean): Boolean =
+        roidle.nucleo.VagaDePelea.quiere(clase, apoyoPuro, sola = true) == roidle.nucleo.VagasDeAtributos.PELEA &&
+            s.vagas?.let { roidle.nucleo.VagaDePelea.puedeManejar(it) } == true
+
+    /**
+     * Adentro de la Praça de EXP, en grupo (v1.244): quien queda 10 niveles o más arriba del de menor nivel sale y vuelve con el grupo. Antes
+     * solo se miraba al entrar y adentro se subían muchos niveles de una (la principal 18 min, los arqueros 12), y el de apoyo quedaba fuera
+     * del reparto de EXP. Lo que le queda de hoy lo usa cuando el de abajo lo alcance (el tiempo solo corre adentro).
+     */
+    private fun salirDeLaPracaSiSeAleja(s: Sesion, nivel: Int?) {
+        if (nivel == null || !Preferencias.grupo(this).activo) return
+        val v = s.pracaActiva?.takeIf { it.fase == roidle.nucleo.MandadoDePraca.Fase.DENTRO && it.praca.id == "exp" } ?: return
+        roidle.nucleo.PracaDeExpEnGrupo.motivo(nivel, nivelesDelGrupo())?.let { motivo -> if (v.fase == roidle.nucleo.MandadoDePraca.Fase.DENTRO) s.salirDePracaPorElGrupo(motivo) }
+    }
+
     private fun alTerminarPraca(s: Sesion, nombre: String, quien: String) {
         if (nombre.isBlank()) return
         // El servidor la metió desde la fila (v1.200): la visita sigue adentro y se vuelve a guardar a dónde vuelve y con qué config (al
         // quedar en la fila se borró; si la app se reiniciaba adentro, no sabía volver ni devolver la config de afuera).
         s.pracaActiva?.takeIf { !it.terminado && it === pracaVista[nombre] && pracaVistaFase[nombre] == roidle.nucleo.MandadoDePraca.Fase.FILA }?.let { v ->
             pracaVistaFase[nombre] = v.fase
+            Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, v.configAlVolver?.toString(), System.currentTimeMillis()))
+        }
+        // La que empezó después de cambiar de espacio (v1.244: entra apenas el juego confirma el de pelea, no al pedirla): a dónde vuelve y con
+        // qué config, como al entrar.
+        s.pracaActiva?.takeIf { !it.terminado && it !== pracaVista[nombre] && it !== pracaGuardada[nombre] }?.let { v ->
+            pracaGuardada[nombre] = v
             Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, v.configAlVolver?.toString(), System.currentTimeMillis()))
         }
         // La misma visita vuelve a terminar si el servidor la metió desde la fila (estaba en FILA y salió en LISTO).
@@ -1070,6 +1132,8 @@ class ServicioCaza : Service() {
             roidle.nucleo.MandadoDePraca.Resultado.SIN_MUNICION -> 2 * 60_000L
             // La Guardiã no ofrece la de mortos-vivos al apoyo puro: la de EXP, mañana (la de Zeny sí la puede hacer).
             roidle.nucleo.MandadoDePraca.Resultado.SIN_VARIANTE -> 24 * 60 * 60_000L
+            // Salió por el grupo (v1.244): vuelve a entrar cuando el de menor nivel lo alcance (la regla de la entrada lo espera).
+            roidle.nucleo.MandadoDePraca.Resultado.GRUPO -> 0L
             roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> 2 * 60 * 60_000L
             roidle.nucleo.MandadoDePraca.Resultado.NO_CAZA -> {
                 val n = (pracaSinCazar[k] ?: 0) + 1
@@ -1078,7 +1142,7 @@ class ServicioCaza : Service() {
             }
         }
         if (espera > 0) pracaEsperaHasta[k] = System.currentTimeMillis() + espera
-        v.fallo?.let { f -> Registro.anotar("${quien}${v.praca.nombre}: no salió ($f); la vuelvo a intentar en ${roidle.nucleo.Textos.duracion(espera / 1000)}.") }
+        v.fallo?.takeIf { v.resultado != roidle.nucleo.MandadoDePraca.Resultado.GRUPO }?.let { f -> Registro.anotar("${quien}${v.praca.nombre}: no salió ($f); la vuelvo a intentar en ${roidle.nucleo.Textos.duracion(espera / 1000)}.") }
     }
 
     /**
@@ -1104,7 +1168,7 @@ class ServicioCaza : Service() {
      * guarda poco tiempo) con las mismas reglas y la config de ahora; si apagaste las praças o el bot, sale de la fila.
      */
     private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?,
-                             apoyoLibre: Boolean = true, nivel: Int? = null, municion: ((Long) -> String?)? = null) {
+                             apoyoLibre: Boolean = true, nivel: Int? = null, pelea: Boolean = false, municion: ((Long) -> String?)? = null) {
         if (nombre.isBlank()) return
         if (!Preferencias.usarPracas(this) || s.pausadoPorTi) {
             if (s.filaDePraca != null || s.turnoDePraca != null) {
@@ -1125,7 +1189,8 @@ class ServicioCaza : Service() {
         if (hp != null && hpMax != null && hpMax > 0 && hp * 100 < hpMax * 50) return
         // La de mortos-vivos con Curar como ataque, solo el apoyo puro de la línea del Acólito: un Monje o un sacerdote que pega
         // caza con sus ataques en la común (con Curar 1 gastaba SP en curas débiles).
-        val acolito = roidle.nucleo.MandadoDePraca.lineaAcolito(claseId) && tieneCurar && apoyoPuro
+        // Con el espacio de pelea de las builds de puntos ([pelea], v1.244) entra a la común como quien pega: a golpes con FUE y DES.
+        val acolito = roidle.nucleo.MandadoDePraca.lineaAcolito(claseId) && tieneCurar && apoyoPuro && !pelea
         if (apoyoPuro) {
             // Mientras el grupo lo necesita (la principal cazando), un apoyo puro no se va: sin él no hay curas ni buffs.
             if (!apoyoLibre) {
@@ -1133,7 +1198,7 @@ class ServicioCaza : Service() {
                 return
             }
             // Con turno de la de EXP: solo la de mortos-vivos sirve a un apoyo puro.
-            if (turno && !acolito) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero como apoyo puro no caza en la común; suelto el lugar."); s.salirDeLaFilaDePraca(); return }
+            if (turno && !acolito && !pelea) { Registro.anotar("${quien}Praça de EXP: me tocó en la fila, pero como apoyo puro no caza en la común; suelto el lugar."); s.salirDeLaFilaDePraca(); return }
         }
         // Adentro: sin los monstruos ignorados de este mapa (la praça tiene otros: en la de Zeny son Porings) y, en la de
         // mortos-vivos, Curar como ataque; al volver, la config de ahora.
@@ -1146,14 +1211,17 @@ class ServicioCaza : Service() {
                     x.put("curaComoAtaque", true)
                     x.optJSONObject("postura")?.takeIf { it.optString("tipo") == roidle.nucleo.Rol.APOYO.postura }?.put("tipo", roidle.nucleo.Rol.APOYO_ATAQUE.postura)
                 } else if (apoyoPuro) {
-                    // En la de Zeny un apoyo puro caza los Porings a golpes (son débiles): cuerpo a cuerpo y solo ataque básico.
+                    // En la de Zeny un apoyo puro caza los Porings a golpes (son débiles): cuerpo a cuerpo y solo ataque básico. Con el espacio
+                    // de pelea (v1.244), igual en la de EXP.
                     x.put("curaComoAtaque", false).put("modoDeAtaque", "apenas-basico")
                     x.put("postura", (x.optJSONObject("postura") ?: org.json.JSONObject()).put("tipo", roidle.nucleo.Rol.CUERPO.postura))
                 }
             }
         }
         val alVolver = config?.let { roidle.nucleo.EditarConfig.copiar(it) }
-        fun guardarVisita() = s.pracaActiva?.let { v ->
+        // Solo una visita que ya empezó (v1.244: con el cambio de espacio antes, todavía no hay visita nueva y la de antes está terminada).
+        fun guardarVisita() = s.pracaActiva?.takeIf { !it.terminado }?.let { v ->
+            pracaGuardada[nombre] = v
             Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, alVolver?.toString(), ahora))
         }
         // En grupo, el que va 10 niveles o más arriba del de menor nivel no entra a la de EXP (la de Zeny sí): ahí cada uno caza solo y se
@@ -1165,15 +1233,15 @@ class ServicioCaza : Service() {
             s.salirDeLaFilaDePraca(); return
         }
         if (turno) {
-            if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver)) {
+            if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null)) {
                 guardarVisita()
-                Registro.anotar("${quien}Praça de EXP: me tocó en la fila; entro${if (acolito) " (la de mortos-vivos, con Curar)" else ""}.")
+                Registro.anotar("${quien}Praça de EXP: me tocó en la fila; entro${if (acolito) " (la de mortos-vivos, con Curar)" else if (pelea) " (con el espacio de pelea de las builds de puntos)" else ""}.")
             }
             return
         }
         val lista = s.pracas ?: return
         // Un apoyo puro: la de EXP solo si es de la línea del Acólito con Curar (la de mortos-vivos); la de Zeny, todos.
-        val cuales = (if (apoyoPuro && !acolito) listOf("zeny") else listOf("exp", "zeny")).filter { it != "exp" || esperaExp == null }
+        val cuales = (if (apoyoPuro && !acolito && !pelea) listOf("zeny") else listOf("exp", "zeny")).filter { it != "exp" || esperaExp == null }
         // La de EXP espera por la diferencia con el de menor nivel: se dice una vez (mientras siga igual).
         if (esperaExp != null && lista.any { it.id == "exp" && it.libre && (it.restanteMs ?: Long.MAX_VALUE) > 120_000 } && pracaAvisoGrupo[nombre] != esperaExp) {
             pracaAvisoGrupo[nombre] = esperaExp
@@ -1190,10 +1258,11 @@ class ServicioCaza : Service() {
         }
         pracaAvisoMunicion.remove(nombre)
         val mortos = acolito && p.id == "exp"
-        if (s.irAPraca(p, mortosVivos = mortos, configAdentro = adentroPara(p.id), configAlVolver = alVolver)) {
+        if (s.irAPraca(p, mortosVivos = mortos, configAdentro = adentroPara(p.id), configAlVolver = alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null)) {
             guardarVisita()
             Registro.anotar("${quien}${p.nombre}: tiene tiempo libre hoy (${p.texto()}); voy sola" +
-                (if (mortos) " (la de mortos-vivos, con Curar)" else if (apoyoPuro) " (como apoyo puro, a golpes contra los Porings)" else "") +
+                (if (mortos) " (la de mortos-vivos, con Curar)" else if (pelea) " (con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a golpes)"
+                else if (apoyoPuro) " (como apoyo puro, a golpes contra los Porings)" else "") +
                 ". El grupo no entra: los demás siguen cazando.")
         }
     }

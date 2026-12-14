@@ -6746,3 +6746,132 @@ probar otra arma y el reparto de la Guarida.
     `RevisionV188Test`, `MontadoV240Test`);
   - la Guarida sin medidas, igual que la v1.240 (`GuaridaConOtrosV240Test`).
 - El núcleo: 192 archivos de prueba, 1.063 pruebas, todas bien. La app, en «Pruebas».
+
+## El sacerdote que no alcanza al grupo: el espacio de pelea de las builds de puntos (v1.244, 14-dic-2026)
+
+**Pedido** (Angel): «Volvieron a dejar muy atrás al sacerdote». «El problema es que no tomas en cuenta que el sacerdote no hace nada
+de daño y tarda demasiado en matar, aún en la plaza de exp no es lo mismo». «Ya me sacan 20 niveles o más al sacerdote… Piensa en una
+solución.»
+
+### Lo que pasaba
+
+- El grupo: Sarket (Espadachín 37, la principal), NimbeSliner (Cazador 36), Nifemm (Bardo 36) y Darilk (Acólito 20, de apoyo puro:
+  FUE 1, AGI 1, VIT 12, INT 35, DES 2, SUE 1, con la Maza para principiantes).
+- Con más de 15 niveles de diferencia el juego no reparte la EXP a nadie. Desde la v1.177 el apoyo que queda fuera caza por su cuenta
+  hasta volver a 12. Pero con INT y VIT casi no mata. Medido con el motor del juego, a golpes con su maza:
+
+  | Nivel | Con sus atributos de apoyo | Con FUE y DES (el espacio de pelea) |
+  |---|---|---|
+  | 20 | 14 mil EXP/h | 58 mil EXP/h |
+  | 25 | 28 mil EXP/h | 153 mil EXP/h |
+  | 32 | 25 mil EXP/h | 139 mil EXP/h |
+
+  Cazando sola, sus 14 mil por hora no alcanzan a los de arriba, que siguen subiendo.
+- En la Praça de EXP pasaba lo mismo: adentro cada uno caza solo y ella casi no mata. Su última visita terminó a los 3 min sin cazar.
+- La regla de la v1.178 (la praça de EXP espera al que va 10 o más arriba del de menor nivel) solo se miraba al entrar. Con 9 de
+  diferencia los demás entraban y adentro subían varios niveles de una (Sarket 18 min, los arqueros 12). Al salir, Darilk ya había
+  quedado fuera del reparto.
+
+### Qué cambia
+
+**1. El espacio de pelea** (`VagasDeAtributos`, `VagaDePelea`, `MandadoDeVaga`).
+- Las «Builds de puntos» del juego guardan hasta 5 repartos de los puntos de atributo por personaje («Espacio N de build de puntos»).
+  El 1 (Principal) y el 2 son gratis; el 3 pide VIP; el 4 y el 5 se compran.
+  - Cambiar de espacio es gratis: devuelve todos los puntos y aplica el reparto del otro al instante. Un espacio vacío deja todos los
+    puntos libres. El que está en uso se actualiza solo al poner puntos.
+  - Para cambiar hay que estar vivo, fuera de combate, con el bot apagado y a 1 min o más del último cambio. Solo cambian los 6
+    atributos: las habilidades, el equipo y la config del bot quedan.
+  - La app usa los mensajes del juego (`CZ_RAGIDLE_BUILDS_ACAO` 4010: pedir y cambiar; `ZC_RAGIDLE_BUILDS` 4009: el retrato de los 5
+    espacios). Los lee con las mismas reglas que el cliente.
+- El apoyo puro de la línea del Acólito (Acólito, Sacerdote y sus transclases) usa dos espacios:
+  - el 1, con sus puntos de siempre, cuando va con el grupo (cura y da buffs);
+  - el 2, el de pelea, cuando caza sola: fuera del reparto, con el mapa del líder cerrado para ella o en su praça.
+- El espacio de pelea tiene su propia build: FUE primero, después DES y AGI, y nunca INT ni SUE.
+
+  | Niveles | FUE | AGI | VIT | INT | DES | SUE |
+  |---|---|---|---|---|---|---|
+  | 1–25 | 40 | 1 | 1 | 1 | 20 | 1 |
+  | 26–40 | 50 | 12 | 1 | 1 | 30 | 1 |
+  | 41–55 | 60 | 30 | 10 | 1 | 35 | 1 |
+  | 56–70 | 70 | 53 | 25 | 1 | 30 | 1 |
+  | 71–85 | 85 | 63 | 30 | 1 | 38 | 1 |
+  | 86–99 | 95 | 78 | 35 | 1 | 45 | 1 |
+
+  - Con los puntos de Darilk: nivel 20, FUE 33 y DES 16; nivel 25, FUE 38 y DES 19; nivel 32, FUE 41, AGI 11 y DES 25.
+  - Medido con el motor contra la build de batalla del sacerdote, con la Maza: entre 20 y 45 % más EXP por hora del nivel 15 al 50
+    (nivel 20: 50 mil contra 40 mil; nivel 25: 127 mil contra 87 mil; nivel 40: 105 mil contra 73 mil).
+- El cambio lo hace la sesión del personaje:
+  - pausa el bot y, 3 s después, fuera de combate, pide el espacio. Si el juego dice que todavía está en combate, espera 3 s y pide de
+    nuevo, hasta 3 veces;
+  - con el cambio hecho vuelve a cazar donde estaba;
+  - si el juego no deja cambiar, espera lo que pide el juego (o 2 min; tras 3 rechazos seguidos, 30 min) y vuelve a cazar;
+  - pide el retrato de los espacios al conectar y cada 10 min. Si el juego no lo manda en 3 pedidos, reparte los puntos como siempre.
+- Los puntos de atributo:
+  - en el espacio de pelea, con su build; en el de apoyo, con la de siempre. Las habilidades siguen siempre la build de siempre;
+  - mientras no sabe en qué espacio está, o en el de pelea con el grupo esperando que vuelva al de apoyo, los guarda: «Build: guardo N
+    puntos de atributo hasta saber en qué espacio de las builds de puntos estoy (o hasta volver al de apoyo).»;
+  - adentro de una praça también se reparten (v1.244; antes esperaban hasta salir, 30–60 min).
+- Lo tuyo no se toca:
+  - la app solo usa los espacios 1 y 2, y el 2 solo si está vacío o tiene un reparto de pelea (INT y SUE en 1);
+  - con tus puntos guardados en el 2, o usando el 3, el 4 o el 5, lo dice una vez y no cambia nada: «Builds de puntos: no cambio de
+    espacio porque el espacio 2 tiene tus puntos guardados (con INT o SUE); los dejo como están.»;
+  - si la app la pasó al 2 y después deja de manejar sus espacios (por ejemplo, cambió su papel), la devuelve al 1.
+- Cazando sola con el espacio de pelea pega con la maza: el mapa para subir se elige sin Curar contra los no muertos (con INT 1 casi
+  no hiere) y con su fuerza de ahora. El registro: «Para alcanzar al grupo cazo en … (con el espacio de pelea: FUE, DES y AGI, a
+  golpes).»
+
+**2. Su praça, con el espacio de pelea.**
+- El apoyo puro de la línea del Acólito entra a la Praça de EXP común (no a la de mortos-vivos con Curar) con el espacio de pelea, a
+  golpes: «Praça de EXP: tiene tiempo libre hoy (…); voy sola (con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a
+  golpes).»
+- Primero cambia de espacio y entra apenas el juego lo confirma. Si ahora no se puede cambiar (sin el retrato, con la espera del juego
+  o con tus puntos en el 2), no entra: lo intenta en la revisión siguiente.
+- Al salir vuelve a su mapa y, ahí, al espacio de apoyo si va con el grupo.
+
+**3. La Praça de EXP, mirada todo el tiempo.** Adentro, en grupo, quien queda 10 niveles o más arriba del de menor nivel sale y vuelve
+a cazar con el grupo (`MandadoDePraca.porElGrupo`, resultado `GRUPO`): «Praça de EXP: voy 10 niveles arriba del de menor nivel del
+grupo (Nv 21): salgo para no dejarlo fuera del reparto de EXP (lo que me queda de hoy lo uso cuando me alcance).»
+- El tiempo de hoy solo corre adentro: lo que queda lo usa cuando el de abajo lo alcance (la regla de la entrada lo espera).
+- Vale para la principal y los acompañantes. La de Zeny no cambia.
+
+**4. Vuelve con el grupo a 14 niveles** (`ApoyoAtrasado.VUELVE_A`, antes 12). Dentro del reparto el de abajo sube mucho más rápido
+(necesita mucha menos EXP por nivel). Para salir sigue haciendo falta más de 15, como reparte el juego.
+
+### Lo que queda
+
+- El espacio de pelea es solo para el apoyo puro de la línea del Acólito. Otro apoyo puro (el Bardo con instrumento) mata con sus
+  ataques y no lo necesita.
+- Con el grupo, el sacerdote sigue con sus puntos de apoyo: en el reparto sube con los demás.
+- Si cambias de espacio a mano en el juego, la app lo ve en el retrato siguiente (lo pide cada 10 min): con el 1 o el 2 vuelve al que
+  quiere; con el 3, el 4 o el 5 no toca nada.
+- Cada cambio pausa el bot de 3 a 12 s. Solo cambia al salir a cazar sola, al entrar a su praça y al volver al grupo.
+
+### Comprobar en vivo
+
+- En el registro de Darilk, cazando aparte: «Builds de puntos: paso al espacio 2 (cazo sola para alcanzar al grupo: con FUE y DES
+  mato mucho más que con INT); pauso el bot para cambiar.» y «Builds de puntos: ya estoy en el espacio 2 (…).».
+- En el juego, en Builds de puntos de Darilk: el espacio 2 en uso, con FUE y DES; el 1, con sus puntos de apoyo (INT 35).
+- Sus abates por hora y su EXP por hora cazando sola: de 4 a 5 veces lo de antes.
+- Al quedar a 14 niveles: «Ya estoy a 14 niveles del más alto del grupo: vuelvo con el grupo.» y «Builds de puntos: paso al espacio 1
+  (con el grupo, con mis atributos de apoyo)…».
+- En la Praça de EXP con el grupo: los de arriba salen al quedar 10 por encima de Darilk.
+
+### Comprobado
+
+- `EspacioDePeleaV244Test` (10 pruebas):
+  - el retrato se lee como lo lee el cliente (y se descarta lo que el cliente descarta); los pedidos van como los arma el cliente;
+  - qué espacio quiere cada uno: el apoyo puro del Acólito, el de pelea sola y el de apoyo con el grupo; los demás, ninguno;
+  - el espacio 2 sirve vacío o de pelea; con tus puntos ahí o con otro espacio en uso, no se toca;
+  - la build de pelea reparte FUE 33 y DES 16 a nivel 20, FUE 38 y DES 19 a nivel 25, y a nivel 99 sigue sin INT ni SUE;
+  - el cambio: pausa, espera fuera de combate, pide, vuelve a cazar; en combate reintenta; otro rechazo termina con la espera del
+    juego; sin respuesta en 10 s, termina; con la praça después, no vuelve a cazar; un corte no cuenta como rechazo;
+  - la salida de la Praça de EXP por el grupo (y que la de Zeny y antes de entrar no cambian);
+  - el regreso con el grupo a 14.
+- `SesionTest` (4 pruebas nuevas), con la sesión completa:
+  - cazando sola: pide los espacios, guarda los puntos hasta saber, pasa al 2, reparte FUE y DES, y si la app deja de manejarlos
+    vuelve al 1 (después del minuto del juego);
+  - con tus puntos en el 2 o con el espacio 3 en uso, no pide ningún cambio y los puntos siguen con la build de siempre;
+  - a la praça: cambia primero, entra al confirmarse, adentro reparte FUE y DES, y al volver a su mapa pasa al espacio 1;
+  - sin poder cambiar ahora, no entra; ya en el espacio de pelea, entra directo.
+- `ApoyoAtrasadoTest` y `RevisionV200Test`, con el regreso a 14.
+- El núcleo: 193 archivos de prueba, 1.077 pruebas, todas bien. La app, en «Pruebas».

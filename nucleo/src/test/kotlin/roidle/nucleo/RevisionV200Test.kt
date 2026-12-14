@@ -148,7 +148,7 @@ class RevisionV200Test {
     @Test fun `el que quedo muy por encima de la principal renacida caza aparte hasta que ella se acerque`() {
         assertTrue(ApoyoAtrasado.adelantado(false, 60, 25))   // 35 por encima: aparte
         assertFalse(ApoyoAtrasado.adelantado(false, 50, 25))  // 25: con el grupo
-        assertTrue(ApoyoAtrasado.adelantado(true, 40, 25))    // ya aparte: sigue hasta quedar a 12 o menos
+        assertTrue(ApoyoAtrasado.adelantado(true, 40, 25))    // ya aparte: sigue hasta quedar a 14 o menos (v1.244; antes 12)
         assertFalse(ApoyoAtrasado.adelantado(true, 37, 25))
         assertTrue(ApoyoAtrasado.adelantado(true, 0, 25)); assertFalse(ApoyoAtrasado.adelantado(false, 60, 0)) // sin niveles: como estaba
     }
