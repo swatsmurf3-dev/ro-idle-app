@@ -100,11 +100,12 @@ object Actuaciones {
      * Null si [pct] no le gana. [yaPuesta]: el servidor ya la cuenta en su velocidad (solo se anota que está).
      */
     fun acelerar(l: Luchador, pct: Int, yaPuesta: Boolean = false): Luchador? {
-        val actual = if (l.armaTipo in l.aceleraCon) max(30, l.aceleraPct) else l.aceleraPct
+        val actual = l.aceleracionCon(l.armaTipo)
         if (pct <= actual) return null
         if (yaPuesta) return l.copy(aceleraPct = pct)
-        val f = (100.0 - pct) / (100.0 - actual)
-        return l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * f).toInt()), aceleraPct = pct)
+        // v1.243: −10 milésimas por cada % de más en la suma de las tasas del retraso, con la montura y el equipo, como el juego
+        // ([Luchador.retrasoConTasa]). A pie y sin velocidad del equipo da lo mismo que antes, (100 − pct) / (100 − lo que tenía).
+        return l.copy(amotionMs = l.retrasoConTasa(-10 * (pct - actual)), aceleraPct = pct)
     }
 
     /**

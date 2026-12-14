@@ -224,7 +224,8 @@ object Buffs {
             atkStatus = max(0, yo.atkStatus + atkDe(b) - atkDe(a)),
             hit = yo.hit + dex, flee = yo.flee + agi,
             criticoPct = yo.criticoPct + (Luchador.criticoEstimado(b.luk) - Luchador.criticoEstimado(a.luk)) * (if (yo.armaTipo == "Katar") 2 else 1),
-            amotionMs = (yo.amotionMs - base * (4 * agi + dex) / 1000).coerceIn(100, 2000),
+            // Lo que quitan AGI y DES, por la suma de las tasas del retraso (v1.243; motor del juego, `e3`): con la Rapidez, el 70 %.
+            amotionMs = (yo.amotionMs - base * (4 * agi + dex) / 1000 * yo.tasaDelRetraso / 1000).coerceIn(100, 2000),
             matkMin = if (yo.matkMax > 0) max(0, yo.matkMin + mMin(b) - mMin(a)) else yo.matkMin,
             matkMax = if (yo.matkMax > 0) max(0, yo.matkMax + mMax(b) - mMax(a)) else yo.matkMax,
         )

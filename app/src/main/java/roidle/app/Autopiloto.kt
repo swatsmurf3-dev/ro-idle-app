@@ -517,6 +517,13 @@ object Autopiloto {
         alGuardarMemoria?.invoke()
     }
 
+    /**
+     * Una medida de 5 min del reparto en la Guarida (v1.243; la llama Registro.medir): cuánto se llevó cada uno de los demás del canal
+     * respecto de ti, o null si la medida no dice nada del reparto (entonces va a [medir]).
+     */
+    fun medirReparto(mapa: String, abatesReales: Double, capacidad: Double, oferta: Double, otros: Int, minutos: Double): Double? =
+        memoria.medirReparto(mapa, abatesReales, capacidad, oferta, otros, minutos)?.also { alGuardarMemoria?.invoke() }
+
     fun murio(mapa: String) { memoria.murio(mapa); alGuardarMemoria?.invoke() }
 
     @Volatile var alGuardarMemoria: (() -> Unit)? = null

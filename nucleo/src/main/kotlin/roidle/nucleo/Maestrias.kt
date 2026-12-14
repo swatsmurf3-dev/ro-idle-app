@@ -41,6 +41,7 @@ object Maestrias {
     // v1.240, también de la tabla del motor (`Bs`, battle.cpp:2349-2352 y 2373-2375).
     const val BRANDIR_LANZA = 57         // Blandir Lanza (Brandir Lança): solo sale montado en el Peco Peco (`Requires.State: Riding`)
     const val MONTARIA = 63              // Montaria: la que deja subir al Peco Peco
+    const val MAESTRIA_CABALLERIA = 64   // montado, el golpe tarda un 50 % más menos un 10 % por nivel (v1.243; motor del juego, `bc`)
     const val CORRER = 411               // Velocidad del Taekwon (Corrida): +10 ATK por nivel sin arma
     const val ACCION_EN_CADENA = 511      // del Pistolero: golpe doble con revólver (estimado)
 
@@ -57,6 +58,7 @@ object Maestrias {
         PUNO_DE_HIERRO to "Puños de Hierro", FLAGELO to "Flagelo del Demonio", ODIO_FERAS to "Azote Bestial", MAESTRIA_HACHA to "Maestría de Hacha",
         ESTUDIO_LIBROS to "Estudio", LECCIONES_MUSICA to "Lecciones de Música", LECCIONES_DANZA to "Lecciones de Baile",
         BRANDIR_LANZA to "Blandir Lanza", MONTARIA to "Montar Peco Peco", CORRER to "Velocidad", ACCION_EN_CADENA to "Acción en Cadena",
+        MAESTRIA_CABALLERIA to "Maestría de Caballería",
     )
     fun nombre(id: Int): String = NOMBRES[id] ?: "habilidad $id"
 
@@ -205,13 +207,24 @@ object Maestrias {
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0
         if (cura > 0) notas += "${nombre(RECUPERAR_HP)} +%.1f HP/s".format(cura)
 
+        // Montado (v1.243; motor del juego, `bc`): +500 milésimas en la suma de las tasas del retraso, 100 menos por nivel de Maestría de
+        // Caballería. El retraso del servidor ya lo trae; con esto la Rapidez y lo demás se suman a esa cuenta como en el juego.
+        val montura = if (yo.montado == true) max(0, 500 - 100 * nv(MAESTRIA_CABALLERIA)) else 0
+        if (montura > 0) notas += "montado: golpe un ${montura / 10}% más lento (${nombre(MAESTRIA_CABALLERIA)} Nv ${nv(MAESTRIA_CABALLERIA)})"
+        val conMontura = yo.copy(tasaMontura = montura)
         var amotion = yo.amotionMs
         val sinBuff = amotionSinBuff(yo)
-        // «servidor · arma de referencia» también viene del servidor.
-        val yaRapido = yo.fuente.startsWith("servidor") && amotion <= sinBuff * 0.8
+        // «servidor · arma de referencia» también viene del servidor. Ya trae el buff si tarda 200 milésimas menos que sin él (la Rapidez
+        // quita 300): con la montura y el equipo en la cuenta (v1.243; antes, el 80 % de lo de a pie, y montado sin la Maestría de
+        // Caballería la Rapidez se contaba dos veces).
+        val yaRapido = yo.fuente.startsWith("servidor") && amotion.toLong() * 1000 <= sinBuff.toLong() * (conMontura.tasaDelRetraso - 200)
         val acelera = (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot && arma == "2hSword") ||
             (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot && arma in CON_HACHA_O_MAZA)
-        if (acelera && !yaRapido) { amotion = max(AjustesDelJuego.AMOTION_MINIMA_MS, (amotion * 0.7).toInt()); notas += "ataque 30% más rápido (buff)" }
+        if (acelera && !yaRapido) {
+            val antes = conMontura.tasaDelRetraso
+            amotion = conMontura.retrasoConTasa(-300)
+            notas += "ataque ${300 * 100 / antes}% más rápido (buff)"
+        }
         val mult = if (nv(FUERZA_VIOLENTA) > 0 && FUERZA_VIOLENTA in usaElBot) 1 + 0.05 * nv(FUERZA_VIOLENTA) else 1.0
         if (mult > 1) notas += "${nombre(FUERZA_VIOLENTA)} +${((mult - 1) * 100).toInt()}% daño"
         val perfecto = nv(MANEJO_PERFECTO) > 0 && MANEJO_PERFECTO in usaElBot
@@ -232,7 +245,7 @@ object Maestrias {
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
             katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
-            curaPocionPct = max(yo.curaPocionPct, pocion),
+            curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,
         )
     }
 

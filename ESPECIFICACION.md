@@ -6647,3 +6647,102 @@ escritas; la app las corrige al leerlas:
   - la del traductor («Júntalo y entrégalo») y la de los cursos del grupo («Salsa dulce (se compra en la tienda Ingredientes, en
     Comodo)»), como en el juego.
 - El núcleo, ya con lo de la v1.241: 190 archivos de prueba, 1.052 pruebas, todas bien. La app, en «Pruebas».
+
+## La velocidad de ataque como la suma el juego y lo que te toca en la Guarida (v1.243, 14-dic-2026)
+
+**Pedido** (Angel): «Continúa con lo restante»: los dos puntos de la v1.240 que la v1.242 dejó para esta versión, el ASPD montado al
+probar otra arma y el reparto de la Guarida.
+
+### Lo que pasaba
+
+- El juego hace una sola cuenta para la velocidad de ataque (motor del juego, `e3`): retraso = (la base de la clase con el arma − lo
+  de AGI y DES) × (1000 + tasas) / 1000. Las tasas son milésimas y se suman:
+  - la montura: montado en el Peco Peco, +500, y 100 menos por nivel de Maestría de Caballería (`bc`). Sin ella, el golpe tarda un
+    50 % más; con el nivel 5, lo mismo que a pie;
+  - el equipo: −10 por cada % de velocidad;
+  - el mayor de los buffs que no se suman: −300 con Mandoble Acelerado (la «Rapidez» de abajo) o Ráfaga de Adrenalina, o lo que dé
+    el grupo;
+  - en cada golpe, además, el bono de la clase: −100 (−150 el Taekwon; `iC`).
+- La app partía del retraso del servidor, que ya trae todo eso, y multiplicaba encima: la Rapidez por 0,7, el equipo por su %, el bono
+  por 0,9. A pie y sin nada más da lo mismo, pero con otras tasas no:
+  - montado sin la Maestría de Caballería, la Rapidez acortaba el golpe un 30 %; en el juego, un 20 % (de 1.500 a 1.200);
+  - si el servidor ya traía la Rapidez, la app no lo notaba y la contaba dos veces: el golpe salía un 30 % más corto que en el juego.
+    Para darla por puesta buscaba un retraso del 80 % del de a pie, y montado no llega;
+  - al probar otra arma montado, la Rapidez se ponía o se quitaba con el mismo 0,7;
+  - el bono de cada golpe: con la Rapidez, el golpe dura 600 de 700 milésimas, no el 90 % de 700. La app lo contaba un 5 % más lento;
+  - la AGI y la DES (Aumentar AGI, Bendición, una pieza) quitaban lo suyo sin la tasa. Con la Rapidez, en el juego quitan el 70 % de
+    eso.
+- En la Guarida, desde la v1.240, con otros jugadores en el canal te tocaba uno de cada 1 + los otros de los que vuelven. Es decir,
+  cada uno se llevaba lo mismo que tú:
+  - con todos esperando a que vuelvan es lo esperable, porque el que mata más lento también pasa casi todo el tiempo esperando;
+  - pero no siempre pasa: los del canal pueden estar en la ciudad, cazar otros monstruos o no poder con los de la Guarida.
+- Lo que la app mide no lo arreglaba:
+  - cada 5 min compara lo que mataste con el cálculo, pero en la Guarida esa medida corregía el ritmo del mapa y la calibración
+    general, que son de lo que tardas en matar;
+  - el ritmo corregido podía pasar de los monstruos que vuelven.
+
+### Qué cambia
+
+**1. La velocidad de ataque, sumada como en el juego** (`Luchador.tasaDelRetraso` y `retrasoConTasa`).
+- La app sabe la suma de las tasas de cada personaje: 1000, más la montura (según la Maestría de Caballería), menos 10 por cada % de
+  velocidad del equipo y del mayor de los buffs.
+- La Rapidez, la Ráfaga de Adrenalina, la velocidad del grupo (los espíritus, el Asesino del Desierto) y la de las piezas entran en esa
+  suma en vez de multiplicar el retraso:
+  - montado sin la Maestría, la Rapidez lleva el golpe de 1.500 a 1.200 (20 % más rápido);
+  - con la Maestría a 3, de 1.200 a 900 (25 %);
+  - a pie o con la Maestría a 5, igual que antes (30 %).
+- Las notas lo dicen: «ataque 20% más rápido (buff)» y, montado, «montado: golpe un 50% más lento (Maestría de Caballería Nv 0)».
+- La Rapidez ya puesta (lo dice el servidor) se reconoce porque el golpe tarda 200 milésimas menos que sin ella, con la montura y el
+  equipo en la cuenta. Ya no se cuenta dos veces.
+- Al probar otra arma (la espada de dos manos, el hacha), la Rapidez o la Adrenalina entran o salen de la misma suma.
+- El bono de cada golpe va en la misma suma: con la Rapidez, 600 de 700.
+- Lo que quitan la AGI y la DES sale de la base de la clase y luego pasa por la suma de las tasas.
+- A pie, sin piezas de velocidad ni buffs, todo da igual que antes.
+- El peso: montado, el juego suma 1.000 al peso máximo (`KN_RIDING`). La app usa el peso máximo que manda el servidor, que ya lo trae.
+
+**2. Lo que te toca en la Guarida, medido** (`MemoriaDeMapas.medirReparto` y `reparto`).
+- Cuenta toda medida de 5 min cazando solo en la Guarida, con otros en el canal y matando menos del 80 % de lo que harías sin esperar.
+  Sale cuánto se llevó cada uno de los demás respecto de ti, de lo que mataste y lo que volvió. Con 111 que vuelven por hora y 3 más en
+  el canal:
+  - si mataste 28, cada uno se llevó lo mismo que tú;
+  - si mataste 55, cada uno, un tercio de lo tuyo.
+- El cálculo cuenta a los demás por lo medido. Con 3 más que se llevan la mitad que tú, te toca 1 / (1 + 1,5) de los que vuelven
+  (40 %), no uno de cada 4.
+- El punto de partida sigue siendo «lo mismo que tú» y vale como 3 medidas: lo medido pesa más con cada medida.
+- La nota lo dice: «Con 3 jugadores más en tu canal, te toca ~48% de los que vuelven: lo medido aquí, cada uno se lleva ~36% de lo que
+  tú (12 medidas).» Sin medidas, como en la v1.240: «… te toca uno de cada 4 de los que vuelven.»
+- Esa medida ya no corrige el ritmo del mapa ni la calibración general, porque no dice nada de lo que tardas en matar. El registro
+  dice: «Guarida: 55 abates/h de los 111 que vuelven, con 3 más en el canal: cada uno se llevó ~34% de lo que tú.»
+- El ritmo aprendido de un mapa ya no da más abates de los que vuelven.
+- Lo medido se guarda con lo demás que la app aprende de cada mapa y se olvida junto con el ritmo.
+
+### Lo que queda
+
+- En la Guarida, lo que te toca se aprende cazando ahí. Antes de la primera vez sigue siendo uno de cada 1 + los otros.
+- El juego pone más monstruos en los canales con gente (nota 1.0.6). La Guarida no cambió con la 1.1.0 y no se sabe si esa regla la
+  toca. Si la toca, lo medido lo recoge, pero no más allá de lo que volvería estando solo en el canal.
+- Otros cambios de velocidad (Berserk, los que frenan, como Canto de Batalla o Armadura Espiritual) no entran en la suma. Cuando están
+  puestos, ya vienen en el retraso del servidor.
+- De la v1.242 sigue lo de la prosa de las guías: los monstruos, objetos y mapas, como están escritos, y algunas formas cortas.
+
+### Comprobado
+
+- `VelocidadV243Test` (7 pruebas):
+  - montado sin la Maestría, la Rapidez lleva 1.500 a 1.200 y lo dice;
+  - si el servidor ya la trae, no se cuenta dos veces (también con la Maestría a 3);
+  - con la Maestría a 5 o a pie, igual que antes; con la Maestría a 3, de 1.200 a 900;
+  - montado, al probar la espada de dos manos la Rapidez entra en la suma, y al volver a la de una mano sale;
+  - la velocidad del grupo, también con la montura;
+  - el bono de cada golpe, en la misma suma;
+  - la AGI, por la suma de las tasas.
+- `GuaridaRepartoV243Test` (4 pruebas):
+  - lo que dice cada medida, sus topes y las que no dicen nada del reparto;
+  - cómo se junta con el punto de partida, y que se guarda, se lee (también lo de antes, sin reparto) y se olvida con el ritmo;
+  - el cálculo con lo medido: con 3 más que se llevan un 36 % de lo tuyo, unos 15 abates por hora en vez de 7,8. Solo en el canal no
+    cambia nada;
+  - el ritmo aprendido no pasa de los que vuelven; en el campo de siempre, sí sube.
+- Las pruebas de antes pasan sin cambios:
+  - a pie y sin velocidad del equipo, la Rapidez, la Adrenalina y la del grupo dan lo mismo (`ActuacionesTest`, `AutopilotoTest`,
+    `RevisionV188Test`, `MontadoV240Test`);
+  - la Guarida sin medidas, igual que la v1.240 (`GuaridaConOtrosV240Test`).
+- El núcleo: 192 archivos de prueba, 1.063 pruebas, todas bien. La app, en «Pruebas».

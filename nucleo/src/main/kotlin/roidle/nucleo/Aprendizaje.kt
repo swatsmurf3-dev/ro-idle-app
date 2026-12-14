@@ -26,7 +26,15 @@ class MemoriaDeMapas {
         var horas = 0.0
         /** ln(real/calculado) de EXP por abate, botín por abate y pociones por hora. */
         val extra = HashMap<Medida, ArrayList<Double>>()
+        /**
+         * Donde los monstruos tardan en volver (la Guarida de los Jefes; v1.243): cuánto se llevó cada uno de los demás del canal de los
+         * que vuelven, respecto de lo que te llevas tú (1 = lo mismo), en cada medida ([medirReparto]).
+         */
+        val reparto = ArrayList<Double>()
     }
+
+    /** Lo medido del reparto en un mapa ([reparto]): cuánto se lleva cada uno de los demás respecto de ti, y con cuántas medidas. */
+    data class Reparto(val valor: Double, val muestras: Int)
 
     /** Lo que se mide además del ritmo de abates. */
     enum class Medida(val nombre: String) { EXP("EXP"), BOTIN("botín"), POCIONES("pociones") }
@@ -48,6 +56,10 @@ class MemoriaDeMapas {
         /** Ruido de cada medida de 5 min (en ln). */
         const val SIGMA_MEDIDA = 0.25
         const val MAX_MUESTRAS = 40
+        /** El reparto de la Guarida (v1.243; [reparto]): lo de partida (1, lo mismo que tú) vale como 3 medidas, y queda entre 0,05 y 3. */
+        const val REPARTO_PREVIA = 3.0
+        const val REPARTO_MIN = 0.05
+        const val REPARTO_MAX = 3.0
         /** Lo más que suman las horas de un mapa, que se olvidan la mitad cada 6 h (cazando ahí sin parar): 6 / ln 2 ≈ 8,7 h. */
         val HORAS_MAX = 6.0 / ln(2.0)
 
@@ -76,6 +88,7 @@ class MemoriaDeMapas {
                         x.optJSONObject("x")?.let { xx -> Medida.values().forEach { md -> xx.optJSONArray(md.name)?.let { a ->
                             d.extra[md] = ArrayList((0 until a.length()).map { a.optDouble(it) }.filter { it.isFinite() })
                         } } }
+                        x.optJSONArray("r")?.let { a -> for (i in 0 until a.length()) a.optDouble(i).takeIf { it.isFinite() && it > 0 }?.let { d.reparto += it } }
                         m.mapas[k] = d
                     }
                 }
@@ -90,7 +103,8 @@ class MemoriaDeMapas {
         mapas.forEach { (k, d) ->
             ms.put(k, JSONObject().put("muertes", d.muertes).put("horas", d.horas)
                 .put("m", JSONArray().apply { d.muestras.forEach { s -> put(JSONArray().put(s.ratio).put(s.jugadores).put(s.minutos)) } })
-                .put("x", JSONObject().apply { d.extra.forEach { (md, l) -> put(md.name, JSONArray().apply { l.forEach { put(it) } }) } }))
+                .put("x", JSONObject().apply { d.extra.forEach { (md, l) -> put(md.name, JSONArray().apply { l.forEach { put(it) } }) } })
+                .apply { if (d.reparto.isNotEmpty()) put("r", JSONArray().apply { d.reparto.forEach { put(it) } }) })
         }
         return JSONObject().put("k", porJugador).put("c", JSONArray().put(canalElegido).put(canalTotal)).put("mapas", ms).toString()
     }
@@ -118,7 +132,7 @@ class MemoriaDeMapas {
     @Synchronized
     fun olvidarRitmo() {
         version++
-        mapas.values.forEach { it.muestras.clear() }
+        mapas.values.forEach { it.muestras.clear(); it.reparto.clear() }
         porJugador = 0.004
     }
 
@@ -138,6 +152,36 @@ class MemoriaDeMapas {
         while (d.muestras.size > MAX_MUESTRAS) d.muestras.removeAt(0)
         sumarHoras(d, minutos)
         ajustarPorJugador()
+    }
+
+    /**
+     * Una medida del reparto donde los monstruos tardan en volver (la Guarida de los Jefes; v1.243): [real] abates por hora de verdad,
+     * con [otros] jugadores más en el canal; [capacidad], los que harías solo sin esperar a que vuelvan; [oferta], los que vuelven por
+     * hora de los que cazas. Si mataste bastante menos de lo que podrías (menos del 80 %), lo que faltó se lo llevaron los demás:
+     * de real = oferta / (1 + otros × r) sale r, cuánto se lleva cada uno de ellos respecto de ti (como mucho 3; si te tocó todo, casi
+     * nada). Devuelve r, o null si la medida no dice nada del reparto (solo en el canal, o matando lo que podrías): esa va a [medir].
+     */
+    @Synchronized
+    fun medirReparto(mapa: String, real: Double, capacidad: Double, oferta: Double, otros: Int, minutos: Double): Double? {
+        if (!real.isFinite() || !capacidad.isFinite() || !oferta.isFinite() || !minutos.isFinite()) return null
+        if (real <= 0 || oferta <= 0 || otros <= 0 || minutos <= 0 || real >= capacidad * 0.8) return null
+        version++
+        val r = ((oferta / real - 1) / otros).coerceIn(REPARTO_MIN, REPARTO_MAX)
+        val d = mapas.getOrPut(mapa) { DeMapa() }
+        d.reparto += r
+        while (d.reparto.size > MAX_MUESTRAS) d.reparto.removeAt(0)
+        sumarHoras(d, minutos)
+        return r
+    }
+
+    /**
+     * Cuánto se lleva cada uno de los demás del canal de los monstruos que vuelven en [mapa], respecto de ti (v1.243): lo medido
+     * ([medirReparto]) junto con lo de partida, lo mismo que tú (1), como si valiera [REPARTO_PREVIA] medidas. Null sin medidas.
+     */
+    @Synchronized
+    fun reparto(mapa: String): Reparto? {
+        val l = mapas[mapa]?.reparto?.takeIf { it.isNotEmpty() } ?: return null
+        return Reparto((REPARTO_PREVIA + l.sum()) / (REPARTO_PREVIA + l.size), l.size)
     }
 
     /**

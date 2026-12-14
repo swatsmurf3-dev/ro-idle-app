@@ -319,6 +319,20 @@ Con el próximo diagnóstico confirmar:
       Mosca automática…».
 
       Detalle en `ESPECIFICACION.md`, sección v1.228.
+32. ✓ v1.243 · **La velocidad de ataque y la Guarida, lo que dejó la v1.240.**
+    - *Lo que pasaba:*
+      - montado sin la Maestría de Caballería, Mandoble Acelerado daba un 30 % más de velocidad (en el juego, un 20 %);
+      - si el servidor ya lo traía puesto, la app lo contaba dos veces;
+      - en la Guarida con gente, la app suponía que cada uno de los demás se lleva lo mismo que tú.
+    - *Cómo:*
+      - la velocidad de ataque sale de una sola suma, como en el juego: la montura con la Maestría de Caballería, Mandoble Acelerado,
+        la Ráfaga de Adrenalina, la del grupo y la de las piezas;
+      - lo que te toca en la Guarida se aprende de lo que matas ahí: cuánto se lleva cada uno de los demás del canal.
+    - *Comprobar:*
+      - un Caballero montado con Mandoble Acelerado y sin la Maestría de Caballería: la nota «ataque 20% más rápido (buff)»;
+      - en la Guarida con gente: el registro «Guarida: … cada uno se llevó ~N% de lo que tú.».
+
+      Detalle en `ESPECIFICACION.md`, sección v1.243.
 
 ---
 

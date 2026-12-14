@@ -105,7 +105,8 @@ object Proyeccion {
         fun cambio(k: String) = (entra.bonus[k] ?: 0) + Runas.bono(runasEntra, k) -
             sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
         val l = Buffs.atributos(yo, str = cambio("for"), agi = cambio("agi"), dex = cambio("des"), int = cambio("int"), luk = cambio("sor"))
-        // La velocidad de ataque en porcentaje (runas y algunas piezas): el golpe tarda ese tanto menos.
+        // La velocidad de ataque en porcentaje (runas y algunas piezas): −10 milésimas por cada % en la suma de las tasas del retraso, con
+        // la montura y los buffs (v1.243; antes el golpe tardaba ese % menos de lo que tardaba).
         val aspd = cambio("aspd%")
         // El ATK mágico fijo y en % (piezas y runas): el del servidor ya trae el de lo que sale; se quita y se pone el de lo que entra.
         fun de(k: String) = sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
@@ -129,7 +130,7 @@ object Proyeccion {
             spMaxExtra = l.spMaxExtra + cambio("sp"), spMaxPct = l.spMaxPct + cambio("sp%"),
             atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, hp + cambio("hp")),
             defEquipo = (l.defEquipo + defBonos).coerceAtLeast(0),
-            amotionMs = if (aspd == 0) l.amotionMs else max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * (100 - aspd) / 100.0).toInt()),
+            amotionMs = if (aspd == 0) l.amotionMs else l.retrasoConTasa(-10 * aspd),
             matkMin = if (cambiaMagia) conMagia(l.matkMin) else l.matkMin,
             matkMax = if (cambiaMagia) conMagia(l.matkMax) else l.matkMax)
     }
@@ -173,10 +174,9 @@ object Proyeccion {
         fun pct(v: Int, p: Int): Int = if (p == 0 || v <= 0) v else if (signo > 0) (v * (100.0 + p) / 100.0).toInt() else (v * 100.0 / (100.0 + p).coerceAtLeast(1.0)).toInt()
         val hp = pct(l.hpMax + ef.hp * signo, ef.hpPct)
         fun magia(v: Int) = if (v <= 0) v else max(0, pct(v, ef.matkPct) + ef.matk * signo)
-        val amotion = if (ef.aspdPct == 0 && ef.aspd == 0) l.amotionMs else {
-            val conPct = if (signo > 0) l.amotionMs * (100 - ef.aspdPct) / 100.0 else l.amotionMs * 100.0 / (100 - ef.aspdPct).coerceAtLeast(1)
-            max(AjustesDelJuego.AMOTION_MINIMA_MS, (conPct - 10 * ef.aspd * signo).toInt())
-        }
+        // La velocidad en %, en la suma de las tasas del retraso (v1.243; [Luchador.retrasoConTasa]); la fija, 10 ms por punto.
+        val amotion = if (ef.aspdPct == 0 && ef.aspd == 0) l.amotionMs
+            else max(AjustesDelJuego.AMOTION_MINIMA_MS, l.retrasoConTasa(-10 * ef.aspdPct * signo) - 10 * ef.aspd * signo)
         return l.copy(hpMax = max(1, hp), defEquipo = (l.defEquipo + ef.def * signo).coerceAtLeast(0), hit = l.hit + ef.hit * signo,
             flee = l.flee + ef.flee * signo, criticoPct = (l.criticoPct + ef.crit * signo).coerceAtLeast(0.0),
             spMaxExtra = l.spMaxExtra + ef.sp * signo, spMaxPct = l.spMaxPct + ef.spPct * signo, atkStatus = max(0, l.atkStatus + ef.atk * signo),
@@ -273,11 +273,9 @@ object Proyeccion {
             val bloqueo = if (e.donde and 32 != 0) 0.0 else yo.bloqueo
             // Rapidez a Dos Manos o Adrenalina (30 % más rápido) solo con su tipo de arma: se quita al dejarlo y se pone al tomarlo.
             // Antes una espada de dos manos se probaba sin la Rapidez del Caballero y siempre salía peor que la de una mano.
-            val velocidad = when {
-                tipoAntes in yo.aceleraCon && tipo !in yo.aceleraCon -> 1 / 0.7
-                tipoAntes !in yo.aceleraCon && tipo in yo.aceleraCon -> 0.7
-                else -> 1.0
-            }
+            // v1.243: como el juego, en la suma de las tasas del retraso con la montura, el equipo y lo del grupo, que sigue
+            // ([Luchador.retrasoConTasa]; antes ×0,7: montado sin Maestría de Caballería, la Rapidez valía de más).
+            val tasaArma = -10 * (yo.aceleracionCon(tipo) - yo.aceleracionCon(tipoAntes))
             // La katar dobla toda la probabilidad de crítico (motor del juego; v1.217): al tomarla o dejarla, el crítico va o vuelve.
             val critico = when {
                 tipo == "Katar" && tipoAntes != "Katar" -> yo.criticoPct * 2
@@ -291,7 +289,7 @@ object Proyeccion {
                 atkRefino = 0,
                 armaTipo = tipo, armaNivel = e.nivel,
                 aDistancia = distancia,
-                amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (yo.amotionMs * velocidad * Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)).toInt()),
+                amotionMs = yo.retrasoConTasa(tasaArma, Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)),
                 atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
             ), listOfNotNull(arma, escudo), obj, datos, runas)

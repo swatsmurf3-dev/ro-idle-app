@@ -1149,8 +1149,15 @@ object Registro {
         ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
             (r?.let { " (el cálculo decía ${"%,.0f".format(it.abatesHora)})" } ?: "")
         if (r != null) {
+            // v1.243: en la Guarida, con otros en el canal y matando bastante menos de lo que podrías solo, lo que faltó se lo llevaron
+            // los demás: la medida va al reparto de ese mapa ([roidle.nucleo.MemoriaDeMapas.medirReparto]) y no al ritmo del mapa ni a la
+            // calibración, que son de lo que tardas en matar (antes los torcía).
+            val reparto = if (r.ofertaSolo > 0 && r.otrosEnElCanal > 0)
+                Autopiloto.medirReparto(mapa, 3600 / real, r.abatesSinEspera, r.ofertaSolo, r.otrosEnElCanal, seg / 60.0) else null
             // Para la memoria por mapa: abates reales contra los calculados sin calibrar.
-            Autopiloto.medir(mapa, 3600 / real, r.abatesHora * calibracion, seg / 60.0)
+            if (reparto == null) Autopiloto.medir(mapa, 3600 / real, r.abatesHora * calibracion, seg / 60.0)
+            else anotar("Guarida: ${"%,.0f".format(3600 / real)} abates/h de los ${"%,.0f".format(r.ofertaSolo)} que vuelven, con " +
+                "${r.otrosEnElCanal} más en el canal: cada uno se llevó ~${"%.0f".format(reparto * 100)}% de lo que tú.")
             // EXP y botín por abate, y pociones por hora, reales contra el cálculo.
             val mem = Autopiloto.memoria
             val porAbateCalc = { v: Double -> if (r.abatesHora > 0) v / r.abatesHora else 0.0 }
@@ -1160,9 +1167,11 @@ object Registro {
             anotar("Motor: en 5 min, real contra cálculo — EXP/abate %.0f/%.0f, botín/abate %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
                 expVentana / abates, porAbateCalc(r.expHora), (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora), pocionesVentana / (seg / 3600), r.pocionesHora))
             Autopiloto.alGuardarMemoria?.invoke()
-            calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
-            alCalibrar?.invoke(calibracion)
-            anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
+            if (reparto == null) {
+                calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
+                alCalibrar?.invoke(calibracion)
+                anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
+            }
         }
         medidaAbates = ab; medidaDesde = ahora; reiniciarVentana()
     }
