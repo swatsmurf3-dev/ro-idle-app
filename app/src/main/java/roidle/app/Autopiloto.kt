@@ -226,10 +226,21 @@ object Autopiloto {
             Registro.equipoDelMapa.enPausa(nombre, aqui, ahora))
         if (e != null) equipoDelMapa[nombre] = e else equipoDelMapa.remove(nombre)
         if (candidatas.isEmpty()) return
-        for (otro in Registro.progreso.mapasFrecuentes(nombre).filter { it != aqui }.take(2))
+        // Los otros mapas, solo si cambió lo que se prueba (o cada 30 min): son varias cuentas del motor por pieza.
+        val otros = Registro.progreso.mapasFrecuentes(nombre).filter { it != aqui }.take(2)
+        if (otros.isEmpty()) return
+        val firma = (candidatas.map { "${it.indice}:${it.itemId}+${it.refino}:${it.cartasPuestas}" } + otros + yo.nivel.toString() +
+            mochila.filter { it.equipado }.map { "${it.itemId}+${it.refino}@${it.puesto}" }.sorted()).joinToString("|")
+        val (antes, en) = otrosMapasEn[nombre] ?: ("" to 0L)
+        if (firma == antes && ahora - en < 30 * 60_000L) return
+        otrosMapasEn[nombre] = firma to ahora
+        for (otro in otros)
             roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, otro, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas)
                 ?.let { Registro.equipoDelMapa.anotar(nombre, it, ahora, puesta = false) }
     }
+
+    /** Cuándo y con qué se probaron por última vez los otros mapas de cada uno ([elegirPorMapa]). */
+    private val otrosMapasEn = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
 
     /**
      * El nivel del que menos tiene entre los que cazan contigo: tus acompañantes conectados (estén donde estén en este

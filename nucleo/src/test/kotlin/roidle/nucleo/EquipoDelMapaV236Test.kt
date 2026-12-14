@@ -76,6 +76,10 @@ class EquipoDelMapaV236Test {
         assertTrue(EquipoDelMapa.candidatas(deCruzado() + thara.copy(danada = true), d, "Crusader", 40).isEmpty())
         assertTrue(EquipoDelMapa.candidatas(mochila, d, "Mage", 40).isEmpty())
         assertTrue(EquipoDelMapa.candidatas(deCruzado() + suelta(2316), d, "Crusader", 39).isEmpty())
+        // Como mucho 10 por vuelta, primero las que tienen cartas.
+        val muchas = deCruzado() + List(12) { suelta(ROSARIO) } + thara
+        assertEquals(EquipoDelMapa.MAXIMO_CANDIDATAS, EquipoDelMapa.candidatas(muchas, d, "Crusader", 40).size)
+        assertEquals(thara, EquipoDelMapa.candidatas(muchas, d, "Crusader", 40).first())
     }
 
     @Test fun `lo elegido se recuerda por mapa, la revision no lo quita ahi y la forja no lo refina`() {

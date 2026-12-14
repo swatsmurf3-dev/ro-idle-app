@@ -59,9 +59,13 @@ object EquipoDelMapa {
         return if (cartas.isEmpty()) base else "$base con la ${cartas.joinToString(" y la ")}"
     }
 
+    /** Cuántas piezas de la mochila se prueban como mucho en cada vuelta (cada una es una cuenta del motor por mapa). */
+    const val MAXIMO_CANDIDATAS = 10
+
     /**
      * Las piezas de la mochila que se pueden probar: sin poner, sanas, una por cantidad, de las ranuras de siempre (sin armas, munición ni
-     * visuales), que su clase y su nivel pueden usar.
+     * visuales), que su clase y su nivel pueden usar. Como mucho [MAXIMO_CANDIDATAS]: primero las que tienen cartas y después las que más
+     * valen (con su refino, sus runas y sus cartas).
      */
     fun candidatas(mochila: List<EnMochila>, datos: DatosDelJuego, clase: String?, nivel: Int): List<EnMochila> =
         mochila.filter { o ->
@@ -69,7 +73,9 @@ object EquipoDelMapa {
             val e = datos.objeto(o.itemId)?.equipo ?: return@filter false
             e.grupo == "Armor" && e.donde != 0 && e.donde and 0x3FF.inv() == 0 && e.donde and 2 == 0 && e.donde != Municion.RANURA &&
                 e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel)
-        }
+        }.sortedWith(compareBy<EnMochila>({ if (it.cartasPuestas.isEmpty()) 1 else 0 },
+            { -(EquipoDeBuild.valorDe(it, datos) + it.cartasPuestas.sumOf { c -> EquipoDeBuild.valorDeCarta(datos.objeto(c)) }) }))
+            .take(MAXIMO_CANDIDATAS)
 
     /** Las ranuras donde probar una pieza que va en [donde]: las dos de un accesorio, o la suya. */
     private fun ranuras(donde: Int): List<Int> = if (donde == 136) listOf(8, 128) else listOf(donde)

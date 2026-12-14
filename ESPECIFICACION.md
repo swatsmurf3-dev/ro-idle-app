@@ -5998,6 +5998,7 @@ refinar equipo»)
   - para quien recibe los golpes (el tanque o el que caza solo): baja el riesgo, o gasta al menos un 15 % menos de pociones, sin que la
     EXP por hora baje más de medio por ciento.
 - Primero lo que baja el riesgo; después, lo que más EXP da.
+- Como mucho 10 piezas por vuelta (cada una es una cuenta del motor por mapa): primero las que tienen cartas.
 - El que solo apoya no: el motor no mide sus curas.
 - El servicio se la pone si sigue en ese mapa y con la pieza en la mochila, y lo anota: «Equipo según el mapa (Alrededores de Geffen
   (12)): me pongo Escudo [1] con la Carta Sapo de Thara en lugar de Escudo: 31 % menos pociones.»
@@ -6007,7 +6008,7 @@ refinar equipo»)
   build.
 - En ese mapa no se vuelve a cambiar la misma ranura antes de 30 min: la proyección y los números del servidor pueden no coincidir.
 - Lo de la mochila también se prueba en los otros dos mapas donde más caza (1 h o más en los últimos 14 días;
-  `ProgresoDiario.mapasFrecuentes`). Lo que rinde más ahí se guarda para cuando vuelva.
+  `ProgresoDiario.mapasFrecuentes`), solo si cambió lo que se prueba o cada 30 min. Lo que rinde más ahí se guarda para cuando vuelva.
 - Lo guardado no se vende ni va al armazém mientras quepa en el 10 % de su peso máximo, lo más reciente primero. Se olvida a los 7 días
   sin usarlo.
 - La forja no refina lo puesto por el mapa que no es de su build (es de un solo mapa, y en la forja ya no está en ese mapa). Tampoco
@@ -6028,6 +6029,7 @@ ahí.
   - la pieza propia se proyecta con su refino y sus cartas; lo de las cartas que salen se va; el Sapo de Thara va en sus efectos;
   - un Cruzado con el Escudo [1] con el Sapo de Thara en la mochila: con los Cobolds (todos humanoides) se lo pone (31 % menos
     pociones); en el Campo de Prontera (sin humanoides), no; con la ranura en pausa, tampoco; ni la rota ni la de otra clase o nivel;
+    como mucho 10 piezas, primero las que tienen cartas;
   - lo elegido se recuerda por mapa; ahí la revisión no cambia esa ranura y sí las demás; la forja no refina lo que no es de la build;
     se guarda mientras quepa en el 10 % del peso; se olvida a los 7 días; se guarda y se lee igual;
   - los mapas donde más caza, de más a menos horas.
