@@ -515,7 +515,7 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     - sus atributos por fase, con 52 puntos más;
     - su orden de habilidades: Aprendiz T 9 puntos, la 1ª clase T 39 (hasta el job 40) y la 2ª trascendida 69;
     - su porqué, sus cuidados y sus cálculos con el motor del juego.
-  - Desde Aprendiz T, la app reparte los puntos con esa parte sola. La build elegida no cambia: es la misma, con el mismo id.
+  - Desde Aprendiz T, la app reparte sola los puntos con esa parte. La build elegida no cambia: es la misma, con el mismo id.
   - En Builds se ve con el selector «Antes de renacer / Trascendida». En BOT, el nombre y las fases son los de la parte que sigue.
 - ✓ v1.239 · **9.2 Las habilidades trascendidas en el bot:**
   - Aura de Espada, Escudo Reflectante y Visión Total, como apoyo propio.
