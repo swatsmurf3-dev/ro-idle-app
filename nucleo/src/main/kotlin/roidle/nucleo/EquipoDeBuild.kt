@@ -48,11 +48,22 @@ object EquipoDeBuild {
 
     data class Revision(val build: Build, val fase: EquipoDeFase, val lineas: List<Linea>, val cartas: List<String>,
                         /** Lo mejor de fuera de la build por ranura (v1.230; vacío si no se pidió): una por fuente y ranura. */
-                        val fuera: List<Alcanzable> = emptyList()) {
+                        val fuera: List<Alcanzable> = emptyList(),
+                        /**
+                         * Lo de la fase siguiente que se compra de antemano (v1.233; [ADELANTO_NIVELES]): compras ([Estado.COMPRAR]) que van
+                         * después de las de la fase de ahora ([DirectorDeEquipo.planDeLaBuild]). No cuentan en [faltan].
+                         */
+                        val adelanto: List<Linea> = emptyList()) {
         val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
         fun titulo(): String = "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " +
             if (faltan == 0) "equipo completo" else "faltan $faltan piezas"
     }
+
+    /**
+     * A cuántos niveles de la fase siguiente se empieza a comprar lo suyo (v1.233; [Revision.adelanto]): con lo que sobra después de lo de
+     * la fase de ahora, para llegar con la pieza puesta y refinada en vez de esperar al nivel para comprarla y refinarla.
+     */
+    const val ADELANTO_NIVELES = 3
 
     /** Lo que se prepara en la mochila: índice → refino al que se lleva, y las ranuras cuya pieza puesta se va a cambiar. */
     data class Preparacion(val piezas: Map<Int, Int>, val reemplazar: Long)
@@ -66,9 +77,38 @@ object EquipoDeBuild {
         // Lo puesto en la ranura de una compra ya decidida tampoco se refina (v1.200: antes la forja lo subía minutos antes de cambiarlo,
         // y si quedaba por encima de la nueva, a esa había que refinarla también). [comprar] dice cuáles: la app sabe si le alcanza y si
         // ya se intentó hoy (una compra que no sale no deja sin refinar lo puesto).
-        val compras = r?.lineas.orEmpty().filter { it.estado == Estado.COMPRAR && !it.vacia && comprar(it) }
+        val compras = (r?.lineas.orEmpty() + r?.adelanto.orEmpty()).filter { it.estado == Estado.COMPRAR && !it.vacia && comprar(it) }
         return Preparacion(l.associate { it.indice!! to it.refinarA },
             (l + compras).fold(0L) { m, x -> m or (x.ponerEn.takeIf { it != 0 } ?: datos.objeto(x.objeto)?.equipo?.donde ?: 0).toLong() })
+    }
+
+    /**
+     * Dónde va primero el refino arriesgado (v1.233; [PlanDeRefino.evaluar] con `primero`), por objeto y ranura (la máscara de lo puesto):
+     * - el arma del que pega ([apoyo] = false): es lo que más sube su daño;
+     * - lo definitivo: la pieza que su build deja hasta el final (está en la lista de su ranura en la última fase y, con [datos], ninguna
+     *   de las que esa lista pone antes se vende en Prontera: si se vende, la compra la cambia), o la de una ranura que ninguna fase desde
+     *   la de ahora pide. Las Botas del Cruzado son definitivas (las Botas de Vidar de la última fase no se venden); sus Gafas de
+     *   Protección no (la última fase pone antes el Yelmo, que sí).
+     * Lo que se cambia en una fase siguiente va después: el nivel que suba con riesgo se pierde al cambiarla. Lo de la mochila, nunca (ahí
+     * solo hay pasos seguros). Sin build con su equipo por fase, null: todo por igual.
+     */
+    fun refinoPrimero(build: Build?, nivel: Int, apoyo: Boolean, datos: DatosDelJuego? = null): ((Int, Long) -> Boolean)? {
+        val fases = build?.equipoCompleto?.takeIf { it.isNotEmpty() } ?: return null
+        val actual = build.equipoEn(nivel) ?: return null
+        val ultima = fases.last()
+        val desdeAhora = fases.filter { it.desde >= actual.desde }
+        fun seQueda(p: PiezaDeBuild, itemId: Int): Boolean {
+            val i = p.todas.indexOf(itemId)
+            return i >= 0 && (datos == null || p.todas.take(i).none { tiendaEnProntera(it, datos) != null })
+        }
+        return { itemId, ranura ->
+            when {
+                ranura == 0L -> false
+                ranura and 2L != 0L -> !apoyo
+                else -> RanuraDeBuild.values().filter { it != RanuraDeBuild.ARMA && it != RanuraDeBuild.MUNICION && it.mascara.toLong() and ranura != 0L }
+                    .any { r -> ultima.piezas.any { it.ranura == r && seQueda(it, itemId) } || desdeAhora.none { f -> f.piezas.any { it.ranura == r } } }
+            }
+        }
     }
 
     /** Lo que vale una pieza para no cambiarla por una peor: defensa (con refino) y bonos del juego, aproximados. */
@@ -989,6 +1029,34 @@ object EquipoDeBuild {
             lineas.removeAll(suyas)
             if (i >= 0) lineas.add(minOf(i, lineas.size), linea) else lineas += linea
         }
+        // Lo de la fase siguiente, de antemano (v1.233): a [ADELANTO_NIVELES] niveles o menos, lo que esa fase pone en una ranura que la de
+        // ahora ya resolvió (puesto o se queda) y se compra en la plaza, con las reglas de siempre: que ya se lo pueda poner y rinda más que
+        // lo puesto (o lo supere refinada con pasos seguros), con la preferencia de esa fase. Al tenerla, la guía se la pone o la prepara en la
+        // mochila. Sin las armas (las elige el cálculo de armas) ni los accesorios; tampoco lo que cambiaría otra ranura (un casco de arriba
+        // y medio): eso, al llegar a la fase.
+        val adelanto = ArrayList<Linea>()
+        val proxima = build.equipoCompleto.firstOrNull { it.desde > fase.hasta }
+        if (proxima != null && proxima.desde - nivel in 1..ADELANTO_NIVELES) {
+            val vp = Valoracion(build, proxima, nivel, mochila, datos, perfilDado = perfil, clase = clase)
+            for (pieza in proxima.piezas) {
+                if (pieza.ranura in setOf(RanuraDeBuild.ARMA, RanuraDeBuild.MUNICION, RanuraDeBuild.ACCESORIO)) continue
+                if (pieza.ranura == RanuraDeBuild.ESCUDO && dosManos) continue
+                val m = pieza.ranura.mascara
+                if (lineas.any { it.ranura.mascara and m != 0 && it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA) }) continue
+                if (adelanto.any { datos.objeto(it.objeto)?.equipo?.donde?.and(m) != 0 }) continue
+                val puesta = puestos.firstOrNull { it.puesto.toInt() and m != 0 }
+                if (puesta != null && (puesta.cartas.any { it > 0 } || puesta.puesto.toInt() and m.inv() != 0)) continue
+                val otros = puestos.filter { it !== puesta }.fold(0) { a, o -> a or o.puesto.toInt() }
+                val antes = HashSet(usados)
+                val l = if (puesta != null && puesta.itemId in pieza.todas) compraDeLaBuild(pieza, puesta, 0, vp)?.let { lineaDeCompra(pieza, it, puesta) }
+                    else conseguir(pieza, m, puesta == null, 0, puesta, vp).takeIf { it.estado == Estado.COMPRAR && !it.fueraDeBuild }
+                val donde = l?.let { datos.objeto(it.objeto)?.equipo?.donde } ?: 0
+                // Que rinda más de verdad que lo puesto (no se gasta en una igual); la que lo supera refinada, la guía la prepara en la mochila.
+                val igual = l != null && puesta != null && l.refinarA == 0 && v.puntaje(EnMochila(-1, l.objeto, 5, 1, 0L, 0), pieza.ranura) <= rindePuesta(puesta) + 0.01
+                if (l == null || igual || donde and m.inv() and otros != 0 || donde and 2 != 0) { usados.clear(); usados.addAll(antes); continue }
+                adelanto += l.copy(texto = "De antemano, para la fase ${proxima.nombre} (desde el nivel ${proxima.desde}): ${l.texto}")
+            }
+        }
         val tengo = mochila.groupBy { it.itemId }
         val cartas = fase.cartas.map { c ->
             val n = datos.objeto(c.item)?.nombre ?: "carta ${c.item}"
@@ -1003,7 +1071,7 @@ object EquipoDeBuild {
                 else -> "sin dónde cae conocido."
             } + (if (c.porque.isNotBlank()) " ${c.porque}" else "")
         }
-        return Revision(build, fase, lineas, cartas, fuera)
+        return Revision(build, fase, lineas, cartas, fuera, adelanto)
     }
 
     /**

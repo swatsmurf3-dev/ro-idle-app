@@ -610,9 +610,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * pociones y las habilidades.
      */
     private fun botApp(): BotAppVista = BotAppVista(listOf(
-        // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más.
+        // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más. v1.233: el refino arriesgado, primero en el arma
+        // y lo definitivo, o todo por igual.
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
-            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0))),
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0),
+                OpcionesDeParte(listOf("Refino: el arma y lo definitivo primero", "Refino: todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0))),
         ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
@@ -680,6 +682,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más. Se aplican ya.
      */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
+        if (clave == "equipo" && fila == 1) {
+            Autopiloto.refinoPorIgual = opcion == 1
+            Preferencias.guardarAutopiloto(act)
+            refrescarYa()
+            return if (opcion == 1) "Refino todo por igual: el refino arriesgado (arriba del nivel seguro) va a la pieza de menor refino, sea cual sea."
+                else "Refino: el arma y lo definitivo primero. El refino arriesgado (arriba del nivel seguro) va primero al arma y a las piezas que su " +
+                    "build deja hasta el final; lo que cambia en una fase siguiente, después (lo que sube con riesgo se pierde al cambiarla). " +
+                    "Los pasos seguros, en todas."
+        }
         if (clave == "equipo" && fila == 0) {
             Autopiloto.fueraDeLaBuild = opcion == 1
             Preferencias.guardarAutopiloto(act)

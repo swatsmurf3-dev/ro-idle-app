@@ -52,14 +52,18 @@ object DirectorDeEquipo {
                 else "${o.nombre} (${l.ranura.nombre.lowercase()}) · de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila",
                 ponerEn = l.ponerEn, deLaBuild = true)
         }
-        val compras = r.lineas.filter { it.estado == EquipoDeBuild.Estado.COMPRAR && it.tienda != null && it.precio > 0 && !intentada(it) }
+        fun sePuede(l: EquipoDeBuild.Linea) = l.estado == EquipoDeBuild.Estado.COMPRAR && l.tienda != null && l.precio > 0 && !intentada(l)
+        val deAhora = r.lineas.filter { sePuede(it) }
+        // Lo de la fase siguiente, de antemano (v1.233): después de lo de la fase de ahora, con lo que sobre.
+        val antes = r.adelanto.filter { sePuede(it) && it.objeto !in deAhora.map { a -> a.objeto } }
+        val compras = deAhora + antes
         if (compras.isEmpty()) return null
         val tope = minOf(zeny * 6 / 10, zeny - reserva)
-        // La tienda con más piezas de la build (casi siempre el Maestro de las Armaduras de la plaza).
-        val tienda = compras.groupBy { it.tienda!!.id }.maxByOrNull { it.value.size }!!.value.first().tienda!!
+        // La tienda con más piezas de la build (casi siempre el Maestro de las Armaduras de la plaza); con algo de la fase de ahora, la suya.
+        val tienda = deAhora.ifEmpty { antes }.groupBy { it.tienda!!.id }.maxByOrNull { it.value.size }!!.value.first().tienda!!
         val lote = ArrayList<EquipoDeBuild.Linea>()
         var total = 0L
-        for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ !it.vacia }, { it.precio }))) {
+        for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ it in antes }, { !it.vacia }, { it.precio }))) {
             // Dos iguales en ranuras distintas (dos Cinturones) van juntos; la misma pieza dos veces, no.
             if (lote.any { it.objeto == l.objeto && it.ponerEn == l.ponerEn } || total + l.precio > tope) continue
             lote += l; total += l.precio
@@ -70,9 +74,11 @@ object DirectorDeEquipo {
         val primera = piezas.first()
         // Lo de fuera de la build (v1.230), dicho: «Zapatos de Fricco (12.000 z, fuera de la build: rinde más)».
         val fuera = lote.filter { it.fueraDeBuild }.map { it.objeto }.toSet()
+        val deAntemano = lote.filter { it in antes }.map { it.objeto }.toSet()
         return Plan(nombre, firma, primera.objeto, null, tienda, primera.precio, 0.0, reserva, null,
             "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z" +
-                (if (it.objeto.id in fuera) ", fuera de la build: rinde más" else "") + ")" } +
+                (if (it.objeto.id in fuera) ", fuera de la build: rinde más" else "") +
+                (if (it.objeto.id in deAntemano) ", de antemano para la fase siguiente" else "") + ")" } +
                 " en ${tienda.nombre} · ${"%,d".format(total)} z en total, sin tocar la reserva",
             lote = piezas.drop(1), ponerEn = primera.ponerEn, deLaBuild = true, ponerse = primera.ponerse)
     }
@@ -392,7 +398,12 @@ object DirectorDeEquipo {
          * ([CazaEnGrupo.necesidadDeCura]). Con Curar, lo que valen su INT, su curación y lo de su SP se mide con lo que cura
          * ([PesosDeRunas.curar]); sin Curar, los pesos fijos de siempre.
          */
-        nivelCurar: Int = 0, necesidadDeCura: NecesidadDeCura? = null): Informe {
+        nivelCurar: Int = 0, necesidadDeCura: NecesidadDeCura? = null,
+        /**
+         * «Todo por igual» (v1.233; la opción del refino de «Comprar y refinar equipo»): el refino arriesgado sin turno, como antes. false = el
+         * arma y lo definitivo de su build primero ([EquipoDeBuild.refinoPrimero]).
+         */
+        refinoPorIgual: Boolean = false): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -472,10 +483,18 @@ object DirectorDeEquipo {
         }
         // Lo que la build prepara en la mochila se refina ahí; lo puesto que se va a cambiar, ya no (v1.184).
         val preparacion = EquipoDeBuild.preparacion(revision, datos)
-        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar)
+        val primero = if (refinoPorIgual) null else EquipoDeBuild.refinoPrimero(build, yo.nivel, apoyo, datos)
+        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar, primero = primero)
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
+        // El turno del refino arriesgado (v1.233), dicho con lo que se deja para después.
+        if (primero != null && refinos.any { it.paso.chancePct < 100.0 }) {
+            val despues = mochila.filter { it.equipado && !primero(it.itemId, it.puesto) && it.refino < 10 && datos.objeto(it.itemId)?.equipo?.refinable == true }
+                .map { datos.objeto(it.itemId)?.nombre ?: "#${it.itemId}" }.distinct()
+            notasRefino += "Refino arriesgado: primero " + (if (apoyo) "" else "el arma y ") + "lo que su build deja hasta el final" +
+                (if (despues.isEmpty()) "." else "; después, lo que cambia en una fase siguiente (${despues.joinToString(", ")}).")
+        }
         if (notasRefino.isNotEmpty()) notasRefino += if(forjaAutomaticaValidada) "Refino y purificación: solos, hasta +10, con materiales que ya tengas y sin tocar la reserva de zeny; arriba del nivel seguro puede fallar y bajar un nivel (nunca se rompe)." else "Refino/purificación: ejecución bloqueada hasta validar protocolo y restauración en vivo."
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
             return Informe(conFirma((planArma ?: planBuild)?.takeIf { clase != null && mochila.isNotEmpty() }),listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion, revision)

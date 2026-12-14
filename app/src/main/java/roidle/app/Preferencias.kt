@@ -254,6 +254,7 @@ object Preferencias {
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
         Autopiloto.progresionEquipo = x.getBoolean("ap_progresion_equipo",true)
         Autopiloto.fueraDeLaBuild = x.getBoolean("ap_fuera_de_la_build", true)
+        Autopiloto.refinoPorIgual = x.getBoolean("ap_refino_por_igual", false)
         Autopiloto.mejoraEquipoPct = x.getInt("ap_equipo_mejora",5).coerceIn(2,30)
         Autopiloto.memoria = roidle.nucleo.MemoriaDeMapas.leer(x.getString("ap_memoria", null))
         // v75: el zeny cuenta solo lo que se vende y el botín aprendido venía en parte de cazar en grupo: se borra una vez.
@@ -314,7 +315,7 @@ object Preferencias {
         // Con «ap_v37»: un modo guardado ahora ya es el elegido con el automático por omisión (v1.206). Sin la marca, la primera carga
         // lo pasaba a Automático (la prueba de la v1.204 lo vio: «Me pregunta» guardado volvía como Automático).
         p(c).edit().putString("ap_modo", Autopiloto.modo.name).putBoolean("ap_v37", true).putLong("ap_reserva", Autopiloto.reserva)
-            .putBoolean("ap_progresion_equipo",Autopiloto.progresionEquipo).putBoolean("ap_fuera_de_la_build", Autopiloto.fueraDeLaBuild).putInt("ap_equipo_mejora",Autopiloto.mejoraEquipoPct)
+            .putBoolean("ap_progresion_equipo",Autopiloto.progresionEquipo).putBoolean("ap_fuera_de_la_build", Autopiloto.fueraDeLaBuild).putBoolean("ap_refino_por_igual", Autopiloto.refinoPorIgual).putInt("ap_equipo_mejora",Autopiloto.mejoraEquipoPct)
             .putFloat("ap_tope", Autopiloto.topeHoras.toFloat()).putFloat("ap_viaje", Autopiloto.segundosPorViaje.toFloat()).putString("ap_descartadas", Autopiloto.descartadas.joinToString(",")).apply()
     }
 

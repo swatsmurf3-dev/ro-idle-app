@@ -3116,7 +3116,10 @@ class ServicioCaza : Service() {
                 it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
             // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope.
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
-            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar,limite)
+            // El turno del refino arriesgado (v1.233): el arma y lo definitivo de su build primero, salvo «Refino: todo por igual».
+            val primero = if (Autopiloto.refinoPorIgual) null
+                else nivelB?.let { roidle.nucleo.EquipoDeBuild.refinoPrimero(if (ac != null) ac.build else Autopiloto.build, it, apoyoPuro, d) }
+            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar,limite,primero)
             // Para el armazém (v1.207): lo que usa su forja se queda en la mochila y lo que le falta se busca adentro.
             forjaUsa[nombre] = pasos.map { it.paso.material }.toSet()
             forjaFalta[nombre] = pasos.filter { it.estado == roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL }.map { it.paso.material }.toSet()
@@ -3172,7 +3175,7 @@ class ServicioCaza : Service() {
             val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
             val ranura = paso.ranura
             val siguiente: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>, Long) -> roidle.nucleo.PlanDeRefino.Paso? = { p, m, zz ->
-                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar, limite)
+                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar, limite, primero)
             }
             if(ss.iniciarRefino(paso,res,siguiente,refinador)){
                 pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()

@@ -488,8 +488,9 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
     Queda para cuando el juego la publique (sin runas).
 - **8.5 Plan de mejoras por personaje:**
   - ganancia, costo y cuándo, la mejor relación primero;
-  - comprar y refinar a +4 lo de la fase siguiente antes de llegar;
-  - el refino arriesgado primero en el arma y en lo definitivo;
+  - ✓ v1.233 · comprar lo de la fase siguiente antes de llegar (a 3 niveles o menos, con lo que sobra de lo de su fase), puesto y
+    refinado con los pasos seguros;
+  - ✓ v1.233 · el refino arriesgado primero en el arma y en lo definitivo (con «Refino: todo por igual», como antes);
   - «Próximas mejoras» en la pantalla.
 - **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los cambios
   de equipo).

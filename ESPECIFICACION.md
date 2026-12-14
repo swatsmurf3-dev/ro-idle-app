@@ -5772,3 +5772,77 @@ que le quitan por segundo (`tanque`, `danoTanqueSeg`).
   - espera el bono y no gasta otra si no lo ve; cuando el bono se acaba, usa la otra;
   - si el juego no la usa, lo dice y espera; si no se pudo mandar, no cuenta como usada.
 - El núcleo, en verde. La app, en «Pruebas».
+
+## El refino arriesgado primero en lo definitivo, y lo de la fase siguiente de antemano (v1.233, 14-dic-2026)
+
+**Pedido** (Angel, el mismo de la v1.229): que vayan mejorando como personajes. Este es el paso 5 de la fase 8
+(`PLAN_PROGRESION.md`), en parte: el turno del refino arriesgado y las compras de antemano. Lo que gana, cuesta y cuándo llega cada
+mejora («Próximas mejoras») va en la siguiente.
+
+### Lo que pasaba
+
+- **El refino arriesgado iba por igual a todo lo puesto**, a la pieza de menor refino. Las piezas que se cambian pronto gastaban
+  Elunium y zeny en niveles que se pierden al cambiarlas. Ejemplo: la Cota de Malla, el Broquel y la Sobrepeliz de Redingo, que en el
+  47 cambian por la Armadura Metálica, el Escudo y el Manteau.
+- **Lo de la fase siguiente se compraba al llegar a ella.** Al subir al 47 la plata tenía que alcanzar para todo de una vez, y mientras
+  tanto lo nuevo seguía a +0.
+
+### Qué cambia
+
+**1. El turno del refino arriesgado** (`EquipoDeBuild.refinoPrimero`; `PlanDeRefino.evaluar` y `siguiente`, con `primero`)
+- Los pasos seguros (100 %) siguen saliendo antes, en todas las piezas.
+- De los arriesgados, van primero:
+  - el arma del que pega (la del que solo apoya, no);
+  - lo definitivo: lo que su build deja hasta el final. Es la pieza que está en la lista de su ranura en la última fase, siempre que
+    ninguna de las que esa lista pone antes se venda en la plaza de Prontera (si se vende, la compra la cambia). También cuenta la
+    pieza de una ranura que ninguna fase desde la de ahora pide.
+- Lo que se cambia en una fase siguiente va después. En la forja, tras cada intento, un paso arriesgado se corta si una pieza con más
+  turno tiene el suyo listo.
+- Redingo en el 44:
+  - primero, la Tsurugi y las Botas (las Botas de Vidar de la última fase no se venden);
+  - después, el Broquel, las Gafas de Protección (la última fase pone antes el Yelmo, que se vende), la Cota de Malla y la Sobrepeliz.
+- **«Refino: todo por igual»** lo deja como antes: a la pieza de menor refino. Es la segunda fila de opciones de «Comprar y refinar
+  equipo»; por defecto está «Refino: el arma y lo definitivo primero».
+- El informe del director lo dice: «Refino arriesgado: primero el arma y lo que su build deja hasta el final; después, lo que cambia en
+  una fase siguiente (Broquel, Gafas de Protección, Cota de Malla, Sobrepeliz).»
+
+**2. Lo de la fase siguiente, de antemano** (`Revision.adelanto`, `ADELANTO_NIVELES` = 3)
+- A 3 niveles o menos de la fase siguiente, la revisión mira lo que esa fase pone en cada ranura que la de ahora ya resolvió (puesto o
+  se queda). Compra de antemano lo que:
+  - se vende en la plaza de Prontera;
+  - ya se puede poner (nivel y clase);
+  - rinde más que lo puesto (con lo que vale cada bono para él), con la preferencia de esa fase.
+- No compra de antemano, y lo deja para cuando llegue a la fase:
+  - las armas (las elige el cálculo de armas);
+  - los accesorios;
+  - lo que cambiaría otra ranura (un casco de arriba y medio);
+  - lo que reemplaza una pieza puesta con cartas;
+  - el escudo, con arma de dos manos.
+- **El viaje a la tienda pone primero lo de la fase de ahora.** Con lo que sobre (hasta el 60 % del saldo, sin tocar la reserva),
+  compra lo de antemano. Si de la fase de ahora no falta nada, el viaje es solo para lo de antemano.
+- Al comprar la pieza, se la pone: ya rinde más. Puesta, se queda (es de una fase siguiente) y se refina como lo demás, con los pasos
+  seguros primero (a +4).
+- Si le alcanza para la compra, lo que va a cambiar ya no recibe refinos (como las compras de su fase, desde la v1.200).
+- Redingo en el 44, con 600.000 z y 150.000 de reserva:
+  - en este viaje, los dos Rosarios de su fase y, de antemano, el Manteau y el Escudo (236.000 z);
+  - la Armadura Metálica (160.000 z), en el viaje siguiente.
+- El panel «Progresión» lo muestra en la línea «De antemano», con la fase y su nivel.
+
+### Lo que hay que saber
+
+- Una pieza de la fase siguiente que todavía no se puede poner por nivel no se compra de antemano. En las builds del grupo casi no hay:
+  la Armadura Metálica pide el 40, y lo demás de la plaza que no es arma ni accesorio no pide nivel.
+- En la última fase no hay nada de antemano. En el 68, Redingo ya tiene todo lo que la fase final pone y se vende en la plaza; lo que
+  esa fase pone antes (el Manteau [1], las Botas de Vidar) no se vende en la plaza.
+
+### Comprobado
+
+- `RefinoYAdelantoV233Test` (6 pruebas):
+  - lo definitivo del Cruzado en el 44, y lo que cambia sin los datos de las tiendas, con el que apoya, en la última fase y sin build;
+  - el orden del refino arriesgado con el turno y sin él, en la forja también; los pasos seguros, siempre antes;
+  - lo de antemano en el 44, nada en el 43 ni en el 68;
+  - lo comprado se queda puesto y no se vuelve a pedir;
+  - el viaje a la tienda: primero lo de su fase, después lo de antemano; solo lo de antemano si su fase está completa; lo que se va a
+    cambiar ya no se refina;
+  - el informe del director dice el turno, y no lo dice con «todo por igual».
+- El núcleo, en verde. La app, en «Pruebas».

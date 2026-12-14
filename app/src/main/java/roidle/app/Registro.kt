@@ -605,6 +605,9 @@ object Registro {
             // Lo mejor de fuera de la build que rinde claramente más (v1.230), y si lo busca.
             if (r.fuera.isNotEmpty()) l += "Fuera de la build" to (r.fuera.joinToString(" · ") { roidle.nucleo.EquipoDeBuild.textoFuera(it, datos) } +
                 if (Autopiloto.fueraDeLaBuild) "" else " (no lo busca: «Solo la build» en Comprar y refinar equipo)")
+            // Lo de la fase siguiente que compra de antemano (v1.233), con lo que sobre después de lo de la fase de ahora.
+            if (r.adelanto.isNotEmpty()) l += "De antemano" to r.adelanto.joinToString(" · ") { it.texto.substringAfter("): ") } +
+                " (fase ${r.build.equipoCompleto.firstOrNull { it.desde > r.fase.hasta }?.let { "${it.nombre}, desde el nivel ${it.desde}" } ?: "siguiente"})"
         } else l += "Equipo" to if (x.build == null) "sin build" else "sin revisión todavía"
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }

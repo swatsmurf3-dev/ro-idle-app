@@ -46,6 +46,11 @@ object Autopiloto {
      * claramente más que lo que la build le da en esa ranura ([roidle.nucleo.EquipoDeBuild.revisar]); false = «Solo la build».
      */
     @Volatile var fueraDeLaBuild = true
+    /**
+     * «Todo por igual» (v1.233; la segunda opción de «Comprar y refinar equipo»): el refino arriesgado sin turno, como antes. false = primero
+     * el arma y lo definitivo de su build ([roidle.nucleo.EquipoDeBuild.refinoPrimero]).
+     */
+    @Volatile var refinoPorIgual = false
     @Volatile var mejoraEquipoPct = 5
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
     /** Por qué la progresión de equipo actuó o no en la última revisión (lo lee la pantalla). */
@@ -773,7 +778,7 @@ object Autopiloto {
                 else miembrosGrupo?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(enMapa, it, quien, nivel, d, cat, cal, evitar) }
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
-                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild,
+                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa))
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
@@ -783,7 +788,8 @@ object Autopiloto {
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
                     recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true,
-                    fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa))
+                    fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
+                    refinoPorIgual = refinoPorIgual)
             }
         }
         planesEquipo = planes
