@@ -41,12 +41,19 @@ data class MonstruoInfo(
     val corte: Double = 1.0,
     /** Lo que cambia en algunos mapas (v1.217): HP, corte y esquiva por mapa ([en]). */
     val variantes: Map<String, Variante> = emptyMap(),
+    /**
+     * Lo que se multiplica la chance de su botín (v1.238): 0,5 en la Guarida de los Jefes si también vive fuera de ella ([DatosDelJuego.monstruo]);
+     * 1 en el resto. Solo las chances publicadas: la carta estimada (1 en 10 000) queda igual.
+     */
+    val factorBotin: Double = 1.0,
 ) {
     /** El monstruo en algunos mapas: el Laboratorio 2 tiene la mitad de HP y corta el daño, la Mosca Caçadora esquiva menos en la prisión… */
     data class Variante(val hp: Int, val corte: Double, val factorEsquiva: Double)
 
-    /** Su botín: el del Codex del servidor si llegó ([DropsDelServidor]); si no, el de la wiki. */
-    val drops: List<Pair<Int, Int>> get() = DropsDelServidor.de(id, dropsWiki)
+    /** Su botín: el del Codex del servidor si llegó ([DropsDelServidor]); si no, el de la wiki. Con [factorBotin] si no es 1 (la Guarida). */
+    val drops: List<Pair<Int, Int>> get() = DropsDelServidor.de(id, dropsWiki).let { l ->
+        if (factorBotin == 1.0) l else l.map { (item, ch) -> item to (if (ch > 1) max(1, Math.round(ch * factorBotin).toInt()) else ch) }
+    }
 
     /** Su HIT: nivel + DEX (motor del juego). */
     val hit: Int get() = nivel + dex
@@ -610,6 +617,8 @@ data class Rendimiento(
     val estrategia: Estrategia? = null,
     /** Monstruos que caen por pelea: más de 1 con una habilidad de área (v1.188). */
     val abatesPorPelea: Double = 1.0,
+    /** De [segPorAbate], lo que se espera a que vuelvan los monstruos (v1.238; la Guarida de los Jefes, [MotorDeCaza.conReaparicion]). */
+    val segEspera: Double = 0.0,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 }
@@ -701,6 +710,17 @@ object MotorDeCaza {
     const val VIDA_ELITE = 3.0
     /** Lo que suben en promedio la pelea, la EXP y el botín de cada abate por los Elite (1 % × 3 + 99 % × 1). */
     const val ELITE_PROMEDIO = 1 + PROB_ELITE * (VIDA_ELITE - 1)
+
+    /**
+     * Los abates por hora donde los monstruos tardan en volver (v1.238; la Guarida de los Jefes: «Eles voltam de 10 a 20 minutos depois de
+     * caídos», texto del juego, y [DatosDelJuego.InfoMapa.reaparicionSeg]). Cada uno de los [monstruos] que se atacan cae como mucho una vez
+     * cada [reaparicionSeg] más lo que tarda su abate, así que no pasan de monstruos × 3600 / (reaparición + segundos por abate): en la
+     * Guarida I, con sus 28 y 15 min, unos 110 por hora aunque cada uno caiga en 10 s (antes la app contaba 360). Con [reaparicionSeg] 0 (el
+     * respawn de siempre, de 40 a 60 s, que ya va en la búsqueda), [abatesHora] tal cual.
+     */
+    fun conReaparicion(abatesHora: Double, reaparicionSeg: Int, monstruos: Double): Double =
+        if (reaparicionSeg <= 0 || monstruos <= 0 || abatesHora <= 0 || !abatesHora.isFinite()) abatesHora
+        else min(abatesHora, monstruos * 3600.0 / (reaparicionSeg + 3600.0 / abatesHora))
 
     private fun clamp(v: Double, a: Double, b: Double) = min(b, max(a, v))
 
@@ -1039,7 +1059,10 @@ object MotorDeCaza {
         // Con una de área, cada pelea (y su búsqueda) da varios abates (v1.188).
         val porPelea = if (estrategia != null && estrategia.usarHabilidades) estrategia.objetivos.coerceAtLeast(1.0) else 1.0
         val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion / porPelea
-        val abatesHora = 3600.0 / ciclo
+        // En la Guarida de los Jefes vuelven de 10 a 20 min después de caer (v1.238): no se matan más de los que vuelven. El tiempo de un
+        // abate al siguiente lleva esa espera (y en ella también se regenera).
+        val abatesHora = conReaparicion(3600.0 / ciclo, info.reaparicionSeg, total)
+        val segPorAbate = 3600.0 / abatesHora
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
         // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
@@ -1055,7 +1078,7 @@ object MotorDeCaza {
         // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
         // cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
-        val pierde = prom { it.danoRecibido + it.extraAgresivos } * ELITE_PROMEDIO - regen * ciclo
+        val pierde = prom { it.danoRecibido + it.extraAgresivos } * ELITE_PROMEDIO - regen * segPorAbate
         // Lo que cura cada poción con su VIT y sus habilidades (v1.217: Aumentar Recuperação de HP y Aprender Poções también suman).
         val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
@@ -1122,8 +1145,13 @@ object MotorDeCaza {
         val peorConQuienNota = peorConQuien
         val peorEliteNota = peorElite
         val fAb = fAbates; val fEx = fExp; val fBo = fBotin; val fPo = fPociones; val fVi = fViaje; val hLlena = horasLlena
+        val sinEspera = 3600.0 / ciclo
+        val conEspera = abatesHora
         val notas = NotasPerezosas {
             val notas = ArrayList<String>()
+            if (conEspera < sinEspera * 0.99)
+                notas += "Aquí los monstruos tardan ~%.0f min en volver después de caer: como mucho ~%.0f abates por hora (sin esa espera serían ~%.0f).".format(
+                    info.reaparicionSeg / 60.0, conEspera, sinEspera)
             peleasNotas.filter { it.segundos > 60 }.takeIf { it.isNotEmpty() }?.let { l ->
                 notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
             }
@@ -1170,6 +1198,7 @@ object MotorDeCaza {
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
             objetivos = objetivos.size, notas = notas, estrategia = estrategia, abatesPorPelea = porPelea,
+            segEspera = 3600.0 / abates * (1 - abatesHora / sinEspera),
         )
     }
 

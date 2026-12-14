@@ -6101,3 +6101,89 @@ motor es el 273. Lo que no mira:
 - Con un archivo que da 404: queda el de la copia anterior, con su huella, y el historial lo dice.
 - Con el mismo cliente, `cliente-anterior/` sigue en la copia nueva.
 - No toca la app ni el núcleo.
+
+## El botín de la wiki, la Guarida de los Jefes y los músicos del parche 1.1.13 (v1.238, 14-dic-2026)
+
+**Pedido** (Angel): «Sí, pásalo a main y empieza la v1.238, cuando termines haz merge». La v1.238 es lo que la v1.237 dejó pendiente
+para la app.
+
+### Lo que pasaba
+
+- Los drops de los monstruos eran los del volcado de noviembre (`armar-juego.py`): sin los 2/3 del equipo del parche 1.0.10, sin la
+  mitad de la Guarida y sin los minerales. «Dónde cae» venía de ese volcado: los mapas que `wiki-oficial.py` agregó después no estaban.
+- `wiki-oficial.py` solo agregaba los mapas que faltaban; no rehacía la población de los que ya estaban.
+- El motor de caza no sabía que en la Guarida los monstruos tardan de 10 a 20 min en volver, ni que ahí todo cae a la mitad.
+- Las Lições de Música y de Dança no sumaban ATK, y a quien toca no le llegaba nada de su canción (desde el parche 1.1.13, el 10 %).
+
+Con el teléfono conectado, el Codex del servidor ya mandaba sobre los drops de `juego.json` (`DropsDelServidor`, desde que llega a los
+15 s de cazar). Lo de `juego.json` es lo que se usa antes de eso, en las pruebas y en las herramientas (las guías calculadas).
+
+### Qué cambia
+
+**1. El botín de la wiki** (`wiki-oficial.py`): el de los 456 monstruos, como lo da la wiki (387 cambian, en 1.318 objetos).
+- El equipo que sueltan los monstruos comunes, a 2/3: la Faca del Poring, 3 % → 2 %.
+- En la Guarida, lo de los que solo viven ahí, a la mitad: el Yelmo de Goibne del Pesar de Thanatos, 30 % → 10 %; el Broche [1] de la
+  Libélula, 90 % → 30 %.
+- Los minerales de Oridecon y de Elunium: los sueltan 279 y 288 monstruos (antes 60 y 69), casi todos al 0,5 %. Cuadra con las fichas
+  de ítem del servidor (`datos/fichas-de-item.json`: la mejor chance de cada uno, 8 % y 10 %).
+- Las cartas sin número en la wiki quedan con 1 en 10 000 (la estimada, como antes).
+
+**2. La población de todos los mapas de caza** de la wiki (los de caza y los de la Guarida), no solo los que faltaban. Cambian 5: la
+Fábrica de Einbroch 2 (100 Papel; antes 50), la Guarida III (el Líder Cobold y el ArchAngeling), la Guarida IV (la Valkyrie y el
+Wounded Morocc) y los Campos de Rachel 03 y 04 (el Atroce, su MVP). El HP promedio y el zeny por 100 monstruos se rehacen con el botín nuevo (cambia
+el zeny de 227 mapas; la mediana, −3 %). Lo que el juego dice de la reaparición va en cada mapa: `rs` (segundos, el promedio de
+`respawnSeg` y `respawnAteSeg`; solo si pasa de 2 min) y `cv` (la Guarida).
+
+**3. «Dónde cae» de todos los objetos**, rehecho con el botín y la población nuevos (808 cambian; 1.504 caen de algún monstruo). El Velo
+de Morpheu (la Aliza, en la Fábrica de Robos 2) y el Anillo (la Isilla, en el Santuário de Rachel 1) no lo tenían, y ahora la lista de farmeo los busca: el Velo
+para el Sacerdote de apoyo (rinde más que la Sobrepeliz), el Anillo para el Asesino (rinde más que el Anillo de Plata).
+
+**4. La Guarida de los Jefes en el motor** («Covil dos Chefes: só mini-chefes, 2 de cada. Eles voltam de 10 a 20 minutos depois de
+caídos e soltam itens com metade da chance», texto del juego):
+- **No se matan más de los que vuelven** (`MotorDeCaza.conReaparicion`): con N monstruos que se atacan, que vuelven a los 15 min,
+  como mucho N × 3.600 / (900 + segundos por abate) por hora. Un Caballero 94 contra 8 de la Guarida I: 31 abates por hora (antes
+  200). Lo mismo en grupo (`CazaEnGrupo`). En la espera también se regenera: cuenta menos pociones. El rendimiento lo dice en sus
+  notas («Aquí los monstruos tardan ~15 min en volver…») y lleva la espera aparte (`Rendimiento.segEspera`).
+- **El botín, a la mitad para los que también viven fuera** (`DatosDelJuego.monstruo(id, mapa)` y `factorBotin`; `MonstruoInfo.factorBotin`):
+  la wiki ya da a la mitad el de los que solo viven en la Guarida, pero no el de los demás (el Papel, la Mosca Cazadora, el Shinobi:
+  15 de los 19 de la Guarida II). Vale en el motor de caza (zeny, peso, objetos por hora), el plan de farmeo, los materiales por hora,
+  el autopiloto y «dónde cae» (de la wiki y del Codex). La carta estimada no cambia.
+- **El Codex del servidor**: las fichas de ítem del servidor dan la chance entera de los que solo viven en la Guarida (el Yelmo de
+  Goibne, 20 %), y la wiki, la mitad (10 %). Si el Codex también la da entera (en la mayoría de sus objetos, al menos 1,5 veces la de
+  la wiki), la app la deja a la mitad, como la wiki (`DropsDelServidor.aLaMitadSiVienenEnteras`); si ya viene a la mitad, no la toca.
+
+**5. Los músicos del parche 1.1.13** (12-dic):
+- **Lições de Música y Lições de Dança: +4 de ATK por nivel** con instrumento o con látigo (`Maestrias`; el motor del juego las tiene en
+  su tabla de maestrías, `atkPorNivel: 4`). Con otra arma no suman, y al probar otra arma se vuelven a contar (`Asesor`).
+- De esa misma tabla, las dos que la app tampoco contaba: **Maestría en Hacha** (+3 por nivel, Alquimista) y **Estudio de Libros** (+5
+  por nivel con libro, la regla de este servidor; 3 en el juego original).
+- **A quien toca le llega el 10 % de su canción** («Canção solo: quem toca ou dança também recebe 10% do efeito da própria canção ou
+  dança. Com Espírito dos Artistas, recebe o efeito completo»): las 7 canciones y danzas solo; cada número ×0,1, sin decimales, como
+  el motor (`kr`). Con el Espíritu de los Artistas, entera. Como antes, el bot solo toca con alguien del grupo cerca: sola, ni la suya.
+  Una Odalisca con Sibilo 10 da +35 de precisión al grupo y a ella le llegan +3.
+- El aviso del bot, como el del juego: «solo suena con alguien del grupo cerca (quien toca recibe solo el 10 % del efecto; entero con
+  el Espíritu de los Artistas)».
+
+**6. Las guías calculadas** citan los drops nuevos (`herramientas/builds-calculadas/salida/*.json`): el set de Goibne, 15 % → 10 %;
+el Broche de la Libélula, 45 % → 30 %; el equipo de los monstruos comunes, a 2/3 (0,15 % → 0,1 %…). Los de los MVP no cambian.
+
+**7. `CLAUDE.md`**: `wiki-oficial.py` también trae el botín, la población y «dónde cae», y cómo corregir las guías si cambian sus drops.
+
+### Lo que queda
+
+- La traducción oficial al español (`i18n/es/catalogo.json.gz`) no se usa: la app sigue con sus nombres.
+- La Maestría en Lanza montado en el Peco (+5 por nivel en el motor; la app cuenta 4) y Correr del Taekwon (+10 con el puño) no se
+  cuentan.
+- En la Guarida, el tope de abates es el de quien caza solo: con otros jugadores cazando ahí, se reparten.
+
+### Comprobado
+
+- `wiki-oficial.py` con la copia del 14-dic (wiki 1d7ddfb014): 387 monstruos con otro botín, 5 mapas con otra población, 808 objetos
+  con otro «dónde cae». Corrido otra vez: sin cambios.
+- Pruebas del núcleo: 1.021, todas bien. Nuevas: `GuaridaV238Test` (la reaparición y la marca de los 4 mapas, el tope de abates, la
+  espera en el motor y en grupo, la mitad del botín, el Codex entero y a la mitad, el botín, la población y «dónde cae») y
+  `BardosV238Test` (las lecciones, la hacha y el libro, la canción propia al 10 % y entera con el espíritu, sola sin nada, el aviso).
+- Cambian 5 pruebas que fijaban lo de antes: la Nariz de Payaso (12 → 8 en 10 000), el Oridecon de moc_fild02 (ahora también lo
+  sueltan el PecoPeco y el Porcellio), las dos listas de farmeo del Sacerdote (con el Velo de Morpheu), la del Asesino (con el
+  Anillo) y el Crepúsculo del Bardo (a él, +2 %).
+- La app, en «Pruebas».

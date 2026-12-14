@@ -697,7 +697,7 @@ object Autopiloto {
         jornadaPendiente = jornadaPrincipal
         // Los monstruos que caza en cada mapa (sin jefes ni los que ignora), con qué parte de los abates es cada uno.
         val spawnDe = HashMap<String, List<Pair<roidle.nucleo.MonstruoInfo, Int>>>()
-        fun spawn(m: String) = spawnDe.getOrPut(m) { d.mapas[m]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruos[id]?.let { it to n } } }
+        fun spawn(m: String) = spawnDe.getOrPut(m) { d.mapas[m]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruo(id, m)?.let { it to n } } }
         val partesDe = HashMap<String, (Int?) -> Double>()
         fun partes(m: String) = partesDe.getOrPut(m) { roidle.nucleo.Jornada.partes(spawn(m), evitar) }
         fun jornadaHora(m: String, abates: Double) = roidle.nucleo.Jornada.expHora(jornadaPrincipal[m], abates, partes(m))

@@ -343,7 +343,7 @@
         13103,
         13104
        ],
-       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z): la Pistola rinde un 6,4 % menos al 55. Garrison (Goblin a Vapor, Glast Heim 1, abre al 35, 0,15 %) desde el 55: +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
+       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z): la Pistola rinde un 6,4 % menos al 55. Garrison (Goblin a Vapor, Glast Heim 1, abre al 35, 0,1 %) desde el 55: +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
       ],
       [
        "municao",
@@ -360,7 +360,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -376,7 +376,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -385,7 +385,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -393,7 +393,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -453,7 +453,7 @@
         13107,
         13103
        ],
-       "Rayo Rojo de la plaza con Esqueleto Obrero; al 85 la Garrison da +14,7 % sin carta y +30,8 % con Esqueleto Obrero, y la Desbravadora (Zombi Despedazado, Abadía Maldita 2, abre al 77, 0,3 %) con dos Esqueleto Obrero, +70 % sobre el Rayo Rojo sin carta."
+       "Rayo Rojo de la plaza con Esqueleto Obrero; al 85 la Garrison da +14,7 % sin carta y +30,8 % con Esqueleto Obrero, y la Desbravadora (Zombi Despedazado, Abadía Maldita 2, abre al 77, 0,2 %) con dos Esqueleto Obrero, +70 % sobre el Rayo Rojo sin carta."
       ],
       [
        "municao",
@@ -485,7 +485,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -494,7 +494,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -502,7 +502,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -963,7 +963,7 @@
         13103,
         13104
        ],
-       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z); Garrison (Goblin a Vapor, Glast Heim 1, 0,15 %) desde el 55, +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
+       "Pistola de Seis Tiros hasta el 34; desde el 35, Rayo Rojo de la plaza (40.000 z); Garrison (Goblin a Vapor, Glast Heim 1, 0,1 %) desde el 55, +15,4 %. El arma la termina de elegir el cálculo de armas de la app."
       ],
       [
        "municao",
@@ -980,7 +980,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -996,7 +996,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -1005,7 +1005,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -1013,7 +1013,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -1105,7 +1105,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -1114,7 +1114,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -1122,7 +1122,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -1603,7 +1603,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -1619,7 +1619,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -1628,7 +1628,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -1636,7 +1636,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -1728,7 +1728,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -1737,7 +1737,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -1745,7 +1745,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -2236,7 +2236,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -2252,7 +2252,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -2261,7 +2261,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -2269,7 +2269,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -2361,7 +2361,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -2370,7 +2370,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -2378,7 +2378,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -2853,7 +2853,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -2869,7 +2869,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -2878,7 +2878,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -2886,7 +2886,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -2961,7 +2961,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -2977,7 +2977,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -2986,7 +2986,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -2994,7 +2994,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -3052,7 +3052,7 @@
        [
         13157
        ],
-       "Retalhadora con ranura (Gemini-S58, Templo de Odín 2, abre al 72, 0,15 %) con Esqueleto Obrero: +57 % al 70 y +59 % al 85 sobre la Errante sin carta. Si no cae, la Errante con Esqueleto Obrero."
+       "Retalhadora con ranura (Gemini-S58, Templo de Odín 2, abre al 72, 0,1 %) con Esqueleto Obrero: +57 % al 70 y +59 % al 85 sobre la Errante sin carta. Si no cae, la Errante con Esqueleto Obrero."
       ],
       [
        "municao",
@@ -3084,7 +3084,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -3093,7 +3093,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -3101,7 +3101,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -3574,7 +3574,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -3590,7 +3590,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -3599,7 +3599,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -3607,7 +3607,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -3666,7 +3666,7 @@
         13167,
         13156
        ],
-       "Rosa Negra con Esqueleto Obrero (+18,6 % al 85). El León de Chácara (Archdam, Núcleo de Juperos, abre al 85; Zakudam, abre al 86; 0,15 %) da +50,9 % y el Guardián del Pasaje +17,2 %; la Trovoada de la plaza −31,5 %: no se compra."
+       "Rosa Negra con Esqueleto Obrero (+18,6 % al 85). El León de Chácara (Archdam, Núcleo de Juperos, abre al 85; Zakudam, abre al 86; 0,1 %) da +50,9 % y el Guardián del Pasaje +17,2 %; la Trovoada de la plaza −31,5 %: no se compra."
       ],
       [
        "municao",
@@ -3698,7 +3698,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -3707,7 +3707,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -3715,7 +3715,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",
@@ -4192,7 +4192,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -4208,7 +4208,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -4217,7 +4217,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -4225,7 +4225,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -4284,7 +4284,7 @@
         13161,
         13155
        ],
-       "Destruidora de la plaza (220.000 z; la app la compra cuando tienes 880.000 z): con la esfera del mapa da +79 % sobre la Rosa Negra al 55. La de ranura (Apocalipsis, Gefenia 1, 0,03 %) con Andre, +8,1 %."
+       "Destruidora de la plaza (220.000 z; la app la compra cuando tienes 880.000 z): con la esfera del mapa da +79 % sobre la Rosa Negra al 55. La de ranura (Apocalipsis, Gefenia 1, 0,02 %) con Andre, +8,1 %."
       ],
       [
        "municao",
@@ -4303,7 +4303,7 @@
        [
         2285
        ],
-       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,09 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
+       "Turbante de la plaza (9.000 z, DEF 3). La Manzana de Guillermo Tell (DES +3; Esqueleto Arquero, Cueva de Payon 1, abre al 30, 0,06 %) da +2,2 % de EXP/h al 70 si la tienes antes de comprar el Turbante."
       ],
       [
        "meio",
@@ -4319,7 +4319,7 @@
        [
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,15 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
+       "Abrigo de la plaza (44.000 z, DEF 5). El Abrigo con ranura (Caramelo, Monte Mjolnir de las esporas, abre al 20, 0,1 %) lleva la Carta Pupa (+1,9 % de EXP/h al 70 por la vida)."
       ],
       [
        "capa",
@@ -4328,7 +4328,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
+       "Sobrepeliz de la plaza (10.000 z, DEF 2). Una capa con ranura (Capucha: Cookie Navideño, Almacén de la Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Cóndor: FLEE +10 = +4,8 % de EXP/h al 70."
       ],
       [
        "calcado",
@@ -4336,7 +4336,7 @@
        [
         2402
        ],
-       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,9 %) para la Carta Matyr."
+       "Botas de la plaza (36.000 z, DEF 4); las Sandalias con ranura (Cookie, mismo almacén, 0,6 %) para la Carta Matyr."
       ],
       [
        "acessorio",
@@ -4428,7 +4428,7 @@
         2310,
         2311
        ],
-       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,3 %)."
+       "Abrigo (DEF 5); con ranura para la Pupa, o el Abrigo de Piel con ranura (DEF 6; Armeyer Dinze, Laboratorio Biológico 2, abre al 64, 0,2 %)."
       ],
       [
        "capa",
@@ -4437,7 +4437,7 @@
         2502,
         2504
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,3 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75, 0,2 %): +4,8 % de EXP/h al 70, lo mismo que la Cóndor en una capa con ranura. Si no cae, se queda la capa de antes."
       ],
       [
        "calcado",
@@ -4445,7 +4445,7 @@
        [
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %) si caen; si no, siguen las Botas (al 70 rinden igual: −0,2 %)."
       ],
       [
        "acessorio",

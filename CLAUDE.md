@@ -32,8 +32,11 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz "" /tmp/cliente/wiki/tabelas.json
   python3 herramientas/pesos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz
   ```
-  (monstruos, mapas, objetos, % y factor por clase de cada habilidad, efectos y pesos a `juego.json`; la versión del motor queda en
-  su clave `motor`). Después, las pruebas que fijan números del balance.
+  (monstruos con su botín, mapas con su población y su reaparición, «dónde cae» cada objeto, % y factor por clase de cada habilidad,
+  efectos y pesos a `juego.json`; la versión del motor queda en su clave `motor`). Después, las pruebas que fijan números del balance
+  (y las de los drops: `GuaridaV238Test`, `MaterialesMejoraTest`, las listas de farmeo). Si cambian los drops citados en las guías
+  calculadas, corregir el % en `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
+  `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.

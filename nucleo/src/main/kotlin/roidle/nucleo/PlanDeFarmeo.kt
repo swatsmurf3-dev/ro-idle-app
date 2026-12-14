@@ -139,16 +139,19 @@ object PlanDeFarmeo {
     fun monstruos(mapa: String, datos: DatosDelJuego, catalogo: Catalogo?): Set<Int> =
         (datos.mapas[mapa]?.spawn.orEmpty().map { it.first } + catalogo?.mapa(mapa)?.monstruos.orEmpty().map { it.id }).toSet()
 
-    /** La chance por abate (en diezmilésimas, la de las cartas ya en 0,5) de que [mob] suelte [item]; 0 si no lo suelta. */
-    fun chance(mob: Int, item: Int, datos: DatosDelJuego): Double {
-        val m = datos.monstruos[mob] ?: return 0.0
+    /**
+     * La chance por abate (en diezmilésimas, la de las cartas ya en 0,5) de que [mob] suelte [item] en [mapa] (v1.238: en la Guarida de los
+     * Jefes, a la mitad para los que también viven fuera; [DatosDelJuego.monstruo]); 0 si no lo suelta.
+     */
+    fun chance(mob: Int, item: Int, datos: DatosDelJuego, mapa: String? = null): Double {
+        val m = datos.monstruo(mob, mapa) ?: return 0.0
         val c = m.drops.firstOrNull { it.first == item }?.second ?: return 0.0
         return datos.chancePorAbate(item, c, m.jefe)
     }
 
-    /** Cuántas de [item] caen por hora con [abates] de cada monstruo (como [Rendimiento.objetoHora]). */
-    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego): Double =
-        abates.entries.sumOf { (mob, n) -> n * chance(mob, item, datos) / 10000.0 } * MotorDeCaza.ELITE_PROMEDIO
+    /** Cuántas de [item] caen por hora en [mapa] con [abates] de cada monstruo (como [Rendimiento.objetoHora]). */
+    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego, mapa: String? = null): Double =
+        abates.entries.sumOf { (mob, n) -> n * chance(mob, item, datos, mapa) / 10000.0 } * MotorDeCaza.ELITE_PROMEDIO
 
     /**
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados], el que más
@@ -226,9 +229,9 @@ object PlanDeFarmeo {
         val atacan = grupo.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         val aportes = todas.mapNotNull { p ->
             val parte = if (botinComun) 1.0 / integrantes.size else if (p.quien.lowercase() in atacan) 1.0 / atacan.size.coerceAtLeast(1) else 0.0
-            Aporte(p, porHora(p.itemId, r.abatesPorMonstruo, datos) * parte).takeIf { it.porHora > 0 }
+            Aporte(p, porHora(p.itemId, r.abatesPorMonstruo, datos, mapa) * parte).takeIf { it.porHora > 0 }
         }
-        val objetivo = objetivos.maxByOrNull { mob -> todas.sumOf { (r.abatesPorMonstruo[mob] ?: 0.0) * chance(mob, it.itemId, datos) } } ?: objetivos.first()
+        val objetivo = objetivos.maxByOrNull { mob -> todas.sumOf { (r.abatesPorMonstruo[mob] ?: 0.0) * chance(mob, it.itemId, datos, mapa) } } ?: objetivos.first()
         return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo, r.expHora)
     }
 
@@ -297,13 +300,13 @@ object PlanDeFarmeo {
         val atacan = quedan.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         for (q in integrantes) if (q.nombre.lowercase() in atacan)
             listas[q.nombre].orEmpty().forEach { p ->
-                val ph = porHora(p.itemId, rq.abatesPorMonstruo, datos) / atacan.size
+                val ph = porHora(p.itemId, rq.abatesPorMonstruo, datos, mapa) / atacan.size
                 if (ph > 0) aportes += Aporte(p, ph)
             }
         val acompanan = if (conElSacerdote != null) mapOf(conElSacerdote.nombre to lider.nombre)
             else integrantes.filter { it.apoyo && it !== lider }.associate { it.nombre to lider.nombre }
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
-        val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos) } } ?: enMapa.first()
+        val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos, mapa) } } ?: enMapa.first()
         return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
             exp, ignorarDe, objetivosDe)
     }

@@ -37,7 +37,7 @@ object AvisosDelBot {
         if (sk.cancion) {
             val postura = config.optJSONObject("postura")?.optString("tipo").orEmpty()
             if (postura !in POSTURAS_DE_APOYO) return "solo suena en las posturas «apoyo y ataque» y «solo apoyo»"
-            if (otrosEnGrupo == 0) return "solo suena con alguien del grupo cerca (quien toca no recibe la canción)"
+            if (otrosEnGrupo == 0) return "solo suena con alguien del grupo cerca (quien toca recibe solo el 10 % del efecto; entero con el Espíritu de los Artistas)"
         }
         if (sk.opcional.isNotBlank()) return "tiene costo: solo sale si enciendes su opción en el bot del juego"
         return null

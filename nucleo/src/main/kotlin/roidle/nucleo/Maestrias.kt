@@ -4,8 +4,8 @@ import kotlin.math.max
 
 /**
  * Lo que las habilidades suman a tus números y el servidor no muestra en ATK/ASPD (pre-renovación):
- * - Pasivas, siempre: maestrías de arma (ATK que no reduce la DEF), Pericia en Armamento (ATK y HIT),
- *   Puño Firme, Ataque Doble (daga) y Recuperación de HP.
+ * - Pasivas, siempre: maestrías de arma (ATK que no reduce la DEF; desde la v1.238 también las de hacha, libro, instrumento y látigo),
+ *   Pericia en Armamento (ATK y HIT), Puño Firme, Ataque Doble (daga) y Recuperación de HP.
  * - Buffs, solo si el bot los usa (están en su lista de habilidades o de apoyo): Rapidez con Dos Manos
  *   y Adrenalina Pura (−30 % de retraso con su arma), Fuerza Violenta (+5 % de daño por nivel), Manejo
  *   Perfecto (sin castigo de tamaño) y Grito de Guerra (+4 STR).
@@ -31,6 +31,12 @@ object Maestrias {
     const val FLAGELO = 23               // Flagelo do Mal: nivel × (nivel de base / 20 + 3) contra no muertos y demonios
     const val ODIO_FERAS = 126           // Ódio às Feras (Caçador): +4 por nivel contra insectos y bestias
     const val APRENDER_POCIONES = 227    // Aprender Poções: +5 % por nivel a lo que curan las pociones
+    // v1.238, de la tabla de maestrías del motor del juego (`Bs`): las que la app no contaba.
+    const val MAESTRIA_HACHA = 226       // +3 por nivel con hacha (Alquimista)
+    const val ESTUDIO_LIBROS = 274       // +5 por nivel con libro (Sabio; 3 en el juego original, 5 por la regla de este servidor)
+    const val LECCIONES_MUSICA = Actuaciones.LECCIONES_MUSICA // +4 por nivel con instrumento (parche 1.1.13)
+    const val LECCIONES_DANZA = Actuaciones.LECCIONES_DANZA   // +4 por nivel con látigo (parche 1.1.13)
+    private const val LIBROS_POR_NIVEL = 5
 
     /** Las clases de la rama del Ladrón que con daga suman 2,5 de ATK por nivel de Ataque Doble (motor del juego, `nc`; v1.217). */
     private val DAGA_DEL_LADRON = setOf("assassin", "assassincross", "rogue", "stalker")
@@ -44,11 +50,13 @@ object Maestrias {
     }
 
     /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
-    private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511)
+    private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511,
+        MAESTRIA_HACHA, ESTUDIO_LIBROS, LECCIONES_MUSICA, LECCIONES_DANZA)
 
     /**
      * El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). Con daga, el Asesino, el Algoz,
      * el Desordeiro y el Perseguidor suman además 2,5 por nivel de Ataque Doble (sin decimales; motor del juego, v1.217) según su [clase].
+     * v1.238: también la Maestría en Hacha, el Estudio de Libros y las Lições de Música y de Dança (desde el parche 1.1.13).
      */
     fun atkDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Int {
         fun nv(id: Int) = niveles[id] ?: 0
@@ -58,7 +66,11 @@ object Maestrias {
             (if (arma == "1hSpear" || arma == "2hSpear") 4 * nv(MAESTRIA_LANZA) else 0) +
             (if (arma == "Mace" || arma == "2hMace") 3 * nv(MAESTRIA_MAZA) else 0) +
             (if (arma == "Katar") 3 * nv(MAESTRIA_KATAR) else 0) +
-            (if (arma == "Knuckle" || arma == "Fist") 3 * nv(PUNO_DE_HIERRO) else 0)
+            (if (arma == "Knuckle" || arma == "Fist") 3 * nv(PUNO_DE_HIERRO) else 0) +
+            (if (arma == "1hAxe" || arma == "2hAxe") 3 * nv(MAESTRIA_HACHA) else 0) +
+            (if (arma == "Book") LIBROS_POR_NIVEL * nv(ESTUDIO_LIBROS) else 0) +
+            (if (arma == "Musical") 4 * nv(LECCIONES_MUSICA) else 0) +
+            (if (arma == "Whip") 4 * nv(LECCIONES_DANZA) else 0)
     }
 
     /** Las armas con las que sirve cada habilidad que depende del arma (maestrías, buffs de velocidad, Ataque Doble). */
@@ -139,6 +151,10 @@ object Maestrias {
         suma(MAESTRIA_MAZA, 3, arma == "Mace" || arma == "2hMace", "Maestría en Maza")
         suma(MAESTRIA_KATAR, 3, arma == "Katar", "Maestría en Katar")
         suma(PUNO_DE_HIERRO, 3, arma == "Knuckle" || arma == "Fist", "Puño de Hierro")
+        suma(MAESTRIA_HACHA, 3, arma == "1hAxe" || arma == "2hAxe", "Maestría en Hacha")
+        suma(ESTUDIO_LIBROS, LIBROS_POR_NIVEL, arma == "Book", "Estudio de Libros")
+        suma(LECCIONES_MUSICA, 4, arma == "Musical", "Lições de Música")
+        suma(LECCIONES_DANZA, 4, arma == "Whip", "Lições de Dança")
         suma(PUNO_FIRME, 4, true, "Puño Firme")
         if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
             val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10

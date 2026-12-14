@@ -22,7 +22,7 @@ class ActuacionesTest {
     private val instrumento = d.objetos.first { it.equipo?.armaTipo == "Musical" }.id
     private val latigo = d.objetos.first { it.equipo?.armaTipo == "Whip" }.id
 
-    @Test fun `el Crepusculo Sangrento acelera al grupo menos a quien toca y a los de arco`() {
+    @Test fun `el Crepusculo Sangrento acelera al grupo, a quien toca el 10 por ciento y a los de arco nada`() {
         // Bardo con AGI 50 y Lições de Música 10: +(5 + 10) % + 50/20 + 10/2 = +22 %.
         val bardo = persona("Bardo", luchador("Bard", instrumento), da = mapOf(Actuaciones.CREPUSCULO to 10), niveles = mapOf(Actuaciones.LECCIONES_MUSICA to 10))
         val caballero = persona("Caballero", luchador("Knight", espada))
@@ -30,7 +30,8 @@ class ActuacionesTest {
         val r = Buffs.deGrupo(listOf(bardo, caballero, cazador))
         assertEquals((caballero.yo.amotionMs * 0.78).toInt(), r.getValue("Caballero").amotionMs)
         assertEquals(cazador.yo.amotionMs, r.getValue("Cazador").amotionMs)
-        assertEquals(bardo.yo.amotionMs, r.getValue("Bardo").amotionMs)
+        // v1.238 (parche 1.1.13): a quien toca le llega el 10 % de la suya, sin decimales: +2 %.
+        assertEquals((bardo.yo.amotionMs * 0.98).toInt(), r.getValue("Bardo").amotionMs)
         // Con Rapidez a Dos Manos (30 %, la mayor), no suma.
         val conRapidez = persona("Caballero", caballero.yo.copy(aceleraCon = setOf("1hSword")))
         assertEquals(conRapidez.yo.amotionMs, Buffs.deGrupo(listOf(bardo, conRapidez)).getValue("Caballero").amotionMs)

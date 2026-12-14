@@ -538,7 +538,7 @@
        [
         2403
        ],
-       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,3 %) para la Carta Sohee."
       ],
       [
        "acessorio",
@@ -602,7 +602,7 @@
         1619,
         1610
        ],
-       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Para curar cuenta la INT y el SP; si no cae, el Bastón del Superviviente."
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,1 %). Para curar cuenta la INT y el SP; si no cae, el Bastón del Superviviente."
       ],
       [
        "topo",
@@ -1315,7 +1315,7 @@
        [
         2403
        ],
-       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,3 %) para la Carta Sohee."
       ],
       [
        "acessorio",
@@ -1379,7 +1379,7 @@
         1610,
         1619
        ],
-       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,1 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
       ],
       [
        "topo",
@@ -2124,7 +2124,7 @@
        [
         2403
        ],
-       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,3 %) para la Carta Sohee."
       ],
       [
        "acessorio",
@@ -2189,7 +2189,7 @@
         1610,
         1619
        ],
-       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro. La Cruz Divina (dos manos, desde el 70; Skeggiold, Templo de Odin 3, abre al 89, 0,75 %) da al 99 un 2 % más que el Cetro y cae en 2 de 16 corridas contra 4 (sin escudo); si no cae nada, el Cetro."
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,1 %). Con el motor da +1–4 % de abates sobre el Cetro. La Cruz Divina (dos manos, desde el 70; Skeggiold, Templo de Odin 3, abre al 89, 0,5 %) da al 99 un 2 % más que el Cetro y cae en 2 de 16 corridas contra 4 (sin escudo); si no cae nada, el Cetro."
       ],
       [
        "topo",
@@ -2785,7 +2785,7 @@
         1514,
         1513
        ],
-       "Atordoador +5 de la plaza. Maza de Guerra [2] (Errende Ebecee, Laboratorio Biológico 1, abre al 61, 1,5 %) con dos Esqueleto Obrero: +20 % de abates al 70."
+       "Atordoador +5 de la plaza. Maza de Guerra [2] (Errende Ebecee, Laboratorio Biológico 1, abre al 61, 1 %) con dos Esqueleto Obrero: +20 % de abates al 70."
       ],
       [
        "topo",
@@ -2906,7 +2906,7 @@
         5019,
         2216
        ],
-       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1,5 %); si no, Sombrero de Corsario o Solideo."
+       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1 %); si no, Sombrero de Corsario o Solideo."
       ],
       [
        "meio",
@@ -3517,7 +3517,7 @@
         1522,
         1513
        ],
-       "Clava con Espetos (CRIT +40, desde el 40; Jing Guai en la Tumba Real 1, abre al 51, o Errende Ebecee, 0,03 %): +9 % de abates al 85 sobre el Atordoador +5. Si no cae, Atordoador +5."
+       "Clava con Espetos (CRIT +40, desde el 40; Jing Guai en la Tumba Real 1, abre al 51, o Errende Ebecee, 0,02 %): +9 % de abates al 85 sobre el Atordoador +5. Si no cae, Atordoador +5."
       ],
       [
        "topo",
@@ -3638,7 +3638,7 @@
         5019,
         2216
        ],
-       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1,5 %); si no, Sombrero de Corsario o Solideo."
+       "Sombrero de Magni (FUE +2, desde el 65; Ferus Escarlate, Lago Abismo F1, abre al 70, 1 %); si no, Sombrero de Corsario o Solideo."
       ],
       [
        "meio",
@@ -4371,7 +4371,7 @@
        [
         2403
        ],
-       "Zapatos [1] (Munak, Caverna de Payon 2, 0,45 %) para la Carta Sohee."
+       "Zapatos [1] (Munak, Caverna de Payon 2, 0,3 %) para la Carta Sohee."
       ],
       [
        "acessorio",
@@ -4435,7 +4435,7 @@
         1610,
         1619
        ],
-       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,15 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
+       "Princípios de la Magia (libro, solo Sacerdote, desde el 60): INT +3, MATK +20 % y SP +5 % de recuperación; cae de la Mavka (Subsuelo de la Torre del Reloj 3, abre al 63, 0,1 %). Con el motor da +1–4 % de abates sobre el Cetro; si no cae, el Cetro sigue."
       ],
       [
        "topo",

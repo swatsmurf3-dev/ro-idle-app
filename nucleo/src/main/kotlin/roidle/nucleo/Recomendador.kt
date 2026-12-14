@@ -85,7 +85,34 @@ class DatosDelJuego(
      * El monstruo [id] tal como está en [mapa] (v1.217): algunos cambian de HP, de corte de daño o de esquiva según el mapa (el
      * Laboratorio 2 tiene la mitad de HP; [MonstruoInfo.en]). Sin mapa, el de siempre.
      */
-    fun monstruo(id: Int, mapa: String?): MonstruoInfo? = monstruos[id]?.en(mapa)
+    fun monstruo(id: Int, mapa: String?): MonstruoInfo? {
+        val m = monstruos[id]?.en(mapa) ?: return null
+        val f = factorBotin(mapa, id)
+        if (f == 1.0) return m
+        return enGuarida.getOrPut("$id@${mapaBase(mapa!!)}") { m.copy(factorBotin = f) }
+    }
+
+    /** Los monstruos con el botín de la Guarida ya armados ([monstruo]). */
+    private val enGuarida = java.util.concurrent.ConcurrentHashMap<String, MonstruoInfo>()
+
+    /**
+     * Los monstruos que viven en algún mapa fuera de la Guarida de los Jefes (v1.238). En la Guarida todo cae con la mitad de la chance
+     * («soltam itens com metade da chance», texto del juego): la wiki ya da a la mitad el botín de los que solo viven ahí (el Yelmo de Goibne
+     * del Pesar de Thanatos, 10 %), pero no el de los que también viven en otro mapa (el Papel, la Mosca Cazadora, el Shinobi).
+     */
+    private val fueraDeLaGuarida: Set<Int> by lazy { mapas.values.filter { !it.guarida }.flatMap { m -> m.spawn.map { it.first } }.toSet() }
+
+    /** Los que solo viven en la Guarida de los Jefes (v1.238): su botín ya viene a la mitad en la wiki ([DropsDelServidor.poner]). */
+    val soloEnLaGuarida: Set<Int> by lazy { mapas.values.filter { it.guarida }.flatMap { m -> m.spawn.map { it.first } }.toSet() - fueraDeLaGuarida }
+
+    /** Lo que se multiplica la chance del botín de [mob] en [mapa] (v1.238): [FACTOR_GUARIDA] en la Guarida si también vive fuera; si no, 1. */
+    fun factorBotin(mapa: String?, mob: Int): Double {
+        if (mapa.isNullOrBlank()) return 1.0
+        val info = mapas[mapa] ?: mapas[mapaBase(mapa)] ?: return 1.0
+        return if (info.guarida && mob in fueraDeLaGuarida) FACTOR_GUARIDA else 1.0
+    }
+
+    private fun mapaBase(mapa: String) = mapa.substringBefore('@').removeSuffix(".gat")
 
     /** Una habilidad de ataque a [nivel]: con los números de la wiki; si no está, la tabla fija. */
     fun habilidad(id: Int, nivel: Int, nombre: String, clave: String = ""): HabilidadOfensiva? =
@@ -107,7 +134,14 @@ class DatosDelJuego(
     /** [spawn]: (monstruo, cuántos) según la wiki. */
     data class InfoMapa(val nombre: String, val hpPromedio: Int, val zenyPor100: Int, val abre: Int?, val spawn: List<Pair<Int, Int>> = emptyList(),
                         /** Casillas pisables del mapa (de su .gat; v1.188): para saber cuántos monstruos quedan cerca de una habilidad de área. 0 = sin dato. */
-                        val pisables: Int = 0)
+                        val pisables: Int = 0,
+                        /**
+                         * Lo que tarda en volver cada monstruo después de caer, en segundos, cuando es largo (v1.238; wiki del juego, `respawnSeg` y
+                         * `respawnAteSeg`): 900 en la Guarida de los Jefes (de 10 a 20 min; [MotorDeCaza.conReaparicion]). 0 = el de siempre (40 a 60 s).
+                         */
+                        val reaparicionSeg: Int = 0,
+                        /** La Guarida de los Jefes (v1.238; el «covil» de la wiki): ahí el botín cae con la mitad de la chance ([factorBotin]). */
+                        val guarida: Boolean = false)
     /** [estimado]: carta; el juego no publica su tasa y se usa la de la guía (0,005 % por abate, [PilotoDeCartas.TASA_CARTA_COMUN]; v1.223). */
     data class DondeCae(val mapa: String, val por100: Double, val partePct: Double, val legendario: Boolean, val estimado: Boolean = false)
     data class Objeto(val id: Int, val nombre: String, val nombrePt: String, val tipo: String,
@@ -159,6 +193,9 @@ class DatosDelJuego(
     }
 
     companion object {
+        /** La chance del botín en la Guarida de los Jefes (v1.238): «soltam itens com metade da chance» (texto del juego). */
+        const val FACTOR_GUARIDA = 0.5
+
         fun delRecurso(): DatosDelJuego {
             val texto = DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")?.bufferedReader()?.readText()
                 ?: error("No viene juego.json dentro de la app")
@@ -174,7 +211,8 @@ class DatosDelJuego(
                 m.keys().forEach { k ->
                     val o = m.getJSONObject(k)
                     val sp = o.optJSONArray("sp")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) } } ?: emptyList()
-                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"), sp, o.optInt("pc"))
+                    mapas[k] = InfoMapa(o.optString("n", k), o.optInt("hp"), o.optInt("zn"), if (o.isNull("ab")) null else o.optInt("ab"), sp, o.optInt("pc"),
+                        o.optInt("rs"), o.optInt("cv") == 1)
                 }
             }
             val objs = ArrayList<Objeto>()
@@ -241,10 +279,10 @@ object Recomendador {
 
     /**
      * Cuántos de cada material de mejora caen por hora en [mapa] con [abates] por hora: por monstruo, su parte de los abates
-     * (cuántos hay de él, sin los que se evitan ni jefes) × la probabilidad de cada material.
+     * (cuántos hay de él, sin los que se evitan ni jefes) × la probabilidad de cada material (en la Guarida, a la mitad; v1.238).
      */
     fun materialesPorHora(mapa: String, abates: Double, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Map<Int, Double> {
-        val spawn = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruos[id]?.takeIf { !it.jefe && id !in evitar }?.let { it to n } }
+        val spawn = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruo(id, mapa)?.takeIf { !it.jefe && id !in evitar }?.let { it to n } }
         val total = spawn.sumOf { it.second }.toDouble()
         if (total <= 0 || abates <= 0) return emptyMap()
         val mats = materialesMejora(datos)

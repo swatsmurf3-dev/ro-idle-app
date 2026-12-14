@@ -6,7 +6,8 @@ import kotlin.math.max
  * Las canciones del Bardo, las danzas de la Odalisca, sus dúos y los espíritus del Espiritualista en el grupo (v1.188), con los números
  * de la wiki de este servidor (contenido 246):
  *
- * - **Canciones y danzas** (7×7 que siguen a quien toca; quien toca no las recibe): en este servidor cada uno toca **todas** las suyas a
+ * - **Canciones y danzas** (7×7 que siguen a quien toca; a quien toca le llega el 10 % desde el parche 1.1.13, [PARTE_PROPIA]): en este
+ *   servidor cada uno toca **todas** las suyas a
  *   la vez («Toca junto com as suas outras canções»). Assovio: esquiva +nv + AGI/10 + lecciones/2. Crepúsculo Sangrento: velocidad
  *   +(5+nv) % + AGI/20 + lecciones/2 (no con arco ni arma de fuego; con Rapidez o Adrenalina vale la mayor). Poema de Bragi: lanzamiento
  *   −3·nv % − DEX/10 − lecciones, espera −3·nv % (−50 % en el 10) − INT/5 − 2·lecciones. Maçãs de Idun: HP máx +(5+2·nv) % + VIT/10 +
@@ -19,7 +20,7 @@ import kotlin.math.max
  * - **Espíritus** (uno por personaje de esa clase): Cavaleiro (con Rapidez con Duas Mãos 10, Rapidez con Uma Mão: +30 % con espada de una
  *   mano), Ferreiro (con Adrenalina 5: +30 % él y +20 % el grupo con cualquier arma menos arco), Sacerdote (Luz Divina ×5 de daño y de
  *   SP), Templário (Escudo Bumerangue ×2 y la mitad de espera), Mercenário (Lâminas Destruidoras ×2 y la mitad de espera), Monge (los
- *   combos cuestan 2 de SP), Artistas (sus canciones también les llegan a ellos), Transcendentais (primera clase trascendida bajo el 70:
+ *   combos cuestan 2 de SP), Artistas (sus canciones les llegan enteras a ellos; sin el espíritu, el 10 %), Transcendentais (primera clase trascendida bajo el 70:
  *   cada atributo + (nivel − 10), hasta 50) y Kaahi al tanque (cura por golpe que recibe, pagada con su SP).
  *   Los que en este servidor no cambian nada (Bruxo, Caçador, Superaprendiz, Arruaceiro, Alquimista) o no se modelan (Sábio, Mestre
  *   Taekwon) no se aplican.
@@ -85,42 +86,53 @@ object Actuaciones {
         return l.copy(amotionMs = max(AjustesDelJuego.AMOTION_MINIMA_MS, (l.amotionMs * f).toInt()), aceleraPct = pct)
     }
 
+    /**
+     * Lo que le llega de su propia canción a quien la toca (v1.238; parche 1.1.13: «Canção solo: quem toca ou dança também recebe 10% do
+     * efeito da própria canção ou dança. Com Espírito dos Artistas, recebe o efeito completo»): cada número de la canción ×0,1, sin
+     * decimales (motor del juego, `kr`). Como antes, el bot solo toca con alguien del grupo cerca.
+     */
+    const val PARTE_PROPIA = 0.1
+
     /** Las lecciones de quien toca (Lições de Música del Bardo; Lições de Dança de la Odalisca). */
     private fun lecciones(niveles: Map<Int, Int>) = max(niveles[LECCIONES_MUSICA] ?: 0, niveles[LECCIONES_DANZA] ?: 0)
 
     /**
-     * Lo que suma la canción [id] de nivel [nv] de alguien con [a] y [lec] lecciones a [l] (que no la toca). Devuelve el nuevo y la nota;
-     * null si no hace nada (Crepúsculo con arco, por ejemplo). [yaPuesta]: la tiene puesta ahora (su icono de estado): lo que el servidor
-     * ya cuenta en sus números no se suma otra vez.
+     * Lo que suma la canción [id] de nivel [nv] de alguien con [a] y [lec] lecciones a [l]. Devuelve el nuevo y la nota; null si no hace
+     * nada (Crepúsculo con arco, por ejemplo). [yaPuesta]: la tiene puesta ahora (su icono de estado): lo que el servidor ya cuenta en sus
+     * números no se suma otra vez. [parte]: la que le llega (1 a los demás; [PARTE_PROPIA] a quien la toca, v1.238): cada número por ella,
+     * sin decimales, como el motor del juego.
      */
-    fun cancion(l: Luchador, id: Int, nv: Int, a: Atributos, lec: Int, yaPuesta: Boolean = false): Pair<Luchador, String>? {
+    fun cancion(l: Luchador, id: Int, nv: Int, a: Atributos, lec: Int, yaPuesta: Boolean = false, parte: Double = 1.0): Pair<Luchador, String>? {
         val n = nv.coerceIn(1, 10)
         val ya = if (yaPuesta) " (ya puesta)" else ""
+        val milesimas = Math.round(parte * 1000).toInt()
+        fun p(v: Int) = if (milesimas >= 1000) v else (v * milesimas / 1000.0).toInt()
         return when (id) {
-            ASSOVIO -> { if (yaPuesta) return null; val f = n + a.agi / 10 + lec / 2; l.copy(flee = l.flee + f) to "Assovio: esquiva +$f" }
+            ASSOVIO -> { if (yaPuesta) return null; val f = p(n + a.agi / 10 + lec / 2); if (f <= 0) return null; l.copy(flee = l.flee + f) to "Assovio: esquiva +$f" }
             CREPUSCULO -> {
                 if (l.armaTipo in SIN_CREPUSCULO) return null
-                val pct = 5 + n + a.agi / 20 + lec / 2
+                val pct = p(5 + n + a.agi / 20 + lec / 2)
                 // No suma con Rapidez, Adrenalina y afines: vale la mayor.
                 (acelerar(l, pct, yaPuesta) ?: return null) to "Crepúsculo Sangrento: velocidad +$pct%$ya"
             }
             BRAGI -> {
-                val lanza = 3 * n + a.dex / 10 + lec
-                val espera = (if (n >= 10) 50 else 3 * n) + a.int / 5 + 2 * lec
+                val lanza = p(3 * n + a.dex / 10 + lec)
+                val espera = p((if (n >= 10) 50 else 3 * n) + a.int / 5 + 2 * lec)
+                if (lanza <= 0 && espera <= 0) return null
                 l.copy(lanzamientoPct = l.lanzamientoPct - lanza, esperaPct = l.esperaPct - espera) to "Poema de Bragi: lanzamiento −$lanza%, espera −$espera%"
             }
             IDUN -> {
-                val pct = 5 + 2 * n + a.vit / 10 + lec / 2
-                val cura = (30 + 5 * n + a.vit / 2 + 5 * lec) / 6.0
+                val pct = p(5 + 2 * n + a.vit / 10 + lec / 2)
+                val cura = p(30 + 5 * n + a.vit / 2 + 5 * lec) / 6.0
                 // El HP máximo de más ya está en el del servidor si la tiene puesta; la cura, no.
                 l.copy(hpMax = if (yaPuesta) l.hpMax else l.hpMax * (100 + pct) / 100, curaExtraSeg = l.curaExtraSeg + cura) to
                     "Maçãs de Idun: HP +$pct%, +${"%.0f".format(cura)} HP/s$ya"
             }
-            SIBILO -> { if (yaPuesta) return null; val h = 1 + 2 * n + a.dex / 10 + lec; l.copy(hit = l.hit + h) to "Sibilo: precisión +$h" }
-            BEIJO -> { if (yaPuesta) return null; val c = 10 + n + a.luk / 10 + lec / 2; l.copy(criticoPct = l.criticoPct + c) to "Beijo da Sorte: crítico +$c" }
+            SIBILO -> { if (yaPuesta) return null; val h = p(1 + 2 * n + a.dex / 10 + lec); if (h <= 0) return null; l.copy(hit = l.hit + h) to "Sibilo: precisión +$h" }
+            BEIJO -> { if (yaPuesta) return null; val c = p(10 + n + a.luk / 10 + lec / 2); if (c <= 0) return null; l.copy(criticoPct = l.criticoPct + c) to "Beijo da Sorte: crítico +$c" }
             DANCA_CIGANA -> {
-                val sp = 15 + n + a.int / 10 + lec / 2
-                val uso = 20 + 3 * n + a.int / 10 + lec / 2
+                val sp = p(15 + n + a.int / 10 + lec / 2)
+                val uso = p(20 + 3 * n + a.int / 10 + lec / 2)
                 // El SP máximo de más ya está en el del servidor si la tiene puesta; el costo de SP, no.
                 l.copy(spMaxPct = if (yaPuesta) l.spMaxPct else l.spMaxPct + sp, spUsoPct = l.spUsoPct - uso) to "Dança Cigana: SP +$sp%, costo de SP −$uso%$ya"
             }
@@ -164,26 +176,31 @@ object Actuaciones {
     }
 
     /**
-     * Las canciones y danzas que le llegan a [p] de los artistas del grupo (cada canción, la mejor de quien la toque); el espíritu de los
-     * Artistas hace que las suyas también le lleguen a quien las toca.
+     * Las canciones y danzas que le llegan a [p] de los artistas del grupo (cada canción, la mejor de quien la toque). A quien la toca le
+     * llega el 10 % de la suya (v1.238, parche 1.1.13; [PARTE_PROPIA]) y, con el espíritu de los Artistas, entera. El bot solo toca con
+     * alguien más del grupo cerca: sin nadie, ni la suya.
      */
     fun deArtistas(p: Buffs.Persona, gente: List<Buffs.Persona>, conEspiritu: Set<String>): Pair<Luchador, List<String>> {
         var l = p.yo
         val notas = ArrayList<String>()
+        val conOtros = gente.any { it.nombre != p.nombre }
         for (id in CANCIONES) {
             var mejor: Pair<Luchador, String>? = null
             var mejorValor = Double.NEGATIVE_INFINITY
+            var mejorPropia = false
             val yaPuesta = EFST_CANCION[id]?.let { p.activos[it] } != null
             for (o in gente) {
                 val nv = o.da[id]?.nivel ?: continue
-                if (o.nombre == p.nombre && o.nombre !in conEspiritu) continue
+                val propia = o.nombre == p.nombre
+                if (propia && !conOtros) continue
+                val parte = if (propia && o.nombre !in conEspiritu) PARTE_PROPIA else 1.0
                 // Solo toca con su arma (instrumento el Bardo, látigo la Odalisca): con arco no sale ninguna canción.
                 if (!ReglasHabilidades.compatibleArma(id, o.yo.armaTipo)) continue
-                val r = cancion(l, id, nv, o.yo.atributos, lecciones(o.niveles), yaPuesta) ?: continue
+                val r = cancion(l, id, nv, o.yo.atributos, lecciones(o.niveles), yaPuesta, parte) ?: continue
                 val v = valor(r.first, l)
-                if (v > mejorValor) { mejorValor = v; mejor = r }
+                if (v > mejorValor) { mejorValor = v; mejor = r; mejorPropia = propia && parte < 1.0 }
             }
-            mejor?.let { l = it.first; notas += it.second + " (del grupo)" }
+            mejor?.let { l = it.first; notas += it.second + (if (mejorPropia) " (la suya, al 10 %)" else " (del grupo)") }
         }
         return l to notas
     }

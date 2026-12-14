@@ -191,7 +191,8 @@ object CazaEnGrupo {
         val total = pesos.sum().coerceAtLeast(1.0)
         // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas). Su ciclo es el de una pelea: con una de área,
         // cada pelea da varios abates (v1.188; antes se restaba la pelea entera del tiempo de un abate y la búsqueda quedaba en 0,5 s).
-        val busqueda = max(0.5, lider.segPorAbate * lider.abatesPorPelea -
+        // Sin la espera de la Guarida (v1.238): esa va aparte, abajo.
+        val busqueda = max(0.5, (lider.segPorAbate - lider.segEspera) * lider.abatesPorPelea -
             ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total * MotorDeCaza.ELITE_PROMEDIO)
         // En una pelea de área te pegan varios a la vez (hasta 3), los de la pelea en que se usa: lo mismo que en el cálculo de uno solo.
         val atacantesArea = solos.filter { it.second.abatesPorPelea > 1.0001 }.maxOfOrNull { it.second.estrategia?.atacantesEnArea ?: 1.0 } ?: 1.0
@@ -251,7 +252,9 @@ object CazaEnGrupo {
                 recibePorMonstruo[i] = recibe
             }
         }
-        val abates = 3600.0 / ciclo
+        // En la Guarida de los Jefes no se matan más de los que vuelven (v1.238; [MotorDeCaza.conReaparicion]), y en la espera también se regenera.
+        val abates = MotorDeCaza.conReaparicion(3600.0 / ciclo, datos.mapas[mapa]?.reaparicionSeg ?: 0, total)
+        val segPorAbate = 3600.0 / abates
         // Un Elite (triple de vida) en la peor pelea si sale al menos una vez por hora, como en el cálculo de uno solo (v1.186).
         for (i in ids.indices) if (abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0)
             peor = max(peor, recibePorMonstruo[i] * MotorDeCaza.VIDA_ELITE)
@@ -259,7 +262,7 @@ object CazaEnGrupo {
         // con más de media por hora. v1.186: antes cualquier daño lo marcaba y los mapas en grupo perdían contra los de uno solo.
         val roja = Pociones.de(emptyList(), datos)
         val regenNatural = max(0.0, MotorDeCaza.regenSeg(tanque.yo) - tanque.yo.curaExtraSeg)
-        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * ciclo) / (roja.curaProm * tanque.yo.multPocion) * abates
+        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * segPorAbate) / (roja.curaProm * tanque.yo.multPocion) * abates
         val riesgo = when {
             peor >= tanque.yo.hpMax * 0.9 -> Riesgo.MORTAL
             peor >= tanque.yo.hpMax * 0.45 || pocionesTanque > 400 -> Riesgo.ARRIESGADO

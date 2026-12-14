@@ -26,7 +26,7 @@ class PesosDeAtributosV225Test {
 
     private val ROSARIO = 2608; private val CINTURON_1 = 2627; private val ZEROM = 4064; private val ESPORA = 4022
     private val GOIBNE = 2354; private val TRAJE_1 = 2336; private val PECOPECO = 4031
-    private val BROCHE = 2605; private val BROCHE_1 = 2607; private val GUANTES = 2604; private val ANILLO = 2680; private val ANILLO_DE_PLATA = 2611
+    private val BROCHE = 2605; private val BROCHE_1 = 2607; private val GUANTES = 2604; private val ANILLO = 2680; private val ANILLO_DE_PLATA = 2611; private val ANILLO_FUE = 2601
 
     @After fun olvidar() = PesosDeRunas.olvidar()
 
@@ -276,8 +276,9 @@ class PesosDeAtributosV225Test {
             val conBroche = alCaer("assassino-katar", 50, "Assassin", m + suelta(BROCHE_1))
             assertEquals(sinBroche.map { it.first }, conBroche.map { it.first })
             for ((f, puesto) in conBroche) assertTrue(puesto, "${f.itemId}: ${f.razon}")
-            // Al Anillo de Plata le gana el Broche (o unos Guantes más): se farmea para su lugar.
-            if (fuera == ANILLO_DE_PLATA) assertEquals(setOf(BROCHE, GUANTES), conBroche.map { it.first.itemId }.toSet(), conBroche.toString())
+            // Al Anillo de Plata le gana el Broche (o unos Guantes más): se farmea para su lugar. v1.238: también el Anillo (FUE + 2), que cae
+            // de la Isilla en ra_san01 (hasta la v1.237 «dónde cae» no lo tenía).
+            if (fuera == ANILLO_DE_PLATA) assertEquals(setOf(BROCHE, GUANTES, ANILLO_FUE), conBroche.map { it.first.itemId }.toSet(), conBroche.toString())
         }
     }
 }

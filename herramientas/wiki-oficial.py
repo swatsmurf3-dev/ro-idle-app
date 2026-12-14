@@ -11,8 +11,11 @@ comprimidos (.gz): sirve la carpeta wiki/ de la copia del cliente tal cual (pyth
 juego.json se arma con herramientas/armar-juego.py desde un volcado de la comunidad, que lee números de textos y se
 equivoca en varios (el ATK con separador de miles «1.145 ~ 1.585» quedaba 1–585; los % «1.000%» quedaban en 1 %).
 Los JSON oficiales traen los mismos datos ya en números. Este paso:
-  · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP e intervalo de los que ya están y agrega los que faltan;
-  · mapas: agrega los mapas de caza que faltan, con su población;
+  · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP, intervalo y botín (v1.238) de los que ya están y agrega los que
+    faltan;
+  · mapas: agrega los mapas de caza que faltan y rehace la población de todos (v1.238), con el HP y el zeny por cada 100
+    monstruos; los de reaparición larga (la Guarida de los Jefes: 10 a 20 min) llevan su tiempo («rs») y los de la Guarida, «cv»;
+  · dónde cae cada objeto (v1.238): los 10 mapas donde más cae, con el botín y la población de la wiki;
   · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…) y
     pone al día el precio de venta al NPC de los que ya estaban (las cartas a 0, el equipo de monstruo a 15 como mínimo);
   · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
@@ -209,7 +212,25 @@ GOLPES_REALES = {"KN_BOWLINGBASH": 2}
 
 # ── Monstruos ───────────────────────────────────────────────────────────────────────────────────
 monstruos = juego["monstruos"]
+
+
+def drops_de(m):
+    """El botín de [m] como lo guarda la app: [[objeto, chance en diezmilésimas]], redondeada y al menos 1. La carta sin número
+    (la «lendária» de los MVP) va con 1, la estimación de siempre; la de un común (0,5) también queda en 1, y la app la cuenta
+    como 0,5. La wiki da la chance de donde vive el monstruo: la del que solo vive en la Guarida de los Jefes ya viene a la mitad
+    (el equipo, a un tercio). Desde la 1.0.10 el equipo de los comunes cae a 2/3 (v1.238: antes quedaba el botín del volcado)."""
+    out = []
+    for d in m.get("drops") or []:
+        c = d.get("chance")
+        if c:
+            out.append([d["item"], max(1, int(c + 0.5))])
+        elif d.get("categoria") == "carta":
+            out.append([d["item"], 1])
+    return out
+
+
 corregidos, nuevos = 0, 0
+botin_cambiado, chances_cambiadas = 0, 0
 for m in o_monstruos:
     k = str(m["id"])
     a = m["atributos"]
@@ -224,9 +245,15 @@ for m in o_monstruos:
         v[21] = 1 if m["agressivo"] else 0
         if v != antes:
             corregidos += 1
+        botin = drops_de(m)
+        if botin != v[24]:
+            viejo = dict((i, c) for i, c in v[24])
+            nuevo = dict((i, c) for i, c in botin)
+            chances_cambiadas += sum(1 for i in set(viejo) | set(nuevo) if viejo.get(i) != nuevo.get(i))
+            botin_cambiado += 1
+            v[24] = botin
     else:
-        drops = [[d["item"], max(1, round(d["chance"]))] for d in m.get("drops", []) if d.get("chance")]
-        drops += [[d["item"], 1] for d in m.get("drops", []) if not d.get("chance") and d.get("categoria") == "carta"]
+        drops = drops_de(m)
         comportamiento = m.get("comportamento") or []
         monstruos[k] = [traducir(m["nome"]), m["nome"], *numeros, ELEM.get(m["elemento"], 0), m["elementoNivel"], TAM.get(m["tamanho"], 1),
                         RAZA.get(m["raca"], ""), m["exp"]["base"], m["exp"]["classe"], m["intervaloDeAtaque"] or 1500,
@@ -234,6 +261,7 @@ for m in o_monstruos:
                         1 if m["agressivo"] or "Ataca quando atacado" in comportamiento else 0, drops]
         nuevos += 1
 cambios.append(f"monstruos: {corregidos} corregidos, {nuevos} nuevos ({len(monstruos)} en total)")
+cambios.append(f"botín: {botin_cambiado} monstruos con otro botín ({chances_cambiadas} objetos con otra chance, nuevos o quitados)")
 
 # ── Objetos que faltan ──────────────────────────────────────────────────────────────────────────
 # Todos los de la wiki que la app no tiene (v1.206; antes, solo los que sueltan los monstruos): las comidas y los libros de la
@@ -329,25 +357,129 @@ if lojas:
         nuevas += 1
     cambios.append(f"tiendas: {al_dia} al día con la wiki, {nuevas} nuevas ({len(tiendas)} en total)")
 
-# ── Mapas de caza que faltan ────────────────────────────────────────────────────────────────────
+# ── Mapas de caza: los que faltan y la población de todos (v1.238) ─────────────────────────────
+# Antes solo se agregaban los que faltaban: los que ya estaban seguían con la población del volcado (la Fábrica de Einbroch 2 con 50
+# Papel y no 100; la Guarida III sin el Líder Cobold ni el ArchAngeling, la IV sin la Valkyrie ni el Wounded Morocc). Ahora cada
+# mapa de caza de la wiki queda con su población (el orden de antes; lo nuevo, al final), su HP promedio, su zeny por cada 100
+# monstruos y el nivel que lo abre. El nombre y las casillas («pc», de datos-del-motor.py) no se tocan.
+# Reaparición («rs», v1.238): los segundos que tarda en volver un monstruo de ese mapa, solo si es largo (2 min o más). En la
+# Guarida de los Jefes vuelven de 10 a 20 min (15 en promedio; el cliente: «voltam de 10 a 20 minutos depois de caídos»), y el
+# motor de caza no puede matar más de los que vuelven. En los demás, 40 a 60 s: nunca frenan la caza.
+# Guarida («cv», v1.238): «soltam itens com metade da chance». La wiki ya da a la mitad lo de los que solo viven ahí; a los que
+# también viven en otro mapa, la app les cuenta la mitad dentro de la Guarida (las cartas, igual).
 mapas = juego["mapas"]
 venta = {o[0]: o[5] for o in objetos}
-mapas_nuevos = 0
+REAPARICION_LARGA = 120
+reaparicion = {}
+for m in o_monstruos:
+    for x in m.get("mapas") or []:
+        if x.get("respawnSeg"):
+            reaparicion[(x["mapa"], m["id"])] = (x["respawnSeg"] + (x.get("respawnAteSeg") or x["respawnSeg"])) / 2
+
+
+def poblacion_de(mp):
+    """[[monstruo, cuántos]] de [mp] según la wiki, sin su MVP."""
+    return [[x["mob"], x["quantidade"]] for x in mp.get("monstros") or [] if x.get("quantidade") and str(x["mob"]) in monstruos]
+
+
+def con_el_orden(viejo, nuevo):
+    """[nuevo] en el orden de [viejo]; lo que no estaba, al final."""
+    cuantos = {i: c for i, c in nuevo}
+    out = [[i, cuantos[i]] for i, _ in viejo if i in cuantos]
+    ya = {i for i, _ in out}
+    return out + [[i, c] for i, c in nuevo if i not in ya]
+
+
+mapas_nuevos, poblaciones = 0, 0
+de_la_wiki = {}
 for mp in o_mapas:
-    if mp["tipo"] != "caca" or mp["id"] in mapas or not mp.get("monstros"):
+    if mp["tipo"] not in ("caca", "covil") or not mp.get("monstros"):
         continue
-    poblacion = [(x["mob"], x["quantidade"]) for x in mp["monstros"] if x.get("quantidade")]
+    poblacion = poblacion_de(mp)
+    if not poblacion:
+        continue
+    de_la_wiki[mp["id"]] = (mp, poblacion)
+    sp = [list(x) for x in poblacion]
+    if mp.get("mvp") and isinstance(mp["mvp"], dict) and mp["mvp"].get("mob") and str(mp["mvp"]["mob"]) in monstruos:
+        sp.append([mp["mvp"]["mob"], 1])
+    if mp["id"] not in mapas:
+        mapas[mp["id"]] = {"n": traducir(mp["rotulo"]), "sp": sp}
+        mapas_nuevos += 1
+    else:
+        nuevo = con_el_orden(mapas[mp["id"]].get("sp") or [], sp)
+        if nuevo != mapas[mp["id"]].get("sp"):
+            mapas[mp["id"]]["sp"] = nuevo
+            poblaciones += 1
+    m = mapas[mp["id"]]
+    m["ab"] = mp.get("nivelQueAbre")
+    tiempos = [(reaparicion.get((mp["id"], i)), c) for i, c in poblacion]
+    tiempos = [(t, c) for t, c in tiempos if t]
+    rs = sum(t * c for t, c in tiempos) / (sum(c for _, c in tiempos) or 1) if tiempos else 0
+    if rs >= REAPARICION_LARGA:
+        m["rs"] = round(rs)
+    else:
+        m.pop("rs", None)
+    if mp["tipo"] == "covil":
+        m["cv"] = 1
+    else:
+        m.pop("cv", None)
+cambios.append(f"mapas: {mapas_nuevos} nuevos, {poblaciones} con otra población ({len(mapas)} en total; "
+               f"{sum(1 for m in mapas.values() if m.get('rs'))} de reaparición larga)")
+
+# Los monstruos que también viven fuera de la Guarida (a esos, dentro, se les cuenta la mitad de la chance).
+fuera_de_la_guarida = {i for m in mapas.values() if not m.get("cv") for i, _ in m.get("sp") or []}
+
+
+def factor_guarida(info, mob, chance):
+    """La parte de [chance] que cae de [mob] en el mapa [info]: la mitad en la Guarida si también vive fuera (las cartas, con 1,
+    no cambian; lo demás con 1 tampoco: no hay medio en diezmilésimas)."""
+    return 0.5 if info.get("cv") and mob in fuera_de_la_guarida and chance > 1 else 1.0
+
+
+# El HP promedio de los comunes y el zeny por cada 100 monstruos (el botín vendido al NPC), con el botín de ahora.
+for k, (mp, poblacion) in de_la_wiki.items():
+    m = mapas[k]
     comunes = [(i, c) for i, c in poblacion if not monstruos[str(i)][22]]
     total = sum(c for _, c in poblacion) or 1
     tc = sum(c for _, c in comunes) or 1
-    hp = sum(monstruos[str(i)][3] * c for i, c in comunes) / tc
-    zeny = sum(100 * (c / total) * (ch / 10000) * venta.get(item, 0) for i, c in poblacion for item, ch in monstruos[str(i)][24] if ch > 1)
-    sp = [[i, c] for i, c in poblacion]
-    if mp.get("mvp") and isinstance(mp["mvp"], dict) and mp["mvp"].get("mob") and str(mp["mvp"]["mob"]) in monstruos:
-        sp.append([mp["mvp"]["mob"], 1])
-    mapas[mp["id"]] = {"n": traducir(mp["rotulo"]), "hp": round(hp), "zn": round(zeny), "ab": mp.get("nivelQueAbre"), "sp": sp}
-    mapas_nuevos += 1
-cambios.append(f"mapas: {mapas_nuevos} nuevos ({len(mapas)} en total)")
+    m["hp"] = round(sum(monstruos[str(i)][3] * c for i, c in comunes) / tc)
+    m["zn"] = round(sum(100 * (c / total) * (ch / 10000) * factor_guarida(m, i, ch) * venta.get(item, 0)
+                        for i, c in poblacion for item, ch in monstruos[str(i)][24] if ch > 1))
+
+# ── Dónde cae cada objeto (v1.238) ──────────────────────────────────────────────────────────────
+# objetos[i][4]: [[mapa, cuántos caen por cada 100 monstruos del mapa, % del mapa que lo suelta, marca]], los 10 mapas donde más cae
+# (como armar-juego.py, ahora con el botín y la población de la wiki; antes era el del volcado de noviembre). Marca: 2, carta de
+# un monstruo con su chance (la app la cuenta a 0,5 en 10.000); 1, carta sin número («lendária», la de los MVP); 0, lo demás. El
+# Codex del servidor lo rehace en el teléfono con su botín; esto queda para antes de que llegue.
+cartas = {d["item"] for m in o_monstruos for d in m.get("drops") or [] if d.get("categoria") == "carta"}
+sin_numero = {(m["id"], d["item"]) for m in o_monstruos for d in m.get("drops") or [] if d.get("chance") is None}
+fuentes = {}
+for k, m in mapas.items():
+    sp = m.get("sp") or []
+    tot = sum(c for _, c in sp) or 1
+    por_item = {}
+    for mob, c in sp:
+        v = monstruos.get(str(mob))
+        if not v:
+            continue
+        for item, ch in v[24]:
+            r = por_item.setdefault(item, [0.0, 0.0, 0])
+            r[1] += 100 * c / tot
+            if (mob, item) in sin_numero:
+                r[2] = max(r[2], 1)
+                continue
+            r[0] += 100 * (c / tot) * (ch / 10000) * factor_guarida(m, mob, ch)
+            if item in cartas:
+                r[2] = 2
+    for item, (por100, parte, marca) in por_item.items():
+        fuentes.setdefault(item, []).append([k, round(por100, 4), round(parte, 1), 2 if marca == 2 else (1 if marca == 1 and not por100 else 0)])
+con_donde = 0
+for o in objetos:
+    nuevo = sorted(fuentes.get(o[0], []), key=lambda r: (-r[1], -r[2]))[:10]
+    if nuevo != o[4]:
+        o[4] = nuevo
+        con_donde += 1
+cambios.append(f"dónde cae: {con_donde} objetos al día ({sum(1 for o in objetos if o[4])} caen de algún monstruo)")
 
 # ── Habilidades de ataque ───────────────────────────────────────────────────────────────────────
 habilidades = juego["habilidades"]

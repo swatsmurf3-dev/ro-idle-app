@@ -307,7 +307,7 @@
         2306,
         2305
        ],
-       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 2,4 %) es para la Carta Pupa."
+       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 1,6 %) es para la Carta Pupa."
       ],
       [
        "capa",
@@ -325,7 +325,7 @@
        "acessorio",
        2607,
        [],
-       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 45 %). Objetivo."
+       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 30 %). Objetivo."
       ]
      ],
      "cartas": [
@@ -368,7 +368,7 @@
         2220,
         2209
        ],
-       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,45 %) es para la Carta Sauce."
+       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,3 %) es para la Carta Sauce."
       ],
       [
        "armadura",
@@ -457,7 +457,7 @@
         2332,
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,15 %)."
+       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,1 %)."
       ],
       [
        "capa",
@@ -465,7 +465,7 @@
        [
         2502
        ],
-       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Raydric más adelante."
+       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Raydric más adelante."
       ],
       [
        "calcado",
@@ -473,7 +473,7 @@
        [
         2402
        ],
-       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,9 %) son para la Carta Verit."
+       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,6 %) son para la Carta Verit."
       ],
       [
        "acessorio",
@@ -532,7 +532,7 @@
         1619,
         1610
        ],
-       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,3 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +4 % de abates en área al 99. Mientras no caiga, el Bastón del Superviviente INT de la plaza (HP +300, para cuando se juntan tres)."
+       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,2 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +4 % de abates en área al 99. Mientras no caiga, el Bastón del Superviviente INT de la plaza (HP +300, para cuando se juntan tres)."
       ],
       [
        "escudo",
@@ -540,7 +540,7 @@
        [
         2102
        ],
-       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,15 %) para la Carta Sapo de Thara."
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,1 %) para la Carta Sapo de Thara."
       ],
       [
        "topo",
@@ -557,7 +557,7 @@
         2311,
         2333
        ],
-       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,3 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,9 %)."
+       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,2 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,6 %)."
       ],
       [
        "capa",
@@ -565,7 +565,7 @@
        [
         2502
        ],
-       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1,5 %) para la Carta Raydric."
+       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1 %) para la Carta Raydric."
       ],
       [
        "calcado",
@@ -654,7 +654,7 @@
         5128,
         2209
        ],
-       "Tiara; el Yelmo de Goibne (VIT +3, DEF 5) cae del Pesar de Thanatos (Covil dos Chefes III, abre al 80, 15 %)."
+       "Tiara; el Yelmo de Goibne (VIT +3, DEF 5) cae del Pesar de Thanatos (Covil dos Chefes III, abre al 80, 10 %)."
       ],
       [
        "armadura",
@@ -663,7 +663,7 @@
         2354,
         2309
        ],
-       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 15 %); si no, el Abrigo de la plaza."
+       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 10 %); si no, el Abrigo de la plaza."
       ],
       [
        "capa",
@@ -672,7 +672,7 @@
         2502,
         2518
        ],
-       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,3 %)."
+       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,2 %)."
       ],
       [
        "calcado",
@@ -681,7 +681,7 @@
         2403,
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %); si no, Zapatos de la plaza."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %); si no, Zapatos de la plaza."
       ],
       [
        "acessorio",
@@ -1115,7 +1115,7 @@
         2306,
         2305
        ],
-       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 2,4 %) es para la Carta Pupa."
+       "Roupa de Bajo: DEF 4 por 2.000 z. La Túnica [1] (Bebé Lobo del Desierto, Campo de Prontera Magnolias, abre al 8, 1,6 %) es para la Carta Pupa."
       ],
       [
        "capa",
@@ -1133,7 +1133,7 @@
        "acessorio",
        2607,
        [],
-       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 45 %). Objetivo."
+       "Broche (SP +10, 1 ranura): no se vende; cae de la Libélula (Covil dos Chefes I, abre al 30, 30 %). Objetivo."
       ]
      ],
      "cartas": [
@@ -1176,7 +1176,7 @@
         2220,
         2209
        ],
-       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,45 %) es para la Carta Sauce."
+       "Tiara (15.000 z): DEF 3 y DEFM 3. El Lazo [1] (Familiar, Alcantarillas de Prontera F1, abre al 11, 0,3 %) es para la Carta Sauce."
       ],
       [
        "armadura",
@@ -1265,7 +1265,7 @@
         2332,
         2310
        ],
-       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,15 %)."
+       "Abrigo de la plaza (44.000 z, DEF 5); el Manto Plateado (14.000 z, DEF 4) si falta zeny; el Abrigo [1] cae del Caramelo (Monte Mjolnir, abre al 20, 0,1 %)."
       ],
       [
        "capa",
@@ -1273,7 +1273,7 @@
        [
         2502
        ],
-       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,75 %) para la Carta Raydric más adelante."
+       "Sobrepeliz (DEF 2); la Capucha [1] (Galleta Navideña, Fábrica de Juguetes, abre al 35, 0,5 %) para la Carta Raydric más adelante."
       ],
       [
        "calcado",
@@ -1281,7 +1281,7 @@
        [
         2402
        ],
-       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,9 %) son para la Carta Sohee."
+       "Zapatos (DEF 2); las Sandalias [1] (Galleta, Depósito de la Fábrica de Juguetes, abre al 35, 0,6 %) son para la Carta Sohee."
       ],
       [
        "acessorio",
@@ -1340,7 +1340,7 @@
         1610,
         1619
        ],
-       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,3 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +7 % de abates uno a uno al 70 (31,4 contra 29,3). Mientras no caiga, el Cetro de la plaza."
+       "Apertura de la Sabiduría (INT +3; cae de Baba Yaga en la Mazmorra de Moscovia F2, abre al 45, 0,2 %): su efecto dobla la recuperación de SP a ratos (al 99, 1.101 → 1.497 SP/min) y da +7 % de abates uno a uno al 70 (31,4 contra 29,3). Mientras no caiga, el Cetro de la plaza."
       ],
       [
        "escudo",
@@ -1348,7 +1348,7 @@
        [
         2102
        ],
-       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,15 %) para la Carta Sapo de Thara."
+       "Vembrasa; la de ranura (Laurell Weinder, Laboratorio Biológico 1, abre al 61, 0,1 %) para la Carta Sapo de Thara."
       ],
       [
        "topo",
@@ -1365,7 +1365,7 @@
         2311,
         2333
        ],
-       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,3 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,9 %)."
+       "Abrigo (DEF 5). El Abrigo de Piel [1] (DEF 6) cae del Armeyer Dinze en el Laboratorio Biológico 2 (abre al 64, 0,2 %), donde caza del 64 al 70; el Manto Plateado [1] de la Laurell Weinder (Laboratorio Biológico 1, 0,6 %)."
       ],
       [
        "capa",
@@ -1373,7 +1373,7 @@
        [
         2502
        ],
-       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1,5 %) para la Carta Raydric."
+       "Sobrepeliz; la Capucha [1] (Mascarado, Skellington, abre al 62, 1 %) para la Carta Raydric."
       ],
       [
        "calcado",
@@ -1462,7 +1462,7 @@
         5124,
         2209
        ],
-       "Tiara; la Diadema de Fricca (INT +2, SP +50, DEFM 10) cae del Hydrolancer (Templo de Odín 3, abre al 89, 15 %)."
+       "Tiara; la Diadema de Fricca (INT +2, SP +50, DEFM 10) cae del Hydrolancer (Templo de Odín 3, abre al 89, 10 %)."
       ],
       [
        "armadura",
@@ -1471,7 +1471,7 @@
         2354,
         2309
        ],
-       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 15 %); si no, el Abrigo de la plaza."
+       "Abrigo de Piel [1] (DEF 6) con Quitar; la Armadura de Goibne (VIT +2, HP +10 %, DEF 7) cae del Maero de Thanatos (Covil dos Chefes III, abre al 80, 10 %); si no, el Abrigo de la plaza."
       ],
       [
        "capa",
@@ -1480,7 +1480,7 @@
         2502,
         2518
        ],
-       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,3 %)."
+       "Sobrepeliz o Capucha [1] con Raydric; el Velo de Morpheus (SP +10 %) cae de la Aliza (Fábrica de Robots 2, abre al 75, 0,2 %)."
       ],
       [
        "calcado",
@@ -1489,7 +1489,7 @@
         2403,
         2402
        ],
-       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,3 %); si no, Zapatos de la plaza."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64, 0,2 %); si no, Zapatos de la plaza."
       ],
       [
        "acessorio",

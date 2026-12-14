@@ -47,10 +47,12 @@ class ListaCompletaV224Test {
         val l = lista("sacerdote-suporte", 70, "Priest", sacerdote(), apoyo = true)
         // v1.227: el Sombrero de Corsário (el Drake) y el Anillo Espiritual (el Ifrit y el Obispo Decadente) solo caen de MVP: el bot no
         // los ataca, ya no se farmean.
-        assertEquals(setOf(GOIBNE, VIDAR, PRINCIPIOS), l.map { it.itemId }.toSet(), l.toString())
+        // v1.238: el Velo de Morpheu cae de la Aliza en kh_dun02 (0,2 %); hasta la v1.237 «dónde cae» no lo tenía y no se farmeaba.
+        assertEquals(setOf(GOIBNE, VELO, VIDAR, PRINCIPIOS), l.map { it.itemId }.toSet(), l.toString())
         assertTrue(l.none { it.itemId in setOf(CORSARIO, ANILLO) }, l.toString())
-        // El Velo de Morpheu no cae de ningún monstruo; las alternativas con encaje no se farmean sin su carta (el encaje vacío no cuenta).
-        assertTrue(l.none { it.itemId in setOf(VELO, SOLIDEO_1, MANTO_1, ZAPATOS_1) }, l.toString())
+        assertEquals("rinde más que Sobrepeliz (puesta)", l.first { it.itemId == VELO }.razon)
+        // Las alternativas con encaje no se farmean sin su carta (el encaje vacío no cuenta).
+        assertTrue(l.none { it.itemId in setOf(SOLIDEO_1, MANTO_1, ZAPATOS_1) }, l.toString())
         assertEquals("rinde más que Zapatos (puesta)", l.first { it.itemId == VIDAR }.razon)
         assertTrue("principal del arma" in l.first { it.itemId == PRINCIPIOS }.razon, l.toString())
         // Con la Carta Sauce Anciano, el Solideo [1] entra (con ella rinde más que el Corsário que la build pone detrás).
@@ -321,8 +323,8 @@ class ListaCompletaV224Test {
         val yo = Luchador.armar(70, Atributos(1, 1, 30, 80, 40, 1), 4000, emptyMap(), sacerdote(), d, "Priest")
         val i = PlanDeFarmeo.Integrante("Apoyo", yo, "Priest", build("sacerdote-suporte"), sacerdote(), apoyo = true)
         val piezas = PlanDeFarmeo.piezas(i, d)
-        // v1.227: sin el Corsário ni el Anillo Espiritual (solo caen de MVP).
-        assertEquals(setOf(GOIBNE, VIDAR, PRINCIPIOS), piezas.map { it.itemId }.toSet())
+        // v1.227: sin el Corsário ni el Anillo Espiritual (solo caen de MVP). v1.238: con el Velo de Morpheu (cae de la Aliza).
+        assertEquals(setOf(GOIBNE, VELO, VIDAR, PRINCIPIOS), piezas.map { it.itemId }.toSet())
         assertTrue(piezas.all { it.razon.isNotBlank() })
         assertTrue("Botas de Vidar (rinde más que Zapatos (puesta))" in PlanDeFarmeo.porQue(piezas.map { PlanDeFarmeo.Aporte(it, 0.1) }))
         // Sin nada que farmear, la pantalla lo dice (antes: «no hay piezas … donde el grupo aguante», aunque la lista estuviera vacía).

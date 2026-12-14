@@ -24,10 +24,34 @@ object DropsDelServidor {
 
     /** Usa [m] (lo del Codex) en vez de la wiki en todos los cálculos con [datos]. */
     fun poner(m: Map<Int, List<Drop>>, datos: DatosDelJuego) {
-        porMonstruo = m
-        fusion = m.mapValues { (id, l) -> fusionar(l, datos.monstruos[id]?.dropsWiki.orEmpty()) }
+        porMonstruo = aLaMitadSiVienenEnteras(m, datos)
+        fusion = porMonstruo.mapValues { (id, l) -> fusionar(l, datos.monstruos[id]?.dropsWiki.orEmpty()) }
         dondeCae = if (m.isEmpty()) null else calcularDondeCae(datos)
         version++
+    }
+
+    /**
+     * Los que solo viven en la Guarida de los Jefes (v1.238; [DatosDelJuego.soloEnLaGuarida]): la wiki da su botín ya a la mitad, lo que cae
+     * ahí, y las fichas de ítem del servidor, entero (el Yelmo de Goibne del Pesar de Thanatos: 10 % en la wiki, 20 % en la ficha). Si el
+     * Codex también los da enteros (en la mayoría de sus objetos, al menos 1,5 veces la chance de la wiki), quedan a la mitad, como en la
+     * wiki: la Guarida es el único lugar donde caen. Lo guardado en el teléfono ya viene a la mitad y no se vuelve a tocar.
+     */
+    internal fun aLaMitadSiVienenEnteras(m: Map<Int, List<Drop>>, datos: DatosDelJuego): Map<Int, List<Drop>> {
+        val solo = datos.soloEnLaGuarida
+        val veces = ArrayList<Double>()
+        for (id in solo) {
+            val wiki = datos.monstruos[id]?.dropsWiki ?: continue
+            for (d in m[id].orEmpty()) {
+                if (d.raro || d.chance <= 1) continue
+                val w = wiki.firstOrNull { it.first == d.item }?.second ?: continue
+                if (w > 1) veces += d.chance.toDouble() / w
+            }
+        }
+        if (veces.size < 5 || veces.sorted()[veces.size / 2] < 1.5) return m
+        return m.mapValues { (id, l) ->
+            if (id !in solo) l
+            else l.map { d -> if (d.raro || d.chance <= 1) d else d.copy(chance = maxOf(1, Math.round(d.chance * DatosDelJuego.FACTOR_GUARIDA).toInt())) }
+        }
     }
 
     /** Vuelve a la wiki (para las pruebas). */
@@ -58,10 +82,13 @@ object DropsDelServidor {
             for ((mob, n) in info.spawn) {
                 val l = porMonstruo[mob]?.map { Triple(it.item, it.chance, it.raro || it.chance <= 0) }
                     ?: datos.monstruos[mob]?.dropsWiki?.map { Triple(it.first, it.second, false) } ?: continue
+                // En la Guarida de los Jefes, a la mitad lo de los que también viven fuera (v1.238; [DatosDelJuego.factorBotin]).
+                val f = datos.factorBotin(mapa, mob)
                 for ((item, ch, raro) in l) {
                     val r = porObjeto.getOrPut(item) { DoubleArray(3) }
                     r[1] += 100.0 * n / tot
-                    if (raro) r[2] = 1.0 else r[0] += 100.0 * (n / tot) * (datos.chancePorAbate(item, ch, datos.monstruos[mob]?.jefe == true) / 10000.0)
+                    if (raro) r[2] = 1.0
+                    else r[0] += 100.0 * (n / tot) * (datos.chancePorAbate(item, ch, datos.monstruos[mob]?.jefe == true) / 10000.0) * (if (ch > 1) f else 1.0)
                 }
             }
             for ((item, r) in porObjeto) {
