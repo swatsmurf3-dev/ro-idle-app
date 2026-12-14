@@ -6082,8 +6082,16 @@ motor es el 273. Lo que no mira:
 - **3 mapas tienen otra población**: la Fábrica de Einbroch (2) tiene 100 Papel (la app, 50); la Guarida III suma al Líder Cobold y
   al ArchAngeling, y la IV a la Valkyrie. `wiki-oficial.py` solo agrega los mapas que faltan; no rehace los que ya están.
 - **El respawn de la Guarida** (10 a 20 min) no está en el motor de caza: ahí calcula muchos más abates por hora de los que hay.
-- **La traducción oficial al español** nombra distinto 1.364 de los 1.962 objetos que traduce (la app dice «Tirachinas», el juego
-  «Flecha Honda»). De los monstruos traduce 271, y a 232 les deja el nombre en inglés.
+- **La traducción oficial al español** nombra distinto 1.364 de los 1.962 objetos que traduce, sin contar mayúsculas (la app dice
+  «Avelana» y «Espina de Porco-Espina»; el juego, «Bellota» y «Púa de Puercoespín»). Traduce frases exactas: «Estilingue» es a la
+  vez un material y una habilidad, y sale «Flecha Honda» (la habilidad) para los dos. De los monstruos traduce 271, y a 232 les deja
+  el nombre en inglés.
+- **La nota 1.1.13 (12-dic), la de los músicos, no se revisó.** La fuerza nueva de la Flecha Melódica, el Volcán de Flechas y el
+  Tirachinas ya está (viene de la wiki: la Flecha Melódica del Bardo, ×1,95). Lo que la app imita a mano, no:
+  - Lições de Música (con instrumento) y Lições de Dança (con látigo) suman +4 de ATQ por nivel (motor: `atkPorNivel: 4`), y
+    `Maestrias.kt` no las cuenta;
+  - quien toca o baila recibe el 10 % de su propia canción (toda, con Espírito dos Artistas). La app no se la suma, y su aviso dice
+    «quien toca no recibe la canción» (`AvisosDelBot`).
 
 ### Comprobado
 
