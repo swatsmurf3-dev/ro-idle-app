@@ -21,6 +21,10 @@ De ahí salen:
   · monstruosMotor (v1.217): por monstruo, la animación de su golpe (pega cada la mayor entre su espera y esto), la parte de su
     esquiva que cuenta (0,8 en casi la mitad), el corte del daño que te hace (0,15 en los Acidus…) y lo que cambia en algunos
     mapas (HP, corte y esquiva).
+  · conjuntos (v1.229): los conjuntos del juego (combos: «Bênção de Odin + Botas de Vidar + Manteau de Vali», «Carta PecoPeco + Carta
+    Grand Peco»…). Con todas sus piezas puestas suman lo suyo, con el mismo formato que objetos[i][11]: {"p": [ids], "e": {…}}. Los que
+    el motor da por «depende-da-classe» se leen de su script: lo que suma siempre en "e" y lo que suma según la clase en "c"
+    ({"Swordman": {…}}: la 1ª clase, BaseClass, o la clase misma, BaseJob). Lo que depende del refino o de otra cosa queda fuera.
   · motor: la versión del motor de donde salió todo (contenido y rev), para saber con qué versión del juego calcula la app.
   · expBaseTrans: la EXP de cada nivel de base de la transclase, de la tabla oficial de la wiki (tabelas.json, curvaDeExp.transclasse):
     desde el 50 pide 4 veces la curva original (la normal, el doble). Solo si se pasa tabelas.json.
@@ -165,6 +169,122 @@ for o in juego["objetos"]:
         o[11] = {"ef?": es.get("estado")}
         dinamicos += 1
 
+# ── Conjuntos (combos) del juego (v1.229) ───────────────────────────────────────────────────────────────
+# Las piezas van por su nombre del motor (aegis): se pasan a ids. Los «aceito» traen los efectos ya leídos; los «depende-da-classe», solo
+# el script: se leen los bonos simples (bonus bStr,2; bonus2 bAddSize,Size_Medium,8; …) que suman siempre y los que van dentro de un
+# «if (BaseClass == Job_X)» o «if (BaseJob == Job_X)». Un bono con cuenta (getequiprefinerycnt, readparam…) o con otra condición, fuera.
+import re as _re
+
+POR_AEGIS = {x[0]: x[1]["id"] for x in motor["tabelas"]["itens"]}
+BONO_SIMPLE = {
+    "bStr": ("a", 0), "bAgi": ("a", 1), "bVit": ("a", 2), "bInt": ("a", 3), "bDex": ("a", 4), "bLuk": ("a", 5),
+    "bDef": "def", "bMdef": "mdef", "bMaxHP": "hp", "bMaxHPrate": "hp%", "bMaxSP": "sp", "bMaxSPrate": "sp%",
+    "bMatkRate": "matk%", "bAtkRate": "atk%", "bBaseAtk": "atk", "bMatk": "matk", "bAspdRate": "aspd%", "bAspd": "aspd",
+    "bHit": "hit", "bFlee": "flee", "bCritical": "crit", "bCastrate": "cast%", "bUseSPrate": "spUso%", "bUseSPRate": "spUso%",
+    "bLongAtkRate": "dist%", "bHPrecovRate": "regenHp%", "bSPrecovRate": "regenSp%", "bDelayrate": "delay%",
+    "bCritAtkRate": "critDano%", "bHealPower": "cura%",
+}
+BONO_TABLA = {"bAddSize": ("tam", "size"), "bSubSize": ("rtam", "size"), "bAddRace": ("raza", "race"), "bSubRace": ("rraza", "race"),
+              "bMagicAddRace": ("mraza", "race"), "bExpAddRace": ("expRaza", "race"), "bSkillAtk": ("hab", "skill"),
+              "bAddEle": ("elem", "ele"), "bSubEle": ("relem", "ele"), "bAddClass": ("cls", "class"), "bSubClass": ("rcls", "class")}
+RAZA_SCRIPT = {"DemiHuman": "Demihuman", "Demihuman": "Demihuman"}
+ELEM_SCRIPT = {"Ele_Neutral": 0, "Ele_Water": 1, "Ele_Earth": 2, "Ele_Fire": 3, "Ele_Wind": 4, "Ele_Poison": 5, "Ele_Holy": 6,
+               "Ele_Dark": 7, "Ele_Ghost": 8, "Ele_Undead": 9}
+
+
+def _clave(tipo, x):
+    x = x.strip().strip('"')
+    if tipo == "size":
+        return {"Size_Small": "0", "Size_Medium": "1", "Size_Large": "2"}.get(x)
+    if tipo == "race":
+        if not x.startswith("RC_"):
+            return None
+        r = x[3:]
+        return RAZA_SCRIPT.get(r, r)
+    if tipo == "ele":
+        e = ELEM_SCRIPT.get(x)
+        return None if e is None else str(e)
+    if tipo == "class":
+        return {"Class_Boss": "Boss", "Class_Normal": "Normal", "Class_All": "All"}.get(x)
+    return x  # skill: «MC_MAMMONITE»
+
+
+def _sumar(ef, linea):
+    """Suma a ef el bono simple de una línea de script; False si no se sabe leer."""
+    m = _re.fullmatch(r"bonus\s+(\w+)\s*,\s*(-?\d+)\s*;", linea)
+    if m:
+        k = BONO_SIMPLE.get(m.group(1))
+        if k is None:
+            return False
+        v = int(m.group(2))
+        if isinstance(k, tuple):
+            a = ef.setdefault("a", [0] * 6)
+            a[k[1]] += v
+        else:
+            ef[k] = ef.get(k, 0) + v
+        return True
+    m = _re.fullmatch(r"bonus2\s+(\w+)\s*,\s*([\w\"]+)\s*,\s*(-?\d+)\s*;", linea)
+    if m and m.group(1) in BONO_TABLA:
+        n, tipo = BONO_TABLA[m.group(1)]
+        c = _clave(tipo, m.group(2))
+        if c is None:
+            return False
+        t = ef.setdefault(n, {})
+        t[c] = t.get(c, 0) + int(m.group(3))
+        return True
+    return False
+
+
+def del_script(script):
+    """(lo que suma siempre, {clase: lo que suma además}) de un script de combo «depende-da-classe»."""
+    siempre, por_clase = {}, {}
+    lineas = [x.strip() for x in script.replace("{", "\n{\n").replace("}", "\n}\n").split("\n")]
+    lineas = [x for x in lineas if x]
+    i = 0
+    while i < len(lineas):
+        x = lineas[i]
+        cond = _re.fullmatch(r"if\s*\((.*)\)", x)
+        if cond:
+            # El cuerpo: un bloque { … } o la línea siguiente.
+            if i + 1 < len(lineas) and lineas[i + 1] == "{":
+                fin, nivel = i + 2, 1
+                while fin < len(lineas) and nivel:
+                    nivel += (lineas[fin] == "{") - (lineas[fin] == "}")
+                    fin += 1
+                cuerpo, i = lineas[i + 2:fin - 1], fin
+            else:
+                cuerpo, i = lineas[i + 1:i + 2], i + 2
+            mc = _re.fullmatch(r"\s*Base(?:Class|Job)\s*==\s*Job_(\w+)\s*", cond.group(1))
+            if mc:
+                ef = por_clase.setdefault(mc.group(1), {})
+                for y in cuerpo:
+                    _sumar(ef, y)
+            continue
+        _sumar(siempre, x)
+        i += 1
+    return siempre, {k: v for k, v in por_clase.items() if v}
+
+
+conjuntos = []
+for c in motor["tabelas"].get("combos") or []:
+    ids = [POR_AEGIS.get(p) for p in c.get("pecas") or []]
+    if not ids or None in ids:
+        continue
+    e = c.get("efeito") or {}
+    if e.get("estado") == "aceito":
+        ef, por_clase = efectos(e.get("efeitos") or {}), {}
+    elif e.get("estado") == "depende-da-classe":
+        ef, por_clase = del_script(e.get("script") or "")
+    else:
+        continue
+    if not ef and not por_clase:
+        continue
+    fila = {"p": ids, "e": ef}
+    if por_clase:
+        fila["c"] = por_clase
+    conjuntos.append(fila)
+juego["conjuntos"] = conjuntos
+
 # ── Casillas pisables de cada mapa ──────────────────────────────────────────────────────────────────────
 medidos = 0
 if carpeta_gat:
@@ -213,7 +333,7 @@ if tabelas:
 
 juego["motor"] = {"contenido": motor.get("conteudoVersion"), "rev": motor.get("rev")}
 destino.write_text(json.dumps(juego, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(f"Clases: {len(clases)} · objetos con efectos: {con} (dependen del refino o del arma: {dinamicos}) · "
+print(f"Clases: {len(clases)} · objetos con efectos: {con} (dependen del refino o del arma: {dinamicos}) · conjuntos: {len(conjuntos)} · "
       f"monstruos: {len(mon_motor)} ({sum(1 for f in mon_motor.values() if len(f) > 3)} con variantes por mapa) · "
       f"mapas medidos: {medidos} de {len(juego['mapas'])} · curva trascendida: {'sí' if trans else 'no'} · "
       f"contenido del motor {motor.get('conteudoVersion')} (rev {motor.get('rev')}).")

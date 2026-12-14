@@ -441,7 +441,7 @@ data class Luchador(
 
         fun armar(nivel: Int, atr0: Atributos, hpMax0: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = "",
                   sumarEquipo: Boolean = false): Luchador {
-            val ef = Efectos.de(equipo, datos)
+            val ef = Efectos.de(equipo, datos, clase)
             val atr = if (sumarEquipo) ef.atributos.let { b -> Atributos(atr0.str + b.str, atr0.agi + b.agi, atr0.vit + b.vit, atr0.int + b.int, atr0.dex + b.dex, atr0.luk + b.luk) } else atr0
             val hpMax = if (sumarEquipo) (hpMax0 + ef.hp) * (100 + ef.hpPct) / 100 else hpMax0
             val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }

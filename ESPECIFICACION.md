@@ -5440,3 +5440,102 @@ sección 14 (la cuenta del 14-dic). El cuarto, apagar «Copiar caçada do líder
 - `VistaPreviaEInformeV226Test`: la EXP de cada uno en su zona, con el fondo.
 - `FarmeoSinSalidaV227Test`: «en su zona», una cada 11,7 h.
 - El núcleo, en verde: 970 pruebas. La app, en «Pruebas».
+
+## El motor del contenido 273 y los conjuntos del juego (v1.229, 14-dic-2026)
+
+**Pedido** (Angel): «¿Qué se debería hacer para que el bot pueda armar, escoger o saber dónde y cómo obtener los mejores equipos para su
+build o su clase, y que progresivamente vayan mejorando?» y, con la lista de pasos, «Trabaja y arma todos los pasos a excepción de lo que
+necesita VIP». Esta versión hace los dos primeros (el plan entero está en `PLAN_PROGRESION.md`, fase 8):
+
+- **Paso 0:** poner la app al día con el motor del juego (el issue «El motor del juego cambió y la app sigue con el anterior»).
+- **Paso 1:** los conjuntos del juego (los «combos» de su motor).
+
+### Lo que pasaba
+
+- **El motor de la app era el del contenido 271; el juego, el 273** (cliente del 13-dic). Con las tres herramientas de siempre, lo que
+  cambia en la app es poco:
+  - el número del motor (271 → 273);
+  - 8 precios de venta al NPC que la wiki corrigió: Espejo de Cristal 7.500 → 4.500, Anillo de Diamante 22.500 → 15.000, Mastela
+    4.250 → 3.850, Anillo de Oro 15.000 → 8.000, Jalea Real 3.500 → 3.150, Runa de la Oscuridad 1.263 → 800, Piedra del Sabio
+    50.000 → 25.000 y Rosa Eterna 27.500 → 20.000.
+  - Los efectos de las piezas y cartas, los monstruos y el balance de las habilidades no cambiaron.
+- **La app no conocía los conjuntos.** El motor del juego trae 92: piezas o cartas que, puestas juntas, suman algo más. La app no los
+  sumaba al pegar ni al proyectar, ni los contaba al elegir el equipo, ni farmeaba la pieza que falta. De los 92, 48 tocan alguna build de
+  la app. Los que más le importan al grupo:
+  - Bendición de Odin + Botas de Vidar + Manteau de Vali: VIT +5 y un 10 % más de regeneración de HP y de SP (las Botas de Vidar están en
+    la build del Caballero de lanza y en la del Sacerdote de apoyo);
+  - Armadura, Grebas, Hombreras y Yelmo de Goibne: VIT +5, HP +15 %, SP +5 %, DEF +5 y DEF mágica +15 (la Armadura de Goibne está en la
+    build del Caballero de lanza y en la del Sacerdote de apoyo);
+  - Armadura Acolchada + Talismana de la Armadura: HP +150 y DEF +5 (Caballero de lanza);
+  - Carta PecoPeco + Carta Grand Peco: VIT +3 y DEF +3;
+  - Rosario (o Broche) + Anillo Espiritual: regeneración de SP +9 %, Curar +50 % y Magnus Exorcismus +30 % (el Anillo solo cae de MVP).
+
+### Qué cambia
+
+**1. Los conjuntos, del motor a la app** (`herramientas/datos-del-motor.py` → juego.json `conjuntos`)
+- Cada conjunto: sus piezas (por id) y lo que suma, con el mismo formato que los efectos de cada objeto.
+- Los 71 que el motor da por «aceito» van con lo que el motor ya leyó.
+- De los 21 que dependen de la clase, se leen del script los bonos simples que suman siempre y los que suman según la clase:
+  - «BaseClass»: la 1ª clase. Por ejemplo, el Broquel de Piedra + Bendición de Odin + Sombrero de Magni da DEF +6 más a toda la línea
+    del Espadachín.
+  - «BaseJob»: la clase misma.
+  - Lo que depende del refino o de un atributo queda fuera.
+- Salen 78; los otros 14 solo lanzan habilidades o dependen del refino.
+
+**2. Se suman al pegar y al proyectar** (`Conjuntos`, `Efectos.de`, `Proyeccion.conPieza`)
+- Con todas sus piezas puestas, el conjunto suma lo suyo a los efectos de lo puesto. Las cartas cuentan encajadas en cualquier pieza
+  puesta; sueltas, no.
+- La trascendida cuenta como su clase base (el Paladín, como el Templario).
+- **Personaje conectado:** los atributos, el HP y la DEF ya vienen en sus números del servidor. Lo que el servidor no muestra, sí entra:
+  el daño contra una raza, la regeneración, el % por habilidad.
+- **Proyección** (el Asesor, el cálculo de armas, la ruta):
+  - la pieza que completa un conjunto suma lo suyo (VIT con su HP y su defensa, HP, DEF, precisión, velocidad…);
+  - la que lo rompe lo quita.
+
+**3. Cuentan al elegir el equipo** (`EquipoDeBuild`, la guía de la build y «Farmear el equipo»)
+- Cada pieza vale también lo que suman los conjuntos de los que es parte y que se completan con lo que tiene: lo puesto (con sus cartas)
+  y las piezas de la mochila que ya puede ponerse.
+- Se valora con lo que vale cada bono para él (los pesos medidos con el motor, v1.225).
+- Así, con las Botas de Vidar y el Manteau de Vali puestos, la Bendición de Odin de la mochila le gana al Manto Sagrado:
+  - sola: DEF 6 frente a DEF 6 y DEF mágica +5;
+  - con el conjunto: + VIT 5 y la regeneración.
+- El Manteau de Vali puesto también vale su conjunto mientras la Bendición espera en la mochila: no se cambia por la capa de la tienda en
+  la misma revisión en que se pone la Bendición.
+- Sin las Botas de Vidar, la Bendición no gana: se queda en la mochila.
+
+**4. La pieza que falta se farmea** (`EquipoDeBuild.paraFarmear`)
+- Una pieza de la build que completa un conjunto lo dice en «Por farmear»: «completa el conjunto … (VIT +5 · …); …».
+- También entra una pieza **de fuera de la build** si cumple todo esto:
+  - es la única que le falta a un conjunto;
+  - cae de un monstruo común;
+  - ya se la puede poner;
+  - con el conjunto, rinde más que lo que lleva en su lugar.
+- Ejemplo: «Bendición de Odin: completa el conjunto Bendición de Odin + Botas de Vidar + Manteau de Vali (VIT +5 · regeneración de
+  HP % +10 · regeneración de SP % +10) con lo que ya tienes; rinde más que Manto Sagrado (puesta)».
+- El arma no: la elige el cálculo de EXP por hora.
+
+**5. En el panel «Progresión»**, la línea «Conjuntos» (`Conjuntos.resumen`):
+- los completos;
+- los que se completan poniéndose lo que ya tiene en la mochila;
+- aquellos a los que les falta una pieza que se consigue (cae de un monstruo común o se vende). El Anillo Espiritual del Rosario solo cae
+  de MVP: no se nombra.
+
+### Lo que hay que saber
+
+- **Lo que dice la app de cada conjunto es lo del motor del juego** (contenido 273). Si el juego cambia un conjunto, la herramienta lo
+  trae de nuevo con las otras.
+- **Un conjunto que pide una carta suelta no cuenta hasta que la carta está encajada.** Las cartas se encajan solas solo si las pide la
+  build (v1.185).
+
+### Comprobado
+
+- `ConjuntosV229Test` (6 pruebas):
+  - los conjuntos llegan con lo que suman, también lo de la clase (DEF 11 para el Caballero, el Templario y el Paladín, 5 para el
+    Sacerdote);
+  - con todas las piezas puestas suman y con una menos no; las cartas, encajadas;
+  - la proyección: la Bendición suma VIT +5 (con su defensa y su HP) y la regeneración; cambiarla con el conjunto completo los quita;
+  - la guía se pone la Bendición de la mochila y deja puesto el Manteau de Vali; sin las Botas de Vidar, no;
+  - «Por farmear» trae la Bendición de Odin (fuera de la build) con su razón; con una sola de las otras dos o antes del nivel 65, no;
+  - el panel: completos, al alcance y a los que les falta una pieza que se consigue.
+- `BalanceV206Test`: los datos son del motor del contenido 273.
+- El núcleo, en verde. La app, en «Pruebas».

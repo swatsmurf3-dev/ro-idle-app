@@ -457,6 +457,38 @@ fases 1 a 4 estén hechas.
 
 ---
 
+## Fase 8 · Que cada uno llegue al mejor equipo (pedido del 14-dic)
+
+Angel: «¿Qué se debería hacer para que el bot pueda armar, escoger o saber dónde y cómo obtener los mejores equipos para su build o su
+clase, y que progresivamente vayan mejorando?»; y después: «Trabaja y arma todos los pasos a excepción de lo que necesita VIP». Lo que
+pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da Família.
+
+- ✓ v1.229 · **8.0 El motor del juego al día** (contenido 271 → 273): con las tres herramientas de siempre.
+- ✓ v1.229 · **8.1 Conjuntos del juego** (los «combos» del motor):
+  - se suman al pegar y al proyectar;
+  - cuentan al elegir el equipo con lo que tiene;
+  - la pieza que falta se farmea, también fuera de la build;
+  - el panel «Progresión» los nombra.
+- **8.2 Optimizador por ranura con el motor** para los cuatro:
+  - toda pieza que puede usar, de cualquier fuente, también fuera de la lista de la build;
+  - las mejores, probadas con el motor;
+  - las que solo dan bonos (accesorios, VIT, HP %) también se proyectan.
+- **8.3 El que apoya** (Sacerdote): lo que valen sus curas y su SP frente al daño que recibe el grupo; el % de cura cuenta.
+- **8.4 Fuentes que faltan:**
+  - la Goma de Mascar y el Cartão de Drop al empezar una salida a farmear;
+  - la carta de la Torre (pisos 40 y 50) en el plan de cartas;
+  - la Oficina de Chapéus, leída y evaluada sin gastar en runas.
+- **8.5 Plan de mejoras por personaje:**
+  - ganancia, costo y cuándo, la mejor relación primero;
+  - comprar y refinar a +4 lo de la fase siguiente antes de llegar;
+  - el refino arriesgado primero en el arma y en lo definitivo;
+  - «Próximas mejoras» en la pantalla.
+- **8.6 Medir que mejoran:** un registro diario por personaje (EXP/h, abates, muertes y pociones en el mismo mapa, contra los cambios
+  de equipo).
+- **8.7 Equipo según el mapa:** guardar las piezas alternativas y cambiarlas al cambiar de mapa si el peso lo permite.
+
+---
+
 ## Orden recomendado
 
 | Versión | Contenido |

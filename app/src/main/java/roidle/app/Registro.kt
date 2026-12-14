@@ -604,6 +604,8 @@ object Registro {
         val forja = s?.historialForja?.resumen { id -> datos.objeto(id)?.nombre ?: "objeto $id" }.orEmpty()
         l += "Refino" to listOfNotNull(Autopiloto.textoForja().takeIf { x is PersonajePrincipal && it.isNotBlank() }, forja.ifBlank { null }).joinToString(" · ").ifBlank { "sin intentos en esta sesión" }
         l += "Runas" to textoRunas(x.mochila) { x.sePuedeVender(it) }.ifBlank { "lo puesto no trae runas (solo el equipo que cae las trae)" }
+        // Los conjuntos del juego (v1.229): los completos, los que se completan con lo de la mochila y a los que les falta una pieza.
+        roidle.nucleo.Conjuntos.resumen(x.mochila, datos, clase).takeIf { it.isNotBlank() }?.let { l += "Conjuntos" to it }
         s?.puntosDelCodex?.let { l += "Codex" to roidle.nucleo.PuntosDelCodex.resumen(it) }
         if (x.albumTexto.isNotBlank()) l += "Álbum" to x.albumTexto.removePrefix("Álbum de Cartas: ")
         if (x is PersonajePrincipal) Autopiloto.jornadaPendiente.takeIf { it.isNotEmpty() }?.let { j ->

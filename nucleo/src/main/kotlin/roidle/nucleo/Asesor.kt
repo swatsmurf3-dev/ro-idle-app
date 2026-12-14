@@ -150,18 +150,46 @@ object Proyeccion {
     }
 
     /**
+     * [yo] con lo que suma [ef] a lo que muestra el servidor (v1.229: lo de un conjunto que se completa o se rompe al cambiar una pieza;
+     * [signo] −1: lo que se pierde): los atributos con lo que sale de ellos ([conAtributos]), el HP fijo y en %, el SP, la DEF, la precisión,
+     * la esquiva, el crítico, la velocidad de ataque, el ATK y el ATK mágico. Lo que se aplica al pegar (el % contra una raza…) va en los
+     * efectos de lo puesto ([Efectos.de]).
+     */
+    fun conEstadisticas(yo: Luchador, ef: Efectos, signo: Int = 1, spMax: Int = 0): Luchador {
+        if (ef.vacio) return yo
+        val a = ef.atributos
+        val l = conAtributos(yo, Atributos(a.str * signo, a.agi * signo, a.vit * signo, a.int * signo, a.dex * signo, a.luk * signo), spMax)
+        fun pct(v: Int, p: Int): Int = if (p == 0 || v <= 0) v else if (signo > 0) (v * (100.0 + p) / 100.0).toInt() else (v * 100.0 / (100.0 + p).coerceAtLeast(1.0)).toInt()
+        val hp = pct(l.hpMax + ef.hp * signo, ef.hpPct)
+        fun magia(v: Int) = if (v <= 0) v else max(0, pct(v, ef.matkPct) + ef.matk * signo)
+        val amotion = if (ef.aspdPct == 0 && ef.aspd == 0) l.amotionMs else {
+            val conPct = if (signo > 0) l.amotionMs * (100 - ef.aspdPct) / 100.0 else l.amotionMs * 100.0 / (100 - ef.aspdPct).coerceAtLeast(1)
+            max(AjustesDelJuego.AMOTION_MINIMA_MS, (conPct - 10 * ef.aspd * signo).toInt())
+        }
+        return l.copy(hpMax = max(1, hp), defEquipo = (l.defEquipo + ef.def * signo).coerceAtLeast(0), hit = l.hit + ef.hit * signo,
+            flee = l.flee + ef.flee * signo, criticoPct = (l.criticoPct + ef.crit * signo).coerceAtLeast(0.0),
+            spMaxExtra = l.spMaxExtra + ef.sp * signo, spMaxPct = l.spMaxPct + ef.spPct * signo, atkStatus = max(0, l.atkStatus + ef.atk * signo),
+            amotionMs = amotion, matkMin = magia(l.matkMin), matkMax = magia(l.matkMax))
+    }
+
+    /**
      * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de
      * dos manos) o si la app no sabe qué da (sin ATK ni DEF: accesorios con bonos).
      */
     fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList()): Luchador? {
-        val r = conPiezaSinEfectos(yo, equipado, obj, datos, runas) ?: return null
+        val sinEfectos = conPiezaSinEfectos(yo, equipado, obj, datos, runas) ?: return null
         // Los efectos del equipo (v1.188): los de lo que sale (con sus cartas) se van y entran los de la pieza nueva (sin cartas: es la que
         // se compra o cayó). Con ellos, el % contra raza, tamaño o elemento, el elemento del arma y el «sin castigo de tamaño».
-        val e = obj.equipo ?: return r
+        val e = obj.equipo ?: return sinEfectos
         val salen = if (e.donde and 2 != 0) equipado.filter { it.equipado && it.puesto.toInt() and (2 or (if (e.donde and 32 != 0) 32 else 0)) != 0 }
             else quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
         val nuevo = equipado.filter { it.equipado && it !in salen } + EnMochila(-1, obj.id, 0, 1, e.donde.toLong(), 0, runas = runas)
-        val ef = Efectos.de(nuevo, datos)
+        val ef = Efectos.de(nuevo, datos, yo.clase)
+        // Los conjuntos (v1.229): lo que suma el que se completa con la pieza nueva y lo que deja de sumar el que se rompe. Sus atributos, HP,
+        // DEF… ya están en tus números del servidor si estaba completo: se quitan y se pone lo del que queda.
+        val conjAntes = Conjuntos.efectos(equipado.filter { it.equipado }, datos, yo.clase)
+        val conjDespues = Conjuntos.efectos(nuevo, datos, yo.clase)
+        val r = if (conjAntes == conjDespues) sinEfectos else conEstadisticas(conEstadisticas(sinEfectos, conjAntes, -1), conjDespues, 1)
         // El elemento: con un arma de munición, el de la munición puesta solo si la vieja usaba la misma (flecha con arco, bala con
         // revólver y rifle); si no, neutro (antes un arco probado tras una espada sagrada pegaba sagrado). Al dejar el arco, la flecha ya
         // no cuenta; el del arma nueva (sus efectos) manda.

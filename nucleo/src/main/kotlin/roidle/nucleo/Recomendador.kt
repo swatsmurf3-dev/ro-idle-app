@@ -33,7 +33,15 @@ class DatosDelJuego(
     val expBaseTrans: List<Long> = emptyList(),
     /** Las recetas de la Culinária (v1.209; herramientas/wiki-oficial.py, de la wiki del juego). */
     val recetas: List<Culinaria.Receta> = emptyList(),
+    /** Los conjuntos del juego (v1.229; los «combos» de su motor): con todas sus piezas o cartas puestas suman algo más ([Conjuntos]). */
+    val conjuntos: List<Conjunto> = emptyList(),
 ) {
+    /** Las piezas y cartas que son parte de algún conjunto (para no buscar conjuntos donde no hay). */
+    val piezasDeConjuntos: Set<Int> by lazy { conjuntos.flatMap { it.piezas }.toSet() }
+
+    /** Los conjuntos de los que [id] es parte. */
+    fun conjuntosDe(id: Int): List<Conjunto> = if (id !in piezasDeConjuntos) emptyList() else conjuntos.filter { id in it.piezas }
+
     /** La curva de EXP de base de un personaje normal o trascendido ([trans]); la normal si no está la trascendida. */
     fun curvaDe(trans: Boolean): List<Long> = if (trans && expBaseTrans.isNotEmpty()) expBaseTrans else expBase
 
@@ -207,7 +215,8 @@ class DatosDelJuego(
                 j.optJSONArray("pasivas")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
                 ClaseDelJuego.leerTodas(j.optJSONArray("clases")),
                 j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
-                Culinaria.leer(j.optJSONArray("culinaria")))
+                Culinaria.leer(j.optJSONArray("culinaria")),
+                Conjuntos.leer(j.optJSONArray("conjuntos")))
         }
     }
 }

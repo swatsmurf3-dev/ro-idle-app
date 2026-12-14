@@ -155,9 +155,10 @@ data class Efectos(
 
         /**
          * Todo lo puesto (sin la munición, que va aparte) con sus cartas y, desde la v1.223, lo de sus runas que el servidor no muestra
-         * ([Runas.efectos]: Recuperação de SP, costo de SP, conjuración…), con el tope del juego.
+         * ([Runas.efectos]: Recuperação de SP, costo de SP, conjuración…), con el tope del juego. Desde la v1.229, también lo de los
+         * conjuntos completos ([Conjuntos]; [clase]: para lo que suman según la clase).
          */
-        fun de(equipo: List<EnMochila>, datos: DatosDelJuego): Efectos {
+        fun de(equipo: List<EnMochila>, datos: DatosDelJuego, clase: String? = null): Efectos {
             var t = NADA
             var runas = NADA
             for (o in equipo) {
@@ -166,7 +167,7 @@ data class Efectos(
                 for (c in o.cartas) if (c > 0) datos.objeto(c)?.efectos?.let { t += it }
                 if (o.runas.isNotEmpty()) runas += Runas.efectos(o.runas)
             }
-            return t + Runas.conTope(runas)
+            return t + Runas.conTope(runas) + Conjuntos.efectos(equipo, datos, clase)
         }
     }
 }
