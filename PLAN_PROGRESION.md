@@ -297,7 +297,8 @@ Con el próximo diagnóstico confirmar:
       - la opción pasa a llamarse «Cada uno en su zona»: es el mapa del líder, como en el juego.
     - *Comprobar:* en Bot, debajo de «Farmear el equipo», «Por farmear: Stravline: Guantes (lo más, una cada … h: Pirámides de Morocc
       (F3), en grupo)…»; la opción, «Cada uno en su zona»; el Anillo Espiritual ya no sale.
-    - *Pendiente de Angel:* si quiere que los que farmean vayan a otro mapa (fuera del grupo: pierden la EXP compartida).
+    - *Pendiente de Angel:* si quiere que los que farmean vayan a otro mapa. Siguen en el grupo, pero allá no dividen la EXP ni
+      cuentan para el bono.
 
       Detalle en `ESPECIFICACION.md`, sección v1.227.
 

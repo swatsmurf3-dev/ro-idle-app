@@ -1004,7 +1004,8 @@ sale otra.
 - **La lista «Nunca vender ao NPC»** (1.1.10) **y la pieza con carta trabada para la venta** (1.1.2): el servidor deja esos objetos
   fuera de la lista de venta que manda la tienda, y la app solo vende lo que esa lista trae.
 - **El reparto de EXP del grupo** (1.0.11): todos los del mismo mapa y dentro de la franja de nivel, aunque estén quietos. La app ya
-  respeta la franja.
+  respeta la franja. La ventana del grupo lo precisa («Rateio igual»): cuenta quien está vivo, en el mismo mapa y en el mismo canal
+  en el momento del abate. El que está en otro mapa sigue en el grupo, pero no divide.
 - **La troca automática de flechas** (1.0.12): es VIP y viene apagada. La app no la prende, así que su cambio de munición no pausa
   nada.
 - **El «update das runas» deshecho** (1.1.12): la app no resortea runas.

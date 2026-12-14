@@ -5315,8 +5315,12 @@ lo que dejó. El interruptor sigue apagado de fábrica (v1.162: «que siempre an
 
 ### Lo que hay que saber
 
-- **A otro mapa, solo fuera del grupo.** En el juego, el que farmea por su cuenta sigue en el mapa del líder. Mandarlo a otro mapa lo
-  sacaría del grupo: perdería la EXP compartida y el bono. Queda como decisión de Angel.
+- **En otro mapa no se divide la EXP.** En el juego, la EXP del grupo se divide entre los que están vivos, en el mismo mapa y en el
+  mismo canal en el momento del abate. Lo dicen la ventana del grupo («Rateio igual»), la guía «Jogar em grupo» y la nota 1.0.11.
+  - El que va a otro mapa sigue en el grupo, pero mientras está allá no da ni recibe EXP del grupo y no cuenta para el bono (con 4 que
+    dividen, +50 % en cada parte; con 3, +40 %).
+  - Por eso «Farmar por conta própria» es en el mapa del líder.
+  - Mandarlo a otro mapa queda como decisión de Angel.
 - **El mínimo sigue en una pieza cada 5 h** entre todos. Con piezas tan raras como los Guantes, la salida costaría EXP casi un día
   entero por pieza.
 - **Las horas son del modelo** (`MotorDeCaza`, `CazaEnGrupo`): sirven para comparar; lo que cae es al azar.
