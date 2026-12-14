@@ -800,8 +800,8 @@ Ignoran la defensa y la esquiva y respetan el elemento.
   - con una reserva que el bot nunca gasta.
 - **Asa de Mosca Infinita** (alquiler de 7, 14 o 30 días):
   - No se gasta.
-  - La del **líder lleva a los vivos del mismo mapa y canal**, a 3 celdas o menos. No lleva al que está en otro mapa, muerto, con
-    tienda abierta o **peleando con un MVP**.
+  - La del **líder lleva a los vivos del mismo mapa y canal**, estén donde estén, y caen a 3 celdas o menos de él. No lleva al que
+    está en otro mapa, muerto, con tienda abierta o **peleando con un MVP**.
   - Si alguien que iría está peleando, la automática por falta de monstruos **espera hasta 30 s**, con avisos en el chat. Las de fuga
     salen al momento.
 
@@ -1047,8 +1047,9 @@ sale otra.
   vuelve a costar 1.000.000 z. Sirve para repartir otra vez los puntos de habilidad. Por ejemplo, KnightSkuner tiene Rapidez con Dos
   Manos Nv 6, y con lanza no la usa.
 - **La reparación sola.** Hoy la app avisa de la pieza rota, pero no la lleva al NPC «Conserto».
-- **«Farmar por conta própria».** Cada uno del grupo caza su zona del mapa, sin disputar monstruos, y la EXP se sigue repartiendo. La
-  app hoy caza todo el grupo junto. Estudiado en la [sección 14](#14-farmar-por-conta-própria-6-dic).
+- **«Farmar por conta própria».** Cada uno del grupo caza su zona del mapa, sin disputar monstruos, y la EXP se sigue repartiendo.
+  Desde la v1.223 la app lo usa solo en «Farmear el equipo», con «Cada uno en su zona». Estudiado en la
+  [sección 14](#14-farmar-por-conta-própria-6-dic).
 
 ## 14. «Farmar por conta própria» (6-dic)
 
@@ -1058,6 +1059,12 @@ Angel pidió entender cómo funciona antes de decidir. Las fuentes son dos:
 
 La wiki no lo explica: ni la guía «Jogar em grupo» ni la página del Bot, tampoco en la wiki del 13-dic. El motor de combate no lo
 tiene, porque el reparto de zonas lo hace el servidor.
+
+Revisado otra vez el 14-dic, con la v1.227 publicada. Se sumaron tres fuentes y una cuenta nueva:
+- la guía «Asa de Mosca» (5-dic) y la nota 1.0.1, sobre la Asa del líder;
+- la ventana del grupo del cliente («Rateio igual»);
+- la opción «Copiar caçada do líder» del cliente;
+- la cuenta con personajes como los de Angel ([más abajo](#la-cuenta-con-tu-grupo-14-dic)).
 
 ### Cómo funciona
 
@@ -1077,6 +1084,9 @@ tiene, porque el reparto de zonas lo hace el servidor.
     menú. Sin el campo, vale «seguir».
 - **No confundir** con «Copiar caçada do líder» (`copiarCacaDoLider`, nota 1.1.3). Con esa, el bot ataca solo los monstruos de la
   lista del líder. La app tampoco la usa, porque arma la lista de cada uno.
+  - Según el cliente, vale «enquanto o líder estiver neste mapa», y el que farmea está en el mapa del líder. Entonces, con esa opción
+    encendida, el que farmea cazaría en su zona la lista del líder y no la suya. Ninguna nota dice que «Farmar» la apague.
+  - Viene apagada de fábrica, y la app no la lee ni la cambia.
 
 ### Qué sigue igual y qué se pierde
 
@@ -1090,11 +1100,25 @@ Quien farmea sigue en el mismo mapa y en el canal del líder. Con las reglas de 
 - **Se pierde:**
   - **El bono de quien ayuda en el abate.** Un monstruo al que le pegan varios da +25 % de EXP por cada atacante de más que hizo al
     menos el 5 % del daño. Con 4 pegándole al mismo, la EXP sale ×1,75. Solo, ×1.
+    - En el grupo de Angel pegan 3, porque el Sacerdote solo apoya: ×1,5 juntos. Si uno farmea, el líder y el Cruzado quedan en ×1,25.
+      Si farman dos, el líder pega solo con el Sacerdote: ×1.
   - **Las curas y los buffs.** La Bênção y el Aumentar Agilidade llegan a los que están a 14 celdas o menos. El que solo apoya (postura
     «Só suporte») no ataca y sigue al líder, así que no cura a los que farmean lejos.
   - **El tanque.** Quien farmea recibe todos los golpes de sus monstruos.
-- **Probable, sin confirmar:** la Asa de Mosca Infinita del líder lleva solo a los que están a 3 celdas o menos (sección 8). Entonces
-  no lleva a los que farmean.
+- **La Asa del líder sí se los lleva** (corregido el 14-dic). Antes decía aquí que solo llevaba a los que están a 3 celdas o menos,
+  y no es así. La guía «Asa de Mosca» dice: «a sua Asa leva junto os membros vivos que estão no mesmo mapa e canal: cada um cai a até
+  3 células de você». Las 3 celdas son dónde caen, no el alcance.
+  - Los que farmean están en el mismo mapa y canal. Ninguna nota dice que «Farmar» los deje afuera, pero falta verlo en vivo.
+  - La Asa automática del bot es de VIP. Con el gatillo «sem monstro» (de fábrica, 10 s), si alguien que iría está peleando o yendo
+    a su monstruo, el líder **espera hasta 30 s**. Pasado ese tiempo, se lleva a todos igual y la pelea queda atrás (nota 1.1.6).
+  - El que farmea casi siempre está peleando o yendo al siguiente. Entonces el líder esperaría casi cada vez, y el que farmea
+    perdería la pelea y caería al lado del líder. No se sabe cómo vuelve a su zona.
+  - La guía lo dice así (es del 5-dic, de antes de «Farmar»): «Quem prefere caçar sozinho no mesmo mapa sai do grupo, ou o líder
+    desliga a Asa automática.»
+  - La Asa a mano y la de fuga (vida baja, rodeado, ver un MVP) salen enseguida y se llevan a todos.
+  - Se queda solo quien está peleando con un MVP, con la tienda abierta, muerto, en otro mapa o en otro canal.
+  - La config del bot la guarda en `consumiveis.asa`: `ligada`, `semAlvoPorSegundos`, `cercadoPor`, `hpAbaixoDe`, `aoVerMvp`. De
+    fábrica viene apagada. La app no la lee ni la cambia.
 
 ### Lo que no se sabe
 
@@ -1102,6 +1126,8 @@ Quien farmea sigue en el mismo mapa y en el canal del líder. Con las reglas de 
   Es el número que decide si conviene (ver la cuenta).
 - Si la opción del líder cuenta, o si el líder siempre caza normal.
 - Si los que farmean vuelven con el líder cuando él llama al grupo o viaja, y si después regresan solos a su zona.
+- Si la Asa del líder se los lleva de verdad (las reglas escritas dicen que sí) y cómo vuelven a su zona después.
+- Si «Copiar caçada do líder» sigue valiendo para el que farmea.
 - Qué pasa si sale un MVP en el mapa con el grupo repartido.
 
 ### La cuenta, con el modelo de la app
@@ -1142,33 +1168,112 @@ Lo que dice la tabla:
 Esto es el modelo de la app, no una medición. Supone que en «Seguir» los 4 le pegan al mismo monstruo. Y lo que más pesa, el tamaño de
 la zona, no se sabe.
 
-### Qué haría falta en la app
+Esta tabla es con 4 que pegan parecido. Con el grupo de Angel la cuenta da otra cosa: ver la sección siguiente.
 
-1. Leer `capacidades.farmarPorConta` del estado del bot. Hoy la app solo lee `capacidades.limites`.
-2. Poner `modoNoGrupo: "farmar"` en el bot de cada miembro que farmee, con `aplicar`. Hay que ponerlo otra vez cada vez que entra al
-   grupo, porque el juego lo vuelve a «Seguir».
-   - La app ya respeta lo que se ponga a mano en el juego: cambia una copia de la config que manda el servidor, y no borra el campo.
-   - Lo borra el juego cada vez que ese personaje vuelve a entrar a un grupo.
-3. Decidir por miembro y por mapa:
-   - solo quien mata y aguanta solo ahí. La app ya calcula el rendimiento y el riesgo de cada uno solo en el mapa
-     (`MotorDeCaza.rendimiento`, que `Ruta.kt` usa por dentro);
-   - nunca el que solo apoya, ni el tanque que cubre al grupo.
-4. Volver a «Seguir» para el MVP, la Torre y cualquier caza que necesite al grupo junto.
-5. Medir en el mismo mapa una hora en cada modo. Comparar la EXP por hora de cada uno, las muertes y las pociones con
-   `HistorialRendimiento` (por ventana y por mapa) y con el Medidor del grupo, que cuenta al grupo en todo el mapa.
+### La cuenta con tu grupo (14-dic)
+
+El mismo modelo (`CazaEnGrupo` y `MotorDeCaza`), ahora con personajes como los de Angel y con el reparto del juego. Cada personaje
+sale de su build, con el equipo de la build a +4 y sin cartas, así que son aproximados:
+- **KnightSkuner:** Caballero 94 de lanza (`cavaleiro-lanca`), el líder.
+- **Redingo:** Cruzado 94 tanque (`templario-crux`).
+- **SarenixX:** Sacerdote 92 de apoyo (`sacerdote-suporte`). No pega. Da Bendición, Aumentar AGI, Kyrie, Magnificat, Gloria y
+  Angelus, y cura.
+- **Stravline:** Pistolero 92 de rifle (`justiceiro-rifle-crit`).
+
+Cómo se cuenta:
+- **Seguir:** los 4 juntos, con los buffs y las curas del Sacerdote.
+- **Farmar:** el que farmea caza solo, sin buffs ni curas, con pociones. Los demás siguen al líder.
+- **La EXP, como en el juego:** todo lo que se mata en el mapa va a un fondo. El fondo se divide entre los 4, con +50 %.
+- **La zona**, de dos maneras, porque no se sabe su tamaño:
+  - optimista: cada uno encuentra monstruos tan rápido como en el mapa entero;
+  - pesimista: el mapa se parte en partes iguales, una para el líder y una para cada uno que farmea.
+- **Lo que el modelo no tiene:** la Asa del líder (esperas de hasta 30 s y peleas perdidas). Le restaría más a «Farmar».
+
+**1. En los mapas donde sube el grupo, farmear pierde siempre.** Son los 10 mejores mapas para los 4 juntos. Cada casilla va del
+caso optimista al pesimista:
+
+| Mapa | Juntos: EXP del grupo por hora | Farmea Stravline | Farmea Redingo | Farman los dos |
+|---|---|---|---|---|
+| Abadía Maldita (3) | 12,2 M | −18 a −24 % | −27 a −31 % | −39 a −43 % |
+| Calabozo del Clan de Schwarzwald | 11,8 M | −16 a −28 % | −17 a −29 % | −30 a −43 % |
+| Lago Abismo (F3) | 10,6 M | −16 a −25 % | −17 a −26 % | −29 a −40 % |
+| Volcán de Thor (F3) | 7,3 M | −23 a −25 % | −25 a −26 % | −42 a −44 % |
+| Meseta de Yelmos | 5,8 M | −18 a −21 % | −23 a −26 % | −37 a −40 % |
+| Laboratorio Biológico (2) | 5,1 M | −5 a −13 % | −9 a −15 % | −13 a −21 % |
+| Núcleo de Juperos | 4,4 M | −14 a −19 % | −18 a −23 % | −30 a −35 % |
+| Nido de Nidhoggur (1) | 4,3 M | −7 a −23 % | −10 a −26 % | −15 a −35 % |
+| Campo de Splendide 02 | 3,8 M | −13 a −22 % | −14 a −23 % | −24 a −33 % |
+| Santuário de Rachel (3) | 3,7 M | −13 a −22 % | −20 a −27 % | −31 a −38 % |
+
+- **Por qué pierde:** en esos mapas casi todo el tiempo es pelea. Separados, el daño del grupo es el mismo, pero se pierde:
+  - el ×1,5 de los 3 que pegan juntos;
+  - los buffs del Sacerdote.
+- **Los abates casi no suben.** Van de −15 % a +30 %. En la mayoría quedan iguales o bajan. Suben de verdad solo en el Laboratorio
+  Biológico (2) y, en el caso optimista, en el Nido de Nidhoggur (1).
+- **Además, solos no aguantan.** Sin las curas del Sacerdote, Stravline y Redingo solos salen «te puede matar» en 8 de esos mapas y
+  «arriesgado» en los otros 2.
+
+**2. Donde aguantan solos, los mapas dan mucho menos.** Se probaron 199 mapas, los de nivel 60, 75 y 92. Stravline aguanta solo
+(hasta «con pociones») en 102 y Redingo en 78.
+- En el mismo mapa, ahí farmear a veces gana en el caso optimista: con Stravline en 81 de 102 mapas, y con Redingo en 72 de 74.
+- Pero el mejor de esos mapas da un 79 % menos que el mejor mapa con los 4 juntos. El mejor es el Templo Antiguo de Ayothaya: 2,3 a
+  2,5 M, contra 12,2 M de la Abadía Maldita (3).
+- **Los abates sí suben ahí.** En los 6 mejores mapas de cada caso: con uno farmeando, de −4 a +38 %, y con los dos, de +21 a
+  +106 %. Por ejemplo, en la Villa de los Orcs matan 1.307 por hora juntos, y de 1.863 a 2.687 farmeando.
+
+**3. Para las piezas, lo que gana es cazar solo al monstruo que la suelta.** La cuenta de la v1.227, con las Guantes de Stravline en
+las Pirámides (F3), dio una cada:
+- 17,4 h, su parte en grupo con bolsa común;
+- 22,6 h, en su zona con su lista de siempre (lo que hace hoy la app);
+- 10,8 h, en su zona cazando solo Momias.
+
+**4. La vista previa de «Cada uno en su zona» cuenta mal la EXP** (`PlanDeFarmeo.enSuZona`):
+- Al que farmea le pone su EXP como si fuera solo suya, sin dividir y sin bono. A los demás los divide entre ellos, con +40 % si son
+  3 o +26 % si son 2.
+- En el juego todos son elegibles: todo se divide entre 4 con +50 %.
+- Por eso la vista previa queda abajo: de 11 a 13 % con uno farmeando y de 22 a 24 % con dos. Se probó en las Pirámides (F3 y F4),
+  la Esfinge (4), Ayothaya (F2), el Bosque de Umbala 04 y la Abadía Maldita (3).
+- También reparte mal por cabeza. En las Pirámides (F3) muestra a Stravline con 133 k por hora y a los otros con 245 k, y en el
+  juego son 247 k para cada uno.
+- No cambia qué salida elige, porque eso va por piezas por hora. Solo cambia los números que muestra.
+- El informe de después de cada salida mide lo ganado de verdad, así que ese está bien.
+
+### Lo que ya hace la app (v1.223 a v1.227)
+
+Lo que esta sección pedía el 6-dic, y en qué quedó:
+1. ✓ v1.223: lee `capacidades.farmarPorConta` del estado del bot.
+2. ✓ v1.223: pone `modoNoGrupo: "farmar"` en el bot de cada uno que farmea. Lo vuelve a poner si el juego lo pasa a «Seguir», hasta 3
+   veces seguidas.
+3. ✓ v1.223: decide por miembro y por mapa.
+   - Nunca farmean el líder, el Sacerdote, ni el que se queda con el Sacerdote cuando él es el líder.
+   - Solo farmea quien tiene piezas en ese mapa y aguanta solo ahí (hasta «con pociones»).
+   - Donde nadie puede, salen en grupo.
+4. ✓ v1.223: vuelve a «Seguir» cuando se acaba la salida o cuando el líder deja el mapa (con 3 min de gracia).
+5. A medias, en la v1.226: el informe de cada salida compara la EXP del grupo con la de antes de salir. No hay una prueba de una hora
+   en cada modo en el mismo mapa.
+
+Además, mientras dura la salida en su zona, el botín pasa a «Quem pega, fica».
+
+Lo que no hace: no lee la Asa del líder ni «Copiar caçada do líder», y la vista previa cuenta mal la EXP (punto 4 de arriba).
 
 ### Recomendación
 
-- **Lo que ya decidiste.** En la v1.162 pediste quitar los ensayos que separaban al grupo («solo lo hace más lento: que siempre
-  anden en grupo»; `PASE_FORMACION.md`). En aquellos ensayos, la app los separaba con órdenes propias: pasos cortos, otro canal o el
-  bot en pausa. Farmar es distinto: lo hace el servidor, con una zona propia, en el mismo canal y con la EXP repartida. Pero donde los monstruos aguantan, la cuenta da lo mismo que viste:
-  separados se gana menos EXP. Por eso, si se hace, que sea con un interruptor apagado de fábrica.
-- **Para la EXP, todavía no como regla general.** Sin saber el tamaño de la zona, puede ganar o perder.
-- **Primero, una prueba medida.** Dos personajes que maten rápido en «Farmar», en un mapa fácil para su nivel, una hora, contra otra
-  hora en «Seguir».
-- **Donde más promete:** las cazas de misiones, del pase y de cartas, con monstruos que el grupo mata rápido. Ahí cuentan los abates,
-  y farmear da más.
-- Si la prueba sale bien, la app lo haría sola en esos casos y solo con quien aguanta solo. En el resto volvería a «Seguir».
+Revisada el 14-dic con la cuenta de tu grupo:
+- **Para subir de nivel, no.**
+  - Con tu grupo, farmear pierde EXP en todos los mapas donde suben, de −5 a −44 %, y ahí los que farmean no aguantan solos.
+  - Donde sí aguantan, el mejor mapa da un 79 % menos que el mejor mapa juntos.
+  - Es lo mismo que pediste en la v1.162 («que siempre anden en grupo»). La app no lo usa para subir de nivel, y está bien así.
+- **Para piezas, cartas y misiones de matar, sí puede servir.** Es en mapas fáciles donde cada uno aguanta solo, porque ahí da más
+  abates. Es lo que hace «Farmear el equipo» con «Cada uno en su zona», apagado de fábrica.
+- **Lo que más le sumaría:** que en su zona cace solo los monstruos de sus piezas (en las Pirámides (F3), 10,8 h por pieza contra
+  22,6 h).
+- **Lo que puede arruinar una salida sin que la app se entere:** la Asa automática del líder (VIP) y «Copiar caçada do líder».
+- **Arreglos posibles**, para decidir:
+  1. Que la vista previa cuente la EXP de «Cada uno en su zona» con el reparto del juego.
+  2. Que la app lea la Asa del líder antes de salir en su zona. Si tiene la automática por falta de monstruos, que avise o salga en
+     grupo.
+  3. Que en su zona cace solo los monstruos de sus piezas, como el grupo.
+  4. Que la app apague «Copiar caçada do líder» al que farmea mientras dura la salida, y la devuelva al terminar.
 
 ## Contradicciones de la wiki
 
@@ -1193,10 +1298,13 @@ la zona, no se sabe.
    Después cuesta 1.000.000 z (sección 13).
 7. **La pieza rota:** ¿que la app la lleve sola al NPC «Conserto» y pague? Hoy avisa. Recomiendo esperar a ver en vivo la primera, para
    conocer el diálogo y el precio.
-8. **«Farmar por conta própria»:** ¿que cada personaje del grupo cace su zona del mapa? La EXP se sigue repartiendo. Estudiado en la
-   [sección 14](#14-farmar-por-conta-própria-6-dic):
-   - Farmear da más abates (sirve para misiones, pase y cartas).
-   - En EXP gana o pierde según el tamaño de la zona, que el juego no dice.
-   - Recomiendo primero una prueba medida con quienes matan rápido, nunca con el que solo apoya.
-   - Para el equipo de cada uno, la propuesta está en [FARMEO_DE_EQUIPO.md](FARMEO_DE_EQUIPO.md): una prueba de una hora en el Monte
-     Mjolnir (1), y antes saber el nivel de cada uno y si alguna cuenta tiene VIP.
+8. ~~**«Farmar por conta própria»:** ¿que cada personaje del grupo cace su zona del mapa?~~ Hecho en la v1.223, solo para «Farmear el
+   equipo» («Cada uno en su zona» desde la v1.227). Revisado el 14-dic en la [sección 14](#14-farmar-por-conta-própria-6-dic):
+   - **Para subir de nivel, no.** Con tu grupo, pierde de 5 a 44 % de EXP en los mapas donde suben, y ahí los que farmean no aguantan
+     solos.
+   - **Para piezas, cartas y misiones de matar, sí puede servir**, en mapas fáciles donde cada uno aguanta solo.
+   - **Arreglos posibles, para decidir:**
+     1. Que la vista previa cuente bien la EXP de «Cada uno en su zona». Hoy queda de 11 a 24 % abajo.
+     2. Que la app lea la Asa automática del líder antes de salir en su zona, y avise o salga en grupo.
+     3. Que en su zona cada uno cace solo los monstruos de sus piezas.
+     4. Que apague «Copiar caçada do líder» al que farmea mientras dura la salida.

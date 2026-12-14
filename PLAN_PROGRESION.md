@@ -301,6 +301,16 @@ Con el próximo diagnóstico confirmar:
       cuentan para el bono.
 
       Detalle en `ESPECIFICACION.md`, sección v1.227.
+31. **«Farmar por conta própria», revisado el 14-dic** (sin versión: estudio). Está en `NOVEDADES_WIKI.md`, sección 14.
+    - *Lo que salió:*
+      - para subir de nivel no conviene, porque con el grupo de Angel pierde de 5 a 44 % de EXP donde suben;
+      - para piezas, cartas y misiones de matar puede servir, en mapas fáciles donde cada uno aguanta solo;
+      - la Asa del líder se lleva a los que farmean, según las reglas escritas.
+    - *Pendiente de Angel*, cuáles de estos arreglos:
+      1. que la vista previa de «Cada uno en su zona» cuente la EXP como el juego (hoy queda de 11 a 24 % abajo);
+      2. que la app lea la Asa automática del líder antes de salir en su zona, y avise o salga en grupo;
+      3. que en su zona cada uno cace solo los monstruos de sus piezas;
+      4. que apague «Copiar caçada do líder» al que farmea mientras dura la salida.
 
 ---
 
