@@ -1160,33 +1160,62 @@ object MotorDeCaza {
         // Lo que cura cada poción con su VIT y sus habilidades (v1.217: Aumentar Recuperação de HP y Aprender Poções también suman).
         val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
-        // La peor pelea: la del monstruo que más pega y, si pasa al menos una vez por hora, esa misma pelea con el agresivo que
-        // más pega encima (antes solo contaba al que matas, y un mapa con agresivos salía más seguro de lo que es).
-        // En una pelea de área te pegan varios a la vez (hasta 3; v1.188).
+        // Cada pelea, como la juega el ayudante automático del juego (v1.247, [Aguante]): la vida baja con lo que te quitan por segundo
+        // menos lo que recuperas (solo y lo que te curan) y, bajo el 50 %, toma un trago cada 0,8 s. Te puede matar si las pociones no
+        // alcanzan y la pelea dura lo bastante, o si un golpe se lleva lo que queda en lo más bajo. Antes se comparaba todo lo que te
+        // quitan en la pelea con tu vida, sin pociones ni curas: una pelea larga contra uno que pega poco salía mortal.
+        // Se miran la pelea con cada monstruo, esa misma con el agresivo que se suma (si pasa al menos una vez por hora: antes solo
+        // contaba al que matas y un mapa con agresivos salía más seguro de lo que es) y la de su Elite (el triple de vida, v1.186).
+        // En una pelea de área te pegan varios a la vez (hasta 3; v1.188). Si la caza gasta pociones, la vida se queda en el límite:
+        // cada pelea empieza ahí.
         val atacantes = if (porPelea > 1.0) estrategia?.atacantesEnArea ?: 1.0 else 1.0
+        val hpMaxD = yo.hpMax.toDouble()
+        val empiezaLlena = pierde <= 0
+        fun aguanta(dps: Double, seg: Double, golpe: Double) = Aguante.pelea(hpMaxD, dps, seg, golpe, regen, cura, Aguante.UMBRAL, empiezaLlena)
+        fun peorQue(a: Aguante.Resultado, b: Aguante.Resultado?) = b == null || a.nivel > b.nivel || (a.nivel == b.nivel && a.vidaMinima < b.vidaMinima)
+        val dpsDe = peleas.map { dpsContra(yo, it.monstruo) * atacantes }
+        // El peor golpe es uno solo, el del que más pega: lo que llegan a sumar los demás en el mismo rato ya va en lo que te quitan por
+        // segundo (la vida más baja es la del límite menos lo que entra entre trago y trago).
+        val golpeDe = peleas.map { Aguante.golpeMax(yo, it.monstruo) }
+        var peorAguante: Aguante.Resultado? = null
+        var peorDe: Pelea? = null
+        var golpeQuien: String? = null
+        for (i in peleas.indices) aguanta(dpsDe[i], expuesto(peleas[i]), golpeDe[i]).let { a ->
+            if (peorQue(a, peorAguante)) { peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre }
+        }
+        val sinAgregados = peorAguante
         var peor = peleas.maxOf { it.danoRecibido } * atacantes
         var peorConQuien: String? = null
         for (i in peleas.indices) for ((m, n, dps) in dpsAg) {
             val vecesHora = abatesHora * pesos[i] / total * ag.pSuma * n / nAg
-            val dano = peleas[i].danoRecibido + dps * expuesto(peleas[i])
-            if (vecesHora >= 1.0 && dano > peor) { peor = dano; peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}" }
+            if (vecesHora < 1.0) continue
+            val golpeAg = Aguante.golpeMax(yo, m)
+            val a = aguanta(dpsDe[i] + dps, expuesto(peleas[i]), max(golpeDe[i], golpeAg))
+            if (peorQue(a, peorAguante) && (sinAgregados == null || a.nivel > sinAgregados.nivel)) {
+                peorAguante = a; peorDe = peleas[i]
+                golpeQuien = if (golpeAg > golpeDe[i]) m.nombre else peleas[i].monstruo.nombre
+                peor = (dpsDe[i] + dps) * expuesto(peleas[i]); peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}"
+            }
         }
-        fun riesgoCon(peorPelea: Double) = when {
-            peorPelea >= yo.hpMax * 0.9 -> Riesgo.MORTAL
-            peorPelea >= yo.hpMax * 0.45 || pocionesHora > 400 -> Riesgo.ARRIESGADO
-            pocionesHora > 0.5 -> Riesgo.POCIONES
-            else -> Riesgo.SEGURO
-        }
-        // Un Elite tarda el triple en caer y pega lo mismo: si sale al menos una vez por hora, esa pelea también cuenta (v1.186). Va aparte
-        // de los agresivos: solo se dice si sube el riesgo.
+        val conAgresivos = peorAguante
         var peorElite = 0.0
         var eliteDe: String? = null
         for (i in peleas.indices) {
-            val dano = peleas[i].danoRecibido * VIDA_ELITE
-            if (abatesHora * pesos[i] / total * PROB_ELITE >= 1.0 && dano > peorElite) { peorElite = dano; eliteDe = peleas[i].monstruo.nombre }
+            if (abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
+            val a = aguanta(dpsDe[i], expuesto(peleas[i]) * VIDA_ELITE, golpeDe[i])
+            if (peorQue(a, peorAguante) && (conAgresivos == null || a.nivel > conAgresivos.nivel)) {
+                peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre
+                peorElite = dpsDe[i] * expuesto(peleas[i]) * VIDA_ELITE; eliteDe = peleas[i].monstruo.nombre
+            }
         }
-        val riesgo = riesgoCon(max(peor, peorElite))
-        val eliteSube = eliteDe != null && riesgo.orden > riesgoCon(peor).orden
+        val aguante = peorAguante
+        val riesgoCalculado = when {
+            aguante?.nivel == Aguante.Nivel.CAE -> Riesgo.MORTAL
+            aguante?.nivel == Aguante.Nivel.JUSTO || pocionesHora > 400 -> Riesgo.ARRIESGADO
+            pocionesHora > 0.5 -> Riesgo.POCIONES
+            else -> Riesgo.SEGURO
+        }
+        val eliteSube = eliteDe != null
         val extraProm = prom { it.extraAgresivos }
 
         // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
@@ -1201,6 +1230,9 @@ object MotorDeCaza {
             mem.factor(mapa, MemoriaDeMapas.Medida.BOTIN).let { (b, n) -> fBotin = b; nBotin = n }
             mem.factor(mapa, MemoriaDeMapas.Medida.POCIONES).let { (p, n) -> fPociones = p; nPociones = n }
         }
+        // Lo medido manda sobre el cálculo (v1.247): donde ya cazaste una hora o más sin morir, no te puede matar; queda en arriesgado.
+        val horasSinMorir = mem?.horasSinMorir(mapa) ?: 0.0
+        val riesgo = if (riesgoCalculado == Riesgo.MORTAL && horasSinMorir >= MemoriaDeMapas.HORAS_SIN_MORIR) Riesgo.ARRIESGADO else riesgoCalculado
         var abates = abatesHora * fAbates
         // Lo aprendido no pasa de los que vuelven (v1.243): en la Guarida, un ritmo medido de más (con menos gente, o antes del reparto)
         // daba más abates de los que hay.
@@ -1225,6 +1257,9 @@ object MotorDeCaza {
         val peorNota = peor
         val peorConQuienNota = peorConQuien
         val peorEliteNota = peorElite
+        val aguanteNota = aguante
+        val aguanteDe = peorDe
+        val golpeQuienNota = golpeQuien
         val fAb = fAbates; val fEx = fExp; val fBo = fBotin; val fPo = fPociones; val fVi = fViaje; val hLlena = horasLlena
         val sinEspera = 3600.0 / ciclo
         val conEspera = abatesHora
@@ -1253,6 +1288,23 @@ object MotorDeCaza {
             else if (peorConQuienNota != null)
                 notas += "Agresivos: a veces se te suma uno; lo peor: $peorConQuienNota (~%,.0f HP en una pelea), y eso sube el riesgo.".format(peorNota)
             if (eliteSube) notas += "Elite: 1 de cada 100 ${eliteDe} tiene el triple de vida; esa pelea te puede quitar ~%,.0f HP y sube el riesgo.".format(peorEliteNota)
+            // Por qué te puede matar (o es arriesgado), con las pociones del ayudante del juego (v1.247).
+            val a = aguanteNota; val p = aguanteDe
+            if (a != null && p != null && a.nivel != Aguante.Nivel.AGUANTA) {
+                val quien = peorConQuienNota ?: p.monstruo.nombre
+                notas += (if (a.nivel != Aguante.Nivel.CAE) "Arriesgado: " else if (riesgo != riesgoCalculado) "Según el cálculo te puede matar: " else "Te puede matar: ") + when (a.motivo) {
+                    Aguante.Motivo.GOLPE -> "${golpeQuienNota ?: quien} pega hasta ~%,.0f de un golpe y en lo más bajo de la pelea${if (peorConQuienNota != null) " (con $peorConQuienNota)" else ""} te quedan ~%,.0f HP.".format(
+                        a.golpe, a.vidaMinima)
+                    else -> "contra $quien te quitan ~%,.0f HP por segundo y ${pocion.nombre} (un trago cada 0,8 s bajo el %d %% de vida) cura ~%,.0f por segundo".format(
+                        a.dps, Aguante.UMBRAL, a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": en una pelea de ~%.0f s no alcanza.".format(expuesto(p) * (if (eliteDe != null) VIDA_ELITE else 1.0))
+                        else ": alcanza apenas.")
+                }
+            }
+            // Arriesgado solo por lo que gasta (v1.247): antes no se decía por qué.
+            if (riesgo == Riesgo.ARRIESGADO && (aguanteNota == null || aguanteNota.nivel == Aguante.Nivel.AGUANTA))
+                notas += "Arriesgado: aguantas cada pelea, pero gastas ~%,.0f ${pocion.nombre} por hora (más de 400).".format(pocionesHora)
+            if (riesgo != riesgoCalculado)
+                notas += "Lo medido: ya cazaste aquí ~%.1f h sin morir; queda en «${riesgo.texto}» aunque el cálculo diga «${riesgoCalculado.texto}».".format(horasSinMorir)
             // Solo donde cambia algo (aquí gasta pociones): si no, la misma nota salía en todos los mapas.
             viajesPropios?.conRegen?.takeIf { it < 0.9 && pocionesHora >= 1 }?.let { f ->
                 notas += if (f <= 0.0) "Con lo que carga ya llega al 70 % de peso: no regenera HP (solo pociones y curas)."

@@ -62,6 +62,8 @@ class MemoriaDeMapas {
         const val REPARTO_MAX = 3.0
         /** Lo más que suman las horas de un mapa, que se olvidan la mitad cada 6 h (cazando ahí sin parar): 6 / ln 2 ≈ 8,7 h. */
         val HORAS_MAX = 6.0 / ln(2.0)
+        /** Las horas cazando en un mapa sin morir con que deja de salir «te puede matar» (v1.247; [horasSinMorir]). */
+        const val HORAS_SIN_MORIR = 1.0
 
         fun leer(t: String?): MemoriaDeMapas {
             val m = MemoriaDeMapas()
@@ -277,6 +279,13 @@ class MemoriaDeMapas {
 
     @Synchronized
     fun murio(mapa: String) { version++; mapas.getOrPut(mapa) { DeMapa() }.muertes++ }
+
+    /**
+     * Las horas cazando en [mapa] sin morir ahí (v1.247): las recientes (se olvidan como las muertes), y 0 si ahí murió hace poco (media
+     * muerte o más sin olvidar). Con [HORAS_SIN_MORIR] o más, el mapa no sale «te puede matar» ([MotorDeCaza], [CazaEnGrupo]).
+     */
+    @Synchronized
+    fun horasSinMorir(mapa: String): Double = mapas[mapa]?.takeIf { it.muertes < 0.5 }?.horas ?: 0.0
 
     /** k con lo que varía dentro de cada mapa (cada mapa contra su propio promedio). */
     @Synchronized

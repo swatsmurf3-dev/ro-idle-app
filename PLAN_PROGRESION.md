@@ -351,6 +351,17 @@ Con el próximo diagnóstico confirmar:
       - en la praça con el grupo, los de arriba salen al quedar 10 por encima de ella.
 
       Detalle en `ESPECIFICACION.md`, sección v1.244.
+34. ✓ v1.247 · **Las zonas de riesgo, con las pociones del juego.** Angel: «… hay zonas que dicen que morirán y mis personajes aguantan
+    sin problema si entran».
+    - *Lo que pasaba:* el riesgo sumaba todo lo que te quitan en la peor pelea y lo comparaba con tu vida, sin las pociones, lo que
+      recuperas ni lo que te curan: una pelea larga contra uno que pega poco salía «te puede matar».
+    - *Cómo:* cada pelea como la juega el ayudante del juego (un trago cada 0,8 s bajo el 50 %), solo y en grupo con la poción del
+      tanque; «te puede matar» solo si la poción no alcanza o un golpe se lleva lo que queda; donde ya cazaste una hora sin morir, como
+      mucho «arriesgado».
+    - *Comprobar:* en la lista de mapas, las notas «Te puede matar: …», «Arriesgado: …» y «Lo medido: …». Detalle en
+      `ESPECIFICACION.md`, sección v1.247.
+35. **Los mini jefes: que también busquen su equipo.** Angel: «necesito volver al plan de los mini jefes para que también busquen su
+    equipo». Va en la v1.248.
 
 ---
 

@@ -7075,3 +7075,102 @@ objetos de la wiki están bien. Quedaban tres errores del espacio de pelea (v1.2
   - si la app pide el de pelea dentro del minuto, se queda;
   - fuera de la línea del Acólito no pide el retrato ni guarda los puntos.
 - El núcleo: 194 archivos de prueba, 1.087 pruebas, todas bien. La app, en «Pruebas».
+
+## Las zonas de riesgo, con las pociones como las toma el juego (v1.247, 15-dic-2026)
+
+**Pedido** (Angel): «… que el motor calcule bien las zonas de riesgos ya que actualmente hay zonas que dicen que morirán y mis
+personajes aguantan sin problema si entran».
+
+### Lo que pasaba
+
+El riesgo de un mapa sumaba todo lo que te quitan en la peor pelea (con el agresivo que se suma o el Elite) y lo comparaba con tu vida:
+- desde el 90 % de tu vida, «te puede matar»;
+- desde el 45 %, «arriesgado».
+
+No contaba las pociones que tomas durante la pelea, ni lo que recuperas solo, ni lo que te curan. Una pelea larga contra un monstruo que
+pega poco (uno con mucha vida, un mini jefe, un personaje que tarda en matar) salía «te puede matar» aunque las pociones la aguantaran
+de sobra. Igual en grupo, con el tanque. Con un Caballero 70 de prueba (Katana, Cota de malla, Capucha y Sandalias, con Poción Blanca),
+de los 84 mapas a 20 niveles o menos del suyo, los 84 salían «te puede matar».
+
+### Qué cambia
+
+**1. Cada pelea, como la juega el ayudante automático del juego** (`Aguante`, nuevo). El motor del juego (su simulación sostenida):
+«As poções saem do jeito do ajudante automático do jogo: um gole quando a barra fica abaixo do limite, com a espera entre um gole e
+outro»; el límite, el 50 % de la vida, y la espera, 0,8 s. En cada pelea:
+- la vida baja con lo que te quitan por segundo, menos lo que recuperas solo y lo que te curan (el Sacerdote, Kyrie, la recuperación);
+- bajo el 50 %, un trago cada 0,8 s, con lo que cura tu poción con tu VIT y tus habilidades;
+- si la caza gasta pociones, la vida se queda en el límite entre pelea y pelea: cada pelea empieza ahí. Si no, empieza llena.
+
+**«Te puede matar»** solo si pasa una de estas dos:
+- lo que te quitan pasa de lo que curan las pociones y la pelea dura lo bastante para vaciarte;
+- el golpe más fuerte del monstruo (su ATK máximo, menos tu DEF y tu defensa por VIT) se lleva la vida que te queda en lo más bajo de la
+  pelea.
+
+**«Arriesgado»**:
+- un golpe se lleva la mitad de lo que te queda en lo más bajo;
+- o las pociones apenas alcanzan (te quitan más del 75 % de lo que curan);
+- o, sin alcanzar, una pelea del doble te mataría;
+- o, como antes, gastarías más de 400 pociones por hora.
+
+«Con pociones» y «seguro», como antes. Se miran las mismas peleas que antes: cada monstruo, esa misma con el agresivo que se suma si pasa
+al menos una vez por hora, la del Elite (el triple de vida) y, en una de área, los que te pegan a la vez. El peor golpe es uno solo, el
+del que más pega: lo que suman los demás en el mismo rato ya va en lo que te quitan por segundo.
+
+**2. Las notas dicen por qué** (`MotorDeCaza`):
+- «Te puede matar: contra Lady Solace te quitan ~1.377 HP por segundo y Poción Blanca (un trago cada 0,8 s bajo el 50 % de vida) cura
+  ~821 por segundo: en una pelea de ~186 s no alcanza.»
+- «Te puede matar: Gryphon pega hasta ~704 de un golpe y en lo más bajo de la pelea te quedan ~12 HP.»
+- «Arriesgado: contra Chimera te quitan ~641 HP por segundo y Poción Blanca (…) cura ~821 por segundo: alcanza apenas.»
+- Arriesgado solo por lo que gasta (antes no se decía): «Arriesgado: aguantas cada pelea, pero gastas ~547 Poción Blanca por hora (más
+  de 400).»
+
+**3. En grupo, lo mismo con el tanque** (`CazaEnGrupo.rendimiento`): cada pelea del grupo (lo que tarda entre todos) con lo que le quitan
+al tanque, lo que recupera solo, lo que le curan y un trago de su poción cada 0,8 s. Antes contaba siempre la Roja; ahora la de su bot
+(`CazaEnGrupo.Miembro.pocion`, que `Autopiloto` lee de la config de cada uno; sin config, la Roja).
+
+**4. Lo medido manda** (`MemoriaDeMapas.horasSinMorir`): donde ya cazaste una hora o más sin morir (las horas recientes, que se olvidan
+como las muertes), el mapa no sale «te puede matar»: queda en «arriesgado», con la nota «Lo medido: ya cazaste aquí ~1,2 h sin morir;
+queda en «arriesgado» aunque el cálculo diga «te puede matar».». Si mueres ahí, vuelve a lo calculado. Vale solo y en grupo.
+
+### Cuánto cambia
+
+Con personajes de prueba, en los mapas a 20 niveles o menos de los suyos (antes → ahora):
+
+| Quién | «Te puede matar» | Pasan a «arriesgado» | Pasan a «con pociones» |
+|---|---|---|---|
+| Caballero 70 (Poción Blanca) | 84 → 25 | 58 | 1 (la Raíz de Yggdrasil 1) |
+| Cazador 68 (Poción Blanca) | 89 → 53 | 36 | — |
+| Espadachín 40 (Poción Roja) | 116 → 90 | 26 | — |
+| Caballero 70 + Cazador 68, en grupo | 83 → 23 | 60 | 1 (la Raíz, que era «arriesgado») |
+
+Los que siguen en «te puede matar» son mapas donde el que más pega quita más de lo que cura la poción (la Lady Solace en la Torre de
+Thanatos, la Baroness en Karu, el Incarnation of Morocc en la Guarida IV) o peleas que no terminan (un monstruo Fantasma con un arma
+neutral). Muchos pasan a «arriesgado» por las pociones por hora (más de 400): el autopiloto sigue sin elegirlos mientras haya uno «con
+pociones» o «seguro», como antes.
+
+### Lo que queda
+
+- El cálculo usa el 50 %, el límite del juego. Si el bot toma las pociones con otro (el autopiloto lo elige entre el 30 y el 70 %), la
+  cuenta no lo sigue.
+- Supone que la mochila no se queda sin pociones (como la simulación del juego: «A mochila nunca acaba»).
+- Las habilidades de los monstruos no se cuentan (como antes): solo su golpe normal.
+- La simulación de muertes por hora del autopiloto (`SimuladorDeRiesgo`: con qué poción y a qué límite) no cambia.
+
+### Comprobar en vivo
+
+- En la lista de mapas, donde tus personajes aguantan: «arriesgado» o «con pociones», con la nota de por qué. «Te puede matar», solo
+  con la nota de que la poción no alcanza o de un golpe que se lleva lo que queda.
+- Tras una hora cazando en un mapa que salía «te puede matar» sin morir: «Lo medido: ya cazaste aquí ~… h sin morir…».
+
+### Comprobado
+
+- `RiesgoConPocionesV247Test` (15 pruebas):
+  - la pelea: larga contra uno que pega poco, aguanta; si te quitan más de lo que cura la poción, cae (corta, no); un golpe que se lleva
+    lo que queda, cae (la mitad, arriesgado); apenas alcanza, arriesgado; sin tiempo para pegarte o recuperando más, nada; sin pociones,
+    cae; si la caza gasta pociones, empieza en el límite;
+  - el mapa: el Caballero 70 en la Raíz de Yggdrasil 1, «con pociones» (antes «te puede matar»); en la Torre de Thanatos 10, «te puede
+    matar» con su nota; en la Iglesia de Glast Heim, «arriesgado» por lo que gasta, con su nota; con la Roja el riesgo nunca baja;
+  - lo medido: una hora sin morir, «arriesgado» con su nota; media hora, no; tras morir ahí, otra vez «te puede matar»;
+  - en grupo: la Raíz «con pociones», la Torre del Reloj 1 «arriesgado»; sin la poción del tanque (la Roja), nunca menos riesgo; lo
+    medido también.
+- El núcleo: 195 archivos de prueba, 1.102 pruebas, todas bien. La app, en «Pruebas».

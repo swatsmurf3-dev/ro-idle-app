@@ -158,9 +158,12 @@ object CazaEnGrupo {
     /** EXP de más por cada atacante extra que hizo al menos el 5 % del daño (wiki, «Bônus de quem ajuda no abate»). */
     const val BONO_POR_ATACANTE = 0.25
 
-    /** [ataca] = false: solo apoya (el sacerdote en grupo), no suma daño. */
+    /**
+     * [ataca] = false: solo apoya (el sacerdote en grupo), no suma daño. [pocion]: la de HP de su bot (null: la Roja); la del tanque cuenta
+     * para lo que aguanta (v1.247).
+     */
     data class Miembro(val nombre: String, val yo: Luchador, val tanque: Boolean = false, val ataca: Boolean = true,
-        val habilidades: List<HabilidadOfensiva> = emptyList(), val spMax: Int = 0)
+        val habilidades: List<HabilidadOfensiva> = emptyList(), val spMax: Int = 0, val pocion: Pocion? = null)
     data class Resultado(
         val mapa: String, val abatesHora: Double,
         /** EXP por hora de cada uno (por nombre). */
@@ -203,13 +206,15 @@ object CazaEnGrupo {
         var ciclo = 0.0
         val expAbate = HashMap<String, Double>()
         var zenyAbate = 0.0
-        var peor = 0.0
-        // Lo que pierde el tanque por abate y lo de cada monstruo (para el Elite), antes de su regeneración natural.
+        // Lo que pierde el tanque por abate, antes de su regeneración natural.
         var pierdeAbate = 0.0
         // Lo que le quitan al tanque sin contar lo que le curan, y el tiempo de cada pelea con su búsqueda (v1.231).
         var brutoTanque = 0.0
         var segPeleas = 0.0
-        val recibePorMonstruo = DoubleArray(ids.size)
+        // Cada pelea del tanque (v1.247, [Aguante]): lo que le quitan por segundo, lo que dura y el golpe más fuerte del monstruo.
+        val dpsTanque = DoubleArray(ids.size)
+        val segTanque = DoubleArray(ids.size)
+        val golpeTanque = DoubleArray(ids.size)
         for (i in ids.indices) {
             val id = ids[i]; val w = pesos[i] / total
             val ps = porId.map { (m, mp) -> m to mp[id] }
@@ -246,30 +251,46 @@ object CazaEnGrupo {
                 val bruto = (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos
                 brutoTanque += bruto * w * MotorDeCaza.ELITE_PROMEDIO
                 val recibe = max(0.0, bruto - tanque.yo.curaExtraSeg * seg)
-                // En una pelea de área le pegan varios a la vez (hasta 3; v1.188): para la peor pelea.
-                peor = max(peor, recibe * (if (porPelea > 1.0001) atacantesArea else 1.0))
                 pierdeAbate += recibe * w * MotorDeCaza.ELITE_PROMEDIO
-                recibePorMonstruo[i] = recibe
+                // En una pelea de área le pegan varios a la vez (hasta 3; v1.188): para lo que aguanta.
+                dpsTanque[i] = (pt.danoRecibido + pt.extraAgresivos) / pt.segundos * (if (porPelea > 1.0001) atacantesArea else 1.0)
+                segTanque[i] = seg
+                golpeTanque[i] = Aguante.golpeMax(tanque.yo, pt.monstruo)
             }
         }
         // En la Guarida de los Jefes no se matan más de los que vuelven (v1.238; [MotorDeCaza.conReaparicion]), y en la espera también se regenera.
         // Con otros jugadores en el canal, al grupo le toca su parte de los que vuelven (v1.240).
         val abates = MotorDeCaza.conReaparicion(3600.0 / ciclo, datos.mapas[mapa]?.reaparicionSeg ?: 0, total, MotorDeCaza.otrosEnElCanal(mapa, catalogo))
         val segPorAbate = 3600.0 / abates
-        // Un Elite (triple de vida) en la peor pelea si sale al menos una vez por hora, como en el cálculo de uno solo (v1.186).
-        for (i in ids.indices) if (abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0)
-            peor = max(peor, recibePorMonstruo[i] * MotorDeCaza.VIDA_ELITE)
-        // Pociones del tanque por hora (con la roja), contra su regeneración natural: «con pociones» como en el cálculo de uno solo,
-        // con más de media por hora. v1.186: antes cualquier daño lo marcaba y los mapas en grupo perdían contra los de uno solo.
-        val roja = Pociones.de(emptyList(), datos)
+        // Pociones del tanque por hora (con la de su bot; sin ella, la Roja), contra su regeneración natural: «con pociones» como en el
+        // cálculo de uno solo, con más de media por hora. v1.186: antes cualquier daño lo marcaba y los mapas en grupo perdían contra los
+        // de uno solo.
+        val pocion = tanque.pocion ?: Pociones.de(emptyList(), datos)
+        val cura = pocion.curaProm * tanque.yo.multPocion
         val regenNatural = max(0.0, MotorDeCaza.regenSeg(tanque.yo) - tanque.yo.curaExtraSeg)
-        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * segPorAbate) / (roja.curaProm * tanque.yo.multPocion) * abates
-        val riesgo = when {
-            peor >= tanque.yo.hpMax * 0.9 -> Riesgo.MORTAL
-            peor >= tanque.yo.hpMax * 0.45 || pocionesTanque > 400 -> Riesgo.ARRIESGADO
+        val pocionesTanque = max(0.0, pierdeAbate - regenNatural * segPorAbate) / cura * abates
+        // Lo que aguanta el tanque en cada pelea, como en el cálculo de uno solo (v1.247, [Aguante]): con lo que recupera solo, lo que le
+        // curan y un trago cada 0,8 s bajo el 50 %; también la del Elite (triple de vida) si sale al menos una vez por hora (v1.186).
+        // Antes se comparaba lo que le quitan en la pelea con su vida, sin pociones: una pelea larga salía mortal.
+        val regen = MotorDeCaza.regenSeg(tanque.yo)
+        val empiezaLlena = pocionesTanque <= 0.0
+        var peor: Aguante.Resultado? = null
+        for (i in ids.indices) {
+            if (segTanque[i] <= 0) continue
+            val elite = abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0
+            val a = Aguante.pelea(tanque.yo.hpMax.toDouble(), dpsTanque[i], segTanque[i] * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0), golpeTanque[i],
+                regen, cura, Aguante.UMBRAL, empiezaLlena)
+            if (peor == null || a.nivel > peor.nivel) peor = a
+        }
+        val calculado = when {
+            peor?.nivel == Aguante.Nivel.CAE -> Riesgo.MORTAL
+            peor?.nivel == Aguante.Nivel.JUSTO || pocionesTanque > 400 -> Riesgo.ARRIESGADO
             pocionesTanque > 0.5 -> Riesgo.POCIONES
             else -> Riesgo.SEGURO
         }
+        // Lo medido manda (v1.247): donde el grupo ya cazó una hora o más sin morir, no sale «te puede matar».
+        val riesgo = if (calculado == Riesgo.MORTAL && (MotorDeCaza.correccion?.horasSinMorir(mapa) ?: 0.0) >= MemoriaDeMapas.HORAS_SIN_MORIR) Riesgo.ARRIESGADO
+            else calculado
         // Lo guardado por abate, como el del líder (su cálculo ya lo trae por hora).
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
         return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,

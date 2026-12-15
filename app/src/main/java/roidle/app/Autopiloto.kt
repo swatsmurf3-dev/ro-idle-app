@@ -133,8 +133,13 @@ object Autopiloto {
             .mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** Un miembro para los cálculos de grupo: el tanque marcado, y el que solo apoya no suma daño. */
-    private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?, habilidades: List<roidle.nucleo.HabilidadOfensiva> = emptyList(), spMax: Int = 0) =
-        roidle.nucleo.CazaEnGrupo.Miembro(nombre, l, rol == roidle.nucleo.Rol.TANQUE, rol != roidle.nucleo.Rol.APOYO, habilidades, spMax)
+    private fun miembro(nombre: String, l: roidle.nucleo.Luchador, rol: roidle.nucleo.Rol?, habilidades: List<roidle.nucleo.HabilidadOfensiva> = emptyList(), spMax: Int = 0,
+                        pocion: roidle.nucleo.Pocion? = null) =
+        roidle.nucleo.CazaEnGrupo.Miembro(nombre, l, rol == roidle.nucleo.Rol.TANQUE, rol != roidle.nucleo.Rol.APOYO, habilidades, spMax, pocion)
+
+    /** La poción de HP del bot de un acompañante (v1.247: la del tanque cuenta para lo que aguanta el grupo). */
+    private fun pocionDe(a: Acompanante, d: roidle.nucleo.DatosDelJuego): roidle.nucleo.Pocion =
+        roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
 
     /** Los buffs que se dan unos a otros (Bendición, Aumentar Agilidad, Kyrie, Adrenalina…) sobre los números de cada uno. */
     private fun conBuffsDelGrupo(lista: List<roidle.nucleo.CazaEnGrupo.Miembro>, comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.CazaEnGrupo.Miembro> {
@@ -156,8 +161,8 @@ object Autopiloto {
         if (comps.isEmpty()) return null
         val pp = perfilPrincipal(yo)
         val asign = roles.ifEmpty { roidle.nucleo.DecisorDeRoles.asignar(listOf(pp) + comps.map { it.second }) }
-        return conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, asign[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
-            comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(Registro.datos), a.spMax()) }, comps)
+        return conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, asign[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax(), Registro.pocion())) +
+            comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(Registro.datos), a.spMax(), pocionDe(a, Registro.datos)) }, comps)
     }
 
     /**
@@ -746,8 +751,8 @@ object Autopiloto {
         val comps = if (enGrupoConMas()) perfilesAcompanantes(d, confirmados = false) else emptyList()
         val miembrosGrupo = comps.takeIf { it.isNotEmpty() }?.let { lista ->
             val pp = perfilPrincipal(yo)
-            conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax())) +
-                lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax()) }, lista)
+            conBuffsDelGrupo(listOf(miembro(pp.nombre, yo, roles[pp.nombre]?.rol, Registro.habilidades().orEmpty(), Registro.spMax(), Registro.pocion())) +
+                lista.map { (a, pa, la) -> miembro(pa.nombre, la, roles[pa.nombre]?.rol, a.habilidades(d), a.spMax(), pocionDe(a, d)) }, lista)
         }
         notasBuffsGrupo = miembrosGrupo?.mapNotNull { m ->
             m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
