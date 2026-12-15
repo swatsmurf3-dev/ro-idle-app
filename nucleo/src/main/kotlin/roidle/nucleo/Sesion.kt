@@ -210,6 +210,8 @@ class Sesion(
      * papel cambió), vuelve al de apoyo, donde están sus puntos de siempre. Si no, se quedaba en el 2 y la build de siempre le ponía INT ahí.
      */
     private var vagaPuestaPorMi = false
+    /** Desde cuándo está en el espacio de pelea sin que la app pida ninguno ([vagaQueQuiero] null y no lo puso esta sesión); -1 si no (v1.246). */
+    private var sinEspacioPedidoDesde = -1L
     private var atributos: Atributos? = null
     /** Lo que lleva el personaje; se rehace al entrar a cada servidor de mapa. */
     val mochila = Mochila()
@@ -2853,6 +2855,14 @@ class Sesion(
             linea("No viajo a ${Lugar.base(mapa)}: estoy $ocupado; al terminar vuelvo a cazar solo (después elige el mapa otra vez).")
             return
         }
+        // A mitad de un cambio de espacio de las builds de puntos (v1.246; dura unos segundos): el viaje se hace al terminar. Antes salía
+        // ya, la llegada encendía el bot, el juego no dejaba cambiar («en combate») y al terminar volvía al mapa de antes (deshacía tu
+        // viaje). Si el cambio es para entrar a la praça, como en la praça: no se viaja.
+        vagaActiva?.takeIf { !it.terminado }?.let { v ->
+            if (v.conDespues) avisarVaga("No viajo a ${Lugar.base(mapa)}: estoy pasando al espacio de pelea para entrar a la praça; al salir vuelvo a cazar solo.")
+            else if (v.viajarAlTerminar(mapa, config)) linea("Builds de puntos: estoy cambiando de espacio; viajo a ${Lugar.base(mapa)} apenas termine (unos segundos).")
+            return
+        }
         // Un viaje nuevo (tu botón, el piloto) manda sobre una compra a medias: si no, la compra seguía yendo a la tienda y al
         // terminar volvía al mapa viejo, deshaciendo tu viaje.
         mandado?.takeIf { !it.terminado }?.let { it.abandonar(manos, "viajo a ${Lugar.base(mapa)}"); mandado = null }
@@ -3076,7 +3086,10 @@ class Sesion(
             if (!v.terminado) { v.tic(manos, botLigado); if (!v.terminado) return }
             if (v !== vagaAtendida) { vagaAtendida = v; alTerminarVaga(v) }
         }
-        val quiero = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null) ?: return
+        val pedida = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null)
+        // Sin que la app pida un espacio, la línea del Acólito con una build que pide INT o SUE igual pide el retrato (v1.246): si quedó en el
+        // espacio de pelea, la build de siempre no se reparte ahí ([buildDeAtributos]) y vuelve al de apoyo.
+        if (pedida == null && !vigilaElEspacioDePelea()) { sinEspacioPedidoDesde = -1L; return }
         if (!protocoloEstable || vagasSinRespuesta >= 3) return
         if (ahora - vagasPedidasEn > (if (vagas == null) 60_000L else 10 * 60_000L)) {
             if (vagas == null && vagasPedidasEn > 0 && ++vagasSinRespuesta >= 3) {
@@ -3086,14 +3099,18 @@ class Sesion(
             vagasPedidasEn = ahora; enviar(VagasDeAtributos.pedir())
         }
         val r = vagas ?: return
+        // En el espacio de pelea sin que la app lo pida (tras reiniciarla se pierde quién lo puso; o su papel cambió): al minuto, al de
+        // apoyo, donde están sus puntos de siempre. El minuto, porque al conectar la app tarda un momento en decir qué espacio quiere.
+        val enElDePeleaSinPedirlo = pedida == null && r.activa == VagasDeAtributos.PELEA && VagaDePelea.puedeManejar(r)
+        if (!enElDePeleaSinPedirlo) sinEspacioPedidoDesde = -1L else if (sinEspacioPedidoDesde < 0) sinEspacioPedidoDesde = ahora
+        val quiero = pedida ?: VagasDeAtributos.APOYO.takeIf { enElDePeleaSinPedirlo && ahora - sinEspacioPedidoDesde >= 60_000L } ?: return
         if (r.activa == quiero || ahora < vagaFallidaHasta) return
         if (!VagaDePelea.puedeManejar(r)) {
             avisarVaga("Builds de puntos: no cambio de espacio porque " + (if (r.activa !in setOf(VagasDeAtributos.APOYO, VagasDeAtributos.PELEA)) "usas el espacio ${r.activa}"
                 else "el espacio 2 tiene tus puntos guardados (con INT o SUE)") + "; los dejo como están.")
             return
         }
-        if (enMandado || muerto || viajando || configuracionPendiente || pausadoPorTi || pruebaCanalPase || regresoPendiente != null) return
-        if (esMapaDeCaza?.invoke(mapaSinExtension()) == false || esperaDeVaga() > 0) return
+        if (!puedeCambiarDeEspacioAqui() || esperaDeVaga() > 0) return
         val regreso = mapaParaVolver.ifBlank { return }
         val porque = if (vagaQueQuiero == null) "ya no cazo con el espacio de pelea: vuelvo a mis atributos de siempre"
             else porQueLaVaga.ifBlank { if (quiero == VagasDeAtributos.PELEA) "para cazar sola" else "de vuelta con el grupo" }
@@ -3108,11 +3125,45 @@ class Sesion(
      */
     private fun buildDeAtributos(): Build? {
         val b = build ?: return null
-        val quiero = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null) ?: return b
+        val quiero = vagaQueQuiero ?: (if (vagaPuestaPorMi) VagasDeAtributos.APOYO else null)
+        if (quiero == null) {
+            // Sin que la app pida un espacio (v1.246): la línea del Acólito con una build que pide INT o SUE no la reparte en el espacio de
+            // pelea (le ponía INT y dejaba de servir; [revisarVagas] la vuelve al de apoyo) ni antes de saber en cuál está.
+            if (!vigilaElEspacioDePelea()) return b
+            val r = vagas ?: return if (vagasSinRespuesta >= 3) b else null
+            return if (r.activa == VagasDeAtributos.PELEA && VagaDePelea.puedeManejar(r)) null else b
+        }
         val r = vagas ?: return if (vagasSinRespuesta >= 3) b else null
         if (!VagaDePelea.puedeManejar(r) || r.activa != VagasDeAtributos.PELEA) return b
         val enPraca = pracaActiva?.terminado == false
         return if (quiero == VagasDeAtributos.PELEA || enPraca) buildDePelea?.paraClase(claseActual) else null
+    }
+
+    /** Si nada impide cambiar de espacio aquí: sin otro mandado, viva, quieta, sin pausa tuya y en un mapa de caza. */
+    private fun puedeCambiarDeEspacioAqui(): Boolean =
+        !(enMandado || muerto || viajando || configuracionPendiente || pausadoPorTi || pruebaCanalPase || regresoPendiente != null) &&
+            esMapaDeCaza?.invoke(mapaSinExtension()) != false
+
+    /**
+     * Si la sesión está cambiando de espacio de las builds de puntos, o lo hará aquí en cuanto el juego la deje (1 min entre cambios), al
+     * que pide la app (v1.246: el mapa para subir se elige con los atributos de ese espacio, no con los de antes del cambio).
+     */
+    val cambiandoDeEspacio: Boolean get() {
+        if (vagaActiva?.terminado == false) return true
+        val q = vagaQueQuiero ?: return false
+        val r = vagas ?: return false
+        return r.activa != q && VagaDePelea.puedeManejar(r) && ahora >= vagaFallidaHasta && puedeCambiarDeEspacioAqui()
+    }
+
+    /**
+     * Si la sesión vigila el espacio de pelea aunque la app no pida ninguno (v1.246): la línea del Acólito ([VagaDePelea.CLASES]) con una
+     * build de siempre que pide INT o SUE en este nivel. Esa build nunca va en el espacio de pelea (INT y SUE en 1): si está ahí, lo puso
+     * la app (tras reiniciarla no se sabe) o es de otro reparto, y repartirla le quitaba lo que lo hace servir.
+     */
+    private fun vigilaElEspacioDePelea(): Boolean {
+        if (claseActual !in VagaDePelea.CLASES) return false
+        val o = build?.paraClase(claseActual)?.fase(nivelBase.coerceAtLeast(1))?.objetivo ?: return false
+        return o.int > 1 || o.luk > 1
     }
 
     private fun avanzarBuild() {
@@ -3686,7 +3737,7 @@ class Sesion(
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: purificacionActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
             ?: armazemActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
-            ?: vagaActiva?.takeIf { !it.terminado }?.let { it.regreso to null }
+            ?: vagaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
             // Si renació justo antes de caerse (ya es Aprendiz T), al Campo de Prontera y no al mapa de antes (v1.185).
             ?: claseActiva?.takeIf { !it.terminado }?.let { (if (it.renacer && claseActual == 4001) MandadoDeClase.MAPA_TRAS_RENACER else it.regreso) to null }
             ?: cazarAlLlegar?.let { it to configAlLlegar }

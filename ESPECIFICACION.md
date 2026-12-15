@@ -7003,3 +7003,75 @@ parte trascendida de la Bailarina (Gitana)». Es un punto más de la fase 9 de `
 - `node disenar.mjs` y `node validar.mjs`: 6 builds, 0 errores, 0 avisos. Las otras cinco salen igual que antes.
 - Con `preparar.py`, desde la copia del cliente (motor 11ea5eb585-b702269023, el mismo de `juego.json`), sale lo mismo byte a byte.
 - El núcleo: 194 archivos de prueba, 1.082 pruebas, todas bien. La app, en «Pruebas».
+
+## La revisión de las últimas versiones: el viaje durante el cambio de espacio, los puntos tras reiniciar y la traducción del 14/12 (v1.246, 15-dic-2026)
+
+**Pedido** (Angel): «Da una revisión a fondo para verificar que las últimas actualizaciones de la app no causen problemas o tengan
+errores». Con el informe: «Haz las correcciones».
+
+### Lo que encontró la revisión
+
+Se revisaron la v1.240 a la v1.245 contra el código, el motor del juego y la copia del cliente del 14/12 (1.1.14). Las fórmulas de la
+v1.243 (velocidad de ataque), las maestrías y la lanza de la v1.240, el reparto de la Guarida, las builds trascendidas (6 builds, 0
+errores con el validador del motor), los nombres oficiales de las habilidades, los 232 mapas de caza y los precios de venta de los 1.819
+objetos de la wiki están bien. Quedaban tres errores del espacio de pelea (v1.244) y la traducción del juego vieja:
+
+1. **Un viaje durante el cambio de espacio se deshacía.** El cambio pausa el bot y pide el espacio (de 3 a 22 s). Si en ese momento
+   llegaba un viaje (tu botón, el piloto, el líder del grupo), el viaje salía igual: al llegar se encendía el bot, el juego no dejaba
+   cambiar («en combate») y, al terminar, la sesión volvía al mapa de antes. El cambio se reintentaba a los 2 min.
+2. **Tras reiniciar la app, la build de apoyo podía ir al espacio de pelea.** Quién puso el espacio 2 se guarda solo en la memoria de la
+   sesión. Al abrir la app (al actualizarse, por ejemplo), si el personaje estaba en el 2 y la app todavía no decía qué espacio quería
+   (o su papel ya no era de apoyo puro), los puntos libres se repartían con la build de siempre: un solo punto de INT y el espacio 2 ya
+   no servía de espacio de pelea («el espacio 2 tiene tus puntos guardados»). Y no volvía al 1.
+3. **El mapa para subir se elegía con los atributos de apoyo.** Al pasar a cazar sola, el mapa se elegía en el mismo momento en que se
+   pedía el cambio, con los atributos de apoyo, y quedaba así hasta el nivel siguiente.
+4. **La traducción oficial del juego** (`catalogo-es.json`) era la del 13/12: le faltaban 70 textos nuevos de la 1.1.14 (la fila de
+   la Torre sem Fim, las tiendas), 12 habían cambiado («Ticket» → «Boleto») y tenía 11 modelos menos.
+
+### Qué cambia
+
+**1. El viaje espera al cambio** (`Sesion.viajarYCazar`, `MandadoDeVaga.viajarAlTerminar`).
+- Durante un cambio de espacio, un viaje se hace al terminar el cambio (bien o mal), con su config, en vez de volver al mapa de antes:
+  «Builds de puntos: estoy cambiando de espacio; viajo a pay_fild01 apenas termine (unos segundos).» (una vez por destino).
+- Si el cambio es para entrar a la praça, como en la praça: el viaje no se toma: «No viajo a …: estoy pasando al espacio de pelea para
+  entrar a la praça; al salir vuelvo a cazar solo.»
+- Si se corta la conexión en medio, al volver va al destino nuevo.
+
+**2. El espacio de pelea, cuidado aunque la app no lo pida** (`Sesion.buildDeAtributos`, `revisarVagas`).
+- La línea del Acólito (Acólito, Sacerdote y sus transclases) con una build de siempre que pide INT o SUE en su nivel pide el retrato de
+  los espacios aunque la app no pida ninguno. Hasta saber en cuál está, guarda los puntos.
+- En el espacio de pelea (INT y SUE en 1) sin que la app lo pida, la build de siempre no se reparte ahí. Al minuto (lo que tarda la app
+  en decir qué quiere al conectar) vuelve al espacio 1: «Builds de puntos: paso al espacio 1 (ya no cazo con el espacio de pelea: vuelvo
+  a mis atributos de siempre)…». Si en ese minuto la app pide el de pelea, se queda.
+- Una build de siempre sin INT ni SUE (la de batalla) cabe en el espacio de pelea: ahí no cambia nada. Las otras clases, tampoco.
+
+**3. El mapa para subir, con los atributos del espacio en uso** (`ServicioCaza.cazarParaSubir`, `Sesion.cambiandoDeEspacio`).
+- Con el cambio al de pelea por hacerse ahí mismo, espera unos segundos y elige después, con FUE y DES.
+- Si ahora no se puede cambiar (la espera del juego tras un rechazo, en la ciudad tras revivir), elige con los de apoyo (con Curar
+  contra los no muertos, que con INT sí hiere) y elige otra vez al terminar el cambio.
+
+**4. La traducción del juego al día** (`herramientas/wiki-oficial.py` con la copia del 14/12): `catalogo-es.json` con 21.970 textos y
+2.944 modelos; en las builds, Barreira se llama Barrera como en el juego. Los casos de `CatalogoOficialV242Test`, armados de nuevo
+(`herramientas/casos-del-catalogo.py`: 507).
+
+### Lo que queda
+
+- La fila de la Torre sem Fim (1.1.14: `fila`, `fila-fim`, `encerrar-subida`): sin lugares libres, la app no se pone en la fila; lo
+  dice y sigue cazando, como antes. Los finales nuevos (`falhas`, `encerrada`) se anotan como «salimos».
+- La 1.1.14 ajustó el precio de venta al NPC de «alguns itens» sin decir cuáles; la wiki no cambió. El juego cobra el suyo al vender.
+
+### Comprobar en vivo
+
+- Darilk cazando aparte, con un viaje tuyo justo cuando pausa el bot para cambiar: «… viajo a … apenas termine» y, tras «ya estoy en el
+  espacio 2», el viaje (no vuelve al mapa de antes).
+- Al actualizarse la app con Darilk en el espacio 2: sus puntos no van a INT; si sigue cazando sola, sigue en el 2.
+
+### Comprobado
+
+- `SesionTest` (5 pruebas nuevas), con la sesión completa:
+  - un viaje durante el cambio sale al terminar (una línea, el bot apagado hasta entonces) y no vuelve al mapa de antes;
+  - con el cambio para entrar a la praça, el viaje no se toma y entra igual;
+  - sin espacio pedido, en el de pelea no reparte la build de apoyo, espera el minuto y vuelve al 1, donde reparte;
+  - si la app pide el de pelea dentro del minuto, se queda;
+  - fuera de la línea del Acólito no pide el retrato ni guarda los puntos.
+- El núcleo: 194 archivos de prueba, 1.087 pruebas, todas bien. La app, en «Pruebas».

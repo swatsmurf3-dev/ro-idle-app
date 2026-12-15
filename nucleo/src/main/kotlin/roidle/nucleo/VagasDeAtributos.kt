@@ -118,10 +118,29 @@ object VagaDePelea {
  * praça entra ya con la vaga de pelea). El juego pide estar fuera de combate: con «combate» en la respuesta, espera 3 s y pide de
  * nuevo (hasta 3 veces). Los puntos libres de la vaga nueva los reparte la build de la sesión al volver a cazar.
  */
-class MandadoDeVaga(val vaga: Int, val regreso: String, val porque: String,
+class MandadoDeVaga(val vaga: Int, regreso: String, val porque: String,
                     /** Al terminar bien: lo que sigue (true = se encargó, no se vuelve a cazar aquí). */
                     private val despues: (() -> Boolean)? = null) {
     enum class Fase { PAUSAR, TROCAR, LISTO }
+    /** Adónde vuelve a cazar al terminar: el mapa de antes o el de un viaje pedido durante el cambio ([viajarAlTerminar]). */
+    var regreso: String = regreso
+        private set
+    /** La config con que vuelve a cazar (la del viaje pedido durante el cambio). */
+    var configAlVolver: JSONObject? = null
+        private set
+    /** Sigue con otra cosa al terminar bien (entrar a la praça): un viaje pedido durante el cambio no se toma. */
+    val conDespues: Boolean get() = despues != null
+
+    /**
+     * Un viaje pedido durante el cambio (v1.246: tu botón, el piloto, el líder del grupo): se hace al terminar, en vez de volver al mapa
+     * de antes. Antes el viaje salía ya: la llegada encendía el bot, el juego no dejaba cambiar («en combate») y, al terminar, volvía al
+     * mapa viejo (deshacía tu viaje). True si el destino es otro que el que ya tenía.
+     */
+    fun viajarAlTerminar(mapa: String, config: JSONObject?): Boolean {
+        val otro = mapa != regreso
+        regreso = mapa; configAlVolver = config
+        return otro
+    }
     var fase = Fase.PAUSAR
         private set
     val terminado: Boolean get() = fase == Fase.LISTO
@@ -178,6 +197,6 @@ class MandadoDeVaga(val vaga: Int, val regreso: String, val porque: String,
         fase = Fase.LISTO; this.ok = ok; fallo = motivo; restanteMs = restante
         m.linea(if (ok) "Builds de puntos: ya estoy en el espacio $vaga ($porque)." else "Builds de puntos: no pude pasar al espacio $vaga ($motivo).")
         if (ok && despues?.invoke() == true) return
-        m.volverACazar(regreso, null)
+        m.volverACazar(regreso, configAlVolver)
     }
 }

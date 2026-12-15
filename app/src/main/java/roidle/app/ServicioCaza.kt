@@ -853,11 +853,14 @@ class ServicioCaza : Service() {
         val a = c.a; val s2 = c.sesion
         val nivel = a.nivel?.toInt() ?: return
         val d = Registro.datos; val cat = Registro.catalogo
-        // Con el espacio de pelea de las builds de puntos (v1.244) pega con la maza: Curar con INT 1 casi no hiere. El mapa se elige de nuevo
-        // al cambiar de espacio.
+        // Con el espacio de pelea de las builds de puntos (v1.244) pega con la maza: Curar con INT 1 casi no hiere. El mapa se elige con los
+        // atributos que tiene (v1.246): con el cambio al de pelea por hacerse ahí mismo (unos segundos), espera; si ahora no se puede, elige
+        // con los de apoyo y otra vez al terminar el cambio. Antes quedaba elegido con los de apoyo hasta el nivel siguiente.
         val pelea = s2.vagaQueQuiero == roidle.nucleo.VagasDeAtributos.PELEA && s2.vagas?.let { roidle.nucleo.VagaDePelea.puedeManejar(it) } == true
-        if (c.subeConPelea != pelea) { c.subeConPelea = pelea; c.mapaParaSubir = null }
-        val curar = a.skills.any { it.id == 28 && it.nivel > 0 } && !pelea
+        val conPelea = pelea && s2.vagas?.activa == roidle.nucleo.VagasDeAtributos.PELEA
+        if (pelea && !conPelea && s2.cambiandoDeEspacio) return
+        if (c.subeConPelea != conPelea) { c.subeConPelea = conPelea; c.mapaParaSubir = null }
+        val curar = a.skills.any { it.id == 28 && it.nivel > 0 } && !conPelea
         val destino = c.mapaParaSubir?.takeIf { it.first == nivel && it.second?.let { m -> vetado(c, m) } != true }?.second ?: run {
             val yo = a.luchador(d)
             // Sin los mapas donde murió dos veces en una hora (v1.200).
@@ -880,7 +883,7 @@ class ServicioCaza : Service() {
         c.ultimoSeguir = ahora
         val conCurar = curar && roidle.nucleo.ApoyoAtrasado.parteNoMuertos(destino, d) >= 0.4
         Registro.anotar("[${a.quien()}] Para alcanzar al grupo cazo en ${d.mapas[destino]?.nombre ?: destino}" +
-            (if (conCurar) " (Curar como ataque contra los no muertos)." else if (pelea) " (con el espacio de pelea: FUE, DES y AGI, a golpes)." else "."))
+            (if (conCurar) " (Curar como ataque contra los no muertos)." else if (conPelea) " (con el espacio de pelea: FUE, DES y AGI, a golpes)." else "."))
         s2.viajarYCazar(destino, null)
     }
 

@@ -1026,4 +1026,96 @@ class SesionTest {
         assertTrue(sesion.irAPraca(exp, vagaAdentro = VagasDeAtributos.PELEA))
         assertEquals("exp", sesion.pracaActiva!!.praca.id)
     }
+
+    // ── v1.246: el viaje durante el cambio de espacio y el espacio de pelea sin que la app lo pida ──────────────────
+
+    private fun viajesA(mapa: String): Int = red.enviados.map { it.second }.count { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR && Lector(it, 2).cadena(16) == mapa }
+
+    @Test
+    fun `un viaje pedido durante el cambio de espacio sale al terminar y no vuelve al mapa de antes`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.PELEA)
+        pasar(2_000)
+        llega(retratoDeVagas(1))
+        assertTrue(sesion.cambiandoDeEspacio, "lo va a hacer ahí mismo")
+        pasar(1_000)
+        assertTrue(sesion.enMandado && sesion.cambiandoDeEspacio)
+        val pedidosAntes = red.idsEnviados().count { it == Id.CZ_RAGIDLE_PEDIR_MONSTROS }
+        sesion.viajarYCazar("pay_fild01") // tu botón, el piloto, el líder
+        sesion.viajarYCazar("pay_fild01")
+        assertEquals(pedidosAntes, red.idsEnviados().count { it == Id.CZ_RAGIDLE_PEDIR_MONSTROS }, "no sale a mitad del cambio")
+        assertEquals("desligar", ultimaOrden()!!.getString("verbo"), "el bot sigue apagado para cambiar")
+        assertEquals(1, Regex("viajo a pay_fild01 apenas termine").findAll(lineas()).count(), lineas())
+        pasar(13_000)
+        llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
+        assertTrue(!sesion.enMandado && !sesion.cambiandoDeEspacio)
+        pasar(5_000)
+        assertEquals(1, viajesA("pay_fild01"))
+        assertTrue("Ya estoy en prt_fild01" !in lineas(), "no vuelve al mapa de antes")
+        llega(ServidorFalso.cambioDeMapa("pay_fild01.gat"))
+        assertEquals("ligar", ultimaOrden()!!.getString("verbo"))
+    }
+
+    @Test
+    fun `con el cambio para entrar a la praca, un viaje no se toma y entra igual`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.APOYO)
+        pasar(2_000)
+        llega(retratoDeVagas(1))
+        assertTrue(!sesion.cambiandoDeEspacio, "ya está en el que quiere")
+        assertTrue(sesion.irAPraca(sesion.pracas!!.first { it.id == "exp" }, vagaAdentro = VagasDeAtributos.PELEA))
+        sesion.viajarYCazar("pay_fild01")
+        assertTrue("No viajo a pay_fild01: estoy pasando al espacio de pelea para entrar a la praça" in lineas(), lineas())
+        pasar(13_000)
+        llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
+        assertEquals("exp", sesion.pracaActiva!!.praca.id)
+        pasar(9_000)
+        assertEquals(0, viajesA("pay_fild01"))
+    }
+
+    @Test
+    fun `sin que la app pida un espacio, en el de pelea no reparte la build de apoyo y al minuto vuelve al de apoyo`() {
+        cazandoConPracas()
+        llega(ServidorFalso.fijo(0x01d7, Escritor(13).u32(gid).u8(0).u32(8).u32(0).bytes())) // ya es Sacerdote
+        // Como recién abierta la app (o con su papel cambiado): su build de siempre, la de apoyo, y ningún espacio pedido.
+        sesion.seguirBuild(BuildsDePrueba.deLaComunidad("sacerdote-suporte"))
+        llega(ServidorFalso.parametro(11, 20), ServidorFalso.estado(9, Atributos(33, 1, 1, 1, 16, 1)))
+        pasar(2_000)
+        assertEquals(listOf("pedir"), pedidosDeVaga().map { it.getString("acao") }, "pide el retrato aunque la app no pida un espacio")
+        assertTrue(subidasDeAtributo().isEmpty(), "sin saber en qué espacio está, guarda los puntos")
+        llega(retratoDeVagas(2, segunda = "[33,1,1,1,16,1]"))
+        pasar(20_000)
+        assertTrue(subidasDeAtributo().isEmpty(), "en el espacio de pelea no reparte la de apoyo: le pondría INT y dejaría de servir")
+        assertTrue(pedidosDeVaga().none { it.getString("acao") == "trocar" }, "el primer minuto espera a que la app diga qué quiere")
+        vivo(70_000)
+        assertEquals(1, pedidosDeVaga().last().optInt("vaga"), lineas())
+        assertTrue("ya no cazo con el espacio de pelea: vuelvo a mis atributos de siempre" in lineas(), lineas())
+        llega(retratoDeVagas(1, resultado = trocaOk(1)), ServidorFalso.estado(9, Atributos(1, 1, 12, 35, 2, 1)))
+        pasar(5_000)
+        assertTrue(subidasDeAtributo().isNotEmpty(), "en el de apoyo reparte la build de siempre")
+    }
+
+    @Test
+    fun `la app que pide el espacio de pelea a tiempo no lo pierde`() {
+        cazandoConPracas()
+        llega(ServidorFalso.fijo(0x01d7, Escritor(13).u32(gid).u8(0).u32(8).u32(0).bytes()))
+        sesion.seguirBuild(BuildsDePrueba.deLaComunidad("sacerdote-suporte"))
+        pasar(2_000)
+        llega(retratoDeVagas(2, segunda = "[33,1,1,1,16,1]"))
+        pasar(10_000)
+        apoyoPuro(VagasDeAtributos.PELEA) // la app ya dijo que caza sola
+        vivo(70_000)
+        assertTrue(pedidosDeVaga().none { it.getString("acao") == "trocar" }, pedidosDeVaga().toString())
+        assertTrue(!sesion.cambiandoDeEspacio)
+    }
+
+    @Test
+    fun `fuera de la linea del Acolito no pide el retrato ni guarda los puntos`() {
+        cazandoConPracas() // Aprendiz T
+        sesion.seguirBuild(BuildsDePrueba.deLaComunidad("sacerdote-suporte"))
+        llega(ServidorFalso.parametro(11, 20), ServidorFalso.estado(9, Atributos(1, 1, 12, 35, 2, 1)))
+        pasar(5_000)
+        assertTrue(pedidosDeVaga().isEmpty(), pedidosDeVaga().toString())
+        assertTrue(subidasDeAtributo().isNotEmpty())
+    }
 }
