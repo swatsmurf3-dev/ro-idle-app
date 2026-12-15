@@ -287,6 +287,13 @@ class MemoriaDeMapas {
     @Synchronized
     fun horasSinMorir(mapa: String): Double = mapas[mapa]?.takeIf { it.muertes < 0.5 }?.horas ?: 0.0
 
+    /**
+     * Si alguien murió en [mapa] hace poco (v1.248): media muerte o más sin olvidar (una muerte se olvida a la mitad cada 6 h cazando). La
+     * salida a un mini jefe «arriesgada» solo por las pociones no vuelve a un mapa así ([PlanDeFarmeo.TOPE_POCIONES_HORA]).
+     */
+    @Synchronized
+    fun murioHacePoco(mapa: String): Boolean = (mapas[mapa]?.muertes ?: 0.0) >= 0.5
+
     /** k con lo que varía dentro de cada mapa (cada mapa contra su propio promedio). */
     @Synchronized
     private fun ajustarPorJugador() {

@@ -12,12 +12,14 @@ juego.json se arma con herramientas/armar-juego.py desde un volcado de la comuni
 equivoca en varios (el ATK con separador de miles «1.145 ~ 1.585» quedaba 1–585; los % «1.000%» quedaban en 1 %).
 Los JSON oficiales traen los mismos datos ya en números. Este paso:
   · monstruos: corrige nivel, HP, ATK, DEF, atributos, EXP, intervalo y botín (v1.238) de los que ya están y agrega los que
-    faltan;
+    faltan; «jefe» (posición 22) solo para los MVP y «mini jefe» (posición 25) para los mini jefes, como los marca el juego
+    (v1.248: el ArchAngeling y la Valkyrie, mini jefes de la Guarida, entraron como jefes en la v1.238);
   · mapas: agrega los mapas de caza que faltan y rehace la población de todos (v1.238), con el HP y el zeny por cada 100
     monstruos; los de reaparición larga (la Guarida de los Jefes: 10 a 20 min) llevan su tiempo («rs») y los de la Guarida, «cv»;
   · dónde cae cada objeto (v1.238): los 10 mapas donde más cae, con el botín y la población de la wiki;
   · objetos: agrega los que la app no tenía (todos los de la wiki: el botín, las comidas de la Culinária, cartas, balas…) y
-    pone al día el precio de venta al NPC de los que ya estaban (las cartas a 0, el equipo de monstruo a 15 como mínimo);
+    pone al día el precio de venta al NPC de los que ya estaban (las cartas a 0, el equipo de monstruo a 15 como mínimo) y el de
+    compra de lo que vende una tienda (v1.248: el de su tienda; el volcado traía el del clásico);
   · tiendas: lo que vende cada NPC y a qué precio (fontes.lojas de los objetos), y las tiendas que faltaban;
   · habilidades: rehace la tabla de ataques con el % y los golpes por nivel, el SP y el lanzamiento oficiales;
   · nombres (v1.240): si junto a CARPETA está la traducción del propio juego (i18n/es/catalogo.json.gz de la copia del cliente),
@@ -281,6 +283,11 @@ for m in o_monstruos:
         v[18], v[19] = m["exp"]["base"], m["exp"]["classe"]
         v[20] = m["intervaloDeAtaque"] or v[20]
         v[21] = 1 if m["agressivo"] else 0
+        # Jefe es solo el MVP (el bot no lo ataca); el mini jefe se caza (en la Guarida, «só mini-chefes») y va marcado aparte (v1.248).
+        v[22] = 1 if m["tipo"] == "mvp" else 0
+        if len(v) < 26:
+            v.append(0)
+        v[25] = 1 if m["tipo"] == "mini" else 0
         if v != antes:
             corregidos += 1
         botin = drops_de(m)
@@ -295,8 +302,8 @@ for m in o_monstruos:
         comportamiento = m.get("comportamento") or []
         monstruos[k] = [nombre_oficial(m["nome"]), m["nome"], *numeros, ELEM.get(m["elemento"], 0), m["elementoNivel"], TAM.get(m["tamanho"], 1),
                         RAZA.get(m["raca"], ""), m["exp"]["base"], m["exp"]["classe"], m["intervaloDeAtaque"] or 1500,
-                        1 if m["agressivo"] else 0, 0 if m["tipo"] == "comum" else 1,
-                        1 if m["agressivo"] or "Ataca quando atacado" in comportamiento else 0, drops]
+                        1 if m["agressivo"] else 0, 1 if m["tipo"] == "mvp" else 0,
+                        1 if m["agressivo"] or "Ataca quando atacado" in comportamiento else 0, drops, 1 if m["tipo"] == "mini" else 0]
         nuevos += 1
 cambios.append(f"monstruos: {corregidos} corregidos, {nuevos} nuevos ({len(monstruos)} en total)")
 cambios.append(f"botín: {botin_cambiado} monstruos con otro botín ({chances_cambiadas} objetos con otra chance, nuevos o quitados)")
@@ -331,7 +338,7 @@ cambios.append(f"objetos: {agregados} nuevos ({len(objetos)} en total)")
 
 # El precio de venta al NPC de los que ya estaban (v1.218), como lo da la wiki: el volcado traía el del clásico. Desde el juego 1.0.7
 # el NPC no compra cartas (la wiki las da a 0) y desde la 1.0.10 el equipo que cae de monstruos se vende a 15 como mínimo; la app
-# creía 10 y ofrecía al NPC cartas que no compra. La compra ([8]) no se toca: la wiki solo la da para lo que vende una tienda.
+# creía 10 y ofrecía al NPC cartas que no compra. La compra ([8]), abajo: la wiki solo la da para lo que vende una tienda.
 precios = 0
 for o in objetos:
     i = por_item.get(o[0])
@@ -342,6 +349,21 @@ for o in objetos:
         o[5] = venta
         precios += 1
 cambios.append(f"objetos: {precios} con el precio de venta al NPC de la wiki")
+
+# El precio de compra de lo que vende una tienda (v1.248): el más barato de las tiendas de la wiki (fontes.lojas). El volcado traía
+# el del clásico (la Poción Blanca a 1.200 z, en el juego 200; la Azul a 5.000, en el juego 50; casi todo lo demás, la mitad), y la
+# app calculaba con él lo que cuesta cazar con pociones (seis veces más con la Blanca), elegía la poción y lo mostraba en «Se compra
+# en». Lo que no vende ninguna tienda queda como estaba.
+compras = 0
+for o in objetos:
+    i = por_item.get(o[0])
+    if i is None:
+        continue
+    lojas = [int(l["preco"]) for l in (i.get("fontes") or {}).get("lojas") or [] if l.get("preco")]
+    if lojas and o[8] != min(lojas):
+        o[8] = min(lojas)
+        compras += 1
+cambios.append(f"objetos: {compras} con el precio de compra de su tienda (la wiki)")
 
 # ── Las recetas de la Culinária (v1.209) ────────────────────────────────────────────────────────
 # [comida, nivel del libro, [[ingrediente, cuántos], …]], de la wiki (fontes.forja con sistema «culinaria»: el libro va con 0, no

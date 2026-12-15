@@ -46,7 +46,19 @@ data class MonstruoInfo(
      * 1 en el resto. Solo las chances publicadas: la carta estimada (1 en 10 000) queda igual.
      */
     val factorBotin: Double = 1.0,
+    /**
+     * Mini jefe del juego (v1.248; juego.json `monstruos`, posición 25): más fuerte que los comunes, pero se caza (en la Guarida de los Jefes
+     * solo hay de estos). [jefe] es solo el MVP, el que el bot no ataca.
+     */
+    val mini: Boolean = false,
 ) {
+    /**
+     * De la clase «Boss» del juego (v1.248): el MVP y el mini jefe (en el motor del juego, `classe` «Boss» los 44 mini jefes y los 37 MVP,
+     * todos inmunes a los estados). Cuenta para las cartas y el equipo contra jefes o normales, la Tempestad de Nieve (no se congela) y
+     * Esconjurar (no lo mata de un golpe). Antes solo el MVP: contra los mini jefes de la Guarida contaban las cartas contra normales.
+     */
+    val claseBoss: Boolean get() = jefe || mini
+
     /** El monstruo en algunos mapas: el Laboratorio 2 tiene la mitad de HP y corta el daño, la Mosca Caçadora esquiva menos en la prisión… */
     data class Variante(val hp: Int, val corte: Double, val factorEsquiva: Double)
 
@@ -103,6 +115,7 @@ data class MonstruoInfo(
                 a.optInt(21) == 1, a.optInt(22) == 1, a.optInt(23, 1) == 1,
                 (0 until d.length()).mapNotNull { d.optJSONArray(it) }.map { it.getInt(0) to it.getInt(1) },
                 factorEsquiva = parte(motor?.optDouble(1, 1.0) ?: 1.0), corte = parte(motor?.optDouble(2, 1.0) ?: 1.0), variantes = variantes,
+                mini = a.optInt(25) == 1,
             )
         }
     }
@@ -667,8 +680,17 @@ data class Rendimiento(
     val abatesSinEspera: Double = 0.0,
     val ofertaSolo: Double = 0.0,
     val otrosEnElCanal: Int = 0,
+    /**
+     * Aguantas cada pelea (v1.248): según el cálculo ([Aguante.Nivel.AGUANTA] en todas, con las pociones del ayudante del juego) o porque
+     * ya cazaste aquí [MemoriaDeMapas.HORAS_SIN_MORIR] o más sin morir (lo medido manda, v1.247). Si el riesgo es «arriesgado», es solo
+     * por lo que gastas ([pocionesHora] de más de 400), no porque una pelea te pueda dejar sin vida.
+     */
+    val aguanta: Boolean = true,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
+
+    /** «Arriesgado» solo por las pociones (v1.248): aguantas cada pelea, pero gastas más de 400 por hora. */
+    val arriesgadoPorPociones: Boolean get() = riesgo == Riesgo.ARRIESGADO && aguanta
 }
 
 enum class Riesgo(val texto: String, val orden: Int) {
@@ -1019,6 +1041,16 @@ object MotorDeCaza {
     /** Olvida todo lo calculado. */
     fun olvidarCalculos() = synchronized(guardados) { guardados.clear() }
 
+    /**
+     * Cuánto dura la pelea que no alcanza, para la nota (v1.248): en minutos desde los 2 min y, si no termina (casi no le haces daño, como
+     * a un Fantasma sin arma de elemento), dicho así. Antes salía «una pelea de ~8742000 s».
+     */
+    fun duracionQueNoAlcanza(seg: Double): String = when {
+        !seg.isFinite() || seg >= 3600 -> "casi no le haces daño y la pelea no termina, así que no alcanza."
+        seg >= 120 -> "en una pelea de ~%.0f min no alcanza.".format(seg / 60)
+        else -> "en una pelea de ~%.0f s no alcanza.".format(seg)
+    }
+
     /** Lo de [aparte] en este hilo (null = se guarda con lo de siempre): los últimos [APARTE] (una ruta de grupo reutiliza los recientes). */
     private val apartado = ThreadLocal<LinkedHashMap<Pedido, Rendimiento?>?>()
     private const val APARTE = 400
@@ -1296,7 +1328,7 @@ object MotorDeCaza {
                     Aguante.Motivo.GOLPE -> "${golpeQuienNota ?: quien} pega hasta ~%,.0f de un golpe y en lo más bajo de la pelea${if (peorConQuienNota != null) " (con $peorConQuienNota)" else ""} te quedan ~%,.0f HP.".format(
                         a.golpe, a.vidaMinima)
                     else -> "contra $quien te quitan ~%,.0f HP por segundo y ${pocion.nombre} (un trago cada 0,8 s bajo el %d %% de vida) cura ~%,.0f por segundo".format(
-                        a.dps, Aguante.UMBRAL, a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": en una pelea de ~%.0f s no alcanza.".format(expuesto(p) * (if (eliteDe != null) VIDA_ELITE else 1.0))
+                        a.dps, Aguante.UMBRAL, a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": " + duracionQueNoAlcanza(expuesto(p) * (if (eliteDe != null) VIDA_ELITE else 1.0))
                         else ": alcanza apenas.")
                 }
             }
@@ -1339,6 +1371,7 @@ object MotorDeCaza {
             segEspera = 3600.0 / abates * (1 - abatesHora / sinEspera),
             abatesSinEspera = sinEspera, ofertaSolo = if (info.reaparicionSeg > 0) conReaparicion(sinEspera, info.reaparicionSeg, total, 0) else 0.0,
             otrosEnElCanal = gente,
+            aguanta = aguante == null || aguante.nivel == Aguante.Nivel.AGUANTA || horasSinMorir >= MemoriaDeMapas.HORAS_SIN_MORIR,
         )
     }
 

@@ -269,8 +269,9 @@ object Oleadas {
 
     /** Las oleadas de [h] que le llegan en promedio a [m] por lanzamiento (1 = las que no son de suelo). */
     fun por(h: HabilidadOfensiva, m: MonstruoInfo?): Double = when (h.clave) {
-        // 10 nevadas en 4,6 s; cada 3 golpes congela (no a jefes ni a no muertos) y la siguiente le pega el 25 % (Agua contra congelado).
-        "WZ_STORMGUST" -> if (m == null || m.jefe || m.elemento == SumasDeRazon.ELEMENTO_MUERTO_VIVO) 10.0 else 7.75
+        // 10 nevadas en 4,6 s; cada 3 golpes congela (no a jefes, mini jefes incluidos (v1.248), ni a no muertos) y la siguiente le pega el
+        // 25 % (Agua contra congelado).
+        "WZ_STORMGUST" -> if (m == null || m.claseBoss || m.elemento == SumasDeRazon.ELEMENTO_MUERTO_VIVO) 10.0 else 7.75
         "WZ_VERMILION" -> 4.0                                  // 4 truenos, uno cada 1,25 s
         "WZ_METEOR" -> 2.0 + h.nivel.coerceIn(1, 10) / 2       // los meteoros: 2 en el 1, 7 en el 10
         "MG_FIREWALL" -> h.nivel.coerceIn(1, 10) + 4.0         // los golpes de cada celda: 5 en el 1, 14 en el 10

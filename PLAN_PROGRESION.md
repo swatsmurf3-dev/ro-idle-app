@@ -360,8 +360,17 @@ Con el próximo diagnóstico confirmar:
       mucho «arriesgado».
     - *Comprobar:* en la lista de mapas, las notas «Te puede matar: …», «Arriesgado: …» y «Lo medido: …». Detalle en
       `ESPECIFICACION.md`, sección v1.247.
-35. **Los mini jefes: que también busquen su equipo.** Angel: «necesito volver al plan de los mini jefes para que también busquen su
-    equipo». Va en la v1.248.
+35. ✓ v1.248 · **Los mini jefes: que también busquen su equipo.** Angel: «necesito volver al plan de los mini jefes para que también
+    busquen su equipo».
+    - *Lo que pasaba:* «Farmear el equipo» solo salía hasta «con pociones», y donde hay un mini jefe el tanque toma más de 400 pociones
+      por hora: esas piezas no se buscaban nunca. Además la app trataba a los mini jefes como monstruos comunes (el juego les da la clase
+      «Boss») y la Poción Blanca costaba 1.200 z en vez de 200.
+    - *Cómo:* contra un mini jefe la salida puede ser «arriesgada» solo por las pociones, si cada pelea se aguanta, el que más toma las
+      repone a tiempo (hasta ~1.440 por hora, o lo que le deje cargar su peso) y las paga, y nadie murió ahí hace poco; la primera muerte
+      termina la salida. Los mini jefes, con su clase «Boss»; los precios de las tiendas, los de la wiki; el informe dice por qué no sirve
+      cada mapa.
+    - *Comprobar:* en «Farmear el equipo», «arriesgado solo por las pociones: … toma ~… por hora (≈ … z)» y, sin salida, la razón de
+      cada mapa. Detalle en `ESPECIFICACION.md`, sección v1.248.
 
 ---
 

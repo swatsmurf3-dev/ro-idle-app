@@ -179,7 +179,17 @@ object CazaEnGrupo {
          */
         val tanque: String? = null,
         val danoTanqueSeg: Double = 0.0,
-    )
+        /** Las pociones por hora del tanque (v1.248; con la de su bot, o la Roja): las que cuentan para «con pociones» y «arriesgado». */
+        val pocionesHora: Double = 0.0,
+        /**
+         * El tanque aguanta cada pelea (v1.248): según el cálculo ([Aguante.Nivel.AGUANTA] en todas) o porque el grupo ya cazó aquí
+         * [MemoriaDeMapas.HORAS_SIN_MORIR] o más sin morir. Si el riesgo es «arriesgado», es solo por lo que gasta en pociones.
+         */
+        val aguanta: Boolean = true,
+    ) {
+        /** «Arriesgado» solo por las pociones (v1.248): el tanque aguanta cada pelea, pero gasta más de 400 por hora. */
+        val arriesgadoPorPociones: Boolean get() = riesgo == Riesgo.ARRIESGADO && aguanta
+    }
 
     fun rendimiento(mapa: String, miembros: List<Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
                     /** Los monstruos que el bot no ataca (los que ignoras en BOT). */
@@ -289,12 +299,13 @@ object CazaEnGrupo {
             else -> Riesgo.SEGURO
         }
         // Lo medido manda (v1.247): donde el grupo ya cazó una hora o más sin morir, no sale «te puede matar».
-        val riesgo = if (calculado == Riesgo.MORTAL && (MotorDeCaza.correccion?.horasSinMorir(mapa) ?: 0.0) >= MemoriaDeMapas.HORAS_SIN_MORIR) Riesgo.ARRIESGADO
-            else calculado
+        val sinMorir = (MotorDeCaza.correccion?.horasSinMorir(mapa) ?: 0.0) >= MemoriaDeMapas.HORAS_SIN_MORIR
+        val riesgo = if (calculado == Riesgo.MORTAL && sinMorir) Riesgo.ARRIESGADO else calculado
         // Lo guardado por abate, como el del líder (su cálculo ya lo trae por hora).
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
         return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,
-            ids.indices.associate { i -> ids[i] to abates * pesos[i] / total }, tanque.nombre, if (segPeleas > 0) brutoTanque / segPeleas else 0.0)
+            ids.indices.associate { i -> ids[i] to abates * pesos[i] / total }, tanque.nombre, if (segPeleas > 0) brutoTanque / segPeleas else 0.0,
+            pocionesTanque, peor == null || peor.nivel == Aguante.Nivel.AGUANTA || sinMorir)
     }
 
     /**

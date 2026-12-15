@@ -2818,7 +2818,10 @@ class ServicioCaza : Service() {
         return true
     }
 
-    /** Los mapas a los que no se llegó (3 viajes), para no volver a elegirlos (hasta que se cambie el interruptor o sus opciones). */
+    /**
+     * Los mapas a los que no se llegó (3 viajes) o donde se murió en la salida (v1.248, [muerteEnLaSalida]), para no volver a elegirlos (hasta
+     * que se cambie el interruptor o sus opciones).
+     */
     private val farmeoMapasDescartados = HashSet<String>()
 
     /** Los avisos de la salida que ya se anotaron (v1.228; [FarmeoDeEquipo.avisos]): se anotan otra vez solo si cambian. */
@@ -4581,6 +4584,8 @@ class ServicioCaza : Service() {
      * volvía una y otra vez al mapa donde moría un acompañante).
      */
     private fun muerteEnElPase(mapa: String, quien: String?) {
+        // La salida a farmear el equipo lleva su propia cuenta (v1.248): si no, el pase dejaba el monstruo y la salida lo volvía a poner.
+        FarmeoDeEquipo.salida?.takeIf { it.mapa == mapa }?.let { muerteEnLaSalida(it, quien); return }
         val mob = paseMob ?: return
         val k = "$mob|$mapa"
         val n = contarMuerte(k)
@@ -4593,6 +4598,28 @@ class ServicioCaza : Service() {
             else "Pase: $murieron $n veces en $mapaNombre cazando $nombre; lo dejo y sigo con otra misión.")
         paseMob = null; paseMapa = null; paseMapaDe = null
         muertesDirigidas.remove(k)
+    }
+
+    /**
+     * Alguien del grupo murió en el mapa de la salida a farmear el equipo (v1.248; [quien] null = tu principal). Con la salida «arriesgada»
+     * solo por las pociones (contra un mini jefe: [roidle.nucleo.PlanDeFarmeo.Salida.gasto]) la termina la primera muerte; si no, la segunda
+     * en una hora, como el pase. Ese mapa se deja, como uno al que no se llega, y se elige otra salida. Antes la contaba el pase, que dejaba
+     * el monstruo, pero la salida lo volvía a poner a los 30 s y el grupo seguía en el mapa donde moría.
+     */
+    private fun muerteEnLaSalida(salida: roidle.nucleo.PlanDeFarmeo.Salida, quien: String?) {
+        val k = "equipo|${salida.mapa}"
+        val n = contarMuerte(k)
+        if (n < (if (salida.gasto != null) 1 else 2)) return
+        muertesDirigidas.remove(k)
+        val mapaNombre = Registro.datos.mapas[salida.mapa]?.nombre ?: salida.mapa
+        val murio = when {
+            n > 1 -> "el grupo murió $n veces en una hora en $mapaNombre (la última, ${quien ?: "tu principal"})"
+            quien == null -> "moriste en $mapaNombre"
+            else -> "murió $quien en $mapaNombre"
+        }
+        farmeoMapasDescartados += salida.mapa
+        farmeoEvaluadoEn = 0L
+        sesion?.let { terminarSalida(it, "$murio; dejo ese mapa y elijo otra salida.") }
     }
 
     /**

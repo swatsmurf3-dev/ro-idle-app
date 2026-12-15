@@ -1034,6 +1034,19 @@ object Registro {
     }
 
     /**
+     * El peso que le queda para pociones al salir de la tienda (v1.248, para [roidle.nucleo.PlanDeFarmeo.Integrante.pesoLibre]): hasta el 68 %
+     * de [pesoMax], como compra la tienda ([libreParaPociones]), después de vender lo que [vender] deja y sin contar las pociones de HP que ya
+     * lleva (se compran hasta completar la tanda). null si no se sabe su peso.
+     */
+    fun pesoParaPociones(peso: Long?, pesoMax: Long?, mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int,
+                         vender: (roidle.nucleo.EnMochila) -> Boolean): Long? {
+        if (peso == null || pesoMax == null || pesoMax <= 0) return null
+        val pociones = mochila.filter { !it.equipado && it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { (datos.objeto(it.itemId)?.peso ?: 0).toLong() * it.cantidad }
+        val vendible = pesoVendible(mochila, cuanto) { it.itemId !in roidle.nucleo.Pociones.CURA && vender(it) }
+        return maxOf(0L, pesoMax * 68 / 100 - (peso - pociones - vendible))
+    }
+
+    /**
      * ¿Cabe una tanda útil de pociones (8 de [pocion], hasta el 75 %) después de vender lo vendible? Si no, no se va a la tienda
      * por pociones: volvería sin nada y lo repetía cada 10 min.
      */

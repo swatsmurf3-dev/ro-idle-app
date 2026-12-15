@@ -543,6 +543,12 @@ class MandadoDeTienda(
  * alcanza para todos los abates. Cantidad: lo que se gasta en 1,5 h, entre 30 y 300 (HP) o hasta 200 (SP).
  */
 object CompraDePociones {
+    /**
+     * Lo más que compra de pociones de HP en un viaje a la tienda: las de 1,5 h de caza, entre 30 y esto. Con lo que tarda en volver (como
+     * mucho cada 10 min), da el tope de pociones por hora de una salida a un mini jefe ([PlanDeFarmeo.TOPE_POCIONES_HORA], v1.248).
+     */
+    const val TANDA_MAX = 300
+
     /** [porHora]: cuántas de [id] bebe por hora (0 = no se sabe); con eso la tienda decide si completa con Compactas (v1.220). */
     data class Compra(val id: Int, val cantidad: Int, val razon: String, val porHora: Double = 0.0)
 
@@ -558,7 +564,7 @@ object CompraDePociones {
         val p = buenas.minByOrNull { it.third / it.second }
             ?: candidatas.filter { it.second >= minimo }.minByOrNull { it.second }
             ?: candidatas.maxByOrNull { it.second }!!
-        val cant = (if (hpPorHora > 0) Math.ceil(hpPorHora * 1.5 / p.second).toInt() else 0).coerceIn(30, 300)
+        val cant = (if (hpPorHora > 0) Math.ceil(hpPorHora * 1.5 / p.second).toInt() else 0).coerceIn(30, TANDA_MAX)
         return Compra(p.first, cant, "${nombre(p.first)}: cura ~${p.second.toInt()} HP por ${p.third} z (${"%.1f".format(p.second / p.third)} HP/z)" +
             (if (buenas.isEmpty()) "" else "; la más barata que cura lo suficiente para tu HP y el daño del mapa"), maxOf(0.0, hpPorHora) / p.second)
     }

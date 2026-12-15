@@ -167,8 +167,9 @@ object Autopiloto {
 
     /**
      * El grupo para «Farmear el equipo» (v1.223): los mismos miembros con que se elige el mapa del grupo (con los buffs que se dan) y, de
-     * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot y si ofrece
-     * «Farmar». Para cazar solo, sin los buffs de los demás (no le llegan lejos del grupo). La principal, el líder, primero.
+     * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot, si ofrece «Farmar» y
+     * su zeny y el peso que le queda para pociones (v1.248: contra un mini jefe, el que más pociones toma tiene que poder pagarlas y cargar las de
+     * cada viaje). Para cazar solo, sin los buffs de los demás (no le llegan lejos del grupo). La principal, el líder, primero.
      */
     fun grupoParaFarmear(yo: roidle.nucleo.Luchador): Pair<List<roidle.nucleo.CazaEnGrupo.Miembro>, List<roidle.nucleo.PlanDeFarmeo.Integrante>>? {
         val d = Registro.datos
@@ -181,7 +182,9 @@ object Autopiloto {
         val lista = listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
             apoyo = !principal.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(claseP), tanque = principal.tanque,
             habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config),
-            fueraDeLaBuild = fueraDeLaBuild)) +
+            fueraDeLaBuild = fueraDeLaBuild, zeny = Registro.parametro("Zeny"),
+            pesoLibre = Registro.pesoParaPociones(Registro.parametro("Peso"), Registro.parametro("Peso máximo"), Registro.mochila,
+                { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) })) +
             comps.mapNotNull { (a, pa, la) ->
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
                 val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
@@ -189,7 +192,9 @@ object Autopiloto {
                 roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
                     apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
                     habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
-                    fueraDeLaBuild = fueraDeLaBuild)
+                    fueraDeLaBuild = fueraDeLaBuild, zeny = a.parametro("Zeny"),
+                    pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
+                        { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) })
             }
         return grupo to lista
     }

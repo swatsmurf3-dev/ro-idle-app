@@ -63,7 +63,8 @@ object ReglasHabilidades {
      * falso, y la wiki: «neste servidor fere também os outros alvos»; a los que no son no muertos ni demonios, con su % menor).
      */
     fun objetivoValido(id: Int, m: MonstruoInfo): Boolean = when (id) {
-        77 -> m.elemento == 9 && !m.jefe
+        // Ni contra los mini jefes (v1.248): son de la clase «Boss» del juego ([MonstruoInfo.claseBoss]).
+        77 -> m.elemento == 9 && !m.claseBoss
         else -> true
     }
 

@@ -7174,3 +7174,105 @@ pociones» o «seguro», como antes.
   - en grupo: la Raíz «con pociones», la Torre del Reloj 1 «arriesgado»; sin la poción del tanque (la Roja), nunca menos riesgo; lo
     medido también.
 - El núcleo: 195 archivos de prueba, 1.102 pruebas, todas bien. La app, en «Pruebas».
+
+## Los mini jefes en el farmeo del equipo (v1.248, 15-dic-2026)
+
+**Pedido** (Angel): «… necesito volver al plan de los mini jefes para que también busquen su equipo …».
+
+### Lo que pasaba
+
+- «Farmear el equipo» solo salía a mapas con riesgo hasta «con pociones». Donde hay un mini jefe la pelea es larga y el tanque toma
+  muchas pociones: aunque aguantara cada pelea, el mapa salía «arriesgado» (más de 400 pociones por hora) y esa pieza no se buscaba
+  nunca. El informe decía solo «donde cae, el grupo no aguanta o no le abre a todos».
+- La app no distinguía a los mini jefes. El Arc Angeling y la Valquiria estaban marcados como MVP, y ningún mini jefe tenía la clase
+  «Boss» que les da el motor del juego (la tienen los 44 mini jefes y los 37 MVP). Por eso:
+  - las cartas y piezas que cuentan la clase del monstruo («Normal» o «Boss») se calculaban como contra uno común;
+  - la Ventisca los congelaba (no se congelan);
+  - Exorcizar mataba de una a un mini jefe no muerto.
+- La Poción Blanca costaba 1.200 z en la app y 200 en la tienda del juego. Lo mismo con 210 objetos de tienda que tenían el precio de
+  compra viejo.
+- Contra un monstruo al que casi no le haces daño, la nota decía «en una pelea de ~8742000 s no alcanza».
+- Una muerte en el mapa de la salida la contaba el pase: dejaba el monstruo, pero a los 30 s la salida lo volvía a poner y el grupo
+  seguía en el mapa donde moría.
+
+### Qué cambia
+
+**1. Los mini jefes, con su clase** (`MonstruoInfo.mini` y `claseBoss`, de `herramientas/wiki-oficial.py`): de la wiki, «mini» (44) y
+«mvp» (37); el Arc Angeling y la Valquiria, mini jefes. Para las cartas y piezas por clase cuentan como «Boss», igual que en el motor del
+juego. La Ventisca no los congela (igual que a los MVP y a los no muertos) y Exorcizar no los mata de una.
+
+**2. Contra un mini jefe, también «arriesgado» solo por las pociones** (`PlanDeFarmeo.noSale`). La salida puede ser «arriesgada» si:
+- cada pelea se aguanta (el cálculo, o una hora medida sin morir);
+- el que más toma (el tanque del grupo, o el que caza solo) las repone a tiempo. La app compra hasta 300 por viaje
+  (`CompraDePociones.TANDA_MAX`) y va a la tienda como mucho cada 10 min: con el viaje, ~1.440 por hora. Si con su peso no carga 300
+  (lo que le queda hasta el 68 % después de vender), menos;
+- tiene el zeny para una hora de pociones, contando las que ya lleva (si se sabe su zeny);
+- nadie murió ahí hace poco (`MemoriaDeMapas.murioHacePoco`: la muerte se olvida a la mitad cada 6 h cazando).
+
+«Te puede matar» o «aguanta apenas» no sale nunca. Contra los comunes, como antes: hasta «con pociones». La salida dice lo que gasta:
+«Santuario de Odín (3) · en grupo · … · arriesgado solo por las pociones: Redingo toma ~1.394 Poción Blanca por hora (≈ 279 k z)».
+
+**3. El informe dice por qué no, mapa por mapa** (`PlanDeFarmeo.porQueNo`): de cada pieza sin salida, los dos mapas donde más cae y
+por qué no sirven. Por ejemplo: «Diadema de Fricca (en Santuario de Odín (3): a Redingo no le alcanza el zeny para una hora de pociones
+(~279 k z; tiene 10 k))». Las razones:
+- «abre en el nivel N»;
+- «el grupo no aguanta, te puede matar» o «el grupo aguanta apenas»;
+- «Redingo tomaría ~2.376 Poción Blanca por hora, más de 400» (contra los comunes);
+- «… más de las ~1.440 que se reponen a tiempo» o «… y con su peso carga ~200 por viaje (se reponen ~960 por hora)» (contra un mini
+  jefe);
+- «a Redingo no le alcanza el zeny…»;
+- «ahí murió alguien hace poco y es arriesgado»;
+- «se dejó: no se llegó o alguien murió ahí».
+
+**4. Una muerte termina la salida** (`ServicioCaza.muerteEnLaSalida`). En una salida «arriesgada» por las pociones, la primera muerte; si
+no, la segunda en una hora. Deja ese mapa y elige otra salida: «murió Redingo en Santuario de Odín (3); dejo ese mapa y elijo otra
+salida.»
+
+**5. Los precios de las tiendas** (`herramientas/wiki-oficial.py`): el precio de compra de lo que vende una tienda es el más barato de la
+wiki. La Poción Blanca, 200 z (antes 1.200); la Roja, 15 (50); la Naranja, 50 (200); la Amarilla, 100 (550); la Azul, 50 (5.000). En
+total, 210 objetos.
+
+**6. Una pelea que no termina, dicha así** (`MotorDeCaza.duracionQueNoAlcanza`): «casi no le haces daño y la pelea no termina, así que no
+alcanza.»; de 2 min para arriba, en minutos.
+
+**7. La app le pasa al plan el zeny y el peso de cada uno** (`Autopiloto.grupoParaFarmear`, `Registro.pesoParaPociones`).
+
+### Cuánto cambia
+
+Con el grupo de prueba en el nivel 90 (Caballero de lanza de líder, Cruzado de tanque, Sacerdote de apoyo y Cazador; equipo de tienda
++4 y Poción Blanca):
+- **Sale:** al Santuario de Odín (3) por la Diadema de Fricca (del Hydrolancer, mini jefe), en grupo. Da ~0,73 por hora: una cada
+  ~2,8 h para el Sacerdote y otra para el Cazador. El tanque toma ~1.394 Pociones Blancas por hora (≈ 279 k z).
+- **Sigue sin salir:**
+  - la Guarida de los Jefes III: contra el Maero «el grupo no aguanta, te puede matar»;
+  - la Torre de Thanatos (F3) y (F5): «el grupo aguanta apenas»;
+  - la Fábrica de Robots (2): ~2.376 por hora contra los comunes;
+  - el Sótano de la Torre del Reloj (3): ~627 por hora contra los comunes.
+
+### Lo que queda
+
+- La Armadura de Goibne (la Guarida III) necesita un grupo más fuerte que el de tienda +4.
+- Cuando el tanque va a la tienda (cada ~10 min, unos 2,5 min), los demás siguen cazando sin él: si alguien muere, la salida termina.
+- Las Pociones Compactas, que pesan menos, no se cuentan para el tope de peso: cuestan 8 veces más.
+- Las cartas de los mini jefes, con su chance de siempre.
+
+### Comprobar en vivo
+
+- En «Farmear el equipo», una salida a un mapa con mini jefe con «arriesgado solo por las pociones: … toma ~… por hora (≈ … z)».
+- Sin salida, el informe con la razón de cada mapa («abre en el nivel…», «… no le alcanza el zeny…», «… con su peso carga…»).
+- Si alguien muere en esa salida: «murió … en …; dejo ese mapa y elijo otra salida.» y otra salida, sin volver a ese mapa.
+
+### Comprobado
+
+- `MiniJefesV248Test` (13 pruebas):
+  - los datos: 37 MVP y 44 mini jefes; el Arc Angeling y la Valquiria, mini jefes;
+  - la clase «Boss»: las cartas por clase contra la Dragon Fly (mini jefe) y el Poring; la Ventisca, las 10 oleadas enteras contra un
+    mini jefe y 7,75 contra uno común (lo congela); Exorcizar contra el Zombie sí, contra el Necromancer no;
+  - los precios: la Blanca 200, la Roja 15, la Azul 50;
+  - la nota de la pelea que no termina;
+  - lo medido (una hora y media sin morir) y las muertes de hace poco (a las 6 h todavía cuenta; a las 12, no);
+  - el tope de 1.440, el del peso (200 por viaje con 20.000 libres, ~960 por hora) y el zeny;
+  - la salida al Santuario de Odín (3) en grupo, con su gasto; sin zeny, no sale y lo dice; con una muerte, no; con el nivel, «abre en
+    el nivel 89»; la Guarida III, «no aguanta»; la Fábrica de Robots (2), «más de 400».
+- `FarmeoSinSalidaV227Test`: los textos nuevos del informe.
+- El núcleo: 196 archivos de prueba, 1.115 pruebas, todas bien. La app, en «Pruebas».

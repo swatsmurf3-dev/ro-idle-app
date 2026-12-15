@@ -50,8 +50,8 @@ data class Efectos(
 
     private fun pct(m: Map<String, Int>, k: String) = (m[k] ?: 0) / 100.0
 
-    /** La clase del monstruo para las cartas: «Boss» o «Normal». */
-    private fun claseDe(m: MonstruoInfo) = if (m.jefe) "Boss" else "Normal"
+    /** La clase del monstruo para las cartas: «Boss» (el MVP y el mini jefe, v1.248: [MonstruoInfo.claseBoss]) o «Normal». */
+    private fun claseDe(m: MonstruoInfo) = if (m.claseBoss) "Boss" else "Normal"
 
     /** Lo que multiplican las cartas y el equipo un golpe físico contra [m]; [distancia]: con arco o arma de fuego. */
     fun multFisico(m: MonstruoInfo, distancia: Boolean): Double {

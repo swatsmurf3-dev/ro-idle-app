@@ -92,7 +92,7 @@ class FarmeoSinSalidaV227Test {
         val t = PlanDeFarmeo.porQueNo(e, l, d)
         println(t)
         assertEquals("Por farmear: KnightSkuner: Guante (lo más, una cada ${PlanDeFarmeo.cada(ph)}: ${d.mapas[mapa.mapa]!!.nombre}, en grupo). " +
-            "Para salir, un mapa seguro (riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos.", t)
+            PlanDeFarmeo.PARA_SALIR, t)
         // Ni el Anillo espiritual del Sacerdote.
         assertFalse("Anillo" in t, t)
     }
@@ -110,7 +110,7 @@ class FarmeoSinSalidaV227Test {
         fun deRedingo(s: PlanDeFarmeo.Salida) = s.aportes.filter { it.pieza.quien == "Redingo" && it.pieza.itemId == 2604 }.sumOf { it.porHora }
         assertTrue(deRedingo(zona) > 0)
         val mejor = e.opciones.maxByOrNull { deRedingo(it) }!!
-        val fin = ". Para salir, un mapa seguro (riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos."
+        val fin = ". " + PlanDeFarmeo.PARA_SALIR
         val t = PlanDeFarmeo.porQueNo(e, l, d)
         println(t)
         assertEquals("Por farmear: Redingo: Guante (lo más, una cada ${PlanDeFarmeo.cada(deRedingo(mejor))}: ${d.mapas[mejor.mapa]!!.nombre}, " +
@@ -121,13 +121,14 @@ class FarmeoSinSalidaV227Test {
     }
 
     @Test fun `sin mapa abierto o seguro lo dice`() {
-        // A nivel 30 las Pirámides (F3 abre en el 37) no le abren al grupo: no hay dónde.
+        // A nivel 30 las Pirámides (F3 abre en el 37) no le abren al grupo: no hay dónde. Desde la v1.248 dice cuál y en qué nivel abre (antes,
+        // «donde cae, el grupo no aguanta o no le abre a todos»).
         val l = integrantes("KnightSkuner")
         val e = PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.GRUPO, botinComun = true, nivelMin = 30, datos = d, catalogo = null, expRepartida = true)
         assertNull(e.salida)
         assertTrue(e.opciones.isEmpty())
-        assertEquals("Por farmear: KnightSkuner: Guante (donde cae, el grupo no aguanta o no le abre a todos). Para salir, un mapa seguro " +
-            "(riesgo hasta «con pociones») tiene que dar al menos una pieza cada 5 h entre todos.", PlanDeFarmeo.porQueNo(e, l, d))
+        assertEquals("Por farmear: KnightSkuner: Guante (en Interior de la pirámide (F3): abre en el nivel 37; en Interior de la pirámide (F4): abre " +
+            "en el nivel 47). " + PlanDeFarmeo.PARA_SALIR, PlanDeFarmeo.porQueNo(e, l, d))
     }
 
     @Test fun `sin nada que farmear sigue diciendo que nadie tiene piezas`() {
