@@ -7768,3 +7768,90 @@ Para el arquero (Cazador de DEX, Disparo Doble 10), Percepción Mental no da da�
     grupo, en el apoyo si el servidor lo anuncia así, y el diagnóstico.
 - `BuildTest`, `BuildsClasesTest` y `BuildsTrascendidasV239Test`, con las dos builds nuevas (54 builds; 6 de Bardo y 6 de Bailarina).
 - El núcleo: 200 archivos de prueba, 1.143 pruebas, todas bien. La app, en «Pruebas».
+
+## El grupo va junto a la tienda en la salida arriesgada (v1.255, 16-dic-2026)
+
+**Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando». Es lo que quedaba de la v1.248: «Cuando el tanque va a la
+tienda (cada ~10 min, unos 2,5 min), los demás siguen cazando sin él: si alguien muere, la salida termina.»
+
+### Lo que pasaba
+
+- En la salida a un mini jefe («arriesgada» solo por las pociones, v1.248) el grupo aguanta porque el tanque se lleva los golpes y toma
+  ~1.400 pociones por hora. Cuando le faltaban, iba solo a la tienda (cada ~10 min, unos 2,5 min) y los demás seguían cazando sin él en
+  el mapa del mini jefe. En esa salida la primera muerte la termina y deja el mapa.
+- Si iba el líder (tu principal), solo lo acompañaban los que también necesitaban la tienda.
+- Cada uno volvía apenas terminaba lo suyo: el que tenía menos que vender llegaba antes al mapa.
+- Durante la salida, un acompañante que no busca piezas (el tanque del ejemplo de la v1.248) podía irse a su Plaza de EXP (30–60 min).
+  La salida se vuelve a elegir cada 15 min: hasta entonces, los demás seguían en el mapa del mini jefe sin él.
+
+### Qué cambia
+
+**1. Va todo el grupo del líder** (`ServicioCaza.tiendaConElGrupo`, `revisarTienda` y `acompananteATienda`). En una salida «arriesgada»
+solo por las pociones, con el líder en su mapa, si cualquiera del grupo del líder necesita la tienda (pociones, SP, peso o monedas), no va
+solo: tu principal sale a la tienda y lleva a la misma a todos los que cazan con ella. En el registro:
+- «Equipo: Redingo necesita tienda (le quedan 12 pociones); en la salida arriesgada va todo el grupo a la tienda y vuelve junto (nadie se
+  queda en Santuario de Odín (3) sin Redingo).»
+- «Grupo: Redingo va también a la tienda (vuelven juntos).», uno por cada acompañante.
+
+Lo mismo si la que necesita la tienda es tu principal o si tocas «Ir a la tienda».
+
+**2. Vuelven juntos** (`MandadoDeTienda.esperarA` y `TiendaEnGrupo`, en el núcleo). Cada uno, al terminar de vender y comprar, espera
+junto al NPC, con el bot apagado, a los que siguen comprando:
+- «Tienda: espero a Redingo para volver juntos a cazar.»;
+- cuando terminan todos, «Tienda: ya terminaron todos; vuelvo a cazar.»;
+- como mucho 90 s: «Tienda: esperé 90 s a Redingo; vuelvo a cazar.».
+
+**3. Nadie del grupo del líder se va a su plaza** (`PracaDuranteElPase.motivo`, `pracaPrincipal`). Mientras dura la salida arriesgada,
+ni tu principal ni los acompañantes que cazan con ella entran a su Plaza de EXP (ni a la fila). Si les toca el turno, sueltan el lugar:
+«[Redingo] Plaza de EXP: me tocó en la fila, pero en la salida arriesgada nadie del grupo del líder se va; suelto el lugar.». La salida
+dura lo que su tope del día; la plaza se hace después.
+
+**4. Quiénes no van.** Los que farmean solos en su zona («cada uno en su zona») van a la tienda por su cuenta, como antes. Los que cazan
+aparte (por su nivel, su prueba de clase o su plaza), también. Fuera de las salidas arriesgadas («con pociones» o menos) nada cambia:
+cada uno va solo cuando lo necesita.
+
+**5. Detalles.**
+- Los que fueron con el grupo cuentan ese viaje como propio: no piden otro en 10 min.
+- Si uno del grupo del líder no pudo salir con los demás (tenía la config a medio guardar), se lo vuelve a mirar cada 5 s durante el
+  primer minuto y sale apenas puede; los demás lo esperan para volver.
+- Mientras tu principal está en la tienda, la salida sigue «en el mapa» hasta 4 min y medio (antes 3): un viaje con espera no les
+  cambia la config a los demás dos veces.
+- Si tu principal no puede ir (en pausa, ocupada, en otro mapa o con turno en la fila de una plaza), el acompañante va solo, como antes.
+- En `PLAN_PROGRESION.md`, los nombres de tres interruptores como en la app: «Subir la Torre sin Fin (gratis)», «Guardar en el almacén
+  de la Kafra» y «Recoger todos».
+- CRIT y ASPD (lo que la v1.253 dejó pendiente): el juego en español también los abrevia así («Bono de CRIT», «CRIT +5 contra monstruos
+  Bestia», «Poción de Refuerzo de ASPD»), como HIT, FLEE, DEF y MDEF. La mochila de la pantalla nueva ya los escribe como el juego: no
+  hacía falta cambiarlos.
+
+### Lo que queda
+
+- Si la compra de uno falla (el NPC no abre la tienda, no encuentra el camino), ese vuelve solo apenas falla, como antes.
+- Los otros mandados cortos de uno solo (el refino, la purificación, el almacén de la Kafra) no llevan al grupo: son raros durante una
+  salida y duran como la tienda.
+- La espera cuenta en lo que tarda el viaje a la tienda (`Autopiloto.registrarViaje`), que el autopiloto descuenta del tiempo de caza.
+- Las Pociones Compactas, que pesan menos, siguen sin contarse para el tope de peso (v1.248).
+
+### Comprobar en vivo
+
+- En una salida «arriesgado solo por las pociones» (Farmear el equipo, contra un mini jefe), cuando al tanque le quedan pocas pociones:
+  «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…» y «Grupo: … va también a la tienda (vuelven
+  juntos).» de cada acompañante.
+- En la tienda: «Tienda: espero a … para volver juntos a cazar.» y después «Tienda: ya terminaron todos; vuelvo a cazar.»; llegan al
+  mapa casi a la vez.
+- Mientras el tanque está en la tienda, nadie del grupo del líder sigue cazando en el mapa del mini jefe.
+- Si a alguien del grupo del líder le toca la fila de su Plaza de EXP durante la salida: «… en la salida arriesgada nadie del grupo del
+  líder se va; suelto el lugar.».
+
+### Comprobado
+
+- `TiendaEnGrupoV255Test` (6 pruebas):
+  - la compra que termina espera junto al NPC sin pedir la vuelta y vuelve cuando el otro terminó (el trato con el NPC se cierra una
+    vez);
+  - no espera más de 90 s;
+  - sin nadie a quien esperar vuelve como siempre;
+  - el viaje del grupo dice a quién esperar: a nadie a sí mismo, al primero que sigue comprando;
+  - en la salida arriesgada nadie del grupo del líder va a su plaza (fuera de ella, sí);
+  - van juntos solo en la salida arriesgada con el líder en el mapa, y los que farmean en su zona van por su cuenta; los textos del
+    registro.
+- `TiendaTest`, `PocionesCompactasTest`, `CompraDePocionesTest` y `DiagnosticoV173Test` (la plaza durante el pase), como antes.
+- El núcleo: 201 archivos de prueba, 1.149 pruebas, todas bien. La app, en «Pruebas».

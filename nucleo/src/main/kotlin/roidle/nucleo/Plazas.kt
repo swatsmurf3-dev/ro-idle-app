@@ -204,14 +204,20 @@ object PracaDuranteElPase {
      * Por qué [quien] no va ahora a su praça con el pase cazando (null = puede ir): cuando el monstruo del pase es de su misión
      * ([necesitanElMonstruo], como los nombra el pase; null = todavía no se sabe) o cuando otro acompañante ya está en la suya o en su
      * fila ([otroEnSuPraca]): de a uno, y los demás siguen con el pase. El de apoyo puro, además, no se va mientras la principal caza
-     * (esa regla es de siempre y la revisa la visita).
+     * (esa regla es de siempre y la revisa la visita). En una salida «arriesgada» solo por las pociones ([enSalidaArriesgada], v1.255),
+     * nadie del grupo del líder se va: sin el tanque o sin las curas los demás no aguantan en el mapa del mini jefe (la salida dura lo
+     * que su tope del día; la praça se hace después).
      */
-    fun motivo(quien: String, necesitanElMonstruo: Set<String>?, otroEnSuPraca: Boolean): String? = when {
+    fun motivo(quien: String, necesitanElMonstruo: Set<String>?, otroEnSuPraca: Boolean, enSalidaArriesgada: Boolean = false): String? = when {
+        enSalidaArriesgada -> SALIDA_ARRIESGADA
         necesitanElMonstruo == null -> "el pase todavía no dice para quién es el monstruo"
         necesitanElMonstruo.any { it.equals(quien, ignoreCase = true) } -> "el pase está cazando un monstruo de mi misión"
         otroEnSuPraca -> "otro acompañante está en su plaza (durante el pase, de a uno)"
         else -> null
     }
+
+    /** Por qué nadie del grupo del líder va a su praça en una salida arriesgada (v1.255). */
+    const val SALIDA_ARRIESGADA = "en la salida arriesgada nadie del grupo del líder se va"
 }
 
 /**

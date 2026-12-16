@@ -101,7 +101,7 @@ Con el próximo diagnóstico confirmar:
 13. ✓ v1.211 · **Lo que el juego deja esperando a que alguien lo recoja.**
     - *Evidencia:* lo de los cupones, el kit, los minerales de la Kafra y lo que no cupo quedaban en el correo; la Presença del día, los
       premios liberados del pase (con el piloto apagado) y las misiones y baúles de los eventos, sin «Resgatar».
-    - *Cómo:* cada personaje los recoge solo, con la conexión estable y escalonado (correo con «Coletar todos» y sin el 70 % de peso).
+    - *Cómo:* cada personaje los recoge solo, con la conexión estable y escalonado (correo con «Recoger todos» y sin el 70 % de peso).
     - *Comprobar:* en el diagnóstico, «Recogidas · <personaje>: …».
 14. ✓ v1.211 · **Revisión a fondo** (v1.204–v1.210, la sesión, la economía y Android): menús cancelados como el cliente, el refino y las
     visitas que no quedan colgadas, el armazém que no vuelve por lo que no entra, la Culinária que guarda solo lo que cocinaría, el
@@ -214,7 +214,7 @@ Con el próximo diagnóstico confirmar:
       - el líder del grupo (de la app) revisa cada hora: los 4 en la app y libres, nivel 50, 4 líneas y fuera de 01:00–09:00;
       - pregunta al juego de lejos y van los 4 a Alberta; inicia con nivel 0 desde el piso 1, y cada uno acepta solo si es gratis;
       - adentro caza el bot (sin vetadas) y nadie vuelve al punto de guardado; al salir reclama los premios y vuelve a cazar;
-      - nunca paga: ni tickets, ni niveles de amenaza, ni saltos de piso. Interruptor «Subir la Torre sem Fim (gratis)».
+      - nunca paga: ni tickets, ni niveles de amenaza, ni saltos de piso. Interruptor «Subir la Torre sin Fin (gratis)».
     - *Comprobar:* el lunes (o cuando estén los 4), «Torre sem Fim: los 4 tienen la entrada gratis…», «Torre: piso N…» y «Torre:
       reclamé los premios…». Si no sube, «Torre sem Fim: no subo ahora: …» dice por qué. Detalle en `ESPECIFICACION.md`, sección
       v1.222.
@@ -379,6 +379,16 @@ Con el próximo diagnóstico confirmar:
       disponible y sin costo; no empieza de 07:00 a 09:00; la que pasa la medianoche cuenta para el día en que empezó. Los datos, del
       contenido 274.
     - *Comprobar:* cada día, «Torre sem Fim: los 4 tienen la entrada gratis de hoy…». Detalle en `ESPECIFICACION.md`, sección v1.249.
+37. ✓ v1.255 · **El tanque no se queda solo en la tienda** (lo que quedaba de la v1.248). Angel: «Continua buscando y corrigiendo errores o
+    mejorando».
+    - *Lo que pasaba:* en la salida «arriesgada» por las pociones el tanque iba solo a la tienda (cada ~10 min, unos 2,5 min) y los demás
+      seguían cazando sin él en el mapa del mini jefe; la primera muerte terminaba la salida. Y el que no buscaba piezas podía irse a su
+      Plaza de EXP en plena salida.
+    - *Cómo:* si cualquiera del grupo del líder necesita la tienda, va todo el grupo del líder a la misma y vuelve junto: cada uno, al
+      terminar de comprar, espera junto al NPC a los que siguen comprando (como mucho 90 s). Mientras dura la salida, nadie del grupo del
+      líder va a su Plaza de EXP. Los que farmean solos en su zona van por su cuenta, como antes.
+    - *Comprobar:* «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…», «Grupo: … va también a la tienda
+      (vuelven juntos).» y «Tienda: espero a … para volver juntos a cazar.». Detalle en `ESPECIFICACION.md`, sección v1.255.
 
 ---
 
@@ -658,7 +668,7 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
 4. ✓ v1.185, automático («el renacimiento automático está bien»); v1.239, con su build trascendida (fase 9) · **Renacimiento a 99:**
    ¿automático o con aviso? Recomiendo con aviso y tu OK.
 5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
-   lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el armazém de la Kafra».
+   lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el almacén de la Kafra».
 6. **Misiones que el piloto toma solo** (pregunta de v1.214; en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su
    cola sin que se lo pidas? Hoy hace lo que pones en su cola o en «Hacer la historia». Para los contratos, el juego tiene «Upar com o
    Quadro» (los acepta solo, sin cambiar de mapa), y la app ya los recibe (v1.214).

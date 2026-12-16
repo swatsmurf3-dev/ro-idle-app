@@ -930,7 +930,10 @@ class ServicioCaza : Service() {
         s2.viajarYCazar(ir, null)
     }
 
-    /** Si el acompañante necesita tienda (pociones, SP, peso), va él solo y vuelve; como mucho cada 10 min. */
+    /**
+     * Si el acompañante necesita tienda (pociones, SP, peso), va él solo y vuelve; como mucho cada 10 min. En una salida «arriesgada» solo por
+     * las pociones, si caza con el líder, va todo el grupo del líder y vuelve junto ([tiendaConElGrupo], v1.255).
+     */
     private fun irATiendaSiHaceFalta(c: Companero): Boolean {
         val a = c.a; val s2 = c.sesion
         val ahora = System.currentTimeMillis()
@@ -940,11 +943,36 @@ class ServicioCaza : Service() {
         val motivo = a.necesitaTienda() ?: return false
         // Se marca antes: si no hay tienda, no se repite cada segundo.
         c.ultimaTiendaPropia = ahora
+        if (tiendaConElGrupo(c, motivo)) return true
         // Vuelve sola a su mapa y canal (sin líder en la app que la traiga se quedaba en Prontera con el bot apagado).
         val plan = Registro.planDeTiendaAcompanante(a, null, s2.mapaParaVolver.ifBlank { null })
         if (plan == null) Registro.anotar("[${a.quien()}] Necesita tienda ($motivo) pero no pude armar su viaje.")
         else { Registro.anotar("[${a.quien()}] Necesita tienda ($motivo): va sola y vuelve a cazar."); s2.irDeCompras(plan) }
         return true
+    }
+
+    /**
+     * La salida «arriesgada» solo por las pociones con el líder en su mapa (v1.255): el grupo del líder va junto a la tienda y vuelve junto
+     * ([roidle.nucleo.TiendaEnGrupo]). Null si no hay, o con el grupo apagado.
+     */
+    private fun salidaArriesgada(): roidle.nucleo.PlanDeFarmeo.Salida? =
+        FarmeoDeEquipo.salida?.takeIf { roidle.nucleo.TiendaEnGrupo.vanJuntos(it, FarmeoDeEquipo.enElMapa) && Preferencias.grupo(this).activo }
+
+    /** Si [c] caza con el líder en [salida] (no solo en su zona, ni aparte por su nivel, su prueba o su praça). */
+    private fun conElLiderEnLaSalida(c: Companero, salida: roidle.nucleo.PlanDeFarmeo.Salida): Boolean =
+        conElGrupo(c) && roidle.nucleo.TiendaEnGrupo.conElLider(salida, c.a.quien())
+
+    /**
+     * [c] necesita la tienda en una salida «arriesgada» solo por las pociones y caza con el líder (v1.255): no va sola. La principal sale a la
+     * tienda, lleva a todo el grupo del líder ([acompananteATienda]) y vuelven juntos. Antes el tanque iba solo y los demás seguían cazando sin
+     * él en el mapa del mini jefe. False si la principal no puede ir ahora (está ocupada, en pausa o en otro mapa): entonces va sola.
+     */
+    private fun tiendaConElGrupo(c: Companero, motivo: String): Boolean {
+        val s = sesion ?: return false
+        val salida = salidaArriesgada() ?: return false
+        if (!conElLiderEnLaSalida(c, salida) || Registro.mapaActual != salida.mapa) return false
+        if (s.pausadoPorTi || Registro.bot?.ligado != true || s.turnoDePraca != null) return false
+        return revisarTienda(s, juntos = true, porQue = "${c.a.quien()} necesita tienda ($motivo)")
     }
 
     private fun sincronizarTodos(forzar: Boolean) = companeros.forEach { sincronizarGrupo(it, forzar) }
@@ -1021,6 +1049,8 @@ class ServicioCaza : Service() {
         val otroEnSuPraca = companeros.any { o -> o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null }
         val quienDecide = when {
             Registro.piloto.activo -> "el piloto de misiones decide el mapa"
+            // La salida arriesgada (v1.255): la principal es el líder; sin ella el grupo se queda en el mapa del mini jefe.
+            salidaArriesgada() != null -> roidle.nucleo.PracaDuranteElPase.SALIDA_ARRIESGADA
             Registro.paseObjetivo != null && otroEnSuPraca -> "otro del grupo está en su plaza (durante el pase, de a uno)"
             else -> null
         }
@@ -1044,7 +1074,9 @@ class ServicioCaza : Service() {
         if (ranurasExternas == null && Registro.paseObjetivo != null) {
             val otroEnSuPraca = companeros.any { o -> o !== c &&
                 (o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null) }
-            val motivo = roidle.nucleo.PracaDuranteElPase.motivo(a.quien(), paseQuienes, otroEnSuPraca)
+            // En una salida arriesgada (v1.255) nadie del grupo del líder se va: el tanque y las curas hacen falta en el mapa del mini jefe.
+            val arriesgada = salidaArriesgada()?.let { conElLiderEnLaSalida(c, it) } == true
+            val motivo = roidle.nucleo.PracaDuranteElPase.motivo(a.quien(), paseQuienes, otroEnSuPraca, arriesgada)
             if (motivo != null) {
                 if (c.sesion.turnoDePraca != null) { Registro.anotar("[${a.quien()}] Plaza de EXP: me tocó en la fila, pero $motivo; suelto el lugar."); c.sesion.salirDeLaFilaDePraca() }
                 return
@@ -1822,25 +1854,51 @@ class ServicioCaza : Service() {
         return true
     }
 
-    /** La principal sale a una tienda: cada acompañante va a la misma, vende lo suyo y repone pociones. */
     /** Hasta cuándo un viaje a la tienda pedido a mano lleva a todos los acompañantes ([acompananteATienda]). */
     @Volatile private var tiendaATodosHasta = 0L
+    /**
+     * El viaje del grupo del líder a la tienda en una salida arriesgada (v1.255; [revisarTienda]): quiénes van, para volver juntos. Hasta
+     * [tiendaJuntosHasta] el viaje de la principal lleva a los acompañantes que cazan con ella ([acompananteATienda]).
+     */
+    private var tiendaEnGrupo: roidle.nucleo.TiendaEnGrupo? = null
+    @Volatile private var tiendaJuntosHasta = 0L
+    /** La última vez que se volvió a mirar a los del grupo del líder que no salieron con los demás (v1.255; [acompananteATienda]). */
+    private var tiendaJuntosMirado = 0L
     /** Las pociones de HP que más se le vieron a la principal (para saber si las gasta; [revisarTienda]). */
     @Volatile private var pocionesMaxPrincipal = 0
 
-    private fun acompananteATienda(s: Sesion) {
+    /**
+     * La principal sale a una tienda: van a la misma los acompañantes que la necesitan o aprovechan el viaje, todos si lo pediste a mano y,
+     * en una salida arriesgada, los que cazan con el líder, que vuelven juntos (v1.255). [soloJuntos]: se vuelve a mirar a los del grupo del
+     * líder que no pudieron salir con los demás (una config a medio guardar), mientras dura la ventana del viaje.
+     */
+    private fun acompananteATienda(s: Sesion, soloJuntos: Boolean = false) {
         if (!Preferencias.grupo(this).activo) return
-        val todos = System.currentTimeMillis() < tiendaATodosHasta
+        val ahora = System.currentTimeMillis()
+        val todos = !soloJuntos && ahora < tiendaATodosHasta
+        // La salida arriesgada (v1.255): los que cazan con el líder van todos y vuelven juntos (los que farmean solos en su zona, no).
+        val viaje = tiendaEnGrupo?.takeIf { ahora < tiendaJuntosHasta }
+        val salida = if (viaje != null) salidaArriesgada() else null
+        if (soloJuntos && salida == null) return
         for (c in companeros) {
+            if (soloJuntos && viaje?.quienes?.any { it.equals(c.a.quien(), ignoreCase = true) } == true) continue
             if (c.a.paso != Paso.CAZANDO || c.sesion.enMandado || c.sesion.muerto || c.sesion.viajando || c.sesion.pruebaCanalPase || c.a.botLigado != true || c.sesion.turnoDePraca != null) continue
             // Una compra de equipo o munición del líder no arrastra a todo el grupo; sí un viaje pedido a mano, y el que ya va a
             // quedarse corto de pociones aprovecha el viaje (v1.190: antes iba solo si ya le faltaban y al rato volvía por su cuenta).
             if (!c.sesion.protocoloEstable || c.sesion.configuracionPendiente) continue
-            if (!todos && c.a.necesitaTienda() == null && !c.a.aprovechaViaje()) continue
+            val juntos = viaje != null && salida != null && conElLiderEnLaSalida(c, salida)
+            if (soloJuntos && !juntos) continue
+            if (!todos && !juntos && c.a.necesitaTienda() == null && !c.a.aprovechaViaje()) continue
             val plan = Registro.planDeTiendaAcompanante(c.a, null, c.sesion.mapaParaVolver.ifBlank { null })
-            if (plan == null) { Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
-            Registro.anotar("Grupo: ${c.a.quien()} va también a la tienda.")
-            c.sesion.irDeCompras(plan)
+            if (plan == null) { if (!soloJuntos) Registro.anotar("[${c.a.quien()}] no pude armar su viaje a la tienda."); continue }
+            val q = c.a.quien()
+            if (juntos && viaje != null) plan.esperarA = { viaje.aQuienEspera(q) }
+            Registro.anotar("Grupo: $q va también a la tienda" + (if (juntos) " (vuelven juntos)" else "") + ".")
+            if (c.sesion.irDeCompras(plan) && juntos && viaje != null) {
+                viaje.sumar(q) { c.sesion.comprandoEnTienda }
+                // Acaba de reponer: su propia cuenta de 10 min empieza aquí (si no, al volver podía pedir otro viaje del grupo).
+                c.ultimaTiendaPropia = ahora
+            }
         }
     }
 
@@ -2726,13 +2784,16 @@ class ServicioCaza : Service() {
     /**
      * El líder está en el mapa de la salida: hasta que llega, todos lo siguen. Si sale más de 3 min (la Torre, una praça, el final de la
      * salida), vuelven a seguirlo; un mandado corto (la tienda, el refino) no los junta: si no, cada viaje les cambiaba la config dos veces.
+     * En la tienda, 90 s más (v1.255: en la salida arriesgada espera a los demás para volver juntos).
      */
     private fun marcarEnElMapa(s: Sesion) {
         val salida = FarmeoDeEquipo.salida
         val ahora = System.currentTimeMillis()
         val aqui = salida != null && Registro.mapaActual == salida.mapa
         if (aqui) farmeoFueraDesde = 0L else if (FarmeoDeEquipo.enElMapa && farmeoFueraDesde == 0L) farmeoFueraDesde = ahora
-        val en = salida != null && (aqui || (FarmeoDeEquipo.enElMapa && ahora - farmeoFueraDesde < 3 * 60_000L))
+        // En la tienda, también lo que espera a los demás para volver juntos (v1.255: hasta 90 s más).
+        val tolerancia = 3 * 60_000L + (if (s.tiendaDelMandado != null) roidle.nucleo.TiendaEnGrupo.ESPERA_MAX_MS else 0L)
+        val en = salida != null && (aqui || (FarmeoDeEquipo.enElMapa && ahora - farmeoFueraDesde < tolerancia))
         if (en != FarmeoDeEquipo.enElMapa) { FarmeoDeEquipo.enElMapa = en; companeros.forEach { it.configurarPronto = true } }
         s.botinParaQuienLoRecoge = en && salida?.modo == roidle.nucleo.PlanDeFarmeo.Modo.SOLO
         marcarBonoDeDrop(s, en)
@@ -3569,14 +3630,19 @@ class ServicioCaza : Service() {
     private var avisoMochilaGuardada = 0L
     private var avisoSinLugarPociones = 0L
 
-    private fun revisarTienda(s: Sesion, aMano: Boolean = false) {
-        if (Registro.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase || s.configuracionPendiente) return
+    /**
+     * Si la principal necesita la tienda (pociones, SP, peso, monedas), va y vuelve; como mucho cada 10 min. [aMano]: lo pediste («Ir a la
+     * tienda»: van todos). [juntos]: lo pidió un acompañante del grupo del líder en una salida arriesgada ([tiendaConElGrupo], v1.255; [porQue],
+     * lo que necesita). En una salida «arriesgada» solo por las pociones, el grupo del líder va junto y vuelve junto. True si salió.
+     */
+    private fun revisarTienda(s: Sesion, aMano: Boolean = false, juntos: Boolean = false, porQue: String? = null): Boolean {
+        if (Registro.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.muerto || s.viajando || s.pruebaCanalPase || s.configuracionPendiente) return false
         val ahora = System.currentTimeMillis()
-        if (!aMano) {
-            if (Registro.bot?.ligado != true || s.pausadoPorTi || ahora - ultimaTienda < 600_000) return
+        if (!aMano && !juntos) {
+            if (Registro.bot?.ligado != true || s.pausadoPorTi || ahora - ultimaTienda < 600_000) return false
             // Solo desde un mapa de caza (si el bot del juego va a la ciudad, la app no le corta la ida ni lo «devuelve» ahí) y
             // nunca con turno en la fila de la praça (dura 1 min: se perdía el lugar).
-            if (Registro.esMapaDeCaza(Registro.mapaActual) == false || s.turnoDePraca != null) return
+            if (Registro.esMapaDeCaza(Registro.mapaActual) == false || s.turnoDePraca != null) return false
             val peso = Registro.parametro("Peso"); val max = Registro.parametro("Peso máximo")
             val lleno = peso != null && max != null && max > 0 && peso * 100 / max >= 70
             val (_, quedan) = Registro.pocionesQuedan()
@@ -3608,7 +3674,7 @@ class ServicioCaza : Service() {
                 Registro.anotar("Mochila al ${peso!! * 100 / max!!}%, pero lo que se puede vender pesa solo el ${vendible * 100 / max}%: no voy a la tienda por eso (lo demás lo guardas; revisa en BOT qué guardar" +
                     (if (Preferencias.armazemAutomatico(this)) "; lo que no usa lo lleva al almacén de la Kafra" else "") + ").")
             }
-            if (!llenoUtil && !pocas && !faltaSp && !vendeMonedas) return
+            if (!llenoUtil && !pocas && !faltaSp && !vendeMonedas) return false
             // Solo por pociones y sin lugar para una tanda útil ni vendiendo lo vendible: no va (volvía sin nada cada 10 min).
             if (!llenoUtil && !vendeMonedas) {
                 val vendiblePeso = if (lleno) vendible else Registro.pesoVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) }
@@ -3617,17 +3683,30 @@ class ServicioCaza : Service() {
                         avisoSinLugarPociones = ahora
                         Registro.anotar("Me quedan pocas pociones, pero con la mochila al ${peso!! * 100 / max!!}% (casi todo lo que guardas) no cabe una tanda: no voy a la tienda por eso. Revisa en BOT qué guardar.")
                     }
-                    return
+                    return false
                 }
             }
             Registro.anotar(if (llenoUtil) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer."
                 else if (faltaSp) "Reserva SP baja: voy a reponer." else "Llevo ≈ ${"%,d".format(monedas)} z en monedas de la Plaza de Zeny: voy a venderlas (y a reponer pociones).")
         }
-        val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return }
+        val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return false }
         ultimaTienda = ahora
         // Pedido a mano («Ir a la tienda»): van todos los del grupo, no solo los que ya la necesitan (v1.190).
         if (aMano) tiendaATodosHasta = ahora + 60_000
-        s.irDeCompras(plan)
+        // En una salida «arriesgada» solo por las pociones (v1.255) el grupo del líder va junto y vuelve junto: cada uno, al terminar de
+        // comprar, espera junto al NPC a los que siguen comprando. Antes el tanque iba solo y los demás seguían cazando sin él.
+        val salida = salidaArriesgada()?.takeIf { sa -> Registro.mapaActual == sa.mapa && companeros.any { conElLiderEnLaSalida(it, sa) } }
+        val viaje = salida?.let { roidle.nucleo.TiendaEnGrupo() }
+        if (viaje != null) {
+            val yo = nombrePrincipal.ifBlank { "tu principal" }
+            viaje.sumar(yo) { s.comprandoEnTienda }
+            plan.esperarA = { viaje.aQuienEspera(yo) }
+        }
+        tiendaEnGrupo = viaje
+        tiendaJuntosHasta = if (viaje != null) ahora + 60_000 else 0L
+        if (salida != null) Registro.anotar(roidle.nucleo.TiendaEnGrupo.texto(salida, Registro.datos, porQue))
+        if (!s.irDeCompras(plan)) { tiendaEnGrupo = null; tiendaJuntosHasta = 0L; return false }
+        return true
     }
 
     private fun alEvento(e: Evento) {
@@ -3644,6 +3723,11 @@ class ServicioCaza : Service() {
             val ahora = System.currentTimeMillis()
             // Solo los viajes a la tienda (no el refinador ni la purificación): miden cuánto tarda reponer.
             if (s.tiendaDelMandado != null && viajeDesde == 0L) { viajeDesde = ahora; acompananteATienda(s) }
+            // El viaje del grupo en la salida arriesgada (v1.255): el del grupo del líder que no pudo salir con los demás (una config a medio
+            // guardar) sale apenas puede, mirándolo cada 5 s durante el primer minuto.
+            else if (s.tiendaDelMandado != null && tiendaEnGrupo != null && ahora < tiendaJuntosHasta && ahora - tiendaJuntosMirado >= 5_000L) {
+                tiendaJuntosMirado = ahora; acompananteATienda(s, soloJuntos = true)
+            }
             if (!s.enMandado && Registro.tiendaEnCurso && viajeDesde > 0) { Autopiloto.registrarViaje((ahora - viajeDesde) / 1000.0); Preferencias.guardarAutopiloto(this); viajeDesde = 0 }
             Registro.tiendaEnCurso = s.enMandado
             Registro.mandadoTexto = ocupacionDe(s, null)
