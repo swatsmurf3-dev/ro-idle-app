@@ -616,14 +616,21 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     Bailarina ya tiene las tres a 10) y LUK 11 al 99 para que Beso de Diosa dé lo mismo.
   - Sola, +13–38 % de abates por hora y un 23–25 % más de HP.
   - Sin Volcán Flecha: mientras baila, el juego no la deja usar.
-- **9.4 Las demás builds** (pendiente): faltan 33 de las 39 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.254 · **La pareja de Percepción Mental y el dúo en el bot.** Angel: «La mejor build de bardo y bailarina full soporte…» y
+  «Si y sus trascendencias».
+  - «Bardo — Percepción Mental» (Percepción Mental 5) y «Bailarina — Percepción Mental» (1: el dúo sale con el nivel del Bardo), con
+    su Ministril y su Gitana. El dúo en el nivel de clase 23. En grupo, +50 % de EXP con los aliados matando lo mismo.
+  - Con la pareja en el grupo, la app pone el dúo en la rotación del bot del Bardo, como el perfil «Percepción Mental» del juego.
+- **9.4 Las demás builds** (pendiente): faltan 33 de las 41 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
   - los atributos siguen la tabla trascendida;
   - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote;
   - el Ministril en grupo canta las cuatro canciones y tira Flecha Melódica, nunca Lluvia de Flechas ni Tarot del Destino;
-  - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino.
+  - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino;
+  - con el Bardo y la Bailarina de Percepción Mental en el grupo, el Bardo toca Percepción Mental (primera en su rotación) y el grupo
+    gana +50 % de EXP por abate.
 
 ---
 

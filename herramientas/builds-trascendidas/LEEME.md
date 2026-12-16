@@ -6,7 +6,7 @@ camino y el mismo equipo que la build base. Calculadas con el motor de combate d
 
 Hoy: `cavaleiro-lanca` (Lord Caballero), `templario-crux` (Paladín), `sacerdote-suporte` (Sumo Sacerdote), `cacador-dex`
 (Francotirador), desde la v1.241 `bardo-suporte` (Ministril, el Bardo de grupo) y desde la v1.245 `odalisca-suporte` (Gitana, la
-Bailarina de grupo). El informe con los números está en `salida/trascendidas.md`.
+Bailarina de grupo) y desde la v1.254 la pareja de Percepción Mental: `bardo-njord` (Ministril) y `odalisca-njord` (Gitana). El informe con los números está en `salida/trascendidas.md`.
 
 ## Cómo llega a la app
 

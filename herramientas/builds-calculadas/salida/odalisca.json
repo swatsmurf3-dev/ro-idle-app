@@ -3926,7 +3926,7 @@
    ],
    "cuidados": [
     "Tirachinas se queda en nivel 1 a propósito: el bot la usa al nivel aprendido y la 1 cuesta 1 SP. Subirla a 5 da más daño en el primer minuto pero menos de la mitad de abates por hora (no se puede bajar después).",
-    "Los dúos solo suenan con un bardo al lado que tenga el mismo dúo (los de bardo-ensemble), cada uno con su instrumento o látigo, y la app no los programa: se tocan a mano. Mientras dura el dúo ninguno de los dos se mueve. Canción de Cuna y Hacia el Abismo no tienen número en el motor.",
+    "Los dúos solo suenan con un bardo al lado que tenga el mismo dúo (los de bardo-ensemble), cada uno con su instrumento o látigo. Con él en el grupo la app pone Tambor Ensordecedor en el bot del Bardo (lo empieza él) y a ella no: va de pareja. Mientras dura el dúo ninguno de los dos se mueve. Canción de Cuna y Hacia el Abismo no tienen número en el motor.",
     "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Tirachinas pide Lecciones de Danza 3. Son 2–3 niveles lentos.",
     "Al 85 Kavach Icarus le quita 9,45 % del HP por golpe y bebe 40 Pociones Blancas/min. La Egnigem Cenia (Laboratorio Biológico 2) la tumba al 70 con cualquier reparto (VIT 30, 40, 50 o 60): si muere ahí, que la app cambie de mapa.",
     "Las danzas no la afectan a ella, solo salen con látigo y la app solo las programa en grupo; mientras baila no da golpe normal, pero la Tirachinas sí sale. Sola, la app no debe dejar danza puesta.",
