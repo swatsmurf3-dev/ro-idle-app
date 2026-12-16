@@ -1302,7 +1302,7 @@ object MotorDeCaza {
         val notas = NotasPerezosas {
             val notas = ArrayList<String>()
             if (conEspera < sinEspera * 0.99)
-                notas += "Aquí los monstruos tardan ~%.0f min en volver después de caer: como mucho ~%.0f abates por hora (sin esa espera serían ~%.0f).".format(
+                notas += "Aquí los monstruos tardan ~%.0f min en volver después de caer: como mucho ~%.0f monstruos por hora (sin esa espera serían ~%.0f).".format(
                     info.reaparicionSeg / 60.0, conEspera, sinEspera) +
                     (if (gente > 0) " Con $gente jugador${if (gente == 1) "" else "es"} más en tu canal, te toca " + (repartoNota?.let { r ->
                         "~%.0f%% de los que vuelven: lo medido aquí, cada uno se lleva ~%.0f%% de lo que tú (%d medida%s).".format(

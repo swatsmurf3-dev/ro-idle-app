@@ -170,7 +170,7 @@ object Actualizador {
         Preferencias.apkRechazado(c)?.takeIf { it.first == v.apkId }?.let { estado = noSirve(v.nombre, it.second); return }
         bajar(c, v, llave)
         fallosSeguidos = 0
-        estado = "Lista la v${v.nombre}: se instala sola en un momento tranquilo (nadie comprando, en la forja ni en una praça, y la app " +
+        estado = "Lista la v${v.nombre}: se instala sola en un momento tranquilo (nadie comprando, en la forja ni en una plaza, y la app " +
             "cerrada), o ya si tocas «Actualizar»."
     }
 

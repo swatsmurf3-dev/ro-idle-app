@@ -94,10 +94,10 @@ object LoQueHaceLaApp {
     const val EXPLICA_EQUIPO = "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos " +
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
         "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
-        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. Refina con el NPC Refino " +
+        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. Refina con el NPC Refinado " +
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
         "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
-        "Purificar Minério. " +
+        "Purificar Mineral. " +
         "El refino arriesgado va primero al arma y a lo que su build deja hasta el final (lo que cambia en una fase siguiente, después); " +
         "con «Refino: todo por igual», a la pieza de menor refino. " +
         "Con «Lo que rinda más» también compra en la plaza y farmea lo de fuera de la build que rinde claramente más (un punto de DEF o el " +
@@ -106,18 +106,18 @@ object LoQueHaceLaApp {
         "compra, no refina, no encaja ni se pone nada solo."
 
     const val EXPLICA_ARMAZEM = "Con la mochila al 60 % o más y lo que se puede guardar pesando el 10 % o más, el personaje viaja " +
-        "gratis a la Kafra de Prontera, abre «Usar o Armazém» (el de la cuenta, nunca el de la familia) y guarda de una vez: el refino " +
+        "gratis a la Kafra de Prontera, abre «Usar el almacén» (el de la cuenta, nunca el de la familia) y guarda de una vez: el refino " +
         "que sobra (en la mochila quedan 10 de cada material que usa la forja y 10 de su mineral bruto; lo que la forja no usa va " +
         "entero) y lo que guardas sin usarlo (lo de «Reglas de venta» y lo que el NPC no compra). Nunca guarda lo que se vende, lo " +
         "puesto, lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
-        "forja le falta material y en el armazém hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
+        "forja le falta material y en el almacén hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
         "a su mapa. Apagado, no va."
 
-    const val EXPLICA_CULINARIA = "Cada personaje come las comidas de la Culinária (suben un atributo por 20 min) de los libros 1 a 6 " +
+    const val EXPLICA_CULINARIA = "Cada personaje come las comidas de la Cocina (suben un atributo por 20 min) de los libros 1 a 6 " +
         "y de los atributos que usa su build (sin build, de todos) cuando no tiene ese efecto puesto. Si lleva un kit de cocina, el " +
         "libro de la receta y todos sus ingredientes, cocina hasta tener 2 de cada una con el kit más barato que dé 40 % o más (el " +
-        "Fantástico, el último): el kit se gasta al abrir la lista y los ingredientes, salga o no. De lo que usa su bot (las Poções " +
-        "Vermelhas) cocina solo si le quedan 10. No vende ni guarda en el armazém los kits, los libros, lo que come ni los " +
+        "Fantástico, el último): el kit se gasta al abrir la lista y los ingredientes, salga o no. De lo que usa su bot (las Pociones " +
+        "Rojas) cocina solo si le quedan 10. No vende ni guarda en el almacén los kits, los libros, lo que come ni los " +
         "ingredientes de lo que tiene completo; las de 20.000 z o más se venden como siempre. Una comida que no pone su efecto la deja " +
         "30 min; tras 3 quemadas seguidas, 1 h sin cocinar. No hace la quest del chef Charles Orleans (los kits y los libros los " +
         "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
@@ -132,20 +132,20 @@ object LoQueHaceLaApp {
         "esos atributos (cada nivel cuesta más que el anterior) y, si el que más conviene cuesta más de lo que tiene, guarda los " +
         "puntos. Lo gastado no se recupera."
 
-    const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Praça de EXP (primero) o en la de Zeny, va solo (cada " +
+    const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Plaza de EXP (primero) o en la de Zeny, va solo (cada " +
         "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
-        "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de mortos-vivos, curando como " +
+        "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de no muertos, curando como " +
         "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
 
-    const val EXPLICA_TORRE = "Una vez por día sube la Torre sem Fim con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
+    const val EXPLICA_TORRE = "Una vez por día sube la Torre sin Fin con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
         "Brasilia; si el juego vuelve a darla por semana, una vez por semana). Tienen que estar " +
         "los 4 cazando en la app, en un grupo de exactamente 4 con uno de ellos de líder, con nivel 50 o más y de 4 líneas de clase " +
         "distintas (Caballero y Lord Caballero cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
-        "el Guardião da Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
+        "el Guardián de la Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
         "confirmación dice gratis y 0 zeny, y entra con la gratis: nunca usa tickets ni la entrada por zeny, ni paga niveles de amenaza " +
         "ni saltos de piso. Adentro caza el bot (sin " +
         "monstruos ignorados: el piso se pasa matándolos a todos) y quien cae espera a que lo levanten o termine el piso. Al salir " +
-        "reclama los premios de los hitos y el Baú do Topo y vuelve a su mapa. La subida dura hasta 1 h: no empieza de 07:00 a 09:00 " +
+        "reclama los premios de los hitos y el Cofre de la Cumbre y vuelve a su mapa. La subida dura hasta 1 h: no empieza de 07:00 a 09:00 " +
         "(Brasilia), porque la entrada cierra a las 08:00 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
         "ya está adentro termina la subida."
 
@@ -153,7 +153,7 @@ object LoQueHaceLaApp {
         "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +
         "caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Al terminar o al apagarlo, los monstruos ignorados " +
         "vuelven a como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras " +
-        "caza (como «Coletar todos»), esté encendido o no."
+        "caza (como «Recoger todos»), esté encendido o no."
 
     const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados y elige la que " +
         "más cartas útiles da por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el " +

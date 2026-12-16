@@ -180,9 +180,9 @@ class ZonaV228Test {
         val z = zona()
         val t = assertNotNull(PlanDeFarmeo.avisoCopiar(z, listOf("redingo ")))
         println(t)
-        assertTrue(t.startsWith("Ojo: Redingo tiene encendida «Copiar caçada do líder»: con el líder en el mapa, su Bot ataca los monstruos que " +
+        assertTrue(t.startsWith("Ojo: Redingo tiene encendida «Copiar la caza del líder»: con el líder en el mapa, su Bot ataca los monstruos que " +
             "marcó el líder y no su lista"), t)
-        assertTrue(t.endsWith("Para que cace solo esos, apágala en su Bot (pestaña Caçada) mientras dura la salida (la app no la toca)."), t)
+        assertTrue(t.endsWith("Para que cace solo esos, apágala en su Bot (pestaña Caza) mientras dura la salida (la app no la toca)."), t)
         // El Sacerdote sigue al líder: que copie no cambia nada. En grupo, tampoco.
         assertNull(PlanDeFarmeo.avisoCopiar(z, listOf("SarenixX")))
         assertNull(PlanDeFarmeo.avisoCopiar(z.copy(modo = PlanDeFarmeo.Modo.GRUPO), listOf("Redingo")))

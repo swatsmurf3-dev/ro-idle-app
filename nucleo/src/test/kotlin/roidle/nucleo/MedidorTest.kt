@@ -53,7 +53,7 @@ class MedidorTest {
         assertEquals(120_000, e.duracionAhora(1_060_000 + Medidor.PARADA_MS + 1))
         assertTrue(e.parada(1_060_000 + Medidor.PARADA_MS + 1))
         // En palabras: el daño por segundo cuenta desde que empezó a contar.
-        assertEquals("12.000 de daño (100/s, 25 % mágico) · recibió 600 · 9 abates (270/h) · 1 muerte · 2 min", e.texto(e.linea(1)!!, 1_060_000))
+        assertEquals("12.000 de daño (100/s, 25 % mágico) · recibió 600 · 9 derrotas (270/h) · 1 muerte · 2 min", e.texto(e.linea(1)!!, 1_060_000))
         assertEquals("0 de daño (0/s) · curó 1.500 · 1 min", e.texto(e.linea(2)!!, 1_060_000))
         // Una sesión nueva: la anterior queda guardada.
         e.aplicar(Medidor.Retrato(true, 9, 1_000, false, listOf(linea(1, 0, 50, 0, 0, 0, 0, 0))), 1_070_000)

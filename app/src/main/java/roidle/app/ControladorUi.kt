@@ -839,13 +839,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
             opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0),
                 OpcionesDeParte(listOf("Refino: el arma y lo definitivo primero", "Refino: todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0))),
-        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
-        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
+        ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
+        ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
-        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
-        ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
+        ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
+        ParteAutomatica("pase", "Pase de Batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
         // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), y el tope del
         // día; «Todo automático» no lo enciende.
@@ -885,10 +885,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         refrescarYa()
         return when (clave) {
             "equipo" -> if (encender) "Compra, se pone, encaja y refina lo de la build solo, con cualquier modo." else "Ya no compra, no refina, no encaja ni se pone nada solo."
-            "armazem" -> if (encender) "Guarda en el armazém de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al armazém: lo que guardas se queda en la mochila."
+            "armazem" -> if (encender) "Guarda en el almacén de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al almacén: lo que guardas se queda en la mochila."
             "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
-            "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
-            "torre" -> if (encender) "Sube sola la Torre sem Fim una vez por día con la entrada gratis de los 4 (nunca paga)."
+            "pracas" -> if (encender) null else "Plazas apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
+            "torre" -> if (encender) "Sube sola la Torre sin Fin una vez por día con la entrada gratis de los 4 (nunca paga)."
                 else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."
             "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
@@ -961,7 +961,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Actualizador.buscar(act, aMano = true)
         if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
         return if (android.os.Build.VERSION.SDK_INT >= 31) "Se actualiza sola: busca cada 3 h y se instala cuando nadie está comprando, en la forja " +
-            "ni en una praça, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
+            "ni en una plaza, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
             else "Se actualiza sola, pero en este Android cada instalación pide que la confirmes: te aviso con una notificación."
     }
 
@@ -1157,7 +1157,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val filas = l.map { s ->
                 val v = valorDe(s, meta)
                 FilaMapa(s.mapa, s.nombre, compacto(v) + if (meta == MetaMapa.EXP) "" else " z", v.coerceAtLeast(0.0), riesgoDe(s),
-                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} abates/h" }, false)
+                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} monstruos/h" }, false)
             }
             manejador.post { l.forEach { s -> sugerencias[s.mapa] = s } }
             VistaMapas(e.paraQuien, unidad(meta), filas, vacio = "No hay mapas abiertos con datos para su nivel.")

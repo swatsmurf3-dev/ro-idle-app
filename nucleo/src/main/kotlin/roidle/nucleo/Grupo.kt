@@ -195,7 +195,7 @@ object RespuestaAInvitacion {
         ENTRO -> "$nombre entró al grupo"
         GRUPO_LLENO -> "el grupo está lleno"
         MISMA_CUENTA -> "$nombre es de la misma cuenta que alguien del grupo"
-        INVITACIONES_APAGADAS -> "$nombre tiene apagadas las invitaciones de grupo del juego («Não receber»)"
+        INVITACIONES_APAGADAS -> "$nombre tiene apagadas las invitaciones de grupo del juego («No recibir»)"
         NO_ESTA_EN_LINEA -> "$nombre no está en línea"
         MAPA_NO_DEJA -> "en el mapa de $nombre no se puede invitar"
         MI_MAPA_NO_DEJA -> "en el mapa del líder no se puede invitar"
@@ -779,7 +779,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         return when {
             c.esAMano(n) -> "la juegas a mano (no la invito)"
             c.esAparte(n) -> "caza aparte por el nivel (no la invito)"
-            estaEnPraca(n) -> "en su praça"
+            estaEnPraca(n) -> "en su plaza"
             r != null -> "el juego contestó a la invitación: " + RespuestaAInvitacion.texto(r.first, n) + " (" + hace(r.second) + ")"
             fuera != null -> "el juego dijo que no está en línea (" + hace(fuera) + "); la vuelvo a invitar en 10 min o al entrar a un mapa"
             listos[k]?.let { it < 0 } == true -> "viajando o cambiando de mapa: la invito al llegar"

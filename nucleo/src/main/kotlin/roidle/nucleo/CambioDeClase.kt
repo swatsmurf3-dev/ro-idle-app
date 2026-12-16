@@ -196,7 +196,7 @@ object PlanDeClase {
         // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.200: antes se iba igual, no renacía y se reintentaba cada 10 min.
         if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombreEs}: falta " + t.faltas.joinToString("; ") + ".")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
-        val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Mestre de ${datos.nombreEs}.")
+        val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Maestro de ${datos.nombreEs}.")
         return PasoDeClase.IrAlMestre(datos, oferta.nombre.ifBlank { datos.nombre }, troca.mestre, oferta.mestre ?: aviso?.mestre, mapa, oferta.viagem ?: aviso?.viagem)
     }
 }
@@ -299,7 +299,7 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         if (terminado) return
         soltarDialogo(m)
         exito = ok; motivo = texto; fase = Fase.LISTO
-        m.linea("Cambio de clase: $texto." + if (!ok && dialogo.isNotEmpty()) " Lo que dijo el Mestre: " + dialogo.takeLast(6).joinToString(" / ") else "")
+        m.linea("Cambio de clase: $texto." + if (!ok && dialogo.isNotEmpty()) " Lo que dijo el Maestro: " + dialogo.takeLast(6).joinToString(" / ") else "")
         // Renació (nivel 1, el equipo en la mochila): al Campo de Prontera, no al mapa de antes (el autopiloto elige después).
         m.volverACazar(if (ok && renacer) MAPA_TRAS_RENACER else regreso, null)
     }
@@ -363,20 +363,20 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             Fase.PAUSAR -> if (bot == false || edad > 8_000) { pasar(m, Fase.VIAJAR); if (!enMapa(m) || viagem != null) viajar(m) }
             Fase.VIAJAR -> when {
                 enMapa(m) && llego(m) -> { if (viagem != null && ultimoViaje >= 0) llegada = m.posicion; pasar(m, Fase.NPC) }
-                edad > 90_000 -> terminar(m, false, "no llegué al mapa del Mestre ($mapa; ahora en ${m.mapaActual})")
+                edad > 90_000 -> terminar(m, false, "no llegué al mapa del Maestro ($mapa; ahora en ${m.mapaActual})")
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 ultimoViaje < 0 || m.ahora - ultimoViaje >= 20_000 -> viajar(m)
             }
             Fase.NPC -> {
                 // Salió del mapa del Mestre (murió, otro salto): vuelve con la clave de viaje; las pistas de este mapa no valen en otro.
                 if (!enMapa(m)) {
-                    if (++salidas > 3) { terminar(m, false, "salí del mapa del Mestre varias veces (ahora en ${m.mapaActual})"); return }
-                    m.linea("Cambio de clase: ya no estoy en el mapa del Mestre (${m.mapaActual}); vuelvo."); pasar(m, Fase.VIAJAR); viajar(m); return
+                    if (++salidas > 3) { terminar(m, false, "salí del mapa del Maestro varias veces (ahora en ${m.mapaActual})"); return }
+                    m.linea("Cambio de clase: ya no estoy en el mapa del Maestro (${m.mapaActual}); vuelvo."); pasar(m, Fase.VIAJAR); viajar(m); return
                 }
                 if (edad > 60_000) {
                     // Una vez más con la clave de viaje (deja al lado del Mestre) antes de rendirse.
-                    if (viagem != null && reviajes < 1) { reviajes++; m.linea("Cambio de clase: no veo al Mestre; viajo otra vez con su clave de viaje."); pasar(m, Fase.VIAJAR); viajar(m); return }
-                    terminar(m, false, "no encontré al Mestre (${nombres.joinToString(" o ").ifBlank { "sin nombre" }}) en $mapa" + vistos(m)); return
+                    if (viagem != null && reviajes < 1) { reviajes++; m.linea("Cambio de clase: no veo al Maestro; viajo otra vez con su clave de viaje."); pasar(m, Fase.VIAJAR); viajar(m); return }
+                    terminar(m, false, "no encontré al Maestro (${nombres.joinToString(" o ").ifBlank { "sin nombre" }}) en $mapa" + vistos(m)); return
                 }
                 val p = m.posicion ?: return
                 val encontrado = buscar(m)
@@ -389,8 +389,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
                     rumbo = 0L; rumboDesde = -1L
                     pasar(m, Fase.DIALOGO)
                     m.linea("Cambio de clase: hablo con ${n.nombre} (${n.x},${n.y})" + when {
-                        porPistas -> " (por pistas: no tiene el nombre del Mestre)"
-                        dudoso -> " (tiene el nombre del Mestre pero " + (if (lugar != null) "no está donde lo pone la enciclopedia, ${lugar.first},${lugar.second}" else "hay otros que se llaman igual") + ")"
+                        porPistas -> " (por pistas: no tiene el nombre del Maestro)"
+                        dudoso -> " (tiene el nombre del Maestro pero " + (if (lugar != null) "no está donde lo pone la enciclopedia, ${lugar.first},${lugar.second}" else "hay otros que se llaman igual") + ")"
                         else -> ""
                     } + " para ser $nombre.")
                     m.enviar(TiendaPaquetes.hablar(npc)); return
@@ -413,9 +413,9 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             Fase.DIALOGO -> when {
                 // Un NPC por pistas (o uno dudoso con su nombre) que no contesta en 8 s no era el Mestre (un portal, un adorno): otro.
                 (porPistas || dudoso) && !contesto && edad > 8_000 -> { if (!otroNpc(m, "$npcNombre no contestó")) terminar(m, false, "el NPC no contestó") }
-                edad > 45_000 -> if (!otroNpc(m, "$npcNombre no terminó su diálogo")) terminar(m, false, "el Mestre no terminó su diálogo")
+                edad > 45_000 -> if (!otroNpc(m, "$npcNombre no terminó su diálogo")) terminar(m, false, "el Maestro no terminó su diálogo")
             }
-            Fase.CONFIRMAR -> if (edad > 20_000 && !otroNpc(m, "hablé con $npcNombre y la clase no cambió")) terminar(m, false, "hablé con el Mestre pero la clase no cambió")
+            Fase.CONFIRMAR -> if (edad > 20_000 && !otroNpc(m, "hablé con $npcNombre y la clase no cambió")) terminar(m, false, "hablé con el Maestro pero la clase no cambió")
             Fase.LISTO -> Unit
         }
     }
@@ -481,8 +481,8 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         val deLaClase = !porPistas || nombra(dialogo.joinToString(" ") + " " + texto, objetivo) || PALABRAS_DEL_CAMBIO.any { it in norm(dialogo.joinToString(" ") + " " + texto) }
         val op = if (elegidas < 3 && deLaClase) opcion(texto, objetivo, otras, dialogo, renacer) else null
         if (op == null) {
-            if (!opciones(texto).any { nombra(it, otras) } && otroNpc(m, "$npcNombre no es el Mestre (su menú: ${opciones(texto).joinToString(" | ")})")) return
-            terminar(m, false, "el menú del Mestre no nombra a $nombre con claridad; no elegí nada"); return
+            if (!opciones(texto).any { nombra(it, otras) } && otroNpc(m, "$npcNombre no es el Maestro (su menú: ${opciones(texto).joinToString(" | ")})")) return
+            terminar(m, false, "el menú del Maestro no nombra a $nombre con claridad; no elegí nada"); return
         }
         elegidas++; menuPendiente = false
         m.linea("Cambio de clase: elijo «${opciones(texto)[op - 1]}».")

@@ -76,8 +76,8 @@ object Jornada {
     /** Las listas para recibir (por si el servidor pide «Receber» para pagar la EXP). */
     fun listas(lista: ListaDeMisiones?): List<Mision_> = lista?.misiones.orEmpty().filter { it.origen == "jornada" && it.lista }
 
-    /** «3 misiones de la Jornada (faltan 120 abates, +9.000 EXP)». */
-    fun texto(p: Pendiente): String = "${p.misiones} misi${if (p.misiones == 1) "ón" else "ones"} de la Jornada (faltan ${p.faltan} abates, +${"%,d".format(p.expBase)} EXP)"
+    /** «3 misiones de la Jornada (faltan 120 monstruos, +9.000 EXP)». */
+    fun texto(p: Pendiente): String = "${p.misiones} misi${if (p.misiones == 1) "ón" else "ones"} de la Jornada (faltan ${p.faltan} monstruos, +${"%,d".format(p.expBase)} EXP)"
 }
 
 /** La misión de la lista (para no confundirla con [Jornada.Mision]). */

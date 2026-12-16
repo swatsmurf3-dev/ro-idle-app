@@ -7559,3 +7559,70 @@ Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen d
   - las tiendas del Mercader no son la clase.
 - `SesionTest`, `NombresDelJuegoV242Test`, `PesosDeAtributosV225Test` y `EquipoDeBuildTest`, con las abreviaturas del juego.
 - El núcleo: 197 archivos de prueba, 1.126 pruebas, todas bien. La app, en «Pruebas».
+
+## Los sistemas del juego con su nombre en español (v1.252, 16-dic-2026)
+
+**Pedido** (16-dic): «Continúa buscando y corrigiendo errores o mejorando».
+
+### Lo que pasaba
+
+1. El registro, los avisos y Bot › Lo que hace la app nombraban los sistemas del juego en portugués: «Torre sem Fim» y su «Guardião
+   da Torre», el «Baú do Topo», las «Praças» de EXP, Zeny y MVP y su «Guardiã», el «Armazém», la «Culinária», el «Mestre» de la
+   clase, la «Presença», «Coletar todos», «Não receber», «Copiar caçada do líder» (pestaña «Caçada»), «Purificar Minério», el «NPC
+   Refino», los «mortos-vivos» y el «tesouro». El juego en español dice Torre sin Fin, Guardián de la Torre, Cofre de la Cumbre,
+   Plaza de EXP (de Zeny, de MVP), Guardiana de la Plaza, almacén, Cocina, Maestro, Asistencia, «Recoger todos», «No recibir»,
+   «Copiar la caza del líder» (pestaña Caza), Purificar Mineral, NPC Refinado, no muertos y tesoro.
+2. «Abates» (la palabra del servidor) en todo lo que escribe la app: «240 abates/h», «s por abate», «faltan 120 abates», y en la
+   pantalla Grupo «Abates», «Abates por hora» y «Seg. por abate». El juego en español dice «Derrotas» en el Medidor del Grupo y
+   «monstruos derrotados» en lo demás.
+3. «Pase de batalla», con minúscula (el juego: «Pase de Batalla»).
+4. Lo que manda el servidor al recoger llegaba en portugués: los objetos de la Asistencia («3× Poção Laranja»), los títulos de las
+   cartas que quedan en el correo («Cupom NATAL») y las misiones de los eventos; y la app decía «el baúl del día» (el juego: «Cofre
+   del día»).
+5. El nombre de cada plaza venía del servidor en portugués («Praça de EXP»), y el del Maestro de la clase también.
+6. La guía del Pistolero hablaba de la carta «Esqueleto Arqueiro» (en el juego, Carta Esqueleto Arquero).
+
+### Qué cambia
+
+1. **Los nombres de los sistemas**, en lo que escribe la app (el registro, los motivos de «por qué no viaja», el diagnóstico, los
+   avisos, Bot › Lo que hace la app y sus explicaciones): `Torre.kt`, `Plazas.kt`, `Armazem.kt`, `Culinaria.kt`, `CambioDeClase.kt`,
+   `Sesion.kt`, `Grupo.kt`, `Piloto.kt`, `PlanDeRefino.kt`, `MandadoDeRefino.kt`, `MandadoDePurificacion.kt`, `PlanDeFarmeo.kt`,
+   `Recogidas.kt`, y en la app `LoQueHaceLaApp`, `ControladorUi`, `MainActivity`, `ServicioCaza`, `Registro`, `Acompanante` y
+   `Actualizador`. El interruptor de la Cocina: «Comer y cocinar (la Cocina del juego)».
+2. **Derrotas y monstruos**: el Medidor del Grupo dice «Derrotas» (Grupo › Combate, la tarjeta Combate de la ficha y su línea en el
+   registro: «9 derrotas (270/h)»); lo demás dice «monstruos»: «240 monstruos/h», «s por monstruo», «faltan 120 monstruos»,
+   «Monstruos por hora», «Seg. por monstruo» y, en la probabilidad de las cartas, «1 de cada 10 000 veces que derrotas a ese
+   monstruo».
+3. **Pase de Batalla**, como en el juego (la pestaña de misiones, el interruptor, el aviso y el registro).
+4. **`Recogidas.comoEnElJuego`**: lo que manda el servidor al recoger pasa por el catálogo del juego (lo que el juego deja en
+   portugués queda tal cual): «Asistencia: recogí el día 11: 3× Poción Naranja.», «1 quedó por el peso: Cupón NATAL», «la misión
+   «Derrota 10 Lunatic» del día 3», «el cofre del día 3», «el cofre de la semana 2».
+5. **Las plazas y el Maestro**: el nombre que manda el servidor pasa por el catálogo («Praça de EXP» → «Plaza de EXP»; sin nombre,
+   «Plaza de EXP», «de Zeny» o «de MVP»); el del Maestro de la clase también (sin nombre, «el Maestro»).
+6. La carta de la guía del Pistolero: «Esqueleto Arquero».
+7. Lo que no cambia: lo que la app compara con lo que manda el servidor (las opciones del menú de la Guardiana, el NPC «Purificar
+   Minério», los nombres de las trascendidas para reconocer al guía, la región «Covil»), las claves de las preferencias («armazem»,
+   «pracas») y las del protocolo. «Só itens» y «Aventura completa» (el estilo de las misiones) quedan así: el juego en español no
+   las traduce.
+
+### Lo que queda
+
+- El ataque: el juego dice ATQ y MATQ; la app todavía escribe ATK (pendiente desde la v1.251).
+- Lo que dicen los NPC en sus diálogos se muestra como llega.
+
+### Comprobar en vivo
+
+- Registro: «Torre sin Fin: …», «Plaza de EXP: …», «Almacén: abierto (… lugares).», «Cocina: como …», «Asistencia: recogí el día …».
+- Grupo › Combate: «Derrotas» y «Por hora»; sin el medidor del juego, «Monstruos por hora» y «Seg. por monstruo».
+- Bot › Lo que hace la app: «Guardar en el almacén de la Kafra», «Comer y cocinar (la Cocina del juego)», «Usar las plazas de EXP y
+  Zeny», «Subir la Torre sin Fin (gratis)», «Pase de Batalla en grupo».
+
+### Comprobado
+
+- `NombresDeLosSistemasV252Test` (3 pruebas): las plazas con su nombre del juego (y la que el juego deja en portugués, tal cual); lo
+  que se recoge (la Asistencia con «Poción Naranja», el correo con «Cupón NATAL», los eventos con «Derrota 10 Lunatic» y los
+  cofres del día y de la semana); «monstruos» en la Jornada y en el progreso del día.
+- Las pruebas que citaban los nombres viejos, con los del juego: `TorreTest`, `SesionTest`, `RevisionV211Test`,
+  `MisionesSinTrabasTest`, `CambioDeClaseTest`, `NpcDeServicioTest`, `ArmazemTest`, `RecogidasTest`, `MedidorTest` («9 derrotas
+  (270/h)»), `ProgresoDiarioV235Test` y `ZonaV228Test`; lo que llega del servidor en las pruebas sigue en portugués.
+- El núcleo: 198 archivos de prueba, 1.129 pruebas, todas bien. La app, en «Pruebas».

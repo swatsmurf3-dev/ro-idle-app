@@ -58,7 +58,7 @@ object Recogidas {
         else {
             val m = o.optJSONArray("mantidas")
             val quedaron = (0 until (m?.length() ?: 0)).mapNotNull { i ->
-                m?.optJSONObject(i)?.let { Quedo(it.optString("titulo").trim(), it.optString("motivo").trim()) }
+                m?.optJSONObject(i)?.let { Quedo(comoEnElJuego(it.optString("titulo").trim()), it.optString("motivo").trim()) }
             }
             Retiro(maxOf(0, o.optInt("coletadas")), maxOf(0L, o.optLong("zenyTotal")), quedaron)
         }
@@ -76,7 +76,7 @@ object Recogidas {
             val dio = (0 until (itens?.length() ?: 0)).mapNotNull { i ->
                 itens?.optJSONObject(i)?.let { x ->
                     val nombre = x.optString("nome").ifBlank { x.optString("item") }.trim()
-                    if (nombre.isEmpty()) null else "${x.optInt("quantidade", 1)}× $nombre"
+                    if (nombre.isEmpty()) null else "${x.optInt("quantidade", 1)}× ${comoEnElJuego(nombre)}"
                 }
             }
             Presenca(
@@ -88,6 +88,12 @@ object Recogidas {
             )
         }
     } catch (e: Exception) { null }
+
+    /**
+     * Un texto del servidor (el título de una carta, un objeto, una misión) como lo ve quien juega en español (v1.252): con el catálogo
+     * del juego; lo que el juego deja en portugués, tal cual.
+     */
+    fun comoEnElJuego(t: String): String = if (t.isBlank()) t else CatalogoOficial.compartido?.traducir(t) ?: t
 
     /** El rechazo de la Presença en palabras (los textos de la ventana del juego). */
     fun recusaPresenca(codigo: String): String = when (codigo) {
@@ -170,8 +176,8 @@ class Presencia {
     /** Llegó el estado: devuelve si toca recogerla ya. */
     fun alEstado(p: Recogidas.Presenca, ahora: Long): Boolean {
         puede = p.puedeRecoger
-        p.recogido?.let { ultimo = "Presença: recogí el $it" + if (p.alCorreo) " (no cupo en la mochila: fue al correo)." else "." }
-        if (p.recusa != null && !p.puedeRecoger) ultimo = "Presença: ${Recogidas.recusaPresenca(p.recusa)}."
+        p.recogido?.let { ultimo = "Asistencia: recogí el $it" + if (p.alCorreo) " (no cupo en la mochila: fue al correo)." else "." }
+        if (p.recusa != null && !p.puedeRecoger) ultimo = "Asistencia: ${Recogidas.recusaPresenca(p.recusa)}."
         return puede && ahora - recogidaEn >= REPETIR_MS
     }
 
@@ -229,12 +235,12 @@ object EventoDelJuego {
                         if (id.isEmpty() || !cumplida(m)) continue
                         val p = JSONObject().put("acao", "resgatar").put("alvo", "diaria").put("id", id)
                         if (!hoy) p.put("dia", dia)
-                        l += ParaRecoger("diaria:$dia:$id", "la misión «${m.optString("titulo").ifBlank { m.optString("descricao").ifBlank { id } }}» del día $dia", pedido(p))
+                        l += ParaRecoger("diaria:$dia:$id", "la misión «${Recogidas.comoEnElJuego(m.optString("titulo").ifBlank { m.optString("descricao").ifBlank { id } })}» del día $dia", pedido(p))
                     }
                     if (listo(d.optJSONObject("bau"))) {
                         val p = JSONObject().put("acao", "resgatar").put("alvo", "bau")
                         if (!hoy) p.put("dia", dia)
-                        l += ParaRecoger("bau:$dia", "el baúl del día $dia", pedido(p))
+                        l += ParaRecoger("bau:$dia", "el cofre del día $dia", pedido(p))
                     }
                 }
                 val semanas = o.optJSONObject("semanal")?.optJSONArray("semanas")
@@ -249,12 +255,12 @@ object EventoDelJuego {
                         if (id.isEmpty() || !cumplida(m)) continue
                         val p = JSONObject().put("acao", "resgatar").put("alvo", "semanal").put("id", id)
                         if (!actual) p.put("semana", semana)
-                        l += ParaRecoger("semanal:$semana:$id", "la misión «${m.optString("titulo").ifBlank { m.optString("descricao").ifBlank { id } }}» de la semana $semana", pedido(p))
+                        l += ParaRecoger("semanal:$semana:$id", "la misión «${Recogidas.comoEnElJuego(m.optString("titulo").ifBlank { m.optString("descricao").ifBlank { id } })}» de la semana $semana", pedido(p))
                     }
                     if (listo(s.optJSONObject("bau"))) {
                         val p = JSONObject().put("acao", "resgatar").put("alvo", "bau-semanal")
                         if (!actual) p.put("semana", semana)
-                        l += ParaRecoger("bau-semanal:$semana", "el baúl de la semana $semana", pedido(p))
+                        l += ParaRecoger("bau-semanal:$semana", "el cofre de la semana $semana", pedido(p))
                     }
                 }
             }
