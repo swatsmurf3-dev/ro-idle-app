@@ -1105,7 +1105,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (x is PersonajeAcompanante) {
             val a = x.a
             val yo = try { a.luchador(d) } catch (e: Exception) { null }
-            val poc = roidle.nucleo.Pociones.de(a.config?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+            val poc = roidle.nucleo.Pociones.delBot(a.config, d, Autopiloto.modo == Autopiloto.Modo.AUTO)
             val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
             return Entrada(nivel, nivel, yo, poc, hab, a.spMax(), null, true, a.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
                 "Calculado con los números de ${x.quien}")

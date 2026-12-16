@@ -572,7 +572,12 @@ data class Luchador(
 }
 
 /** Una poción para el cálculo: cuánto cura en promedio y cuánto cuesta comprarla. */
-data class Pocion(val id: Int, val nombre: String, val curaProm: Int, val precio: Int)
+/**
+ * Una poción de HP: lo que cura en promedio (sin el bono de VIT), su precio y [umbral], el % de vida bajo el que el bot la toma (el de su
+ * config, `sobrevivencia.pocoesHp.abaixoDe`; v1.256), con el 50 % del juego por omisión. [subeHasta]: hasta dónde puede subirlo el
+ * autopiloto en el mapa donde caza (null: se queda en [umbral]).
+ */
+data class Pocion(val id: Int, val nombre: String, val curaProm: Int, val precio: Int, val umbral: Int = Aguante.UMBRAL, val subeHasta: Int? = null)
 
 object Pociones {
     /** HP promedio que cura cada poción (pre-renovación), antes del bono de VIT. Las condensadas curan igual y pesan menos. */
@@ -616,12 +621,24 @@ object Pociones {
     /** ¿Es muy chica para quien tiene [maximo] (cura menos de la mitad de lo mínimo)? */
     fun muyChica(curaConBono: Double, maximo: Int): Boolean = maximo > 0 && curaConBono < rango(maximo).start * 0.5
 
-    /** La primera poción de HP de la config que se sepa cuánto cura; si ninguna, Poción Roja. */
-    fun de(ids: List<Int>, datos: DatosDelJuego): Pocion {
+    /** La primera poción de HP de la config que se sepa cuánto cura; si ninguna, Poción Roja. La toma bajo el [umbral] % de vida. */
+    fun de(ids: List<Int>, datos: DatosDelJuego, umbral: Int = Aguante.UMBRAL): Pocion {
         val id = ids.firstOrNull { it in CURA } ?: 501
         val o = datos.objeto(id)
         val precio = if (id >= 9_000_000) 0 else (o?.precioCompra?.takeIf { it > 0 } ?: 50)
-        return Pocion(id, o?.nombre ?: "Poción Roja", CURA.getValue(id), precio)
+        return Pocion(id, o?.nombre ?: "Poción Roja", CURA.getValue(id), precio, umbral)
+    }
+
+    /**
+     * La poción de HP del bot con su [config] (v1.256): la primera de su lista que se sepa cuánto cura y el % de vida bajo el que la
+     * toma (`abaixoDe`; el autopiloto lo pone entre el 30 y el 70 %, y en el tanque nunca bajo el 45 o el 50 %). Lo que aguanta en
+     * cada pelea ([Aguante]) se cuenta con ese límite: antes, siempre con el 50 % aunque el bot bebiera al 70 %. Sin config, la Roja al
+     * 50 % del juego. Con el [autopiloto] (en automático), que lo sube donde hace falta, cada mapa se cuenta con lo que pondría ahí
+     * (hasta [Aguante.UMBRAL_MAX]).
+     */
+    fun delBot(config: JSONObject?, datos: DatosDelJuego, autopiloto: Boolean = false): Pocion {
+        val (ids, umbral) = config?.let { EditarConfig.pocionesDe(it, "pocoesHp") } ?: (emptyList<Int>() to Aguante.UMBRAL)
+        return de(ids, datos, umbral).copy(subeHasta = if (autopiloto) Aguante.UMBRAL_MAX else null)
     }
 }
 
@@ -689,6 +706,11 @@ data class Rendimiento(
      * por lo que gastas ([pocionesHora] de más de 400), no porque una pelea te pueda dejar sin vida.
      */
     val aguanta: Boolean = true,
+    /**
+     * El % de vida bajo el que se contó la poción (v1.256): el de la config del bot o, con el autopiloto, el que pondría aquí (lo sube
+     * si con el de ahora una pelea queda peor; [Pocion.subeHasta]).
+     */
+    val umbralPocion: Int = Aguante.UMBRAL,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 
@@ -1196,9 +1218,10 @@ object MotorDeCaza {
         val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
         // Cada pelea, como la juega el ayudante automático del juego (v1.247, [Aguante]): la vida baja con lo que te quitan por segundo
-        // menos lo que recuperas (solo y lo que te curan) y, bajo el 50 %, toma un trago cada 0,8 s. Te puede matar si las pociones no
-        // alcanzan y la pelea dura lo bastante, o si un golpe se lleva lo que queda en lo más bajo. Antes se comparaba todo lo que te
-        // quitan en la pelea con tu vida, sin pociones ni curas: una pelea larga contra uno que pega poco salía mortal.
+        // menos lo que recuperas (solo y lo que te curan) y, bajo el límite de tu config (v1.256; sin config, el 50 % del juego), toma un
+        // trago cada 0,8 s. Te puede matar si las pociones no alcanzan y la pelea dura lo bastante, o si un golpe se lleva lo que queda
+        // en lo más bajo. Antes se comparaba todo lo que te quitan en la pelea con tu vida, sin pociones ni curas: una pelea larga contra
+        // uno que pega poco salía mortal.
         // Se miran la pelea con cada monstruo, esa misma con el agresivo que se suma (si pasa al menos una vez por hora: antes solo
         // contaba al que matas y un mapa con agresivos salía más seguro de lo que es) y la de su Elite (el triple de vida, v1.186).
         // En una pelea de área te pegan varios a la vez (hasta 3; v1.188). Si la caza gasta pociones, la vida se queda en el límite:
@@ -1206,44 +1229,59 @@ object MotorDeCaza {
         val atacantes = if (porPelea > 1.0) estrategia?.atacantesEnArea ?: 1.0 else 1.0
         val hpMaxD = yo.hpMax.toDouble()
         val empiezaLlena = pierde <= 0
-        fun aguanta(dps: Double, seg: Double, golpe: Double) = Aguante.pelea(hpMaxD, dps, seg, golpe, regen, cura, Aguante.UMBRAL, empiezaLlena)
         fun peorQue(a: Aguante.Resultado, b: Aguante.Resultado?) = b == null || a.nivel > b.nivel || (a.nivel == b.nivel && a.vidaMinima < b.vidaMinima)
         val dpsDe = peleas.map { dpsContra(yo, it.monstruo) * atacantes }
         // El peor golpe es uno solo, el del que más pega: lo que llegan a sumar los demás en el mismo rato ya va en lo que te quitan por
         // segundo (la vida más baja es la del límite menos lo que entra entre trago y trago).
         val golpeDe = peleas.map { Aguante.golpeMax(yo, it.monstruo) }
-        var peorAguante: Aguante.Resultado? = null
-        var peorDe: Pelea? = null
-        var golpeQuien: String? = null
-        for (i in peleas.indices) aguanta(dpsDe[i], expuesto(peleas[i]), golpeDe[i]).let { a ->
-            if (peorQue(a, peorAguante)) { peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre }
-        }
-        val sinAgregados = peorAguante
-        var peor = peleas.maxOf { it.danoRecibido } * atacantes
-        var peorConQuien: String? = null
-        for (i in peleas.indices) for ((m, n, dps) in dpsAg) {
-            val vecesHora = abatesHora * pesos[i] / total * ag.pSuma * n / nAg
-            if (vecesHora < 1.0) continue
-            val golpeAg = Aguante.golpeMax(yo, m)
-            val a = aguanta(dpsDe[i] + dps, expuesto(peleas[i]), max(golpeDe[i], golpeAg))
-            if (peorQue(a, peorAguante) && (sinAgregados == null || a.nivel > sinAgregados.nivel)) {
-                peorAguante = a; peorDe = peleas[i]
-                golpeQuien = if (golpeAg > golpeDe[i]) m.nombre else peleas[i].monstruo.nombre
-                peor = (dpsDe[i] + dps) * expuesto(peleas[i]); peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}"
+        /** La peor pelea con la poción tomada bajo el [umbral] % de vida: cómo termina, contra quién y lo que te quita. */
+        class Peor(val aguante: Aguante.Resultado?, val de: Pelea?, val golpeQuien: String?, val dano: Double, val conQuien: String?,
+                   val danoElite: Double, val eliteDe: String?)
+        fun peorPelea(umbral: Int): Peor {
+            fun aguanta(dps: Double, seg: Double, golpe: Double) = Aguante.pelea(hpMaxD, dps, seg, golpe, regen, cura, umbral, empiezaLlena)
+            var peorAguante: Aguante.Resultado? = null
+            var peorDe: Pelea? = null
+            var golpeQuien: String? = null
+            for (i in peleas.indices) aguanta(dpsDe[i], expuesto(peleas[i]), golpeDe[i]).let { a ->
+                if (peorQue(a, peorAguante)) { peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre }
             }
-        }
-        val conAgresivos = peorAguante
-        var peorElite = 0.0
-        var eliteDe: String? = null
-        for (i in peleas.indices) {
-            if (abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
-            val a = aguanta(dpsDe[i], expuesto(peleas[i]) * VIDA_ELITE, golpeDe[i])
-            if (peorQue(a, peorAguante) && (conAgresivos == null || a.nivel > conAgresivos.nivel)) {
-                peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre
-                peorElite = dpsDe[i] * expuesto(peleas[i]) * VIDA_ELITE; eliteDe = peleas[i].monstruo.nombre
+            val sinAgregados = peorAguante
+            var peor = peleas.maxOf { it.danoRecibido } * atacantes
+            var peorConQuien: String? = null
+            for (i in peleas.indices) for ((m, n, dps) in dpsAg) {
+                val vecesHora = abatesHora * pesos[i] / total * ag.pSuma * n / nAg
+                if (vecesHora < 1.0) continue
+                val golpeAg = Aguante.golpeMax(yo, m)
+                val a = aguanta(dpsDe[i] + dps, expuesto(peleas[i]), max(golpeDe[i], golpeAg))
+                if (peorQue(a, peorAguante) && (sinAgregados == null || a.nivel > sinAgregados.nivel)) {
+                    peorAguante = a; peorDe = peleas[i]
+                    golpeQuien = if (golpeAg > golpeDe[i]) m.nombre else peleas[i].monstruo.nombre
+                    peor = (dpsDe[i] + dps) * expuesto(peleas[i]); peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}"
+                }
             }
+            val conAgresivos = peorAguante
+            var peorElite = 0.0
+            var eliteDe: String? = null
+            for (i in peleas.indices) {
+                if (abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
+                val a = aguanta(dpsDe[i], expuesto(peleas[i]) * VIDA_ELITE, golpeDe[i])
+                if (peorQue(a, peorAguante) && (conAgresivos == null || a.nivel > conAgresivos.nivel)) {
+                    peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre
+                    peorElite = dpsDe[i] * expuesto(peleas[i]) * VIDA_ELITE; eliteDe = peleas[i].monstruo.nombre
+                }
+            }
+            return Peor(peorAguante, peorDe, golpeQuien, peor, peorConQuien, peorElite, eliteDe)
         }
-        val aguante = peorAguante
+        // Con el % de vida al que bebe tu bot (v1.256); si el autopiloto puede subirlo, con el que pondría aquí: el más bajo con el que la
+        // pelea queda como con lo más alto que pone.
+        val (umbralPocion, peorP) = Aguante.elegirUmbral(pocion.umbral, pocion.subeHasta, { it.aguante?.nivel ?: Aguante.Nivel.AGUANTA }) { peorPelea(it) }
+        val peorDe = peorP.de
+        val golpeQuien = peorP.golpeQuien
+        val peor = peorP.dano
+        val peorConQuien = peorP.conQuien
+        val peorElite = peorP.danoElite
+        val eliteDe = peorP.eliteDe
+        val aguante = peorP.aguante
         val riesgoCalculado = when {
             aguante?.nivel == Aguante.Nivel.CAE -> Riesgo.MORTAL
             aguante?.nivel == Aguante.Nivel.JUSTO || pocionesHora > 400 -> Riesgo.ARRIESGADO
@@ -1312,7 +1350,7 @@ object MotorDeCaza {
                 notas += "Tardas más de 1 min en matar a: " + l.joinToString(", ") { it.monstruo.nombre } + "."
             }
             peleasNotas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
-                notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
+                notas += "Pegan fuerte: " + l.joinToString(", ") { it.monstruo.nombre + " (~%,.0f HP por pelea)".format(it.danoRecibido) } + "."
             }
             val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
             if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
@@ -1331,7 +1369,7 @@ object MotorDeCaza {
                     Aguante.Motivo.GOLPE -> "${golpeQuienNota ?: quien} pega hasta ~%,.0f de un golpe y en lo más bajo de la pelea${if (peorConQuienNota != null) " (con $peorConQuienNota)" else ""} te quedan ~%,.0f HP.".format(
                         a.golpe, a.vidaMinima)
                     else -> "contra $quien te quitan ~%,.0f HP por segundo y ${pocion.nombre} (un trago cada 0,8 s bajo el %d %% de vida) cura ~%,.0f por segundo".format(
-                        a.dps, Aguante.UMBRAL, a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": " + duracionQueNoAlcanza(expuesto(p) * (if (eliteDe != null) VIDA_ELITE else 1.0))
+                        a.dps, umbralPocion.coerceIn(1, 99), a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": " + duracionQueNoAlcanza(expuesto(p) * (if (eliteDe != null) VIDA_ELITE else 1.0))
                         else ": alcanza apenas.")
                 }
             }
@@ -1375,6 +1413,7 @@ object MotorDeCaza {
             abatesSinEspera = sinEspera, ofertaSolo = if (info.reaparicionSeg > 0) conReaparicion(sinEspera, info.reaparicionSeg, total, 0) else 0.0,
             otrosEnElCanal = gente,
             aguanta = aguante == null || aguante.nivel == Aguante.Nivel.AGUANTA || horasSinMorir >= MemoriaDeMapas.HORAS_SIN_MORIR,
+            umbralPocion = umbralPocion,
         )
     }
 

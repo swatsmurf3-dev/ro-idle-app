@@ -7855,3 +7855,82 @@ cada uno va solo cuando lo necesita.
     registro.
 - `TiendaTest`, `PocionesCompactasTest`, `CompraDePocionesTest` y `DiagnosticoV173Test` (la plaza durante el pase), como antes.
 - El núcleo: 201 archivos de prueba, 1.149 pruebas, todas bien. La app, en «Pruebas».
+
+## El riesgo con el % de vida al que bebe el bot (v1.256, 16-dic-2026)
+
+**Pedido:** «Continua buscando y corrigiendo errores o mejorando». Lo que quedaba de la v1.247: «El cálculo usa el 50 %, el límite del
+juego. Si el bot toma las pociones con otro (el autopiloto lo elige entre el 30 y el 70 %), la cuenta no lo sigue.»
+
+### Lo que pasaba
+
+Lo que aguantas en cada pelea (`Aguante`, v1.247) se contaba siempre con un trago cada 0,8 s bajo el 50 % de vida, el límite del ayudante
+del juego por omisión. Pero el bot de cada personaje toma la poción al % de su config (`sobrevivencia.pocoesHp.abaixoDe`), que el
+autopiloto mueve entre el 30 y el 70 % con su simulación de pociones (y en el tanque no deja bajo el 45 o el 50 %):
+
+- Quien bebe al 70 % llega a lo más bajo de la pelea con más vida: un golpe fuerte que al 50 % «te puede matar» a él no lo mata. El
+  cálculo no lo veía.
+- Quien bebe al 30 % llega con menos: al revés.
+- Y el autopiloto elegía el % con su simulación sin mirar este cálculo: podía dejar el bot al 30 % en un mapa donde, según lo que
+  aguanta, un golpe se lleva lo que queda al 30 % y no al 50.
+
+### Qué cambia
+
+1. **Cada pelea con el % del bot.** La poción de cada personaje lleva el % de su config (`Pociones.delBot`): la lista de mapas, la
+   elección de mapa, el farmeo del equipo y lo que aguanta el tanque del grupo se cuentan con ese límite. La nota del desgaste lo dice:
+   «Poción Blanca (un trago cada 0,8 s bajo el 70 % de vida) cura ~…».
+2. **Con el autopiloto en automático, el % que pondría en cada mapa.** Como el autopiloto lo sube donde hace falta, cada mapa se cuenta
+   con el que pondría ahí: el más bajo, de 10 en 10 desde el de la config, con el que la peor pelea queda como con el 70 % (lo más alto
+   que pone). Así, un bot que hoy bebe al 30 % en un mapa fácil no ve «te puede matar» en los mapas donde al 40 o al 60 % aguanta. Con
+   el autopiloto apagado o en «me pregunta», el de la config tal cual.
+3. **El autopiloto sube el % donde lo pide la peor pelea.** En el mapa donde caza, el % de tu principal no queda por debajo del que
+   necesita su peor pelea (solo, la suya; en el grupo, si es el tanque, la del grupo): «Pociones: …; al 60% para aguantar la peor pelea
+   del mapa (ahora: al 30%)». Lo mismo el acompañante tanque (con lo que aguanta el grupo) y el acompañante que caza aparte (en otro
+   mapa o en su prueba de clase), hasta el 70 %. Antes la simulación podía dejarlo al 30 % mientras la lista de mapas decía «te puede
+   matar» en ese mismo mapa.
+4. Lo que gasta no cambia: las pociones reponen lo mismo, solo que antes.
+5. «Pegan fuerte» va con los miles separados, como las demás notas: «Owl Baron (~1.062.813 HP por pelea)» (antes «~1062813»).
+
+Mapas que salen «te puede matar» (de 232, sin lo medido) según el % al que bebe el bot:
+
+| Personaje | al 30 % | al 50 % (como antes) | al 70 % |
+|---|---|---|---|
+| Caballero 70 (Poción Blanca) | 31 | 28 | 27 |
+| Cazador 68 (Poción Blanca) | 77 | 57 | 53 |
+| Espadachín 40 (Poción Roja) | 143 | 142 | 140 |
+| Caballero 70 + Cazador 68, en grupo | 27 | 25 | 24 |
+
+Con el autopiloto en automático, cualquiera de ellos cuenta como la columna del 70 %: el autopiloto le pone en cada mapa lo que necesita.
+
+### Lo que queda
+
+- El acompañante que va con el grupo sin ser el tanque se queda con el % de su papel (35 %): el cálculo del grupo solo mira lo que
+  aguanta el tanque.
+- En un acompañante, el % que sube el autopiloto no vuelve a bajar solo (como el de su papel); en tu principal baja con la simulación
+  (tres vueltas seguidas y de a 10).
+- La simulación de muertes por hora del autopiloto (`SimuladorDeRiesgo`: con qué poción y a qué %) no cambia; ahora tampoco baja del que
+  pide la peor pelea.
+- Las habilidades de los monstruos siguen sin contarse: solo su golpe normal.
+
+### Comprobar en vivo
+
+- En la lista de mapas, la nota del desgaste con el % de tu bot, o con el que pondría el autopiloto.
+- En «Lo que propone» o en el registro, en un mapa donde un golpe fuerte te deja con poca vida: «Pociones: …; al 60% para aguantar la peor
+  pelea del mapa (ahora: al 30%)».
+- En la config del bot del tanque, el % sube en los mapas donde pegan fuerte (hasta el 70 %).
+
+### Comprobado
+
+- `UmbralDePocionV256Test` (9 pruebas):
+  - la poción del bot lleva el % de su config (sin config, la Roja al 50 %; sin el %, el 50);
+  - bebiendo al 70 % llega a lo más bajo de la pelea con 200 HP más que al 50 % y el golpe de 600 ya no lo mata;
+  - en ama_dun03 el Caballero al 50 % «te puede matar» y al 70 % «arriesgado», con las mismas pociones por hora; al 30 % la nota dice
+    «bajo el 30 % de vida»; en c_tower1, al 30 % «te puede matar» y al 50 % «arriesgado»;
+  - beber antes nunca sube el riesgo (siete mapas);
+  - en grupo cuenta el % del bot del tanque (juperos_02 y nif_fild02);
+  - el autopiloto sube el % solo hasta donde mejora la pelea (de 10 en 10; sin autopiloto o si ya está igual, se queda);
+  - con el autopiloto el mapa se cuenta con el % que pondría ahí (ama_dun03 «arriesgado» desde el 30 %; c_tower1 sube al 40 %; donde
+    ya aguanta, el suyo);
+  - en grupo, el tanque con el autopiloto (juperos_02 sube al 60–70 %);
+  - «Pegan fuerte» con los miles separados.
+- `RiesgoConPocionesV247Test` (15 pruebas), como antes.
+- El núcleo: 202 archivos de prueba, 1.158 pruebas, todas bien. La app, en «Pruebas».

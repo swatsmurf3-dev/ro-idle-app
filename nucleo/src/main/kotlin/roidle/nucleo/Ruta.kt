@@ -186,6 +186,8 @@ object CazaEnGrupo {
          * [MemoriaDeMapas.HORAS_SIN_MORIR] o más sin morir. Si el riesgo es «arriesgado», es solo por lo que gasta en pociones.
          */
         val aguanta: Boolean = true,
+        /** El % de vida bajo el que se contó la poción del tanque (v1.256): el de su bot o el que el autopiloto le pondría aquí. */
+        val umbralTanque: Int = Aguante.UMBRAL,
     ) {
         /** «Arriesgado» solo por las pociones (v1.248): el tanque aguanta cada pelea, pero gasta más de 400 por hora. */
         val arriesgadoPorPociones: Boolean get() = riesgo == Riesgo.ARRIESGADO && aguanta
@@ -280,18 +282,23 @@ object CazaEnGrupo {
         val regenNatural = max(0.0, MotorDeCaza.regenSeg(tanque.yo) - tanque.yo.curaExtraSeg)
         val pocionesTanque = max(0.0, pierdeAbate - regenNatural * segPorAbate) / cura * abates
         // Lo que aguanta el tanque en cada pelea, como en el cálculo de uno solo (v1.247, [Aguante]): con lo que recupera solo, lo que le
-        // curan y un trago cada 0,8 s bajo el 50 %; también la del Elite (triple de vida) si sale al menos una vez por hora (v1.186).
-        // Antes se comparaba lo que le quitan en la pelea con su vida, sin pociones: una pelea larga salía mortal.
+        // curan y un trago cada 0,8 s bajo el límite de su bot (v1.256); también la del Elite (triple de vida) si sale al menos una vez
+        // por hora (v1.186). Antes se comparaba lo que le quitan en la pelea con su vida, sin pociones: una pelea larga salía mortal.
         val regen = MotorDeCaza.regenSeg(tanque.yo)
         val empiezaLlena = pocionesTanque <= 0.0
-        var peor: Aguante.Resultado? = null
-        for (i in ids.indices) {
-            if (segTanque[i] <= 0) continue
-            val elite = abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0
-            val a = Aguante.pelea(tanque.yo.hpMax.toDouble(), dpsTanque[i], segTanque[i] * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0), golpeTanque[i],
-                regen, cura, Aguante.UMBRAL, empiezaLlena)
-            if (peor == null || a.nivel > peor.nivel) peor = a
+        fun peorDelTanque(umbral: Int): Aguante.Resultado? {
+            var peor: Aguante.Resultado? = null
+            for (i in ids.indices) {
+                if (segTanque[i] <= 0) continue
+                val elite = abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0
+                val a = Aguante.pelea(tanque.yo.hpMax.toDouble(), dpsTanque[i], segTanque[i] * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0), golpeTanque[i],
+                    regen, cura, umbral, empiezaLlena)
+                if (peor == null || a.nivel > peor.nivel) peor = a
+            }
+            return peor
         }
+        // Con el % al que bebe el bot del tanque, o con el que el autopiloto le pondría aquí (v1.256).
+        val (umbralTanque, peor) = Aguante.elegirUmbral(pocion.umbral, pocion.subeHasta, { it?.nivel ?: Aguante.Nivel.AGUANTA }) { peorDelTanque(it) }
         val calculado = when {
             peor?.nivel == Aguante.Nivel.CAE -> Riesgo.MORTAL
             peor?.nivel == Aguante.Nivel.JUSTO || pocionesTanque > 400 -> Riesgo.ARRIESGADO
@@ -305,7 +312,7 @@ object CazaEnGrupo {
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
         return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,
             ids.indices.associate { i -> ids[i] to abates * pesos[i] / total }, tanque.nombre, if (segPeleas > 0) brutoTanque / segPeleas else 0.0,
-            pocionesTanque, peor == null || peor.nivel == Aguante.Nivel.AGUANTA || sinMorir)
+            pocionesTanque, peor == null || peor.nivel == Aguante.Nivel.AGUANTA || sinMorir, umbralTanque)
     }
 
     /**
