@@ -23,7 +23,7 @@ object Id {
     const val CH_ENTER = 0x0065
     const val CH_SELECT_CHAR = 0x0066
     const val CH_CHARLIST_REQ = 0x09a1
-    /** Crear un personaje (36 bytes, packetver >= 20151001; v1.252). */
+    /** Crear un personaje (36 bytes, packetver >= 20151001; v1.256). */
     const val CH_MAKE_CHAR3 = 0x0a39
     const val CZ_PING = 0x0187
 

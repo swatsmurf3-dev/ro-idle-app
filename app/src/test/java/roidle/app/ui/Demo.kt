@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
  * las pantallas se dibujan con esto y se comparan con las capturas del diseño.
  */
 object Demo {
-    /** «Crear cuenta» (v1.255): los datos que inventa la app, siempre los mismos en las capturas, y el correo del jugador. */
+    /** «Crear cuenta» (v1.259): los datos que inventa la app, siempre los mismos en las capturas, y el correo del jugador. */
     fun cuentaNueva(femenino: Boolean = false, estado: EstadoCuentaNueva = EstadoCuentaNueva.BORRADOR, aviso: String = "", paso: String = "",
                     nombreEnUso: Boolean = false, destino: String = "Va a ser tu acompañante 2: al terminar, se conecta con tu grupo.",
                     correo: String = CORREO): CuentaNuevaVista {
@@ -55,7 +55,7 @@ object Demo {
     private fun hab(n: String, nv: Int, u: UsoHabilidad) = HabilidadVista(n, nv, u)
     private fun moch(n: String, c: Int, v: String, t: EtiquetaObjeto? = null) = FilaMochila(n, c, t, v)
 
-    // v1.254: cada uno con lo suyo (en Bot › Bot del juego se ven los 4 de un vistazo).
+    // v1.258: cada uno con lo suyo (en Bot › Bot del juego se ven los 4 de un vistazo).
     private fun bot(skills: List<HabilidadVista>, modo: Int = 1, hp: Int = 50, sp: Int = 35, cambiado: Boolean = false,
                     disponibles: List<SkillVista> = emptyList()) = BotJuegoVista(modo, hp, sp,
         skills.filter { it.uso == UsoHabilidad.ATAQUE }.mapIndexed { i, h -> SkillVista(i, h.nombre, h.nivel) }, disponibles, true, 6,
@@ -74,7 +74,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Casco", 4, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000, cartas = 1),
-                Pieza("Arma", "Mandoble", 7, "ATK 160", 6, "Oridecon", 5000),
+                Pieza("Arma", "Mandoble", 7, "ATQ 160", 6, "Oridecon", 5000),
                 Pieza("Capa", "Manto", 3, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "mejor en tienda",
                     mejor = MejorOpcionVista("Manto de Muffler", "32.000 z", "DEF 2 · FLEE +10", "Tienda de Prontera", 2502)),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
@@ -120,7 +120,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Casco", 3, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000),
-                Pieza("Arma", "Espada", 6, "ATK 100", 7, "Oridecon", 5000),
+                Pieza("Arma", "Espada", 6, "ATQ 100", 7, "Oridecon", 5000),
                 Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000, cartas = 1),
                 Pieza("Capa", "Manto", 2, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Sandalias", 0, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "Botas en tienda",
@@ -159,10 +159,10 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Sombrero de vaquero", 4, "DEF 3", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Chaqueta de cuero", 5, "DEF 4", 4, "Elunium", 2000),
-                Pieza("Arma", "Rifle", 6, "ATK 150", 5, "Oridecon", 5000),
+                Pieza("Arma", "Rifle", 6, "ATQ 150", 5, "Oridecon", 5000),
                 Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
-                Pieza("Munición", "Balas de plata", 0, "ATK +15 · Sagrado", e = EstadoFila.VACIO, nota = "se acabaron", comprar = true),
+                Pieza("Munición", "Balas de plata", 0, "ATQ +15 · Sagrado", e = EstadoFila.VACIO, nota = "se acabaron", comprar = true),
             ).mapIndexed { j, x -> fila("a1", j, x, vesperMats) },
             BuildVista("Rifle · DES y AGI", true, "hasta Nv 70",
                 atr(Triple("FUE", 1, 1), Triple("AGI", 40, 50), Triple("VIT", 20, 20), Triple("INT", 1, 1), Triple("DES", 75, 80), Triple("SUE", 10, 10)),
@@ -184,7 +184,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Bonete", 4, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Túnica de santo", 5, "DEF 6", 4, "Elunium", 2000, cartas = 1),
-                Pieza("Arma", "Maza", 4, "ATK 80", 7, "Oridecon", 5000),
+                Pieza("Arma", "Maza", 4, "ATQ 80", 7, "Oridecon", 5000),
                 Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000),
                 Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
@@ -230,18 +230,18 @@ object Demo {
             opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), 0, "Qué compra y farmea"),
                 OpcionesDeParte(listOf("El arma primero", "Todo por igual"), 0, "Refino arriesgado (arriba del nivel seguro)")),
             ultimo = "Hace 8 min · Arkan: Voy a refinar Mandoble +7 → +8 con Oridecon (sobran 41.000 z de la reserva)."),
-        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM,
+        ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM,
             ultimo = "Hace 40 min · Bruma: Guardé 14 objetos (la mochila quedó al 38 %)."),
-        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA,
+        ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA,
             ultimo = "Hace 12 min · Arkan: Como Ensalada de Fuerza (FUE +1 por 20 min)."),
         ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM,
             ultimo = "Hace 2 h · Lumen: Registré Carta Poring y Carta Fabre."),
         ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX,
             ultimo = "Encendido · todavía nada en esta sesión"),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
-        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
+        ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
+        ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
-        ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
+        ParteAutomatica("pase", "Pase de Batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
         // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
@@ -302,7 +302,7 @@ object Demo {
                 val tope = grupo.first().second
                 val total = m.exp.toDouble()
                 val detalle = DetalleMapa(
-                    porHora = listOf(corto(total) to "EXP de todos", "${m.ab}" to "abates", "+${m.zeny} k" to "zeny (botín)"),
+                    porHora = listOf(corto(total) to "EXP de todos", "${m.ab}" to "monstruos", "+${m.zeny} k" to "zeny (botín)"),
                     cadaUno = grupo.map { (n, f) -> ExpDeUno(n, corto(total * f), (f / tope).toFloat()) },
                     monstruos = m.monstruos.mapIndexed { i, (n, nv) -> MonstruoDelMapa(n, nv, "~${(m.ab * listOf(0.45, 0.3, 0.17, 0.08)[i]).toInt()} por hora") },
                     materiales = if (meta == MetaMapa.MEJORA) listOf("Oridecon en bruto" to "0,4 por hora", "Elunium en bruto" to "0,9 por hora") else emptyList(),
@@ -312,14 +312,14 @@ object Demo {
                         Riesgo.ARRIESGADO -> "Arriesgado: alguna pelea puede dejar al tanque, Bruma, con poca vida, aun con ~180 pociones por hora."
                         Riesgo.MORTAL -> "Te puede matar: hay peleas que el tanque, Bruma, no aguanta."
                     } + " ${m.jugadores} jugadores en el mapa.")
-                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} abates/h", m.aqui, niveles = m.niveles,
+                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} monstruos/h", m.aqui, niveles = m.niveles,
                     monstruos = m.monstruos.joinToString(" · ") { it.first }, detalle = detalle)
             }, grupo = true, sePuedeFijar = true)
     }
 
     fun ahoraMapa(fijado: Boolean = false) = AhoraMapa("pay_fild01", "Bosque de Payon",
         if (fijado) "AHORA · LO FIJASTE" else "AHORA · LO ELIGE EL AUTOPILOTO", Riesgo.SEGURO,
-        listOf("1,24 M" to "EXP/h", "+42 k" to "zeny/h", "412" to "abates/h"), medido = true,
+        listOf("1,24 M" to "EXP/h", "+42 k" to "zeny/h", "412" to "monstruos/h"), medido = true,
         siguiente = if (fijado) "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
         else "El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más.", fijado = fijado)
 

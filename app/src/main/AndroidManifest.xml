@@ -31,7 +31,7 @@
 
         <activity android:name=".MotorWikiActivity" android:exported="false" />
 
-        <!-- La página oficial para crear una cuenta, dentro de la app (v1.252). -->
+        <!-- La página oficial para crear una cuenta, dentro de la app (v1.256). -->
         <activity
             android:name=".CrearCuentaActivity"
             android:exported="false"

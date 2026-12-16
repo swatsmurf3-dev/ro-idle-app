@@ -7,7 +7,7 @@ package roidle.nucleo
 class TelemetriaCombate {
     data class Resumen(val segundos: Double, val abates: Int, val muertes: Int, val hpSube: Long, val hpBaja: Long,
         val spSube: Long, val spBaja: Long, val estados: Map<Int, Double>, val compartidos: Int = 0) {
-        fun texto(): String = "última ventana %.0f s · %d abates · %d muertes · HP +%d/-%d · SP +%d/-%d (variaciones, no atribución)".format(segundos, abates, muertes, hpSube, hpBaja, spSube, spBaja) + " · propias ${abates-compartidos}, compartidas $compartidos" +
+        fun texto(): String = "última ventana %.0f s · %d monstruos · %d muertes · HP +%d/-%d · SP +%d/-%d (variaciones, no atribución)".format(segundos, abates, muertes, hpSube, hpBaja, spSube, spBaja) + " · propios ${abates-compartidos}, compartidos $compartidos" +
             if (estados.isEmpty()) " · sin estados observados" else " · estados (tiempo observado): " + estados.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${"%.0f".format(it.value * 100)}%" }
     }
     private var contexto: String? = null

@@ -38,7 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Bot (v1.254): dos partes. «Lo que hace la app»: el autopiloto (el modo, dónde cazan y qué hará con el mapa), lo que espera tu «Hazlo» y
+ * Bot (v1.258): dos partes. «Lo que hace la app»: el autopiloto (el modo, dónde cazan y qué hará con el mapa), lo que espera tu «Hazlo» y
  * los interruptores en grupos, cada uno con lo último que hizo. «Bot del juego»: el bot del servidor de cada personaje, los 4 de un
  * vistazo y el elegido por secciones (cómo ataca, pociones, habilidades, botín y monstruos). Desde la v1.204 es el único lugar con el modo
  * y los interruptores de la app.
@@ -63,7 +63,7 @@ fun textoDelModo(modo: Int): String = when (modo) {
     else -> "Cambia de mapa, pociones y habilidades cuando conviene."
 }
 
-/** Los interruptores en grupos (v1.254), con su icono. Uno que no esté aquí va a «Más». */
+/** Los interruptores en grupos (v1.258), con su icono. Uno que no esté aquí va a «Más». */
 private val GRUPOS_DE_PARTES = listOf(
     "Equipo y mochila" to listOf("equipo", "armazem", "album", "codex"),
     "Comida y contenido del juego" to listOf("culinaria", "pracas", "torre", "pase"),

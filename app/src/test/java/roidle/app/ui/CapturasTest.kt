@@ -63,7 +63,7 @@ class CapturasTest {
     @Test fun habilidades() = capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.HABILIDADES }
     @Test fun mochila() = capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MOCHILA }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
-    // v1.253: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
+    // v1.257: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
     @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mapasSegundoAbierto() = capturar("08b-mapas-otro-abierto") {
         it.pestana = Pestana.MAPAS; it.mapaAbierto = 1
@@ -78,7 +78,7 @@ class CapturasTest {
         it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.objeto = ObjetoBuscable(984, "Oridecon", TipoObjeto.REFINO)
     }
     @Test fun mapasBusqueda() = capturar("10b-mapas-busqueda") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.busqueda = "car" }
-    // v1.254: Bot en dos partes; la de la app, entera (el modo, lo que espera tu OK y los interruptores en grupos con lo último que hicieron).
+    // v1.258: Bot en dos partes; la de la app, entera (el modo, lo que espera tu OK y los interruptores en grupos con lo último que hicieron).
     @Test fun botLaApp() = capturar("11-bot-la-app") { it.pestana = Pestana.BOT }
     @Test @Config(qualifiers = "w396dp-h2100dp-xhdpi") fun botLaAppEntera() = capturar("11b-bot-la-app-entera") { it.pestana = Pestana.BOT }
     @Test @Config(qualifiers = "w396dp-h1850dp-xhdpi") fun botDelJuego() =
@@ -88,7 +88,7 @@ class CapturasTest {
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
     @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
-    // v1.252: crear cuenta y personaje en la pantalla de inicio.
+    // v1.256: crear cuenta y personaje en la pantalla de inicio.
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonaje() =
         capturar("16b-crear-personaje", ControlDemo(activa = false, creacion = CreacionVista(nombre = "Nyx_Arcana"))) { it.crearPersonaje = true }
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonajeNombreMalo() =
@@ -99,7 +99,7 @@ class CapturasTest {
         ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.LISTO, nombre = "Nyx_Arcana", ranura = 2, usuario = "arkan@gremio")))
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeNoCreado() = capturar("16f-personaje-no-creado",
         ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.FALLO, nombre = "Nyx_Arcana", motivo = "Este nombre ya está en uso.", usuario = "arkan@gremio")))
-    // v1.255: crear cuenta con datos inventados; la página del juego se abre ya rellenada y la app sigue sola.
+    // v1.259: crear cuenta con datos inventados; la página del juego se abre ya rellenada y la app sigue sola.
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuenta() =
         capturar("16g-crear-cuenta", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva())) { it.crearCuenta = true }
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaSinCorreo() =

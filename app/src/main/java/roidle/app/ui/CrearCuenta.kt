@@ -33,7 +33,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 /**
- * «Crear cuenta» de la pantalla de inicio (v1.255): los datos que inventa la app (o los tuyos), tu correo (el juego pide uno de verdad;
+ * «Crear cuenta» de la pantalla de inicio (v1.259): los datos que inventa la app (o los tuyos), tu correo (el juego pide uno de verdad;
  * la app lo recuerda), el personaje, dónde va a quedar y «Crear la cuenta en el juego». Después, cómo va el personaje y dónde quedó.
  * Al abrirla sin ninguna en curso, la app inventa una.
  */

@@ -11,7 +11,7 @@ interface ControlUi {
     // ── Consultas ─────────────────────────────────────────────────────────────────────────────
     /** El ranking de mapas para [clave] (o el grupo) con [meta]; puede volver «calculando» y llegar después. */
     fun mapas(clave: String?, meta: MetaMapa): VistaMapas
-    /** Dónde cazan ahora [clave] (o el grupo), arriba de Mapas (v1.253); null si no está cazando. */
+    /** Dónde cazan ahora [clave] (o el grupo), arriba de Mapas (v1.257); null si no está cazando. */
     fun ahoraMapa(clave: String?): AhoraMapa? = null
     fun buscarObjetos(texto: String): List<ObjetoBuscable>
     fun faltantes(): List<Faltante>
@@ -28,9 +28,9 @@ interface ControlUi {
     fun comprarYPoner(clave: String, fila: FilaEquipo): String?
     fun comprar(clave: String, fila: FilaEquipo): String?
     fun irACazar(clave: String?, mapa: FilaMapa): String?
-    /** «Fijar aquí» (v1.253): van a [mapa] y se quedan ahí hasta soltarlo; el autopiloto no los mueve. */
+    /** «Fijar aquí» (v1.257): van a [mapa] y se quedan ahí hasta soltarlo; el autopiloto no los mueve. */
     fun fijarMapa(clave: String?, mapa: FilaMapa): String? = null
-    /** Suelta el mapa fijado (v1.253): el autopiloto vuelve a elegir. */
+    /** Suelta el mapa fijado (v1.257): el autopiloto vuelve a elegir. */
     fun soltarMapa(): String? = null
     fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String?
     fun entregarMision(clave: String, mision: MisionVista): String?
@@ -42,9 +42,9 @@ interface ControlUi {
     fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
-    /** «Hazlo» en una propuesta del autopiloto ([PropuestaVista.clave]; v1.254). */
+    /** «Hazlo» en una propuesta del autopiloto ([PropuestaVista.clave]; v1.258). */
     fun hacerPropuesta(clave: String): String? = null
-    /** «Ahora no»: no la vuelve a proponer en 1 h (v1.254). */
+    /** «Ahora no»: no la vuelve a proponer en 1 h (v1.258). */
     fun posponerPropuesta(clave: String): String? = null
 
     // ── Actualizaciones (v1.204) ──────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ interface ControlUi {
 
     fun conectar(usuario: String, contrasena: String, personaje: String): String?
 
-    // ── Crear cuenta y personaje, en la pantalla de inicio (v1.252) ───────────────────────────
+    // ── Crear cuenta y personaje, en la pantalla de inicio (v1.256) ───────────────────────────
     /** Cómo va «Crear personaje» (en la app, un estado de Compose). */
     val creacion: CreacionVista get() = CreacionVista()
     /** Null si [nombre] sirve para un personaje; si no, por qué (las reglas y los textos del juego). */
@@ -77,7 +77,7 @@ interface ControlUi {
     /** Deja «Crear personaje» como al principio (o lo corta si está creando). */
     fun olvidarCreacion() {}
 
-    // ── Crear cuenta con datos inventados (v1.255) ─────────────────────────────────────────────
+    // ── Crear cuenta con datos inventados (v1.259) ─────────────────────────────────────────────
     /** La cuenta de «Crear cuenta» (null = ninguna: al abrirla, se inventa una). */
     val cuentaNueva: CuentaNuevaVista? get() = null
     /** Las que la app ya creó en el juego, con sus datos; la más nueva primero. */

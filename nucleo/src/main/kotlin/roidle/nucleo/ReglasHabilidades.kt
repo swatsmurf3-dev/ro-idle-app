@@ -116,7 +116,8 @@ object ReglasHabilidades {
         return aprendidas.map { h ->
             val estado = when {
                 !compatibleArma(h.id, arma) -> "arma incompatible ($arma)"
-                h.id in duos -> "dúo: ejecución coordinada pendiente"
+                // v1.254: la app lo pone en el bot del Bardo o Ministril que lo empieza cuando su pareja está en el grupo.
+                h.id in duos -> "dúo: " + if (h.id in uso) "configurado (lo toca con su pareja del grupo)" else "lo pone la app con la pareja en el grupo (lo empieza el Bardo)"
                 h.id in canciones -> "canción: ${beneficioCancion(h.id, h.nivel)}; " + if (h.id in uso) "configurada, efecto no confirmado" else "no configurada"
                 h.id in control -> "control: no modelado como daño directo"
                 h.id == 500 -> "generación de monedas; gestión nativa pendiente de observar"

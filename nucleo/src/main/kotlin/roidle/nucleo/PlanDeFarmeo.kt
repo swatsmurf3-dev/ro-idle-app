@@ -496,9 +496,9 @@ object PlanDeFarmeo {
         val quienes = salida.farmean.filter { f -> copian.any { it.trim().equals(f, ignoreCase = true) } }
         if (quienes.isEmpty()) return null
         val uno = quienes.size == 1
-        return "Ojo: ${quienes.joinToString(" y ")} ${if (uno) "tiene" else "tienen"} encendida «Copiar caçada do líder»: con el líder en el " +
+        return "Ojo: ${quienes.joinToString(" y ")} ${if (uno) "tiene" else "tienen"} encendida «Copiar la caza del líder»: con el líder en el " +
             "mapa, su Bot ataca los monstruos que marcó el líder y no su lista, así que en su zona cazaría todo y no solo los de sus piezas. " +
-            "Para que cace${if (uno) "" else "n"} solo esos, apágala en su Bot (pestaña Caçada) mientras dura la salida (la app no la toca)."
+            "Para que cace${if (uno) "" else "n"} solo esos, apágala en su Bot (pestaña Caza) mientras dura la salida (la app no la toca)."
     }
 
     /** «1,24 M», «980 k», «640» (v1.226). */

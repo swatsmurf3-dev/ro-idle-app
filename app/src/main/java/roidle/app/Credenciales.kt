@@ -8,7 +8,7 @@ import roidle.nucleo.Cuenta
 
 /**
  * Usuario, contraseña y personaje, cifrados en el teléfono. Solo viajan al servidor del juego. También la llave de GitHub para ver las
- * versiones nuevas de la app (v1.204), que solo viaja a api.github.com, y los datos de las cuentas hechas desde la app (v1.255), que
+ * versiones nuevas de la app (v1.204), que solo viaja a api.github.com, y los datos de las cuentas hechas desde la app (v1.259), que
  * solo van a la página de registro del juego.
  */
 object Credenciales {
@@ -115,7 +115,7 @@ object Credenciales {
     fun acompanantes(contexto: Context): List<Pair<Int, Cuenta>> =
         (0 until Acompanantes.MAX).map { it to leerAcompanante(contexto, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
 
-    // ── Las cuentas hechas desde la app (v1.255) ───────────────────────────────────────────────────────
+    // ── Las cuentas hechas desde la app (v1.259) ───────────────────────────────────────────────────────
 
     /** Todas, con sus datos (nombre, teléfono, correo, usuario, contraseña y personaje): las creadas y la que se está armando. */
     fun cuentasNuevas(contexto: Context): List<roidle.nucleo.CuentaNueva> =

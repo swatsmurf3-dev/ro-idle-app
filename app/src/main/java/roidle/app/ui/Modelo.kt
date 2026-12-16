@@ -175,9 +175,9 @@ enum class PilotoMision { HACIENDO, EN_COLA, NO }
 
 /** De dónde sale lo que caza el grupo ahora (v1.250). */
 enum class FuenteCaza(val texto: String, val icono: String) {
-    MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
+    MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de Batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
     EQUIPO("Farmeo de equipo", "shield"), OBJETO("Objeto que buscas", "target"), EXP("Por EXP", "sparkles"),
-    /** El mapa que fijaste en Mapas (v1.253). */
+    /** El mapa que fijaste en Mapas (v1.257). */
     FIJADO("Mapa fijado", "map-pin"),
 }
 
@@ -291,18 +291,18 @@ sealed interface CambioBot {
                                       /** Sus opciones se ven también apagado (v1.226: para elegirlas viendo la vista previa antes de encenderlo). */
                                       val opcionesApagado: Boolean = false,
                                       /**
-                                       * Lo que dice debajo del título (v1.254): lo último que hizo y cuándo («Hace 12 min · Bruma: guardé 14
+                                       * Lo que dice debajo del título (v1.258): lo último que hizo y cuándo («Hace 12 min · Bruma: guardé 14
                                        * objetos…»), «Todavía nada en esta sesión» o «Apagado».
                                        */
                                       val ultimo: String = "")
 
 /**
- * Algo que el autopiloto quiere hacer y espera tu OK (v1.254): «Comprar para Arkan» · «Gorro [1] (12.000 z en …): +1.200 z/h…». [clave]: la
+ * Algo que el autopiloto quiere hacer y espera tu OK (v1.258): «Comprar para Arkan» · «Gorro [1] (12.000 z en …): +1.200 z/h…». [clave]: la
  * de la acción, para «Hazlo» y «Ahora no».
  */
 @Immutable data class PropuestaVista(val clave: String, val titulo: String, val texto: String)
 
-/** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.254: «Tope por día»). */
+/** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.258: «Tope por día»). */
 @Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int, val titulo: String = "")
 
 /**
@@ -315,7 +315,7 @@ sealed interface CambioBot {
     val modo: Int,
     /** Qué hace cada modo (para «¿Qué hace cada uno?»). */
     val explicacionModo: String = "",
-    /** Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.254: antes solo en Límites › Lo que propone). */
+    /** Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.258: antes solo en Límites › Lo que propone). */
     val propuestas: List<PropuestaVista> = emptyList(),
     /** Dónde cazan y qué hará el autopiloto con el mapa («Cazan en Bosque de Payon. El autopiloto se queda aquí…»); null sin conectar. */
     val estadoMapa: String? = null,
@@ -351,13 +351,13 @@ enum class TipoLinea(val icono: String) {
 
 enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
 
-/** Un monstruo del mapa al abrirlo (v1.253): su nivel y cómo es la pelea («3 golpes (4 s) · te quita 45 HP») o cuántos mata el grupo. */
+/** Un monstruo del mapa al abrirlo (v1.257): su nivel y cómo es la pelea («3 golpes (4 s) · te quita 45 HP») o cuántos mata el grupo. */
 @Immutable data class MonstruoDelMapa(val nombre: String, val nivel: Int?, val texto: String)
 
-/** La EXP por hora de uno del grupo en ese mapa (v1.253). */
+/** La EXP por hora de uno del grupo en ese mapa (v1.257). */
 @Immutable data class ExpDeUno(val nombre: String, val valor: String, val fraccion: Float)
 
-/** Lo que se ve al abrir un mapa (v1.253): antes solo había el valor del ranking y el botón. */
+/** Lo que se ve al abrir un mapa (v1.257): antes solo había el valor del ranking y el botón. */
 @Immutable data class DetalleMapa(
     /** Las casillas de «Por hora» (valor, rótulo): EXP base, EXP de clase (en grupo, los abates) y zeny. */
     val porHora: List<Pair<String, String>>,
@@ -381,17 +381,17 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     val riesgo: Riesgo,
     val abates: String?,
     val aqui: Boolean,
-    /** «Nv 18–25»: los niveles de sus monstruos (v1.253). */
+    /** «Nv 18–25»: los niveles de sus monstruos (v1.257). */
     val niveles: String? = null,
-    /** Sus monstruos principales: «Wolf · Smokie · Bigfoot» (v1.253). */
+    /** Sus monstruos principales: «Wolf · Smokie · Bigfoot» (v1.257). */
     val monstruos: String? = null,
     val detalle: DetalleMapa? = null,
-    /** Es el mapa fijado (v1.253): el grupo se queda ahí hasta soltarlo. */
+    /** Es el mapa fijado (v1.257): el grupo se queda ahí hasta soltarlo. */
     val fijado: Boolean = false,
 )
 
 /**
- * Dónde cazan ahora (v1.253), arriba de Mapas: el mapa, por qué están ahí (el autopiloto, una misión, el pase, lo fijaste), lo que
+ * Dónde cazan ahora (v1.257), arriba de Mapas: el mapa, por qué están ahí (el autopiloto, una misión, el pase, lo fijaste), lo que
  * rinde y qué hará el autopiloto. Antes había que comparar a ojo con la lista («● Están aquí») y el porqué estaba en Bot.
  */
 @Immutable data class AhoraMapa(
@@ -478,7 +478,7 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 /** Los datos guardados para conectar (la pantalla de conectar). */
 @Immutable data class DatosDeConexion(val usuario: String, val contrasena: String, val personaje: String, val hayAcompanantes: Boolean)
 
-/** Cómo va «Crear personaje» de la pantalla de inicio (v1.252). */
+/** Cómo va «Crear personaje» de la pantalla de inicio (v1.256). */
 enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
 
 /**
@@ -498,7 +498,7 @@ enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
 @Immutable data class NuevoPersonajeVista(val nombre: String, val femenino: Boolean, val peinado: Int, val color: Int)
 
 /**
- * Cómo va «Crear cuenta» (v1.255): [BORRADOR] los datos, todavía sin mandar (o el juego no la aceptó); [SIN_PERSONAJE] la cuenta ya
+ * Cómo va «Crear cuenta» (v1.259): [BORRADOR] los datos, todavía sin mandar (o el juego no la aceptó); [SIN_PERSONAJE] la cuenta ya
  * está en el juego y falta su personaje (no se pudo crear o la app se cerró antes); [CREANDO_PERSONAJE]; [LISTA] con su personaje y
  * puesta en la app.
  */

@@ -129,7 +129,7 @@ class ArmazemTest {
         assertTrue(a.abrio)
         assertEquals(3, a.guardados); assertEquals(1, a.retirados)
         assertEquals(listOf("Jellopy: Travado"), a.recusados)
-        assertTrue(m.lineas.last().startsWith("Armazém: listo (guardé 3; retiré 1; no pudieron: Jellopy: Travado)"), m.lineas.last())
+        assertTrue(m.lineas.last().startsWith("Almacén: listo (guardé 3; retiré 1; no pudieron: Jellopy: Travado)"), m.lineas.last())
         // v1.211: lo que el servidor no deja guardar (por sus motivos y por su respuesta), para que la app no vuelva por eso.
         assertEquals(setOf(9000124, 909), a.noGuardables)
     }

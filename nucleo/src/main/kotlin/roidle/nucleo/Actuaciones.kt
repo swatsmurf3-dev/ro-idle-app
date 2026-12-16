@@ -167,8 +167,8 @@ object Actuaciones {
         val n = nv.coerceIn(1, 5)
         if (yaPuesta && (id == TAMBORES || id == NIBELUNGOS)) return null
         return when (id) {
-            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "${NOMBRES.getValue(TAMBORES)}: ATK +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
-            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "${NOMBRES.getValue(NIBELUNGOS)}: ATK +${50 + 25 * n}"
+            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "${NOMBRES.getValue(TAMBORES)}: ATQ +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
+            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "${NOMBRES.getValue(NIBELUNGOS)}: ATQ +${50 + 25 * n}"
             NJORD -> l.copy(expPct = l.expPct + 15 + 7 * n) to "${NOMBRES.getValue(NJORD)}: EXP +${15 + 7 * n}%"
             CAOS -> l.copy(sinDefVitMonstruo = true) to "${NOMBRES.getValue(CAOS)}: sin la DEF de VIT de los monstruos"
             else -> null
@@ -179,8 +179,10 @@ object Actuaciones {
     private fun sirve(id: Int, gente: List<Buffs.Persona>): Boolean = id != NIBELUNGOS || gente.any { it.yo.armaNivel == 4 }
 
     /**
-     * El dúo que toca el grupo (uno a la vez): el primero de [DUOS] que saben una Bardo/Menestrel y una Odalisca/Cigana del grupo (el de
-     * menor nivel entre los dos). Devuelve (dúo, nivel, quien lo empieza: no lo recibe); null si no hay par.
+     * El dúo que toca el grupo (uno a la vez): el primero de [DUOS] que sabe un Bardo/Ministril del grupo con una Bailarina/Gitana que también
+     * lo sepa. Sale con el nivel del Bardo (v1.254): en el motor del juego la pareja recibe el nivel de quien lo empieza y le basta saberlo a
+     * cualquier nivel, y en el bot del juego lo empieza el Bardo. Antes, el menor de los dos. Devuelve (dúo, nivel, quien lo empieza: no lo
+     * recibe); null si no hay par.
      */
     fun duoDelGrupo(gente: List<Buffs.Persona>): Triple<Int, Int, String>? {
         // Con instrumento el Bardo y con látigo la Odalisca (con arco no tocan nada).
@@ -189,12 +191,53 @@ object Actuaciones {
         if (bardos.isEmpty() || odaliscas.isEmpty()) return null
         for (id in DUOS) {
             if (!sirve(id, gente)) continue
+            if (odaliscas.none { (it.niveles[id] ?: 0) > 0 }) continue
             val b = bardos.maxByOrNull { it.niveles[id] ?: 0 } ?: continue
-            val o = odaliscas.maxByOrNull { it.niveles[id] ?: 0 } ?: continue
-            val nv = minOf(b.niveles[id] ?: 0, o.niveles[id] ?: 0)
+            val nv = b.niveles[id] ?: 0
             if (nv > 0) return Triple(id, nv, b.nombre)
         }
         return null
+    }
+
+    /** El dúo que la app pone en el bot del grupo (v1.254): quién lo toca, con quién y si va en su rotación de ataque o en su apoyo. */
+    data class DuoDelBot(val id: Int, val nivel: Int, val bardo: String, val pareja: String, val enAtaque: Boolean)
+
+    /**
+     * El dúo que toca el bot del grupo (v1.254): el primero de [DUOS] que sabe un Bardo o Ministril con instrumento y que sabe también una
+     * Bailarina o Gitana del grupo con látigo. En el motor del juego la pareja tiene que ser del otro tipo de artista, saberlo a cualquier nivel
+     * y no estar en otro dúo, y el dúo sale con el nivel de quien lo empieza; en el bot del juego lo empieza el Bardo («Com um Bardo ou
+     * Menestrel no grupo, quem toca o dueto é ele, e você serve de par»). De los Bardos que lo saben, el de nivel más alto cuyo servidor dice
+     * que su bot lo usa ([lugarEnElBot]); si ninguno, el dúo siguiente. Anillo de Nibelungos no: solo suma con armas de nivel 4, que aquí
+     * no se saben. Null si no hay par.
+     */
+    fun duoDelBot(grupo: List<PerfilDeCombate>): DuoDelBot? {
+        val bardos = grupo.filter { it.clase == "Bard" && ReglasHabilidades.compatibleArma(TAMBORES, it.armaTipo) }
+        val parejas = grupo.filter { it.clase == "Dancer" && ReglasHabilidades.compatibleArma(TAMBORES, it.armaTipo) }
+        if (bardos.isEmpty() || parejas.isEmpty()) return null
+        for (id in DUOS) {
+            if (id == NIBELUNGOS) continue
+            val pareja = parejas.firstOrNull { (it.habilidades[id] ?: 0) > 0 } ?: continue
+            val (bardo, enAtaque) = bardos.filter { (it.habilidades[id] ?: 0) > 0 }
+                .mapNotNull { b -> lugarEnElBot(b, id)?.let { b to it } }
+                .maxByOrNull { (b, _) -> b.habilidades[id] ?: 0 } ?: continue
+            return DuoDelBot(id, bardo.habilidades[id] ?: 0, bardo.nombre, pareja.nombre, enAtaque)
+        }
+        return null
+    }
+
+    /**
+     * Dónde va el dúo [id] en el bot de [p], según lo que dice su servidor: true en la rotación de ataque (lo acepta como ataque, como el
+     * perfil «Percepción Mental» del bot del juego), false en el apoyo (lo anuncia como apoyo) y null si su bot no lo usa, no sale con su
+     * arma, tiene costo o pide un estado (o va en el ataque y lo marcaste «solo apoyo»).
+     */
+    fun lugarEnElBot(p: PerfilDeCombate, id: Int): Boolean? {
+        val sk = p.delJuego[id] ?: return null
+        if (!sk.saleConArmaConocida(p.armaTipo) || sk.opcional.isNotBlank() || sk.pideEstado.isNotBlank()) return null
+        return when {
+            sk.sirveParaAtacar -> if (p.soloApoyo) null else true
+            sk.suporte.isNotBlank() -> false
+            else -> null
+        }
     }
 
     /**

@@ -155,8 +155,8 @@ class AppRealTest {
     }
 
     /**
-     * Crear personaje en la pantalla de inicio (v1.252), con la app de verdad y sin red: lo que revisa antes de entrar a la cuenta (la
-     * cuenta y el nombre, con los textos del juego) y que conectada no entra. «Crear cuenta» (v1.255): [crearCuentaConDatosInventados].
+     * Crear personaje en la pantalla de inicio (v1.256), con la app de verdad y sin red: lo que revisa antes de entrar a la cuenta (la
+     * cuenta y el nombre, con los textos del juego) y que conectada no entra. «Crear cuenta» (v1.259): [crearCuentaConDatosInventados].
      */
     @Test
     fun crearPersonajeRevisaAntesDeEntrar() {
@@ -193,7 +193,7 @@ class AppRealTest {
     }
 
     /**
-     * «Crear cuenta» con datos inventados (v1.255), con la app de verdad y sin red: inventa los datos y los guarda, pide tu correo (el
+     * «Crear cuenta» con datos inventados (v1.259), con la app de verdad y sin red: inventa los datos y los guarda, pide tu correo (el
      * juego pide uno de verdad) y lo recuerda para la próxima, los revisa como la página del juego, abre la página con esa cuenta, sigue sola cuando vuelve creada (crea el personaje sin salir a la red), ofrece
      * otro nombre si el suyo estaba ocupado y la pone en uso: de principal si no hay ninguna (y conecta), si no de acompañante. Y la
      * lista de las creadas, con sus datos para copiar.
@@ -329,7 +329,7 @@ class AppRealTest {
     }
 
     /**
-     * Si el teléfono cerró la app mientras estabas en la página (v1.255), se pierde cuál se mandó: al volver sigue sola con la elegida si
+     * Si el teléfono cerró la app mientras estabas en la página (v1.259), se pierde cuál se mandó: al volver sigue sola con la elegida si
      * se creó hace poco y le falta el personaje, una sola vez (si falla, no vuelve a probar sola cada vez que abres la app). Una creada
      * hace días no se toca sola.
      */
@@ -387,7 +387,7 @@ class AppRealTest {
     }
 
     /**
-     * La página de registro dentro de la app (v1.255): cuando el juego la acepta con pase de entrada, la página quiere ir al juego
+     * La página de registro dentro de la app (v1.259): cuando el juego la acepta con pase de entrada, la página quiere ir al juego
      * (play…/#entrada=usuario.pase). La app no va: guarda la cuenta como creada, con el usuario que dijo el juego, y vuelve.
      */
     @Test
@@ -492,7 +492,7 @@ class AppRealTest {
     }
 
     /**
-     * Mapas (v1.253): «Ahora» dice dónde cazan y por qué (el autopiloto, su modo, lo fijaste, buscando un objeto), «Fijar aquí» los deja
+     * Mapas (v1.257): «Ahora» dice dónde cazan y por qué (el autopiloto, su modo, lo fijaste, buscando un objeto), «Fijar aquí» los deja
      * en el mapa (el autopiloto no los mueve) hasta «Soltar el mapa», y la frase del puesto del mapa de ahora en la lista.
      */
     @Test
@@ -729,17 +729,17 @@ class AppRealTest {
     }
 
     /**
-     * Bot (v1.254): cada interruptor dice lo último que hizo y de quién (aunque la línea ya se fue de las 400 del registro); lo que espera
+     * Bot (v1.258): cada interruptor dice lo último que hizo y de quién (aunque la línea ya se fue de las 400 del registro); lo que espera
      * tu «Hazlo» sale en Bot según el modo; «Ahora no» lo esconde 1 h; «Hazlo» sin el servicio lo dice; y la tarjeta del modo dice dónde
      * cazan y qué hará el autopiloto con el mapa.
      */
     @Test
     fun botLoUltimoYLoQuePropone() {
         // De qué interruptor es cada línea, de quién y sin su prefijo.
-        assertEquals(Triple("culinaria", "Bruma", "Como Ensalada de Fuerza."), Registro.automatismoDe("[Bruma] Culinária: como Ensalada de Fuerza."))
-        assertEquals(Triple("armazem", "Lumen", "Voy a la Kafra de Prontera."), Registro.automatismoDe("Armazém [Lumen]: voy a la Kafra de Prontera."))
-        assertEquals(Triple("pracas", null, "Praça de EXP: adentro (prt_fild08)."), Registro.automatismoDe("Praça de EXP: adentro (prt_fild08)."))
-        assertEquals(Triple("torre", null, "Es la subida gratis de hoy."), Registro.automatismoDe("Torre sem Fim: es la subida gratis de hoy."))
+        assertEquals(Triple("culinaria", "Bruma", "Como Ensalada de Fuerza."), Registro.automatismoDe("[Bruma] Cocina: como Ensalada de Fuerza."))
+        assertEquals(Triple("armazem", "Lumen", "Voy a la Kafra de Prontera."), Registro.automatismoDe("Almacén [Lumen]: voy a la Kafra de Prontera."))
+        assertEquals(Triple("pracas", null, "Plaza de EXP: adentro (prt_fild08)."), Registro.automatismoDe("Plaza de EXP: adentro (prt_fild08)."))
+        assertEquals(Triple("torre", null, "Es la subida gratis de hoy."), Registro.automatismoDe("Torre sin Fin: es la subida gratis de hoy."))
         assertEquals(Triple("equipo", "Prueba", "Voy a refinar Espada +4."), Registro.automatismoDe("Forja [Prueba]: voy a refinar Espada +4."))
         assertEquals(Triple("equipo", null, "Encajé Carta Poring en Espada."), Registro.automatismoDe("Cartas: encajé Carta Poring en Espada."))
         assertEquals(Triple("cartas", "Vesper", "Farmeo Carta Poring de Poring."), Registro.automatismoDe("[Vesper] Cartas: farmeo Carta Poring de Poring."))
@@ -749,7 +749,7 @@ class AppRealTest {
         assertEquals("album", Registro.automatismoDe("[Lumen] Álbum de Cartas: registré Carta Poring.")?.first)
         // Lo que no es de ningún interruptor (el diagnóstico del pase, el botín del Codex, el autopiloto) no cuenta.
         listOf("Pase canal: ensayo voluntario con Bruma", "Pase verificación [Bruma]: nada", "Codex del servidor: botín de 3 monstruos.",
-            "Autopiloto: no pude calcular.", "[Bruma] Su bot avisa: sin flechas.", "Culinária:").forEach { assertNull(it, Registro.automatismoDe(it)) }
+            "Autopiloto: no pude calcular.", "[Bruma] Su bot avisa: sin flechas.", "Cocina:").forEach { assertNull(it, Registro.automatismoDe(it)) }
 
         simularPrincipal()
         Registro.mapaActual = "pay_fild01"
@@ -760,9 +760,9 @@ class AppRealTest {
         ctl.parteAutomatica("culinaria", true)
         ctl.parteAutomatica("album", true)
         assertEquals("Encendido · todavía nada en esta sesión", ultimo("codex"))
-        Registro.anotar("[Bruma] Culinária: como Ensalada de Fuerza.")
+        Registro.anotar("[Bruma] Cocina: como Ensalada de Fuerza.")
         Registro.anotar("Álbum de Cartas: registré Carta Poring.")
-        // 450 líneas más: la de la Culinária se va del registro, pero el interruptor la sigue diciendo.
+        // 450 líneas más: la de la Cocina se va del registro, pero el interruptor la sigue diciendo.
         repeat(450) { Registro.anotar("Combate: vuelta $it") }
         assertTrue(Registro.bitacora(400).lines().none { "Ensalada" in it })
         ctl.refrescarYa()

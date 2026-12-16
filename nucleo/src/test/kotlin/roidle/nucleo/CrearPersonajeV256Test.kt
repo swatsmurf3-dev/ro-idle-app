@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Crear un personaje desde la app (v1.252), como la pantalla «Crear personaje» del juego. */
-class CrearPersonajeV252Test {
+/** Crear un personaje desde la app (v1.256), como la pantalla «Crear personaje» del juego. */
+class CrearPersonajeV256Test {
     private val tabla = TablaDeTamanos.delRecurso()
     private val red = RedFalsa()
     private val eventos = ArrayList<Evento>()

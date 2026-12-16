@@ -94,7 +94,7 @@ class EstadoNav {
     var seccion by mutableStateOf(Seccion.RESUMEN)
     /** La parte de Grupo (Resumen, Misiones, Combate). */
     var seccionGrupo by mutableStateOf(SeccionGrupo.RESUMEN)
-    /** La parte de Bot (v1.254): 0 Lo que hace la app · 1 Bot del juego. */
+    /** La parte de Bot (v1.258): 0 Lo que hace la app · 1 Bot del juego. */
     var seccionBot by mutableIntStateOf(0)
     /** Grupo › Misiones de uno solo (su clave); null = de todos. */
     var filtroMisiones by mutableStateOf<String?>(null)
@@ -106,9 +106,9 @@ class EstadoNav {
     /** La fila del equipo abierta en la hoja de detalle. */
     var detalle by mutableStateOf<String?>(null)
     var cuentas by mutableStateOf(false)
-    /** «Crear personaje» abierto en la pantalla de conectar (v1.252). */
+    /** «Crear personaje» abierto en la pantalla de conectar (v1.256). */
     var crearPersonaje by mutableStateOf(false)
-    /** «Crear cuenta» abierto en la pantalla de conectar (v1.255). */
+    /** «Crear cuenta» abierto en la pantalla de conectar (v1.259). */
     var crearCuenta by mutableStateOf(false)
     /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
     var cuentaCreadaAbierta by mutableLongStateOf(0L)

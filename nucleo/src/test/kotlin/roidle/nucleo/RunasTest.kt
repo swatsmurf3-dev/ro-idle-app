@@ -35,7 +35,7 @@ class RunasTest {
         runas(e, Runa(17, 2, 0)); e.u8(1)
         val o = Leer.mochila(paquete(ServidorFalso.variable(Id.ZC_SPLIT_ITEMLIST_EQUIP, e.bytes()))).single()
         assertEquals(6, o.refino); assertEquals(listOf(Runa(17, 2, 0)), o.runas)
-        assertEquals("ATK +2 (Común)", Runas.lista(o.runas))
+        assertEquals("ATQ +2 (Común)", Runas.lista(o.runas))
         assertTrue(!Runas.buenas(o.runas))
     }
 

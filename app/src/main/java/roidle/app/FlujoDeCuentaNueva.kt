@@ -26,7 +26,7 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * «Crear cuenta» de la pantalla de inicio (v1.255). La app inventa los datos (o los escribes tú) y los guarda cifrados con las demás
+ * «Crear cuenta» de la pantalla de inicio (v1.259). La app inventa los datos (o los escribes tú) y los guarda cifrados con las demás
  * cuentas ([Credenciales]); el correo es el tuyo, que recuerda para las próximas (el juego pide uno de verdad). Abre la página oficial del juego con todo escrito ([CrearCuentaActivity]); ahí tú pasas la verificación de
  * Cloudflare si la pide y tocas «Registrarme». Cuando el juego la acepta, al volver ([alVolver]) la app crea el personaje en ella
  * ([CreadorDePersonajes]) y la pone en uso: de principal si no tienes ninguna (y entra a cazar), si no de acompañante en la primera

@@ -42,7 +42,7 @@ class RevisionV211Test {
         fun pideCanalesDe(mapa: String) = enviados(Id.CZ_RAGIDLE_PEDIR_MONSTROS).count { String(it, 2, 16, Charsets.ISO_8859_1).trimEnd('\u0000') == "$mapa@c" }
         sesion.viajarYCazar("pay_fild04")
         assertEquals(0, pideCanalesDe("pay_fild04"), "no pide los canales de otro mapa")
-        assertTrue(lineas().any { "No viajo a pay_fild04" in it && "Mestre" in it }, lineas().toString())
+        assertTrue(lineas().any { "No viajo a pay_fild04" in it && "Maestro" in it }, lineas().toString())
         // Terminada la visita, el viaje sí sale.
         sesion.claseActiva?.interrumpir()
         sesion.viajarYCazar("pay_fild04")

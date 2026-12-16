@@ -101,7 +101,7 @@ Con el próximo diagnóstico confirmar:
 13. ✓ v1.211 · **Lo que el juego deja esperando a que alguien lo recoja.**
     - *Evidencia:* lo de los cupones, el kit, los minerales de la Kafra y lo que no cupo quedaban en el correo; la Presença del día, los
       premios liberados del pase (con el piloto apagado) y las misiones y baúles de los eventos, sin «Resgatar».
-    - *Cómo:* cada personaje los recoge solo, con la conexión estable y escalonado (correo con «Coletar todos» y sin el 70 % de peso).
+    - *Cómo:* cada personaje los recoge solo, con la conexión estable y escalonado (correo con «Recoger todos» y sin el 70 % de peso).
     - *Comprobar:* en el diagnóstico, «Recogidas · <personaje>: …».
 14. ✓ v1.211 · **Revisión a fondo** (v1.204–v1.210, la sesión, la economía y Android): menús cancelados como el cliente, el refino y las
     visitas que no quedan colgadas, el armazém que no vuelve por lo que no entra, la Culinária que guarda solo lo que cocinaría, el
@@ -214,7 +214,7 @@ Con el próximo diagnóstico confirmar:
       - el líder del grupo (de la app) revisa cada hora: los 4 en la app y libres, nivel 50, 4 líneas y fuera de 01:00–09:00;
       - pregunta al juego de lejos y van los 4 a Alberta; inicia con nivel 0 desde el piso 1, y cada uno acepta solo si es gratis;
       - adentro caza el bot (sin vetadas) y nadie vuelve al punto de guardado; al salir reclama los premios y vuelve a cazar;
-      - nunca paga: ni tickets, ni niveles de amenaza, ni saltos de piso. Interruptor «Subir la Torre sem Fim (gratis)».
+      - nunca paga: ni tickets, ni niveles de amenaza, ni saltos de piso. Interruptor «Subir la Torre sin Fin (gratis)».
     - *Comprobar:* el lunes (o cuando estén los 4), «Torre sem Fim: los 4 tienen la entrada gratis…», «Torre: piso N…» y «Torre:
       reclamé los premios…». Si no sube, «Torre sem Fim: no subo ahora: …» dice por qué. Detalle en `ESPECIFICACION.md`, sección
       v1.222.
@@ -379,6 +379,16 @@ Con el próximo diagnóstico confirmar:
       disponible y sin costo; no empieza de 07:00 a 09:00; la que pasa la medianoche cuenta para el día en que empezó. Los datos, del
       contenido 274.
     - *Comprobar:* cada día, «Torre sem Fim: los 4 tienen la entrada gratis de hoy…». Detalle en `ESPECIFICACION.md`, sección v1.249.
+37. ✓ v1.255 · **El tanque no se queda solo en la tienda** (lo que quedaba de la v1.248). Angel: «Continua buscando y corrigiendo errores o
+    mejorando».
+    - *Lo que pasaba:* en la salida «arriesgada» por las pociones el tanque iba solo a la tienda (cada ~10 min, unos 2,5 min) y los demás
+      seguían cazando sin él en el mapa del mini jefe; la primera muerte terminaba la salida. Y el que no buscaba piezas podía irse a su
+      Plaza de EXP en plena salida.
+    - *Cómo:* si cualquiera del grupo del líder necesita la tienda, va todo el grupo del líder a la misma y vuelve junto: cada uno, al
+      terminar de comprar, espera junto al NPC a los que siguen comprando (como mucho 90 s). Mientras dura la salida, nadie del grupo del
+      líder va a su Plaza de EXP. Los que farmean solos en su zona van por su cuenta, como antes.
+    - *Comprobar:* «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…», «Grupo: … va también a la tienda
+      (vuelven juntos).» y «Tienda: espero a … para volver juntos a cazar.». Detalle en `ESPECIFICACION.md`, sección v1.255.
 
 ---
 
@@ -515,33 +525,37 @@ fases 1 a 4 estén hechas.
   Detalle en `ESPECIFICACION.md`, sección v1.201.
 - ✓ v1.202 · **La pantalla nueva carga los datos** aunque haya una pieza visual puesta (antes se quedaba en HP 0/0 y sin equipo). Si una
   parte falla, lo demás se sigue viendo y el Registro dice qué parte y dónde. Detalle en `ESPECIFICACION.md`, sección v1.202.
-- ✓ v1.240, v1.242, v1.251 · **Los nombres como en el juego en español** (la traducción del propio juego, de la copia del cliente):
+- ✓ v1.240, v1.242, v1.251, v1.252, v1.253 · **Los nombres como en el juego en español** (la traducción del propio juego, de la copia del cliente):
   - v1.240: los objetos, monstruos, mapas y tiendas, y las habilidades de las builds;
   - v1.242: las clases, las notas del combate y de los buffs, los textos de las guías (se corrigen al cargarse) y lo que manda el
     servidor (misiones, avisos), con el catálogo del juego en el teléfono;
   - v1.251: los atributos como los abrevia el juego (FUE, AGI, VIT, INT, DES, SUE) en las guías, los bonos de las piezas, las comidas,
-    las runas y el registro; y lo que quedaba en portugués en las guías que se ven. Falta el ataque (el juego dice ATQ y MATQ).
+    las runas y el registro; y lo que quedaba en portugués en las guías que se ven.
+  - v1.252: los sistemas del juego (la Torre sin Fin y su Guardián, el Cofre de la Cumbre, las Plazas y su Guardiana, el almacén,
+    la Cocina, el Maestro de la clase, la Asistencia, el Pase de Batalla, «Recoger todos», «No recibir», «Copiar la caza del líder»);
+    el medidor con sus «Derrotas» y «monstruos» en lugar de «abates»; lo que se recoge (correo, Asistencia, eventos), con el catálogo.
+  - v1.253: el ataque como lo abrevia el juego: ATQ, MATQ y MDEF (en las guías, los bonos, las runas, las maestrías y el equipo).
   - *Comprobar en vivo:* una misión sale como en el juego («Cazar 20 Lunatic»); la prueba de clase, «Prueba de Vocación: Espadachín».
 - ✓ v1.250 · **Todo el grupo de un vistazo** (pedido del 16-dic): la pestaña Grupo, la de inicio, con lo que caza el grupo y para qué
   misión, una tarjeta por personaje, las misiones de todos con cada objetivo (qué, cuánto, dónde y cuánto falta), el pase y el combate
   de cada uno (daño, recibido, cura, abates y muertes). La barra de abajo: Grupo, Mapas, Pausar todo, Bot y Registro. Detalle en
   `ESPECIFICACION.md`, sección v1.250.
-- ✓ v1.252 · **Crear cuenta y personaje desde la pantalla de inicio** (pedido del 16-dic): «Crear cuenta» abre la página oficial de
+- ✓ v1.256 · **Crear cuenta y personaje desde la pantalla de inicio** (pedido del 16-dic): «Crear cuenta» abre la página oficial de
   registro dentro de la app; «Crear personaje» lo crea en la cuenta escrita arriba (el nombre con las reglas del juego, el sexo, el
   peinado y el color) y ofrece entrar con él. Una cuenta sin personajes ya no reintenta para siempre. Detalle en `ESPECIFICACION.md`,
-  sección v1.252.
-- ✓ v1.253 · **Mapas más clara** (pedido del 16-dic): arriba, «Ahora» (dónde cazan, por qué, lo que rinden, su puesto en la lista y
+  sección v1.256.
+- ✓ v1.257 · **Mapas más clara** (pedido del 16-dic): arriba, «Ahora» (dónde cazan, por qué, lo que rinden, su puesto en la lista y
   qué hará el autopiloto); cada mapa con sus niveles y sus monstruos; al abrirlo, lo que rinde por hora, la EXP de cada uno, cada
   monstruo, el riesgo explicado y «Fijar aquí» (el autopiloto no los mueve hasta soltarlo). Detalle en `ESPECIFICACION.md`, sección
-  v1.253.
-- ✓ v1.254 · **Bot más clara** (pedido del 16-dic): dos partes. En «Lo que hace la app», la tarjeta del autopiloto dice dónde cazan y qué
+  v1.257.
+- ✓ v1.258 · **Bot más clara** (pedido del 16-dic): dos partes. En «Lo que hace la app», la tarjeta del autopiloto dice dónde cazan y qué
   hará, lo que espera tu OK sale con «Hazlo» y «Ahora no», y los interruptores van en grupos, cada uno con lo último que hizo y qué hace.
   En «Bot del juego», los 4 de un vistazo y el elegido por secciones, con los nombres del juego. Detalle en `ESPECIFICACION.md`, sección
-  v1.254.
-- ✓ v1.255 · **Crear cuenta con datos inventados** (pedido del 16-dic): un botón inventa nombre, teléfono (de los reservados para la
+  v1.258.
+- ✓ v1.259 · **Crear cuenta con datos inventados** (pedido del 16-dic): un botón inventa nombre, teléfono (de los reservados para la
   ficción), usuario, contraseña y personaje, y los guarda; el correo es el del jugador (el juego pide uno de verdad) y la app lo
   recuerda. La página oficial se abre ya escrita: la persona toca «Registrarme» (y la casilla de Cloudflare si sale) y la app hace lo
-  demás: crea el personaje y lo pone a cazar, de principal o de acompañante. Detalle en `ESPECIFICACION.md`, sección v1.255.
+  demás: crea el personaje y lo pone a cazar, de principal o de acompañante. Detalle en `ESPECIFICACION.md`, sección v1.259.
 
 ---
 
@@ -628,14 +642,21 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     Bailarina ya tiene las tres a 10) y LUK 11 al 99 para que Beso de Diosa dé lo mismo.
   - Sola, +13–38 % de abates por hora y un 23–25 % más de HP.
   - Sin Volcán Flecha: mientras baila, el juego no la deja usar.
-- **9.4 Las demás builds** (pendiente): faltan 33 de las 39 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.254 · **La pareja de Percepción Mental y el dúo en el bot.** Angel: «La mejor build de bardo y bailarina full soporte…» y
+  «Si y sus trascendencias».
+  - «Bardo — Percepción Mental» (Percepción Mental 5) y «Bailarina — Percepción Mental» (1: el dúo sale con el nivel del Bardo), con
+    su Ministril y su Gitana. El dúo en el nivel de clase 23. En grupo, +50 % de EXP con los aliados matando lo mismo.
+  - Con la pareja en el grupo, la app pone el dúo en la rotación del bot del Bardo, como el perfil «Percepción Mental» del juego.
+- **9.4 Las demás builds** (pendiente): faltan 33 de las 41 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
   - los atributos siguen la tabla trascendida;
   - con Assumptio, Kyrie no aparece en el bot del Sumo Sacerdote;
   - el Ministril en grupo canta las cuatro canciones y tira Flecha Melódica, nunca Lluvia de Flechas ni Tarot del Destino;
-  - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino.
+  - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino;
+  - con el Bardo y la Bailarina de Percepción Mental en el grupo, el Bardo toca Percepción Mental (primera en su rotación) y el grupo
+    gana +50 % de EXP por abate.
 
 ---
 
@@ -663,7 +684,7 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
 4. ✓ v1.185, automático («el renacimiento automático está bien»); v1.239, con su build trascendida (fase 9) · **Renacimiento a 99:**
    ¿automático o con aviso? Recomiendo con aviso y tu OK.
 5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
-   lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el armazém de la Kafra».
+   lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el almacén de la Kafra».
 6. **Misiones que el piloto toma solo** (pregunta de v1.214; en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su
    cola sin que se lo pidas? Hoy hace lo que pones en su cola o en «Hacer la historia». Para los contratos, el juego tiene «Upar com o
    Quadro» (los acepta solo, sin cambiar de mapa), y la app ya los recibe (v1.214).

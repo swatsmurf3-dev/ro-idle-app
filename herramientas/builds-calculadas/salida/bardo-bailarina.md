@@ -353,6 +353,6 @@ Contra Kavach Icarus bardo-suporte bebe 47,8 pociones/min y bardo-bragi 53,5.
 
 - El motor pelea 1 contra 1 y sin caminar. No ve la baja de FLEE con varios monstruos encima ni el tiempo entre abates.
 - Las canciones y los dúos se midieron como status con la ficha de quien canta. No se simula cuándo los activa el bot.
-- La app programa las canciones sola (con grupo e instrumento). Los dúos no: se ponen a mano con la odalisca al lado.
+- La app programa las canciones sola (con grupo e instrumento). Los dúos, desde la v1.254: con la bailarina en el grupo, Tambor Ensordecedor en la rotación del bot del Bardo (Fraseo Armónico no).
 - La Egnigem Cenia (Laboratorio Biológico 2) tumba a todos los bardos al 70, sea cual sea el reparto (la VIT no lo arregla). Que la app prefiera otros mapas si muere ahí.
 - Los objetos que caen (Laúd Oriental, Goibne, Sombrero de Ulle, Sobrepeliz del Halcón, Diadema) y las cartas son objetivo: la app no los compra.

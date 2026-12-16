@@ -34,7 +34,7 @@ class RecogidasTest {
         assertTrue(r.porPeso)
         val t = r.texto()
         assertTrue(t.startsWith("retiré lo de 3 cartas (150,000 zeny)"), t)
-        assertTrue("2 quedaron por el peso: Kit, Cupom NATAL" in t && "1 quedó: Aviso" in t, t)
+        assertTrue("2 quedaron por el peso: Kit, Cupón NATAL" in t && "1 quedó: Aviso" in t, t) // como en el juego en español (v1.252)
         assertEquals("no había nada que retirar.", Recogidas.leerRetiro("""{"acao":"coletar-todos","coletadas":0}""")!!.texto())
         // Otra acción del correo (apagar) o algo que no se entiende: nada.
         assertNull(Recogidas.leerRetiro("""{"acao":"apagar-todas","apagadas":2}"""))
@@ -94,9 +94,9 @@ class RecogidasTest {
         // El mismo estado repetido antes de la respuesta no la vuelve a pedir.
         assertFalse(p.alEstado(puede, 1_002_000))
         assertFalse(p.alEstado(Recogidas.Presenca(false, 11, "día 11: 1× Poção", false, null), 1_003_000))
-        assertEquals("Presença: recogí el día 11: 1× Poção.", p.ultimo)
+        assertEquals("Asistencia: recogí el día 11: 1× Poção.", p.ultimo)
         p.alEstado(Recogidas.Presenca(false, 11, null, false, "ja-recebeu-hoje"), 1_004_000)
-        assertEquals("Presença: ya recogí el premio de hoy.", p.ultimo)
+        assertEquals("Asistencia: ya recogí el premio de hoy.", p.ultimo)
     }
 
     private val eventoActivo = """{"v":1,"fase":"ativo","moedas":40,
@@ -126,7 +126,7 @@ class RecogidasTest {
         assertFalse(r.tocaPedir(1_000_000 + RecogidaDeEventos.CADA_MS - 1))
         val e = EventoDelJuego.leer(eventoActivo)!!
         assertEquals(3, r.alEstado(e, 1_000_000).size)
-        assertTrue(r.ultimo!!.startsWith("Evento: recojo la misión «Abata 50 Porings» del día 2, el baúl del día 3"), r.ultimo)
+        assertTrue(r.ultimo!!.startsWith("Evento: recojo la misión «Abata 50 Porings» del día 2, el cofre del día 3"), r.ultimo)
         assertTrue(r.alEstado(e, 1_060_000).isEmpty())
         assertEquals(3, r.alEstado(e, 1_000_000 + RecogidaDeEventos.REPETIR_MS + 1).size)
         val muchas = EventoDelJuego.Estado("ativo", (1..6).map { EventoDelJuego.ParaRecoger("k$it", "t$it", ByteArray(0)) })
@@ -197,7 +197,7 @@ class RecogidasTest {
         llega(ServidorFalso.json(Recogidas.ZC_PRESENCA, """{"v":1,"podeRecolher":true,"diaDeHoje":11}"""))
         assertEquals(listOf("""{"acao":"pedir"}""", """{"acao":"recolher"}"""), enviados(Recogidas.CZ_PRESENCA_ACAO))
         llega(ServidorFalso.json(Recogidas.ZC_PRESENCA, """{"v":1,"podeRecolher":false,"diaDeHoje":11,"recolhido":{"dia":11,"destino":"mochila","itens":[{"quantidade":3,"nome":"Poção Laranja"}]}}"""))
-        assertTrue(lineas().any { it.contains("Presença: recogí el día 11: 3× Poção Laranja.") }, lineas().toString())
+        assertTrue(lineas().any { it.contains("Asistencia: recogí el día 11: 3× Poción Naranja.") }, lineas().toString())
         assertEquals(2, enviados(Recogidas.CZ_PRESENCA_ACAO).size)
     }
 

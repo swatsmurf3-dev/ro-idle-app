@@ -57,11 +57,11 @@ class FueraDeLaBuildV230Test {
         // Lo que supera: el Yelmo de la build con su preferencia (un punto).
         assertEquals(6.0 + EquipoDeBuild.PREFERENCIA, goibne.frente, 0.01)
         assertTrue(goibne.por100 >= EquipoDeBuild.MINIMO_POR100_FUERA)
-        assertTrue(EquipoDeBuild.textoFuera(goibne, d).startsWith("Casco de arriba: Yelmo de Goibne (VIT +3 · DEF mágica +3) · cae en "),
+        assertTrue(EquipoDeBuild.textoFuera(goibne, d).startsWith("Casco de arriba: Yelmo de Goibne (VIT +3 · MDEF +3) · cae en "),
             EquipoDeBuild.textoFuera(goibne, d))
         // La lista de lo que se farmea, con «Lo que rinda más»; con «Solo la build», no.
         val lista = EquipoDeBuild.paraFarmear(caballero, 85, "Knight", equipo, d, perfil = medidos, fueraDeLaBuild = true)
-        assertEquals("fuera de la build (VIT +3 · DEF mágica +3): rinde más que Yelmo (puesta)", lista.single { it.itemId == YELMO_GOIBNE }.razon)
+        assertEquals("fuera de la build (VIT +3 · MDEF +3): rinde más que Yelmo (puesta)", lista.single { it.itemId == YELMO_GOIBNE }.razon)
         assertTrue(EquipoDeBuild.paraFarmear(caballero, 85, "Knight", equipo, d, perfil = medidos).none { it.itemId == YELMO_GOIBNE })
         // Y en el plan de farmeo del grupo, con lo medido para su build.
         PesosDeRunas.guardar(caballero.id, medidos.pesos!!)

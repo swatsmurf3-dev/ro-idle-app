@@ -160,7 +160,7 @@ class Acompanante(val ranura: Int) {
         if (mochila.isEmpty()) return null
         // Las monedas de la Praça de Zeny pesan 0 (nunca llenan la mochila): se venden cuando valen el viaje.
         val monedas = roidle.nucleo.Praca.valorMonedas(mochila, Registro.datos)
-        if (monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE) return "lleva ≈ ${"%,d".format(monedas)} z en monedas de la Praça de Zeny"
+        if (monedas >= roidle.nucleo.Praca.VENDER_MONEDAS_DESDE) return "lleva ≈ ${"%,d".format(monedas)} z en monedas de la Plaza de Zeny"
         // Las de la cuenta (Roja 9000120, Blanca 9000112) cuentan si su bot las bebe (están en su lista de pociones).
         val suLista = config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty()
         val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && (it.itemId < 9_000_000 || it.itemId in suLista) }.sumOf { it.cantidad }

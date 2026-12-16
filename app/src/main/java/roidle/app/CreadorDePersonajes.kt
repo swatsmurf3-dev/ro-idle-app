@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * «Crear personaje» de la pantalla de inicio (v1.252): entra a la cuenta con su propia conexión, como el juego al abrir «Crear
+ * «Crear personaje» de la pantalla de inicio (v1.256): entra a la cuenta con su propia conexión, como el juego al abrir «Crear
  * personaje», lo crea en el primer espacio libre y sale ([Cuenta.crear]). No toca el servicio de caza ni lo guardado de la app.
  * [alCambiar] se llama desde su hilo.
  */

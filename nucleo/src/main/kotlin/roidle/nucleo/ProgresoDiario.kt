@@ -198,9 +198,9 @@ class ProgresoDiario {
         fun tiempo(segundos: Double): String =
             if (segundos < 3600) "${Math.round(segundos / 60)} min" else "${Despensa.horasEnTexto(segundos / 3600)} h"
 
-        /** «3,2 h cazando · 1,250,000 EXP (390,000/h) · 2,100 abates (650/h) · 1 muerte · 45 pociones». */
+        /** «3,2 h cazando · 1,250,000 EXP (390,000/h) · 2,100 monstruos (650/h) · 1 muerte · 45 pociones». */
         fun texto(s: Suma): String = "${tiempo(s.segundos)} cazando · ${"%,d".format(s.exp.toLong())} EXP " +
-            "(${"%,d".format(s.porHora(s.exp).toLong())}/h) · ${"%,d".format(s.abates)} abates (${"%,d".format(s.porHora(s.abates.toDouble()).toLong())}/h) · " +
+            "(${"%,d".format(s.porHora(s.exp).toLong())}/h) · ${"%,d".format(s.abates)} monstruos (${"%,d".format(s.porHora(s.abates.toDouble()).toLong())}/h) · " +
             "${s.muertes} ${if (s.muertes == 1) "muerte" else "muertes"} · ${s.pociones} ${if (s.pociones == 1) "poción" else "pociones"}"
 
         /**
@@ -213,8 +213,8 @@ class ProgresoDiario {
             val n = c.ahora; val v = c.antes
             val cambio = cambios(c.equipoAntes, c.equipoAhora, nombre).ifEmpty { listOf("lo mismo, en otro orden") }
             return "en $nombreMapa, con lo de ahora ${"%,d".format(n.porHora(n.exp).toLong())} EXP/h${pct(n.porHora(n.exp), v.porHora(v.exp))} y " +
-                "${"%,d".format(n.porHora(n.abates.toDouble()).toLong())} abates/h${pct(n.porHora(n.abates.toDouble()), v.porHora(v.abates.toDouble()))} " +
-                "(${tiempo(n.segundos)}); antes ${"%,d".format(v.porHora(v.exp).toLong())} EXP/h y ${"%,d".format(v.porHora(v.abates.toDouble()).toLong())} abates/h " +
+                "${"%,d".format(n.porHora(n.abates.toDouble()).toLong())} monstruos/h${pct(n.porHora(n.abates.toDouble()), v.porHora(v.abates.toDouble()))} " +
+                "(${tiempo(n.segundos)}); antes ${"%,d".format(v.porHora(v.exp).toLong())} EXP/h y ${"%,d".format(v.porHora(v.abates.toDouble()).toLong())} monstruos/h " +
                 "(${tiempo(v.segundos)}). Muertes por hora: ${uno(v.porHora(v.muertes.toDouble()))} → ${uno(n.porHora(n.muertes.toDouble()))}; pociones por " +
                 "hora: ${uno(v.porHora(v.pociones.toDouble()))} → ${uno(n.porHora(n.pociones.toDouble()))}. Cambió: ${cambio.joinToString(", ")}."
         }

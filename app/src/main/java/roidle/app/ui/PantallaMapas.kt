@@ -33,12 +33,12 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Los segmentos de Mapas en su orden (v1.253: «Materiales» antes de «Buscar»; el enum sigue como estaba). */
+/** Los segmentos de Mapas en su orden (v1.257: «Materiales» antes de «Buscar»; el enum sigue como estaba). */
 private val METAS = listOf(MetaMapa.EXP, MetaMapa.ZENY, MetaMapa.MEJORA, MetaMapa.OBJETO)
 
 /**
  * Mapas: dónde cazan ahora y dónde conviene cazar para el personaje elegido (o el grupo), por EXP, zeny, materiales o un objeto.
- * v1.253: arriba, «Ahora» (el mapa de ahora, por qué están ahí, lo que rinde y qué hará el autopiloto); cada mapa con sus niveles y sus
+ * v1.257: arriba, «Ahora» (el mapa de ahora, por qué están ahí, lo que rinde y qué hará el autopiloto); cada mapa con sus niveles y sus
  * monstruos y, al abrirlo, lo que rinde por hora, la EXP de cada uno, cada monstruo, el riesgo explicado y «Fijar aquí».
  */
 @Composable

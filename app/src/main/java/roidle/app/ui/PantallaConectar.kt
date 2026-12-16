@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Conectar: usuario, contraseña y personaje, «Conectar» y, si hay acompañantes guardados, conectarlos con el líder en el navegador.
- * Debajo (v1.252), para empezar de cero: «Crear cuenta» (v1.255: con datos que inventa la app, en la página oficial del juego ya
+ * Debajo (v1.256), para empezar de cero: «Crear cuenta» (v1.259: con datos que inventa la app, en la página oficial del juego ya
  * rellenada; al crearse, la app crea el personaje y la pone en uso) y «Crear personaje» (en la cuenta de arriba, sin abrir el juego).
  * Al final, las cuentas que creó la app, con sus datos.
  */
@@ -115,7 +115,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                     nunito(13f, 700, c.ambar, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
             }
 
-            // ── Para empezar de cero (v1.252) y sumar cuentas al grupo (v1.255) ──
+            // ── Para empezar de cero (v1.256) y sumar cuentas al grupo (v1.259) ──
             Texto("CUENTAS Y PERSONAJES NUEVOS", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AccionDeInicio("user-plus", "Crear cuenta", "La app inventa los datos y la pone a cazar.", nav.crearCuenta, Modifier.weight(1f).fillMaxHeight()) {

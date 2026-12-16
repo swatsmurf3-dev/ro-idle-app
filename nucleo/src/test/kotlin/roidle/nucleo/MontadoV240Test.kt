@@ -34,7 +34,7 @@ class MontadoV240Test {
         val sinSaber = Maestrias.aplicar(caballero(lanza, null), niveles, emptySet())
         assertEquals(aPie.atkMaestria + 10, montado.atkMaestria)
         assertEquals(aPie.atkMaestria, sinSaber.atkMaestria)
-        assertTrue("Maestría de Lanza (montado) +50 ATK" in montado.notasHabilidades, montado.notasHabilidades.toString())
+        assertTrue("Maestría de Lanza (montado) +50 ATQ" in montado.notasHabilidades, montado.notasHabilidades.toString())
         assertEquals(50, montado.atkMaestriaArma)
     }
 
@@ -76,7 +76,7 @@ class MontadoV240Test {
         assertEquals("Fist", taekwon.armaTipo)
         val conCorrer = Maestrias.aplicar(taekwon, mapOf(Maestrias.CORRER to 10), emptySet())
         assertEquals(taekwon.atkMaestria + 100, conCorrer.atkMaestria)
-        assertTrue("Velocidad +100 ATK" in conCorrer.notasHabilidades, conCorrer.notasHabilidades.toString())
+        assertTrue("Velocidad +100 ATQ" in conCorrer.notasHabilidades, conCorrer.notasHabilidades.toString())
         assertEquals(10, conCorrer.nivelesPasivos[Maestrias.CORRER])
     }
 }

@@ -67,7 +67,7 @@ class HistorialRendimiento {
     @Synchronized fun resumen(nombre:String):List<String> = muestras.filter { it.nombre==nombre }.groupBy { it.mapa }.entries
         .sortedByDescending { it.value.sumOf { m->m.s } }.map { (mapa,l) ->
             val s=l.sumOf { it.s }.coerceAtLeast(1.0);val n=l.sumOf { it.abates ?: 0L }
-            val ab=if(l.all{it.abates!=null})" · %.0f abates/h".format(n*3600/s) else ""
+            val ab=if(l.all{it.abates!=null})" · %.0f monstruos/h".format(n*3600/s) else ""
             "$mapa · %.1f min · %.1f daño mostrado/s".format(s/60,l.sumOf{it.dano}/s)+ab+
                 " · botín NPC %,d z".format(l.sumOf{it.botin})
         }

@@ -101,7 +101,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override val vista: VistaApp get() = estado
 
     /**
-     * Sube con cada armado y con cada orden de Mapas (v1.253): lo leen [ahoraMapa] y [mapas] para que Mapas se redibuje con lo que no
+     * Sube con cada armado y con cada orden de Mapas (v1.257): lo leen [ahoraMapa] y [mapas] para que Mapas se redibuje con lo que no
      * está en [vista] (el mapa fijado, el modo y la decisión del autopiloto, lo medido). Sin esto, «Fijar aquí» no se veía hasta otro cambio.
      */
     private var pulso by androidx.compose.runtime.mutableIntStateOf(0)
@@ -420,7 +420,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (puesta != null) {
             val obj = Registro.datos.objeto(puesta.itemId)
             return FilaEquipo(clave, "Munición", obj?.nombre ?: que.replaceFirstChar { it.uppercase() }, 0, puesta.itemId, puesta.indice,
-                fam[puesta.itemId]?.let { "ATK +${it.atk}" }, 0, EstadoFila.OK, nota = "×${miles(total.toLong())}",
+                fam[puesta.itemId]?.let { "ATQ +${it.atk}" }, 0, EstadoFila.OK, nota = "×${miles(total.toLong())}",
                 comprar = if (total < 100) "Comprar $que" else null)
         }
         return FilaEquipo(clave, "Munición", if (total > 0) "Sin poner" else "Sin $que", 0, null, null, null, 0, EstadoFila.VACIO,
@@ -431,7 +431,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         o ?: return null
         val e = o.equipo
         val partes = ArrayList<String>()
-        if (e != null && e.atk > 0) partes += "ATK ${e.atk}"
+        if (e != null && e.atk > 0) partes += "ATQ ${e.atk}"
         if (e != null && e.def > 0) partes += "DEF ${e.def}"
         o.bonus.entries.sortedByDescending { abs(it.value) }.take(2).forEach { (k, v) -> partes += "${nombreBono(k)} ${if (v > 0) "+" else ""}$v" }
         if (partes.isEmpty() && e != null && e.grupo == "Weapon") partes += "Arma Nv ${e.nivel}"
@@ -440,7 +440,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun nombreBono(k: String): String = when (k.lowercase()) {
         "for", "str" -> "FUE"; "agi" -> "AGI"; "vit" -> "VIT"; "int" -> "INT"; "des", "dex" -> "DES"; "sor", "luk" -> "SUE"
-        "mdef" -> "DEFM"; "matk" -> "ATQM"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
+        "mdef" -> "MDEF"; "matk" -> "MATQ"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
         "crit", "critico" -> "CRIT"; "aspd" -> "ASPD"; else -> k.uppercase()
     }
 
@@ -863,16 +863,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más. v1.233: el refino arriesgado, primero en el arma
         // y lo definitivo, o todo por igual.
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
-            // v1.254: con su título arriba y textos cortos (cabían cortados en medio control: «Refino: el arma y lo defin…»).
+            // v1.258: con su título arriba y textos cortos (cabían cortados en medio control: «Refino: el arma y lo defin…»).
             opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0, "Qué compra y farmea"),
                 OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)"))),
-        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
-        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
+        ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
+        ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
-        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
-        ParteAutomatica("pase", "Pase de batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
+        ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
+        ParteAutomatica("pase", "Pase de Batalla en grupo", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
         // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), y el tope del
         // día; «Todo automático» no lo enciende.
@@ -885,7 +885,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot())
 
     /**
-     * Debajo del título de cada interruptor (v1.254): lo último que hizo, cuándo y quién («Hace 12 min · Bruma: Voy a la Kafra de
+     * Debajo del título de cada interruptor (v1.258): lo último que hizo, cuándo y quién («Hace 12 min · Bruma: Voy a la Kafra de
      * Prontera…»). Antes no había forma de saber si un interruptor encendido estaba haciendo algo sin leer el registro entero.
      */
     private fun ultimoDe(clave: String, encendida: Boolean, ahora: Long = System.currentTimeMillis()): String {
@@ -906,7 +906,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.254, en Bot; antes solo en Límites › Lo que propone): con «Me pregunta»,
+     * Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.258, en Bot; antes solo en Límites › Lo que propone): con «Me pregunta»,
      * todo; con «Automático» o «Apagado», las compras y los farmeos de equipo (el mapa, las pociones y las habilidades los hace o no los
      * hace él). Sin lo que dejaste para después con «Ahora no».
      */
@@ -927,7 +927,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    /** Dónde caza la principal y qué hará el autopiloto con el mapa, para la tarjeta del modo (v1.254); null si no está cazando. */
+    /** Dónde caza la principal y qué hará el autopiloto con el mapa, para la tarjeta del modo (v1.258); null si no está cazando. */
     private fun estadoMapaBot(): String? {
         if (ServicioCaza.ranurasIndividuales != null) return null
         val l = personajes()
@@ -987,10 +987,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         refrescarYa()
         return when (clave) {
             "equipo" -> if (encender) "Compra, se pone, encaja y refina lo de la build solo, con cualquier modo." else "Ya no compra, no refina, no encaja ni se pone nada solo."
-            "armazem" -> if (encender) "Guarda en el armazém de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al armazém: lo que guardas se queda en la mochila."
+            "armazem" -> if (encender) "Guarda en el almacén de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al almacén: lo que guardas se queda en la mochila."
             "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
-            "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
-            "torre" -> if (encender) "Sube sola la Torre sem Fim una vez por día con la entrada gratis de los 4 (nunca paga)."
+            "pracas" -> if (encender) null else "Plazas apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
+            "torre" -> if (encender) "Sube sola la Torre sin Fin una vez por día con la entrada gratis de los 4 (nunca paga)."
                 else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."
             "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
@@ -1063,7 +1063,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Actualizador.buscar(act, aMano = true)
         if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
         return if (android.os.Build.VERSION.SDK_INT >= 31) "Se actualiza sola: busca cada 3 h y se instala cuando nadie está comprando, en la forja " +
-            "ni en una praça, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
+            "ni en una plaza, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
             else "Se actualiza sola, pero en este Android cada instalación pide que la confirmes: te aviso con una notificación."
     }
 
@@ -1263,7 +1263,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val v = valorDe(s, meta)
                 val enCat = cat.mapa(s.mapa)
                 FilaMapa(s.mapa, s.nombre, compacto(v) + if (meta == MetaMapa.EXP) "" else " z", v.coerceAtLeast(0.0), riesgoDe(s),
-                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} abates/h" }, false,
+                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} monstruos/h" }, false,
                     niveles = enCat?.let { c -> if (c.nivelMin == c.nivelMax) "Nv ${c.nivelMin}" else "Nv ${c.nivelMin}–${c.nivelMax}" },
                     monstruos = monstruosDe(s, d).take(4).joinToString(" · ") { it.first.nombre }.ifBlank { null },
                     detalle = detalleDe(s, meta, d, e.quien))
@@ -1296,12 +1296,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return l.ifEmpty { Registro.catalogo?.mapa(s.mapa)?.monstruos.orEmpty().mapNotNull { mm -> d.monstruo(mm.id, s.mapa)?.let { it to 0 } } }
     }
 
-    /** Lo que se ve al abrir un mapa (v1.253): por hora, cada uno del grupo, cada monstruo y el riesgo explicado. */
+    /** Lo que se ve al abrir un mapa (v1.257): por hora, cada uno del grupo, cada monstruo y el riesgo explicado. */
     private fun detalleDe(s: Recomendador.Sugerencia, meta: MetaMapa, d: roidle.nucleo.DatosDelJuego, quien: String): DetalleMapa {
         val r = s.rendimiento
         val g = s.grupo
         val porHora = when {
-            g != null -> listOf(compacto(g.expHora.values.sum()) to "EXP de todos", miles(Math.round(g.abatesHora)) to "abates",
+            g != null -> listOf(compacto(g.expHora.values.sum()) to "EXP de todos", miles(Math.round(g.abatesHora)) to "monstruos",
                 zenyCorto(g.zenyHoraGrupo) to "zeny (botín)")
             r != null -> listOf(compacto(r.expHora) to "EXP base", compacto(r.expClaseHora) to "EXP de clase", zenyCorto(r.zenyHora) to "zeny neto")
             else -> emptyList()
@@ -1367,7 +1367,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun zenyCorto(v: Double): String = if (v >= 1) "+" + compacto(v) else compacto(v)
 
     /**
-     * Dónde cazan ahora (v1.253): el mapa, por qué (lo que manda en el mapa: una misión, el pase, lo fijaste, el autopiloto), lo que
+     * Dónde cazan ahora (v1.257): el mapa, por qué (lo que manda en el mapa: una misión, el pase, lo fijaste, el autopiloto), lo que
      * rinde (lo medido si lo hay) y qué hará el autopiloto. Null si no está cazando.
      */
     private fun ahoraMapa(x: Personaje, aqui: String): AhoraMapa? {
@@ -1382,7 +1382,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val s = sugerencias[aqui]
         val zeny = (s?.grupo?.zenyHoraGrupo?.takeIf { lista.size > 1 } ?: s?.rendimiento?.zenyHora ?: x.rendimiento()?.zenyHora)
             ?.takeIf { it.isFinite() && kotlin.math.abs(it) >= 1 }
-        val cifras = listOfNotNull(exp?.let { compacto(it) to "EXP/h" }, zeny?.let { zenyCorto(it) to "zeny/h" }, abates?.let { miles(it) to "abates/h" })
+        val cifras = listOfNotNull(exp?.let { compacto(it) to "EXP/h" }, zeny?.let { zenyCorto(it) to "zeny/h" }, abates?.let { miles(it) to "monstruos/h" })
         val medido = exps.isNotEmpty() && exps.all { it.second }
         val riesgo = riesgoUi(s?.grupo?.takeIf { lista.size > 1 }?.riesgo ?: x.rendimiento()?.riesgo)
         if (!principal || ServicioCaza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
@@ -1409,7 +1409,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). [enBot]: para la tarjeta de Bot, donde la
-     * propuesta está justo debajo (v1.254).
+     * propuesta está justo debajo (v1.258).
      */
     private fun siguienteMapa(aqui: String, enBot: Boolean = false): String? {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
@@ -1791,7 +1791,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return null
     }
 
-    // ── Crear cuenta y personaje (v1.252) ──────────────────────────────────────────────────────
+    // ── Crear cuenta y personaje (v1.256) ──────────────────────────────────────────────────────
 
     override var creacion by mutableStateOf(CreacionVista())
         private set
@@ -1825,7 +1825,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         creacion = CreacionVista()
     }
 
-    // ── Crear cuenta con datos inventados (v1.255) ─────────────────────────────────────────────
+    // ── Crear cuenta con datos inventados (v1.259) ─────────────────────────────────────────────
 
     private val flujo by lazy {
         FlujoDeCuentaNueva(act, manejador,

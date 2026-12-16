@@ -1,7 +1,7 @@
 package roidle.nucleo
 
 /**
- * Un personaje para crear desde la app (v1.252), como en la pantalla «Crear personaje» del juego: siempre humano y Principiante.
+ * Un personaje para crear desde la app (v1.256), como en la pantalla «Crear personaje» del juego: siempre humano y Principiante.
  * [sexo]: 0 = femenino, 1 = masculino (los códigos del juego). [peinado] de 1 a 29 y [colorDePelo] de 0 a 8 (los de los humanos).
  */
 data class NuevoPersonaje(

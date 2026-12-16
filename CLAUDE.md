@@ -54,11 +54,15 @@ corrigen al cargarse (`NombresDelJuego`: los nombres viejos de habilidades y cla
 monstruos). Lo que escribe la app (notas del combate y de los buffs, mensajes) va ya con el nombre del juego (`Maestrias.NOMBRES`,
 `Actuaciones.NOMBRES`, `CatalogoDeApoyo.TABLA`, `ClaseDelJuego.nombreEs`). Los atributos, como los abrevia el juego (FUE, AGI,
 VIT, INT, DES, SUE): en las guías los corrige `NombresDelJuego.ATRIBUTOS`; lo que escribe la app usa `Atributos.NOMBRES_DEL_JUEGO`
-o `EquipoDeBuild.nombreDeBono` (`Atributos.NOMBRES`, STR…LUK, es solo la clave del parámetro «STR extra»). Un nombre de habilidad
-o de clase que no sea el del juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva artículo
-delante): `NombresDelJuegoV242Test` avisa. Las pruebas que citan textos de la app usan el nombre del juego. Los monstruos, objetos
-y mapas dentro de la prosa de las guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana Thara», el monstruo
-«Thara Frog»).
+o `EquipoDeBuild.nombreDeBono` (`Atributos.NOMBRES`, STR…LUK, es solo la clave del parámetro «STR extra»). El ataque, ATQ, MATQ
+y MDEF (`NombresDelJuego.ATAQUE` en las guías; «ATK», «ATK arma» y «MATK mín/máx» son las claves de los parámetros). Los sistemas, como
+en el juego: Torre sin Fin, Plaza de EXP, almacén, Cocina, Asistencia, Maestro de la clase, Pase de Batalla, «Recoger todos»;
+«Derrotas» en el medidor y «monstruos» (no «abates») en lo demás; lo que se recoge del servidor pasa por el catálogo
+(`Recogidas.comoEnElJuego`). Las claves y lo que se compara con lo que manda el servidor siguen en portugués. Un nombre de
+habilidad o de clase que no sea el del juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva
+artículo delante): `NombresDelJuegoV242Test` avisa. Las pruebas que citan textos de la app usan el nombre del juego. Los
+monstruos, objetos y mapas dentro de la prosa de las guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana
+Thara», el monstruo «Thara Frog»).
 
 ## El plan vigente
 

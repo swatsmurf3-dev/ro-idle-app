@@ -27,11 +27,11 @@ import roidle.nucleo.CuentaNueva
 /**
  * La página oficial del juego para crear una cuenta (roclassicidle.com.br/es, su «Registrarme»), dentro de la app.
  *
- * v1.255: con una cuenta de «Crear cuenta» ([EXTRA_ID]) la app escribe sus datos en el formulario (el juego deja rellenarlo) y mira lo
+ * v1.259: con una cuenta de «Crear cuenta» ([EXTRA_ID]) la app escribe sus datos en el formulario (el juego deja rellenarlo) y mira lo
  * que dice la página: un rechazo (lo guarda para mostrarlo en la app) o «Cuenta creada». La verificación de Cloudflare es de la página
  * y la pasa la persona, igual que el botón «Registrarme», que lo toca la persona: la app no toca ninguno de los dos. Cuando el juego la
  * acepta, la guarda como creada con lo que se mandó (por si cambiaste algo en la página) y vuelve; la app sigue con el personaje.
- * Sin cuenta (como en la v1.252) abre la página vacía.
+ * Sin cuenta (como en la v1.256) abre la página vacía.
  */
 class CrearCuentaActivity : Activity() {
     private lateinit var web: WebView

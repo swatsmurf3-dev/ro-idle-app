@@ -257,7 +257,8 @@ object DecisorDeRoles {
         }
     }
 
-    data class Asignacion(val rol: Rol, val razon: String)
+    /** [duo]: el dúo que toca en el grupo (v1.254; solo el Bardo o Ministril que lo empieza: su pareja no lo lleva en el bot). */
+    data class Asignacion(val rol: Rol, val razon: String, val duo: Int? = null)
 
     fun asignar(grupo: List<PerfilDeCombate>, liderExterno: Boolean = false): Map<String, Asignacion> {
         val nat = grupo.associate { it.nombre to rolNatural(it) }.toMutableMap()
@@ -274,8 +275,17 @@ object DecisorDeRoles {
         grupo.filter { it.clase in setOf("Acolyte", "Priest") && it.buildId !in setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico") }.forEach { p ->
             out[p.nombre]?.takeIf { it.rol != Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO, "sacerdote en grupo: solo cura y da buffs, no ataca") }
         }
+        // El dúo (v1.254): con la pareja en el grupo lo toca el Bardo o el Ministril, como el perfil «Percepción Mental» del bot del juego
+        // (la Bailarina o la Gitana solo le sirve de pareja). Si va en la rotación de ataque, el que era solo apoyo también ataca: el dúo
+        // nace junto al monstruo y en «solo apoyo» el bot no usa la lista de ataque.
+        Actuaciones.duoDelBot(grupo)?.let { d ->
+            val a = out[d.bardo] ?: return@let
+            val nota = "toca ${Actuaciones.NOMBRES[d.id] ?: "el dúo"} ${d.nivel} con ${d.pareja}"
+            out[d.bardo] = if (d.enAtaque && a.rol == Rol.APOYO) Asignacion(Rol.APOYO_ATAQUE, "$nota: el dúo nace junto al monstruo, así que también ataca", d.id)
+            else Asignacion(a.rol, "${a.razon}; $nota", d.id)
+        }
         val danoSinApoyo = out.values.count { it.rol != Rol.APOYO }
-        if (danoSinApoyo == 0 && !liderExterno) grupo.filterNot { it.soloApoyo }.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca") }
+        if (danoSinApoyo == 0 && !liderExterno) grupo.filterNot { it.soloApoyo }.maxByOrNull { it.atributos?.str ?: 0 }?.let { p -> out[p.nombre] = Asignacion(Rol.APOYO_ATAQUE, "nadie más mata: apoya y ataca", out[p.nombre]?.duo) }
         // Un solo tanque: el que más aguanta.
         val tanques = grupo.filter { out[it.nombre]!!.rol == Rol.TANQUE }
         val protegibles = out.values.any { it.rol in setOf(Rol.DISTANCIA, Rol.MAGO, Rol.APOYO, Rol.APOYO_ATAQUE) } || grupo.size >= 3
@@ -408,7 +418,7 @@ object HabilidadesPorMonstruo {
         val razon = if (elegido.values.all { it == null })
             when {
                 habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
-                simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATK"
+                simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATQ"
                 usables.isEmpty() -> "golpe normal: el bot no puede usar sus ataques ahora (" + simulables.joinToString(", ") { "${it.nombre}: ${porQueNo(it, yo.armaTipo, perfil, apagadas)}" } + ")"
                 opciones.isEmpty() -> "golpe normal: las habilidades no ahorran tiempo en este mapa"
                 else -> "golpe normal: no queda presupuesto de SP para atacar"
@@ -452,8 +462,11 @@ object ConfigDeRol {
         }
     }
 
-    /** Las habilidades de apoyo aprendidas que convienen para [rol]. */
-    fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean, grupo: GrupoDeApoyo? = null): List<JSONObject> {
+    /**
+     * Las habilidades de apoyo aprendidas que convienen para [rol]. [duo]: el dúo que le toca tocar en el grupo
+     * ([DecisorDeRoles.Asignacion.duo]); va aquí si su servidor lo anuncia como apoyo (si lo acepta como ataque, va en la rotación).
+     */
+    fun apoyos(p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean, grupo: GrupoDeApoyo? = null, duo: Int? = null): List<JSONObject> {
         val out = ArrayList<Pair<Int, JSONObject>>()
         for ((id, nivel) in p.habilidades) {
             if (nivel <= 0) continue
@@ -500,6 +513,12 @@ object ConfigDeRol {
                 }
             }
             out += CatalogoDeApoyo.prioridad(h.tipo, id) to o
+        }
+        // El dúo del grupo (v1.254), si su servidor lo anuncia como apoyo: se mantiene, a quien diga el juego.
+        if (duo != null && enGrupo && (p.habilidades[duo] ?: 0) > 0 && Actuaciones.lugarEnElBot(p, duo) == false) {
+            val alGrupo = p.delJuego[duo]?.alGrupo == true
+            out += CatalogoDeApoyo.prioridad("buff", duo) to JSONObject().put("skillId", duo).put("nivel", "aprendido")
+                .put("destino", if (alGrupo) "grupo" else "eu").put("gatilho", "manter").put("limiar", 0)
         }
         // Kyrie y Assumptio se quitan una a la otra (v1.239): con Assumptio puesta, Kyrie fuera (si no, cada vuelta quitaba la otra y se
         // iba el SP). Assumptio reduce a la mitad todo el daño; Kyrie solo para unos golpes.
@@ -668,12 +687,14 @@ object ConfigDeRol {
         grupo: GrupoDeApoyo? = null,
         /** Cuántas habilidades admite el servidor en la lista general de ataque. */
         topeGeneral: Int = 5,
+        /** El dúo que le toca tocar en el grupo (v1.254, [DecisorDeRoles.Asignacion.duo]); null = ninguno. */
+        duo: Int? = null,
     ): JSONObject {
         val c = EditarConfig.copiar(base)
         c.put("postura", (c.optJSONObject("postura") ?: JSONObject()).put("tipo", rol.postura).put("fallbackMelee", rol in setOf(Rol.MAGO, Rol.APOYO_ATAQUE, Rol.DISTANCIA)))
         // Apoyo: lo nuestro reemplaza lo de las mismas habilidades; lo demás que pusiste se queda (al final: lo nuestro
         // va en orden de prioridad y el bot recorre la lista de arriba abajo).
-        val nuevos = apoyos(p, rol, enGrupo, hayTanque, grupo)
+        val nuevos = apoyos(p, rol, enGrupo, hayTanque, grupo, duo)
         val ids = nuevos.map { it.getInt("skillId") }.toSet()
         val lista = JSONArray()
         nuevos.forEach { lista.put(it) }
@@ -771,6 +792,32 @@ object ConfigDeRol {
             }
             skills.put("porMonstro", por)
             c.put("skills", skills).put("modoDeAtaque", "skills-e-basico")
+        }
+        // El dúo en la rotación (v1.254): primero en la lista general y en cada lista propia por monstruo, como el perfil «Percepción
+        // Mental» del bot del juego (el dúo con la pareja al lado y el ataque en el resto). No si lo apagaste en el bot.
+        val duoEnAtaque = duo != null && enGrupo && (p.habilidades[duo] ?: 0) > 0 && Actuaciones.lugarEnElBot(p, duo) == true &&
+            duo !in EditarConfig.skillsApagadas(base)
+        if (duoEnAtaque) {
+            val skills = c.optJSONObject("skills") ?: JSONObject()
+            fun conDuo(l: JSONArray?, tope: Int): JSONArray {
+                val nueva = JSONArray().put(JSONObject().put("skillId", duo).put("nivel", "aprendido"))
+                if (l != null) for (i in 0 until l.length()) {
+                    val o = l.optJSONObject(i) ?: continue
+                    if (o.optInt("skillId") != duo && nueva.length() < tope) nueva.put(o)
+                }
+                return nueva
+            }
+            skills.put("geral", conDuo(skills.optJSONArray("geral"), topeGeneral.coerceIn(1, 5)))
+            skills.optJSONObject("porMonstro")?.let { por ->
+                por.keys().forEach { k -> por.optJSONObject(k)?.takeIf { !it.optBoolean("herdar", true) }?.let { o -> o.put("lista", conDuo(o.optJSONArray("lista"), 5)) } }
+            }
+            // Una regla vieja «solo en estos monstruos» del dúo lo dejaría sin tocar contra los demás (como con las del plan).
+            skills.optJSONObject("porSkill")?.optJSONObject(duo.toString())?.let { regla -> if (regla.has("especies") && !regla.isNull("especies")) regla.put("especies", JSONObject.NULL) }
+            c.put("skills", skills)
+            if (EditarConfig.modo(c) == "apenas-basico") c.put("modoDeAtaque", "skills-e-basico")
+            // «Preferir la que más daña» lo dejaría sin tocar: el dúo no hiere y el bot elegiría siempre el ataque.
+            c.put("preferirMaisDano", false)
+            return c
         }
         // Con dos o más ataques en alguna lista: que el bot use el que más hiere a cada monstruo (prueba cada uno una
         // vez) en vez de rotarlos a ciegas. Es una opción del propio bot del juego («Preferir a habilidade que dá mais dano»).

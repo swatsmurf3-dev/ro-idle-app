@@ -13,7 +13,7 @@ data class ConfigServidor(
     fun url(ip: String, puerto: Int): String = proxy.trimEnd('/') + "/" + ip + ":" + puerto
 }
 
-/** [crear] (v1.252): la cuenta entra solo a crear ese personaje y se desconecta (ver [Evento.Creacion]). */
+/** [crear] (v1.256): la cuenta entra solo a crear ese personaje y se desconecta (ver [Evento.Creacion]). */
 data class Cuenta(val usuario: String, val contrasena: String, val personaje: String, val crear: NuevoPersonaje? = null)
 
 enum class Paso(val texto: String) {
@@ -73,7 +73,7 @@ sealed class Evento {
     /** Cómo está el grupo (miembros, líder, en qué mapa anda cada uno). */
     data class Grupo(val estado: EstadoDeGrupo, val avisoEntrada: String = "") : Evento()
     /**
-     * La cuenta entró solo a crear un personaje ([Cuenta.crear], v1.252) y terminó: [ok] con el [nombre] y la [ranura] (desde 0) del
+     * La cuenta entró solo a crear un personaje ([Cuenta.crear], v1.256) y terminó: [ok] con el [nombre] y la [ranura] (desde 0) del
      * creado; si no, [motivo] con el texto del juego. Después la sesión se detiene.
      */
     data class Creacion(val ok: Boolean, val nombre: String, val ranura: Int = -1, val motivo: String = "") : Evento()
@@ -142,7 +142,7 @@ class Sesion(
     private var listaEntera = false
     /** Los espacios de personaje de la cuenta (HC_ACCEPT_ENTER_NEO_UNION_HEADER; 0 = no llegó). */
     private var espacios = 0
-    // Crear un personaje (v1.252): cuándo se mandó el pedido en esta conexión, en qué espacio, cuándo se volvió a pedir la lista tras
+    // Crear un personaje (v1.256): cuándo se mandó el pedido en esta conexión, en qué espacio, cuándo se volvió a pedir la lista tras
     // la espera; si ya se mandó alguna vez (una reconexión lo encuentra en la lista: se creó) y si ya terminó.
     private var creacionEnviadaEn = 0L
     private var ranuraDeCreacion = -1
@@ -481,7 +481,7 @@ class Sesion(
         // Al terminar una visita se borra [pracas] hasta que llegue el catálogo nuevo; el turno no lo espera (dura 1 min).
         val p = (pracas ?: pracasConocidas)?.firstOrNull { it.id == "exp" } ?: return false
         if (p.motivo in SIN_TIEMPO_DE_PRACA) {
-            linea("Praça de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
+            linea("Plaza de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
             salirDeLaFilaDePraca(); return false
         }
         if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true,
@@ -534,7 +534,7 @@ class Sesion(
     fun salirDeLaFilaDePraca() {
         if (filaDePraca == null && turnoDePraca == null) return
         if (conectada) enviar(Armar.czSalirDeLaFilaDePraca())
-        linea("Praça de EXP: salgo de la fila.")
+        linea("Plaza de EXP: salgo de la fila.")
         filaDePraca = null; turnoDePraca = null
     }
 
@@ -547,13 +547,13 @@ class Sesion(
     private fun recibirFilaDePraca(t: String) {
         val o = try { org.json.JSONObject(t) } catch (e: Exception) { return }
         if (o.optInt("v") != 1) return
-        if (o.optBoolean("fora")) { if (filaDePraca != null || turnoDePraca != null) linea("Praça de EXP: salí de la fila."); filaDePraca = null; turnoDePraca = null; return }
+        if (o.optBoolean("fora")) { if (filaDePraca != null || turnoDePraca != null) linea("Plaza de EXP: salí de la fila."); filaDePraca = null; turnoDePraca = null; return }
         if (o.optString("praca") != "exp") return
         val faixa = o.optInt("faixa")
         if (o.optBoolean("vez")) {
             val prazo = o.optLong("prazoMs").takeIf { it > 0 } ?: 60_000L
             filaDePraca = null
-            if (turnoDePraca == null) linea("Praça de EXP: ¡me tocó en la fila! Tengo ${prazo / 1000} s para hablar con la Guardiã.")
+            if (turnoDePraca == null) linea("Plaza de EXP: ¡me tocó en la fila! Tengo ${prazo / 1000} s para hablar con la Guardiana.")
             turnoDePraca = faixa to (ahora + prazo)
             return
         }
@@ -573,9 +573,9 @@ class Sesion(
         if (enMandado) return "está en otro mandado"
         if (muerto) return "está muerto"
         if (viajando) return "está viajando"
-        if (turnoDePraca != null || pruebaCanalPase) return "tiene turno en su praça"
+        if (turnoDePraca != null || pruebaCanalPase) return "tiene turno en su plaza"
         claseActiva = MandadoDeClase(ir.destino, ir.nombre, ir.mestre, ir.nombreMestre, ir.mapa, ir.viagem, regresoDeClase(), otras)
-        linea("Cambio de clase: voy con ${ir.nombreMestre ?: ir.mestre?.nombre ?: "el Mestre"} (${ir.mapa}) para ser ${ir.destino.nombreEs}.")
+        linea("Cambio de clase: voy con ${(ir.nombreMestre ?: ir.mestre?.nombre)?.let { CatalogoOficial.compartido?.traducir(it) ?: it } ?: "el Maestro"} (${ir.mapa}) para ser ${ir.destino.nombreEs}.")
         claseActiva?.tic(manos, botLigado, claseActual)
         contarVisitaDeClase()
         return null
@@ -606,13 +606,13 @@ class Sesion(
         if (!DirectorDeEquipo.forjaAutomaticaValidada) return "el refino automático está desactivado"
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
-        if (pracaActiva?.terminado == false) return "está en su praça"
+        if (pracaActiva?.terminado == false) return "está en su plaza"
         if (regresoPendiente != null) return "vuelve a su mapa tras la reconexión"
         if (enMandado || viajando) return "está en otro mandado o viajando"
         if (muerto) return "está muerto"
         if (configuracionPendiente) return "su config aún no se confirma"
         if (pruebaCanalPase) return "está en una prueba del pase"
-        if (turnoDePraca != null) return "tiene turno en la fila de la praça"
+        if (turnoDePraca != null) return "tiene turno en la fila de la plaza"
         if (botLigado != true) return "su bot está apagado"
         return null
     }
@@ -633,13 +633,13 @@ class Sesion(
     fun porQueNoVaAlArmazem(): String? {
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
-        if (pracaActiva?.terminado == false) return "está en su praça"
+        if (pracaActiva?.terminado == false) return "está en su plaza"
         if (regresoPendiente != null) return "vuelve a su mapa tras la reconexión"
         if (enMandado || viajando) return "está en otro mandado o viajando"
         if (muerto) return "está muerto"
         if (configuracionPendiente) return "su config aún no se confirma"
         if (pruebaCanalPase) return "está en una prueba del pase"
-        if (turnoDePraca != null) return "tiene turno en la fila de la praça"
+        if (turnoDePraca != null) return "tiene turno en la fila de la plaza"
         if (botLigado != true) return "su bot está apagado"
         return null
     }
@@ -660,7 +660,7 @@ class Sesion(
     }
 
     /** Lo que hace la visita al armazém ahora (para la pantalla); null si no hay una en curso. */
-    val armazemEnCurso: String? get() = armazemActivo?.takeIf { !it.terminado }?.let { "Armazém: ${it.fase.name.lowercase()}" }
+    val armazemEnCurso: String? get() = armazemActivo?.takeIf { !it.terminado }?.let { "Almacén: ${it.fase.name.lowercase()}" }
 
     /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
     fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
@@ -694,6 +694,11 @@ class Sesion(
         ?: purificacionActiva?.takeIf { !it.terminado }?.let { "Purificación: ${it.fase.name.lowercase()}" }
     /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
     val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
+    /**
+     * Comprando en una tienda (v1.255): la compra en curso todavía no terminó de vender y comprar. Al terminar, en la fase de volver, ya no
+     * (ahí espera a los demás del viaje del grupo: [TiendaEnGrupo]).
+     */
+    val comprandoEnTienda: Boolean get() = mandado?.let { !it.terminado && it.fase != MandadoDeTienda.Fase.VOLVER } == true
 
     // ── Álbum de Cartas ───────────────────────────────────────────────────────────────────────────
 
@@ -827,7 +832,7 @@ class Sesion(
         val antes = torreAvisos[texto]
         if (antes != null && ahora - antes < 6 * 3_600_000L) return
         torreAvisos[texto] = ahora
-        linea("Torre sem Fim: $texto.")
+        linea("Torre sin Fin: $texto.")
     }
 
     /** Cazando, con la conexión estable y sin nada a medias: puede ir a la Torre. */
@@ -857,7 +862,7 @@ class Sesion(
                     torrePlanAtendido = p.id
                     val porque = ocupacion() ?: "no estoy libre"
                     p.noVan[miNombre] = porque
-                    linea("Torre sem Fim: no puedo ir con el grupo ahora ($porque).")
+                    linea("Torre sin Fin: no puedo ir con el grupo ahora ($porque).")
                 }
             }
         }
@@ -866,7 +871,7 @@ class Sesion(
             torrePedidaEn = 0L
             if (libre && ahora - torreACiegasEn > 24 * 3_600_000L) {
                 torreACiegasEn = ahora
-                linea("Torre sem Fim: el juego no me mostró la ventana desde aquí; vamos los 4 a Alberta a verla con el Guardião.")
+                linea("Torre sin Fin: el juego no me mostró la ventana desde aquí; vamos los 4 a Alberta a verla con el Guardián.")
                 subirALaTorre()
             }
             return
@@ -900,7 +905,7 @@ class Sesion(
         val m = Torre.motivoParaNoSubir(j, miNombre, g.miembros.map { it.nombre }, ahora, lejos = true, diaria = d)
         when {
             m == null -> {
-                linea("Torre sem Fim: los 4 tienen la entrada gratis ${Torre.delPeriodo(d)}; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).")
+                linea("Torre sin Fin: los 4 tienen la entrada gratis ${Torre.delPeriodo(d)}; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).")
                 subirALaTorre()
             }
             m.periodoHecho -> { SubidaDeTorre.hacerElPeriodo(SubidaDeTorre.periodo(ahora)); avisarTorre("${m.texto}; hasta ${if (d) "mañana" else "el lunes"} no subo") }
@@ -1267,11 +1272,11 @@ class Sesion(
 
     /** Qué la tiene ocupada, en palabras («en la tienda», «en la Praça de EXP»…); null = nada. */
     fun ocupacion(): String? = when {
-        torreActiva?.terminado == false -> if (torreActiva?.adentro == true) "en la Torre sem Fim" else "yendo a la Torre sem Fim"
-        pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "praça"}"
+        torreActiva?.terminado == false -> if (torreActiva?.adentro == true) "en la Torre sin Fin" else "yendo a la Torre sin Fin"
+        pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "plaza"}"
         refinoActivo?.terminado == false -> "en el refinador"
         purificacionActiva?.terminado == false -> "purificando minerales"
-        armazemActivo?.terminado == false -> "en el armazém de la Kafra"
+        armazemActivo?.terminado == false -> "en el almacén de la Kafra"
         mandado?.terminado == false -> "en la tienda"
         muerto -> "muerta"
         viajando -> "viajando"
@@ -1467,7 +1472,7 @@ class Sesion(
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
             CoordinadorDeGrupo.Accion.RecibirInvitaciones -> {
-                linea("Grupo: tengo apagadas las invitaciones de grupo del juego («Não receber» en Grupo › Ajustes): así ${configDeGrupo.lider} no me puede invitar. " +
+                linea("Grupo: tengo apagadas las invitaciones de grupo del juego («No recibir» en Grupo › Ajustes): así ${configDeGrupo.lider} no me puede invitar. " +
                     "Las enciendo (solo acepto las de tu líder; las de los demás las rechazo).")
                 enviar(GrupoPaquetes.recibirInvitaciones(true)); enviar(GrupoPaquetes.pedirEstado())
             }
@@ -1597,7 +1602,7 @@ class Sesion(
                 efst != null && estadosActivos.containsKey(efst) -> { k.comiendo = null; k.comidas++ }
                 ahora - desde > 15_000 -> {
                     k.comiendo = null; k.noAhora[id] = ahora + 30 * 60_000L
-                    linea("Culinária: ${c.nombreDe(id)} no puso su efecto; no la vuelvo a comer en 30 min.")
+                    linea("Cocina: ${c.nombreDe(id)} no puso su efecto; no la vuelvo a comer en 30 min.")
                 }
                 else -> return
             }
@@ -1606,7 +1611,7 @@ class Sesion(
         Culinaria.queComer(bolsa, estadosActivos.keys, c.usa, k.noAhora.filterValues { it > ahora }.keys)?.let { o ->
             if (usarObjeto(o.indice)) {
                 k.comiendo = o.itemId to ahora; k.ultimoUso = ahora
-                linea("Culinária: como ${c.nombreDe(o.itemId)} (${Culinaria.COMIDAS[o.itemId]?.texto}, 20 min).")
+                linea("Cocina: como ${c.nombreDe(o.itemId)} (${Culinaria.COMIDAS[o.itemId]?.texto}, 20 min).")
             }
             return
         }
@@ -1616,7 +1621,7 @@ class Sesion(
         val antes = plan.receta.ingredientes.keys.associateWith { mochila.cantidad(it) }
         if (usarObjeto(plan.kit.indice)) {
             k.cocinando = EstadoDeCocina.Cocinando(plan, ahora, antes); k.ultimaCocina = ahora; k.ultimoUso = ahora
-            linea("Culinária: voy a cocinar ${c.nombreDe(plan.receta.comida)} con ${c.nombreDe(plan.kit.itemId)} (chance ~${plan.chance} %).")
+            linea("Cocina: voy a cocinar ${c.nombreDe(plan.receta.comida)} con ${c.nombreDe(plan.kit.itemId)} (chance ~${plan.chance} %).")
         }
     }
 
@@ -1653,7 +1658,7 @@ class Sesion(
         var espera = base
         repeat(n - 1) { espera = (espera * 3).coerceAtMost(24 * 3_600_000L) }
         k.pausaHasta = ahora + espera
-        if (n >= 2) linea("Culinária: $n intentos seguidos sin resultado; no cocino en ${espera / 60_000} min.")
+        if (n >= 2) linea("Cocina: $n intentos seguidos sin resultado; no cocino en ${espera / 60_000} min.")
     }
 
     /** La cocina en curso: sale si aparece la comida; si en 5 s no, se quemó (se fueron los ingredientes) o no la hizo. */
@@ -1675,12 +1680,12 @@ class Sesion(
         k.ultimo = EstadoDeCocina.Intento(p.plan.receta.comida, salio, ahora, porque)
         if (salio != null) { k.intentos++; if (salio) k.salieron++; k.seguidasSinResultado = 0 }
         val n = culinaria?.nombreDe ?: { id: Int -> "objeto $id" }
-        linea("Culinária: ${n(p.plan.receta.comida)}: $porque.")
+        linea("Cocina: ${n(p.plan.receta.comida)}: $porque.")
         when (salio) {
             true -> k.seguidasMal = 0
             false -> if (++k.seguidasMal >= 3) {
                 k.seguidasMal = 0; k.pausaHasta = ahora + 3_600_000L
-                linea("Culinária: 3 quemadas seguidas; no cocino en 1 h.")
+                linea("Cocina: 3 quemadas seguidas; no cocino en 1 h.")
             }
             null -> {}
         }
@@ -1929,7 +1934,7 @@ class Sesion(
                     if (!seleccionEnviada && personajes.isNotEmpty() && estadoPin == null && ahora - listaDesde > 3_000) elegirPersonaje()
                     // El pedido no estaba en las páginas que llegaron y faltaban otras: a los 3 s sin otra página se decide.
                     if (!seleccionEnviada && personajes.isNotEmpty() && (estadoPin == 0 || estadoPin == 7) && ahora - ultimaPaginaEn >= 3_000) elegirPersonaje()
-                    // La cuenta no tiene ningún personaje (v1.252): antes esperaba 45 s y reintentaba para siempre.
+                    // La cuenta no tiene ningún personaje (v1.256): antes esperaba 45 s y reintentaba para siempre.
                     if (!seleccionEnviada && personajes.isEmpty() && listaEnteraLlegada() && pinResuelto()) falla(SIN_PERSONAJES, reintentar = false)
                 }
             }
@@ -1974,7 +1979,7 @@ class Sesion(
                 contarVisitaDeClase()
                 // Desde que sale hacia la Guardiã (no solo adentro): si no, el grupo podía seguirla a la ciudad de la Guardiã.
                 CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true)
-                turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Praça de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
+                turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Plaza de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
                 resumenDePracas = resumenPracas()
                 // Terminó una visita: lo que se sabía de las praças quedó viejo (el tiempo de hoy cambió); se pide de nuevo
                 // y, mientras no llegue, no se intenta otra (si no, volvía a ir con el tiempo ya gastado).
@@ -2041,7 +2046,7 @@ class Sesion(
                 // podía tomarla) o la sacó sin avisar, quedaba «en fila» para siempre y no volvía a ninguna praça ese día.
                 // (90 y no 30: con la praça llena el lugar puede quedarse quieto más de media hora; las visitas duran 30–60 min.)
                 if (filaDePraca != null && filaActualizadaEn > 0 && ahora - filaActualizadaEn > 90 * 60_000L) {
-                    linea("Praça de EXP: la fila no dio señales en 90 min; la doy por terminada (si sigo en ella, el servidor lo dirá).")
+                    linea("Plaza de EXP: la fila no dio señales en 90 min; la doy por terminada (si sigo en ella, el servidor lo dirá).")
                     filaDePraca = null
                 }
                 if (intentos > 0 && ahora - cazandoDesde > 120_000) intentos = 0
@@ -2345,7 +2350,7 @@ class Sesion(
                 val antes = presencia.ultimo
                 if (presencia.alEstado(pr, ahora)) {
                     presencia.recogida(ahora)
-                    linea("Presença: recojo el premio del día ${pr.dia}.")
+                    linea("Asistencia: recojo el premio del día ${pr.dia}.")
                     enviar(Recogidas.recogerPresenca())
                 }
                 presencia.ultimo?.takeIf { it != antes }?.let { linea(it) }
@@ -2408,8 +2413,8 @@ class Sesion(
                         enMandado -> "estoy ${ocupacion() ?: "en un mandado"}"
                         // Ir con él cambiaba el destino del viaje y tiraba la config que lleva (ver [viajeConConfig]).
                         viajeConConfig -> "voy a $cazarAlLlegar a guardar mi config; después voy con él"
-                        turnoDePraca != null -> "tengo turno en la fila de mi praça (dura 1 min)"
-                        CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider) -> "el líder está en su praça (solo suya)"
+                        turnoDePraca != null -> "tengo turno en la fila de mi plaza (dura 1 min)"
+                        CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider) -> "el líder está en su plaza (solo suya)"
                         muerteMapa != null -> "estoy volviendo de morir"
                         !configDeGrupo.liderExterno && destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
                         else -> null
@@ -2432,7 +2437,7 @@ class Sesion(
             GrupoPaquetes.ZC_CONFIG_INVITACIONES -> p.lector(variable = false).u8().let { v ->
                 val rechaza = v != 0
                 if (configDeGrupo.activo && (rechaza || grupo.rechazaInvitaciones == true) && grupo.rechazaInvitaciones != rechaza)
-                    linea(if (rechaza) "Grupo: el juego dice que tengo apagadas las invitaciones de grupo («Não receber»)." else "Grupo: el juego dice que ya recibo invitaciones de grupo.")
+                    linea(if (rechaza) "Grupo: el juego dice que tengo apagadas las invitaciones de grupo («No recibir»)." else "Grupo: el juego dice que ya recibo invitaciones de grupo.")
                 grupo.rechazaInvitaciones = rechaza
             }
             GrupoPaquetes.ZC_PARTY_JOIN_REQ -> if (configDeGrupo.activo) p.lector(variable = false).let { r ->
@@ -2514,7 +2519,7 @@ class Sesion(
             } catch (e: FaltanBytes) {}
             Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
                 destinosDeClase = d
-                if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${CatalogoOficial.compartido?.traducir(it.nombre) ?: it.nombre} (${it.mestre ?: "Mestre"} en ${it.mapa})" } + ".")
+                if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${CatalogoOficial.compartido?.traducir(it.nombre) ?: it.nombre} (${it.mestre?.let { m -> CatalogoOficial.compartido?.traducir(m) ?: m } ?: "Maestro"} en ${it.mapa})" } + ".")
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
@@ -2692,7 +2697,7 @@ class Sesion(
         enviar(Armar.chSelectChar(p.ranura))
     }
 
-    // ── Crear un personaje (v1.252) ─────────────────────────────────────────────────────────────
+    // ── Crear un personaje (v1.256) ─────────────────────────────────────────────────────────────
 
     /** Todas las páginas pedidas de la lista llegaron (o la lista entera de una vez). */
     private fun listaEnteraLlegada(): Boolean = listaEntera || (paginasEsperadas > 0 && paginasLlegadas >= paginasEsperadas)
@@ -2968,9 +2973,9 @@ class Sesion(
             encajeActivo?.terminado == false) return
         // Tampoco en una visita a la Kafra o al Mestre (v1.211): la visita volvía a su ciudad a los 20 s con el bot encendido por la
         // llegada y, al terminar, volvía al mapa de antes (deshacía tu viaje); la del Mestre además contaba como fallida.
-        (armazemActivo?.takeIf { !it.terminado }?.let { "guardando en el armazém de la Kafra" }
-            ?: claseActiva?.takeIf { !it.terminado }?.let { "en la visita al Mestre para el cambio de clase" }
-            ?: torreActiva?.takeIf { !it.terminado }?.let { "en la Torre sem Fim (la subida no se deja a medias)" })?.let { ocupado ->
+        (armazemActivo?.takeIf { !it.terminado }?.let { "guardando en el almacén de la Kafra" }
+            ?: claseActiva?.takeIf { !it.terminado }?.let { "en la visita al Maestro para el cambio de clase" }
+            ?: torreActiva?.takeIf { !it.terminado }?.let { "en la Torre sin Fin (la subida no se deja a medias)" })?.let { ocupado ->
             linea("No viajo a ${Lugar.base(mapa)}: estoy $ocupado; al terminar vuelvo a cazar solo (después elige el mapa otra vez).")
             return
         }
@@ -2978,7 +2983,7 @@ class Sesion(
         // ya, la llegada encendía el bot, el juego no dejaba cambiar («en combate») y al terminar volvía al mapa de antes (deshacía tu
         // viaje). Si el cambio es para entrar a la praça, como en la praça: no se viaja.
         vagaActiva?.takeIf { !it.terminado }?.let { v ->
-            if (v.conDespues) avisarVaga("No viajo a ${Lugar.base(mapa)}: estoy pasando al espacio de pelea para entrar a la praça; al salir vuelvo a cazar solo.")
+            if (v.conDespues) avisarVaga("No viajo a ${Lugar.base(mapa)}: estoy pasando al espacio de pelea para entrar a la plaza; al salir vuelvo a cazar solo.")
             else if (v.viajarAlTerminar(mapa, config)) linea("Builds de puntos: estoy cambiando de espacio; viajo a ${Lugar.base(mapa)} apenas termine (unos segundos).")
             return
         }
@@ -3411,13 +3416,13 @@ class Sesion(
                     val ok = r.optBoolean("ok", true)
                     paseEspera = if (ok) 10 * 60_000L else 60 * 60_000L
                     val texto = r.optString("texto").trim()
-                    linea("Pase de batalla: " + (if (ok) "recogí los premios liberados" else "no pude recoger los premios") + if (texto.isNotEmpty()) " ($texto)." else ".")
+                    linea("Pase de Batalla: " + (if (ok) "recogí los premios liberados" else "no pude recoger los premios") + if (texto.isNotEmpty()) " ($texto)." else ".")
                 }
                 // Premios del pase liberados y sin recoger (v1.211): «Coletar todos», no más de una vez cada 10 min.
                 if (it.premiosListos > 0 && ahora - paseRecogidoEn > paseEspera && paso == Paso.CAZANDO) {
                     paseRecogidoEn = ahora
                     paseContestado = false
-                    linea("Pase de batalla: ${it.premiosListos} premio${if (it.premiosListos == 1) "" else "s"} liberado${if (it.premiosListos == 1) "" else "s"}; los recojo («Coletar todos»).")
+                    linea("Pase de Batalla: ${it.premiosListos} premio${if (it.premiosListos == 1) "" else "s"} liberado${if (it.premiosListos == 1) "" else "s"}; los recojo («Recoger todos»).")
                     enviar(temporada.resgatarTodos())
                 }
             }
@@ -3850,7 +3855,7 @@ class Sesion(
     }
 
     private fun falla(motivo: String, reintentar: Boolean) {
-        // Entrando a crear un personaje (v1.252): dos reintentos como mucho; después se avisa que no se pudo.
+        // Entrando a crear un personaje (v1.256): dos reintentos como mucho; después se avisa que no se pudo.
         val creando = cuenta?.crear?.takeIf { !creacionTerminada }
         val vuelve = reintentar && (creando == null || intentos < 2)
         if (creando != null && !vuelve) {
@@ -3923,7 +3928,7 @@ class Sesion(
     private fun linea(texto: String) = alEvento(Evento.Linea(texto))
 
     companion object {
-        /** Lo que dice al entrar a una cuenta sin personajes (v1.252). */
+        /** Lo que dice al entrar a una cuenta sin personajes (v1.256). */
         const val SIN_PERSONAJES = "La cuenta no tiene personajes todavía. Créalo en la pantalla de inicio con «Crear personaje»."
 
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */

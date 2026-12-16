@@ -8,10 +8,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Las cuentas hechas desde la app (v1.255): los datos inventados (el correo no: va el del jugador), la revisión de la página del juego y
+ * Las cuentas hechas desde la app (v1.259): los datos inventados (el correo no: va el del jugador), la revisión de la página del juego y
  * lo guardado.
  */
-class CuentaNuevaV255Test {
+class CuentaNuevaV259Test {
     private val buena = CuentaNueva("Mateo García", "+1 (212) 555-0147", "jugador.de.prueba@gmail.com", "mateo_gar4821", "Xk7pQ2mLr9Tz",
         personaje = "Kaelion", generada = 1L)
 

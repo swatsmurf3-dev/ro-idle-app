@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Registro.escuchar { controlador.refrescar() }
         controlador.refrescarYa()
-        // «Crear cuenta» (v1.255): al volver de la página de registro, la app sigue con el personaje.
+        // «Crear cuenta» (v1.259): al volver de la página de registro, la app sigue con el personaje.
         controlador.alVolver()
         // Las versiones nuevas (v1.204): al abrirla, si pasaron 3 h desde la última búsqueda. Mientras la miras no se instala sola.
         Actualizador.enPantalla = true
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
             lineas += Triple("PASE DE BATALLA", "Nivel ${e.nivel} de ${e.niveles}" + (if (pendientes > 0) " · $pendientes misiones por hacer" else " · sin misiones pendientes") +
                 (if (e.premiosListos > 0) " · ${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} liberado${if (e.premiosListos == 1) "" else "s"}: los recojo" else ""), if (e.premiosListos > 0) Hud.AMBAR else Hud.TINTA)
         }
-        ServicioCaza.estadoPracas().firstOrNull { it.first.equals(x.quien, true) }?.let { lineas += Triple("PRAÇAS", it.second, Hud.TINTA) }
+        ServicioCaza.estadoPracas().firstOrNull { it.first.equals(x.quien, true) }?.let { lineas += Triple("PLAZAS", it.second, Hud.TINTA) }
         x.albumTexto.takeIf { it.isNotBlank() }?.let { lineas += Triple("ÁLBUM DE CARTAS", it, Hud.TINTA) }
         if (lineas.isEmpty()) return
         val p = k.panel(gap = 8)
@@ -489,10 +489,10 @@ class MainActivity : ComponentActivity() {
         k.poner(fila, f)
         porque?.takeIf { it.isNotBlank() }?.let { k.poner(fila, k.texto(it, Hud.TENUE, 12f)) }
         if (abierto) {
-            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATK $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
+            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATQ $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
             if (tiendas.isNotEmpty()) k.poner(fila, k.texto("Se compra en: " + tiendas.take(3).joinToString(" · ") + o?.precioCompra?.takeIf { it > 0 }?.let { " (≈ ${miles(it.toLong())} z)" }.orEmpty(), Hud.TINTA, 12.5f))
             if (cae.isNotEmpty()) {
-                if (cae.all { it.estimado }) k.poner(fila, k.texto("El juego no publica la probabilidad de las cartas: calculo con la de pre-renovación, 1 de cada 10 000 abates de ese monstruo.", Hud.TENUE, 12f))
+                if (cae.all { it.estimado }) k.poner(fila, k.texto("El juego no publica la probabilidad de las cartas: calculo con la de pre-renovación, 1 de cada 10 000 veces que derrotas a ese monstruo.", Hud.TENUE, 12f))
                 k.poner(fila, k.rotulo("CAE EN: " + cae.take(3).joinToString(" · ") { nombreMapa(it.mapa) + if (it.estimado) "" else " (${"%.2f".format(it.por100)}/100)" }, Hud.TENUE, 10f))
                 farmear(fila, id)
             } else if (legendario) k.poner(fila, k.texto("Solo cae como drop legendario (muy raro): no vale la pena farmearla con el bot.", Hud.TENUE, 12f))
@@ -580,9 +580,9 @@ class MainActivity : ComponentActivity() {
                 k.poner(p, l)
             }
             // La app los recoge sola (v1.211, como «Coletar todos» de la Temporada), cazando y no más de una vez cada 10 min.
-            if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"}: la app los recoge sola mientras caza (como «Coletar todos» de la Temporada).", Hud.AMBAR, 11.5f))
+            if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"}: la app los recoge sola mientras caza (como «Recoger todos» de la Temporada).", Hud.AMBAR, 11.5f))
         }
-        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de batalla en grupo» en Bot › Lo que hace la app para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
+        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de Batalla en grupo» en Bot › Lo que hace la app para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
         k.poner(col, p)
     }
 
@@ -1200,7 +1200,7 @@ class MainActivity : ComponentActivity() {
             m.sePuedeAceptar && datos.sinVagaPara(m) -> k.poner(p, k.rotulo("SIN VAGA: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA", Hud.AMBAR, 10f))
             // v1.215: la prueba de clase la da el Mestre y la hace el cambio de clase de la app; las demás se empiezan con su NPC.
             !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" && (m.tipo == "marco" || m.tipo == "prueba-grupo") ->
-                k.poner(p, k.rotulo("LA DA EL MESTRE DE LA CLASE: LA HACE EL CAMBIO DE CLASE DE LA APP", Hud.TENUE, 10f))
+                k.poner(p, k.rotulo("LA DA EL MAESTRO DE LA CLASE: LA HACE EL CAMBIO DE CLASE DE LA APP", Hud.TENUE, 10f))
             !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" ->
                 k.poner(p, k.rotulo("SE EMPIEZA HABLANDO CON " + (m.npc?.uppercase() ?: "SU NPC") + " DENTRO DEL JUEGO; ACEPTADA, EL PILOTO LA SIGUE SOLO", Hud.TENUE, 10f))
         }

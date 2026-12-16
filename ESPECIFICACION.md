@@ -7560,7 +7560,308 @@ Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen d
 - `SesionTest`, `NombresDelJuegoV242Test`, `PesosDeAtributosV225Test` y `EquipoDeBuildTest`, con las abreviaturas del juego.
 - El núcleo: 197 archivos de prueba, 1.126 pruebas, todas bien. La app, en «Pruebas».
 
-## Crear cuenta y personaje desde la pantalla de inicio (v1.252, 16-dic-2026)
+## Los sistemas del juego con su nombre en español (v1.252, 16-dic-2026)
+
+**Pedido** (16-dic): «Continúa buscando y corrigiendo errores o mejorando».
+
+### Lo que pasaba
+
+1. El registro, los avisos y Bot › Lo que hace la app nombraban los sistemas del juego en portugués: «Torre sem Fim» y su «Guardião
+   da Torre», el «Baú do Topo», las «Praças» de EXP, Zeny y MVP y su «Guardiã», el «Armazém», la «Culinária», el «Mestre» de la
+   clase, la «Presença», «Coletar todos», «Não receber», «Copiar caçada do líder» (pestaña «Caçada»), «Purificar Minério», el «NPC
+   Refino», los «mortos-vivos» y el «tesouro». El juego en español dice Torre sin Fin, Guardián de la Torre, Cofre de la Cumbre,
+   Plaza de EXP (de Zeny, de MVP), Guardiana de la Plaza, almacén, Cocina, Maestro, Asistencia, «Recoger todos», «No recibir»,
+   «Copiar la caza del líder» (pestaña Caza), Purificar Mineral, NPC Refinado, no muertos y tesoro.
+2. «Abates» (la palabra del servidor) en todo lo que escribe la app: «240 abates/h», «s por abate», «faltan 120 abates», y en la
+   pantalla Grupo «Abates», «Abates por hora» y «Seg. por abate». El juego en español dice «Derrotas» en el Medidor del Grupo y
+   «monstruos derrotados» en lo demás.
+3. «Pase de batalla», con minúscula (el juego: «Pase de Batalla»).
+4. Lo que manda el servidor al recoger llegaba en portugués: los objetos de la Asistencia («3× Poção Laranja»), los títulos de las
+   cartas que quedan en el correo («Cupom NATAL») y las misiones de los eventos; y la app decía «el baúl del día» (el juego: «Cofre
+   del día»).
+5. El nombre de cada plaza venía del servidor en portugués («Praça de EXP»), y el del Maestro de la clase también.
+6. La guía del Pistolero hablaba de la carta «Esqueleto Arqueiro» (en el juego, Carta Esqueleto Arquero).
+
+### Qué cambia
+
+1. **Los nombres de los sistemas**, en lo que escribe la app (el registro, los motivos de «por qué no viaja», el diagnóstico, los
+   avisos, Bot › Lo que hace la app y sus explicaciones): `Torre.kt`, `Plazas.kt`, `Armazem.kt`, `Culinaria.kt`, `CambioDeClase.kt`,
+   `Sesion.kt`, `Grupo.kt`, `Piloto.kt`, `PlanDeRefino.kt`, `MandadoDeRefino.kt`, `MandadoDePurificacion.kt`, `PlanDeFarmeo.kt`,
+   `Recogidas.kt`, y en la app `LoQueHaceLaApp`, `ControladorUi`, `MainActivity`, `ServicioCaza`, `Registro`, `Acompanante` y
+   `Actualizador`. El interruptor de la Cocina: «Comer y cocinar (la Cocina del juego)».
+2. **Derrotas y monstruos**: el Medidor del Grupo dice «Derrotas» (Grupo › Combate, la tarjeta Combate de la ficha y su línea en el
+   registro: «9 derrotas (270/h)»); lo demás dice «monstruos»: «240 monstruos/h», «s por monstruo», «faltan 120 monstruos»,
+   «Monstruos por hora», «Seg. por monstruo» y, en la probabilidad de las cartas, «1 de cada 10 000 veces que derrotas a ese
+   monstruo».
+3. **Pase de Batalla**, como en el juego (la pestaña de misiones, el interruptor, el aviso y el registro).
+4. **`Recogidas.comoEnElJuego`**: lo que manda el servidor al recoger pasa por el catálogo del juego (lo que el juego deja en
+   portugués queda tal cual): «Asistencia: recogí el día 11: 3× Poción Naranja.», «1 quedó por el peso: Cupón NATAL», «la misión
+   «Derrota 10 Lunatic» del día 3», «el cofre del día 3», «el cofre de la semana 2».
+5. **Las plazas y el Maestro**: el nombre que manda el servidor pasa por el catálogo («Praça de EXP» → «Plaza de EXP»; sin nombre,
+   «Plaza de EXP», «de Zeny» o «de MVP»); el del Maestro de la clase también (sin nombre, «el Maestro»).
+6. La carta de la guía del Pistolero: «Esqueleto Arquero».
+7. Lo que no cambia: lo que la app compara con lo que manda el servidor (las opciones del menú de la Guardiana, el NPC «Purificar
+   Minério», los nombres de las trascendidas para reconocer al guía, la región «Covil»), las claves de las preferencias («armazem»,
+   «pracas») y las del protocolo. «Só itens» y «Aventura completa» (el estilo de las misiones) quedan así: el juego en español no
+   las traduce.
+
+### Lo que queda
+
+- El ataque: el juego dice ATQ y MATQ; la app todavía escribe ATK (pendiente desde la v1.251).
+- Lo que dicen los NPC en sus diálogos se muestra como llega.
+
+### Comprobar en vivo
+
+- Registro: «Torre sin Fin: …», «Plaza de EXP: …», «Almacén: abierto (… lugares).», «Cocina: como …», «Asistencia: recogí el día …».
+- Grupo › Combate: «Derrotas» y «Por hora»; sin el medidor del juego, «Monstruos por hora» y «Seg. por monstruo».
+- Bot › Lo que hace la app: «Guardar en el almacén de la Kafra», «Comer y cocinar (la Cocina del juego)», «Usar las plazas de EXP y
+  Zeny», «Subir la Torre sin Fin (gratis)», «Pase de Batalla en grupo».
+
+### Comprobado
+
+- `NombresDeLosSistemasV252Test` (3 pruebas): las plazas con su nombre del juego (y la que el juego deja en portugués, tal cual); lo
+  que se recoge (la Asistencia con «Poción Naranja», el correo con «Cupón NATAL», los eventos con «Derrota 10 Lunatic» y los
+  cofres del día y de la semana); «monstruos» en la Jornada y en el progreso del día.
+- Las pruebas que citaban los nombres viejos, con los del juego: `TorreTest`, `SesionTest`, `RevisionV211Test`,
+  `MisionesSinTrabasTest`, `CambioDeClaseTest`, `NpcDeServicioTest`, `ArmazemTest`, `RecogidasTest`, `MedidorTest` («9 derrotas
+  (270/h)»), `ProgresoDiarioV235Test` y `ZonaV228Test`; lo que llega del servidor en las pruebas sigue en portugués.
+- El núcleo: 198 archivos de prueba, 1.129 pruebas, todas bien. La app, en «Pruebas».
+
+## El ataque como lo abrevia el juego: ATQ, MATQ y MDEF (v1.253, 16-dic-2026)
+
+**Pedido** (16-dic): «Continúa buscando y corrigiendo errores o mejorando» (lo que quedaba de la v1.251).
+
+### Lo que pasaba
+
+1. La app escribía el ataque con la abreviatura del inglés: «ATK» en los bonos de las piezas, las runas, las maestrías («Maestría
+   de Espada +40 ATK»), las actuaciones del Bardo, los efectos del equipo, la mochila y el Director de equipo; el ataque mágico salía
+   de tres maneras: «ATK mágico», «MATK» y «ATQM» (en la pantalla nueva), y la defensa mágica como «DEF mágica» o «DEFM».
+2. Las guías mezclaban «ATK», «MATK», «ATQ», «MATQ» y alguna «ATQM» (de la wiki en portugués).
+3. El juego en español dice ATQ, MATQ y MDEF (su catálogo: «ATK +%d%%» → «ATQ +%d%%», «MATK +%d» → «MATQ +%d», «Bônus de ATQM» →
+   «Bono de MATQ»; la ventana del personaje: ATQ, MATQ, DEF y MDEF).
+
+### Qué cambia
+
+1. **Al cargar las guías**, `NombresDelJuego.ATAQUE` pasa «ATK» a «ATQ» y «MATK» y «ATQM» a «MATQ», como los atributos de la v1.251
+   (`NombresDelJuego.abreviaturas`; los códigos como «SM_ATK» y las palabras que solo empiezan igual quedan).
+2. **Lo que escribe la app**: `EquipoDeBuild.nombreDeBono` («ATQ», «MATQ», «MATQ %», «MDEF»), las runas («ATQ +3 %», «MATQ +8 %»,
+   «MDEF +2»), las maestrías («+40 ATQ», «ATQ/HIT»), los Tambores y el Anillo de los Nibelungos, los efectos del equipo, el álbum,
+   el Director de equipo, la nota del arma del Eden, los roles, la mochila de la pantalla nueva («MATQ», «MDEF») y la clásica, y el
+   diagnóstico del combate.
+3. Lo que no cambia: las claves de los parámetros que manda el servidor («ATK», «ATK arma», «MATK mín», «MATK máx»), que la app
+   no muestra.
+
+### Lo que queda
+
+- CRIT y ASPD en la mochila de la pantalla nueva (el juego dice «Crítico» y «Velocidad de ataque»).
+
+### Comprobar en vivo
+
+- La mochila de la pantalla nueva: un arma con «ATQ 160»; un accesorio con «MDEF +5».
+- Una guía con cartas de ataque: «Carta Andre: +20 de ATQ» en la del Pistolero.
+- Las runas de una pieza: «ATQ +3 %», «MATQ +8 %».
+
+### Comprobado
+
+- `AtaqueComoEnElJuegoV253Test` (3 pruebas): el corrector de las guías (y lo que deja como está); ninguna guía que se ve dice ATK,
+  MATK ni ATQM; los bonos, las runas y el Rosario con «MDEF +5».
+- `BardosV238Test`, `EquipoDelEdenV172Test`, `MontadoV240Test`, `NombresDelJuegoV242Test`, `RunasTest` y `FueraDeLaBuildV230Test`,
+  con las abreviaturas del juego.
+- El núcleo: 199 archivos de prueba, 1.132 pruebas, todas bien. La app, en «Pruebas».
+
+## La pareja de Percepción Mental y el dúo en el bot (v1.254, 16-dic-2026)
+
+**Pedido** (Angel): «La mejor build de bardo y bailarina full soporte cuáles serían y porque» y, a «¿Quieres que agregue a la app el par
+Bardo y Bailarina con Percepción Mental, y que la app ponga los dúos en el bot?», «Si y sus trascendencias».
+
+### Lo que pasaba
+
+- La app no ponía los dúos en el bot: el diagnóstico de habilidades decía «dúo: ejecución coordinada pendiente» y las builds del
+  Ensemble pedían ponerlos a mano.
+- El dúo del grupo se contaba con el nivel menor de los dos artistas (`Actuaciones.duoDelGrupo`). En el motor del juego sale con el
+  nivel de quien lo empieza (el Bardo, en el bot del juego) y a la pareja le basta saberlo a cualquier nivel: un Bardo con Percepción
+  Mental 5 y una Bailarina con 1 daban +22 % de EXP en la app y +50 % en el juego.
+- Ninguna build tocaba Percepción Mental (+22/29/36/43/50 % de EXP base y de clase de los monstruos que mueren en su área de 9×9, no los
+  jefes): Full Bragi y Full SP no la aprendían.
+
+### Qué cambia
+
+**1. Dos builds nuevas** (`herramientas/builds-calculadas/salida/percepcion-mental.json` y su informe `.md`; no reemplazan a ninguna):
+- «Bardo — Percepción Mental (Poema de Bragi 10 y Ataque Musical 1)» (`bardo-njord`): Full Bragi con Percepción Mental 5, Ritmo
+  Acústico 3 (lo pide), Una más 1 y Asesino del Desierto 5, sin Tablatura Perfecta. El dúo, en el nivel de clase 23 (a 5 en el 27).
+- «Bailarina — Percepción Mental (Servicio para Ti 10 y Flecha Honda 1)» (`odalisca-njord`): Full SP con Percepción Mental 1 y Ritmo
+  Acústico 3, sin Nomeolvides y con Ballet en Foco 9. El dúo, en el nivel de clase 23.
+- Ritmo Acústico pide Poema de Bragi 10 al Bardo y Beso de Diosa 10 a la Bailarina: van antes.
+- Los atributos y el equipo, los de Full Bragi y Full SP.
+
+**2. Su parte trascendida** (`herramientas/builds-trascendidas/salida/trascendidas.json`):
+- Ministril: Asesino del Desierto 10, Tablatura Perfecta 10 y Ojo de Buitre 10 (Lluvia de Flechas 4 de relleno). Mata un 2–22 % más
+  que el Bardo y tiene un 22–25 % más de HP.
+- Gitana: Ballet en Foco 10 y Ojo de Buitre 10 (Nomeolvides 10 y Lluvia de Flechas 8 de relleno). Mata un 10–29 % más que la
+  Bailarina y tiene un 23–25 % más de HP.
+
+**3. El dúo en el bot del Bardo** (`Actuaciones.duoDelBot`, `DecisorDeRoles.asignar`, `ConfigDeRol.aplicar` y `apoyos`). Con un
+Bardo o Ministril con instrumento y una Bailarina o Gitana con látigo del grupo que sepan el mismo dúo, lo toca el Bardo, como el perfil
+«Percepción Mental» del bot del juego («Con un Bardo o Ministril en el grupo, él toca el dueto y tú le sirves de pareja»):
+- va primero en su lista general y en cada lista propia por monstruo (el bot recorre la rotación en orden y salta lo que no puede usar);
+- «Preferir la habilidad que da más daño» va apagado: el dúo no hiere y el bot no lo usaría nunca;
+- en «solo golpe básico», pasa a «habilidades y golpe básico»;
+- una regla vieja del bot «solo contra estos monstruos» del dúo se quita;
+- si su servidor lo anuncia como apoyo, va en su apoyo, mantenido.
+
+Cuándo:
+- solo si su servidor dice que el bot lo usa (como ataque o como apoyo), sin costo y con su arma; no si lo apagaste en el bot;
+- el primero que saben los dos: Percepción Mental, Tambor Ensordecedor o Ritmo Lento. Fraseo Armónico no: solo suma con armas de
+  nivel 4. De dos Bardos, el que lo sabe a más nivel;
+- a la Bailarina no se lo pone: va de pareja;
+- el Bardo que era solo apoyo (el del Ensemble) también ataca: el dúo nace junto al monstruo en las posturas que atacan y en «solo
+  apoyo» el bot no usa la lista de ataque. Si lo marcaste tú «solo apoyo», sin dúo;
+- un acompañante en su prueba de clase va sin dúo.
+
+El papel lo dice: «rol apoyo y ataque (canciones de apoyo y ataque a distancia; toca Percepción Mental 5 con Gita)».
+
+**4. El dúo del grupo, con el nivel del Bardo** (`Actuaciones.duoDelGrupo`): la EXP y el ATQ del grupo en los cálculos.
+
+**5. El diagnóstico de habilidades**: «dúo: lo pone la app con la pareja en el grupo (lo empieza el Bardo)» o «dúo: configurado (lo toca
+con su pareja del grupo)».
+
+**6. Las builds del Ensemble** (`bardo-ensemble`, `odalisca-ensemble`): sus textos dicen que la app pone Tambor Ensordecedor en el bot
+del Bardo.
+
+### Cuánto cambia
+
+Cazando solos (motor de combate del juego), como Full Bragi y Full SP: al 62, un 3 % y un 5 % menos (836 contra 862 y 736 contra 775
+abates por hora contra el Grand Orc: hasta el dúo, Lecciones 3 en vez de 6); al 85 y al 99, lo mismo (1.622 y 398 el Bardo; 1.706 y 378
+la Bailarina).
+
+En grupo, contra Full Bragi + Full SP, los aliados matan lo mismo (de −0,8 % a +0,1 %: Cazador de DEX 346 → 346 al 99, Caballero de
+lanza 569 → 570, Cruzado 251 → 250, Hechicero 709 → 709, Pistolero 231 → 231) y todo el grupo gana un 49–50 % más de EXP por hora.
+
+Para el arquero (Cazador de DEX, Disparo Doble 10), Percepción Mental no da daño: con el par mata lo mismo que con Full Bragi + Full SP
+(+21–34 % sobre solo) y gana un 81–101 % más de EXP por hora. Con Tambor Ensordecedor 5 en su lugar mata un 43–76 % más que solo
+(un 19–31 % más que con el par: más botín), pero gana un 14–26 % menos de EXP que con Percepción Mental.
+
+### Lo que queda
+
+- No está medido en el juego: el dúo en el bot sale del perfil del bot del juego, de la ayuda de su rotación y del motor.
+- La pareja tiene que estar a 14 celdas o menos: la app no la acerca (el bot del grupo la lleva con el líder).
+- Si el servidor no anuncia el dúo como ataque ni como apoyo, la app no lo pone.
+- Elegir el dúo según lo que se busca (EXP o botín): hoy va el primero que saben los dos.
+
+### Comprobar en vivo
+
+- Con el Bardo (`bardo-njord`) y la Bailarina (`odalisca-njord`) en el grupo, en BOT del Bardo: «… toca Percepción Mental 5 con …» y
+  Percepción Mental primera en «Habilidades que el Bot usa». A la Bailarina, el juego le dice que sirve de pareja.
+- El estado de Percepción Mental en los del grupo y +50 % de EXP por abate.
+- Sin la Bailarina en el grupo, Percepción Mental sale de la rotación del Bardo.
+
+### Comprobado
+
+- `PercepcionMentalV254Test` (11 pruebas):
+  - las dos builds: el dúo a 5 y a 1, lo que cambia contra Full Bragi y Full SP, el dúo en el nivel de clase 23 y su parte
+    trascendida (Ministril y Gitana, con sus 117 puntos);
+  - el dúo del grupo con el nivel del Bardo (+50 % con la pareja a 1; +22 % al revés);
+  - quién lo toca: con pareja, con instrumento y látigo, con lo que dice el servidor, «solo apoyo», dos Bardos, el Ensemble (Tambor
+    Ensordecedor) y Fraseo Armónico;
+  - el reparto de papeles (el Bardo del Ensemble pasa a apoyo y ataque);
+  - la config: primero en la general y en las listas propias, el tope, «solo golpe básico», la regla vieja de monstruos, apagado, sin
+    grupo, en el apoyo si el servidor lo anuncia así, y el diagnóstico.
+- `BuildTest`, `BuildsClasesTest` y `BuildsTrascendidasV239Test`, con las dos builds nuevas (54 builds; 6 de Bardo y 6 de Bailarina).
+- El núcleo: 200 archivos de prueba, 1.143 pruebas, todas bien. La app, en «Pruebas».
+
+## El grupo va junto a la tienda en la salida arriesgada (v1.255, 16-dic-2026)
+
+**Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando». Es lo que quedaba de la v1.248: «Cuando el tanque va a la
+tienda (cada ~10 min, unos 2,5 min), los demás siguen cazando sin él: si alguien muere, la salida termina.»
+
+### Lo que pasaba
+
+- En la salida a un mini jefe («arriesgada» solo por las pociones, v1.248) el grupo aguanta porque el tanque se lleva los golpes y toma
+  ~1.400 pociones por hora. Cuando le faltaban, iba solo a la tienda (cada ~10 min, unos 2,5 min) y los demás seguían cazando sin él en
+  el mapa del mini jefe. En esa salida la primera muerte la termina y deja el mapa.
+- Si iba el líder (tu principal), solo lo acompañaban los que también necesitaban la tienda.
+- Cada uno volvía apenas terminaba lo suyo: el que tenía menos que vender llegaba antes al mapa.
+- Durante la salida, un acompañante que no busca piezas (el tanque del ejemplo de la v1.248) podía irse a su Plaza de EXP (30–60 min).
+  La salida se vuelve a elegir cada 15 min: hasta entonces, los demás seguían en el mapa del mini jefe sin él.
+
+### Qué cambia
+
+**1. Va todo el grupo del líder** (`ServicioCaza.tiendaConElGrupo`, `revisarTienda` y `acompananteATienda`). En una salida «arriesgada»
+solo por las pociones, con el líder en su mapa, si cualquiera del grupo del líder necesita la tienda (pociones, SP, peso o monedas), no va
+solo: tu principal sale a la tienda y lleva a la misma a todos los que cazan con ella. En el registro:
+- «Equipo: Redingo necesita tienda (le quedan 12 pociones); en la salida arriesgada va todo el grupo a la tienda y vuelve junto (nadie se
+  queda en Santuario de Odín (3) sin Redingo).»
+- «Grupo: Redingo va también a la tienda (vuelven juntos).», uno por cada acompañante.
+
+Lo mismo si la que necesita la tienda es tu principal o si tocas «Ir a la tienda».
+
+**2. Vuelven juntos** (`MandadoDeTienda.esperarA` y `TiendaEnGrupo`, en el núcleo). Cada uno, al terminar de vender y comprar, espera
+junto al NPC, con el bot apagado, a los que siguen comprando:
+- «Tienda: espero a Redingo para volver juntos a cazar.»;
+- cuando terminan todos, «Tienda: ya terminaron todos; vuelvo a cazar.»;
+- como mucho 90 s: «Tienda: esperé 90 s a Redingo; vuelvo a cazar.».
+
+**3. Nadie del grupo del líder se va a su plaza** (`PracaDuranteElPase.motivo`, `pracaPrincipal`). Mientras dura la salida arriesgada,
+ni tu principal ni los acompañantes que cazan con ella entran a su Plaza de EXP (ni a la fila). Si les toca el turno, sueltan el lugar:
+«[Redingo] Plaza de EXP: me tocó en la fila, pero en la salida arriesgada nadie del grupo del líder se va; suelto el lugar.». La salida
+dura lo que su tope del día; la plaza se hace después.
+
+**4. Quiénes no van.** Los que farmean solos en su zona («cada uno en su zona») van a la tienda por su cuenta, como antes. Los que cazan
+aparte (por su nivel, su prueba de clase o su plaza), también. Fuera de las salidas arriesgadas («con pociones» o menos) nada cambia:
+cada uno va solo cuando lo necesita.
+
+**5. Detalles.**
+- Los que fueron con el grupo cuentan ese viaje como propio: no piden otro en 10 min.
+- Si uno del grupo del líder no pudo salir con los demás (tenía la config a medio guardar), se lo vuelve a mirar cada 5 s durante el
+  primer minuto y sale apenas puede; los demás lo esperan para volver.
+- Mientras tu principal está en la tienda, la salida sigue «en el mapa» hasta 4 min y medio (antes 3): un viaje con espera no les
+  cambia la config a los demás dos veces.
+- Si tu principal no puede ir (en pausa, ocupada, en otro mapa o con turno en la fila de una plaza), el acompañante va solo, como antes.
+- En `PLAN_PROGRESION.md`, los nombres de tres interruptores como en la app: «Subir la Torre sin Fin (gratis)», «Guardar en el almacén
+  de la Kafra» y «Recoger todos».
+- CRIT y ASPD (lo que la v1.253 dejó pendiente): el juego en español también los abrevia así («Bono de CRIT», «CRIT +5 contra monstruos
+  Bestia», «Poción de Refuerzo de ASPD»), como HIT, FLEE, DEF y MDEF. La mochila de la pantalla nueva ya los escribe como el juego: no
+  hacía falta cambiarlos.
+
+### Lo que queda
+
+- Si la compra de uno falla (el NPC no abre la tienda, no encuentra el camino), ese vuelve solo apenas falla, como antes.
+- Los otros mandados cortos de uno solo (el refino, la purificación, el almacén de la Kafra) no llevan al grupo: son raros durante una
+  salida y duran como la tienda.
+- La espera cuenta en lo que tarda el viaje a la tienda (`Autopiloto.registrarViaje`), que el autopiloto descuenta del tiempo de caza.
+- Las Pociones Compactas, que pesan menos, siguen sin contarse para el tope de peso (v1.248).
+
+### Comprobar en vivo
+
+- En una salida «arriesgado solo por las pociones» (Farmear el equipo, contra un mini jefe), cuando al tanque le quedan pocas pociones:
+  «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…» y «Grupo: … va también a la tienda (vuelven
+  juntos).» de cada acompañante.
+- En la tienda: «Tienda: espero a … para volver juntos a cazar.» y después «Tienda: ya terminaron todos; vuelvo a cazar.»; llegan al
+  mapa casi a la vez.
+- Mientras el tanque está en la tienda, nadie del grupo del líder sigue cazando en el mapa del mini jefe.
+- Si a alguien del grupo del líder le toca la fila de su Plaza de EXP durante la salida: «… en la salida arriesgada nadie del grupo del
+  líder se va; suelto el lugar.».
+
+### Comprobado
+
+- `TiendaEnGrupoV255Test` (6 pruebas):
+  - la compra que termina espera junto al NPC sin pedir la vuelta y vuelve cuando el otro terminó (el trato con el NPC se cierra una
+    vez);
+  - no espera más de 90 s;
+  - sin nadie a quien esperar vuelve como siempre;
+  - el viaje del grupo dice a quién esperar: a nadie a sí mismo, al primero que sigue comprando;
+  - en la salida arriesgada nadie del grupo del líder va a su plaza (fuera de ella, sí);
+  - van juntos solo en la salida arriesgada con el líder en el mapa, y los que farmean en su zona van por su cuenta; los textos del
+    registro.
+- `TiendaTest`, `PocionesCompactasTest`, `CompraDePocionesTest` y `DiagnosticoV173Test` (la plaza durante el pase), como antes.
+- El núcleo: 201 archivos de prueba, 1.149 pruebas, todas bien. La app, en «Pruebas».
+
+## Crear cuenta y personaje desde la pantalla de inicio (v1.256, 16-dic-2026)
+
+*Numeración:* estas cuatro (v1.256 a v1.259) se hicieron en paralelo con las v1.252 a v1.255 de arriba, y sus commits en la rama de
+trabajo dicen v1.252 a v1.255. Al juntarlas con main pasaron a v1.256 a v1.259. En el mismo cambio, sus textos tomaron los nombres
+de la v1.252: «monstruos» en vez de «abates», almacén, Cocina, Plaza de EXP y Torre sin Fin. También los comienzos del registro que
+Bot reconoce para «lo último que hizo».
 
 **Pedido** (Angel): «…también quiero saber si hay la posibilidad de que la propia aplicación pueda crear una cuenta y personaje etc»; y
 después: «Con todo Pero antes, la creación de cuenta y personajes quiero que vaya en la primer pantalla cuando se inicia sesión».
@@ -7631,7 +7932,7 @@ pantalla de inicio con «Crear personaje».».
 
 ### Comprobado
 
-- `CrearPersonajeV252Test` (13 pruebas, núcleo):
+- `CrearPersonajeV256Test` (13 pruebas, núcleo):
   - el paquete `CH_MAKE_CHAR3` byte a byte (36 bytes, el nombre en UTF-8) y los tamaños de 0x0a39, 0x0b6f, 0x006d y 0x006e en la tabla;
   - las reglas del nombre con sus textos, y los espacios de la cuenta (cabecera, 15 si no lo dice, el primero libre);
   - una cuenta vacía lo crea en el espacio 1 y la sesión termina con «Personaje creado: Nyx_Arcana (espacio 1).»; una con dos lo crea
@@ -7645,7 +7946,7 @@ pantalla de inicio con «Crear personaje».».
 - El núcleo: 158 archivos de prueba, 1.139 pruebas, todas bien. La app: 55 pruebas, todas bien (con el SDK de Android bajado en la
   sesión). Las dos, en «Pruebas».
 
-## Mapas más clara: dónde cazan ahora, qué rinde cada mapa y fijarlo (v1.253, 16-dic-2026)
+## Mapas más clara: dónde cazan ahora, qué rinde cada mapa y fijarlo (v1.257, 16-dic-2026)
 
 **Pedido** (Angel): «Ahora mejora también las pantallas de Mapas y Bot…»; con la maqueta de Mapas aprobada: «Con todo».
 
@@ -7721,7 +8022,7 @@ mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
 - La app: 60 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia: 1.139 pruebas, todas bien. Las dos,
   en «Pruebas».
 
-## Bot más clara: lo que hace cada interruptor, lo que espera tu OK y el bot de cada uno (v1.254, 16-dic-2026)
+## Bot más clara: lo que hace cada interruptor, lo que espera tu OK y el bot de cada uno (v1.258, 16-dic-2026)
 
 **Pedido** (Angel): «Ahora mejora también las pantallas de Mapas y Bot…»; con las maquetas de Bot aprobadas: «Con todo».
 
@@ -7781,9 +8082,6 @@ mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
 
 ### Lo que queda
 
-- Los sistemas siguen con el nombre portugués en la app: praças, armazém, Culinária, Torre sem Fim. En el juego en español son Plaza de
-  EXP y de Zeny, Almacén de Kafra, Cocina y Torre sin Fin. Cambiarlos toca toda la app (interruptores, explicaciones y registro) y va
-  aparte.
 - «Lo último» es de esta sesión de la app: al reabrirla, cada interruptor empieza en «todavía nada».
 - El farmeo de equipo no tiene la barra de «hoy» de la maqueta, porque el tiempo usado del día no se guarda aparte. Sale en el texto
   de «Ahora».
@@ -7808,14 +8106,14 @@ mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
 - `CapturasTest`: Bot › Lo que hace la app (arriba y entera) y Bot del juego con los 4.
 - La app: 62 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia. Las dos, en «Pruebas».
 
-## Crear cuenta con datos inventados: la app la deja lista y cazando (v1.255, 16-dic-2026)
+## Crear cuenta con datos inventados: la app la deja lista y cazando (v1.259, 16-dic-2026)
 
 **Pedido** (Angel): «Y como funciona la creación de cuentas? Si solo va a abrir la ventana y tendré que hacer todo yo de nada me
 funciona»; y después: «Que también invente los demás datos, con un botón genere esos datos y los guarde».
 
 ### Lo que pasaba
 
-- «Crear cuenta» (v1.252) solo abría la página oficial de registro. Por cada cuenta había que escribir allí nombre, teléfono, correo,
+- «Crear cuenta» (v1.256) solo abría la página oficial de registro. Por cada cuenta había que escribir allí nombre, teléfono, correo,
   usuario y contraseña; volver a la app, escribir el usuario y la contraseña, crear el personaje y conectar.
 - La página pide «Confirma que eres humano» (Cloudflare Turnstile): el servidor del juego la exige para registrarse
   (`/turnstile/config`: `modoDoCadastro: "exigir"`). Eso lo hace la persona: la app no lo hace ni lo salta.
@@ -7890,7 +8188,6 @@ funciona»; y después: «Que también invente los demás datos, con un botón g
   app muestra su texto y va otro correo tuyo.
 - La lista no tiene «Quitar».
 - Si ya tienes cuenta principal, la nueva no la reemplaza: queda de acompañante.
-- Los sistemas siguen con el nombre portugués (ver v1.254).
 
 ### Comprobar en vivo
 
@@ -7901,7 +8198,7 @@ funciona»; y después: «Que también invente los demás datos, con un botón g
 
 ### Comprobado
 
-- `CuentaNuevaV255Test` (núcleo, 9 pruebas):
+- `CuentaNuevaV259Test` (núcleo, 9 pruebas):
   - 400 cuentas inventadas pasan la revisión de la página, con el teléfono de ficción, el usuario, la contraseña y el personaje en su
     forma;
   - sin el correo del jugador, pide que lo escriba; los dominios reservados para ejemplos, con el texto del juego;
@@ -7936,4 +8233,5 @@ funciona»; y después: «Que también invente los demás datos, con un botón g
   - Los textos del servidor sobre el correo salen del paquete en español de la página.
 - `CapturasTest`: «Crear cuenta» con los datos, sin correo, rechazada por la página, creando el personaje, sin personaje y lista; y
   la lista de las creadas.
-- La app: 72 pruebas; el núcleo: 1148. Todas bien (con el SDK de Android bajado en la sesión). Las dos, en «Pruebas».
+- Ya junto con main (v1.252 a v1.255): la app, 72 pruebas; el núcleo, 1171. Todas bien (con el SDK de Android bajado en la sesión).
+  Las dos, en «Pruebas».

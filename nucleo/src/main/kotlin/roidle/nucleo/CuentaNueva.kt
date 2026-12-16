@@ -6,7 +6,7 @@ import java.text.Normalizer
 import kotlin.random.Random
 
 /**
- * Una cuenta del juego hecha desde la app (v1.255): lo que pide el registro de la página oficial (roclassicidle.com.br, «Registrarme»:
+ * Una cuenta del juego hecha desde la app (v1.259): lo que pide el registro de la página oficial (roclassicidle.com.br, «Registrarme»:
  * nombre y apellido, teléfono, correo, usuario, contraseña y el sexo del personaje) y el personaje que la app crea en ella después.
  * El correo es el del jugador (ver [CuentasNuevas]); lo demás, inventado o escrito a mano.
  *

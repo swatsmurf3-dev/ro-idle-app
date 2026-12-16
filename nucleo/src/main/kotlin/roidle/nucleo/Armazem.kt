@@ -207,7 +207,7 @@ class MandadoDeArmazem(
         val hizo = listOfNotNull(
             "guardé $guardados".takeIf { guardados > 0 }, "retiré $retirados".takeIf { retirados > 0 },
             ("no pudieron: " + recusados.take(4).joinToString(", ") + (if (recusados.size > 4) " y ${recusados.size - 4} más" else "")).takeIf { recusados.isNotEmpty() })
-        m.linea("Armazém: $porque" + (if (hizo.isNotEmpty()) " (${hizo.joinToString("; ")})" else "") + ".")
+        m.linea("Almacén: $porque" + (if (hizo.isNotEmpty()) " (${hizo.joinToString("; ")})" else "") + ".")
         fase = Fase.LISTO
         m.volverACazar(regreso, null)
     }
@@ -241,11 +241,11 @@ class MandadoDeArmazem(
                 else if (edad > 60_000) terminar(m, "no llegué a ${ciudad.replaceFirstChar { it.uppercase() }}")
                 else if (ultimoViaje < 0 || m.ahora - ultimoViaje >= 20_000) { ultimoViaje = m.ahora; m.viajar(ciudad) }
             Fase.KAFRA -> caminar(m, edad)
-            Fase.MENU -> if (edad > 15_000) cerrarYTerminar(m, "la Kafra no mostró la opción del armazém")
-            Fase.ABRIR -> if (edad > 15_000) cerrarYTerminar(m, "el armazém no se abrió (¿zeny para la Kafra?)")
+            Fase.MENU -> if (edad > 15_000) cerrarYTerminar(m, "la Kafra no mostró la opción del almacén")
+            Fase.ABRIR -> if (edad > 15_000) cerrarYTerminar(m, "el almacén no se abrió (¿zeny para la Kafra?)")
             Fase.MOTIVOS -> if (edad > 5_000) {
                 // Sin la lista de motivos se guarda igual: lo que no entra, el servidor lo rechaza con su motivo.
-                m.linea("Armazém: el servidor no mandó los motivos; guardo igual (lo que no entre lo rechaza).")
+                m.linea("Almacén: el servidor no mandó los motivos; guardo igual (lo que no entre lo rechaza).")
                 empezarAGuardar(m)
             }
             Fase.GUARDAR, Fase.RETIRAR -> {
@@ -272,7 +272,7 @@ class MandadoDeArmazem(
         val k = kafra(m)
         if (k != null && distancia(p, k.x, k.y) <= 3) {
             npc = k.gid; pasar(m, Fase.MENU)
-            m.linea("Armazém: le hablo a ${k.nombre.ifBlank { "la Kafra" }}.")
+            m.linea("Almacén: le hablo a ${k.nombre.ifBlank { "la Kafra" }}.")
             m.enviar(TiendaPaquetes.hablar(npc)); return
         }
         if (ultimoPaso >= 0 && m.ahora - ultimoPaso < 2_500) return
@@ -294,7 +294,7 @@ class MandadoDeArmazem(
         // Un menú fuera de lugar (ya se eligió): queda sin contestar y se cancela al terminar.
         if (fase != Fase.MENU || elegido) { menuPendiente = true; return }
         val opcion = LoteDelArmazem.opcionArmazem(texto)
-        if (opcion == null) { menuPendiente = true; cerrarYTerminar(m, "no reconocí la opción del armazém en el menú de la Kafra (${texto.take(80)})"); return }
+        if (opcion == null) { menuPendiente = true; cerrarYTerminar(m, "no reconocí la opción del almacén en el menú de la Kafra (${texto.take(80)})"); return }
         elegido = true; menuPendiente = false; pasar(m, Fase.ABRIR)
         m.enviar(Escritor(7).u16(184).u32(npc).u8(opcion).bytes())
     }
@@ -310,7 +310,7 @@ class MandadoDeArmazem(
     fun abierto(m: ManosDelMandado, ocupados: Int, capacidad: Int) {
         if (terminado || fase != Fase.ABRIR) return
         abrio = true; abiertoAhora = true
-        m.linea("Armazém: abierto ($ocupados de $capacidad lugares).")
+        m.linea("Almacén: abierto ($ocupados de $capacidad lugares).")
         pasar(m, Fase.MOTIVOS)
         m.enviar(LoteDelArmazem.motivos())
     }
@@ -321,7 +321,7 @@ class MandadoDeArmazem(
         abiertoAhora = false
         when (fase) {
             Fase.CERRAR -> terminar(m, "listo")
-            Fase.MOTIVOS, Fase.GUARDAR, Fase.RETIRAR -> cerrarYTerminar(m, "el servidor cerró el armazém a mitad")
+            Fase.MOTIVOS, Fase.GUARDAR, Fase.RETIRAR -> cerrarYTerminar(m, "el servidor cerró el almacén a mitad")
             else -> Unit
         }
     }

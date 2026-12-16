@@ -37,7 +37,7 @@ data class Praca(
         val tiempo = restanteMs?.takeIf { it > 0 }?.let { " · quedan ${it / 60_000} min hoy" }.orEmpty()
         val extra = when (id) {
             "exp" -> piso?.let { " · piso ${it.romano}" + (it.bonusPct?.let { b -> " (+$b % EXP)" } ?: "") }.orEmpty()
-            "zeny" -> tesouro?.let { (v, t) -> " · tesouro %,d de %,d z".format(v, t) }.orEmpty()
+            "zeny" -> tesouro?.let { (v, t) -> " · tesoro %,d de %,d z".format(v, t) }.orEmpty()
             else -> ""
         }
         return "$nombre: " + (if (libre) "libre" else motivoTexto(motivo)) + tiempo + extra
@@ -45,7 +45,11 @@ data class Praca(
 
     companion object {
         val IDS = listOf("exp", "zeny", "mvp")
-        private val NOMBRES = mapOf("exp" to "Praça de EXP", "zeny" to "Praça de Zeny", "mvp" to "Praça de MVP")
+        private val NOMBRES = mapOf("exp" to "Plaza de EXP", "zeny" to "Plaza de Zeny", "mvp" to "Plaza de MVP")
+
+        /** El nombre como lo muestra el juego en español (v1.252; su catálogo: «Praça de EXP» → «Plaza de EXP»); sin nombre, [NOMBRES]. */
+        private fun nombreEs(nome: String, id: String): String =
+            nome.takeIf { it.isNotBlank() }?.let { CatalogoOficial.compartido?.traducir(it) ?: it } ?: NOMBRES[id] ?: id
 
         fun motivoTexto(m: String?): String = when (m) {
             null -> "libre"
@@ -53,7 +57,7 @@ data class Praca(
             "sem-saldo" -> "se acabó el tiempo de hoy"
             "pedir-bilhete" -> "se acabó el tiempo de hoy (solo con ticket)"
             "ja-dentro-com-outro" -> "otro personaje de la cuenta está adentro"
-            "teto" -> "el tesouro de hoy ya se juntó"
+            "teto" -> "el tesoro de hoy ya se juntó"
             "sem-chefes" -> "sin jefes ahora"
             else -> m
         }
@@ -102,7 +106,7 @@ data class Praca(
                     val v = natural(t, "valor"); val teto = natural(t, "teto")
                     if (v != null && teto != null) v to teto else null
                 }
-                out += Praca(id, o.optString("nome").ifBlank { NOMBRES[id] ?: id }, natural(o, "nivelMinimo")?.toInt(),
+                out += Praca(id, nombreEs(o.optString("nome"), id), natural(o, "nivelMinimo")?.toInt(),
                     natural(o, "minutosFree")?.toInt(), natural(o, "minutosVip")?.toInt(), o.optBoolean("vip", false),
                     natural(o, "restanteMs"), natural(o, "bilhetes")?.toInt() ?: 0,
                     o.optString("motivo").takeIf { o.has("motivo") && !o.isNull("motivo") && it.isNotBlank() }, faixas, tesouro)
@@ -200,14 +204,20 @@ object PracaDuranteElPase {
      * Por qué [quien] no va ahora a su praça con el pase cazando (null = puede ir): cuando el monstruo del pase es de su misión
      * ([necesitanElMonstruo], como los nombra el pase; null = todavía no se sabe) o cuando otro acompañante ya está en la suya o en su
      * fila ([otroEnSuPraca]): de a uno, y los demás siguen con el pase. El de apoyo puro, además, no se va mientras la principal caza
-     * (esa regla es de siempre y la revisa la visita).
+     * (esa regla es de siempre y la revisa la visita). En una salida «arriesgada» solo por las pociones ([enSalidaArriesgada], v1.255),
+     * nadie del grupo del líder se va: sin el tanque o sin las curas los demás no aguantan en el mapa del mini jefe (la salida dura lo
+     * que su tope del día; la praça se hace después).
      */
-    fun motivo(quien: String, necesitanElMonstruo: Set<String>?, otroEnSuPraca: Boolean): String? = when {
+    fun motivo(quien: String, necesitanElMonstruo: Set<String>?, otroEnSuPraca: Boolean, enSalidaArriesgada: Boolean = false): String? = when {
+        enSalidaArriesgada -> SALIDA_ARRIESGADA
         necesitanElMonstruo == null -> "el pase todavía no dice para quién es el monstruo"
         necesitanElMonstruo.any { it.equals(quien, ignoreCase = true) } -> "el pase está cazando un monstruo de mi misión"
-        otroEnSuPraca -> "otro acompañante está en su praça (durante el pase, de a uno)"
+        otroEnSuPraca -> "otro acompañante está en su plaza (durante el pase, de a uno)"
         else -> null
     }
+
+    /** Por qué nadie del grupo del líder va a su praça en una salida arriesgada (v1.255). */
+    const val SALIDA_ARRIESGADA = "en la salida arriesgada nadie del grupo del líder se va"
 }
 
 /**
@@ -323,7 +333,7 @@ class MandadoDePraca(
      */
     fun entroDesdeLaFila(m: ManosDelMandado, mapa: String) {
         if (fase != Fase.FILA) return
-        m.linea("${praca.nombre}: abrió una vaga y el servidor me metió desde la fila ($mapa).")
+        m.linea("${praca.nombre}: se abrió un lugar y el servidor me metió desde la fila ($mapa).")
         enFila = null
         entrar(m, mapa)
     }
@@ -333,7 +343,7 @@ class MandadoDePraca(
         if (terminado) return
         if (desde < 0) {
             desde = m.ahora
-            m.linea("${praca.nombre}: pauso el bot y voy con la Guardiã de la praça (${praca.texto()}).")
+            m.linea("${praca.nombre}: pauso el bot y voy con la Guardiana de la Plaza (${praca.texto()}).")
             m.apagarBot()
         }
         val edad = m.ahora - desde
@@ -343,14 +353,14 @@ class MandadoDePraca(
                 pasar(m, Fase.IR)
                 m.enviar(Armar.czCacaAcao(Praca.pedido(praca.id, "ir")))
             }
-            Fase.IR -> if (edad > 30_000) terminar(m, "la Guardiã no me llevó (sin cambio de mapa en 30 s)", Resultado.NO_ENTRO)
+            Fase.IR -> if (edad > 30_000) terminar(m, "la Guardiana no me llevó (sin cambio de mapa en 30 s)", Resultado.NO_ENTRO)
             Fase.CHEGOU, Fase.CONVERSA -> {
                 // Cerró la conversación sin elegir: si no llegó una fila en 3 s, no se entró.
                 if (cerradoEn > 0 && m.ahora - cerradoEn > 3_000) {
-                    terminar(m, "la Guardiã cerró la conversación sin entrar" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
+                    terminar(m, "la Guardiana cerró la conversación sin entrar" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
                     return
                 }
-                if (edad > 25_000) terminar(m, "la conversación de la praça no se abrió" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
+                if (edad > 25_000) terminar(m, "la conversación de la plaza no se abrió" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             }
             Fase.ENTRAR -> if (edad > 25_000) terminar(m, "elegí entrar pero no me llevó adentro" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             Fase.DENTRO -> {
@@ -378,7 +388,7 @@ class MandadoDePraca(
                 // y paró, algo le falta ahora: sale para no gastar el tiempo de hoy y vuelve pronto.
                 // Si ya cazó, 5 min (sentarse a recuperar SP puede tardar); si nunca cazó, 3.
                 if (abates == abatesAlReloj && m.ahora - relojAbates > (if (cazo) 300_000 else 180_000)) {
-                    if (cazo) terminar(m, "dejé de cazar adentro (5 min sin abates tras $abates); salgo para no gastar el tiempo de hoy", Resultado.SE_DETUVO)
+                    if (cazo) terminar(m, "dejé de cazar adentro (5 min sin derrotar ninguno tras $abates monstruos); salgo para no gastar el tiempo de hoy", Resultado.SE_DETUVO)
                     else terminar(m, "3 min adentro sin cazar nada; salgo para no gastar el tiempo de hoy", Resultado.NO_CAZA)
                 }
             }
@@ -413,13 +423,13 @@ class MandadoDePraca(
             Fase.CHEGOU, Fase.CONVERSA, Fase.ENTRAR -> if (mapa != mapaDeLaGuardia) {
                 if (Lugar.base(mapa).startsWith("praca") ||
                     m.esMapaDeCaza(mapa) != true && Lugar.base(mapa) !in Praca.CIUDADES && Lugar.base(mapa) != Lugar.base(regreso)) entrar(m, mapa)
-                else terminar(m, "el servidor me llevó a $mapa y no a la praça" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
+                else terminar(m, "el servidor me llevó a $mapa y no a la plaza" + (if (ultimoTexto.isNotBlank()) " («${ultimoTexto.take(140)}»)" else ""), Resultado.NO_ENTRO)
             }
             Fase.DENTRO -> if (mapa != mapaPraca) {
                 val min = (m.ahora - adentroDesde) / 60_000
-                if (murio) terminar(m, "morí adentro (el servidor me llevó a $mapa tras $min min y $abates abates)", Resultado.MUERTE)
+                if (murio) terminar(m, "morí adentro (el servidor me llevó a $mapa tras $min min y $abates monstruos)", Resultado.MUERTE)
                 else {
-                    m.linea("${praca.nombre}: el servidor me sacó a $mapa tras $min min y $abates abates (se acabó el tiempo de hoy o el tesouro).")
+                    m.linea("${praca.nombre}: el servidor me sacó a $mapa tras $min min y $abates monstruos (se acabó el tiempo de hoy o el tesoro).")
                     terminar(m, null, Resultado.BIEN)
                 }
             }
@@ -436,7 +446,7 @@ class MandadoDePraca(
             ultimoTexto = texto.trim()
             conversa.append(' ').append(ultimoTexto)
             if (conversa.length > 4_000) conversa.delete(0, conversa.length - 4_000)
-            m.linea("${praca.nombre} — Guardiã: «${ultimoTexto.take(200)}»")
+            m.linea("${praca.nombre} — Guardiana: «${ultimoTexto.take(200)}»")
         }
         if (fase == Fase.CHEGOU) pasar(m, Fase.CONVERSA)
     }
@@ -459,7 +469,7 @@ class MandadoDePraca(
         if (Praca.tiempoAcabado(dicho)) {
             // Se acabó su tiempo de hoy: entrar sería con ticket (se compran con dinero real). Se cancela sin elegir nada.
             m.enviar(Escritor(7).u16(184).u32(gid).u8(Praca.opcionSalir(opciones) ?: 255).bytes())
-            terminar(m, "la Guardiã dice que se acabó el tiempo de hoy; no uso tickets («${ultimoTexto.take(140)}»)", Resultado.NO_ENTRO)
+            terminar(m, "la Guardiana dice que se acabó el tiempo de hoy; no uso tickets («${ultimoTexto.take(140)}»)", Resultado.NO_ENTRO)
             return
         }
         val i = Praca.opcion(opciones, praca.id, romanoPedido ?: praca.piso?.romano, mortosVivos, dicho, primerMenu = !elegida)
@@ -467,8 +477,8 @@ class MandadoDePraca(
             val salir = Praca.opcionSalir(opciones)
             m.enviar(Escritor(7).u16(184).u32(gid).u8(salir ?: 255).bytes())
             if (mortosVivos && praca.id == "exp" && !elegida && opciones.none { "mortos" in Praca.sinAcentos(it).lowercase() })
-                terminar(m, "la Guardiã no ofrece la de mortos-vivos (un apoyo puro no caza en la común: Curar no hiere ahí); pruebo la de Zeny y esta mañana", Resultado.SIN_VARIANTE)
-            else terminar(m, "el menú de la Guardiã no tiene una opción segura para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})", Resultado.NO_ENTRO)
+                terminar(m, "la Guardiana no ofrece la de no muertos (un apoyo puro no caza en la común: Curar no hiere ahí); pruebo la de Zeny y esta mañana", Resultado.SIN_VARIANTE)
+            else terminar(m, "el menú de la Guardiana no tiene una opción segura para entrar sin ticket (opciones: ${opciones.joinToString(" / ")})", Resultado.NO_ENTRO)
             return
         }
         m.linea("${praca.nombre}: elijo «${opciones[i - 1]}».")
@@ -513,12 +523,12 @@ class MandadoDePraca(
 object ResumenDePracas {
     fun texto(pracas: List<Praca>?, activa: MandadoDePraca?, fila: Pair<Int, Int>?, ahora: Long): String {
         activa?.takeIf { it.fase == MandadoDePraca.Fase.DENTRO }?.let { v ->
-            return "adentro de la ${v.praca.nombre} (${(ahora - v.adentroDesde) / 60_000} min, ${v.abates} abates)"
+            return "adentro de la ${v.praca.nombre} (${(ahora - v.adentroDesde) / 60_000} min, ${v.abates} monstruos)"
         }
         activa?.takeIf { !it.terminado }?.let { v -> return "yendo a la ${v.praca.nombre} (${v.fase.name.lowercase()})" }
-        fila?.let { (piso, lugar) -> return "en la fila de la Praça de EXP ${mapOf(1 to "I", 2 to "II", 3 to "III", 4 to "IV")[piso] ?: ""}: lugar $lugar (entra cuando le toque)" }
-        val l = pracas ?: return "el servidor aún no mandó las praças (llegan con el catálogo de mapas)"
-        val ultima = activa?.takeIf { it.terminado }?.let { v -> " · última: ${v.praca.nombre}" + (v.fallo?.let { " — $it" } ?: if (v.abates > 0) " (${v.abates} abates)" else "") }.orEmpty()
+        fila?.let { (piso, lugar) -> return "en la fila de la Plaza de EXP ${mapOf(1 to "I", 2 to "II", 3 to "III", 4 to "IV")[piso] ?: ""}: lugar $lugar (entra cuando le toque)" }
+        val l = pracas ?: return "el servidor aún no mandó las plazas (llegan con el catálogo de mapas)"
+        val ultima = activa?.takeIf { it.terminado }?.let { v -> " · última: ${v.praca.nombre}" + (v.fallo?.let { " — $it" } ?: if (v.abates > 0) " (${v.abates} monstruos)" else "") }.orEmpty()
         return l.filter { it.id != "mvp" }.joinToString(" · ") { it.texto() } + ultima
     }
 }

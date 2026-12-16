@@ -41,7 +41,7 @@ Cada script guarda su `res-*.txt`.
 
 - La app configura el bot con `"nivel": "aprendido"` (Bot.kt, Roles.kt): **el nivel que aprende la build es el que el bot usa**.
 - `ReglasHabilidades.compatibleArma`: la Tirachinas y las danzas (324, 325, 327–330) solo salen **con látigo**; la Ráfaga y la Lluvia de Flechas, solo con arco.
-- La app programa las danzas (Sibilo, Beso de la Suerte, Danza Gitana) solo **en grupo** y con látigo. Los dúos (306–314) y el control (Danza del Vientre, Grito, No Me Abandones) **no los programa nunca**.
+- La app programa las danzas (Sibilo, Beso de la Suerte, Danza Gitana) solo **en grupo** y con látigo. El control (Danza del Vientre, Grito, No Me Abandones) **no lo programa nunca**; los dúos (306–314), desde la v1.254, los pone en el bot del Bardo que los empieza, con ella en el grupo de pareja.
 - En grupo, `odalisca-sp`, `odalisca-control` y `odalisca-ensemble` hacen de apoyo puro; solas, también cazan.
 - En el motor:
   - la Tirachinas de la odalisca va ×1,8 y la Ráfaga de la odalisca ×0,85 × 2,0 = ×1,7;

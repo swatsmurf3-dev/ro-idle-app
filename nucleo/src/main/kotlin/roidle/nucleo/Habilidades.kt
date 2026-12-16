@@ -499,7 +499,7 @@ object EstrategiaDeHabilidades {
         return if (m.usarHabilidades) m.copy(razon = "${m.habilidad!!.nombre} Nv ${m.habilidad.nivel} " +
                 (if (deArea) "(de área: ~%.1f monstruos por pelea) ".format(m.objetivos) else "") + "mata un $ahorro% más rápido" +
                 if (deArea) ": la usa con 2 o más juntos (el ${(m.uso * 100).toInt()}% de las peleas)." else
-                if (m.alcanzaSp < 1) ": la usa cuando tiene SP (alcanza para el ${(m.alcanzaSp * 100).toInt()}% de los abates) y si no, golpe normal." else "; tu SP se recupera entre peleas.")
+                if (m.alcanzaSp < 1) ": la usa cuando tiene SP (alcanza para el ${(m.alcanzaSp * 100).toInt()}% de los monstruos) y si no, golpe normal." else "; tu SP se recupera entre peleas.")
             else m.copy(usarHabilidades = false, segConEstrategia = m.segBasico, spPorHora = 0.0, objetivos = 1.0, atacantesEnArea = 1.0,
                 razon = "Ataque básico: ${m.habilidad!!.nombre} ahorraría menos del 3% (tu SP no alcanza para más).")
     }
