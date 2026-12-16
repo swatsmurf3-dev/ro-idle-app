@@ -584,7 +584,10 @@ object Pociones {
      */
     val COMPACTA = mapOf(501 to 545, 503 to 546, 504 to 547)
 
-    /** Lo que multiplica la cura de una poción de HP: (100 + 2 × VIT + [extraPct]) % (motor del juego, `YO`). */
+    /**
+     * Lo que multiplica la cura de una poción de HP: (100 + 2 × VIT + [extraPct]) % (el bono de poción del motor del juego). Con la VIT
+     * negativa (por equipo o carta) la poción solo pierde el bono del atributo (1.1.17: antes el bot del juego se trababa).
+     */
     fun bono(vit: Int, extraPct: Int = 0): Double = (100 + 2 * max(0, vit) + extraPct) / 100.0
 
     /** SP promedio que devuelve cada poción de SP. */

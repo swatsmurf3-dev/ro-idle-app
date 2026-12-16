@@ -7276,3 +7276,120 @@ Con el grupo de prueba en el nivel 90 (Caballero de lanza de líder, Cruzado de 
     el nivel 89»; la Guarida III, «no aguanta»; la Fábrica de Robots (2), «más de 400».
 - `FarmeoSinSalidaV227Test`: los textos nuevos del informe.
 - El núcleo: 196 archivos de prueba, 1.115 pruebas, todas bien. La app, en «Pruebas».
+
+## La Torre sem Fim por día, el motor 274 y los drops de la 1.1.17 (v1.249, 16-dic-2026)
+
+**Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando».
+
+### Lo que pasaba
+
+La copia del cliente del 15/12 (2.0.0-20261215132400) trae tres notas de parche (1.1.15, 1.1.16 y 1.1.17) y el motor del contenido
+274 (la app seguía con el 273: issue «El motor del juego cambió…»). Contra la app:
+
+1. **La Torre sem Fim da la entrada gratis cada día** (1.1.16: «cada personagem tem 4: 1 grátis, 2 com o Ticket da Torre e 1 por 35
+   milhões de zeny. Voltam à meia-noite»). La app subía una vez por semana: después de subir no volvía hasta el lunes y se perdían 6
+   de cada 7 subidas gratis.
+2. **La confirmación del día trae con qué entra cada uno** (`opcoes`: la gratis, el ticket y el zeny) y el cliente acepta diciendo
+   con cuál (`pagaCom: "gratis"`). La app aceptaba sin decirlo y sin mirar las opciones.
+3. **La subida dura 1 h** (1.1.16; antes 4 h) y **la entrada cierra solo de 08:00 a 09:00 de Brasilia** (1.1.17; antes de 05:00 a
+   09:00). La app no empezaba de 01:00 a 09:00 y, adentro, salía sola recién a las 4 h y 10 min.
+4. **Dos finales nuevos** (1.1.16): un piso que no avanza (90 s sin bajarle vida a los monstruos) recomienza y los fallos seguidos
+   terminan la subida (`falhas`); el líder puede terminarla (`encerrada`). La app los leía como «el grupo dejó la torre» y escribía
+   «salimos».
+5. **Menos drop en 6 monstruos** (1.1.17), que la app no tenía:
+
+   | Monstruo | Objeto | Antes | Ahora |
+   |---|---|---|---|
+   | Gryphon (Mazmorra de Amatsu (F3)) | Guisarme | 30 % | 15 % |
+   | | Garra de Grifo | 25 % | 12,5 % |
+   | | Brigan | 53,35 % | 26,67 % |
+   | Incubus (Geffenia (2)) | Anillo de oro | 10 % | 7,5 % |
+   | | Anillo de diamantes | 3 % | 2,24 % |
+   | | Fruta de Mastela | 16,5 % | 12,37 % |
+   | Succubus (Geffenia (2)) | Anillo de diamantes | 5 % | 3,74 % |
+   | | Fruta de Mastela | 16,5 % | 12,37 % |
+   | Violy (Geffenia (2)) | Jalea real | 15,4 % | 11,55 % |
+   | Mavka | Espejo de cristal | 15 % | 10 % |
+   | Lady Solace (Torre de Thanatos (F9), (F10) y (F12), Campo de Juno (11)) | Granate | 10 % | 5 % |
+
+6. **La traducción del juego** (`catalogo-es.json`) tenía 8 textos viejos de la Torre (las entradas por semana, de 05:00 a 09:00).
+7. **Pociones con VIT o INT negativa** (1.1.17): en el juego el bot se trababa; ahora la poción solo pierde el bono del atributo. La
+   app ya la contaba así (`Pociones.bono` toma la VIT negativa como 0; las de SP no llevan bono de INT): no cambia nada.
+8. **Arremessar Poção y Slim Pitcher** (1.1.16) usan ahora las pociones de la cuenta (Roja, Blanca y Azul). La app no configura esas
+   habilidades: no cambia nada.
+
+### Qué cambia
+
+**1. Una subida por día** (`Torre.dia`, `Torre.periodo`, `SubidaDeTorre.diaria`, `periodoHecho`, `hecho`). La ventana de la Torre dice
+si la entrada gratis va por día (`regras.gratisPorDia`, como `regrasDoDia` del cliente) o por semana (`gratisPorSemana`); hasta que lo
+diga, por día. El día cambia a las 00:00 de Brasilia. El día hecho se guarda en el teléfono (la misma clave que la semana: el número del
+día, ~20.400, y el de la semana, ~2.900, no se confunden): con la actualización, hoy también sube. Los textos:
+- «Torre sem Fim: los 4 tienen la entrada gratis de hoy; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).»;
+- «Torre sem Fim: es la subida gratis del día; pauso el bot y voy con el Guardião da Torre (Alberta).»;
+- «Torre sem Fim: Cura ya usó la entrada gratis de hoy (vuelve a medianoche); hasta mañana no subo.» (también con «limite-do-dia»:
+  «… ya usó las entradas de hoy»);
+- el resumen de la Torre: «la subida de hoy ya está hecha (piso 12)» o «esperando la subida gratis del día».
+
+Si el juego vuelve a darla por semana, la app vuelve a subir una vez por semana, con los textos de antes («de esta semana», «hasta el
+lunes»).
+
+**2. La subida que pasa la medianoche cuenta para el día en que empezó** (`MandadoDeTorre.inicioDeLaSubida`: la hora del resumen menos
+lo que duró; si no llega, cuando entró). Una que empieza a las 23:40 de Brasilia termina al día siguiente, y el día nuevo conserva su
+entrada: a la hora siguiente el líder vuelve a preguntar.
+
+**3. Acepta con la gratis** (`Torre.confirmacionSegura`, `Torre.responder`). Con las entradas por día, la gratis tiene que estar entre
+las opciones, disponible y sin costo, y la app responde `{aceita: true, pagaCom: "gratis"}`, como el cliente. Si la gratis no está
+(quedan el ticket o los 35 millones), tiene tasa o eligieron otra, rechaza: nunca usa tickets ni la entrada por zeny. Sigue exigiendo
+nivel de amenaza 0, piso 1 y 0 zeny.
+
+**4. La hora** (`Torre.SERVER_SAVE`, `Torre.DURACION_MAXIMA_MS`). La entrada cierra de 08:00 a 09:00 de Brasilia (11:00 a 12:00 UTC) y la
+subida dura hasta 1 h: no empieza de 07:00 a 09:00 (antes, de 01:00 a 09:00). Con la ventana que mande el servidor
+(`regras.serverSave`), esa; también en el texto «de 08:00 a 09:00 (Brasilia) no se entra, por el Server Save».
+
+**5. El tiempo adentro** (`MandadoDeTorre`): sale sola si pasa lo que el servidor dijo que quedaba (`restanteDaTentativaMs`, la última
+corrida) más 10 min; si nunca lo dijo, 1 h y 10 min: «Torre: pasó el tiempo de la subida…».
+
+**6. Los finales** (`Torre.motivoDelFinal`, como `umDe` del cliente): «los fallos terminaron la subida» (`falhas`), «el líder terminó
+la subida» (`encerrada`), «el grupo dejó la torre» (`abandono`) y «se acabó el tiempo de la subida» (`tempo`; antes «se acabaron las
+4 h»). Por ejemplo: «Torre: terminó la subida (los fallos terminaron la subida): piso 4 en 0:25:00.»
+
+**7. El motor 274 y los drops de la 1.1.17** (`juego.json`, con `wiki-oficial.py`, `datos-del-motor.py` y `pesos-del-motor.py`): los 11
+drops de la tabla, «Dónde cae» de los 9 objetos y el botín de los 8 mapas donde viven esos monstruos (zeny cada 100 monstruos, vendido
+al NPC): la Mazmorra de Amatsu (F3), de ~95.600 a ~60.300; Geffenia (2), de ~106.500 a ~85.900; el Sótano de la Torre del Reloj (3), de
+~64.400 a ~56.000; la Torre de Thanatos (F9), de ~101.300 a ~93.400. Las clases, las habilidades y el combate del motor no cambiaron. Las
+guías calculadas no citan esos drops (la de Principios de Magia cita la Mavka por otro objeto).
+
+**8. La traducción** (`catalogo-es.json`): los 8 textos de la Torre del juego en español de hoy (2 boletos por día, de 08:00 a 09:00).
+
+**9. La explicación del interruptor** («Subir la Torre sem Fim (gratis)»): «Una vez por día sube la Torre sem Fim con la entrada gratis
+de tus 4 personajes (vuelve a medianoche de Brasilia…)», «…entra con la gratis: nunca usa tickets ni la entrada por zeny…» y «La
+subida dura hasta 1 h: no empieza de 07:00 a 09:00 (Brasilia), porque la entrada cierra a las 08:00 por el Server Save».
+
+### Lo que queda
+
+- La app no usa el botón «Encerrar» del líder: el juego recomienza el piso que no avanza y los fallos terminan la subida solos, y como
+  mucho dura 1 h.
+- La carta que da la Torre ahora puede ir al Álbum (1.1.17): la app la registra sola si es común, como las demás.
+- Con 50 salas la fila debería ser cero; si no hay lugar, el líder vuelve a preguntar a la hora.
+
+### Comprobar en vivo
+
+- Hoy, pasada la medianoche de Brasilia y fuera de 07:00–09:00: «Torre sem Fim: los 4 tienen la entrada gratis de hoy…», «Torre: acepto
+  la subida (nivel 0, entrada gratis, sin zeny, desde el piso 1).» y, al final, «Torre: terminó la subida (…): piso N en H:MM:SS».
+- Al día siguiente, otra vez. Entre una y otra, el resumen de la Torre: «la subida de hoy ya está hecha (piso N)».
+- En «Dónde cae», la Garra de Grifo y el Guisarme en la Mazmorra de Amatsu (F3), la mitad que antes.
+
+### Comprobado
+
+- `TorreTest` (21 pruebas):
+  - la ventana por día (`gratisPorDia`), por semana (`gratisPorSemana`) y sin reglas;
+  - `responder`: con `pagaCom: "gratis"` solo al aceptar;
+  - el día cambia a las 03:00 UTC (00:00 de Brasilia);
+  - la hora: a las 09:59 UTC se empieza, de 10:00 a 11:59 no, a las 12:00 sí, y de madrugada también;
+  - los motivos del día («… de hoy (vuelve a medianoche)», «limite-do-dia»);
+  - la confirmación del día: con la gratis disponible sí; sin ella, con tasa, con el zeny elegido o sin opciones, no;
+  - la subida completa por día (cada uno acepta con `gratis`; al día siguiente vuelve a preguntar), la que pasa la medianoche (cuenta
+    el día en que empezó), la de por semana (hasta el lunes) y los finales.
+- `BalanceV206Test`: los datos son del contenido 274.
+- `MotorV217Test`: la poción con VIT negativa cura sin el bono.
+- El núcleo: 196 archivos de prueba, 1.119 pruebas, todas bien. La app, en «Pruebas».

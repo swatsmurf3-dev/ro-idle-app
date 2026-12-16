@@ -6,12 +6,14 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * La Torre sem Fim (juego, 11-dic-2026; app v1.222, Angel: «4»): 50 pisos en grupo de exactamente 4, de nivel 50 o más y de 4 líneas de
- * clase distintas. Cada personaje tiene **1 entrada gratis por semana** (vuelve el lunes a las 00:00 de Brasilia) y con ella siempre se
- * empieza en el piso 1. La app hace sola esa subida con tus 4 personajes y después reclama los premios. **Nunca paga**: ni tickets
- * (RO Cash), ni niveles de amenaza (de 50 a 250 millones de zeny por jugador), ni saltos de piso.
+ * clase distintas. Cada personaje tiene **1 entrada gratis por día** (1.1.16, 14-dic: vuelve a las 00:00 de Brasilia; antes era 1 por
+ * semana, y si el servidor dice que va por semana, se sigue por semana: [Janela.diaria]) y con ella siempre se empieza en el piso 1. La
+ * app hace sola esa subida con tus 4 personajes y después reclama los premios. **Nunca paga**: ni tickets (RO Cash), ni la entrada por
+ * zeny (35 millones), ni niveles de amenaza, ni saltos de piso.
  *
  * Protocolo (RAGIDLE_TORRE, CZ 4130 / ZC 4131, JSON v1; `lerMensagemDaTorre` y `pedidoDe*` del cliente):
- * - pedidos: `abrir`, `iniciar {nivel, andarInicial}` (solo el líder), `responder {aceita}`, `sair`, `torre-resgatar-todos` y
+ * - pedidos: `abrir`, `iniciar {nivel, andarInicial}` (solo el líder), `responder {aceita, pagaCom}` (con las entradas por día, con cuál
+ *   paga: la app, siempre `gratis`), `sair`, `torre-resgatar-todos` y
  *   `torre-resgatar-bau {andar}` (el cliente también tiene `escolher`, `entrar` y `torre-resgatar {andar}`, que la app no usa);
  * - respuestas, por `tipo`: `janela` (la ventana: los 4, por qué no puede cada uno, el grupo, los lugares y los premios),
  *   `confirmacao` (cada uno acepta en 30 s y nadie paga hasta que aceptan todos), `corrida` (la subida en curso), `aviso`,
@@ -21,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Adentro: quien cae se queda caído hasta que lo levanten o termine el piso (no se vuelve al punto de guardado); no hay teletransporte,
  * Asa de Mosca ni Dormir; el grupo queda trabado. Al morir el último monstruo, en 5 s el grupo sube solo. 12 min por piso (si se acaban,
- * el piso empieza de nuevo) y 4 h para toda la subida. Si se cae la conexión, al volver aparece en el piso del grupo.
+ * el piso empieza de nuevo) y 1 h para toda la subida (1.1.16; antes 4 h). Si se cae la conexión, al volver aparece en el piso del grupo.
  */
 object Torre {
     const val CZ = 4130
@@ -37,10 +39,13 @@ object Torre {
     /** Los hitos con premio (la primera vez, para siempre) y los pisos del Baú do Topo (cada semana). */
     val HITOS = listOf(5, 10, 15, 20, 25, 30, 35, 40, 45, 50)
     val BAUS = listOf(30, 40, 50)
-    /** Lo más que dura una subida: no se empieza si el Server Save cae antes de que termine. */
-    const val DURACION_MAXIMA_MS = 4 * 3_600_000L
-    /** La ventana del Server Save en UTC (05:00–09:00 de Brasilia), si el servidor no manda otra en `regras.serverSave`. */
-    val SERVER_SAVE = "08:00" to "12:00"
+    /** Lo más que dura una subida (1.1.16: «a subida inteira, 1 hora»; antes 4 h): no se empieza si el Server Save cae antes de que termine. */
+    const val DURACION_MAXIMA_MS = 3_600_000L
+    /**
+     * La ventana del Server Save en UTC, si el servidor no manda otra en `regras.serverSave`: la entrada cierra de 08:00 a 09:00 de Brasilia
+     * (1.1.17; antes de 05:00 a 09:00).
+     */
+    val SERVER_SAVE = "11:00" to "12:00"
     /** Brasilia: UTC−3 todo el año (sin horario de verano desde 2019). */
     private const val BRASILIA_MS = -3 * 3_600_000L
     private const val DIA_MS = 86_400_000L
@@ -50,7 +55,10 @@ object Torre {
     fun abrir(): ByteArray = pedido("abrir")
     /** Siempre nivel 0 y piso 1: la subida gratis. La app no tiene otra forma de iniciar. */
     fun iniciar(): ByteArray = pedido("iniciar") { put("nivel", NIVEL_GRATIS).put("andarInicial", PISO_INICIAL) }
-    fun responder(aceita: Boolean): ByteArray = pedido("responder") { put("aceita", aceita) }
+    /** [pagaCom]: con las entradas por día, con cuál entra (como el cliente, solo al aceptar). La app solo manda `gratis`. */
+    fun responder(aceita: Boolean, pagaCom: String? = null): ByteArray = pedido("responder") {
+        put("aceita", aceita); if (aceita && pagaCom != null) put("pagaCom", pagaCom)
+    }
     fun sair(): ByteArray = pedido("sair")
     fun resgatarTodos(): ByteArray = pedido("torre-resgatar-todos")
     fun resgatarBau(piso: Int): ByteArray = pedido("torre-resgatar-bau") { put("andar", piso) }
@@ -79,8 +87,23 @@ object Torre {
 
     // ── La hora ─────────────────────────────────────────────────────────────────────────────────
 
-    /** La semana de la entrada gratis: cambia el lunes a las 00:00 de Brasilia (el 1-ene-1970 fue jueves). */
+    /** La semana de la entrada gratis, si va por semana: cambia el lunes a las 00:00 de Brasilia (el 1-ene-1970 fue jueves). */
     fun semana(ahoraMs: Long): Long = Math.floorDiv(Math.floorDiv(ahoraMs + BRASILIA_MS, DIA_MS) + 3, 7L)
+
+    /** El día de la entrada gratis (1.1.16): cambia a las 00:00 de Brasilia. */
+    fun dia(ahoraMs: Long): Long = Math.floorDiv(ahoraMs + BRASILIA_MS, DIA_MS)
+
+    /**
+     * El período de la entrada gratis: el día ([dia]) o, si va por semana, la semana ([semana]). No se confunden: el día va por los 20.000 y
+     * la semana por los 3.000 (la app guarda el último hecho sin decir cuál era).
+     */
+    fun periodo(ahoraMs: Long, diaria: Boolean): Long = if (diaria) dia(ahoraMs) else semana(ahoraMs)
+
+    /** «de hoy» o «de esta semana». */
+    fun delPeriodo(diaria: Boolean): String = if (diaria) "de hoy" else "de esta semana"
+
+    /** Cuándo vuelve la entrada gratis. */
+    fun vuelve(diaria: Boolean): String = if (diaria) "a medianoche" else "el lunes"
 
     /** Minutos desde las 00:00 de «HH:MM» (`horaUtc` del cliente); null si no vale. */
     fun minutos(hhmm: String?): Int? {
@@ -96,7 +119,7 @@ object Torre {
 
     /**
      * Por qué no se empieza a esta hora (null = se puede). En la ventana del Server Save ([SERVER_SAVE], o la que mande el servidor) no se
-     * entra, y una subida dura hasta 4 h: tampoco se empieza en las 4 h de antes (05:00–09:00 de Brasilia: no se empieza de 01:00 a 09:00).
+     * entra, y una subida dura hasta 1 h: tampoco se empieza en la hora de antes (08:00–09:00 de Brasilia: no se empieza de 07:00 a 09:00).
      */
     fun motivoDeHora(ahoraMs: Long, serverSave: Pair<String, String>? = null): String? {
         val ini = minutos(serverSave?.first) ?: minutos(SERVER_SAVE.first)!!
@@ -107,7 +130,7 @@ object Torre {
         if (!dentro) return null
         val brasilia = -180
         return "de ${hora(desde + brasilia)} a ${hora(fin + brasilia)} (Brasilia) no empiezo la Torre: a las ${hora(ini + brasilia)} se cierra " +
-            "la entrada por el Server Save y una subida dura hasta 4 h"
+            "la entrada por el Server Save y una subida dura hasta ${DURACION_MAXIMA_MS / 3_600_000L} h"
     }
 
     // ── Lo que contesta el servidor ─────────────────────────────────────────────────────────────
@@ -116,9 +139,9 @@ object Torre {
 
     data class Miembro(
         val personajeId: Long, val nombre: String, val claseId: Int?, val nivel: Int, val lider: Boolean,
-        /** Le queda la entrada gratis de esta semana. */
+        /** Le queda la entrada gratis de hoy (o de esta semana, si van por semana). */
         val gratis: Boolean,
-        /** El piso más alto que alcanzó esta semana. */
+        /** El piso más alto que alcanzó hoy (o esta semana). */
         val pisoDeLaSemana: Int,
         /** Por qué no puede entrar (`fora-do-mapa`, `offline`, `nivel-baixo`, `sem-entrada`…); vacío = puede. */
         val motivos: List<String>,
@@ -148,14 +171,26 @@ object Torre {
         /** Los personajes de una misma línea, según el servidor (cada grupo, sus `personagemId`). */
         val clasesRepetidas: List<Set<Long>>,
         val trilha: Trilha?,
+        /**
+         * Si la entrada gratis es por día (1.1.16: `regras.gratisPorDia`, como `regrasDoDia` del cliente) o por semana (`gratisPorSemana`);
+         * null si el servidor no lo dice.
+         */
+        val diaria: Boolean? = null,
     ) : Mensaje
 
     data class Confirmacion(
         val nivel: Int, val pisoInicial: Int,
-        /** Lo que dice el servidor, crudo: `gratis` o `ticket` (null si no vino). */
+        /** Lo que dice el servidor, crudo: `gratis`, `ticket` o, por día, `zeny` (null si no vino o, por día, si todavía no se eligió). */
         val pagaCon: String?,
+        /** La tasa que paga cada uno (la del nivel de amenaza): con nivel 0, nada. */
         val zeny: Long, val plazoMs: Long, val aceptaron: Set<Long>, val miembros: List<Pair<Long, String>>,
+        /** Con las entradas por día (1.1.16): trae con qué puede entrar cada uno ([opciones]) y se acepta diciendo con cuál. */
+        val diaria: Boolean = false,
+        val opciones: List<Opcion> = emptyList(),
     ) : Mensaje
+
+    /** Una forma de entrar del día (`lerOpcaoDeEntrada` del cliente): [com] `gratis`, `ticket` o `zeny`; [total], lo que cuesta en zeny. */
+    data class Opcion(val com: String, val disponible: Boolean, val total: Long)
 
     data class Corrida(
         /** `andar`, `subindo`, `recomecando`, `vitoria` o `fim`. */
@@ -270,8 +305,12 @@ object Torre {
             nivelMinimo = (regras?.opt("nivelMinimo") as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 1 }?.let { Math.floor(it).toInt() },
             clasesRepetidas = repetidas,
             trilha = leerTrilha(o.opt("trilha")),
+            diaria = regras?.let { r -> if (positivo(r.opt("gratisPorDia"))) true else if (positivo(r.opt("gratisPorSemana"))) false else null },
         )
     }
+
+    /** `positivoOuNulo` del cliente, como sí o no: un número mayor que 0. */
+    private fun positivo(v: Any?): Boolean = (v as? Number)?.toDouble()?.let { it.isFinite() && it > 0 } == true
 
     private fun leerConfirmacion(o: JSONObject): Confirmacion = Confirmacion(
         nivel = entero(o.opt("nivel")), pisoInicial = entero(o.opt("andarInicial"), 1),
@@ -279,6 +318,14 @@ object Torre {
         zeny = largo(o.opt("zeny")), plazoMs = largo(o.opt("prazoMs")),
         aceptaron = lista(o.opt("aceitaram")).mapNotNull { v -> (v as? Number)?.toDouble()?.takeIf { it.isFinite() }?.let { maxOf(0.0, Math.floor(it)).toLong() } }.toSet(),
         miembros = lista(o.opt("membros")).filterIsInstance<JSONObject>().map { largo(it.opt("personagemId")) to (it.optString("nome").takeUnless { _ -> it.isNull("nome") } ?: "") },
+        // Por día, con las opciones (`entradaDoDiaDaConfirmacao` del cliente): sin repetir, la primera de cada una.
+        diaria = o.opt("opcoes") is JSONArray,
+        opciones = lista(o.opt("opcoes")).filterIsInstance<JSONObject>().mapNotNull { x ->
+            val com = x.opt("com") as? String ?: return@mapNotNull null
+            if (com !in setOf("gratis", "ticket", "zeny")) return@mapNotNull null
+            val total = enteroONulo(x.opt("total"))?.toLong() ?: (largo(x.opt("entrada")) + largo(x.opt("taxa")) + largo(x.opt("pulo")))
+            Opcion(com, x.opt("disponivel") == true, total)
+        }.distinctBy { it.com },
     )
 
     private fun leerCorrida(o: JSONObject): Corrida = Corrida(
@@ -291,7 +338,8 @@ object Torre {
     )
 
     private fun leerResumen(o: JSONObject): Resumen = Resumen(
-        motivo = o.optString("motivo").takeIf { it in setOf("vitoria", "tempo", "abandono", "queda") } ?: "abandono",
+        // Como `umDe` del cliente (1.1.16 sumó `falhas` y `encerrada`); otro, `abandono`.
+        motivo = o.optString("motivo").takeIf { it in setOf("vitoria", "tempo", "abandono", "queda", "falhas", "encerrada") } ?: "abandono",
         pisoMaximo = entero(o.opt("andarMaximo")), duracionMs = largo(o.opt("duracaoMs")), mvps = entero(o.opt("mvpsMortos")),
         titulos = lista(o.opt("titulosGanhos")).filterIsInstance<String>().map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
         record = o.opt("recordePessoal") == true,
@@ -316,15 +364,14 @@ object Torre {
 
     /**
      * Por qué no se sube. [esperar]: puede cambiar en un rato (alguien todavía no llegó a Alberta, otra confirmación en curso);
-     * [semanaHecha]: alguien ya usó su entrada gratis (hasta el lunes no hay otra).
+     * [periodoHecho]: alguien ya usó su entrada gratis (hasta mañana, o el lunes si van por semana, no hay otra).
      */
-    data class Motivo(val texto: String, val esperar: Boolean = false, val semanaHecha: Boolean = false)
+    data class Motivo(val texto: String, val esperar: Boolean = false, val periodoHecho: Boolean = false)
 
     private val MOTIVOS_DEL_GRUPO = mapOf(
         "torre-desligada" to "la Torre está cerrada",
         "sem-grupo" to "no hay grupo",
         "grupo-nao-tem-4" to "el grupo no tiene exactamente 4",
-        "janela-do-server-save" to "de 05:00 a 09:00 (Brasilia) no se entra, por el Server Save",
         "corrida-em-andamento" to "el grupo ya tiene una subida en curso",
         "confirmacao-em-andamento" to "hay una confirmación en curso",
     )
@@ -333,23 +380,37 @@ object Torre {
         "fora-do-mapa" to "no está en Alberta",
         "offline" to "está desconectado",
         "nivel-baixo" to "no llega al nivel 50",
-        "sem-entrada" to "ya usó la entrada gratis de esta semana",
-        "limite-de-tickets" to "ya usó las 3 entradas de esta semana",
         "sem-zeny" to "le falta zeny para la tasa",
         "em-outra-corrida" to "está en otra subida",
-        "nao-alcancou-o-andar" to "no alcanzó ese piso esta semana",
         "classe-repetida" to "su línea de clase ya está en el grupo",
     )
 
-    fun textoDelMotivo(codigo: String): String = MOTIVOS_DEL_MIEMBRO[codigo] ?: "no puede entrar ahora («$codigo»)"
+    /** Los motivos de un miembro que dicen que ya no le queda la entrada gratis (hasta mañana, o el lunes). */
+    private val SIN_ENTRADA = setOf("sem-entrada", "limite-do-dia")
+
+    fun textoDelMotivo(codigo: String, diaria: Boolean = true): String = when (codigo) {
+        "sem-entrada" -> "ya usó la entrada gratis ${delPeriodo(diaria)}"
+        "limite-do-dia", "limite-de-tickets" -> "ya usó las entradas ${delPeriodo(diaria)}"
+        "nao-alcancou-o-andar" -> "no alcanzó ese piso " + if (diaria) "hoy" else "esta semana"
+        else -> MOTIVOS_DEL_MIEMBRO[codigo] ?: "no puede entrar ahora («$codigo»)"
+    }
+
+    /** «de 08:00 a 09:00 (Brasilia) no se entra, por el Server Save», con la ventana de [j] o la de siempre. */
+    private fun textoDelServerSave(j: Janela): String {
+        val (ini, fin) = j.serverSave ?: SERVER_SAVE
+        val brasilia = -180
+        return "de ${hora(minutos(ini)!! + brasilia)} a ${hora(minutos(fin)!! + brasilia)} (Brasilia) no se entra, por el Server Save"
+    }
 
     /**
      * Por qué el grupo no sube ahora (null = puede), con la ventana [j] que vio [lider]. [nombres]: los 4 de la app, con el líder.
      * [lejos]: todavía no fueron a Alberta (no cuenta que estén fuera del mapa). Exige todo lo de la subida gratis: la Torre abierta
      * a todos, exactamente esos 4 en el grupo y [lider] de líder, a cada uno su entrada gratis, nivel 50, 4 líneas de clase, lugar libre y
-     * la hora ([motivoDeHora]). Cualquier motivo que el servidor ponga a un miembro (salvo estar lejos) también para.
+     * la hora ([motivoDeHora]). Cualquier motivo que el servidor ponga a un miembro (salvo estar lejos) también para. [diaria]: si la
+     * entrada gratis es por día (lo que diga la ventana; si no dice, lo último que se supo).
      */
-    fun motivoParaNoSubir(j: Janela, lider: String, nombres: Collection<String>, ahoraMs: Long, lejos: Boolean): Motivo? {
+    fun motivoParaNoSubir(j: Janela, lider: String, nombres: Collection<String>, ahoraMs: Long, lejos: Boolean,
+                          diaria: Boolean = j.diaria ?: SubidaDeTorre.diaria): Motivo? {
         when (j.modo) {
             "desligada" -> return Motivo("la Torre está cerrada")
             "admins" -> return Motivo("la Torre está en prueba (solo para administradores)")
@@ -357,8 +418,11 @@ object Torre {
         if (j.corridaEnCurso) return Motivo("el grupo ya tiene una subida en curso" + (j.pisoDeLaCorrida?.let { " (piso $it)" } ?: ""))
         // Como el botón del cliente: «so-o-lider-inicia» no cuenta (el líder se revisa aquí).
         j.motivosDelGrupo.filter { it != "so-o-lider-inicia" }.firstOrNull()?.let { c ->
-            return Motivo(if (c == "torre-desligada") "la Torre está cerrada" else MOTIVOS_DEL_GRUPO[c] ?: "el grupo no puede entrar ahora («$c»)",
-                esperar = c == "confirmacao-em-andamento")
+            return Motivo(when (c) {
+                "torre-desligada" -> "la Torre está cerrada"
+                "janela-do-server-save" -> textoDelServerSave(j)
+                else -> MOTIVOS_DEL_GRUPO[c] ?: "el grupo no puede entrar ahora («$c»)"
+            }, esperar = c == "confirmacao-em-andamento")
         }
         if (j.miembros.size != MIEMBROS) return Motivo("el grupo tiene ${j.miembros.size} (la Torre pide exactamente $MIEMBROS)")
         val mios = nombres.map { it.trim().lowercase() }.toSet()
@@ -369,14 +433,15 @@ object Torre {
         // Desconectado primero: de quien no está, el servidor quizá no sabe si le queda la entrada (no se da la semana por hecha).
         j.miembros.firstOrNull { "offline" in it.motivos }?.let { return Motivo("${it.nombre} está desconectado", esperar = !lejos) }
         j.miembros.filter { !it.gratis }.takeIf { it.isNotEmpty() }?.let { l ->
-            return Motivo(l.joinToString(" y ") { it.nombre } + (if (l.size == 1) " ya usó" else " ya usaron") + " la entrada gratis de esta semana (vuelve el lunes)", semanaHecha = true)
+            return Motivo(l.joinToString(" y ") { it.nombre } + (if (l.size == 1) " ya usó" else " ya usaron") +
+                " la entrada gratis ${delPeriodo(diaria)} (vuelve ${vuelve(diaria)})", periodoHecho = true)
         }
         val minimo = maxOf(j.nivelMinimo ?: NIVEL_MINIMO, NIVEL_MINIMO)
         j.miembros.firstOrNull { it.nivel < minimo }?.let { return Motivo("${it.nombre} tiene nivel ${it.nivel} (la Torre pide $minimo)") }
         for (mi in j.miembros) {
             val quedan = mi.motivos.filter { !(lejos && it == "fora-do-mapa") }
             val c = quedan.firstOrNull() ?: continue
-            return Motivo("${mi.nombre} ${textoDelMotivo(c)}", esperar = !lejos && quedan.all { it == "fora-do-mapa" }, semanaHecha = c == "sem-entrada")
+            return Motivo("${mi.nombre} ${textoDelMotivo(c, diaria)}", esperar = !lejos && quedan.all { it == "fora-do-mapa" }, periodoHecho = c in SIN_ENTRADA)
         }
         j.clasesRepetidas.firstOrNull()?.let { ids ->
             val quienes = j.miembros.filter { it.personajeId in ids }.joinToString(" y ") { it.nombre }.ifBlank { "dos del grupo" }
@@ -396,10 +461,15 @@ object Torre {
     /**
      * La confirmación que se acepta: nivel 0, desde el piso 1, con la entrada gratis y sin zeny. `pagaCom` llega `gratis` o `ticket`
      * (el cliente muestra «gratis» con cualquier cosa que no sea `ticket`; la app, por las dudas, solo con `gratis` o sin el campo).
-     * Cualquier otra se rechaza.
+     * Por día (1.1.16, [Confirmacion.diaria]), además, la gratis tiene que estar entre las opciones, disponible y sin costo (el cliente
+     * la marca sola cuando está; la app acepta con ella: [responder] con `gratis`). Cualquier otra se rechaza.
      */
-    fun confirmacionSegura(c: Confirmacion): Boolean =
-        c.nivel == NIVEL_GRATIS && c.pisoInicial == PISO_INICIAL && c.zeny == 0L && (c.pagaCon == null || c.pagaCon == "gratis")
+    fun confirmacionSegura(c: Confirmacion): Boolean {
+        if (c.nivel != NIVEL_GRATIS || c.pisoInicial != PISO_INICIAL || c.zeny != 0L || (c.pagaCon != null && c.pagaCon != "gratis")) return false
+        if (!c.diaria) return true
+        val gratis = c.opciones.firstOrNull { it.com == "gratis" } ?: return false
+        return gratis.disponible && gratis.total == 0L
+    }
 
     /** Lo que se sabe de un personaje de la app antes de preguntar al juego: su nivel y su clase. */
     data class Personaje(val nombre: String, val nivel: Int, val clase: Int)
@@ -427,8 +497,12 @@ object Torre {
 
     fun motivoDelFinal(m: String): String = when (m) {
         "vitoria" -> "llegamos al piso 50"
-        "tempo" -> "se acabaron las 4 h"
+        "tempo" -> "se acabó el tiempo de la subida"
         "queda" -> "cayó el grupo"
+        // 1.1.16: un piso que no avanza (90 s sin bajarle vida a los monstruos) recomienza; los fallos seguidos terminan la subida.
+        "falhas" -> "los fallos terminaron la subida"
+        "encerrada" -> "el líder terminó la subida"
+        "abandono" -> "el grupo dejó la torre"
         else -> "salimos"
     }
 }
@@ -456,12 +530,26 @@ object SubidaDeTorre {
         private set
     private val ids = java.util.concurrent.atomic.AtomicLong()
 
-    /** La semana ([Torre.semana]) ya hecha: subieron o el juego dijo que no queda entrada gratis. La app la guarda y la vuelve a poner. */
-    @Volatile var semanaHecha: Long = Long.MIN_VALUE
-    /** La app guarda la semana hecha (para no volver a ir a Alberta tras reiniciarse). */
-    @Volatile var alHacerLaSemana: ((Long) -> Unit)? = null
+    /**
+     * Si la entrada gratis es por día (1.1.16) o por semana: lo último que dijo la ventana de la Torre ([Torre.Janela.diaria]); hasta que
+     * lo diga, por día, como el juego desde el 14-dic.
+     */
+    @Volatile var diaria: Boolean = true
+    /**
+     * El período ([Torre.periodo]: el día, o la semana) ya hecho: subieron o el juego dijo que no queda entrada gratis. La app lo guarda y lo
+     * vuelve a poner.
+     */
+    @Volatile var periodoHecho: Long = Long.MIN_VALUE
+    /** La app guarda el período hecho (para no volver a ir a Alberta tras reiniciarse). */
+    @Volatile var alHacerElPeriodo: ((Long) -> Unit)? = null
 
-    fun hacerLaSemana(semana: Long) { if (semanaHecha != semana) { semanaHecha = semana; alHacerLaSemana?.invoke(semana) } }
+    fun hacerElPeriodo(periodo: Long) { if (periodoHecho != periodo) { periodoHecho = periodo; alHacerElPeriodo?.invoke(periodo) } }
+
+    /** El período de ahora, por día o por semana según [diaria]. */
+    fun periodo(ahora: Long): Long = Torre.periodo(ahora, diaria)
+
+    /** Ya subieron (o no queda entrada gratis) en el período de ahora. */
+    fun hecho(ahora: Long): Boolean = periodoHecho == periodo(ahora)
 
     /** Cazando y sin mandado, con la Torre encendida: puede ir (se anota en cada tic; vale 2 min). */
     fun anotar(p: Torre.Personaje, ahora: Long) { if (p.nombre.isNotBlank()) libres[p.nombre.trim().lowercase()] = Libre(p, ahora) }
@@ -471,7 +559,7 @@ object SubidaDeTorre {
     fun planear(lider: String, nombres: Collection<String>, ahora: Long): Plan = Plan(ids.incrementAndGet(), lider, nombres, ahora).also { plan = it }
 
     /** Para las pruebas. */
-    fun olvidar() { libres.clear(); plan = null; semanaHecha = Long.MIN_VALUE; alHacerLaSemana = null }
+    fun olvidar() { libres.clear(); plan = null; periodoHecho = Long.MIN_VALUE; alHacerElPeriodo = null; diaria = true }
 }
 
 /**
@@ -495,8 +583,8 @@ class MandadoDeTorre(
     yaAdentro: Boolean = false,
 ) {
     enum class Fase { PAUSAR, IR, ESPERAR, CONFIRMAR, DENTRO, RESGATAR, LISTO }
-    /** [SUBIO]: entró (aunque no pasara del piso 1); [SEMANA_HECHA]: alguien ya no tenía la entrada gratis; [CORTE]: se cayó la conexión antes de entrar. */
-    enum class Resultado { SUBIO, NO_SUBIO, SEMANA_HECHA, CORTE }
+    /** [SUBIO]: entró (aunque no pasara del piso 1); [SIN_ENTRADA]: alguien ya no tenía la entrada gratis; [CORTE]: se cayó la conexión antes de entrar. */
+    enum class Resultado { SUBIO, NO_SUBIO, SIN_ENTRADA, CORTE }
 
     var fase = if (yaAdentro) Fase.DENTRO else Fase.PAUSAR
         private set
@@ -516,6 +604,11 @@ class MandadoDeTorre(
         private set
     var resumen: Torre.Resumen? = null
         private set
+    /**
+     * Cuándo empezó la subida (cuándo se usó la entrada): por el resumen del servidor (su duración) o, si no llegó, al entrar; 0 = no
+     * entró. Una subida que empieza a las 23:30 de Brasilia termina al día siguiente, y la entrada que usó es la del día en que empezó.
+     */
+    val inicioDeLaSubida: Long get() = resumen?.takeIf { it.duracionMs > 0 && resumenEn > 0 }?.let { resumenEn - it.duracionMs } ?: adentroDesde
 
     private var desde = -1L
     private val adoptada = yaAdentro
@@ -529,6 +622,8 @@ class MandadoDeTorre(
     private var abateEn = 0L
     private var resumenEn = 0L
     private var salidaPedidaEn = 0L
+    /** Cuándo se acaba la subida, según la última corrida del servidor (`restanteDaTentativaMs`); 0 = no se sabe. */
+    private var finDeLaSubida = 0L
     // Reclamar los premios: lo que ya se pidió (no se repite) y el pedido que espera respuesta.
     private var trilha: Torre.Trilha? = null
     private val pedidos = HashSet<String>()
@@ -569,8 +664,12 @@ class MandadoDeTorre(
         if (desde < 0) {
             desde = m.ahora
             if (adoptada) { entrar(m, null, "sigo en la Torre (me reconecté o se reinició la app)") }
-            else { m.linea(if (lider) "Torre sem Fim: es la subida gratis de la semana; pauso el bot y voy con el Guardião da Torre (Alberta)."
-                else "Torre sem Fim: el líder arma la subida gratis de la semana; pauso el bot y voy con el Guardião da Torre (Alberta)."); m.apagarBot() }
+            else {
+                val cual = if (SubidaDeTorre.diaria) "del día" else "de la semana"
+                m.linea(if (lider) "Torre sem Fim: es la subida gratis $cual; pauso el bot y voy con el Guardião da Torre (Alberta)."
+                    else "Torre sem Fim: el líder arma la subida gratis $cual; pauso el bot y voy con el Guardião da Torre (Alberta).")
+                m.apagarBot()
+            }
         }
         // Antes de entrar: el líder la canceló (los demás vuelven a cazar) o alguien avisó que no puede venir (el líder no lo espera).
         if (fase in setOf(Fase.PAUSAR, Fase.IR, Fase.ESPERAR, Fase.CONFIRMAR)) {
@@ -605,7 +704,9 @@ class MandadoDeTorre(
                     // 10 min sin un abate.
                     piso > 0 && m.ahora - pisoDesde > 30 * 60_000L -> salir(m, "llevo 30 min sin pasar el piso $piso")
                     piso == 0 && m.ahora - maxOf(adentroDesde, abateEn) > 10 * 60_000L -> salir(m, "llevo 10 min sin cazar nada adentro")
-                    adentroDesde > 0 && m.ahora - adentroDesde > Torre.DURACION_MAXIMA_MS + 10 * 60_000L -> salir(m, "pasaron las 4 h de la subida")
+                    // El tiempo de la subida: lo que dijo el servidor en la última corrida o, si no lo dijo, el de las reglas (1 h).
+                    adentroDesde > 0 && m.ahora > (if (finDeLaSubida > 0) finDeLaSubida else adentroDesde + Torre.DURACION_MAXIMA_MS) + 10 * 60_000L ->
+                        salir(m, "pasó el tiempo de la subida")
                 }
             }
             Fase.RESGATAR -> if (m.ahora - esperandoDesde > 15_000) {
@@ -702,7 +803,7 @@ class MandadoDeTorre(
                         m.enviar(Torre.iniciar())
                     }
                     mot.esperar -> if (mot.texto != ultimoMotivo) { ultimoMotivo = mot.texto; m.linea("Torre: espero: ${mot.texto}.") }
-                    else -> terminar(m, mot.texto, if (mot.semanaHecha) Resultado.SEMANA_HECHA else Resultado.NO_SUBIO)
+                    else -> terminar(m, mot.texto, if (mot.periodoHecho) Resultado.SIN_ENTRADA else Resultado.NO_SUBIO)
                 }
             }
             Fase.RESGATAR -> { j.trilha?.let { trilha = it }; siguientePremio(m) }
@@ -726,11 +827,13 @@ class MandadoDeTorre(
         if (respondida || (yo != null && yo in c.aceptaron)) return
         respondida = true
         m.linea("Torre: acepto la subida (nivel 0, entrada gratis, sin zeny, desde el piso 1).")
-        m.enviar(Torre.responder(true))
+        // Por día, diciendo que entra con la gratis (como el cliente, que la marca sola); por semana, como siempre.
+        m.enviar(Torre.responder(true, if (c.diaria) "gratis" else null))
     }
 
     private fun corrida(m: ManosDelMandado, c: Torre.Corrida) {
         if (fase != Fase.DENTRO) return
+        if (c.restanteDeLaSubidaMs > 0) finDeLaSubida = m.ahora + c.restanteDeLaSubidaMs
         if (c.piso != piso) {
             piso = c.piso; pisoDesde = m.ahora
             if (c.piso > pisoMaximo) pisoMaximo = c.piso

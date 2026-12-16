@@ -307,12 +307,12 @@ class ServicioCaza : Service() {
         s.encajarCartas = { Autopiloto.progresionEquipo }
         // La Despensa del homúnculo (v1.221): lo que piden las misiones aceptadas se queda en la mochila (guardado ahí, no cuenta).
         s.paraMisiones = { id -> Registro.pedidoPorMisiones(id, Registro.misiones) }
-        // La Torre sem Fim (v1.222): la subida gratis de cada semana con los 4. La semana hecha se guarda: tras reiniciarse, no vuelve a
-        // Alberta hasta el lunes.
+        // La Torre sem Fim (v1.222): la subida gratis de cada día (v1.249; o de cada semana, si el juego la da así) con los 4. El día hecho
+        // se guarda: tras reiniciarse, no vuelve a Alberta hasta el día siguiente.
         s.torreAutomatica = Preferencias.usarTorre(this)
         val app = applicationContext
-        Preferencias.torreSemana(app).let { if (it > SubidaDeTorre.semanaHecha) SubidaDeTorre.semanaHecha = it }
-        SubidaDeTorre.alHacerLaSemana = { Preferencias.guardarTorreSemana(app, it) }
+        Preferencias.torrePeriodo(app).let { if (it > SubidaDeTorre.periodoHecho) SubidaDeTorre.periodoHecho = it }
+        SubidaDeTorre.alHacerElPeriodo = { Preferencias.guardarTorrePeriodo(app, it) }
         Registro.albumPrincipal = s.album
         // Los puntos del Codex: según su papel de ahora (lo decide el autopiloto) y si su clase pega con magia.
         s.codexAutomatico = Preferencias.codexAutomatico(this)

@@ -664,7 +664,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "armazem" -> if (encender) "Guarda en el armazém de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al armazém: lo que guardas se queda en la mochila."
             "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
             "pracas" -> if (encender) null else "Praças apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
-            "torre" -> if (encender) "Sube sola la Torre sem Fim una vez por semana con la entrada gratis de los 4 (nunca paga)."
+            "torre" -> if (encender) "Sube sola la Torre sem Fim una vez por día con la entrada gratis de los 4 (nunca paga)."
                 else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."
             "pase" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null

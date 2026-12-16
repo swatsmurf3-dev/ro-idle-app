@@ -68,6 +68,8 @@ class MotorV217Test {
         assertEquals(188, est.hit); assertEquals(149, est.flee)
         // Las pociones curan + 2 % por VIT + 10 % por nivel de Recuperar HP + 5 % por nivel de Aprender Poções.
         assertEquals(1.8, Pociones.bono(40), 1e-9)
+        // Con la VIT negativa (equipo o carta) la poción solo pierde el bono del atributo, como en el juego desde la 1.1.17.
+        assertEquals(1.0, Pociones.bono(-5), 1e-9); assertEquals(1.5, Pociones.bono(-5, 50), 1e-9)
         val alq = Maestrias.aplicar(est.copy(clase = "Alchemist"), mapOf(Maestrias.APRENDER_POCIONES to 10, 4 to 5), emptySet())
         assertEquals(100, alq.curaPocionPct); assertEquals(2.8, alq.multPocion, 1e-9)
     }

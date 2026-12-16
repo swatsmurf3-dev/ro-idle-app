@@ -137,14 +137,17 @@ object LoQueHaceLaApp {
         "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de mortos-vivos, curando como " +
         "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
 
-    const val EXPLICA_TORRE = "Una vez por semana sube la Torre sem Fim con la entrada gratis de tus 4 personajes. Tienen que estar " +
+    const val EXPLICA_TORRE = "Una vez por día sube la Torre sem Fim con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
+        "Brasilia; si el juego vuelve a darla por semana, una vez por semana). Tienen que estar " +
         "los 4 cazando en la app, en un grupo de exactamente 4 con uno de ellos de líder, con nivel 50 o más y de 4 líneas de clase " +
         "distintas (Caballero y Lord Caballero cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
         "el Guardião da Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
-        "confirmación dice gratis y 0 zeny: nunca usa tickets ni paga niveles de amenaza ni saltos de piso. Adentro caza el bot (sin " +
+        "confirmación dice gratis y 0 zeny, y entra con la gratis: nunca usa tickets ni la entrada por zeny, ni paga niveles de amenaza " +
+        "ni saltos de piso. Adentro caza el bot (sin " +
         "monstruos ignorados: el piso se pasa matándolos a todos) y quien cae espera a que lo levanten o termine el piso. Al salir " +
-        "reclama los premios de los hitos y el Baú do Topo y vuelve a su mapa. No empieza de 01:00 a 09:00 (Brasilia), por el Server " +
-        "Save. Apagado, no va; quien va de camino vuelve a cazar y quien ya está adentro termina la subida."
+        "reclama los premios de los hitos y el Baú do Topo y vuelve a su mapa. La subida dura hasta 1 h: no empieza de 07:00 a 09:00 " +
+        "(Brasilia), porque la entrada cierra a las 08:00 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
+        "ya está adentro termina la subida."
 
     const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
         "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +

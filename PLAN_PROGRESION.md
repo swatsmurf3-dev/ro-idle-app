@@ -207,7 +207,7 @@ Con el próximo diagnóstico confirmar:
       - un pedido a la vez, y al terminar la cierra; avisa si la comida alcanza para menos de 2 h.
     - *Comprobar:* en el registro del Alquimista, «Despensa del homúnculo: guardé N …» y el panel «Homúnculo: intimidad …». La mochila
       pesa menos. Detalle en `ESPECIFICACION.md`, sección v1.221.
-25. ✓ v1.222 · **La subida gratis de la Torre sem Fim.**
+25. ✓ v1.222 · **La subida gratis de la Torre sem Fim.** (v1.249: por día, punto 36.)
     - *Evidencia:* página de la Torre (11-dic): 1 entrada gratis por semana y por personaje, en grupo de 4 de líneas distintas, con
       premios la primera vez en cada hito y el Baú do Topo cada semana. La app no la conocía.
     - *Cómo:*
@@ -371,6 +371,14 @@ Con el próximo diagnóstico confirmar:
       cada mapa.
     - *Comprobar:* en «Farmear el equipo», «arriesgado solo por las pociones: … toma ~… por hora (≈ … z)» y, sin salida, la razón de
       cada mapa. Detalle en `ESPECIFICACION.md`, sección v1.248.
+36. ✓ v1.249 · **La Torre sem Fim por día y el motor 274.** Angel: «Continua buscando y corrigiendo errores o mejorando».
+    - *Lo que pasaba:* desde la 1.1.16 la entrada gratis de la Torre es por día y la subida dura 1 h; la app subía una vez por semana
+      (perdía 6 de cada 7), aceptaba sin decir con cuál entraba y no empezaba de 01:00 a 09:00. Faltaban el motor 274 y los drops
+      reducidos de la 1.1.17.
+    - *Cómo:* una subida por día (o por semana si el juego vuelve a eso), aceptando con `pagaCom: "gratis"` solo si la gratis está
+      disponible y sin costo; no empieza de 07:00 a 09:00; la que pasa la medianoche cuenta para el día en que empezó. Los datos, del
+      contenido 274.
+    - *Comprobar:* cada día, «Torre sem Fim: los 4 tienen la entrada gratis de hoy…». Detalle en `ESPECIFICACION.md`, sección v1.249.
 
 ---
 

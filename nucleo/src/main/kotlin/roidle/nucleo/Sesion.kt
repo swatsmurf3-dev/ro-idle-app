@@ -858,7 +858,7 @@ class Sesion(
         val g = estadoGrupo
         if (!configDeGrupo.activo || configDeGrupo.liderExterno || g?.enGrupo != true || g.lider?.yo != true) return
         torreProxima = ahora + 3_600_000L
-        if (SubidaDeTorre.semanaHecha == Torre.semana(ahora)) return
+        if (SubidaDeTorre.hecho(ahora)) return
         val motivo = Torre.motivoLocal(g, Torre.Personaje(miNombre, nivelBase, claseActual)) { SubidaDeTorre.libre(it, ahora) }
             ?: Torre.motivoDeHora(ahora, torre?.serverSave)
         if (motivo != null) { avisarTorre("no subo ahora: $motivo"); return }
@@ -869,7 +869,8 @@ class Sesion(
     /** RAGIDLE_TORRE (ZC 4131): a la subida en curso; si no hay, la ventana que pidió el líder decide si van. */
     private fun recibirTorre(t: String) {
         val msg = Torre.leer(t) ?: return
-        if (msg is Torre.Janela) torre = msg
+        // La ventana dice si la entrada gratis es por día o por semana (1.1.16): vale para todas las sesiones.
+        if (msg is Torre.Janela) { torre = msg; msg.diaria?.let { SubidaDeTorre.diaria = it } }
         torreActiva?.takeIf { !it.terminado }?.let { it.recibir(manos, msg); return }
         if (msg is Torre.Janela && torrePedidaEn != 0L) { torrePedidaEn = 0L; decidirTorre(msg) }
     }
@@ -878,13 +879,14 @@ class Sesion(
     private fun decidirTorre(j: Torre.Janela) {
         val g = estadoGrupo ?: return
         if (!libreParaLaTorre) return
-        val m = Torre.motivoParaNoSubir(j, miNombre, g.miembros.map { it.nombre }, ahora, lejos = true)
+        val d = SubidaDeTorre.diaria
+        val m = Torre.motivoParaNoSubir(j, miNombre, g.miembros.map { it.nombre }, ahora, lejos = true, diaria = d)
         when {
             m == null -> {
-                linea("Torre sem Fim: los 4 tienen la entrada gratis de la semana; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).")
+                linea("Torre sem Fim: los 4 tienen la entrada gratis ${Torre.delPeriodo(d)}; vamos a Alberta a subir (nivel de amenaza 0, sin pagar nada).")
                 subirALaTorre()
             }
-            m.semanaHecha -> { SubidaDeTorre.hacerLaSemana(Torre.semana(ahora)); avisarTorre("${m.texto}; hasta el lunes no subo") }
+            m.periodoHecho -> { SubidaDeTorre.hacerElPeriodo(SubidaDeTorre.periodo(ahora)); avisarTorre("${m.texto}; hasta ${if (d) "mañana" else "el lunes"} no subo") }
             else -> avisarTorre("no subo ahora: ${m.texto}")
         }
     }
@@ -908,10 +910,17 @@ class Sesion(
         torreActiva?.tic(manos, botLigado, muerto, pausadoPorTi)
     }
 
-    /** Terminó una subida: si entraron (o el juego dijo que no queda entrada gratis), la semana está hecha; si no, el líder espera más. */
+    /**
+     * Terminó una subida: si entraron (o el juego dijo que no queda entrada gratis), el día (o la semana) está hecho; si no, el líder espera
+     * más.
+     */
     private fun alTerminarTorre(v: MandadoDeTorre) {
         when (v.resultado) {
-            MandadoDeTorre.Resultado.SUBIO, MandadoDeTorre.Resultado.SEMANA_HECHA -> { torreFallos = 0; SubidaDeTorre.hacerLaSemana(Torre.semana(ahora)) }
+            // El día de la entrada que se usó: el de cuando empezó la subida (si pasó la medianoche, el día nuevo tiene su entrada).
+            MandadoDeTorre.Resultado.SUBIO, MandadoDeTorre.Resultado.SIN_ENTRADA -> {
+                torreFallos = 0
+                SubidaDeTorre.hacerElPeriodo(SubidaDeTorre.periodo(v.inicioDeLaSubida.takeIf { it > 0 } ?: ahora))
+            }
             MandadoDeTorre.Resultado.CORTE -> if (v.lider) torreProxima = ahora + 10 * 60_000L
             else -> if (v.lider) {
                 torreFallos++
@@ -933,9 +942,9 @@ class Sesion(
         return when {
             v != null && v.adentro -> "subiendo: piso ${v.piso.takeIf { it > 0 } ?: "?"} (${(ahora - v.adentroDesde) / 60_000} min)"
             v != null && !v.terminado -> "yendo a la Torre (${v.fase.name.lowercase()})"
-            SubidaDeTorre.semanaHecha == Torre.semana(ahora) -> "la subida de esta semana ya está hecha" + (v?.pisoMaximo?.takeIf { it > 0 }?.let { " (piso $it)" } ?: "")
+            SubidaDeTorre.hecho(ahora) -> "la subida ${Torre.delPeriodo(SubidaDeTorre.diaria)} ya está hecha" + (v?.pisoMaximo?.takeIf { it > 0 }?.let { " (piso $it)" } ?: "")
             !torreAutomatica -> "apagada"
-            else -> "esperando la subida gratis de la semana" + (v?.fallo?.let { " · la última no subió: $it" } ?: "")
+            else -> "esperando la subida gratis ${if (SubidaDeTorre.diaria) "del día" else "de la semana"}" + (v?.fallo?.let { " · la última no subió: $it" } ?: "")
         }
     }
 
