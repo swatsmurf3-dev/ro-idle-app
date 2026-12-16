@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,6 +108,10 @@ class EstadoNav {
     var cuentas by mutableStateOf(false)
     /** «Crear personaje» abierto en la pantalla de conectar (v1.252). */
     var crearPersonaje by mutableStateOf(false)
+    /** «Crear cuenta» abierto en la pantalla de conectar (v1.255). */
+    var crearCuenta by mutableStateOf(false)
+    /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
+    var cuentaCreadaAbierta by mutableLongStateOf(0L)
     var avanzado by mutableStateOf<Avanzado?>(null)
     var elegirBuild by mutableStateOf(false)
     val aviso = EstadoAviso()

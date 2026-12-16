@@ -42,6 +42,8 @@ import roidle.app.ui.BuildVista
 import roidle.app.ui.CambioBot
 import roidle.app.ui.ControlUi
 import roidle.app.ui.CuentaVista
+import roidle.app.ui.CuentaNuevaVista
+import roidle.app.ui.CuentaCreadaVista
 import roidle.app.ui.DatosDeConexion
 import roidle.app.ui.EstadoFila
 import roidle.app.ui.EstadoPj
@@ -1823,10 +1825,26 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         creacion = CreacionVista()
     }
 
-    override fun crearCuenta(): String? {
-        act.startActivity(Intent(act, CrearCuentaActivity::class.java))
-        return null
+    // ── Crear cuenta con datos inventados (v1.255) ─────────────────────────────────────────────
+
+    private val flujo by lazy {
+        FlujoDeCuentaNueva(act, manejador,
+            conectar = { c -> conectar(c.usuario, c.contrasena, c.personaje) },
+            abrirPagina = { id -> act.startActivity(Intent(act, CrearCuentaActivity::class.java).putExtra(CrearCuentaActivity.EXTRA_ID, id)) })
     }
+
+    override val cuentaNueva: CuentaNuevaVista? get() = flujo.vista
+    override val cuentasCreadas: List<CuentaCreadaVista> get() = flujo.creadas
+    override fun generarCuenta(femenino: Boolean): String? = flujo.generar(femenino)
+    override fun cambiarCuentaNueva(c: CuentaNuevaVista) = flujo.cambiar(c)
+    override fun revisarCuentaNueva(c: CuentaNuevaVista): String? = flujo.revisar(c)
+    override fun crearCuenta(): String? = flujo.crear()
+    override fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean): String? = flujo.crearPersonajeDe(id, otroNombre)
+    override fun cerrarCuentaNueva() = flujo.cerrar()
+    override fun copiarCuentaCreada(id: Long): String? = flujo.copiar(id)
+
+    /** Al volver a la pantalla (de la página de registro, por ejemplo): «Crear cuenta» sigue donde quedó. */
+    fun alVolver() = flujo.alVolver()
 
     override fun conectarConLiderEnNavegador(): String? {
         val cuentas = Credenciales.acompanantes(act)

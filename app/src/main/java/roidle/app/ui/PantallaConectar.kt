@@ -46,8 +46,9 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Conectar: usuario, contraseña y personaje, «Conectar» y, si hay acompañantes guardados, conectarlos con el líder en el navegador.
- * Debajo (v1.252), para empezar de cero: «Crear cuenta» (la página oficial del juego, dentro de la app) y «Crear personaje» (en la
- * cuenta de arriba, sin abrir el juego).
+ * Debajo (v1.252), para empezar de cero: «Crear cuenta» (v1.255: con datos que inventa la app, en la página oficial del juego ya
+ * rellenada; al crearse, la app crea el personaje y la pone en uso) y «Crear personaje» (en la cuenta de arriba, sin abrir el juego).
+ * Al final, las cuentas que creó la app, con sus datos.
  */
 @Composable
 fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
@@ -63,11 +64,17 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
     // Al abrirla, la pantalla baja hasta la tarjeta (después de medirse), con su título a la vista.
     val scroll = rememberScrollState()
     var yTarjeta by remember { mutableIntStateOf(-1) }
+    var yCuenta by remember { mutableIntStateOf(-1) }
     val margen = with(LocalDensity.current) { 12.dp.roundToPx() }
     LaunchedEffect(crearAbierto) {
         if (!crearAbierto) { yTarjeta = -1; return@LaunchedEffect }
         // Espera a que la tarjeta se mida (su lugar en la columna) y baja hasta ella.
         val y = snapshotFlow { yTarjeta }.first { it > 0 }
+        scroll.animateScrollTo((y - margen).coerceAtLeast(0))
+    }
+    LaunchedEffect(nav.crearCuenta) {
+        if (!nav.crearCuenta) { yCuenta = -1; return@LaunchedEffect }
+        val y = snapshotFlow { yCuenta }.first { it > 0 }
         scroll.animateScrollTo((y - margen).coerceAtLeast(0))
     }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.fondoBrillo, 0.42f to c.fondo))) {
@@ -108,15 +115,19 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                     nunito(13f, 700, c.ambar, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
             }
 
-            // ── Para empezar de cero (v1.252) ──
-            Texto("¿PRIMERA VEZ EN EL JUEGO?", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
+            // ── Para empezar de cero (v1.252) y sumar cuentas al grupo (v1.255) ──
+            Texto("CUENTAS Y PERSONAJES NUEVOS", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AccionDeInicio("user-plus", "Crear cuenta", "En la página del juego, sin salir de la app.", false, Modifier.weight(1f).fillMaxHeight()) {
-                    nav.aviso.mostrar(control.crearCuenta())
+                AccionDeInicio("user-plus", "Crear cuenta", "La app inventa los datos y la pone a cazar.", nav.crearCuenta, Modifier.weight(1f).fillMaxHeight()) {
+                    if (nav.crearCuenta) { nav.crearCuenta = false; control.cerrarCuentaNueva() } else nav.crearCuenta = true
                 }
                 AccionDeInicio("sparkles", "Crear personaje", "En la cuenta de arriba, sin abrir el juego.", crearAbierto, Modifier.weight(1f).fillMaxHeight()) {
                     if (crearAbierto) { nav.crearPersonaje = false; control.olvidarCreacion() } else nav.crearPersonaje = true
                 }
+            }
+            if (nav.crearCuenta) {
+                TarjetaCrearCuenta(control, nav, Modifier.onGloballyPositioned { yCuenta = it.positionInParent().y.toInt() },
+                    alCerrar = { nav.crearCuenta = false; control.cerrarCuentaNueva() })
             }
             if (crearAbierto) {
                 TarjetaCrearPersonaje(control, nav, usuario, contrasena, Modifier.onGloballyPositioned { yTarjeta = it.positionInParent().y.toInt() },
@@ -125,6 +136,11 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                         nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, nombre))
                     },
                     alCerrar = { nav.crearPersonaje = false; control.olvidarCreacion() })
+            }
+
+            CuentasCreadas(control, nav) { x ->
+                usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje
+                nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «Conectar».")
             }
 
             Texto("La app sigue conectada con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.",
@@ -247,7 +263,7 @@ private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: S
 
 /** Anterior y siguiente (como las flechas del juego), con lo elegido en medio. */
 @Composable
-private fun Selector(texto: String, alMenos: () -> Unit, alMas: () -> Unit) {
+internal fun Selector(texto: String, alMenos: () -> Unit, alMas: () -> Unit) {
     val c = ro
     Row(Modifier.fillMaxWidth().height(48.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f)),
         verticalAlignment = Alignment.CenterVertically) {

@@ -496,3 +496,51 @@ enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
 
 /** Lo elegido en «Crear personaje»: [peinado] de 1 a 29 y [color] de 0 a 8, como en el juego. */
 @Immutable data class NuevoPersonajeVista(val nombre: String, val femenino: Boolean, val peinado: Int, val color: Int)
+
+/**
+ * Cómo va «Crear cuenta» (v1.255): [BORRADOR] los datos, todavía sin mandar (o el juego no la aceptó); [SIN_PERSONAJE] la cuenta ya
+ * está en el juego y falta su personaje (no se pudo crear o la app se cerró antes); [CREANDO_PERSONAJE]; [LISTA] con su personaje y
+ * puesta en la app.
+ */
+enum class EstadoCuentaNueva { BORRADOR, SIN_PERSONAJE, CREANDO_PERSONAJE, LISTA }
+
+/**
+ * La cuenta de «Crear cuenta»: los datos (inventados o escritos por ti) y cómo va. [id]: cuándo se inventó (la identifica). [paso]:
+ * qué hace mientras crea el personaje. [aviso]: lo que dijo la página del juego al rechazarla o por qué no se creó el personaje
+ * ([nombreEnUso]: porque el nombre ya era de otro). [destino]: dónde va a quedar (o quedó) en la app.
+ */
+@Immutable data class CuentaNuevaVista(
+    val id: Long = 0L,
+    val nombre: String = "",
+    val telefono: String = "",
+    val correo: String = "",
+    val usuario: String = "",
+    val contrasena: String = "",
+    val femenino: Boolean = false,
+    val personaje: String = "",
+    val peinado: Int = 1,
+    val color: Int = 0,
+    val estado: EstadoCuentaNueva = EstadoCuentaNueva.BORRADOR,
+    val paso: String = "",
+    val aviso: String = "",
+    val nombreEnUso: Boolean = false,
+    val destino: String = "",
+)
+
+/**
+ * Una cuenta que la app creó en el juego, con todos sus datos (Inicio › Cuentas creadas con la app). [personaje] vacío: todavía sin
+ * personaje ([creando]: la app lo está creando ahora). [donde]: cómo la usa la app ahora («Tu principal», «Acompañante 2», «Sin
+ * usar»). [cuando]: el día que se creó.
+ */
+@Immutable data class CuentaCreadaVista(
+    val id: Long,
+    val usuario: String,
+    val contrasena: String,
+    val personaje: String,
+    val nombre: String,
+    val telefono: String,
+    val correo: String,
+    val cuando: String,
+    val donde: String,
+    val creando: Boolean = false,
+)

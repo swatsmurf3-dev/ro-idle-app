@@ -99,5 +99,24 @@ class CapturasTest {
         ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.LISTO, nombre = "Nyx_Arcana", ranura = 2, usuario = "arkan@gremio")))
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeNoCreado() = capturar("16f-personaje-no-creado",
         ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.FALLO, nombre = "Nyx_Arcana", motivo = "Este nombre ya está en uso.", usuario = "arkan@gremio")))
+    // v1.255: crear cuenta con datos inventados; la página del juego se abre ya rellenada y la app sigue sola.
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuenta() =
+        capturar("16g-crear-cuenta", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva())) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaSinCorreo() =
+        capturar("16g2-crear-cuenta-sin-correo", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(correo = ""))) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaRechazada() = capturar("16h-crear-cuenta-rechazada",
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(aviso = "Este usuario ya existe."))) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun crearCuentaPersonaje() = capturar("16i-crear-cuenta-personaje",
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.CREANDO_PERSONAJE, paso = "Entrando a la cuenta"))) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h1400dp-xhdpi") fun crearCuentaSinPersonaje() = capturar("16j-crear-cuenta-sin-personaje",
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.SIN_PERSONAJE,
+            aviso = "El personaje no se creó: Este nombre ya está en uso.", nombreEnUso = true))) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun crearCuentaLista() = capturar("16k-crear-cuenta-lista",
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.LISTA,
+            destino = "Quedó como tu acompañante 2 y ya se está conectando con tu grupo."), cuentasCreadas = Demo.cuentasCreadas())) {
+        it.crearCuenta = true; it.cuentaCreadaAbierta = 3L
+    }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCreadas() = capturar("16l-cuentas-creadas",
+        ControlDemo(activa = false, cuentasCreadas = Demo.cuentasCreadas())) { it.cuentaCreadaAbierta = 2L }
     @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
 }

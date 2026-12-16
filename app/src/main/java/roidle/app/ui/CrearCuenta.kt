@@ -1,0 +1,246 @@
+package roidle.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+
+/**
+ * «Crear cuenta» de la pantalla de inicio (v1.255): los datos que inventa la app (o los tuyos), tu correo (el juego pide uno de verdad;
+ * la app lo recuerda), el personaje, dónde va a quedar y «Crear la cuenta en el juego». Después, cómo va el personaje y dónde quedó.
+ * Al abrirla sin ninguna en curso, la app inventa una.
+ */
+@Composable
+fun TarjetaCrearCuenta(control: ControlUi, nav: EstadoNav, modifier: Modifier, alCerrar: () -> Unit) {
+    val c = ro
+    val v = control.cuentaNueva
+    LaunchedEffect(v == null) { if (v == null) nav.aviso.mostrar(control.generarCuenta(false)) }
+    Tarjeta(modifier, radio = 20f, degradado = true, borde = c.oro.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+        TituloOrnamental("Crear cuenta", 22f) {
+            Box(Modifier.size(36.dp).presionable(0.92f, alTocar = alCerrar), contentAlignment = Alignment.Center) {
+                Icono("x", c.tinta3, 18f, descripcion = "Cerrar")
+            }
+        }
+        when {
+            v == null -> Texto("Inventando los datos…", nunito(13f, 700, c.tinta2))
+            v.estado == EstadoCuentaNueva.BORRADOR -> Borrador(control, nav, v)
+            else -> YaCreada(control, nav, v)
+        }
+    }
+}
+
+/** Los datos, todavía sin mandar: se pueden cambiar a mano (se guardan al momento) o inventar otros. */
+@Composable
+private fun ColumnScope.Borrador(control: ControlUi, nav: EstadoNav, v: CuentaNuevaVista) {
+    val c = ro
+    var d by remember(v.id) { mutableStateOf(v) }
+    fun cambiar(n: CuentaNuevaVista) { d = n; control.cambiarCuentaNueva(n) }
+    val rechazo = control.revisarCuentaNueva(d)
+
+    Texto("La app inventa el nombre, el teléfono, el usuario, la contraseña y el personaje, y los guarda en el teléfono. El teléfono es " +
+        "de ejemplo: no es de nadie.", nunito(13f, 700, c.tinta2, alto = 1.4f))
+    BotonSecundario("Generar otros datos", Modifier.fillMaxWidth(), alto = 44f, icono = "dices") {
+        nav.aviso.mostrar(control.generarCuenta(d.femenino))
+    }
+    if (v.aviso.isNotBlank()) {
+        Caja(c.rojo, "circle-alert") {
+            Texto("La página del juego dijo: «${v.aviso}». Cambia ese dato (o genera otros) y vuelve a crearla.", nunito(13.5f, 700, c.tinta, alto = 1.4f))
+        }
+    }
+
+    Texto("TU CORREO", rotulo(), Modifier.padding(top = 2.dp))
+    Dato("mail", "Tu correo", d.correo, tipo = KeyboardType.Email, pista = "tucorreo@gmail.com") { cambiar(d.copy(correo = it)) }
+    Texto("El juego pide uno de verdad: ahí te llega «Olvidé mi contraseña». Puede ser el mismo en todas tus cuentas; la app lo " +
+        "recuerda.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+
+    Texto("LA CUENTA", rotulo(), Modifier.padding(top = 2.dp))
+    Dato("user", "Nombre y apellido", d.nombre) { cambiar(d.copy(nombre = it)) }
+    Dato("phone", "Teléfono", d.telefono, tipo = KeyboardType.Phone) { cambiar(d.copy(telefono = it)) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Dato("log-in", "Usuario", d.usuario, Modifier.weight(1f), KeyboardType.Email) { cambiar(d.copy(usuario = it)) }
+        Dato("key-round", "Contraseña", d.contrasena, Modifier.weight(1f), KeyboardType.Password) { cambiar(d.copy(contrasena = it)) }
+    }
+
+    Texto("SU PERSONAJE", rotulo(), Modifier.padding(top = 2.dp))
+    Dato("sparkles", "Nombre del personaje", d.personaje) { cambiar(d.copy(personaje = it)) }
+    ControlSegmentado(listOf("Masculino", "Femenino"), if (d.femenino) 1 else 0) { cambiar(d.copy(femenino = it == 1)) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Texto("ESTILO DE CABELLO", rotulo(), lineas = 1)
+            Selector("${d.peinado} de 29", alMenos = { cambiar(d.copy(peinado = if (d.peinado <= 1) 29 else d.peinado - 1)) },
+                alMas = { cambiar(d.copy(peinado = if (d.peinado >= 29) 1 else d.peinado + 1)) })
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Texto("COLOR DE CABELLO", rotulo(), lineas = 1)
+            Selector("${d.color + 1} de 9", alMenos = { cambiar(d.copy(color = if (d.color <= 0) 8 else d.color - 1)) },
+                alMas = { cambiar(d.copy(color = if (d.color >= 8) 0 else d.color + 1)) })
+        }
+    }
+
+    if (rechazo != null) Texto(rechazo, nunito(13f, 700, c.rojo, alto = 1.4f))
+    if (v.destino.isNotBlank()) {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono("info", c.oro, 16f, Modifier.padding(top = 2.dp))
+            Texto(v.destino, nunito(13f, 700, c.tinta2, alto = 1.4f), Modifier.weight(1f))
+        }
+    }
+    BotonOro("Crear la cuenta en el juego", Modifier.fillMaxWidth().alpha(if (rechazo == null) 1f else 0.45f), activo = rechazo == null) {
+        nav.aviso.mostrar(control.crearCuenta())
+    }
+    Texto("Se abre la página del juego con todo escrito: tú tocas «Registrarme» (y marcas «Confirma que eres humano» si lo pide). Lo " +
+        "demás lo hace la app: crea el personaje y lo pone a cazar.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+}
+
+/** La cuenta ya está en el juego: el personaje (creándose, sin poder crearse o listo) y dónde quedó. */
+@Composable
+private fun ColumnScope.YaCreada(control: ControlUi, nav: EstadoNav, v: CuentaNuevaVista) {
+    val c = ro
+    Caja(c.verde, "check") {
+        Texto(buildAnnotatedString {
+            append("La cuenta ")
+            withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(v.usuario) }
+            append(" ya está en el juego.")
+        }, nunito(14f, 700, c.tinta2, alto = 1.4f))
+    }
+    when (v.estado) {
+        EstadoCuentaNueva.CREANDO_PERSONAJE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icono("hourglass", c.oro, 16f)
+            Texto("Creando a ${v.personaje}: ${v.paso.ifBlank { "empezando" }.replaceFirstChar { it.lowercase() }}…", nunito(13.5f, 700, c.tinta2),
+                Modifier.weight(1f), lineas = 2)
+        }
+        EstadoCuentaNueva.SIN_PERSONAJE -> {
+            Caja(c.ambar, "circle-alert") { Texto(v.aviso, nunito(13.5f, 700, c.tinta, alto = 1.4f)) }
+            if (v.nombreEnUso) BotonOro("Probar con otro nombre", Modifier.fillMaxWidth()) {
+                nav.aviso.mostrar(control.crearPersonajeDeCuentaNueva(v.id, otroNombre = true))
+            }
+            BotonSecundario("Crear a ${v.personaje} otra vez", Modifier.fillMaxWidth(), alto = 44f, icono = "refresh-cw") {
+                nav.aviso.mostrar(control.crearPersonajeDeCuentaNueva(v.id))
+            }
+        }
+        else -> {
+            Caja(c.oro, "sparkles") {
+                Texto(buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(v.personaje) }
+                    append(" ya está en ella, de Principiante en el nivel 1. ${v.destino}")
+                }, nunito(14f, 700, c.tinta2, alto = 1.4f))
+            }
+            BotonOro("Crear otra cuenta", Modifier.fillMaxWidth()) { nav.aviso.mostrar(control.generarCuenta(v.femenino)) }
+            Texto("Sus datos quedan abajo, en «Cuentas creadas con la app».", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+        }
+    }
+}
+
+/**
+ * Las cuentas que la app ya creó (la más nueva primero), con todos sus datos al tocarlas: copiarlos, usarlas para conectar o, si les
+ * falta, crear su personaje.
+ */
+@Composable
+fun CuentasCreadas(control: ControlUi, nav: EstadoNav, alUsar: (CuentaCreadaVista) -> Unit) {
+    val c = ro
+    val lista = control.cuentasCreadas
+    if (lista.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Texto("CUENTAS CREADAS CON LA APP · ${lista.size}", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
+        TarjetaLista {
+            lista.forEachIndexed { i, x ->
+                if (i > 0) Separador()
+                val esta = nav.cuentaCreadaAbierta == x.id
+                Row(Modifier.fillMaxWidth().presionable(0.98f) { nav.cuentaCreadaAbierta = if (esta) 0L else x.id }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(36.dp).background(c.oro.al(0.13f), CircleShape), contentAlignment = Alignment.Center) {
+                        Icono(if (x.personaje.isBlank()) "user-plus" else "user", c.oro, 17f)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Texto(x.usuario, nunito(15f, 800, c.tinta), lineas = 1)
+                        Texto(listOfNotNull(x.personaje.ifBlank { null }, x.donde, x.cuando).joinToString(" · "),
+                            nunito(12.5f, 700, when { x.personaje.isNotBlank() -> c.tinta3; x.creando -> c.oro; else -> c.ambar }), lineas = 2)
+                    }
+                    Icono(if (esta) "chevron-up" else "chevron-down", c.tinta3, 18f)
+                }
+                if (esta) {
+                    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DatoFijo("Contraseña", x.contrasena)
+                        DatoFijo("Nombre", x.nombre)
+                        DatoFijo("Teléfono", x.telefono)
+                        DatoFijo("Correo", x.correo)
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                            BotonSecundario("Copiar datos", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "copy") {
+                                nav.aviso.mostrar(control.copiarCuentaCreada(x.id))
+                            }
+                            if (x.personaje.isNotBlank()) BotonSecundario("Usarla", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "log-in") { alUsar(x) }
+                            else if (!x.creando) BotonSecundario("Crear personaje", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "sparkles") {
+                                nav.crearCuenta = true
+                                nav.aviso.mostrar(control.crearPersonajeDeCuentaNueva(x.id))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Un dato de la cuenta para escribir: su ícono, su nombre y lo escrito. */
+@Composable
+private fun Dato(icono: String, rotulo: String, valor: String, modifier: Modifier = Modifier.fillMaxWidth(), tipo: KeyboardType = KeyboardType.Text,
+                 pista: String = rotulo, alCambiar: (String) -> Unit) {
+    val c = ro
+    Row(modifier.heightIn(min = 58.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f))
+        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icono(icono, c.tinta3, 16f)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Texto(rotulo, nunito(11.5f, 700, c.tinta3), lineas = 1)
+            CampoDeTexto(valor, pista, Modifier.fillMaxWidth(), nunito(14.5f, 700, c.tinta),
+                teclado = KeyboardOptions(keyboardType = tipo, imeAction = ImeAction.Next), alCambiar = alCambiar)
+        }
+    }
+}
+
+/** Un dato guardado, para leerlo (nombre a la izquierda, valor a la derecha). */
+@Composable
+private fun DatoFijo(rotulo: String, valor: String) {
+    val c = ro
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Texto(rotulo, nunito(12.5f, 700, c.tinta3), Modifier.width(84.dp), lineas = 1)
+        Texto(valor, nunito(13.5f, 700, c.tinta), Modifier.weight(1f), lineas = 2)
+    }
+}
+
+/** Un recuadro de [color] con su ícono: lo que pasó (bien, a medias o mal). */
+@Composable
+private fun Caja(color: Color, icono: String, contenido: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(color.al(0.1f), redondo(14f)).marco(color.al(0.4f), redondo(14f))
+        .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icono(icono, color, 18f, Modifier.padding(top = 1.dp))
+        Box(Modifier.weight(1f)) { contenido() }
+    }
+}

@@ -538,6 +538,10 @@ fases 1 a 4 estén hechas.
   hará, lo que espera tu OK sale con «Hazlo» y «Ahora no», y los interruptores van en grupos, cada uno con lo último que hizo y qué hace.
   En «Bot del juego», los 4 de un vistazo y el elegido por secciones, con los nombres del juego. Detalle en `ESPECIFICACION.md`, sección
   v1.254.
+- ✓ v1.255 · **Crear cuenta con datos inventados** (pedido del 16-dic): un botón inventa nombre, teléfono (de los reservados para la
+  ficción), usuario, contraseña y personaje, y los guarda; el correo es el del jugador (el juego pide uno de verdad) y la app lo
+  recuerda. La página oficial se abre ya escrita: la persona toca «Registrarme» (y la casilla de Cloudflare si sale) y la app hace lo
+  demás: crea el personaje y lo pone a cazar, de principal o de acompañante. Detalle en `ESPECIFICACION.md`, sección v1.255.
 
 ---
 

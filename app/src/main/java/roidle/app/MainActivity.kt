@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Registro.escuchar { controlador.refrescar() }
         controlador.refrescarYa()
+        // «Crear cuenta» (v1.255): al volver de la página de registro, la app sigue con el personaje.
+        controlador.alVolver()
         // Las versiones nuevas (v1.204): al abrirla, si pasaron 3 h desde la última búsqueda. Mientras la miras no se instala sola.
         Actualizador.enPantalla = true
         Actualizador.buscar(this)

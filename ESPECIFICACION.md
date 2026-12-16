@@ -7807,3 +7807,133 @@ mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
   - sin cazar, la tarjeta del modo no dice dónde; y «Bot del juego» se ve sin errores de pantalla.
 - `CapturasTest`: Bot › Lo que hace la app (arriba y entera) y Bot del juego con los 4.
 - La app: 62 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia. Las dos, en «Pruebas».
+
+## Crear cuenta con datos inventados: la app la deja lista y cazando (v1.255, 16-dic-2026)
+
+**Pedido** (Angel): «Y como funciona la creación de cuentas? Si solo va a abrir la ventana y tendré que hacer todo yo de nada me
+funciona»; y después: «Que también invente los demás datos, con un botón genere esos datos y los guarde».
+
+### Lo que pasaba
+
+- «Crear cuenta» (v1.252) solo abría la página oficial de registro. Por cada cuenta había que escribir allí nombre, teléfono, correo,
+  usuario y contraseña; volver a la app, escribir el usuario y la contraseña, crear el personaje y conectar.
+- La página pide «Confirma que eres humano» (Cloudflare Turnstile): el servidor del juego la exige para registrarse
+  (`/turnstile/config`: `modoDoCadastro: "exigir"`). Eso lo hace la persona: la app no lo hace ni lo salta.
+
+### Qué cambia
+
+**1. Los datos, inventados con un botón y guardados:**
+- «Crear cuenta» (Inicio) inventa nombre y apellido, teléfono, usuario, contraseña y el personaje (nombre de fantasía, sexo, peinado y
+  color) y los guarda cifrados con las demás cuentas (`Credenciales`). «Generar otros datos» inventa otros. Cada dato se puede cambiar a
+  mano y se guarda al momento.
+  - El teléfono no es de nadie: `+1 (área) 555-01xx`, de los cien números de América del Norte reservados para la ficción.
+  - El usuario, `nombre_ape1234`; la contraseña, 12 letras y cifras (sin las que se confunden) con al menos una minúscula, una
+    mayúscula y una cifra.
+- El correo no se inventa: va el tuyo («TU CORREO»), el mismo en todas las cuentas, y la app lo recuerda para las próximas.
+  - El servidor del juego revisa que el correo exista y reciba mensajes. Sus textos: «Ese correo no existe. Usa tu correo real para
+    crear la cuenta.» y «Ese correo no recibe mensajes. Revisa la dirección o usa otro correo.».
+  - Uno inventado sería de otra persona (le llegarían los correos del juego y podría quedarse con la cuenta con «Olvidé mi
+    contraseña») o el juego no lo aceptaría. Los de `example.com`, reservados para ejemplos, no reciben correo (su MX es nulo).
+  - Con el tuyo, «Olvidé mi contraseña» te llega a ti.
+- Lo revisa como la página del juego (`ot` y `fe` de su main.js, con sus textos en español) antes de mandarlo:
+  - nombre de 2 a 60 caracteres;
+  - correo (sin correo: «Escribe tu correo: el juego pide uno de verdad.»; uno de los reservados para ejemplos, con el texto del
+    juego);
+  - teléfono con + y código de país (8 a 15 cifras);
+  - usuario de 4 a 23 (letras, números y _) y contraseña de 4 a 23;
+  - el nombre del personaje, con las reglas del juego.
+- Antes de crearla dice dónde va a quedar: «Va a ser tu cuenta principal…» o «Va a ser tu acompañante N…».
+
+**2. La página del juego, ya escrita:**
+- «Crear la cuenta en el juego» abre dentro de la app la página oficial de registro, en español, con todos los datos escritos y la
+  ventana de registro abierta.
+- Tú tocas «Registrarme» (y marcas «Confirma que eres humano» si aparece). La app no toca la verificación ni el botón.
+- Arriba, la app dice qué falta:
+  - «Ya escribí tus datos…»;
+  - «Marca «Confirma que eres humano»…»;
+  - «Enviando tus datos al juego…»;
+  - «La página dice: «…» Corrígelo ahí mismo…». Ese rechazo queda guardado para verlo en la app.
+
+**3. Lo demás lo hace la app:**
+- Cuando el juego la acepta, la app la guarda como creada y vuelve sola. Lo sabe porque la página va al juego con el pase de entrada
+  (`play…/#entrada=usuario.pase`) o muestra «Cuenta creada». Guarda lo que se mandó: si cambiaste algo en la página, queda eso.
+- Crea el personaje en la cuenta nueva con su propia conexión (`CreadorDePersonajes`), sin tocar a los que cazan. Si el nombre estaba
+  ocupado: «Probar con otro nombre» (inventa otro) o «Crear a X otra vez».
+- La pone en uso:
+  - sin cuenta principal, queda de principal y entra a cazar;
+  - con una, de acompañante en la primera ranura libre, y se conecta con tu grupo (como «Agregar cuenta»);
+  - con las 5 ranuras llenas, queda guardada sin usar.
+- Si el teléfono cerró la app mientras estabas en la página, al volver sigue igual: la última, creada hace menos de 15 min y sin
+  personaje, una sola vez.
+
+**4. «Cuentas creadas con la app»** (debajo):
+- Las que hizo la app, la más nueva primero, con su personaje, el día y dónde está ahora: «Tu principal», «Acompañante 2», «Sin
+  usar», «Falta su personaje» o «Creando su personaje».
+- Al tocar una: su contraseña, nombre, teléfono y correo, y dos botones:
+  - «Copiar datos» (el portapapeles la marca como sensible);
+  - «Usarla» (la pone arriba para conectar) o «Crear personaje».
+
+**5. Detrás:**
+- Núcleo: `CuentaNueva` y `CuentasNuevas` (inventar, revisar como la página y guardar; un borrador nuevo reemplaza al de antes).
+- App:
+  - `FlujoDeCuentaNueva`: el flujo y dónde queda cada cuenta.
+  - `CrearCuentaActivity`: la página. Escribe los datos con sus eventos, mira cómo va cada 0,7 s y toma el pase.
+  - `Credenciales.cuentasNuevas` y `correoPropio`.
+  - La tarjeta de Inicio, `CrearCuenta.kt`.
+- El registro anota cada paso, sin la contraseña.
+
+### Lo que queda
+
+- La página acepta los teléfonos `555-01xx`, pero el servidor podría rechazarlos. Si pasa, la app muestra lo que diga la página y se
+  puede escribir otro.
+- No se sabe si el juego acepta el mismo correo en varias cuentas: la página no dice nada de eso. Si dijera que ya está en uso, sirve
+  el tuyo con «+» (`tucorreo+2@gmail.com` te llega igual).
+- La lista no tiene «Quitar».
+- Si ya tienes cuenta principal, la nueva no la reemplaza: queda de acompañante.
+- Los sistemas siguen con el nombre portugués (ver v1.254).
+
+### Comprobar en vivo
+
+- «Crear cuenta», escribir tu correo una vez, «Crear la cuenta en el juego»: la página abre con todo escrito.
+- Tocar «Registrarme» (y la casilla si sale): la app vuelve sola, crea el personaje y lo pone a cazar, de principal o de acompañante.
+- Un usuario ya usado: la app dice lo que dijo la página. Cambiarlo allí o en la app y volver a intentar.
+- «Copiar datos» y pegarlos: van usuario, contraseña, personaje, nombre, teléfono y correo.
+
+### Comprobado
+
+- `CuentaNuevaV255Test` (núcleo, 9 pruebas):
+  - 400 cuentas inventadas pasan la revisión de la página, con el teléfono de ficción, el usuario, la contraseña y el personaje en su
+    forma;
+  - sin el correo del jugador, pide que lo escriba; los dominios reservados para ejemplos, con el texto del juego;
+  - la misma semilla da lo mismo, y los nombres de personaje no llevan palabrotas ni términos del equipo;
+  - la revisión dice lo mismo que la página, con sus textos;
+  - se guarda y se lee igual (una entrada rota no tira las demás); un borrador nuevo reemplaza al de antes y las creadas quedan;
+  - el personaje sale como lo crea el juego.
+- `AppRealTest`, con la app de verdad y sin red (el personaje lo «crea» un simulador):
+  - `crearCuentaConDatosInventados`:
+    - inventa y guarda;
+    - pide el correo: no recuerda uno de `example.com`; sí el tuyo, que queda en la siguiente;
+    - revisa el teléfono como la página;
+    - abre la página con esa cuenta y, al volver creada (con la contraseña cambiada en la página), crea el personaje; con el nombre
+      ocupado, prueba con otro;
+    - la primera queda de principal y conecta; la segunda, de acompañante 1 con el grupo encendido;
+    - la lista con dónde está cada una, y «Copiar datos».
+  - `laCuentaSigueSolaSiLaAppSeCerroEnLaPagina`: la de recién sigue sola una vez; si falla, no vuelve a probar sola; una de hace días
+    no se toca.
+  - `laPaginaDeRegistroGuardaLaCuentaCreada`: abre la página en español y lo del juego se queda en la página. Con el pase de entrada
+    (como lo arma la página), guarda la cuenta como creada, con el usuario y la contraseña, y vuelve.
+- La página de verdad (roclassicidle.com.br/es, con su código de hoy) en Chromium, con los scripts de la app (`JS_ESTADO` y
+  `jsRellenar`, leídos de su código).
+  - Sin mandar nada al juego: la API (la verificación y `/cadastrar`) y Cloudflare, simulados; analítica, imágenes y fuentes,
+    cortadas. El clic en «Registrarme» lo dio la prueba, contra el `/cadastrar` simulado.
+  - Escribe los seis datos y abre la ventana de registro, también si escribe antes de que terminen los scripts de la página. La
+    página los toma y manda lo escrito.
+  - Ve el envío, el rechazo del juego, el de la página (su texto en español, el mismo de la app), la casilla de Cloudflare
+    (simulada) y «Cuenta creada».
+  - Aceptada con pase, la página va a `play.roclassicidle.com.br/#entrada=usuario.pase`; el pase lleva letras, cifras, - y _.
+- El correo:
+  - `example.com`, `.net` y `.org` tienen MX nulo: no reciben correo.
+  - Los textos del servidor sobre el correo salen del paquete en español de la página.
+- `CapturasTest`: «Crear cuenta» con los datos, sin correo, rechazada por la página, creando el personaje, sin personaje y lista; y
+  la lista de las creadas.
+- La app: 72 pruebas; el núcleo: 1148. Todas bien (con el SDK de Android bajado en la sesión). Las dos, en «Pruebas».

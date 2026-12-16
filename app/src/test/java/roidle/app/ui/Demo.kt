@@ -10,6 +10,25 @@ import androidx.compose.runtime.setValue
  * las pantallas se dibujan con esto y se comparan con las capturas del diseño.
  */
 object Demo {
+    /** «Crear cuenta» (v1.255): los datos que inventa la app, siempre los mismos en las capturas, y el correo del jugador. */
+    fun cuentaNueva(femenino: Boolean = false, estado: EstadoCuentaNueva = EstadoCuentaNueva.BORRADOR, aviso: String = "", paso: String = "",
+                    nombreEnUso: Boolean = false, destino: String = "Va a ser tu acompañante 2: al terminar, se conecta con tu grupo.",
+                    correo: String = CORREO): CuentaNuevaVista {
+        val c = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(11), femenino, 1_765_900_000_000L, correo)
+        return CuentaNuevaVista(c.generada, c.nombre, c.telefono, c.correo, c.usuario, c.contrasena, c.femenino, c.personaje, c.peinado, c.color,
+            estado, paso, aviso, nombreEnUso, destino)
+    }
+
+    /** El correo de ejemplo del jugador (el mismo en todas sus cuentas). */
+    const val CORREO = "tu.correo@gmail.com"
+
+    /** Las que la app ya creó (la más nueva primero). */
+    fun cuentasCreadas(): List<CuentaCreadaVista> = listOf(
+        CuentaCreadaVista(3L, "lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn", "Lucía García", "+1 (305) 555-0162", CORREO, "16 dic 2026", "Acompañante 2"),
+        CuentaCreadaVista(2L, "diego_sil883", "Pn4xKf8Vt2Ms", "", "Diego Silva", "+1 (415) 555-0108", CORREO, "15 dic 2026", "Falta su personaje"),
+        CuentaCreadaVista(1L, "mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion", "Mateo Rocha", "+1 (212) 555-0147", CORREO, "12 dic 2026", "Tu principal"),
+    )
+
     private const val ELUNIUM = 985
     private const val ORIDECON = 984
 
@@ -342,7 +361,8 @@ object Demo {
 }
 
 /** Un [ControlUi] con los datos de ejemplo: las órdenes solo devuelven el aviso del prototipo. */
-class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: CreacionVista = CreacionVista()) : ControlUi {
+class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: CreacionVista = CreacionVista(),
+                  cuentaNueva: CuentaNuevaVista? = null, cuentasCreadas: List<CuentaCreadaVista> = emptyList()) : ControlUi {
     override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
     override var creacion: CreacionVista by mutableStateOf(creacion)
     private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
@@ -390,7 +410,18 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
         creacion = CreacionVista(EstadoCreacion.CREANDO, "Creando personaje...", nuevo.nombre, usuario = usuario); return null
     }
     override fun olvidarCreacion() { creacion = CreacionVista() }
+    var cuentaDemo by mutableStateOf<CuentaNuevaVista?>(cuentaNueva)
+    var creadasDemo by mutableStateOf(cuentasCreadas)
+    override val cuentaNueva: CuentaNuevaVista? get() = cuentaDemo
+    override val cuentasCreadas: List<CuentaCreadaVista> get() = creadasDemo
+    override fun generarCuenta(femenino: Boolean): String? { cuentaDemo = Demo.cuentaNueva(femenino); return null }
+    override fun cambiarCuentaNueva(c: CuentaNuevaVista) { cuentaDemo = c }
+    override fun revisarCuentaNueva(c: CuentaNuevaVista): String? = roidle.nucleo.CuentasNuevas.rechazo(
+        roidle.nucleo.CuentaNueva(c.nombre, c.telefono, c.correo, c.usuario, c.contrasena, c.femenino, c.personaje, c.peinado, c.color, generada = c.id))
     override fun crearCuenta(): String? = null
+    override fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean): String? = null
+    override fun cerrarCuentaNueva() { if (cuentaDemo?.estado == EstadoCuentaNueva.LISTA) cuentaDemo = null }
+    override fun copiarCuentaCreada(id: Long) = "Copiados el usuario, la contraseña y los demás datos."
     override fun conectarConLiderEnNavegador(): String? = null
     override fun desconectar() = "Desconecté a los 4."
     override fun jugarAMano(clave: String): String? = null

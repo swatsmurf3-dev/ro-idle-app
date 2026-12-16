@@ -8,7 +8,8 @@ import roidle.nucleo.Cuenta
 
 /**
  * Usuario, contraseña y personaje, cifrados en el teléfono. Solo viajan al servidor del juego. También la llave de GitHub para ver las
- * versiones nuevas de la app (v1.204), que solo viaja a api.github.com.
+ * versiones nuevas de la app (v1.204), que solo viaja a api.github.com, y los datos de las cuentas hechas desde la app (v1.255), que
+ * solo van a la página de registro del juego.
  */
 object Credenciales {
     private const val ARCHIVO = "cuenta"
@@ -113,6 +114,36 @@ object Credenciales {
     /** Las ranuras con usuario y contraseña guardados. */
     fun acompanantes(contexto: Context): List<Pair<Int, Cuenta>> =
         (0 until Acompanantes.MAX).map { it to leerAcompanante(contexto, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
+
+    // ── Las cuentas hechas desde la app (v1.255) ───────────────────────────────────────────────────────
+
+    /** Todas, con sus datos (nombre, teléfono, correo, usuario, contraseña y personaje): las creadas y la que se está armando. */
+    fun cuentasNuevas(contexto: Context): List<roidle.nucleo.CuentaNueva> =
+        roidle.nucleo.CuentasNuevas.leer(prefs(contexto).getString("cuentas_nuevas", null))
+
+    fun guardarCuentasNuevas(contexto: Context, lista: List<roidle.nucleo.CuentaNueva>) {
+        // apply: lo de memoria cambia ya (la página y la app leen las mismas preferencias); el archivo, enseguida.
+        prefs(contexto).edit().putString("cuentas_nuevas", roidle.nucleo.CuentasNuevas.escribir(lista)).apply()
+    }
+
+    /** [c] en lugar de la que tiene su mismo «generada» (un borrador nuevo reemplaza al de antes). */
+    fun cambiarCuentaNueva(contexto: Context, c: roidle.nucleo.CuentaNueva) = synchronized(this) {
+        guardarCuentasNuevas(contexto, roidle.nucleo.CuentasNuevas.con(cuentasNuevas(contexto), c))
+    }
+
+    /** La que muestra «Crear cuenta» (su «generada»; 0 = ninguna). */
+    fun cuentaNuevaActual(contexto: Context): Long = prefs(contexto).getLong("cuenta_nueva_actual", 0L)
+
+    fun guardarCuentaNuevaActual(contexto: Context, id: Long) {
+        prefs(contexto).edit().putLong("cuenta_nueva_actual", id).apply()
+    }
+
+    /** El correo del jugador para las cuentas que crea la app (el juego pide uno de verdad; va el mismo en todas). Vacío: todavía no. */
+    fun correoPropio(contexto: Context): String = prefs(contexto).getString("correo_propio", null).orEmpty()
+
+    fun guardarCorreoPropio(contexto: Context, correo: String) {
+        prefs(contexto).edit().putString("correo_propio", correo.trim()).apply()
+    }
 
     // ── La llave de GitHub (v1.204) ─────────────────────────────────────────────────────────────────
 

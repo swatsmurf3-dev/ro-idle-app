@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +36,10 @@ import roidle.app.ui.PilotoMision
 import roidle.app.ui.Seccion
 import roidle.app.ui.SeccionGrupo
 import roidle.app.ui.TipoObjetivo
+import roidle.app.ui.CreacionVista
+import roidle.app.ui.EstadoCuentaNueva
+import roidle.nucleo.Cuenta
+import roidle.nucleo.CrearPersonaje
 import roidle.nucleo.EnMochila
 import roidle.nucleo.Paso
 import java.time.Duration
@@ -150,9 +155,8 @@ class AppRealTest {
     }
 
     /**
-     * Crear cuenta y personaje en la pantalla de inicio (v1.252), con la app de verdad y sin red: lo que «Crear personaje» revisa antes
-     * de entrar a la cuenta (la cuenta y el nombre, con los textos del juego), que conectada no entra, y que «Crear cuenta» abre la
-     * página del juego dentro de la app.
+     * Crear personaje en la pantalla de inicio (v1.252), con la app de verdad y sin red: lo que revisa antes de entrar a la cuenta (la
+     * cuenta y el nombre, con los textos del juego) y que conectada no entra. «Crear cuenta» (v1.255): [crearCuentaConDatosInventados].
      */
     @Test
     fun crearPersonajeRevisaAntesDeEntrar() {
@@ -166,9 +170,6 @@ class AppRealTest {
         assertNull(c.revisarNombre("  Nyx_Arcana "))
         assertEquals(EstadoCreacion.NADA, c.creacion.estado)
 
-        assertNull(c.crearCuenta())
-        assertEquals(CrearCuentaActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
-
         nav.crearPersonaje = true
         esperar()
         capturar(act, "20b-real-crear-personaje")
@@ -178,6 +179,260 @@ class AppRealTest {
         Registro.activo = true
         assertEquals("Desconecta primero: para crearlo, la app entra a la cuenta.", c.crearPersonaje("angel", "secreta", nuevo))
         assertEquals(EstadoCreacion.NADA, c.creacion.estado)
+    }
+
+    /** Sin principal, acompañantes ni cuentas hechas por la app (las preferencias cifradas quedan abiertas entre pruebas). */
+    private fun limpiarCuentas() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        Credenciales.guardar(ctx, Cuenta("", "", ""))
+        (0 until Acompanantes.MAX).forEach { Credenciales.guardarAcompanante(ctx, it, Cuenta("", "", "")) }
+        Credenciales.guardarCuentasNuevas(ctx, emptyList())
+        Credenciales.guardarCuentaNuevaActual(ctx, 0L)
+        Credenciales.guardarCorreoPropio(ctx, "")
+        Preferencias.guardarGrupo(ctx, Preferencias.grupo(ctx).copy(activo = false))
+    }
+
+    /**
+     * «Crear cuenta» con datos inventados (v1.255), con la app de verdad y sin red: inventa los datos y los guarda, pide tu correo (el
+     * juego pide uno de verdad) y lo recuerda para la próxima, los revisa como la página del juego, abre la página con esa cuenta, sigue sola cuando vuelve creada (crea el personaje sin salir a la red), ofrece
+     * otro nombre si el suyo estaba ocupado y la pone en uso: de principal si no hay ninguna (y conecta), si no de acompañante. Y la
+     * lista de las creadas, con sus datos para copiar.
+     */
+    @Test
+    fun crearCuentaConDatosInventados() {
+        val pedidos = ArrayList<Pair<String, roidle.nucleo.NuevoPersonaje>>()
+        var avisar: ((CreacionVista) -> Unit)? = null
+        val antes = FlujoDeCuentaNueva.crearEnElJuego
+        FlujoDeCuentaNueva.crearEnElJuego = { usuario, _, nuevo, alCambiar ->
+            pedidos += usuario to nuevo
+            avisar = alCambiar
+            alCambiar(CreacionVista(EstadoCreacion.CREANDO, "Entrando a la cuenta", nuevo.nombre, usuario = usuario))
+            val cancelar: () -> Unit = {}
+            cancelar
+        }
+        try {
+            limpiarCuentas()
+            val (act, nav) = abrir()
+            val c = act.controlador
+            assertNull(c.cuentaNueva)
+            assertEquals("Primero toca «Generar datos».", c.crearCuenta())
+
+            // Inventa los datos (el nombre, con el sexo del personaje) y los guarda en el teléfono. El correo no: falta el tuyo.
+            assertNull(c.generarCuenta(femenino = true))
+            val v = c.cuentaNueva!!
+            assertEquals(EstadoCuentaNueva.BORRADOR, v.estado)
+            assertTrue(v.femenino)
+            assertEquals("", v.correo)
+            assertEquals("Escribe tu correo: el juego pide uno de verdad.", c.revisarCuentaNueva(v))
+            assertEquals("Escribe tu correo: el juego pide uno de verdad.", c.crearCuenta())
+            assertTrue(v.telefono.startsWith("+1 (") && "555-01" in v.telefono)
+            assertEquals("Va a ser tu cuenta principal: al terminar, la app entra a cazar con ella.", v.destino)
+            assertEquals(v.usuario, Credenciales.cuentasNuevas(act).single().usuario)
+
+            // Un correo de los reservados para ejemplos no recibe mensajes: el juego lo rechaza, y la app no lo recuerda.
+            c.cambiarCuentaNueva(c.cuentaNueva!!.copy(correo = "alguien@example.com"))
+            assertEquals("Ese correo no recibe mensajes. Revisa la dirección o usa otro correo.", c.revisarCuentaNueva(c.cuentaNueva!!))
+            assertEquals("", Credenciales.correoPropio(act))
+            // El tuyo se guarda con la cuenta y queda para las próximas.
+            c.cambiarCuentaNueva(c.cuentaNueva!!.copy(correo = "jugador.de.prueba@gmail.com"))
+            assertNull(c.revisarCuentaNueva(c.cuentaNueva!!))
+            assertEquals("jugador.de.prueba@gmail.com", Credenciales.correoPropio(act))
+
+            // Lo escrito a mano se guarda y se revisa como en la página (que en español pide el + del país).
+            c.cambiarCuentaNueva(c.cuentaNueva!!.copy(telefono = "(11) 91234-5678"))
+            assertEquals("(11) 91234-5678", Credenciales.cuentasNuevas(act).single().telefono)
+            assertEquals("Escribe el teléfono con el código de país, ej.: +54 9 11 1234-5678.", c.revisarCuentaNueva(c.cuentaNueva!!))
+            assertEquals("Escribe el teléfono con el código de país, ej.: +54 9 11 1234-5678.", c.crearCuenta())
+
+            // «Generar otros datos» reemplaza el borrador (sigue habiendo uno solo) y deja tu correo.
+            assertNull(c.generarCuenta(false))
+            val v2 = c.cuentaNueva!!
+            assertNotEquals(v.id, v2.id)
+            assertEquals("jugador.de.prueba@gmail.com", v2.correo)
+            assertNull(c.revisarCuentaNueva(v2))
+            assertEquals(listOf(v2.usuario), Credenciales.cuentasNuevas(act).map { it.usuario })
+
+            nav.crearCuenta = true
+            esperar()
+            capturar(act, "25-real-crear-cuenta")
+            assertEquals(emptyList<String>(), erroresDePantalla())
+
+            // «Crear la cuenta en el juego» abre la página con esa cuenta.
+            assertNull(c.crearCuenta())
+            val intento = shadowOf(act).nextStartedActivity
+            assertEquals(CrearCuentaActivity::class.java.name, intento.component?.className)
+            assertEquals(v2.id, intento.getLongExtra(CrearCuentaActivity.EXTRA_ID, 0L))
+
+            // La página la da por creada (como CrearCuentaActivity al ver «Cuenta creada»), con la contraseña que cambiaste allí.
+            val mandada = Credenciales.cuentasNuevas(act).single()
+            val enLaPagina = org.json.JSONObject().put("usuario", mandada.usuario).put("senha", "OtraClave99").put("sexo", "1")
+            Credenciales.cambiarCuentaNueva(act, CrearCuentaActivity.hecha(mandada, enLaPagina, null, 1_765_900_000_000L))
+
+            // Al volver a la app sigue sola: crea el personaje en esa cuenta (aunque la app ya estuviera conectada con otras).
+            abierta!!.pause().resume()
+            esperar(300)
+            assertEquals(EstadoCuentaNueva.CREANDO_PERSONAJE, c.cuentaNueva!!.estado)
+            assertEquals("Entrando a la cuenta", c.cuentaNueva!!.paso)
+            assertEquals(mandada.usuario, pedidos.single().first)
+            assertEquals(CrearPersonaje.normalizar(mandada.personaje), pedidos.single().second.nombre)
+            assertEquals(CrearPersonaje.MASCULINO, pedidos.single().second.sexo)
+            capturar(act, "25b-real-crear-cuenta-personaje")
+
+            // El nombre estaba ocupado: lo dice y, con «Probar con otro nombre», inventa otro y vuelve a intentar.
+            avisar!!(CreacionVista(EstadoCreacion.FALLO, motivo = CrearPersonaje.EN_USO))
+            esperar(300)
+            assertEquals(EstadoCuentaNueva.SIN_PERSONAJE, c.cuentaNueva!!.estado)
+            assertTrue(c.cuentaNueva!!.nombreEnUso)
+            assertEquals("El personaje no se creó: Este nombre ya está en uso.", c.cuentaNueva!!.aviso)
+            assertNull(c.crearPersonajeDeCuentaNueva(c.cuentaNueva!!.id, otroNombre = true))
+            esperar(300)
+            assertEquals(2, pedidos.size)
+            assertNotEquals(pedidos[0].second.nombre, pedidos[1].second.nombre)
+
+            // Creado: no había principal, así que queda de principal (con la contraseña de la página) y entra a cazar.
+            avisar!!(CreacionVista(EstadoCreacion.LISTO, nombre = pedidos[1].second.nombre, ranura = 0))
+            esperar(300)
+            assertEquals(EstadoCuentaNueva.LISTA, c.cuentaNueva!!.estado)
+            assertEquals("Quedó como tu cuenta principal y ya entra a cazar.", c.cuentaNueva!!.destino)
+            assertEquals(Cuenta(mandada.usuario, "OtraClave99", pedidos[1].second.nombre), Credenciales.leer(act))
+            assertTrue(Registro.activo)
+
+            // La segunda, con la principal ya puesta: queda de acompañante 1 (y el grupo se enciende).
+            assertNull(c.generarCuenta(false))
+            assertEquals("Va a ser tu acompañante 1: al terminar, se conecta con tu grupo.", c.cuentaNueva!!.destino)
+            assertNull(c.crearCuenta())
+            val otra = Credenciales.cuentasNuevas(act).first { it.creada == 0L }
+            Credenciales.cambiarCuentaNueva(act, CrearCuentaActivity.hecha(otra, null, otra.usuario, 1_765_990_000_000L))
+            abierta!!.pause().resume()
+            esperar(300)
+            avisar!!(CreacionVista(EstadoCreacion.LISTO, nombre = CrearPersonaje.normalizar(otra.personaje), ranura = 0))
+            esperar(300)
+            assertEquals("Quedó como tu acompañante 1: entra con tu grupo al conectar.", c.cuentaNueva!!.destino)
+            assertEquals(Cuenta(otra.usuario, otra.contrasena, CrearPersonaje.normalizar(otra.personaje)), Credenciales.leerAcompanante(act, 0))
+            assertTrue(Preferencias.grupo(act).activo)
+
+            // La lista de las creadas, la más nueva primero, con dónde está cada una; «Copiar datos» lleva todo.
+            assertEquals(listOf(otra.usuario to "Acompañante 1", mandada.usuario to "Tu principal"), c.cuentasCreadas.map { it.usuario to it.donde })
+            assertEquals("Copiados el usuario, la contraseña y los demás datos de ${otra.usuario}.", c.copiarCuentaCreada(c.cuentasCreadas[0].id))
+            val pp = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val copiado = pp.primaryClip!!.getItemAt(0).text.toString()
+            assertTrue(copiado, "Contraseña: ${otra.contrasena}" in copiado && "Correo: ${otra.correo}" in copiado)
+
+            // Cerrar lo terminado: la próxima vez «Crear cuenta» empieza con datos nuevos.
+            c.cerrarCuentaNueva()
+            assertNull(c.cuentaNueva)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            FlujoDeCuentaNueva.crearEnElJuego = antes
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * Si el teléfono cerró la app mientras estabas en la página (v1.255), se pierde cuál se mandó: al volver sigue sola con la elegida si
+     * se creó hace poco y le falta el personaje, una sola vez (si falla, no vuelve a probar sola cada vez que abres la app). Una creada
+     * hace días no se toca sola.
+     */
+    @Test
+    fun laCuentaSigueSolaSiLaAppSeCerroEnLaPagina() {
+        val pedidos = ArrayList<String>()
+        var avisar: ((CreacionVista) -> Unit)? = null
+        val antes = FlujoDeCuentaNueva.crearEnElJuego
+        FlujoDeCuentaNueva.crearEnElJuego = { usuario, _, _, alCambiar ->
+            pedidos += usuario
+            avisar = alCambiar
+            val cancelar: () -> Unit = {}
+            cancelar
+        }
+        try {
+            limpiarCuentas()
+            val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+            val manejador = android.os.Handler(Looper.getMainLooper())
+            fun flujo() = FlujoDeCuentaNueva(ctx, manejador, conectar = { null }, abrirPagina = {})
+            val ahora = System.currentTimeMillis()
+            val dia = 86_400_000L
+
+            val vieja = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(3), false, ahora - 2 * dia)
+                .let { CrearCuentaActivity.hecha(it, null, null, ahora - dia) }
+            Credenciales.cambiarCuentaNueva(ctx, vieja)
+            Credenciales.guardarCuentaNuevaActual(ctx, vieja.generada)
+            flujo().alVolver()
+            esperar(100)
+            assertEquals(emptyList<String>(), pedidos)
+
+            val nueva = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(4), true, ahora - 120_000L)
+                .let { CrearCuentaActivity.hecha(it, null, null, ahora - 30_000L) }
+            Credenciales.cambiarCuentaNueva(ctx, nueva)
+            Credenciales.guardarCuentaNuevaActual(ctx, nueva.generada)
+            val f = flujo()
+            f.alVolver()
+            esperar(100)
+            assertEquals(listOf(nueva.usuario), pedidos)
+            assertEquals(EstadoCuentaNueva.CREANDO_PERSONAJE, f.vista!!.estado)
+            val fila = f.creadas.first { it.id == nueva.generada }
+            assertEquals("Creando su personaje" to true, fila.donde to fila.creando)
+
+            avisar!!(CreacionVista(EstadoCreacion.FALLO, motivo = "Sin conexión."))
+            esperar(100)
+            f.alVolver()
+            esperar(100)
+            assertEquals(1, pedidos.size)
+            assertEquals(EstadoCuentaNueva.SIN_PERSONAJE, f.vista!!.estado)
+            assertEquals("El personaje no se creó: Sin conexión.", f.vista!!.aviso)
+            assertEquals("Falta su personaje" to false, f.creadas.first { it.id == nueva.generada }.let { it.donde to it.creando })
+        } finally {
+            FlujoDeCuentaNueva.crearEnElJuego = antes
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * La página de registro dentro de la app (v1.255): cuando el juego la acepta con pase de entrada, la página quiere ir al juego
+     * (play…/#entrada=usuario.pase). La app no va: guarda la cuenta como creada, con el usuario que dijo el juego, y vuelve.
+     */
+    @Test
+    fun laPaginaDeRegistroGuardaLaCuentaCreada() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val c = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(5), false, 1_765_000_000_000L)
+        Credenciales.cambiarCuentaNueva(ctx, c)
+        val intento = android.content.Intent(ctx, CrearCuentaActivity::class.java).putExtra(CrearCuentaActivity.EXTRA_ID, c.generada)
+        val ctl = Robolectric.buildActivity(CrearCuentaActivity::class.java, intento).setup()
+        val pagina = ctl.get()
+        try {
+            val raiz = pagina.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
+            val web = raiz.getChildAt(2) as android.webkit.WebView
+            assertEquals(CrearCuentaActivity.URL_ES, shadowOf(web).lastLoadedUrl)
+            val cliente = shadowOf(web).webViewClient
+            fun pedido(url: String) = object : android.webkit.WebResourceRequest {
+                override fun getUrl() = android.net.Uri.parse(url)
+                override fun isForMainFrame() = true
+                override fun isRedirect() = false
+                override fun hasGesture() = false
+                override fun getMethod() = "GET"
+                override fun getRequestHeaders() = emptyMap<String, String>()
+            }
+            // Lo de la página del juego se queda en la página.
+            assertFalse(cliente.shouldOverrideUrlLoading(web, pedido("https://roclassicidle.com.br/es#cadastro")))
+            assertEquals(0L, Credenciales.cuentasNuevas(ctx).single().creada)
+            // El pase, como lo arma la página (probado con su código: el pase lleva letras, números, - y _).
+            val pase = { url: String -> CrearCuentaActivity.usuarioDelPase(android.net.Uri.parse(url)) }
+            assertEquals("tomas_san4513", pase("https://play.roclassicidle.com.br/#entrada=tomas_san4513.AbCdEfGhIjKlMnOpQrSt-_"))
+            assertNull(pase("https://play.roclassicidle.com.br/"))
+            assertNull(pase("https://play.roclassicidle.com.br/#entrada="))
+            assertNull(pase("https://otra.com.br/#entrada=tomas_san4513.AbCdEfGhIjKlMnOpQrSt-_"))
+            // El pase de entrada: la cuenta quedó creada.
+            assertTrue(cliente.shouldOverrideUrlLoading(web, pedido("https://play.roclassicidle.com.br/#entrada=${c.usuario}.AbCdEfGhIjKlMnOpQrSt-_")))
+            val creada = Credenciales.cuentasNuevas(ctx).single()
+            assertTrue(creada.creada > 0L)
+            assertEquals(c.usuario, creada.usuario)
+            assertEquals(c.contrasena, creada.contrasena)
+            esperar(1500)
+            assertTrue(pagina.isFinishing)
+        } finally {
+            runCatching { ctl.pause().stop().destroy() }
+            limpiarCuentas()
+        }
     }
 
     /**

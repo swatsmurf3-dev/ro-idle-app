@@ -76,8 +76,26 @@ interface ControlUi {
     fun crearPersonaje(usuario: String, contrasena: String, nuevo: NuevoPersonajeVista): String? = null
     /** Deja «Crear personaje» como al principio (o lo corta si está creando). */
     fun olvidarCreacion() {}
-    /** La página oficial del juego para crear una cuenta, dentro de la app. */
+
+    // ── Crear cuenta con datos inventados (v1.255) ─────────────────────────────────────────────
+    /** La cuenta de «Crear cuenta» (null = ninguna: al abrirla, se inventa una). */
+    val cuentaNueva: CuentaNuevaVista? get() = null
+    /** Las que la app ya creó en el juego, con sus datos; la más nueva primero. */
+    val cuentasCreadas: List<CuentaCreadaVista> get() = emptyList()
+    /** Datos nuevos, inventados (el nombre de la persona va con el sexo del personaje); quedan guardados en el teléfono. */
+    fun generarCuenta(femenino: Boolean): String? = null
+    /** Lo que cambias a mano en los datos de la cuenta (se guarda al momento). */
+    fun cambiarCuentaNueva(c: CuentaNuevaVista) {}
+    /** Null si la página del juego la aceptaría; si no, por qué (con el texto de la página). */
+    fun revisarCuentaNueva(c: CuentaNuevaVista): String? = null
+    /** Abre la página oficial del juego con los datos ya escritos; al crearse, la app crea el personaje y la pone en uso sola. */
     fun crearCuenta(): String? = null
+    /** Crea (o vuelve a intentar) el personaje de la cuenta [id], ya creada; con [otroNombre], le inventa otro antes. */
+    fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean = false): String? = null
+    /** Cierra lo terminado de «Crear cuenta» (la cuenta queda en la lista; el borrador, guardado). */
+    fun cerrarCuentaNueva() {}
+    /** Copia todos los datos de la cuenta creada [id] (para guardarlos donde quieras). */
+    fun copiarCuentaCreada(id: Long): String? = null
     fun conectarConLiderEnNavegador(): String?
     fun desconectar(): String?
     fun jugarAMano(clave: String): String?
