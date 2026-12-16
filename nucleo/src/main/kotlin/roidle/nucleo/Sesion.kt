@@ -677,6 +677,11 @@ class Sesion(
         ?: purificacionActiva?.takeIf { !it.terminado }?.let { "Purificación: ${it.fase.name.lowercase()}" }
     /** La tienda del mandado en curso (para que el grupo vaya a la misma). */
     val tiendaDelMandado: Tienda? get() = mandado?.takeIf { !it.terminado }?.tienda
+    /**
+     * Comprando en una tienda (v1.255): la compra en curso todavía no terminó de vender y comprar. Al terminar, en la fase de volver, ya no
+     * (ahí espera a los demás del viaje del grupo: [TiendaEnGrupo]).
+     */
+    val comprandoEnTienda: Boolean get() = mandado?.let { !it.terminado && it.fase != MandadoDeTienda.Fase.VOLVER } == true
 
     // ── Álbum de Cartas ───────────────────────────────────────────────────────────────────────────
 

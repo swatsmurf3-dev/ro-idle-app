@@ -11,8 +11,9 @@ class BuildsClasesTest {
     fun `variantes independientes y preferencias antiguas conservadas`() {
         val b = datos.builds
         assertEquals(6, b.count { it.camino.lastOrNull() == "Priest" })
-        assertEquals(5, b.count { it.camino.lastOrNull() == "Bard" })
-        assertEquals(5, b.count { it.camino.lastOrNull() == "Dancer" })
+        // v1.254: + bardo-njord y odalisca-njord (la pareja de Percepción Mental).
+        assertEquals(6, b.count { it.camino.lastOrNull() == "Bard" })
+        assertEquals(6, b.count { it.camino.lastOrNull() == "Dancer" })
         for (id in listOf("sacerdote-suporte", "sacerdote-tu", "sacerdote-batalha", "bardo-suporte", "odalisca-suporte")) assertEquals(1, b.count { it.id == id })
     }
     @Test

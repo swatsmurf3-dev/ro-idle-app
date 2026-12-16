@@ -305,6 +305,8 @@ object Autopiloto {
         val a = if (atacaEnGrupo && a0.rol == roidle.nucleo.Rol.APOYO)
             roidle.nucleo.DecisorDeRoles.Asignacion(roidle.nucleo.Rol.APOYO_ATAQUE, "el grupo caza su prueba de clase: también ataca y sigue curando") else a0
         acomp.rol = a
+        // El dúo con su pareja del grupo (v1.254): en su prueba de clase va solo, sin dúo.
+        val duo = if (enPrueba) null else a0.duo
         val hayTanque = !enPrueba && asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }
         val mapa = acomp.mapa.ifBlank { Registro.mapaActual }
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
@@ -316,7 +318,7 @@ object Autopiloto {
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         val conGrupo = if (enPrueba) la else yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val grupoA = if (enPrueba) null else grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
-        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot))
+        val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot), duo)
         // En su prueba (sola o con el grupo) caza: el que solo apoya trae «cacar» apagado y así no mataba a ninguno de la prueba.
         // Fuera de la prueba, el que solo apoya vuelve a «cacar» apagado: la prueba lo encendía y nada lo volvía a apagar (la config
         // de después se arma con la copia del servidor, que lo seguía teniendo encendido), y el apoyo puro seguía cazando.
@@ -364,7 +366,7 @@ object Autopiloto {
         val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
         acomp.planTexto = plan?.razon ?: ""
         // Lo que quedó de verdad en su lista (en su orden, con a quién va cada buff y lo que está en pausa por SP).
-        val idsApoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque, grupoA).map { it.optInt("skillId") }.toSet()
+        val idsApoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque, grupoA, duo).map { it.optInt("skillId") }.toSet()
         val apoyo = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it) }.filter { it.optInt("skillId") in idsApoyo } } ?: emptyList()
         val noSalen = roidle.nucleo.AvisosDelBot.deLaConfig(c, acomp.skills, la.armaTipo, acomp.grupoDelBot.count { !it.yo })
         val texto = "rol ${a.rol.texto} (${a.razon}) · apoyo: " + (if (apoyo.isEmpty()) "ninguno" else roidle.nucleo.ConfigDeRol.resumenApoyo(apoyo, pa, grupoA)) +
@@ -396,7 +398,7 @@ object Autopiloto {
         val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
         val cfg = configDeRol(roidle.nucleo.EditarConfig.evitar(base,ignorar),p,yoConGrupo,Registro.habilidades().orEmpty(),
             Registro.spMax(),mapa,rol,enGrupoConMas(),asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
-            grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot)).first
+            grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot), asign[p.nombre]?.duo).first
         return cfg
     }
 
@@ -410,16 +412,18 @@ object Autopiloto {
     /** La config de rol para un personaje en [mapa]: su papel, su habilidad contra cada monstruo y su apoyo. */
     fun configDeRol(base: org.json.JSONObject, perfil: roidle.nucleo.PerfilDeCombate, yo: roidle.nucleo.Luchador, habilidades: List<roidle.nucleo.HabilidadOfensiva>, spMax: Int,
                     mapa: String, rol: roidle.nucleo.Rol, enGrupo: Boolean, hayTanque: Boolean, spActual: Int? = null,
-                    grupo: roidle.nucleo.GrupoDeApoyo? = null, topeGeneral: Int = 5): Pair<org.json.JSONObject, roidle.nucleo.HabilidadesPorMonstruo.Plan?> {
+                    grupo: roidle.nucleo.GrupoDeApoyo? = null, topeGeneral: Int = 5,
+                    /** El dúo que le toca tocar en el grupo (v1.254, [roidle.nucleo.DecisorDeRoles.Asignacion.duo]). */
+                    duo: Int? = null): Pair<org.json.JSONObject, roidle.nucleo.HabilidadesPorMonstruo.Plan?> {
         val d = Registro.datos
         val evitar = roidle.nucleo.EditarConfig.evitadosDe(base).toSet()
         // Los encantos de arma (Envenenar Arma…) solo donde ayudan contra los monstruos de este mapa.
         @Suppress("NAME_SHADOWING") val perfil = perfil.copy(sinEncantar = roidle.nucleo.Encantos.queNoConvienen(mapa, d, evitar))
         // El SP de los buffs que mantiene no está para atacar: ~10 % por buff, hasta la mitad.
-        val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo).count { it.optString("gatilho") == "manter" }
+        val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo, duo).count { it.optString("gatilho") == "manter" }
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1),
             perfil, roidle.nucleo.EditarConfig.skillsApagadas(base)) else null
-        val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral)
+        val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral, duo)
         val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax, reanudar = plan == null)
         // Quien cura: con poco SP, los buffs prescindibles esperan (el SP es para curar).
         roidle.nucleo.ConfigDeRol.reservarApoyo(cfg, base, spActual, spMax)
@@ -684,7 +688,7 @@ object Autopiloto {
             if (cfg != null && mapa.isNotBlank()) {
                 val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
                 val (c, plan) = configDeRol(cfg, pPrin, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rolP, enGrupo, hayTanque, Registro.parametro("SP")?.toInt(),
-                    grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot))
+                    grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot), asign[pPrin.nombre]?.duo)
                 planPrincipal = plan
                 // Las pociones elegidas por el riesgo simulado van en la misma config.
                 var c2 = c
@@ -1074,7 +1078,7 @@ object Autopiloto {
             val yoConGrupo = miembrosDelGrupo(yo)?.firstOrNull()?.yo ?: yo
             cfg = configDeRol(cfg, p, yoConGrupo, Registro.habilidades().orEmpty(), Registro.spMax(), mapa, rol,
                 enGrupoConMas(), asign.values.any { it.rol == roidle.nucleo.Rol.TANQUE }, Registro.parametro("SP")?.toInt(),
-                grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot)).first
+                grupoPrincipal(asign), topeGeneral(Registro.limitesDelBot), asign[p.nombre]?.duo).first
         }
         s.viajarYCazar(mapa, cfg)
     }

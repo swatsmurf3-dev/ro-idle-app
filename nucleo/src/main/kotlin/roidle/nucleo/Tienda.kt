@@ -212,6 +212,17 @@ class MandadoDeTienda(
     private var pesoVendido = 0L
     /** La config con la que vuelve: la de [configAlVolver], con la Compacta en la lista del bot si se compró (v1.220). */
     private var configDeVuelta: JSONObject? = configAlVolver
+
+    /**
+     * A quién espera para volver a cazar (v1.255; null o que devuelva null = a nadie): en una salida «arriesgada» solo por las pociones el
+     * grupo del líder va junto a la tienda y vuelve junto ([TiendaEnGrupo]). Al terminar de vender y comprar espera junto al NPC, con el bot
+     * apagado, como mucho [TiendaEnGrupo.ESPERA_MAX_MS].
+     */
+    var esperarA: (() -> String?)? = null
+    /** A quién está esperando ahora (para decirlo una vez por persona). */
+    private var esperandoA: String? = null
+    /** Ya cerró el trato con el NPC y dijo lo que hizo (en la fase de volver). */
+    private var cerrado = false
     /** A dónde vuelve a cazar al terminar (y con qué config): si la conexión se corta a medias, la sesión lo retoma. */
     val regreso: Pair<String, JSONObject?>? get() = volverA?.let { it to configDeVuelta }
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
@@ -294,8 +305,19 @@ class MandadoDeTienda(
             }
             Fase.EQUIPAR -> equiparTic(m)
             Fase.VOLVER -> {
-                if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
-                m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
+                if (!cerrado) {
+                    cerrado = true
+                    if (npc != 0L) { m.enviar(TiendaPaquetes.cerrarTrato()); npc = 0 }
+                    m.linea("Tienda: listo" + (if (resumen.isNotEmpty()) ": " + resumen.joinToString(" · ") else "") + ".")
+                }
+                // Vuelve junto con el grupo (v1.255): espera a los que siguen comprando, como mucho [TiendaEnGrupo.ESPERA_MAX_MS].
+                val falta = if (volverA != null && m.ahora - desde < TiendaEnGrupo.ESPERA_MAX_MS) esperarA?.invoke() else null
+                if (falta != null) {
+                    if (falta != esperandoA) { esperandoA = falta; m.linea("Tienda: espero a $falta para volver juntos a cazar.") }
+                    return
+                }
+                if (esperandoA != null) m.linea(if (m.ahora - desde >= TiendaEnGrupo.ESPERA_MAX_MS)
+                    "Tienda: esperé ${TiendaEnGrupo.ESPERA_MAX_MS / 1000} s a $esperandoA; vuelvo a cazar." else "Tienda: ya terminaron todos; vuelvo a cazar.")
                 // Terminada antes de volver: la vuelta es un viaje nuevo y no debe soltar esta compra como «a medias».
                 fase = Fase.LISTO
                 volverA?.let { m.volverACazar(it, configDeVuelta) } ?: configDeVuelta?.let { m.guardarConfig(it) }

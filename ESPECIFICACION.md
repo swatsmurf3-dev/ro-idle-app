@@ -7668,3 +7668,190 @@ Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen d
 - `BardosV238Test`, `EquipoDelEdenV172Test`, `MontadoV240Test`, `NombresDelJuegoV242Test`, `RunasTest` y `FueraDeLaBuildV230Test`,
   con las abreviaturas del juego.
 - El núcleo: 199 archivos de prueba, 1.132 pruebas, todas bien. La app, en «Pruebas».
+
+## La pareja de Percepción Mental y el dúo en el bot (v1.254, 16-dic-2026)
+
+**Pedido** (Angel): «La mejor build de bardo y bailarina full soporte cuáles serían y porque» y, a «¿Quieres que agregue a la app el par
+Bardo y Bailarina con Percepción Mental, y que la app ponga los dúos en el bot?», «Si y sus trascendencias».
+
+### Lo que pasaba
+
+- La app no ponía los dúos en el bot: el diagnóstico de habilidades decía «dúo: ejecución coordinada pendiente» y las builds del
+  Ensemble pedían ponerlos a mano.
+- El dúo del grupo se contaba con el nivel menor de los dos artistas (`Actuaciones.duoDelGrupo`). En el motor del juego sale con el
+  nivel de quien lo empieza (el Bardo, en el bot del juego) y a la pareja le basta saberlo a cualquier nivel: un Bardo con Percepción
+  Mental 5 y una Bailarina con 1 daban +22 % de EXP en la app y +50 % en el juego.
+- Ninguna build tocaba Percepción Mental (+22/29/36/43/50 % de EXP base y de clase de los monstruos que mueren en su área de 9×9, no los
+  jefes): Full Bragi y Full SP no la aprendían.
+
+### Qué cambia
+
+**1. Dos builds nuevas** (`herramientas/builds-calculadas/salida/percepcion-mental.json` y su informe `.md`; no reemplazan a ninguna):
+- «Bardo — Percepción Mental (Poema de Bragi 10 y Ataque Musical 1)» (`bardo-njord`): Full Bragi con Percepción Mental 5, Ritmo
+  Acústico 3 (lo pide), Una más 1 y Asesino del Desierto 5, sin Tablatura Perfecta. El dúo, en el nivel de clase 23 (a 5 en el 27).
+- «Bailarina — Percepción Mental (Servicio para Ti 10 y Flecha Honda 1)» (`odalisca-njord`): Full SP con Percepción Mental 1 y Ritmo
+  Acústico 3, sin Nomeolvides y con Ballet en Foco 9. El dúo, en el nivel de clase 23.
+- Ritmo Acústico pide Poema de Bragi 10 al Bardo y Beso de Diosa 10 a la Bailarina: van antes.
+- Los atributos y el equipo, los de Full Bragi y Full SP.
+
+**2. Su parte trascendida** (`herramientas/builds-trascendidas/salida/trascendidas.json`):
+- Ministril: Asesino del Desierto 10, Tablatura Perfecta 10 y Ojo de Buitre 10 (Lluvia de Flechas 4 de relleno). Mata un 2–22 % más
+  que el Bardo y tiene un 22–25 % más de HP.
+- Gitana: Ballet en Foco 10 y Ojo de Buitre 10 (Nomeolvides 10 y Lluvia de Flechas 8 de relleno). Mata un 10–29 % más que la
+  Bailarina y tiene un 23–25 % más de HP.
+
+**3. El dúo en el bot del Bardo** (`Actuaciones.duoDelBot`, `DecisorDeRoles.asignar`, `ConfigDeRol.aplicar` y `apoyos`). Con un
+Bardo o Ministril con instrumento y una Bailarina o Gitana con látigo del grupo que sepan el mismo dúo, lo toca el Bardo, como el perfil
+«Percepción Mental» del bot del juego («Con un Bardo o Ministril en el grupo, él toca el dueto y tú le sirves de pareja»):
+- va primero en su lista general y en cada lista propia por monstruo (el bot recorre la rotación en orden y salta lo que no puede usar);
+- «Preferir la habilidad que da más daño» va apagado: el dúo no hiere y el bot no lo usaría nunca;
+- en «solo golpe básico», pasa a «habilidades y golpe básico»;
+- una regla vieja del bot «solo contra estos monstruos» del dúo se quita;
+- si su servidor lo anuncia como apoyo, va en su apoyo, mantenido.
+
+Cuándo:
+- solo si su servidor dice que el bot lo usa (como ataque o como apoyo), sin costo y con su arma; no si lo apagaste en el bot;
+- el primero que saben los dos: Percepción Mental, Tambor Ensordecedor o Ritmo Lento. Fraseo Armónico no: solo suma con armas de
+  nivel 4. De dos Bardos, el que lo sabe a más nivel;
+- a la Bailarina no se lo pone: va de pareja;
+- el Bardo que era solo apoyo (el del Ensemble) también ataca: el dúo nace junto al monstruo en las posturas que atacan y en «solo
+  apoyo» el bot no usa la lista de ataque. Si lo marcaste tú «solo apoyo», sin dúo;
+- un acompañante en su prueba de clase va sin dúo.
+
+El papel lo dice: «rol apoyo y ataque (canciones de apoyo y ataque a distancia; toca Percepción Mental 5 con Gita)».
+
+**4. El dúo del grupo, con el nivel del Bardo** (`Actuaciones.duoDelGrupo`): la EXP y el ATQ del grupo en los cálculos.
+
+**5. El diagnóstico de habilidades**: «dúo: lo pone la app con la pareja en el grupo (lo empieza el Bardo)» o «dúo: configurado (lo toca
+con su pareja del grupo)».
+
+**6. Las builds del Ensemble** (`bardo-ensemble`, `odalisca-ensemble`): sus textos dicen que la app pone Tambor Ensordecedor en el bot
+del Bardo.
+
+### Cuánto cambia
+
+Cazando solos (motor de combate del juego), como Full Bragi y Full SP: al 62, un 3 % y un 5 % menos (836 contra 862 y 736 contra 775
+abates por hora contra el Grand Orc: hasta el dúo, Lecciones 3 en vez de 6); al 85 y al 99, lo mismo (1.622 y 398 el Bardo; 1.706 y 378
+la Bailarina).
+
+En grupo, contra Full Bragi + Full SP, los aliados matan lo mismo (de −0,8 % a +0,1 %: Cazador de DEX 346 → 346 al 99, Caballero de
+lanza 569 → 570, Cruzado 251 → 250, Hechicero 709 → 709, Pistolero 231 → 231) y todo el grupo gana un 49–50 % más de EXP por hora.
+
+Para el arquero (Cazador de DEX, Disparo Doble 10), Percepción Mental no da daño: con el par mata lo mismo que con Full Bragi + Full SP
+(+21–34 % sobre solo) y gana un 81–101 % más de EXP por hora. Con Tambor Ensordecedor 5 en su lugar mata un 43–76 % más que solo
+(un 19–31 % más que con el par: más botín), pero gana un 14–26 % menos de EXP que con Percepción Mental.
+
+### Lo que queda
+
+- No está medido en el juego: el dúo en el bot sale del perfil del bot del juego, de la ayuda de su rotación y del motor.
+- La pareja tiene que estar a 14 celdas o menos: la app no la acerca (el bot del grupo la lleva con el líder).
+- Si el servidor no anuncia el dúo como ataque ni como apoyo, la app no lo pone.
+- Elegir el dúo según lo que se busca (EXP o botín): hoy va el primero que saben los dos.
+
+### Comprobar en vivo
+
+- Con el Bardo (`bardo-njord`) y la Bailarina (`odalisca-njord`) en el grupo, en BOT del Bardo: «… toca Percepción Mental 5 con …» y
+  Percepción Mental primera en «Habilidades que el Bot usa». A la Bailarina, el juego le dice que sirve de pareja.
+- El estado de Percepción Mental en los del grupo y +50 % de EXP por abate.
+- Sin la Bailarina en el grupo, Percepción Mental sale de la rotación del Bardo.
+
+### Comprobado
+
+- `PercepcionMentalV254Test` (11 pruebas):
+  - las dos builds: el dúo a 5 y a 1, lo que cambia contra Full Bragi y Full SP, el dúo en el nivel de clase 23 y su parte
+    trascendida (Ministril y Gitana, con sus 117 puntos);
+  - el dúo del grupo con el nivel del Bardo (+50 % con la pareja a 1; +22 % al revés);
+  - quién lo toca: con pareja, con instrumento y látigo, con lo que dice el servidor, «solo apoyo», dos Bardos, el Ensemble (Tambor
+    Ensordecedor) y Fraseo Armónico;
+  - el reparto de papeles (el Bardo del Ensemble pasa a apoyo y ataque);
+  - la config: primero en la general y en las listas propias, el tope, «solo golpe básico», la regla vieja de monstruos, apagado, sin
+    grupo, en el apoyo si el servidor lo anuncia así, y el diagnóstico.
+- `BuildTest`, `BuildsClasesTest` y `BuildsTrascendidasV239Test`, con las dos builds nuevas (54 builds; 6 de Bardo y 6 de Bailarina).
+- El núcleo: 200 archivos de prueba, 1.143 pruebas, todas bien. La app, en «Pruebas».
+
+## El grupo va junto a la tienda en la salida arriesgada (v1.255, 16-dic-2026)
+
+**Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando». Es lo que quedaba de la v1.248: «Cuando el tanque va a la
+tienda (cada ~10 min, unos 2,5 min), los demás siguen cazando sin él: si alguien muere, la salida termina.»
+
+### Lo que pasaba
+
+- En la salida a un mini jefe («arriesgada» solo por las pociones, v1.248) el grupo aguanta porque el tanque se lleva los golpes y toma
+  ~1.400 pociones por hora. Cuando le faltaban, iba solo a la tienda (cada ~10 min, unos 2,5 min) y los demás seguían cazando sin él en
+  el mapa del mini jefe. En esa salida la primera muerte la termina y deja el mapa.
+- Si iba el líder (tu principal), solo lo acompañaban los que también necesitaban la tienda.
+- Cada uno volvía apenas terminaba lo suyo: el que tenía menos que vender llegaba antes al mapa.
+- Durante la salida, un acompañante que no busca piezas (el tanque del ejemplo de la v1.248) podía irse a su Plaza de EXP (30–60 min).
+  La salida se vuelve a elegir cada 15 min: hasta entonces, los demás seguían en el mapa del mini jefe sin él.
+
+### Qué cambia
+
+**1. Va todo el grupo del líder** (`ServicioCaza.tiendaConElGrupo`, `revisarTienda` y `acompananteATienda`). En una salida «arriesgada»
+solo por las pociones, con el líder en su mapa, si cualquiera del grupo del líder necesita la tienda (pociones, SP, peso o monedas), no va
+solo: tu principal sale a la tienda y lleva a la misma a todos los que cazan con ella. En el registro:
+- «Equipo: Redingo necesita tienda (le quedan 12 pociones); en la salida arriesgada va todo el grupo a la tienda y vuelve junto (nadie se
+  queda en Santuario de Odín (3) sin Redingo).»
+- «Grupo: Redingo va también a la tienda (vuelven juntos).», uno por cada acompañante.
+
+Lo mismo si la que necesita la tienda es tu principal o si tocas «Ir a la tienda».
+
+**2. Vuelven juntos** (`MandadoDeTienda.esperarA` y `TiendaEnGrupo`, en el núcleo). Cada uno, al terminar de vender y comprar, espera
+junto al NPC, con el bot apagado, a los que siguen comprando:
+- «Tienda: espero a Redingo para volver juntos a cazar.»;
+- cuando terminan todos, «Tienda: ya terminaron todos; vuelvo a cazar.»;
+- como mucho 90 s: «Tienda: esperé 90 s a Redingo; vuelvo a cazar.».
+
+**3. Nadie del grupo del líder se va a su plaza** (`PracaDuranteElPase.motivo`, `pracaPrincipal`). Mientras dura la salida arriesgada,
+ni tu principal ni los acompañantes que cazan con ella entran a su Plaza de EXP (ni a la fila). Si les toca el turno, sueltan el lugar:
+«[Redingo] Plaza de EXP: me tocó en la fila, pero en la salida arriesgada nadie del grupo del líder se va; suelto el lugar.». La salida
+dura lo que su tope del día; la plaza se hace después.
+
+**4. Quiénes no van.** Los que farmean solos en su zona («cada uno en su zona») van a la tienda por su cuenta, como antes. Los que cazan
+aparte (por su nivel, su prueba de clase o su plaza), también. Fuera de las salidas arriesgadas («con pociones» o menos) nada cambia:
+cada uno va solo cuando lo necesita.
+
+**5. Detalles.**
+- Los que fueron con el grupo cuentan ese viaje como propio: no piden otro en 10 min.
+- Si uno del grupo del líder no pudo salir con los demás (tenía la config a medio guardar), se lo vuelve a mirar cada 5 s durante el
+  primer minuto y sale apenas puede; los demás lo esperan para volver.
+- Mientras tu principal está en la tienda, la salida sigue «en el mapa» hasta 4 min y medio (antes 3): un viaje con espera no les
+  cambia la config a los demás dos veces.
+- Si tu principal no puede ir (en pausa, ocupada, en otro mapa o con turno en la fila de una plaza), el acompañante va solo, como antes.
+- En `PLAN_PROGRESION.md`, los nombres de tres interruptores como en la app: «Subir la Torre sin Fin (gratis)», «Guardar en el almacén
+  de la Kafra» y «Recoger todos».
+- CRIT y ASPD (lo que la v1.253 dejó pendiente): el juego en español también los abrevia así («Bono de CRIT», «CRIT +5 contra monstruos
+  Bestia», «Poción de Refuerzo de ASPD»), como HIT, FLEE, DEF y MDEF. La mochila de la pantalla nueva ya los escribe como el juego: no
+  hacía falta cambiarlos.
+
+### Lo que queda
+
+- Si la compra de uno falla (el NPC no abre la tienda, no encuentra el camino), ese vuelve solo apenas falla, como antes.
+- Los otros mandados cortos de uno solo (el refino, la purificación, el almacén de la Kafra) no llevan al grupo: son raros durante una
+  salida y duran como la tienda.
+- La espera cuenta en lo que tarda el viaje a la tienda (`Autopiloto.registrarViaje`), que el autopiloto descuenta del tiempo de caza.
+- Las Pociones Compactas, que pesan menos, siguen sin contarse para el tope de peso (v1.248).
+
+### Comprobar en vivo
+
+- En una salida «arriesgado solo por las pociones» (Farmear el equipo, contra un mini jefe), cuando al tanque le quedan pocas pociones:
+  «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…» y «Grupo: … va también a la tienda (vuelven
+  juntos).» de cada acompañante.
+- En la tienda: «Tienda: espero a … para volver juntos a cazar.» y después «Tienda: ya terminaron todos; vuelvo a cazar.»; llegan al
+  mapa casi a la vez.
+- Mientras el tanque está en la tienda, nadie del grupo del líder sigue cazando en el mapa del mini jefe.
+- Si a alguien del grupo del líder le toca la fila de su Plaza de EXP durante la salida: «… en la salida arriesgada nadie del grupo del
+  líder se va; suelto el lugar.».
+
+### Comprobado
+
+- `TiendaEnGrupoV255Test` (6 pruebas):
+  - la compra que termina espera junto al NPC sin pedir la vuelta y vuelve cuando el otro terminó (el trato con el NPC se cierra una
+    vez);
+  - no espera más de 90 s;
+  - sin nadie a quien esperar vuelve como siempre;
+  - el viaje del grupo dice a quién esperar: a nadie a sí mismo, al primero que sigue comprando;
+  - en la salida arriesgada nadie del grupo del líder va a su plaza (fuera de ella, sí);
+  - van juntos solo en la salida arriesgada con el líder en el mapa, y los que farmean en su zona van por su cuenta; los textos del
+    registro.
+- `TiendaTest`, `PocionesCompactasTest`, `CompraDePocionesTest` y `DiagnosticoV173Test` (la plaza durante el pase), como antes.
+- El núcleo: 201 archivos de prueba, 1.149 pruebas, todas bien. La app, en «Pruebas».
