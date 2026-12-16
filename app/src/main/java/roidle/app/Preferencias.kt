@@ -12,15 +12,21 @@ object Preferencias {
     /**
      * La build que sigue [personaje] (cada personaje la suya). La elección de versiones viejas (una para
      * toda la app) pasa al primer personaje que entra. Devuelve: id, «-» (eligió ninguna) o null (nada guardado).
+     * Una build que se quitó de la app (v1.263: las del Ensemble) pasa a la que la reemplaza ([roidle.nucleo.SeguirBuild.QUITADAS]),
+     * elegida igual que antes (por ti o por la app); al entrar se anota una vez ([resolverBuild]).
      */
     fun buildGuardada(c: Context, personaje: String): String? {
         if (personaje.isBlank()) return null
         val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
         val clave = "build:" + personaje.trim().lowercase()
-        x.getString(clave, null)?.let { return it }
-        val vieja = x.getString("build", null) ?: return null
-        x.edit().putString(clave, vieja).remove("build").apply()
-        return vieja
+        val guardada = x.getString(clave, null) ?: run {
+            val vieja = x.getString("build", null) ?: return null
+            x.edit().putString(clave, vieja).remove("build").apply()
+            vieja
+        }
+        val vigente = roidle.nucleo.SeguirBuild.idVigente(guardada)
+        if (vigente != guardada) x.edit().putString(clave, vigente).putString("build_quitada:" + personaje.trim().lowercase(), guardada).apply()
+        return vigente
     }
 
     /**
@@ -40,7 +46,7 @@ object Preferencias {
         if (personaje.isBlank()) return
         // Elegida por ti (desde BOT): ya no cuenta como elegida sola por la app.
         c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD)
-            .remove("build_auto:" + personaje.trim().lowercase()).apply()
+            .remove("build_auto:" + personaje.trim().lowercase()).remove("build_quitada:" + personaje.trim().lowercase()).apply()
     }
 
     /**
@@ -59,11 +65,17 @@ object Preferencias {
         val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
         val claveAuto = "build_auto:" + personaje.trim().lowercase()
         val guardada = g?.let { id -> d.builds.firstOrNull { it.id == id } }
+        // La que seguía y se quitó (v1.263): ya pasó a la que la reemplaza ([buildGuardada]); se anota una vez.
+        val claveQuitada = "build_quitada:" + personaje.trim().lowercase()
+        val quitada = x.getString(claveQuitada, null)?.also { x.edit().remove(claveQuitada).apply() }
         if (clase == "Novice") {
             val tuya = guardada?.takeUnless { x.getBoolean(claveAuto, false) }
             return tuya to (if (tuya == null) "Build: $personaje es Novicio; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
         }
-        if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to null
+        if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to quitada?.let { vieja ->
+            "Build: «${roidle.nucleo.SeguirBuild.QUITADAS[vieja]?.nombre ?: vieja}» ya no está en la app; $personaje sigue «${guardada.nombre}», " +
+                "la que la reemplaza. Lo que ya aprendió no se reinicia."
+        }
         val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr)
             ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no conozco una build de su clase; no sigue ninguna." })
         guardarBuild(c, personaje, b.id)

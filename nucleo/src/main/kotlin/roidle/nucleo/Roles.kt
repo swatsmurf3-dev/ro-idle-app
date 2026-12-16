@@ -236,7 +236,7 @@ object DecisorDeRoles {
         val build = p.buildId
         if (clase == "Priest" && build in setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico"))
             return Rol.APOYO_ATAQUE to "especialización de daño seleccionada"
-        if (clase in setOf("Bard", "Dancer") && build in setOf("bardo-bragi", "bardo-defensivo", "bardo-ensemble", "odalisca-sp", "odalisca-control", "odalisca-ensemble"))
+        if (clase in setOf("Bard", "Dancer") && build in setOf("bardo-bragi", "bardo-defensivo", "odalisca-sp", "odalisca-control"))
             return Rol.APOYO to "especialización de apoyo seleccionada"
         return when (clase) {
             "Acolyte", "Priest" -> when {

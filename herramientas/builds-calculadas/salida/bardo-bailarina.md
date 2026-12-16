@@ -5,7 +5,8 @@ Se entregan cinco builds de bardo, todas con «reemplaza»: true y el mismo id d
 - `bardo-aspd` — Bardo — AGI/DEX (ASPD y farmeo con Flecha Melódica 1).
 - `bardo-bragi` — Bardo — Full Bragi (Poema de Bragi 10 y Flecha Melódica 1).
 - `bardo-defensivo` — Bardo — Full Support defensivo (Idun, Asovio y Flecha Melódica 1).
-- `bardo-ensemble` — Bardo — Ensemble (dúos: Tambores de Guerra y Nibelungos).
+- `bardo-ensemble` — Bardo — Ensemble (dúos: Tambores de Guerra y Nibelungos). **Se quitó en la v1.263**: la reemplaza `bardo-tambor`
+  (`tambor.json`), que toca el mismo Tambor Ensordecedor 5 con Poema de Bragi; quien la seguía pasa a esa.
 
 Las builds de odalisca no van en este archivo: las hace otro agente.
 
@@ -307,6 +308,8 @@ Fases: `46–58 1/27/20/38/62/1` · `59–72 1/40/40/42/68/1` · `73–86 1/60/4
 Contra Kavach Icarus bardo-suporte bebe 47,8 pociones/min y bardo-bragi 53,5.
 
 ## bardo-ensemble — Ensemble (dúos: Tambores de Guerra y Nibelungos)
+
+**Se quitó en la v1.263** (ya no está en `bardo-bailarina.json`): la reemplaza `bardo-tambor`. Lo que sigue queda como registro.
 
 **Lo que dan los dúos** (status del motor, `v2/res-q3-cancoes-ensemble.txt`):
 - **Tambores de Guerra 5**: ATQ +150 y DEF +12 para todos. Un Asesino de katar pasa de 446 a 586 de dps (+31 %).

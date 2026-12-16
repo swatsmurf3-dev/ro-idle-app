@@ -11,9 +11,10 @@ class BuildsClasesTest {
     fun `variantes independientes y preferencias antiguas conservadas`() {
         val b = datos.builds
         assertEquals(6, b.count { it.camino.lastOrNull() == "Priest" })
-        // v1.254: + bardo-njord y odalisca-njord (la pareja de Percepción Mental); v1.262: + bardo-tambor y odalisca-tambor (la de daño).
-        assertEquals(7, b.count { it.camino.lastOrNull() == "Bard" })
-        assertEquals(7, b.count { it.camino.lastOrNull() == "Dancer" })
+        // v1.254: + bardo-njord y odalisca-njord (la pareja de Percepción Mental); v1.262: + bardo-tambor y odalisca-tambor (la de daño);
+        // v1.263: − bardo-ensemble y odalisca-ensemble (las reemplaza la de daño).
+        assertEquals(6, b.count { it.camino.lastOrNull() == "Bard" })
+        assertEquals(6, b.count { it.camino.lastOrNull() == "Dancer" })
         for (id in listOf("sacerdote-suporte", "sacerdote-tu", "sacerdote-batalha", "bardo-suporte", "odalisca-suporte")) assertEquals(1, b.count { it.id == id })
     }
     @Test
@@ -46,7 +47,14 @@ class BuildsClasesTest {
         antes("sacerdote-magnus", 12, mapOf(68 to 4, 70 to 3))
         antes("sacerdote-magnus", 79, mapOf(12 to 1, 78 to 1, 77 to 3))
         antes("sacerdote-tu", 77, mapOf(54 to 1, 76 to 3))
-        antes("bardo-ensemble", 309, mapOf(322 to 10))
-        antes("odalisca-ensemble", 309, mapOf(330 to 10))
+        // Los dúos, en las builds de Tambor Ensordecedor (v1.263: las del Ensemble se quitaron): Manzanas de Idun 10 o Servicio para Ti 10 antes.
+        fun antesEnCalculada(id: String, objetivo: Int, requisito: Int, nivel: Int) {
+            val orden = SeguirBuild.ordenDeAprendizaje(datos.builds.first { it.id == id })
+            val i = orden.indexOfFirst { it.first.id == objetivo }
+            val r = orden.indexOfFirst { it.first.id == requisito && it.second >= nivel }
+            assertTrue(i >= 0 && r in 0 until i, "$id: $requisito $nivel antes de $objetivo")
+        }
+        antesEnCalculada("bardo-tambor", 309, 322, 10)
+        antesEnCalculada("odalisca-tambor", 309, 330, 10)
     }
 }

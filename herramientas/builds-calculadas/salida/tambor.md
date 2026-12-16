@@ -1,7 +1,8 @@
 # Grupo tambor: informe
 
 Dos builds nuevas (`"reemplaza": false`), la pareja de daño: tocan el dúo Tambor Ensordecedor junto a un arquero o a cualquiera que
-pegue. La de EXP es aparte: la de Percepción Mental (`percepcion-mental.md`). Cada pareja toca su dúo.
+pegue. La de EXP es aparte: la de Percepción Mental (`percepcion-mental.md`). Cada pareja toca su dúo. Desde la v1.263 reemplazan
+a la pareja del Ensemble (`bardo-ensemble` y `odalisca-ensemble`), que se quitó: quien la seguía pasa a estas.
 
 | id | nombre |
 |---|---|
@@ -60,7 +61,7 @@ Los atributos de cada nivel, con el reparto de la app nivel por nivel: al 62, 1/
 1/52/30/50/86/1 la Bailarina; al 99, 1/59/30/65/99/1.
 
 En grupo: abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados (calculadas de la app) con las canciones, danzas y
-el dúo de cada pareja. «Ensemble» es la pareja `bardo-ensemble` + `odalisca-ensemble` (también toca Tambor Ensordecedor 5) y «PM»,
+el dúo de cada pareja. «Ensemble» es la pareja `bardo-ensemble` + `odalisca-ensemble` (también toca Tambor Ensordecedor 5; se quitó en la v1.263) y «PM»,
 la de Percepción Mental:
 
 | aliado | objetivo al 85 | Full Bragi + Full SP | PM | Ensemble | esta pareja | contra Ensemble | contra Full |

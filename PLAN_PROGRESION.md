@@ -661,7 +661,11 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     dúo en el nivel de clase 20 (a 5 en el 24). Al arquero, +24–76 % de abates sobre solo y +19–31 % sobre la pareja de EXP, con un
     12–21 % menos de EXP.
   - La de Percepción Mental sigue aparte: cada pareja sabe su dúo y el bot del Bardo toca el suyo.
-- **9.4 Las demás builds** (pendiente): faltan 33 de las 43 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.263 · **Sin las builds del Ensemble.** Angel: «Entonces porque hay otra builds que dicen duo?» y, a quitarlas, «Si..».
+  - `bardo-ensemble` y `odalisca-ensemble` se quitan: tocaban el mismo Tambor Ensordecedor que la pareja de daño, en peor. Quien las
+    seguía pasa a la de Tambor Ensordecedor (elegida igual que antes) y el registro lo dice una vez.
+  - Quedan dos parejas con dúo: la de daño (Tambor Ensordecedor) y la de EXP (Percepción Mental).
+- **9.4 Las demás builds** (pendiente): faltan 31 de las 41 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
@@ -673,6 +677,7 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     gana +50 % de EXP por abate.
   - con el Bardo y la Bailarina de Tambor Ensordecedor en el grupo, el Bardo toca Tambor Ensordecedor (primero en su rotación) y los del
     grupo, menos él, tienen ATQ de arma +150.
+  - un personaje que seguía el Ensemble sigue la de Tambor Ensordecedor y, al entrar, el registro lo dice una vez.
 
 ---
 

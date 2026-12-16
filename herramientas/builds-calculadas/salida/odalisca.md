@@ -8,7 +8,10 @@ Cinco builds, todas con `"reemplaza": true` y el id que ya tiene la app:
 | `odalisca-battle` | Odalisca — Battle AGI/DEX (látigo y Tirachinas 1) |
 | `odalisca-sp` | Odalisca — Full SP (Danza Gitana 10 y Tirachinas 1) |
 | `odalisca-control` | Odalisca — Control y resistencia (VIT 45–50, AGI 60 y Tirachinas 1) |
-| `odalisca-ensemble` | Odalisca — Ensemble (dúos: Tambores de Guerra y Nibelungos) |
+| `odalisca-ensemble` | Odalisca — Ensemble (dúos: Tambores de Guerra y Nibelungos) · **se quitó en la v1.263** |
+
+`odalisca-ensemble` ya no está en `odalisca.json`: la reemplaza `odalisca-tambor` (`tambor.json`), que hace de pareja del mismo Tambor
+Ensordecedor con Beso de Diosa 10; quien la seguía pasa a esa. Lo que dice de ella abajo queda como registro.
 
 Validador: `node validar.mjs salida/odalisca.json` da **0 errores y 0 avisos**. El único aviso que salía (el Arco Compuesto pide nivel 4 y la fase empezaba en el 1, el mismo que tiene bardo-suporte) se corrigió con una fase de equipo «Aprendiz» (1–9, clase Novice): Cuchillo de la plaza, Sombrero, Ropa de Baño, Capucha, Sandalias y Broche. El Aprendiz no puede usar arco ni Gafas de Protección.
 

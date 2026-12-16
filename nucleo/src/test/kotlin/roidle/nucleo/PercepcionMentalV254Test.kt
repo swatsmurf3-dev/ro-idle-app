@@ -148,10 +148,11 @@ class PercepcionMentalV254Test {
         // De dos Bardos, el que lo sabe a más nivel.
         val otro = perfilBardo("Otro", duos = mapOf(Actuaciones.NJORD to 3))
         assertEquals("Bardo", Actuaciones.duoDelBot(listOf(otro, perfilBardo(), perfilBailarina()))?.bardo)
-        // El Ensemble: Tambor Ensordecedor; Fraseo Armónico no (solo suma con armas de nivel 4).
+        // Con Tambor Ensordecedor y Fraseo Armónico (lo que sabía la pareja del Ensemble, que se quitó en la v1.263): Tambor
+        // Ensordecedor; Fraseo Armónico no (solo suma con armas de nivel 4).
         val ensemble = mapOf(Actuaciones.TAMBORES to 5, Actuaciones.NIBELUNGOS to 5)
-        assertEquals(Actuaciones.TAMBORES, Actuaciones.duoDelBot(listOf(perfilBardo(duos = ensemble, buildId = "bardo-ensemble"),
-            perfilBailarina(duos = ensemble, buildId = "odalisca-ensemble")))?.id)
+        assertEquals(Actuaciones.TAMBORES, Actuaciones.duoDelBot(listOf(perfilBardo(duos = ensemble, buildId = null),
+            perfilBailarina(duos = ensemble, buildId = null)))?.id)
         val nibelungos = mapOf(Actuaciones.NIBELUNGOS to 5)
         assertNull(Actuaciones.duoDelBot(listOf(perfilBardo(duos = nibelungos), perfilBailarina(duos = nibelungos))))
     }
@@ -164,9 +165,10 @@ class PercepcionMentalV254Test {
         assertTrue(b.razon.endsWith("; toca Percepción Mental 5 con Bailarina"), b.razon)
         assertNull(r.getValue("Bailarina").duo)
         assertNull(r.getValue("Caballero").duo)
-        // El Bardo del Ensemble (solo apoyo) también ataca: el dúo va en la rotación y en «solo apoyo» el bot no la usa.
+        // Un Bardo de apoyo puro que sabe el dúo (antes, el del Ensemble, que se quitó en la v1.263) también ataca: el dúo va en la
+        // rotación y en «solo apoyo» el bot no la usa.
         val ensemble = mapOf(Actuaciones.TAMBORES to 5, Actuaciones.NIBELUNGOS to 5)
-        val e = DecisorDeRoles.asignar(listOf(perfilBardo(duos = ensemble, buildId = "bardo-ensemble"), perfilBailarina(duos = ensemble, buildId = "odalisca-ensemble"), caballero))
+        val e = DecisorDeRoles.asignar(listOf(perfilBardo(duos = ensemble, buildId = "bardo-defensivo"), perfilBailarina(duos = ensemble, buildId = "odalisca-control"), caballero))
         assertEquals(DecisorDeRoles.Asignacion(Rol.APOYO_ATAQUE, "toca Tambor Ensordecedor 5 con Bailarina: el dúo nace junto al monstruo, así que también ataca",
             Actuaciones.TAMBORES), e.getValue("Bardo"))
         assertEquals(Rol.APOYO, e.getValue("Bailarina").rol)

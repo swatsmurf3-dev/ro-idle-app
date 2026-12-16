@@ -8512,3 +8512,60 @@ Abates por hora en el mapa (2,4 s de búsqueda por abate; motor de combate del j
   - el reparto de papeles y la config: el Bardo toca Tambor Ensordecedor 5 y lo tiene primero en su lista general.
 - `BuildTest`, `BuildsClasesTest` y `BuildsTrascendidasV239Test`, con las dos builds nuevas (56 builds; 7 de Bardo y 7 de Bailarina).
 - El núcleo: 206 archivos de prueba, 1.199 pruebas, todas bien. La app, en «Pruebas».
+
+## Sin las builds del Ensemble: la de Tambor Ensordecedor en su lugar (v1.263, 16-dic-2026)
+
+**Pedido** (Angel): «Me revolviste todo, que builds son entonces para el duo?» y «Entonces porque hay otra builds que dicen duo?»; a
+«¿Quito de la app las dos builds del Ensemble (Bardo y Bailarina) y paso a la de Tambor Ensordecedor a quien las siga?», «Si..».
+
+### Lo que pasaba
+
+- Había tres parejas de Bardo y Bailarina con dúo: la de daño (Tambor Ensordecedor, v1.262), la de EXP (Percepción Mental, v1.254) y
+  la del Ensemble, la única con «dúos» en el nombre.
+- La del Ensemble tocaba el mismo Tambor Ensordecedor 5 que la de daño, pero sin Poema de Bragi ni Beso de Diosa 10 y con puntos en
+  Fraseo Armónico (solo suma con armas de nivel 4), Canción de Cuna y Acorde Potente. Al arquero le daba lo mismo o hasta un 4 %
+  menos, y al 99 el Hechicero mataba 252 abates por hora contra 709 con la de daño. Ya no tenía ninguna ventaja y confundía.
+
+### Qué cambia
+
+**1. Se quitan `bardo-ensemble` y `odalisca-ensemble`**: del catálogo de la app (`BuildsClases`) y de las calculadas
+(`bardo-bailarina.json` y `odalisca.json`). Quedan 54 builds: 6 de Bardo y 6 de Bailarina. En «Elegir build» ya no salen.
+
+**2. Quien las seguía pasa a las de Tambor Ensordecedor** (`SeguirBuild.QUITADAS` e `idVigente`; `Preferencias.buildGuardada`):
+- `bardo-ensemble` → «Bardo — Tambor Ensordecedor (Poema de Bragi 10 y Ataque Musical 1)»;
+- `odalisca-ensemble` → «Bailarina — Tambor Ensordecedor (Servicio para Ti 10 y Beso de Diosa 10)»;
+- elegida igual que antes: si la elegiste tú, sigue «Elegida por ti»; si la eligió la app, «Elegida por la app»;
+- al entrar, el registro lo dice una vez: «Build: «Bardo — Ensemble (dúos)» ya no está en la app; … sigue «Bardo — Tambor
+  Ensordecedor (…)», la que la reemplaza. Lo que ya aprendió no se reinicia.» Si eliges otra antes de entrar, no se anota;
+- los primeros pasos son iguales (Manzanas de Idun 10 o Servicio para Ti 10 y el dúo). Lo que ya aprendió después (Fraseo Armónico,
+  Canción de Cuna, Acorde Potente, Tablatura Perfecta) no se reinicia.
+
+**3. El papel**: el Bardo y la Bailarina que venían del Ensemble apoyan y atacan, como la pareja de daño. Antes eran solo apoyo (el
+Bardo ya atacaba con el dúo desde la v1.254); ahora la Bailarina también caza con la Flecha Honda.
+
+**4. Los textos**: las builds de Tambor Ensordecedor dicen que reemplazan a las del Ensemble y ya no las ofrecen como pareja. Los
+informes (`bardo-bailarina.md`, `odalisca.md`, `tambor.md`) y `GUIA_SACERDOTE_BARDO_ODALISCA.md` dicen que se quitaron.
+
+### Lo que queda
+
+- Quedan dos parejas con dúo, una de cada: la de daño (Tambor Ensordecedor) y la de EXP (Percepción Mental).
+- La app no reinicia habilidades: si el Bardo o la Bailarina ya aprendieron lo del Ensemble, para seguir la de Tambor Ensordecedor
+  desde el principio hay que reiniciarlas en el Hipnotizador (gratis hasta el 10/01/2027).
+
+### Comprobar en vivo
+
+- Un personaje que seguía el Ensemble: en Personaje › Build, «Bardo — Tambor Ensordecedor …» (o «Bailarina — …»); en el registro,
+  al entrar, «Build: «… — Ensemble (dúos)» ya no está en la app; …».
+- En «Elegir build» ya no salen las del Ensemble.
+
+### Comprobado
+
+- `EnsembleQuitadoV263Test` (núcleo, 4 pruebas): las del Ensemble ya no están (tampoco en el catálogo base) y su id pasa al de Tambor
+  Ensordecedor; quedan cuatro builds con dúo (las dos parejas); ningún texto apunta a una build quitada y las de Tambor dicen que las
+  reemplazan; el papel de quien venía del Ensemble.
+- `BuildQuitadaV263Test` (app, 4 pruebas, con Robolectric): la del Ensemble que elegiste tú pasa a la de Tambor y sigue siendo tuya,
+  con el aviso una vez; la que eligió la app sigue siendo de la app; la de versiones viejas (una para toda la app) también; las demás
+  no cambian; si eliges otra antes de entrar, no se anota.
+- `BuildsClasesTest`, `BuildTest`, `PercepcionMentalV254Test` y `TamborEnsordecedorV262Test`, sin las del Ensemble (54 builds; 6 de
+  Bardo y 6 de Bailarina; el dúo después de su requisito, en las de Tambor Ensordecedor).
+- El núcleo: 207 archivos de prueba, 1.203 pruebas, todas bien. La app, en «Pruebas».

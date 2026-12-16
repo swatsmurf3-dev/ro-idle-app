@@ -263,6 +263,23 @@ object SeguirBuild {
         return suyas.maxBy { b -> b.fase(nivel)?.objetivo?.lista()?.map { (it - 1).coerceAtLeast(0).toDouble() }?.let { coseno(a, it) } ?: -1.0 }
     }
 
+    /** Una build que se quitó de la app: [nombre], el que tenía, y [por], el id de la que sigue en su lugar quien la tenía guardada. */
+    data class Quitada(val nombre: String, val por: String)
+
+    /**
+     * Las builds que se quitaron (v1.263, Angel: «Si», a quitar las del Ensemble y pasar a la de Tambor Ensordecedor a quien las
+     * siga): la pareja del Ensemble tocaba el mismo Tambor Ensordecedor 5 que la de daño (v1.262), pero sin Poema de Bragi ni Beso de
+     * Diosa 10 y con Fraseo Armónico (solo suma con armas de nivel 4), Canción de Cuna y Acorde Potente. Los primeros pasos son
+     * iguales (Manzanas de Idun o Servicio para Ti 10 y el dúo); lo que ya aprendió después no se reinicia.
+     */
+    val QUITADAS = mapOf(
+        "bardo-ensemble" to Quitada("Bardo — Ensemble (dúos)", "bardo-tambor"),
+        "odalisca-ensemble" to Quitada("Bailarina — Ensemble (dúos)", "odalisca-tambor"),
+    )
+
+    /** El id de build que vale hoy para [id] guardado: el de la que la reemplaza si se quitó, si no el mismo. */
+    fun idVigente(id: String): String = QUITADAS[id]?.por ?: id
+
     /** Las builds que sirven para la clase actual (su camino pasa por ella). */
     fun buildsPara(builds: List<Build>, clase: String?): List<Build> =
         if (clase == null) builds else builds.filter { clase in it.camino }.ifEmpty { builds }

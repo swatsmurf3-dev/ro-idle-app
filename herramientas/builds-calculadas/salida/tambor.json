@@ -724,7 +724,7 @@
     }
    ],
    "cuidados": [
-    "Solo sirve con una bailarina en el grupo que sepa Tambor Ensordecedor (odalisca-tambor o la del Ensemble) y a su lado; sin ella caza y canta como Full Bragi, con 2 puntos menos de Asesino del Desierto y sin Tablatura Perfecta.",
+    "Solo sirve con una bailarina en el grupo que sepa Tambor Ensordecedor (odalisca-tambor) y a su lado; sin ella caza y canta como Full Bragi, con 2 puntos menos de Asesino del Desierto y sin Tablatura Perfecta.",
     "Es la pareja de daño; la de EXP es bardo-njord con odalisca-njord. Se toca un dúo a la vez.",
     "El Bardo es un personaje masculino y la Bailarina femenino: se elige al crear el personaje.",
     "La app pone el dúo en la rotación del bot del Bardo cuando la pareja está en el grupo y el servidor dice que el bot lo usa: nace junto al monstruo. A la bailarina no se lo pone: ella solo hace de pareja.",
@@ -736,10 +736,10 @@
     "Tambor Ensordecedor 5: ATQ de arma +50/75/100/125/150 y DEF +4/6/8/10/12 a los del grupo en su área (9×9), menos a quien lo empieza; 40–60 SP. Es el dúo que más daño da: con el motor, al Cazador de Disparo Doble (cacador-dex) él solo le sube los abates por hora un 19–31 % del 70 al 99. Percepción Mental no le sube el daño: da EXP.",
     "El dúo lo toca el Bardo con su nivel: a la bailarina solo le pide saberlo (le basta el 1), látigo, estar en el grupo a 14 celdas o menos y no estar en otro dúo. Suena a la vez que las canciones solas (Manzanas de Idun, Poema de Bragi, Asesino del Desierto).",
     "Manzanas de Idun 10 es el requisito del dúo (a la Bailarina le pide Servicio para Ti 10): va justo después de Disonancia 3, y Tambor Ensordecedor llega en el nivel de clase 20 (a 5 en el 24), a la vez que el de la bailarina (el 1, en el 20).",
-    "Poema de Bragi 10 después (clase 34): al arquero no le sube el daño (el Disparo Doble no tiene conjuración ni retraso), pero a los que usan habilidades sí. Con el motor, el Hechicero de Trueno de Júpiter mata con esta pareja un 41 % más que con la del Ensemble al 85 (930 contra 661 abates/hora) y casi el triple al 99 (709 contra 252).",
+    "Poema de Bragi 10 después (clase 34): al arquero no le sube el daño (el Disparo Doble no tiene conjuración ni retraso), pero a los que usan habilidades sí. Con el motor, el Hechicero de Trueno de Júpiter mata con esta pareja un 41 % más que con la del Ensemble (la que esta reemplaza, sin Poema de Bragi) al 85 (930 contra 661 abates/hora) y casi el triple al 99 (709 contra 252).",
     "Lecciones de Música 10 sube el efecto de Poema de Bragi y de Asesino del Desierto; Asesino del Desierto 8, +21 % de velocidad de ataque al 99 (el 10, +23 %) para los que pegan con un arma que no es arco (con arco no suma).",
     "Una más 1: el bot del juego la usa solo para renovar la última canción a mitad de SP (desde la 1.1.13), y tocar no deja que el SP vuelva solo.",
-    "Frente al Bardo del Ensemble (bardo-ensemble, que también toca Tambor 5 desde el nivel de clase 24): al arquero le da lo mismo o algo más con su pareja (+0–4 %), a los que pegan de −1 % a +9 % (del 55 al 99) y al Hechicero mucho más, con Poema de Bragi y Asesino del Desierto en vez de Fraseo Armónico (solo suma con armas de nivel 4), Tablatura Perfecta, Canción de Cuna y Acorde Potente.",
+    "Reemplaza al Bardo del Ensemble desde la v1.263 (quien lo seguía sigue este): tocaba el mismo Tambor Ensordecedor 5 desde el nivel de clase 24, pero con Fraseo Armónico (solo suma con armas de nivel 4), Tablatura Perfecta, Canción de Cuna y Acorde Potente en vez de Poema de Bragi y Asesino del Desierto. Con este, al arquero le da lo mismo o algo más con su pareja (+0–4 %), a los que pegan de −1 % a +9 % (del 55 al 99) y al Hechicero mucho más.",
     "Frente al Bardo de Percepción Mental (bardo-njord): con su pareja, el Cazador de DEX mata un 19–31 % más (y saca ese tanto más de botín), pero gana un 12–21 % menos de EXP por hora.",
     "Cazando solo, lo mismo que el Bardo de Percepción Mental: 836 abates/hora al 62 contra el Grand Orc (Lecciones 3), 1.622 al 85 contra Kavach Icarus y 398 al 99 contra Zakudam."
    ],
@@ -800,7 +800,7 @@
      "nivel": 99,
      "objetivo": "el grupo, con la bailarina (odalisca-tambor) al lado",
      "skill": "BD_DRUMBATTLEFIELD 5",
-     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (motor del juego), y entre paréntesis con la pareja del Ensemble (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
+     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (motor del juego), y entre paréntesis con la pareja del Ensemble que esta reemplaza (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
     }
    ]
   },
@@ -1543,7 +1543,7 @@
     }
    ],
    "cuidados": [
-    "Solo sirve con un bardo en el grupo que sepa Tambor Ensordecedor (bardo-tambor o el del Ensemble): el dúo lo empieza él. Sin bardo baila y caza como Full SP.",
+    "Solo sirve con un bardo en el grupo que sepa Tambor Ensordecedor (bardo-tambor): el dúo lo empieza él. Sin bardo baila y caza como Full SP.",
     "Es la pareja de daño; la de EXP es odalisca-njord con bardo-njord. Se toca un dúo a la vez.",
     "La Bailarina es un personaje femenino y el Bardo masculino: se elige al crear el personaje.",
     "La app no le pone el dúo en el bot: lo toca el Bardo y ella va de pareja, con el látigo puesto y cerca de él (el bot del grupo la lleva).",
@@ -1558,7 +1558,7 @@
     "Lecciones de Baile 10 (clase 27) antes que Beso de Diosa 10 (clase 37): sube el efecto de todas sus danzas, Servicio para Ti la primera, y con el motor al 55 el Cazador de DEX mata algo más así (948 contra 937 abates/hora).",
     "Beso de Diosa 10: +26 de crítico al grupo al 99 (al Cazador de DEX, de 0 % a +2 %; a los que pegan con crítico, más). Ballet en Foco 10: +43 de precisión.",
     "Una más 1: el bot del juego la usa solo para renovar la última danza a mitad de SP (desde la 1.1.13), y bailar no deja que el SP vuelva solo. Nomeolvides 2 es relleno (de control: la app no la programa).",
-    "Frente a la Bailarina del Ensemble (odalisca-ensemble): no gasta 4 puntos en Tambor 2–5 (el dúo sale con el nivel del Bardo) ni 7 en Fraseo Armónico, Canción de Cuna y Acorde Potente: van a Beso de Diosa 10 (la del Ensemble lo tiene en 2), Una más 1 y Nomeolvides 2.",
+    "Reemplaza a la Bailarina del Ensemble desde la v1.263 (quien la seguía sigue esta): no gasta 4 puntos en Tambor 2–5 (el dúo sale con el nivel del Bardo) ni 7 en Fraseo Armónico, Canción de Cuna y Acorde Potente: van a Beso de Diosa 10 (la del Ensemble lo tenía en 2), Una más 1 y Nomeolvides 2.",
     "Cazando sola: al 62, un 4 % más que la Bailarina de Percepción Mental (766 contra 736 abates/hora contra el Grand Orc, con Lecciones de Baile 5 en vez de 3); al 85 y al 99, lo mismo (1.706 contra Kavach Icarus y 378 contra Zakudam)."
    ],
    "calculos": [
@@ -1618,7 +1618,7 @@
      "nivel": 99,
      "objetivo": "el grupo, con el bardo (bardo-tambor) al lado",
      "skill": "BD_DRUMBATTLEFIELD 5",
-     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (lo toca el Bardo) (motor del juego), y entre paréntesis con la pareja del Ensemble (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
+     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (lo toca el Bardo) (motor del juego), y entre paréntesis con la pareja del Ensemble que esta reemplaza (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
     }
    ]
   }

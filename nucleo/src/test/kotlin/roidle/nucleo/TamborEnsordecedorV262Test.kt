@@ -131,11 +131,12 @@ class TamborEnsordecedorV262Test {
     @Test fun `el duo del bot es Tambor Ensordecedor y lo toca el Bardo`() {
         assertEquals(Actuaciones.DuoDelBot(Actuaciones.TAMBORES, 5, "Bardo", "Bailarina", true),
             Actuaciones.duoDelBot(listOf(perfilBardo(), perfilBailarina(), cazador)))
-        // También el Ministril con la Gitana, y el Bardo de daño con la Bailarina del Ensemble.
+        // También el Ministril con la Gitana, y el Bardo de daño con una Bailarina que sepa Tambor Ensordecedor 5 y Fraseo Armónico
+        // (lo que sabía la del Ensemble, que se quitó en la v1.263).
         assertEquals(Actuaciones.DuoDelBot(Actuaciones.TAMBORES, 5, "Mini", "Gita", true),
             Actuaciones.duoDelBot(listOf(perfilBardo("Mini", 4020), perfilBailarina("Gita", 4021), cazador)))
         val ensemble = mapOf(Actuaciones.TAMBORES to 5, Actuaciones.NIBELUNGOS to 5)
-        assertEquals(Actuaciones.TAMBORES, Actuaciones.duoDelBot(listOf(perfilBardo(), perfilBailarina(duos = ensemble, buildId = "odalisca-ensemble")))?.id)
+        assertEquals(Actuaciones.TAMBORES, Actuaciones.duoDelBot(listOf(perfilBardo(), perfilBailarina(duos = ensemble, buildId = null)))?.id)
         // Las parejas cruzadas (de daño con la de EXP) no tienen dúo en común.
         val pm = mapOf(Actuaciones.NJORD to 5)
         assertNull(Actuaciones.duoDelBot(listOf(perfilBardo(duos = pm, buildId = "bardo-njord"), perfilBailarina(), cazador)))
