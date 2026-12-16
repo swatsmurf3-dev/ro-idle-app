@@ -175,7 +175,7 @@ object Maestrias {
         val notas = ArrayList<String>()
         fun suma(id: Int, porNivel: Int, aplica: Boolean, nombre: String) {
             val n = nv(id); if (n <= 0 || !aplica) return
-            atk += n * porNivel; notas += "$nombre +${n * porNivel} ATK"
+            atk += n * porNivel; notas += "$nombre +${n * porNivel} ATQ"
         }
         suma(MAESTRIA_ESPADA, 4, arma == "1hSword" || arma == "Dagger", nombre(MAESTRIA_ESPADA))
         suma(MAESTRIA_DOS_MANOS, 4, arma == "2hSword", nombre(MAESTRIA_DOS_MANOS))
@@ -192,13 +192,13 @@ object Maestrias {
         suma(PUNO_FIRME, 4, true, nombre(PUNO_FIRME))
         if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
             val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10
-            atk += d; notas += "${nombre(ATAQUE_DOBLE)} con daga +$d ATK"
+            atk += d; notas += "${nombre(ATAQUE_DOBLE)} con daga +$d ATQ"
         }
         if (nv(FLAGELO) > 0) notas += "${nombre(FLAGELO)} Nv ${nv(FLAGELO)} (no muertos y demonios)"
         if (nv(ODIO_FERAS) > 0) notas += "${nombre(ODIO_FERAS)} Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
         val pocion = 10 * nv(RECUPERAR_HP) + 5 * nv(APRENDER_POCIONES)
         if (pocion > 0) notas += "pociones +$pocion% de cura"
-        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * nv(PERICIA_ARMAMENTO)} ATK/HIT" }
+        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * nv(PERICIA_ARMAMENTO)} ATQ/HIT" }
         val doble = dobleDeArma(arma, niveles, yo.clase)
         if (doble > 0) notas += (if (arma == "Revolver") "${nombre(ACCION_EN_CADENA)} (estimada)" else nombre(ATAQUE_DOBLE)) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)

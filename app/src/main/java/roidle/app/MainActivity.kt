@@ -487,7 +487,7 @@ class MainActivity : ComponentActivity() {
         k.poner(fila, f)
         porque?.takeIf { it.isNotBlank() }?.let { k.poner(fila, k.texto(it, Hud.TENUE, 12f)) }
         if (abierto) {
-            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATK $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
+            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATQ $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null).joinToString(" · "), Hud.TENUE, 10f)) }
             if (tiendas.isNotEmpty()) k.poner(fila, k.texto("Se compra en: " + tiendas.take(3).joinToString(" · ") + o?.precioCompra?.takeIf { it > 0 }?.let { " (≈ ${miles(it.toLong())} z)" }.orEmpty(), Hud.TINTA, 12.5f))
             if (cae.isNotEmpty()) {
                 if (cae.all { it.estimado }) k.poner(fila, k.texto("El juego no publica la probabilidad de las cartas: calculo con la de pre-renovación, 1 de cada 10 000 veces que derrotas a ese monstruo.", Hud.TENUE, 12f))

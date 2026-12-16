@@ -410,8 +410,8 @@ object EquipoDeBuild {
         (o?.nombre ?: "objeto $id") + (o?.equipo?.huecos?.takeIf { it > 0 }?.let { " [$it]" } ?: "")
 
     private val NOMBRES_DE_BONOS = mapOf("for" to "FUE", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DES", "sor" to "SUE",
-        "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
-        "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk" to "ATK mágico", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
+        "mdef" to "MDEF", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
+        "hit" to "precisión", "crit" to "crítico", "atk" to "ATQ", "matk" to "MATQ", "matk%" to "MATQ %", "aspd%" to "velocidad de ataque %",
         "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
         "esquivaPerfeita" to "esquiva perfecta", "cura%" to "curación %", "regenSp%" to "regeneración de SP %", "regenHp%" to "regeneración de HP %",
         "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
@@ -786,7 +786,7 @@ object EquipoDeBuild {
                         if (lleva != null && lleva.itemId in pieza.todas) "${nombre(lleva.itemId)}: puesta."
                         else "${nombre(pieza.item)}: la elige el cálculo de armas (EXP por hora con el tipo de arma de la build)" +
                             (lleva?.let { l -> "; ahora: ${nombre(l.itemId)}" + (if (l.refino > 0) " +${l.refino}" else "") +
-                                (if (delEden) " (del Eden, ATK ${atk(l.itemId, l.refino) ?: "?"}; la de la build, ATK ${atk(pieza.item, 0) ?: "?"} a +0)" else "") } ?: "") + ".")
+                                (if (delEden) " (del Eden, ATQ ${atk(l.itemId, l.refino) ?: "?"}; la de la build, ATQ ${atk(pieza.item, 0) ?: "?"} a +0)" else "") } ?: "") + ".")
                 }
                 RanuraDeBuild.ACCESORIO -> Unit
                 else -> {

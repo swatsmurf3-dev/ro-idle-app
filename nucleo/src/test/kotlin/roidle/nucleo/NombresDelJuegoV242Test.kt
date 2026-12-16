@@ -32,7 +32,7 @@ class NombresDelJuegoV242Test {
         val yo = Luchador.armar(60, Atributos(60, 50, 30, 1, 30, 1), 6000, emptyMap(), listOf(EnMochila(1, 1101, 5, 1, 0x02, 0)), d, "Knight", sumarEquipo = true)
         assertEquals("1hSword", yo.armaTipo)
         val notas = Maestrias.aplicar(yo, mapOf(Maestrias.MAESTRIA_ESPADA to 10, Maestrias.GRITO_DE_GUERRA to 5), setOf(Maestrias.GRITO_DE_GUERRA)).notasHabilidades
-        assertTrue("Maestría de Espada +40 ATK" in notas, notas.toString())
+        assertTrue("Maestría de Espada +40 ATQ" in notas, notas.toString())
         assertTrue("Rugido de Batalla +4 FUE" in notas, notas.toString())
         val (_, nota) = Actuaciones.cancion(yo, Actuaciones.DANCA_CIGANA, 10, Atributos(1, 1, 1, 50, 1, 1), 10)!!
         assertTrue(nota.startsWith("Servicio para Ti: SP +"), nota)

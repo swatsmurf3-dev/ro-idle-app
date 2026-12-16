@@ -32,9 +32,9 @@ object Runas {
      */
     private val NOMBRES: Map<Int, String> = mapOf(
         1 to "HP máx. +%d", 2 to "SP máx. +%d", 3 to "FUE +%d", 4 to "AGI +%d", 5 to "VIT +%d", 6 to "INT +%d", 7 to "DES +%d", 8 to "SUE +%d",
-        9 to "HP máx. +%d %", 10 to "SP máx. +%d %", 11 to "regeneración de HP +%d %", 12 to "recuperación de SP +%d %", 13 to "ATK +%d %",
-        14 to "ATK mágico +%d %", 15 to "velocidad de ataque +%d", 16 to "velocidad de ataque +%d %", 17 to "ATK +%d", 18 to "precisión +%d",
-        19 to "ATK mágico +%d", 20 to "DEF +%d", 21 to "DEF mágica +%d", 22 to "esquiva +%d", 23 to "esquiva perfecta +%d", 24 to "crítico +%d",
+        9 to "HP máx. +%d %", 10 to "SP máx. +%d %", 11 to "regeneración de HP +%d %", 12 to "recuperación de SP +%d %", 13 to "ATQ +%d %",
+        14 to "MATQ +%d %", 15 to "velocidad de ataque +%d", 16 to "velocidad de ataque +%d %", 17 to "ATQ +%d", 18 to "precisión +%d",
+        19 to "MATQ +%d", 20 to "DEF +%d", 21 to "MDEF +%d", 22 to "esquiva +%d", 23 to "esquiva perfecta +%d", 24 to "crítico +%d",
         25 to "menos daño neutro %d %", 26 to "menos daño de agua %d %", 27 to "menos daño de tierra %d %", 28 to "menos daño de fuego %d %",
         29 to "menos daño de viento %d %", 30 to "menos daño de veneno %d %", 31 to "menos daño sagrado %d %", 32 to "menos daño de sombra %d %",
         33 to "menos daño fantasma %d %", 34 to "menos daño maldito %d %", 35 to "menos daño de todo elemento %d %",

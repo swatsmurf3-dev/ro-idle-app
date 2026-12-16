@@ -283,8 +283,8 @@ object DirectorDeEquipo {
                     })
             }
         val (m, o) = mejores.maxWithOrNull(compareBy({ magia(it.first, it.second) + b(it.second, "int") * 5 }, { atk(it.first, it.second) })) ?: return null
-        val cambios = (listOf(Triple("ATK", vieja?.let { atk(puesta, it) } ?: 0, atk(m, o)),
-                Triple("ATK mágico", magia(puesta, vieja).toInt(), magia(m, o).toInt())) +
+        val cambios = (listOf(Triple("ATQ", vieja?.let { atk(puesta, it) } ?: 0, atk(m, o)),
+                Triple("MATQ", magia(puesta, vieja).toInt(), magia(m, o).toInt())) +
             ((vieja?.bonus?.keys.orEmpty() + o.bonus.keys) - setOf("matk", "matk%")).sorted()
                 .map { k -> Triple(EquipoDeBuild.nombreDeBono(k), b(vieja, k), b(o, k)) }).filter { it.second != it.third }
         val mejora = vieja?.let { v -> atk(puesta, v).takeIf { it > 0 }?.let { 100.0 * (atk(m, o) - it) / it } } ?: 100.0

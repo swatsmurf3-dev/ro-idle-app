@@ -196,7 +196,7 @@ class AlbumDeCartas {
         private fun numero(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else "%.2f".format(v).trimEnd('0').trimEnd(',', '.')
 
         private val NOMBRES = mapOf(
-            "atk" to "ATK", "matk" to "MATK", "crit" to "Crítico", "danoCritico" to "Daño crítico %", "danoDistancia" to "Daño a distancia %",
+            "atk" to "ATQ", "matk" to "MATQ", "crit" to "Crítico", "danoCritico" to "Daño crítico %", "danoDistancia" to "Daño a distancia %",
             "hp" to "HP máx.", "sp" to "SP máx.", "hit" to "Precisión", "flee" to "Esquiva", "esquivaPerfeita" to "Esquiva perfecta",
             "def" to "DEF", "mdef" to "MDEF", "resistDistancia" to "Resistencia a distancia %", "regenHp" to "Recuperación de HP",
             "regenSp" to "Recuperación de SP", "roubaHp" to "Robo de HP %",

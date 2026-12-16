@@ -170,7 +170,7 @@ class EquipoDelEdenV172Test {
         val tyr = build("cavaleiro-tyr")
         val r = assertNotNull(EquipoDeBuild.revisar(tyr, 30, "Swordman", listOf(EnMochila(1, 13423, 4, 1, 2, 0)), d))
         val arma = r.lineas.first { it.ranura == RanuraDeBuild.ARMA }
-        assertTrue("del Eden, ATK 147" in arma.texto, arma.texto)
+        assertTrue("del Eden, ATQ 147" in arma.texto, arma.texto)
     }
 
     // ── Lo que encontró la revisión de la v1.172 ─────────────────────────────────────────────────────────────────────────────
