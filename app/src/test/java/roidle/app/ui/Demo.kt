@@ -204,13 +204,13 @@ object Demo {
     // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
         ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO),
-        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM),
-        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA),
+        ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM),
+        ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS),
-        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE),
-        ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
+        ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS),
+        ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE),
+        ParteAutomatica("pase", "Pase de Batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
         // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
@@ -250,7 +250,7 @@ object Demo {
             l.map { m ->
                 val v = if (exp) m.exp else m.zeny
                 val txt = if (exp) (if (v >= 1000) String.format(java.util.Locale.US, "%.2f", v / 1000.0).replace('.', ',') + " M" else "$v k") else "$v k z"
-                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} abates/h", m.aqui)
+                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} monstruos/h", m.aqui)
             })
     }
 

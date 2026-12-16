@@ -371,7 +371,7 @@ class CambioDeClaseTest {
         assertTrue(m.lineas.none { "hablo con" in it }, m.lineas.toString())
         m.t += 3_000; v.tic(m, false, 0)
         assertEquals(MandadoDeClase.Fase.DIALOGO, v.fase)
-        assertTrue(m.lineas.any { "hablo con Swordman (30,175) (tiene el nombre del Mestre pero no está donde lo pone la enciclopedia, 74,172)" in it }, m.lineas.toString())
+        assertTrue(m.lineas.any { "hablo con Swordman (30,175) (tiene el nombre del Maestro pero no está donde lo pone la enciclopedia, 74,172)" in it }, m.lineas.toString())
         // No contesta en 8 s: no se rinde, busca otro.
         m.t += 9_000; v.tic(m, false, 0)
         assertEquals(MandadoDeClase.Fase.NPC, v.fase)

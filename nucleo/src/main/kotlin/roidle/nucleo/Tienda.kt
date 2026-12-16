@@ -654,7 +654,7 @@ object CompraDePociones {
         val falta = completo * (1 - e.alcanzaSp)
         val cant = Math.ceil(falta * 1.5 / Pociones.SP.getValue(id)).toInt().coerceIn(0, 200)
         if (cant <= 0) return null
-        return Compra(id, cant, "${nombre(id)}: para usar ${e.habilidad?.nombre ?: "la habilidad"} en todos los abates (tu SP solo alcanza para el ${(e.alcanzaSp * 100).toInt()}%)")
+        return Compra(id, cant, "${nombre(id)}: para usar ${e.habilidad?.nombre ?: "la habilidad"} con todos los monstruos (tu SP solo alcanza para el ${(e.alcanzaSp * 100).toInt()}%)")
     }
 }
 

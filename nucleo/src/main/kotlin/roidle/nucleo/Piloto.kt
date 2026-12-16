@@ -525,7 +525,7 @@ class PilotoDeMisiones {
                 m.rechazo != null -> PasoPiloto.Esperar("«${m.nombre}»: ${m.rechazo.trimEnd('.')}; lo vuelvo a mirar cuando cambie.")
                 // Una prueba de clase que no se acepta desde la ventana (la da el Mestre): la hace el cambio de clase de la app, que va con
                 // el Mestre cuando la build que elegiste llega al nivel de clase (v1.215; antes decía «habla con un NPC»).
-                !m.ejecutable && esDeClase(m) -> PasoPiloto.Esperar("«${m.nombre}» no se acepta en la ventana Misiones: la da el Mestre de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo pide.")
+                !m.ejecutable && esDeClase(m) -> PasoPiloto.Esperar("«${m.nombre}» no se acepta en la ventana Misiones: la da el Maestro de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo pide.")
                 !m.ejecutable -> PasoPiloto.Npc(m.id, "«${m.nombre}» no se acepta en la ventana Misiones: se empieza hablando con " + (m.npc?.let { "«$it»" } ?: "un NPC") +
                     " dentro del juego. Cuando la aceptes, el piloto la sigue solo (caza, compra y entrega).")
                 m.esperaSeg > 0 -> PasoPiloto.Esperar("«${m.nombre}» se puede repetir en ${(m.esperaSeg + 59) / 60} min.")
@@ -726,7 +726,7 @@ class PilotoDeMisiones {
         if (abre != null && nivelPersonaje in 1 until abre)
             return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» solo cae en mapas que abren desde el nivel $abre para todo el grupo; sigo cuando lleguen.")
         return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda de NPC ni cae de los monstruos de los mapas " +
-            "de caza (puede salir de cajas, de la Culinária o del mercado). Ponlo en su mochila y el piloto sigue solo.")
+            "de caza (puede salir de cajas, de la Cocina o del mercado). Ponlo en su mochila y el piloto sigue solo.")
     }
 
     /**
@@ -744,9 +744,9 @@ class PilotoDeMisiones {
             if (abre != null && nivelPersonaje in 1 until abre)
                 return PasoPiloto.Esperar("«${m.nombre}»: «${o.texto}» solo cae en mapas que abren desde el nivel $abre; sigo cuando llegues.")
             if (cuentaLaMochila && (enArmazem?.invoke(item) ?: 0) > 0 && retiroBloqueado(m.id, item, ahora))
-                return PasoPiloto.Esperar("«${m.nombre}»: no pude sacar «${o.texto}» del armazém; lo vuelvo a intentar en unos minutos.")
+                return PasoPiloto.Esperar("«${m.nombre}»: no pude sacar «${o.texto}» del almacén; lo vuelvo a intentar en unos minutos.")
             return PasoPiloto.Npc(m.id, "Falta «${o.texto}» en «${m.nombre}»: no lo vende ninguna tienda de NPC, no cae de los monstruos de los mapas " +
-                "de caza y no lo vi en tu armazém (puede salir de cajas, de la Culinária o del mercado). Ponlo en la mochila y el piloto entrega la misión solo.")
+                "de caza y no lo vi en tu almacén (puede salir de cajas, de la Cocina o del mercado). Ponlo en la mochila y el piloto entrega la misión solo.")
         }
         o.monstruo?.let { mob ->
             val abre = catalogo?.mapas?.filter { mp -> mp.monstruos.any { it.id == mob } && mp.nivelQueAbre > 0 }?.minOfOrNull { it.nivelQueAbre }

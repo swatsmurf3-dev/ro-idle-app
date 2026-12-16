@@ -15,7 +15,7 @@ object PlanDeRefino {
     /** El material de la cuenta que reemplaza a [material] (null si no tiene). */
     fun deLaCuenta(material: Int): Int? = DE_LA_CUENTA[material]
     data class Purificacion(val oridecon: Int, val elunium: Int, val sobraOridecon: Int, val sobraElunium: Int) {
-        fun texto(): String = "Purificar Minério: purificar todo gratis; +$oridecon Oridecon, +$elunium Elunium; sobran $sobraOridecon y $sobraElunium brutos"
+        fun texto(): String = "Purificar Mineral: purificar todo gratis; +$oridecon Oridecon, +$elunium Elunium; sobran $sobraOridecon y $sobraElunium brutos"
     }
     enum class Estado { LISTO, PURIFICAR, FALTA_MATERIAL, FALTA_ZENY }
     data class Paso(val indice: Int, val itemId: Int, val ranura: Long, val paso: TablaDeRefino.Paso,
@@ -25,7 +25,7 @@ object PlanDeRefino {
             val material = datos.objeto(paso.material)?.nombre ?: "#${paso.material}"
             val situacion = when (estado) {
                 Estado.LISTO -> "material y presupuesto disponibles"
-                Estado.PURIFICAR -> "primero el NPC Purificar Minério"
+                Estado.PURIFICAR -> "primero el NPC Purificar Mineral"
                 Estado.FALTA_MATERIAL -> "faltan materiales"
                 Estado.FALTA_ZENY -> "reserva de zeny protegida"
             }

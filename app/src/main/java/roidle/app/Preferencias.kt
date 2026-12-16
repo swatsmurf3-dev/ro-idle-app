@@ -118,7 +118,7 @@ object Preferencias {
         p(c).edit().apply { if (hasta == null) remove(k) else putInt(k, hasta) }.apply()
     }
 
-    /** Pase de batalla: hacer las misiones de cazar con el grupo. */
+    /** Pase de Batalla: hacer las misiones de cazar con el grupo. */
     /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
     fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }

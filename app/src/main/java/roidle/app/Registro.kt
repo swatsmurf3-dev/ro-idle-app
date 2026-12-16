@@ -742,9 +742,9 @@ object Registro {
         }
         // Lo que el juego mide de verdad (v1.208) y lo que hay en su armazém (v1.207).
         medidaDe(nombre)?.let { l += "Medidor del juego" to it }
-        armazemTexto[nombre]?.let { l += "Armazém" to it }
+        armazemTexto[nombre]?.let { l += "Almacén" to it }
         // Lo que comió y cocinó en esta sesión (v1.209).
-        cocinaDe(nombre)?.let { l += "Culinária" to it }
+        cocinaDe(nombre)?.let { l += "Cocina" to it }
         progresionCache[x.nombre] = Triple(System.currentTimeMillis(), clave, l)
         return l
     }
@@ -1159,7 +1159,7 @@ object Registro {
         val r = luchador()?.let { roidle.nucleo.MotorDeCaza.rendimiento(mapa, it, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax(), corregir = false) }
         abatesHoraReal = 3600 / real
         abatesHoraCalculado = r?.abatesHora
-        ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} abates/h de verdad" +
+        ritmoReal = "En ${datos.mapas[mapa]?.nombre ?: mapa}: ${"%,.0f".format(3600 / real)} monstruos/h de verdad" +
             (r?.let { " (el cálculo decía ${"%,.0f".format(it.abatesHora)})" } ?: "")
         if (r != null) {
             // v1.243: en la Guarida, con otros en el canal y matando bastante menos de lo que podrías solo, lo que faltó se lo llevaron
@@ -1169,7 +1169,7 @@ object Registro {
                 Autopiloto.medirReparto(mapa, 3600 / real, r.abatesSinEspera, r.ofertaSolo, r.otrosEnElCanal, seg / 60.0) else null
             // Para la memoria por mapa: abates reales contra los calculados sin calibrar.
             if (reparto == null) Autopiloto.medir(mapa, 3600 / real, r.abatesHora * calibracion, seg / 60.0)
-            else anotar("Guarida: ${"%,.0f".format(3600 / real)} abates/h de los ${"%,.0f".format(r.ofertaSolo)} que vuelven, con " +
+            else anotar("Guarida: ${"%,.0f".format(3600 / real)} monstruos/h de los ${"%,.0f".format(r.ofertaSolo)} que vuelven, con " +
                 "${r.otrosEnElCanal} más en el canal: cada uno se llevó ~${"%.0f".format(reparto * 100)}% de lo que tú.")
             // EXP y botín por abate, y pociones por hora, reales contra el cálculo.
             val mem = Autopiloto.memoria
@@ -1177,13 +1177,13 @@ object Registro {
             if (expVentana > 0 && porAbateCalc(r.expHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.EXP, expVentana / abates, porAbateCalc(r.expHora))
             if (porAbateCalc(r.zenyBrutoHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.BOTIN, (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora))
             mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.POCIONES, pocionesVentana / (seg / 3600) + 0.5, r.pocionesHora + 0.5)
-            anotar("Motor: en 5 min, real contra cálculo — EXP/abate %.0f/%.0f, botín/abate %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
+            anotar("Motor: en 5 min, real contra cálculo — EXP/monstruo %.0f/%.0f, botín/monstruo %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
                 expVentana / abates, porAbateCalc(r.expHora), (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora), pocionesVentana / (seg / 3600), r.pocionesHora))
             Autopiloto.alGuardarMemoria?.invoke()
             if (reparto == null) {
                 calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)
                 alCalibrar?.invoke(calibracion)
-                anotar("Motor: ${"%.1f".format(real)} s por abate medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
+                anotar("Motor: ${"%.1f".format(real)} s por monstruo medidos contra ${"%.1f".format(r.segPorAbate)} calculados; calibración ${"%.2f".format(calibracion)}.")
             }
         }
         medidaAbates = ab; medidaDesde = ahora; reiniciarVentana()
@@ -1326,7 +1326,7 @@ object Registro {
         if (n != null) partes += "Nivel $n" + (nivelInicial?.let { if (n > it) " (+${n - it})" else "" } ?: "")
         parametros["Nivel de clase"]?.let { partes += "Nv clase $it" }
         if (puntosAtributo > 0 || puntosHabilidad > 0) partes += "libres: $puntosAtributo atrib. · $puntosHabilidad hab."
-        abatesSesion?.let { partes += "$it abates" }
+        abatesSesion?.let { partes += "$it monstruos" }
         val z = parametros["Zeny"]
         if (z != null) partes += "%,d z".format(z) + (zenyInicial?.let { if (z != it) " (%+,d)".format(z - it) else "" } ?: "")
         val hp = parametros["HP"]; val hpm = parametros["HP máximo"]
@@ -1387,11 +1387,11 @@ object Registro {
         // El medidor del juego y el armazém, de todos los conectados (v1.208).
         (listOf(nombrePersonaje) + armazemTexto.keys).filter { it.isNotBlank() }.distinct().forEach { n ->
             medidaDe(n)?.let { appendLine("Medidor del juego · $n: $it") }
-            armazemTexto[n]?.let { appendLine("Armazém · $n: $it") }
+            armazemTexto[n]?.let { appendLine("Almacén · $n: $it") }
         }
         // La Culinária de cada conectado (v1.209): lo que comió y cocinó.
-        ServicioCaza.estadoCulinaria().forEach { (n, t) -> appendLine("Culinária · $n: $t") }
-        ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Praças · $n: $t") }
+        ServicioCaza.estadoCulinaria().forEach { (n, t) -> appendLine("Cocina · $n: $t") }
+        ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Plazas · $n: $t") }
         ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
         ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
@@ -1408,7 +1408,7 @@ object Registro {
             ?.takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con ${l.armaTipo}: ${it.joinToString(", ")} (se quedan: el reset cuesta 1.000.000 de zeny o un voto; nunca lo hago solo).") }
         appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))
         telemetria.ultimo()?.let { r ->
-            appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
+            appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} monstruos (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
         }
         appendLine(combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra (se actualiza cada 15 s).")
         resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
@@ -1439,7 +1439,7 @@ object Registro {
             if (a.albumTexto.isNotBlank()) appendLine(a.albumTexto)
             appendLine(roidle.nucleo.BitacoraCompacta.atributos(a.atributos))
             val pesoA = a.parametro("Peso"); val pesoMaxA = a.parametro("Peso máximo")
-            appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · abates ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}" +
+            appendLine("HP ${roidle.nucleo.LecturaCombate.recurso(a.hp,a.hpMax)} · SP ${roidle.nucleo.LecturaCombate.recurso(a.parametro("SP"),a.parametro("SP máximo"))} · monstruos ${a.abatesSesion ?: "—"} · zeny ${a.parametro("Zeny") ?: "—"}" +
                 (if (pesoA != null && pesoMaxA != null && pesoMaxA > 0) " · peso ${pesoA * 100 / pesoMaxA}% (vendible ${Registro.pesoVendible(a.mochila, { cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) } * 100 / pesoMaxA}%)" else ""))
             if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
@@ -1460,7 +1460,7 @@ object Registro {
             val hab = a.skills.filter { it.nivel > 0 }
             if (hab.isNotEmpty()) appendLine("Aprendidas: " + hab.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
             appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
-            a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} abates (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
+            a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} monstruos (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
             appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
             a.resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
             roidle.nucleo.LecturaCombate.avisos(a.build,a.luchador(datos)?.armaTipo,a.soloApoyo,a.telemetria.ultimo(),a.parametro("SP"),a.parametro("SP máximo"),a.claseId).forEach { appendLine("Aviso: $it") }

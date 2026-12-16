@@ -67,7 +67,7 @@ class MandadoDePurificacion(val regreso:String,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
-                if(edad>45000){finalizar(m,"el NPC Purificar Minério no se ve cerca de $npcX,$npcY o no tiene camino");return}
+                if(edad>45000){finalizar(m,"el NPC Purificar Mineral no se ve cerca de $npcX,$npcY o no tiene camino");return}
                 val p=m.posicion?:return
                 // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Dietrich»).
                 val n=NpcDeServicio.buscar(m.entidades(),NpcDeServicio.PURIFICAR,npcX,npcY)

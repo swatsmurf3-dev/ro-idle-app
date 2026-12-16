@@ -85,7 +85,7 @@ class ProgresoDiarioV235Test {
         // En otro mapa, nada.
         assertNull(p.comparar("Redingo", "gl_chyard", ahora, false))
         val texto = ProgresoDiario.texto(cmp, "Campo de Payon") { nombre(it) }
-        assertTrue(texto.startsWith("en Campo de Payon, con lo de ahora 264,000 EXP/h (+10 %) y 240 abates/h (+0 %) (40 min); antes 240,000 EXP/h y 240 abates/h (40 min)."), texto)
+        assertTrue(texto.startsWith("en Campo de Payon, con lo de ahora 264,000 EXP/h (+10 %) y 240 monstruos/h (+0 %) (40 min); antes 240,000 EXP/h y 240 monstruos/h (40 min)."), texto)
         assertTrue("Cambió: Escudo en lugar de Broquel +4, Botas +4 → +5." in texto, texto)
     }
 
@@ -130,6 +130,6 @@ class ProgresoDiarioV235Test {
         q.cargar(p.aTexto())
         assertEquals(p.dias("SarenixX"), q.dias("SarenixX"))
         assertEquals(p.delDia("SarenixX", "2026-12-15"), q.delDia("SarenixX", "2026-12-15"))
-        assertEquals("2 min cazando · 4,000 EXP (120,000/h) · 8 abates (240/h) · 0 muertes · 2 pociones", ProgresoDiario.texto(q.delDia("SarenixX", "2026-12-15")))
+        assertEquals("2 min cazando · 4,000 EXP (120,000/h) · 8 monstruos (240/h) · 0 muertes · 2 pociones", ProgresoDiario.texto(q.delDia("SarenixX", "2026-12-15")))
     }
 }

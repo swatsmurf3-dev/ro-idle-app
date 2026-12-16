@@ -180,7 +180,7 @@ private fun TarjetaMiembro(p: VistaPersonaje, pausados: Boolean, control: Contro
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Cifra("EXP por hora", exp ?: "—", Modifier.weight(1f))
                 Cifra(if (apoyo) "Cura por seg." else "Daño por seg.", dano ?: "—", Modifier.weight(1f))
-                Cifra("Abates por hora", abates ?: "—", Modifier.weight(1f))
+                Cifra("Monstruos por hora", abates ?: "—", Modifier.weight(1f))
             }
         }
         val m = p.misiones.firstOrNull()
@@ -464,7 +464,7 @@ private fun GrupoCombate(v: VistaApp, nav: EstadoNav) {
             }
             if (medidas.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Cifra("Daño total", cifraCorta(medidas.sumOf { it.second.dano ?: 0L }.toDouble()), Modifier.weight(1f))
-                Cifra("Abates", miles(medidas.sumOf { it.second.abates ?: 0L }), Modifier.weight(1f))
+                Cifra("Derrotas", miles(medidas.sumOf { it.second.abates ?: 0L }), Modifier.weight(1f))
                 val muertes = medidas.sumOf { it.second.muertes ?: 0L }
                 Cifra("Muertes", miles(muertes), Modifier.weight(1f), color = if (muertes > 0) c.rojo else c.tinta)
             }
@@ -479,7 +479,7 @@ private fun GrupoCombate(v: VistaApp, nav: EstadoNav) {
                     Separador()
                 }
             }
-            Texto("El daño, los abates y las muertes salen del medidor del juego en esta sesión de caza. * Calculado por la app para su mapa.",
+            Texto("El daño, las derrotas y las muertes salen del Medidor del Grupo del juego en esta sesión de caza. * Calculado por la app para su mapa.",
                 nunito(12f, 700, c.tinta3, alto = 1.35f), Modifier.padding(horizontal = 4.dp))
         }
     }
@@ -509,15 +509,15 @@ private fun FilaCombate(p: VistaPersonaje, k: CombateVista, maximo: Long, pausad
                 Cifra("Curó", k.cura?.takeIf { it > 0 }?.let { cifraCorta(it.toDouble()) } ?: "—", Modifier.weight(0.8f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cifra("Abates", miles(k.abates ?: 0L), Modifier.weight(1.4f))
+                Cifra("Derrotas", miles(k.abates ?: 0L), Modifier.weight(1.4f))
                 Cifra("Por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) } ?: "—", Modifier.weight(1f))
                 val muertes = k.muertes ?: 0L
                 Cifra("Muertes", miles(muertes), Modifier.weight(0.8f), color = if (muertes > 0) c.rojo else c.tinta)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cifra("Abates por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) + "*" } ?: "—", Modifier.weight(1f))
-                Cifra("Seg. por abate", k.segPorAbate?.let { segundos(it) + "*" } ?: "—", Modifier.weight(1f))
+                Cifra("Monstruos por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) + "*" } ?: "—", Modifier.weight(1f))
+                Cifra("Seg. por monstruo", k.segPorAbate?.let { segundos(it) + "*" } ?: "—", Modifier.weight(1f))
             }
         }
         k.ahora?.takeIf { !pausados }?.let { Dato("crosshair", it) }
@@ -525,8 +525,8 @@ private fun FilaCombate(p: VistaPersonaje, k: CombateVista, maximo: Long, pausad
 }
 
 /**
- * El combate de un personaje en su ficha: daño por segundo, total, recibido, abates y muertes (el medidor del juego) o, sin eso, los
- * abates por hora calculados.
+ * El combate de un personaje en su ficha: daño por segundo, total, recibido, derrotas y muertes (el Medidor del Grupo del juego) o, sin
+ * eso, los monstruos por hora calculados.
  */
 @Composable
 fun TarjetaCombate(k: CombateVista, pausado: Boolean) {
@@ -548,7 +548,7 @@ fun TarjetaCombate(k: CombateVista, pausado: Boolean) {
                 Cifra("Recibido", cifraCorta((k.recibido ?: 0L).toDouble()), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cifra("Abates", miles(k.abates ?: 0L), Modifier.weight(1f))
+                Cifra("Derrotas", miles(k.abates ?: 0L), Modifier.weight(1f))
                 Cifra("Por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) } ?: "—", Modifier.weight(1f))
                 val muertes = k.muertes ?: 0L
                 Cifra("Muertes", miles(muertes), Modifier.weight(1f), color = if (muertes > 0) c.rojo else c.tinta)
@@ -562,8 +562,8 @@ fun TarjetaCombate(k: CombateVista, pausado: Boolean) {
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cifra("Abates por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) } ?: "—", Modifier.weight(1f))
-                Cifra("Seg. por abate", k.segPorAbate?.let { segundos(it) } ?: "—", Modifier.weight(1f))
+                Cifra("Monstruos por hora", k.abatesHora?.let { cifraCorta(it.toDouble()) } ?: "—", Modifier.weight(1f))
+                Cifra("Seg. por monstruo", k.segPorAbate?.let { segundos(it) } ?: "—", Modifier.weight(1f))
             }
         }
         k.ahora?.takeIf { !pausado }?.let { Dato("crosshair", it) }

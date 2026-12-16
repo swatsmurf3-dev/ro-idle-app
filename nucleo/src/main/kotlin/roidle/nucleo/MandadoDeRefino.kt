@@ -102,7 +102,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
-                if(edad>45000){cancelar(m,"no pude llegar al NPC Refino (o no lo veo cerca de $npcX,$npcY)");return}
+                if(edad>45000){cancelar(m,"no pude llegar al NPC Refinado (o no lo veo cerca de $npcX,$npcY)");return}
                 val pos=m.posicion ?: return
                 // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Hollgrehenn»).
                 val n=NpcDeServicio.buscar(m.entidades(),NpcDeServicio.REFINO,npcX,npcY)

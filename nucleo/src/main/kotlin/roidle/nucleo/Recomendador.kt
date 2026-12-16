@@ -452,7 +452,7 @@ object Recomendador {
                 }
                 return@mapNotNull Sugerencia(
                     mapa = m.id, nombre = info.nombre.ifBlank { m.nombre }, puntaje = baseG * pesoRiesgo(g.riesgo),
-                    valor = valorG, detalle = "${miles(g.abatesHora)} abates/h en grupo · Monstruos Nv ${m.nivelMin}–${m.nivelMax}",
+                    valor = valorG, detalle = "${miles(g.abatesHora)} monstruos/h en grupo · Monstruos Nv ${m.nivelMin}–${m.nivelMax}",
                     dificultad = g.riesgo.texto + " (para el tanque)", jugadores = catalogo.jugadores[m.id] ?: 0, rendimiento = r, grupo = g,
                     materiales = ordenarMateriales(matsG, datos), valorMateriales = valorMatsG,
                 )
@@ -469,7 +469,7 @@ object Recomendador {
                 Meta.MEJORA -> textoMateriales(mats, datos)
             }
             val detalle = buildString {
-                append("${miles(r.abatesHora)} abates/h · ${fmt(r.segPorAbate)} s por abate")
+                append("${miles(r.abatesHora)} monstruos/h · ${fmt(r.segPorAbate)} s por monstruo")
                 if (meta != Meta.ZENY) append(" · ${miles(r.zenyHora)} z/h")
                 if (meta != Meta.EXP) append(" · ${miles(r.expHora)} EXP/h")
                 append(" · Monstruos Nv ${m.nivelMin}–${m.nivelMax}")

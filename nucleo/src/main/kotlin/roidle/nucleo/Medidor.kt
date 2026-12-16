@@ -157,7 +157,7 @@ class EstadoDelMedidor {
             (if (l.magico > 0 && l.dano > 0) ", ${(l.magico * 100 / l.dano).coerceAtMost(100)} % mágico" else "") + ")"
         if (l.recibido > 0) partes += "recibió ${n(l.recibido)}"
         if (l.cura > 0) partes += "curó ${n(l.cura)}"
-        if (l.abates > 0) partes += "${n(l.abates)} abate${if (l.abates == 1L) "" else "s"} (${n((l.abates * 3600 / s).toLong())}/h)"
+        if (l.abates > 0) partes += "${n(l.abates)} derrota${if (l.abates == 1L) "" else "s"} (${n((l.abates * 3600 / s).toLong())}/h)"
         if (l.muertes > 0) partes += "${n(l.muertes)} muerte${if (l.muertes == 1L) "" else "s"}"
         partes += "${(s / 60).toLong().coerceAtLeast(1)} min" + if (parada(ahora)) ", sesión terminada" else ""
         return partes.joinToString(" · ")

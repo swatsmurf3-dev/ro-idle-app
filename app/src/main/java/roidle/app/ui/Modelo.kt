@@ -175,7 +175,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, NO }
 
 /** De dónde sale lo que caza el grupo ahora (v1.250). */
 enum class FuenteCaza(val texto: String, val icono: String) {
-    MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
+    MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de Batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
     EQUIPO("Farmeo de equipo", "shield"), OBJETO("Objeto que buscas", "target"), EXP("Por EXP", "sparkles"),
 }
 

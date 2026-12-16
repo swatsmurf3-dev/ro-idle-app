@@ -128,7 +128,7 @@ class PruebasDeClaseYNpcTest {
         val m = l.misiones.first { it.id == "prova-espadachim" }
         assertFalse(m.ejecutable); assertEquals("marco", m.tipo)
         val r = PilotoDeMisiones().also { it.agregar("prova-espadachim") }.decidir(l, null, null, ahora = 1_000_000L)
-        assertTrue(r is PasoPiloto.Esperar && "Mestre" in r.texto, "$r")
+        assertTrue(r is PasoPiloto.Esperar && "Maestro de la clase" in r.texto, "$r")
     }
 
     @Test
@@ -136,7 +136,7 @@ class PruebasDeClaseYNpcTest {
         val l = LectorDeMisiones.leer("""{"v":1,"missoes":[{"id":"troca-de-classe","titulo":"Troca de Classe","estado":"disponivel","executavel":false,
             "aceita":false,"pronta":false,"objetivos":[],"recompensas":[]}]}""")!!
         val r = PilotoDeMisiones().also { it.agregar("troca-de-classe") }.decidir(l, null, null, ahora = 1_000_000L)
-        assertTrue(r is PasoPiloto.Esperar && "Mestre" in r.texto, "$r")
+        assertTrue(r is PasoPiloto.Esperar && "Maestro de la clase" in r.texto, "$r")
     }
 
     @Test
@@ -180,7 +180,7 @@ class RetiroDelArmazemTest {
         assertEquals(PasoPiloto.Retirar("encargo", listOf(RetiroDeMision(916, 3, 0, (mision(pluma).misiones[0].objetivos[0])))), r)
         // Sin saber qué hay en el armazém (o sin nada), como antes: hay que conseguirlo dentro del juego.
         val sin = piloto(null).decidir(mision(pluma), cat, "prt_fild08", ahora = 1_000_000L)
-        assertTrue(sin is PasoPiloto.Npc && "armazém" in sin.texto, "$sin")
+        assertTrue(sin is PasoPiloto.Npc && "almacén" in sin.texto, "$sin")
     }
 
     @Test

@@ -82,7 +82,7 @@ class NpcDeServicioTest {
         assertEquals(MandadoDeRefino.Fase.NPC, r.fase)
         m.ahora += 46_000; r.tic(m, false)
         assertTrue(r.terminado); assertEquals("pay_fild04", m.regreso)
-        assertTrue(m.lineas.any { "NPC Refino" in it }, m.lineas.toString())
+        assertTrue(m.lineas.any { "NPC Refinado" in it }, m.lineas.toString())
         assertTrue(2723 !in m.ids())
     }
 

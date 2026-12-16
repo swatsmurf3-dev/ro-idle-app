@@ -35,7 +35,7 @@ object Culinaria {
     /** El nivel de cada kit: Portátil 1, Caseiro 2, Profissional 3, Real 4 y Fantástico 5 (siempre sale). */
     val KITS = mapOf(12125 to 1, 12126 to 2, 12127 to 3, 12128 to 4, 12129 to 5)
     /** Los kits que la lista de objetos de la wiki no trae (los da la quest de Charles Orleans; el motor del juego sí los tiene). */
-    val NOMBRES = mapOf(12125 to "Kit de Culinária Portátil", 12126 to "Kit de Culinária Caseiro")
+    val NOMBRES = mapOf(12125 to "Kit de cocina al aire libre", 12126 to "Kit de cocina casera")
     /** El nivel de cada Livro de Culinária (7472 = nivel 1 … 7481 = nivel 10). */
     val LIBROS: Map<Int, Int> = (1..10).associateBy { 7471 + it }
 

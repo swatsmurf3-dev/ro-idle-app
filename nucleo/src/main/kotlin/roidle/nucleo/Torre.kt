@@ -666,8 +666,8 @@ class MandadoDeTorre(
             if (adoptada) { entrar(m, null, "sigo en la Torre (me reconecté o se reinició la app)") }
             else {
                 val cual = if (SubidaDeTorre.diaria) "del día" else "de la semana"
-                m.linea(if (lider) "Torre sem Fim: es la subida gratis $cual; pauso el bot y voy con el Guardião da Torre (Alberta)."
-                    else "Torre sem Fim: el líder arma la subida gratis $cual; pauso el bot y voy con el Guardião da Torre (Alberta).")
+                m.linea(if (lider) "Torre sin Fin: es la subida gratis $cual; pauso el bot y voy con el Guardián de la Torre (Alberta)."
+                    else "Torre sin Fin: el líder arma la subida gratis $cual; pauso el bot y voy con el Guardián de la Torre (Alberta).")
                 m.apagarBot()
             }
         }
@@ -682,7 +682,7 @@ class MandadoDeTorre(
             Fase.IR -> if (edad > 30_000) {
                 // Ya estaba en Alberta y el viaje no recargó el mapa: se sigue igual.
                 if (Lugar.base(m.mapaActual) == Torre.CIUDAD) llegue(m)
-                else terminar(m, "el Guardião da Torre no me llevó a Alberta (sin cambio de mapa en 30 s)", Resultado.NO_SUBIO)
+                else terminar(m, "el Guardián de la Torre no me llevó a Alberta (sin cambio de mapa en 30 s)", Resultado.NO_SUBIO)
             }
             Fase.ESPERAR -> if (lider) {
                 // La ventana cada 15 s hasta que estén los 4 (la respuesta decide).
@@ -783,7 +783,7 @@ class MandadoDeTorre(
                 if (fase == Fase.CONFIRMAR && Praca.sinAcentos(msg.texto).lowercase().contains("nao comecou"))
                     terminar(m, "la subida no empezó («${msg.texto.take(140)}»)", Resultado.NO_SUBIO)
             }
-            is Torre.BauGanado -> m.linea("Torre: gané el Baú do Topo del piso ${msg.piso} (lo reclamo al salir; si no, llega por correo el lunes).")
+            is Torre.BauGanado -> m.linea("Torre: gané el Cofre de la Cumbre del piso ${msg.piso} (lo reclamo al salir; si no, llega por correo el lunes).")
             is Torre.Recusa -> if (fase == Fase.ESPERAR || fase == Fase.CONFIRMAR)
                 terminar(m, if (msg.motivo == "conta") "en la hora pico esta cuenta ya empezó una subida" else "no hay lugar en la Torre ahora (${msg.motivo.ifBlank { "llena" }})", Resultado.NO_SUBIO)
             Torre.Fechar -> if (fase == Fase.CONFIRMAR && fecharEn == 0L) fecharEn = m.ahora
@@ -845,9 +845,9 @@ class MandadoDeTorre(
         if (fase != Fase.RESGATAR) return
         r.trilha?.let { trilha = it }
         if (r.entregados.isNotEmpty()) { premios += r.entregados.size; m.linea("Torre: reclamé los premios de los pisos ${r.entregados.joinToString()}.") }
-        if (r.baus.isNotEmpty()) { premios += r.baus.size; m.linea("Torre: reclamé el Baú do Topo del piso ${r.baus.joinToString()}.") }
+        if (r.baus.isNotEmpty()) { premios += r.baus.size; m.linea("Torre: reclamé el Cofre de la Cumbre del piso ${r.baus.joinToString()}.") }
         when (r.motivo) {
-            "mochila-cheia" -> { terminar(m, "no hay lugar en la mochila para los premios (faltan ${r.espaciosQueFaltan} espacios); quedan para la próxima (el Baú do Topo llega por correo el lunes)", Resultado.SUBIO); return }
+            "mochila-cheia" -> { terminar(m, "no hay lugar en la mochila para los premios (faltan ${r.espaciosQueFaltan} espacios); quedan para la próxima (el Cofre de la Cumbre llega por correo el lunes)", Resultado.SUBIO); return }
             "fechada" -> { terminar(m, "la ventana de la Torre se cerró; los premios quedan para la próxima", Resultado.SUBIO); return }
             null -> if (r.ok && r.entregados.isEmpty() && r.baus.isEmpty()) premios++
         }
@@ -863,7 +863,7 @@ class MandadoDeTorre(
             m.enviar(Torre.resgatarTodos()); return
         }
         t.bausPendientes.firstOrNull { pedidos.add("bau$it") }?.let { piso ->
-            m.linea("Torre: reclamo el Baú do Topo del piso $piso.")
+            m.linea("Torre: reclamo el Cofre de la Cumbre del piso $piso.")
             m.enviar(Torre.resgatarBau(piso)); return
         }
         terminar(m, null, Resultado.SUBIO)

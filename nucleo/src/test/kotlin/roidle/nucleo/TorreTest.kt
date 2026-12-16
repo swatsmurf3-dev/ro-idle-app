@@ -12,7 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 
-/** La Torre sem Fim (v1.222): la subida gratis de cada día (v1.249; antes de cada semana) con los 4 personajes, sin pagar nunca. */
+/** La Torre sin Fin (v1.222): la subida gratis de cada día (v1.249; antes de cada semana) con los 4 personajes, sin pagar nunca. */
 class TorreTest {
     // ── Lo que manda el servidor ─────────────────────────────────────────────────────────────────
 
@@ -339,13 +339,13 @@ class TorreTest {
         assertTrue(listOf(cura, alqui, sombra).all { it.acciones().isEmpty() })
         // De lejos los 4 están «fora-do-mapa», con la entrada gratis: van.
         lider.torre(janela(cuatro("fora-do-mapa")))
-        assertTrue(lider.lineas().any { it.startsWith("Torre sem Fim: los 4 tienen la entrada gratis de hoy; vamos a Alberta") })
-        assertTrue(lider.lineas().contains("Torre sem Fim: es la subida gratis del día; pauso el bot y voy con el Guardião da Torre (Alberta)."))
+        assertTrue(lider.lineas().any { it.startsWith("Torre sin Fin: los 4 tienen la entrada gratis de hoy; vamos a Alberta") })
+        assertTrue(lider.lineas().contains("Torre sin Fin: es la subida gratis del día; pauso el bot y voy con el Guardián de la Torre (Alberta)."))
         assertNotNull(SubidaDeTorre.plan)
         // Cada uno pausa el bot y, a los 8 s, pide el viaje con el Guardião.
         pasar(10_000)
         todos.forEach { p -> assertEquals(p.nombre, listOf("ir"), p.viajes()); assertTrue(p.nombre, "desligar" in p.bot()); assertTrue(p.sesion.enMandado) }
-        assertEquals("yendo a la Torre sem Fim", cura.sesion.ocupacion())
+        assertEquals("yendo a la Torre sin Fin", cura.sesion.ocupacion())
         // Llegan a Alberta: avisan «chegou»; el líder abre la ventana.
         todos.forEach { it.llega(ServidorFalso.cambioDeMapa("alberta.gat")) }
         todos.forEach { assertEquals(listOf("ir", "chegou"), it.viajes()) }
@@ -366,11 +366,11 @@ class TorreTest {
         todos.forEach { p -> assertEquals(1, p.pedidos().count { it.getString("acao") == "responder" }) }
         // Adentro: el bot encendido; el viaje y el grupo, quietos.
         todos.forEach { it.llega(ServidorFalso.cambioDeMapa("1@tower.gat")) }
-        todos.forEach { p -> assertTrue(p.nombre, p.sesion.torreActiva!!.adentro); assertEquals("ligar", p.bot().last()); assertEquals("en la Torre sem Fim", p.sesion.ocupacion()) }
+        todos.forEach { p -> assertTrue(p.nombre, p.sesion.torreActiva!!.adentro); assertEquals("ligar", p.bot().last()); assertEquals("en la Torre sin Fin", p.sesion.ocupacion()) }
         cura.configsGuardadas().single().let { assertEquals(0, it.getJSONArray("especiesVetadas").length()); assertTrue(it.getBoolean("cacar")) }
         assertTrue(listOf(lider, alqui, sombra).all { it.configsGuardadas().isEmpty() })
         lider.sesion.viajarYCazar("prt_fild01")
-        assertTrue(lider.lineas().last().startsWith("No viajo a prt_fild01: estoy en la Torre sem Fim"))
+        assertTrue(lider.lineas().last().startsWith("No viajo a prt_fild01: estoy en la Torre sin Fin"))
         // El líder cae: no pide volver al punto de guardado.
         lider.llega(ServidorFalso.parametro(5, 0))
         pasar(60_000)
@@ -475,7 +475,7 @@ class TorreTest {
         lider.torre(janela(cuatro("fora-do-mapa").toMutableList().also { it[1] = miembro("Cura", 102, 8, gratis = false, motivos = arrayOf("fora-do-mapa", "sem-entrada")) }, diaria = false))
         assertNull(SubidaDeTorre.plan)
         assertFalse(SubidaDeTorre.diaria)
-        assertTrue(lider.lineas().contains("Torre sem Fim: Cura ya usó la entrada gratis de esta semana (vuelve el lunes); hasta el lunes no subo."))
+        assertTrue(lider.lineas().contains("Torre sin Fin: Cura ya usó la entrada gratis de esta semana (vuelve el lunes); hasta el lunes no subo."))
         assertEquals(Torre.semana(reloj), SubidaDeTorre.periodoHecho)
         pasar(5 * 3_600_000L)
         assertEquals(listOf("abrir"), lider.acciones())
@@ -492,7 +492,7 @@ class TorreTest {
         lider.torre(janela(cuatro("fora-do-mapa").toMutableList().also { it[1] = miembro("Cura", 102, 8, gratis = false, motivos = arrayOf("fora-do-mapa", "sem-entrada")) }))
         assertNull(SubidaDeTorre.plan)
         assertTrue(SubidaDeTorre.diaria)
-        assertTrue(lider.lineas().contains("Torre sem Fim: Cura ya usó la entrada gratis de hoy (vuelve a medianoche); hasta mañana no subo."))
+        assertTrue(lider.lineas().contains("Torre sin Fin: Cura ya usó la entrada gratis de hoy (vuelve a medianoche); hasta mañana no subo."))
         assertEquals(Torre.dia(reloj), SubidaDeTorre.periodoHecho)
         assertEquals("la subida de hoy ya está hecha", lider.sesion.resumenTorre())
         pasar(2 * 3_600_000L)
@@ -509,12 +509,12 @@ class TorreTest {
         grupoDelLider()
         pasar(70_000)
         assertTrue(lider.acciones().isEmpty())
-        assertTrue(lider.lineas().any { it.startsWith("Torre sem Fim: no subo ahora: de 07:00 a 09:00 (Brasilia) no empiezo la Torre") })
+        assertTrue(lider.lineas().any { it.startsWith("Torre sin Fin: no subo ahora: de 07:00 a 09:00 (Brasilia) no empiezo la Torre") })
         // Una hora después ya se puede, pero uno apagó la Torre: tampoco (ni viaja nadie).
         sombra.sesion.torreAutomatica = false
         pasar(3_700_000L)
         assertTrue(lider.acciones().isEmpty())
-        assertTrue(lider.lineas().contains("Torre sem Fim: no subo ahora: Sombra no está cazando en la app ahora (o tiene apagada la Torre)."))
+        assertTrue(lider.lineas().contains("Torre sin Fin: no subo ahora: Sombra no está cazando en la app ahora (o tiene apagada la Torre)."))
         assertTrue(todos.all { it.viajes().isEmpty() })
     }
 
@@ -567,7 +567,7 @@ class TorreTest {
         listOf(lider, cura, alqui).forEach { it.llega(ServidorFalso.cambioDeMapa("alberta.gat")) }
         assertTrue(sombra.viajes().isEmpty())
         pasar(55_000)
-        assertTrue(sombra.lineas().joinToString("\n"), sombra.lineas().contains("Torre sem Fim: no puedo ir con el grupo ahora (muerta)."))
+        assertTrue(sombra.lineas().joinToString("\n"), sombra.lineas().contains("Torre sin Fin: no puedo ir con el grupo ahora (muerta)."))
         assertTrue(lider.sesion.torreActiva!!.terminado)
         assertTrue(lider.lineas().any { it.startsWith("Torre: Sombra no puede venir (") })
         pasar(2_000)

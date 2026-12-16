@@ -849,7 +849,7 @@ class SesionTest {
         assertTrue(!sesion.enMandado)
         val viaje = red.enviados.map { it.second }.last { Lector(it).u16() == Id.CZ_RAGIDLE_VIAJAR }
         assertEquals("prt_fild01@c2", Lector(viaje, 2).cadena(16))
-        assertTrue("3 abates" in lineas(), lineas())
+        assertTrue("3 monstruos" in lineas(), lineas())
         pasar(1_000)
         assertTrue(!CoordinadorDeGrupo.estaEnPraca("Angelito"))
     }
@@ -1065,7 +1065,7 @@ class SesionTest {
         assertTrue(!sesion.cambiandoDeEspacio, "ya está en el que quiere")
         assertTrue(sesion.irAPraca(sesion.pracas!!.first { it.id == "exp" }, vagaAdentro = VagasDeAtributos.PELEA))
         sesion.viajarYCazar("pay_fild01")
-        assertTrue("No viajo a pay_fild01: estoy pasando al espacio de pelea para entrar a la praça" in lineas(), lineas())
+        assertTrue("No viajo a pay_fild01: estoy pasando al espacio de pelea para entrar a la plaza" in lineas(), lineas())
         pasar(13_000)
         llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
         assertEquals("exp", sesion.pracaActiva!!.praca.id)
