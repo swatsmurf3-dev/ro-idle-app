@@ -18,6 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 import roidle.app.ui.AManoVista
+import roidle.app.ui.AhoraVista
+import roidle.app.ui.CombateVista
+import roidle.app.ui.FuenteCaza
+import roidle.app.ui.ObjetivoVista
+import roidle.app.ui.PilotoMision
+import roidle.app.ui.TipoObjetivo
 import roidle.app.ui.AccionAviso
 import roidle.app.ui.ActualizacionVista
 import roidle.app.ui.AtributoVista
@@ -172,6 +178,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             motivoParada = Registro.motivoDeParada,
             liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
             actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
+            ahora = parte("lo que hace el grupo", null) { ahora(lista) },
         )
     }
 
@@ -206,10 +213,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             habilidades = parte("las habilidades$de", emptyList()) { habilidadesDe(x) },
             mochila = parte("la mochila$de", emptyList()) { mochilaDe(x) },
             misiones = parte("las misiones$de", emptyList()) { misionesDe(x) },
-            pase = parte("el pase$de", null) { x.pase?.let { p -> PaseVista(p.nivel, p.niveles, p.misiones.count { it.pendiente }, p.premiosListos) } },
+            pase = parte("el pase$de", null) { paseDe(x) },
             botJuego = parte("su bot$de", null) { botJuegoDe(x) },
             conectado = x.paso != Paso.DETENIDO && !aMano,
             aMano = aMano,
+            combate = if (aMano) null else parte("el combate$de", null) { combateDe(x) },
+            expHoraValor = parte("la EXP por hora$de", null) { x.expHora()?.first?.takeIf { it > 0 && it.isFinite() } },
         )
     }
 
@@ -481,22 +490,237 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     // ── Misiones ─────────────────────────────────────────────────────────────────────────────────
 
+    /**
+     * Las misiones de [x] (v1.250): cada objetivo con lo que pide, cuánto lleva, dónde se hace y quiénes sueltan lo que hay que juntar;
+     * si el piloto la hace o la tiene en su cola, y la recompensa. Primero la que hace el piloto, después las listas para entregar, las
+     * de su cola y las demás. De la principal, también el paso de la Historia. Las del pase van con el pase ([paseDe]). Antes cada misión
+     * era una barra con la suma de sus objetivos, y lo que se cazaba y dónde solo salía en Cuentas › Más ajustes, y solo de la principal.
+     */
     private fun misionesDe(x: Personaje): List<MisionVista> {
+        val midiendo = midiendo(x)
+        val cola = colaDelPiloto()
+        val haciendo = Registro.pilotoMision ?: Registro.piloto.actual
+        // Las de un acompañante van en la cola del piloto como «grupo:ranura:misión».
+        fun enPiloto(id: String) = x.ranura?.let { "grupo:$it:$id" } ?: id
+        fun estado(pid: String): Pair<PilotoMision, Int> {
+            val pos = cola.indexOf(pid)
+            return when {
+                pos < 0 -> PilotoMision.NO to 0
+                pid == haciendo || (pos == 0 && (haciendo == null || haciendo !in cola)) -> PilotoMision.HACIENDO to pos + 1
+                else -> PilotoMision.EN_COLA to pos + 1
+            }
+        }
         val l = ArrayList<MisionVista>()
-        x.misiones?.misiones.orEmpty().filter { it.aceptada }.sortedBy { if (it.lista) 0 else 1 }.forEach { m ->
-            val objetivos = m.objetivos.filter { (it.total ?: 0L) > 0L }
-            val meta = objetivos.sumOf { it.total ?: 0L }
-            val hecho = objetivos.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }
-            l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista)
+        if (x.ranura == null) Registro.historia?.let { h ->
+            val (piloto, pos) = estado(roidle.nucleo.PilotoDeMisiones.HISTORIA)
+            val paso = h.actual
+            // Sin paso: solo si el piloto la tiene en su cola, con lo que espera (el capítulo que sigue, el nivel).
+            if (paso == null) {
+                if (piloto != PilotoMision.NO) l += MisionVista("historia", h.capitulo.ifBlank { "Historia" }, "Historia", 0, 1, false, piloto = piloto, enCola = pos,
+                    nota = h.espera, entregable = false)
+                return@let
+            }
+            val objetivos = objetivosDePaso(x.clave, paso, midiendo)
+            l += MisionVista("historia", h.capitulo.ifBlank { "Historia" }, "Historia", objetivos.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }.toInt(),
+                objetivos.sumOf { it.total ?: 0L }.toInt().coerceAtLeast(1), false, objetivos, piloto = piloto, enCola = pos,
+                nota = listOfNotNull(paso.recusa, paso.recusaViaje).firstOrNull()?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
+                entregable = false)
         }
-        x.pase?.misiones.orEmpty().filter { it.pendiente }.take(4).forEach { p ->
-            l += MisionVista("pase:${p.id}", p.texto, "Pase", p.progreso, p.alvo, false)
+        x.misiones?.misiones.orEmpty().filter { it.aceptada || enPiloto(it.id) in cola }.forEach { m ->
+            val (piloto, pos) = estado(enPiloto(m.id))
+            val conMeta = m.objetivos.filter { (it.total ?: 0L) > 0L }
+            val meta = conMeta.sumOf { it.total ?: 0L }
+            val hecho = conMeta.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }
+            l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista,
+                objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, midiendo) },
+                recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
+                piloto = piloto, enCola = pos, nota = notaDeMision(m), entregable = m.lista)
         }
-        return l
+        return l.sortedWith(compareBy({ if (it.piloto == PilotoMision.HACIENDO) 0 else if (it.lista) 1 else if (it.piloto == PilotoMision.EN_COLA) 2 else 3 }, { it.enCola }))
+    }
+
+    /** La cola del piloto de misiones (vacía si la principal no va con la app: sin ella el piloto no lleva a nadie). */
+    private fun colaDelPiloto(): List<String> =
+        if (ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) Registro.piloto.cola.toList() else emptyList()
+
+    /** Una línea más de una misión: por qué no se acepta todavía o qué falta para entregarla. */
+    private fun notaDeMision(m: roidle.nucleo.Mision): String? = when {
+        m.lista && m.armas.size > 1 -> "Elige el arma de premio en Cuentas › Más ajustes › Misiones e historia."
+        !m.aceptada -> m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." } ?: "El piloto la acepta en cuanto el juego lo deje."
+        else -> null
+    }
+
+    private val PALABRA_DE_CAZAR = Regex("""(?i)^(cazar|caza|derrota|derrotar|mata|matar|elimina|eliminar|caçar|cace|derrote|mate)\b""")
+    private val PALABRA_DE_JUNTAR = Regex("""(?i)^(juntar|junta|recoge|recoger|reúne|reunir|trae|traer|entrega|entregar|consigue|conseguir|obtén|obtener|colete|junte|traga|entregue)\b""")
+
+    /** Si [x] caza ahora (sin pausa): si no, lo que falta «a este ritmo» no se dice (no avanza). */
+    private fun midiendo(x: Personaje): Boolean = x.paso == Paso.CAZANDO && !x.pausadoPorTi(act)
+
+    /** Un objetivo de misión para la pantalla (v1.250): qué pide, cuánto lleva, dónde, quiénes lo sueltan y cuánto falta a este ritmo. */
+    private fun objetivoVista(clave: String, o: roidle.nucleo.Objetivo, midiendo: Boolean = true): ObjetivoVista {
+        val tipo = when {
+            o.monstruo != null -> TipoObjetivo.CAZAR
+            o.itemId != null -> TipoObjetivo.JUNTAR
+            PALABRA_DE_CAZAR.containsMatchIn(o.texto.trim()) -> TipoObjetivo.CAZAR
+            PALABRA_DE_JUNTAR.containsMatchIn(o.texto.trim()) -> TipoObjetivo.JUNTAR
+            else -> TipoObjetivo.OTRO
+        }
+        // Juntar: los monstruos de su mapa que lo sueltan (los que ataca el piloto).
+        val sueltan = if (tipo == TipoObjetivo.JUNTAR && !o.completo && !o.mapa.isNullOrBlank())
+            runCatching { roidle.nucleo.LectorDeMisiones.aQuienAtacar(o, Registro.catalogo).first.map { it.nombre }.distinct().take(3) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }?.let { unir(it) } else null
+        return ObjetivoVista(o.texto, tipo, o.actual, o.total, o.mapaNombre ?: o.mapa?.let { nombreMapa(it) }, sueltan,
+            ritmo(clave, o.actual, o.total)?.takeIf { midiendo })
+    }
+
+    /** El paso de la Historia como objetivos: sus partes (varios monstruos, cada uno con su cuenta) o el paso entero. */
+    private fun objetivosDePaso(clave: String, paso: roidle.nucleo.PasoHistoria, midiendo: Boolean = true): List<ObjetivoVista> {
+        val tipo = when (paso.tipo) { "cacar" -> TipoObjetivo.CAZAR; "obter" -> TipoObjetivo.JUNTAR; else -> TipoObjetivo.OTRO }
+        if (paso.partes.isNotEmpty()) return paso.partes.mapIndexed { i, p ->
+            ObjetivoVista(p.rotulo, tipo, p.actual.toLong(), p.total.toLong(), paso.mapaNombre,
+                falta = ritmo("$clave|historia|${paso.id}|$i", p.actual.toLong(), p.total.toLong())?.takeIf { midiendo })
+        }
+        return listOf(ObjetivoVista(paso.titulo, tipo, paso.actual?.toLong(), paso.total?.toLong(), paso.mapaNombre,
+            falta = ritmo("$clave|historia|${paso.id}", paso.actual?.toLong(), paso.total?.toLong())?.takeIf { midiendo }))
+    }
+
+    /** Lo que avanzó cada objetivo en los últimos 20 min: (hora, cuenta) cada vez que cambió. */
+    private val ritmos = HashMap<String, ArrayDeque<Pair<Long, Long>>>()
+
+    /**
+     * Cuánto falta a [clave] al ritmo de los últimos minutos («≈ 12 min»), medido aquí: cada vez que la cuenta sube se anota cuándo. Null
+     * si todavía no avanzó en lo que se mira (al menos 1 min), si ya está o si no tiene cuenta.
+     */
+    private fun ritmo(clave: String, actual: Long?, total: Long?): String? {
+        if (actual == null || total == null || total <= 0) return null
+        val ahora = System.currentTimeMillis()
+        if (ritmos.size > 400) ritmos.clear()
+        val q = ritmos.getOrPut(clave) { ArrayDeque() }
+        // Bajó (otra vuelta de una repetible, una reconexión): se empieza de nuevo.
+        if (q.isNotEmpty() && actual < q.last().second) q.clear()
+        if (q.isEmpty() || q.last().second != actual) q.addLast(ahora to actual)
+        while (q.size > 1 && ahora - q.first().first > 20 * 60_000L) q.removeFirst()
+        if (actual >= total) return null
+        val (desde, antes) = q.first()
+        val avanzo = actual - antes
+        val ms = ahora - desde
+        if (avanzo <= 0 || ms < 60_000L) return null
+        val horas = (total - actual) * ms / avanzo.toDouble() / 3_600_000.0
+        return "≈ " + tiempoCorto(horas)
     }
 
     private fun tipoDeMision(o: String) = when (o) {
-        "tablero" -> "Tablero"; "eden" -> "Eden"; "jornada" -> "Jornada"; "arma" -> "Arma"; "taekwon" -> "Taekwon"; "marco" -> "Clase"; "album" -> "Álbum"; else -> "Historia"
+        "tablero" -> "Tablero"; "eden" -> "Eden"; "jornada" -> "Jornada"; "arma" -> "Arma"; "taekwon" -> "Taekwon"; "marco" -> "Clase"; "album" -> "Álbum"
+        "evento" -> "Evento"; else -> "Historia"
+    }
+
+    // ── Pase ─────────────────────────────────────────────────────────────────────────────────────
+
+    /** El pase de [x] (v1.250): su nivel y sus misiones de cazar, con el monstruo, cuánto lleva y cuánto falta (las pendientes primero). */
+    private fun paseDe(x: Personaje): PaseVista? {
+        val p = x.pase ?: return null
+        val d = Registro.datos
+        val midiendo = midiendo(x)
+        val mob = Registro.paseObjetivo
+        val objetivos = p.misiones.sortedWith(compareBy({ if (it.pendiente) 0 else 1 }, { if (it.mobId != null && it.mobId == mob) 0 else 1 })).map { m ->
+            val nombre = m.mobId?.let { d.monstruos[it]?.nombre }
+            val texto = (Registro.tr.texto(m.texto).ifBlank { null } ?: nombre ?: "Misión") +
+                (if (m.semanal) " (semanal)" else "") + (if (m.pendiente && !m.paga) " · no suma XP" else "")
+            ObjetivoVista(texto, if (m.mobId != null) TipoObjetivo.CAZAR else TipoObjetivo.OTRO, m.progreso.toLong(), m.alvo.toLong(),
+                falta = if (m.pendiente) ritmo("${x.clave}|pase|${m.id}", m.progreso.toLong(), m.alvo.toLong())?.takeIf { midiendo } else null)
+        }
+        val cuenta = listOfNotNull(p.diarias?.let { "diarias ${it.first}/${it.second}" }, p.semanales?.let { "semanales ${it.first}/${it.second}" })
+            .joinToString(" · ").ifBlank { null }?.replaceFirstChar { it.uppercase() }
+        val cazando = mob?.takeIf { m -> p.misiones.any { it.mobId == m && it.pendiente } }?.let { d.monstruos[it]?.nombre }
+        return PaseVista(p.nivel, p.niveles, p.misiones.count { it.pendiente }, p.premiosListos, objetivos, cuenta, cazando)
+    }
+
+    // ── Combate ──────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * El combate de [x] (v1.250): lo que mide el juego en la sesión de caza (su «Medidor do grupo»: daño, mágico, recibido, cura, abates
+     * y muertes) y, sin eso, lo que calcula la app en su mapa (abates por hora, segundos por abate). Con lo que hace su bot ahora.
+     */
+    private fun combateDe(x: Personaje): CombateVista? {
+        val ahora = System.currentTimeMillis()
+        val bot = if (x.ranura == null) Registro.bot else (x as? PersonajeAcompanante)?.a?.bot
+        // El monstruo que ataca viene con el nombre del servidor («Lobo»): con el del juego en español («Wolf»).
+        val frase = bot?.takeIf { x.paso == Paso.CAZANDO && it.ligado != false }
+            ?.let { b -> b.copy(objetivo = b.objetivo?.let { o -> Registro.tr.texto(o).ifBlank { o } }).frase() }?.ifBlank { null }
+        val s = if (x.nombre.isNotBlank()) ServicioCaza.sesionDe(x.nombre) else null
+        val l = s?.miMedida()
+        if (s != null && l != null) {
+            val seg = s.medidor.segundos(l, ahora)
+            return CombateVista(true, danoSeg = (l.dano / seg).toLong(), dano = l.dano,
+                magicoPct = if (l.magico > 0 && l.dano > 0) (l.magico * 100 / l.dano).toInt().coerceAtMost(100) else null,
+                recibido = l.recibido, cura = l.cura, curaSeg = (l.cura / seg).toLong().takeIf { l.cura > 0 }, abates = l.abates,
+                abatesHora = (l.abates * 3600 / seg).toLong(), muertes = l.muertes, minutos = (seg / 60).toInt().coerceAtLeast(1),
+                terminada = s.medidor.parada(ahora), ahora = frase)
+        }
+        if (x.paso != Paso.CAZANDO) return null
+        val r = if (x.esApoyoPuro()) null else x.rendimiento()
+        if (r == null && frase == null) return null
+        return CombateVista(false, abatesHora = r?.abatesHora?.takeIf { it > 0 && it.isFinite() }?.let { Math.round(it) },
+            segPorAbate = r?.segPorAbate?.takeIf { it > 0 && it.isFinite() }, ahora = frase)
+    }
+
+    // ── Lo que hace el grupo ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * Lo que hace el grupo ahora (v1.250): la misión que lleva el piloto (de quién es, sus objetivos), la Historia, el monstruo del pase,
+     * de las cartas o del farmeo del equipo, el mapa que elegiste para un objeto o la EXP. Null si la principal no caza con la app (cada
+     * uno va por su cuenta).
+     */
+    private fun ahora(lista: List<Personaje>): AhoraVista? {
+        if (!Registro.activo || ServicioCaza.ranurasIndividuales != null || Registro.paso != Paso.CAZANDO) return null
+        val principal = lista.firstOrNull { it.ranura == null } ?: return null
+        val riesgo = riesgoUi(principal.rendimiento()?.riesgo)
+        val mapa = nombreMapa(Registro.mapaActual)
+        val piloto = Registro.piloto
+        val datos = Registro.misiones
+        val id = Registro.pilotoMision ?: piloto.actual
+        // Sin paso ni texto, el piloto no tiene nada que hacer ahora (espera algo): el grupo caza otra cosa.
+        val pilotoQuieto = Registro.pilotoMision == null && Registro.pilotoTexto.isBlank() && !piloto.pausado
+        if (piloto.cola.isNotEmpty() && id != null && !pilotoQuieto) {
+            val detalle = Registro.pilotoTexto.ifBlank { null }
+            if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) {
+                val h = Registro.historia
+                val paso = h?.actual
+                return AhoraVista(FuenteCaza.HISTORIA, paso?.titulo ?: h?.capitulo?.ifBlank { null } ?: "Historia", detalle ?: h?.espera, principal.quien,
+                    paso?.mapaNombre ?: mapa, riesgo, paso?.let { objetivosDePaso(principal.clave, it) }.orEmpty(), piloto.pausado)
+            }
+            val delGrupo = misionDelGrupo(id)
+            val quien = delGrupo?.first?.let { a -> lista.firstOrNull { it.ranura == a.ranura }?.quien ?: a.quien() } ?: principal.quien
+            val m = if (delGrupo != null) delGrupo.second else datos?.misiones?.firstOrNull { it.id == id }
+            val clave = delGrupo?.let { "a${it.first.ranura}" } ?: principal.clave
+            // «Misión»: Cazar 50 Wolf 34/50 · Bosque de Payon: eso ya va en sus objetivos.
+            val repite = m != null && detalle != null && detalle.startsWith("«${m.nombre}»: ") && m.objetivos.any { detalle.contains(it.texto) }
+            return AhoraVista(FuenteCaza.MISION, m?.nombre ?: datos?.let { nombreEnElPiloto(id, it) } ?: "Misión", detalle.takeIf { !repite }, quien,
+                m?.destino?.let { it.mapaNombre ?: it.mapa?.let { x -> nombreMapa(x) } } ?: mapa, riesgo,
+                m?.let { mi -> mi.objetivos.map { objetivoVista("$clave|${mi.id}|${it.id}", it) } }.orEmpty(), piloto.pausado)
+        }
+        val mob = Registro.paseObjetivo
+        if (mob != null) {
+            val fuente = when { FarmeoDeEquipo.salida != null -> FuenteCaza.EQUIPO; Registro.objetivoDeCarta -> FuenteCaza.CARTAS; else -> FuenteCaza.PASE }
+            val nombre = Registro.datos.monstruos[mob]?.nombre ?: "Monstruo $mob"
+            // El pase: la misión de cada uno con ese monstruo, con cuánto lleva.
+            val objetivos = if (fuente != FuenteCaza.PASE) emptyList() else lista.flatMap { x ->
+                x.pase?.misiones.orEmpty().filter { it.mobId == mob && it.pendiente }.map { m ->
+                    ObjetivoVista("${x.quien}: ${Registro.tr.texto(m.texto).ifBlank { nombre }}", TipoObjetivo.CAZAR, m.progreso.toLong(), m.alvo.toLong(),
+                        falta = ritmo("${x.clave}|pase|${m.id}", m.progreso.toLong(), m.alvo.toLong()))
+                }
+            }
+            val detalle = Registro.paseTexto.ifBlank { null } ?: FarmeoDeEquipo.texto.takeIf { fuente == FuenteCaza.EQUIPO }?.ifBlank { null }
+            return AhoraVista(fuente, nombre, detalle, null, mapa, riesgo, objetivos)
+        }
+        if (Autopiloto.mapaFijado != null) {
+            val buscado = Registro.objetoBuscado?.let { Registro.datos.objeto(it)?.nombre }
+            return AhoraVista(FuenteCaza.OBJETO, buscado ?: mapa ?: "El mapa que elegiste", "Se quedan en ${mapa ?: "ese mapa"} hasta que elijas otro o pongas todo en automático.",
+                null, mapa, riesgo)
+        }
+        val exp = lista.filter { it.cazando }.mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
+        val detalle = Autopiloto.estadoMapa?.ifBlank { null } ?: exp?.let { "El grupo gana ${compacto(it)} de EXP por hora aquí." }
+        return AhoraVista(FuenteCaza.EXP, mapa ?: "Sin mapa todavía", detalle, null, mapa, riesgo)
     }
 
     // ── Bot del juego (borrador por personaje) ───────────────────────────────────────────────────

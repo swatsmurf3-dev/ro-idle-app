@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,7 +28,11 @@ import roidle.app.ui.MetaMapa
 import roidle.app.ui.Pestana
 import roidle.app.ui.RoApp
 import roidle.app.ui.RoTheme
+import roidle.app.ui.FuenteCaza
+import roidle.app.ui.PilotoMision
 import roidle.app.ui.Seccion
+import roidle.app.ui.SeccionGrupo
+import roidle.app.ui.TipoObjetivo
 import roidle.nucleo.EnMochila
 import roidle.nucleo.Paso
 import java.time.Duration
@@ -57,6 +62,11 @@ class AppRealTest {
         Autopiloto.mapaFijado = null
         Autopiloto.modo = Autopiloto.Modo.AUTO
         Autopiloto.progresionEquipo = true
+        Registro.misiones = null
+        Registro.pase = null
+        Registro.piloto.limpiar()
+        Registro.pilotoMision = null
+        Registro.pilotoTexto = ""
     }
 
     private var abierta: ActivityController<MainActivity>? = null
@@ -131,6 +141,62 @@ class AppRealTest {
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 
+    /**
+     * Las misiones con cada objetivo (v1.250): lo que caza, cuánto lleva y dónde, si la hace el piloto, el premio, la lista para entregar
+     * y, arriba de Grupo, lo que hace el grupo ahora (sin repetir el texto del piloto, que es el del objetivo).
+     */
+    @Test
+    fun misionesConSusObjetivosYElPiloto() {
+        simularPrincipal()
+        Registro.misiones = roidle.nucleo.ListaDeMisiones(listOf(
+            roidle.nucleo.Mision("contrato-lobo", "Contrato del tablero: Wolf", "", "tablero", "em-andamento", aceptada = true, lista = false,
+                ejecutable = true, repetible = false, esperaSeg = 0, dificultad = "", npc = null,
+                objetivos = listOf(roidle.nucleo.Objetivo("matar-1013", "Cazar 50 Wolf", 34, 50, "pay_fild08", "Bosque de Payon", null)),
+                recompensas = listOf("4.500 z", "1.800 EXP base")),
+            roidle.nucleo.Mision("jellopy", "Entregar 20 Jellopy", "", "tablero", "em-andamento", aceptada = true, lista = true, ejecutable = true,
+                repetible = false, esperaSeg = 0, dificultad = "", npc = null,
+                objetivos = listOf(roidle.nucleo.Objetivo("item-909", "Juntar 20 Jellopy", 20, 20, null, null, 909)), recompensas = listOf("2.000 z")),
+        ), null, 2)
+        Registro.piloto.agregar("contrato-lobo")
+        Registro.pilotoMision = "contrato-lobo"
+        Registro.pilotoTexto = "«Contrato del tablero: Wolf»: Cazar 50 Wolf 34/50 · Bosque de Payon"
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        ctl.refrescarYa()
+        esperar()
+        val p = ctl.vista.personajes.first()
+        // La del piloto primero, con lo que caza, cuánto lleva, dónde y el premio; después la lista para entregar.
+        val m = p.misiones.first()
+        assertEquals("contrato-lobo", m.id)
+        assertEquals("Tablero", m.tipo)
+        assertEquals(PilotoMision.HACIENDO, m.piloto)
+        val o = m.objetivos.single()
+        assertEquals(TipoObjetivo.CAZAR, o.tipo)
+        assertEquals(34L, o.actual)
+        assertEquals(50L, o.total)
+        assertEquals("Bosque de Payon", o.mapa)
+        assertEquals("4.500 z · 1.800 EXP base", m.recompensa)
+        val lista = p.misiones[1]
+        assertTrue(lista.lista && lista.entregable)
+        assertEquals(TipoObjetivo.JUNTAR, lista.objetivos.single().tipo)
+        assertTrue(lista.objetivos.single().completo)
+        // Arriba de Grupo: la misión del piloto, de quién es, dónde y su objetivo.
+        val a = ctl.vista.ahora
+        assertNotNull(a)
+        assertEquals(FuenteCaza.MISION, a!!.fuente)
+        assertEquals("Contrato del tablero: Wolf", a.titulo)
+        assertEquals("Prueba", a.de)
+        assertEquals("Bosque de Payon", a.mapa)
+        assertNull(a.detalle)
+        assertEquals("Cazar 50 Wolf", a.objetivos.single().texto)
+        capturar(act, "21-real-grupo-ahora")
+        nav.seccionGrupo = SeccionGrupo.MISIONES; esperar(600)
+        capturar(act, "21-real-grupo-misiones")
+        nav.verPersonaje(p.clave, Seccion.MISIONES); esperar(600)
+        capturar(act, "21-real-misiones")
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
     @Test
     fun principalSimuladaRecorreTodo() {
         simularPrincipal()
@@ -159,6 +225,13 @@ class AppRealTest {
         assertEquals(2, equipo["Calzado"]?.refino)
         assertEquals(listOf("Carta Poring", "Oridecon"), p.mochila.take(2).map { it.nombre })
         assertTrue(p.mochila.none { it.nombre == "Espada" })
+        // v1.250: se abre en Grupo (todos de un vistazo), con cada parte; la ficha de cada uno se abre desde ahí.
+        assertEquals(Pestana.GRUPO, nav.pestana)
+        capturar(act, "21-real-grupo")
+        SeccionGrupo.entries.forEach { s -> nav.seccionGrupo = s; esperar(500) }
+        nav.seccionGrupo = SeccionGrupo.RESUMEN
+        nav.verPersonaje(p.clave); esperar(600)
+        assertEquals(Pestana.PERSONAJE, nav.pestana)
         capturar(act, "21-real-personaje")
 
         // Cada sección del personaje y cada pestaña.

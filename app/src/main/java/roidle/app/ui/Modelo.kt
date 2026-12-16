@@ -91,8 +91,112 @@ enum class UsoHabilidad(val texto: String) { ATAQUE("Ataque"), APOYO("Apoyo"), P
 enum class EtiquetaObjeto { CARTA, REFINO }
 @Immutable data class FilaMochila(val nombre: String, val cantidad: Int, val etiqueta: EtiquetaObjeto?, val valor: String)
 
-@Immutable data class MisionVista(val id: String, val nombre: String, val tipo: String, val progreso: Int, val meta: Int, val lista: Boolean)
-@Immutable data class PaseVista(val nivel: Int, val de: Int, val pendientes: Int, val premios: Int)
+/** Qué pide un objetivo de misión (v1.250): cazar un monstruo, juntar un objeto u otra cosa (hablar con alguien, llegar a un lugar). */
+enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), OTRO("map-pin") }
+
+/**
+ * Un objetivo de una misión (v1.250), como lo pide el juego («Cazar 25 Poring»): cuánto lleva, dónde se hace, quiénes sueltan lo que hay
+ * que juntar y, si se midió, cuánto falta al ritmo de los últimos minutos («≈ 12 min»). Antes la misión era una sola barra con la suma
+ * de todo y no se veía qué había que cazar ni dónde.
+ */
+@Immutable data class ObjetivoVista(
+    val texto: String,
+    val tipo: TipoObjetivo,
+    val actual: Long?,
+    val total: Long?,
+    /** El mapa donde se hace («Bosque de Payon»). */
+    val mapa: String? = null,
+    /** Juntar: los monstruos de ese mapa que lo sueltan («Wolf», para la Garra de lobo). */
+    val loSueltan: String? = null,
+    /** Lo que falta al ritmo medido («≈ 12 min»); null si todavía no se midió o no avanza. */
+    val falta: String? = null,
+) {
+    val completo: Boolean get() = actual != null && total != null && total > 0 && actual >= total
+    val fraccion: Float get() = if (actual != null && total != null && total > 0) (actual.toFloat() / total).coerceIn(0f, 1f) else if (completo) 1f else 0f
+}
+
+/** Si el piloto de misiones la lleva (v1.250): la está haciendo ahora, la tiene en su cola o no. */
+enum class PilotoMision { HACIENDO, EN_COLA, NO }
+
+@Immutable data class MisionVista(
+    val id: String, val nombre: String, val tipo: String, val progreso: Int, val meta: Int, val lista: Boolean,
+    /** Cada objetivo con lo suyo (v1.250). */
+    val objetivos: List<ObjetivoVista> = emptyList(),
+    /** «4.500 z · 1.800 EXP base». */
+    val recompensa: String? = null,
+    val piloto: PilotoMision = PilotoMision.NO,
+    /** Su lugar en la cola del piloto (1 = la que hace ahora; 0 = no está). */
+    val enCola: Int = 0,
+    /** Una línea más: por qué espera, con quién se empieza… */
+    val nota: String? = null,
+    /** Se entrega desde la app (la Historia no: la entrega el piloto con su paso). */
+    val entregable: Boolean = true,
+)
+
+/**
+ * El pase de batalla de un personaje. [objetivos] (v1.250): sus misiones de cazar con el monstruo y cuánto lleva (las que faltan
+ * primero); [cazando]: el monstruo de una de ellas es el que caza el grupo ahora.
+ */
+@Immutable data class PaseVista(
+    val nivel: Int, val de: Int, val pendientes: Int, val premios: Int,
+    val objetivos: List<ObjetivoVista> = emptyList(),
+    /** «Diarias 2/5 · semanales 1/3». */
+    val cuenta: String? = null,
+    val cazando: String? = null,
+)
+
+/**
+ * El combate de un personaje (v1.250): lo que mide el juego en la sesión de caza («Medidor do grupo»: el daño que de verdad perdió el
+ * monstruo, el recibido, la cura, los abates y las muertes) y, mientras no llega, lo que calcula la app en su mapa. Antes solo salía en
+ * el diagnóstico, como una línea de texto.
+ */
+@Immutable data class CombateVista(
+    /** Del medidor del juego (true) o calculado por la app en su mapa (false). */
+    val medido: Boolean,
+    val danoSeg: Long? = null,
+    val dano: Long? = null,
+    val magicoPct: Int? = null,
+    val recibido: Long? = null,
+    val cura: Long? = null,
+    /** La cura por segundo (el apoyo: lo suyo es curar). */
+    val curaSeg: Long? = null,
+    val abates: Long? = null,
+    val abatesHora: Long? = null,
+    val muertes: Long? = null,
+    /** Lo que lleva la sesión del medidor, en minutos. */
+    val minutos: Int? = null,
+    /** La sesión del medidor terminó (5 min sin pelear). */
+    val terminada: Boolean = false,
+    /** Calculado: segundos por abate. */
+    val segPorAbate: Double? = null,
+    /** Lo que hace su bot ahora («Atacando Wolf»). */
+    val ahora: String? = null,
+)
+
+/** De dónde sale lo que caza el grupo ahora (v1.250). */
+enum class FuenteCaza(val texto: String, val icono: String) {
+    MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
+    EQUIPO("Farmeo de equipo", "shield"), OBJETO("Objeto que buscas", "target"), EXP("Por EXP", "sparkles"),
+}
+
+/**
+ * Lo que hace el grupo ahora (v1.250), arriba de todo en Grupo: qué caza, para qué (la misión del piloto, la Historia, el pase, las
+ * cartas, el equipo o la EXP), de quién es, dónde y cuánto lleva cada objetivo.
+ */
+@Immutable data class AhoraVista(
+    val fuente: FuenteCaza,
+    /** La misión («Contrato del tablero: Wolf»), el monstruo («Wolf») o el mapa («Bosque de Payon»). */
+    val titulo: String,
+    /** La frase del piloto o del autopiloto, si dice algo más que los objetivos («Entregando «…».»). */
+    val detalle: String? = null,
+    /** De quién es la misión («Bruma»). */
+    val de: String? = null,
+    val mapa: String? = null,
+    val riesgo: Riesgo? = null,
+    val objetivos: List<ObjetivoVista> = emptyList(),
+    /** El piloto está en pausa. */
+    val pausado: Boolean = false,
+)
 
 @Immutable data class SkillVista(val id: Int, val nombre: String, val nivel: Int)
 @Immutable data class PocionElegible(val id: Int, val nombre: String, val cantidad: Int, val elegida: Boolean)
@@ -161,6 +265,10 @@ sealed interface CambioBot {
     val conectado: Boolean = true,
     /** Lo juegas a mano en el navegador o en la pantalla del juego. */
     val aMano: Boolean = false,
+    /** El combate (v1.250): lo medido en el juego o lo calculado. */
+    val combate: CombateVista? = null,
+    /** La EXP base por hora en número (v1.250, para la suma del grupo); null si no se sabe. */
+    val expHoraValor: Double? = null,
 )
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
@@ -290,6 +398,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     /** Líder en el navegador: el nombre del líder (null = la principal va con la app). */
     val liderEnNavegador: String? = null,
     val actualizacion: ActualizacionVista = ActualizacionVista(),
+    /** Lo que hace el grupo ahora (v1.250); null si no caza o cada uno caza por su cuenta. */
+    val ahora: AhoraVista? = null,
 )
 
 /** Una build para elegir en la lista «Elegir build». */

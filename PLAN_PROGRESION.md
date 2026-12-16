@@ -520,6 +520,10 @@ fases 1 a 4 estén hechas.
   - v1.242: las clases, las notas del combate y de los buffs, los textos de las guías (se corrigen al cargarse) y lo que manda el
     servidor (misiones, avisos), con el catálogo del juego en el teléfono.
   - *Comprobar en vivo:* una misión sale como en el juego («Cazar 20 Lunatic»); la prueba de clase, «Prueba de Vocación: Espadachín».
+- ✓ v1.250 · **Todo el grupo de un vistazo** (pedido del 16-dic): la pestaña Grupo, la de inicio, con lo que caza el grupo y para qué
+  misión, una tarjeta por personaje, las misiones de todos con cada objetivo (qué, cuánto, dónde y cuánto falta), el pase y el combate
+  de cada uno (daño, recibido, cura, abates y muertes). La barra de abajo: Grupo, Mapas, Pausar todo, Bot y Registro. Detalle en
+  `ESPECIFICACION.md`, sección v1.250.
 
 ---
 

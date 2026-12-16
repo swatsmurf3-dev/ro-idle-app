@@ -44,15 +44,24 @@ class CapturasTest {
         act.window.decorView.captureRoboImage("build/capturas/$nombre.png")
     }
 
-    @Test fun personajeResumen() = capturar("01-personaje-resumen")
-    @Test fun personajeConAviso() = capturar("02-personaje-con-aviso") { it.elegido = "a1" }
-    @Test fun equipo() = capturar("03-equipo", bajar = 197) { it.seccion = Seccion.EQUIPO }
-    @Test fun detalleRefino() = capturar("04-detalle-refino", bajar = 197, despues = { it.detalle = "p|2" }) { it.seccion = Seccion.EQUIPO }
-    @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", bajar = 197, despues = { it.detalle = "p|3" }) { it.seccion = Seccion.EQUIPO }
-    @Test fun build() = capturar("06-build", bajar = 62) { it.seccion = Seccion.BUILD }
-    @Test fun misiones() = capturar("07-misiones", bajar = 174) { it.seccion = Seccion.MISIONES }
-    @Test fun habilidades() = capturar("06b-habilidades") { it.seccion = Seccion.HABILIDADES }
-    @Test fun mochila() = capturar("06c-mochila") { it.seccion = Seccion.MOCHILA }
+    // v1.250: Grupo es la pestaña de inicio; la ficha de cada uno (Personaje) se abre desde ahí.
+    @Test fun grupoResumen() = capturar("00-grupo-resumen")
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun grupoResumenAlto() = capturar("00a-grupo-resumen-alto")
+    @Test @Config(qualifiers = "w396dp-h2600dp-xhdpi") fun grupoMisiones() = capturar("00b-grupo-misiones") { it.seccionGrupo = SeccionGrupo.MISIONES }
+    @Test fun grupoMisionesDeUno() = capturar("00c-grupo-misiones-de-uno") { it.seccionGrupo = SeccionGrupo.MISIONES; it.filtroMisiones = "a0" }
+    @Test fun grupoCombate() = capturar("00d-grupo-combate") { it.seccionGrupo = SeccionGrupo.COMBATE }
+    @Test fun personajeResumen() = capturar("01-personaje-resumen") { it.pestana = Pestana.PERSONAJE }
+    @Test fun personajeResumenAbajo() = capturar("01b-personaje-combate", bajar = 560) { it.pestana = Pestana.PERSONAJE }
+    @Test fun personajeConAviso() = capturar("02-personaje-con-aviso") { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
+    @Test fun equipo() = capturar("03-equipo", bajar = 197) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
+    @Test fun detalleRefino() = capturar("04-detalle-refino", bajar = 197, despues = { it.detalle = "p|2" }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
+    @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", bajar = 197, despues = { it.detalle = "p|3" }) {
+        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO
+    }
+    @Test fun build() = capturar("06-build", bajar = 62) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
+    @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun misiones() = capturar("07-misiones", bajar = 174) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MISIONES }
+    @Test fun habilidades() = capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.HABILIDADES }
+    @Test fun mochila() = capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MOCHILA }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
     @Test fun mapasObjetoLeFalta() = capturar("09-mapas-objeto-le-falta") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO }
     @Test fun mapasObjetoRanking() = capturar("10-mapas-objeto-ranking") {
@@ -64,6 +73,7 @@ class CapturasTest {
     @Test fun registro() = capturar("13-registro") { it.pestana = Pestana.REGISTRO }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
+    @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
-    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.seccion = Seccion.BUILD }
+    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
 }
