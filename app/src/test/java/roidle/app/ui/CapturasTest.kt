@@ -85,6 +85,8 @@ class CapturasTest {
         capturar("12-bot-del-juego-alto") { it.pestana = Pestana.BOT; it.seccionBot = 1 }
     @Test fun registro() = capturar("13-registro") { it.pestana = Pestana.REGISTRO }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
+    // v1.261: una cuenta abierta (su usuario, su contraseña y su personaje se copian con un toque) y «Guardar tus cuentas».
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCopiar() = capturar("14b-cuentas-copiar") { it.cuentas = true; it.cuentaAbierta = "p" }
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
     @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
@@ -120,5 +122,10 @@ class CapturasTest {
     }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCreadas() = capturar("16l-cuentas-creadas",
         ControlDemo(activa = false, cuentasCreadas = Demo.cuentasCreadas())) { it.cuentaCreadaAbierta = 2L }
+    // v1.261: «Pegar» con varias cuentas en lo copiado: se elige cuál va a los campos.
+    @Test @Config(qualifiers = "w396dp-h1100dp-xhdpi") fun pegarElegir() = capturar("16m-pegar-elegir", ControlDemo(activa = false)) {
+        it.copiadas = listOf(CredencialVista("mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion"), CredencialVista("diego_sil883", "Pn4xKf8Vt2Ms"),
+            CredencialVista("lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn"))
+    }
     @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
 }

@@ -92,10 +92,33 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 Texto("Conecta tu cuenta y el grupo caza solo.", nunito(14f, 700, c.tinta2), Modifier.padding(horizontal = 4.dp))
             }
             Tarjeta(radio = 20f, degradado = true, borde = c.oro.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
-                Campo("Usuario del juego", usuario, teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)) { usuario = it }
+                // Pegar una cuenta copiada (v1.261): con una, va a los campos; con varias, se elige cuál.
+                fun poner(x: CredencialVista) {
+                    usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; nav.copiadas = emptyList()
+                    nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «Conectar».")
+                }
+                fun repartir(l: List<CredencialVista>) { if (l.size == 1) poner(l[0]) else nav.copiadas = l }
+                Campo("Usuario del juego", usuario, teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    alPegar = {
+                        val l = control.cuentasCopiadas()
+                        if (l.isEmpty()) nav.aviso.mostrar("No encontré usuario y contraseña en lo copiado. Copia una cuenta de la app (o líneas " +
+                            "«Usuario: …» y «Contraseña: …», o «usuario:contraseña») y vuelve a tocar «Pegar».")
+                        else repartir(l)
+                    }) { nuevo ->
+                    // Si pegaste un bloque entero (con saltos de línea o tabuladores), cada dato va a su campo.
+                    val bloque = '\n' in nuevo || '\t' in nuevo
+                    val l = if (bloque) control.leerCuentas(nuevo) else emptyList()
+                    when {
+                        l.isNotEmpty() -> repartir(l)
+                        // Un bloque sin cuenta: su primera línea (el usuario no lleva saltos de línea ni tabuladores).
+                        bloque -> usuario = nuevo.split('\n', '\t').map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+                        else -> usuario = nuevo
+                    }
+                }
                 Campo("Contraseña", contrasena, secreto = !ver, ojo = ver, alOjo = { ver = !ver },
                     teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next)) { contrasena = it }
                 Campo("Personaje: nombre o ranura (vacío = el primero)", personaje) { personaje = it }
+                if (nav.copiadas.isNotEmpty()) ElegirCopiada(nav.copiadas, alElegir = { poner(it) }, alCerrar = { nav.copiadas = emptyList() })
                 BotonOro("Conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) { nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim())) }
                 if (guardados.hayAcompanantes) {
                     BotonDelineado("Conectar acompañantes · líder en navegador", Modifier.fillMaxWidth(), alto = 48f, tam = 14f) {
@@ -274,17 +297,24 @@ internal fun Selector(texto: String, alMenos: () -> Unit, alMas: () -> Unit) {
     }
 }
 
-/** Un campo de la pantalla de conectar (alto 52, como el buscador). */
+/** Un campo de la pantalla de conectar (alto 52, como el buscador). [alPegar] (v1.261): el botón «Pegar» a la derecha. */
 @Composable
 private fun Campo(pista: String, texto: String, secreto: Boolean = false, ojo: Boolean? = null, alOjo: (() -> Unit)? = null,
-                  teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), alCambiar: (String) -> Unit) {
+                  teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), alPegar: (() -> Unit)? = null, alCambiar: (String) -> Unit) {
     val c = ro
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f))
-        .padding(start = 14.dp, end = if (alOjo != null) 4.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 14.dp, end = if (alOjo != null || alPegar != null) 4.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
         CampoDeTexto(texto, pista, Modifier.weight(1f), nunito(15f, 700, c.tinta), secreto = secreto, teclado = teclado, alCambiar = alCambiar)
         if (alOjo != null) {
             Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alOjo), contentAlignment = Alignment.Center) {
                 Icono(if (ojo == true) "eye-off" else "eye", c.tinta2, 18f, descripcion = if (ojo == true) "Ocultar" else "Mostrar")
+            }
+        }
+        if (alPegar != null) {
+            Row(Modifier.heightIn(min = 44.dp).presionable(0.94f, alTocar = alPegar).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icono("clipboard-paste", c.oro, 16f)
+                Texto("Pegar", nunito(13.5f, 800, c.oro), lineas = 1)
             }
         }
     }

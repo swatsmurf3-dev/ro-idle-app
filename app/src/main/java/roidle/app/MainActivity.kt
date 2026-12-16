@@ -26,6 +26,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import roidle.nucleo.Cuenta
+import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
 import roidle.nucleo.Recomendador
@@ -1304,9 +1305,34 @@ class MainActivity : ComponentActivity() {
         val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
         val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, "")
         listOf(u, c, pj).forEach { k.poner(col, it, alto = k.dp(50)) }
+        // Lo que dice «Pegar» (v1.261): cuál de lo copiado puso y si hay más.
+        val pegada = k.texto("", Hud.CIAN, 12f).apply { visibility = View.GONE }
+        k.poner(col, pegada)
         k.poner(col, k.texto("Juega junto a tu principal: entra a su grupo, la sigue y reparte sus puntos con su propia build.", Hud.TENUE, 12f))
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Agregar cuenta")
-            .setView(col).setNegativeButton("Cancelar", null).setPositiveButton("Agregar", null).show()
+            .setView(col).setNeutralButton("Pegar", null).setNegativeButton("Cancelar", null).setPositiveButton("Agregar", null).show()
+        // «Pegar»: las cuentas de lo copiado que todavía no están en la app; cada toque pone la siguiente.
+        var copiadas = emptyList<ListaDeCuentas.Leida>()
+        var siguiente = 0
+        dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if (siguiente >= copiadas.size) {
+                val ya = (listOf(principal.usuario) + (0 until Acompanantes.MAX).map { Credenciales.leerAcompanante(this, it).usuario })
+                    .map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                copiadas = ListaDeCuentas.leer(CuentasEnTexto.copiado(this)).filter { it.usuario.lowercase() !in ya }
+                siguiente = 0
+            }
+            pegada.visibility = View.VISIBLE
+            if (copiadas.isEmpty()) {
+                pegada.text = "No encontré en lo copiado una cuenta que no esté ya en la app (con «Usuario:» y «Contraseña:», o «usuario:contraseña»)."
+                return@setOnClickListener
+            }
+            val x = copiadas[siguiente]
+            u.setText(x.usuario); c.setText(x.contrasena); pj.setText(x.personaje)
+            u.error = null; c.error = null
+            pegada.text = if (copiadas.size == 1) "Pegada de lo copiado: ${x.usuario}."
+                else "Pegada la ${siguiente + 1} de ${copiadas.size} de lo copiado: ${x.usuario}. Toca «Pegar» otra vez para la siguiente."
+            siguiente++
+        }
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val usuario = u.text.toString().trim()
             val contrasena = c.text.toString()

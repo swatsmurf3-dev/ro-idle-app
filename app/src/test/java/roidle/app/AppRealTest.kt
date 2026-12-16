@@ -37,6 +37,7 @@ import roidle.app.ui.Seccion
 import roidle.app.ui.SeccionGrupo
 import roidle.app.ui.TipoObjetivo
 import roidle.app.ui.CreacionVista
+import roidle.app.ui.CredencialVista
 import roidle.app.ui.EstadoCuentaNueva
 import roidle.nucleo.Cuenta
 import roidle.nucleo.CrearPersonaje
@@ -311,7 +312,7 @@ class AppRealTest {
             assertEquals(Cuenta(otra.usuario, otra.contrasena, CrearPersonaje.normalizar(otra.personaje)), Credenciales.leerAcompanante(act, 0))
             assertTrue(Preferencias.grupo(act).activo)
 
-            // La lista de las creadas, la más nueva primero, con dónde está cada una; «Copiar datos» lleva todo.
+            // La lista de las creadas, la más nueva primero, con dónde está cada una; «Copiar todo» lleva todo.
             assertEquals(listOf(otra.usuario to "Acompañante 1", mandada.usuario to "Tu principal"), c.cuentasCreadas.map { it.usuario to it.donde })
             assertEquals("Copiados el usuario, la contraseña y los demás datos de ${otra.usuario}.", c.copiarCuentaCreada(c.cuentasCreadas[0].id))
             val pp = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -883,6 +884,126 @@ class AppRealTest {
         // Bot del juego: la otra parte se elige y se ve sin errores.
         nav.seccionBot = 1; esperar()
         assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    private fun vistas(v: android.view.View): List<android.view.View> =
+        if (v is android.view.ViewGroup) listOf(v) + (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } else listOf(v)
+
+    /**
+     * Copiar y pegar las cuentas (v1.261), con la app de verdad. Cada dato con un toque (la contraseña, marcada como sensible). Todas en
+     * lista y en tabla: la principal, las acompañantes, las creadas y la de un perfil, una por usuario, con los datos del registro de
+     * las creadas y sin el borrador. Lo copiado vuelve igual. «Pegar» en «Agregar cuenta» pone, una tras otra, las de lo copiado que
+     * todavía no están en la app.
+     */
+    @Test
+    fun copiarYPegarLasCuentas() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val ahora = System.currentTimeMillis()
+        val correo = "jugador.de.prueba@gmail.com"
+        try {
+            // Un perfil guardado con una cuenta que hoy no está en uso.
+            Credenciales.guardar(ctx, Cuenta("tomas_san4513", "K7mPq2xRt9Lb", ""))
+            Credenciales.guardarAcompanante(ctx, 0, Cuenta("noche_sol3307", "Np5Lq8Rt2Wx", "Selene"))
+            assertNotNull(Credenciales.guardarPerfil(ctx, "Noche"))
+            // El equipo de hoy: la principal, la acompañante 1 (creada con la app) y la 3. Otra creada sin personaje y un borrador.
+            val creada = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(5), true, ahora - 3_600_000L, correo)
+                .let { CrearCuentaActivity.hecha(it, null, null, ahora - 3_000_000L) }.copy(conPersonaje = true)
+            val sinPersonaje = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(6), false, ahora - 1_800_000L, correo)
+                .let { CrearCuentaActivity.hecha(it, null, null, ahora - 1_700_000L) }
+            val borrador = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(7), false, ahora - 60_000L, correo)
+            Credenciales.guardarCuentasNuevas(ctx, listOf(creada, sinPersonaje, borrador))
+            Credenciales.guardarAcompanante(ctx, 0, Cuenta(creada.usuario, creada.contrasena, ""))
+            Credenciales.guardarAcompanante(ctx, 2, Cuenta("lucia_mor2231", "0042", "2"))
+
+            val (act, _) = abrir()
+            val ctl = act.controlador
+            val cm = act.getSystemService(android.content.ClipboardManager::class.java)
+            fun copiado() = cm.primaryClip!!.getItemAt(0).text.toString()
+            fun sensible() = cm.primaryClip!!.description.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true
+
+            // Cada dato con un toque: la contraseña va marcada como sensible; el usuario, no.
+            assertEquals("Copiada la contraseña de tomas_san4513.", ctl.copiarDato("K7mPq2xRt9Lb", "Copiada la contraseña de tomas_san4513.", sensible = true))
+            assertEquals("K7mPq2xRt9Lb", copiado())
+            assertTrue(sensible())
+            ctl.copiarDato("tomas_san4513", "Copiado el usuario tomas_san4513.")
+            assertEquals("tomas_san4513", copiado())
+            assertFalse(sensible())
+
+            // Cuántas y cuáles (el borrador no es una cuenta todavía; la principal del perfil es la de hoy).
+            assertEquals("5 cuentas: tu principal, 2 acompañantes y 2 sin usar", ctl.resumenDeCuentas())
+
+            // Todas en lista: en orden, una por usuario, con los datos del registro de las creadas.
+            assertEquals("Copiadas tus 5 cuentas en lista: pégalas en tus notas.", ctl.copiarCuentas(tabla = false))
+            assertTrue(sensible())
+            val lista = copiado()
+            assertTrue(lista, lista.startsWith("RO Idle · 5 cuentas · copiadas el "))
+            val bloques = lista.split("\n\n").drop(1)
+            assertEquals(listOf("1. Tu principal", "2. Acompañante 1", "3. Acompañante 3", "4. Falta su personaje", "5. En el perfil «Noche»"),
+                bloques.map { it.lines().first() })
+            assertTrue(bloques[0], "Usuario: tomas_san4513\nContraseña: K7mPq2xRt9Lb\nPersonaje: (el primero de la cuenta)" in bloques[0])
+            assertTrue(bloques[1], ("Usuario: ${creada.usuario}\nContraseña: ${creada.contrasena}\nPersonaje: ${creada.personaje}\nCorreo: $correo\n" +
+                "Nombre: ${creada.nombre}\nTeléfono: ${creada.telefono}\nCreada con la app: ") in bloques[1])
+            assertTrue(bloques[2], "Usuario: lucia_mor2231\nContraseña: 0042\nPersonaje: 2" in bloques[2])
+            assertTrue(bloques[3], "Usuario: ${sinPersonaje.usuario}\nContraseña: ${sinPersonaje.contrasena}\nPersonaje: (todavía sin crear)" in bloques[3])
+            assertTrue(bloques[4], "Usuario: noche_sol3307\nContraseña: Np5Lq8Rt2Wx\nPersonaje: Selene" in bloques[4])
+            assertFalse(lista, borrador.usuario in lista)
+
+            // En tabla: los títulos y una fila por cuenta, cada dato en su columna (lo que la hoja cambiaría, con apóstrofo).
+            assertEquals("Copiadas tus 5 cuentas en tabla: pégalas en una hoja de cálculo (cada dato va en su columna).", ctl.copiarCuentas(tabla = true))
+            assertTrue(sensible())
+            val tabla = copiado().split('\n')
+            assertEquals(roidle.nucleo.ListaDeCuentas.COLUMNAS.joinToString("\t"), tabla[0])
+            assertEquals(6, tabla.size)
+            assertEquals("lucia_mor2231\t'0042\t'2\tAcompañante 3\t\t\t\t", tabla[3])
+
+            // Lo copiado, de vuelta: la lista y la tabla dan las mismas cuentas.
+            CuentasEnTexto.copiar(act, lista, sensible = true)
+            val deLaLista = ctl.cuentasCopiadas()
+            assertEquals(listOf("tomas_san4513", creada.usuario, "lucia_mor2231", sinPersonaje.usuario, "noche_sol3307"), deLaLista.map { it.usuario })
+            assertEquals(CredencialVista("lucia_mor2231", "0042", "2"), deLaLista[2])
+            assertEquals(CredencialVista(sinPersonaje.usuario, sinPersonaje.contrasena, ""), deLaLista[3])
+            assertEquals(deLaLista, ctl.leerCuentas(tabla.joinToString("\n")))
+
+            // Lo guardado de cada uno, para verlo y copiarlo en Cuentas.
+            assertEquals(CredencialVista("tomas_san4513", "K7mPq2xRt9Lb", ""), ctl.credencialesDe("p"))
+            assertEquals(CredencialVista("lucia_mor2231", "0042", "2"), ctl.credencialesDe("a2"))
+            assertNull(ctl.credencialesDe("a1"))
+            assertNull(ctl.credencialesDe("x"))
+
+            // «Agregar cuenta» › «Pegar»: pone, una tras otra, las de lo copiado que todavía no están en la app.
+            CuentasEnTexto.copiar(act, "tomas_san4513:K7mPq2xRt9Lb\nnueva_uno1234:Abc12345\nnueva_dos5678:Xyz98765", sensible = true)
+            assertNull(ctl.agregarCuenta())
+            esperar(300)
+            val dialogo = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()!!
+            val todas = vistas(dialogo.window!!.decorView)
+            val campos = todas.filterIsInstance<android.widget.EditText>()
+            fun textos() = todas.filterIsInstance<android.widget.TextView>().filter { it !is android.widget.EditText && it.isShown }.map { it.text.toString() }
+            assertEquals(3, campos.size)
+            dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick()
+            assertEquals(listOf("nueva_uno1234", "Abc12345", ""), campos.map { it.text.toString() })
+            assertTrue(textos().toString(), "Pegada la 1 de 2 de lo copiado: nueva_uno1234. Toca «Pegar» otra vez para la siguiente." in textos())
+            dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick()
+            assertEquals(listOf("nueva_dos5678", "Xyz98765", ""), campos.map { it.text.toString() })
+            dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            esperar(300)
+            val agregada = Credenciales.leerAcompanante(ctx, 1)
+            assertEquals("nueva_dos5678" to "Xyz98765", agregada.usuario to agregada.contrasena)
+
+            // Sin cuentas nuevas en lo copiado, lo dice.
+            CuentasEnTexto.copiar(act, "hola, nos vemos mañana", sensible = false)
+            assertNull(ctl.agregarCuenta())
+            esperar(300)
+            val otro = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()!!
+            otro.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick()
+            val dice = vistas(otro.window!!.decorView).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+            assertTrue(dice.toString(), dice.any { it.startsWith("No encontré en lo copiado una cuenta que no esté ya en la app") })
+            otro.dismiss()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Credenciales.borrarPerfil(ctx, "Noche")
+            limpiarCuentas()
+        }
     }
 
     /** Cuentas › Actualizaciones (v1.204) sin la llave de GitHub: lo dice, no busca nada y la pide. */

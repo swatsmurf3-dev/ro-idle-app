@@ -8319,3 +8319,108 @@ otra cuenta».
   - al cancelar el primero, empieza el de la segunda, y lo que llegue después del primero ya no cuenta;
   - el de la segunda «ya estaba»: queda de principal.
 - `CapturasTest`: 16i (creando, con el reintento y los dos botones) y 16j (sin personaje, con «Crear otra cuenta»).
+
+## Copiar y pegar las cuentas, ordenadas (v1.261, 16-dic-2026)
+
+**Pedido** (Angel): «También necesito poder copiar y pegar las credenciales de las cuentas o me los permita copiar en un formato que yo
+pueda ir guardando para tener organizado todo».
+
+### Lo que pasaba
+
+- Solo las cuentas creadas con la app tenían «Copiar datos», una por una. El usuario y la contraseña de la principal y de las
+  acompañantes no se veían en ningún lado.
+- No había cómo copiar todas juntas, ni cómo pegar una guardada: había que escribir el usuario y la contraseña a mano.
+
+### Qué cambia
+
+**1. Cada dato con un toque:**
+- En **Cuentas** (⚙), al tocar una cuenta se abren su usuario, su contraseña y su personaje.
+- En **«Cuentas creadas con la app»**, al abrir una salen el usuario, la contraseña, el personaje, el nombre, el teléfono y el correo.
+  «Copiar datos» ahora se llama «Copiar todo».
+- Cada dato se copia al tocarlo y la app avisa qué copió («Copiada la contraseña de X.»). La contraseña va marcada como sensible: el
+  teléfono no la muestra en la vista previa del portapapeles.
+
+**2. Todas juntas, en orden** (Cuentas › «Guardar tus cuentas»):
+- Arriba dice cuántas y cuáles: «6 cuentas: tu principal, 2 acompañantes y 2 sin usar».
+- Entran, una por usuario y en este orden:
+  - la principal;
+  - las acompañantes, por su número;
+  - las creadas con la app, de la más vieja a la más nueva. El borrador no entra: todavía no es una cuenta;
+  - las de los perfiles guardados.
+  De una creada que está en uso, la fila de arriba toma su personaje y los datos del registro.
+- **«Como lista»**, para las notas: una línea con cuántas y el día, y un bloque numerado por cuenta con su uso, «Usuario:»,
+  «Contraseña:» y «Personaje:». Si no se sabe el personaje, dice «(el primero de la cuenta)»; si todavía no lo tiene, «(todavía sin
+  crear)». Las creadas con la app llevan también el correo, el nombre, el teléfono y «Creada con la app:».
+- **«Como tabla»**, para una hoja de cálculo: una fila de títulos (Usuario, Contraseña, Personaje, Uso, Correo, Nombre, Teléfono, Creada)
+  y una fila por cuenta, separadas por tabulador: al pegarla, cada dato va en su columna.
+  - La fecha va como 2026-12-16 (la hoja la toma como fecha).
+  - Lo que la hoja cambiaría va con un apóstrofo delante: la hoja lo deja tal cual y no lo muestra. Es lo que empieza con =, +, -, @
+    o ', lo que parece número, hora, fecha, porcentaje o dinero, y TRUE/FALSE. Así una contraseña como «0042» no pierde los ceros y
+    el teléfono «+1 …» no se toma como fórmula.
+- «Copiar todas», junto al título «Cuentas creadas con la app», copia la lista.
+- Las dos van marcadas como sensibles. La tarjeta lo recuerda: «Las dos llevan las contraseñas: guárdalas en un lugar privado.»
+
+**3. Pegar** (sin escribir):
+- **«Pegar»**, dentro de «Usuario del juego» en la pantalla de inicio, lee lo copiado:
+  - con una cuenta, pone el usuario, la contraseña y el personaje en los campos;
+  - con varias, pregunta «En lo copiado hay 3 cuentas: ¿cuál pongo?» y las muestra en una lista;
+  - sin ninguna, explica qué copiar.
+- Pegar un bloque entero en «Usuario del juego» (con la pulsación larga del teclado) también reparte cada dato en su campo.
+- **«Agregar cuenta»** tiene «Pegar»:
+  - pone las de lo copiado que todavía no están en la app, una por toque: «Pegada la 1 de 2 de lo copiado: X. Toca «Pegar» otra vez
+    para la siguiente.»;
+  - si no hay ninguna nueva, lo dice.
+- Qué entiende (núcleo, `ListaDeCuentas.leer`):
+  - la lista y la tabla de la app;
+  - el bloque de «Copiar todo»;
+  - filas copiadas de una hoja, con títulos (en cualquier orden) o sin ellos (usuario, contraseña, personaje);
+  - notas escritas a mano con «Usuario:», «User:», «Cuenta:», «Contraseña:», «Clave:», «Password:», «Senha:», «Personaje:»…, también
+    con viñetas, números o negrita;
+  - «usuario:contraseña» por línea (también con |, ; o coma).
+  Una frase cualquiera no se lee como cuenta. Si un usuario aparece dos veces, vale el primero.
+
+**4. Detrás:**
+- Núcleo: `ListaDeCuentas` (la lista, la tabla, `juntar` y `leer`).
+- App:
+  - `CuentasEnTexto`: junta las cuentas que conoce la app y usa el portapapeles;
+  - `FlujoDeCuentaNueva.filasParaCopiar`: las creadas, con dónde está cada una;
+  - en la pantalla, `DatoCopiable`, `GuardarCuentas` y `ElegirCopiada`;
+  - dos iconos de Lucide nuevos: `clipboard-paste` y `sheet`.
+- El Registro anota cuántas se copiaron, sin las contraseñas.
+
+### Lo que queda
+
+- No hay «Importar todas» (agregar de una vez varias acompañantes desde lo copiado): «Agregar cuenta» las pone de a una.
+- Guardar las cuentas en un archivo no está. Se copian y se pegan donde quieras: notas, una hoja de cálculo o un documento.
+
+### Comprobar en vivo
+
+- Cuentas › tocar la principal › tocar la contraseña. Pegarla en otra app: es la misma.
+- «Guardar tus cuentas» › «Como lista» y pegar en las notas; «Como tabla» y pegar en Google Sheets: cada dato en su columna, la
+  contraseña «0042» con sus ceros y el teléfono como texto.
+- Copiar un bloque de la lista, ir a la pantalla de inicio y tocar «Pegar»: los campos quedan escritos. Con la lista entera, pregunta
+  cuál.
+- «Agregar cuenta» › «Pegar» con la lista copiada: pone una que no esté en la app; otro toque, la siguiente.
+
+### Comprobado
+
+- `ListaDeCuentasV261Test` (núcleo, 12 pruebas):
+  - la lista y la tabla, texto por texto;
+  - lo que la hoja cambiaría (13 casos) va con apóstrofo; lo demás, no;
+  - la lista y la tabla vuelven iguales (también con saltos de línea de Windows);
+  - el bloque de «Copiar todo», filas de una hoja con y sin títulos, «usuario:contraseña» y notas a mano;
+  - una frase cualquiera o una dirección no son cuentas;
+  - `juntar` deja una por usuario y completa lo que falta;
+  - un dato con saltos de línea no rompe la lista ni la tabla.
+- `AppRealTest.copiarYPegarLasCuentas`, con la app de verdad:
+  - copiar un dato (la contraseña, sensible; el usuario, no);
+  - el resumen;
+  - la lista y la tabla con la principal, dos acompañantes (una creada con la app), una creada sin personaje y la de un perfil, sin
+    el borrador;
+  - lo copiado, de vuelta;
+  - lo guardado de cada uno;
+  - «Agregar cuenta» › «Pegar» dos veces y «Agregar»: queda la segunda en el primer espacio libre. Sin cuentas nuevas, lo dice.
+- `CapturasTest`:
+  - 14b, Cuentas con la principal abierta y «Guardar tus cuentas»;
+  - 16l, la creada abierta con cada dato para copiar y «Copiar todas»;
+  - 16m, «Pegar» con tres cuentas para elegir.

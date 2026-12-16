@@ -1,12 +1,7 @@
 package roidle.app
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
 import android.os.Handler
-import android.os.PersistableBundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +14,7 @@ import roidle.nucleo.CrearPersonaje
 import roidle.nucleo.Cuenta
 import roidle.nucleo.CuentaNueva
 import roidle.nucleo.CuentasNuevas
+import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.NuevoPersonaje
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -208,11 +204,18 @@ class FlujoDeCuentaNueva(
             "Teléfono: ${c.telefono}",
             "Correo: ${c.correo}",
         ).joinToString("\n")
-        val clip = ClipData.newPlainText("RO Idle", texto)
         // Lleva la contraseña: que el teléfono no la muestre en la vista previa del portapapeles.
-        if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-        (contexto.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+        CuentasEnTexto.copiar(contexto, texto, sensible = true)
         return "Copiados el usuario, la contraseña y los demás datos de ${c.usuario}."
+    }
+
+    /**
+     * Las creadas, de la más vieja a la más nueva, para copiarlas junto con las demás (v1.261): con dónde está cada una (como en la
+     * lista) y los datos del registro.
+     */
+    fun filasParaCopiar(): List<ListaDeCuentas.Fila> = CuentasNuevas.creadas(lista).reversed().map { c ->
+        ListaDeCuentas.Fila(c.usuario, c.contrasena, if (c.conPersonaje) c.personaje else ListaDeCuentas.SIN_CREAR, dondeEsta(c),
+            c.correo, c.nombre, c.telefono, c.creada)
     }
 
     // ── El personaje y dónde queda ───────────────────────────────────────────────────────────────────

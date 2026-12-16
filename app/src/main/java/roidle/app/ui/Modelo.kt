@@ -478,6 +478,9 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 /** Los datos guardados para conectar (la pantalla de conectar). */
 @Immutable data class DatosDeConexion(val usuario: String, val contrasena: String, val personaje: String, val hayAcompanantes: Boolean)
 
+/** Para entrar a una cuenta (v1.261): la guardada de cada uno en Cuentas, o una leída de lo copiado. [personaje] vacío = el primero. */
+@Immutable data class CredencialVista(val usuario: String, val contrasena: String, val personaje: String = "")
+
 /** Cómo va «Crear personaje» de la pantalla de inicio (v1.256). */
 enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
 

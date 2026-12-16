@@ -98,6 +98,20 @@ interface ControlUi {
     fun cerrarCuentaNueva() {}
     /** Copia todos los datos de la cuenta creada [id] (para guardarlos donde quieras). */
     fun copiarCuentaCreada(id: Long): String? = null
+
+    // ── Copiar y pegar las cuentas (v1.261) ──────────────────────────────────────────────────────
+    /** Copia [texto] (un dato) y devuelve [aviso]; [sensible]: lleva una contraseña (el portapapeles no la muestra). */
+    fun copiarDato(texto: String, aviso: String, sensible: Boolean = false): String? = aviso
+    /** Copia todas las cuentas que conoce la app, ordenadas: [tabla] para una hoja de cálculo; si no, la lista para las notas. */
+    fun copiarCuentas(tabla: Boolean): String? = null
+    /** Cuántas cuentas conoce la app y cuáles («6 cuentas: tu principal, 2 acompañantes y 3 sin usar»); "" = ninguna. */
+    fun resumenDeCuentas(): String = ""
+    /** Las cuentas que hay en lo copiado (en el portapapeles), para ponerlas en los campos; vacía si no hay ninguna. */
+    fun cuentasCopiadas(): List<CredencialVista> = emptyList()
+    /** Las cuentas que hay en [texto] (lo que pegaste en un campo). */
+    fun leerCuentas(texto: String): List<CredencialVista> = emptyList()
+    /** El usuario, la contraseña y el personaje guardados de [clave] («p», «a0»…), para verlos y copiarlos en Cuentas. */
+    fun credencialesDe(clave: String): CredencialVista? = null
     fun conectarConLiderEnNavegador(): String?
     fun desconectar(): String?
     fun jugarAMano(clave: String): String?

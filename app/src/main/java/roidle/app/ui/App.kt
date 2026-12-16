@@ -112,6 +112,10 @@ class EstadoNav {
     var crearCuenta by mutableStateOf(false)
     /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
     var cuentaCreadaAbierta by mutableLongStateOf(0L)
+    /** La cuenta abierta en Cuentas, con su usuario y su contraseña para copiar (su clave: «p», «a0»…; v1.261). */
+    var cuentaAbierta by mutableStateOf<String?>(null)
+    /** Las cuentas de lo copiado, para elegir cuál va a los campos de la pantalla de inicio (v1.261; vacía = no se elige). */
+    var copiadas by mutableStateOf<List<CredencialVista>>(emptyList())
     var avanzado by mutableStateOf<Avanzado?>(null)
     var elegirBuild by mutableStateOf(false)
     val aviso = EstadoAviso()

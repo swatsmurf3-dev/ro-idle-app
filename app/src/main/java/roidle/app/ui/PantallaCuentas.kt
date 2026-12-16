@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,16 +55,30 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         TituloOrnamental("Cuentas") {
             BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.cuentas = false }
         }
+        // Al tocar una cuenta, su usuario, su contraseña y su personaje, cada uno se copia con un toque (v1.261).
         TarjetaLista {
             v.cuentas.forEach { cu ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val esta = nav.cuentaAbierta == cu.clave
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).filaTocable { nav.cuentaAbierta = if (esta) null else cu.clave }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icono(cu.icono, c.oro, 22f)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Texto(cu.nombre, nunito(15f, 800, c.tinta), lineas = 1)
                         Texto(cu.rol, nunito(12f, 700, c.tinta3), lineas = 1)
                     }
                     Box(Modifier.size(9.dp).background(if (cu.conectada) c.verde else c.apagado2, CircleShape))
+                    Icono(if (esta) "chevron-up" else "chevron-down", c.tinta3, 16f)
+                }
+                if (esta) {
+                    val cr = remember(cu.clave) { control.credencialesDe(cu.clave) }
+                    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (cr == null) Texto("No encontré sus datos guardados.", nunito(13f, 700, c.tinta3))
+                        else {
+                            DatoCopiable("Usuario", cr.usuario, "Copiado el usuario ${cr.usuario}.", control, nav)
+                            DatoCopiable("Contraseña", cr.contrasena, "Copiada la contraseña de ${cr.usuario}.", control, nav, sensible = true)
+                            if (cr.personaje.isNotBlank()) DatoCopiable("Personaje", cr.personaje, "Copiado el personaje ${cr.personaje}.", control, nav)
+                        }
+                    }
                 }
                 Separador()
             }
@@ -72,6 +87,7 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 Texto("+ Agregar cuenta", nunito(14f, 800, c.oro), lineas = 1)
             }
         }
+        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
         if (v.aMano.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 RotuloDeGrupo("A mano en el navegador")

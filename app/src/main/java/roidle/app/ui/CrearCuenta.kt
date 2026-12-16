@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -183,7 +182,16 @@ fun CuentasCreadas(control: ControlUi, nav: EstadoNav, alUsar: (CuentaCreadaVist
     val lista = control.cuentasCreadas
     if (lista.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Texto("CUENTAS CREADAS CON LA APP · ${lista.size}", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Texto("CUENTAS CREADAS CON LA APP · ${lista.size}", rotulo(c.tinta3), Modifier.weight(1f).padding(start = 4.dp), lineas = 1)
+            // Todas las cuentas de la app (también la principal y las acompañantes), en lista; la tabla, en Cuentas (v1.261).
+            Row(Modifier.heightIn(min = 36.dp).presionable(0.95f) {
+                nav.aviso.mostrar(control.copiarCuentas(tabla = false)?.let { if (it.startsWith("Copiad")) "$it Para una hoja de cálculo: ⚙ › Guardar tus cuentas › Como tabla." else it })
+            }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icono("copy", c.oro, 14f)
+                Texto("Copiar todas", nunito(13f, 800, c.oro), lineas = 1)
+            }
+        }
         TarjetaLista {
             lista.forEachIndexed { i, x ->
                 if (i > 0) Separador()
@@ -201,14 +209,17 @@ fun CuentasCreadas(control: ControlUi, nav: EstadoNav, alUsar: (CuentaCreadaVist
                     Icono(if (esta) "chevron-up" else "chevron-down", c.tinta3, 18f)
                 }
                 if (esta) {
-                    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DatoFijo("Contraseña", x.contrasena)
-                        DatoFijo("Nombre", x.nombre)
-                        DatoFijo("Teléfono", x.telefono)
-                        DatoFijo("Correo", x.correo)
-                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // Cada dato se copia con un toque (v1.261); la contraseña, marcada como sensible.
+                        DatoCopiable("Usuario", x.usuario, "Copiado el usuario ${x.usuario}.", control, nav)
+                        DatoCopiable("Contraseña", x.contrasena, "Copiada la contraseña de ${x.usuario}.", control, nav, sensible = true)
+                        if (x.personaje.isNotBlank()) DatoCopiable("Personaje", x.personaje, "Copiado el personaje ${x.personaje}.", control, nav)
+                        DatoCopiable("Nombre", x.nombre, "Copiado el nombre de ${x.usuario}.", control, nav)
+                        DatoCopiable("Teléfono", x.telefono, "Copiado el teléfono de ${x.usuario}.", control, nav)
+                        DatoCopiable("Correo", x.correo, "Copiado el correo de ${x.usuario}.", control, nav)
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                            BotonSecundario("Copiar datos", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "copy") {
+                            BotonSecundario("Copiar todo", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "copy") {
                                 nav.aviso.mostrar(control.copiarCuentaCreada(x.id))
                             }
                             if (x.personaje.isNotBlank()) BotonSecundario("Usarla", Modifier.weight(1f), alto = 42f, relleno = relleno, icono = "log-in") { alUsar(x) }
@@ -237,16 +248,6 @@ private fun Dato(icono: String, rotulo: String, valor: String, modifier: Modifie
             CampoDeTexto(valor, pista, Modifier.fillMaxWidth(), nunito(14.5f, 700, c.tinta),
                 teclado = KeyboardOptions(keyboardType = tipo, imeAction = ImeAction.Next), alCambiar = alCambiar)
         }
-    }
-}
-
-/** Un dato guardado, para leerlo (nombre a la izquierda, valor a la derecha). */
-@Composable
-private fun DatoFijo(rotulo: String, valor: String) {
-    val c = ro
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Texto(rotulo, nunito(12.5f, 700, c.tinta3), Modifier.width(84.dp), lineas = 1)
-        Texto(valor, nunito(13.5f, 700, c.tinta), Modifier.weight(1f), lineas = 2)
     }
 }
 

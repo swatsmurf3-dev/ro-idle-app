@@ -426,6 +426,24 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     }
     override fun cerrarCuentaNueva() { if (cuentaDemo?.estado == EstadoCuentaNueva.LISTA) cuentaDemo = null }
     override fun copiarCuentaCreada(id: Long) = "Copiados el usuario, la contraseña y los demás datos."
+    /** Lo que hay en el portapapeles de ejemplo (v1.261): lo copiado con un toque o puesto por la prueba para «Pegar». */
+    var portapapeles by mutableStateOf("")
+    override fun copiarDato(texto: String, aviso: String, sensible: Boolean): String? { portapapeles = texto; return aviso }
+    override fun copiarCuentas(tabla: Boolean): String? {
+        val filas = vista.cuentas.mapNotNull { credencialesDe(it.clave)?.let { c -> roidle.nucleo.ListaDeCuentas.Fila(c.usuario, c.contrasena, c.personaje,
+            if (it.clave == "p") "Tu principal" else "Acompañante ${it.clave.drop(1).toInt() + 1}") } }
+        portapapeles = if (tabla) roidle.nucleo.ListaDeCuentas.tabla(filas) else roidle.nucleo.ListaDeCuentas.lista(filas)
+        return "Copiadas tus ${filas.size} cuentas en ${if (tabla) "tabla" else "lista"}."
+    }
+    override fun resumenDeCuentas() = "6 cuentas: tu principal, 3 acompañantes y 2 sin usar"
+    override fun cuentasCopiadas() = leerCuentas(portapapeles)
+    override fun leerCuentas(texto: String) = roidle.nucleo.ListaDeCuentas.leer(texto).map { CredencialVista(it.usuario, it.contrasena, it.personaje) }
+    /** Las cuentas de ejemplo: el usuario de la pantalla de inicio para la principal y uno inventado para cada acompañante. */
+    override fun credencialesDe(clave: String): CredencialVista? {
+        val p = vista.personajes.firstOrNull { it.clave == clave } ?: return null
+        return if (clave == "p") CredencialVista("arkan@gremio", "Rk4mWq8Tz2Lp", p.nombre)
+        else CredencialVista("${p.nombre.lowercase()}_${4100 + 37 * p.nombre.length}", "Demo${p.nombre.take(3)}7Xq2", p.nombre)
+    }
     override fun conectarConLiderEnNavegador(): String? = null
     override fun desconectar() = "Desconecté a los 4."
     override fun jugarAMano(clave: String): String? = null

@@ -560,6 +560,10 @@ fases 1 a 4 estén hechas.
   llega vacía o con el número nuevo de página (0x0b72), y sin el estado del PIN la app no pedía nunca el personaje. Ahora lo pide, dice
   en qué paso va, usa el personaje si ya estaba y nunca pasa de 3 minutos fuera de la fila. Mientras crea: «Cancelar» y «Crear otra
   cuenta» (su personaje va después, solo). Detalle en `ESPECIFICACION.md`, sección v1.260.
+- ✓ v1.261 · **Copiar y pegar las cuentas, ordenadas** (pedido del 16-dic): cada dato se copia con un toque (en Cuentas y en las creadas
+  con la app); «Guardar tus cuentas» copia todas, una por usuario, como lista para las notas o como tabla para una hoja de cálculo;
+  «Pegar» en la pantalla de inicio y en «Agregar cuenta» pone lo copiado en los campos. Las contraseñas van marcadas como sensibles.
+  Detalle en `ESPECIFICACION.md`, sección v1.261.
 
 ---
 

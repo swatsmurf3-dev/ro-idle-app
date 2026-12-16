@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 import roidle.app.ui.NuevoPersonajeVista
+import roidle.app.ui.CredencialVista
 import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
@@ -83,6 +84,7 @@ import roidle.app.ui.VistaMapas
 import roidle.app.ui.VistaObjeto
 import roidle.app.ui.VistaPersonaje
 import roidle.nucleo.Cuenta
+import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
 import roidle.nucleo.Recomendador
@@ -1843,6 +1845,43 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun cancelarCreacionDeCuentaNueva() = flujo.cancelarCreacion()
     override fun cerrarCuentaNueva() = flujo.cerrar()
     override fun copiarCuentaCreada(id: Long): String? = flujo.copiar(id)
+
+    // ── Copiar y pegar las cuentas (v1.261) ──────────────────────────────────────────────────────
+
+    override fun copiarDato(texto: String, aviso: String, sensible: Boolean): String? {
+        if (texto.isBlank()) return "No hay nada que copiar."
+        CuentasEnTexto.copiar(act, texto, sensible)
+        return aviso
+    }
+
+    override fun copiarCuentas(tabla: Boolean): String? {
+        val filas = CuentasEnTexto.todas(act, flujo.filasParaCopiar())
+        if (filas.isEmpty()) return "Todavía no hay cuentas guardadas en la app."
+        val texto = if (tabla) ListaDeCuentas.tabla(filas) else ListaDeCuentas.lista(filas, System.currentTimeMillis())
+        CuentasEnTexto.copiar(act, texto, sensible = true)
+        Registro.anotar("Cuentas: copiadas ${filas.size} en ${if (tabla) "tabla" else "lista"} (con las contraseñas).")
+        val cuales = if (filas.size == 1) "Copiada tu cuenta" else "Copiadas tus ${filas.size} cuentas"
+        val pega = if (filas.size == 1) "pégala" else "pégalas"
+        return if (tabla) "$cuales en tabla: $pega en una hoja de cálculo (cada dato va en su columna)."
+        else "$cuales en lista: $pega en tus notas."
+    }
+
+    override fun resumenDeCuentas(): String = CuentasEnTexto.resumen(CuentasEnTexto.todas(act, flujo.filasParaCopiar()))
+
+    override fun cuentasCopiadas(): List<CredencialVista> = leerCuentas(CuentasEnTexto.copiado(act))
+
+    override fun leerCuentas(texto: String): List<CredencialVista> =
+        ListaDeCuentas.leer(texto).map { CredencialVista(it.usuario, it.contrasena, it.personaje) }
+
+    override fun credencialesDe(clave: String): CredencialVista? {
+        val c = when {
+            clave == "p" -> Credenciales.leer(act)
+            clave.startsWith("a") -> clave.drop(1).toIntOrNull()?.let { Credenciales.leerAcompanante(act, it) }
+            else -> null
+        } ?: return null
+        if (c.usuario.isBlank()) return null
+        return CredencialVista(c.usuario.trim(), c.contrasena, c.personaje.trim())
+    }
 
     /** Al volver a la pantalla (de la página de registro, por ejemplo): «Crear cuenta» sigue donde quedó. */
     fun alVolver() = flujo.alVolver()
