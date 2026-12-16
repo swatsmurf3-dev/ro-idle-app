@@ -390,7 +390,7 @@ class MainActivity : ComponentActivity() {
             val atributos = k.panel(gap = 6)
             k.poner(atributos, k.rotulo("PROGRESIÓN DE ATRIBUTOS · OBJETIVOS POR NIVEL", Hud.AMBAR, 11f))
             abierta.fases.forEach { f ->
-                k.poner(atributos, k.texto("Nv ${f.hasta} · " + roidle.nucleo.Atributos.NOMBRES.zip(f.objetivo.lista()).joinToString(" · ") { (n, v) -> "$n $v" }, Hud.TINTA, 12f))
+                k.poner(atributos, k.texto("Nv ${f.hasta} · " + roidle.nucleo.Atributos.NOMBRES_DEL_JUEGO.zip(f.objetivo.lista()).joinToString(" · ") { (n, v) -> "$n $v" }, Hud.TINTA, 12f))
             }
             k.poner(col, atributos)
             val hab = k.panel(gap = 6)

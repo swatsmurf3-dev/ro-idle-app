@@ -50,12 +50,15 @@ La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesi�
 ## Los nombres del juego
 
 Lo que ve el jugador va con los nombres del juego en español. Los textos de las guías (`juego.json` y las escritas en la app) se
-corrigen al cargarse (`NombresDelJuego`: los nombres viejos de habilidades y clases, y en los cálculos los códigos y los monstruos).
-Lo que escribe la app (notas del combate y de los buffs, mensajes) va ya con el nombre del juego (`Maestrias.NOMBRES`,
-`Actuaciones.NOMBRES`, `CatalogoDeApoyo.TABLA`, `ClaseDelJuego.nombreEs`). Un nombre de habilidad o de clase que no sea el del
-juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva artículo delante): `NombresDelJuegoV242Test`
-avisa. Las pruebas que citan textos de la app usan el nombre del juego. Los monstruos, objetos y mapas dentro de la prosa de las
-guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana Thara», el monstruo «Thara Frog»).
+corrigen al cargarse (`NombresDelJuego`: los nombres viejos de habilidades y clases, y en los cálculos los códigos y los
+monstruos). Lo que escribe la app (notas del combate y de los buffs, mensajes) va ya con el nombre del juego (`Maestrias.NOMBRES`,
+`Actuaciones.NOMBRES`, `CatalogoDeApoyo.TABLA`, `ClaseDelJuego.nombreEs`). Los atributos, como los abrevia el juego (FUE, AGI,
+VIT, INT, DES, SUE): en las guías los corrige `NombresDelJuego.ATRIBUTOS`; lo que escribe la app usa `Atributos.NOMBRES_DEL_JUEGO`
+o `EquipoDeBuild.nombreDeBono` (`Atributos.NOMBRES`, STR…LUK, es solo la clave del parámetro «STR extra»). Un nombre de habilidad
+o de clase que no sea el del juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva artículo
+delante): `NombresDelJuegoV242Test` avisa. Las pruebas que citan textos de la app usan el nombre del juego. Los monstruos, objetos
+y mapas dentro de la prosa de las guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana Thara», el monstruo
+«Thara Frog»).
 
 ## El plan vigente
 

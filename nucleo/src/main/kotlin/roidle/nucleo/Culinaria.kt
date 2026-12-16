@@ -19,7 +19,7 @@ object Culinaria {
     private val ORDEN = listOf("str", "int", "vit", "agi", "dex", "luk")
     /** El icono de estado (EFST) de la comida de cada atributo, de la tabla del cliente: FOOD_STR 241 … FOOD_LUK 246. */
     val EFST = mapOf("str" to 241, "agi" to 242, "vit" to 243, "dex" to 244, "int" to 245, "luk" to 246)
-    private val NOMBRE = mapOf("str" to "FOR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "dex" to "DES", "luk" to "SOR")
+    private val NOMBRE = mapOf("str" to "FUE", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "dex" to "DES", "luk" to "SUE")
 
     /** Una comida: suma [suma] (el nivel de su libro) a [atributo] por 20 minutos. */
     data class Comida(val id: Int, val atributo: String, val suma: Int) {

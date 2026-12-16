@@ -74,7 +74,7 @@ Equipo y cartas (motor, porcentajes sobre la Espada de Dos Manos +5 de la plaza 
 | Carta Minorous | 104 % | 103 % | 114 % |
 | Espada de Dos Manos [2] con Hidra + Minorous | 119 % | 115 % | 128 % |
 | Eggyra en el calzado | 100 % | 104 % | 104 % |
-| Louva-a-Dios ×2 | 100 % | 105 % | 101 % |
+| Mantis ×2 | 100 % | 105 % | 101 % |
 
 La Carta Raydric en la capa baja las pociones un 21 %. Fases de equipo:
 - **Inicio** (1–29): Hoja, Vembrasa, Gafas de Protección, Ropa de Baño, Capucha y Sandalias.

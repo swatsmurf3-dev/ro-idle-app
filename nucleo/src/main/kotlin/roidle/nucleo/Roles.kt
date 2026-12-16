@@ -241,15 +241,15 @@ object DecisorDeRoles {
         return when (clase) {
             "Acolyte", "Priest" -> when {
                 a.int >= a.str && p.tiene(28) && a.int >= 1.3 * max(a.str, a.agi) -> Rol.APOYO to "clase de apoyo con INT alta y Curar"
-                else -> Rol.APOYO_ATAQUE to "clase de apoyo que también pega (STR ${a.str}, INT ${a.int})"
+                else -> Rol.APOYO_ATAQUE to "clase de apoyo que también pega (FUE ${a.str}, INT ${a.int})"
             }
             "Mage", "Wizard" -> Rol.MAGO to "clase mágica"
-            "Sage" -> if (a.str > a.int) Rol.CUERPO to "Sabio de batalla (STR > INT)" else Rol.MAGO to "clase mágica"
+            "Sage" -> if (a.str > a.int) Rol.CUERPO to "Sabio de batalla (FUE > INT)" else Rol.MAGO to "clase mágica"
             "Archer", "Hunter", "Gunslinger" -> Rol.DISTANCIA to "clase a distancia"
             "Bard", "Dancer" -> Rol.APOYO_ATAQUE to "canciones de apoyo y ataque a distancia"
             "Swordman", "Knight", "Crusader" -> when {
                 a.vit >= mayor || (clase == "Crusader" && a.vit >= 0.8 * mayor) -> Rol.TANQUE to "VIT ${a.vit} es su atributo fuerte"
-                else -> Rol.CUERPO to "pega cuerpo a cuerpo (STR ${a.str})"
+                else -> Rol.CUERPO to "pega cuerpo a cuerpo (FUE ${a.str})"
             }
             "Ninja" -> if (a.int >= a.str) Rol.MAGO to "Ninja de magia (INT alta)" else Rol.CUERPO to "Ninja de golpe"
             "Rogue" -> if (a.dex > a.str && p.armaTipo == "Bow") Rol.DISTANCIA to "Pícaro con arco" else Rol.CUERPO to "cuerpo a cuerpo"

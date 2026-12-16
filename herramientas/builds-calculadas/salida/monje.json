@@ -389,7 +389,7 @@
        [
         2627
        ],
-       "Broche con ranura; desde el 25, Cinturón (40.000 z) para la Carta Louva-a-Dios."
+       "Broche con ranura; desde el 25, Cinturón (40.000 z) para la Carta Mantis."
       ]
      ],
      "cartas": [
@@ -477,7 +477,7 @@
        [
         2608
        ],
-       "Cinturón (40.000 z, ranura) para la Louva-a-Dios; Rosario si no."
+       "Cinturón (40.000 z, ranura) para la Carta Mantis; Rosario si no."
       ],
       [
        "acessorio",
@@ -502,7 +502,7 @@
       [
        "acessorio",
        4079,
-       "Carta Louva-a-Dios (FUE +3; Campo de Louyang, abre al 25) en cada Cinturón."
+       "Carta Mantis (FUE +3; Campo de Louyang, abre al 25) en cada Cinturón."
       ],
       [
        "capa",
@@ -577,7 +577,7 @@
        [
         2608
        ],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ],
       [
        "acessorio",
@@ -585,7 +585,7 @@
        [
         2608
        ],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ]
      ],
      "cartas": [
@@ -622,7 +622,7 @@
       [
        "acessorio",
        4079,
-       "Louva-a-Dios (FUE +3)."
+       "Mantis (FUE +3)."
       ]
      ]
     },
@@ -690,7 +690,7 @@
        [
         2608
        ],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ],
       [
        "acessorio",
@@ -698,7 +698,7 @@
        [
         2608
        ],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ]
      ],
      "cartas": [
@@ -730,7 +730,7 @@
       [
        "acessorio",
        4079,
-       "Louva-a-Dios (FUE +3)."
+       "Mantis (FUE +3)."
       ]
      ]
     }

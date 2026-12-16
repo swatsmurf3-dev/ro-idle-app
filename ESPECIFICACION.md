@@ -7393,3 +7393,84 @@ subida dura hasta 1 h: no empieza de 07:00 a 09:00 (Brasilia), porque la entrada
 - `BalanceV206Test`: los datos son del contenido 274.
 - `MotorV217Test`: la poción con VIT negativa cura sin el bono.
 - El núcleo: 196 archivos de prueba, 1.119 pruebas, todas bien. La app, en «Pruebas».
+
+## El español de las guías, sus datos al día y los atributos como en el juego (v1.250, 16-dic-2026)
+
+**Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando».
+
+### Lo que pasaba
+
+1. **Restos del traductor automático en lo que se ve de las guías.** Las 14 guías de la comunidad que la app todavía muestra (Herrero
+   de zeny y de carrito, Alquimista de ácido, de homúnculo y potter, Asesino de katar y crítico, Pícaro de farmeo y de arco,
+   Superprincipiante normal y mago, Ninja mágico y de arrojadizas, Taekwon de patadas) y el equipo completo de las guías oficiales
+   traían frases a medio pasar del portugués: «usted apaña menos», «deixe-el regenerar», «solo vale se aparecer», «FOR +2», «Hasta el
+   Asesino Cruz usted usa escudo», «los alcantarillas». Las guías calculadas del Caballero, el Monje y el Sacerdote decían «Carta
+   Louva-a-Dios» (en el juego, Carta Mantis).
+2. **Datos que ya no son ciertos** en esas guías:
+   - el conjunto Angelical «cae al 30 % de monstruos débiles»: cae al 10 % de cinco mini jefes (Mastering, Eclipse, Toad, Vocal y
+     Vagabond Wolf) que solo viven en la Guarida de los Jefes I (abre al 30) y vuelven de 10 a 20 minutos después de caer;
+   - el Pure Potter «no tiene fuente» del Tubo de ensayo vacío: lo vende a 3 z el Mercader de Herramientas del interior de Geffen;
+   - las dos dagas, «sin efecto en combate»: el motor del juego tiene Maestría de Mano Derecha/Izquierda (la derecha pega el 50 % y la
+     izquierda el 30 %, +10 % por nivel cada una);
+   - el Homúnculo «sin habilidades»: las usa, y con la intimidad cordial (751 a 910) tiene +5 % de HP máximo, ATQ, ATQM y DEF; leal
+     (911 o más), +10 % (nota de parche 1.1.9);
+   - la Maestría de Ninja «aumenta el daño mágico»: solo recupera SP;
+   - el carrito, «confirme el alquiler»: se alquila en la Kafra, y sin él no hay Revolución Rodante;
+   - el Pure Potter dejaba la SUE en 98 porque «las dos en 99 costarían 1.274 puntos»: DES 99 y SUE 99 cuestan 1.256 de los 1.273 que
+     da el nivel 99, y con lo que sobra la VIT llega a 9.
+3. **«Mercader de Herramientas» salía «Comerciante de Herramientas»**: el corrector de las guías tomaba «Mercader» por el nombre viejo
+   de la clase.
+4. **Los atributos, en tres idiomas.** El juego en español los abrevia FUE, AGI, VIT, INT, DES y SUE (su catálogo: «FOR» y «STR» →
+   «FUE», «DEX» → «DES», «SOR» y «LUK» → «SUE»), y así los muestra la pantalla de la build. Pero las guías decían STR, DEX y LUK (y las
+   oficiales, FOR, DES y SOR); en inglés también los bonos de las piezas («DEX +2»), las runas, la nota del Rugido de Batalla («+4
+   STR»), el registro («Build: subí STR a 50.»), la ficha del personaje y las metas de la build en la pantalla clásica; y en portugués,
+   las comidas de la Culinaria («+5 FOR», «+3 SOR»).
+
+### Qué cambia
+
+1. **El equipo de las oficiales** (`herramientas/equipo-de-builds.py`, `AJUSTES` de la v1.250): con la copia de la wiki de hoy,
+   `buildsOficiales` sale con 114 textos corregidos (las frases enteras, en tú, con los nombres del juego) y con los atributos del
+   juego (el último ajuste: FOR y STR → FUE, DEX → DES, SOR y LUK → SUE).
+2. **Las guías calculadas**: «Carta Mantis» en las salidas del Caballero, el Monje y el Sacerdote, y `builds-calculadas.py` otra vez.
+3. **Las 14 guías de la comunidad**: el resumen, el equipo, las cartas, los cuidados y el por qué, reescritos en `juego.json` con los
+   datos de hoy (los del punto 2 de arriba). La fase final del Pure Potter (del 50 al 99) pasa a FUE 1 · AGI 1 · VIT 9 · INT 1 · DES
+   99 · SUE 99 (antes VIT 6 y SUE 98).
+4. **`NombresDelJuego.QUEDAN`**: las tiendas del juego que empiezan como la clase vieja (Mercader de Herramientas, de Flechas, de
+   Principiantes y Sepulcral) quedan como están.
+5. **Los atributos como en el juego**:
+   - al cargar las guías (las de `juego.json`, las calculadas, las trascendidas, las del Pistolero y las de `BuildsClases`),
+     `NombresDelJuego.ATRIBUTOS` cambia STR/FOR, DEX y LUK/SOR sueltos por FUE, DES y SUE, como los nombres viejos de habilidades;
+   - lo que escribe la app: `Atributos.NOMBRES_DEL_JUEGO` (el registro al subir un atributo, la bitácora, las metas de la build en la
+     pantalla clásica), `EquipoDeBuild.nombreDeBono` (los bonos de las piezas, los conjuntos, los pesos de las runas y la revisión del
+     Director), las comidas, las runas, la nota del Rugido de Batalla, los roles y la ficha del personaje;
+   - `Atributos.NOMBRES` (STR…LUK) queda como clave entre la sesión y la app (el parámetro «STR extra»).
+
+### Lo que queda
+
+- El ataque: el juego en español dice ATQ y MATQ; la app todavía escribe ATK y «ATK mágico» (y ATQM en la pantalla nueva).
+- Los monstruos, objetos y mapas dentro de la prosa de las guías oficiales siguen como en la wiki (la regla de `CLAUDE.md`).
+- Las guías viejas que la app ya no muestra (las reemplazaron las calculadas) conservan su texto en `juego.json`; las fuentes de las
+  calculadas (`herramientas/builds-calculadas/salida`) siguen con STR, DEX y LUK: se corrigen al cargarse.
+
+### Comprobar en vivo
+
+- Guías › Superprincipiante: «El conjunto Angelical cae al 10 % de los mini jefes de la Guarida de los Jefes I…».
+- Guías › Alquimista (potter): el Tubo de ensayo vacío en el Mercader de Herramientas del interior de Geffen; la meta final con DES 99
+  y SUE 99.
+- En las piezas de una guía: «DES +2» (Guantes), «SUE +2» (Rosario). En el registro, al subir un punto: «Build: subí FUE a 50.».
+
+### Comprobado
+
+- `GuiasEnEspanolV250Test` (7 pruebas):
+  - ninguna guía que se ve (ni su parte trascendida) trae restos del portugués;
+  - el conjunto Angelical: cada pieza al 10 % de su mini jefe, que solo vive en la Guarida de los Jefes I (abre al 30); solo para
+    Principiante y Superprincipiante; HP +900 y SP +100 con las cinco;
+  - el Pure Potter: la fase final, los 1.273 puntos del nivel 99 (628 por cada atributo a 99), el Tubo de ensayo a 3 z en Geffen y los
+    precios que cita;
+  - lo que cambió en el motor: las dos dagas, la Maestría de Ninja, el Homúnculo y el carrito;
+  - los textos de las oficiales (también las que hoy ninguna guía usa), sin portugués ni atributos viejos; la Carta Mantis;
+  - los atributos: ninguna guía con STR, DEX, LUK, FOR o SOR; el corrector deja «DESTREZA» y «SM_STR»; los bonos, las comidas y las
+    runas;
+  - las tiendas del Mercader no son la clase.
+- `SesionTest`, `NombresDelJuegoV242Test`, `PesosDeAtributosV225Test` y `EquipoDeBuildTest`, con las abreviaturas del juego.
+- El núcleo: 197 archivos de prueba, 1.126 pruebas, todas bien. La app, en «Pruebas».

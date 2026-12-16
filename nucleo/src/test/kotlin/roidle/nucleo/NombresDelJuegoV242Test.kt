@@ -33,7 +33,7 @@ class NombresDelJuegoV242Test {
         assertEquals("1hSword", yo.armaTipo)
         val notas = Maestrias.aplicar(yo, mapOf(Maestrias.MAESTRIA_ESPADA to 10, Maestrias.GRITO_DE_GUERRA to 5), setOf(Maestrias.GRITO_DE_GUERRA)).notasHabilidades
         assertTrue("Maestría de Espada +40 ATK" in notas, notas.toString())
-        assertTrue("Rugido de Batalla +4 STR" in notas, notas.toString())
+        assertTrue("Rugido de Batalla +4 FUE" in notas, notas.toString())
         val (_, nota) = Actuaciones.cancion(yo, Actuaciones.DANCA_CIGANA, 10, Atributos(1, 1, 1, 50, 1, 1), 10)!!
         assertTrue(nota.startsWith("Servicio para Ti: SP +"), nota)
         assertEquals("Mejorar Concentración", Buffs.nombre(Buffs.CONCENTRACION))
@@ -42,7 +42,7 @@ class NombresDelJuegoV242Test {
     @Test fun `un texto de guia con los nombres del juego`() {
         assertEquals("Bailarina — Híbrida (látigo, Flecha Honda 1 y danzas)", nombres.corregir("Odalisca — Híbrida (látigo, Tirachinas 1 y danzas)"))
         // El artículo sigue al nombre nuevo; a los verbos el juego no les pone.
-        assertEquals("DEX/AGI como arquero para el Ataque Musical.", nombres.corregir("DEX/AGI como arquero para la Flecha Melódica."))
+        assertEquals("DES/AGI como arquero para el Ataque Musical.", nombres.corregir("DEX/AGI como arquero para la Flecha Melódica."))
         assertEquals("La Guardia solo funciona con escudo.", nombres.corregir("El Bloqueo solo funciona con escudo."))
         assertEquals("Más VIT para aguantar el costo de vida de la Gran Cruz.", nombres.corregir("Más VIT para aguantar el costo de vida del Crux Magnum."))
         assertEquals("Al ser atacado, liga Mejorar Concentración solo.", nombres.corregir("Al ser atacado, liga el Concentrar solo."))

@@ -156,7 +156,7 @@ data class CartaDeRanura(val ranura: RanuraDeBuild, val item: Int, val porque: S
 /** El equipo de una fase de la build (niveles [desde]..[hasta]). */
 data class EquipoDeFase(val nombre: String, val desde: Int, val hasta: Int, val piezas: List<PiezaDeBuild>, val cartas: List<CartaDeRanura>)
 
-/** STR, AGI, VIT, INT, DEX, LUK (en ese orden, como los ids 13 a 18 del juego). */
+/** FUE, AGI, VIT, INT, DES, SUE (en ese orden, como los ids 13 a 18 del juego). */
 data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val dex: Int, val luk: Int) {
     fun lista(): List<Int> = listOf(str, agi, vit, int, dex, luk)
     fun con(indice: Int, valor: Int): Atributos {
@@ -165,7 +165,10 @@ data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val
     }
 
     companion object {
+        /** Las claves de cada atributo entre la sesión y la app (el parámetro «STR extra»); en pantalla van [NOMBRES_DEL_JUEGO]. */
         val NOMBRES = listOf("STR", "AGI", "VIT", "INT", "DEX", "LUK")
+        /** Como los abrevia el juego en español (v1.250; su catálogo: FOR → FUE, DEX → DES, SOR → SUE): lo que ve quien juega. */
+        val NOMBRES_DEL_JUEGO = listOf("FUE", "AGI", "VIT", "INT", "DES", "SUE")
         /** Las claves de cada atributo en los bonos de los datos del juego, en el mismo orden. */
         val CLAVES = listOf("for", "agi", "vit", "int", "des", "sor")
 

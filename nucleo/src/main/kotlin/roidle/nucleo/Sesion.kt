@@ -2219,12 +2219,12 @@ class Sesion(
                     atrPedido = null
                     if (ok == 1) {
                         atributos?.let { atributos = it.con(tipo - 13, valor) }
-                        linea("Build: subí ${Atributos.NOMBRES[tipo - 13]} a $valor.")
+                        linea("Build: subí ${Atributos.NOMBRES_DEL_JUEGO[tipo - 13]} a $valor.")
                     } else {
                         // Rechazado (tope o costo distinto del que calcula la app): no se vuelve a pedir en 5 min (antes se
                         // pedía cada medio segundo para siempre).
                         atrSaltados[tipo - 13] = ahora + 300_000
-                        linea("Build: el servidor no dejó subir ${Atributos.NOMBRES[tipo - 13]}; lo dejo 5 min y sigo con otro.")
+                        linea("Build: el servidor no dejó subir ${Atributos.NOMBRES_DEL_JUEGO[tipo - 13]}; lo dejo 5 min y sigo con otro.")
                     }
                     esperarBuildHasta = ahora + 500
                     avisarPuntos()
@@ -3188,7 +3188,7 @@ class Sesion(
         atrPedido?.let {
             // Pasaron 4 s sin respuesta del servidor: ese atributo se deja 5 min (si no, se pedía para siempre).
             atrSaltados[it] = ahora + 300_000
-            linea("Build: el servidor no contestó al subir ${Atributos.NOMBRES[it]}; lo dejo 5 min.")
+            linea("Build: el servidor no contestó al subir ${Atributos.NOMBRES_DEL_JUEGO[it]}; lo dejo 5 min.")
             atrPedido = null
         }
         val atr = atributos

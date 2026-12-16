@@ -232,7 +232,7 @@ object Maestrias {
         if (yo.medioComoGrande && !perfecto && !yo.sinCastigoDeTamano) notas += "montado con lanza: al mediano como al grande"
         if (yo.montado == false && nv(BRANDIR_LANZA) > 0 && BRANDIR_LANZA in usaElBot) notas += "${nombre(BRANDIR_LANZA)}: solo sale montado en el Peco Peco"
         val grito = if (nv(GRITO_DE_GUERRA) > 0 && GRITO_DE_GUERRA in usaElBot) 4 else 0
-        if (grito > 0) notas += "${nombre(GRITO_DE_GUERRA)} +4 STR"
+        if (grito > 0) notas += "${nombre(GRITO_DE_GUERRA)} +4 FUE"
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,

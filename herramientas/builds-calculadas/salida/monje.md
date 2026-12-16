@@ -186,7 +186,7 @@ Las cartas de arma se compararon ayer al 70 (`res-cartas-arma.txt`): Hidra contr
 Lo que vende la plaza y la Monje puede usar:
 - Solideo (DEF 4), Manto Sagrado (DEF 6, DEF mágica 5) o Abrigo, Broquel y Sobrepeliz;
 - Zapatos: las Botas no las usa la Monje;
-- Cinturón con ranura para la Louva-a-Dios (FUE +3);
+- Cinturón con ranura para la Carta Mantis (FUE +3);
 - Puño y Dedos Afilados.
 
 La fase de Aprendiz (1–9) usa equipo del Aprendiz (Cuchillo, Bandana, Jubón) para que ninguna pieza pida más nivel que el inicio de su fase.
