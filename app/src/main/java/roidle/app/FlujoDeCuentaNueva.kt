@@ -56,6 +56,11 @@ class FlujoDeCuentaNueva(
     private var vigente: Any? = null
     private var creandoId = 0L
     private var paso = ""
+    /**
+     * La que espera su turno para crear el personaje (v1.260): se creó otra cuenta (o pediste su personaje) mientras la app creaba el
+     * de otra. Sigue sola al terminar (bien, mal o cancelada) la de ahora.
+     */
+    private var pendiente = 0L
     /** Por qué no se creó el personaje de cada una (y si fue por el nombre), y dónde quedó la que se terminó en esta sesión. */
     private val avisos = HashMap<Long, String>()
     private val nombreEnUso = HashSet<Long>()
@@ -72,8 +77,8 @@ class FlujoDeCuentaNueva(
 
     // ── Lo que pide la pantalla ──────────────────────────────────────────────────────────────────────
 
+    /** Datos nuevos. Si está creando el personaje de otra, eso sigue (v1.260: antes no dejaba crear otra cuenta hasta terminar). */
     fun generar(femenino: Boolean): String? {
-        if (creandoId != 0L) return "Espera: está creando el personaje."
         val id = maxOf(System.currentTimeMillis(), (lista.maxOfOrNull { it.generada } ?: 0L) + 1)
         val c = CuentasNuevas.generar(rnd, femenino, id, correoParaLaProxima())
         guardar(c)
@@ -134,7 +139,8 @@ class FlujoDeCuentaNueva(
         if (sigue) {
             enviada = 0L
             elegir(id)
-            if (!c!!.conPersonaje && creandoId == 0L) crearPersonaje(c)
+            // Con otro personaje creándose, espera su turno (v1.260).
+            if (!c!!.conPersonaje) { if (creandoId == 0L) crearPersonaje(c) else if (creandoId != id) pendiente = id }
         }
         pintar()
     }
@@ -143,15 +149,46 @@ class FlujoDeCuentaNueva(
         var c = lista.firstOrNull { it.generada == id } ?: return "Esa cuenta ya no está."
         if (c.creada == 0L) return "Primero hay que crear la cuenta en el juego."
         if (c.conPersonaje) return "Ya tiene su personaje."
-        if (creandoId != 0L) return if (creandoId == id) null else "Espera: está creando otro personaje."
+        if (creandoId == id) return null
         if (otroNombre) {
             c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd))
             guardar(c)
         }
         elegir(id)
         CrearPersonaje.rechazo(CrearPersonaje.normalizar(c.personaje))?.let { avisos[id] = it; pintar(); return it }
+        // Se está creando el de otra: este va después, solo (v1.260; antes había que volver a tocarlo).
+        if (creandoId != 0L) {
+            pendiente = id
+            avisos.remove(id)
+            pintar()
+            return "Va después del personaje que se está creando en la otra cuenta."
+        }
         crearPersonaje(c)
         return null
+    }
+
+    /**
+     * Corta la creación del personaje en curso (v1.260): la cuenta queda en la lista sin personaje, para crearlo cuando quieras. Si otra
+     * esperaba su turno, sigue esa.
+     */
+    fun cancelarCreacion() {
+        val id = creandoId
+        if (id == 0L) return
+        cortar?.invoke()
+        cortar = null; vigente = null; creandoId = 0L; paso = ""
+        avisos[id] = "Cancelaste la creación del personaje. Puedes crearlo cuando quieras, aquí o en la lista de abajo."
+        nombreEnUso -= id
+        Registro.anotar("Crear cuenta: cancelada la creación del personaje de ${lista.firstOrNull { it.generada == id }?.usuario ?: "la cuenta"}.")
+        seguirConLaPendiente()
+        pintar()
+    }
+
+    /** La que esperaba su turno, si sigue sin personaje (v1.260). */
+    private fun seguirConLaPendiente() {
+        val id = pendiente
+        pendiente = 0L
+        if (id == 0L || creandoId != 0L) return
+        lista.firstOrNull { it.generada == id && it.creada > 0L && !it.conPersonaje }?.let { crearPersonaje(it) }
     }
 
     /** Lo terminado se cierra (queda en la lista); un borrador o una a medias quedan para la próxima vez. */
@@ -182,6 +219,7 @@ class FlujoDeCuentaNueva(
 
     private fun crearPersonaje(c: CuentaNueva) {
         cortar?.invoke()
+        if (pendiente == c.generada) pendiente = 0L
         probadas += c.generada
         avisos.remove(c.generada)
         nombreEnUso.remove(c.generada)
@@ -197,11 +235,12 @@ class FlujoDeCuentaNueva(
     private fun alCrear(id: Long, v: CreacionVista) {
         when (v.estado) {
             EstadoCreacion.CREANDO -> paso = v.paso.ifBlank { paso }
-            EstadoCreacion.LISTO -> { cortar = null; vigente = null; creandoId = 0L; paso = ""; ponerEnUso(id, v.nombre) }
+            EstadoCreacion.LISTO -> { cortar = null; vigente = null; creandoId = 0L; paso = ""; ponerEnUso(id, v.nombre); seguirConLaPendiente() }
             EstadoCreacion.FALLO -> {
                 cortar = null; vigente = null; creandoId = 0L; paso = ""
                 avisos[id] = "El personaje no se creó: ${v.motivo}"
                 if (v.motivo == CrearPersonaje.EN_USO) nombreEnUso += id else nombreEnUso -= id
+                seguirConLaPendiente()
             }
             EstadoCreacion.NADA -> Unit
         }
@@ -253,6 +292,7 @@ class FlujoDeCuentaNueva(
     /** Cómo la usa la app ahora (puede haber cambiado después de crearla). */
     private fun dondeEsta(c: CuentaNueva): String {
         if (c.generada == creandoId) return "Creando su personaje"
+        if (c.generada == pendiente) return "Su personaje va después"
         if (!c.conPersonaje) return "Falta su personaje"
         val u = c.usuario.trim()
         if (Credenciales.leer(contexto).usuario.trim().equals(u, true)) return "Tu principal"
@@ -288,9 +328,11 @@ class FlujoDeCuentaNueva(
             c.conPersonaje -> EstadoCuentaNueva.LISTA
             else -> EstadoCuentaNueva.SIN_PERSONAJE
         }
-        val aviso = when (estado) {
-            EstadoCuentaNueva.BORRADOR -> c.aviso
-            EstadoCuentaNueva.SIN_PERSONAJE -> avisos[c.generada] ?: "La cuenta ya está en el juego; falta crear su personaje."
+        val aviso = when {
+            estado == EstadoCuentaNueva.BORRADOR -> c.aviso
+            estado == EstadoCuentaNueva.SIN_PERSONAJE && c.generada == pendiente ->
+                "Su personaje va después del que se está creando en la otra cuenta: sigue solo."
+            estado == EstadoCuentaNueva.SIN_PERSONAJE -> avisos[c.generada] ?: "La cuenta ya está en el juego; falta crear su personaje."
             else -> ""
         }
         val destino = when (estado) {

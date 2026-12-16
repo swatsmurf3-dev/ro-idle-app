@@ -25,6 +25,9 @@ class CreadorDePersonajes(private val alCambiar: (CreacionVista) -> Unit) {
     private var sesion: Sesion? = null
     @Volatile private var terminado = false
     @Volatile private var vista = CreacionVista()
+    /** El paso de la sesión y cuánto lleva fuera de la fila de entrada (en la fila espera lo que haga falta: dice el lugar). */
+    @Volatile private var pasoActual: Paso? = null
+    private var segundosFueraDeLaFila = 0
 
     fun crear(usuario: String, contrasena: String, nuevo: NuevoPersonaje) {
         cambiar(CreacionVista(EstadoCreacion.CREANDO, "Leyendo la versión del juego", nuevo.nombre, usuario = usuario))
@@ -42,14 +45,21 @@ class CreadorDePersonajes(private val alCambiar: (CreacionVista) -> Unit) {
                 sesion = s
                 s.iniciar(Cuenta(usuario, contrasena, "", crear = nuevo), config, System.currentTimeMillis())
                 hilo.scheduleWithFixedDelay({
-                    try { if (!terminado) sesion?.tic(System.currentTimeMillis()) } catch (e: Exception) { fallo("Error de la app: ${e.message}") }
+                    try {
+                        if (!terminado) {
+                            sesion?.tic(System.currentTimeMillis())
+                            // Con dos reintentos de la sesión cabe de sobra; nunca se queda «creando» para siempre (v1.260: sin contar la fila).
+                            if (pasoActual != Paso.FILA && ++segundosFueraDeLaFila >= LIMITE_S) {
+                                sesion?.detener("Se acabó el tiempo.")
+                                fallo(CrearPersonaje.TARDO)
+                            }
+                        }
+                    } catch (e: Exception) { fallo("Error de la app: ${e.message}") }
                 }, 1, 1, TimeUnit.SECONDS)
             } catch (e: Exception) {
                 fallo("No pude empezar: ${e.javaClass.simpleName} · ${e.message}")
             }
         }
-        // Con dos reintentos de la sesión cabe de sobra; nunca se queda «creando» para siempre.
-        hilo.schedule({ if (!terminado) { sesion?.detener("Se acabó el tiempo."); fallo(CrearPersonaje.TARDO) } }, 180, TimeUnit.SECONDS)
     }
 
     /** Lo corta (sin avisar nada más): la cuenta queda libre. */
@@ -62,9 +72,11 @@ class CreadorDePersonajes(private val alCambiar: (CreacionVista) -> Unit) {
         if (terminado) return
         when (e) {
             is Evento.Linea -> Registro.anotar("Crear personaje: ${e.texto}")
-            is Evento.CambioDePaso -> pasoTexto(e.paso)?.let { cambiar(vista.copy(paso = it)) }
+            is Evento.CambioDePaso -> { pasoActual = e.paso; pasoTexto(e.paso)?.let { cambiar(vista.copy(paso = it)) } }
+            // Lo que hace dentro de cada paso (v1.260): la fila con su lugar, el pedido, la revisión de la lista, el reintento.
+            is Evento.Creando -> cambiar(vista.copy(paso = e.paso))
             is Evento.Creacion -> {
-                terminar(if (e.ok) vista.copy(estado = EstadoCreacion.LISTO, nombre = e.nombre, ranura = e.ranura, paso = "")
+                terminar(if (e.ok) vista.copy(estado = EstadoCreacion.LISTO, nombre = e.nombre, ranura = e.ranura, paso = "", yaEstaba = e.yaEstaba)
                     else vista.copy(estado = EstadoCreacion.FALLO, motivo = e.motivo, paso = ""))
             }
             // Se detuvo sin decir cómo terminó (no debería pasar): se cuenta como fallida, con su motivo.
@@ -76,7 +88,7 @@ class CreadorDePersonajes(private val alCambiar: (CreacionVista) -> Unit) {
     private fun pasoTexto(p: Paso): String? = when (p) {
         Paso.CUENTA -> "Entrando a la cuenta"
         Paso.FILA -> "En la fila de entrada"
-        Paso.PERSONAJES -> "Creando personaje..."
+        Paso.PERSONAJES -> "Leyendo los personajes de la cuenta"
         Paso.ESPERANDO -> "Esperando para reintentar"
         else -> null
     }
@@ -93,6 +105,11 @@ class CreadorDePersonajes(private val alCambiar: (CreacionVista) -> Unit) {
     }
 
     private fun cambiar(v: CreacionVista) { vista = v; alCambiar(v) }
+
+    companion object {
+        /** Lo más que espera fuera de la fila de entrada antes de decir que el servidor tardó (con los reintentos, cabe de sobra). */
+        const val LIMITE_S = 180
+    }
 
     /** La dirección y la versión del juego, como al conectar (sin la versión, el servidor rechaza la entrada). */
     private fun leerConfig(red: RedOkHttp): ConfigServidor {

@@ -92,6 +92,8 @@ interface ControlUi {
     fun crearCuenta(): String? = null
     /** Crea (o vuelve a intentar) el personaje de la cuenta [id], ya creada; con [otroNombre], le inventa otro antes. */
     fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean = false): String? = null
+    /** Corta la creación del personaje en curso (v1.260): la cuenta queda en la lista, para crearlo después. */
+    fun cancelarCreacionDeCuentaNueva() {}
     /** Cierra lo terminado de «Crear cuenta» (la cuenta queda en la lista; el borrador, guardado). */
     fun cerrarCuentaNueva() {}
     /** Copia todos los datos de la cuenta creada [id] (para guardarlos donde quieras). */

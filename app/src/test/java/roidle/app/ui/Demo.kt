@@ -420,6 +420,10 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
         roidle.nucleo.CuentaNueva(c.nombre, c.telefono, c.correo, c.usuario, c.contrasena, c.femenino, c.personaje, c.peinado, c.color, generada = c.id))
     override fun crearCuenta(): String? = null
     override fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean): String? = null
+    override fun cancelarCreacionDeCuentaNueva() {
+        cuentaDemo = cuentaDemo?.takeIf { it.estado == EstadoCuentaNueva.CREANDO_PERSONAJE }
+            ?.copy(estado = EstadoCuentaNueva.SIN_PERSONAJE, paso = "", aviso = "Cancelaste la creación del personaje.") ?: cuentaDemo
+    }
     override fun cerrarCuentaNueva() { if (cuentaDemo?.estado == EstadoCuentaNueva.LISTA) cuentaDemo = null }
     override fun copiarCuentaCreada(id: Long) = "Copiados el usuario, la contraseña y los demás datos."
     override fun conectarConLiderEnNavegador(): String? = null

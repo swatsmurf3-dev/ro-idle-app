@@ -106,9 +106,11 @@ class CapturasTest {
         capturar("16g2-crear-cuenta-sin-correo", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(correo = ""))) { it.crearCuenta = true }
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaRechazada() = capturar("16h-crear-cuenta-rechazada",
         ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(aviso = "Este usuario ya existe."))) { it.crearCuenta = true }
-    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun crearCuentaPersonaje() = capturar("16i-crear-cuenta-personaje",
-        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.CREANDO_PERSONAJE, paso = "Entrando a la cuenta"))) { it.crearCuenta = true }
-    @Test @Config(qualifiers = "w396dp-h1400dp-xhdpi") fun crearCuentaSinPersonaje() = capturar("16j-crear-cuenta-sin-personaje",
+    // v1.260: el paso que dice la sesión, «Cancelar» y «Crear otra cuenta» mientras crea el personaje.
+    @Test @Config(qualifiers = "w396dp-h1400dp-xhdpi") fun crearCuentaPersonaje() = capturar("16i-crear-cuenta-personaje",
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.CREANDO_PERSONAJE,
+            paso = "Reintento en 5 s (2.º intento de 3): el servidor no contestó en 45 s (paso: personajes)"))) { it.crearCuenta = true }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun crearCuentaSinPersonaje() = capturar("16j-crear-cuenta-sin-personaje",
         ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.SIN_PERSONAJE,
             aviso = "El personaje no se creó: Este nombre ya está en uso.", nombreEnUso = true))) { it.crearCuenta = true }
     @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun crearCuentaLista() = capturar("16k-crear-cuenta-lista",

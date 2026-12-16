@@ -483,7 +483,7 @@ enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
 
 /**
  * «Crear personaje»: [paso] es lo que hace ahora (mientras crea); [nombre] y [ranura] (desde 0), el creado; [motivo], por qué no se
- * pudo (el texto del juego); [usuario], la cuenta.
+ * pudo (el texto del juego); [usuario], la cuenta. [yaEstaba] (v1.260): ese personaje ya estaba en la cuenta y no hizo falta crearlo.
  */
 @Immutable data class CreacionVista(
     val estado: EstadoCreacion = EstadoCreacion.NADA,
@@ -492,6 +492,7 @@ enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
     val ranura: Int = -1,
     val motivo: String = "",
     val usuario: String = "",
+    val yaEstaba: Boolean = false,
 )
 
 /** Lo elegido en «Crear personaje»: [peinado] de 1 a 29 y [color] de 0 a 8, como en el juego. */

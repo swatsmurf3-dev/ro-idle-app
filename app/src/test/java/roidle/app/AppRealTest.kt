@@ -387,6 +387,85 @@ class AppRealTest {
     }
 
     /**
+     * Mientras crea el personaje de una cuenta (v1.260): se puede cancelar y crear otra cuenta; la otra espera su turno y sigue sola
+     * al cancelar la primera. Antes, con el personaje sin crear, la tarjeta no dejaba empezar otra cuenta.
+     */
+    @Test
+    fun mientrasCreaElPersonajeSePuedeCancelarYCrearOtraCuenta() {
+        val pedidos = ArrayList<String>()
+        val avisos = HashMap<String, (CreacionVista) -> Unit>()
+        val cortadas = ArrayList<String>()
+        val antes = FlujoDeCuentaNueva.crearEnElJuego
+        FlujoDeCuentaNueva.crearEnElJuego = { usuario, _, _, alCambiar ->
+            pedidos += usuario
+            avisos[usuario] = alCambiar
+            val cancelar: () -> Unit = { cortadas += usuario }
+            cancelar
+        }
+        try {
+            limpiarCuentas()
+            val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+            val manejador = android.os.Handler(Looper.getMainLooper())
+            val ahora = System.currentTimeMillis()
+            val correo = "jugador.de.prueba@gmail.com"
+
+            // La primera, recién creada en la página: la app crea su personaje.
+            val a = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(21), false, ahora - 120_000L, correo)
+                .let { CrearCuentaActivity.hecha(it, null, null, ahora - 30_000L) }
+            Credenciales.cambiarCuentaNueva(ctx, a)
+            Credenciales.guardarCuentaNuevaActual(ctx, a.generada)
+            val f = FlujoDeCuentaNueva(ctx, manejador, conectar = { null }, abrirPagina = {})
+            f.alVolver()
+            esperar(100)
+            assertEquals(listOf(a.usuario), pedidos)
+            avisos[a.usuario]!!(CreacionVista(EstadoCreacion.CREANDO, "Pidiendo al juego que cree a ${a.personaje} (espacio 1 de 9)"))
+            esperar(100)
+            assertEquals("Pidiendo al juego que cree a ${a.personaje} (espacio 1 de 9)", f.vista!!.paso)
+
+            // «Crear otra cuenta» mientras tanto: la de antes sigue creándose.
+            assertNull(f.generar(true))
+            assertEquals(EstadoCuentaNueva.BORRADOR, f.vista!!.estado)
+            assertEquals(correo, f.vista!!.correo)
+            assertEquals("Creando su personaje", f.creadas.first { it.id == a.generada }.donde)
+            assertNull(f.crear())
+            val b0 = Credenciales.cuentasNuevas(ctx).first { it.generada == f.vista!!.id }
+            Credenciales.cambiarCuentaNueva(ctx, CrearCuentaActivity.hecha(b0, null, null, System.currentTimeMillis()))
+            f.alVolver()
+            esperar(100)
+            // Espera su turno: no se cortó la primera.
+            assertEquals(listOf(a.usuario), pedidos)
+            assertEquals(emptyList<String>(), cortadas)
+            assertEquals(EstadoCuentaNueva.SIN_PERSONAJE, f.vista!!.estado)
+            assertEquals("Su personaje va después del que se está creando en la otra cuenta: sigue solo.", f.vista!!.aviso)
+            assertEquals("Su personaje va después", f.creadas.first { it.id == b0.generada }.donde)
+
+            // Pedirlo a mano también la deja en espera; la que se está creando no se pide dos veces.
+            assertEquals("Va después del personaje que se está creando en la otra cuenta.", f.crearPersonajeDe(b0.generada, otroNombre = false))
+            assertNull(f.crearPersonajeDe(a.generada, otroNombre = false))
+            assertEquals(listOf(a.usuario), pedidos)
+
+            // «Cancelar» la primera: queda sin personaje y sigue la segunda.
+            f.cancelarCreacion()
+            esperar(100)
+            assertEquals(listOf(a.usuario), cortadas)
+            assertEquals(listOf(a.usuario, b0.usuario), pedidos)
+            assertEquals("Falta su personaje", f.creadas.first { it.id == a.generada }.donde)
+            assertEquals("Creando su personaje", f.creadas.first { it.id == b0.generada }.donde)
+
+            // Lo que avisa la cortada ya no cambia nada; la segunda termina bien.
+            avisos[a.usuario]!!(CreacionVista(EstadoCreacion.LISTO, nombre = a.personaje, ranura = 0))
+            avisos[b0.usuario]!!(CreacionVista(EstadoCreacion.LISTO, nombre = b0.personaje, ranura = 0, yaEstaba = true))
+            esperar(100)
+            assertEquals("Falta su personaje", f.creadas.first { it.id == a.generada }.donde)
+            assertEquals(b0.personaje, f.creadas.first { it.id == b0.generada }.personaje)
+            assertEquals("Tu principal", f.creadas.first { it.id == b0.generada }.donde)
+        } finally {
+            FlujoDeCuentaNueva.crearEnElJuego = antes
+            limpiarCuentas()
+        }
+    }
+
+    /**
      * La página de registro dentro de la app (v1.259): cuando el juego la acepta con pase de entrada, la página quiere ir al juego
      * (play…/#entrada=usuario.pase). La app no va: guarda la cuenta como creada, con el usuario que dijo el juego, y vuelve.
      */

@@ -556,6 +556,10 @@ fases 1 a 4 estén hechas.
   ficción), usuario, contraseña y personaje, y los guarda; el correo es el del jugador (el juego pide uno de verdad) y la app lo
   recuerda. La página oficial se abre ya escrita: la persona toca «Registrarme» (y la casilla de Cloudflare si sale) y la app hace lo
   demás: crea el personaje y lo pone a cazar, de principal o de acompañante. Detalle en `ESPECIFICACION.md`, sección v1.259.
+- ✓ v1.260 · **La creación del personaje ya no se queda trabada** (pedido del 16-dic): en una cuenta nueva la lista de personajes
+  llega vacía o con el número nuevo de página (0x0b72), y sin el estado del PIN la app no pedía nunca el personaje. Ahora lo pide, dice
+  en qué paso va, usa el personaje si ya estaba y nunca pasa de 3 minutos fuera de la fila. Mientras crea: «Cancelar» y «Crear otra
+  cuenta» (su personaje va después, solo). Detalle en `ESPECIFICACION.md`, sección v1.260.
 
 ---
 

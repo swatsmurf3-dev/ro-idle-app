@@ -130,11 +130,22 @@ private fun ColumnScope.YaCreada(control: ControlUi, nav: EstadoNav, v: CuentaNu
         }, nunito(14f, 700, c.tinta2, alto = 1.4f))
     }
     when (v.estado) {
-        EstadoCuentaNueva.CREANDO_PERSONAJE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icono("hourglass", c.oro, 16f)
-            Texto("Creando a ${v.personaje}: ${v.paso.ifBlank { "empezando" }.replaceFirstChar { it.lowercase() }}…", nunito(13.5f, 700, c.tinta2),
-                Modifier.weight(1f), lineas = 2)
+        EstadoCuentaNueva.CREANDO_PERSONAJE -> {
+            // El paso, como lo dice la sesión (la fila, el pedido, la revisión, el reintento), sin puntos repetidos (v1.260).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icono("hourglass", c.oro, 16f, Modifier.padding(top = 2.dp))
+                Texto("Creando a ${v.personaje}: ${v.paso.ifBlank { "empezando" }.trimEnd('.', '…', ' ').replaceFirstChar { it.lowercase() }}…",
+                    nunito(13.5f, 700, c.tinta2, alto = 1.4f), Modifier.weight(1f), lineas = 3)
+            }
+            Texto("Suele tardar unos segundos. Si tarda, aquí dice por qué. Puedes cancelar y crearlo después desde la lista, o crear otra " +
+                "cuenta mientras tanto.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                BotonSecundario("Cancelar", Modifier.weight(1f), alto = 44f, relleno = relleno, icono = "x") { control.cancelarCreacionDeCuentaNueva() }
+                BotonSecundario("Crear otra cuenta", Modifier.weight(1f), alto = 44f, relleno = relleno, icono = "user-plus") {
+                    nav.aviso.mostrar(control.generarCuenta(v.femenino))
+                }
+            }
         }
         EstadoCuentaNueva.SIN_PERSONAJE -> {
             Caja(c.ambar, "circle-alert") { Texto(v.aviso, nunito(13.5f, 700, c.tinta, alto = 1.4f)) }
@@ -143,6 +154,10 @@ private fun ColumnScope.YaCreada(control: ControlUi, nav: EstadoNav, v: CuentaNu
             }
             BotonSecundario("Crear a ${v.personaje} otra vez", Modifier.fillMaxWidth(), alto = 44f, icono = "refresh-cw") {
                 nav.aviso.mostrar(control.crearPersonajeDeCuentaNueva(v.id))
+            }
+            // v1.260: antes, con una cuenta sin personaje, no había cómo empezar otra.
+            BotonSecundario("Crear otra cuenta", Modifier.fillMaxWidth(), alto = 44f, icono = "user-plus") {
+                nav.aviso.mostrar(control.generarCuenta(v.femenino))
             }
         }
         else -> {

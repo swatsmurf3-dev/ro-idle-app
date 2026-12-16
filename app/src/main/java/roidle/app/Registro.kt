@@ -1316,7 +1316,7 @@ object Registro {
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.MisionRechazada -> Unit
             // Solo la sesión de «Crear personaje» (v1.256), que no pasa por aquí.
-            is Evento.Creacion -> Unit
+            is Evento.Creacion, is Evento.Creando -> Unit
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
                 else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = tr.misiones(it); misionesCrudo = e.texto }

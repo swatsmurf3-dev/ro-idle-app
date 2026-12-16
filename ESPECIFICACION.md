@@ -8235,3 +8235,87 @@ funciona»; y después: «Que también invente los demás datos, con un botón g
   la lista de las creadas.
 - Ya junto con main (v1.252 a v1.255): la app, 72 pruebas; el núcleo, 1171. Todas bien (con el SDK de Android bajado en la sesión).
   Las dos, en «Pruebas».
+
+## La creación del personaje ya no se queda trabada; otra cuenta mientras tanto (v1.260, 16-dic-2026)
+
+**Pedido** (Angel, con la captura de una cuenta recién creada en «Creando su personaje»): «Se queda ahí, no pasa nada y no me deja crear
+otra cuenta».
+
+### Lo que pasaba
+
+- La cuenta quedaba creada en el juego, pero el personaje no: la app se quedaba en «Creando personaje...» sin mandar el pedido.
+- Antes de pedirlo, la app espera dos cosas: la lista de personajes de la cuenta (para usar el primer espacio libre y no repetir un
+  nombre) y saber que la cuenta no pide PIN. En una cuenta nueva, la lista no se daba por leída:
+  - llega vacía, y la app contaba la espera desde el primer personaje, que no llega;
+  - sus páginas pueden llegar con el número nuevo, 0x0b72 (`ACCEPT_ENTER_NEO_UNION_LIST2`, que el cliente del juego lee igual que la
+    0x099d). La app no lo conocía y seguía esperando una página que ya había llegado;
+  - si el juego no manda el estado del PIN, la app esperaba a que la lista estuviera leída, y eso no pasaba.
+- Así nunca pedía el personaje. Lo cortaba el vigilante de la conexión a los 45 s (y volvía a entrar igual) o el límite de la app a los
+  3 minutos. Mientras tanto la pantalla no decía nada más.
+- Mientras se creaba ese personaje, la app no dejaba empezar otra cuenta: «Generar otros datos» decía «Espera: está creando el
+  personaje.», y «Crear personaje» en otra cuenta, «Espera: está creando otro personaje.».
+
+### Qué cambia
+
+**1. Crea el personaje también en una cuenta vacía** (núcleo, `Sesion`):
+- Las páginas con el número nuevo (0x0b72) cuentan como las de siempre, también al entrar a cazar.
+- La lista se da por leída en tres casos: llegó entera, llegaron todas las páginas pedidas, o lleva 5 s sin novedades. Cuenta como
+  novedad la entrada aceptada, la lista o una página, aunque vengan vacías.
+- Sin el estado del PIN, sigue cuando la lista lleva 3 s quieta (antes contaba desde el primer personaje).
+- Si el personaje ya está en la cuenta, lo usa: «X ya estaba en la cuenta Y, en el espacio N: no hizo falta crearlo.». Pasa si el juego
+  lo creó la vez anterior y la respuesta no llegó, o si lo creaste en el juego. Antes decía «Este nombre ya está en uso.».
+
+**2. Dice qué hace mientras lo crea** (evento `Creando`, en la pantalla debajo de «Creando a X»):
+- «En la fila de entrada: lugar 3 de 12, unos 2 min»;
+- «Leyendo los personajes de la cuenta»;
+- «Pidiendo al juego que cree a X (espacio 1 de 9)»;
+- «El juego no contestó en 20 s: miro si ya está en la lista»;
+- «Reintento en 5 s (2.º intento de 3): el servidor no contestó en 45 s (paso: personajes)».
+
+**3. Nunca se queda «creando»** (`CreadorDePersonajes`):
+- El límite de 3 minutos cuenta solo fuera de la fila de entrada. En la fila dice su lugar y espera lo que haga falta.
+- Al llegar al límite, corta y dice «El servidor tardó en responder. Inténtalo de nuevo.».
+
+**4. Cancelar, y otra cuenta mientras tanto** (Inicio, «Crear cuenta»):
+- Mientras crea, dos botones: «Cancelar» y «Crear otra cuenta».
+  - «Cancelar» corta la creación. La cuenta queda en la lista con «Falta su personaje» y el aviso «Cancelaste la creación del
+    personaje. Puedes crearlo cuando quieras, aquí o en la lista de abajo.».
+  - «Crear otra cuenta» inventa datos nuevos sin cortar la creación de la anterior.
+- Si otra cuenta queda creada mientras tanto (o pides su personaje), su personaje va después y empieza solo:
+  - en la lista dice «Su personaje va después»;
+  - empieza cuando termina el de ahora: creado, fallido o cancelado.
+- Con el personaje sin crear («El personaje no se creó: …»), también «Crear otra cuenta».
+
+### Lo que queda
+
+- No se sabe qué mandó el servidor en la cuenta trabada: la app no guarda los paquetes. El arreglo cubre los tres casos que dejaban la
+  lista sin leer. Si vuelve a tardar, la pantalla dice en qué paso va y, como mucho a los 3 minutos fuera de la fila, termina con el
+  motivo.
+- La cuenta que quedó sin personaje no se arregla sola: se abre en «Cuentas creadas con la app» y se toca «Crear personaje» (o «Crear
+  a X otra vez»).
+
+### Comprobar en vivo
+
+- Crear una cuenta y tocar «Registrarme» en la página: la app vuelve y en segundos dice «Pidiendo al juego que cree a X…». Después,
+  lista.
+- Mientras crea, «Crear otra cuenta»: salen datos nuevos y en la lista la anterior dice «Creando su personaje».
+- «Cancelar»: la cuenta queda con «Falta su personaje» y se puede crear después.
+- La cuenta que se quedó trabada: «Crear personaje».
+
+### Comprobado
+
+- `CrearPersonajeV260Test` (núcleo, 9 pruebas, con el servidor falso):
+  - una cuenta nueva sin personajes y sin estado del PIN, con la página 0x0b72 vacía: a los 2 s todavía no pide, a los 4 s pide el
+    personaje en el espacio 1, y termina bien;
+  - con PIN 0, pide enseguida; con solo la entrada aceptada y nada más, pide a los 5 s;
+  - las páginas 0x0b72 cuentan (con un personaje, crea en el espacio 2); al entrar a cazar, elige el personaje de una página 0x0b72;
+  - un personaje que ya está en la cuenta cuenta como creado («ya estaba») sin mandar el pedido;
+  - los textos del pedido, de la revisión a los 20 s y de la fila;
+  - al entrar a cazar en una cuenta vacía sin PIN, se detiene con «sin personajes» en menos de 4 s.
+- `CrearPersonajeV256Test`: el caso del nombre que ya está en la cuenta pasa a contar como creado.
+- `AppRealTest.mientrasCreaElPersonajeSePuedeCancelarYCrearOtraCuenta`, con la app de verdad:
+  - mientras crea, inventa otra cuenta;
+  - la segunda queda creada y su personaje va después;
+  - al cancelar el primero, empieza el de la segunda, y lo que llegue después del primero ya no cuenta;
+  - el de la segunda «ya estaba»: queda de principal.
+- `CapturasTest`: 16i (creando, con el reintento y los dos botones) y 16j (sin personaje, con «Crear otra cuenta»).

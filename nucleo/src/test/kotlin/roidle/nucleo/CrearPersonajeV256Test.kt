@@ -145,7 +145,10 @@ class CrearPersonajeV256Test {
     fun `un nombre que ya está en la cuenta no se manda`() {
         entrarACrear(NuevoPersonaje("arkan"), ServidorFalso.bloquePersonaje(150001, 0, "Arkan", 40, 7, "prontera"))
         assertTrue(Id.CH_MAKE_CHAR3 !in red.idsEnviados())
-        assertEquals(CrearPersonaje.EN_USO, creacion().motivo)
+        // Desde la v1.260 es el suyo (antes decía que el nombre estaba en uso): ver CrearPersonajeV260Test.
+        val c = creacion()
+        assertTrue(c.ok && c.yaEstaba)
+        assertEquals("Arkan", c.nombre)
     }
 
     @Test

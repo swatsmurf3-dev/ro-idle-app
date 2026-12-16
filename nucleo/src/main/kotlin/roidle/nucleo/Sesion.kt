@@ -74,9 +74,12 @@ sealed class Evento {
     data class Grupo(val estado: EstadoDeGrupo, val avisoEntrada: String = "") : Evento()
     /**
      * La cuenta entró solo a crear un personaje ([Cuenta.crear], v1.256) y terminó: [ok] con el [nombre] y la [ranura] (desde 0) del
-     * creado; si no, [motivo] con el texto del juego. Después la sesión se detiene.
+     * creado; si no, [motivo] con el texto del juego. [yaEstaba] (v1.260): ese personaje ya estaba en la cuenta (por ejemplo, el juego lo
+     * creó la vez anterior y la respuesta se perdió), así que no se volvió a pedir. Después la sesión se detiene.
      */
-    data class Creacion(val ok: Boolean, val nombre: String, val ranura: Int = -1, val motivo: String = "") : Evento()
+    data class Creacion(val ok: Boolean, val nombre: String, val ranura: Int = -1, val motivo: String = "", val yaEstaba: Boolean = false) : Evento()
+    /** Entrando a crear un personaje (v1.260): en qué paso va, para mostrarlo mientras espera (la fila, el pedido, la revisión). */
+    data class Creando(val paso: String) : Evento()
 }
 
 /** El WebSocket lo pone la plataforma. Cada conexión lleva un número para ignorar avisos viejos. */
@@ -142,6 +145,11 @@ class Sesion(
     private var listaEntera = false
     /** Los espacios de personaje de la cuenta (HC_ACCEPT_ENTER_NEO_UNION_HEADER; 0 = no llegó). */
     private var espacios = 0
+    /**
+     * La última noticia de la lista (v1.260): la entrada aceptada, la lista entera o una página, aunque lleguen vacías. Antes se contaba
+     * desde el primer personaje y, en una cuenta nueva sin el estado del PIN, la lista nunca se daba por leída.
+     */
+    private var listaNoticiaEn = 0L
     // Crear un personaje (v1.256): cuándo se mandó el pedido en esta conexión, en qué espacio, cuándo se volvió a pedir la lista tras
     // la espera; si ya se mandó alguna vez (una reconexión lo encuentra en la lista: se creó) y si ya terminó.
     private var creacionEnviadaEn = 0L
@@ -2082,15 +2090,17 @@ class Sesion(
                 val f = Leer.fila(p)
                 if (paso != Paso.FILA) cambiarPaso(Paso.FILA)
                 linea("Fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}.")
+                if (cuenta?.crear != null) alEvento(Evento.Creando("En la fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}"))
             }
             Id.AC_RAGIDLE_FICHA_DA_FILA -> linea("La fila dio una ficha para no perder el lugar.")
 
             // Personajes
             Id.HC_ACCEPT_ENTER_NEO_UNION_HEADER -> {
+                listaNoticiaEn = ahora
                 espacios = Leer.espaciosDeLaCuenta(p)
                 linea("El servidor de personajes aceptó la entrada.")
             }
-            Id.HC_ACCEPT_ENTER_NEO_UNION -> { listaEntera = true; recibirPersonajes(Leer.personajesNeoUnion(p)); revisarCreacion() }
+            Id.HC_ACCEPT_ENTER_NEO_UNION -> { listaEntera = true; listaNoticiaEn = ahora; recibirPersonajes(Leer.personajesNeoUnion(p)); revisarCreacion() }
             Id.HC_CHARLIST_NOTIFY -> {
                 val paginas = Leer.paginasDePersonajes(p)
                 if (!paginasPedidas) {
@@ -2099,7 +2109,10 @@ class Sesion(
                     repeat(maxOf(paginas, 1)) { enviar(Armar.chCharlistReq()) }
                 }
             }
-            Id.HC_ACCEPT_ENTER_NEO_UNION_LIST -> { paginasLlegadas++; ultimaPaginaEn = ahora; recibirPersonajes(Leer.personajesLista(p)); revisarCreacion() }
+            Id.HC_ACCEPT_ENTER_NEO_UNION_LIST, Id.HC_ACCEPT_ENTER_NEO_UNION_LIST2 -> {
+                paginasLlegadas++; ultimaPaginaEn = ahora; listaNoticiaEn = ahora
+                recibirPersonajes(Leer.personajesLista(p)); revisarCreacion()
+            }
             Id.HC_SECOND_PASSWD_LOGIN -> {
                 val estado = Leer.estadoDelPin(p)
                 estadoPin = estado
@@ -2702,12 +2715,18 @@ class Sesion(
     /** Todas las páginas pedidas de la lista llegaron (o la lista entera de una vez). */
     private fun listaEnteraLlegada(): Boolean = listaEntera || (paginasEsperadas > 0 && paginasLlegadas >= paginasEsperadas)
 
-    /** El PIN no hace falta (estado 0 o 7), o el servidor no lo mandó y la lista ya lleva 3 s. */
+    /**
+     * El PIN no hace falta (estado 0 o 7), o el servidor no lo mandó y la lista lleva 3 s sin novedades. Desde la v1.260 cuenta también
+     * la lista vacía de una cuenta nueva (antes esperaba al primer personaje, que no llega, y no creaba nunca).
+     */
     private fun pinResuelto(): Boolean {
         if (estadoPin == 0 || estadoPin == 7) return true
-        val lista = maxOf(listaDesde, ultimaPaginaEn)
+        val lista = maxOf(listaDesde, ultimaPaginaEn, listaNoticiaEn)
         return estadoPin == null && lista > 0 && ahora - lista > 3_000
     }
+
+    /** La lista ya no cambia: llegó entera, llegaron todas las páginas pedidas o lleva 5 s sin novedades (aunque no haya llegado nada). */
+    private fun listaQuieta(): Boolean = listaEnteraLlegada() || (listaNoticiaEn > 0 && ahora - listaNoticiaEn >= 5_000)
 
     /**
      * Con la lista completa crea el personaje pedido en el primer espacio libre, como el juego. Sin respuesta en 20 s vuelve a pedir la
@@ -2717,14 +2736,14 @@ class Sesion(
         val nuevo = cuenta?.crear ?: return
         if (creacionTerminada || paso != Paso.PERSONAJES) return
         if (creacionEnviadaEn == 0L) {
-            val completa = listaEnteraLlegada() || (paginasLlegadas > 0 && ahora - ultimaPaginaEn >= 5_000)
-            if (completa && pinResuelto()) crear(nuevo)
+            if (listaQuieta() && pinResuelto()) crear(nuevo)
             return
         }
         if (listaPedidaTrasEspera == 0L) {
             if (ahora - creacionEnviadaEn >= CrearPersonaje.ESPERA_MS) {
                 listaPedidaTrasEspera = ahora
                 linea("El servidor no contestó en ${CrearPersonaje.ESPERA_MS / 1000} s; vuelvo a pedir la lista para ver si lo creó.")
+                alEvento(Evento.Creando("El juego no contestó en ${CrearPersonaje.ESPERA_MS / 1000} s: miro si ya está en la lista"))
                 enviar(Armar.chCharlistReq())
             }
             return
@@ -2737,9 +2756,10 @@ class Sesion(
     private fun crear(nuevo: NuevoPersonaje) {
         val nombre = CrearPersonaje.normalizar(nuevo.nombre)
         CrearPersonaje.rechazo(nombre)?.let { return terminarCreacion(false, nombre, -1, it) }
-        // Ya está en la cuenta: si la app lo había pedido antes de una caída (la respuesta se perdió), se creó; si no, el nombre está en uso.
+        // Ya está en la cuenta: es el pedido. O la app lo pidió antes de una caída y la respuesta se perdió, o ya estaba (otra vez que la
+        // respuesta no llegó a la app, o lo creaste tú en el juego): se usa ese (v1.260; antes decía que el nombre estaba en uso).
         personajes.firstOrNull { it.nombre.equals(nombre, ignoreCase = true) }?.let {
-            return terminarCreacion(creacionMandada, it.nombre, it.ranura, if (creacionMandada) "" else CrearPersonaje.EN_USO)
+            return terminarCreacion(true, it.nombre, it.ranura, "", yaEstaba = !creacionMandada)
         }
         val total = if (espacios > 0) espacios else CrearPersonaje.espacios(0, 0)
         val ranura = CrearPersonaje.espacioLibre(total, personajes.map { it.ranura })
@@ -2750,6 +2770,7 @@ class Sesion(
         val sexo = if (nuevo.sexo == CrearPersonaje.FEMENINO) CrearPersonaje.FEMENINO else CrearPersonaje.MASCULINO
         linea("Creando a $nombre en el espacio ${ranura + 1} de $total (${if (sexo == CrearPersonaje.FEMENINO) "femenino" else "masculino"}, " +
             "peinado ${nuevo.peinado}, color ${nuevo.colorDePelo}).")
+        alEvento(Evento.Creando("Pidiendo al juego que cree a $nombre (espacio ${ranura + 1} de $total)"))
         enviar(Armar.chMakeChar3(nombre, ranura, nuevo.colorDePelo.coerceIn(CrearPersonaje.COLORES), nuevo.peinado.coerceIn(CrearPersonaje.PEINADOS),
             CrearPersonaje.HUMANO, sexo))
     }
@@ -2772,10 +2793,14 @@ class Sesion(
     }
 
     /** Avisa cómo terminó y suelta la cuenta: la sesión solo había entrado a crear. */
-    private fun terminarCreacion(ok: Boolean, nombre: String, ranura: Int, motivo: String) {
+    private fun terminarCreacion(ok: Boolean, nombre: String, ranura: Int, motivo: String, yaEstaba: Boolean = false) {
         creacionTerminada = true
-        alEvento(Evento.Creacion(ok, nombre, ranura, motivo))
-        detener(if (ok) "Personaje creado: $nombre (espacio ${ranura + 1})." else motivo)
+        alEvento(Evento.Creacion(ok, nombre, ranura, motivo, yaEstaba))
+        detener(when {
+            !ok -> motivo
+            yaEstaba -> "$nombre ya estaba en la cuenta (espacio ${ranura + 1})."
+            else -> "Personaje creado: $nombre (espacio ${ranura + 1})."
+        })
     }
 
     // ── Bot ──────────────────────────────────────────────────────────────────────────────────────
@@ -3783,7 +3808,7 @@ class Sesion(
         estadoPin = null
         listaDesde = 0
         seleccionEnviada = false
-        listaEntera = false; espacios = 0
+        listaEntera = false; espacios = 0; listaNoticiaEn = 0L
         creacionEnviadaEn = 0L; ranuraDeCreacion = -1; listaPedidaTrasEspera = 0L
         if (intentos > 0) refrescarConfig?.let { refrescar ->
             val nueva = refrescar()
@@ -3913,6 +3938,9 @@ class Sesion(
         reintentarEn = ahora + espera
         linea("Reintento en ${Textos.duracion(espera / 1000)} (intento $intentos).")
         cambiarPaso(Paso.ESPERANDO)
+        // Creando (v1.260): por qué se cortó y cuándo vuelve, para que no parezca trabada.
+        if (creando != null) alEvento(Evento.Creando("Reintento en ${Textos.duracion(espera / 1000)} (${intentos + 1}.º intento de 3): " +
+            motivo.trimEnd('.').replaceFirstChar { it.lowercase() }))
     }
 
     private fun cambiarPaso(nuevo: Paso) {

@@ -32,6 +32,11 @@ object Id {
     const val HC_REFUSE_ENTER = 0x006c
     const val HC_ACCEPT_ENTER_NEO_UNION_HEADER = 0x082d
     const val HC_ACCEPT_ENTER_NEO_UNION_LIST = 0x099d
+    /**
+     * La misma página de la lista con el número nuevo (0x0b72, `ACCEPT_ENTER_NEO_UNION_LIST2` del cliente, que la lee igual). Sin ella
+     * (v1.260), una cuenta sin personajes se quedaba esperando la lista y no creaba el personaje.
+     */
+    const val HC_ACCEPT_ENTER_NEO_UNION_LIST2 = 0x0b72
     const val HC_CHARLIST_NOTIFY = 0x09a0
     const val HC_SECOND_PASSWD_LOGIN = 0x08b9
     const val HC_NOTIFY_ZONESVR2 = 0x0ac5
@@ -384,7 +389,7 @@ object Leer {
         return personajes(r).firstOrNull()
     }
 
-    /** HC_ACCEPT_ENTER_NEO_UNION_LIST (0x099d): solo personajes. */
+    /** HC_ACCEPT_ENTER_NEO_UNION_LIST (0x099d) y su número nuevo (0x0b72): solo personajes. */
     fun personajesLista(p: Fragmento.Paquete): List<Personaje> = personajes(p.lector(variable = true))
 
     /** HC_SECOND_PASSWD_LOGIN (0x08b9): estado del PIN de personaje. 0 y 7 = no hace falta. */

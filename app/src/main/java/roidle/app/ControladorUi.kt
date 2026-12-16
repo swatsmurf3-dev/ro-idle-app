@@ -1840,6 +1840,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun revisarCuentaNueva(c: CuentaNuevaVista): String? = flujo.revisar(c)
     override fun crearCuenta(): String? = flujo.crear()
     override fun crearPersonajeDeCuentaNueva(id: Long, otroNombre: Boolean): String? = flujo.crearPersonajeDe(id, otroNombre)
+    override fun cancelarCreacionDeCuentaNueva() = flujo.cancelarCreacion()
     override fun cerrarCuentaNueva() = flujo.cerrar()
     override fun copiarCuentaCreada(id: Long): String? = flujo.copiar(id)
 

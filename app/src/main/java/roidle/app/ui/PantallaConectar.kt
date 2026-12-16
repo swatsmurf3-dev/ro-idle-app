@@ -190,8 +190,9 @@ private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: S
                 Icono("check", c.verde, 18f, Modifier.padding(top = 1.dp))
                 Texto(buildAnnotatedString {
                     withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(cr.nombre) }
-                    append(" ya está en la cuenta ${cr.usuario.ifBlank { usuario }}" + (if (cr.ranura >= 0) ", en el espacio ${cr.ranura + 1}" else "") +
-                        ". Empieza como Principiante en el nivel 1.")
+                    val donde = " la cuenta ${cr.usuario.ifBlank { usuario }}" + (if (cr.ranura >= 0) ", en el espacio ${cr.ranura + 1}" else "")
+                    // Ya estaba (v1.260): no se creó otro; puede no ser de nivel 1.
+                    append(if (cr.yaEstaba) " ya estaba en$donde: no hizo falta crearlo." else " ya está en$donde. Empieza como Principiante en el nivel 1.")
                 }, nunito(14f, 700, c.tinta2, alto = 1.4f), Modifier.weight(1f))
             }
             Texto("Al entrar, la app lo pone a cazar y lo sube sola, con la build que elijas en su ficha.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
