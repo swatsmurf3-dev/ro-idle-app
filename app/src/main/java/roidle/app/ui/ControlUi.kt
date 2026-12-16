@@ -56,6 +56,18 @@ interface ControlUi {
     fun copiarRegistro(): String?
 
     fun conectar(usuario: String, contrasena: String, personaje: String): String?
+
+    // ── Crear cuenta y personaje, en la pantalla de inicio (v1.252) ───────────────────────────
+    /** Cómo va «Crear personaje» (en la app, un estado de Compose). */
+    val creacion: CreacionVista get() = CreacionVista()
+    /** Null si [nombre] sirve para un personaje; si no, por qué (las reglas y los textos del juego). */
+    fun revisarNombre(nombre: String): String? = null
+    /** Entra a la cuenta [usuario] solo para crear [nuevo] y sale; cómo va llega en [creacion]. */
+    fun crearPersonaje(usuario: String, contrasena: String, nuevo: NuevoPersonajeVista): String? = null
+    /** Deja «Crear personaje» como al principio (o lo corta si está creando). */
+    fun olvidarCreacion() {}
+    /** La página oficial del juego para crear una cuenta, dentro de la app. */
+    fun crearCuenta(): String? = null
     fun conectarConLiderEnNavegador(): String?
     fun desconectar(): String?
     fun jugarAMano(clave: String): String?

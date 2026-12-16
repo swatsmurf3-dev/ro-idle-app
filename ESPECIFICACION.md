@@ -7559,3 +7559,88 @@ Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen d
   - las tiendas del Mercader no son la clase.
 - `SesionTest`, `NombresDelJuegoV242Test`, `PesosDeAtributosV225Test` y `EquipoDeBuildTest`, con las abreviaturas del juego.
 - El núcleo: 197 archivos de prueba, 1.126 pruebas, todas bien. La app, en «Pruebas».
+
+## Crear cuenta y personaje desde la pantalla de inicio (v1.252, 16-dic-2026)
+
+**Pedido** (Angel): «…también quiero saber si hay la posibilidad de que la propia aplicación pueda crear una cuenta y personaje etc»; y
+después: «Con todo Pero antes, la creación de cuenta y personajes quiero que vaya en la primer pantalla cuando se inicia sesión».
+
+### Lo que pasaba
+
+- Para empezar había que crear la cuenta en la página del juego y el personaje dentro del juego, en el navegador. La app solo entraba con
+  un personaje que ya existiera.
+- Una cuenta sin personajes se quedaba en «Eligiendo personaje»: a los 45 s decía que el servidor no contestaba y reintentaba para siempre.
+
+### Qué cambia
+
+**1. En la pantalla de inicio**, debajo de «Conectar», el apartado «¿Primera vez en el juego?» con dos entradas:
+- **Crear cuenta:** abre dentro de la app la página oficial de registro del juego (`roclassicidle.com.br/#cadastro`, la misma que abre
+  el juego), en `CrearCuentaActivity`. La cuenta se crea ahí, con el correo y la verificación de Cloudflare de la página; la app no llena
+  ni lee nada. Arriba, «‹ Volver a RO Idle». Después, el usuario y la contraseña nuevos van en los campos de inicio.
+- **Crear personaje:** en la cuenta escrita arriba, sin abrir el juego. Al abrirlo, la pantalla baja hasta la tarjeta.
+  - El nombre, con las reglas del juego mientras lo escribes y sus textos oficiales en español:
+    - de 4 a 23 caracteres y sin espacios;
+    - 23 bytes como mucho (las letras con tilde ocupan dos);
+    - solo letras, números y _ - . entre ellas;
+    - si sirve, lo dice: «Sirve · ocupa 10 de 23».
+  - El sexo (Masculino o Femenino), el estilo de cabello (1 a 29) y el color de cabello (1 a 9): los del juego para humanos. Se eligen
+    con anterior y siguiente, como las flechas del juego. No hay vista previa.
+  - «Crear personaje»: la app entra a la cuenta con su propia conexión, lo crea en el primer espacio libre y sale.
+    - Mientras tanto: «Entrando a la cuenta» y «Creando personaje...», con «Cancelar».
+    - Al terminar: «Nyx_Arcana ya está en la cuenta …, en el espacio 3» y «Entrar con Nyx_Arcana», que lo pone en «Personaje» y
+      conecta.
+    - Si no se pudo, el motivo del juego («No se creó: Este nombre ya está en uso.»).
+
+**2. Cómo lo crea el núcleo**, igual que la pantalla «Crear personaje» del juego (`Online.js` del 16-dic):
+- `Cuenta.crear` (`NuevoPersonaje`): la sesión entra a la cuenta y al servidor de personajes y espera la lista entera y el estado del PIN.
+  Después manda `CH_MAKE_CHAR3` (0x0a39, 36 bytes): el nombre (24 bytes en UTF-8), el espacio, el color, el peinado, la raza humana y el
+  sexo. Nunca elige personaje ni entra al mapa.
+- El espacio: el primero libre de los que tiene la cuenta (`vagasDaConta` del juego, con la cabecera 0x082d; 15 si no lo dice).
+- La respuesta:
+  - `HC_ACCEPT_MAKECHAR` (0x0b6f) trae el personaje creado;
+  - `HC_REFUSE_MAKECHAR` (0x006e) trae un código: en uso, espacios, espacio bloqueado, nombre largo, no permitido o «más tarde», cada uno
+    con el texto del juego;
+  - sin respuesta en 20 s vuelve a pedir la lista, como el juego. Si el personaje está, se creó; si no: «El servidor tardó en
+    responder. Inténtalo de nuevo.».
+- Antes de mandarlo revisa el nombre (uno que no sirve o que ya está en la cuenta no se manda) y que haya espacios libres.
+- Si se corta la conexión, reintenta dos veces como mucho. Si al volver el personaje ya está en la lista (se perdió la respuesta), se creó.
+- `Evento.Creacion` dice cómo terminó; después la sesión suelta la cuenta.
+
+**3. Una cuenta sin personajes** ya no reintenta para siempre: se detiene con «La cuenta no tiene personajes todavía. Créalo en la
+pantalla de inicio con «Crear personaje».».
+
+**4. En la app:**
+- `CreadorDePersonajes`: tiene su propio hilo y su propia conexión, con la dirección y la versión del juego leídas como al conectar. No
+  toca el servicio de caza ni lo guardado. Lo que hace queda en el Registro como «Crear personaje: …».
+- En `ControlUi`: `creacion`, `crearPersonaje`, `revisarNombre`, `olvidarCreacion` y `crearCuenta`.
+
+### Lo que queda
+
+- Solo humanos (Principiante): el juego también ofrece Doram, que la app todavía no sabe llevar.
+- No hay vista previa del peinado ni del color: se ven en el juego.
+- Crear un personaje entra a la cuenta: con la app conectada no se puede (pide desconectar).
+- Las cuentas con PIN de personaje: como al conectar, la app todavía no sabe escribirlo.
+- La cuenta se crea en la página del juego. La app no la crea sola: la página pide el correo y la verificación de Cloudflare.
+
+### Comprobar en vivo
+
+- Pantalla de inicio › Crear cuenta: abre la página del juego en el registro; «‹ Volver a RO Idle» vuelve.
+- Crear personaje con una cuenta nueva: «Creando personaje...» y, en unos segundos, «… ya está en la cuenta, en el espacio 1».
+  «Entrar con …» conecta con él.
+- Un nombre que ya existe: «No se creó: Este nombre ya está en uso.».
+
+### Comprobado
+
+- `CrearPersonajeV252Test` (13 pruebas, núcleo):
+  - el paquete `CH_MAKE_CHAR3` byte a byte (36 bytes, el nombre en UTF-8) y los tamaños de 0x0a39, 0x0b6f, 0x006d y 0x006e en la tabla;
+  - las reglas del nombre con sus textos, y los espacios de la cuenta (cabecera, 15 si no lo dice, el primero libre);
+  - una cuenta vacía lo crea en el espacio 1 y la sesión termina con «Personaje creado: Nyx_Arcana (espacio 1).»; una con dos lo crea
+    en el tercero, con el peinado, el color y el sexo por defecto;
+  - el rechazo «en uso»; un nombre que ya está o que no sirve no se manda; sin espacios libres, el aviso;
+  - sin respuesta en 20 s vuelve a pedir la lista: si está, se creó; si no, «El servidor tardó en responder…»;
+  - la contraseña mala termina sin reintentar; una cuenta vacía al conectar se detiene con «La cuenta no tiene personajes todavía…».
+- `AppRealTest.crearPersonajeRevisaAntesDeEntrar` (nueva), con el controlador de verdad: los avisos del nombre y de la cuenta,
+  «Crear cuenta» abre `CrearCuentaActivity`, la captura sin errores de pantalla y, con la app conectada, «Desconecta primero…».
+- `CapturasTest`: 5 capturas nuevas de la pantalla de inicio (crear, nombre que no sirve, creando, creado y no creado).
+- El núcleo: 158 archivos de prueba, 1.139 pruebas, todas bien. La app: 55 pruebas, todas bien (con el SDK de Android bajado en la
+  sesión). Las dos, en «Pruebas».

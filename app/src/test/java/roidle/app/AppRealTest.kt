@@ -22,6 +22,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
 import roidle.app.ui.Avanzado
+import roidle.app.ui.EstadoCreacion
+import roidle.app.ui.NuevoPersonajeVista
 import roidle.app.ui.EstadoNav
 import roidle.app.ui.LocalQuieto
 import roidle.app.ui.MetaMapa
@@ -139,6 +141,37 @@ class AppRealTest {
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * Crear cuenta y personaje en la pantalla de inicio (v1.252), con la app de verdad y sin red: lo que «Crear personaje» revisa antes
+     * de entrar a la cuenta (la cuenta y el nombre, con los textos del juego), que conectada no entra, y que «Crear cuenta» abre la
+     * página del juego dentro de la app.
+     */
+    @Test
+    fun crearPersonajeRevisaAntesDeEntrar() {
+        val (act, nav) = abrir()
+        val c = act.controlador
+        val nuevo = NuevoPersonajeVista("Nyx_Arcana", femenino = true, peinado = 7, color = 3)
+        assertEquals("Escribe arriba el usuario y la contraseña de la cuenta.", c.crearPersonaje("", "", nuevo))
+        assertEquals("El nombre no puede tener espacios.", c.crearPersonaje("angel", "secreta", nuevo.copy(nombre = "Nyx Arcana")))
+        assertEquals("El nombre no puede tener espacios.", c.revisarNombre("Nyx Arcana"))
+        assertEquals("Nombre demasiado largo: las letras con tilde ocupan más espacio.", c.revisarNombre("ñ".repeat(12)))
+        assertNull(c.revisarNombre("  Nyx_Arcana "))
+        assertEquals(EstadoCreacion.NADA, c.creacion.estado)
+
+        assertNull(c.crearCuenta())
+        assertEquals(CrearCuentaActivity::class.java.name, shadowOf(act).nextStartedActivity.component?.className)
+
+        nav.crearPersonaje = true
+        esperar()
+        capturar(act, "20b-real-crear-personaje")
+        assertEquals(emptyList<String>(), erroresDePantalla())
+
+        // Conectada no entra a la cuenta: sacaría del juego a quien esté en ella.
+        Registro.activo = true
+        assertEquals("Desconecta primero: para crearlo, la app entra a la cuenta.", c.crearPersonaje("angel", "secreta", nuevo))
+        assertEquals(EstadoCreacion.NADA, c.creacion.estado)
     }
 
     /**

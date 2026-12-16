@@ -31,6 +31,13 @@
 
         <activity android:name=".MotorWikiActivity" android:exported="false" />
 
+        <!-- La página oficial para crear una cuenta, dentro de la app (v1.252). -->
+        <activity
+            android:name=".CrearCuentaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" />
+
         <activity
             android:name=".JuegoActivity"
             android:exported="false"

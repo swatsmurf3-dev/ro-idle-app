@@ -292,8 +292,9 @@ object Demo {
 }
 
 /** Un [ControlUi] con los datos de ejemplo: las órdenes solo devuelven el aviso del prototipo. */
-class ControlDemo(pausados: Boolean = false, activa: Boolean = true) : ControlUi {
+class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: CreacionVista = CreacionVista()) : ControlUi {
     override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
+    override var creacion: CreacionVista by mutableStateOf(creacion)
     private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
 
     override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta)
@@ -327,6 +328,12 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true) : ControlUi
     override fun volverAConfigOriginal(clave: String): String? = null
     override fun copiarRegistro() = "Resumen copiado. Pégalo en el chat."
     override fun conectar(usuario: String, contrasena: String, personaje: String): String? = null
+    override fun revisarNombre(nombre: String): String? = roidle.nucleo.CrearPersonaje.rechazo(roidle.nucleo.CrearPersonaje.normalizar(nombre))
+    override fun crearPersonaje(usuario: String, contrasena: String, nuevo: NuevoPersonajeVista): String? {
+        creacion = CreacionVista(EstadoCreacion.CREANDO, "Creando personaje...", nuevo.nombre, usuario = usuario); return null
+    }
+    override fun olvidarCreacion() { creacion = CreacionVista() }
+    override fun crearCuenta(): String? = null
     override fun conectarConLiderEnNavegador(): String? = null
     override fun desconectar() = "Desconecté a los 4."
     override fun jugarAMano(clave: String): String? = null

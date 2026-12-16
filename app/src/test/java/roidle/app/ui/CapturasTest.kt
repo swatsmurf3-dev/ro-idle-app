@@ -75,5 +75,16 @@ class CapturasTest {
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
     @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
+    // v1.252: crear cuenta y personaje en la pantalla de inicio.
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonaje() =
+        capturar("16b-crear-personaje", ControlDemo(activa = false, creacion = CreacionVista(nombre = "Nyx_Arcana"))) { it.crearPersonaje = true }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonajeNombreMalo() =
+        capturar("16c-crear-personaje-nombre-malo", ControlDemo(activa = false, creacion = CreacionVista(nombre = "Nyx Arcana"))) { it.crearPersonaje = true }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun creandoPersonaje() = capturar("16d-creando-personaje",
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.CREANDO, "Entrando a la cuenta", "Nyx_Arcana", usuario = "arkan@gremio")))
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeCreado() = capturar("16e-personaje-creado",
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.LISTO, nombre = "Nyx_Arcana", ranura = 2, usuario = "arkan@gremio")))
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeNoCreado() = capturar("16f-personaje-no-creado",
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.FALLO, nombre = "Nyx_Arcana", motivo = "Este nombre ya está en uso.", usuario = "arkan@gremio")))
     @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
 }

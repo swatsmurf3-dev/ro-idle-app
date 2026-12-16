@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
+import roidle.app.ui.NuevoPersonajeVista
+import roidle.app.ui.EstadoCreacion
+import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
 import roidle.app.ui.AhoraVista
 import roidle.app.ui.CombateVista
@@ -1479,6 +1482,45 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         act.startForegroundService(Intent(act, ServicioCaza::class.java))
         Registro.activo = true
         refrescarYa()
+        return null
+    }
+
+    // ── Crear cuenta y personaje (v1.252) ──────────────────────────────────────────────────────
+
+    override var creacion by mutableStateOf(CreacionVista())
+        private set
+    private var creador: CreadorDePersonajes? = null
+
+    override fun revisarNombre(nombre: String): String? =
+        roidle.nucleo.CrearPersonaje.rechazo(roidle.nucleo.CrearPersonaje.normalizar(nombre))
+
+    override fun crearPersonaje(usuario: String, contrasena: String, nuevo: NuevoPersonajeVista): String? {
+        // La creación entra a la cuenta: con la app conectada sacaría del juego a quien esté en ella.
+        if (Registro.activo) return "Desconecta primero: para crearlo, la app entra a la cuenta."
+        if (usuario.isBlank() || contrasena.isEmpty()) return "Escribe arriba el usuario y la contraseña de la cuenta."
+        if (creacion.estado == EstadoCreacion.CREANDO) return null
+        val nombre = roidle.nucleo.CrearPersonaje.normalizar(nuevo.nombre)
+        roidle.nucleo.CrearPersonaje.rechazo(nombre)?.let { return it }
+        val sexo = if (nuevo.femenino) roidle.nucleo.CrearPersonaje.FEMENINO else roidle.nucleo.CrearPersonaje.MASCULINO
+        creador?.cancelar()
+        // Lo que avisa una creación cancelada (o reemplazada) ya no cambia la pantalla.
+        lateinit var este: CreadorDePersonajes
+        este = CreadorDePersonajes { c -> manejador.post { if (creador === este) creacion = c } }
+        creador = este
+        // Ya «creando» (un segundo toque no empieza otra).
+        creacion = CreacionVista(EstadoCreacion.CREANDO, "Leyendo la versión del juego", nombre, usuario = usuario.trim())
+        este.crear(usuario.trim(), contrasena, roidle.nucleo.NuevoPersonaje(nombre, sexo, nuevo.peinado, nuevo.color))
+        return null
+    }
+
+    override fun olvidarCreacion() {
+        creador?.cancelar()
+        creador = null
+        creacion = CreacionVista()
+    }
+
+    override fun crearCuenta(): String? {
+        act.startActivity(Intent(act, CrearCuentaActivity::class.java))
         return null
     }
 

@@ -1,36 +1,53 @@
 package roidle.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 /**
- * Conectar (todavía sin diseño propio): lo mismo de antes con el estilo nuevo. Usuario, contraseña y personaje, «Conectar» y, si hay
- * acompañantes guardados, conectarlos con el líder en el navegador.
+ * Conectar: usuario, contraseña y personaje, «Conectar» y, si hay acompañantes guardados, conectarlos con el líder en el navegador.
+ * Debajo (v1.252), para empezar de cero: «Crear cuenta» (la página oficial del juego, dentro de la app) y «Crear personaje» (en la
+ * cuenta de arriba, sin abrir el juego).
  */
 @Composable
 fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
@@ -41,8 +58,20 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
     var contrasena by rememberSaveable { mutableStateOf(guardados.contrasena) }
     var personaje by rememberSaveable { mutableStateOf(guardados.personaje) }
     var ver by rememberSaveable { mutableStateOf(false) }
+    val creacion = control.creacion
+    val crearAbierto = nav.crearPersonaje || creacion.estado != EstadoCreacion.NADA
+    // Al abrirla, la pantalla baja hasta la tarjeta (después de medirse), con su título a la vista.
+    val scroll = rememberScrollState()
+    var yTarjeta by remember { mutableIntStateOf(-1) }
+    val margen = with(LocalDensity.current) { 12.dp.roundToPx() }
+    LaunchedEffect(crearAbierto) {
+        if (!crearAbierto) { yTarjeta = -1; return@LaunchedEffect }
+        // Espera a que la tarjeta se mida (su lugar en la columna) y baja hasta ella.
+        val y = snapshotFlow { yTarjeta }.first { it > 0 }
+        scroll.animateScrollTo((y - margen).coerceAtLeast(0))
+    }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.fondoBrillo, 0.42f to c.fondo))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Texto(if (v.version.isNotBlank()) "v${v.version}" else "", nunito(12f, 700, c.apagado), Modifier.weight(1f), lineas = 1)
@@ -78,9 +107,153 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 Texto("A mano en el navegador: ${v.aMano.joinToString { it.nombre }}. Al tocar «Conectar», la app los retoma a todos.",
                     nunito(13f, 700, c.ambar, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
             }
+
+            // ── Para empezar de cero (v1.252) ──
+            Texto("¿PRIMERA VEZ EN EL JUEGO?", rotulo(c.tinta3), Modifier.padding(start = 4.dp, top = 6.dp))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AccionDeInicio("user-plus", "Crear cuenta", "En la página del juego, sin salir de la app.", false, Modifier.weight(1f).fillMaxHeight()) {
+                    nav.aviso.mostrar(control.crearCuenta())
+                }
+                AccionDeInicio("sparkles", "Crear personaje", "En la cuenta de arriba, sin abrir el juego.", crearAbierto, Modifier.weight(1f).fillMaxHeight()) {
+                    if (crearAbierto) { nav.crearPersonaje = false; control.olvidarCreacion() } else nav.crearPersonaje = true
+                }
+            }
+            if (crearAbierto) {
+                TarjetaCrearPersonaje(control, nav, usuario, contrasena, Modifier.onGloballyPositioned { yTarjeta = it.positionInParent().y.toInt() },
+                    alEntrar = { nombre ->
+                        personaje = nombre
+                        nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, nombre))
+                    },
+                    alCerrar = { nav.crearPersonaje = false; control.olvidarCreacion() })
+            }
+
             Texto("La app sigue conectada con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.",
                 nunito(12.5f, 700, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
         }
+    }
+}
+
+/** Una de las dos entradas para empezar: su ícono, qué hace y dónde. */
+@Composable
+private fun AccionDeInicio(icono: String, titulo: String, detalle: String, abierta: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val c = ro
+    Column(modifier.presionable(alTocar = alTocar).background(if (abierta) c.oro.al(0.08f) else c.superficie, redondo(16f))
+        .marco(if (abierta) c.oro.al(0.55f) else c.borde, redondo(16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.size(36.dp).background(c.oro.al(0.13f), CircleShape), contentAlignment = Alignment.Center) { Icono(icono, c.oro, 18f) }
+        Texto(titulo, nunito(15f, 800, c.tinta), lineas = 1)
+        Texto(detalle, nunito(12.5f, 700, c.tinta3, alto = 1.35f))
+    }
+}
+
+/**
+ * «Crear personaje»: nombre (con las reglas del juego mientras lo escribes), sexo, estilo y color de cabello. La app entra a la cuenta de
+ * arriba solo para crearlo y sale; al terminar ofrece entrar con él.
+ */
+@Composable
+private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: String, contrasena: String, modifier: Modifier,
+                                  alEntrar: (String) -> Unit, alCerrar: () -> Unit) {
+    val c = ro
+    val cr = control.creacion
+    var nombre by rememberSaveable { mutableStateOf(cr.nombre) }
+    var femenino by rememberSaveable { mutableStateOf(false) }
+    var peinado by rememberSaveable { mutableIntStateOf(1) }
+    var color by rememberSaveable { mutableIntStateOf(0) }
+    val creando = cr.estado == EstadoCreacion.CREANDO
+    val sinCuenta = usuario.isBlank() || contrasena.isEmpty()
+    val rechazo = if (nombre.isBlank()) null else control.revisarNombre(nombre)
+    val puede = !creando && !sinCuenta && nombre.isNotBlank() && rechazo == null
+    Tarjeta(modifier, radio = 20f, degradado = true, borde = c.oro.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+        TituloOrnamental("Crear personaje", 22f) {
+            Box(Modifier.size(36.dp).presionable(0.92f, alTocar = alCerrar), contentAlignment = Alignment.Center) {
+                Icono("x", c.tinta3, 18f, descripcion = "Cerrar")
+            }
+        }
+        if (cr.estado == EstadoCreacion.LISTO) {
+            Row(Modifier.fillMaxWidth().background(c.verde.al(0.1f), redondo(14f)).marco(c.verde.al(0.4f), redondo(14f))
+                .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icono("check", c.verde, 18f, Modifier.padding(top = 1.dp))
+                Texto(buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(cr.nombre) }
+                    append(" ya está en la cuenta ${cr.usuario.ifBlank { usuario }}" + (if (cr.ranura >= 0) ", en el espacio ${cr.ranura + 1}" else "") +
+                        ". Empieza como Principiante en el nivel 1.")
+                }, nunito(14f, 700, c.tinta2, alto = 1.4f), Modifier.weight(1f))
+            }
+            Texto("Al entrar, la app lo pone a cazar y lo sube sola, con la build que elijas en su ficha.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+            BotonOro("Entrar con ${cr.nombre}", Modifier.fillMaxWidth()) { alEntrar(cr.nombre) }
+            BotonSecundario("Crear otro", Modifier.fillMaxWidth(), alto = 44f, icono = "user-plus") { nombre = ""; control.olvidarCreacion(); nav.crearPersonaje = true }
+            return@Tarjeta
+        }
+        if (sinCuenta) {
+            Texto("Escribe arriba el usuario y la contraseña de la cuenta donde lo quieres.", nunito(13f, 700, c.ambar, alto = 1.4f))
+        } else {
+            Texto(buildAnnotatedString {
+                append("En la cuenta ")
+                withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(usuario.trim()) }
+                append(". La app entra solo para crearlo y sale.")
+            }, nunito(13f, 700, c.tinta2, alto = 1.4f))
+        }
+
+        Texto("NOMBRE", rotulo())
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.superficie, redondo(14f))
+            .marco(if (rechazo != null) c.rojo.al(0.6f) else c.bordeFuerte, redondo(14f)).padding(start = 14.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CampoDeTexto(nombre, "Como lo verán los demás", Modifier.weight(1f), nunito(15f, 700, c.tinta),
+                teclado = KeyboardOptions(imeAction = ImeAction.Done)) { if (!creando) nombre = it }
+            if (nombre.isNotBlank()) Icono(if (rechazo == null) "check" else "x", if (rechazo == null) c.verde else c.rojo, 18f)
+        }
+        val ocupa = nombre.trim().toByteArray(Charsets.UTF_8).size
+        when {
+            nombre.isBlank() -> Texto("De 4 a 23 letras, sin espacios: letras, números y _ - . entre ellas.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+            rechazo != null -> Texto(rechazo, nunito(12.5f, 700, c.rojo, alto = 1.4f))
+            else -> Texto("Sirve · ocupa $ocupa de 23", nunito(12.5f, 700, c.verde, alto = 1.4f))
+        }
+
+        Texto("SEXO", rotulo(), Modifier.padding(top = 2.dp))
+        ControlSegmentado(listOf("Masculino", "Femenino"), if (femenino) 1 else 0) { if (!creando) femenino = it == 1 }
+
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Texto("ESTILO DE CABELLO", rotulo(), lineas = 1)
+                Selector("$peinado de 29", alMenos = { if (!creando) peinado = if (peinado <= 1) 29 else peinado - 1 },
+                    alMas = { if (!creando) peinado = if (peinado >= 29) 1 else peinado + 1 })
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Texto("COLOR DE CABELLO", rotulo(), lineas = 1)
+                Selector("${color + 1} de 9", alMenos = { if (!creando) color = if (color <= 0) 8 else color - 1 },
+                    alMas = { if (!creando) color = if (color >= 8) 0 else color + 1 })
+            }
+        }
+        Texto("Empieza como Principiante en el nivel 1, en el primer espacio libre de la cuenta. Aquí no hay vista previa: el peinado y el color los verás en el juego.",
+            nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+
+        BotonOro(if (creando) "Creando personaje..." else "Crear personaje", Modifier.fillMaxWidth().alpha(if (puede || creando) 1f else 0.45f), activo = puede) {
+            nav.aviso.mostrar(control.crearPersonaje(usuario.trim(), contrasena, NuevoPersonajeVista(nombre, femenino, peinado, color)))
+        }
+        when (cr.estado) {
+            EstadoCreacion.CREANDO -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icono("hourglass", c.oro, 16f)
+                Texto(cr.paso.ifBlank { "Creando personaje..." }, nunito(13f, 700, c.tinta2), Modifier.weight(1f), lineas = 2)
+                Texto("Cancelar", nunito(13f, 800, c.oro), Modifier.presionable(alTocar = { control.olvidarCreacion(); nav.crearPersonaje = true }).padding(6.dp))
+            }
+            EstadoCreacion.FALLO -> Row(Modifier.fillMaxWidth().background(c.rojo.al(0.1f), redondo(14f)).marco(c.rojo.al(0.4f), redondo(14f))
+                .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icono("circle-alert", c.rojo, 18f, Modifier.padding(top = 1.dp))
+                Texto("No se creó: ${cr.motivo}", nunito(13.5f, 700, c.tinta, alto = 1.4f), Modifier.weight(1f))
+            }
+            else -> Unit
+        }
+    }
+}
+
+/** Anterior y siguiente (como las flechas del juego), con lo elegido en medio. */
+@Composable
+private fun Selector(texto: String, alMenos: () -> Unit, alMas: () -> Unit) {
+    val c = ro
+    Row(Modifier.fillMaxWidth().height(48.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alMenos), contentAlignment = Alignment.Center) { Icono("minus", c.tinta2, 18f, descripcion = "Anterior") }
+        Texto(texto, nunito(14.5f, 800, c.tinta), Modifier.weight(1f), lineas = 1, alinear = TextAlign.Center)
+        Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alMas), contentAlignment = Alignment.Center) { Icono("plus", c.tinta2, 18f, descripcion = "Siguiente") }
     }
 }
 

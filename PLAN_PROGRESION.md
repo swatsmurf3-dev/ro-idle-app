@@ -526,6 +526,10 @@ fases 1 a 4 estén hechas.
   misión, una tarjeta por personaje, las misiones de todos con cada objetivo (qué, cuánto, dónde y cuánto falta), el pase y el combate
   de cada uno (daño, recibido, cura, abates y muertes). La barra de abajo: Grupo, Mapas, Pausar todo, Bot y Registro. Detalle en
   `ESPECIFICACION.md`, sección v1.250.
+- ✓ v1.252 · **Crear cuenta y personaje desde la pantalla de inicio** (pedido del 16-dic): «Crear cuenta» abre la página oficial de
+  registro dentro de la app; «Crear personaje» lo crea en la cuenta escrita arriba (el nombre con las reglas del juego, el sexo, el
+  peinado y el color) y ofrece entrar con él. Una cuenta sin personajes ya no reintenta para siempre. Detalle en `ESPECIFICACION.md`,
+  sección v1.252.
 
 ---
 

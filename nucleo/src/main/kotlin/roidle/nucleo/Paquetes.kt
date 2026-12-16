@@ -23,6 +23,8 @@ object Id {
     const val CH_ENTER = 0x0065
     const val CH_SELECT_CHAR = 0x0066
     const val CH_CHARLIST_REQ = 0x09a1
+    /** Crear un personaje (36 bytes, packetver >= 20151001; v1.252). */
+    const val CH_MAKE_CHAR3 = 0x0a39
     const val CZ_PING = 0x0187
 
     // Servidor de personajes → cliente
@@ -34,6 +36,11 @@ object Id {
     const val HC_SECOND_PASSWD_LOGIN = 0x08b9
     const val HC_NOTIFY_ZONESVR2 = 0x0ac5
     const val HC_REFUSE_SELECTCHAR = 0x02ca
+    /** El personaje creado (177 bytes: un bloque de personaje) y el viejo, con su bloque de antes (157). */
+    const val HC_ACCEPT_MAKECHAR = 0x0b6f
+    const val HC_ACCEPT_MAKECHAR_NEO_UNION = 0x006d
+    /** No se pudo crear (3 bytes: el código; ver [CrearPersonaje.textoDelRechazo]). */
+    const val HC_REFUSE_MAKECHAR = 0x006e
 
     // Cliente → servidor de mapa
     const val CZ_ENTER2 = 0x0436
@@ -139,6 +146,13 @@ object Armar {
     fun chCharlistReq(): ByteArray = Escritor(2).u16(Id.CH_CHARLIST_REQ).bytes()
 
     fun chSelectChar(ranura: Int): ByteArray = Escritor(3).u16(Id.CH_SELECT_CHAR).u8(ranura).bytes()
+
+    /**
+     * CH_MAKE_CHAR3 (36 bytes), como `PACKET_CH_MAKE_CHAR3` del juego: el nombre (24 bytes en UTF-8), el espacio, el color de pelo,
+     * el peinado, la raza (0 = humano), dos ceros y el sexo.
+     */
+    fun chMakeChar3(nombre: String, ranura: Int, colorDePelo: Int, peinado: Int, raza: Int, sexo: Int): ByteArray =
+        Escritor(36).u16(Id.CH_MAKE_CHAR3).cadena(nombre, 24).u8(ranura).u16(colorDePelo).u16(peinado).u16(raza).u8(0).u8(0).u8(sexo).bytes()
 
     fun czPing(aid: Long): ByteArray = Escritor(6).u16(Id.CZ_PING).u32(aid).bytes()
 
@@ -346,6 +360,28 @@ object Leer {
         val r = p.lector(variable = true)
         r.saltar(3 + 1 + 4 + 4 + 4 + 7)
         return personajes(r)
+    }
+
+    /**
+     * HC_ACCEPT_ENTER_NEO_UNION_HEADER (0x082d): cuántos espacios de personaje tiene la cuenta (`TotalSlotNum` y `PremiumStartSlot`, como
+     * `vagasDaConta` del juego).
+     */
+    fun espaciosDeLaCuenta(p: Fragmento.Paquete): Int {
+        val r = p.lector(variable = true)
+        if (r.restante < 2) return CrearPersonaje.espacios(0, 0)
+        val total = r.u8()
+        val premium = r.u8()
+        return CrearPersonaje.espacios(total, premium)
+    }
+
+    /**
+     * El personaje recién creado (HC_ACCEPT_MAKECHAR, un bloque de 175). El viejo (0x006d) trae un bloque más corto: de ese solo se
+     * sabe que se creó (null).
+     */
+    fun personajeCreado(p: Fragmento.Paquete): Personaje? {
+        val r = p.lector(variable = false)
+        if (r.restante != BLOQUE_PERSONAJE) return null
+        return personajes(r).firstOrNull()
     }
 
     /** HC_ACCEPT_ENTER_NEO_UNION_LIST (0x099d): solo personajes. */

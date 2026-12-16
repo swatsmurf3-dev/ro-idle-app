@@ -103,6 +103,8 @@ class EstadoNav {
     /** La fila del equipo abierta en la hoja de detalle. */
     var detalle by mutableStateOf<String?>(null)
     var cuentas by mutableStateOf(false)
+    /** «Crear personaje» abierto en la pantalla de conectar (v1.252). */
+    var crearPersonaje by mutableStateOf(false)
     var avanzado by mutableStateOf<Avanzado?>(null)
     var elegirBuild by mutableStateOf(false)
     val aviso = EstadoAviso()

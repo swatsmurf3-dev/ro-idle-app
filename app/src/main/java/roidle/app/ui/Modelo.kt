@@ -410,3 +410,22 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 
 /** Los datos guardados para conectar (la pantalla de conectar). */
 @Immutable data class DatosDeConexion(val usuario: String, val contrasena: String, val personaje: String, val hayAcompanantes: Boolean)
+
+/** Cómo va «Crear personaje» de la pantalla de inicio (v1.252). */
+enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }
+
+/**
+ * «Crear personaje»: [paso] es lo que hace ahora (mientras crea); [nombre] y [ranura] (desde 0), el creado; [motivo], por qué no se
+ * pudo (el texto del juego); [usuario], la cuenta.
+ */
+@Immutable data class CreacionVista(
+    val estado: EstadoCreacion = EstadoCreacion.NADA,
+    val paso: String = "",
+    val nombre: String = "",
+    val ranura: Int = -1,
+    val motivo: String = "",
+    val usuario: String = "",
+)
+
+/** Lo elegido en «Crear personaje»: [peinado] de 1 a 29 y [color] de 0 a 8, como en el juego. */
+@Immutable data class NuevoPersonajeVista(val nombre: String, val femenino: Boolean, val peinado: Int, val color: Int)
