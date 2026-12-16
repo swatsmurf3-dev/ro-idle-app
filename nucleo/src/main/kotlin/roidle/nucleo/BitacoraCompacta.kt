@@ -22,7 +22,7 @@ object BitacoraCompacta {
         }
         return indices.sorted().map { unicas[it] }
     }
-    fun atributos(a: Atributos?): String = a?.let { Atributos.NOMBRES.zip(it.lista()).joinToString(" · ") { (n,v) -> "$n $v" } } ?: "atributos no informados"
+    fun atributos(a: Atributos?): String = a?.let { Atributos.NOMBRES_DEL_JUEGO.zip(it.lista()).joinToString(" · ") { (n,v) -> "$n $v" } } ?: "atributos no informados"
     fun configuracion(cfg: JSONObject?, skills: List<SkillDelBot>): String {
         if (cfg == null) return "Configuración no recibida"
         val nombres = skills.associate { it.id to it.nombre }

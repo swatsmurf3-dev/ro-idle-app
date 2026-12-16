@@ -140,7 +140,7 @@ class PesosDeAtributosV225Test {
         assertEquals(porPunto.average(), pk.getValue("for"), 1e-9)
         // El texto para la pantalla, del que más vale al que menos.
         val t = PesosDeRunas.textoAtributos(mapOf("des" to 1.2, "vit" to 0.25, "sor" to 0.001, "for" to 0.5))
-        assertEquals("DEX ${"%.2f".format(1.2)} · STR ${"%.2f".format(0.5)} · VIT ${"%.2f".format(0.25)}", t)
+        assertEquals("DES ${"%.2f".format(1.2)} · FUE ${"%.2f".format(0.5)} · VIT ${"%.2f".format(0.25)}", t)
     }
 
     @Test fun `al Cazador de DEX la Carta Zerom en el Cinturon le gana al Rosario`() {
@@ -150,7 +150,7 @@ class PesosDeAtributosV225Test {
         for (p in listOf(solo, grupo)) {
             assertTrue(p.getValue("des") > p.getValue("for") && p.getValue("des") > p.getValue("sor"), PesosDeRunas.textoAtributos(p))
             val perfil = PerfilDeRunas(pesos = p) // la DEF mágica no se mide: lo de siempre en puntos de su DEF
-            assertTrue(3 * perfil.peso("des") > 2 * perfil.peso("sor") + 5 * perfil.peso("mdef"), "DEX +3 contra SOR +2 y DEF mágica +5")
+            assertTrue(3 * perfil.peso("des") > 2 * perfil.peso("sor") + 5 * perfil.peso("mdef"), "DES +3 contra SUE +2 y DEF mágica +5")
         }
         val (magia, distancia) = Runas.perfil(build("cacador-dex"), d)
         assertFalse(magia); assertTrue(distancia)
@@ -234,7 +234,7 @@ class PesosDeAtributosV225Test {
             250_000, 50.0, 5, emptySet(), pocion, 1.0, hab, sp, guardarPesos = guardar)
         val informe = evaluar(false)
         assertEquals(null, PesosDeRunas.de("cacador-dex"), "una prueba no cambia lo que ve otra")
-        assertTrue(informe.notas.any { "Lo que vale un punto de cada atributo" in it && "DEX" in it }, informe.notas.joinToString(" | "))
+        assertTrue(informe.notas.any { "Lo que vale un punto de cada atributo" in it && "DES" in it }, informe.notas.joinToString(" | "))
         // La revisión del Director ya lo usa: el Cinturón [1] de la mochila en lugar de un Rosario.
         val acc = assertNotNull(informe.build).lineas.filter { it.ranura == RanuraDeBuild.ACCESORIO }
         assertEquals(CINTURON_1, acc.single { it.estado == EquipoDeBuild.Estado.EN_MOCHILA }.objeto, acc.toString())

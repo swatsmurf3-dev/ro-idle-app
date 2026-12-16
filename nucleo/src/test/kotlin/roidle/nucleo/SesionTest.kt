@@ -611,7 +611,7 @@ class SesionTest {
         pasar(2_000)
         assertEquals(antes, red.idsEnviados().count { it == Id.CZ_STATUS_CHANGE })
         llega(ServidorFalso.atributoSubido(tipo, 1, 2), ServidorFalso.parametro(9, 0))
-        assertTrue(lineas().contains("Build: subí ${Atributos.NOMBRES[tipo - 13]} a 2."))
+        assertTrue(lineas().contains("Build: subí ${Atributos.NOMBRES_DEL_JUEGO[tipo - 13]} a 2."))
         pasar(2_000)
         assertEquals(Id.CZ_UPGRADE_SKILLLEVEL, red.idsEnviados().last()) // ya sin puntos de atributo: Habilidades Básicas
         llega(ServidorFalso.habilidadSubida(1, 1))

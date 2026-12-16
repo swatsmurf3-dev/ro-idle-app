@@ -31,7 +31,7 @@ object Runas {
      * runas y los de atributos; %d = valor. Los demás, como los escribe el cliente.
      */
     private val NOMBRES: Map<Int, String> = mapOf(
-        1 to "HP máx. +%d", 2 to "SP máx. +%d", 3 to "STR +%d", 4 to "AGI +%d", 5 to "VIT +%d", 6 to "INT +%d", 7 to "DEX +%d", 8 to "LUK +%d",
+        1 to "HP máx. +%d", 2 to "SP máx. +%d", 3 to "FUE +%d", 4 to "AGI +%d", 5 to "VIT +%d", 6 to "INT +%d", 7 to "DES +%d", 8 to "SUE +%d",
         9 to "HP máx. +%d %", 10 to "SP máx. +%d %", 11 to "regeneración de HP +%d %", 12 to "recuperación de SP +%d %", 13 to "ATK +%d %",
         14 to "ATK mágico +%d %", 15 to "velocidad de ataque +%d", 16 to "velocidad de ataque +%d %", 17 to "ATK +%d", 18 to "precisión +%d",
         19 to "ATK mágico +%d", 20 to "DEF +%d", 21 to "DEF mágica +%d", 22 to "esquiva +%d", 23 to "esquiva perfecta +%d", 24 to "crítico +%d",

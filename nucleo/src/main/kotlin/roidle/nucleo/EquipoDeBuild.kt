@@ -409,7 +409,7 @@ object EquipoDeBuild {
     fun nombreConRanuras(o: DatosDelJuego.Objeto?, id: Int = 0): String =
         (o?.nombre ?: "objeto $id") + (o?.equipo?.huecos?.takeIf { it > 0 }?.let { " [$it]" } ?: "")
 
-    private val NOMBRES_DE_BONOS = mapOf("for" to "STR", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DEX", "sor" to "LUK",
+    private val NOMBRES_DE_BONOS = mapOf("for" to "FUE", "agi" to "AGI", "vit" to "VIT", "int" to "INT", "des" to "DES", "sor" to "SUE",
         "mdef" to "DEF mágica", "def" to "DEF", "hp" to "HP", "sp" to "SP", "hp%" to "HP %", "sp%" to "SP %", "flee" to "esquiva",
         "hit" to "precisión", "crit" to "crítico", "atk" to "ATK", "matk" to "ATK mágico", "matk%" to "ATK mágico %", "aspd%" to "velocidad de ataque %",
         "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
@@ -417,10 +417,10 @@ object EquipoDeBuild {
         "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
         "custoSp%" to "costo de SP %")
 
-    /** El nombre de un bono para la pantalla («des» → «DEX»). */
+    /** El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). */
     fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k
 
-    /** Los bonos en palabras («DES +2 · SOR +2»), para la pantalla. */
+    /** Los bonos en palabras («DES +2 · SUE +2»), para la pantalla. */
     fun bonosTexto(o: DatosDelJuego.Objeto?): String {
         val b = o?.bonus ?: return ""
         return b.entries.joinToString(" · ") { (k, v) -> "${nombreDeBono(k)} ${if (v > 0) "+" else ""}$v" }

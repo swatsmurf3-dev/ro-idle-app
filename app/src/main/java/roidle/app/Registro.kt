@@ -1223,7 +1223,7 @@ object Registro {
             is Evento.Ficha -> with(e.personaje) {
                 this@Registro.clase = clase
                 this@Registro.nombrePersonaje = nombre
-                ficha = "$nombre · nivel $nivelBase/$nivelClase\nSTR $str · AGI $agi · VIT $vit · INT $int · DEX $dex · LUK $luk"
+                ficha = "$nombre · nivel $nivelBase/$nivelClase\nFUE $str · AGI $agi · VIT $vit · INT $int · DES $dex · SUE $luk"
             }
             is Evento.Parametro -> {
                 medirParametro(e.nombre, e.valor)

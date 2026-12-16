@@ -382,7 +382,7 @@
       [
        "acessorio",
        4079,
-       "Carta Louva-a-Dios (STR +3) en cada Cinturón."
+       "Carta Mantis (STR +3) en cada Cinturón."
       ]
      ]
     },
@@ -476,7 +476,7 @@
       [
        "acessorio",
        4079,
-       "Carta Louva-a-Dios (STR +3) en cada Cinturón: +5 % al 85 (con dos)."
+       "Carta Mantis (STR +3) en cada Cinturón: +5 % al 85 (con dos)."
       ]
      ]
     },
@@ -539,13 +539,13 @@
        "acessorio",
        2627,
        [],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ],
       [
        "acessorio",
        2627,
        [],
-       "Cinturón con Louva-a-Dios."
+       "Cinturón con la Carta Mantis."
       ]
      ],
      "cartas": [
@@ -577,7 +577,7 @@
       [
        "acessorio",
        4079,
-       "Louva-a-Dios (STR +3)."
+       "Mantis (STR +3)."
       ]
      ]
     }
@@ -1630,7 +1630,7 @@
       [
        "acessorio",
        4079,
-       "Carta Louva-a-Dios (STR +3) en cada Cinturón."
+       "Carta Mantis (STR +3) en cada Cinturón."
       ]
      ]
     },

@@ -151,7 +151,7 @@ Los cinco mapas tienen Alma Penada, Druida Maligno, Zumbi Prisionero, Dullahan y
 - **Maza** (batalha, critico):
   - **1–26**: Mangual Pesado [2].
   - **27+**: Atordoador +5, Solideo y después Sombrero de Corsario (VIT +1) y de Magni (FUE +2), Manto Sagrado, Broquel, Botas de Vidar y Cinturones.
-  - Cartas: Esqueleto Obrero, Hidra en las fases de Humanoides (Laboratorio, Zakudam), Sapo de Thara (−30 % de Humanoides), Raydric, Matyr y Louva-a-Dios (Zerom en la crítica).
+  - Cartas: Esqueleto Obrero, Hidra en las fases de Humanoides (Laboratorio, Zakudam), Sapo de Thara (−30 % de Humanoides), Raydric, Matyr y Mantis (Zerom en la crítica).
 - Todo lo de las fases tempranas se vende en la plaza de Prontera, porque la app solo compra ahí. Lo demás es objetivo, con su mapa y probabilidad en el «por qué».
 
 ## Supuestos y lo que no se simuló

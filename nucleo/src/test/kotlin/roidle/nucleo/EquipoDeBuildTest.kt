@@ -32,10 +32,10 @@ class EquipoDeBuildTest {
         assertTrue(cruzado.calculada && cruzado.buildOficial == null)
         assertTrue(cruzado.equipoCompleto.all { f -> f.piezas.any { it.ranura == RanuraDeBuild.ESCUDO } })
         assertTrue(cruzado.equipoCompleto.all { f -> f.cartas.isNotEmpty() })
-        // Los bonos del juego llegan a cada objeto: Guantes DES +2, Rosario SOR +2 y DEF mágica +5.
+        // Los bonos del juego llegan a cada objeto: Guantes DES +2, Rosario SUE +2 y DEF mágica +5.
         assertEquals(mapOf("des" to 2), datos.objeto(2604)?.bonus)
         assertEquals(2, datos.objeto(2608)?.bonus?.get("sor"))
-        assertEquals("DEX +2", EquipoDeBuild.bonosTexto(datos.objeto(2604)))
+        assertEquals("DES +2", EquipoDeBuild.bonosTexto(datos.objeto(2604)))
     }
 
     @Test fun `un Pistolero de nivel 27 se pone lo de la mochila y compra el resto en la plaza de Prontera`() {

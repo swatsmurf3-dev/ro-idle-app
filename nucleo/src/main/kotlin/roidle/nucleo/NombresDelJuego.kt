@@ -14,7 +14,7 @@ package roidle.nucleo
  * Tres abreviaturas se resuelven por la build ([ABREVIADAS]): «Ráfaga» es el Disparo Doble en la del Arquero y la Secuencia Frenética en
  * la del Pistolero; si la build no tiene ninguna de las dos (o tiene las dos), queda como está. En los cálculos del motor, los códigos
  * de habilidad («AC_DOUBLE 10», «habilidades SRECOVERY 4, KYRIE 2») y los monstruos con su número («Senhora Orc (1273)») también
- * pasan al nombre del juego.
+ * pasan al nombre del juego. Y los atributos, como los abrevia el juego ([ATRIBUTOS], v1.251): «STR +2» → «FUE +2», «DEX» → «DES».
  *
  * Los nombres de objetos, monstruos y mapas sueltos en el texto («Carta Sapo de Thara», «el Grand Orc») quedan como están: el juego
  * llama a la carta de un monstruo distinto que al monstruo («Carta Rana Thara», «Thara Frog»), y la palabra sola no dice cuál es.
@@ -42,6 +42,7 @@ class NombresDelJuego(
         for ((viejo, id) in HABILIDADES) { val n = habilidades[id] ?: continue; if (viejo !in m) m[viejo] = n }
         for ((viejo, job) in CLASES) { val n = clases[job] ?: continue; if (viejo !in m) m[viejo] = n }
         for (k in ABREVIADAS.keys) if (k !in m) m[k] = k
+        for (k in QUEDAN) m[k] = k
         for ((frase, ids) in FRASES) { val ns = ids.map { habilidades[it] }; if (ns.all { !it.isNullOrBlank() }) m[frase] = ns.joinToString(" y ") }
         queda = m
         porPrimera = m.keys.groupBy { primera(it, 0) }.mapValues { (_, l) -> l.sortedByDescending { it.length } }
@@ -50,12 +51,12 @@ class NombresDelJuego(
     /** [texto] con los nombres del juego. [ids]: las habilidades de la build (para las [ABREVIADAS]). */
     fun corregir(texto: String, ids: Set<Int> = emptySet()): String {
         val partes = buscar(texto, ids)
-        if (partes.isEmpty()) return texto
+        if (partes.isEmpty()) return atributos(texto)
         val sb = StringBuilder(texto.length + 16)
         var i = 0
         for (p in partes) { sb.append(texto, i, p.desde); sb.append(p.texto); i = p.hasta }
         sb.append(texto, i, texto.length)
-        return sb.toString()
+        return atributos(sb.toString())
     }
 
     /** Lo que [corregir] cambiaría en [texto]. */
@@ -168,6 +169,16 @@ class NombresDelJuego(
     }
 
     companion object {
+        /**
+         * Las abreviaturas de los atributos como las muestra el juego en español (v1.251; su catálogo: «FOR» y «STR» → «FUE», «DEX» →
+         * «DES», «SOR» y «LUK» → «SUE»), las mismas de la pantalla de la build. Las guías traían las del inglés y algunas, las del portugués.
+         */
+        val ATRIBUTOS: Map<String, String> = mapOf("STR" to "FUE", "FOR" to "FUE", "DEX" to "DES", "LUK" to "SUE", "SOR" to "SUE")
+        private val ATRIBUTO = Regex("(?<![\\p{L}\\p{N}_])(STR|FOR|DEX|LUK|SOR)(?![\\p{L}\\p{N}_])")
+
+        /** «STR +2», «DEX/AGI», «LUK 99» → «FUE +2», «DES/AGI», «SUE 99». */
+        fun atributos(s: String): String = if (!ATRIBUTO.containsMatchIn(s)) s else ATRIBUTO.replace(s) { ATRIBUTOS.getValue(it.value) }
+
         /** Los nombres de habilidad que usaba la app (y algunos en portugués del servidor) → el id de la habilidad. */
         val HABILIDADES: Map<String, Int> = mapOf(
             "Habilidades Básicas" to 1, "Habilidades básicas" to 1, "Maestría en Espada" to 2, "Pericia con Espada" to 2,
@@ -247,6 +258,12 @@ class NombresDelJuego(
             "Mestre-Ferreiro" to 4011, "Atirador de Elite" to 4012, "Algoz" to 4013, "Paladino" to 4015, "Professor" to 4017, "Desordeiro" to 4018,
             "Criador" to 4019, "Menestrel" to 4020, "Cigana" to 4021, "Mestre Taekwon" to 4047, "Gladiador Estelar" to 4047, "Espiritualista" to 4049,
         )
+
+        /**
+         * Nombres del juego que empiezan con un nombre viejo de clase y son otra cosa: las tiendas del Mercader (v1.251). Quedan como
+         * están: «el Mercader de Herramientas de Geffen» no es el Comerciante.
+         */
+        val QUEDAN: Set<String> = setOf("Mercader de Herramientas", "Mercader de Flechas", "Mercader de Principiantes", "Mercader Sepulcral")
 
         /** Abreviaturas que dependen de la build: la habilidad que es, entre las que puede ser (la que tenga la build, si es una sola). */
         val ABREVIADAS: Map<String, List<Int>> = mapOf("Ráfaga" to listOf(46, 515), "Reacción" to listOf(511), "Rastrear" to listOf(512))
