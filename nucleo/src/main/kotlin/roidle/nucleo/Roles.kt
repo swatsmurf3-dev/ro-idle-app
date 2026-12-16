@@ -408,7 +408,7 @@ object HabilidadesPorMonstruo {
         val razon = if (elegido.values.all { it == null })
             when {
                 habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
-                simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATK"
+                simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATQ"
                 usables.isEmpty() -> "golpe normal: el bot no puede usar sus ataques ahora (" + simulables.joinToString(", ") { "${it.nombre}: ${porQueNo(it, yo.armaTipo, perfil, apagadas)}" } + ")"
                 opciones.isEmpty() -> "golpe normal: las habilidades no ahorran tiempo en este mapa"
                 else -> "golpe normal: no queda presupuesto de SP para atacar"

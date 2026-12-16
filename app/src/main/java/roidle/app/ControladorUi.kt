@@ -403,7 +403,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (puesta != null) {
             val obj = Registro.datos.objeto(puesta.itemId)
             return FilaEquipo(clave, "Munición", obj?.nombre ?: que.replaceFirstChar { it.uppercase() }, 0, puesta.itemId, puesta.indice,
-                fam[puesta.itemId]?.let { "ATK +${it.atk}" }, 0, EstadoFila.OK, nota = "×${miles(total.toLong())}",
+                fam[puesta.itemId]?.let { "ATQ +${it.atk}" }, 0, EstadoFila.OK, nota = "×${miles(total.toLong())}",
                 comprar = if (total < 100) "Comprar $que" else null)
         }
         return FilaEquipo(clave, "Munición", if (total > 0) "Sin poner" else "Sin $que", 0, null, null, null, 0, EstadoFila.VACIO,
@@ -414,7 +414,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         o ?: return null
         val e = o.equipo
         val partes = ArrayList<String>()
-        if (e != null && e.atk > 0) partes += "ATK ${e.atk}"
+        if (e != null && e.atk > 0) partes += "ATQ ${e.atk}"
         if (e != null && e.def > 0) partes += "DEF ${e.def}"
         o.bonus.entries.sortedByDescending { abs(it.value) }.take(2).forEach { (k, v) -> partes += "${nombreBono(k)} ${if (v > 0) "+" else ""}$v" }
         if (partes.isEmpty() && e != null && e.grupo == "Weapon") partes += "Arma Nv ${e.nivel}"
@@ -423,7 +423,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun nombreBono(k: String): String = when (k.lowercase()) {
         "for", "str" -> "FUE"; "agi" -> "AGI"; "vit" -> "VIT"; "int" -> "INT"; "des", "dex" -> "DES"; "sor", "luk" -> "SUE"
-        "mdef" -> "DEFM"; "matk" -> "ATQM"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
+        "mdef" -> "MDEF"; "matk" -> "MATQ"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
         "crit", "critico" -> "CRIT"; "aspd" -> "ASPD"; else -> k.uppercase()
     }
 

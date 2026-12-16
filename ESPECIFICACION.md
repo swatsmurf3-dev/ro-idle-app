@@ -7626,3 +7626,45 @@ Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen d
   `MisionesSinTrabasTest`, `CambioDeClaseTest`, `NpcDeServicioTest`, `ArmazemTest`, `RecogidasTest`, `MedidorTest` («9 derrotas
   (270/h)»), `ProgresoDiarioV235Test` y `ZonaV228Test`; lo que llega del servidor en las pruebas sigue en portugués.
 - El núcleo: 198 archivos de prueba, 1.129 pruebas, todas bien. La app, en «Pruebas».
+
+## El ataque como lo abrevia el juego: ATQ, MATQ y MDEF (v1.253, 16-dic-2026)
+
+**Pedido** (16-dic): «Continúa buscando y corrigiendo errores o mejorando» (lo que quedaba de la v1.251).
+
+### Lo que pasaba
+
+1. La app escribía el ataque con la abreviatura del inglés: «ATK» en los bonos de las piezas, las runas, las maestrías («Maestría
+   de Espada +40 ATK»), las actuaciones del Bardo, los efectos del equipo, la mochila y el Director de equipo; el ataque mágico salía
+   de tres maneras: «ATK mágico», «MATK» y «ATQM» (en la pantalla nueva), y la defensa mágica como «DEF mágica» o «DEFM».
+2. Las guías mezclaban «ATK», «MATK», «ATQ», «MATQ» y alguna «ATQM» (de la wiki en portugués).
+3. El juego en español dice ATQ, MATQ y MDEF (su catálogo: «ATK +%d%%» → «ATQ +%d%%», «MATK +%d» → «MATQ +%d», «Bônus de ATQM» →
+   «Bono de MATQ»; la ventana del personaje: ATQ, MATQ, DEF y MDEF).
+
+### Qué cambia
+
+1. **Al cargar las guías**, `NombresDelJuego.ATAQUE` pasa «ATK» a «ATQ» y «MATK» y «ATQM» a «MATQ», como los atributos de la v1.251
+   (`NombresDelJuego.abreviaturas`; los códigos como «SM_ATK» y las palabras que solo empiezan igual quedan).
+2. **Lo que escribe la app**: `EquipoDeBuild.nombreDeBono` («ATQ», «MATQ», «MATQ %», «MDEF»), las runas («ATQ +3 %», «MATQ +8 %»,
+   «MDEF +2»), las maestrías («+40 ATQ», «ATQ/HIT»), los Tambores y el Anillo de los Nibelungos, los efectos del equipo, el álbum,
+   el Director de equipo, la nota del arma del Eden, los roles, la mochila de la pantalla nueva («MATQ», «MDEF») y la clásica, y el
+   diagnóstico del combate.
+3. Lo que no cambia: las claves de los parámetros que manda el servidor («ATK», «ATK arma», «MATK mín», «MATK máx»), que la app
+   no muestra.
+
+### Lo que queda
+
+- CRIT y ASPD en la mochila de la pantalla nueva (el juego dice «Crítico» y «Velocidad de ataque»).
+
+### Comprobar en vivo
+
+- La mochila de la pantalla nueva: un arma con «ATQ 160»; un accesorio con «MDEF +5».
+- Una guía con cartas de ataque: «Carta Andre: +20 de ATQ» en la del Pistolero.
+- Las runas de una pieza: «ATQ +3 %», «MATQ +8 %».
+
+### Comprobado
+
+- `AtaqueComoEnElJuegoV253Test` (3 pruebas): el corrector de las guías (y lo que deja como está); ninguna guía que se ve dice ATK,
+  MATK ni ATQM; los bonos, las runas y el Rosario con «MDEF +5».
+- `BardosV238Test`, `EquipoDelEdenV172Test`, `MontadoV240Test`, `NombresDelJuegoV242Test`, `RunasTest` y `FueraDeLaBuildV230Test`,
+  con las abreviaturas del juego.
+- El núcleo: 199 archivos de prueba, 1.132 pruebas, todas bien. La app, en «Pruebas».

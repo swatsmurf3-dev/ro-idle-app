@@ -14,7 +14,8 @@ package roidle.nucleo
  * Tres abreviaturas se resuelven por la build ([ABREVIADAS]): «Ráfaga» es el Disparo Doble en la del Arquero y la Secuencia Frenética en
  * la del Pistolero; si la build no tiene ninguna de las dos (o tiene las dos), queda como está. En los cálculos del motor, los códigos
  * de habilidad («AC_DOUBLE 10», «habilidades SRECOVERY 4, KYRIE 2») y los monstruos con su número («Senhora Orc (1273)») también
- * pasan al nombre del juego. Y los atributos, como los abrevia el juego ([ATRIBUTOS], v1.251): «STR +2» → «FUE +2», «DEX» → «DES».
+ * pasan al nombre del juego. Y los atributos, como los abrevia el juego ([ATRIBUTOS], v1.251): «STR +2» → «FUE +2», «DEX» → «DES»; y
+ * el ataque ([ATAQUE], v1.253): «ATK» → «ATQ», «MATK» → «MATQ».
  *
  * Los nombres de objetos, monstruos y mapas sueltos en el texto («Carta Sapo de Thara», «el Grand Orc») quedan como están: el juego
  * llama a la carta de un monstruo distinto que al monstruo («Carta Rana Thara», «Thara Frog»), y la palabra sola no dice cuál es.
@@ -51,12 +52,12 @@ class NombresDelJuego(
     /** [texto] con los nombres del juego. [ids]: las habilidades de la build (para las [ABREVIADAS]). */
     fun corregir(texto: String, ids: Set<Int> = emptySet()): String {
         val partes = buscar(texto, ids)
-        if (partes.isEmpty()) return atributos(texto)
+        if (partes.isEmpty()) return abreviaturas(texto)
         val sb = StringBuilder(texto.length + 16)
         var i = 0
         for (p in partes) { sb.append(texto, i, p.desde); sb.append(p.texto); i = p.hasta }
         sb.append(texto, i, texto.length)
-        return atributos(sb.toString())
+        return abreviaturas(sb.toString())
     }
 
     /** Lo que [corregir] cambiaría en [texto]. */
@@ -174,10 +175,17 @@ class NombresDelJuego(
          * «DES», «SOR» y «LUK» → «SUE»), las mismas de la pantalla de la build. Las guías traían las del inglés y algunas, las del portugués.
          */
         val ATRIBUTOS: Map<String, String> = mapOf("STR" to "FUE", "FOR" to "FUE", "DEX" to "DES", "LUK" to "SUE", "SOR" to "SUE")
-        private val ATRIBUTO = Regex("(?<![\\p{L}\\p{N}_])(STR|FOR|DEX|LUK|SOR)(?![\\p{L}\\p{N}_])")
 
-        /** «STR +2», «DEX/AGI», «LUK 99» → «FUE +2», «DES/AGI», «SUE 99». */
-        fun atributos(s: String): String = if (!ATRIBUTO.containsMatchIn(s)) s else ATRIBUTO.replace(s) { ATRIBUTOS.getValue(it.value) }
+        /**
+         * El ataque como lo abrevia el juego en español (v1.253; su catálogo: «ATK +%d%%» → «ATQ +%d%%», «MATK +%d» → «MATQ +%d», «Bônus
+         * de ATQM» → «Bono de MATQ»). Las guías traían el del inglés y alguna, el del portugués.
+         */
+        val ATAQUE: Map<String, String> = mapOf("ATK" to "ATQ", "MATK" to "MATQ", "ATQM" to "MATQ")
+        private val ABREVIATURAS = ATRIBUTOS + ATAQUE
+        private val ABREVIATURA = Regex("(?<![\\p{L}\\p{N}_])(STR|FOR|DEX|LUK|SOR|MATK|ATK|ATQM)(?![\\p{L}\\p{N}_])")
+
+        /** «STR +2», «DEX/AGI», «LUK 99», «+20 de ATK», «MATK +15 %» → «FUE +2», «DES/AGI», «SUE 99», «+20 de ATQ», «MATQ +15 %». */
+        fun abreviaturas(s: String): String = if (!ABREVIATURA.containsMatchIn(s)) s else ABREVIATURA.replace(s) { ABREVIATURAS.getValue(it.value) }
 
         /** Los nombres de habilidad que usaba la app (y algunos en portugués del servidor) → el id de la habilidad. */
         val HABILIDADES: Map<String, Int> = mapOf(

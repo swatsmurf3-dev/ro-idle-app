@@ -31,7 +31,7 @@ class BardosV238Test {
         val bardo = luchador("Bard", instrumento)
         val conLecciones = Maestrias.aplicar(bardo, mapOf(Maestrias.LECCIONES_MUSICA to 10), emptySet())
         assertEquals(bardo.atkMaestria + 40, conLecciones.atkMaestria)
-        assertTrue(conLecciones.notasHabilidades.any { it == "Lecciones de Música +40 ATK" }, conLecciones.notasHabilidades.toString())
+        assertTrue(conLecciones.notasHabilidades.any { it == "Lecciones de Música +40 ATQ" }, conLecciones.notasHabilidades.toString())
         // Con arco, nada (y al probar otra arma se vuelve a contar: es de las que dependen del arma).
         val conArco = Maestrias.aplicar(luchador("Bard", arco), mapOf(Maestrias.LECCIONES_MUSICA to 10), emptySet())
         assertEquals(luchador("Bard", arco).atkMaestria, conArco.atkMaestria)

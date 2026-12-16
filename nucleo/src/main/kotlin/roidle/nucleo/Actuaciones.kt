@@ -167,8 +167,8 @@ object Actuaciones {
         val n = nv.coerceIn(1, 5)
         if (yaPuesta && (id == TAMBORES || id == NIBELUNGOS)) return null
         return when (id) {
-            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "${NOMBRES.getValue(TAMBORES)}: ATK +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
-            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "${NOMBRES.getValue(NIBELUNGOS)}: ATK +${50 + 25 * n}"
+            TAMBORES -> l.copy(atkArma = l.atkArma + 25 * (n + 1), defEquipo = l.defEquipo + 2 * (n + 1)) to "${NOMBRES.getValue(TAMBORES)}: ATQ +${25 * (n + 1)}, DEF +${2 * (n + 1)}"
+            NIBELUNGOS -> if (l.armaNivel != 4) null else l.copy(atkArma = l.atkArma + 50 + 25 * n) to "${NOMBRES.getValue(NIBELUNGOS)}: ATQ +${50 + 25 * n}"
             NJORD -> l.copy(expPct = l.expPct + 15 + 7 * n) to "${NOMBRES.getValue(NJORD)}: EXP +${15 + 7 * n}%"
             CAOS -> l.copy(sinDefVitMonstruo = true) to "${NOMBRES.getValue(CAOS)}: sin la DEF de VIT de los monstruos"
             else -> null

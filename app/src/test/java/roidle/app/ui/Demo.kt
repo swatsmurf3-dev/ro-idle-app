@@ -51,7 +51,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Casco", 4, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000, cartas = 1),
-                Pieza("Arma", "Mandoble", 7, "ATK 160", 6, "Oridecon", 5000),
+                Pieza("Arma", "Mandoble", 7, "ATQ 160", 6, "Oridecon", 5000),
                 Pieza("Capa", "Manto", 3, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "mejor en tienda",
                     mejor = MejorOpcionVista("Manto de Muffler", "32.000 z", "DEF 2 · FLEE +10", "Tienda de Prontera", 2502)),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
@@ -97,7 +97,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Casco", 3, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Cota de malla", 4, "DEF 5", 4, "Elunium", 2000),
-                Pieza("Arma", "Espada", 6, "ATK 100", 7, "Oridecon", 5000),
+                Pieza("Arma", "Espada", 6, "ATQ 100", 7, "Oridecon", 5000),
                 Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000, cartas = 1),
                 Pieza("Capa", "Manto", 2, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Sandalias", 0, "DEF 1", 4, "Elunium", 2000, EstadoFila.MEJORA, nota = "Botas en tienda",
@@ -136,10 +136,10 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Sombrero de vaquero", 4, "DEF 3", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Chaqueta de cuero", 5, "DEF 4", 4, "Elunium", 2000),
-                Pieza("Arma", "Rifle", 6, "ATK 150", 5, "Oridecon", 5000),
+                Pieza("Arma", "Rifle", 6, "ATQ 150", 5, "Oridecon", 5000),
                 Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),
-                Pieza("Munición", "Balas de plata", 0, "ATK +15 · Sagrado", e = EstadoFila.VACIO, nota = "se acabaron", comprar = true),
+                Pieza("Munición", "Balas de plata", 0, "ATQ +15 · Sagrado", e = EstadoFila.VACIO, nota = "se acabaron", comprar = true),
             ).mapIndexed { j, x -> fila("a1", j, x, vesperMats) },
             BuildVista("Rifle · DES y AGI", true, "hasta Nv 70",
                 atr(Triple("FUE", 1, 1), Triple("AGI", 40, 50), Triple("VIT", 20, 20), Triple("INT", 1, 1), Triple("DES", 75, 80), Triple("SUE", 10, 10)),
@@ -161,7 +161,7 @@ object Demo {
             listOf(
                 Pieza("Cabeza", "Bonete", 4, "DEF 2", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Túnica de santo", 5, "DEF 6", 4, "Elunium", 2000, cartas = 1),
-                Pieza("Arma", "Maza", 4, "ATK 80", 7, "Oridecon", 5000),
+                Pieza("Arma", "Maza", 4, "ATQ 80", 7, "Oridecon", 5000),
                 Pieza("Escudo", "Broquel", 4, "DEF 4", 4, "Elunium", 2000),
                 Pieza("Capa", "Manto", 4, "DEF 1", 4, "Elunium", 2000),
                 Pieza("Calzado", "Botas", 4, "DEF 2", 4, "Elunium", 2000),

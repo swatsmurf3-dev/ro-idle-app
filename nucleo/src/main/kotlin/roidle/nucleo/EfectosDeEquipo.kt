@@ -117,8 +117,8 @@ data class Efectos(
         elem.forEachIndexed { i, v -> if (v != 0) p += "+$v% a ${TablasDeCombate.ELEMENTOS[i]}" }
         cls.forEach { (k, v) -> if (v != 0) p += "+$v% a ${if (k == "Boss") "jefes" else if (k == "All") "todos" else "normales"}" }
         mraza.filterKeys { !it.startsWith("Player") }.forEach { (k, v) -> if (v != 0) p += "magia +$v% a $k" }
-        if (matkPct != 0) p += "MATK +$matkPct%"
-        if (atkPct != 0) p += "ATK +$atkPct%"
+        if (matkPct != 0) p += "MATQ +$matkPct%"
+        if (atkPct != 0) p += "ATQ +$atkPct%"
         if (critDanoPct != 0) p += "crítico +$critDanoPct%"
         if (distPct != 0) p += "a distancia +$distPct%"
         return p.joinToString(", ")
