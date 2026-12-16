@@ -111,8 +111,8 @@ class BuildTest {
 
     @Test
     fun `trae el catalogo ampliado con sus fases y habilidades`() {
-        // v1.254: + la pareja de Percepción Mental (bardo-njord y odalisca-njord).
-        assertEquals(54, datos.builds.size)
+        // v1.254: + la pareja de Percepción Mental (bardo-njord y odalisca-njord); v1.262: + la de daño (bardo-tambor y odalisca-tambor).
+        assertEquals(56, datos.builds.size)
         assertEquals(datos.builds.size, datos.builds.map { it.id }.toSet().size)
         assertEquals(listOf("Novice", "Swordman", "Knight"), tyr.camino)
         assertEquals(1, tyr.fase(5)!!.desde)

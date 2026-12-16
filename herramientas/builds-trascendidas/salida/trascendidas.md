@@ -1,6 +1,6 @@
 # Builds trascendidas
 
-La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero, la del Bardo de grupo (v1.241), la de la Bailarina de grupo (v1.245) y la pareja de Percepción Mental, Ministril y Gitana (v1.254; números de esta sesión con el motor actual y el reparto de puntos de la app, no en numeros.json). Cada una sigue a su build base después del renacimiento:
+La parte trascendida de las builds que se usan hoy (KnightSkuner, Redingo, SarenixX), una de arquero, la del Bardo de grupo (v1.241), la de la Bailarina de grupo (v1.245), la pareja de Percepción Mental, Ministril y Gitana (v1.254), y la de Tambor Ensordecedor (v1.262); números de esas dos sesiones con el motor actual y el reparto de puntos de la app, no en numeros.json. Cada una sigue a su build base después del renacimiento:
 Aprendiz T (9 puntos), la 1ª clase T hasta el job 40 (39 puntos) y la 2ª trascendida (69 puntos); 52 puntos de atributo más que la base en cada nivel. Números del motor de combate del juego (salida/numeros.json).
 
 ## Lord Caballero — Lanza, Perforar y Aura de Espada (a pie)
@@ -390,3 +390,99 @@ Habilidad Básica 9 → Ojo de Búho 10 → Ojo de Buitre 1 → Mejorar Concentr
 - Nv 85 · Kavach Icarus (1656) · Flecha Honda 1 · Látigo de la Reina +4 con Flecha de piedra · 1.710 por uso · 39 abates por minuto · 2.338 abates por hora; atributos 1/60/30/49/86/2 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 62; HP 5.469, SP 1.107; 43,4 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 50, 1/52/30/50/86/1): 2.128 abates por hora, 52,3 pociones/min
 - Nv 99 · Zakudam (1979) · Flecha Honda 1 · Látigo de la Reina +4 con Flecha de Caza · 808 por uso · 7 abates por minuto · 453 abates por hora; atributos 1/64/30/65/99/8 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 70; HP 7.294, SP 1.417; 7,7 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 50, 1/59/30/65/99/1): 378 abates por hora, 13,6 pociones/min
 - Nv 99 · danzas y dúo para el grupo · ficha AGI 78, DEX 126, INT 70, LUK 10 (la Bailarina: 66, 115, 70, 9) · Percepción Mental 1, de pareja (el dúo sale con el nivel del Ministril o el Bardo) · Servicio para Ti 10: +37 % de SP y −62 % de SP por habilidad (igual) · Beso de Diosa 10: +26 de crítico (+25) · Ballet en Foco 10: +43 de precisión (el 9 de la Bailarina: +40)
+
+## Ministril — Tambor Ensordecedor (Poema de Bragi 10 y Ataque Musical 1)
+
+`bardo-tambor` · Novice_High › Archer_High › Clown
+
+Lo que sigue al renacer de «Bardo — Tambor Ensordecedor (Poema de Bragi 10 y Ataque Musical 1)»: el mismo dúo con la Gitana o la Bailarina (Tambor Ensordecedor 5: ATQ de arma +150 y DEF +12 para el grupo), las mismas canciones y el Ataque Musical 1. Con los 20 puntos de habilidad de más, Asesino del Desierto 10 y Tablatura Perfecta 10 para el grupo. Los puntos de atributo de más van a DEX hasta el 72 y a AGI después. Mata un 2–18 % más que el Bardo al mismo nivel y tiene un 22–25 % más de HP.
+
+**Atributos por fase** (STR/AGI/VIT/INT/DEX/LUK)
+
+| Niveles | STR | AGI | VIT | INT | DEX | LUK |
+|---|---|---|---|---|---|---|
+| 1–20 | 1 | 3 | 1 | 1 | 48 | 1 |
+| 21–33 | 1 | 18 | 8 | 1 | 55 | 1 |
+| 34–45 | 1 | 18 | 10 | 21 | 65 | 1 |
+| 46–58 | 1 | 22 | 18 | 38 | 72 | 1 |
+| 59–72 | 1 | 33 | 30 | 44 | 82 | 1 |
+| 73–86 | 1 | 49 | 30 | 50 | 95 | 1 |
+| 87–99 | 1 | 65 | 31 | 65 | 99 | 2 |
+
+**Orden de las habilidades**
+
+Habilidad Básica 9 → Ojo de Búho 10 → Ojo de Buitre 1 → Mejorar Concentración 1 → Disparo Doble 10 → Mejorar Concentración 10 → Ojo de Buitre 9 → Lecciones de Música 3 → Ataque Musical 1 → Sutileza 1 → Disonancia 3 → Manzanas de Idun 10 → Tambor Ensordecedor 5 → Poema de Bragi 10 → Lecciones de Música 10 → Asesino del Desierto 8 → Una más 1 → Asesino del Desierto 10 → Tablatura Perfecta 10 → Ojo de Buitre 10 → Lluvia de Flechas 7
+
+**Por qué**
+
+- El dúo no cambia: Tambor Ensordecedor ya estaba en 5 (el máximo) y lo sigue tocando él, con la Gitana de odalisca-tambor o con una Bailarina que lo sepa: ATQ de arma +150 y DEF +12 a los del grupo en su área, menos a él.
+- Los 69 puntos del Ministril (el Bardo tiene 49) completan las canciones: Asesino del Desierto 10, +23 % de velocidad de ataque con la ficha del 99 (el Bardo, con el 8, +21 %), y Tablatura Perfecta 10, +22 de FLEE. Poema de Bragi 10 (−52 % de conjuración y −84 % de retraso tras la habilidad) y Manzanas de Idun 10 (+33 % de HP y 146 HP cada 6 s) quedan igual.
+- Volcán Flecha no va: mientras canta, el juego solo deja usar Ataque Musical, Sutileza, Flecha Honda y Anhelo de Libertad, y en grupo canta todo el tiempo. Anhelo de Libertad deja moverse y atacar durante el dúo pero triplica el SP de las actuaciones, y Dicha Protectora es otro dúo: el bot toca uno a la vez, y aquí es Tambor Ensordecedor.
+- Los 52 puntos de atributo de más: DEX primero hasta el 72 y AGI desde el 73, como el Ministril de apoyo; INT 65 al final, como Full Bragi (suma al retraso que quita Poema de Bragi).
+- Contra el Bardo de la misma build (solo, con Ataque Musical 1, el mismo instrumento y la flecha del elemento; abates por hora): 841 contra 717 al 55 contra el Grand Orc (+17 %), 1.538 contra 1.513 al 70 (+2 %), 2.195 contra 2.045 al 85 contra Kavach Icarus (+7 %) y 469 contra 398 al 99 contra Zakudam (+18 %). HP al 99: 7.349 contra 5.879.
+- Habilidades: del Arquero T, Ojo de Búho 10, Mejorar Concentración 10, Disparo Doble 10 y Ojo de Buitre 9 (los 39 puntos de antes del cambio). Del Ministril: las del Bardo (Lecciones de Música 10, Ataque Musical 1, Sutileza 1, Disonancia 3, Manzanas de Idun 10, Tambor Ensordecedor 5, Poema de Bragi 10, Asesino del Desierto 8 y Una más 1) con Asesino del Desierto 10, Tablatura Perfecta 10, Ojo de Buitre 10 y de relleno Lluvia de Flechas 7.
+
+**Cuidados**
+
+- El dúo solo suena con la pareja en el grupo y a su lado: la Gitana de odalisca-tambor o una Bailarina con Tambor Ensordecedor. La app lo pone en la rotación de su bot cuando el servidor dice que el bot lo usa.
+- Ataque Musical se queda en 1, como en el Bardo: el bot la usa al nivel aprendido y la 1 cuesta 1 SP.
+- Hasta el ~51 sigue siendo Arquero T, con arco y Disparo Doble: la Guitarra y el Laúd Oriental esperan al cambio de clase, y el Ataque Musical, a Lecciones de Música 3 (job 4). El dúo vuelve en el nivel de clase 20 al 24, como en el Bardo.
+- Tocar gasta SP y no deja que el SP vuelva solo: lleva pociones de SP.
+- Lluvia de Flechas (solo sale con arco) es relleno: el bot no la usa. El plan de equipo y cartas por nivel es el de la build del Bardo.
+- Calculada con el motor de combate del juego, no medida en el juego: solo, con Mejorar Concentración 10 y la flecha del elemento de cada monstruo; las pociones, con el monstruo pegando y Pociones Blancas al 50 % del HP. Nivel de clase simulado con la ruta de caza: la 2ª trascendida job 30 al 55, 47 al 70, 62 al 85 y 70 al 99; el Bardo, 28, 45 y 50.
+
+**Cálculos**
+
+- Nv 55 · Grand Orc (1213) · Ataque Musical 1 · Guitarra +5 con Flecha de cristal · 802 por uso · 17 abates por minuto · 841 abates por hora; atributos 1/21/18/37/68/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 30; HP 2.024, SP 594; 18,2 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 28, 1/19/18/37/62/1): 717 abates por hora, 18,4 pociones/min
+- Nv 70 · Grand Orc (1213) · Ataque Musical 1 · Laúd oriental +4 con Flecha de cristal · 1.225 por uso · 25 abates por minuto · 1.538 abates por hora; atributos 1/32/29/43/80/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 47; HP 3.749, SP 875; 12,3 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 45, 1/32/30/43/74/1): 1.513 abates por hora, 12,1 pociones/min
+- Nv 85 · Kavach Icarus (1656) · Ataque Musical 1 · Laúd oriental +4 con Flecha de piedra · 1.779 por uso · 36 abates por minuto · 2.195 abates por hora; atributos 1/49/30/50/93/1 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 62; HP 5.469, SP 1.107; 53,1 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/40/30/50/93/1): 2.045 abates por hora, 61,1 pociones/min
+- Nv 99 · Zakudam (1979) · Ataque Musical 1 · Laúd oriental +4 con Flecha de Caza · 847 por uso · 7 abates por minuto · 469 abates por hora; atributos 1/65/31/65/99/2 (STR/AGI/VIT/INT/DEX/LUK), Ministril job 70; HP 7.349, SP 1.417; 7,3 Pociones Blancas/min con el monstruo pegando. El Bardo de la misma build (job 50, 1/59/30/65/99/1): 398 abates por hora, 13,8 pociones/min
+- Nv 99 · canciones y dúo para el grupo · ficha AGI 77, VIT 33, DEX 124, INT 70 (el Bardo: 66, 33, 119, 70) · Tambor Ensordecedor 5: ATQ de arma +150 y DEF +12 (con la pareja; igual) · Poema de Bragi 10: −52 % de conjuración y −84 % de retraso (−51 % y −84 %) · Asesino del Desierto 10: +23 % de velocidad de ataque (el 8 del Bardo: +21 %) · Manzanas de Idun 10: +33 % de HP y 146 HP cada 6 s (igual) · Tablatura Perfecta 10: +22 de FLEE (el Bardo no la tiene)
+
+## Gitana — Tambor Ensordecedor (Servicio para Ti 10 y Beso de Diosa 10)
+
+`odalisca-tambor` · Novice_High › Archer_High › Gypsy
+
+Lo que sigue al renacer de «Bailarina — Tambor Ensordecedor (Servicio para Ti 10 y Beso de Diosa 10)»: la misma pareja del dúo (le basta Tambor Ensordecedor 1: lo toca el Ministril o el Bardo con su nivel), las mismas danzas y la Flecha Honda 1. Con los 20 puntos de habilidad de más, Ojo de Buitre 10 y relleno: sus danzas ya estaban completas. Los puntos de atributo de más van a DEX hasta el 58 y a AGI después. Mata un 10–28 % más que la Bailarina al mismo nivel y tiene un 23–25 % más de HP.
+
+**Atributos por fase** (STR/AGI/VIT/INT/DEX/LUK)
+
+| Niveles | STR | AGI | VIT | INT | DEX | LUK |
+|---|---|---|---|---|---|---|
+| 1–20 | 1 | 3 | 1 | 1 | 48 | 1 |
+| 21–33 | 1 | 18 | 8 | 1 | 55 | 1 |
+| 34–45 | 1 | 18 | 10 | 21 | 65 | 1 |
+| 46–58 | 1 | 22 | 18 | 38 | 72 | 1 |
+| 59–72 | 1 | 43 | 30 | 44 | 76 | 1 |
+| 73–86 | 1 | 61 | 30 | 50 | 87 | 2 |
+| 87–99 | 1 | 64 | 30 | 65 | 99 | 8 |
+
+**Orden de las habilidades**
+
+Habilidad Básica 9 → Ojo de Búho 10 → Ojo de Buitre 1 → Mejorar Concentración 1 → Disparo Doble 10 → Mejorar Concentración 10 → Ojo de Buitre 9 → Lecciones de Baile 3 → Flecha Honda 1 → Sutileza 1 → Baile Feo 3 → Servicio para Ti 10 → Tambor Ensordecedor 1 → Lecciones de Baile 10 → Beso de Diosa 10 → Ballet en Foco 10 → Una más 1 → Nomeolvides 2 → Ojo de Buitre 10 → Nomeolvides 10 → Lluvia de Flechas 10 → Tambor Ensordecedor 2
+
+**Por qué**
+
+- El dúo no cambia: lo toca el Ministril (o el Bardo) de bardo-tambor con su nivel y ella le sirve de pareja: ATQ de arma +150 y DEF +12 a los del grupo en su área, también a ella.
+- Las danzas quedan igual: Servicio para Ti 10 (+37 % de SP máximo y −62 % de SP por habilidad), Beso de Diosa 10 (+26 de crítico con la ficha del 99; la Bailarina, +25) y Ballet en Foco 10 (+43 de precisión; la Bailarina, +42). Ninguna habilidad nueva de la Gitana sirve en este grupo: Nomeolvides (de control: la app no la programa), Lluvia de Flechas (solo con arco) y Tambor Ensordecedor 2 (el dúo sale con el nivel de quien lo empieza) son relleno.
+- Volcán Flecha no va: mientras baila, el juego solo le deja usar Flecha Honda, Sutileza y Anhelo de Libertad, y en grupo baila todo el tiempo. Anhelo de Libertad deja moverse y atacar durante el dúo pero triplica el SP de las actuaciones.
+- Los 52 puntos de atributo de más: DEX primero hasta el 58 y AGI desde el 59, como la Gitana de apoyo; al 99, INT 65 como Full SP y LUK 8: con la LUK que le da su clase llega a 10 en la ficha y Beso de Diosa suma uno más de crítico.
+- Contra la Bailarina de la misma build (sola, con Flecha Honda 1, el mismo látigo y la flecha del elemento; abates por hora): 889 contra 697 al 55 contra el Grand Orc (+28 %), 1.615 contra 1.259 al 70 (+28 %), 2.338 contra 2.128 al 85 contra Kavach Icarus (+10 %) y 453 contra 378 al 99 contra Zakudam (+20 %). HP al 99: 7.294 contra 5.879.
+- Habilidades: del Arquero T, Ojo de Búho 10, Mejorar Concentración 10, Disparo Doble 10 y Ojo de Buitre 9 (los 39 puntos de antes del cambio). De la Gitana: las de la Bailarina (Lecciones de Baile 10, Flecha Honda 1, Sutileza 1, Baile Feo 3, Servicio para Ti 10, Tambor Ensordecedor 1, Beso de Diosa 10, Ballet en Foco 10, Una más 1 y Nomeolvides 2) con Ojo de Buitre 10 y de relleno Nomeolvides 10, Lluvia de Flechas 10 y Tambor Ensordecedor 2.
+
+**Cuidados**
+
+- Solo hace de pareja: el dúo lo empieza el Ministril o el Bardo de bardo-tambor, en el grupo y a su lado. La app no le pone el dúo en el bot.
+- Flecha Honda se queda en 1, como en la Bailarina: el bot la usa al nivel aprendido y la 1 cuesta 1 SP.
+- Hasta el ~51 sigue siendo Arquero T, con arco y Disparo Doble: los látigos esperan al cambio de clase, y la Flecha Honda, al job 5 (pide Lecciones de Baile 3). Tambor Ensordecedor vuelve en el nivel de clase 20, como en la Bailarina.
+- Bailar gasta SP y no deja que el SP vuelva solo: lleva pociones de SP.
+- El plan de equipo y cartas por nivel es el de la build de la Bailarina.
+- Calculada con el motor de combate del juego, no medida en el juego: sola, con Mejorar Concentración 10 y la flecha del elemento de cada monstruo; las pociones, con el monstruo pegando y Pociones Blancas al 50 % del HP. Nivel de clase simulado con la ruta de caza: la 2ª trascendida job 30 al 55, 47 al 70, 62 al 85 y 70 al 99; la Bailarina, 28, 45 y 50.
+
+**Cálculos**
+
+- Nv 55 · Grand Orc (1213) · Flecha Honda 1 · Látigo de Rante +5 con Flecha de cristal · 876 por uso · 17 abates por minuto · 889 abates por hora; atributos 1/21/18/37/68/1 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 30; HP 2.024, SP 590; 18,2 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 28, 1/19/18/37/62/1): 697 abates por hora, 18,4 pociones/min
+- Nv 70 · Grand Orc (1213) · Flecha Honda 1 · Látigo de la Reina +4 con Flecha de cristal · 1.117 por uso · 27 abates por minuto · 1.615 abates por hora; atributos 1/42/30/43/74/1 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 47; HP 3.778, SP 869; 7,9 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 45, 1/32/30/43/74/1): 1.259 abates por hora, 12,1 pociones/min
+- Nv 85 · Kavach Icarus (1656) · Flecha Honda 1 · Látigo de la Reina +4 con Flecha de piedra · 1.710 por uso · 39 abates por minuto · 2.338 abates por hora; atributos 1/60/30/49/86/2 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 62; HP 5.469, SP 1.107; 43,4 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 50, 1/52/30/50/86/1): 2.128 abates por hora, 52,3 pociones/min
+- Nv 99 · Zakudam (1979) · Flecha Honda 1 · Látigo de la Reina +4 con Flecha de Caza · 808 por uso · 7 abates por minuto · 453 abates por hora; atributos 1/64/30/65/99/8 (STR/AGI/VIT/INT/DEX/LUK), Gitana job 70; HP 7.294, SP 1.417; 7,7 Pociones Blancas/min con el monstruo pegando. La Bailarina de la misma build (job 50, 1/59/30/65/99/1): 378 abates por hora, 13,6 pociones/min
+- Nv 99 · danzas y dúo para el grupo · ficha AGI 78, DEX 126, INT 70, LUK 10 (la Bailarina: 66, 115, 70, 9) · Tambor Ensordecedor, de pareja (el dúo sale con el nivel del Ministril o el Bardo) · Servicio para Ti 10: +37 % de SP y −62 % de SP por habilidad (igual) · Beso de Diosa 10: +26 de crítico (+25) · Ballet en Foco 10: +43 de precisión (+42)

@@ -1,0 +1,1626 @@
+{
+ "grupo": "tambor",
+ "builds": [
+  {
+   "id": "bardo-tambor",
+   "reemplaza": false,
+   "nombre": "Bardo — Tambor Ensordecedor (Poema de Bragi 10 y Ataque Musical 1)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Bard"
+   ],
+   "resumen": "Bardo para cazar en pareja con una bailarina (odalisca-tambor) junto a un arquero o a cualquiera que pegue: Manzanas de Idun 10 y Tambor Ensordecedor 5 lo antes posible (nivel de clase 20 al 24). Con ella en el grupo, el dúo da ATQ +150 y DEF +12 a todo el grupo menos a él, y las canciones siguen sonando; después, Poema de Bragi 10 para los que usan habilidades. Caza con el Ataque Musical 1, con los atributos y el equipo de Full Bragi.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     40,
+     30,
+     50,
+     95,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     59,
+     30,
+     65,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidad Básica",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojo de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojo de Buitre",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Mejorar Concentración",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Disparo Doble",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     315,
+     10,
+     "Lecciones de Música",
+     "BA_MUSICALLESSON"
+    ],
+    [
+     316,
+     1,
+     "Ataque Musical",
+     "BA_MUSICALSTRIKE"
+    ],
+    [
+     304,
+     1,
+     "Sutileza",
+     "BD_ADAPTATION"
+    ],
+    [
+     317,
+     3,
+     "Disonancia",
+     "BA_DISSONANCE"
+    ],
+    [
+     322,
+     10,
+     "Manzanas de Idun",
+     "BA_APPLEIDUN"
+    ],
+    [
+     309,
+     5,
+     "Tambor Ensordecedor",
+     "BD_DRUMBATTLEFIELD"
+    ],
+    [
+     321,
+     10,
+     "Poema de Bragi",
+     "BA_POEMBRAGI"
+    ],
+    [
+     320,
+     8,
+     "Asesino del Desierto",
+     "BA_ASSASSINCROSS"
+    ],
+    [
+     305,
+     1,
+     "Una más",
+     "BD_ENCORE"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     315,
+     3
+    ],
+    [
+     316,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     317,
+     3
+    ],
+    [
+     322,
+     10
+    ],
+    [
+     309,
+     5
+    ],
+    [
+     321,
+     10
+    ],
+    [
+     315,
+     10
+    ],
+    [
+     320,
+     8
+    ],
+    [
+     305,
+     1
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100). El motor da al Gakkung +5 un 28 % más de abates/hora que a la Bestia +6 (mismo personaje con arco al 60, sin cartas)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bardo",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1907,
+       [
+        1911,
+        1905
+       ],
+       "Guitarra de la plaza (94.000 z, ATQ 142) a +5: hasta el 86 los atributos son los de bardo-suporte y vale su cálculo (756 abates/hora al 60; Gumoongoh con Hidra +7 %). El Arpa (INT +2) no compensa: al 99 rinde un 6 % menos que la Guitarra +5 por solo 0,4 % más de reducción de retraso."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Ataque Musical usa solo el elemento de la flecha (su ATQ no cuenta): Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento. El golpe normal con instrumento no gasta flechas. La app la elige por mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2234,
+        2235
+       ],
+       "Gafas de Protección (DEF 5, plaza); la Diadema (INT +2, DEF 4; Maya, Formigueiro 02) o la Corona (INT +2; Osíris, Pirámides F4) si caen: más INT es más retraso quitado con Poema de Bragi."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1 (la DEX también quita conjuración con Poema de Bragi)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (DEF 4); las Sandalias con ranura para la Carta Verit."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Gumoongoh: +7 % de abates/hora contra Humanoides."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de daño de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): Bragi 10 cuesta 85 SP cada 3 min."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1918,
+       [
+        1911,
+        1907
+       ],
+       "Laúd Oriental (ATQ 150, desde el 65; Ninfa Perversa, Mazmorra de Kunlun F2, abre al 59) a +4: al 99 con estos atributos, 230 contra 205 abates/hora de la Guitarra +5 (+12 %)."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo el Ataque Musical gasta flecha."
+      ],
+      [
+       "topo",
+       2234,
+       [
+        2235,
+        2224
+       ],
+       "Diadema (INT +2, DEF 4) o Corona (INT +2); si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el instrumento es de una mano y el escudo es DEF gratis."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2516
+       ],
+       "Sobrepeliz (DEF 2) con Raydric; la del Halcón (FLEE +15) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): SP para cantar; si no, Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Gumoongoh."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %) en las Botas con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Solo sirve con una bailarina en el grupo que sepa Tambor Ensordecedor (odalisca-tambor o la del Ensemble) y a su lado; sin ella caza y canta como Full Bragi, con 2 puntos menos de Asesino del Desierto y sin Tablatura Perfecta.",
+    "Es la pareja de daño; la de EXP es bardo-njord con odalisca-njord. Se toca un dúo a la vez.",
+    "El Bardo es un personaje masculino y la Bailarina femenino: se elige al crear el personaje.",
+    "La app pone el dúo en la rotación del bot del Bardo cuando la pareja está en el grupo y el servidor dice que el bot lo usa: nace junto al monstruo. A la bailarina no se lo pone: ella solo hace de pareja.",
+    "Tocar gasta SP y no deja que el SP vuelva solo: lleva pociones de SP para mantener canciones y dúo (Tambor Ensordecedor 5 cuesta 60 SP).",
+    "Con FLEE bajo vive de la VIT 30 y las pociones, como Full Bragi: al 85 Kavach Icarus le quita el 8,8 % del HP por golpe (61 Pociones Blancas/min).",
+    "Mejorar Concentración 10 se supone siempre activo. Guía calculada con el motor de combate del juego, no medida en el juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Tambor Ensordecedor 5: ATQ de arma +50/75/100/125/150 y DEF +4/6/8/10/12 a los del grupo en su área (9×9), menos a quien lo empieza; 40–60 SP. Es el dúo que más daño da: con el motor, al Cazador de Disparo Doble (cacador-dex) él solo le sube los abates por hora un 19–31 % del 70 al 99. Percepción Mental no le sube el daño: da EXP.",
+    "El dúo lo toca el Bardo con su nivel: a la bailarina solo le pide saberlo (le basta el 1), látigo, estar en el grupo a 14 celdas o menos y no estar en otro dúo. Suena a la vez que las canciones solas (Manzanas de Idun, Poema de Bragi, Asesino del Desierto).",
+    "Manzanas de Idun 10 es el requisito del dúo (a la Bailarina le pide Servicio para Ti 10): va justo después de Disonancia 3, y Tambor Ensordecedor llega en el nivel de clase 20 (a 5 en el 24), a la vez que el de la bailarina (el 1, en el 20).",
+    "Poema de Bragi 10 después (clase 34): al arquero no le sube el daño (el Disparo Doble no tiene conjuración ni retraso), pero a los que usan habilidades sí. Con el motor, el Hechicero de Trueno de Júpiter mata con esta pareja un 41 % más que con la del Ensemble al 85 (930 contra 661 abates/hora) y casi el triple al 99 (709 contra 252).",
+    "Lecciones de Música 10 sube el efecto de Poema de Bragi y de Asesino del Desierto; Asesino del Desierto 8, +21 % de velocidad de ataque al 99 (el 10, +23 %) para los que pegan con un arma que no es arco (con arco no suma).",
+    "Una más 1: el bot del juego la usa solo para renovar la última canción a mitad de SP (desde la 1.1.13), y tocar no deja que el SP vuelva solo.",
+    "Frente al Bardo del Ensemble (bardo-ensemble, que también toca Tambor 5 desde el nivel de clase 24): al arquero le da lo mismo o algo más con su pareja (+0–4 %), a los que pegan de −1 % a +9 % (del 55 al 99) y al Hechicero mucho más, con Poema de Bragi y Asesino del Desierto en vez de Fraseo Armónico (solo suma con armas de nivel 4), Tablatura Perfecta, Canción de Cuna y Acorde Potente.",
+    "Frente al Bardo de Percepción Mental (bardo-njord): con su pareja, el Cazador de DEX mata un 19–31 % más (y saca ese tanto más de botín), pero gana un 12–21 % menos de EXP por hora.",
+    "Cazando solo, lo mismo que el Bardo de Percepción Mental: 836 abates/hora al 62 contra el Grand Orc (Lecciones 3), 1.622 al 85 contra Kavach Icarus y 398 al 99 contra Zakudam."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Gakkung +0",
+     "danoPorUso": 1693.8,
+     "dps": 682.8,
+     "acierto": 100,
+     "abatesPorMinuto": 21.3,
+     "abatesPorHora": 885.1,
+     "spAcabaAlos": 5.1,
+     "notas": "atributos 1/18/10/21/50/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de fuego; Mejorar Concentración 10 activo; golpe normal 421.4 × 1/s; HP 719, SP 109, FLEE 76 (95 % de esquiva pide 175), HIT 141 (100 % pide 93); con el monstruo pegando: 10.3 % del HP por golpe, 18.1 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 794.1,
+     "dps": 1601.4,
+     "acierto": 100,
+     "abatesPorMinuto": 17,
+     "abatesPorHora": 835.5,
+     "spAcabaAlos": 872.4,
+     "notas": "atributos 1/28/26/38/66/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de cristal; Mejorar Concentración 10 activo; de bardo tiene Lecciones de Música 3, Ataque Musical 1, Sutileza 1, Disonancia 3, Manzanas de Idun 10, Tambor Ensordecedor 3; golpe normal 233.1 × 1.3/s; HP 2150, SP 538, FLEE 117 (95 % de esquiva pide 209), HIT 188 (100 % pide 98); con el monstruo pegando: 10.4 % del HP por golpe, 25.8 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Guitarra +5",
+     "danoPorUso": 1501,
+     "dps": 3377.3,
+     "acierto": 100,
+     "abatesPorMinuto": 27,
+     "abatesPorHora": 1621.6,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/40/30/50/93/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de piedra; Mejorar Concentración 10 activo; de bardo tiene Lecciones de Música 10, Ataque Musical 1, Sutileza 1, Disonancia 3, Manzanas de Idun 10, Tambor Ensordecedor 5, Poema de Bragi 10, Asesino del Desierto 4; golpe normal 440 × 1.4/s; HP 4408, SP 886, FLEE 165 (95 % de esquiva pide 253), HIT 251 (100 % pide 148); con el monstruo pegando: 8.8 % del HP por golpe, 60.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "BA_MUSICALSTRIKE 1",
+     "arma": "Laúd oriental +4",
+     "danoPorUso": 787,
+     "dps": 1993.7,
+     "acierto": 100,
+     "abatesPorMinuto": 6,
+     "abatesPorHora": 397.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/59/30/65/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Caza; Mejorar Concentración 10 activo; de bardo tiene Lecciones de Música 10, Ataque Musical 1, Sutileza 1, Disonancia 3, Manzanas de Idun 10, Tambor Ensordecedor 5, Poema de Bragi 10, Asesino del Desierto 8, Una más 1; golpe normal 371 × 1.7/s; HP 5879, SP 1134, FLEE 206 (95 % de esquiva pide 237), HIT 279 (100 % pide 137); con el monstruo pegando: 3.4 % del HP por golpe, 8.8 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "el grupo, con la bailarina (odalisca-tambor) al lado",
+     "skill": "BD_DRUMBATTLEFIELD 5",
+     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (motor del juego), y entre paréntesis con la pareja del Ensemble (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
+    }
+   ]
+  },
+  {
+   "id": "odalisca-tambor",
+   "reemplaza": false,
+   "nombre": "Bailarina — Tambor Ensordecedor (Servicio para Ti 10 y Beso de Diosa 10)",
+   "camino": [
+    "Novice",
+    "Archer",
+    "Dancer"
+   ],
+   "resumen": "Bailarina para cazar en pareja con un bardo (bardo-tambor): Servicio para Ti 10 y Tambor Ensordecedor 1 primero (nivel de clase 20), después Lecciones de Baile 10 y Beso de Diosa 10. El dúo lo toca el Bardo con su nivel y ella le sirve de pareja, así que le basta el 1. Caza con la Flecha Honda 1, con los atributos y el equipo de Full SP.",
+   "fases": [
+    [
+     1,
+     20,
+     1,
+     1,
+     1,
+     1,
+     40,
+     1
+    ],
+    [
+     21,
+     33,
+     1,
+     18,
+     8,
+     1,
+     48,
+     1
+    ],
+    [
+     34,
+     45,
+     1,
+     18,
+     10,
+     21,
+     58,
+     1
+    ],
+    [
+     46,
+     58,
+     1,
+     20,
+     18,
+     38,
+     66,
+     1
+    ],
+    [
+     59,
+     72,
+     1,
+     33,
+     30,
+     44,
+     76,
+     1
+    ],
+    [
+     73,
+     86,
+     1,
+     53,
+     30,
+     50,
+     87,
+     1
+    ],
+    [
+     87,
+     99,
+     1,
+     59,
+     30,
+     65,
+     99,
+     1
+    ]
+   ],
+   "habilidades": [
+    [
+     1,
+     9,
+     "Habilidad Básica",
+     "NV_BASIC"
+    ],
+    [
+     43,
+     10,
+     "Ojo de Búho",
+     "AC_OWL"
+    ],
+    [
+     44,
+     10,
+     "Ojo de Buitre",
+     "AC_VULTURE"
+    ],
+    [
+     45,
+     10,
+     "Mejorar Concentración",
+     "AC_CONCENTRATION"
+    ],
+    [
+     46,
+     10,
+     "Disparo Doble",
+     "AC_DOUBLE"
+    ],
+    [
+     47,
+     9,
+     "Lluvia de Flechas",
+     "AC_SHOWER"
+    ],
+    [
+     323,
+     10,
+     "Lecciones de Baile",
+     "DC_DANCINGLESSON"
+    ],
+    [
+     324,
+     1,
+     "Flecha Honda",
+     "DC_THROWARROW"
+    ],
+    [
+     304,
+     1,
+     "Sutileza",
+     "BD_ADAPTATION"
+    ],
+    [
+     325,
+     3,
+     "Baile Feo",
+     "DC_UGLYDANCE"
+    ],
+    [
+     330,
+     10,
+     "Servicio para Ti",
+     "DC_SERVICEFORYOU"
+    ],
+    [
+     309,
+     1,
+     "Tambor Ensordecedor",
+     "BD_DRUMBATTLEFIELD"
+    ],
+    [
+     329,
+     10,
+     "Beso de Diosa",
+     "DC_FORTUNEKISS"
+    ],
+    [
+     327,
+     10,
+     "Ballet en Foco",
+     "DC_HUMMING"
+    ],
+    [
+     305,
+     1,
+     "Una más",
+     "BD_ENCORE"
+    ],
+    [
+     328,
+     2,
+     "Nomeolvides",
+     "DC_DONTFORGETME"
+    ]
+   ],
+   "etapas": [
+    [
+     1,
+     9
+    ],
+    [
+     43,
+     10
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     45,
+     1
+    ],
+    [
+     46,
+     10
+    ],
+    [
+     45,
+     10
+    ],
+    [
+     44,
+     10
+    ],
+    [
+     47,
+     9
+    ],
+    [
+     323,
+     3
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     304,
+     1
+    ],
+    [
+     325,
+     3
+    ],
+    [
+     330,
+     10
+    ],
+    [
+     309,
+     1
+    ],
+    [
+     323,
+     10
+    ],
+    [
+     329,
+     10
+    ],
+    [
+     327,
+     10
+    ],
+    [
+     305,
+     1
+    ],
+    [
+     328,
+     2
+    ]
+   ],
+   "equipo": [
+    {
+     "nombre": "Aprendiz",
+     "desde": 1,
+     "hasta": 9,
+     "clase": "Novice",
+     "piezas": [
+      [
+       "arma",
+       1201,
+       [
+        1204
+       ],
+       "Cuchillo de la plaza (Maestro de Dagas y Katares, 100 z): el Aprendiz no puede usar arco (todos piden nivel 4 y ser Arquero); el Puñal (2.500 z) si sobra dinero."
+      ],
+      [
+       "topo",
+       2220,
+       [],
+       "Sombrero de la plaza (DEF 2, 2.000 z): las Gafas de Protección no las usa el Aprendiz."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2306,
+        2305
+       ],
+       "Ropa de Baño de la plaza (DEF 4, 2.000 z); la Túnica con ranura (Bebé Lobo del Desierto) para la Carta Pupa."
+      ],
+      [
+       "capa",
+       2501,
+       [],
+       "Capucha de la plaza (2.000 z)."
+      ],
+      [
+       "calcado",
+       2401,
+       [],
+       "Sandalias de la plaza (800 z)."
+      ],
+      [
+       "acessorio",
+       2607,
+       [],
+       "Broche con ranura si lo tienes (misión de la Kafra); la app no compra accesorios."
+      ]
+     ],
+     "cartas": [
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700) en la Túnica con ranura: cae en el Campo de Prontera; con VIT 1 casi dobla la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Inicio",
+     "desde": 10,
+     "hasta": 24,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1704,
+       [
+        1707,
+        1701
+       ],
+       "Arco Compuesto de la plaza (5.000 z) en cuanto es Arquero; desde el 18, Arco Grande (20.000 z, 2 ranuras). El arco lo termina de elegir el cálculo de armas de la app."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1750,
+        1753,
+        1772
+       ],
+       "Flecha de Fuego (6 z) para los mapas de Tierra; la app compra la del elemento que más hiere en cada mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2220
+       ],
+       "Gafas de Protección: DEF 5 por 40 z en la plaza (ocupan arriba y en medio). Es el casco con más DEF de la tienda."
+      ],
+      [
+       "armadura",
+       2339,
+       [
+        2305,
+        2306
+       ],
+       "Ropa de Baño: DEF 4 por 2.000 z, casi lo mismo que el Abrigo (DEF 5) por 22 veces menos."
+      ],
+      [
+       "capa",
+       2501,
+       [
+        2503
+       ],
+       "Capucha barata (2.000 z); la Sobrepeliz entra en la fase siguiente."
+      ],
+      [
+       "calcado",
+       2401,
+       [
+        2403
+       ],
+       "Sandalias (800 z): lo primero que se paga."
+      ],
+      [
+       "acessorio",
+       2607,
+       [
+        2608
+       ],
+       "Broche con ranura si lo tienes; la app no compra accesorios, son objetivo."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4004,
+       "Carta Drops (DEX +1, HIT +3): cae en el primer mapa (Campo de Prontera)."
+      ],
+      [
+       "armadura",
+       4003,
+       "Carta Pupa (HP +700): también del Campo de Prontera; con VIT 1 al principio es casi doblar la vida."
+      ]
+     ]
+    },
+    {
+     "nombre": "Arquero",
+     "desde": 25,
+     "hasta": 45,
+     "clase": "Archer",
+     "piezas": [
+      [
+       "arma",
+       1710,
+       [
+        1714,
+        1713
+       ],
+       "Bestia (34.000 z, ATQ 65, 2 ranuras); desde el 33, Gakkung (84.000 z, ATQ 100): +28 % de abates/hora sobre la Bestia +6 en el cálculo del tramo de Arquero. El arco se deja en el 45: la bailarina caza con látigo."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1772,
+        1753,
+        1754,
+        1756
+       ],
+       "Fuego contra los Orcos y el Gato de Folha (Tierra); Sagrada (ATQ 50, 6 z) en mapas neutros. Con arco, el golpe normal y el Disparo Doble gastan flecha."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2285
+       ],
+       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell (DEX +3) solo si cae del Esqueleto Arquero."
+      ],
+      [
+       "armadura",
+       2309,
+       [
+        2310
+       ],
+       "Abrigo de la plaza (44.000 z, DEF 5); el Abrigo con ranura cae del Caramelo (Monte Mjolnir)."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz (10.000 z, DEF 2)."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas (36.000 z, DEF 4); las Sandalias con ranura (Cookie, nv 35) sirven para la Carta Matyr."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z, desde el 25) por su ranura para la Carta Zerom."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón para otra Zerom; Rosario si no la tienes."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Carta Hidra (+20 % contra Humanoides): Orcos de la Villa de los Orcs y, después, el Grand Orc y el Laboratorio Biológico; se pasa al Látigo de la fase siguiente."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Carta Zerom (DEX +3) en cada Cinturón."
+      ],
+      [
+       "armadura",
+       4031,
+       "Carta PecoPeco (HP +10 %)."
+      ],
+      [
+       "calcado",
+       4097,
+       "Carta Matyr (HP +10 %, AGI +1)."
+      ],
+      [
+       "capa",
+       4015,
+       "Carta Cóndor (FLEE +10)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Bailarina",
+     "desde": 46,
+     "hasta": 69,
+     "piezas": [
+      [
+       "arma",
+       1956,
+       [
+        1960,
+        1954,
+        1952
+       ],
+       "Azorrague de la plaza (Maestro de Arcos y Música, 64.000 z, ATQ 135, desde el 30) a +5: 726 abates/h al 62 contra Grand Orc, Raydric y Wood Goblin. Con una Carta Hidra, el Látigo +5 (76.000 z, 1 ranura) da +7 % (778) y al 85 +10 %; con dos Hidras, el Azoite +6 (35.000 z, 2 ranuras) +6 % al 62 y +19 % al 85. Sin carta el Látigo rinde un 4–8 % menos que el Azorrague. El Cordame (24.000 z) si no alcanza el dinero."
+      ],
+      [
+       "municao",
+       1754,
+       [
+        1752,
+        1756,
+        1767,
+        1772
+       ],
+       "La Flecha Honda usa solo el elemento de la flecha: su ATQ no cuenta (normal, de acero y de oricón pegan lo mismo) y la de fuego no hiere al Grand Orc (0 de daño). Cristal contra el Grand Orc (Fuego), Fuego contra plantas de Tierra, Piedra contra Viento, Oscura contra Sagrado. El golpe normal con látigo no gasta flechas; la app compra la del mapa."
+      ],
+      [
+       "topo",
+       2224,
+       [
+        2234,
+        2235,
+        2285
+       ],
+       "Gafas de Protección (DEF 5, plaza); la Diadema (INT +2; Maya, Formigueiro 02, abre al 19, 2 %) o la Corona (INT +2; Osíris, Pirámides F4) desde el 45 si caen."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla de la plaza (142.000 z, desde el 45): DEF 6 y DEX +1."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504
+       ],
+       "Sobrepeliz de la plaza (DEF 2); la de ranura para la Carta Raydric."
+      ],
+      [
+       "calcado",
+       2405,
+       [
+        2402
+       ],
+       "Botas de la plaza (DEF 4); las Sandalias con ranura para la Carta Verit (HP y SP +8 %)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra en el Látigo (+7 % al 62, +10 % al 85 contra Humanoides)."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides) en el Broquel con ranura."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Carta Verit (HP y SP +8 %): la Servicio para Ti 10 cuesta 85 SP cada 3 min; al 99 sube el SP de 1.026 a 1.108."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    },
+    {
+     "nombre": "Final",
+     "desde": 70,
+     "hasta": 99,
+     "piezas": [
+      [
+       "arma",
+       1970,
+       [
+        1960,
+        1954,
+        1956
+       ],
+       "Látigo de la Reina (ATQ 150 y Flecha Honda +10 %, desde el 65; cae de Jirtas en el Covil dos Chefes III, abre al 80, 1 %) a +4: +10 % de abates/hora al 85 (1.234 contra 1.120) y +11 % al 99 (239 contra 215) frente al Azorrague +5. El Látigo +5 con Hidra rinde igual y el Azoite +6 con dos Hidras más (+19 % y +15 %); el Azorrague +5 se queda si no hay nada."
+      ],
+      [
+       "municao",
+       1752,
+       [
+        1754,
+        1756,
+        1767,
+        1772
+       ],
+       "Elemento por mapa (la app la cambia): contra los neutros grandes del 86+ cualquier flecha no fantasma pega lo mismo. Solo la Flecha Honda gasta flecha (una por disparo)."
+      ],
+      [
+       "topo",
+       2234,
+       [
+        2235,
+        2224
+       ],
+       "Diadema (INT +2, desde el 45) o Corona (INT +2); si no, Gafas de Protección."
+      ],
+      [
+       "armadura",
+       2330,
+       [
+        2331
+       ],
+       "Malla (DEF 6, DEX +1)."
+      ],
+      [
+       "escudo",
+       2103,
+       [
+        2104,
+        2101
+       ],
+       "Broquel de la plaza (28.000 z, DEF 4): el látigo es de una mano y el escudo es DEF gratis. El Broquel con ranura (cae del Goblin de Viento, Arredores de Geffen 11) lleva la Carta Sapo de Thara."
+      ],
+      [
+       "capa",
+       2503,
+       [
+        2504,
+        2516
+       ],
+       "Sobrepeliz (DEF 2) con Raydric; la del Halcón (FLEE +15) si cae."
+      ],
+      [
+       "calcado",
+       2418,
+       [
+        2402,
+        2405
+       ],
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): con la Diadema, el SP al 99 pasa de 1.026 a 1.134 con los mismos abates; si no, Sandalias con Verit o Botas."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2604
+       ],
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+      ],
+      [
+       "acessorio",
+       2627,
+       [
+        2608
+       ],
+       "Segundo Cinturón con Zerom; el Rosario de la plaza si no hay carta."
+      ]
+     ],
+     "cartas": [
+      [
+       "arma",
+       4035,
+       "Hidra si usas el Látigo o el Azoite."
+      ],
+      [
+       "armadura",
+       4031,
+       "PecoPeco (HP +10 %)."
+      ],
+      [
+       "escudo",
+       4058,
+       "Sapo de Thara (−30 % de Humanoides)."
+      ],
+      [
+       "capa",
+       4133,
+       "Raydric (−20 % de daño Neutro)."
+      ],
+      [
+       "calcado",
+       4107,
+       "Verit (HP y SP +8 %) en las Sandalias con ranura si no hay Vidar."
+      ],
+      [
+       "acessorio",
+       4064,
+       "Zerom (DEX +3)."
+      ]
+     ]
+    }
+   ],
+   "cuidados": [
+    "Solo sirve con un bardo en el grupo que sepa Tambor Ensordecedor (bardo-tambor o el del Ensemble): el dúo lo empieza él. Sin bardo baila y caza como Full SP.",
+    "Es la pareja de daño; la de EXP es odalisca-njord con bardo-njord. Se toca un dúo a la vez.",
+    "La Bailarina es un personaje femenino y el Bardo masculino: se elige al crear el personaje.",
+    "La app no le pone el dúo en el bot: lo toca el Bardo y ella va de pareja, con el látigo puesto y cerca de él (el bot del grupo la lleva).",
+    "Del 46 al ~49 (nivel de clase 1–3) solo hay golpe normal con látigo, cuerpo a cuerpo: la Flecha Honda pide Lecciones de Baile 3.",
+    "La Flecha Honda gasta una flecha por disparo y toma su elemento: que la app tenga flechas del elemento del mapa. El golpe normal con látigo no gasta flechas.",
+    "Bailar gasta SP y no deja que el SP vuelva solo: lleva pociones de SP.",
+    "Mejorar Concentración 10 se supone siempre activo. Guía calculada con el motor de combate del juego, no medida en el juego; no reinicia puntos ni habilidades."
+   ],
+   "porque": [
+    "Tambor Ensordecedor lo toca el Bardo con su nivel (el 5: ATQ de arma +150 y DEF +12 a los del grupo en su área, menos a él); a la pareja solo le pide saberlo, látigo, estar en el grupo a 14 celdas o menos y no estar en otro dúo. Por eso se queda en el 1, y ella también recibe el ATQ +150.",
+    "Servicio para Ti 10 es el requisito del dúo y la danza que más daño le da al arquero: lo que frena el Disparo Doble es el SP (+37 % de SP máximo y −62 % de SP por habilidad al 99). Con el motor, el Cazador de DEX mataría un 14–24 % menos sin Servicio para Ti y un 16–24 % menos sin el Tambor.",
+    "Lecciones de Baile 10 (clase 27) antes que Beso de Diosa 10 (clase 37): sube el efecto de todas sus danzas, Servicio para Ti la primera, y con el motor al 55 el Cazador de DEX mata algo más así (948 contra 937 abates/hora).",
+    "Beso de Diosa 10: +26 de crítico al grupo al 99 (al Cazador de DEX, de 0 % a +2 %; a los que pegan con crítico, más). Ballet en Foco 10: +43 de precisión.",
+    "Una más 1: el bot del juego la usa solo para renovar la última danza a mitad de SP (desde la 1.1.13), y bailar no deja que el SP vuelva solo. Nomeolvides 2 es relleno (de control: la app no la programa).",
+    "Frente a la Bailarina del Ensemble (odalisca-ensemble): no gasta 4 puntos en Tambor 2–5 (el dúo sale con el nivel del Bardo) ni 7 en Fraseo Armónico, Canción de Cuna y Acorde Potente: van a Beso de Diosa 10 (la del Ensemble lo tiene en 2), Una más 1 y Nomeolvides 2.",
+    "Cazando sola: al 62, un 4 % más que la Bailarina de Percepción Mental (766 contra 736 abates/hora contra el Grand Orc, con Lecciones de Baile 5 en vez de 3); al 85 y al 99, lo mismo (1.706 contra Kavach Icarus y 378 contra Zakudam)."
+   ],
+   "calculos": [
+    {
+     "nivel": 40,
+     "objetivo": "Senhora Orc (1273)",
+     "skill": "AC_DOUBLE 10",
+     "arma": "Arco de Gakkung +0",
+     "danoPorUso": 1693.8,
+     "dps": 682.8,
+     "acierto": 100,
+     "abatesPorMinuto": 21.3,
+     "abatesPorHora": 885.1,
+     "spAcabaAlos": 5.1,
+     "notas": "atributos 1/18/10/21/50/1 (STR/AGI/VIT/INT/DEX/LUK), job 42 (Arquero); flecha Flecha de fuego; Mejorar Concentración 10 activo; golpe normal 421.4 × 1/s; HP 719, SP 109, FLEE 76 (95 % de esquiva pide 175), HIT 141 (100 % pide 93); con el monstruo pegando: 10.3 % del HP por golpe, 18.1 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 62,
+     "objetivo": "Grand Orc (1213)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de Rante +5",
+     "danoPorUso": 729,
+     "dps": 1470,
+     "acierto": 100,
+     "abatesPorMinuto": 15,
+     "abatesPorHora": 766.4,
+     "spAcabaAlos": 872.4,
+     "notas": "atributos 1/28/26/38/66/1 (STR/AGI/VIT/INT/DEX/LUK), job 22; flecha Flecha de cristal; Mejorar Concentración 10 activo; de bailarina tiene Lecciones de Baile 5, Flecha Honda 1, Sutileza 1, Baile Feo 3, Servicio para Ti 10, Tambor Ensordecedor 1; golpe normal 208.4 × 1.3/s (el látigo no gasta flechas); HP 2150, SP 538, FLEE 117 (95 % de esquiva pide 209), HIT 187 (100 % pide 98); con el monstruo pegando: 10.4 % del HP por golpe, 25.8 Pociones Amarillas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 85,
+     "objetivo": "Kavach Icarus (1656)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de Rante +5",
+     "danoPorUso": 1406,
+     "dps": 3327.5,
+     "acierto": 100,
+     "abatesPorMinuto": 28,
+     "abatesPorHora": 1706.2,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/52/30/50/86/1 (STR/AGI/VIT/INT/DEX/LUK), job 45; flecha Flecha de piedra; Mejorar Concentración 10 activo; de bailarina tiene Lecciones de Baile 10, Flecha Honda 1, Sutileza 1, Baile Feo 3, Servicio para Ti 10, Tambor Ensordecedor 1, Beso de Diosa 10, Ballet en Foco 8; golpe normal 402 × 1.5/s (el látigo no gasta flechas); HP 4408, SP 886, FLEE 178 (95 % de esquiva pide 253), HIT 241 (100 % pide 148); con el monstruo pegando: 8.8 % del HP por golpe, 54.5 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "Zakudam (1979)",
+     "skill": "DC_THROWARROW 1",
+     "arma": "Látigo de la Reina +4",
+     "danoPorUso": 736,
+     "dps": 1852.3,
+     "acierto": 100,
+     "abatesPorMinuto": 6,
+     "abatesPorHora": 377.8,
+     "spAcabaAlos": null,
+     "notas": "atributos 1/59/30/65/99/1 (STR/AGI/VIT/INT/DEX/LUK), job 50; flecha Flecha de Caza; Mejorar Concentración 10 activo; de bailarina tiene Lecciones de Baile 10, Flecha Honda 1, Sutileza 1, Baile Feo 3, Servicio para Ti 10, Tambor Ensordecedor 1, Beso de Diosa 10, Ballet en Foco 10, Una más 1, Nomeolvides 2; golpe normal 339.6 × 1.7/s (el látigo no gasta flechas); HP 5879, SP 1134, FLEE 206 (95 % de esquiva pide 237), HIT 275 (100 % pide 137); con el monstruo pegando: 3.4 % del HP por golpe, 9.3 Pociones Blancas/min, no cae en 4 corridas de 60 s"
+    },
+    {
+     "nivel": 99,
+     "objetivo": "el grupo, con el bardo (bardo-tambor) al lado",
+     "skill": "BD_DRUMBATTLEFIELD 5",
+     "notas": "abates por hora en el mapa (2,4 s de búsqueda por abate) de los aliados con las canciones, danzas y el dúo de la pareja (lo toca el Bardo) (motor del juego), y entre paréntesis con la pareja del Ensemble (Tambor 5) y con Full Bragi + Full SP: Cazador de DEX 454 (452 y 346), Cazador de halcón 448 (443 y 365), Caballero de lanza 644 (639 y 569), Caballero de AGI 247 (234 y 204), Cruzado 287 (287 y 251), Hechicero con Trueno de Júpiter 709 (252 y 709), Pistolero 345 (348 y 231). Al 85, de −0,5 % a +41 % contra el Ensemble y de 0 % a +25 % contra Full Bragi + Full SP. Sin Percepción Mental, el grupo gana menos EXP que con la pareja de EXP (bardo-njord y odalisca-njord): el Cazador de DEX, un 12–21 % menos por hora"
+    }
+   ]
+  }
+ ]
+}

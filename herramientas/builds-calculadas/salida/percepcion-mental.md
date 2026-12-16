@@ -85,7 +85,7 @@ lo empieza); se toca uno a la vez. Abates por hora en el mapa (2,4 s de búsqued
   Asesino del Desierto no sirve con arco y Fraseo Armónico solo con armas de nivel 4 (sus arcos no lo son).
 - Con Tambor mata un 19–31 % más (y saca ese tanto más de botín); con Percepción Mental gana un 14–26 % más de EXP por hora (al 85,
   708 × 1,5 = 1.062 contra 840), y el resto del grupo también.
-- El de halcón (`cacador-falcao`): par PM +28–49 % de abates, con Tambor +38–78 %. El de trampas (`cacador-armadilha`): +24–71 % y
-  +45–88 %.
+- El de halcón (`cacador-falcao`): par PM +24–46 % de abates, con Tambor +48–60 %. El de trampas (`cacador-armadilha`): +34–67 % y
+  +34–78 %. (Desde la v1.262, medidos con Mejorar Concentración 10, como el de DEX; en la v1.254 iban sin ella.)
 
 No está medido en el juego.

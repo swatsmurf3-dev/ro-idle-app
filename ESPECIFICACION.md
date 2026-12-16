@@ -8424,3 +8424,91 @@ pueda ir guardando para tener organizado todo».
   - 14b, Cuentas con la principal abierta y «Guardar tus cuentas»;
   - 16l, la creada abierta con cada dato para copiar y «Copiar todas»;
   - 16m, «Pegar» con tres cuentas para elegir.
+
+## La pareja de daño: Tambor Ensordecedor (v1.262, 16-dic-2026)
+
+**Pedido** (Angel): «Es la misma que da más daño al arquero?», de la pareja de Percepción Mental (v1.254), y después «Quiero que
+sean independientes, me interesa mucho más la de daño que la de exp».
+
+### Lo que pasaba
+
+- La pareja de la v1.254 toca Percepción Mental: da EXP (×1,5 a todo el grupo), no daño. Con ella el Cazador de DEX mata lo mismo
+  que con Full Bragi + Full SP.
+- El dúo que da daño es Tambor Ensordecedor 5: ATQ de arma +150 y DEF +12 a los del grupo en su área, menos a quien lo empieza. Solo
+  lo sabía la pareja del Ensemble (`bardo-ensemble` y `odalisca-ensemble`), sin Poema de Bragi ni Beso de Diosa 10 y con puntos en
+  Fraseo Armónico (solo suma con armas de nivel 4), Canción de Cuna y Acorde Potente: con ella el Hechicero mata al 99 252 abates
+  por hora, contra 709 con Full Bragi + Full SP.
+- En la v1.254 quedó pendiente «Elegir el dúo según lo que se busca (EXP o botín)». Angel prefiere dos parejas aparte, cada una
+  con su dúo, y le interesa más la de daño.
+
+### Qué cambia
+
+**1. Dos builds nuevas** (`herramientas/builds-calculadas/salida/tambor.json` y su informe `.md`; no reemplazan a ninguna):
+- «Bardo — Tambor Ensordecedor (Poema de Bragi 10 y Ataque Musical 1)» (`bardo-tambor`): Full Bragi con Tambor Ensordecedor 5 y Una
+  más 1 en vez de Tablatura Perfecta 4 y 2 puntos de Asesino del Desierto. Manzanas de Idun 10 (lo pide el dúo) justo después de
+  Disonancia 3: el dúo, en el nivel de clase 20 (a 5 en el 24), y Poema de Bragi 10 en el 34.
+- «Bailarina — Tambor Ensordecedor (Servicio para Ti 10 y Beso de Diosa 10)» (`odalisca-tambor`): Full SP con Tambor Ensordecedor 1
+  en vez de un punto de Nomeolvides. Servicio para Ti 10 primero: lo pide el dúo y es la danza que más le sirve al arquero (lo que
+  lo frena es el SP del Disparo Doble). El dúo, en el nivel de clase 20; Lecciones de Baile 10 en el 27 y Beso de Diosa 10 en el 37.
+- El dúo sale con el nivel del Bardo: a la Bailarina le basta el 1, y ella también recibe el ATQ +150.
+- Los atributos y el equipo, los de Full Bragi y Full SP.
+
+**2. Su parte trascendida** (`herramientas/builds-trascendidas/salida/trascendidas.json`):
+- Ministril: Asesino del Desierto 10, Tablatura Perfecta 10 y Ojo de Buitre 10 (Lluvia de Flechas 7 de relleno). Mata un 2–18 % más
+  que el Bardo y tiene un 22–25 % más de HP.
+- Gitana: Ojo de Buitre 10 (Nomeolvides 10, Lluvia de Flechas 10 y Tambor Ensordecedor 2 de relleno: sus danzas ya estaban
+  completas). Mata un 10–28 % más que la Bailarina y tiene un 23–25 % más de HP.
+
+**3. El bot, como en la v1.254**: la app pone en el bot del Bardo el primer dúo que saben los dos artistas del grupo. Esta pareja solo
+sabe Tambor Ensordecedor y la de la v1.254 toca Percepción Mental: cada una toca el suyo. El Bardo de una pareja con la Bailarina de
+la otra no tocan ninguno (no saben el mismo). El papel del Bardo dice «…; toca Tambor Ensordecedor 5 con» y el nombre de la
+Bailarina, y el dúo va primero en su rotación. No cambia código de la app.
+
+**4. El informe de Percepción Mental** (`percepcion-mental.md`): los Cazadores de halcón y de trampas, medidos con Mejorar
+Concentración 10 como el de DEX (en la v1.254 iban sin ella).
+
+### Cuánto cambia
+
+Abates por hora en el mapa (2,4 s de búsqueda por abate; motor de combate del juego) del Cazador de DEX con Disparo Doble 10
+(`cacador-dex`):
+
+| nivel | objetivo | solo | Full Bragi + Full SP | pareja de EXP (EXP ×1,5) | Ensemble | pareja de daño |
+|---|---|---|---|---|---|---|
+| 55 | Senhora Orc | 762 | 841 | 798 | 912 | **948** |
+| 70 | Grand Orc | 396 | 529 | 529 | 633 | **645** |
+| 85 | Kavach Icarus | 587 | 708 | 708 | 840 | **840** |
+| 99 | Zakudam | 258 | 346 | 346 | 452 | **454** |
+
+- Con la pareja de daño, el arquero mata un 24–76 % más que solo y un 19–31 % más que con la de EXP (y saca ese tanto más de
+  botín), pero gana un 12–21 % menos de EXP por hora.
+- Del 70 al 99, sin Servicio para Ti mataría un 14–24 % menos y sin el Tambor un 16–24 % menos.
+- Contra la pareja del Ensemble: el arquero, de +0 % a +4 %; el Hechicero, +41 % al 85 y casi el triple al 99 (709 contra 252: Poema
+  de Bragi); los demás, de −1 % a +9 %.
+- Cazando solos: el Bardo, como el de Percepción Mental (836, 1.622 y 398 abates por hora al 62, al 85 y al 99); la Bailarina, un 4 %
+  más al 62 (766 contra 736: Lecciones de Baile 5 en vez de 3) y lo mismo al 85 y al 99 (1.706 y 378).
+
+### Lo que queda
+
+- No está medido en el juego: el dúo y sus números salen del motor del juego.
+- La pareja tiene que estar a 14 celdas o menos: la app no la acerca (el bot del grupo la lleva con el líder).
+- Con la pareja de daño el grupo no tiene Percepción Mental: para la EXP, la pareja de la v1.254.
+
+### Comprobar en vivo
+
+- Con el Bardo (`bardo-tambor`) y la Bailarina (`odalisca-tambor`) en el grupo, en BOT del Bardo: «… toca Tambor Ensordecedor 5 con
+  …» y Tambor Ensordecedor primero en «Habilidades que el Bot usa». A la Bailarina, la app no le pone el dúo.
+- El estado de Tambor Ensordecedor en los del grupo (no en el Bardo) y el ATQ +150 del arquero.
+- Sin la Bailarina en el grupo, Tambor Ensordecedor sale de la rotación del Bardo.
+
+### Comprobado
+
+- `TamborEnsordecedorV262Test` (7 pruebas):
+  - las dos builds: el dúo a 5 y a 1, lo que cambia contra Full Bragi y Full SP, el dúo en el nivel de clase 20 (a 5 en el 24) y su
+    parte trascendida (Ministril y Gitana, con sus 117 puntos y sin Percepción Mental);
+  - en grupo, los dos apoyan y atacan;
+  - el dúo del grupo con el nivel del Bardo: ATQ de arma +150 y DEF +12 al Cazador y a la Bailarina, nada al Bardo; con el Bardo de
+    Percepción Mental y la Bailarina de Tambor, ninguno;
+  - quién lo toca: el Bardo (también de Ministril con la Gitana, y con la Bailarina del Ensemble); con las parejas cruzadas, nadie;
+  - el reparto de papeles y la config: el Bardo toca Tambor Ensordecedor 5 y lo tiene primero en su lista general.
+- `BuildTest`, `BuildsClasesTest` y `BuildsTrascendidasV239Test`, con las dos builds nuevas (56 builds; 7 de Bardo y 7 de Bailarina).
+- El núcleo: 206 archivos de prueba, 1.199 pruebas, todas bien. La app, en «Pruebas».

@@ -655,7 +655,13 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
   - «Bardo — Percepción Mental» (Percepción Mental 5) y «Bailarina — Percepción Mental» (1: el dúo sale con el nivel del Bardo), con
     su Ministril y su Gitana. El dúo en el nivel de clase 23. En grupo, +50 % de EXP con los aliados matando lo mismo.
   - Con la pareja en el grupo, la app pone el dúo en la rotación del bot del Bardo, como el perfil «Percepción Mental» del juego.
-- **9.4 Las demás builds** (pendiente): faltan 33 de las 41 que pueden renacer. Se hacen con las mismas herramientas
+- ✓ v1.262 · **La pareja de daño: Tambor Ensordecedor.** Angel: «Quiero que sean independientes, me interesa mucho más la de daño que
+  la de exp».
+  - «Bardo — Tambor Ensordecedor» (Tambor Ensordecedor 5) y «Bailarina — Tambor Ensordecedor» (1), con su Ministril y su Gitana. El
+    dúo en el nivel de clase 20 (a 5 en el 24). Al arquero, +24–76 % de abates sobre solo y +19–31 % sobre la pareja de EXP, con un
+    12–21 % menos de EXP.
+  - La de Percepción Mental sigue aparte: cada pareja sabe su dúo y el bot del Bardo toca el suyo.
+- **9.4 Las demás builds** (pendiente): faltan 33 de las 43 que pueden renacer. Se hacen con las mismas herramientas
   (`herramientas/builds-trascendidas/LEEME.md`). Cuando alguien se acerque a 99 con otra build, primero esa.
 - **Comprobar en vivo:**
   - al renacer, el registro dice «Build: sigo «Lord Caballero — …», lo que sigue a «Caballero — …» después del renacimiento»;
@@ -665,6 +671,8 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
   - la Gitana en grupo baila las tres danzas y tira Flecha Honda, nunca Lluvia de Flechas, Nomeolvides ni Tarot del Destino;
   - con el Bardo y la Bailarina de Percepción Mental en el grupo, el Bardo toca Percepción Mental (primera en su rotación) y el grupo
     gana +50 % de EXP por abate.
+  - con el Bardo y la Bailarina de Tambor Ensordecedor en el grupo, el Bardo toca Tambor Ensordecedor (primero en su rotación) y los del
+    grupo, menos él, tienen ATQ de arma +150.
 
 ---
 
