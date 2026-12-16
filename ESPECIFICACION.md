@@ -7886,8 +7886,8 @@ funciona»; y después: «Que también invente los demás datos, con un botón g
 
 - La página acepta los teléfonos `555-01xx`, pero el servidor podría rechazarlos. Si pasa, la app muestra lo que diga la página y se
   puede escribir otro.
-- No se sabe si el juego acepta el mismo correo en varias cuentas: la página no dice nada de eso. Si dijera que ya está en uso, sirve
-  el tuyo con «+» (`tucorreo+2@gmail.com` te llega igual).
+- No se sabe si el juego acepta el mismo correo en varias cuentas: la página no dice nada de eso. Si dijera que ya está en uso, la
+  app muestra su texto y va otro correo tuyo.
 - La lista no tiene «Quitar».
 - Si ya tienes cuenta principal, la nueva no la reemplaza: queda de acompañante.
 - Los sistemas siguen con el nombre portugués (ver v1.254).
