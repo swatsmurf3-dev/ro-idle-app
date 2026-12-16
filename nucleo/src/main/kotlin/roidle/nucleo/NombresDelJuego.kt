@@ -14,7 +14,7 @@ package roidle.nucleo
  * Tres abreviaturas se resuelven por la build ([ABREVIADAS]): «Ráfaga» es el Disparo Doble en la del Arquero y la Secuencia Frenética en
  * la del Pistolero; si la build no tiene ninguna de las dos (o tiene las dos), queda como está. En los cálculos del motor, los códigos
  * de habilidad («AC_DOUBLE 10», «habilidades SRECOVERY 4, KYRIE 2») y los monstruos con su número («Senhora Orc (1273)») también
- * pasan al nombre del juego. Y los atributos, como los abrevia el juego ([ATRIBUTOS], v1.250): «STR +2» → «FUE +2», «DEX» → «DES».
+ * pasan al nombre del juego. Y los atributos, como los abrevia el juego ([ATRIBUTOS], v1.251): «STR +2» → «FUE +2», «DEX» → «DES».
  *
  * Los nombres de objetos, monstruos y mapas sueltos en el texto («Carta Sapo de Thara», «el Grand Orc») quedan como están: el juego
  * llama a la carta de un monstruo distinto que al monstruo («Carta Rana Thara», «Thara Frog»), y la palabra sola no dice cuál es.
@@ -170,7 +170,7 @@ class NombresDelJuego(
 
     companion object {
         /**
-         * Las abreviaturas de los atributos como las muestra el juego en español (v1.250; su catálogo: «FOR» y «STR» → «FUE», «DEX» →
+         * Las abreviaturas de los atributos como las muestra el juego en español (v1.251; su catálogo: «FOR» y «STR» → «FUE», «DEX» →
          * «DES», «SOR» y «LUK» → «SUE»), las mismas de la pantalla de la build. Las guías traían las del inglés y algunas, las del portugués.
          */
         val ATRIBUTOS: Map<String, String> = mapOf("STR" to "FUE", "FOR" to "FUE", "DEX" to "DES", "LUK" to "SUE", "SOR" to "SUE")
@@ -260,7 +260,7 @@ class NombresDelJuego(
         )
 
         /**
-         * Nombres del juego que empiezan con un nombre viejo de clase y son otra cosa: las tiendas del Mercader (v1.250). Quedan como
+         * Nombres del juego que empiezan con un nombre viejo de clase y son otra cosa: las tiendas del Mercader (v1.251). Quedan como
          * están: «el Mercader de Herramientas de Geffen» no es el Comerciante.
          */
         val QUEDAN: Set<String> = setOf("Mercader de Herramientas", "Mercader de Flechas", "Mercader de Principiantes", "Mercader Sepulcral")

@@ -7,12 +7,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * v1.250: el español de las guías. Las 14 guías de la comunidad que la app todavía muestra y el equipo completo de las oficiales
+ * v1.251: el español de las guías. Las 14 guías de la comunidad que la app todavía muestra y el equipo completo de las oficiales
  * traían restos del traductor automático («usted apaña menos», «deixe-el regenerar», «FOR +2», «Louva-a-Dios», «solo vale se
  * aparecer») y datos que ya no son ciertos: el conjunto Angelical «al 30 % de monstruos débiles», el Tubo de ensayo «sin fuente», las
  * dos dagas «sin efecto en combate», el Homúnculo «sin habilidades», la Maestría de Ninja «que sube el daño mágico».
  */
-class GuiasEnEspanolV250Test {
+class GuiasEnEspanolV251Test {
     private val d = DatosDelJuego.delRecurso()
     private fun build(id: String) = d.builds.first { it.id == id }
 

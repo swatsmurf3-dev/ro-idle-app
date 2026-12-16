@@ -74,7 +74,7 @@ AJUSTES = [
     # v1.219: los textos de la wiki de diciembre («La misma del Início», «las mesmas»).
     (r"\bInício\b", "Inicio"), (r"\bmesmas\b", "mismas"), (r"\bmesmos\b", "mismos"), (r"\bcomezando\b", "empezando"),
     (r"\bLanzamiento Rápida\b", "Lanzamiento Rápido"), (r"\bAsesino cruz\b", "Asesino Cruz"), (r"\bestá en su ruta\b", "está en tu ruta"),
-    # v1.250: lo que quedaba a medio traducir; la clase y la carta con su nombre del juego (Asesino Cruzado, Ladrón T., Perseguidor,
+    # v1.251: lo que quedaba a medio traducir; la clase y la carta con su nombre del juego (Asesino Cruzado, Ladrón T., Perseguidor,
     # Mantis). Los atributos, al final.
     (r"\bAsesino Cruz\b", "Asesino Cruzado"), (r"\bHasta el Asesino Cruzado usted usa escudo: el Ladrón T todavía\b",
                                                  "Hasta ser Asesino Cruzado usas escudo: el Ladrón T. todavía"),
@@ -120,7 +120,7 @@ AJUSTES = [
     (r"^Ventisca es de Agua, Onda de Calor de Fuego, Sopro del Viento de Viento, Tierra Negra de Tierra, Veneno Mortal de Veneno\. Vea la ruta\.",
      "La Kunai carámbano es de Agua; la de oleada ardiente, de Fuego; la de viento fuerte, de Viento; la de tierra negra, de Tierra, y la de "
      "veneno mortal, de Veneno. Mira la ruta."),
-    # v1.250: los atributos como los abrevia el juego en español (su catálogo: FOR y STR → FUE, DEX → DES, SOR y LUK → SUE), los de la
+    # v1.251: los atributos como los abrevia el juego en español (su catálogo: FOR y STR → FUE, DEX → DES, SOR y LUK → SUE), los de la
     # pantalla de la build. Va última: las de arriba todavía dicen STR o DEX.
     (r"(?<!\w)(?:STR|FOR)(?!\w)", "FUE"), (r"(?<!\w)DEX(?!\w)", "DES"), (r"(?<!\w)(?:LUK|SOR)(?!\w)", "SUE"),
 ]

@@ -167,7 +167,7 @@ data class Atributos(val str: Int, val agi: Int, val vit: Int, val int: Int, val
     companion object {
         /** Las claves de cada atributo entre la sesión y la app (el parámetro «STR extra»); en pantalla van [NOMBRES_DEL_JUEGO]. */
         val NOMBRES = listOf("STR", "AGI", "VIT", "INT", "DEX", "LUK")
-        /** Como los abrevia el juego en español (v1.250; su catálogo: FOR → FUE, DEX → DES, SOR → SUE): lo que ve quien juega. */
+        /** Como los abrevia el juego en español (v1.251; su catálogo: FOR → FUE, DEX → DES, SOR → SUE): lo que ve quien juega. */
         val NOMBRES_DEL_JUEGO = listOf("FUE", "AGI", "VIT", "INT", "DES", "SUE")
         /** Las claves de cada atributo en los bonos de los datos del juego, en el mismo orden. */
         val CLAVES = listOf("for", "agi", "vit", "int", "des", "sor")

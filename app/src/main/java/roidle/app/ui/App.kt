@@ -64,7 +64,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-enum class Pestana(val texto: String, val icono: String) { PERSONAJE("Personaje", "shield"), MAPAS("Mapas", "map"), BOT("Bot", "bot"), REGISTRO("Registro", "scroll-text") }
+/**
+ * Las pestañas. GRUPO es la de inicio (v1.250): todos de un vistazo. PERSONAJE es la ficha de uno (se abre tocándolo en Grupo o en los
+ * retratos de arriba) y en la barra de abajo va bajo «Grupo».
+ */
+enum class Pestana(val texto: String, val icono: String) {
+    GRUPO("Grupo", "users"), PERSONAJE("Personaje", "shield"), MAPAS("Mapas", "map"), BOT("Bot", "bot"), REGISTRO("Registro", "scroll-text")
+}
 
 enum class Seccion(val texto: String) { RESUMEN("Resumen"), EQUIPO("Equipo"), BUILD("Build"), HABILIDADES("Habilidades"), MOCHILA("Mochila"), MISIONES("Misiones") }
 
@@ -83,8 +89,12 @@ class EstadoAviso {
 @Stable
 class EstadoNav {
     var elegido by mutableStateOf<String?>(null)
-    var pestana by mutableStateOf(Pestana.PERSONAJE)
+    var pestana by mutableStateOf(Pestana.GRUPO)
     var seccion by mutableStateOf(Seccion.RESUMEN)
+    /** La parte de Grupo (Resumen, Misiones, Combate). */
+    var seccionGrupo by mutableStateOf(SeccionGrupo.RESUMEN)
+    /** Grupo › Misiones de uno solo (su clave); null = de todos. */
+    var filtroMisiones by mutableStateOf<String?>(null)
     var meta by mutableStateOf(MetaMapa.EXP)
     var mapaAbierto by mutableIntStateOf(0)
     var busqueda by mutableStateOf("")
@@ -100,6 +110,8 @@ class EstadoNav {
     val scroll = androidx.compose.foundation.ScrollState(0)
 
     fun ir(p: Pestana) { pestana = p }
+    /** La ficha de [clave] (desde Grupo o un retrato), en [s] si se dice. */
+    fun verPersonaje(clave: String, s: Seccion? = null) { elegido = clave; detalle = null; if (s != null) seccion = s; pestana = Pestana.PERSONAJE }
     /** Mapas › Objeto con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
 }
@@ -122,13 +134,13 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val elegido = v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana, nav.cuentas) { scroll.scrollTo(0) }
-    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.pestana != Pestana.PERSONAJE) {
+    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.pestana != Pestana.GRUPO) {
         when {
             nav.avanzado != null -> nav.avanzado = null
             nav.detalle != null -> nav.detalle = null
             nav.elegirBuild -> nav.elegirBuild = false
             nav.cuentas -> nav.cuentas = false
-            else -> nav.pestana = Pestana.PERSONAJE
+            else -> nav.pestana = Pestana.GRUPO
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.fondo)) {
@@ -143,13 +155,17 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
                     radius = rx, center = Offset(size.width / 2, 0f))
             }
         }) {
-            Cabecera(v, elegido?.clave, alElegir = { nav.elegido = it; nav.detalle = null }, alAbrirCuentas = { nav.cuentas = true })
+            // En Grupo no hay uno elegido: el retrato abre su ficha. En Mapas y Bot solo lo elige (lo de esa pestaña pasa a ser de él).
+            val soloElige = nav.pestana == Pestana.MAPAS || nav.pestana == Pestana.BOT
+            Cabecera(v, elegido?.clave?.takeIf { nav.pestana != Pestana.GRUPO && nav.pestana != Pestana.REGISTRO },
+                alElegir = { if (soloElige) { nav.elegido = it; nav.detalle = null } else nav.verPersonaje(it) }, alAbrirCuentas = { nav.cuentas = true })
             AnimatedVisibility(v.pausados, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 }, exit = fadeOut(tween(200))) {
                 BandaPausa { nav.aviso.mostrar(control.pausarTodo(false)) }
             }
             Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp)) {
                 Entrada(nav.pestana) {
                     when (nav.pestana) {
+                        Pestana.GRUPO -> if (v.personajes.isNotEmpty()) PantallaGrupo(v, control, nav) else SinPersonajes()
                         Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(elegido, v.pausados, control, nav) else SinPersonajes()
                         Pestana.MAPAS -> PantallaMapas(elegido, control, nav)
                         Pestana.BOT -> PantallaBot(v, elegido, control, nav)
@@ -266,7 +282,7 @@ private fun BarraInferior(pestana: Pestana, pausados: Boolean, modifier: Modifie
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.divisor))
         Row(Modifier.fillMaxWidth().background(c.barra).padding(start = 6.dp, end = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-            PestanaBarra(Pestana.PERSONAJE, pestana, alIr)
+            PestanaBarra(Pestana.GRUPO, pestana, alIr)
             PestanaBarra(Pestana.MAPAS, pestana, alIr)
             BotonPausa(pausados, alPausar)
             PestanaBarra(Pestana.BOT, pestana, alIr)
@@ -278,7 +294,8 @@ private fun BarraInferior(pestana: Pestana, pausados: Boolean, modifier: Modifie
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.PestanaBarra(p: Pestana, actual: Pestana, alIr: (Pestana) -> Unit) {
     val c = ro
-    val activa = p == actual
+    // La ficha de un personaje va bajo «Grupo».
+    val activa = p == actual || (p == Pestana.GRUPO && actual == Pestana.PERSONAJE)
     val color by animateColorAsState(if (activa) c.oro else c.tinta3, tween(250), label = "pestana")
     val barra by animateColorAsState(if (activa) c.oro else Color.Transparent, tween(250), label = "pestanaBarra")
     Column(Modifier.weight(1f).heightIn(min = 56.dp).clickable(remember { MutableInteractionSource() }, null) { alIr(p) }.padding(bottom = 8.dp),

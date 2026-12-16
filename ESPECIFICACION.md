@@ -7394,7 +7394,92 @@ subida dura hasta 1 h: no empieza de 07:00 a 09:00 (Brasilia), porque la entrada
 - `MotorV217Test`: la poción con VIT negativa cura sin el bono.
 - El núcleo: 196 archivos de prueba, 1.119 pruebas, todas bien. La app, en «Pruebas».
 
-## El español de las guías, sus datos al día y los atributos como en el juego (v1.250, 16-dic-2026)
+## Todo el grupo de un vistazo: misiones, objetivos y combate (v1.250, 16-dic-2026)
+
+**Pedido** (Angel): «Necesito que mejores el diseño de la ui/ux de la aplicación, muchas cosas están muy confusas y la información es
+escasa, para ver las misiones y su progreso en general hay que entrar a varios apartados y solo es el del personaje principal, para saber
+que están cazando de la misión, cuánto y como va el progreso, entre otras cosas, el daño que están haciendo etc».
+
+### Lo que pasaba
+
+- La app abría en la ficha de un personaje. Para ver a los demás había que tocarlos uno por uno arriba y entrar en Misiones de cada uno.
+- Cada misión era una sola barra con la suma de sus objetivos («34 / 50»). No decía qué había que cazar o juntar, cuánto de cada cosa,
+  dónde, ni si el piloto la estaba haciendo. Las del pase iban mezcladas con las demás (cuatro como mucho, sin el monstruo).
+- Lo que caza el grupo y para qué misión solo salía en Cuentas › Más ajustes › Misiones e historia, y solo de la principal.
+- El daño, lo recibido, la cura, los abates y las muertes de cada uno (el «Medidor do grupo» que manda el juego) solo salían en el
+  diagnóstico, en una línea de texto.
+
+### Qué cambia
+
+**1. La pestaña Grupo, la de inicio** (`PantallaGrupo.kt`). En la barra de abajo reemplaza a Personaje: Grupo, Mapas, Pausar todo, Bot y
+Registro. Tiene tres partes:
+- **Resumen:**
+  - «Ahora»: lo que caza el grupo y para qué. La misión del piloto (de quién es, en qué mapa, cada objetivo con cuánto lleva y cuánto
+    falta), la Historia, el monstruo del pase, de las cartas o del farmeo del equipo, el objeto que elegiste o la EXP. Con el riesgo del
+    mapa y si el piloto está en pausa.
+  - El grupo sumado: EXP por hora, daño por segundo y botín de hoy.
+  - Una tarjeta por personaje: clase y nivel, lo que hace («Cazando en Bosque de Payon», «Atacando Wolf»), vida y SP, EXP, daño (o
+    cura, el apoyo) y abates por hora, su misión de ahora con su barra, su pase y su aviso con el botón que lo arregla. Al tocarla, su
+    ficha.
+- **Misiones:** las de todos, o las de uno con los chips de arriba. Primero cuántas hay en curso, para entregar y del pase. Cada misión
+  con su tipo, lo del piloto («La está haciendo el piloto», «Es la siguiente del piloto», «En la cola del piloto: 2 antes»), cada
+  objetivo, por qué no se acepta todavía, el premio y «Entregar». El pase de cada uno con las misiones de cazar que le faltan (el
+  monstruo y cuánto lleva), las diarias y semanales, y si el grupo caza ahora su monstruo.
+- **Combate:** el daño por segundo del grupo y de cada uno, con una barra para compararlos. De cada uno, el daño total (con el % mágico),
+  lo recibido, lo curado, los abates (y por hora) y las muertes de la sesión de caza. Sin el medidor del juego todavía, los abates por
+  hora y los segundos por abate que calcula la app para su mapa, marcados «calculado».
+
+**2. Cada objetivo de misión, entero** (`ObjetivoVista`):
+- qué pide (cazar, juntar u otra cosa, con su ícono) y «34 / 50» con su barra;
+- «en {mapa}» y, para juntar, «lo sueltan …»: los monstruos del mapa que lo sueltan, los mismos que ataca el piloto
+  (`LectorDeMisiones.aQuienAtacar`);
+- «faltan ≈ 12 min»: la app lo mide con lo que avanzó en los últimos 20 min. Si no avanzó en el último minuto, o el personaje no caza o
+  está en pausa, no lo dice.
+
+**3. La ficha de cada uno** (la pestaña Personaje, que en la barra de abajo va bajo «Grupo»):
+- «‹ Grupo» arriba para volver (y atrás también vuelve a Grupo);
+- en Resumen, la tarjeta «Combate» (lo medido o lo calculado);
+- en Misiones, las mismas tarjetas de misión y el pase con sus objetivos.
+
+Los retratos de arriba abren la ficha. En Mapas y Bot, como antes, solo eligen de quién es lo que muestra esa pestaña.
+
+**4. Lo que arma la pantalla** (`ControladorUi`):
+- `misionesDe`: los objetivos, lo del piloto (su cola: las de un acompañante van como «grupo:ranura:misión»), el premio y la nota; de la
+  principal, también el paso de la Historia con sus partes. Las de la cola del piloto salen aunque todavía no estén aceptadas.
+- `paseDe`: el pase con sus misiones de cazar, las pendientes primero.
+- `combateDe`: lo del medidor del juego (`Sesion.miMedida`, `EstadoDelMedidor.segundos`); sin eso, lo calculado (`rendimiento()`).
+- `ahora`: lo que hace el grupo. No repite el texto del piloto cuando es el mismo objetivo; si el piloto no tiene nada que hacer ahora,
+  dice lo que caza el grupo (el pase, la EXP…).
+- El monstruo que ataca cada bot, con su nombre del juego en español («Atacando Wolf»; el servidor lo manda en portugués).
+
+### Lo que queda
+
+- El «faltan ≈ …» se mide en el teléfono: tarda un minuto en aparecer después de abrir la app.
+- El medidor del juego es el de la sesión de caza: tras 5 min sin pelear dice «sesión terminada».
+- En Grupo › Resumen cada personaje muestra su primera misión («+2 más»); las demás, en Misiones.
+- Abandonar una misión, elegir el arma de premio a mano y poner misiones en el piloto siguen en Cuentas › Más ajustes › Misiones e
+  historia.
+
+### Comprobar en vivo
+
+- Al abrir la app: Grupo, con «Ahora · Misión» y la misión del piloto (de quién, dónde, «34 / 50» y, al rato, «faltan ≈ …»).
+- En Grupo › Misiones, las de los acompañantes con sus objetivos, y «La está haciendo el piloto» en la que hace.
+- En Grupo › Combate, tras unos minutos cazando, el daño por segundo de cada uno.
+- Tocar un personaje abre su ficha; «‹ Grupo» o atrás vuelven.
+
+### Comprobado
+
+- `AppRealTest.misionesConSusObjetivosYElPiloto` (nueva), con la app de verdad y una principal simulada con dos misiones del tablero:
+  - la del piloto primero, «La está haciendo el piloto», con su objetivo (cazar, 34 de 50, en Bosque de Payon) y su premio;
+  - la lista para entregar, con su objetivo de juntar completo;
+  - «Ahora»: la misión del piloto, de quién es, dónde y su objetivo, sin repetir el texto del piloto;
+  - capturas de Grupo, Grupo › Misiones y la ficha › Misiones, sin errores de pantalla.
+- `AppRealTest.principalSimuladaRecorreTodo`: abre en Grupo, recorre sus tres partes y abre la ficha.
+- `CapturasTest`: 7 capturas nuevas: Grupo (resumen, entero, misiones, las de uno y combate), la ficha con el combate y la ficha en
+  pausa. Las de la ficha, ahora con la pestaña Personaje.
+- La app: 49 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia; las dos, en «Pruebas».
+
+## El español de las guías, sus datos al día y los atributos como en el juego (v1.251, 16-dic-2026)
 
 **Pedido** (Angel): «Continua buscando y corrigiendo errores o mejorando».
 
@@ -7428,7 +7513,7 @@ subida dura hasta 1 h: no empieza de 07:00 a 09:00 (Brasilia), porque la entrada
 
 ### Qué cambia
 
-1. **El equipo de las oficiales** (`herramientas/equipo-de-builds.py`, `AJUSTES` de la v1.250): con la copia de la wiki de hoy,
+1. **El equipo de las oficiales** (`herramientas/equipo-de-builds.py`, `AJUSTES` de la v1.251): con la copia de la wiki de hoy,
    `buildsOficiales` sale con 114 textos corregidos (las frases enteras, en tú, con los nombres del juego) y con los atributos del
    juego (el último ajuste: FOR y STR → FUE, DEX → DES, SOR y LUK → SUE).
 2. **Las guías calculadas**: «Carta Mantis» en las salidas del Caballero, el Monje y el Sacerdote, y `builds-calculadas.py` otra vez.
@@ -7461,7 +7546,7 @@ subida dura hasta 1 h: no empieza de 07:00 a 09:00 (Brasilia), porque la entrada
 
 ### Comprobado
 
-- `GuiasEnEspanolV250Test` (7 pruebas):
+- `GuiasEnEspanolV251Test` (7 pruebas):
   - ninguna guía que se ve (ni su parte trascendida) trae restos del portugués;
   - el conjunto Angelical: cada pieza al 10 % de su mini jefe, que solo vive en la Guarida de los Jefes I (abre al 30); solo para
     Principiante y Superprincipiante; HP +900 y SP +100 con las cinco;

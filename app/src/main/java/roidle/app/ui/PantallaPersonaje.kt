@@ -41,7 +41,7 @@ fun Modifier.sangrado(lados: Dp): Modifier = this.layout { m, k ->
     layout(p.width - extra, p.height) { p.place(-lados.roundToPx(), 0) }
 }
 
-/** La pestaña Personaje: todo lo del personaje elegido (principal o acompañante, lo mismo). */
+/** La ficha de un personaje: todo lo del elegido (principal o acompañante, lo mismo). Se vuelve a Grupo con «‹ Grupo» o atrás. */
 @Composable
 fun PantallaPersonaje(p: VistaPersonaje, pausados: Boolean, control: ControlUi, nav: EstadoNav) {
     val c = ro
@@ -49,6 +49,11 @@ fun PantallaPersonaje(p: VistaPersonaje, pausados: Boolean, control: ControlUi, 
     val estado = if (pausado) EstadoPj.PAUSA else p.estado
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.presionable(0.95f) { nav.ir(Pestana.GRUPO) }.padding(end = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icono("chevron-left", c.tinta3, 16f, trazo = 2.5f)
+                Texto("Grupo", nunito(13f, 800, c.tinta3), lineas = 1)
+            }
             TituloOrnamental(p.nombre, 32f) {
                 val nv = listOfNotNull(p.nivelBase, p.nivelClase).joinToString(" / ")
                 if (nv.isNotEmpty()) Texto("Nv $nv", nunito(13f, 700, c.tinta2), lineas = 1)
@@ -57,25 +62,7 @@ fun PantallaPersonaje(p: VistaPersonaje, pausados: Boolean, control: ControlUi, 
         }
         val aviso = p.aviso
         if (aviso != null && !pausado) {
-            Entrada(aviso.texto, 400) {
-                Row(Modifier.fillMaxWidth().background(c.rojo.al(0.1f), redondo(16f)).marco(c.rojo.al(0.4f), redondo(16f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Texto(aviso.texto, nunito(14f, 700, c.tinta, alto = 1.35f), Modifier.weight(1f))
-                    if (aviso.boton != null && aviso.accion != null) {
-                        Box(Modifier.presionable(0.95f) {
-                            when (aviso.accion) {
-                                AccionAviso.ELEGIR_BUILD -> { nav.seccion = Seccion.BUILD; nav.elegirBuild = true }
-                                AccionAviso.VER_REGISTRO -> nav.ir(Pestana.REGISTRO)
-                                else -> nav.aviso.mostrar(control.resolverAviso(p.clave, aviso.accion))
-                            }
-                        }
-                            .background(c.oro, redondo(12f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Texto(aviso.boton, nunito(13f, 800, c.sobreOro), lineas = 1)
-                        }
-                    }
-                }
-            }
+            Entrada(aviso.texto, 400) { FranjaAviso(p, aviso, control, nav) }
         }
         TarjetaVitales(p)
         TarjetaExp(p, pausado)
@@ -85,7 +72,7 @@ fun PantallaPersonaje(p: VistaPersonaje, pausados: Boolean, control: ControlUi, 
         }
         Entrada(nav.seccion to p.clave, 300) {
             when (nav.seccion) {
-                Seccion.RESUMEN -> SeccionResumen(p, control, nav)
+                Seccion.RESUMEN -> SeccionResumen(p, pausado, control, nav)
                 Seccion.EQUIPO -> SeccionEquipo(p, nav)
                 Seccion.BUILD -> SeccionBuild(p, nav)
                 Seccion.HABILIDADES -> SeccionHabilidades(p)
@@ -189,10 +176,12 @@ fun colorDeRiesgo(r: Riesgo, c: EsquemaRo): Color = when (r) {
 }
 
 @Composable
-private fun SeccionResumen(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+private fun SeccionResumen(p: VistaPersonaje, pausado: Boolean, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val r = p.resumen
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // El combate (v1.250): lo que mide el juego (daño, recibido, abates, muertes) o lo calculado.
+        p.combate?.let { TarjetaCombate(it, pausado) }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Casilla(Modifier.weight(1f).fillMaxHeight()) {
                 Texto(r.pocion?.nombre ?: "Pociones", nunito(12f, 700, c.tinta2), lineas = 1)
@@ -393,54 +382,12 @@ private fun SeccionMochila(p: VistaPersonaje) {
 
 // ── Misiones ─────────────────────────────────────────────────────────────────────────────────
 
+/** Sus misiones con cada objetivo (v1.250: qué, cuánto lleva, dónde y cuánto falta; antes, una barra por misión) y su pase. */
 @Composable
 private fun SeccionMisiones(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
-    val c = ro
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        p.pase?.let { pase ->
-            Tarjeta(degradado = true, borde = c.oro.al(0.3f), radio = 18f, relleno = PaddingValues(horizontal = 16.dp, vertical = 14.dp), espacio = 8f) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Texto("PASE DE BATALLA", rotulo(c.oro), Modifier.alignByBaseline())
-                    Spacer(Modifier.weight(1f))
-                    Texto(pase.nivel.toString(), fredoka(20f, c.tinta), Modifier.alignByBaseline())
-                    Texto(" / ${pase.de}", nunito(13f, 700, c.tinta3), Modifier.alignByBaseline())
-                }
-                Barra(if (pase.de > 0) pase.nivel.toFloat() / pase.de else 0f, alto = 6f, radio = 3f, color = c.oro,
-                    curva = androidx.compose.animation.core.FastOutSlowInEasing, redondoRelleno = false)
-                Row(Modifier.fillMaxWidth()) {
-                    Texto("${pase.pendientes} misi${if (pase.pendientes == 1) "ón" else "ones"} por hacer", nunito(12.5f, 700, c.tinta2), lineas = 1)
-                    Spacer(Modifier.weight(1f))
-                    Texto(if (pase.premios > 0) "${pase.premios} premio${if (pase.premios > 1) "s" else ""} por recoger" else "Sin premios pendientes",
-                        nunito(12.5f, 700, if (pase.premios > 0) c.oro else c.tinta3), lineas = 1)
-                }
-            }
-        }
         if (p.misiones.isEmpty()) Vacio("Sin misiones por ahora.")
-        p.misiones.forEach { m ->
-            Column(Modifier.fillMaxWidth().background(c.superficie, redondo(16f)).marco(if (m.lista) c.oro.al(0.5f) else c.borde, redondo(16f))
-                .padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Texto(m.nombre, nunito(15f, 800, c.tinta), Modifier.weight(1f).alignByBaseline())
-                    Texto(m.tipo, nunito(12f, 700, c.tinta3), Modifier.alignByBaseline(), lineas = 1)
-                }
-                if (m.lista) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Texto("¡Lista para entregar!", nunito(13f, 800, c.oro), Modifier.weight(1f))
-                        Box(Modifier.presionable { nav.aviso.mostrar(control.entregarMision(p.clave, m)) }.background(c.oro, redondo(12f))
-                            .padding(horizontal = 14.dp, vertical = 9.dp)) {
-                            Texto("Entregar", nunito(13f, 800, c.sobreOro), lineas = 1)
-                        }
-                    }
-                } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            Barra(if (m.meta > 0) m.progreso.toFloat() / m.meta else 0f, alto = 5f, radio = 3f, color = c.verde,
-                                curva = androidx.compose.animation.core.FastOutSlowInEasing, redondoRelleno = false)
-                        }
-                        Texto("${m.progreso} / ${m.meta}", nunito(12.5f, 800, c.tinta, cifras = true), lineas = 1)
-                    }
-                }
-            }
-        }
+        p.misiones.forEach { m -> TarjetaMision(p.clave, m, control, nav) }
+        p.pase?.let { TarjetaPase(it) }
     }
 }

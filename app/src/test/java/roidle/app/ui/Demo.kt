@@ -64,9 +64,29 @@ object Demo {
             arkanHab,
             listOf(moch("Carta de Poring", 1, "—", EtiquetaObjeto.CARTA), moch("Elunium", 2, "guardar", EtiquetaObjeto.REFINO),
                 moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
-            listOf(MisionVista("m1", "Cazar 50 Lobos", "Tablero", 34, 50, false), MisionVista("m2", "Armas II", "Eden", 3, 5, false),
-                MisionVista("m3", "Entregar 20 Jellopy", "Tablero", 20, 20, true)),
-            PaseVista(14, 30, 3, 1), bot(arkanHab))
+            // v1.250: cada misión con sus objetivos, el piloto y el premio (en el orden de la app: la del piloto, las listas, su cola, el resto).
+            listOf(
+                MisionVista("m1", "Contrato del tablero: Wolf", "Tablero", 34, 50, false,
+                    listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min")),
+                    recompensa = "4.500 z · 1.800 EXP base", piloto = PilotoMision.HACIENDO, enCola = 1),
+                MisionVista("m3", "Entregar 20 Jellopy", "Tablero", 20, 20, true, listOf(ObjetivoVista("Juntar 20 Jellopy", TipoObjetivo.JUNTAR, 20, 20)),
+                    recompensa = "2.000 z"),
+                MisionVista("historia", "Capítulo 3 · El bosque de Payon", "Historia", 6, 20, false,
+                    listOf(ObjetivoVista("Willow", TipoObjetivo.CAZAR, 6, 15, "Bosque de Payon"), ObjetivoVista("Smokie", TipoObjetivo.CAZAR, 0, 5, "Bosque de Payon")),
+                    piloto = PilotoMision.EN_COLA, enCola = 2, entregable = false),
+                MisionVista("m2", "Armas II", "Eden", 3, 5, false,
+                    listOf(ObjetivoVista("Juntar 5 Garra de lobo", TipoObjetivo.JUNTAR, 3, 5, "Bosque de Payon", loSueltan = "Wolf")),
+                    recompensa = "Una de: Espada [3] o Mandoble [2]"),
+            ),
+            PaseVista(14, 30, 3, 1, listOf(
+                ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30, falta = "≈ 6 min"),
+                ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 12, 40),
+                ObjetivoVista("Cazar 20 Smokie (semanal)", TipoObjetivo.CAZAR, 3, 20),
+                ObjetivoVista("Cazar 25 Poring", TipoObjetivo.CAZAR, 25, 25)), "Diarias 2/5 · Semanales 1/3", "Wolf"),
+            bot(arkanHab),
+            combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
+                muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
+            expHoraValor = 1_240_000.0)
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
         val brumaHab = listOf(hab("Golpe Fuerte", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
@@ -89,8 +109,22 @@ object Demo {
                 "Recuperar HP Nv 10 · tiene 10", 2),
             brumaHab,
             listOf(moch("Oridecon bruto", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 180, "1.800 z"), moch("Pluma", 64, "1.280 z"), moch("Trébol", 5, "15 z")),
-            listOf(MisionVista("m1", "Cazar 40 Esporas", "Tablero", 12, 40, false), MisionVista("m2", "Defensa I", "Eden", 5, 5, true)),
-            PaseVista(11, 30, 4, 0), bot(brumaHab))
+            listOf(
+                MisionVista("m2", "Defensa I", "Eden", 10, 10, true, listOf(ObjetivoVista("Juntar 10 Trébol", TipoObjetivo.JUNTAR, 10, 10)),
+                    recompensa = "Broquel [1]"),
+                MisionVista("m1", "Contrato del tablero: Spore", "Tablero", 12, 40, false,
+                    listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 12, 40, "Bosque de Payon", falta = "≈ 24 min")),
+                    recompensa = "3.200 z · 1.100 EXP base", piloto = PilotoMision.EN_COLA, enCola = 3),
+            ),
+            PaseVista(11, 30, 4, 0, listOf(
+                ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 18, 30, falta = "≈ 8 min"),
+                ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 30, 40),
+                ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 0, 20),
+                ObjetivoVista("Cazar 15 Smokie (semanal)", TipoObjetivo.CAZAR, 2, 15)), "Diarias 1/5 · Semanales 0/3", "Wolf"),
+            bot(brumaHab),
+            combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
+                minutos = 25, ahora = "Atacando Wolf"),
+            expHoraValor = 980_000.0)
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
         val vesperHab = listOf(hab("Disparo de Rastreo", 10, UsoHabilidad.ATAQUE), hab("Ráfaga Triple", 3, UsoHabilidad.ATAQUE), hab("Precisión", 10, UsoHabilidad.PASIVA),
@@ -112,8 +146,11 @@ object Demo {
                 "Ráfaga Triple Nv 5 · tiene 3", 0),
             vesperHab,
             listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO), moch("Pólvora", 30, "guardar"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
-            listOf(MisionVista("m1", "Cazar 30 Lobos", "Pase", 22, 30, false)),
-            PaseVista(16, 30, 2, 0), bot(vesperHab))
+            listOf(MisionVista("m1", "Contrato del tablero: Smokie", "Tablero", 9, 25, false,
+                listOf(ObjetivoVista("Cazar 25 Smokie", TipoObjetivo.CAZAR, 9, 25, "Bosque de Payon")), recompensa = "2.800 z")),
+            PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
+                ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
+            bot(vesperHab))
 
         val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
         val lumenHab = listOf(hab("Curación", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar agilidad", 10, UsoHabilidad.APOYO),
@@ -136,8 +173,18 @@ object Demo {
             lumenHab,
             listOf(moch("Elunium", 3, "guardar", EtiquetaObjeto.REFINO), moch("Gema azul", 40, "guardar"), moch("Jellopy", 90, "900 z"),
                 moch("Carta de Fabre", 1, "—", EtiquetaObjeto.CARTA)),
-            listOf(MisionVista("m1", "Cazar 30 Lobos", "Pase", 30, 30, true), MisionVista("m2", "Magia II", "Eden", 1, 5, false)),
-            PaseVista(18, 30, 1, 2), bot(emptyList()))
+            listOf(
+                MisionVista("m1", "Ofrenda a la iglesia", "Tablero", 5, 5, true, listOf(ObjetivoVista("Entregar 5 Gema azul", TipoObjetivo.JUNTAR, 5, 5)),
+                    recompensa = "3.000 z"),
+                MisionVista("m2", "Magia II", "Eden", 1, 5, false, listOf(ObjetivoVista("Cazar 5 Willow", TipoObjetivo.CAZAR, 1, 5, "Bosque de Payon"))),
+                MisionVista("m3", "Curso de sanación", "Eden", 0, 1, false, piloto = PilotoMision.EN_COLA, enCola = 4, nota = "Se acepta en el nivel 75."),
+            ),
+            PaseVista(18, 30, 1, 2, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 30, 30),
+                ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 26, 40, falta = "≈ 15 min")), "Diarias 4/5 · Semanales 2/3"),
+            bot(emptyList()),
+            combate = CombateVista(true, danoSeg = 60, dano = 90_000, magicoPct = 100, recibido = 38_200, cura = 412_000, curaSeg = 275, abates = 6,
+                abatesHora = 14, muertes = 0, minutos = 25, ahora = "Curando Bruma"),
+            expHoraValor = 1_050_000.0)
         return listOf(arkan, bruma, vesper, lumen)
     }
 
@@ -181,6 +228,8 @@ object Demo {
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",
+            ahora = AhoraVista(FuenteCaza.MISION, "Contrato del tablero: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
+                listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min"))),
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true))
     }
 
