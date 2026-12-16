@@ -223,6 +223,8 @@ class MandadoDeTienda(
     private var esperandoA: String? = null
     /** Ya cerró el trato con el NPC y dijo lo que hizo (en la fase de volver). */
     private var cerrado = false
+    /** No pudo terminar en el viaje del grupo (v1.257): espera a los demás como si hubiera terminado y al volver queda como fallida. */
+    private var fallada = false
     /** A dónde vuelve a cazar al terminar (y con qué config): si la conexión se corta a medias, la sesión lo retoma. */
     val regreso: Pair<String, JSONObject?>? get() = volverA?.let { it to configDeVuelta }
     enum class Fase { VIAJAR, CAMINAR, HABLAR_VENDER, VENDER, HABLAR_COMPRAR, COMPRAR, EQUIPAR, VOLVER, LISTO, FALLO }
@@ -266,7 +268,15 @@ class MandadoDeTienda(
     fun cortar() { if (!terminado) fase = Fase.FALLO }
 
     private fun fallar(m: ManosDelMandado, motivo: String) {
-        if (npc != 0L) m.enviar(TiendaPaquetes.cerrarTrato())
+        if (npc != 0L) { m.enviar(TiendaPaquetes.cerrarTrato()); npc = 0 }
+        // En el viaje del grupo (v1.257) no vuelve solo: espera a los que siguen comprando y vuelven juntos (como mucho 90 s), como al
+        // terminar bien. Antes volvía apenas fallaba y, si no era el tanque, cazaba sin él en el mapa del mini jefe.
+        if (volverA != null && esperarA != null) {
+            m.linea("Tienda: no pude terminar ($motivo); vuelvo con el grupo.")
+            fallada = true; cerrado = true
+            pasar(m, Fase.VOLVER)
+            return
+        }
         m.linea("Tienda: no pude terminar ($motivo). Vuelvo a cazar.")
         fase = Fase.FALLO
         volverA?.let { m.volverACazar(it, configDeVuelta) } ?: configDeVuelta?.let { m.guardarConfig(it) }
@@ -318,8 +328,9 @@ class MandadoDeTienda(
                 }
                 if (esperandoA != null) m.linea(if (m.ahora - desde >= TiendaEnGrupo.ESPERA_MAX_MS)
                     "Tienda: esperé ${TiendaEnGrupo.ESPERA_MAX_MS / 1000} s a $esperandoA; vuelvo a cazar." else "Tienda: ya terminaron todos; vuelvo a cazar.")
-                // Terminada antes de volver: la vuelta es un viaje nuevo y no debe soltar esta compra como «a medias».
-                fase = Fase.LISTO
+                // Terminada antes de volver: la vuelta es un viaje nuevo y no debe soltar esta compra como «a medias». La que no pudo terminar
+                // en el viaje del grupo queda como fallida (las compras de equipo se reintentan en 1 h).
+                fase = if (fallada) Fase.FALLO else Fase.LISTO
                 volverA?.let { m.volverACazar(it, configDeVuelta) } ?: configDeVuelta?.let { m.guardarConfig(it) }
             }
             Fase.LISTO, Fase.FALLO -> Unit
