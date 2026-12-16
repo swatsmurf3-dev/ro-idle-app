@@ -576,10 +576,10 @@ object ConfigDeRol {
 
     /**
      * Pociones de HP del bot: las que ya tiene la config más las que lleva en la mochila (si se acaba una, toma
-     * otra), y el % mínimo de su papel. Null si ya está así o no tiene pociones.
+     * otra), y el % mínimo de su papel o el que necesita su peor pelea ([minimo], v1.256). Null si ya está así o no tiene pociones.
      */
     fun pociones(c: JSONObject, rol: Rol, enGrupo: Boolean, mochila: List<Int>, hpMax: Int = 0, vit: Int = 1, precio: (Int) -> Int? = { null },
-                 extraPct: Int = 0): JSONObject? {
+                 extraPct: Int = 0, minimo: Int = 0): JSONObject? {
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesHp")
         val enMochila = mochila.filter { it in Pociones.CURA }.distinct()
         // En el orden en que debe tomarlas: primero las del tamaño justo para su HP (el bot toma la primera que tenga).
@@ -588,7 +588,7 @@ object ConfigDeRol {
         val vigentes = act.filter { it !in Pociones.COMPACTA.values || it in enMochila }
         val items = Pociones.ordenar((vigentes + enMochila).distinct(), hpMax, { (Pociones.CURA[it] ?: 0) * bono }, precio = precio).take(6)
         if (items.isEmpty()) return null
-        val u = maxOf(umbral, umbralMinimoDePocion(rol, enGrupo))
+        val u = maxOf(umbral, umbralMinimoDePocion(rol, enGrupo), minimo.coerceAtMost(Aguante.UMBRAL_MAX))
         if (items == act && u == umbral) return null
         return EditarConfig.pociones(c, "pocoesHp", items, u)
     }

@@ -137,9 +137,48 @@ object Autopiloto {
                         pocion: roidle.nucleo.Pocion? = null) =
         roidle.nucleo.CazaEnGrupo.Miembro(nombre, l, rol == roidle.nucleo.Rol.TANQUE, rol != roidle.nucleo.Rol.APOYO, habilidades, spMax, pocion)
 
-    /** La poción de HP del bot de un acompañante (v1.247: la del tanque cuenta para lo que aguanta el grupo). */
-    private fun pocionDe(a: Acompanante, d: roidle.nucleo.DatosDelJuego): roidle.nucleo.Pocion =
-        roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+    /**
+     * La poción de HP del bot de un acompañante (v1.247: la del tanque cuenta para lo que aguanta el grupo), con el % de vida al que la
+     * toma su bot (v1.256); en automático, lo que el autopiloto puede subirlo en cada mapa.
+     */
+    private fun pocionDe(a: Acompanante, d: roidle.nucleo.DatosDelJuego): roidle.nucleo.Pocion = roidle.nucleo.Pociones.delBot(a.config, d, modo == Modo.AUTO)
+
+    /**
+     * El % de vida más bajo al que el tanque [nombre] del [grupo] tiene que tomar la poción en [mapa] para que su peor pelea quede como con
+     * lo más alto que pone el autopiloto (v1.256; [roidle.nucleo.Aguante.elegirUmbral]), con [pocion] (la de su bot). 0 si en el grupo no
+     * es el tanque o no se puede calcular.
+     */
+    private fun umbralDelTanque(nombre: String, pocion: Pocion, grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>, mapa: String, d: roidle.nucleo.DatosDelJuego,
+                                evitar: Set<Int>): Int {
+        if (mapa.isBlank() || grupo.none { it.nombre == nombre && it.tanque }) return 0
+        val p = pocion.copy(umbral = roidle.nucleo.Aguante.UMBRAL_MIN, subeHasta = roidle.nucleo.Aguante.UMBRAL_MAX)
+        return roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo.map { if (it.nombre == nombre) it.copy(pocion = p) else it }, d, Registro.catalogo,
+            Preferencias.expRepartidaCache, Registro.calibracion, evitar)?.umbralTanque ?: 0
+    }
+
+    /**
+     * El % de vida más bajo al que [acomp], cazando aparte en [mapa], tiene que tomar la poción para que su peor pelea quede como con lo más
+     * alto que pone el autopiloto (v1.256). 0 si no se puede calcular.
+     */
+    private fun umbralSolo(acomp: Acompanante, la: roidle.nucleo.Luchador, mapa: String, d: roidle.nucleo.DatosDelJuego, evitar: Set<Int>): Int {
+        if (mapa.isBlank()) return 0
+        val p = pocionDe(acomp, d).copy(umbral = roidle.nucleo.Aguante.UMBRAL_MIN, subeHasta = roidle.nucleo.Aguante.UMBRAL_MAX)
+        val hab = acomp.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(acomp.config) }
+        return MotorDeCaza.rendimiento(mapa, la, d, Registro.catalogo, evitar, p, Registro.calibracion, null, hab, acomp.spMax())?.umbralPocion ?: 0
+    }
+
+    /**
+     * El % de vida más bajo al que tu principal tiene que tomar la poción en [mapa] (v1.256): solo, para que su peor pelea quede como con lo
+     * más alto que pone el autopiloto; en el grupo, si es el tanque, con lo que aguanta el grupo. 0 si en el grupo no es el tanque.
+     */
+    private fun umbralQueAguanta(mapa: String, yo: roidle.nucleo.Luchador, d: roidle.nucleo.DatosDelJuego, evitar: Set<Int>): Int {
+        if (!enGrupoConMas()) {
+            val p = Registro.pocion().copy(umbral = roidle.nucleo.Aguante.UMBRAL_MIN, subeHasta = roidle.nucleo.Aguante.UMBRAL_MAX)
+            return MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, evitar, p, Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.umbralPocion ?: 0
+        }
+        val g = miembrosDelGrupo(yo) ?: return 0
+        return umbralDelTanque(g.first().nombre, Registro.pocion(), g, mapa, d, evitar)
+    }
 
     /** Los buffs que se dan unos a otros (Bendición, Aumentar Agilidad, Kyrie, Adrenalina…) sobre los números de cada uno. */
     private fun conBuffsDelGrupo(lista: List<roidle.nucleo.CazaEnGrupo.Miembro>, comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.CazaEnGrupo.Miembro> {
@@ -188,7 +227,7 @@ object Autopiloto {
             comps.mapNotNull { (a, pa, la) ->
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
                 val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-                val pocion = roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+                val pocion = pocionDe(a, d)
                 roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
                     apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
                     habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
@@ -359,8 +398,17 @@ object Autopiloto {
         }
         // La prueba ofensiva del pase tampoco debe saltarse la reserva de SP.
         roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax(), reanudar = false)
-        // Sus pociones: las de su mochila, y el tanque al 50 %.
-        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion, la.curaPocionPct)
+        // Sus pociones: las de su mochila, y el tanque al 50 %; o más, hasta el 70 %, si lo pide su peor pelea en el mapa (v1.256): cazando
+        // aparte (en otro mapa o en su prueba), la suya; con el grupo, la del tanque.
+        val aparte = enPrueba || (acomp.mapa.isNotBlank() && Registro.mapaActual.isNotBlank() && acomp.mapa != Registro.mapaActual)
+        val porAguante = when {
+            aparte -> umbralSolo(acomp, la, mapa, d, vetados.toSet())
+            a.rol == roidle.nucleo.Rol.TANQUE && yo != null ->
+                miembrosDelGrupo(yo)?.let { g -> umbralDelTanque(pa.nombre, pocionDe(acomp, d), g, mapa, d, vetados.toSet()) } ?: 0
+            else -> 0
+        }
+        val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion, la.curaPocionPct,
+            minimo = porAguante)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
         // Su recogida va encendida: el juego le da el botín de lo que mata igual (apagada solo se pierde lo del suelo).
         val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
@@ -662,7 +710,9 @@ object Autopiloto {
             val rol0 = roidle.nucleo.DecisorDeRoles.asignar(perf0)[perf0.first().nombre]?.rol ?: roidle.nucleo.Rol.CUERPO
             val piso = roidle.nucleo.ConfigDeRol.umbralMinimoDePocion(rol0, enGrupoConMas())
             if (e != null) {
-                val objetivo = maxOf(e.mejor.umbral, piso)
+                // Tampoco por debajo del que necesita su peor pelea según lo que aguanta (v1.256; la simulación puede elegir menos).
+                val porAguante = umbralQueAguanta(mapa, yo, d, evitar)
+                val objetivo = maxOf(e.mejor.umbral, piso, porAguante)
                 // Solo si falta esa poción en la lista o el % cambia: el orden lo pone el tamaño justo (ConfigDeRol.pociones). Subir
                 // el % va siempre; bajarlo, con 10 o más de diferencia (antes los dos pedían 10: de 35 a 40 no subía nunca).
                 // Bajar el % solo si la simulación lo pide 3 vueltas seguidas (v1.194): variaba entre 60 y 70 de una vuelta a otra y la
@@ -671,7 +721,9 @@ object Autopiloto {
                 if (bajar) { if (bajarUmbralA == objetivo) bajarUmbralVeces++ else { bajarUmbralA = objetivo; bajarUmbralVeces = 1 } } else bajarUmbralVeces = 0
                 val cambiaUmbral = objetivo > umbralActual || (bajar && bajarUmbralVeces >= 3)
                 if (cambiaUmbral || e.mejor.pocion.id !in actuales)
-                    nuevas += Accion.Pociones(e.mejor.pocion, if (cambiaUmbral) objetivo else umbralActual, "Pociones: ${e.razon}" + (if (objetivo > e.mejor.umbral) "; al $objetivo% por ser ${rol0.texto}" else "") + " (ahora: al $umbralActual%)")
+                    nuevas += Accion.Pociones(e.mejor.pocion, if (cambiaUmbral) objetivo else umbralActual, "Pociones: ${e.razon}" +
+                        (if (objetivo <= e.mejor.umbral) "" else if (porAguante == objetivo && porAguante > piso) "; al $objetivo% para aguantar la peor pelea del mapa"
+                            else "; al $objetivo% por ser ${rol0.texto}") + " (ahora: al $umbralActual%)")
             }
         }
 
@@ -858,7 +910,7 @@ object Autopiloto {
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa))
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
-                val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
+                val pc = pocionDe(a, d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
@@ -875,7 +927,7 @@ object Autopiloto {
             else equipoDelMapa.remove(nombre)
             for ((a,_,la) in comps) {
                 if (a.config == null || a.botLigado != true || a.esApoyoPuro()) { equipoDelMapa.remove(a.nombre); continue }
-                val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
+                val pc = pocionDe(a, d)
                 val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))

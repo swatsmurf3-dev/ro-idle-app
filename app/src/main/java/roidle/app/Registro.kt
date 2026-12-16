@@ -1065,7 +1065,7 @@ object Registro {
         val yo = acomp.luchador(datos) ?: return null
         val cfgA = acomp.config
         val evitar = cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val pocA = roidle.nucleo.Pociones.de(cfgA?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
+        val pocA = roidle.nucleo.Pociones.delBot(cfgA, datos)
         // Con las habilidades que su bot usa (las configuradas), no todas las aprendidas: si no, la estrategia de SP era otra.
         val configuradas = roidle.nucleo.LecturaCombate.ataques(cfgA)
         val r = acomp.mapa.ifBlank { null }?.let { roidle.nucleo.MotorDeCaza.rendimiento(it, yo, datos, catalogo, evitar, pocA, calibracion, null,
@@ -1113,9 +1113,11 @@ object Registro {
         return ids.first() to mochila.filter { it.itemId in cuentan }.sumOf { it.cantidad }
     }
 
-    /** La poción de HP que usa el bot (la primera de su config que se conozca). */
-    fun pocion(): roidle.nucleo.Pocion =
-        roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first } ?: emptyList(), datos)
+    /**
+     * La poción de HP que usa el bot (la primera de su config que se conozca), con el % de vida al que la toma (v1.256); con el autopiloto
+     * en automático, lo que puede subirlo en cada mapa.
+     */
+    fun pocion(): roidle.nucleo.Pocion = roidle.nucleo.Pociones.delBot(config, datos, Autopiloto.modo == Autopiloto.Modo.AUTO)
 
     /**
      * En el grupo del juego con alguien más en línea (sea o no de tus acompañantes, esté donde esté) no se mide el ritmo de cazar

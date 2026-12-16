@@ -20,6 +20,9 @@ object Aguante {
     const val TRAGO_MS = 800.0
     /** El % de vida bajo el que el ayudante toma poción: el del juego y el de la config del bot por omisión. */
     const val UMBRAL = 50
+    /** Lo más bajo y lo más alto que pone el autopiloto (v1.256): los de su simulación de pociones (de 30 a 70 %). */
+    const val UMBRAL_MIN = 30
+    const val UMBRAL_MAX = 70
 
     enum class Nivel { AGUANTA, JUSTO, CAE }
 
@@ -81,6 +84,24 @@ object Aguante {
         if (bajo >= hastaCaer) return Resultado(Nivel.CAE, Motivo.DESGASTE, 0.0, dps, golpeMax, q)
         val vida = limite - drena * bajo
         return conGolpe(vida, if (bajo * 2 >= hastaCaer) Nivel.JUSTO else Nivel.AGUANTA, Motivo.DESGASTE)
+    }
+
+    /**
+     * El % de vida al que se toma la poción en una pelea (v1.256): [umbral], el de la config del bot; si el autopiloto puede subirlo
+     * ([subeHasta]) y con [umbral] la pelea queda peor que con [subeHasta], el más bajo de 10 en 10 con el que queda igual (lo que el
+     * autopiloto pone en ese mapa). [evaluar] da la pelea con un %; [nivel], cómo termina. Devuelve el % y su pelea.
+     */
+    fun <T> elegirUmbral(umbral: Int, subeHasta: Int?, nivel: (T) -> Nivel, evaluar: (Int) -> T): Pair<Int, T> {
+        val actual = evaluar(umbral)
+        if (subeHasta == null || subeHasta <= umbral) return umbral to actual
+        val tope = evaluar(subeHasta)
+        if (nivel(actual) <= nivel(tope)) return umbral to actual
+        var u = umbral
+        while (true) {
+            u = minOf(subeHasta, (u / 10 + 1) * 10)
+            val e = if (u == subeHasta) tope else evaluar(u)
+            if (nivel(e) <= nivel(tope)) return u to e
+        }
     }
 
     /**

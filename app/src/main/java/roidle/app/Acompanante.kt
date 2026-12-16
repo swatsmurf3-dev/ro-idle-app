@@ -133,11 +133,11 @@ class Acompanante(val ranura: Int) {
         // Sus viajes y su peso (no los de la principal): su regeneración y sus pociones dependen de su mochila.
         val vi = Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }
         // Comparada por valor, sin pasarla a texto (v1.186: convertía su config entera a texto en cada consulta).
-        val clave = listOf<Any?>(m, l, System.identityHashCode(config), skills, Registro.calibracion, Registro.versionDeVenta(), System.identityHashCode(Registro.catalogo),
+        val clave = listOf<Any?>(m, l, System.identityHashCode(config), skills, Registro.calibracion, Registro.versionDeVenta(), System.identityHashCode(Registro.catalogo), Autopiloto.modo,
             roidle.nucleo.DropsDelServidor.version, vi?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) })
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
+        val poc = roidle.nucleo.Pociones.delBot(config, datos, Autopiloto.modo == Autopiloto.Modo.AUTO)
         val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
         val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
         cacheRend = clave to r

@@ -389,6 +389,14 @@ Con el próximo diagnóstico confirmar:
       líder va a su Plaza de EXP. Los que farmean solos en su zona van por su cuenta, como antes.
     - *Comprobar:* «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…», «Grupo: … va también a la tienda
       (vuelven juntos).» y «Tienda: espero a … para volver juntos a cazar.». Detalle en `ESPECIFICACION.md`, sección v1.255.
+38. ✓ v1.256 · **El riesgo con el % de vida al que bebe el bot** (lo que quedaba de la v1.247). Angel: «Continua buscando y corrigiendo
+    errores o mejorando».
+    - *Lo que pasaba:* lo que aguanta cada pelea se contaba con un trago bajo el 50 % de vida, aunque el bot bebiera al 30 o al 70 % (lo
+      elige el autopiloto con su simulación, que además podía dejarlo bajo en un mapa donde un golpe se lleva lo que queda).
+    - *Cómo:* cada pelea con el % de la config de su bot; con el autopiloto en automático, con el que pondría en ese mapa (lo más bajo
+      que deja la peor pelea como con el 70 %), y el autopiloto lo sube ahí: tu principal, el acompañante tanque y el que caza aparte.
+    - *Comprobar:* «Pociones: …; al 60% para aguantar la peor pelea del mapa» y la nota «… bajo el N % de vida …» en la lista de mapas.
+      Detalle en `ESPECIFICACION.md`, sección v1.256.
 
 ---
 
