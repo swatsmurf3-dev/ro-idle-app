@@ -1202,7 +1202,58 @@ object Registro {
     fun anotar(texto: String) {
         lineas.addLast(hora.format(Date()) + "  " + texto)
         while (lineas.size > MAX_LINEAS) lineas.removeFirst()
+        automatismoDe(texto)?.let { (clave, quien, t) -> ultimas[clave] = Ultima(System.currentTimeMillis(), quien ?: nombrePersonaje, t) }
         avisar()
+    }
+
+    /** Lo último que hizo un interruptor de Bot › Lo que hace la app (v1.254): cuándo, quién y la línea sin su prefijo. */
+    class Ultima(val en: Long, val quien: String, val texto: String)
+
+    /**
+     * Lo último de cada interruptor (por su clave), aparte de las 400 líneas del registro: con 4 personajes cazando, esas se van en
+     * menos de una hora y un interruptor que actúa cada tanto (la Torre, una vez por día) parecía no haber hecho nada.
+     */
+    private val ultimas = java.util.concurrent.ConcurrentHashMap<String, Ultima>()
+    fun ultimaDe(clave: String): Ultima? = ultimas[clave]
+    internal fun olvidarUltimas() = ultimas.clear()
+
+    /**
+     * De qué interruptor es una línea del registro (v1.254) y de quién: «[Bruma] Culinária: como …» es de Bruma (la línea de un
+     * acompañante lleva su nombre delante), «Compra [Bruma]: …» también (lo lleva detrás del prefijo); sin nombre, de la principal
+     * (null). Devuelve la clave, quién y el texto sin el prefijo; null si no es de ninguno.
+     */
+    internal fun automatismoDe(linea: String): Triple<String, String?, String>? {
+        var quien: String? = null
+        var t = linea
+        if (t.startsWith("[")) {
+            val f = t.indexOf("] ")
+            if (f > 1) { quien = t.substring(1, f); t = t.substring(f + 2) }
+        }
+        // «Compra [Bruma]: voy a comprar …»: el nombre entre corchetes después del prefijo.
+        fun conNombre(prefijo: String, clave: String): Triple<String, String?, String>? {
+            if (!t.startsWith("$prefijo [")) return null
+            val f = t.indexOf("]: ", prefijo.length + 2)
+            if (f < 0) return null
+            return Triple(clave, t.substring(prefijo.length + 2, f), t.substring(f + 3))
+        }
+        fun sin(prefijo: String, clave: String): Triple<String, String?, String>? =
+            if (t.startsWith(prefijo)) Triple(clave, quien, t.substring(prefijo.length).trimStart()) else null
+        return (conNombre("Armazém", "armazem") ?: sin("Armazém:", "armazem")
+            ?: sin("Culinária:", "culinaria")
+            ?: sin("Álbum de Cartas:", "album")
+            ?: sin("Codex:", "codex")
+            // La praça va con su nombre («Praça de EXP: adentro …»): son dos (o tres) y la línea sola no dice cuál.
+            ?: (if (t.startsWith("Praça de ")) Triple("pracas", quien, t) else null)
+            ?: sin("Torre sem Fim:", "torre") ?: sin("Torre:", "torre")
+            ?: sin("Pase:", "pase")
+            ?: sin("Cartas: farmeo", "cartas")?.let { Triple(it.first, it.second, "Farmeo " + it.third) }
+            ?: conNombre("Compra", "equipo") ?: conNombre("Forja", "equipo") ?: conNombre("Progresión", "equipo")
+            ?: sin("Cartas: encaj", "equipo")?.let { Triple(it.first, it.second, "Encaj" + it.third) }
+            ?: sin("Cartas: no encaj", "equipo")?.let { Triple(it.first, it.second, "No encaj" + it.third) }
+            ?: sin("Autopiloto: compro", "equipo")?.let { Triple(it.first, it.second, "Compro " + it.third) }
+            ?: sin("Equipo:", "farmeo"))
+            ?.let { (c, q, x) -> Triple(c, q, x.replaceFirstChar { it.uppercase() }) }
+            ?.takeIf { it.third.isNotBlank() }
     }
 
     @Synchronized

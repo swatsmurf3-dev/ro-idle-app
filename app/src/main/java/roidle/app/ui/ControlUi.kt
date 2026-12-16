@@ -42,6 +42,10 @@ interface ControlUi {
     fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
+    /** «Hazlo» en una propuesta del autopiloto ([PropuestaVista.clave]; v1.254). */
+    fun hacerPropuesta(clave: String): String? = null
+    /** «Ahora no»: no la vuelve a proponer en 1 h (v1.254). */
+    fun posponerPropuesta(clave: String): String? = null
 
     // ── Actualizaciones (v1.204) ──────────────────────────────────────────────────────────────
     /** «Actualizar sola»: bajar e instalar cada versión nueva apenas sale. */

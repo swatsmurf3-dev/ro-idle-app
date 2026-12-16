@@ -62,6 +62,7 @@ import roidle.app.ui.OpcionBuild
 import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.ParteAutomatica
 import roidle.app.ui.PaseVista
+import roidle.app.ui.PropuestaVista
 import roidle.app.ui.PasoRefinoVista
 import roidle.app.ui.PerfilVista
 import roidle.app.ui.PocionElegible
@@ -860,8 +861,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más. v1.233: el refino arriesgado, primero en el arma
         // y lo definitivo, o todo por igual.
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
-            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0),
-                OpcionesDeParte(listOf("Refino: el arma y lo definitivo primero", "Refino: todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0))),
+            // v1.254: con su título arriba y textos cortos (cabían cortados en medio control: «Refino: el arma y lo defin…»).
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0, "Qué compra y farmea"),
+                OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)"))),
         ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
@@ -873,11 +875,86 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), y el tope del
         // día; «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0),
-                OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) + " al día" },
-                    FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0))),
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0, "Cómo van"),
+                OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) },
+                    FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0), "Tope por día")),
             enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
-    ), Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO)
+    ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida)) },
+        Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot())
+
+    /**
+     * Debajo del título de cada interruptor (v1.254): lo último que hizo, cuándo y quién («Hace 12 min · Bruma: Voy a la Kafra de
+     * Prontera…»). Antes no había forma de saber si un interruptor encendido estaba haciendo algo sin leer el registro entero.
+     */
+    private fun ultimoDe(clave: String, encendida: Boolean, ahora: Long = System.currentTimeMillis()): String {
+        if (!encendida) return "Apagado"
+        val u = Registro.ultimaDe(clave) ?: return if (Registro.activo) "Encendido · todavía nada en esta sesión" else "Encendido · empieza al conectar"
+        return hace(ahora - u.en) + " · " + (u.quien.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + u.texto
+    }
+
+    /** «Hace un momento», «Hace 12 min», «Hace 2 h», «Hace 3 días». */
+    private fun hace(ms: Long): String {
+        val min = ms / 60_000
+        return when {
+            min < 1 -> "Hace un momento"
+            min < 60 -> "Hace $min min"
+            min < 24 * 60 -> "Hace ${min / 60} h"
+            else -> "Hace ${min / (24 * 60)} días"
+        }
+    }
+
+    /**
+     * Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.254, en Bot; antes solo en Límites › Lo que propone): con «Me pregunta»,
+     * todo; con «Automático» o «Apagado», las compras y los farmeos de equipo (el mapa, las pociones y las habilidades los hace o no los
+     * hace él). Sin lo que dejaste para después con «Ahora no».
+     */
+    private fun propuestas(): List<PropuestaVista> {
+        val ahora = System.currentTimeMillis()
+        val quien = Autopiloto.nombrePrincipal().ifBlank { "tu principal" }
+        return Autopiloto.acciones.filter { a ->
+            !Autopiloto.pospuesta(a.clave, ahora) &&
+                (Autopiloto.modo == Autopiloto.Modo.CONFIRMAR || a is Autopiloto.Accion.Comprar || a is Autopiloto.Accion.Farmear)
+        }.map { a ->
+            when (a) {
+                is Autopiloto.Accion.Mapa -> PropuestaVista(a.clave, "Cambiar de mapa", a.texto.removePrefix("Mapa: "))
+                is Autopiloto.Accion.Pociones -> PropuestaVista(a.clave, "Pociones de $quien", a.texto.removePrefix("Pociones: ").replaceFirstChar { it.uppercase() })
+                is Autopiloto.Accion.Rol -> PropuestaVista(a.clave, "Roles y habilidades", a.texto.removePrefix("Roles: "))
+                is Autopiloto.Accion.Comprar -> PropuestaVista(a.clave, "Comprar para $quien", a.texto)
+                is Autopiloto.Accion.Farmear -> PropuestaVista(a.clave, "Farmear para $quien", a.texto)
+            }
+        }
+    }
+
+    /** Dónde caza la principal y qué hará el autopiloto con el mapa, para la tarjeta del modo (v1.254); null si no está cazando. */
+    private fun estadoMapaBot(): String? {
+        if (ServicioCaza.ranurasIndividuales != null) return null
+        val l = personajes()
+        val x = l.firstOrNull { it.ranura == null } ?: return null
+        val aqui = roidle.nucleo.Lugar.base(x.mapa)
+        if (!x.cazando || aqui.isBlank()) return null
+        val sujeto = if (l.count { it.cazando } > 1) "Cazan" else "Caza"
+        return "$sujeto en ${nombreMapa(aqui) ?: aqui}." + (siguienteMapa(aqui, enBot = true)?.let { " $it" } ?: "")
+    }
+
+    override fun hacerPropuesta(clave: String): String? {
+        val a = Autopiloto.acciones.firstOrNull { it.clave == clave } ?: run { refrescarYa(); return "Ya no hace falta: el autopiloto lo volvió a calcular." }
+        if (!ServicioCaza.hacer(a)) return "Conéctate primero."
+        Autopiloto.pospuestas.remove(clave)
+        refrescarYa()
+        return when (a) {
+            is Autopiloto.Accion.Mapa -> "Vamos a ${nombreMapa(a.mapa) ?: a.mapa}."
+            is Autopiloto.Accion.Pociones -> "Cambio las pociones del bot."
+            is Autopiloto.Accion.Rol -> "Aplico los roles y las habilidades."
+            is Autopiloto.Accion.Comprar -> "Voy a comprar ${a.rec.objeto.nombre}."
+            is Autopiloto.Accion.Farmear -> "Voy a farmear ${a.rec.objeto.nombre}."
+        }
+    }
+
+    override fun posponerPropuesta(clave: String): String? {
+        Autopiloto.posponer(clave)
+        refrescarYa()
+        return "Lo dejo: no te lo vuelvo a proponer en 1 h."
+    }
 
     /**
      * Debajo de «Farmear el equipo» (v1.226): apagado, lo que haría si lo enciendes (la vista previa: se le pide al servicio con la pantalla
@@ -969,7 +1046,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         refrescarYa()
         return when (m) {
             Autopiloto.Modo.APAGADO -> "Apagado: no cambia mapa, pociones ni habilidades. Lo demás sigue con su interruptor."
-            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo» (en «Lo que propone ›»)."
+            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo» (aquí mismo, en Bot)."
             Autopiloto.Modo.AUTO -> "Automático: cambia mapa, pociones y habilidades cuando conviene."
         }
     }
@@ -1328,8 +1405,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    /** Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). */
-    private fun siguienteMapa(aqui: String): String? {
+    /**
+     * Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). [enBot]: para la tarjeta de Bot, donde la
+     * propuesta está justo debajo (v1.254).
+     */
+    private fun siguienteMapa(aqui: String, enBot: Boolean = false): String? {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
         if (Registro.paseObjetivo != null) return if (Registro.objetivoDeCarta) "Se quedan mientras cazan la carta del álbum." else "Se quedan mientras cazan el monstruo del pase."
         if (Autopiloto.mapaFijado == aqui) return "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
@@ -1343,7 +1423,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val otro = nombreMapa(a.mapa) ?: a.mapa
         return when (Autopiloto.modo) {
             Autopiloto.Modo.APAGADO -> "Convendría $otro, pero el autopiloto está apagado."
-            Autopiloto.Modo.CONFIRMAR -> "Conviene $otro: el autopiloto espera tu OK en Bot."
+            Autopiloto.Modo.CONFIRMAR -> when {
+                !enBot -> "Conviene $otro: el autopiloto espera tu OK en Bot."
+                Autopiloto.pospuesta(a.clave) -> "Conviene $otro; lo dejaste para más tarde."
+                else -> "Conviene $otro: espera tu OK aquí abajo."
+            }
             Autopiloto.Modo.AUTO -> {
                 val falta = if (a.urgente) 0 else 30 * 60_000 - (System.currentTimeMillis() - Autopiloto.ultimoCambioDeMapa)
                 if (falta > 0) "El autopiloto se cambia solo a $otro en ~${falta / 60_000 + 1} min." else "El autopiloto se cambia a $otro en la próxima revisión."

@@ -78,8 +78,11 @@ class CapturasTest {
         it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.objeto = ObjetoBuscable(984, "Oridecon", TipoObjeto.REFINO)
     }
     @Test fun mapasBusqueda() = capturar("10b-mapas-busqueda") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.busqueda = "car" }
+    // v1.254: Bot en dos partes; la de la app, entera (el modo, lo que espera tu OK y los interruptores en grupos con lo último que hicieron).
     @Test fun botLaApp() = capturar("11-bot-la-app") { it.pestana = Pestana.BOT }
-    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun botDelJuego() = capturar("12-bot-del-juego-alto") { it.pestana = Pestana.BOT }
+    @Test @Config(qualifiers = "w396dp-h2100dp-xhdpi") fun botLaAppEntera() = capturar("11b-bot-la-app-entera") { it.pestana = Pestana.BOT }
+    @Test @Config(qualifiers = "w396dp-h1850dp-xhdpi") fun botDelJuego() =
+        capturar("12-bot-del-juego-alto") { it.pestana = Pestana.BOT; it.seccionBot = 1 }
     @Test fun registro() = capturar("13-registro") { it.pestana = Pestana.REGISTRO }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))

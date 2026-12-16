@@ -534,6 +534,10 @@ fases 1 a 4 estén hechas.
   qué hará el autopiloto); cada mapa con sus niveles y sus monstruos; al abrirlo, lo que rinde por hora, la EXP de cada uno, cada
   monstruo, el riesgo explicado y «Fijar aquí» (el autopiloto no los mueve hasta soltarlo). Detalle en `ESPECIFICACION.md`, sección
   v1.253.
+- ✓ v1.254 · **Bot más clara** (pedido del 16-dic): dos partes. En «Lo que hace la app», la tarjeta del autopiloto dice dónde cazan y qué
+  hará, lo que espera tu OK sale con «Hazlo» y «Ahora no», y los interruptores van en grupos, cada uno con lo último que hizo y qué hace.
+  En «Bot del juego», los 4 de un vistazo y el elegido por secciones, con los nombres del juego. Detalle en `ESPECIFICACION.md`, sección
+  v1.254.
 
 ---
 

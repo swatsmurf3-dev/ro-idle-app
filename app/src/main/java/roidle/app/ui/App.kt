@@ -93,6 +93,8 @@ class EstadoNav {
     var seccion by mutableStateOf(Seccion.RESUMEN)
     /** La parte de Grupo (Resumen, Misiones, Combate). */
     var seccionGrupo by mutableStateOf(SeccionGrupo.RESUMEN)
+    /** La parte de Bot (v1.254): 0 Lo que hace la app · 1 Bot del juego. */
+    var seccionBot by mutableIntStateOf(0)
     /** Grupo › Misiones de uno solo (su clave); null = de todos. */
     var filtroMisiones by mutableStateOf<String?>(null)
     var meta by mutableStateOf(MetaMapa.EXP)

@@ -36,15 +36,19 @@ object Demo {
     private fun hab(n: String, nv: Int, u: UsoHabilidad) = HabilidadVista(n, nv, u)
     private fun moch(n: String, c: Int, v: String, t: EtiquetaObjeto? = null) = FilaMochila(n, c, t, v)
 
-    private fun bot(skills: List<HabilidadVista>) = BotJuegoVista(1, 50, 35,
-        skills.filter { it.uso == UsoHabilidad.ATAQUE }.mapIndexed { i, h -> SkillVista(i, h.nombre, h.nivel) }, emptyList(), true, 2,
-        listOf(PocionElegible(501, "Poción roja", 142, true)), listOf(PocionElegible(505, "Poción azul", 12, false)),
-        listOf(MonstruoEvitable("lobo", "Lobo", false), MonstruoEvitable("poring", "Poring", false)), "Bosque de Payon", hayOriginal = true)
+    // v1.254: cada uno con lo suyo (en Bot › Bot del juego se ven los 4 de un vistazo).
+    private fun bot(skills: List<HabilidadVista>, modo: Int = 1, hp: Int = 50, sp: Int = 35, cambiado: Boolean = false,
+                    disponibles: List<SkillVista> = emptyList()) = BotJuegoVista(modo, hp, sp,
+        skills.filter { it.uso == UsoHabilidad.ATAQUE }.mapIndexed { i, h -> SkillVista(i, h.nombre, h.nivel) }, disponibles, true, 6,
+        listOf(PocionElegible(501, "Poción roja", 142, true), PocionElegible(502, "Poción naranja", 30, false)),
+        listOf(PocionElegible(505, "Poción azul", 12, true)),
+        listOf(MonstruoEvitable("wolf", "Wolf", false), MonstruoEvitable("smokie", "Smokie", false), MonstruoEvitable("bigfoot", "Bigfoot", true)),
+        "Bosque de Payon", cambiado = cambiado, hayOriginal = true)
 
     fun personajes(): List<VistaPersonaje> {
         val arkanMats = mapOf("Elunium" to 2, "Oridecon" to 1)
-        val arkanHab = listOf(hab("Golpe Fuerte", 10, UsoHabilidad.ATAQUE), hab("Explosión de Magnum", 8, UsoHabilidad.ATAQUE), hab("Aguante", 2, UsoHabilidad.APOYO),
-            hab("Dominio de mandoble", 10, UsoHabilidad.PASIVA), hab("Recuperar HP", 5, UsoHabilidad.PASIVA), hab("Provocar", 5, UsoHabilidad.SIN_USO))
+        val arkanHab = listOf(hab("Golpe Fulminante", 10, UsoHabilidad.ATAQUE), hab("Impacto Explosivo", 8, UsoHabilidad.ATAQUE), hab("Aguante", 2, UsoHabilidad.APOYO),
+            hab("Maestría de Mandoble", 10, UsoHabilidad.PASIVA), hab("Aumentar Recuperación de HP", 5, UsoHabilidad.PASIVA), hab("Provocar", 5, UsoHabilidad.SIN_USO))
         val arkan = VistaPersonaje("p", null, "Arkan", "Espadachín", "sword", 58, 42, EstadoPj.CAZANDO, "Cazando en Bosque de Payon", null,
             3420, 4100, 180, 260, "1,24 M", "2 h 10", 64, 48,
             ResumenVista(PocionVista("Poción roja", 142, "~6 h"), 48, 1_204_330, 84_200, null, "Bosque de Payon", Riesgo.SEGURO),
@@ -83,14 +87,14 @@ object Demo {
                 ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 12, 40),
                 ObjetivoVista("Cazar 20 Smokie (semanal)", TipoObjetivo.CAZAR, 3, 20),
                 ObjetivoVista("Cazar 25 Poring", TipoObjetivo.CAZAR, 25, 25)), "Diarias 2/5 · Semanales 1/3", "Wolf"),
-            bot(arkanHab),
+            bot(arkanHab.filter { it.nombre != "Impacto Explosivo" }, cambiado = true, disponibles = listOf(SkillVista(7, "Impacto Explosivo", 8))),
             combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
                 muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 1_240_000.0)
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
-        val brumaHab = listOf(hab("Golpe Fuerte", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
-            hab("Dominio de espada", 10, UsoHabilidad.PASIVA), hab("Recuperar HP", 10, UsoHabilidad.PASIVA))
+        val brumaHab = listOf(hab("Golpe Fulminante", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
+            hab("Maestría de Espada", 10, UsoHabilidad.PASIVA), hab("Aumentar Recuperación de HP", 10, UsoHabilidad.PASIVA))
         val bruma = VistaPersonaje("a0", 0, "Bruma", "Espadachín", "sword", 55, 40, EstadoPj.CAZANDO, "Cazando en Bosque de Payon", null,
             2980, 3800, 140, 220, "980 k", "3 h 05", 41, 66,
             ResumenVista(PocionVista("Poción roja", 96, "~4 h"), 55, 860_120, 61_400, null, "Bosque de Payon", Riesgo.SEGURO),
@@ -121,14 +125,14 @@ object Demo {
                 ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 30, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 0, 20),
                 ObjetivoVista("Cazar 15 Smokie (semanal)", TipoObjetivo.CAZAR, 2, 15)), "Diarias 1/5 · Semanales 0/3", "Wolf"),
-            bot(brumaHab),
+            bot(brumaHab, hp = 70, sp = 30),
             combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
                 minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 980_000.0)
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
-        val vesperHab = listOf(hab("Disparo de Rastreo", 10, UsoHabilidad.ATAQUE), hab("Ráfaga Triple", 3, UsoHabilidad.ATAQUE), hab("Precisión", 10, UsoHabilidad.PASIVA),
-            hab("Desperado", 3, UsoHabilidad.SIN_USO), hab("Moneda al aire", 1, UsoHabilidad.SIN_USO))
+        val vesperHab = listOf(hab("Seguimiento", 10, UsoHabilidad.ATAQUE), hab("Acción Triple", 3, UsoHabilidad.ATAQUE), hab("Aumentar Precisión", 10, UsoHabilidad.PASIVA),
+            hab("Desperado", 3, UsoHabilidad.SIN_USO), hab("Cara o Cruz", 1, UsoHabilidad.SIN_USO))
         val vesper = VistaPersonaje("a1", 1, "Vesper", "Pistolero", "crosshair", 61, 45, EstadoPj.DETENIDO, "Se quedó sin balas",
             AvisoPj("Vesper se quedó sin balas y espera en Prontera.", "Comprar balas", AccionAviso.COMPRAR_MUNICION),
             2100, 2600, 90, 310, "—", "en pausa", 77, 30,
@@ -143,18 +147,18 @@ object Demo {
             ).mapIndexed { j, x -> fila("a1", j, x, vesperMats) },
             BuildVista("Rifle · DES y AGI", true, "hasta Nv 70",
                 atr(Triple("FUE", 1, 1), Triple("AGI", 40, 50), Triple("VIT", 20, 20), Triple("INT", 1, 1), Triple("DES", 75, 80), Triple("SUE", 10, 10)),
-                "Ráfaga Triple Nv 5 · tiene 3", 0),
+                "Acción Triple Nv 5 · tiene 3", 0),
             vesperHab,
             listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO), moch("Pólvora", 30, "guardar"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
             listOf(MisionVista("m1", "Contrato del tablero: Smokie", "Tablero", 9, 25, false,
                 listOf(ObjetivoVista("Cazar 25 Smokie", TipoObjetivo.CAZAR, 9, 25, "Bosque de Payon")), recompensa = "2.800 z")),
             PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
-            bot(vesperHab))
+            bot(vesperHab, modo = 0, hp = 45, sp = 20))
 
         val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
-        val lumenHab = listOf(hab("Curación", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar agilidad", 10, UsoHabilidad.APOYO),
-            hab("Kyrie Eleison", 6, UsoHabilidad.APOYO), hab("Magnificat", 3, UsoHabilidad.APOYO))
+        val lumenHab = listOf(hab("Curar", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar AGI", 10, UsoHabilidad.APOYO),
+            hab("Kyrie Eleison", 6, UsoHabilidad.APOYO), hab("Magníficat", 3, UsoHabilidad.APOYO))
         val lumen = VistaPersonaje("a2", 2, "Lumen", "Sacerdote", "cross", 71, 22, EstadoPj.APOYANDO, "Apoyando al grupo", null,
             4800, 5200, 620, 980, "1,05 M", "5 h 40", 22, 15,
             ResumenVista(PocionVista("Poción azul", 210, "~9 h"), 32, 3_105_000, 40_100, null, "Bosque de Payon", Riesgo.SEGURO),
@@ -181,7 +185,7 @@ object Demo {
             ),
             PaseVista(18, 30, 1, 2, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 30, 30),
                 ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 26, 40, falta = "≈ 15 min")), "Diarias 4/5 · Semanales 2/3"),
-            bot(emptyList()),
+            bot(emptyList(), hp = 40, sp = 20),
             combate = CombateVista(true, danoSeg = 60, dano = 90_000, magicoPct = 100, recibido = 38_200, cura = 412_000, curaSeg = 275, abates = 6,
                 abatesHora = 14, muertes = 0, minutos = 25, ahora = "Curando Bruma"),
             expHoraValor = 1_050_000.0)
@@ -203,19 +207,29 @@ object Demo {
 
     // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
-        ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO),
-        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM),
-        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA),
-        ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM),
-        ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX),
-        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS),
-        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE),
-        ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE),
-        ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS),
+        ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO,
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), 0, "Qué compra y farmea"),
+                OpcionesDeParte(listOf("El arma primero", "Todo por igual"), 0, "Refino arriesgado (arriba del nivel seguro)")),
+            ultimo = "Hace 8 min · Arkan: Voy a refinar Mandoble +7 → +8 con Oridecon (sobran 41.000 z de la reserva)."),
+        ParteAutomatica("armazem", "Guardar en el armazém de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM,
+            ultimo = "Hace 40 min · Bruma: Guardé 14 objetos (la mochila quedó al 38 %)."),
+        ParteAutomatica("culinaria", "Comer y cocinar (Culinária)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA,
+            ultimo = "Hace 12 min · Arkan: Como Ensalada de Fuerza (FUE +1 por 20 min)."),
+        ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM,
+            ultimo = "Hace 2 h · Lumen: Registré Carta Poring y Carta Fabre."),
+        ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX,
+            ultimo = "Encendido · todavía nada en esta sesión"),
+        ParteAutomatica("pracas", "Usar las praças de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
+        ParteAutomatica("torre", "Subir la Torre sem Fim (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
+            ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
+        ParteAutomatica("pase", "Pase de batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
+            ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
+        ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
         // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1),
-                OpcionesDeParte(listOf("30 min al día", "1 h al día", "2 h al día", "4 h al día"), 1)), enTodo = false,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1, "Cómo van"),
+                OpcionesDeParte(listOf("30 min", "1 h", "2 h", "4 h"), 1, "Tope por día")), enTodo = false,
+            ultimo = "Hace 25 min · Arkan: Salgo a Monte Mjolnir 06 (≈ 2,2 piezas por hora).",
             detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · quedan 45 min de hoy\n" +
                 "Última salida: Depósito de la Fábrica de Juguetes (60 min en el mapa, 70 min desde que salió): cayó Sandalias [1] para " +
                 "KnightSkuner (ya puesta) · encajó Carta Matyr en Sandalias [1] (KnightSkuner) · EXP del grupo: +1,70 M (cazando como antes " +
@@ -224,7 +238,9 @@ object Demo {
 
     fun vista(pausados: Boolean = false): VistaApp {
         val ps = personajes()
-        return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2, roidle.app.LoQueHaceLaApp.EXPLICA_MODO),
+        return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2, roidle.app.LoQueHaceLaApp.EXPLICA_MODO,
+            listOf(PropuestaVista("c:2213", "Comprar para Arkan", "Gorro [1] (12.000 z en Tienda de Prontera): +1.240 z/h · se paga en 9,7 h")),
+            "Cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más."),
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",

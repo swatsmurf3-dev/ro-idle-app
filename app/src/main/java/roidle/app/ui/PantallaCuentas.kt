@@ -201,7 +201,7 @@ fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Texto("Lo que se enciende y se apaga está en Bot › Lo que hace la app.", nunito(13f, 700, c.tinta2, alto = 1.35f), Modifier.weight(1f))
                 BotonSecundario("Ir a Bot", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                    nav.avanzado = null; nav.cuentas = false; nav.ir(Pestana.BOT)
+                    nav.avanzado = null; nav.cuentas = false; nav.seccionBot = 0; nav.ir(Pestana.BOT)
                 }
             }
         }

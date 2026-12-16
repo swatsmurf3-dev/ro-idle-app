@@ -3555,7 +3555,7 @@ class ServicioCaza : Service() {
                     // marcaba todas como avisadas y solo avisaba la primera (las demás no se avisaban nunca). Apagado no avisa.
                     if (Autopiloto.modo == Autopiloto.Modo.CONFIRMAR) Autopiloto.acciones.firstOrNull { it.clave !in sugeridas }?.let { a ->
                         sugeridas.add(a.clave)
-                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — tócalo en Bot › «Lo que propone ›» › «Hazlo».")
+                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — está en Bot: tócale «Hazlo» o «Ahora no».")
                     }
                 }
             }

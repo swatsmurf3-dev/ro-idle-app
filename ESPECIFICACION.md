@@ -7720,3 +7720,90 @@ mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
 - `CapturasTest`: 4 capturas nuevas de Mapas (la lista entera con el primero abierto, otro abierto, fijado y Materiales).
 - La app: 60 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia: 1.139 pruebas, todas bien. Las dos,
   en «Pruebas».
+
+## Bot más clara: lo que hace cada interruptor, lo que espera tu OK y el bot de cada uno (v1.254, 16-dic-2026)
+
+**Pedido** (Angel): «Ahora mejora también las pantallas de Mapas y Bot…»; con las maquetas de Bot aprobadas: «Con todo».
+
+### Lo que pasaba
+
+- «Lo que hace la app» era una lista de 10 interruptores. Uno encendido no decía si estaba haciendo algo ni cuándo fue la última vez:
+  había que leer el registro, y con 4 personajes sus 400 líneas se van en menos de una hora.
+- Con «Me pregunta», lo que el autopiloto proponía estaba en otro lado (Límites › Lo que propone): en Bot solo había un enlace, y la
+  notificación mandaba a buscarlo allí.
+- Qué hace cada interruptor estaba al final, en «¿Qué hace cada uno?», lejos del interruptor.
+- El bot del juego era el de uno solo, debajo de todo: para ver el de otro había que elegirlo arriba y bajar. Los modos de ataque no se
+  llamaban como en el juego («Skills + básico») ni decían qué hacía cada uno. Las pociones que bebe, el radio y los monstruos ignorados
+  estaban plegados en «Más ajustes del bot».
+- Las opciones de «Comprar y refinar equipo» no cabían («Refino: el arma y lo defin…»).
+
+### Qué cambia
+
+**1. Dos partes:** «Lo que hace la app» y «Bot del juego», con un control arriba (la pestaña se llama «Automático»).
+
+**2. Lo que hace la app:**
+- La tarjeta del autopiloto (mapa, pociones y habilidades): el modo, qué hace y «Límites ›». Cazando, dice además dónde cazan y qué
+  hará con el mapa: «Cazan en Bosque de Payon. El autopiloto se queda aquí…» o «Conviene Campo de Prontera: espera tu OK aquí abajo.».
+- «ESPERA TU OK»: cada cosa que el autopiloto quiere hacer, con «Hazlo» y «Ahora no».
+  - Con «Me pregunta», todo: mapa, pociones, roles y habilidades, compras y farmeos.
+  - Con «Automático» o «Apagado», solo las compras y los farmeos de equipo: lo demás lo hace o no lo hace él.
+  - «Ahora no» no la vuelve a proponer en 1 h. Sigue estando en Límites › Lo que propone.
+- «● 7 de 9 encendidos» con «Encender todo» (o «● Todo automático» con «Apagar todo»): reemplaza la tarjeta «Todo automático».
+- Los interruptores van en tres grupos: Equipo y mochila; Comida y contenido del juego; Farmeo. Cada uno trae:
+  - su icono;
+  - debajo del título, lo último que hizo, cuándo y quién: «Hace 12 min · Bruma: Como Ensalada de Fuerza…», «Encendido · todavía
+    nada en esta sesión» o «Apagado»;
+  - al tocar el título, qué hace (antes estaba en «¿Qué hace cada uno?», al final).
+- Las opciones llevan su título arriba:
+  - «Qué compra y farmea»: Solo la build · Lo que rinda más;
+  - «Refino arriesgado (arriba del nivel seguro)»: El arma primero · Todo por igual;
+  - «Cómo van» y «Tope por día».
+
+**3. Bot del juego:**
+- Los de la cuenta de un vistazo, dos por fila: cómo ataca, cuándo bebe (HP y SP), cuántas habilidades usa y «● Cambios sin guardar».
+  Tocar uno lo elige (como su retrato).
+- El elegido, por secciones:
+  - «Cómo ataca»: los tres modos con el nombre del juego («Solo ataque básico», «Habilidades y ataque básico», «Solo habilidades») y
+    qué hace cada uno.
+  - «Pociones»: cuándo bebe de HP y de SP, cuál lleva y para cuánto le alcanza, y cuáles bebe (antes plegadas).
+  - «Habilidades en rotación · N de 5»: numeradas, con ✕ para sacarlas y «Poner en rotación (N más que sabe)».
+  - «Botín y monstruos»: «Recoger objetos del suelo», el radio de recogida y los monstruos ignorados en el mapa (como los llama el
+    juego).
+  - «Guardar en el juego», «Deshacer» y «Volver a la config de la primera conexión».
+
+**4. Detrás:**
+- `Registro.automatismoDe` sabe de qué interruptor es cada línea del registro y de quién. `Registro.ultimaDe(clave)` guarda la
+  última de cada uno aparte de las 400 líneas.
+- `Autopiloto.pospuestas` guarda los «Ahora no» (1 h). Nuevos: `ControlUi.hacerPropuesta` y `posponerPropuesta`, `BotAppVista.propuestas`
+  y `estadoMapa`, `ParteAutomatica.ultimo` y `OpcionesDeParte.titulo`.
+- La notificación de «Me pregunta» dice que la propuesta está en Bot («tócale «Hazlo» o «Ahora no»»), y Mapas dice «espera tu OK en Bot».
+- Las capturas de ejemplo usan los nombres de habilidades del juego (Golpe Fulminante, Impacto Explosivo, Seguimiento…).
+
+### Lo que queda
+
+- Los sistemas siguen con el nombre portugués en la app: praças, armazém, Culinária, Torre sem Fim. En el juego en español son Plaza de
+  EXP y de Zeny, Almacén de Kafra, Cocina y Torre sin Fin. Cambiarlos toca toda la app (interruptores, explicaciones y registro) y va
+  aparte.
+- «Lo último» es de esta sesión de la app: al reabrirla, cada interruptor empieza en «todavía nada».
+- El farmeo de equipo no tiene la barra de «hoy» de la maqueta, porque el tiempo usado del día no se guarda aparte. Sale en el texto
+  de «Ahora».
+
+### Comprobar en vivo
+
+- Bot con el grupo cazando: la tarjeta del autopiloto dice dónde cazan y qué hará, y cada interruptor encendido dice lo último que
+  hizo.
+- Con «Me pregunta», la propuesta sale en Bot: «Hazlo» la hace; «Ahora no» la esconde y no vuelve en 1 h.
+- Bot del juego: tocar a otro en las tarjetas cambia lo de abajo; cambiar el modo de ataque, guardar y ver en el juego que quedó.
+
+### Comprobado
+
+- `AppRealTest.botLoUltimoYLoQuePropone` (nueva), con la app de verdad y una principal simulada en el Bosque de Payon:
+  - de qué interruptor y de quién es cada línea (con el nombre delante, detrás del prefijo o de la principal), y las que no son de
+    ninguno (el diagnóstico del pase, el botín del Codex, el autopiloto);
+  - lo último de cada interruptor con quién lo hizo, aunque la línea ya se fue de las 400 del registro; «todavía nada» y «Apagado»;
+  - con «Me pregunta», los roles y el mapa propuestos; con «Automático», ninguno de los dos;
+  - «Ahora no» lo esconde 1 h y la tarjeta del modo lo dice; «Hazlo» sin el servicio dice «Conéctate primero.» y una que ya no está,
+    que el autopiloto lo volvió a calcular;
+  - sin cazar, la tarjeta del modo no dice dónde; y «Bot del juego» se ve sin errores de pantalla.
+- `CapturasTest`: Bot › Lo que hace la app (arriba y entera) y Bot del juego con los 4.
+- La app: 62 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia. Las dos, en «Pruebas».

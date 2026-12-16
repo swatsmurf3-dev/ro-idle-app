@@ -63,6 +63,9 @@ class AppRealTest {
         synchronized(Registro) { parametros().clear() }
         Autopiloto.mapaFijado = null
         Autopiloto.calculadoEn = 0L
+        Autopiloto.acciones = emptyList()
+        Autopiloto.pospuestas.clear()
+        Registro.olvidarUltimas()
         Registro.objetoBuscado = null
         Registro.mapaActual = ""
         Autopiloto.modo = Autopiloto.Modo.AUTO
@@ -467,6 +470,84 @@ class AppRealTest {
         assertTrue(textos.any { "LÍMITES" in it })
         val deAntes = setOf("CADA COSA POR SEPARADO", "Progresión de equipo", "Álbum de cartas", "Praças de EXP y Zeny", "Me pregunta", "Todo automático")
         assertEquals(emptyList<String>(), textos.filter { it.trim() in deAntes })
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * Bot (v1.254): cada interruptor dice lo último que hizo y de quién (aunque la línea ya se fue de las 400 del registro); lo que espera
+     * tu «Hazlo» sale en Bot según el modo; «Ahora no» lo esconde 1 h; «Hazlo» sin el servicio lo dice; y la tarjeta del modo dice dónde
+     * cazan y qué hará el autopiloto con el mapa.
+     */
+    @Test
+    fun botLoUltimoYLoQuePropone() {
+        // De qué interruptor es cada línea, de quién y sin su prefijo.
+        assertEquals(Triple("culinaria", "Bruma", "Como Ensalada de Fuerza."), Registro.automatismoDe("[Bruma] Culinária: como Ensalada de Fuerza."))
+        assertEquals(Triple("armazem", "Lumen", "Voy a la Kafra de Prontera."), Registro.automatismoDe("Armazém [Lumen]: voy a la Kafra de Prontera."))
+        assertEquals(Triple("pracas", null, "Praça de EXP: adentro (prt_fild08)."), Registro.automatismoDe("Praça de EXP: adentro (prt_fild08)."))
+        assertEquals(Triple("torre", null, "Es la subida gratis de hoy."), Registro.automatismoDe("Torre sem Fim: es la subida gratis de hoy."))
+        assertEquals(Triple("equipo", "Prueba", "Voy a refinar Espada +4."), Registro.automatismoDe("Forja [Prueba]: voy a refinar Espada +4."))
+        assertEquals(Triple("equipo", null, "Encajé Carta Poring en Espada."), Registro.automatismoDe("Cartas: encajé Carta Poring en Espada."))
+        assertEquals(Triple("cartas", "Vesper", "Farmeo Carta Poring de Poring."), Registro.automatismoDe("[Vesper] Cartas: farmeo Carta Poring de Poring."))
+        assertEquals(Triple("farmeo", "Bruma", "Salgo a Monte Mjolnir."), Registro.automatismoDe("[Bruma] Equipo: salgo a Monte Mjolnir."))
+        assertEquals("codex", Registro.automatismoDe("Codex: subo FUE a Nv 3.")?.first)
+        assertEquals("pase", Registro.automatismoDe("Pase: hago las misiones de cazar del pase de batalla con el grupo.")?.first)
+        assertEquals("album", Registro.automatismoDe("[Lumen] Álbum de Cartas: registré Carta Poring.")?.first)
+        // Lo que no es de ningún interruptor (el diagnóstico del pase, el botín del Codex, el autopiloto) no cuenta.
+        listOf("Pase canal: ensayo voluntario con Bruma", "Pase verificación [Bruma]: nada", "Codex del servidor: botín de 3 monstruos.",
+            "Autopiloto: no pude calcular.", "[Bruma] Su bot avisa: sin flechas.", "Culinária:").forEach { assertNull(it, Registro.automatismoDe(it)) }
+
+        simularPrincipal()
+        Registro.mapaActual = "pay_fild01"
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        fun ultimo(clave: String) = ctl.vista.botApp.partes.first { it.clave == clave }.ultimo
+        ctl.parteAutomatica("codex", true)
+        ctl.parteAutomatica("culinaria", true)
+        ctl.parteAutomatica("album", true)
+        assertEquals("Encendido · todavía nada en esta sesión", ultimo("codex"))
+        Registro.anotar("[Bruma] Culinária: como Ensalada de Fuerza.")
+        Registro.anotar("Álbum de Cartas: registré Carta Poring.")
+        // 450 líneas más: la de la Culinária se va del registro, pero el interruptor la sigue diciendo.
+        repeat(450) { Registro.anotar("Combate: vuelta $it") }
+        assertTrue(Registro.bitacora(400).lines().none { "Ensalada" in it })
+        ctl.refrescarYa()
+        assertEquals("Hace un momento · Bruma: Como Ensalada de Fuerza.", ultimo("culinaria"))
+        assertEquals("Hace un momento · Prueba: Registré Carta Poring.", ultimo("album"))
+        ctl.parteAutomatica("codex", false)
+        assertEquals("Apagado", ultimo("codex"))
+
+        // Lo que espera tu «Hazlo»: con «Me pregunta», todo; con «Automático», solo las compras y los farmeos (lo demás lo hace solo).
+        val mapa = Autopiloto.Accion.Mapa("prt_fild08", false, "Mapa: Campo de Prontera — rinde 18 % más")
+        val rol = Autopiloto.Accion.Rol(null, null, true, true, "Roles: Prueba = atacante (caza sola)")
+        Autopiloto.acciones = listOf(rol, mapa)
+        Autopiloto.calculadoEn = System.currentTimeMillis()
+        ctl.modoAutopiloto(1)
+        assertEquals(listOf("Roles y habilidades", "Cambiar de mapa"), ctl.vista.botApp.propuestas.map { it.titulo })
+        assertEquals("Campo de Prontera — rinde 18 % más", ctl.vista.botApp.propuestas[1].texto)
+        assertEquals("Prueba = atacante (caza sola)", ctl.vista.botApp.propuestas[0].texto)
+        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera: espera tu OK aquí abajo.", ctl.vista.botApp.estadoMapa)
+        // En Mapas se sigue diciendo dónde está la propuesta.
+        assertEquals("Conviene Campo de Prontera: el autopiloto espera tu OK en Bot.", ctl.ahoraMapa(null)?.siguiente)
+        nav.ir(Pestana.BOT); esperar()
+        capturar(act, "24-real-bot-propuestas")
+        ctl.modoAutopiloto(2)
+        assertEquals(emptyList<String>(), ctl.vista.botApp.propuestas.map { it.titulo })
+        ctl.modoAutopiloto(1)
+        // «Ahora no»: no la vuelve a proponer en 1 h (y la tarjeta del modo lo dice).
+        assertEquals("Lo dejo: no te lo vuelvo a proponer en 1 h.", ctl.posponerPropuesta(mapa.clave))
+        assertEquals(listOf("Roles y habilidades"), ctl.vista.botApp.propuestas.map { it.titulo })
+        assertTrue(Autopiloto.pospuesta(mapa.clave))
+        assertFalse(Autopiloto.pospuesta(mapa.clave, System.currentTimeMillis() + Autopiloto.POSPONER_MS + 1))
+        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera; lo dejaste para más tarde.", ctl.vista.botApp.estadoMapa)
+        // «Hazlo» sin el servicio lo dice; una que ya no está, también.
+        assertEquals("Conéctate primero.", ctl.hacerPropuesta(rol.clave))
+        assertEquals("Ya no hace falta: el autopiloto lo volvió a calcular.", ctl.hacerPropuesta("m:otro"))
+        // Sin cazar, la tarjeta del modo no dice dónde.
+        Registro.paso = Paso.DETENIDO
+        ctl.refrescarYa()
+        assertNull(ctl.vista.botApp.estadoMapa)
+        // Bot del juego: la otra parte se elige y se ve sin errores.
+        nav.seccionBot = 1; esperar()
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 

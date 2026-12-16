@@ -289,10 +289,21 @@ sealed interface CambioBot {
                                        */
                                       val detalle: String = "",
                                       /** Sus opciones se ven también apagado (v1.226: para elegirlas viendo la vista previa antes de encenderlo). */
-                                      val opcionesApagado: Boolean = false)
+                                      val opcionesApagado: Boolean = false,
+                                      /**
+                                       * Lo que dice debajo del título (v1.254): lo último que hizo y cuándo («Hace 12 min · Bruma: guardé 14
+                                       * objetos…»), «Todavía nada en esta sesión» o «Apagado».
+                                       */
+                                      val ultimo: String = "")
 
-/** Una fila de opciones de un interruptor: los textos y cuál está elegida. */
-@Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int)
+/**
+ * Algo que el autopiloto quiere hacer y espera tu OK (v1.254): «Comprar para Arkan» · «Gorro [1] (12.000 z en …): +1.200 z/h…». [clave]: la
+ * de la acción, para «Hazlo» y «Ahora no».
+ */
+@Immutable data class PropuestaVista(val clave: String, val titulo: String, val texto: String)
+
+/** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.254: «Tope por día»). */
+@Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int, val titulo: String = "")
 
 /**
  * «Lo que hace la app» (v1.204: el único lugar con estos controles; antes la rueda › Ajustes del autopiloto tenía otra copia de cada
@@ -304,6 +315,10 @@ sealed interface CambioBot {
     val modo: Int,
     /** Qué hace cada modo (para «¿Qué hace cada uno?»). */
     val explicacionModo: String = "",
+    /** Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.254: antes solo en Límites › Lo que propone). */
+    val propuestas: List<PropuestaVista> = emptyList(),
+    /** Dónde cazan y qué hará el autopiloto con el mapa («Cazan en Bosque de Payon. El autopiloto se queda aquí…»); null sin conectar. */
+    val estadoMapa: String? = null,
 ) {
     /** «Todo automático»: el modo en Automático y cada interruptor encendido. */
     val todo: Boolean get() = modo == 2 && partes.filter { it.enTodo }.all { it.encendida }

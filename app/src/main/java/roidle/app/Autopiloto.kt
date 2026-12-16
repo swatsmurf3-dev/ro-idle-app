@@ -452,6 +452,17 @@ object Autopiloto {
     @Volatile var recomendaciones: List<AsesorDeEquipo.Recomendacion> = emptyList()
     @Volatile var ruta: PlanificadorDeRuta.Ruta? = null
     @Volatile var acciones: List<Accion> = emptyList()
+    /**
+     * Lo que dejaste para después con «Ahora no» en Bot (v1.254): la clave de la acción y hasta cuándo no se vuelve a proponer (1 h).
+     * Solo la esconde de Bot: «Automático» hace lo suyo igual, y en Límites › Lo que propone sigue estando.
+     */
+    val pospuestas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun pospuesta(clave: String, ahora: Long = System.currentTimeMillis()): Boolean = (pospuestas[clave] ?: 0L) > ahora
+    fun posponer(clave: String, ahora: Long = System.currentTimeMillis()) {
+        pospuestas.entries.removeIf { it.value <= ahora }
+        pospuestas[clave] = ahora + POSPONER_MS
+    }
+    const val POSPONER_MS = 60 * 60_000L
     @Volatile var calculadoEn = 0L
     @Volatile var calculando = false
     @Volatile var ultimoError = ""
