@@ -22,6 +22,10 @@ import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
 import roidle.app.ui.AhoraVista
+import roidle.app.ui.AhoraMapa
+import roidle.app.ui.DetalleMapa
+import roidle.app.ui.ExpDeUno
+import roidle.app.ui.MonstruoDelMapa
 import roidle.app.ui.CombateVista
 import roidle.app.ui.FuenteCaza
 import roidle.app.ui.ObjetivoVista
@@ -93,6 +97,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private var estado by mutableStateOf(VistaApp(false, emptyList(), false, emptyList(), BotAppVista(emptyList(), 2), emptyList(), emptyList()))
     override val vista: VistaApp get() = estado
 
+    /**
+     * Sube con cada armado y con cada orden de Mapas (v1.253): lo leen [ahoraMapa] y [mapas] para que Mapas se redibuje con lo que no
+     * está en [vista] (el mapa fijado, el modo y la decisión del autopiloto, lo medido). Sin esto, «Fijar aquí» no se veía hasta otro cambio.
+     */
+    private var pulso by androidx.compose.runtime.mutableIntStateOf(0)
+
     // ── Refresco ─────────────────────────────────────────────────────────────────────────────────
 
     private var ultimoArmado = 0L
@@ -119,6 +129,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             // Que al menos el Registro siga al día (v1.202): ahí se ve este aviso; antes se quedaba quieto con todo lo demás.
             estado = estado.copy(registro = parte("el registro", estado.registro) { registro() })
         }
+        pulso++
         // Fuera del armado, pero tampoco tumban la app (v1.202): esto corre en el hilo principal con cada aviso.
         parte("la respuesta de la forja", Unit) { revisarRefinos() }
         parte("el panel abierto", Unit) { repintarPanelSiToca() }
@@ -681,10 +692,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val mapa = nombreMapa(Registro.mapaActual)
         val piloto = Registro.piloto
         val datos = Registro.misiones
-        val id = Registro.pilotoMision ?: piloto.actual
-        // Sin paso ni texto, el piloto no tiene nada que hacer ahora (espera algo): el grupo caza otra cosa.
-        val pilotoQuieto = Registro.pilotoMision == null && Registro.pilotoTexto.isBlank() && !piloto.pausado
-        if (piloto.cola.isNotEmpty() && id != null && !pilotoQuieto) {
+        val id = misionDelPiloto()
+        if (id != null) {
             val detalle = Registro.pilotoTexto.ifBlank { null }
             if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) {
                 val h = Registro.historia
@@ -718,12 +727,23 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         if (Autopiloto.mapaFijado != null) {
             val buscado = Registro.objetoBuscado?.let { Registro.datos.objeto(it)?.nombre }
-            return AhoraVista(FuenteCaza.OBJETO, buscado ?: mapa ?: "El mapa que elegiste", "Se quedan en ${mapa ?: "ese mapa"} hasta que elijas otro o pongas todo en automático.",
-                null, mapa, riesgo)
+            return AhoraVista(if (buscado != null) FuenteCaza.OBJETO else FuenteCaza.FIJADO, buscado ?: mapa ?: "El mapa que elegiste",
+                "Se quedan en ${mapa ?: "ese mapa"} hasta que lo sueltes en Mapas, elijas otro o pongas todo en automático.", null, mapa, riesgo)
         }
         val exp = lista.filter { it.cazando }.mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
         val detalle = Autopiloto.estadoMapa?.ifBlank { null } ?: exp?.let { "El grupo gana ${compacto(it)} de EXP por hora aquí." }
         return AhoraVista(FuenteCaza.EXP, mapa ?: "Sin mapa todavía", detalle, null, mapa, riesgo)
+    }
+
+    /**
+     * La misión (o la Historia) que lleva el piloto ahora; null si no lleva ninguna. Sin paso ni texto, el piloto no tiene nada que hacer
+     * ahora (espera algo): el grupo caza otra cosa.
+     */
+    private fun misionDelPiloto(): String? {
+        val piloto = Registro.piloto
+        val id = Registro.pilotoMision ?: piloto.actual
+        val quieto = Registro.pilotoMision == null && Registro.pilotoTexto.isBlank() && !piloto.pausado
+        return id?.takeIf { piloto.cola.isNotEmpty() && !quieto }
     }
 
     // ── Bot del juego (borrador por personaje) ───────────────────────────────────────────────────
@@ -1100,7 +1120,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** Lo que necesita un cálculo de mapas, leído aquí (en el hilo principal). */
     private class Entrada(val nivel: Int, val acceso: Int, val yo: roidle.nucleo.Luchador?, val pocion: roidle.nucleo.Pocion?,
                           val hab: List<roidle.nucleo.HabilidadOfensiva>?, val sp: Int, val grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>?,
-                          val expRep: Boolean, val evitar: Set<Int>, val paraQuien: String)
+                          val expRep: Boolean, val evitar: Set<Int>, val paraQuien: String, val quien: String)
 
     private fun entradaDe(x: Personaje): Entrada? {
         val d = Registro.datos
@@ -1111,13 +1131,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val poc = roidle.nucleo.Pociones.de(a.config?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
             val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
             return Entrada(nivel, nivel, yo, poc, hab, a.spMax(), null, true, a.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
-                "Calculado con los números de ${x.quien}")
+                "Para ${x.quien}", x.quien)
         }
         val yo = try { Registro.luchador() } catch (e: Exception) { null }
         val grupo = yo?.let { Autopiloto.miembrosDelGrupo(it) }?.takeIf { it.size > 1 }
         return Entrada(nivel, Autopiloto.nivelDeAcceso(nivel), yo, Registro.pocion(), Registro.habilidades(), Registro.spMax(), grupo,
             Preferencias.grupo(act).expRepartida, Registro.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
-            if (grupo != null) "Calculado para el grupo: " + unir(grupo.map { it.nombre }) else "Calculado con los números de ${x.quien}")
+            if (grupo != null) "Para el grupo de ${grupo.size} · los mueve a todos" else "Para ${x.quien}", x.quien)
     }
 
     private fun lanzar(k: String, base: String, trabajo: () -> Any) {
@@ -1138,12 +1158,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun unidad(meta: MetaMapa) = when (meta) {
         MetaMapa.EXP -> "EXP por hora"
-        MetaMapa.ZENY -> "Zeny por hora (vendiendo el botín)"
-        MetaMapa.MEJORA -> "Materiales por hora (al NPC)"
+        MetaMapa.ZENY -> "Zeny por hora"
+        MetaMapa.MEJORA -> "z por hora al NPC"
         MetaMapa.OBJETO -> "Cuántos caen"
     }
 
     override fun mapas(clave: String?, meta: MetaMapa): VistaMapas {
+        if (pulso < 0) return VistaMapas("", unidad(meta), emptyList())
         val x = quienCalcula(clave) ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "Conéctate para ver los mapas: el servidor manda el catálogo al entrar.")
         if (Registro.catalogo == null) return VistaMapas("", unidad(meta), emptyList(), vacio = "El catálogo de mapas llega al entrar al juego. Espera un momento.")
         val base = "m|$meta|${x.clave}"
@@ -1154,22 +1175,181 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val cat = Registro.catalogo ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "El catálogo de mapas llega al entrar al juego. Espera un momento.")
         val d = Registro.datos
         val cal = Registro.calibracion
+        // Fijar es de la principal (y su grupo): el autopiloto no mueve a las cuentas que cazan cada una por su lado.
+        val fijable = x.ranura == null
         val m = when (meta) { MetaMapa.EXP -> Recomendador.Meta.EXP; MetaMapa.ZENY -> Recomendador.Meta.ZENY; MetaMapa.MEJORA -> Recomendador.Meta.MEJORA; MetaMapa.OBJETO -> Recomendador.Meta.EXP }
         lanzar(k, base) {
             val l = Recomendador.sugerir(m, e.nivel, cat, d, null, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso)
             val filas = l.map { s ->
                 val v = valorDe(s, meta)
+                val enCat = cat.mapa(s.mapa)
                 FilaMapa(s.mapa, s.nombre, compacto(v) + if (meta == MetaMapa.EXP) "" else " z", v.coerceAtLeast(0.0), riesgoDe(s),
-                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} abates/h" }, false)
+                    (s.grupo?.abatesHora ?: s.rendimiento?.abatesHora)?.takeIf { it > 0 }?.let { "${miles(it.toLong())} abates/h" }, false,
+                    niveles = enCat?.let { c -> if (c.nivelMin == c.nivelMax) "Nv ${c.nivelMin}" else "Nv ${c.nivelMin}–${c.nivelMax}" },
+                    monstruos = monstruosDe(s, d).take(4).joinToString(" · ") { it.first.nombre }.ifBlank { null },
+                    detalle = detalleDe(s, meta, d, e.quien))
             }
             manejador.post { l.forEach { s -> sugerencias[s.mapa] = s } }
-            VistaMapas(e.paraQuien, unidad(meta), filas, vacio = "No hay mapas abiertos con datos para su nivel.")
+            VistaMapas(e.paraQuien, unidad(meta), filas, vacio = "No hay mapas abiertos con datos para su nivel.", grupo = e.grupo != null, sePuedeFijar = fijable)
         }
         val viejo = ultimos[base] as? VistaMapas
-        return viejo?.let { conAqui(it, aqui).copy(calculando = true) } ?: VistaMapas(e.paraQuien, unidad(meta), emptyList(), calculando = true)
+        return viejo?.let { conAqui(it, aqui).copy(calculando = true) }
+            ?: VistaMapas(e.paraQuien, unidad(meta), emptyList(), calculando = true, grupo = e.grupo != null, sePuedeFijar = fijable)
     }
 
-    private fun conAqui(v: VistaMapas, aqui: String): VistaMapas = v.copy(filas = v.filas.map { it.copy(aqui = it.id == aqui) })
+    private fun conAqui(v: VistaMapas, aqui: String): VistaMapas {
+        val fijado = Autopiloto.mapaFijado?.takeIf { v.sePuedeFijar }
+        return v.copy(filas = v.filas.map { it.copy(aqui = it.id == aqui, fijado = it.id == fijado) })
+    }
+
+    override fun ahoraMapa(clave: String?): AhoraMapa? {
+        if (pulso < 0) return null
+        val x = quienCalcula(clave) ?: return null
+        return ahoraMapa(x, roidle.nucleo.Lugar.base(x.mapa))
+    }
+
+    /** Los monstruos que el bot ataca en el mapa de [s], de los que más hay a los que menos (con los del catálogo si no hay más). */
+    private fun monstruosDe(s: Recomendador.Sugerencia, d: roidle.nucleo.DatosDelJuego): List<Pair<roidle.nucleo.MonstruoInfo, Int>> {
+        val spawn = d.mapas[s.mapa]?.spawn.orEmpty()
+        val peleas = s.rendimiento?.peleas.orEmpty().map { it.monstruo.id }.toSet()
+        val l = spawn.filter { peleas.isEmpty() || it.first in peleas }.mapNotNull { (id, n) -> d.monstruo(id, s.mapa)?.let { it to n } }
+            .sortedByDescending { it.second }
+        return l.ifEmpty { Registro.catalogo?.mapa(s.mapa)?.monstruos.orEmpty().mapNotNull { mm -> d.monstruo(mm.id, s.mapa)?.let { it to 0 } } }
+    }
+
+    /** Lo que se ve al abrir un mapa (v1.253): por hora, cada uno del grupo, cada monstruo y el riesgo explicado. */
+    private fun detalleDe(s: Recomendador.Sugerencia, meta: MetaMapa, d: roidle.nucleo.DatosDelJuego, quien: String): DetalleMapa {
+        val r = s.rendimiento
+        val g = s.grupo
+        val porHora = when {
+            g != null -> listOf(compacto(g.expHora.values.sum()) to "EXP de todos", miles(Math.round(g.abatesHora)) to "abates",
+                zenyCorto(g.zenyHoraGrupo) to "zeny (botín)")
+            r != null -> listOf(compacto(r.expHora) to "EXP base", compacto(r.expClaseHora) to "EXP de clase", zenyCorto(r.zenyHora) to "zeny neto")
+            else -> emptyList()
+        }
+        val zeny = r?.takeIf { g == null && it.costoPocionesHora >= 1 }?.let {
+            "Zeny: ${compacto(it.zenyBrutoHora)} de botín − ${compacto(it.costoPocionesHora)} de pociones (~${Math.round(it.pocionesHora)} por hora)."
+        }
+        val tope = g?.expHora?.values?.maxOrNull()?.takeIf { it > 0 }
+        val cadaUno = if (g == null || tope == null) emptyList() else g.expHora.entries.sortedByDescending { it.value }
+            .map { (n, v) -> ExpDeUno(n, compacto(v), (v / tope).toFloat().coerceIn(0.04f, 1f)) }
+        val peleas = r?.peleas.orEmpty().associateBy { it.monstruo.id }
+        val monstruos = monstruosDe(s, d).take(5).map { (mi, _) ->
+            val p = peleas[mi.id]
+            val texto = when {
+                g != null -> g.abatesPorMonstruo[mi.id]?.takeIf { it >= 0.5 }?.let { "~${Math.round(it)} por hora" } ?: "—"
+                p != null -> peleaCorta(p)
+                else -> "—"
+            }
+            MonstruoDelMapa(mi.nombre, mi.nivel.takeIf { it > 0 }, texto)
+        }
+        val materiales = if (meta != MetaMapa.MEJORA) emptyList() else s.materiales.take(4).map { (id, n) ->
+            (d.objeto(id)?.nombre ?: "Objeto $id") to (if (n >= 10) miles(Math.round(n)) else String.format(Locale.US, "%.1f", n).replace('.', ',')) + " por hora"
+        }
+        return DetalleMapa(porHora, zeny, cadaUno, monstruos, materiales, riesgoExplicado(s, quien))
+    }
+
+    /** «3 golpes (4 s) · te quita 45 HP». */
+    private fun peleaCorta(p: roidle.nucleo.Pelea): String {
+        val golpes = Math.round(p.golpes).coerceAtLeast(1)
+        val seg = p.segundos.takeIf { it.isFinite() && it > 0 }?.let { if (it < 10) String.format(Locale.US, "%.1f", it).removeSuffix(".0").replace('.', ',') else Math.round(it).toString() }
+        val quita = Math.round(p.danoRecibido + p.extraAgresivos)
+        return (if (golpes == 1L) "1 golpe" else "$golpes golpes") + (seg?.let { " ($it s)" } ?: "") +
+            " · " + (if (quita <= 0) "no te toca" else "te quita ${miles(quita)} HP") +
+            (if (p.aciertoPct in 0.0..89.0) " · aciertas ${Math.round(p.aciertoPct)}\u00A0%" else "")
+    }
+
+    /** El riesgo en una frase, con quién lo corre (en grupo, el tanque) y los jugadores del mapa. */
+    private fun riesgoExplicado(s: Recomendador.Sugerencia, quien: String): String {
+        val r = s.rendimiento
+        val g = s.grupo
+        // Sujeto y complemento: «el tanque, Bruma, se recupera…», «puede dejar al tanque, Bruma, con poca vida».
+        val sujeto = g?.tanque?.let { "el tanque, $it," } ?: quien
+        val aQuien = g?.tanque?.let { "al tanque, $it," } ?: "a $quien"
+        val pociones = (g?.pocionesHora ?: r?.pocionesHora)?.takeIf { it >= 0.5 }?.let { Math.round(it) }
+        val calculado = r != null || g != null
+        val frase = when (riesgoDe(s)) {
+            Riesgo.SEGURO -> "Seguro: $sujeto se recupera entre peleas sin pociones."
+            Riesgo.POCIONES -> "Con pociones: $sujeto bebe ~${pociones ?: 1} por hora y aguanta cada pelea."
+            Riesgo.ARRIESGADO -> when {
+                !calculado -> "Arriesgado: sus monstruos son de más nivel (${s.dificultad})."
+                g?.arriesgadoPorPociones ?: r?.arriesgadoPorPociones ?: false ->
+                    "Arriesgado por el gasto: $sujeto aguanta cada pelea, pero bebe ~${pociones ?: 400} pociones por hora."
+                else -> "Arriesgado: alguna pelea puede dejar $aQuien con poca vida" + (pociones?.let { ", aun con ~$it pociones por hora." } ?: ".")
+            }
+            Riesgo.MORTAL -> if (!calculado) "Te puede matar: sus monstruos son de mucho más nivel."
+            else "Te puede matar: hay peleas que $sujeto no aguanta."
+        }
+        val gente = s.jugadores.takeIf { it > 0 }?.let { if (it == 1) " 1 jugador en el mapa." else " $it jugadores en el mapa." } ?: ""
+        return frase + gente
+    }
+
+    /** «+42 k», «−3,1 k», «0». */
+    private fun zenyCorto(v: Double): String = if (v >= 1) "+" + compacto(v) else compacto(v)
+
+    /**
+     * Dónde cazan ahora (v1.253): el mapa, por qué (lo que manda en el mapa: una misión, el pase, lo fijaste, el autopiloto), lo que
+     * rinde (lo medido si lo hay) y qué hará el autopiloto. Null si no está cazando.
+     */
+    private fun ahoraMapa(x: Personaje, aqui: String): AhoraMapa? {
+        if (!x.cazando || aqui.isBlank()) return null
+        val nombre = nombreMapa(aqui) ?: aqui
+        val principal = x.ranura == null
+        val lista = if (principal && ServicioCaza.ranurasIndividuales == null) personajes().filter { it.cazando } else listOf(x)
+        val exps = lista.filter { !it.esApoyoPuro() || it.expHora()?.second == true }.mapNotNull { it.expHora() }
+        val exp = exps.sumOf { it.first }.takeIf { it > 0 && it.isFinite() }
+        val combate = combateDe(x)
+        val abates = combate?.abatesHora?.takeIf { it > 0 }
+        val s = sugerencias[aqui]
+        val zeny = (s?.grupo?.zenyHoraGrupo?.takeIf { lista.size > 1 } ?: s?.rendimiento?.zenyHora ?: x.rendimiento()?.zenyHora)
+            ?.takeIf { it.isFinite() && kotlin.math.abs(it) >= 1 }
+        val cifras = listOfNotNull(exp?.let { compacto(it) to "EXP/h" }, zeny?.let { zenyCorto(it) to "zeny/h" }, abates?.let { miles(it) to "abates/h" })
+        val medido = exps.isNotEmpty() && exps.all { it.second }
+        val riesgo = riesgoUi(s?.grupo?.takeIf { lista.size > 1 }?.riesgo ?: x.rendimiento()?.riesgo)
+        if (!principal || ServicioCaza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
+        val fijado = Autopiloto.mapaFijado == aqui
+        return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado)
+    }
+
+    /** Lo que manda en el mapa ahora, en el orden en que manda (el mismo de «Ahora» en Grupo). */
+    private fun porQueAqui(): String {
+        misionDelPiloto()?.let { return if (it == roidle.nucleo.PilotoDeMisiones.HISTORIA) "POR LA HISTORIA" else "POR UNA MISIÓN" }
+        if (Registro.paseObjetivo != null) return when {
+            FarmeoDeEquipo.salida != null -> "FARMEANDO EQUIPO"
+            Registro.objetivoDeCarta -> "POR UNA CARTA"
+            else -> "POR EL PASE"
+        }
+        if (Autopiloto.mapaFijado != null) return if (Registro.objetoBuscado != null) "BUSCANDO UN OBJETO" else "LO FIJASTE"
+        if (Registro.grupoMiembro) return "LO ELIGE EL LÍDER"
+        return when (Autopiloto.modo) {
+            Autopiloto.Modo.AUTO -> "LO ELIGE EL AUTOPILOTO"
+            Autopiloto.Modo.CONFIRMAR -> "EL AUTOPILOTO TE PREGUNTA"
+            Autopiloto.Modo.APAGADO -> "AUTOPILOTO APAGADO"
+        }
+    }
+
+    /** Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). */
+    private fun siguienteMapa(aqui: String): String? {
+        if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
+        if (Registro.paseObjetivo != null) return if (Registro.objetivoDeCarta) "Se quedan mientras cazan la carta del álbum." else "Se quedan mientras cazan el monstruo del pase."
+        if (Autopiloto.mapaFijado == aqui) return "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
+        if (Registro.grupoMiembro) return "El mapa lo decide el líder de tu grupo."
+        if (Autopiloto.calculadoEn == 0L) return "El autopiloto todavía no calcula (unos 2 minutos al entrar)."
+        val a = Autopiloto.acciones.filterIsInstance<Autopiloto.Accion.Mapa>().firstOrNull()
+        if (a == null) {
+            if (Autopiloto.decisionMapa?.mapa == aqui) return "El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más."
+            return Autopiloto.estadoMapa?.removePrefix("Mapa: ")?.replaceFirstChar { it.uppercase() }
+        }
+        val otro = nombreMapa(a.mapa) ?: a.mapa
+        return when (Autopiloto.modo) {
+            Autopiloto.Modo.APAGADO -> "Convendría $otro, pero el autopiloto está apagado."
+            Autopiloto.Modo.CONFIRMAR -> "Conviene $otro: el autopiloto espera tu OK en Bot."
+            Autopiloto.Modo.AUTO -> {
+                val falta = if (a.urgente) 0 else 30 * 60_000 - (System.currentTimeMillis() - Autopiloto.ultimoCambioDeMapa)
+                if (falta > 0) "El autopiloto se cambia solo a $otro en ~${falta / 60_000 + 1} min." else "El autopiloto se cambia a $otro en la próxima revisión."
+            }
+        }
+    }
 
     private fun valorDe(s: Recomendador.Sugerencia, meta: MetaMapa): Double {
         if (meta == MetaMapa.MEJORA) return s.valorMateriales
@@ -1421,6 +1601,46 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val cfg = a.config?.let { b -> if (EditarConfig.evitadosDe(b).isNotEmpty()) EditarConfig.evitar(b, emptyList()) else b }
         if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.id, cfg) }) return "No está conectado."
         return "${x.quien} viaja a ${mapa.nombre}."
+    }
+
+    override fun fijarMapa(clave: String?, mapa: FilaMapa): String? {
+        val x = quienCalcula(clave) ?: return "Primero conéctate."
+        if (x.ranura != null) return "Fijar es para la principal y su grupo: cada cuenta que caza por su lado va con «Ir a cazar aquí»."
+        if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
+        val s = sugerencias[mapa.id]
+        val aqui = roidle.nucleo.Lugar.base(Registro.mapaActual) == mapa.id
+        // Los monstruos ignorados eran del mapa de antes (o de buscar un objeto): aquí cuentan todos.
+        val base = Registro.config
+        val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true && (!aqui || Registro.objetoBuscado != null)
+        Registro.objetoBuscado = null
+        Autopiloto.mapaFijado = mapa.id
+        pulso++
+        if (aqui) {
+            if (quitar) ServicioCaza.orden { s2 -> Registro.configPara(Registro.config, emptyList(), null)?.let { s2.guardarConfig(it) } }
+            Registro.avisarPantalla()
+            return "Fijado: se quedan en ${mapa.nombre} hasta que lo sueltes."
+        }
+        val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
+        if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { Autopiloto.mapaFijado = null; return "No está conectada." }
+        return (if (Acompanantes.cazando().isNotEmpty()) "El grupo viaja a ${mapa.nombre}" else "${x.quien} viaja a ${mapa.nombre}") +
+            " y se queda ahí hasta que lo sueltes."
+    }
+
+    override fun soltarMapa(): String? {
+        val f = Autopiloto.mapaFijado ?: return null
+        val conObjeto = Registro.objetoBuscado != null
+        Autopiloto.mapaFijado = null
+        Registro.objetoBuscado = null
+        // Los monstruos que se ignoraban para buscar el objeto vuelven a contar.
+        if (conObjeto) ServicioCaza.orden { s -> Registro.configPara(Registro.config, emptyList(), null)?.let { s.guardarConfig(it) } }
+        pulso++
+        Registro.avisarPantalla()
+        val nombre = nombreMapa(f) ?: f
+        return when (Autopiloto.modo) {
+            Autopiloto.Modo.AUTO -> "Soltado $nombre: el autopiloto vuelve a elegir el mapa."
+            Autopiloto.Modo.CONFIRMAR -> "Soltado $nombre: el autopiloto te propone el mapa con «Hazlo»."
+            Autopiloto.Modo.APAGADO -> "Soltado $nombre (el autopiloto está apagado: no cambia de mapa)."
+        }
     }
 
     override fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String? {

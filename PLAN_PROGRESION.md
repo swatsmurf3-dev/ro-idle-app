@@ -530,6 +530,10 @@ fases 1 a 4 estén hechas.
   registro dentro de la app; «Crear personaje» lo crea en la cuenta escrita arriba (el nombre con las reglas del juego, el sexo, el
   peinado y el color) y ofrece entrar con él. Una cuenta sin personajes ya no reintenta para siempre. Detalle en `ESPECIFICACION.md`,
   sección v1.252.
+- ✓ v1.253 · **Mapas más clara** (pedido del 16-dic): arriba, «Ahora» (dónde cazan, por qué, lo que rinden, su puesto en la lista y
+  qué hará el autopiloto); cada mapa con sus niveles y sus monstruos; al abrirlo, lo que rinde por hora, la EXP de cada uno, cada
+  monstruo, el riesgo explicado y «Fijar aquí» (el autopiloto no los mueve hasta soltarlo). Detalle en `ESPECIFICACION.md`, sección
+  v1.253.
 
 ---
 

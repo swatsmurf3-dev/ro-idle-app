@@ -177,6 +177,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, NO }
 enum class FuenteCaza(val texto: String, val icono: String) {
     MISION("Misión", "scroll-text"), HISTORIA("Historia", "book-open"), PASE("Pase de batalla", "ticket"), CARTAS("Cartas del álbum", "gem"),
     EQUIPO("Farmeo de equipo", "shield"), OBJETO("Objeto que buscas", "target"), EXP("Por EXP", "sparkles"),
+    /** El mapa que fijaste en Mapas (v1.253). */
+    FIJADO("Mapa fijado", "map-pin"),
 }
 
 /**
@@ -334,6 +336,27 @@ enum class TipoLinea(val icono: String) {
 
 enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
 
+/** Un monstruo del mapa al abrirlo (v1.253): su nivel y cómo es la pelea («3 golpes (4 s) · te quita 45 HP») o cuántos mata el grupo. */
+@Immutable data class MonstruoDelMapa(val nombre: String, val nivel: Int?, val texto: String)
+
+/** La EXP por hora de uno del grupo en ese mapa (v1.253). */
+@Immutable data class ExpDeUno(val nombre: String, val valor: String, val fraccion: Float)
+
+/** Lo que se ve al abrir un mapa (v1.253): antes solo había el valor del ranking y el botón. */
+@Immutable data class DetalleMapa(
+    /** Las casillas de «Por hora» (valor, rótulo): EXP base, EXP de clase (en grupo, los abates) y zeny. */
+    val porHora: List<Pair<String, String>>,
+    /** De dónde sale el zeny: «Zeny: 58 k de botín − 16 k de pociones (~120 por hora).». */
+    val zeny: String? = null,
+    /** En grupo, la EXP de cada uno. */
+    val cadaUno: List<ExpDeUno> = emptyList(),
+    val monstruos: List<MonstruoDelMapa> = emptyList(),
+    /** En Materiales: los que caen por hora (nombre, «2,1 por hora»). */
+    val materiales: List<Pair<String, String>> = emptyList(),
+    /** El riesgo explicado: «Seguro: Arkan se cura solo entre peleas. 18 jugadores en el mapa.». */
+    val riesgo: String,
+)
+
 @Immutable data class FilaMapa(
     val id: String, val nombre: String,
     /** El valor ya escrito («1,24 M», «210 k z»). */
@@ -343,6 +366,31 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     val riesgo: Riesgo,
     val abates: String?,
     val aqui: Boolean,
+    /** «Nv 18–25»: los niveles de sus monstruos (v1.253). */
+    val niveles: String? = null,
+    /** Sus monstruos principales: «Wolf · Smokie · Bigfoot» (v1.253). */
+    val monstruos: String? = null,
+    val detalle: DetalleMapa? = null,
+    /** Es el mapa fijado (v1.253): el grupo se queda ahí hasta soltarlo. */
+    val fijado: Boolean = false,
+)
+
+/**
+ * Dónde cazan ahora (v1.253), arriba de Mapas: el mapa, por qué están ahí (el autopiloto, una misión, el pase, lo fijaste), lo que
+ * rinde y qué hará el autopiloto. Antes había que comparar a ojo con la lista («● Están aquí») y el porqué estaba en Bot.
+ */
+@Immutable data class AhoraMapa(
+    val mapa: String, val nombre: String,
+    /** «LO ELIGE EL AUTOPILOTO», «POR UNA MISIÓN», «LO FIJASTE»… */
+    val porQue: String,
+    val riesgo: Riesgo?,
+    /** (valor, unidad): «1,24 M» «EXP/h», «412» «abates/h». */
+    val cifras: List<Pair<String, String>>,
+    /** Lo de [cifras] es lo medido en el juego (true) o lo calculado por la app. */
+    val medido: Boolean,
+    /** Lo que hará el autopiloto con el mapa: «Se cambia solo a Cueva de Payon 1 en ~18 min.». */
+    val siguiente: String? = null,
+    val fijado: Boolean = false,
 )
 
 @Immutable data class VistaMapas(
@@ -351,6 +399,10 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     val filas: List<FilaMapa>,
     val calculando: Boolean = false,
     val vacio: String? = null,
+    /** Calculado para el grupo (el icono de varios). */
+    val grupo: Boolean = false,
+    /** Se puede fijar el mapa (la principal; no cada cuenta por su lado). */
+    val sePuedeFijar: Boolean = false,
 )
 
 enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQUIPO("Equipo"), MATERIAL("Material") }

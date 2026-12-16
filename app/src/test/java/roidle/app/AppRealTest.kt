@@ -62,6 +62,9 @@ class AppRealTest {
         Registro.config = null
         synchronized(Registro) { parametros().clear() }
         Autopiloto.mapaFijado = null
+        Autopiloto.calculadoEn = 0L
+        Registro.objetoBuscado = null
+        Registro.mapaActual = ""
         Autopiloto.modo = Autopiloto.Modo.AUTO
         Autopiloto.progresionEquipo = true
         Registro.misiones = null
@@ -227,6 +230,75 @@ class AppRealTest {
         capturar(act, "21-real-grupo-misiones")
         nav.verPersonaje(p.clave, Seccion.MISIONES); esperar(600)
         capturar(act, "21-real-misiones")
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * Mapas (v1.253): «Ahora» dice dónde cazan y por qué (el autopiloto, su modo, lo fijaste, buscando un objeto), «Fijar aquí» los deja
+     * en el mapa (el autopiloto no los mueve) hasta «Soltar el mapa», y la frase del puesto del mapa de ahora en la lista.
+     */
+    @Test
+    fun mapasAhoraFijarYSoltar() {
+        simularPrincipal()
+        Registro.mapaActual = "pay_fild01"
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        ctl.refrescarYa()
+        esperar()
+        var a = ctl.ahoraMapa(null)
+        assertNotNull(a)
+        assertEquals("Bosque de Payon", a!!.nombre)
+        assertEquals("AHORA · LO ELIGE EL AUTOPILOTO", a.porQue)
+        assertEquals("El autopiloto todavía no calcula (unos 2 minutos al entrar).", a.siguiente)
+        assertFalse(a.fijado)
+        Autopiloto.modo = Autopiloto.Modo.CONFIRMAR
+        assertEquals("AHORA · EL AUTOPILOTO TE PREGUNTA", ctl.ahoraMapa(null)?.porQue)
+        nav.ir(Pestana.MAPAS); esperar()
+        capturar(act, "23-real-mapas-ahora")
+
+        // Fijar el mapa donde están: no viaja, queda fijado y lo dicen «Ahora», el autopiloto y Grupo.
+        val aqui = roidle.app.ui.FilaMapa("pay_fild01", "Bosque de Payon", "1,24 M", 1.0, roidle.app.ui.Riesgo.SEGURO, null, true)
+        assertEquals("Fijado: se quedan en Bosque de Payon hasta que lo sueltes.", ctl.fijarMapa(null, aqui))
+        assertEquals("pay_fild01", Autopiloto.mapaFijado)
+        a = ctl.ahoraMapa(null)
+        assertEquals("AHORA · LO FIJASTE", a?.porQue)
+        assertTrue(a!!.fijado)
+        assertEquals("Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve.", a.siguiente)
+        Autopiloto.calculadoEn = 1L
+        assertEquals("Mapa: se queda en Bosque de Payon (lo fijaste en Mapas) hasta que elijas otro o lo sueltes.", Autopiloto.textoMapa())
+        ctl.refrescarYa(); esperar()
+        assertEquals(FuenteCaza.FIJADO, ctl.vista.ahora?.fuente)
+        esperar()
+        capturar(act, "23-real-mapas-fijado")
+        // Buscando un objeto (el «Cazar aquí» del buscador) también está fijado, pero dice por qué.
+        Registro.objetoBuscado = 909
+        assertEquals("AHORA · BUSCANDO UN OBJETO", ctl.ahoraMapa(null)?.porQue)
+        ctl.refrescarYa(); esperar()
+        assertEquals(FuenteCaza.OBJETO, ctl.vista.ahora?.fuente)
+
+        // Soltar: el autopiloto vuelve a elegir (aquí, «Me pregunta»: lo propone con «Hazlo»).
+        assertEquals("Soltado Bosque de Payon: el autopiloto te propone el mapa con «Hazlo».", ctl.soltarMapa())
+        assertNull(Autopiloto.mapaFijado)
+        assertNull(Registro.objetoBuscado)
+        assertEquals("AHORA · EL AUTOPILOTO TE PREGUNTA", ctl.ahoraMapa(null)?.porQue)
+        assertNull("sin nada fijado no hay qué soltar", ctl.soltarMapa())
+
+        // Fijar otro mapa viaja; sin el servicio de caza no se puede y no queda fijado.
+        val otro = roidle.app.ui.FilaMapa("prt_fild08", "Campo de Prontera", "980 k", 0.8, roidle.app.ui.Riesgo.SEGURO, null, false)
+        assertEquals("No está conectada.", ctl.fijarMapa(null, otro))
+        assertNull(Autopiloto.mapaFijado)
+
+        // El puesto del mapa de ahora en la lista.
+        fun lista(vararg l: Pair<String, Double>) = roidle.app.ui.VistaMapas("", "", l.map { (id, v) ->
+            roidle.app.ui.FilaMapa(id, id, "", v, roidle.app.ui.Riesgo.SEGURO, null, id == "aqui") })
+        assertEquals(true to "Es el mejor de los 2 para EXP.", roidle.app.ui.posicionEnElRanking(lista("aqui" to 10.0, "b" to 5.0), MetaMapa.EXP))
+        assertEquals(false to "Es el 2.º de 2 para zeny: b rinde un 25\u00A0% más.",
+            roidle.app.ui.posicionEnElRanking(lista("b" to 10.0, "aqui" to 8.0), MetaMapa.ZENY))
+        assertEquals(false to "El único que sirve para materiales a su nivel es b.",
+            roidle.app.ui.posicionEnElRanking(lista("b" to 10.0), MetaMapa.MEJORA))
+        assertEquals(false to "No está entre los 2 mejores para EXP: el primero es b.",
+            roidle.app.ui.posicionEnElRanking(lista("b" to 10.0, "c" to 9.0), MetaMapa.EXP))
+        assertNull(roidle.app.ui.posicionEnElRanking(lista("aqui" to 1.0), MetaMapa.OBJETO))
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 

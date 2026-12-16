@@ -470,7 +470,10 @@ object Autopiloto {
     fun textoMapa(): String {
         if (calculadoEn == 0L) return "Mapa: aún no calcula (conéctate y espera ~2 min)."
         estadoMapa?.let { return it }
-        mapaFijado?.let { f -> return "Mapa: se queda en ${Registro.datos.mapas[f]?.nombre ?: f} (lo elegiste para cazar un objeto) hasta que elijas otro." }
+        mapaFijado?.let { f ->
+            val porque = if (Registro.objetoBuscado != null) "lo elegiste para cazar un objeto" else "lo fijaste en Mapas"
+            return "Mapa: se queda en ${Registro.datos.mapas[f]?.nombre ?: f} ($porque) hasta que elijas otro o lo sueltes."
+        }
         val a = acciones.filterIsInstance<Accion.Mapa>().firstOrNull() ?: return "Mapa: sin cambios pendientes."
         val nombre = Registro.datos.mapas[a.mapa]?.nombre ?: a.mapa
         return when (modo) {

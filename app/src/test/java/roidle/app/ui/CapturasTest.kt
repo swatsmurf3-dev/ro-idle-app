@@ -63,6 +63,16 @@ class CapturasTest {
     @Test fun habilidades() = capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.HABILIDADES }
     @Test fun mochila() = capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MOCHILA }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
+    // v1.253: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
+    @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mapasSegundoAbierto() = capturar("08b-mapas-otro-abierto") {
+        it.pestana = Pestana.MAPAS; it.mapaAbierto = 1
+    }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mapasFijado() =
+        capturar("08c-mapas-fijado", ControlDemo().apply { mapaFijado = true }) { it.pestana = Pestana.MAPAS }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mapasMateriales() = capturar("08d-mapas-materiales") {
+        it.pestana = Pestana.MAPAS; it.meta = MetaMapa.MEJORA
+    }
     @Test fun mapasObjetoLeFalta() = capturar("09-mapas-objeto-le-falta") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO }
     @Test fun mapasObjetoRanking() = capturar("10-mapas-objeto-ranking") {
         it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.objeto = ObjetoBuscable(984, "Oridecon", TipoObjeto.REFINO)

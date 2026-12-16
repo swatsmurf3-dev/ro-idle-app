@@ -11,6 +11,8 @@ interface ControlUi {
     // ── Consultas ─────────────────────────────────────────────────────────────────────────────
     /** El ranking de mapas para [clave] (o el grupo) con [meta]; puede volver «calculando» y llegar después. */
     fun mapas(clave: String?, meta: MetaMapa): VistaMapas
+    /** Dónde cazan ahora [clave] (o el grupo), arriba de Mapas (v1.253); null si no está cazando. */
+    fun ahoraMapa(clave: String?): AhoraMapa? = null
     fun buscarObjetos(texto: String): List<ObjetoBuscable>
     fun faltantes(): List<Faltante>
     fun objeto(id: Int, clave: String?): VistaObjeto
@@ -26,6 +28,10 @@ interface ControlUi {
     fun comprarYPoner(clave: String, fila: FilaEquipo): String?
     fun comprar(clave: String, fila: FilaEquipo): String?
     fun irACazar(clave: String?, mapa: FilaMapa): String?
+    /** «Fijar aquí» (v1.253): van a [mapa] y se quedan ahí hasta soltarlo; el autopiloto no los mueve. */
+    fun fijarMapa(clave: String?, mapa: FilaMapa): String? = null
+    /** Suelta el mapa fijado (v1.253): el autopiloto vuelve a elegir. */
+    fun soltarMapa(): String? = null
     fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String?
     fun entregarMision(clave: String, mision: MisionVista): String?
     fun elegirBuild(clave: String, id: String?): String?

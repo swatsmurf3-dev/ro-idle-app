@@ -7644,3 +7644,79 @@ pantalla de inicio con «Crear personaje».».
 - `CapturasTest`: 5 capturas nuevas de la pantalla de inicio (crear, nombre que no sirve, creando, creado y no creado).
 - El núcleo: 158 archivos de prueba, 1.139 pruebas, todas bien. La app: 55 pruebas, todas bien (con el SDK de Android bajado en la
   sesión). Las dos, en «Pruebas».
+
+## Mapas más clara: dónde cazan ahora, qué rinde cada mapa y fijarlo (v1.253, 16-dic-2026)
+
+**Pedido** (Angel): «Ahora mejora también las pantallas de Mapas y Bot…»; con la maqueta de Mapas aprobada: «Con todo».
+
+### Lo que pasaba
+
+- Mapas era una lista: el nombre, un número y el riesgo. No decía dónde cazaban ahora (solo «● Están aquí» si el mapa salía en la
+  lista), ni por qué (el autopiloto, una misión, el pase), ni si había uno mejor: eso estaba en Bot, en otra frase.
+- Para saber qué tenía un mapa había que ir al juego: ni los niveles ni los monstruos. Al tocarlo solo aparecía «Ir a cazar aquí».
+- «Ir a cazar aquí» los llevaba, pero el autopiloto los podía mover a los 30 min. Fijar un mapa solo se podía buscando un objeto.
+
+### Qué cambia
+
+**1. «Ahora»**, arriba de todo y en las cuatro partes:
+- El mapa donde cazan y por qué están ahí, en el orden en que manda cada cosa: «POR UNA MISIÓN», «POR LA HISTORIA», «POR EL PASE»,
+  «POR UNA CARTA», «FARMEANDO EQUIPO», «BUSCANDO UN OBJETO», «LO FIJASTE», «LO ELIGE EL LÍDER» y, si no, el modo del autopiloto («LO
+  ELIGE EL AUTOPILOTO», «EL AUTOPILOTO TE PREGUNTA», «AUTOPILOTO APAGADO»). Con su riesgo.
+- Lo que rinde: EXP por hora (la del grupo: lo medido desde los 10 min, si no lo calculado), zeny por hora y abates por hora (del medidor
+  del juego). Dice si la EXP es medida o calculada.
+- Su puesto en la lista que se ve: «Es el mejor de los 6 para EXP.», «Es el 4.º de 6 para materiales: Mina de Mjolnir rinde un 238 %
+  más.» o «No está entre los 10 mejores…».
+- Qué hará el autopiloto: «se queda aquí: sumando EXP y zeny, ningún otro rinde un 15 % más», «se cambia solo a … en ~18 min», «espera
+  tu OK en Bot», «el piloto de misiones elige el mapa»… (el autopiloto decide por EXP y zeny juntos: por eso puede quedarse en un mapa
+  que no es el primero de una lista).
+- Con el mapa fijado, «Soltar el mapa».
+
+**2. La lista:** EXP, Zeny, Materiales y Buscar (antes «Objeto» y «Mejora»). Arriba, para quién se calculó: «Para el grupo de 4 · los
+mueve a todos» o «Para Arkan». Cada mapa, además del valor y el riesgo:
+- los abates por hora y los niveles de sus monstruos («Nv 13–25»);
+- sus monstruos, de los que más hay a los que menos (los que el bot ataca);
+- «● Están aquí» o «Fijado».
+
+**3. Al abrir un mapa** (tocarlo otra vez lo cierra):
+- «Por hora»: solo, la EXP base, la de clase y el zeny neto (con de dónde sale: «58 k de botín − 16 k de pociones (~120 por hora)»);
+  en grupo, la EXP de todos, los abates y el zeny del botín.
+- En grupo, «EXP de cada uno», con su barra.
+- En Materiales, los que caen por hora.
+- «Los monstruos», con su nivel: en grupo, cuántos de cada uno mata el grupo por hora; solo, cómo es la pelea («3 golpes (4 s) · te
+  quita 45 HP», y si aciertas menos del 90 %).
+- El riesgo explicado: quién lo corre (en grupo, el tanque), si se recupera solo, cuántas pociones bebe y los jugadores del mapa.
+- «Ir a cazar aquí» y «Fijar aquí»: con «Ir» el autopiloto los puede cambiar si encuentra uno mejor; con «Fijar» se quedan ahí hasta
+  soltarlo (`Autopiloto.mapaFijado`, el mismo de buscar un objeto). En el mapa donde ya están, solo «Fijar aquí».
+
+**4. Detrás:**
+- `ControlUi.ahoraMapa`, `fijarMapa` y `soltarMapa`; `FilaMapa` con `niveles`, `monstruos`, `detalle` (`DetalleMapa`) y `fijado`.
+- Soltar un mapa fijado para buscar un objeto devuelve los monstruos que se ignoraban ahí.
+- Grupo › «Ahora» dice «Mapa fijado» si lo fijaste sin buscar un objeto; el autopiloto, «lo fijaste en Mapas».
+- Mapas se redibuja con cada armado de la vista: lo que no está en ella (el mapa fijado, el modo, lo medido) se ve al momento.
+
+### Lo que queda
+
+- En grupo no hay EXP de clase por mapa: el cálculo del grupo da la EXP base de cada uno.
+- El zeny del grupo es el del botín (las pociones del tanque no se restan).
+- Fijar es de la principal y su grupo: las cuentas que cazan cada una por su lado van con «Ir a cazar aquí».
+
+### Comprobar en vivo
+
+- Mapas con el grupo cazando: «Ahora» con el mapa, «LO ELIGE EL AUTOPILOTO», la EXP del grupo y su puesto en la lista.
+- Abrir un mapa: la EXP de cada uno, los monstruos con cuántos mata el grupo y el riesgo con el nombre del tanque.
+- «Fijar aquí» en otro mapa: viajan, «Ahora» dice «LO FIJASTE» y, pasados 30 min, el autopiloto no los mueve; «Soltar el mapa» lo
+  devuelve al autopiloto.
+
+### Comprobado
+
+- `AppRealTest.mapasAhoraFijarYSoltar` (nueva), con la app de verdad y una principal simulada en el Bosque de Payon:
+  - «Ahora» con el mapa, «LO ELIGE EL AUTOPILOTO» y, con el modo «Me pregunta», «EL AUTOPILOTO TE PREGUNTA»; sin cálculo, «El
+    autopiloto todavía no calcula…»;
+  - «Fijar aquí» donde están: queda fijado sin viajar; «Ahora» dice «LO FIJASTE», el autopiloto «lo fijaste en Mapas» y Grupo «Mapa
+    fijado»; buscando un objeto, «BUSCANDO UN OBJETO»;
+  - «Soltar el mapa» lo suelta (y el objeto buscado) y lo dice según el modo; fijar otro mapa sin el servicio no queda fijado;
+  - el puesto en la lista: el mejor, el 2.º con cuánto más rinde el primero, el único y fuera de la lista;
+  - las capturas de Mapas con «Ahora» y con el mapa fijado (se redibuja al fijar), sin errores de pantalla.
+- `CapturasTest`: 4 capturas nuevas de Mapas (la lista entera con el primero abierto, otro abierto, fijado y Materiales).
+- La app: 60 pruebas, todas bien (con el SDK de Android bajado en la sesión). El núcleo no cambia: 1.139 pruebas, todas bien. Las dos,
+  en «Pruebas».

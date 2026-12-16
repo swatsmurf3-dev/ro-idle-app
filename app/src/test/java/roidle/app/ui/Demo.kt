@@ -233,26 +233,60 @@ object Demo {
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true))
     }
 
-    private data class MapaDemo(val n: String, val exp: Int, val zeny: Int, val riesgo: Riesgo, val ab: Int, val aqui: Boolean = false)
+    private data class MapaDemo(val n: String, val exp: Int, val zeny: Int, val riesgo: Riesgo, val ab: Int, val aqui: Boolean = false,
+                                val niveles: String, val monstruos: List<Pair<String, Int>>, val jugadores: Int, val mats: Int = 0)
     private val mapas = listOf(
-        MapaDemo("Bosque de Payon", 1240, 210, Riesgo.SEGURO, 412, true),
-        MapaDemo("Cueva de Payon 1", 1180, 260, Riesgo.SEGURO, 388),
-        MapaDemo("Campos de Geffen 03", 1020, 180, Riesgo.POCIONES, 301),
-        MapaDemo("Cueva de Orcos", 960, 330, Riesgo.ARRIESGADO, 266),
-        MapaDemo("Desierto de Sograt 03", 870, 240, Riesgo.SEGURO, 290),
-        MapaDemo("Mina de Mjolnir", 760, 410, Riesgo.MORTAL, 198),
+        MapaDemo("Bosque de Payon", 1240, 58, Riesgo.SEGURO, 412, true, "Nv 13–25", listOf("Wolf" to 25, "Smokie" to 18, "Bigfoot" to 25, "Willow" to 8), 18, 21),
+        MapaDemo("Cueva de Payon 1", 1180, 66, Riesgo.SEGURO, 388, niveles = "Nv 13–31",
+            monstruos = listOf("Skeleton" to 10, "Zombie" to 15, "Archer Skeleton" to 31, "Soldier Skeleton" to 29), jugadores = 41, mats = 34),
+        MapaDemo("Campos de Geffen 03", 1020, 45, Riesgo.POCIONES, 301, niveles = "Nv 12–26",
+            monstruos = listOf("Mandragora" to 12, "Poporing" to 14, "Coco" to 17), jugadores = 9, mats = 12),
+        MapaDemo("Cueva de Orcos", 960, 83, Riesgo.ARRIESGADO, 266, niveles = "Nv 24–28",
+            monstruos = listOf("Orc Zombie" to 24, "Orc Skeleton" to 28), jugadores = 27, mats = 55),
+        MapaDemo("Desierto de Sograt 03", 870, 60, Riesgo.SEGURO, 290, niveles = "Nv 19–29",
+            monstruos = listOf("Scorpion" to 24, "Hode" to 26, "Desert Wolf" to 27), jugadores = 6, mats = 18),
+        MapaDemo("Mina de Mjolnir", 760, 102, Riesgo.MORTAL, 198, niveles = "Nv 30–41",
+            monstruos = listOf("Skeleton Worker" to 30, "Golem" to 25, "Steel Chonchon" to 30), jugadores = 3, mats = 71),
     )
+
+    /** El grupo del ejemplo y la parte de la EXP de cada uno. */
+    private val grupo = listOf("Arkan" to 0.33, "Bruma" to 0.27, "Vesper" to 0.24, "Lumen" to 0.16)
+
+    private fun corto(v: Double): String = (if (v >= 1000) String.format(java.util.Locale.US, "%.2f", v / 1000.0) + " M"
+        else String.format(java.util.Locale.US, "%.0f", v) + " k").replace('.', ',')
 
     fun mapas(nombre: String, meta: MetaMapa): VistaMapas {
         val exp = meta == MetaMapa.EXP
-        val l = mapas.sortedByDescending { if (exp) it.exp else it.zeny }
-        return VistaMapas("Calculado con los números de $nombre", if (exp) "EXP por hora" else "Zeny por hora (vendiendo el botín)",
+        val valor = { m: MapaDemo -> when (meta) { MetaMapa.EXP -> m.exp; MetaMapa.MEJORA -> m.mats; else -> m.zeny } }
+        val l = mapas.sortedByDescending(valor)
+        val unidad = when (meta) { MetaMapa.EXP -> "EXP por hora"; MetaMapa.MEJORA -> "z por hora al NPC"; else -> "Zeny por hora" }
+        return VistaMapas("Para el grupo de 4 · los mueve a todos", unidad,
             l.map { m ->
-                val v = if (exp) m.exp else m.zeny
-                val txt = if (exp) (if (v >= 1000) String.format(java.util.Locale.US, "%.2f", v / 1000.0).replace('.', ',') + " M" else "$v k") else "$v k z"
-                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} abates/h", m.aqui)
-            })
+                val v = valor(m)
+                val txt = if (exp) corto(v.toDouble()) else "$v k z"
+                val tope = grupo.first().second
+                val total = m.exp.toDouble()
+                val detalle = DetalleMapa(
+                    porHora = listOf(corto(total) to "EXP de todos", "${m.ab}" to "abates", "+${m.zeny} k" to "zeny (botín)"),
+                    cadaUno = grupo.map { (n, f) -> ExpDeUno(n, corto(total * f), (f / tope).toFloat()) },
+                    monstruos = m.monstruos.mapIndexed { i, (n, nv) -> MonstruoDelMapa(n, nv, "~${(m.ab * listOf(0.45, 0.3, 0.17, 0.08)[i]).toInt()} por hora") },
+                    materiales = if (meta == MetaMapa.MEJORA) listOf("Oridecon en bruto" to "0,4 por hora", "Elunium en bruto" to "0,9 por hora") else emptyList(),
+                    riesgo = when (m.riesgo) {
+                        Riesgo.SEGURO -> "Seguro: el tanque, Bruma, se recupera entre peleas sin pociones."
+                        Riesgo.POCIONES -> "Con pociones: el tanque, Bruma, bebe ~60 por hora y aguanta cada pelea."
+                        Riesgo.ARRIESGADO -> "Arriesgado: alguna pelea puede dejar al tanque, Bruma, con poca vida, aun con ~180 pociones por hora."
+                        Riesgo.MORTAL -> "Te puede matar: hay peleas que el tanque, Bruma, no aguanta."
+                    } + " ${m.jugadores} jugadores en el mapa.")
+                FilaMapa(m.n, m.n, txt, v.toDouble(), m.riesgo, "${m.ab} abates/h", m.aqui, niveles = m.niveles,
+                    monstruos = m.monstruos.joinToString(" · ") { it.first }, detalle = detalle)
+            }, grupo = true, sePuedeFijar = true)
     }
+
+    fun ahoraMapa(fijado: Boolean = false) = AhoraMapa("pay_fild01", "Bosque de Payon",
+        if (fijado) "AHORA · LO FIJASTE" else "AHORA · LO ELIGE EL AUTOPILOTO", Riesgo.SEGURO,
+        listOf("1,24 M" to "EXP/h", "+42 k" to "zeny/h", "412" to "abates/h"), medido = true,
+        siguiente = if (fijado) "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
+        else "El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más.", fijado = fijado)
 
     private data class ObjDemo(val id: Int, val n: String, val tipo: TipoObjeto, val cerrados: String?, val mapas: List<FilaObjetoMapa>)
     private val objetos = listOf(
@@ -297,7 +331,14 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override var creacion: CreacionVista by mutableStateOf(creacion)
     private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
 
-    override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta)
+    override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta).let { m ->
+        if (!mapaFijado) m else m.copy(filas = m.filas.map { it.copy(fijado = it.aqui) })
+    }
+    /** El mapa de ahora está fijado (para la captura de «Fijado»). */
+    var mapaFijado by mutableStateOf(false)
+    override fun ahoraMapa(clave: String?) = if (vista.activa) Demo.ahoraMapa(mapaFijado) else null
+    override fun fijarMapa(clave: String?, mapa: FilaMapa): String? { mapaFijado = true; return "Fijado: se quedan en ${mapa.nombre} hasta que lo sueltes." }
+    override fun soltarMapa(): String? { mapaFijado = false; return "Soltado: el autopiloto vuelve a elegir el mapa." }
     override fun buscarObjetos(texto: String) = Demo.buscar(texto)
     override fun faltantes() = Demo.faltantes()
     override fun objeto(id: Int, clave: String?) = Demo.objeto(id, nombre(clave))
