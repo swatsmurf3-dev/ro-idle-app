@@ -1454,7 +1454,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (!x.cazando || aqui.isBlank()) return null
         val nombre = nombreMapa(aqui) ?: aqui
         val principal = x.ranura == null
-        val lista = if (principal && ServicioCaza.ranurasIndividuales == null) personajes().filter { it.cazando } else listOf(x)
+        // Los que cazan en este mapa ahora (v1.266): quien está en otro (la Plaza de EXP, la tienda) no suma su EXP a la de aquí.
+        val lista = if (principal && ServicioCaza.ranurasIndividuales == null)
+            personajes().filter { it.cazando && roidle.nucleo.Lugar.base(it.mapa) == aqui } else listOf(x)
         // Con la parte de cada uno cuando cazan juntos (v1.266), también la del que solo apoya: el juego se la da igual.
         val exps = lista.mapNotNull { it.expHora() }
         val exp = exps.sumOf { it.first }.takeIf { it > 0 && it.isFinite() }

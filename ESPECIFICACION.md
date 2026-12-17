@@ -8862,6 +8862,8 @@ La hoja de cuentas de la pantalla de conectar sigue igual, hecha con las mismas 
 - **El cálculo del grupo tampoco daba lo mismo a todos.** Es el que usa el autopiloto para elegir el mapa. Con la EXP repartida, le
   contaba a cada uno su propio nivel contra el de los monstruos (la tabla de la diferencia de nivel del servidor), así que el de menos
   nivel salía con otra cifra.
+- **Mapas › Ahora sumaba también lo de otros mapas.** Su EXP/h era la de todos los que cazaban, estuvieran donde estuvieran: a los
+  10 min, la EXP de Fenion en la Plaza se habría sumado a la de la Mazmorra.
 
 ### Qué cambia
 
@@ -8881,7 +8883,8 @@ menos de 15 min.
 - si no, lo calculado cazando solo.
 
 La EXP de clase y «sube en …» siguen a esa misma cifra. La usan el tablero, la ficha, «EXP del grupo/h», «De un vistazo» y Mapas ›
-Ahora. Mapas › Ahora ahora suma también la parte del que solo apoya.
+Ahora. Mapas › Ahora suma solo a los que cazan en ese mapa (quien está en otro, como la Plaza de EXP o la tienda, no suma la suya), y
+también la parte del que solo apoya.
 
 **4. En la pantalla:**
 - La EXP calculada lleva «≈» en el tablero, la ficha y «EXP del grupo/h», y «(calculada)» en «De un vistazo». El pie de la lente
@@ -8908,6 +8911,7 @@ para todos».
 - Al conectar, los que cazan juntos con la EXP repartida muestran la misma cifra con «≈», también el que solo apoya. Quien está en la
   Plaza de EXP dice «midiendo».
 - A los 10 min la cifra pierde la «≈» (es lo ganado) y queda parecida entre los que cazan juntos.
+- En Mapas, la EXP/h de «Ahora» no cuenta a quien está en la Plaza de EXP.
 - En «Copiar informe», la línea «EXP del grupo calculada».
 
 ### Comprobado
@@ -8920,4 +8924,6 @@ para todos».
   Con el cálculo de antes, la primera prueba falla.
 - `CapturasTest` · `00g-grupo-exp-calculada`: tres cazando juntos con «≈165 k», otro personaje en la Plaza con «midiendo», y
   «≈495 k» en «EXP del grupo/h».
-- La app: 6 archivos de prueba, 88 pruebas, todas bien. El núcleo: 211 archivos de prueba, 1.230 pruebas, todas bien.
+- `AppRealTest.ahoraSumaLaExpDeLosQueEstanEnElMapa`: la principal y un acompañante en el mapa, otro en la Plaza de EXP, una hora
+  conectados. «Ahora» da 699 k, lo de los dos que están ahí; sin el cambio daba 5,69 M.
+- La app: 6 archivos de prueba, 89 pruebas, todas bien. El núcleo: 211 archivos de prueba, 1.230 pruebas, todas bien.

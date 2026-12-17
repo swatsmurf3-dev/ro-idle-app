@@ -59,6 +59,9 @@ class AppRealTest {
     private fun parametros(): MutableMap<String, Long> =
         Registro::class.java.getDeclaredField("parametros").apply { isAccessible = true }.get(null) as MutableMap<String, Long>
 
+    /** La EXP ganada de la principal desde que conectó (la pone el servicio con lo que manda el juego). */
+    private fun ponerExpGanada(v: Double) = Registro::class.java.getDeclaredField("expGanada").apply { isAccessible = true }.setDouble(null, v)
+
     private fun limpiar() {
         Registro.activo = false
         Registro.paso = Paso.DETENIDO
@@ -638,6 +641,41 @@ class AppRealTest {
             roidle.app.ui.posicionEnElRanking(lista("b" to 10.0, "c" to 9.0), MetaMapa.EXP))
         assertNull(roidle.app.ui.posicionEnElRanking(lista("aqui" to 1.0), MetaMapa.OBJETO))
         assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * «Ahora» en Mapas (v1.266): la EXP por hora del mapa es la de los que cazan en él. Quien está en otro (la Plaza de EXP, la tienda) no
+     * suma la suya; antes sumaba la de todos los que cazaban, estuvieran donde estuvieran.
+     */
+    @Test
+    fun ahoraSumaLaExpDeLosQueEstanEnElMapa() {
+        simularPrincipal()
+        Registro.mapaActual = "pay_fild01"
+        val haceUnaHora = System.currentTimeMillis() - 3_600_000L
+        Registro.conectadoDesde = haceUnaHora
+        ponerExpGanada(400_000.0)
+        fun acompanante(ranura: Int, nombre: String, mapa: String, exp: Double) = Acompanante(ranura).apply {
+            this.nombre = nombre; this.mapa = mapa; paso = Paso.CAZANDO; conectadoDesde = haceUnaHora; expGanada = exp
+        }
+        val conmigo = acompanante(0, "Conmigo", "pay_fild01", 300_000.0)
+        val enLaPlaza = acompanante(1, "EnLaPlaza", "rockrdg2", 5_000_000.0)
+        Acompanantes.lista.addAll(listOf(conmigo, enLaPlaza))
+        try {
+            val (act, _) = abrir()
+            val ctl = act.controlador
+            ctl.refrescarYa(); esperar()
+            val aqui = listOf(PersonajePrincipal(act), PersonajeAcompanante(conmigo)).map { it.expHora() }
+            assertTrue("lo ganado de verdad (una hora conectados)", aqui.all { it?.second == true })
+            val a = ctl.ahoraMapa(null)
+            assertNotNull(a)
+            assertEquals(ControladorUi.compacto(aqui.sumOf { it!!.first }) to "EXP/h", a!!.cifras.first { it.second == "EXP/h" })
+            assertTrue(a.medido)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Acompanantes.lista.clear()
+            Registro.conectadoDesde = 0L
+            ponerExpGanada(0.0)
+        }
     }
 
     @Test
