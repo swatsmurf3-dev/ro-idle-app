@@ -427,7 +427,7 @@ class SesionTest {
         assertTrue(!o.getJSONObject("config").has("armazem"))
         // y el servidor contesta con un problema: queda en la bitácora
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_BOT, """{"v":1,"tipo":"resposta","requestId":${o.getInt("requestId")},"ok":false,"erro":"conflito","problemas":[]}"""))
-        assertTrue(lineas().contains("El bot no aceptó «aplicar»: la config cambió en otro lado mientras la editabas; vuelve a abrir la pestaña Bot (conflito)"))
+        assertTrue(lineas().contains("El bot no aceptó «aplicar»: la config cambió en otro lado mientras la editabas; vuelve a abrir su bot del juego (conflito)"))
     }
 
     @Test

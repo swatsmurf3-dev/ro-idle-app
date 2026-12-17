@@ -8716,3 +8716,130 @@ mapa que más les da exp».
 - `Motor276V264Test` (núcleo, 3 pruebas): la vida de los MVP, el Heirozoist en Niflheim y los drops nuevos. `BalanceV206Test`, con
   el contenido 276. `CatalogoOficialV242Test`, con los casos nuevos.
 - El núcleo: 210 archivos de prueba, 1.228 pruebas, todas bien. La app, en «Pruebas».
+
+## Todos los personajes de un vistazo: el diseño «Tablero» (v1.265, 17-dic-2026)
+
+**Pedido** (Angel): «Necesito que a tu criterio me propongas 1 diseño completamente nuevo de la app que sea sencillo o sea lo ideal
+para poder visualizar rápidamente todo y sin problemas de todos los personajes, analiza bien la app y lo que e pedido en otras
+conversaciones para que identifíques los problemas que e tenido». Con el diseño a la vista: «Solo quiero que revises a detalle con lupa
+por si se te escapa algo o si encuentras algo mejor, de lo contrario entonces aplica esto».
+
+### Lo que pasaba
+
+- Lo de cada personaje estaba repartido en cinco pestañas y una hoja:
+  - Grupo, con una tarjeta por personaje y una sola misión de cada uno;
+  - la ficha (Personaje), con sus partes en pestañas;
+  - Bot, con el autopiloto, los interruptores, lo que espera tu OK y el bot del juego de los 4;
+  - Registro, sin decir de quién era cada línea ni dejar ver las de uno solo;
+  - las cuentas, los perfiles y «Más ajustes», en una hoja aparte (el engranaje).
+- Para saber quién se quedó atrás había que entrar a cada ficha. Angel: «ya me sacan 20 niveles o más».
+- Lo que pedía tu atención salía en sitios distintos: el aviso de uno en su ficha, lo que quiere el autopiloto en Bot y las misiones
+  listas en Misiones.
+- No se veía lo de hoy de cada uno: cuánto cazó, la EXP, los monstruos y las muertes.
+- La mochila decía «guardar» sin decir por qué.
+- En Mapas, el riesgo calculado y lo medido se mezclaban.
+- Había textos de 10 y 11 sp, y botones y filas de menos de 40 dp. Todo lo importante iba en oro, y así nada resaltaba.
+
+### Qué cambia
+
+**1. Cuatro pestañas: Grupo · Mapas · Actividad · Ajustes.** La ficha de cada uno se abre desde Grupo, desde un aviso o desde Ajustes
+(`Pestana`, `EstadoNav.verPersonaje`). En la barra de abajo, Grupo lleva el número de lo que pide tu atención.
+
+**2. Grupo, la de inicio** (`PantallaGrupo`). Arriba, el nombre del grupo (el perfil en uso) y «Pausar». Debajo:
+- **Necesita tu atención**: dos a la vista y «Ver N más». Cada cosa viene con su botón:
+  - el aviso de uno («Comprar balas», «Elegir build», «Volver al automático», «Ver actividad»);
+  - lo que el autopiloto quiere hacer, con «Hazlo» y «Ahora no»;
+  - las misiones listas de todos, con «Entregar las N»;
+  - quien va 10 niveles o más detrás del más alto del grupo (`NIVELES_ATRAS`). Si son varios, van en una sola fila, con el nivel de
+    cada uno.
+
+  Sin nada, «Todo en orden». Lo de los niveles, una vez mirado, no vuelve hasta que cambien.
+- **El tablero**: una fila por personaje, con 5 lentes (`Lente`):
+  - Estado: qué hace, HP y SP, EXP/h;
+  - Misiones: todas las de cada uno con lo que llevan, y su pase;
+  - Daño: monstruos por hora, muertes y daño o cura por segundo;
+  - Niveles: cuánto lleva del nivel, cuándo sube, lo de hoy y cuántos niveles va atrás;
+  - Equipo: el refino del arma, las mejoras, lo vacío y el peso.
+
+  Tocar una fila abre la ficha.
+- **Ahora**: lo que caza el grupo y para qué (la misión del piloto con sus objetivos), con la EXP/h del grupo, el daño por segundo y
+  el botín de hoy.
+- **Lo último**: las 3 últimas líneas, cada una con de quién es.
+
+**3. La ficha** (`PantallaPersonaje`):
+- Arriba van «‹ Grupo» y un selector con los demás personajes, cada uno con su punto de estado.
+- La cabecera muestra el nombre, la clase, si es la principal o qué acompañante es, y la EXP/h.
+- Debajo, la franja de qué hace. Después, el nivel y la clase con su barra. El nivel sale en ámbar si va atrás, con «N atrás · sube
+  en …».
+- HP y SP llevan su barra. Debajo, la poción y cuánto dura.
+- **Haciendo ahora** muestra:
+  - la misión del piloto con sus objetivos y el premio, o a quién ayuda en grupo;
+  - si está parado, por qué;
+  - el mapa con su riesgo, la munición que falta, el peso, el zeny y el botín de hoy;
+  - lo de hoy en cuatro cifras: cazando, EXP, monstruos y muertes.
+- **Las partes, plegables** (`Plegable`; Misiones y Equipo, abiertas de entrada): Misiones, Equipo (en cuadrícula), Pase de Batalla,
+  Build, Habilidades, Mochila, Daño y Bot del juego.
+  - Cada una dice en su línea lo principal, aunque esté cerrada.
+  - En la mochila, lo que guarda dice por qué («Lo guarda: lo pide el refino de su arma»).
+  - El bot del juego de cada uno se edita aquí (antes, Bot › Bot del juego).
+  - Al abrir la ficha desde un aviso o desde Ajustes, se abre la parte que toca y la pantalla baja hasta ella.
+- Abajo: «Jugar a mano» y «Copiar informe».
+
+**4. Mapas** (`PantallaMapas`), con lo mismo de antes:
+- «Ahora» lleva «Medido aquí»: las muertes de verdad donde cazan ahora. El riesgo de los demás mapas es calculado.
+- La lista va en una sola tarjeta. Cada mapa se abre sin que se abra otro.
+- Si no es para el grupo, hay un selector de personaje.
+
+**5. Actividad, antes Registro** (`PantallaActividad`):
+- **Hoy, desde las 00:00**: la EXP, los monstruos, el botín y las muertes de todos, y cuánto cazó cada uno.
+- Dos filtros: de quién (solo con más de uno) y de qué tipo (avisos, misiones, niveles, botín y tienda, mapas y bot).
+- Cada línea dice de quién es. Una con el nombre de uno («[Bruma] …», «Compra [Bruma]: …») va a ese personaje (`quienDeLinea`); una
+  sin nombre, a la principal.
+- «Copiar informe» lleva cómo está cada uno, el diagnóstico y el registro. Es el mismo botón que está en Ajustes y en la ficha.
+
+**6. Ajustes** (`PantallaAjustes`), lo que antes estaba en Bot y en la hoja de Cuentas, en este orden:
+- **Autopiloto**: el modo, dónde cazan y qué hará, y cuántos cambios esperan tu OK en Grupo.
+- **Lo que hace solo**: los interruptores, cada uno con sus opciones, su ayuda y lo último que hizo.
+- **Bot del juego**: los 4, cada uno con su modo, sus habilidades y su poción. Tocar a uno abre su ficha en el bot.
+- **Cuentas** (y «Guardar tus cuentas») y **Perfiles de equipo**.
+- **Cupón** y **Más ajustes** (los paneles de siempre).
+- **App**: las actualizaciones y el informe para el chat. Al final, «Desconectar».
+
+La hoja de cuentas de la pantalla de conectar sigue igual, hecha con las mismas piezas.
+
+**7. El tema nuevo** (`Tema.kt`, `Hud.kt`):
+- El fondo es azul noche (#0E1016) y el acento es lila (#A493FF). El oro queda solo para el zeny, el refino y los premios.
+- La letra es Inter para los textos y Space Grotesk para las cifras (en lugar de Nunito y Fredoka). Las licencias OFL van en
+  `assets/licencias`.
+- Los textos son de 12 sp o más, y los botones y las filas tocables, de 40 a 44 dp o más.
+
+**8. Lo que la app manda a la pantalla**:
+- Lo de hoy de cada uno (`HoyVista`, del progreso del día).
+- El motivo de lo que guarda la mochila (`Registro.motivoParaGuardar`; `sePuedeVender` sigue igual, encima de ella).
+- De quién es cada línea del registro (`LineaVista.quien`).
+- Los textos que nombraban las pestañas de antes ahora dicen «Ajustes › …», «arriba en Grupo» y «Ver actividad».
+
+### Lo que queda
+
+- La lente elegida y las partes abiertas de la ficha no se guardan al cerrar la app: vuelven a Estado, Misiones y Equipo.
+- En Actividad, una línea sin nombre se cuenta de la principal, aunque hable de todo el grupo («Viajo a …» la escribe ella).
+- El diseño de referencia es el lienzo «Tablero» (5 pantallas), que se hizo antes de aplicarlo.
+
+### Comprobar en vivo
+
+- Al abrir, Grupo con «Necesita tu atención» y el número en la barra de abajo. «Entregar las N» entrega las listas de todos.
+- Las 5 lentes del tablero, sin que se corte ninguna; tocar a uno abre su ficha y «‹ Grupo» vuelve.
+- En Ajustes › Bot del juego, tocar a uno abre su ficha con el bot abierto y la pantalla baja hasta él.
+- En Actividad, elegir a uno cambia «Hoy» y deja solo sus líneas.
+- En la mochila de la ficha, cada cosa guardada con su motivo.
+
+### Comprobado
+
+- `CapturasTest` (53 capturas con los datos de ejemplo):
+  - Grupo con cada lente y con todo lo que pide tu atención;
+  - la ficha entera y cada parte, el detalle del refino y el de la mejor opción;
+  - Mapas, Ajustes entera y Actividad (de todos, de uno y solo avisos);
+  - la pausa, las cuentas, conectar y crear cuenta.
+- `AppRealTest` (con la app de verdad): cada lente, la ficha con todas sus partes abiertas, Mapas, Actividad, Ajustes, el bot del juego
+  en la ficha y lo que espera tu OK en Grupo.
+- La app: 6 archivos de prueba, 87 pruebas, todas bien. El núcleo: 210 archivos de prueba, 1.228 pruebas, todas bien.

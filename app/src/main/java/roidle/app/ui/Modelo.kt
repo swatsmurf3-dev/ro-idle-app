@@ -89,7 +89,14 @@ enum class UsoHabilidad(val texto: String) { ATAQUE("Ataque"), APOYO("Apoyo"), P
 @Immutable data class HabilidadVista(val nombre: String, val nivel: Int, val uso: UsoHabilidad)
 
 enum class EtiquetaObjeto { CARTA, REFINO }
-@Immutable data class FilaMochila(val nombre: String, val cantidad: Int, val etiqueta: EtiquetaObjeto?, val valor: String)
+/**
+ * Un objeto de la mochila: [valor], lo que da en la tienda («2.120 z»), o «guardar»; [motivo] (v1.265), por qué lo guarda («es de su
+ * build», «para refinar», «la pide una misión»…; null = lo vende). Antes decía solo «guardar» y no se sabía por qué.
+ */
+@Immutable data class FilaMochila(val nombre: String, val cantidad: Int, val etiqueta: EtiquetaObjeto?, val valor: String, val motivo: String? = null)
+
+/** Lo de hoy de un personaje (v1.265, del progreso del día): cuánto cazó, la EXP, los monstruos y las muertes. */
+@Immutable data class HoyVista(val minutos: Int, val exp: Long, val monstruos: Long, val muertes: Int)
 
 /** Qué pide un objetivo de misión (v1.250): cazar un monstruo, juntar un objeto u otra cosa (hablar con alguien, llegar a un lugar). */
 enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), OTRO("map-pin") }
@@ -207,7 +214,7 @@ enum class FuenteCaza(val texto: String, val icono: String) {
 @Immutable data class PocionElegible(val id: Int, val nombre: String, val cantidad: Int, val elegida: Boolean)
 @Immutable data class MonstruoEvitable(val especie: String, val nombre: String, val evitado: Boolean)
 
-/** El bot del servidor de un personaje (lo que se edita en Bot › Bot del juego): el borrador, sin guardar hasta «Guardar en el juego». */
+/** El bot del servidor de un personaje (lo que se edita en su ficha › Bot del juego): el borrador, sin guardar hasta «Guardar en el juego». */
 @Immutable data class BotJuegoVista(
     /** 0 Básico · 1 Skills + básico · 2 Solo skills. */
     val modoAtaque: Int,
@@ -274,6 +281,8 @@ sealed interface CambioBot {
     val combate: CombateVista? = null,
     /** La EXP base por hora en número (v1.250, para la suma del grupo); null si no se sabe. */
     val expHoraValor: Double? = null,
+    /** Lo de hoy (v1.265): para ver quién se quedó parado. */
+    val hoy: HoyVista? = null,
 )
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
@@ -348,7 +357,8 @@ sealed interface CambioBot {
 enum class TipoLinea(val icono: String) {
     ALERTA("triangle-alert"), BOTIN("gem"), TIENDA("coins"), NIVEL("arrow-up"), MAPA("map-pin"), BOT("bot"), MISION("scroll-text"), RED("check")
 }
-@Immutable data class LineaVista(val hora: String, val tipo: TipoLinea, val texto: String)
+/** Una línea de Actividad: [quien] (v1.265), de qué personaje es (null = de la principal o de todos); [texto] va sin su nombre delante. */
+@Immutable data class LineaVista(val hora: String, val tipo: TipoLinea, val texto: String, val quien: String? = null)
 
 // ── Mapas ─────────────────────────────────────────────────────────────────────────────────────
 

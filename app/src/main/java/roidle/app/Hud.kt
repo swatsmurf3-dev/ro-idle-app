@@ -20,29 +20,29 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * El estilo de los paneles de antes que siguen en Cuentas › Más ajustes, con los colores y las fuentes del diseño «noche y oro»
- * (v1.201): azul noche, dorado y crema, títulos en Fredoka, el resto en Nunito y esquinas redondeadas. Las pantallas nuevas son de
- * Compose (paquete ui); aquí viven las piezas que arma MainActivity.
+ * El estilo de los paneles de antes que siguen en Ajustes › Más ajustes, con los colores y las letras del diseño «Tablero» (v1.265;
+ * antes «noche y oro», v1.201): fondo casi negro, acento violeta, cifras y títulos en Space Grotesk y el texto en Inter. Las pantallas
+ * nuevas son de Compose (paquete ui); aquí viven las piezas que arma MainActivity.
  */
 object Hud {
-    val FONDO = Color.parseColor("#0A0F1E")
-    val FONDO_NAV = Color.parseColor("#070B16")
-    val PANEL = Color.parseColor("#121A2E")
-    val LINEA = Color.parseColor("#26304D")
-    val LINEA2 = Color.parseColor("#2F3A5C")
-    val TINTA = Color.parseColor("#F3E9D2")
-    val TENUE = Color.parseColor("#B5AE9E")
-    val APAGADO = Color.parseColor("#5E6178")
-    /** El acento (se llamaba cian en el estilo de antes): el dorado del diseño. */
-    val CIAN = Color.parseColor("#E8BE6A")
-    /** El texto sobre el dorado. */
-    val CIAN_OSCURO = Color.parseColor("#2B1D06")
-    val AMBAR = Color.parseColor("#F2A65A")
-    val AMBAR_OSCURO = Color.parseColor("#2A1806")
-    val ROJO = Color.parseColor("#EF6B63")
+    val FONDO = Color.parseColor("#0E1016")
+    val FONDO_NAV = Color.parseColor("#12141B")
+    val PANEL = Color.parseColor("#171A23")
+    val LINEA = Color.parseColor("#2A2F3D")
+    val LINEA2 = Color.parseColor("#3A4050")
+    val TINTA = Color.parseColor("#EEF0F6")
+    val TENUE = Color.parseColor("#AEB4C3")
+    val APAGADO = Color.parseColor("#7C8396")
+    /** El acento (se llamaba cian en el estilo de antes): el violeta del diseño «Tablero» (v1.265; antes, el dorado). */
+    val CIAN = Color.parseColor("#A493FF")
+    /** El texto sobre el acento. */
+    val CIAN_OSCURO = Color.parseColor("#0E1016")
+    val AMBAR = Color.parseColor("#F3B54A")
+    val AMBAR_OSCURO = Color.parseColor("#2E2614")
+    val ROJO = Color.parseColor("#F36F68")
     val ROJO_SUAVE = Color.parseColor("#F4A19B")
-    val ROJO_FONDO = Color.parseColor("#2A1418")
-    val AZUL = Color.parseColor("#6EA8FF")
+    val ROJO_FONDO = Color.parseColor("#35191B")
+    val AZUL = Color.parseColor("#6FA8FF")
 
     private var titulos: Typeface? = null
     private var titulosMedio: Typeface? = null
@@ -56,19 +56,19 @@ object Hud {
         densidad = c.resources.displayMetrics.density
         if (titulos != null) return
         fun f(id: Int, r: Typeface) = try { c.resources.getFont(id) } catch (e: Exception) { r }
-        titulos = f(R.font.fredoka_semibold, Typeface.DEFAULT_BOLD)
-        titulosMedio = f(R.font.nunito_semibold, Typeface.DEFAULT)
-        mono = f(R.font.nunito_extrabold, Typeface.DEFAULT_BOLD)
-        monoNegrita = f(R.font.nunito_black, Typeface.DEFAULT_BOLD)
+        titulos = f(R.font.space_grotesk_semibold, Typeface.DEFAULT_BOLD)
+        titulosMedio = f(R.font.inter_medium, Typeface.DEFAULT)
+        mono = f(R.font.inter_semibold, Typeface.DEFAULT_BOLD)
+        monoNegrita = f(R.font.space_grotesk_bold, Typeface.DEFAULT_BOLD)
     }
 
-    /** Títulos: Fredoka. */
+    /** Títulos: Space Grotesk 600. */
     fun titulo() = titulos ?: Typeface.DEFAULT_BOLD
-    /** Texto: Nunito 600. */
+    /** Texto: Inter 500. */
     fun medio() = titulosMedio ?: Typeface.DEFAULT
-    /** Rótulos y botones: Nunito 800 (se llamaba «mono» en el estilo de antes). */
+    /** Rótulos y botones: Inter 600 (se llamaba «mono» en el estilo de antes). */
     fun mono() = mono ?: Typeface.DEFAULT_BOLD
-    /** Números: Nunito 900. */
+    /** Números: Space Grotesk 700. */
     fun monoNegrita() = monoNegrita ?: Typeface.DEFAULT_BOLD
 }
 
@@ -138,7 +138,7 @@ class Piezas(private val c: Context) {
         setLineSpacing(dpf(2f), 1f)
     }
 
-    /** Rótulo pequeño en mayúsculas (Nunito 800), como «PASE DE BATALLA». */
+    /** Rótulo pequeño en mayúsculas (Inter 600), como «PASE DE BATALLA». */
     fun rotulo(t: String, color: Int = Hud.TENUE, tam: Float = 10.5f) = texto(t.uppercase(), color, tam, Hud.mono()).apply { letterSpacing = 0.07f }
 
     fun numero(t: String, color: Int = Hud.TINTA, tam: Float = 22f) = texto(t, color, tam, Hud.monoNegrita())

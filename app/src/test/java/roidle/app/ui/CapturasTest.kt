@@ -44,24 +44,40 @@ class CapturasTest {
         act.window.decorView.captureRoboImage("build/capturas/$nombre.png")
     }
 
-    // v1.250: Grupo es la pestaña de inicio; la ficha de cada uno (Personaje) se abre desde ahí.
+    // v1.265: Grupo es la pestaña de inicio: lo que necesita tu atención, el tablero de los 4 (con sus lentes) y lo que hacen ahora.
     @Test fun grupoResumen() = capturar("00-grupo-resumen")
     @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun grupoResumenAlto() = capturar("00a-grupo-resumen-alto")
-    @Test @Config(qualifiers = "w396dp-h2600dp-xhdpi") fun grupoMisiones() = capturar("00b-grupo-misiones") { it.seccionGrupo = SeccionGrupo.MISIONES }
-    @Test fun grupoMisionesDeUno() = capturar("00c-grupo-misiones-de-uno") { it.seccionGrupo = SeccionGrupo.MISIONES; it.filtroMisiones = "a0" }
-    @Test fun grupoCombate() = capturar("00d-grupo-combate") { it.seccionGrupo = SeccionGrupo.COMBATE }
+    @Test @Config(qualifiers = "w396dp-h2600dp-xhdpi") fun grupoMisiones() = capturar("00b-grupo-misiones") { it.lente = Lente.MISIONES }
+    @Test fun grupoNiveles() = capturar("00c-grupo-niveles") { it.lente = Lente.NIVELES }
+    @Test fun grupoDano() = capturar("00d-grupo-dano") { it.lente = Lente.DANO }
+    @Test fun grupoEquipo() = capturar("00e-grupo-equipo") { it.lente = Lente.EQUIPO }
+    @Test fun grupoAtencionEntera() = capturar("00f-grupo-atencion-entera") { it.verTodaAtencion = true }
+    // La ficha de cada uno: arriba lo de siempre (niveles, vida, maná, lo que hace ahora y lo de hoy); abajo, las partes plegables.
     @Test fun personajeResumen() = capturar("01-personaje-resumen") { it.pestana = Pestana.PERSONAJE }
-    @Test fun personajeResumenAbajo() = capturar("01b-personaje-combate", bajar = 560) { it.pestana = Pestana.PERSONAJE }
+    @Test @Config(qualifiers = "w396dp-h2400dp-xhdpi") fun personajeEntero() = capturar("01a-personaje-entero") { it.pestana = Pestana.PERSONAJE }
     @Test fun personajeConAviso() = capturar("02-personaje-con-aviso") { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
-    @Test fun equipo() = capturar("03-equipo", bajar = 197) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
-    @Test fun detalleRefino() = capturar("04-detalle-refino", bajar = 197, despues = { it.detalle = "p|2" }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
-    @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", bajar = 197, despues = { it.detalle = "p|3" }) {
-        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO
+    @Test fun personajeApoyo() = capturar("02b-personaje-apoyo") { it.pestana = Pestana.PERSONAJE; it.elegido = "a2" }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =
+        capturar("03-equipo") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO) }
+    @Test fun detalleRefino() = capturar("04-detalle-refino", despues = { it.detalle = "p|2" }) {
+        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO)
     }
-    @Test fun build() = capturar("06-build", bajar = 62) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
-    @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun misiones() = capturar("07-misiones", bajar = 174) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MISIONES }
-    @Test fun habilidades() = capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.HABILIDADES }
-    @Test fun mochila() = capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MOCHILA }
+    @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", despues = { it.detalle = "p|3" }) {
+        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO)
+    }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun build() =
+        capturar("06-build") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.BUILD) }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun habilidades() =
+        capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.HABILIDADES) }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mochila() =
+        capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.MOCHILA) }
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun dano() =
+        capturar("06d-dano") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.COMBATE, Seccion.PASE) }
+    @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun misiones() =
+        capturar("07-misiones") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.MISIONES) }
+    // Entero (el bajar solo hasta la parte pedida espera con delay, que en Robolectric no avanza con el reloj de la prueba).
+    @Test @Config(qualifiers = "w396dp-h3300dp-xhdpi") fun botDelJuego() =
+        capturar("12-bot-del-juego-alto") { it.verPersonaje("p", Seccion.BOT); it.abiertas = setOf(Seccion.BOT) }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
     // v1.257: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
     @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
@@ -78,17 +94,19 @@ class CapturasTest {
         it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.objeto = ObjetoBuscable(984, "Oridecon", TipoObjeto.REFINO)
     }
     @Test fun mapasBusqueda() = capturar("10b-mapas-busqueda") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.busqueda = "car" }
-    // v1.258: Bot en dos partes; la de la app, entera (el modo, lo que espera tu OK y los interruptores en grupos con lo último que hicieron).
-    @Test fun botLaApp() = capturar("11-bot-la-app") { it.pestana = Pestana.BOT }
-    @Test @Config(qualifiers = "w396dp-h2100dp-xhdpi") fun botLaAppEntera() = capturar("11b-bot-la-app-entera") { it.pestana = Pestana.BOT }
-    @Test @Config(qualifiers = "w396dp-h1850dp-xhdpi") fun botDelJuego() =
-        capturar("12-bot-del-juego-alto") { it.pestana = Pestana.BOT; it.seccionBot = 1 }
-    @Test fun registro() = capturar("13-registro") { it.pestana = Pestana.REGISTRO }
+    // v1.265: Ajustes junta el autopiloto, lo que hace solo, el bot del juego de cada uno, las cuentas, los perfiles y la app.
+    @Test fun ajustes() = capturar("11-ajustes") { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h4700dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
+    // v1.265: Actividad (lo de hoy, de quién y de qué tipo) en lugar de Registro.
+    @Test fun actividad() = capturar("13-actividad") { it.pestana = Pestana.ACTIVIDAD }
+    @Test fun actividadDeUno() = capturar("13b-actividad-de-uno") { it.pestana = Pestana.ACTIVIDAD; it.quienActividad = "Arkan" }
+    @Test fun actividadAvisos() = capturar("13c-actividad-avisos") { it.pestana = Pestana.ACTIVIDAD; it.tipoActividad = 1 }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
     // v1.261: una cuenta abierta (su usuario, su contraseña y su personaje se copian con un toque) y «Guardar tus cuentas».
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCopiar() = capturar("14b-cuentas-copiar") { it.cuentas = true; it.cuentaAbierta = "p" }
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
     @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
+    @Test fun pausaActividad() = capturar("15c-pausa-actividad", ControlDemo(pausados = true)) { it.pestana = Pestana.ACTIVIDAD }
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
     // v1.256: crear cuenta y personaje en la pantalla de inicio.
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonaje() =
@@ -127,5 +145,7 @@ class CapturasTest {
         it.copiadas = listOf(CredencialVista("mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion"), CredencialVista("diego_sil883", "Pn4xKf8Vt2Ms"),
             CredencialVista("lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn"))
     }
-    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
+    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) {
+        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.BUILD)
+    }
 }

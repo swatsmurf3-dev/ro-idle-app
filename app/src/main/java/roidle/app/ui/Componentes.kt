@@ -169,41 +169,39 @@ fun Modifier.filaTocable(fondo: Color = Color.Transparent, alTocar: () -> Unit):
 
 // ── Piezas ──────────────────────────────────────────────────────────────────────────────────────
 
-/** El rombo dorado de 7×7 de los títulos y del límite automático. */
+/** El rombo de 7×7 del límite automático del refino. */
 @Composable
 fun Rombo(color: Color = ro.oro, tam: Float = 7f, modifier: Modifier = Modifier) {
     Box(modifier.size(tam.dp).rotate(45f).background(color))
 }
 
 /**
- * El título ornamental de todas las pantallas: rombo, título en Fredoka ([tam]: 32 el nombre, 28 las pantallas, 24 las
- * subsecciones), una raya que se desvanece y, a la derecha, un dato o una acción.
+ * El título de una pantalla o de una hoja (v1.265, «Tablero»: solo el título en Space Grotesk, sin el rombo ni la raya de antes) y, a la
+ * derecha, un dato o una acción. [tam]: el del diseño de antes (32 el nombre, 28 las pantallas, 24 las subsecciones), un poco más chico.
  */
 @Composable
 fun TituloOrnamental(texto: String, tam: Float = 28f, modifier: Modifier = Modifier, derecha: (@Composable RowScope.() -> Unit)? = null) {
     val c = ro
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Rombo(c.oro)
-        Texto(texto, fredoka(tam, c.tinta, alto = 1.05f), lineas = 1, corte = TextOverflow.Ellipsis)
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(c.oro.al(0.5f), Color.Transparent))))
+        Texto(texto, cifra(tam * 0.82f, c.tinta, alto = 1.1f, peso = 700), Modifier.weight(1f), lineas = 1, corte = TextOverflow.Ellipsis)
         derecha?.invoke(this)
     }
 }
 
 /** Una tarjeta: fondo, borde de 1 y radio. [contenido] va en una columna con [relleno] y [espacio]. */
 @Composable
-fun Tarjeta(modifier: Modifier = Modifier, radio: Float = 20f, borde: Color = ro.borde, fondo: Color = ro.superficie, degradado: Boolean = false,
+fun Tarjeta(modifier: Modifier = Modifier, radio: Float = 16f, borde: Color = ro.borde, fondo: Color = ro.superficie, degradado: Boolean = false,
             relleno: PaddingValues = PaddingValues(16.dp), espacio: Float = 0f, contenido: @Composable ColumnScope.() -> Unit) {
-    val c = ro
-    val forma = redondo(radio)
-    val fondoM = if (degradado) Modifier.background(Brush.verticalGradient(listOf(c.superficieAlta, c.superficie)), forma) else Modifier.background(fondo, forma)
+    val forma = redondo(radio.coerceAtMost(16f))
+    // v1.265: plana (el degradado de antes ya no va: [degradado] queda por las llamadas).
+    val fondoM = Modifier.background(fondo, forma)
     Column(modifier.then(fondoM).marco(borde, forma).clip(forma).padding(relleno), verticalArrangement = Arrangement.spacedBy(espacio.dp), content = contenido)
 }
 
 /** Una tarjeta-lista (radio 18): las filas van una debajo de otra con un separador. */
 @Composable
-fun TarjetaLista(modifier: Modifier = Modifier, radio: Float = 18f, borde: Color = ro.borde, contenido: @Composable ColumnScope.() -> Unit) {
-    val forma = redondo(radio)
+fun TarjetaLista(modifier: Modifier = Modifier, radio: Float = 16f, borde: Color = ro.borde, contenido: @Composable ColumnScope.() -> Unit) {
+    val forma = redondo(radio.coerceAtMost(16f))
     Column(modifier.fillMaxWidth().background(ro.superficie, forma).marco(borde, forma).clip(forma), content = contenido)
 }
 
@@ -217,37 +215,37 @@ fun PildoraTexto(texto: String, color: Color, modifier: Modifier = Modifier, tam
                  relleno: PaddingValues = PaddingValues(horizontal = 9.dp, vertical = 4.dp), anchoMin: Dp = 0.dp) {
     Box(modifier.background(fondo, Pildora).then(if (anchoMin > 0.dp) Modifier.widthIn(min = anchoMin) else Modifier).padding(relleno),
         contentAlignment = Alignment.Center) {
-        Texto(texto, nunito(tam, 800, color), lineas = 1, alinear = TextAlign.Center)
+        Texto(texto, letra(tam, 600, color), lineas = 1, alinear = TextAlign.Center)
     }
 }
 
-/** Un chip de sección o de filtro (Resumen · Equipo · …). */
+/** Un chip de filtro o de lente (Estado · Misiones · …): elegido, violeta; si no, la tarjeta con su borde. */
 @Composable
 fun Chip(texto: String, activo: Boolean, modifier: Modifier = Modifier, relleno: PaddingValues = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
          alTocar: () -> Unit) {
     val c = ro
-    val fondo by animateColorAsState(if (activo) c.oro else Color.Transparent, tween(250), label = "chipFondo")
-    val borde by animateColorAsState(if (activo) c.oro else c.borde, tween(250), label = "chipBorde")
-    val tinta by animateColorAsState(if (activo) c.sobreOro else c.tinta2, tween(250), label = "chipTinta")
-    Box(modifier.background(fondo, Pildora).marco(borde, Pildora).clip(Pildora).clickable(remember { MutableInteractionSource() }, null, onClick = alTocar)
-        .padding(relleno)) {
-        Texto(texto, nunito(13f, 800, tinta), lineas = 1)
+    val fondo by animateColorAsState(if (activo) c.acentoFondo else c.superficie, tween(250), label = "chipFondo")
+    val borde by animateColorAsState(if (activo) c.acento else c.borde, tween(250), label = "chipBorde")
+    val tinta by animateColorAsState(if (activo) c.acentoTinta else c.tintaSuave, tween(250), label = "chipTinta")
+    Box(modifier.heightIn(min = 40.dp).background(fondo, Pildora).marco(borde, Pildora).clip(Pildora)
+        .clickable(remember { MutableInteractionSource() }, null, onClick = alTocar).padding(relleno), contentAlignment = Alignment.Center) {
+        Texto(texto, letra(13.5f, if (activo) 600 else 500, tinta), lineas = 1)
     }
 }
 
 /** El control segmentado (EXP · Zeny · Objeto · Mejora; Apagado · Me pregunta · Automático…). */
 @Composable
-fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier = Modifier, tam: Float = 13.5f, pesoInactivo: Int = 700,
+fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier = Modifier, tam: Float = 13.5f, pesoInactivo: Int = 500,
                       alElegir: (Int) -> Unit) {
     val c = ro
-    Row(modifier.fillMaxWidth().marco(c.borde, redondo(14f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier.fillMaxWidth().background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         opciones.forEachIndexed { i, t ->
             val activa = i == elegida
-            val fondo by animateColorAsState(if (activa) c.oro else Color.Transparent, tween(250), label = "segFondo")
-            val tinta by animateColorAsState(if (activa) c.sobreOro else c.tinta2, tween(250), label = "segTinta")
+            val fondo by animateColorAsState(if (activa) c.acentoFondo else Color.Transparent, tween(250), label = "segFondo")
+            val tinta by animateColorAsState(if (activa) c.acentoTinta else c.tinta2, tween(250), label = "segTinta")
             Box(Modifier.weight(1f).heightIn(min = 42.dp).background(fondo, redondo(11f)).clip(redondo(11f))
                 .clickable(remember { MutableInteractionSource() }, null) { alElegir(i) }, contentAlignment = Alignment.Center) {
-                Texto(t, nunito(tam, if (activa) 800 else pesoInactivo, tinta), lineas = 1, alinear = TextAlign.Center)
+                Texto(t, letra(tam, if (activa) 600 else pesoInactivo, tinta), lineas = 1, alinear = TextAlign.Center)
             }
         }
     }
@@ -257,8 +255,8 @@ fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier =
 @Composable
 fun Interruptor(encendido: Boolean, modifier: Modifier = Modifier, alCambiar: (Boolean) -> Unit) {
     val c = ro
-    val fondo by animateColorAsState(if (encendido) c.oro else c.borde, tween(250), label = "intFondo")
-    val perilla by animateColorAsState(if (encendido) c.sobreOro else c.tinta3, tween(250), label = "intPerilla")
+    val fondo by animateColorAsState(if (encendido) c.acento else c.borde, tween(250), label = "intFondo")
+    val perilla by animateColorAsState(if (encendido) c.fondo else c.tinta3, tween(250), label = "intPerilla")
     val x by animateDpAsState(if (encendido) 20.dp else 0.dp, tween(300, easing = CurvaInterruptor), label = "intX")
     Box(modifier.size(50.dp, 30.dp).background(fondo, redondo(15f)).clip(redondo(15f))
         .clickable(remember { MutableInteractionSource() }, null) { alCambiar(!encendido) }.padding(3.dp)) {
@@ -268,7 +266,7 @@ fun Interruptor(encendido: Boolean, modifier: Modifier = Modifier, alCambiar: (B
 
 /** Una barra con carril: el relleno ([color] o [degradado]) cambia de largo en 0,7 s con rebote. */
 @Composable
-fun Barra(fraccion: Float, modifier: Modifier = Modifier, alto: Float = 10f, radio: Float = alto / 2f, color: Color = ro.oro,
+fun Barra(fraccion: Float, modifier: Modifier = Modifier, alto: Float = 10f, radio: Float = alto / 2f, color: Color = ro.acento,
           degradado: List<Color>? = null, carril: Color = ro.borde, duracion: Int = 700, curva: androidx.compose.animation.core.Easing = CurvaBarra,
           redondoRelleno: Boolean = true) {
     val f by animateFloatAsState(fraccion.coerceIn(0f, 1f), tween(duracion, easing = curva), label = "barra")
@@ -283,14 +281,14 @@ fun Barra(fraccion: Float, modifier: Modifier = Modifier, alto: Float = 10f, rad
 
 // ── Botones ─────────────────────────────────────────────────────────────────────────────────────
 
-/** El botón dorado (acción principal). */
+/** El botón principal (v1.265: claro con el texto oscuro; antes dorado): la acción que se espera («Hazlo», «Entregar», «Ir a cazar aquí»). */
 @Composable
-fun BotonOro(texto: String, modifier: Modifier = Modifier, alto: Float = 52f, radio: Float = 14f, tam: Float = 15f, activo: Boolean = true,
-             alTocar: () -> Unit) {
+fun BotonPrincipal(texto: String, modifier: Modifier = Modifier, alto: Float = 48f, radio: Float = 12f, tam: Float = 14.5f, activo: Boolean = true,
+                   alTocar: () -> Unit) {
     val c = ro
-    Box(modifier.heightIn(min = alto.dp).presionable(activo = activo, alTocar = alTocar).background(c.oro, redondo(radio)),
-        contentAlignment = Alignment.Center) {
-        Texto(texto, nunito(tam, 800, c.sobreOro), lineas = 1, alinear = TextAlign.Center)
+    Box(modifier.heightIn(min = alto.dp).presionable(activo = activo, alTocar = alTocar).background(if (activo) c.boton else c.deshabilitado, redondo(radio))
+        .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Texto(texto, letra(tam, 600, if (activo) c.sobreBoton else c.tinta3), lineas = 1, alinear = TextAlign.Center)
     }
 }
 
@@ -303,17 +301,17 @@ fun BotonSecundario(texto: String, modifier: Modifier = Modifier, alto: Float = 
         .marco(c.bordeFuerte, redondo(radio)).padding(relleno),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         if (icono != null) Icono(icono, c.tinta, 16f)
-        Texto(texto, nunito(tam, 800, c.tinta), lineas = 1)
+        Texto(texto, letra(tam, 600, c.tinta), lineas = 1)
     }
 }
 
 /** El botón delineado (dorado por omisión; rojo para «Desconectar a todos»). */
 @Composable
-fun BotonDelineado(texto: String, modifier: Modifier = Modifier, color: Color = ro.oro, borde: Color = color.al(0.6f), alto: Float = 52f,
+fun BotonDelineado(texto: String, modifier: Modifier = Modifier, color: Color = ro.acento, borde: Color = color.al(0.6f), alto: Float = 48f,
                    radio: Float = 14f, tam: Float = 15f, alTocar: () -> Unit) {
     Box(modifier.heightIn(min = (alto + 2).dp).presionable(alTocar = alTocar).marco(borde, redondo(radio)).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) {
-        Texto(texto, nunito(tam, 800, color), lineas = 2, alinear = TextAlign.Center)
+        Texto(texto, letra(tam, 600, color), lineas = 2, alinear = TextAlign.Center)
     }
 }
 

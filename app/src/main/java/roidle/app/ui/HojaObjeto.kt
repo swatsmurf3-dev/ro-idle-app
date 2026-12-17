@@ -83,14 +83,14 @@ fun HojaObjeto(p: VistaPersonaje, f: FilaEquipo, control: ControlUi, nav: Estado
         // Encabezado: ranura, «+7 Mandoble» y sus datos.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Texto(f.ranura.uppercase(), rotulo(c.oro))
+                Texto(f.ranura.uppercase(), rotulo(c.acento))
                 Row {
-                    if (f.refino > 0) Texto("+${f.refino}", fredoka(28f, c.oro, alto = 1.1f),
+                    if (f.refino > 0) Texto("+${f.refino}", cifra(28f, c.oro, alto = 1.1f),
                         Modifier.alignByBaseline().graphicsLayer { scaleX = pop.value; scaleY = pop.value })
-                    Texto((if (f.refino > 0) " " else "") + f.nombre, fredoka(28f, c.tinta, alto = 1.1f), Modifier.alignByBaseline())
+                    Texto((if (f.refino > 0) " " else "") + f.nombre, cifra(28f, c.tinta, alto = 1.1f), Modifier.alignByBaseline())
                 }
                 val datos = listOfNotNull(f.datos, if (f.cartas > 0) "${f.cartas} carta${if (f.cartas > 1) "s" else ""}" else null).joinToString(" · ")
-                if (datos.isNotEmpty()) Texto(datos, nunito(13f, 700, c.tinta2))
+                if (datos.isNotEmpty()) Texto(datos, letra(13f, 500, c.tinta2))
             }
             BotonIcono("x", color = c.tinta, descripcion = "Cerrar") { nav.detalle = null }
         }
@@ -101,30 +101,30 @@ fun HojaObjeto(p: VistaPersonaje, f: FilaEquipo, control: ControlUi, nav: Estado
                 val s = r.siguiente
                 if (s != null) {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CasillaPaso("Para +${s.a}", Modifier.weight(1f)) { Texto("${s.porIntento} ${s.material}", nunito(14.5f, 800, c.tinta)) }
+                        CasillaPaso("Para +${s.a}", Modifier.weight(1f)) { Texto("${s.porIntento} ${s.material}", letra(14.5f, 600, c.tinta)) }
                         CasillaPaso("Éxito", Modifier.weight(1f)) {
-                            Texto(porcentaje(s.chancePct), fredoka(19f, when {
+                            Texto(porcentaje(s.chancePct), cifra(19f, when {
                                 s.chancePct >= 100.0 -> c.verde
                                 s.chancePct >= 40.0 -> c.oro
                                 else -> c.rojo
                             }, alto = 1.1f))
                         }
-                        CasillaPaso("Costo", Modifier.weight(1f)) { Texto("${miles(s.zeny)} z", nunito(14.5f, 800, c.tinta), lineas = 1) }
+                        CasillaPaso("Costo", Modifier.weight(1f)) { Texto("${miles(s.zeny)} z", letra(14.5f, 600, c.tinta), lineas = 1) }
                     }
                     Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (s.chancePct < 100.0) {
                             val baja = if (s.bajaPct > 0) "Si falla: ${porcentaje(s.bajaPct)} de bajar a +${(f.refino - 1).coerceAtLeast(0)}."
                                 else "Si falla, sigue en +${f.refino}."
-                            Texto(baja, nunito(13f, 700, c.ambar))
+                            Texto(baja, letra(13f, 500, c.ambar))
                         }
                         Texto(if (s.tengo > 0) "Tienes ${s.tengo} ${s.material}." else "No tienes ${s.material}. Solo uso los que ya tienes.",
-                            nunito(13f, 700, if (s.tengo > 0) c.verde else c.ambar))
+                            letra(13f, 500, if (s.tengo > 0) c.verde else c.ambar))
                     }
                 }
                 LimiteAutomatico(f, r) { control.cambiarLimite(p.clave, f, it) }
                 when {
                     s == null -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.deshabilitado, redondo(14f)).marco(c.borde, redondo(14f)),
-                        contentAlignment = Alignment.Center) { Texto("Refino al máximo", nunito(14.5f, 800, c.apagado)) }
+                        contentAlignment = Alignment.Center) { Texto("Refino al máximo", letra(14.5f, 600, c.apagado)) }
                     s.tengo < s.porIntento && !refinando -> BotonDelineado("Buscar dónde cae ${s.material}", Modifier.fillMaxWidth()) {
                         nav.buscarObjeto(ObjetoBuscable(s.materialId, s.material, TipoObjeto.REFINO))
                     }
@@ -142,11 +142,11 @@ fun HojaObjeto(p: VistaPersonaje, f: FilaEquipo, control: ControlUi, nav: Estado
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Texto("MEJOR OPCIÓN", rotulo(c.ambar))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Texto(m.nombre, fredoka(19f, c.tinta), Modifier.weight(1f).alignByBaseline())
-                    Texto(m.precio, nunito(14f, 800, c.oro), Modifier.alignByBaseline(), lineas = 1)
+                    Texto(m.nombre, cifra(19f, c.tinta), Modifier.weight(1f).alignByBaseline())
+                    Texto(m.precio, letra(14f, 600, c.oro), Modifier.alignByBaseline(), lineas = 1)
                 }
-                Texto(listOf(m.datos, m.donde).filter { it.isNotBlank() }.joinToString(" · "), nunito(13f, 700, c.tinta2))
-                BotonOro("Comprar y poner", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 50f, tam = 14.5f) {
+                Texto(listOf(m.datos, m.donde).filter { it.isNotBlank() }.joinToString(" · "), letra(13f, 500, c.tinta2))
+                BotonPrincipal("Comprar y poner", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 50f, tam = 14.5f) {
                     nav.aviso.mostrar(control.comprarYPoner(p.clave, f)); nav.detalle = null
                 }
             }
@@ -154,16 +154,16 @@ fun HojaObjeto(p: VistaPersonaje, f: FilaEquipo, control: ControlUi, nav: Estado
         f.sugerencia?.let { sug ->
             Column(Modifier.fillMaxWidth().background(c.superficie, redondo(16f)).marco(c.borde, redondo(16f)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Texto("SUGERENCIA", rotulo(c.oro))
-                Texto(sug.nombre, fredoka(19f, c.tinta))
-                if (sug.nota.isNotBlank()) Texto(sug.nota, nunito(13f, 700, c.tinta2))
+                Texto("SUGERENCIA", rotulo(c.acento))
+                Texto(sug.nombre, cifra(19f, c.tinta))
+                if (sug.nota.isNotBlank()) Texto(sug.nota, letra(13f, 500, c.tinta2))
                 if (sug.itemId != null) BotonDelineado("Buscar dónde cazarlo", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 50f, tam = 14.5f) {
                     nav.buscarObjeto(ObjetoBuscable(sug.itemId, sug.nombre, TipoObjeto.EQUIPO))
                 }
             }
         }
         f.comprar?.let { t ->
-            BotonOro(t, Modifier.fillMaxWidth()) { nav.aviso.mostrar(control.comprar(p.clave, f)); nav.detalle = null }
+            BotonPrincipal(t, Modifier.fillMaxWidth()) { nav.aviso.mostrar(control.comprar(p.clave, f)); nav.detalle = null }
         }
     }
 }
@@ -173,7 +173,7 @@ private fun CasillaPaso(rotulo: String, modifier: Modifier, valor: @Composable (
     val c = ro
     Column(modifier.fillMaxHeight().background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Texto(rotulo, nunito(12f, 700, c.tinta3), lineas = 1)
+        Texto(rotulo, letra(12f, 500, c.tinta3), lineas = 1)
         valor()
     }
 }
@@ -188,9 +188,9 @@ private fun MedidorDeRefino(refino: Int, r: RefinoVista, popEn: Int, pop: Float,
     val alfa = vaivenInfinito(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), 1f, "latido")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            Texto("Refino", nunito(12f, 800, c.tinta2), Modifier.alignByBaseline())
+            Texto("Refino", letra(12f, 600, c.tinta2), Modifier.alignByBaseline())
             Spacer(Modifier.weight(1f))
-            Texto("Seguro hasta +${r.seguroHasta}", nunito(12f, 800, c.verde), Modifier.alignByBaseline())
+            Texto("Seguro hasta +${r.seguroHasta}", letra(12f, 600, c.verde), Modifier.alignByBaseline())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (k in 0 until r.tope) {
@@ -229,12 +229,12 @@ private fun LimiteAutomatico(f: FilaEquipo, r: RefinoVista, alCambiar: (Int) -> 
     Row(Modifier.fillMaxWidth().background(c.superficie, redondo(16f)).marco(c.borde, redondo(16f)).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Texto("Refina sola hasta", nunito(14.5f, 800, c.tinta))
-            Texto(if (arriesgado) "Más allá de +${r.seguroHasta} puede bajar de nivel." else "Solo pasos seguros.", nunito(12f, 700, if (arriesgado) c.ambar else c.verde))
+            Texto("Refina sola hasta", letra(14.5f, 600, c.tinta))
+            Texto(if (arriesgado) "Más allá de +${r.seguroHasta} puede bajar de nivel." else "Solo pasos seguros.", letra(12f, 500, if (arriesgado) c.ambar else c.verde))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             BotonPaso("−", limite > minimo) { limite = (limite - 1).coerceAtLeast(minimo); alCambiar(limite) }
-            Texto("+$limite", fredoka(21f, if (arriesgado) c.oro else c.verde), Modifier.widthIn(min = 46.dp), lineas = 1, alinear = TextAlign.Center)
+            Texto("+$limite", cifra(21f, if (arriesgado) c.oro else c.verde), Modifier.widthIn(min = 46.dp), lineas = 1, alinear = TextAlign.Center)
             BotonPaso("+", limite < r.tope) { limite = (limite + 1).coerceAtMost(r.tope); alCambiar(limite) }
         }
     }
@@ -244,7 +244,7 @@ private fun LimiteAutomatico(f: FilaEquipo, r: RefinoVista, alCambiar: (Int) -> 
 private fun BotonPaso(signo: String, activo: Boolean, alTocar: () -> Unit) {
     val c = ro
     Box(Modifier.size(46.dp).presionable(0.92f, activo, alTocar).marco(c.bordeFuerte, redondo(12f)), contentAlignment = Alignment.Center) {
-        Texto(signo, fredoka(22f, if (activo) c.tinta else c.apagado2), lineas = 1)
+        Texto(signo, cifra(22f, if (activo) c.tinta else c.apagado2), lineas = 1)
     }
 }
 
@@ -256,7 +256,7 @@ private fun BotonIntentar(texto: String, refinando: Boolean, alTocar: () -> Unit
         .sombra(c.oro.al(0.22f), 24.dp, 8.dp, 14.dp, fondo = c.oro)
         .then(if (brillo != null) Modifier.background(brillo, redondo(14f)) else Modifier.background(c.oro, redondo(14f))),
         contentAlignment = Alignment.Center) {
-        Texto(texto, nunito(15f, 800, c.sobreOro), lineas = 1)
+        Texto(texto, letra(15f, 600, c.sobreOro), lineas = 1)
     }
 }
 
@@ -268,9 +268,9 @@ fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
     CuerpoDeHoja {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Texto("BUILD DE ${p.nombre.uppercase()}", rotulo(c.oro))
-                Texto("Elegir build", fredoka(28f, c.tinta, alto = 1.1f))
-                Texto(p.claseNombre, nunito(13f, 700, c.tinta2))
+                Texto("BUILD DE ${p.nombre.uppercase()}", rotulo(c.acento))
+                Texto("Elegir build", cifra(28f, c.tinta, alto = 1.1f))
+                Texto(p.claseNombre, letra(13f, 500, c.tinta2))
             }
             BotonIcono("x", color = c.tinta, descripcion = "Cerrar") { nav.elegirBuild = false }
         }
@@ -280,10 +280,10 @@ fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).filaTocable { nav.aviso.mostrar(control.elegirBuild(p.clave, o.id)); nav.elegirBuild = false }
                     .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Texto(o.nombre, nunito(15f, 800, if (o.elegida) c.oro else c.tinta))
-                        if (o.detalle.isNotBlank()) Texto(o.detalle, nunito(12f, 700, c.tinta3))
+                        Texto(o.nombre, letra(15f, 600, if (o.elegida) c.acento else c.tinta))
+                        if (o.detalle.isNotBlank()) Texto(o.detalle, letra(12f, 500, c.tinta3))
                     }
-                    if (o.elegida) Icono("check", c.oro, 18f) else Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
+                    if (o.elegida) Icono("check", c.acento, 18f) else Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
                 }
                 Separador()
             }

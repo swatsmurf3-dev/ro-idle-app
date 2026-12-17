@@ -81,7 +81,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Texto(if (v.version.isNotBlank()) "v${v.version}" else "", nunito(12f, 700, c.apagado), Modifier.weight(1f), lineas = 1)
+                Texto(if (v.version.isNotBlank()) "v${v.version}" else "", letra(12f, 500, c.apagado), Modifier.weight(1f), lineas = 1)
                 Box(Modifier.size(46.dp).presionable(0.92f) { nav.cuentas = true }.background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)),
                     contentAlignment = Alignment.Center) {
                     Icono("settings", c.tinta2, 20f, descripcion = "Cuentas")
@@ -89,9 +89,9 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
             }
             Column(Modifier.padding(top = 18.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TituloOrnamental("RO Idle", 32f)
-                Texto("Conecta tu cuenta y el grupo caza solo.", nunito(14f, 700, c.tinta2), Modifier.padding(horizontal = 4.dp))
+                Texto("Conecta tu cuenta y el grupo caza solo.", letra(14f, 500, c.tinta2), Modifier.padding(horizontal = 4.dp))
             }
-            Tarjeta(radio = 20f, degradado = true, borde = c.oro.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+            Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
                 // Pegar una cuenta copiada (v1.261): con una, va a los campos; con varias, se elige cuál.
                 fun poner(x: CredencialVista) {
                     usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; nav.copiadas = emptyList()
@@ -119,7 +119,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                     teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next)) { contrasena = it }
                 Campo("Personaje: nombre o ranura (vacío = el primero)", personaje) { personaje = it }
                 if (nav.copiadas.isNotEmpty()) ElegirCopiada(nav.copiadas, alElegir = { poner(it) }, alCerrar = { nav.copiadas = emptyList() })
-                BotonOro("Conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) { nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim())) }
+                BotonPrincipal("Conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) { nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim())) }
                 if (guardados.hayAcompanantes) {
                     BotonDelineado("Conectar acompañantes · líder en navegador", Modifier.fillMaxWidth(), alto = 48f, tam = 14f) {
                         nav.aviso.mostrar(control.conectarConLiderEnNavegador())
@@ -130,12 +130,12 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 Row(Modifier.fillMaxWidth().background(c.rojo.al(0.1f), redondo(16f)).marco(c.rojo.al(0.4f), redondo(16f))
                     .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icono("circle-alert", c.rojo, 18f)
-                    Texto("Se detuvo: ${v.motivoParada}", nunito(14f, 700, c.tinta, alto = 1.35f), Modifier.weight(1f))
+                    Texto("Se detuvo: ${v.motivoParada}", letra(14f, 500, c.tinta, alto = 1.35f), Modifier.weight(1f))
                 }
             }
             if (v.aMano.isNotEmpty()) {
                 Texto("A mano en el navegador: ${v.aMano.joinToString { it.nombre }}. Al tocar «Conectar», la app los retoma a todos.",
-                    nunito(13f, 700, c.ambar, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
+                    letra(13f, 500, c.ambar, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
             }
 
             // ── Para empezar de cero (v1.256) y sumar cuentas al grupo (v1.259) ──
@@ -167,7 +167,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
             }
 
             Texto("La app sigue conectada con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.",
-                nunito(12.5f, 700, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
+                letra(12.5f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
         }
     }
 }
@@ -176,11 +176,11 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
 @Composable
 private fun AccionDeInicio(icono: String, titulo: String, detalle: String, abierta: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val c = ro
-    Column(modifier.presionable(alTocar = alTocar).background(if (abierta) c.oro.al(0.08f) else c.superficie, redondo(16f))
-        .marco(if (abierta) c.oro.al(0.55f) else c.borde, redondo(16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(36.dp).background(c.oro.al(0.13f), CircleShape), contentAlignment = Alignment.Center) { Icono(icono, c.oro, 18f) }
-        Texto(titulo, nunito(15f, 800, c.tinta), lineas = 1)
-        Texto(detalle, nunito(12.5f, 700, c.tinta3, alto = 1.35f))
+    Column(modifier.presionable(alTocar = alTocar).background(if (abierta) c.acento.al(0.08f) else c.superficie, redondo(16f))
+        .marco(if (abierta) c.acento.al(0.55f) else c.borde, redondo(16f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.size(36.dp).background(c.acento.al(0.13f), CircleShape), contentAlignment = Alignment.Center) { Icono(icono, c.acento, 18f) }
+        Texto(titulo, letra(15f, 600, c.tinta), lineas = 1)
+        Texto(detalle, letra(12.5f, 500, c.tinta3, alto = 1.35f))
     }
 }
 
@@ -201,7 +201,7 @@ private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: S
     val sinCuenta = usuario.isBlank() || contrasena.isEmpty()
     val rechazo = if (nombre.isBlank()) null else control.revisarNombre(nombre)
     val puede = !creando && !sinCuenta && nombre.isNotBlank() && rechazo == null
-    Tarjeta(modifier, radio = 20f, degradado = true, borde = c.oro.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+    Tarjeta(modifier, radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
         TituloOrnamental("Crear personaje", 22f) {
             Box(Modifier.size(36.dp).presionable(0.92f, alTocar = alCerrar), contentAlignment = Alignment.Center) {
                 Icono("x", c.tinta3, 18f, descripcion = "Cerrar")
@@ -216,36 +216,36 @@ private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: S
                     val donde = " la cuenta ${cr.usuario.ifBlank { usuario }}" + (if (cr.ranura >= 0) ", en el espacio ${cr.ranura + 1}" else "")
                     // Ya estaba (v1.260): no se creó otro; puede no ser de nivel 1.
                     append(if (cr.yaEstaba) " ya estaba en$donde: no hizo falta crearlo." else " ya está en$donde. Empieza como Principiante en el nivel 1.")
-                }, nunito(14f, 700, c.tinta2, alto = 1.4f), Modifier.weight(1f))
+                }, letra(14f, 500, c.tinta2, alto = 1.4f), Modifier.weight(1f))
             }
-            Texto("Al entrar, la app lo pone a cazar y lo sube sola, con la build que elijas en su ficha.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
-            BotonOro("Entrar con ${cr.nombre}", Modifier.fillMaxWidth()) { alEntrar(cr.nombre) }
+            Texto("Al entrar, la app lo pone a cazar y lo sube sola, con la build que elijas en su ficha.", letra(12.5f, 500, c.tinta3, alto = 1.4f))
+            BotonPrincipal("Entrar con ${cr.nombre}", Modifier.fillMaxWidth()) { alEntrar(cr.nombre) }
             BotonSecundario("Crear otro", Modifier.fillMaxWidth(), alto = 44f, icono = "user-plus") { nombre = ""; control.olvidarCreacion(); nav.crearPersonaje = true }
             return@Tarjeta
         }
         if (sinCuenta) {
-            Texto("Escribe arriba el usuario y la contraseña de la cuenta donde lo quieres.", nunito(13f, 700, c.ambar, alto = 1.4f))
+            Texto("Escribe arriba el usuario y la contraseña de la cuenta donde lo quieres.", letra(13f, 500, c.ambar, alto = 1.4f))
         } else {
             Texto(buildAnnotatedString {
                 append("En la cuenta ")
                 withStyle(SpanStyle(color = c.tinta, fontWeight = FontWeight(800))) { append(usuario.trim()) }
                 append(". La app entra solo para crearlo y sale.")
-            }, nunito(13f, 700, c.tinta2, alto = 1.4f))
+            }, letra(13f, 500, c.tinta2, alto = 1.4f))
         }
 
         Texto("NOMBRE", rotulo())
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.superficie, redondo(14f))
             .marco(if (rechazo != null) c.rojo.al(0.6f) else c.bordeFuerte, redondo(14f)).padding(start = 14.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            CampoDeTexto(nombre, "Como lo verán los demás", Modifier.weight(1f), nunito(15f, 700, c.tinta),
+            CampoDeTexto(nombre, "Como lo verán los demás", Modifier.weight(1f), letra(15f, 500, c.tinta),
                 teclado = KeyboardOptions(imeAction = ImeAction.Done)) { if (!creando) nombre = it }
             if (nombre.isNotBlank()) Icono(if (rechazo == null) "check" else "x", if (rechazo == null) c.verde else c.rojo, 18f)
         }
         val ocupa = nombre.trim().toByteArray(Charsets.UTF_8).size
         when {
-            nombre.isBlank() -> Texto("De 4 a 23 letras, sin espacios: letras, números y _ - . entre ellas.", nunito(12.5f, 700, c.tinta3, alto = 1.4f))
-            rechazo != null -> Texto(rechazo, nunito(12.5f, 700, c.rojo, alto = 1.4f))
-            else -> Texto("Sirve · ocupa $ocupa de 23", nunito(12.5f, 700, c.verde, alto = 1.4f))
+            nombre.isBlank() -> Texto("De 4 a 23 letras, sin espacios: letras, números y _ - . entre ellas.", letra(12.5f, 500, c.tinta3, alto = 1.4f))
+            rechazo != null -> Texto(rechazo, letra(12.5f, 500, c.rojo, alto = 1.4f))
+            else -> Texto("Sirve · ocupa $ocupa de 23", letra(12.5f, 500, c.verde, alto = 1.4f))
         }
 
         Texto("SEXO", rotulo(), Modifier.padding(top = 2.dp))
@@ -264,21 +264,21 @@ private fun TarjetaCrearPersonaje(control: ControlUi, nav: EstadoNav, usuario: S
             }
         }
         Texto("Empieza como Principiante en el nivel 1, en el primer espacio libre de la cuenta. Aquí no hay vista previa: el peinado y el color los verás en el juego.",
-            nunito(12.5f, 700, c.tinta3, alto = 1.4f))
+            letra(12.5f, 500, c.tinta3, alto = 1.4f))
 
-        BotonOro(if (creando) "Creando personaje..." else "Crear personaje", Modifier.fillMaxWidth().alpha(if (puede || creando) 1f else 0.45f), activo = puede) {
+        BotonPrincipal(if (creando) "Creando personaje..." else "Crear personaje", Modifier.fillMaxWidth().alpha(if (puede || creando) 1f else 0.45f), activo = puede) {
             nav.aviso.mostrar(control.crearPersonaje(usuario.trim(), contrasena, NuevoPersonajeVista(nombre, femenino, peinado, color)))
         }
         when (cr.estado) {
             EstadoCreacion.CREANDO -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icono("hourglass", c.oro, 16f)
-                Texto(cr.paso.ifBlank { "Creando personaje..." }, nunito(13f, 700, c.tinta2), Modifier.weight(1f), lineas = 2)
-                Texto("Cancelar", nunito(13f, 800, c.oro), Modifier.presionable(alTocar = { control.olvidarCreacion(); nav.crearPersonaje = true }).padding(6.dp))
+                Icono("hourglass", c.acento, 16f)
+                Texto(cr.paso.ifBlank { "Creando personaje..." }, letra(13f, 500, c.tinta2), Modifier.weight(1f), lineas = 2)
+                Texto("Cancelar", letra(13f, 600, c.acento), Modifier.presionable(alTocar = { control.olvidarCreacion(); nav.crearPersonaje = true }).padding(6.dp))
             }
             EstadoCreacion.FALLO -> Row(Modifier.fillMaxWidth().background(c.rojo.al(0.1f), redondo(14f)).marco(c.rojo.al(0.4f), redondo(14f))
                 .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icono("circle-alert", c.rojo, 18f, Modifier.padding(top = 1.dp))
-                Texto("No se creó: ${cr.motivo}", nunito(13.5f, 700, c.tinta, alto = 1.4f), Modifier.weight(1f))
+                Texto("No se creó: ${cr.motivo}", letra(13.5f, 500, c.tinta, alto = 1.4f), Modifier.weight(1f))
             }
             else -> Unit
         }
@@ -292,7 +292,7 @@ internal fun Selector(texto: String, alMenos: () -> Unit, alMas: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(48.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f)),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alMenos), contentAlignment = Alignment.Center) { Icono("minus", c.tinta2, 18f, descripcion = "Anterior") }
-        Texto(texto, nunito(14.5f, 800, c.tinta), Modifier.weight(1f), lineas = 1, alinear = TextAlign.Center)
+        Texto(texto, letra(14.5f, 600, c.tinta), Modifier.weight(1f), lineas = 1, alinear = TextAlign.Center)
         Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alMas), contentAlignment = Alignment.Center) { Icono("plus", c.tinta2, 18f, descripcion = "Siguiente") }
     }
 }
@@ -304,7 +304,7 @@ private fun Campo(pista: String, texto: String, secreto: Boolean = false, ojo: B
     val c = ro
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f))
         .padding(start = 14.dp, end = if (alOjo != null || alPegar != null) 4.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        CampoDeTexto(texto, pista, Modifier.weight(1f), nunito(15f, 700, c.tinta), secreto = secreto, teclado = teclado, alCambiar = alCambiar)
+        CampoDeTexto(texto, pista, Modifier.weight(1f), letra(15f, 500, c.tinta), secreto = secreto, teclado = teclado, alCambiar = alCambiar)
         if (alOjo != null) {
             Box(Modifier.size(44.dp).presionable(0.92f, alTocar = alOjo), contentAlignment = Alignment.Center) {
                 Icono(if (ojo == true) "eye-off" else "eye", c.tinta2, 18f, descripcion = if (ojo == true) "Ocultar" else "Mostrar")
@@ -313,8 +313,8 @@ private fun Campo(pista: String, texto: String, secreto: Boolean = false, ojo: B
         if (alPegar != null) {
             Row(Modifier.heightIn(min = 44.dp).presionable(0.94f, alTocar = alPegar).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icono("clipboard-paste", c.oro, 16f)
-                Texto("Pegar", nunito(13.5f, 800, c.oro), lineas = 1)
+                Icono("clipboard-paste", c.acento, 16f)
+                Texto("Pegar", letra(13.5f, 600, c.acento), lineas = 1)
             }
         }
     }

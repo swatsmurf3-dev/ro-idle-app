@@ -153,7 +153,7 @@ object Credenciales {
 
     // ── Perfiles de equipo (v1.186) ─────────────────────────────────────────────────────────────────
     // Las cuentas de un equipo y su grupo, con un nombre, en el mismo archivo cifrado que las cuentas. Se guardan en memoria al leerlos
-    // (la pestaña Bot los pide al repintar y abrir el archivo cifrado es lento).
+    // (Ajustes los pide al repintar y abrir el archivo cifrado es lento).
 
     @Volatile private var perfilesLeidos: List<roidle.nucleo.Perfiles.Perfil>? = null
 

@@ -53,9 +53,9 @@ object Demo {
 
     private fun atr(vararg l: Triple<String, Int, Int>) = l.map { AtributoVista(it.first, it.second, it.third) }
     private fun hab(n: String, nv: Int, u: UsoHabilidad) = HabilidadVista(n, nv, u)
-    private fun moch(n: String, c: Int, v: String, t: EtiquetaObjeto? = null) = FilaMochila(n, c, t, v)
+    private fun moch(n: String, c: Int, v: String, t: EtiquetaObjeto? = null, motivo: String? = null) = FilaMochila(n, c, t, v, motivo)
 
-    // v1.258: cada uno con lo suyo (en Bot › Bot del juego se ven los 4 de un vistazo).
+    // v1.258: cada uno con lo suyo (v1.265: en Ajustes › Bot del juego se ven los 4 de un vistazo; se cambia en su ficha).
     private fun bot(skills: List<HabilidadVista>, modo: Int = 1, hp: Int = 50, sp: Int = 35, cambiado: Boolean = false,
                     disponibles: List<SkillVista> = emptyList()) = BotJuegoVista(modo, hp, sp,
         skills.filter { it.uso == UsoHabilidad.ATAQUE }.mapIndexed { i, h -> SkillVista(i, h.nombre, h.nivel) }, disponibles, true, 6,
@@ -85,8 +85,8 @@ object Demo {
                 atr(Triple("FUE", 62, 70), Triple("AGI", 48, 60), Triple("VIT", 30, 30), Triple("INT", 1, 1), Triple("DES", 25, 30), Triple("SUE", 1, 1)),
                 "Aguante Nv 5 · tiene 2", 0),
             arkanHab,
-            listOf(moch("Carta de Poring", 1, "—", EtiquetaObjeto.CARTA), moch("Elunium", 2, "guardar", EtiquetaObjeto.REFINO),
-                moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
+            listOf(moch("Carta de Poring", 1, "—", EtiquetaObjeto.CARTA), moch("Elunium", 2, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"),
+                moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su arma"), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
             // v1.250: cada misión con sus objetivos, el piloto y el premio (en el orden de la app: la del piloto, las listas, su cola, el resto).
             listOf(
                 MisionVista("m1", "Contrato del tablero: Wolf", "Tablero", 34, 50, false,
@@ -109,7 +109,7 @@ object Demo {
             bot(arkanHab.filter { it.nombre != "Impacto Explosivo" }, cambiado = true, disponibles = listOf(SkillVista(7, "Impacto Explosivo", 8))),
             combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
                 muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
-            expHoraValor = 1_240_000.0)
+            expHoraValor = 1_240_000.0, hoy = HoyVista(190, 3_910_000, 962, 0))
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
         val brumaHab = listOf(hab("Golpe Fulminante", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
@@ -131,7 +131,7 @@ object Demo {
                 atr(Triple("FUE", 50, 55), Triple("AGI", 20, 20), Triple("VIT", 52, 60), Triple("INT", 1, 1), Triple("DES", 22, 25), Triple("SUE", 1, 1)),
                 "Recuperar HP Nv 10 · tiene 10", 2),
             brumaHab,
-            listOf(moch("Oridecon bruto", 1, "guardar", EtiquetaObjeto.REFINO), moch("Jellopy", 180, "1.800 z"), moch("Pluma", 64, "1.280 z"), moch("Trébol", 5, "15 z")),
+            listOf(moch("Oridecon bruto", 1, "guardar", EtiquetaObjeto.REFINO, "se hace Oridecon para su arma"), moch("Jellopy", 180, "1.800 z"), moch("Pluma", 64, "1.280 z"), moch("Trébol", 5, "15 z")),
             listOf(
                 MisionVista("m2", "Defensa I", "Eden", 10, 10, true, listOf(ObjetivoVista("Juntar 10 Trébol", TipoObjetivo.JUNTAR, 10, 10)),
                     recompensa = "Broquel [1]"),
@@ -147,7 +147,7 @@ object Demo {
             bot(brumaHab, hp = 70, sp = 30),
             combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
                 minutos = 25, ahora = "Atacando Wolf"),
-            expHoraValor = 980_000.0)
+            expHoraValor = 980_000.0, hoy = HoyVista(190, 3_080_000, 640, 1))
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
         val vesperHab = listOf(hab("Seguimiento", 10, UsoHabilidad.ATAQUE), hab("Acción Triple", 3, UsoHabilidad.ATAQUE), hab("Aumentar Precisión", 10, UsoHabilidad.PASIVA),
@@ -168,12 +168,12 @@ object Demo {
                 atr(Triple("FUE", 1, 1), Triple("AGI", 40, 50), Triple("VIT", 20, 20), Triple("INT", 1, 1), Triple("DES", 75, 80), Triple("SUE", 10, 10)),
                 "Acción Triple Nv 5 · tiene 3", 0),
             vesperHab,
-            listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO), moch("Pólvora", 30, "guardar"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
+            listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"), moch("Pólvora", 30, "guardar", motivo = "hace sus balas"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
             listOf(MisionVista("m1", "Contrato del tablero: Smokie", "Tablero", 9, 25, false,
                 listOf(ObjetivoVista("Cazar 25 Smokie", TipoObjetivo.CAZAR, 9, 25, "Bosque de Payon")), recompensa = "2.800 z")),
             PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
-            bot(vesperHab, modo = 0, hp = 45, sp = 20))
+            bot(vesperHab, modo = 0, hp = 45, sp = 20), hoy = HoyVista(95, 1_420_000, 318, 0))
 
         val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
         val lumenHab = listOf(hab("Curar", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar AGI", 10, UsoHabilidad.APOYO),
@@ -194,7 +194,7 @@ object Demo {
                 atr(Triple("FUE", 1, 1), Triple("AGI", 1, 1), Triple("VIT", 40, 45), Triple("INT", 70, 80), Triple("DES", 30, 30), Triple("SUE", 1, 1)),
                 "Magnificat Nv 5 · tiene 3", 0),
             lumenHab,
-            listOf(moch("Elunium", 3, "guardar", EtiquetaObjeto.REFINO), moch("Gema azul", 40, "guardar"), moch("Jellopy", 90, "900 z"),
+            listOf(moch("Elunium", 3, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"), moch("Gema azul", 40, "guardar", motivo = "la gastan sus habilidades"), moch("Jellopy", 90, "900 z"),
                 moch("Carta de Fabre", 1, "—", EtiquetaObjeto.CARTA)),
             listOf(
                 MisionVista("m1", "Ofrenda a la iglesia", "Tablero", 5, 5, true, listOf(ObjetivoVista("Entregar 5 Gema azul", TipoObjetivo.JUNTAR, 5, 5)),
@@ -207,20 +207,20 @@ object Demo {
             bot(emptyList(), hp = 40, sp = 20),
             combate = CombateVista(true, danoSeg = 60, dano = 90_000, magicoPct = 100, recibido = 38_200, cura = 412_000, curaSeg = 275, abates = 6,
                 abatesHora = 14, muertes = 0, minutos = 25, ahora = "Curando Bruma"),
-            expHoraValor = 1_050_000.0)
+            expHoraValor = 1_050_000.0, hoy = HoyVista(190, 3_330_000, 41, 0))
         return listOf(arkan, bruma, vesper, lumen)
     }
 
     val registro = listOf(
-        LineaVista("21:47", TipoLinea.ALERTA, "Vesper se quedó sin balas. Espera en Prontera."),
-        LineaVista("21:44", TipoLinea.BOTIN, "¡Cayó una Carta de Poring! Arkan la guardó."),
-        LineaVista("21:32", TipoLinea.NIVEL, "Lumen subió a nivel 71."),
+        LineaVista("21:47", TipoLinea.ALERTA, "Vesper se quedó sin balas. Espera en Prontera.", "Vesper"),
+        LineaVista("21:44", TipoLinea.BOTIN, "¡Cayó una Carta de Poring! Arkan la guardó.", "Arkan"),
+        LineaVista("21:32", TipoLinea.NIVEL, "Lumen subió a nivel 71.", "Lumen"),
         LineaVista("21:15", TipoLinea.MAPA, "El grupo llegó a Bosque de Payon."),
-        LineaVista("21:02", TipoLinea.TIENDA, "Bruma vendió 64 objetos por 18.400 z."),
+        LineaVista("21:02", TipoLinea.TIENDA, "Bruma vendió 64 objetos por 18.400 z.", "Bruma"),
         LineaVista("20:58", TipoLinea.BOT, "Cambié de mapa: aquí rinden 18 % más."),
-        LineaVista("20:41", TipoLinea.MISION, "Arkan terminó «Entregar 20 Jellopy»."),
-        LineaVista("20:30", TipoLinea.BOT, "Bruma ahora bebe pociones bajo 45 %."),
-        LineaVista("20:12", TipoLinea.NIVEL, "Arkan subió a clase 42."),
+        LineaVista("20:41", TipoLinea.MISION, "Arkan terminó «Entregar 20 Jellopy».", "Arkan"),
+        LineaVista("20:30", TipoLinea.BOT, "Bruma ahora bebe pociones bajo 45 %.", "Bruma"),
+        LineaVista("20:12", TipoLinea.NIVEL, "Arkan subió a clase 42.", "Arkan"),
         LineaVista("19:55", TipoLinea.RED, "Conecté a los 4. Todo en orden."),
     )
 

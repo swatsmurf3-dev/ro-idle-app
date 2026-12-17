@@ -4112,7 +4112,7 @@ object Textos {
     /** Los códigos de error del bot que se han visto, en palabras; los demás quedan tal cual. */
     fun errorDelBot(codigo: String): String = when (codigo) {
         "mapa-sem-bot" -> "en este mapa no hay bot (las ciudades no tienen): viaja a un mapa de caza (mapa-sem-bot)"
-        "conflito" -> "la config cambió en otro lado mientras la editabas; vuelve a abrir la pestaña Bot (conflito)"
+        "conflito" -> "la config cambió en otro lado mientras la editabas; vuelve a abrir su bot del juego (conflito)"
         "revisao-desatualizada" -> "la config cambió en otro lado; vuelve a abrir la pestaña Bot (revisao-desatualizada)"
         else -> codigo
     }

@@ -584,6 +584,16 @@ fases 1 a 4 estén hechas.
   con la app); «Guardar tus cuentas» copia todas, una por usuario, como lista para las notas o como tabla para una hoja de cálculo;
   «Pegar» en la pantalla de inicio y en «Agregar cuenta» pone lo copiado en los campos. Las contraseñas van marcadas como sensibles.
   Detalle en `ESPECIFICACION.md`, sección v1.261.
+- ✓ v1.265 · **Todos los personajes de un vistazo: el diseño «Tablero»** (pedido del 17-dic). Cuatro pestañas: Grupo, Mapas, Actividad
+  y Ajustes.
+  - En Grupo: lo que necesita tu atención, cada cosa con su botón (los avisos, lo que espera tu OK, las misiones listas y quien va 10
+    niveles atrás), y el tablero de todos con 5 lentes (estado, misiones, daño, niveles y equipo).
+  - La ficha de cada uno: lo que hace ahora, lo de hoy y sus partes plegables, con el bot del juego dentro.
+  - Actividad: lo de hoy y de quién es cada línea.
+  - Ajustes: lo que estaba en Bot y en Cuentas.
+  - El tema, lila con la letra Inter.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.265.
 
 ---
 

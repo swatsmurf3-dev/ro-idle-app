@@ -3,7 +3,7 @@ package roidle.app
 import android.content.Context
 
 /**
- * Los interruptores de Bot › Lo que hace la app y «Todo automático» (v1.204): cómo se aplican y qué hace cada uno.
+ * Los interruptores de Ajustes › Lo que hace solo (antes Bot › Lo que hace la app) y «Todo automático» (v1.204): cómo se aplican y qué hace cada uno.
  *
  * Están en un solo lugar de la pantalla. Antes había otra copia en la rueda › Más ajustes › Ajustes del autopiloto (con otros nombres y
  * el modo repetido) y en Bot el interruptor «Elegir mapa y pociones» era el mismo modo que el control de abajo. Con ese interruptor
@@ -83,7 +83,7 @@ object LoQueHaceLaApp {
         }
     }
 
-    // ── Qué hace cada uno (Bot › «¿Qué hace cada uno?») ──────────────────────────────────────────────
+    // ── Qué hace cada uno (la ayuda de cada uno en Ajustes › Lo que hace solo) ──────────────────────────────────────────────
 
     const val EXPLICA_MODO = "Automático cambia de mapa cuando conviene (como mucho cada 30 min; antes si alguien del grupo no puede " +
         "entrar o si ahí se muere seguido), elige la poción y el umbral más baratos que lo mantienen a salvo y reparte papeles y " +

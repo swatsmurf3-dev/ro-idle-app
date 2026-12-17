@@ -35,7 +35,7 @@ import roidle.nucleo.Riesgo
 /**
  * La app (v1.201, diseño «noche y oro»): las pantallas son de Compose ([roidle.app.ui.RoApp]) y las llena [ControladorUi] con lo que
  * pasa de verdad. Aquí quedan el arranque, los diálogos (jugar a mano, líder en el navegador, agregar cuenta, cargar perfil) y los
- * paneles de antes que todavía no tienen diseño nuevo: se abren en Cuentas › Más ajustes ([crearPanel]).
+ * paneles de antes que todavía no tienen diseño nuevo: se abren en Ajustes › Más ajustes ([crearPanel]).
  */
 /** El juego en el navegador (para jugar a mano). */
 private const val URL_JUEGO = "https://play.roclassicidle.com.br"
@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
     internal fun elegirAcompanantes(guardadas: List<Pair<Int, Cuenta>>) {
         val principal = Credenciales.leer(this).usuario
         val cuentas = guardadas.filterNot { it.second.usuario.equals(principal, true) }
-        if (cuentas.isEmpty()) { aviso("Primero agrega otra cuenta en Cuentas (el engranaje)."); return }
+        if (cuentas.isEmpty()) { aviso("Primero agrega otra cuenta en Ajustes › Cuentas."); return }
         val etiquetas = cuentas.map { (i, c) -> c.personaje.ifBlank { "Cuenta ${i + 1}" } }.toTypedArray()
         val marcadas = BooleanArray(cuentas.size) { cuentas.size == 1 }
         val selector = android.app.AlertDialog.Builder(this).setTitle("Acompañantes que se conectarán")
@@ -550,7 +550,7 @@ class MainActivity : ComponentActivity() {
 
     private fun paseFirma() = Registro.paseTexto + "|" + FarmeoDeEquipo.texto + "|" + Registro.paseCanalDiagnostico + "|" + Registro.paseManualDiagnostico + "|" + Preferencias.pruebaManualPase(this) + "|" + Preferencias.pruebaCanalPase(this) + "|" + Registro.pase?.hashCode() + "|" + Acompanantes.lista.joinToString { it.nombre + it.pase?.hashCode() }
 
-    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está en Bot › Lo que hace la app). */
+    /** Las misiones del pase de batalla de cada personaje y cuál caza el grupo ahora (su interruptor está en Ajustes › Lo que hace solo). */
     private fun armarPase(col: LinearLayout) {
         val activo = Preferencias.paseActivo(this)
         val d = Registro.datos
@@ -585,7 +585,7 @@ class MainActivity : ComponentActivity() {
             // La app los recoge sola (v1.211, como «Coletar todos» de la Temporada), cazando y no más de una vez cada 10 min.
             if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"}: la app los recoge sola mientras caza (como «Recoger todos» de la Temporada).", Hud.AMBAR, 11.5f))
         }
-        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de Batalla en grupo» en Bot › Lo que hace la app para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
+        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de Batalla en grupo» en Ajustes › Lo que hace solo para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
         k.poner(col, p)
     }
 
@@ -629,7 +629,7 @@ class MainActivity : ComponentActivity() {
     private fun armarAjustesAutopiloto(col: LinearLayout) {
         val pm = k.panel(gap = 10)
         k.poner(pm, k.rotulo("LÍMITES"))
-        k.poner(pm, k.texto("Mapa, pociones y habilidades: ${Autopiloto.modo.texto}. El modo y cada interruptor se cambian en Bot › Lo que hace la app.", Hud.TENUE, 12.5f))
+        k.poner(pm, k.texto("Mapa, pociones y habilidades: ${Autopiloto.modo.texto}. El modo y cada interruptor se cambian en Ajustes › Lo que hace solo.", Hud.TENUE, 12.5f))
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
         k.poner(cr, k.numeroEntrada((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L; Preferencias.guardarAutopiloto(this) })
@@ -1391,7 +1391,7 @@ class MainActivity : ComponentActivity() {
                     // Para que después se instale sin preguntar: «Instalar apps desconocidas» para RO Idle, una vez.
                     val pidio = Preferencias.actualizarSola(this) && pedirPermisoDeInstalar()
                     aviso(if (pidio) "Llave guardada. Ahora permite «Instalar apps desconocidas» para RO Idle: así se actualiza sola."
-                        else "Llave guardada: busco la versión nueva (míralo en Cuentas › Actualizaciones).")
+                        else "Llave guardada: busco la versión nueva (míralo en Ajustes › App).")
                     repintar()
                 }
             }

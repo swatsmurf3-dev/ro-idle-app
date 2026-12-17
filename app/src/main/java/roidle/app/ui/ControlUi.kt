@@ -56,13 +56,13 @@ interface ControlUi {
     /** Poner o cambiar la llave de GitHub (un diálogo). */
     fun llaveDeGitHub(): String?
 
-    /** El borrador del bot del juego de [clave] (lo que se ve en Bot › Bot del juego). */
+    /** El borrador del bot del juego de [clave] (lo que se ve en su ficha › Bot del juego). */
     fun editarBotJuego(clave: String, cambio: CambioBot): String?
     fun guardarBotJuego(clave: String): String?
     fun deshacerBotJuego(clave: String): String?
     fun volverAConfigOriginal(clave: String): String?
 
-    /** El resumen para pegar en un chat (Registro › Copiar). */
+    /** El resumen para pegar en un chat («Copiar informe» en Actividad, Ajustes y la ficha). */
     fun copiarRegistro(): String?
 
     fun conectar(usuario: String, contrasena: String, personaje: String): String?

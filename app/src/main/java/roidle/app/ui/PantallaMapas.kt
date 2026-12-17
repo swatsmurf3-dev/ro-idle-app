@@ -1,29 +1,28 @@
 package roidle.app.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
@@ -37,50 +36,91 @@ import kotlin.math.roundToInt
 private val METAS = listOf(MetaMapa.EXP, MetaMapa.ZENY, MetaMapa.MEJORA, MetaMapa.OBJETO)
 
 /**
- * Mapas: dónde cazan ahora y dónde conviene cazar para el personaje elegido (o el grupo), por EXP, zeny, materiales o un objeto.
- * v1.257: arriba, «Ahora» (el mapa de ahora, por qué están ahí, lo que rinde y qué hará el autopiloto); cada mapa con sus niveles y sus
- * monstruos y, al abrirlo, lo que rinde por hora, la EXP de cada uno, cada monstruo, el riesgo explicado y «Fijar aquí».
+ * Mapas (v1.265): para quién se calcula (el grupo, o el elegido si cazan cada uno por su lado), dónde cazan ahora y por qué, y dónde
+ * conviene cazar por EXP, zeny, materiales o un objeto: una lista con la posición, el valor por hora, el riesgo (medido donde cazan) y,
+ * al tocar un mapa, lo que rinde, la EXP de cada uno, cada monstruo, el riesgo explicado, «Ir a cazar aquí» y «Fijar aquí».
  */
 @Composable
-fun PantallaMapas(p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
+fun PantallaMapas(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
+    val c = ro
     val ahora = control.ahoraMapa(p?.clave)
     val ranking = if (nav.meta == MetaMapa.OBJETO) null else control.mapas(p?.clave, nav.meta)
+    // En «Buscar» no hay lista de mapas: vale lo último que se supo (para el grupo o cada uno).
+    var paraElGrupo by remember { mutableStateOf(true) }
+    ranking?.takeIf { it.paraQuien.isNotBlank() }?.let { paraElGrupo = it.grupo }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TituloOrnamental("Dónde cazar")
-        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, control, nav)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            TituloDePestana("Mapas")
+            ranking?.paraQuien?.takeIf { it.isNotBlank() }?.let { q ->
+                Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icono(if (ranking.grupo) "users" else "user", c.tinta3, 14f)
+                    Texto(q, letra(13f, 500, c.tinta2), Modifier.weight(1f), lineas = 2)
+                }
+            }
+        }
+        // Cada uno por su lado: para quién (antes era el retrato elegido arriba).
+        if (!paraElGrupo && v.personajes.size > 1) {
+            Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                v.personajes.forEach { x ->
+                    Chip(x.nombre, x.clave == p?.clave, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
+                        nav.elegido = x.clave; nav.mapaAbierto = -1; nav.objetoAbierto = 0
+                    }
+                }
+            }
+        }
+        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, medidoAqui(v, p, ranking?.grupo ?: paraElGrupo), control, nav)
         ControlSegmentado(listOf("EXP", "Zeny", "Materiales", "Buscar"), METAS.indexOf(nav.meta).coerceAtLeast(0)) {
-            nav.meta = METAS[it]; nav.mapaAbierto = 0
+            nav.meta = METAS[it]; nav.mapaAbierto = -1
         }
         if (ranking == null) Entrada("objeto", 300) { BuscadorDeObjetos(p, control, nav) }
-        else RankingDeMapas(ranking, p, control, nav)
+        else RankingDeMapas(ranking, nav.meta, medidoAqui(v, p, ranking.grupo), p, control, nav)
     }
+}
+
+/**
+ * Lo medido donde cazan ahora (v1.265): las muertes del medidor del juego en lo que lleva la sesión, de todos los que cazan ahí («Medido
+ * aquí: nadie murió en 50 min.»). Null si todavía no hay medidor.
+ */
+fun medidoAqui(v: VistaApp, p: VistaPersonaje?, grupo: Boolean): String? {
+    val de = (if (grupo) v.personajes else listOfNotNull(p)).filter { it.conectado && it.combate?.medido == true && !v.pausados }
+    if (de.isEmpty()) return null
+    val min = de.maxOf { it.combate?.minutos ?: 0 }
+    if (min <= 0) return null
+    val muertes = de.sumOf { it.combate?.muertes ?: 0L }
+    return "Medido aquí: " + when (muertes) { 0L -> "nadie murió"; 1L -> "1 muerte"; else -> "$muertes muertes" } + " en ${duracion(min)}."
 }
 
 // ── Ahora ───────────────────────────────────────────────────────────────────────────────────
 
-/** Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor y qué hará el autopiloto. */
+/** Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor, lo medido y qué hará el autopiloto. */
 @Composable
-private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, control: ControlUi, nav: EstadoNav) {
+private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, medido: String?, control: ControlUi, nav: EstadoNav) {
     val c = ro
-    Tarjeta(radio = 18f, borde = c.oro.al(0.35f), degradado = true, relleno = PaddingValues(16.dp), espacio = 8f) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texto(a.porQue, rotulo(c.oro), Modifier.weight(1f), lineas = 2)
-            a.riesgo?.let { PildoraTexto(it.texto, colorDeRiesgo(it, c)) }
+    Tarjeta(relleno = PaddingValues(14.dp), espacio = 8f) {
+        Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Texto("AHORA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
+            a.porQue.substringAfter("AHORA · ", "").takeIf { it.isNotBlank() }?.let { pq ->
+                PildoraTexto(pq.lowercase().replaceFirstChar { it.uppercase() }.replace("historia", "Historia"),
+                    if (a.fijado) c.oro else c.acentoTinta, fondo = if (a.fijado) c.oro.tinte else c.acentoFondo)
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (a.fijado) Icono("map-pin", c.oro, 18f)
-            Texto(a.nombre, fredoka(22f, c.tinta), Modifier.weight(1f), lineas = 2)
+            Texto(a.nombre, cifra(20f, c.tinta, peso = 700), Modifier.weight(1f), lineas = 2)
+            a.riesgo?.let { PildoraTexto(it.texto, colorDeRiesgo(it, c)) }
         }
         if (a.cifras.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { a.cifras.forEach { (v, u) -> CifraAhora(v, u) } }
-            Texto(if (a.medido) "La EXP, medida en esta sesión." else "Calculado por la app (la EXP medida llega a los 10 min).",
-                nunito(11.5f, 700, c.tinta3), lineas = 2)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                a.cifras.forEach { (v, u) -> Cifra(u, v, Modifier.weight(1f)) }
+            }
+            Texto(if (a.medido) "Medido en esta sesión." else "Calculado por la app (lo medido llega a los 10 min).", letra(12f, 500, c.tinta3), lineas = 2)
         }
         posicionEnElRanking(m, meta)?.let { (mejor, texto) ->
-            LineaAhora(if (mejor) "check" else "arrow-up", if (mejor) c.verde else c.oro, texto)
+            LineaAhora(if (mejor) "check" else "arrow-up", if (mejor) c.verde else c.ambar, texto)
         }
+        medido?.let { LineaAhora("shield", c.verde, it) }
         a.siguiente?.let { LineaAhora("bot", c.tinta3, it) }
-        if (a.fijado) BotonSecundario("Soltar el mapa", Modifier.fillMaxWidth(), alto = 42f, icono = "map-pin") {
+        if (a.fijado) BotonSecundario("Soltar: que elija el autopiloto", Modifier.fillMaxWidth(), alto = 42f, icono = "map-pin") {
             nav.aviso.mostrar(control.soltarMapa())
         }
     }
@@ -89,18 +129,9 @@ private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, control: 
 /** Un icono y una frase (las líneas de «Ahora»). */
 @Composable
 private fun LineaAhora(icono: String, color: Color, texto: String) {
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icono(icono, color, 14f, Modifier.padding(top = 2.dp), trazo = 2.4f)
-        Texto(texto, nunito(12.5f, 700, ro.tinta2, alto = 1.35f), Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun CifraAhora(valor: String, unidad: String) {
-    val c = ro
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Texto(valor, fredoka(18f, c.tinta, cifras = true), Modifier.alignByBaseline(), lineas = 1)
-        Texto(unidad, nunito(12f, 700, c.tinta3), Modifier.alignByBaseline(), lineas = 1)
+        Texto(texto, letra(12.5f, 500, ro.tinta2, alto = 1.35f), Modifier.weight(1f))
     }
 }
 
@@ -128,101 +159,96 @@ fun posicionEnElRanking(m: VistaMapas?, meta: MetaMapa): Pair<Boolean, String>? 
 
 // ── Ranking por EXP, zeny o materiales ──────────────────────────────────────────────────────
 
+/** El valor de una fila sin la «z» del final y su unidad corta: «1,24 M» «EXP/h», «210 k» «z/h». */
+private fun valorYUnidad(valor: String, meta: MetaMapa): Pair<String, String> = when (meta) {
+    MetaMapa.EXP -> valor to "EXP/h"
+    MetaMapa.ZENY -> valor.removeSuffix(" z") to "z/h"
+    MetaMapa.MEJORA -> valor.removeSuffix(" z") to "z/h al NPC"
+    MetaMapa.OBJETO -> valor to ""
+}
+
 @Composable
-private fun RankingDeMapas(m: VistaMapas, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
+private fun RankingDeMapas(m: VistaMapas, meta: MetaMapa, medido: String?, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
     val c = ro
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RotuloDeCalculo(m.paraQuien, m.unidad, if (m.grupo) "users" else "user")
         when {
             m.filas.isEmpty() && m.calculando -> Vacio("Calculando…")
             m.filas.isEmpty() -> Vacio(m.vacio ?: "Todavía no hay mapas para mostrar.")
             else -> {
                 val tope = m.filas.maxOf { it.cifra }.takeIf { it > 0 } ?: 1.0
-                m.filas.forEachIndexed { i, f ->
-                    TarjetaDeMapa(i, f.nombre, f.valor, (f.cifra / tope).toFloat(), f.riesgo, nav.mapaAbierto == i,
-                        alAbrir = { nav.mapaAbierto = if (nav.mapaAbierto == i) -1 else i },
-                        abajo = {
-                            Texto(listOfNotNull(f.abates, f.niveles).joinToString(" · "), nunito(12f, 700, c.tinta3), Modifier.weight(1f), lineas = 1)
-                            when {
-                                f.fijado -> Texto("Fijado", nunito(12f, 800, c.oro), lineas = 1)
-                                f.aqui -> Texto("● Están aquí", nunito(12f, 800, c.verde), lineas = 1)
-                            }
-                        },
-                        monstruos = f.monstruos) {
-                        DetalleDeMapa(f, m, p, control, nav)
+                val barra = when (meta) { MetaMapa.ZENY -> c.oro; MetaMapa.MEJORA -> c.verde; else -> c.acento }
+                TarjetaLista {
+                    m.filas.forEachIndexed { i, f ->
+                        if (i > 0) Separador()
+                        val (valor, unidad) = valorYUnidad(f.valor, meta)
+                        FilaDeMapa(i, f.nombre, valor, unidad, (f.cifra / tope).toFloat(), barra, f.riesgo, nav.mapaAbierto == i,
+                            etiqueta = when { f.fijado -> "Fijado" to c.oro; f.aqui -> "Aquí" to c.verde; else -> null },
+                            linea2 = listOfNotNull(f.niveles, f.monstruos).joinToString(" · ").ifBlank { null },
+                            linea3 = f.abates,
+                            alAbrir = { nav.mapaAbierto = if (nav.mapaAbierto == i) -1 else i }) {
+                            DetalleDeMapa(f, m, medido.takeIf { f.aqui }, p, control, nav)
+                        }
                     }
                 }
-                if (m.calculando) Texto("Recalculando…", nunito(12f, 700, c.tinta3), Modifier.padding(horizontal = 4.dp))
+                if (m.calculando) Texto("Recalculando…", letra(12f, 500, c.tinta3), Modifier.padding(horizontal = 4.dp))
+                Texto("Riesgo medido: lo que les pasó ahí de verdad. Calculado: lo que estima el motor del juego mientras nadie haya cazado ahí.",
+                    letra(12f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
             }
         }
-    }
-}
-
-/** «Para el grupo de 4 · los mueve a todos» con su icono y, a la derecha, la unidad. */
-@Composable
-private fun RotuloDeCalculo(paraQuien: String, unidad: String, icono: String? = null) {
-    val c = ro
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (icono != null && paraQuien.isNotBlank()) Icono(icono, c.tinta3, 14f)
-        Texto(paraQuien, nunito(12f, 700, c.tinta3), Modifier.weight(1f), lineas = 2)
-        Texto(unidad, nunito(12f, 700, c.tinta3), lineas = 1)
     }
 }
 
 /**
- * Una tarjeta del ranking: posición, nombre, valor, barra del color del riesgo, abajo el riesgo con [abajo] y, si hay, sus
- * [monstruos]. Abierta, el borde se dora y aparece [detalle].
+ * Una fila de la lista de mapas: la posición, el nombre (con «Aquí» o «Fijado»), sus niveles y monstruos, el riesgo, el valor por hora a
+ * la derecha y la barra. Tocada, se abre con [detalle].
  */
 @Composable
-private fun TarjetaDeMapa(i: Int, nombre: String, valor: String, fraccion: Float, riesgo: Riesgo, abierta: Boolean, alAbrir: () -> Unit,
-                          abajo: @Composable RowScope.() -> Unit, monstruos: String? = null,
-                          detalle: @Composable ColumnScope.() -> Unit) {
+private fun FilaDeMapa(i: Int, nombre: String, valor: String, unidad: String, fraccion: Float, colorBarra: Color, riesgo: Riesgo, abierta: Boolean,
+                       etiqueta: Pair<String, Color>?, linea2: String?, linea3: String?, alAbrir: () -> Unit, detalle: @Composable ColumnScope.() -> Unit) {
     val c = ro
-    val borde by animateColorAsState(if (abierta) c.oro.al(0.55f) else c.borde, tween(250), label = "mapaBorde")
-    val rc = colorDeRiesgo(riesgo, c)
-    val forma = redondo(16f)
-    Column(Modifier.fillMaxWidth().background(c.superficie, forma).marco(borde, forma)
-        .presionable(1f, alTocar = alAbrir).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Texto((i + 1).toString().padStart(2, '0'), fredoka(15f, if (i == 0) c.oro else c.tinta3), Modifier.alignByBaseline(), lineas = 1)
-            Texto(nombre, nunito(15f, 800, c.tinta), Modifier.weight(1f).alignByBaseline())
-            Texto(valor, fredoka(17f, c.tinta, cifras = true), Modifier.alignByBaseline(), lineas = 1)
-        }
-        Barra(fraccion, alto = 6f, radio = 3f, color = rc)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PildoraTexto(riesgo.texto, rc)
-            abajo()
-        }
-        if (monstruos != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icono("swords", c.tinta3, 13f)
-                Texto(monstruos, nunito(12f, 700, c.tinta2), Modifier.weight(1f), lineas = 1)
+    Column(Modifier.fillMaxWidth().filaTocable(if (abierta) c.superficieAlta.al(0.55f) else Color.Transparent, alAbrir)
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Texto("${i + 1}", cifra(15f, if (i == 0) c.acento else c.tinta3, cifras = true), Modifier.width(18.dp).padding(top = 1.dp), lineas = 1)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Texto(nombre, letra(14.5f, 600, c.tinta, alto = 1.3f), Modifier.weight(1f, fill = false), lineas = 2)
+                    etiqueta?.let { (t, col) -> PildoraTexto(t, col, tam = 11f, relleno = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) }
+                }
+                linea2?.let { Texto(it, letra(12.5f, 500, c.tinta3), lineas = 1) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PildoraTexto(riesgo.texto, colorDeRiesgo(riesgo, c), tam = 11f, relleno = PaddingValues(horizontal = 8.dp, vertical = 3.dp))
+                    linea3?.let { Texto(it, letra(12f, 500, c.tinta3), Modifier.weight(1f, fill = false), lineas = 1) }
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Texto(valor, cifra(16f, c.tinta, cifras = true), lineas = 1)
+                if (unidad.isNotBlank()) Texto(unidad, letra(11.5f, 500, c.tinta3), lineas = 1)
             }
         }
-        if (abierta) Entrada(nombre, 250) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { detalle() } }
+        Barra(fraccion, Modifier.padding(start = 28.dp), alto = 4f, radio = 2f, color = colorBarra, carril = c.divisor, redondoRelleno = false)
+        if (abierta) Entrada(nombre, 250) { Column(Modifier.padding(start = 28.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { detalle() } }
     }
 }
 
-/** Lo que se ve al abrir un mapa: por hora, cada uno del grupo, los materiales, cada monstruo, el riesgo y los botones. */
+/** Lo que se ve al abrir un mapa: por hora, cada uno del grupo, los materiales, cada monstruo, el riesgo (y lo medido) y los botones. */
 @Composable
-private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
+private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, medido: String?, p: VistaPersonaje?, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val d = f.detalle
     if (d != null) {
-        Separador()
         if (d.porHora.isNotEmpty()) {
             Texto("POR HORA", rotulo(c.tinta3), lineas = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { d.porHora.forEach { (v, r) -> CasillaPorHora(v, r, Modifier.weight(1f)) } }
         }
-        d.zeny?.let { Texto(it, nunito(12f, 700, c.tinta3, alto = 1.35f)) }
+        d.zeny?.let { Texto(it, letra(12.5f, 500, c.tinta3, alto = 1.35f)) }
         if (d.cadaUno.isNotEmpty()) {
-            Texto("EXP DE CADA UNO", rotulo(c.tinta3), Modifier.padding(top = 4.dp), lineas = 1)
+            Texto("EXP DE CADA UNO AQUÍ", rotulo(c.tinta3), Modifier.padding(top = 4.dp), lineas = 1)
             d.cadaUno.forEach { u ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Texto(u.nombre, nunito(12.5f, 800, c.tinta2), Modifier.width(84.dp), lineas = 1)
-                    Barra(u.fraccion, Modifier.weight(1f), alto = 6f, radio = 3f, color = c.oro.al(0.85f))
-                    Texto(u.valor, fredoka(13.5f, c.tinta, cifras = true), Modifier.width(54.dp), lineas = 1, alinear = TextAlign.End)
+                    Texto(u.nombre, letra(12.5f, 600, c.tinta2), Modifier.width(76.dp), lineas = 1)
+                    Barra(u.fraccion, Modifier.weight(1f), alto = 5f, radio = 3f, color = c.acento, carril = c.divisor, redondoRelleno = false)
+                    Texto(u.valor, cifra(13.5f, c.tinta, cifras = true), Modifier.width(54.dp), lineas = 1, alinear = TextAlign.End)
                 }
             }
         }
@@ -230,8 +256,8 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, p: VistaPersonaje?, contro
             Texto("LOS MATERIALES", rotulo(c.tinta3), Modifier.padding(top = 4.dp), lineas = 1)
             d.materiales.forEach { (n, v) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Texto(n, nunito(13f, 800, c.tinta), Modifier.weight(1f), lineas = 1)
-                    Texto(v, nunito(12f, 700, c.tinta2), lineas = 1)
+                    Texto(n, letra(13f, 600, c.tinta), Modifier.weight(1f), lineas = 1)
+                    Texto(v, letra(12.5f, 500, c.tinta2), lineas = 1)
                 }
             }
         }
@@ -240,37 +266,43 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, p: VistaPersonaje?, contro
                 Modifier.padding(top = 4.dp), lineas = 1)
             d.monstruos.forEach { mo ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Texto(mo.nombre, nunito(13f, 800, c.tinta), Modifier.widthIn(max = 150.dp), lineas = 1)
-                    mo.nivel?.let { Texto("Nv $it", nunito(12f, 700, c.tinta3), lineas = 1) }
-                    Texto(mo.texto, nunito(12f, 700, c.tinta2, alto = 1.3f), Modifier.weight(1f), lineas = 2, alinear = TextAlign.End)
+                    Texto(mo.nombre, letra(13f, 600, c.tinta), Modifier.widthIn(max = 140.dp), lineas = 1)
+                    mo.nivel?.let { Texto("Nv $it", letra(12f, 500, c.tinta3), lineas = 1) }
+                    Texto(mo.texto, letra(12f, 500, c.tinta2, alto = 1.3f), Modifier.weight(1f), lineas = 2, alinear = TextAlign.End)
                 }
             }
         }
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icono(if (f.riesgo.ordinal <= Riesgo.POCIONES.ordinal) "shield" else "triangle-alert", colorDeRiesgo(f.riesgo, c), 15f, Modifier.padding(top = 2.dp))
-            Texto(d.riesgo, nunito(12.5f, 700, c.tinta2, alto = 1.35f), Modifier.weight(1f))
+            Texto(d.riesgo, letra(12.5f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
+        }
+    }
+    medido?.let {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono("activity", c.verde, 15f, Modifier.padding(top = 2.dp))
+            Texto(it, letra(12.5f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
         }
     }
     val ir = { nav.aviso.mostrar(control.irACazar(p?.clave, f)) }
     val fijar = { nav.aviso.mostrar(control.fijarMapa(p?.clave, f)) }
     when {
         // Fijado donde están: se suelta arriba, en «Ahora» (un solo botón).
-        f.fijado && f.aqui -> Texto("Fijado: el autopiloto no los mueve de aquí. Se suelta arriba, en «Ahora».", nunito(12.5f, 700, c.tinta3, alto = 1.35f))
+        f.fijado && f.aqui -> Texto("Fijado: el autopiloto no los mueve de aquí. Se suelta arriba, en «Ahora».", letra(12.5f, 500, c.tinta3, alto = 1.35f))
         f.fijado -> BotonSecundario("Soltar el mapa", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 44f, icono = "map-pin") {
             nav.aviso.mostrar(control.soltarMapa())
         }
         f.aqui && m.sePuedeFijar -> BotonSecundario("Fijar aquí", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 44f, icono = "map-pin", alTocar = fijar)
-        f.aqui -> Texto("Ya caza aquí.", nunito(12.5f, 700, c.tinta3))
+        f.aqui -> Texto("Ya caza aquí.", letra(12.5f, 500, c.tinta3))
         m.sePuedeFijar -> Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonOro("Ir a cazar aquí", Modifier.weight(1.6f), alto = 46f, radio = 12f, tam = 14f, alTocar = ir)
+            BotonPrincipal("Ir a cazar aquí", Modifier.weight(1.6f), alto = 46f, radio = 12f, tam = 14f, alTocar = ir)
             BotonSecundario("Fijar aquí", Modifier.weight(1f), alto = 44f, icono = "map-pin", alTocar = fijar)
         }
-        else -> BotonOro("Ir a cazar aquí", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 46f, radio = 12f, tam = 14f, alTocar = ir)
+        else -> BotonPrincipal("Ir a cazar aquí", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 46f, radio = 12f, tam = 14f, alTocar = ir)
     }
     if (m.sePuedeFijar && !f.fijado) {
         Texto(if (f.aqui) "«Fijar»: se quedan aquí hasta que lo sueltes; mientras, el autopiloto no los mueve."
             else "«Ir»: el autopiloto lo puede cambiar si encuentra uno mejor. «Fijar»: se quedan aquí hasta que lo sueltes.",
-            nunito(11.5f, 700, c.tinta3, alto = 1.35f))
+            letra(12f, 500, c.tinta3, alto = 1.35f))
     }
 }
 
@@ -279,8 +311,8 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, p: VistaPersonaje?, contro
 private fun CasillaPorHora(valor: String, rotuloTexto: String, modifier: Modifier = Modifier) {
     val c = ro
     Column(modifier.background(c.superficieAlta, redondo(12f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Texto(valor, fredoka(16f, c.tinta, cifras = true), lineas = 1)
-        Texto(rotuloTexto, nunito(11f, 700, c.tinta3), lineas = 1)
+        Texto(valor, cifra(16f, c.tinta, cifras = true), lineas = 1)
+        Texto(rotuloTexto, letra(11f, 500, c.tinta3), lineas = 1)
     }
 }
 
@@ -315,34 +347,34 @@ private fun BuscadorDeObjetos(p: VistaPersonaje?, control: ControlUi, nav: Estad
             if (q.isNotEmpty()) {
                 val sugs = control.buscarObjetos(q)
                 TarjetaLista(radio = 16f) {
-                    sugs.forEach { s ->
+                    sugs.forEachIndexed { i, s ->
+                        if (i > 0) Separador()
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.objeto = s; nav.busqueda = ""; nav.objetoAbierto = 0 }
                             .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Texto(s.nombre, nunito(15f, 800, c.tinta), Modifier.weight(1f), lineas = 1)
+                            Texto(s.nombre, letra(15f, 600, c.tinta), Modifier.weight(1f), lineas = 1)
                             PildoraTexto(s.tipo.texto, colorDeTipo(s.tipo, c))
                         }
-                        Separador()
                     }
-                    if (sugs.isEmpty()) Texto("No encuentro ese objeto.", nunito(14f, 700, c.tinta3), Modifier.padding(horizontal = 14.dp, vertical = 16.dp))
+                    if (sugs.isEmpty()) Texto("No encuentro ese objeto.", letra(14f, 500, c.tinta3), Modifier.padding(horizontal = 14.dp, vertical = 16.dp))
                 }
             } else {
                 val faltan = control.faltantes()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Texto("Le falta a tu grupo", nunito(12f, 800, c.tinta2), Modifier.padding(horizontal = 4.dp))
+                    RotuloDeSeccion("Le falta a tu grupo")
                     if (faltan.isEmpty()) Vacio("A tu grupo no le falta nada por ahora.")
                     else TarjetaLista(radio = 16f) {
-                        faltan.forEach { f ->
+                        faltan.forEachIndexed { i, f ->
+                            if (i > 0) Separador()
                             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
                                 .filaTocable { nav.objeto = ObjetoBuscable(f.id, f.nombre, f.tipo); nav.busqueda = ""; nav.objetoAbierto = 0 }
                                 .padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Texto(f.nombre, nunito(15f, 800, c.tinta), lineas = 1)
-                                    Texto(f.para, nunito(12f, 700, c.tinta3), lineas = 2)
+                                    Texto(f.nombre, letra(15f, 600, c.tinta), lineas = 1)
+                                    Texto(f.para, letra(12.5f, 500, c.tinta3), lineas = 2)
                                 }
                                 PildoraTexto(f.tipo.texto, colorDeTipo(f.tipo, c))
-                                Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
+                                Icono("chevron-right", c.tinta3, 15f, trazo = 2.4f)
                             }
-                            Separador()
                         }
                     }
                 }
@@ -351,41 +383,48 @@ private fun BuscadorDeObjetos(p: VistaPersonaje?, control: ControlUi, nav: Estad
         return
     }
     val v = control.objeto(obj.id, p?.clave)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // La tarjeta «BUSCANDO» con el objeto y el botón para quitarlo.
-        Row(Modifier.padding(bottom = 4.dp).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(c.superficieAlta, c.superficie)), redondo(16f)).marco(c.oro.al(0.35f), redondo(16f))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // El objeto que busca, con el botón para quitarlo.
+        Row(Modifier.fillMaxWidth().background(c.superficie, redondo(16f)).marco(c.acento.al(0.5f), redondo(16f))
             .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Texto("BUSCANDO", rotulo(c.oro), lineas = 1)
-                Texto(obj.nombre, fredoka(21f, c.tinta), lineas = 2)
+                Texto("BUSCANDO", letra(12f, 700, c.enlace, espacio = 0.08f), lineas = 1)
+                Texto(obj.nombre, cifra(20f, c.tinta, peso = 700), lineas = 2)
             }
             PildoraTexto(obj.tipo.texto, colorDeTipo(obj.tipo, c))
             BotonIcono("x", borde = c.bordeFuerte, color = c.tinta, tam = 18f, descripcion = "Quitar") { nav.objeto = null; nav.busqueda = "" }
         }
-        RotuloDeCalculo(v.paraQuien, "Cuántos caen")
+        if (v.paraQuien.isNotBlank()) {
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Texto(v.paraQuien, letra(12.5f, 500, c.tinta2), Modifier.weight(1f), lineas = 2)
+                Texto("Cuántos caen", letra(12.5f, 500, c.tinta3), lineas = 1)
+            }
+        }
         when {
             v.filas.isEmpty() && v.calculando -> Vacio("Calculando…")
             v.filas.isEmpty() -> Vacio("No cae en los mapas que ya abriste.")
             else -> {
                 val tope = v.filas.maxOf { it.porHora }.takeIf { it > 0 } ?: 1.0
-                v.filas.forEachIndexed { i, f ->
-                    val fr = max(4, (f.porHora / tope * 100).roundToInt()) / 100f
-                    TarjetaDeMapa(i, f.nombre, cuantosCaen(f.porHora), fr, f.riesgo, nav.objetoAbierto == i,
-                        alAbrir = { nav.objetoAbierto = if (nav.objetoAbierto == i) -1 else i },
-                        abajo = { Texto("Lo sueltan: " + f.loSueltan, nunito(12f, 700, c.tinta3), Modifier.weight(1f, fill = false)) }) {
-                        BotonOro("Cazar aquí", Modifier.fillMaxWidth(), alto = 46f, radio = 12f, tam = 14f) {
-                            nav.aviso.mostrar(control.cazarObjeto(p?.clave, obj, f))
+                TarjetaLista {
+                    v.filas.forEachIndexed { i, f ->
+                        if (i > 0) Separador()
+                        val fr = max(4, (f.porHora / tope * 100).roundToInt()) / 100f
+                        FilaDeMapa(i, f.nombre, cuantosCaen(f.porHora), "", fr, c.acento, f.riesgo, nav.objetoAbierto == i, etiqueta = null,
+                            linea2 = "Lo sueltan: " + f.loSueltan, linea3 = null,
+                            alAbrir = { nav.objetoAbierto = if (nav.objetoAbierto == i) -1 else i }) {
+                            BotonPrincipal("Cazar aquí", Modifier.fillMaxWidth(), alto = 46f, radio = 12f, tam = 14f) {
+                                nav.aviso.mostrar(control.cazarObjeto(p?.clave, obj, f))
+                            }
+                            Texto("Se quedan ahí, ignorando a los que no lo sueltan, hasta que elijas otro mapa o lo sueltes.",
+                                letra(12f, 500, c.tinta3, alto = 1.35f))
                         }
-                        Texto("Se quedan ahí, ignorando a los que no lo sueltan, hasta que elijas otro mapa o lo sueltes.",
-                            nunito(11.5f, 700, c.tinta3, alto = 1.35f))
                     }
                 }
             }
         }
         if (!v.cerrados.isNullOrBlank()) {
-            Texto("También cae en mapas que aún no abres: ${v.cerrados}.", nunito(12.5f, 700, c.tinta3, alto = 1.4f),
+            Texto("También cae en mapas que aún no abres: ${v.cerrados}.", letra(12.5f, 500, c.tinta3, alto = 1.4f),
                 Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         }
     }
@@ -398,16 +437,16 @@ private fun CampoDeBusqueda(texto: String, alCambiar: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(c.superficie, redondo(14f)).marco(c.bordeFuerte, redondo(14f))
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icono("search", c.tinta2, 18f)
-        CampoDeTexto(texto, "Busca un objeto o una carta", Modifier.weight(1f), nunito(15f, 700, c.tinta), alCambiar = alCambiar)
+        CampoDeTexto(texto, "Busca un objeto o una carta", Modifier.weight(1f), letra(15f, 500, c.tinta), alCambiar = alCambiar)
     }
 }
 
 /** Un campo de texto sin adornos: el texto con [estilo] y, vacío, la [pista] en #8A8CA3. */
 @Composable
-fun CampoDeTexto(texto: String, pista: String, modifier: Modifier = Modifier, estilo: androidx.compose.ui.text.TextStyle = nunito(15f, 700, ro.tinta),
+fun CampoDeTexto(texto: String, pista: String, modifier: Modifier = Modifier, estilo: androidx.compose.ui.text.TextStyle = letra(15f, 500, ro.tinta),
                  secreto: Boolean = false, teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), alCambiar: (String) -> Unit) {
     val c = ro
-    BasicTextField(texto, alCambiar, modifier, textStyle = estilo, singleLine = true, cursorBrush = SolidColor(c.oro), keyboardOptions = teclado,
+    BasicTextField(texto, alCambiar, modifier, textStyle = estilo, singleLine = true, cursorBrush = SolidColor(c.acento), keyboardOptions = teclado,
         visualTransformation = if (secreto) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         decorationBox = { campo ->
             Box(contentAlignment = Alignment.CenterStart) {

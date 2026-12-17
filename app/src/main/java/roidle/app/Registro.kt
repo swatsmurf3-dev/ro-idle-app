@@ -146,7 +146,7 @@ object Registro {
     val botin = roidle.nucleo.Botin()
     @Volatile var misionesCrudo: String = ""
     @Volatile var misionesNuevasCrudo: String = ""
-    /** Sube cada vez que llega una config nueva: la pestaña Bot se rearma solo entonces. */
+    /** Sube cada vez que llega una config nueva: el bot del juego de la ficha se rearma solo entonces. */
     @Volatile var versionConfig = 0
 
     // Sesión
@@ -634,8 +634,11 @@ object Registro {
     }
 
     /** ¿La principal vende [o] en la tienda? Con su config, sus misiones, su álbum, su mochila y su build elegida (ver la de abajo). */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = sePuedeVender(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila, Autopiloto.build,
-        cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")))
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = motivoParaGuardar(o) == null
+
+    /** Por qué la principal guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
+    fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = motivoParaGuardar(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila,
+        Autopiloto.build, cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")))
 
     /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
     fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
@@ -812,9 +815,17 @@ object Registro {
             .joinToString(", ") { (p, n) -> "${datos.objeto(p.first)?.nombre ?: "objeto ${p.first}"} ×$n (${"%.1f".format(p.second * 100.0 / pesoMax)} %)" }
     }
 
+    /** ¿Se vende [o] en la tienda? (la de [motivoParaGuardar], que además dice por qué se guarda: v1.265, para la mochila). */
+    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
+                      clases: Collection<String> = emptyList(),
+                      mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null,
+                      reglas: ReglasDeVenta = reglasDeVenta, conPrecio: Boolean = true,
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet()): Boolean =
+        motivoParaGuardar(o, config, misiones, album, clases, mochilaDe, build, reglas, conPrecio, cocinero, guardadas) == null
+
     /**
-     * ¿Se vende [o] en la tienda? (v1.203, Angel: «Hay demasiadas cosas que se guardan y solo eran las de refinamiento y la build
-     * seleccionada».) Se guarda:
+     * Por qué se guarda [o] en vez de venderlo en la tienda; null = se vende (v1.265: lo dice la mochila de cada uno; antes solo «guardar»).
+     * (v1.203, Angel: «Hay demasiadas cosas que se guardan y solo eran las de refinamiento y la build seleccionada».) Se guarda:
      * - lo de su build elegida ([deLaBuild]): su equipo por fase (con las alternativas) y sus cartas, si se lo puede poner y no sobra
      *   ([roidle.nucleo.Sobrante]); antes, lo de cualquier build y, con la progresión de equipo, todo el equipo de su clase;
      * - el refino: con «Refino», el Oridecon, el Elunium y sus minerales; con la progresión, lo que gasta el plan de la forja;
@@ -828,7 +839,7 @@ object Registro {
      * mochila de Stravline se veía entera en «guardar». Sin build elegida, el equipo, las gemas y la munición, como antes de la v1.203.
      * [clases]: su clase y las que le siguen en su build; [mochilaDe] y [build]: su mochila y su build elegida.
      */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
+    fun motivoParaGuardar(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas? = null,
                       clases: Collection<String> = emptyList(),
                       mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null,
                       /** Las «Reglas de venta» con que se mira (v1.207: [paraElArmazem] mira sin ellas). */
@@ -838,17 +849,20 @@ object Registro {
                       /** Quien cocina: la Culinária guarda solo los ingredientes de lo que cocinaría (v1.211). */
                       cocinero: roidle.nucleo.Culinaria.Cocinero? = null,
                       /** Lo que guarda para sus mapas (v1.236; [guardadasPorMapa]): no se vende. */
-                      guardadas: Set<Int> = emptySet()): Boolean {
+                      guardadas: Set<Int> = emptySet()): String? {
         val id = o.itemId
         val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
-        if (id in roidle.nucleo.Praca.MONEDAS) return !o.equipado && o.cantidad > 0
+        if (id in roidle.nucleo.Praca.MONEDAS) return when { o.equipado -> "lo lleva puesto"; o.cantidad > 0 -> null; else -> "no le queda" }
         // Lo puesto, lo de la cuenta y lo refinado o con cartas (se perdería lo invertido) no se venden nunca; tampoco lo que el NPC no compra.
-        if (o.equipado || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 }) return false
+        if (o.equipado) return "lo lleva puesto"
+        if (id >= 9_000_000) return "es de la cuenta"
+        if (o.refino > 0) return "está refinado"
+        if (o.cartas.any { it > 0 }) return "lleva cartas"
         // Lo que se pone en alguno de sus mapas (v1.236), mientras quepa en el peso.
-        if (id in guardadas) return false
-        val obj = datos.objeto(id) ?: return false
-        if (conPrecio && obj.ventaNpc <= 0) return false
+        if (id in guardadas) return "se lo pone en alguno de sus mapas"
+        val obj = datos.objeto(id) ?: return "no lo conozco"
+        if (conPrecio && obj.ventaNpc <= 0) return "la tienda no lo compra"
         val esCarta = id in 4001..4999 || "carta" in sinAcentos(obj.tipo)
         val suBuild = build?.let { deLaBuild(it) }
         // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) Lo que su build pide para otra clase (la de Aprendiz
@@ -859,47 +873,51 @@ object Registro {
         val sobra = obj.equipo != null && Autopiloto.progresionEquipo && mochilaDe != null && r.venderEquipoSinBuild &&
             !(roidle.nucleo.Runas.buenas(o.runas) && leSirve) && roidle.nucleo.Sobrante.es(o, mochilaDe, datos, build, clases)
         // Lo de su build elegida (sin build, lo de cualquier build, como antes).
-        if ((if (suBuild != null) id in suBuild.objetos else id in datos.objetosDeBuilds) && leSirve && !sobra) return false
+        if ((if (suBuild != null) id in suBuild.objetos else id in datos.objetosDeBuilds) && leSirve && !sobra) return if (suBuild != null) "es de su build" else "es de una build"
         // El refino.
-        if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) || (r.guardarRefino && id in MATERIALES_REFINO)) return false
+        if ((Autopiloto.progresionEquipo && id in roidle.nucleo.PlanDeRefino.protegidos) || (r.guardarRefino && id in MATERIALES_REFINO)) return "para refinar"
         // Lo que usa su bot.
         val delBot = objetosDelBot(config)
-        if (id in delBot) return false
+        if (id in delBot) return "lo usa su bot"
         // La Culinária (v1.209): los kits y los libros de cocina, las comidas que come (las de los libros 1 a 6 de los atributos de su
         // build) y los ingredientes de lo que tiene completo para cocinar (con la reserva de lo que usa su bot, como la sesión). Desde
         // la v1.206 la app los conocía y las reglas los vendían.
-        if (culinariaActiva && roidle.nucleo.Culinaria.guarda(id, mochilaDe.orEmpty(), datos.recetas, comeDeLaCulinaria(build), delBot, cocinero)) return false
-        if (if (suBuild != null) id in suBuild.gastan else id in CATALIZADORES) return false
-        if (id in MUNICIONES && usaLaMunicion(id, mochilaDe, suBuild)) return false
+        if (culinariaActiva && roidle.nucleo.Culinaria.guarda(id, mochilaDe.orEmpty(), datos.recetas, comeDeLaCulinaria(build), delBot, cocinero)) return "para la Cocina"
+        if (if (suBuild != null) id in suBuild.gastan else id in CATALIZADORES) return "lo gastan sus habilidades"
+        if (id in MUNICIONES && usaLaMunicion(id, mochilaDe, suBuild)) return "es su munición"
         // La comida del homúnculo, para la línea del Alquimista (si se le acaba, pierde intimidad hasta irse).
-        if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return false
+        if (id in COMIDA_HOMUNCULO && (clases.isEmpty() || clases.any { it in CLASES_CON_HOMUNCULO })) return "comida del homúnculo"
         // Una carta que el álbum de esa cuenta todavía no tiene vale más registrada (bono para siempre) que vendida; sin el álbum todavía
         // (no llegó), no se sabe cuáles faltan: no se vende ninguna. Con «Cartas», todas.
-        if (esCarta && (r.guardarCartas || album == null || !album.disponible || id !in album.registradas)) return false
+        if (esCarta) {
+            if (r.guardarCartas) return "Reglas de venta: cartas"
+            if (album == null || !album.disponible) return "todavía no llega su álbum"
+            if (id !in album.registradas) return "falta en su álbum"
+        }
         // Lo que pide una misión aceptada se guarda hasta entregarla (el servidor cuenta lo que hay en la mochila: al juntar el
         // número, el viaje siguiente lo vendía y volvía a cero); lo que sobra sí se vende ([cuantoVender]), para no llenar la
         // mochila de algo que un acompañante sin piloto no entrega. Las no aceptadas, solo con «Lo que piden misiones».
         val pedido = pedidoPorMisiones(id, misiones)
-        if (pedido > 0 && o.cantidad <= pedido) return false
+        if (pedido > 0 && o.cantidad <= pedido) return "la pide una misión"
         val equipo = obj.equipo
         if (equipo != null) {
             // «Equipo sin build» marcado (✓): se guarda todo el equipo.
-            if (!r.venderEquipoSinBuild) return false
+            if (!r.venderEquipoSinBuild) return "Reglas de venta: equipo sin build"
             // Sin build elegida, como antes de la v1.203: las runas Raras o Legendarias que se puede poner (v1.185) y, con la progresión,
             // el equipo de su clase que no sobra (sin saber su clase, todo). Con build, el que no es de ella se vende (Angel); el que
             // rinde más que lo puesto se lo pone el bot al caer, antes de ir a la tienda.
             if (suBuild == null) {
-                if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return false
-                if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return false
+                if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return "runas buenas y se lo puede poner"
+                if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return "equipo de su clase"
             }
         }
         // Lo que se marque en «Reglas de venta».
-        if (r.guardarParaMisiones && id in datos.paraMisiones) return false
-        if (r.guardarValiosos && !esCarta && equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return false
+        if (r.guardarParaMisiones && id in datos.paraMisiones) return "Reglas de venta: lo que piden misiones"
+        if (r.guardarValiosos && !esCarta && equipo == null && obj.ventaNpc >= PRECIO_VALIOSO) return "Reglas de venta: materiales valiosos"
         // «Raros» no guarda equipo que no se puede poner (v1.187): casi todo el equipo que cae sale con menos del 1 % y esta regla
         // guardaba el de otras clases (con o sin runas) para siempre.
-        if (r.guardarRaros && !esCarta && leSirve && !sobra && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return false
-        return true
+        if (r.guardarRaros && !esCarta && leSirve && !sobra && (datos.mejorProbabilidad(id) ?: 1.0) < 0.01) return "Reglas de venta: raros"
+        return null
     }
 
     /**
@@ -1217,7 +1235,7 @@ object Registro {
         avisar()
     }
 
-    /** Lo último que hizo un interruptor de Bot › Lo que hace la app (v1.258): cuándo, quién y la línea sin su prefijo. */
+    /** Lo último que hizo un interruptor de Ajustes › Lo que hace solo (v1.258): cuándo, quién y la línea sin su prefijo. */
     class Ultima(val en: Long, val quien: String, val texto: String)
 
     /**

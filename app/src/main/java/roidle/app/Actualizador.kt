@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * La app se actualiza sola (v1.204). Cada versión que se publica en Releases del repositorio (la compila el merge a main) se ve en
- * Cuentas › Actualizaciones: con «Actualizar sola» se baja apenas sale y se instala en un momento tranquilo; si no, queda el botón
+ * Ajustes › App › Actualizaciones: con «Actualizar sola» se baja apenas sale y se instala en un momento tranquilo; si no, queda el botón
  * «Actualizar a v…».
  *
  * El repositorio es privado: para leer Releases hace falta una llave de GitHub de solo lectura (fine-grained, solo este repositorio,
@@ -51,7 +51,7 @@ object Actualizador {
     /** La versión nueva que se vio (null = ninguna o todavía no se buscó). */
     @Volatile var nueva: VersionesPublicadas.Version? = null
         private set
-    /** Lo que pasa, en una frase (Cuentas › Actualizaciones). */
+    /** Lo que pasa, en una frase (Ajustes › App › Actualizaciones). */
     @Volatile var estado = ""
         private set
     /** Buscando, bajando o pasándosela a Android. */
@@ -96,7 +96,7 @@ object Actualizador {
 
     private fun codigo(i: PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) i.longVersionCode else @Suppress("DEPRECATION") i.versionCode.toLong()
 
-    /** Guarda la llave y busca enseguida (el resultado sale en Cuentas › Actualizaciones). */
+    /** Guarda la llave y busca enseguida (el resultado sale en Ajustes › App › Actualizaciones). */
     fun guardarLlave(c: Context, llave: String) {
         Credenciales.guardarLlaveGitHub(c, llave)
         hayLlave = llave.isNotBlank()

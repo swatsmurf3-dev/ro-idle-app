@@ -230,8 +230,12 @@ class Acompanante(val ranura: Int) {
     @Volatile var cazasDelGrupo: List<roidle.nucleo.Mision> = emptyList()
 
     /** ¿Se vende este objeto suyo? Con su config, sus misiones, su álbum y su clase. */
-    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = Registro.sePuedeVender(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochila, build,
-        cocinero = Registro.cocinero(nivel, atributos), guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")))
+    fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = motivoParaGuardar(o) == null
+
+    /** Por qué guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
+    fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = Registro.motivoParaGuardar(o, config, misiones, album,
+        Registro.clasesParaVenta(claseId, build), mochila, build, cocinero = Registro.cocinero(nivel, atributos),
+        guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")))
 
     /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =

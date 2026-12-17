@@ -53,6 +53,7 @@ import roidle.app.ui.Faltante
 import roidle.app.ui.FilaEquipo
 import roidle.app.ui.FilaMapa
 import roidle.app.ui.FilaMochila
+import roidle.app.ui.HoyVista
 import roidle.app.ui.FilaObjetoMapa
 import roidle.app.ui.HabilidadVista
 import roidle.app.ui.LineaVista
@@ -238,7 +239,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             aMano = aMano,
             combate = if (aMano) null else parte("el combate$de", null) { combateDe(x) },
             expHoraValor = parte("la EXP por hora$de", null) { x.expHora()?.first?.takeIf { it > 0 && it.isFinite() } },
+            hoy = parte("lo de hoy$de", null) { hoyDe(x) },
         )
+    }
+
+    /** Lo de hoy de [x] (v1.265): lo que suma el progreso del día ([Registro.anotarProgreso], cada 15 s); null sin nombre todavía. */
+    private fun hoyDe(x: Personaje): HoyVista? {
+        if (x.nombre.isBlank()) return null
+        val s = Registro.progreso.delDia(x.nombre, Registro.hoy())
+        return HoyVista((s.segundos / 60).toInt(), s.exp.toLong().coerceAtLeast(0), s.abates.coerceAtLeast(0), s.muertes.coerceAtLeast(0))
     }
 
     private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): Pair<EstadoPj, String> = when {
@@ -256,7 +265,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** El aviso de arriba: lo más grave que necesita algo de ti, con el botón que lo resuelve. */
     private fun avisoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): AvisoPj? {
         if (aMano) return AvisoPj("Lo juegas a mano. La app no lo toca hasta que vuelvas.", "Volver al automático", AccionAviso.VOLVER_AL_AUTOMATICO)
-        if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("${x.quien} se detuvo: $it.", "Ver registro", AccionAviso.VER_REGISTRO) }
+        if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("${x.quien} se detuvo: $it.", "Ver actividad", AccionAviso.VER_REGISTRO) }
         if (x.paso != Paso.CAZANDO) return null
         if (sinMunicion != null) return AvisoPj("${x.quien} se quedó sin $sinMunicion.", "Comprar $sinMunicion", AccionAviso.COMPRAR_MUNICION)
         val t = x.avisos(act).firstOrNull()?.texto ?: return null
@@ -494,9 +503,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 id in refino -> EtiquetaObjeto.REFINO
                 else -> null
             }
-            val vende = pilas.any { x.sePuedeVender(it) }
+            // Se vende si alguna pila se vende; si no, el porqué de la primera (v1.265).
+            val motivos = pilas.map { x.motivoParaGuardar(it) }
+            val vende = motivos.any { it == null }
             val precio = (obj?.ventaNpc ?: 0).toLong() * n
-            Triple(FilaMochila(obj?.nombre ?: "Objeto $id", n, etiqueta, if (!vende) "guardar" else if (precio > 0) "${miles(precio)} z" else "—"), etiqueta, precio)
+            Triple(FilaMochila(obj?.nombre ?: "Objeto $id", n, etiqueta, if (!vende) "guardar" else if (precio > 0) "${miles(precio)} z" else "—",
+                motivo = if (vende) null else motivos.firstOrNull()), etiqueta, precio)
         }.sortedWith(compareBy({ it.second?.ordinal ?: 9 }, { -it.third })).map { it.first }
         mochilas[x.clave] = firma to filas
         return filas
@@ -577,7 +589,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** Una línea más de una misión: por qué no se acepta todavía o qué falta para entregarla. */
     private fun notaDeMision(m: roidle.nucleo.Mision): String? = when {
-        m.lista && m.armas.size > 1 -> "Elige el arma de premio en Cuentas › Más ajustes › Misiones e historia."
+        m.lista && m.armas.size > 1 -> "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
         !m.aceptada -> m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." } ?: "El piloto la acepta en cuanto el juego lo deje."
         else -> null
     }
@@ -868,7 +880,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return "Vuelvo a la primera config que vio la app."
     }
 
-    // ── Bot › Lo que hace la app ─────────────────────────────────────────────────────────────────
+    // ── Ajustes › Lo que hace solo (antes Bot › Lo que hace la app) ─────────────────────────────────────────────────────────────────
 
     /**
      * El modo y los interruptores, el único lugar donde están (v1.204). Antes la rueda › Ajustes del autopiloto tenía una copia de cada
@@ -953,7 +965,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val aqui = roidle.nucleo.Lugar.base(x.mapa)
         if (!x.cazando || aqui.isBlank()) return null
         val sujeto = if (l.count { it.cazando } > 1) "Cazan" else "Caza"
-        return "$sujeto en ${nombreMapa(aqui) ?: aqui}." + (siguienteMapa(aqui, enBot = true)?.let { " $it" } ?: "")
+        return "$sujeto en ${nombreMapa(aqui) ?: aqui}." + (siguienteMapa(aqui)?.let { " $it" } ?: "")
     }
 
     override fun hacerPropuesta(clave: String): String? {
@@ -1066,7 +1078,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         refrescarYa()
         return when (m) {
             Autopiloto.Modo.APAGADO -> "Apagado: no cambia mapa, pociones ni habilidades. Lo demás sigue con su interruptor."
-            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo» (aquí mismo, en Bot)."
+            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo», arriba en Grupo."
             Autopiloto.Modo.AUTO -> "Automático: cambia mapa, pociones y habilidades cuando conviene."
         }
     }
@@ -1116,12 +1128,37 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (crudo == registroCrudo) return registroVista
         registroCrudo = crudo
         val lineas = roidle.nucleo.BitacoraCompacta.seleccionar(crudo.lines().filter { it.isNotBlank() }, 100)
+        val conocidos = nombresConocidos()
         registroVista = lineas.asReversed().map { l ->
             val texto = l.substringAfter("  ")
-            LineaVista(l.substringBefore("  ").take(5), tipoDeLinea(texto), texto)
+            val (quien, sinNombre) = quienDeLinea(texto, conocidos)
+            LineaVista(l.substringBefore("  ").take(5), tipoDeLinea(texto), sinNombre, quien)
         }
         return registroVista
     }
+
+    /**
+     * De quién es una línea (v1.265, para Actividad): «[Bruma] murió en …» y «Compra [Bruma]: voy a comprar …» son de Bruma (el nombre sale
+     * de la línea); sin nombre, de la principal o de todos (null). Devuelve el nombre y la línea sin él.
+     */
+    internal fun quienDeLinea(t: String, conocidos: Collection<String> = nombresConocidos()): Pair<String?, String> {
+        // Solo un nombre de la cuenta: «Gorro [1]: …» o «Mandoble [2]» no son de nadie.
+        fun esDeLaCuenta(n: String) = n.isNotBlank() && conocidos.any { it.equals(n, ignoreCase = true) }
+        if (t.startsWith("[")) {
+            val f = t.indexOf("] ")
+            if (f in 2..40 && esDeLaCuenta(t.substring(1, f))) return t.substring(1, f) to t.substring(f + 2)
+        }
+        // «Prefijo [Nombre]: …» (la compra, la forja, la progresión del equipo de un acompañante).
+        val a = t.indexOf(" [")
+        if (a in 1..24 && t.substring(0, a).none { it == ' ' || it == ':' }) {
+            val f = t.indexOf("]: ", a + 2)
+            if (f in (a + 3)..(a + 42) && esDeLaCuenta(t.substring(a + 2, f))) return t.substring(a + 2, f) to (t.substring(0, a) + ": " + t.substring(f + 3))
+        }
+        return null to t
+    }
+
+    /** Los nombres de los personajes de la cuenta (la principal y los acompañantes). */
+    private fun nombresConocidos(): List<String> = (listOf(Registro.nombrePersonaje) + Acompanantes.lista.map { it.nombre }).filter { it.isNotBlank() }
 
     private val ALERTA = Regex("Detenida|falló|falla|no aceptó|no dejó|error|murió|Muerte|lleva 35 s|rechaz|se quedó sin|no se pudo|no pude", RegexOption.IGNORE_CASE)
     private val NIVEL = Regex("subí .* a nivel|Codex: subo|cambio de clase|ya es ", RegexOption.IGNORE_CASE)
@@ -1142,9 +1179,29 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         else -> TipoLinea.RED
     }
 
+    /**
+     * Los de la cuenta de un vistazo, una línea cada uno (v1.265): va arriba del informe, para que lo de todos llegue aunque el chat corte
+     * lo largo (Angel pegó un informe que se cortó antes de las líneas del grupo).
+     */
+    private fun deUnVistazo(): String {
+        val pp = vista.personajes
+        if (pp.isEmpty()) return ""
+        return buildString {
+            appendLine("── De un vistazo (${pp.size}) ──")
+            pp.forEach { p ->
+                val nv = listOfNotNull(p.nivelBase, p.nivelClase).joinToString("/")
+                val vida = if (p.hpMax > 0) "HP ${p.hp * 100 / p.hpMax} %" else null
+                val hoy = p.hoy?.let { h -> "hoy ${h.minutos} min cazando, ${h.monstruos} monstruos, ${h.muertes} muertes" }
+                appendLine(listOfNotNull(p.nombre, p.claseNombre.ifBlank { null }, nv.ifBlank { null }?.let { "Nv $it" }, p.frase,
+                    p.resumen.mapa, vida, p.expHora.takeIf { it != "—" }?.let { "$it EXP/h" }, hoy, p.aviso?.texto?.let { "aviso: $it" })
+                    .joinToString(" · "))
+            }
+        }
+    }
+
     override fun copiarRegistro(): String? {
         val pp = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        pp.setPrimaryClip(ClipData.newPlainText("RO Idle", Registro.todo()))
+        pp.setPrimaryClip(ClipData.newPlainText("RO Idle", deUnVistazo() + Registro.todo()))
         return "Copiado. Pégalo en el chat."
     }
 
@@ -1426,10 +1483,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). [enBot]: para la tarjeta de Bot, donde la
-     * propuesta está justo debajo (v1.258).
+     * Qué hará el autopiloto con el mapa, en una frase (null si no hay nada que decir). Lo que espera tu OK está arriba en Grupo (v1.265),
+     * se vea desde Mapas o desde Ajustes.
      */
-    private fun siguienteMapa(aqui: String, enBot: Boolean = false): String? {
+    private fun siguienteMapa(aqui: String): String? {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
         if (Registro.paseObjetivo != null) return if (Registro.objetivoDeCarta) "Se quedan mientras cazan la carta del álbum." else "Se quedan mientras cazan el monstruo del pase."
         if (Autopiloto.mapaFijado == aqui) return "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
@@ -1444,9 +1501,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return when (Autopiloto.modo) {
             Autopiloto.Modo.APAGADO -> "Convendría $otro, pero el autopiloto está apagado."
             Autopiloto.Modo.CONFIRMAR -> when {
-                !enBot -> "Conviene $otro: el autopiloto espera tu OK en Bot."
                 Autopiloto.pospuesta(a.clave) -> "Conviene $otro; lo dejaste para más tarde."
-                else -> "Conviene $otro: espera tu OK aquí abajo."
+                else -> "Conviene $otro: el autopiloto espera tu OK en Grupo."
             }
             Autopiloto.Modo.AUTO -> {
                 val falta = if (a.urgente) 0 else 30 * 60_000 - (System.currentTimeMillis() - Autopiloto.ultimoCambioDeMapa)
@@ -1771,7 +1827,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val x = personaje(clave) ?: return "No lo encuentro."
         val m = x.misiones?.misiones?.firstOrNull { it.id == mision.id } ?: return "Esa misión ya no está."
         if (!m.lista) return "Todavía no está lista."
-        if (m.armas.size > 1) return "Elige el arma de premio en Cuentas › Más ajustes › Misiones e historia."
+        if (m.armas.size > 1) return "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
         if (!conSesion(x) { it.mision("finalizar", m.id) }) return "Primero conéctate y espera a entrar al mapa."
         return "${x.quien} entrega «${m.nombre}»."
     }
@@ -1904,7 +1960,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun conectarConLiderEnNavegador(): String? {
         val cuentas = Credenciales.acompanantes(act)
-        if (cuentas.isEmpty()) return "Primero agrega una cuenta acompañante (Cuentas › Agregar cuenta)."
+        if (cuentas.isEmpty()) return "Primero agrega una cuenta acompañante (Ajustes › Cuentas › Agregar cuenta)."
         act.elegirAcompanantes(cuentas)
         return null
     }

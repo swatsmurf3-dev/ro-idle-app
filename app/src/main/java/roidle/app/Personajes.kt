@@ -90,6 +90,8 @@ abstract class Personaje {
     abstract fun rendimiento(): roidle.nucleo.Rendimiento?
     abstract fun esApoyoPuro(): Boolean
     abstract fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean
+    /** Por qué lo guarda (null = lo vende; v1.265, para su mochila). */
+    abstract fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String?
     abstract fun pausadoPorTi(c: Context): Boolean
     abstract fun buildPorTi(c: Context): Boolean
     /** Elegiste tú «No seguir build» (repartes tú): no es un aviso de «sin build». */
@@ -245,6 +247,7 @@ class PersonajePrincipal(private val c: Context) : Personaje() {
     override fun rendimiento() = try { Registro.rendimientoActual() } catch (e: Exception) { null }
     override fun esApoyoPuro() = Autopiloto.roles[Registro.nombrePersonaje]?.rol == roidle.nucleo.Rol.APOYO
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = Registro.sePuedeVender(o)
+    override fun motivoParaGuardar(o: roidle.nucleo.EnMochila) = Registro.motivoParaGuardar(o)
     override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, Registro.nombrePersonaje)
     override fun buildPorTi(c: Context) = Preferencias.buildElegidaPorTi(c, Registro.nombrePersonaje)
     override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, Registro.nombrePersonaje)
@@ -279,6 +282,7 @@ class PersonajeAcompanante(val a: Acompanante) : Personaje() {
     override fun rendimiento() = try { a.rendimiento(Registro.datos) } catch (e: Exception) { null }
     override fun esApoyoPuro() = a.esApoyoPuro()
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = a.sePuedeVender(o)
+    override fun motivoParaGuardar(o: roidle.nucleo.EnMochila) = a.motivoParaGuardar(o)
     override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, a.nombre)
     override fun buildPorTi(c: Context) = a.nombre.isNotBlank() && Preferencias.buildElegidaPorTi(c, a.nombre)
     override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, a.nombre)

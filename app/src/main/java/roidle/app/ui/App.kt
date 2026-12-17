@@ -6,8 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,26 +13,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,27 +47,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * Las pestañas. GRUPO es la de inicio (v1.250): todos de un vistazo. PERSONAJE es la ficha de uno (se abre tocándolo en Grupo o en los
- * retratos de arriba) y en la barra de abajo va bajo «Grupo».
+ * Las pestañas (v1.265, «Tablero»): cuatro abajo (Grupo, Mapas, Actividad y Ajustes). GRUPO es la de inicio: todos de un vistazo. PERSONAJE
+ * es la ficha de uno (se abre tocándolo en Grupo) y en la barra de abajo va bajo «Grupo». Antes eran cinco (Bot y Registro aparte) y las
+ * cuentas se abrían con la rueda de arriba: lo de Bot y las cuentas están ahora en Ajustes, y el bot del juego de cada uno, en su ficha.
  */
 enum class Pestana(val texto: String, val icono: String) {
-    GRUPO("Grupo", "users"), PERSONAJE("Personaje", "shield"), MAPAS("Mapas", "map"), BOT("Bot", "bot"), REGISTRO("Registro", "scroll-text")
+    GRUPO("Grupo", "users"), PERSONAJE("Ficha", "user"), MAPAS("Mapas", "map"), ACTIVIDAD("Actividad", "list"), AJUSTES("Ajustes", "sliders-horizontal")
 }
 
-enum class Seccion(val texto: String) { RESUMEN("Resumen"), EQUIPO("Equipo"), BUILD("Build"), HABILIDADES("Habilidades"), MOCHILA("Mochila"), MISIONES("Misiones") }
+/**
+ * Las partes de la ficha de un personaje (v1.265): todas en la misma página, una debajo de otra; las que se abren y se cierran guardan si
+ * están abiertas ([EstadoNav.abiertas]). RESUMEN es «Ahora» (lo que hace, el mapa, las pociones, el peso y lo de hoy).
+ */
+enum class Seccion(val texto: String) {
+    RESUMEN("Ahora"), MISIONES("Misiones"), EQUIPO("Equipo"), PASE("Pase de Batalla"), BUILD("Build"), HABILIDADES("Habilidades"),
+    MOCHILA("Mochila"), COMBATE("Daño"), BOT("Bot del juego")
+}
+
+/** Cómo se mira el tablero de Grupo (v1.265): una fila por personaje con lo de esa lente. */
+enum class Lente(val texto: String) { ESTADO("Estado"), MISIONES("Misiones"), DANO("Daño"), NIVELES("Niveles"), EQUIPO("Equipo") }
 
 /** El aviso corto (toast): se oculta solo a los 2,2 s. */
 @Stable
@@ -86,25 +88,32 @@ class EstadoAviso {
     fun ocultar() { texto = null }
 }
 
-/** Dónde está el usuario: personaje elegido, pestaña, sección, mapas y hojas abiertas. */
+/** Dónde está el usuario: personaje elegido, pestaña, lente, partes abiertas de la ficha, mapas y hojas abiertas. */
 @Stable
 class EstadoNav {
     var elegido by mutableStateOf<String?>(null)
     var pestana by mutableStateOf(Pestana.GRUPO)
-    var seccion by mutableStateOf(Seccion.RESUMEN)
-    /** La parte de Grupo (Resumen, Misiones, Combate). */
-    var seccionGrupo by mutableStateOf(SeccionGrupo.RESUMEN)
-    /** La parte de Bot (v1.258): 0 Lo que hace la app · 1 Bot del juego. */
-    var seccionBot by mutableIntStateOf(0)
-    /** Grupo › Misiones de uno solo (su clave); null = de todos. */
-    var filtroMisiones by mutableStateOf<String?>(null)
+    /** La lente del tablero de Grupo (v1.265). */
+    var lente by mutableStateOf(Lente.ESTADO)
+    /** «Ver N más» en «Necesita tu atención» (v1.265). */
+    var verTodaAtencion by mutableStateOf(false)
+    /** Lo de «Necesita tu atención» que ya miraste en esta sesión (v1.265: la diferencia de niveles; vuelve si cambia). */
+    var vistos by mutableStateOf<Set<String>>(emptySet())
+    /** Las partes abiertas de la ficha (v1.265; Misiones y Equipo, de entrada). */
+    var abiertas by mutableStateOf(setOf(Seccion.MISIONES, Seccion.EQUIPO))
+    /** La parte de la ficha a la que hay que bajar al abrirla (desde Ajustes › Bot del juego o un aviso). */
+    var enfocar by mutableStateOf<Seccion?>(null)
+    /** Actividad (v1.265): de quién (su nombre; null = de todos) y de qué tipo (0 = todo). */
+    var quienActividad by mutableStateOf<String?>(null)
+    var tipoActividad by mutableIntStateOf(0)
     var meta by mutableStateOf(MetaMapa.EXP)
-    var mapaAbierto by mutableIntStateOf(0)
+    var mapaAbierto by mutableIntStateOf(-1)
     var busqueda by mutableStateOf("")
     var objeto by mutableStateOf<ObjetoBuscable?>(null)
     var objetoAbierto by mutableIntStateOf(0)
     /** La fila del equipo abierta en la hoja de detalle. */
     var detalle by mutableStateOf<String?>(null)
+    /** Las cuentas en una hoja (desde la pantalla de conectar, cuando todavía no hay pestañas). */
     var cuentas by mutableStateOf(false)
     /** «Crear personaje» abierto en la pantalla de conectar (v1.256). */
     var crearPersonaje by mutableStateOf(false)
@@ -112,7 +121,7 @@ class EstadoNav {
     var crearCuenta by mutableStateOf(false)
     /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
     var cuentaCreadaAbierta by mutableLongStateOf(0L)
-    /** La cuenta abierta en Cuentas, con su usuario y su contraseña para copiar (su clave: «p», «a0»…; v1.261). */
+    /** La cuenta abierta en Ajustes › Cuentas, con su usuario y su contraseña para copiar (su clave: «p», «a0»…; v1.261). */
     var cuentaAbierta by mutableStateOf<String?>(null)
     /** Las cuentas de lo copiado, para elegir cuál va a los campos de la pantalla de inicio (v1.261; vacía = no se elige). */
     var copiadas by mutableStateOf<List<CredencialVista>>(emptyList())
@@ -123,13 +132,19 @@ class EstadoNav {
     val scroll = androidx.compose.foundation.ScrollState(0)
 
     fun ir(p: Pestana) { pestana = p }
-    /** La ficha de [clave] (desde Grupo o un retrato), en [s] si se dice. */
-    fun verPersonaje(clave: String, s: Seccion? = null) { elegido = clave; detalle = null; if (s != null) seccion = s; pestana = Pestana.PERSONAJE }
-    /** Mapas › Objeto con [o] ya elegido (desde «Buscar dónde cae…»). */
+    /** La ficha de [clave] (desde Grupo, Ajustes o un aviso); con [s], esa parte abierta y a la vista. */
+    fun verPersonaje(clave: String, s: Seccion? = null) {
+        elegido = clave; detalle = null
+        if (s != null) { abiertas = abiertas + s; enfocar = s }
+        pestana = Pestana.PERSONAJE
+    }
+    fun abierta(s: Seccion) = s in abiertas
+    fun alternar(s: Seccion) { abiertas = if (s in abiertas) abiertas - s else abiertas + s }
+    /** Mapas › Buscar con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
 }
 
-/** La app entera: cabecera con los retratos, la pestaña, la barra de abajo, las hojas y el aviso. */
+/** La app entera: la pestaña, la barra de abajo, las hojas y el aviso. */
 @Composable
 fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val v = control.vista
@@ -146,7 +161,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     }
     val elegido = v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
     val scroll = nav.scroll
-    LaunchedEffect(nav.pestana, nav.cuentas) { scroll.scrollTo(0) }
+    LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
     BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.pestana != Pestana.GRUPO) {
         when {
             nav.avanzado != null -> nav.avanzado = null
@@ -156,40 +171,28 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
             else -> nav.pestana = Pestana.GRUPO
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.fondo)) {
-        val altoVista = maxHeight
-        val dens = LocalDensity.current
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).drawBehind {
-            // radial-gradient(130% 42% at 50% 0%, #1A2546 0%, #0A0F1E 60%): una elipse arriba al centro.
-            val rx = size.width * 1.3f
-            val ry = with(dens) { altoVista.toPx() } * 0.42f
-            scale(1f, ry / rx, pivot = Offset(size.width / 2, 0f)) {
-                drawCircle(Brush.radialGradient(0f to c.fondoBrillo, 0.6f to c.fondo, center = Offset(size.width / 2, 0f), radius = rx),
-                    radius = rx, center = Offset(size.width / 2, 0f))
+    val atencion = cosasDeAtencion(v, nav.vistos).size
+    Box(Modifier.fillMaxSize().background(c.fondo)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            // En Grupo la banda va debajo del nombre del grupo (la dibuja Grupo); en las demás, arriba de todo.
+            AnimatedVisibility(v.pausados && nav.pestana != Pestana.GRUPO, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 },
+                exit = fadeOut(tween(200))) {
+                BandaPausa(v.personajes.size, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { nav.aviso.mostrar(control.pausarTodo(false)) }
             }
-        }) {
-            // En Grupo no hay uno elegido: el retrato abre su ficha. En Mapas y Bot solo lo elige (lo de esa pestaña pasa a ser de él).
-            val soloElige = nav.pestana == Pestana.MAPAS || nav.pestana == Pestana.BOT
-            Cabecera(v, elegido?.clave?.takeIf { nav.pestana != Pestana.GRUPO && nav.pestana != Pestana.REGISTRO },
-                alElegir = { if (soloElige) { nav.elegido = it; nav.detalle = null } else nav.verPersonaje(it) }, alAbrirCuentas = { nav.cuentas = true })
-            AnimatedVisibility(v.pausados, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 }, exit = fadeOut(tween(200))) {
-                BandaPausa { nav.aviso.mostrar(control.pausarTodo(false)) }
-            }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp)) {
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)) {
                 Entrada(nav.pestana) {
                     when (nav.pestana) {
                         Pestana.GRUPO -> if (v.personajes.isNotEmpty()) PantallaGrupo(v, control, nav) else SinPersonajes()
-                        Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(elegido, v.pausados, control, nav) else SinPersonajes()
-                        Pestana.MAPAS -> PantallaMapas(elegido, control, nav)
-                        Pestana.BOT -> PantallaBot(v, elegido, control, nav)
-                        Pestana.REGISTRO -> PantallaRegistro(v, control, nav)
+                        Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(v, elegido, control, nav) else SinPersonajes()
+                        Pestana.MAPAS -> PantallaMapas(v, elegido, control, nav)
+                        Pestana.ACTIVIDAD -> PantallaActividad(v, control, nav)
+                        Pestana.AJUSTES -> PantallaAjustes(v, control, nav)
                     }
                 }
             }
             Spacer(Modifier.height(72.dp))
         }
-        BarraInferior(nav.pestana, v.pausados, Modifier.align(Alignment.BottomCenter), alIr = { nav.ir(it) },
-            alPausar = { nav.aviso.mostrar(control.pausarTodo(!v.pausados)) })
+        BarraInferior(nav.pestana, atencion, Modifier.align(Alignment.BottomCenter)) { nav.ir(it) }
         // La hoja de detalle del objeto (tapa la barra de abajo).
         val fila = elegido?.equipo?.firstOrNull { it.clave == nav.detalle }
         HojaInferior(abierta = nav.detalle != null && fila != null, alCerrar = { nav.detalle = null }) {
@@ -216,32 +219,32 @@ fun Entrada(clave: Any, duracion: Int = 350, contenido: @Composable () -> Unit) 
 
 @Composable
 private fun SinPersonajes() {
-    Texto("Conectando…", nunito(14f, 700, ro.tinta3), Modifier.padding(vertical = 24.dp))
+    Texto("Conectando…", letra(14f, 500, ro.tinta3), Modifier.padding(vertical = 24.dp))
 }
 
-// ── Cabecera ─────────────────────────────────────────────────────────────────────────────────
-
+/** El título de una pestaña (21 en Space Grotesk 700, alto 44) y, a la derecha, una acción. */
 @Composable
-private fun Cabecera(v: VistaApp, elegido: String?, alElegir: (String) -> Unit, alAbrirCuentas: () -> Unit) {
-    val c = ro
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val caben = v.personajes.size * 74 <= maxWidth.value
-            val fila = if (caben) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())
-            Row(fila, horizontalArrangement = if (caben) Arrangement.SpaceBetween else Arrangement.spacedBy(2.dp)) {
-                v.personajes.forEach { p ->
-                    Retrato(p, p.clave == elegido, if (v.pausados && p.conectado) EstadoPj.PAUSA else p.estado) { alElegir(p.clave) }
-                }
-            }
-        }
-        Box(Modifier.padding(top = 10.dp).size(46.dp).presionable(0.92f, alTocar = alAbrirCuentas).background(c.superficie, redondo(14f))
-            .marco(c.borde, redondo(14f)), contentAlignment = Alignment.Center) {
-            Icono("settings", c.tinta2, 20f, descripcion = "Cuentas")
+fun TituloDePestana(texto: String, modifier: Modifier = Modifier, derecha: (@Composable RowScope.() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Texto(texto, cifra(21f, ro.tinta, peso = 700), Modifier.weight(1f), lineas = 1)
+        derecha?.invoke(this)
+    }
+}
+
+/** El rótulo de una sección (MAYÚSCULAS, 12, gris) con un enlace opcional a la derecha. */
+@Composable
+fun RotuloDeSeccion(texto: String, modifier: Modifier = Modifier, enlace: String? = null, color: Color = ro.tinta2, alTocar: (() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Texto(texto.uppercase(), letra(12f, 700, color, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
+        if (enlace != null && alTocar != null) {
+            Texto(enlace, letra(13f, 600, ro.enlace), Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = alTocar)
+                .padding(vertical = 10.dp, horizontal = 2.dp), lineas = 1)
         }
     }
 }
 
+/** El color del estado: verde cazando, azul apoyando, rojo detenido, ámbar en pausa. */
 fun colorDeEstado(e: EstadoPj, c: EsquemaRo): Color = when (e) {
     EstadoPj.CAZANDO -> c.verde
     EstadoPj.DETENIDO -> c.rojo
@@ -249,94 +252,76 @@ fun colorDeEstado(e: EstadoPj, c: EsquemaRo): Color = when (e) {
     EstadoPj.PAUSA -> c.ambar
 }
 
+/** El retrato redondo de un personaje: el icono de su clase con un borde del color de su estado. */
 @Composable
-private fun Retrato(p: VistaPersonaje, activo: Boolean, estado: EstadoPj, alTocar: () -> Unit) {
+fun Retrato(icono: String, color: Color, tam: Float = 40f, modifier: Modifier = Modifier) {
     val c = ro
-    val escala by animateFloatAsState(if (activo) 1.06f else 1f, tween(350, easing = CurvaRebote), label = "retrato")
-    val borde by animateColorAsState(if (activo) c.oro else c.borde, tween(300), label = "retratoBorde")
-    val nombre by animateColorAsState(if (activo) c.tinta else c.tinta3, tween(300), label = "retratoNombre")
-    val t = vaivenInfinito(0f, 1f, infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), 0.5f, "brillo")
-    Column(Modifier.width(74.dp).padding(top = 4.dp).clickable(remember { MutableInteractionSource() }, null, onClick = alTocar),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val ancho = if (activo) 2.dp else 1.dp
-        Box(Modifier.size(58.dp).scale(escala)
-            .then(if (activo) Modifier
-                .sombra(c.oro.al(0.16f + 0.16f * t), (22 + 8 * t).dp, 6.dp, circulo = true, fondo = c.superficie)
-                .anillo(c.oro.al(0.14f + 0.08f * t), (4 + 2 * t).dp) else Modifier)) {
-            Box(Modifier.matchParentSize().background(c.superficie, CircleShape).border(ancho, borde, CircleShape), contentAlignment = Alignment.Center) {
-                Icono(p.icono, if (activo) c.oro else c.tinta3, 26f)
-            }
-            // El punto va encima del borde (right 0 / bottom 2 desde adentro del borde, como el position:absolute del diseño).
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = ancho, bottom = ancho + 2.dp).size(13.dp).anillo(c.anilloPunto, 3.dp)
-                .background(colorDeEstado(estado, c), CircleShape))
-        }
-        Texto(p.nombre, nunito(13f, 800, nombre), lineas = 1, alinear = TextAlign.Center)
+    Box(modifier.size(tam.dp).background(c.superficieAlta, CircleShape).marco(color, CircleShape, 2.dp), contentAlignment = Alignment.Center) {
+        Icono(icono, c.tintaSuave, tam * 0.47f)
     }
 }
 
+/** Una inicial (o un icono) en un círculo con el borde de [color]: «Necesita tu atención», Actividad y el bot de cada uno. */
 @Composable
-private fun BandaPausa(alReanudar: () -> Unit) {
+fun Inicial(texto: String, color: Color, tam: Float = 30f, icono: String? = null) {
     val c = ro
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().background(c.ambar.al(0.12f), redondo(14f))
-        .marco(c.ambar.al(0.4f), redondo(14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+    Box(Modifier.size(tam.dp).background(c.superficieAlta, CircleShape).marco(color, CircleShape, 2.dp), contentAlignment = Alignment.Center) {
+        if (icono != null) Icono(icono, c.tinta, tam * 0.5f)
+        else Texto(texto, cifra(tam * 0.42f, c.tinta, peso = 700), lineas = 1)
+    }
+}
+
+/** «Pausaste a los 4. Siguen conectados.» con «Reanudar». */
+@Composable
+fun BandaPausa(cuantos: Int, modifier: Modifier = Modifier, alReanudar: () -> Unit) {
+    val c = ro
+    Row(modifier.fillMaxWidth().background(c.ambar.al(0.12f), redondo(14f)).marco(c.ambar.al(0.4f), redondo(14f)).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Texto("Pausaste a todos. Siguen conectados.", nunito(14f, 800, c.ambar), Modifier.weight(1f))
-        Box(Modifier.presionable(alTocar = alReanudar).background(c.ambar, redondo(10f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Texto("Reanudar", nunito(13f, 800, c.sobreOro), lineas = 1)
+        Texto(if (cuantos > 1) "Pausaste a los $cuantos. Siguen conectados." else "Está en pausa. Sigue conectado.", letra(13.5f, 600, c.ambar),
+            Modifier.weight(1f))
+        Box(Modifier.heightIn(min = 40.dp).presionable(alTocar = alReanudar).background(c.ambar, redondo(10f)).padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center) {
+            Texto("Reanudar", letra(13.5f, 700, c.sobreOro), lineas = 1)
         }
     }
 }
 
 // ── Barra de abajo ───────────────────────────────────────────────────────────────────────────
 
+/** Las cuatro pestañas (v1.265): la de Grupo lleva cuántas cosas esperan tu atención. */
 @Composable
-private fun BarraInferior(pestana: Pestana, pausados: Boolean, modifier: Modifier, alIr: (Pestana) -> Unit, alPausar: () -> Unit) {
+private fun BarraInferior(pestana: Pestana, atencion: Int, modifier: Modifier, alIr: (Pestana) -> Unit) {
     val c = ro
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.divisor))
-        Row(Modifier.fillMaxWidth().background(c.barra).padding(start = 6.dp, end = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-            PestanaBarra(Pestana.GRUPO, pestana, alIr)
-            PestanaBarra(Pestana.MAPAS, pestana, alIr)
-            BotonPausa(pausados, alPausar)
-            PestanaBarra(Pestana.BOT, pestana, alIr)
-            PestanaBarra(Pestana.REGISTRO, pestana, alIr)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.bordeBarra))
+        Row(Modifier.fillMaxWidth().height(64.dp).background(c.barra), verticalAlignment = Alignment.CenterVertically) {
+            PestanaBarra(Pestana.GRUPO, pestana, atencion, alIr)
+            PestanaBarra(Pestana.MAPAS, pestana, 0, alIr)
+            PestanaBarra(Pestana.ACTIVIDAD, pestana, 0, alIr)
+            PestanaBarra(Pestana.AJUSTES, pestana, 0, alIr)
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.PestanaBarra(p: Pestana, actual: Pestana, alIr: (Pestana) -> Unit) {
+private fun RowScope.PestanaBarra(p: Pestana, actual: Pestana, numero: Int, alIr: (Pestana) -> Unit) {
     val c = ro
     // La ficha de un personaje va bajo «Grupo».
     val activa = p == actual || (p == Pestana.GRUPO && actual == Pestana.PERSONAJE)
-    val color by animateColorAsState(if (activa) c.oro else c.tinta3, tween(250), label = "pestana")
-    val barra by animateColorAsState(if (activa) c.oro else Color.Transparent, tween(250), label = "pestanaBarra")
-    Column(Modifier.weight(1f).heightIn(min = 56.dp).clickable(remember { MutableInteractionSource() }, null) { alIr(p) }.padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(26.dp, 3.dp).background(barra, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)))
-        Icono(p.icono, color, 22f, Modifier.padding(top = 5.dp))
-        Texto(p.texto, nunito(11.5f, if (activa) 800 else 700, color), lineas = 1)
-    }
-}
-
-@Composable
-private fun BotonPausa(pausados: Boolean, alTocar: () -> Unit) {
-    val c = ro
-    val fondo by animateColorAsState(if (pausados) c.ambar else c.oro, tween(300), label = "pausa")
-    val fuente = remember { MutableInteractionSource() }
-    val presionado by fuente.collectIsPressedAsState()
-    val s by animateFloatAsState(if (presionado) 0.92f else 1f, tween(200), label = "pausaPresion")
-    Column(Modifier.width(88.dp).clickable(fuente, null, onClick = alTocar).padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier
-            .layout { m, k -> val p = m.measure(k); layout(p.width, p.height - 28.dp.roundToPx()) { p.place(0, -28.dp.roundToPx()) } }
-            .graphicsLayer { scaleX = s; scaleY = s }
-            .sombra(c.oro.al(0.32f), 26.dp, 8.dp, circulo = true, fondo = fondo)
-            .anillo(c.barra, 5.dp)
-            .size(60.dp).background(fondo, CircleShape), contentAlignment = Alignment.Center) {
-            Icono(if (pausados) "play" else "pause", c.sobreOro, 26f, descripcion = if (pausados) "Reanudar" else "Pausar todo")
+    val icono by animateColorAsState(if (activa) c.enlace else c.tinta3, tween(250), label = "pestanaIcono")
+    val texto by animateColorAsState(if (activa) c.tinta else c.tinta3, tween(250), label = "pestanaTexto")
+    Column(Modifier.weight(1f).fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { alIr(p) },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+        Box {
+            Icono(p.icono, icono, 22f, descripcion = null)
+            if (numero > 0) {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-5).dp).heightIn(min = 17.dp).widthIn(min = 17.dp)
+                    .background(c.ambar, CircleShape).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                    Texto(if (numero > 9) "9+" else numero.toString(), cifra(10.5f, c.sobreOro, peso = 700), lineas = 1)
+                }
+            }
         }
-        Texto(if (pausados) "Reanudar" else "Pausar todo", nunito(11f, 800, fondo), lineas = 1)
+        Texto(p.texto, letra(11.5f, if (activa) 600 else 500, texto), lineas = 1)
     }
 }
 
@@ -348,42 +333,41 @@ fun CapaAviso(estado: EstadoAviso) {
     val texto = estado.texto
     val dens = LocalDensity.current
     LaunchedEffect(estado.vez) { if (estado.texto != null) { delay(2200); estado.ocultar() } }
-    Box(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = 92.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = 84.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(texto != null, enter = fadeIn(tween(300)) + slideInVertically(tween(300, easing = CurvaRebote)) { with(dens) { 12.dp.roundToPx() } },
             exit = fadeOut(tween(200))) {
             var ultimo by remember { mutableStateOf("") }
             if (texto != null) ultimo = texto
-            Box(Modifier.widthIn(max = 320.dp).sombra(Color.Black.al(0.4f), 30.dp, 10.dp, 14.dp, fondo = c.avisoFondo)
+            Box(Modifier.widthIn(max = 340.dp).sombra(Color.Black.al(0.4f), 30.dp, 10.dp, 14.dp, fondo = c.avisoFondo)
                 .background(c.avisoFondo, redondo(14f)).padding(horizontal = 16.dp, vertical = 11.dp)) {
-                Texto(ultimo, nunito(13.5f, 800, c.avisoTinta, alto = 1.35f), alinear = TextAlign.Center)
+                Texto(ultimo, letra(13.5f, 600, c.avisoTinta, alto = 1.35f), alinear = TextAlign.Center)
             }
         }
     }
 }
 
 /**
- * La hoja desde abajo: velo rgba(3,6,14,.68) que aparece en 0,25 s y hoja que sube en 0,45 s. Se cierra con el asa, el velo o
- * atrás del sistema (la X la pone cada contenido).
+ * La hoja desde abajo: velo que aparece en 0,25 s y hoja que sube en 0,45 s. Se cierra con el asa, el velo o atrás del sistema (la X la
+ * pone cada contenido).
  */
 @Composable
 fun HojaInferior(abierta: Boolean, alCerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
     val c = ro
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(abierta, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
-            Box(Modifier.fillMaxSize().background(Color(0xAD03060E)).clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar))
+            Box(Modifier.fillMaxSize().background(Color(0xB3050609)).clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar))
         }
         AnimatedVisibility(abierta, modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(450, easing = CurvaHoja)) { it }, exit = slideOutVertically(tween(300)) { it }) {
-            val forma = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+            val forma = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
             Column(Modifier.fillMaxWidth().heightIn(max = 690.dp)
-                .sombra(Color.Black.al(0.55f), 60.dp, (-24).dp, 26.dp, fondo = c.hoja)
+                .sombra(Color.Black.al(0.55f), 60.dp, (-24).dp, 22.dp, fondo = c.hoja)
                 .background(c.hoja, forma).clip(forma).drawBehind {
-                    // El borde de arriba (1 dp dorado al 40 %).
-                    drawRect(c.oro.al(0.4f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                    // El borde de arriba (1 dp).
+                    drawRect(c.bordeFuerte, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
                 }
                 .clickable(remember { MutableInteractionSource() }, null) { }
                 .verticalScroll(rememberScrollState())) {
-                // Borde de arriba (1) + relleno de la hoja (10) + relleno del asa (2).
                 Box(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar).padding(top = 13.dp, bottom = 2.dp),
                     contentAlignment = Alignment.Center) {
                     Box(Modifier.size(40.dp, 5.dp).background(c.bordeFuerte, redondo(3f)))
@@ -394,7 +378,7 @@ fun HojaInferior(abierta: Boolean, alCerrar: () -> Unit, contenido: @Composable 
     }
 }
 
-/** La hoja a pantalla completa (Cuentas): sube en 0,4 s sobre el fondo. */
+/** La hoja a pantalla completa (las cuentas desde la pantalla de conectar, los paneles de «Más ajustes»): sube en 0,4 s sobre el fondo. */
 @Composable
 fun HojaCompleta(abierta: Boolean, contenido: @Composable () -> Unit) {
     AnimatedVisibility(abierta, enter = slideInVertically(tween(400, easing = CurvaHoja)) { it }, exit = slideOutVertically(tween(300)) { it }) {

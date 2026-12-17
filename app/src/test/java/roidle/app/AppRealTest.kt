@@ -34,7 +34,7 @@ import roidle.app.ui.RoTheme
 import roidle.app.ui.FuenteCaza
 import roidle.app.ui.PilotoMision
 import roidle.app.ui.Seccion
-import roidle.app.ui.SeccionGrupo
+import roidle.app.ui.Lente
 import roidle.app.ui.TipoObjetivo
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.CredencialVista
@@ -564,7 +564,7 @@ class AppRealTest {
         assertNull(a.detalle)
         assertEquals("Cazar 50 Wolf", a.objetivos.single().texto)
         capturar(act, "21-real-grupo-ahora")
-        nav.seccionGrupo = SeccionGrupo.MISIONES; esperar(600)
+        nav.lente = Lente.MISIONES; esperar(600)
         capturar(act, "21-real-grupo-misiones")
         nav.verPersonaje(p.clave, Seccion.MISIONES); esperar(600)
         capturar(act, "21-real-misiones")
@@ -671,20 +671,22 @@ class AppRealTest {
         // v1.250: se abre en Grupo (todos de un vistazo), con cada parte; la ficha de cada uno se abre desde ahí.
         assertEquals(Pestana.GRUPO, nav.pestana)
         capturar(act, "21-real-grupo")
-        SeccionGrupo.entries.forEach { s -> nav.seccionGrupo = s; esperar(500) }
-        nav.seccionGrupo = SeccionGrupo.RESUMEN
+        // v1.265: cada lente del tablero (estado, misiones, daño, niveles, equipo).
+        Lente.entries.forEach { l -> nav.lente = l; esperar(500) }
+        nav.lente = Lente.ESTADO
         nav.verPersonaje(p.clave); esperar(600)
         assertEquals(Pestana.PERSONAJE, nav.pestana)
         capturar(act, "21-real-personaje")
 
-        // Cada sección del personaje y cada pestaña.
-        Seccion.entries.forEach { s -> nav.seccion = s; esperar(500) }
-        nav.seccion = Seccion.EQUIPO; esperar(500)
+        // Cada parte de la ficha abierta (v1.265: se pliegan, todas en la misma pantalla) y cada pestaña.
+        nav.abiertas = Seccion.entries.toSet(); esperar(800)
+        capturar(act, "21-real-ficha-abierta")
+        nav.abiertas = setOf(Seccion.EQUIPO); esperar(500)
         capturar(act, "21-real-equipo")
         nav.detalle = equipo["Arma"]?.clave; esperar()
         capturar(act, "21-real-detalle-arma")
         nav.detalle = null; esperar(600)
-        listOf(Pestana.MAPAS, Pestana.BOT, Pestana.REGISTRO).forEach { t ->
+        listOf(Pestana.MAPAS, Pestana.ACTIVIDAD, Pestana.AJUSTES).forEach { t ->
             nav.ir(t); esperar()
             capturar(act, "21-real-${t.name.lowercase()}")
         }
@@ -860,11 +862,13 @@ class AppRealTest {
         assertEquals(listOf("Roles y habilidades", "Cambiar de mapa"), ctl.vista.botApp.propuestas.map { it.titulo })
         assertEquals("Campo de Prontera — rinde 18 % más", ctl.vista.botApp.propuestas[1].texto)
         assertEquals("Prueba = atacante (caza sola)", ctl.vista.botApp.propuestas[0].texto)
-        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera: espera tu OK aquí abajo.", ctl.vista.botApp.estadoMapa)
+        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera: el autopiloto espera tu OK en Grupo.", ctl.vista.botApp.estadoMapa)
         // En Mapas se sigue diciendo dónde está la propuesta.
-        assertEquals("Conviene Campo de Prontera: el autopiloto espera tu OK en Bot.", ctl.ahoraMapa(null)?.siguiente)
-        nav.ir(Pestana.BOT); esperar()
-        capturar(act, "24-real-bot-propuestas")
+        assertEquals("Conviene Campo de Prontera: el autopiloto espera tu OK en Grupo.", ctl.ahoraMapa(null)?.siguiente)
+        nav.ir(Pestana.GRUPO); esperar()
+        capturar(act, "24-real-grupo-propuestas")
+        nav.ir(Pestana.AJUSTES); esperar()
+        capturar(act, "24-real-ajustes-modo")
         ctl.modoAutopiloto(2)
         assertEquals(emptyList<String>(), ctl.vista.botApp.propuestas.map { it.titulo })
         ctl.modoAutopiloto(1)
@@ -881,8 +885,8 @@ class AppRealTest {
         Registro.paso = Paso.DETENIDO
         ctl.refrescarYa()
         assertNull(ctl.vista.botApp.estadoMapa)
-        // Bot del juego: la otra parte se elige y se ve sin errores.
-        nav.seccionBot = 1; esperar()
+        // Bot del juego: en la ficha de cada uno (v1.265), abierto y sin errores.
+        nav.verPersonaje(ctl.vista.personajes.first().clave, Seccion.BOT); esperar(800)
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 
