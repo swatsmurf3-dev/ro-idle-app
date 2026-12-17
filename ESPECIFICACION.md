@@ -8852,8 +8852,8 @@ La hoja de cuentas de la pantalla de conectar sigue igual, hecha con las mismas 
 ### Lo que pasaba
 
 - **En el juego sí ganaban lo mismo.** El juego confirmaba «EXP en partes iguales», con 3 de 4 en el reparto y el bono de +40 %:
-  Kasiion, Zorroion y Kaeveel, juntos en la Mazmorra de Moscovia (F3). Fenion estaba sola en la Plaza de EXP. En la ventana del grupo el
-  juego lo dice así: «Todos no grupo recebem a mesma parte da XP», y la guía del grupo, «seja qual for o nível de cada um».
+  Kasiion, Zorroion y Kaeveel, juntos en la Mazmorra de Moscovia (F3). Fenion estaba aparte, en la Plaza de EXP. En la ventana del grupo
+  el juego lo dice así: «Todos no grupo recebem a mesma parte da XP», y la guía del grupo, «seja qual for o nível de cada um».
 - **La cifra de la app no era lo que ganaban.** La captura era de 4 min después de conectar. Con menos de 10 min cazando, la EXP/h de cada
   uno no era lo ganado sino lo que calcula el motor para ese personaje *cazando solo*, con su propio daño: 115 k para Kasiion, 379 k para
   Zorroion. «EXP del grupo/h» sumaba esas dos cifras (494 k).
@@ -8918,6 +8918,6 @@ para todos».
   - sin repartir, el que solo apoya no gana.
 
   Con el cálculo de antes, la primera prueba falla.
-- `CapturasTest` · `00g-grupo-exp-calculada`: tres cazando juntos con «≈165 k», una en la Plaza con «midiendo», y «≈495 k» en «EXP del
-  grupo/h».
+- `CapturasTest` · `00g-grupo-exp-calculada`: tres cazando juntos con «≈165 k», otro personaje en la Plaza con «midiendo», y
+  «≈495 k» en «EXP del grupo/h».
 - La app: 6 archivos de prueba, 88 pruebas, todas bien. El núcleo: 211 archivos de prueba, 1.230 pruebas, todas bien.
