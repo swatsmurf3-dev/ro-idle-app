@@ -9026,6 +9026,9 @@ acompañante que se conecta.
 - La llave de firma (`app/debug.keystore`, contraseña «android») sigue en el repositorio, que es privado. Cambiarla obligaría a
   desinstalar la app en cada teléfono, y se perderían las cuentas guardadas.
 - Los workflows usan las acciones por etiqueta (`@v4`), no por commit.
+- Si el juego muda el puente a otro dominio, la app no lo sigue: usa el conocido (`wss://ws.roclassicidle.com.br`, el que trae hoy
+  Config.local.js) y lo dice en el diagnóstico («Config.local.js trae un puente que no es una conexión cifrada del juego…»). Habría que
+  sumar ese dominio a `PuenteDelJuego`.
 - Si un teléfono ya tiene las cuentas sin cifrar por una copia de antes, sigue igual, y Ajustes › Seguridad lo dice. Para volver a
   cifrarlas hay que borrar los datos de la app y volver a poner las cuentas. La app no lo hace sola: un fallo pasajero del almacén de
   llaves borraría las cuentas.
