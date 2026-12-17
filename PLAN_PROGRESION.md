@@ -599,6 +599,16 @@ fases 1 a 4 estén hechas.
   que solo apoya. Ahora, cazando con el grupo, la parte de cada uno (la misma con la EXP repartida, con «≈» mientras es calculada) y
   «midiendo» a quien aún no tiene cifra; en Mapas, «Ahora» suma solo la EXP de los que están en ese mapa. Detalle en
   `ESPECIFICACION.md`, sección v1.266.
+- ✓ v1.267 · **La seguridad de la app y de tus cuentas** (pedido del 17-dic):
+  - las contraseñas inventadas salen de un azar criptográfico;
+  - la contraseña solo va a un puente cifrado del juego;
+  - lo que el juego dice de una cuenta (otro entró con ella, la contraseña ya no sirve, la bloqueó o la suspendió) se avisa y queda en
+    Ajustes › Seguridad;
+  - no se puede capturar la pantalla con una contraseña a la vista;
+  - el APK de Releases ya no se puede depurar;
+  - las cuentas no pasan a otro teléfono.
+
+  Nada de esto busca que el juego no detecte la app. Detalle en `ESPECIFICACION.md`, sección v1.267.
 
 ---
 

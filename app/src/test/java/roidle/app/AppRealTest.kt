@@ -486,6 +486,10 @@ class AppRealTest {
             val raiz = pagina.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout
             val web = raiz.getChildAt(2) as android.webkit.WebView
             assertEquals(CrearCuentaActivity.URL_ES, shadowOf(web).lastLoadedUrl)
+            // La página lleva la contraseña inventada: sin capturas de pantalla, y nada de los archivos del teléfono (v1.267).
+            assertTrue((pagina.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0)
+            assertFalse(web.settings.allowFileAccess)
+            assertFalse(web.settings.allowContentAccess)
             val cliente = shadowOf(web).webViewClient
             fun pedido(url: String) = object : android.webkit.WebResourceRequest {
                 override fun getUrl() = android.net.Uri.parse(url)
@@ -1046,6 +1050,149 @@ class AppRealTest {
             Credenciales.borrarPerfil(ctx, "Noche")
             limpiarCuentas()
         }
+    }
+
+    /**
+     * Seguridad (v1.267), con la app de verdad. Lo que el juego dijo de las cuentas queda guardado (lo último primero, las últimas 20) y
+     * se avisa en el teléfono una vez cada 6 h por cuenta y por tipo; sale en Ajustes › Seguridad y en el informe (sin contraseñas), y
+     * «Borrar la lista» la vacía. La llave de GitHub: qué tipo es, qué puede y cuándo vence. Con una contraseña a la vista (una cuenta
+     * abierta en Cuentas), el teléfono no deja capturar la pantalla; al cerrarla, sí.
+     */
+    @Test
+    fun seguridadDeLasCuentas() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        fun empezarDeCero() {
+            ctx.getSharedPreferences("seguridad", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            Seguridad.olvidar()
+        }
+        empezarDeCero()
+        val ahora = 1_800_000_000_000L
+        val cada = Seguridad.CADA
+        fun alerta(t: roidle.nucleo.TipoDeAlerta, codigo: Int, cuando: Long, quien: String = "Selene", hasta: String = "") =
+            Seguridad.anotar(ctx, roidle.nucleo.Evento.AlertaDeCuenta(t, codigo, hasta), quien, cuando)
+        try {
+            Credenciales.guardar(ctx, Cuenta("tomas_san4513", "K7mPq2xRt9Lb", "Selene"))
+
+            // Otro entró con la cuenta: se avisa. Lo mismo enseguida, no (queda en la lista igual); a las 6 h, otra vez.
+            val primero = alerta(roidle.nucleo.TipoDeAlerta.OTRO_LUGAR, 2, ahora)
+            assertEquals("Alguien entró con Selene desde otro lugar", primero?.first)
+            assertTrue(primero!!.second, "«Olvidé mi contraseña»" in primero.second)
+            assertNull(alerta(roidle.nucleo.TipoDeAlerta.OTRO_LUGAR, 2, ahora + 60_000L))
+            assertNotNull(alerta(roidle.nucleo.TipoDeAlerta.OTRO_LUGAR, 2, ahora + cada))
+            // Otro tipo u otra cuenta, aparte.
+            assertNotNull(alerta(roidle.nucleo.TipoDeAlerta.CONTRASENA, 1, ahora + cada + 1))
+            assertNotNull(alerta(roidle.nucleo.TipoDeAlerta.SUSPENDIDA, 6, ahora + cada + 2, quien = "lu•••31", hasta = "2026-12-24 10:00:00"))
+            // Queda guardada, también al volver a abrir la app.
+            Seguridad.olvidar()
+            val guardadas = Seguridad.alertas(ctx)
+            assertEquals(listOf("SUSPENDIDA", "CONTRASENA", "OTRO_LUGAR", "OTRO_LUGAR", "OTRO_LUGAR"), guardadas.map { it.tipo.name })
+            assertEquals("2026-12-24 10:00:00", guardadas[0].hasta)
+            // El Registro no la anota por su cuenta (la anota el servicio, con quién es).
+            val bitacora = Registro.bitacora(50)
+            Registro.aplicar(roidle.nucleo.Evento.AlertaDeCuenta(roidle.nucleo.TipoDeAlerta.CONTRASENA, 1))
+            assertEquals(bitacora, Registro.bitacora(50))
+
+            simularPrincipal()
+            Registro.nombrePersonaje = "Selene"
+            val (act, nav) = abrir()
+            val ctl = act.controlador
+            ctl.refrescarYa()
+            val s = ctl.vista.seguridad
+            assertEquals(Credenciales.cifradas(ctx), s.cifradas)
+            assertEquals(Seguridad.depurable(ctx), s.depurable)
+            assertEquals(listOf("El juego suspendió la cuenta de lu•••31", "La contraseña de Selene ya no sirve", "Alguien entró con Selene desde otro lugar"),
+                s.alertas.take(3).map { it.titulo })
+            assertTrue(s.alertas[0].consejo, s.alertas[0].consejo.startsWith("Hasta el 2026-12-24 10:00:00. "))
+            assertTrue(s.alertas.all { it.grave })
+            assertNull(s.llave)
+            // El informe lo dice en una línea, sin contraseñas.
+            val informe = Registro.todo()
+            val linea = informe.lines().first { it.startsWith("Seguridad: ") }
+            assertTrue(linea, "5 alerta(s), la última: El juego suspendió la cuenta de lu•••31" in linea)
+            assertTrue(linea, "sin llave de GitHub" in linea)
+            assertFalse(informe, "K7mPq2xRt9Lb" in informe)
+
+            // En Ajustes: la sección se arma sin errores. Con la contraseña de una cuenta a la vista, sin capturas; al cerrarla, con.
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+            fun bloqueadas() = (act.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
+            assertFalse(bloqueadas())
+            nav.cuentaAbierta = "p"; esperar(600)
+            assertTrue(bloqueadas())
+            nav.cuentaAbierta = null; esperar(600)
+            assertFalse(bloqueadas())
+            // Dos a la vista: al cerrar una, la otra sigue tapada.
+            roidle.app.ui.CapturasBloqueadas.sumar(act.window)
+            roidle.app.ui.CapturasBloqueadas.sumar(act.window)
+            roidle.app.ui.CapturasBloqueadas.restar(act.window)
+            assertTrue(bloqueadas())
+            roidle.app.ui.CapturasBloqueadas.restar(act.window)
+            assertFalse(bloqueadas())
+
+            // La llave de GitHub: una clásica puede cambiar todos tus repositorios (y con GitHub dice cuáles permisos tiene de más).
+            val clasica = "ghp_" + "a1".repeat(18)
+            Credenciales.guardarLlaveGitHub(ctx, clasica); Seguridad.olvidarLlave()
+            ctl.refrescarYa()
+            assertTrue(ctl.vista.seguridad.llave!!, ctl.vista.seguridad.llave!!.startsWith("Clásica: deja leer y cambiar todos tus repositorios."))
+            assertTrue(ctl.vista.seguridad.llaveConAviso)
+            Seguridad.llaveRevisada(ctx, clasica, "repo, read:org", null)
+            ctl.refrescarYa()
+            val conPermisos = ctl.vista.seguridad.llave!!
+            assertTrue(conPermisos, conPermisos.startsWith("Clásica con «repo»:") && "read:org" !in conPermisos)
+            // Una fine-grained: lo revisado era de la otra llave; hasta revisarla no se sabe cuándo vence. Con vencimiento, sin aviso.
+            val fina = "github_pat_" + "b2".repeat(20)
+            Credenciales.guardarLlaveGitHub(ctx, fina); Seguridad.olvidarLlave()
+            ctl.refrescarYa()
+            assertEquals("De un solo repositorio (fine-grained) · se revisa la próxima vez que busque versiones.", ctl.vista.seguridad.llave)
+            Seguridad.llaveRevisada(ctx, fina, null, "2027-03-01 12:00:00 UTC")
+            ctl.refrescarYa()
+            assertEquals("De un solo repositorio (fine-grained) · vence el 2027-03-01.", ctl.vista.seguridad.llave)
+            assertFalse(ctl.vista.seguridad.llaveConAviso)
+            assertTrue(Registro.seguridad, "llave fine-grained (vence el 2027-03-01)" in Registro.seguridad)
+            // Sin vencimiento: lo avisa.
+            Seguridad.llaveRevisada(ctx, fina, null, null)
+            ctl.refrescarYa()
+            assertTrue(ctl.vista.seguridad.llaveConAviso)
+
+            // «Borrar la lista»: vacía; lo mismo no vuelve a sonar antes de tiempo por eso.
+            assertEquals("Lista borrada. Si el juego vuelve a avisar algo de tus cuentas, aparece aquí.", ctl.borrarAlertas())
+            assertTrue(ctl.vista.seguridad.alertas.isEmpty())
+            assertNull(alerta(roidle.nucleo.TipoDeAlerta.CONTRASENA, 1, ahora + cada + 100))
+            // Las últimas 20.
+            repeat(25) { alerta(roidle.nucleo.TipoDeAlerta.ADMINISTRADOR, 15, ahora + 2 * cada + it) }
+            assertEquals(Seguridad.MAX, Seguridad.alertas(ctx).size)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Credenciales.guardarLlaveGitHub(ctx, "")
+            empezarDeCero()
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * Las cuentas no pasan a otro teléfono (v1.267). Desde Android 12, «allowBackup="false"» no frena el paso de los datos a un teléfono
+     * nuevo: las cuentas, cifradas con una llave que no viaja, llegarían sin poder leerse y la app las guardaría sin cifrar desde ahí.
+     */
+    @Test
+    fun lasCuentasNoPasanAOtroTelefono() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val excluidos = HashMap<String, MutableList<String>>()
+        val x = ctx.resources.getXml(R.xml.reglas_de_copia)
+        var seccion = ""
+        while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (x.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) continue
+            when (x.name) {
+                "cloud-backup", "device-transfer" -> seccion = x.name
+                "exclude" -> excluidos.getOrPut(seccion) { ArrayList() } += x.getAttributeValue(null, "domain") + ":" + x.getAttributeValue(null, "path")
+            }
+        }
+        val esperados = listOf("sharedpref:cuenta.xml", "sharedpref:cuenta_simple.xml", "root:app_webview")
+        assertEquals(esperados, excluidos["device-transfer"])
+        assertEquals(esperados, excluidos["cloud-backup"])
+        val manifiesto = java.io.File("src/main/AndroidManifest.xml").readText()
+        assertTrue("android:dataExtractionRules=\"@xml/reglas_de_copia\"" in manifiesto)
+        assertTrue("android:allowBackup=\"false\"" in manifiesto)
     }
 
     /** Cuentas › Actualizaciones (v1.204) sin la llave de GitHub: lo dice, no busca nada y la pide. */

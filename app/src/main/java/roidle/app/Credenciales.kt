@@ -72,6 +72,12 @@ object Credenciales {
         if (e.commit()) simple.edit().clear().apply()
     }
 
+    /**
+     * Si las cuentas se guardan cifradas (v1.267). False: el almacén de llaves del teléfono falla y van sin cifrar (Ajustes › Seguridad lo
+     * dice). Pasa, por ejemplo, si se copiaron de otro teléfono: la llave no viaja con ellas.
+     */
+    fun cifradas(contexto: Context): Boolean { prefs(contexto); return abiertas != null }
+
     fun leer(contexto: Context): Cuenta {
         val p = prefs(contexto)
         return Cuenta(

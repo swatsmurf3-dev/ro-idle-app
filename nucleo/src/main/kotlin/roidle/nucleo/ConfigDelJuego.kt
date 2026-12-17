@@ -23,7 +23,11 @@ object ConfigDelJuego {
         fun numero(clave: String): Long? =
             Regex("""\b$clave\s*:\s*(\d+)""").find(servidor)?.groupValues?.get(1)?.toLongOrNull()
 
-        val proxy = cadena("socketProxy")
+        // v1.267: por el puente viajan el usuario y la contraseña. Solo uno cifrado y del juego; si no, el conocido.
+        val proxy = cadena("socketProxy")?.let { p ->
+            if (PuenteDelJuego.valido(p)) p
+            else { avisos += "Config.local.js trae un puente que no es una conexión cifrada del juego ($p): ahí no mando tu contraseña; uso el conocido."; null }
+        }
         val direccion = cadena("address")
         val puerto = numero("port")
         val version = numero("version")
@@ -31,7 +35,7 @@ object ConfigDelJuego {
         val packetver = numero("packetver")
 
         for ((nombre, valor) in listOf("socketProxy" to proxy, "address" to direccion, "port" to puerto, "packetver" to packetver)) {
-            if (valor == null) avisos += "Config.local.js no trae $nombre; uso el conocido."
+            if (valor == null && (nombre != "socketProxy" || cadena("socketProxy") == null)) avisos += "Config.local.js no trae $nombre; uso el conocido."
         }
 
         val config = ConfigServidor(

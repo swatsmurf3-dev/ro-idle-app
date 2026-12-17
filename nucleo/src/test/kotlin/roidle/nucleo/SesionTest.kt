@@ -273,6 +273,39 @@ class SesionTest {
         assertEquals(Paso.ESPERANDO, sesion.paso)
         assertTrue(!sesion.expulsadaDesdeOtroLugar)
         assertTrue(eventos.none { it is Evento.Detenida })
+        // v1.267: lo pasajero no es una alerta de la cuenta.
+        assertTrue(eventos.none { it is Evento.AlertaDeCuenta })
+    }
+
+    @Test
+    fun `v1_267 si otro entra con la cuenta, avisa antes de detenerse`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.expulsion(2))
+        assertEquals(Evento.AlertaDeCuenta(TipoDeAlerta.OTRO_LUGAR, 2), eventos.filterIsInstance<Evento.AlertaDeCuenta>().single())
+        assertTrue(eventos.indexOfFirst { it is Evento.AlertaDeCuenta } < eventos.indexOfFirst { it is Evento.Detenida })
+    }
+
+    @Test
+    fun `v1_267 si un administrador la desconecta, avisa y no reintenta`() {
+        entrarHastaElMapa()
+        llega(ServidorFalso.expulsion(15))
+        assertEquals(Evento.AlertaDeCuenta(TipoDeAlerta.ADMINISTRADOR, 15), eventos.filterIsInstance<Evento.AlertaDeCuenta>().single())
+        pasar(120_000)
+        assertEquals(Paso.DETENIDO, sesion.paso)
+    }
+
+    @Test
+    fun `v1_267 la contraseña que ya no sirve es una alerta, el servidor lleno no`() {
+        sesion.iniciar(Cuenta("angel_M", "mala", ""), ConfigServidor(), reloj)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.rechazo(7))
+        assertTrue(eventos.none { it is Evento.AlertaDeCuenta })
+        assertEquals(Paso.ESPERANDO, sesion.paso)
+        pasar(10_000)
+        sesion.alAbrir(red.ultima)
+        llega(ServidorFalso.rechazo(1))
+        assertEquals(listOf(Evento.AlertaDeCuenta(TipoDeAlerta.CONTRASENA, 1)), eventos.filterIsInstance<Evento.AlertaDeCuenta>())
+        assertEquals(Paso.DETENIDO, sesion.paso)
     }
 
     @Test

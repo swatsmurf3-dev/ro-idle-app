@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Ajustes (v1.265): todo lo que se configura, en un solo lugar y en este orden. El autopiloto (el modo, dónde cazan, los límites), lo que
  * la app hace sola (cada interruptor con lo último que hizo), el bot del juego de cada uno (lleva a su ficha), las cuentas y los perfiles,
- * el cupón, los ajustes de antes, la app (actualizaciones, el informe para Claude) y desconectar. Antes, repartido entre Bot y la rueda
+ * la seguridad (v1.267), el cupón, los ajustes de antes, la app (actualizaciones, el informe para Claude) y desconectar. Antes, repartido entre Bot y la rueda
  * de Cuentas.
  */
 @Composable
@@ -51,6 +51,10 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             RotuloDeSeccion("Perfiles de equipo")
             PerfilesDeEquipo(v, control, nav, rotulo = false)
         }
+
+        Espacio()
+        RotuloDeSeccion("Seguridad")
+        SeccionSeguridad(v, control, nav)
 
         Espacio()
         RotuloDeSeccion("Cupón")

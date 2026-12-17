@@ -40,6 +40,8 @@ object Registro {
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
     @Volatile var motivoDeParada: String = ""
+    /** La línea de seguridad del informe (v1.267): cómo están guardadas las cuentas, la app, la llave y lo que dijo el juego ([Seguridad]). */
+    @Volatile var seguridad: String = ""
     /** El Álbum de Cartas de tu principal en una línea (registradas y bonos). */
     @Volatile var albumTexto = ""
     /** El álbum de la cuenta principal (lo pone el servicio): para no vender una carta que todavía no tiene. */
@@ -1319,6 +1321,8 @@ object Registro {
             }
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
+            // Lo que el juego dijo de la cuenta (v1.267): lo anota y lo avisa ServicioCaza ([Seguridad]), con quién es.
+            is Evento.AlertaDeCuenta -> return
             is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
@@ -1435,6 +1439,7 @@ object Registro {
     @Synchronized
     fun todo(detallado: Boolean = false): String = buildString {
         appendLine("RO Idle · versión ${BuildConfigLite.version} · " + if (detallado) "diagnóstico técnico" else "resumen")
+        if (seguridad.isNotBlank()) appendLine(seguridad)
         appendLine("── Principal ──")
         appendLine("${nombrePersonaje.ifBlank { "Sin personaje" }} · Base ${parametros["Nivel base"] ?: "—"} / Job ${parametros["Nivel de clase"] ?: "—"} · ${claseNombre() ?: "clase no informada"}")
         appendLine(roidle.nucleo.BitacoraCompacta.atributos(atributos))

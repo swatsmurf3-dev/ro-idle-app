@@ -81,6 +81,9 @@ class JuegoActivity : Activity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             setSupportZoom(false)
+            // Solo el juego, de internet: nada de los archivos del teléfono (v1.267; en Android 8 a 10 venía permitido).
+            allowFileAccess = false
+            allowContentAccess = false
         }
         web.addJavascriptInterface(object {
             @JavascriptInterface fun enMapa() { runOnUiThread { cortina.visibility = View.GONE } }

@@ -32,6 +32,19 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("debug")
         }
+        // La que se publica en Releases (v1.267): no se puede depurar (con un cable, la de prueba dejaba leer sus datos, las cuentas
+        // incluidas). La misma firma, para que se instale encima de las de antes. Sin achicar el código: nada cambia de cómo anda.
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isMinifyEnabled = false
+        }
+    }
+
+    // La revisión de lint de la compilación final no anda con el núcleo como build incluido (AGP 8.5: «Could not find jar for project
+    // :nucleo»). La de prueba, la que se publicaba hasta la v1.266, nunca la tuvo: queda igual que antes.
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {

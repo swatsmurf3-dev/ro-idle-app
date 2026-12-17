@@ -58,6 +58,9 @@ class CrearCuentaActivity : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent.getLongExtra(EXTRA_ID, 0L)
         cuenta = if (id == 0L) null else Credenciales.cuentasNuevas(this).firstOrNull { it.generada == id && it.creada == 0L }
+        // La app escribe en la página la contraseña inventada (y, sin formulario, la muestra aquí arriba): sin capturas de pantalla ni
+        // vista en las apps recientes mientras tanto (v1.267).
+        if (cuenta != null) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt() }
         val volver = TextView(this).apply {
             text = "‹  Volver a RO Idle"
@@ -86,6 +89,9 @@ class CrearCuentaActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             setSupportZoom(false)
+            // Solo la página del juego, de internet: nada de los archivos del teléfono (v1.267; en Android 8 a 10 venía permitido).
+            allowFileAccess = false
+            allowContentAccess = false
         }
         // La verificación de Cloudflare vive en su propio marco: necesita sus cookies.
         CookieManager.getInstance().apply { setAcceptCookie(true); setAcceptThirdPartyCookies(web, true) }
@@ -170,7 +176,7 @@ class CrearCuentaActivity : Activity() {
         manejador.removeCallbacks(mirar)
         val hecha = hecha(c, enviado ?: ultimo, usuarioDelJuego, System.currentTimeMillis())
         Credenciales.cambiarCuentaNueva(this, hecha)
-        Registro.anotar("Crear cuenta: el juego aceptó la cuenta ${hecha.usuario}.")
+        Registro.anotar("Crear cuenta: el juego aceptó la cuenta ${roidle.nucleo.Tapar.usuario(hecha.usuario)}.")
         mostrar("¡Cuenta creada! Vuelvo a la app para crear el personaje…")
         manejador.postDelayed({ if (!isFinishing) finish() }, 1200)
     }

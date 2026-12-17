@@ -43,7 +43,8 @@ class CuentaNuevaV259Test {
     }
 
     @Test fun conLaMismaSemillaSaleLoMismo() {
-        assertEquals(CuentasNuevas.generar(Random(7), false, 5L), CuentasNuevas.generar(Random(7), false, 5L))
+        // v1.267: lo mismo salvo la contraseña, que sale siempre del azar criptográfico (SeguridadV267Test).
+        assertEquals(CuentasNuevas.generar(Random(7), false, 5L).copy(contrasena = ""), CuentasNuevas.generar(Random(7), false, 5L).copy(contrasena = ""))
         assertNotEquals(CuentasNuevas.generar(Random(7), false, 5L).usuario, CuentasNuevas.generar(Random(8), false, 5L).usuario)
     }
 

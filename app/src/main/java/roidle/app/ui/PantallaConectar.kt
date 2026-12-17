@@ -59,6 +59,8 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
     var contrasena by rememberSaveable { mutableStateOf(guardados.contrasena) }
     var personaje by rememberSaveable { mutableStateOf(guardados.personaje) }
     var ver by rememberSaveable { mutableStateOf(false) }
+    // Con el ojo abierto la contraseña se ve: sin capturas de pantalla mientras tanto (v1.267).
+    ProtegerDeCapturas(ver && contrasena.isNotEmpty())
     val creacion = control.creacion
     val crearAbierto = nav.crearPersonaje || creacion.estado != EstadoCreacion.NADA
     // Al abrirla, la pantalla baja hasta la tarjeta (después de medirse), con su título a la vista.

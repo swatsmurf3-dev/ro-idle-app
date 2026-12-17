@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DatoCopiable(rotulo: String, valor: String, aviso: String, control: ControlUi, nav: EstadoNav, sensible: Boolean = false) {
     val c = ro
+    // Una contraseña a la vista: sin capturas de pantalla mientras se ve (v1.267).
+    ProtegerDeCapturas(sensible)
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).presionable(0.98f) { nav.aviso.mostrar(control.copiarDato(valor, aviso, sensible)) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Texto(rotulo, letra(12.5f, 500, c.tinta3), Modifier.width(84.dp), lineas = 1)

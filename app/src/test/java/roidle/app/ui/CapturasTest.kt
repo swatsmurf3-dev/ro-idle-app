@@ -105,7 +105,19 @@ class CapturasTest {
     @Test fun mapasBusqueda() = capturar("10b-mapas-busqueda") { it.pestana = Pestana.MAPAS; it.meta = MetaMapa.OBJETO; it.busqueda = "car" }
     // v1.265: Ajustes junta el autopiloto, lo que hace solo, el bot del juego de cada uno, las cuentas, los perfiles y la app.
     @Test fun ajustes() = capturar("11-ajustes") { it.pestana = Pestana.AJUSTES }
-    @Test @Config(qualifiers = "w396dp-h4700dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
+    // v1.267: Ajustes › Seguridad con lo que el juego dijo de las cuentas, las cuentas sin cifrar (el almacén de llaves falla) y una llave
+    // clásica de GitHub.
+    @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesSeguridad() = capturar("11c-ajustes-seguridad", ControlDemo().apply {
+        val consejo = { t: roidle.nucleo.TipoDeAlerta -> roidle.nucleo.AlertasDeCuenta.consejo(t) }
+        vista = vista.copy(seguridad = SeguridadVista(cifradas = false, depurable = true,
+            llave = roidle.nucleo.LlaveDeGitHub.estado("ghp_" + "a1".repeat(18), "repo, read:org", null, true).texto(), llaveConAviso = true,
+            alertas = listOf(
+                AlertaVista("Alguien entró con Selene desde otro lugar", consejo(roidle.nucleo.TipoDeAlerta.OTRO_LUGAR), "17/12 21:04", true),
+                AlertaVista("La contraseña de Bruno ya no sirve", consejo(roidle.nucleo.TipoDeAlerta.CONTRASENA), "17/12 08:30", true),
+                AlertaVista("Un administrador del juego desconectó a Lía", consejo(roidle.nucleo.TipoDeAlerta.ADMINISTRADOR), "16/12 22:15", false),
+            )))
+    }) { it.pestana = Pestana.AJUSTES }
     // v1.265: Actividad (lo de hoy, de quién y de qué tipo) en lugar de Registro.
     @Test fun actividad() = capturar("13-actividad") { it.pestana = Pestana.ACTIVIDAD }
     @Test fun actividadDeUno() = capturar("13b-actividad-de-uno") { it.pestana = Pestana.ACTIVIDAD; it.quienActividad = "Arkan" }

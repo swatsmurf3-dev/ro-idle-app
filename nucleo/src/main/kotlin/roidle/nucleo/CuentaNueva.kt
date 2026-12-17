@@ -175,8 +175,11 @@ object CuentasNuevas {
     /**
      * Datos nuevos para una cuenta, con el nombre de la persona según [femenino] (el sexo del personaje, que elige quien la crea) y el
      * [correo] del jugador (vacío si todavía no lo escribió).
+     *
+     * v1.267: la contraseña sale siempre de [secreto], el azar criptográfico, aunque lo demás salga de [rnd]. Antes salía del mismo
+     * generador común (sembrado con la hora) que inventa el nombre del personaje, que cualquiera ve en el juego.
      */
-    fun generar(rnd: Random, femenino: Boolean, ahora: Long, correo: String = ""): CuentaNueva {
+    fun generar(rnd: Random, femenino: Boolean, ahora: Long, correo: String = "", secreto: Random = AzarSeguro.random): CuentaNueva {
         val nombre = (if (femenino) NOMBRES_F else NOMBRES_M).random(rnd)
         val apellido = APELLIDOS.random(rnd)
         val n = simple(nombre)
@@ -187,7 +190,7 @@ object CuentasNuevas {
             telefono = telefono(rnd),
             correo = correo.trim(),
             usuario = (n + "_" + a.take(3) + cifras).take(23),
-            contrasena = contrasena(rnd),
+            contrasena = contrasena(secreto),
             femenino = femenino,
             personaje = nombreDePersonaje(rnd),
             peinado = rnd.nextInt(CrearPersonaje.PEINADOS.first, CrearPersonaje.PEINADOS.last + 1),
@@ -199,8 +202,11 @@ object CuentasNuevas {
     /** Un número de los reservados para la ficción: +1 (área) 555-0100 a 555-0199. */
     fun telefono(rnd: Random): String = "+1 (${AREAS.random(rnd)}) 555-01" + rnd.nextInt(0, 100).toString().padStart(2, '0')
 
-    /** 12 letras y cifras (sin las que se confunden: l, o, I, O, 0, 1), con al menos una minúscula, una mayúscula y una cifra. */
-    fun contrasena(rnd: Random): String {
+    /**
+     * 12 letras y cifras (sin las que se confunden: l, o, I, O, 0, 1), con al menos una minúscula, una mayúscula y una cifra. [rnd] tiene
+     * que ser el azar criptográfico ([AzarSeguro]): con uno común, quien vea otros datos que salieron de él podría adivinarla.
+     */
+    fun contrasena(rnd: Random = AzarSeguro.random): String {
         val todo = MINUSCULAS + MAYUSCULAS + CIFRAS
         val c = CharArray(12) { todo[rnd.nextInt(todo.length)] }
         val lugares = (0 until 12).shuffled(rnd)

@@ -264,6 +264,8 @@ def diferencias(antes, ahora, antes_wiki, ahora_wiki):
 def salida(**valores):
     ruta = os.environ.get("GITHUB_OUTPUT")
     for k, v in valores.items():
+        # Una línea por valor (v1.267): lo que viene del juego (la versión) no puede agregar otras salidas con un salto de línea.
+        v = " ".join(str(v).split())
         print(f"{k}={v}")
         if ruta:
             with open(ruta, "a", encoding="utf-8") as f:

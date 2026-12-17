@@ -8927,3 +8927,143 @@ para todos».
 - `AppRealTest.ahoraSumaLaExpDeLosQueEstanEnElMapa`: la principal y un acompañante en el mapa, otro en la Plaza de EXP, una hora
   conectados. «Ahora» da 699 k, lo de los dos que están ahí; sin el cambio daba 5,69 M.
 - La app: 6 archivos de prueba, 89 pruebas, todas bien. El núcleo: 211 archivos de prueba, 1.230 pruebas, todas bien.
+
+## La seguridad de la app y de tus cuentas (v1.267, 17-dic-2026)
+
+**Pedido** (Angel): «Ahora hay que trabajar al 100% en la seguridad y detección de la app».
+
+Esta versión cuida la seguridad de la app y de las cuentas, y hace que la app detecte lo que las amenaza: que otro entre con una cuenta,
+que su contraseña ya no sirva, que el juego la bloquee. No hace nada para que el juego no detecte la app: no se hace pasar por el
+cliente oficial, no imita a una persona, no esconde las cuentas ni salta verificaciones. Ante el juego se presenta igual que antes.
+
+### Lo que se encontró
+
+Se revisaron el código, la compilación y los workflows:
+
+1. **Contraseñas que se podían adivinar.** Las de las cuentas nuevas (v1.259) salían del mismo azar que el nombre del personaje, sembrado
+   con la hora del teléfono (`Random(System.nanoTime())`, que no es criptográfico). Con el nombre, que cualquiera ve en el juego, y la hora
+   aproximada se podía reconstruir la contraseña. Lo mismo pasaba con la contraseña del grupo privado que crea la app.
+2. **El APK de Releases era una compilación de prueba** (`assembleDebug`, depurable). Con un cable y la depuración USB, quien tuviera el
+   teléfono en la mano podía leer los datos de la app (`run-as`), engancharse al proceso o inspeccionar las páginas del juego dentro de
+   la app.
+3. **La dirección del puente no se revisaba.** Sale de la página del juego (`socketProxy` en Config.local.js) y por ahí viaja la
+   contraseña (`CA_LOGIN`). Si la página trajera otra (`ws://` sin cifrar, u otro dominio), la contraseña iba allí.
+4. **Al pasar a un teléfono nuevo, las cuentas quedaban sin cifrar.** Desde Android 12, `allowBackup="false"` no frena ese paso. Las
+   cuentas cifradas llegaban sin su llave (el almacén de llaves no viaja), no se podían leer, y la app las guardaba sin cifrar desde
+   ahí sin decirlo.
+5. **Las contraseñas a la vista salían en capturas.** Pasaba con la cuenta abierta en Cuentas, «Crear cuenta», Conectar con el ojo
+   abierto y la página de registro: salían en capturas, en grabaciones y en la vista de apps recientes.
+6. **Nada decía qué podía hacer la llave de GitHub.** Una clásica con «repo» deja leer y cambiar todos los repositorios de la persona.
+7. **El registro llevaba usuarios enteros.** Lo que va en «Copiar informe» incluía el usuario completo de algunas cuentas.
+8. **Las páginas del juego dentro de la app podían leer archivos del teléfono** en Android 8 a 10 (`allowFileAccess` y
+   `allowContentAccess` venían encendidos).
+9. **El workflow de la copia del cliente** escribía la versión del juego en `GITHUB_OUTPUT` sin quitar los saltos de línea.
+10. **Lo grave de una cuenta pasaba sin aviso.** Si el juego decía que otro entró con ella, que la contraseña ya no sirve o que la
+    bloqueó, la app lo anotaba como un motivo de parada más.
+
+### Qué cambia
+
+**1. Contraseñas con azar criptográfico** (`AzarSeguro`, con `SecureRandom`): las de las cuentas nuevas y la del grupo privado. El nombre
+de la persona y el del personaje siguen saliendo del generador de antes: con la misma semilla salen los mismos datos, salvo la contraseña.
+
+**2. El puente, solo cifrado y del juego** (`PuenteDelJuego.valido`). Tiene que ser `wss://`, al puerto 443, en `roclassicidle.com.br` o
+un subdominio, y sin usuario, consulta ni fragmento. Si la página trae otro, `ConfigDelJuego` lo descarta con un aviso y usa el conocido.
+La sesión no manda `CA_LOGIN` a un puente que no lo sea: se detiene sin reintentar («No mando tu contraseña: …»).
+
+**3. Alertas de las cuentas** (`Evento.AlertaDeCuenta`, `AlertasDeCuenta`). Lo que dice el juego de una cuenta:
+
+| Lo que manda el juego | La alerta |
+| --- | --- |
+| expulsión `2` | «Alguien entró con X desde otro lugar» |
+| rechazo `1` | «La contraseña de X ya no sirve» |
+| rechazo `4` o `9` | «El juego bloqueó la cuenta de X» |
+| rechazo `6` | «El juego suspendió la cuenta de X», con la fecha si el juego la manda (`Leer.fechaDeBloqueo`) |
+| expulsión `15` | «Un administrador del juego desconectó a X» |
+
+- Los rechazos y expulsiones pasajeros no son alertas: el servidor lleno, la versión vieja, la cuenta que seguía conectada.
+- La sesión manda la alerta antes de detenerse.
+- El servicio (la principal y cada acompañante) la guarda en Ajustes › Seguridad (las últimas 20, `Seguridad`) y la avisa en el teléfono,
+  con lo que conviene hacer. Lo mismo de la misma cuenta se avisa como mucho cada 6 h.
+- X es el personaje; si todavía no se sabe, el usuario tapado.
+- Mientras juegas una cuenta a mano, que otro entre con ella no es una alerta: eres tú.
+
+**4. Ajustes › Seguridad**, una sección nueva después de Cuentas:
+- **Tus cuentas:** cifradas, o sin cifrar porque el almacén de llaves del teléfono falla.
+- **La app:** compilación final o de prueba.
+- **La llave de GitHub:** de qué tipo es, qué permisos tiene de más y cuándo vence. Los permisos y el vencimiento los dice GitHub en cada
+  búsqueda de versiones (`X-OAuth-Scopes`, `github-authentication-token-expiration`). Lleva aviso si es clásica u OAuth, si tiene
+  permisos de más o si no vence nunca.
+- **Capturas de pantalla:** qué hace la app con una contraseña a la vista.
+- **Lo que el juego dijo de tus cuentas**, con «Borrar la lista».
+
+El informe («Copiar informe») suma la línea «Seguridad: …», sin contraseñas.
+
+**5. Sin capturas con una contraseña a la vista** (`FLAG_SECURE`, `ProtegerDeCapturas`). Se aplica a la cuenta abierta en Cuentas, a «Crear
+cuenta» (el borrador, y las creadas al abrirlas), a Conectar con el ojo abierto y a la página de registro del juego. Mientras tanto, el
+teléfono no deja capturar ni grabar la pantalla, y en las apps recientes la app se ve en blanco.
+
+**6. El APK final** (`assembleRelease`), que no se puede depurar:
+- Lleva la misma firma, así que se instala encima de las versiones de antes.
+- No se achica el código (`isMinifyEnabled = false`).
+- «Pruebas» también lo arma, sin publicarlo.
+- La revisión de lint de release queda apagada: con el núcleo como build incluido, AGP 8.5 falla («Could not find jar for project
+  :nucleo»). La compilación de prueba nunca la tuvo.
+
+**7. Las cuentas no pasan a otro teléfono** (`res/xml/reglas_de_copia.xml`): ni en la copia en la nube ni al pasar a un teléfono nuevo.
+Quedan afuera `cuenta.xml`, `cuenta_simple.xml` y la sesión de las páginas del juego (`app_webview`). Los ajustes sí pasan.
+
+**8. Los usuarios, tapados en el registro** (`Tapar.usuario`, por ejemplo «to•••13»): en «Crear cuenta», en la cuenta nueva y en la
+acompañante que se conecta.
+
+**9. Las páginas del juego dentro de la app** no pueden leer los archivos del teléfono (`allowFileAccess` y `allowContentAccess` en
+`false`).
+
+**10. El workflow de la copia del cliente** escribe una salida por línea: `salida()` junta los espacios.
+
+### Lo que queda
+
+- Nada de esto cambia cómo ve el juego a la app: lleva su nombre en el `User-Agent` y el `Origin` de la página, como antes.
+- La llave de firma (`app/debug.keystore`, contraseña «android») sigue en el repositorio, que es privado. Cambiarla obligaría a
+  desinstalar la app en cada teléfono, y se perderían las cuentas guardadas.
+- Los workflows usan las acciones por etiqueta (`@v4`), no por commit.
+- Si un teléfono ya tiene las cuentas sin cifrar por una copia de antes, sigue igual, y Ajustes › Seguridad lo dice. Para volver a
+  cifrarlas hay que borrar los datos de la app y volver a poner las cuentas. La app no lo hace sola: un fallo pasajero del almacén de
+  llaves borraría las cuentas.
+- La primera versión final se instala encima de la de prueba sin cambiar nada. Desde ahí, `adb` y `run-as` ya no leen los datos de la app.
+
+### Comprobar en vivo
+
+- En Ajustes › Seguridad tiene que decir «Tus cuentas: cifradas» y «La app: compilación final». La llave dice su tipo y, después de
+  buscar versiones, cuándo vence.
+- Con una cuenta abierta en Ajustes › Cuentas, la captura de pantalla sale en negro (o el teléfono dice que no se puede). Al cerrarla, se
+  puede capturar.
+- Al entrar con una cuenta de la app desde el navegador sin «Jugar a mano», llega «Alguien entró con … desde otro lugar» y queda en
+  Seguridad.
+- «Copiar informe» trae la línea «Seguridad: …».
+
+### Comprobado
+
+- `SeguridadV267Test` (núcleo, 10 pruebas):
+  - la contraseña cambia aunque la semilla sea la misma, y se usa el azar que se le pasa;
+  - 300 contraseñas válidas y distintas;
+  - los puentes válidos y los que no;
+  - Config.local.js con un puente ajeno, sin cifrar o de otro juego;
+  - la sesión con un puente que no sirve no manda nada y se detiene;
+  - los códigos que son alertas y sus textos;
+  - la fecha de la suspensión;
+  - el usuario tapado;
+  - la llave de GitHub.
+- `SesionTest`:
+  - otro que entra con la cuenta: avisa antes de detenerse;
+  - un administrador la desconecta: avisa y no reintenta;
+  - el servidor lleno no es alerta; la contraseña que ya no sirve, sí;
+  - la cuenta que seguía conectada no es alerta.
+- `CuentaNuevaV259Test`: con la misma semilla salen los mismos datos, salvo la contraseña.
+- `AppRealTest`:
+  - `seguridadDeLasCuentas`: avisar como mucho cada 6 h, la lista guardada, Ajustes, el informe sin contraseñas, la llave de GitHub,
+    `FLAG_SECURE` con la cuenta abierta y sin ella al cerrarla, «Borrar la lista» y el tope de 20;
+  - `lasCuentasNoPasanAOtroTelefono`;
+  - la página de registro, con `FLAG_SECURE` y sin acceso a archivos.
+- `CapturasTest` · `11c-ajustes-seguridad`.
+- El APK final, armado en esta sesión: sin `debuggable`, con las reglas de copia y la misma firma que el de prueba (SHA-256
+  `0d00a246…`, esquema v2).

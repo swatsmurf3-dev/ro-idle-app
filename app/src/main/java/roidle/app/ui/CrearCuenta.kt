@@ -62,6 +62,8 @@ private fun ColumnScope.Borrador(control: ControlUi, nav: EstadoNav, v: CuentaNu
     var d by remember(v.id) { mutableStateOf(v) }
     fun cambiar(n: CuentaNuevaVista) { d = n; control.cambiarCuentaNueva(n) }
     val rechazo = control.revisarCuentaNueva(d)
+    // La contraseña inventada está a la vista: sin capturas de pantalla mientras tanto (v1.267).
+    ProtegerDeCapturas()
 
     Texto("La app inventa el nombre, el teléfono, el usuario, la contraseña y el personaje, y los guarda en el teléfono. El teléfono es " +
         "de ejemplo: no es de nadie.", letra(13f, 500, c.tinta2, alto = 1.4f))

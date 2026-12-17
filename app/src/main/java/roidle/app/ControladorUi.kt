@@ -23,6 +23,7 @@ import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
 import roidle.app.ui.AhoraVista
+import roidle.app.ui.SeguridadVista
 import roidle.app.ui.AhoraMapa
 import roidle.app.ui.DetalleMapa
 import roidle.app.ui.ExpDeUno
@@ -199,6 +200,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
             actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
             ahora = parte("lo que hace el grupo", null) { ahora(lista) },
+            seguridad = parte("la seguridad", SeguridadVista()) { Seguridad.vista(act) },
         )
     }
 
@@ -1121,6 +1123,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun llaveDeGitHub(): String? {
         act.dialogoLlaveGitHub()
         return null
+    }
+
+    override fun borrarAlertas(): String? {
+        Seguridad.borrar(act)
+        refrescarYa()
+        return "Lista borrada. Si el juego vuelve a avisar algo de tus cuentas, aparece aquí."
     }
 
     // ── Registro ─────────────────────────────────────────────────────────────────────────────────

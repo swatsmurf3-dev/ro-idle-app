@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Lo que Android copia de la app (v1.267). La copia en la nube ya está apagada (allowBackup="false"), pero desde Android 12 eso no
+  frena el paso de los datos a un teléfono nuevo (con un cable o «copiar desde el teléfono anterior»). Las cuentas no pasan: van
+  cifradas con una llave del almacén del teléfono, que no viaja, y en el teléfono nuevo no se podrían leer (la app las guardaría sin
+  cifrar desde ahí). Tampoco pasa la sesión del juego que guardan sus pantallas (la del juego y la de «Crear cuenta»). Los ajustes sí.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="cuenta.xml" />
+        <exclude domain="sharedpref" path="cuenta_simple.xml" />
+        <exclude domain="root" path="app_webview" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="cuenta.xml" />
+        <exclude domain="sharedpref" path="cuenta_simple.xml" />
+        <exclude domain="root" path="app_webview" />
+    </device-transfer>
+</data-extraction-rules>

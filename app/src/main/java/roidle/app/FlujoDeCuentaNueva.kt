@@ -61,7 +61,8 @@ class FlujoDeCuentaNueva(
     private val avisos = HashMap<Long, String>()
     private val nombreEnUso = HashSet<Long>()
     private val terminadas = HashMap<Long, String>()
-    private val rnd = Random(System.nanoTime())
+    /** v1.267: el azar criptográfico (antes, uno común sembrado con la hora: de él salían también las contraseñas). */
+    private val rnd: Random = roidle.nucleo.AzarSeguro.random
 
     init { cargar() }
 
@@ -174,7 +175,7 @@ class FlujoDeCuentaNueva(
         cortar = null; vigente = null; creandoId = 0L; paso = ""
         avisos[id] = "Cancelaste la creación del personaje. Puedes crearlo cuando quieras, aquí o en la lista de abajo."
         nombreEnUso -= id
-        Registro.anotar("Crear cuenta: cancelada la creación del personaje de ${lista.firstOrNull { it.generada == id }?.usuario ?: "la cuenta"}.")
+        Registro.anotar("Crear cuenta: cancelada la creación del personaje de ${roidle.nucleo.Tapar.usuario(lista.firstOrNull { it.generada == id }?.usuario.orEmpty())}.")
         seguirConLaPendiente()
         pintar()
     }
@@ -280,7 +281,7 @@ class FlujoDeCuentaNueva(
         }
         guardar(c0.copy(personaje = personaje, conPersonaje = true, destino = destino))
         terminadas[id] = texto
-        Registro.anotar("Crear cuenta: ${c0.usuario} ya tiene a $personaje. $texto")
+        Registro.anotar("Crear cuenta: ${roidle.nucleo.Tapar.usuario(c0.usuario)} ya tiene a $personaje. $texto")
     }
 
     private fun ranuraLibre(): Int? = (0 until Acompanantes.MAX).firstOrNull { Credenciales.leerAcompanante(contexto, it).usuario.isBlank() }

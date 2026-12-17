@@ -691,6 +691,9 @@ class ServicioCaza : Service() {
                         }
                     } else try { alMorirAcompanante(cc, e.mapa) } catch (x: Exception) { Registro.anotar("[${a.quien()}] Muerte: ${x.message}") }
                 }
+                // Lo que el juego dijo de su cuenta (v1.267), como con la principal.
+                is Evento.AlertaDeCuenta -> if (e.tipo != roidle.nucleo.TipoDeAlerta.OTRO_LUGAR || a.ranura !in aMano.acompanantes)
+                    alertaDeCuenta(e, quienDe(a.nombre, cuenta), a.ranura)
                 // Entraste con este acompañante desde el navegador: queda a mano (la app no lo reconecta ni pelea la cuenta).
                 is Evento.Detenida -> if (c != null && c.sesion.expulsadaDesdeOtroLugar) h.execute {
                     Registro.anotar("[${a.quien()}] Entraste con esta cuenta desde otro lugar: la dejo a mano hasta «Volver al automático».")
@@ -719,7 +722,7 @@ class ServicioCaza : Service() {
         val comp = Companero(a, s2, r, cuenta)
         yo = comp
         companeros += comp
-        Registro.anotar("Grupo: conecto también la cuenta acompañante ${ranura + 1} (${cuenta.personaje.ifBlank { cuenta.usuario }}).")
+        Registro.anotar("Grupo: conecto también la cuenta acompañante ${ranura + 1} (${cuenta.personaje.ifBlank { roidle.nucleo.Tapar.usuario(cuenta.usuario) }}).")
         s2.iniciar(cuenta, config, System.currentTimeMillis())
     }
 
@@ -3802,6 +3805,10 @@ class ServicioCaza : Service() {
                 if (e.estado.enGrupo && firma != firmaPreferenciaPrincipal) { firmaPreferenciaPrincipal = firma; s.preferenciaDeGrupo(rol.avanza) }
             }
             is Evento.Historia -> sesion?.let { pilotear(it) }
+            // Lo que el juego dijo de la cuenta (v1.267): otro entró con ella, la contraseña ya no sirve, la bloqueó… Jugándola a mano, que
+            // otro entre con ella es lo esperado (eres tú).
+            is Evento.AlertaDeCuenta -> if (e.tipo != roidle.nucleo.TipoDeAlerta.OTRO_LUGAR || aMano.principal.isBlank())
+                alertaDeCuenta(e, quienDe(nombrePrincipal, Credenciales.leer(this)), null)
             is Evento.Detenida -> when {
                 // La soltó «Jugar a mano»: los acompañantes siguen.
                 aMano.principal.isNotBlank() -> Unit
@@ -5051,6 +5058,22 @@ class ServicioCaza : Service() {
         }
     }
 
+    /**
+     * Lo que el juego dijo de una cuenta (v1.267): queda en Ajustes › Seguridad y en el registro, y se avisa en el teléfono (lo mismo de la
+     * misma cuenta, como mucho cada 6 h). [ranura]: la del acompañante (null = la principal); cada cuenta tiene su aviso.
+     */
+    private fun alertaDeCuenta(e: Evento.AlertaDeCuenta, quien: String, ranura: Int?) {
+        val aviso = try { Seguridad.anotar(this, e, quien) }
+            catch (x: Exception) { roidle.nucleo.AlertasDeCuenta.titulo(e.tipo, quien) to roidle.nucleo.AlertasDeCuenta.consejo(e.tipo, e.hasta) }
+        if (aviso != null) avisar(AVISO_SEGURIDAD + (ranura?.plus(1) ?: 0), aviso.first, aviso.second)
+        else Registro.anotar("Seguridad: ${roidle.nucleo.AlertasDeCuenta.titulo(e.tipo, quien)} (ya lo avisé hace menos de 6 h).")
+    }
+
+    /** Quién es, para los avisos: el personaje (el que entró o el guardado) o, si todavía no se sabe, el usuario tapado. */
+    private fun quienDe(nombre: String, cuenta: roidle.nucleo.Cuenta): String = nombre.trim().ifBlank {
+        cuenta.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: roidle.nucleo.Tapar.usuario(cuenta.usuario)
+    }
+
     private fun avisar(id: Int, titulo: String, texto: String) {
         Registro.anotar("Aviso: $titulo")
         val gestor = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -5383,6 +5406,8 @@ class ServicioCaza : Service() {
         private const val AVISO_PASE = 16
         private const val AVISO_CLASE = 17
         private const val AVISO_REINICIO = 18
+        /** Lo que el juego dijo de una cuenta (v1.267): 30 la principal, 31 a 35 los acompañantes. */
+        private const val AVISO_SEGURIDAD = 30
         private const val NOTIFICACION = 1
 
         /** El acompañante de [ranura] está fuera del grupo: adentro (o yendo) a su praça, o haciendo su prueba de clase solo. */

@@ -37,6 +37,12 @@ sealed class Evento {
     data class Json(val tipo: String, val texto: String) : Evento()
     /** Se detuvo y no va a reintentar sola. */
     data class Detenida(val motivo: String) : Evento()
+    /**
+     * v1.267: el juego dijo algo de la cuenta que el jugador tiene que saber ([AlertasDeCuenta]): otro entró con ella, la contraseña ya no
+     * sirve, la bloqueó o la suspendió, o un administrador la desconectó. [codigo]: el del juego; [hasta]: la fecha que manda con la
+     * suspensión ("" si no la manda). Llega justo antes de [Detenida].
+     */
+    data class AlertaDeCuenta(val tipo: TipoDeAlerta, val codigo: Int, val hasta: String = "") : Evento()
     /** El Álbum de Cartas de la cuenta, en una línea (registradas y bonos). */
     data class Album(val resumen: String) : Evento()
     /** El bot: estado en vivo y, en las respuestas, la config completa. */
@@ -1469,7 +1475,7 @@ class Sesion(
             is CoordinadorDeGrupo.Accion.Crear -> {
                 // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
                 if (grupo.intentosCrear <= 2) {
-                    val senha = (100000..999999).random().toString()
+                    val senha = (100000..999999).random(AzarSeguro.random).toString() // v1.267: con el azar criptográfico
                     linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
                     grupo.creadoConContrasena(senha)
                     enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
@@ -1857,6 +1863,9 @@ class Sesion(
         val c = cuenta ?: return
         when (paso) {
             Paso.CUENTA -> {
+                // v1.267: la contraseña solo va por un puente cifrado del juego (ConfigDelJuego ya descarta los otros; esto es por si acaso).
+                if (!PuenteDelJuego.valido(config.proxy))
+                    return falla("No mando tu contraseña: el puente ${config.proxy} no es una conexión cifrada del juego.", reintentar = false)
                 linea("Conectado al servidor de cuentas. Mandando usuario y contraseña.")
                 enviar(Armar.caLogin(c.usuario, c.contrasena, config.version, config.clientType))
             }
@@ -2118,6 +2127,7 @@ class Sesion(
                 val codigo = Leer.loginRechazado(p)
                 val extra = if (codigo == 5) " Mandé la versión ${config.version}; vuelvo a leer la del juego." else ""
                 if (codigo == 5) alRechazarVersion?.invoke()
+                AlertasDeCuenta.deRechazo(codigo)?.let { alEvento(Evento.AlertaDeCuenta(it, codigo, Leer.fechaDeBloqueo(p))) }
                 falla(
                     "El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).$extra",
                     reintentar = codigo == 3 || codigo == 5 || codigo == 7,
@@ -2223,6 +2233,8 @@ class Sesion(
                 // 2 = entraste con esta cuenta desde otro lugar (el navegador): no se insiste, la app la deja «a mano».
                 // 8 = la cuenta seguía conectada en otro lado: el juego la suelta al intentar, así que se reintenta.
                 expulsadaDesdeOtroLugar = c == 2
+                // v1.267: otro entró con la cuenta (2) o la desconectó un administrador (15): se avisa (puede no haber sido el jugador).
+                AlertasDeCuenta.deExpulsion(c)?.let { alEvento(Evento.AlertaDeCuenta(it, c)) }
                 // 0 (sin motivo) y 3 (problema de tiempo o mucho retraso) también son pasajeros: se reintenta con las esperas normales
                 // (v1.200: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
                 falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 0 || c == 1 || c == 3 || c == 4 || c == 8)

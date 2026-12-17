@@ -1,7 +1,8 @@
 name: Pruebas
 
-# Las pruebas del núcleo y de la app (pantallas y lo que hace, con Robolectric) en las ramas de trabajo, sin compilar ni publicar
-# el APK: para saber si algo se rompió antes de pasarlo a main, que publica el APK y los teléfonos se actualizan solos (v1.206).
+# Las pruebas del núcleo y de la app (pantallas y lo que hace, con Robolectric) en las ramas de trabajo, sin publicar el APK: para
+# saber si algo se rompió antes de pasarlo a main, que publica el APK y los teléfonos se actualizan solos (v1.206). Desde la v1.267
+# también arma el APK final, como main, para que un error al compilarlo no aparezca recién allí.
 on:
   push:
     branches: ["claude/**"]
@@ -58,6 +59,10 @@ jobs:
           else
             exit 1
           fi
+
+      # La compilación que publica main (v1.267: la final, que no se puede depurar), sin publicarla.
+      - name: Compilar el APK final (sin publicarlo)
+        run: gradle :app:assembleRelease --console=plain
 
       - name: Informe de las pruebas (si fallaron)
         if: failure()

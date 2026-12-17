@@ -460,6 +460,25 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val calculando: Boolean = false,
 )
 
+// ── Ajustes › Seguridad (v1.267) ───────────────────────────────────────────────────────────────
+
+/** Cómo están guardadas tus cuentas, la app y la llave de GitHub, y lo que el juego dijo de tus cuentas. */
+@Immutable data class SeguridadVista(
+    /** Las cuentas se guardan cifradas con el almacén de llaves del teléfono (false: ese almacén falla y van sin cifrar). */
+    val cifradas: Boolean = true,
+    /** La app instalada es una compilación de prueba, que se puede depurar con un cable (y así leer sus datos). */
+    val depurable: Boolean = false,
+    /** Qué es y qué puede la llave de GitHub (null: no hay). */
+    val llave: String? = null,
+    /** La llave puede más de lo que la app necesita, o no vence nunca. */
+    val llaveConAviso: Boolean = false,
+    /** Lo que el juego dijo de tus cuentas, lo último primero. */
+    val alertas: List<AlertaVista> = emptyList(),
+)
+
+/** Una alerta de una cuenta: qué pasó, qué conviene hacer, cuándo («17/12 21:04») y si es grave (otro la usa o la frenaron). */
+@Immutable data class AlertaVista(val titulo: String, val consejo: String, val cuando: String, val grave: Boolean)
+
 // ── Cuentas ────────────────────────────────────────────────────────────────────────────────────
 
 @Immutable data class CuentaVista(val clave: String, val nombre: String, val rol: String, val icono: String, val conectada: Boolean)
@@ -486,6 +505,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val actualizacion: ActualizacionVista = ActualizacionVista(),
     /** Lo que hace el grupo ahora (v1.250); null si no caza o cada uno caza por su cuenta. */
     val ahora: AhoraVista? = null,
+    /** Ajustes › Seguridad (v1.267). */
+    val seguridad: SeguridadVista = SeguridadVista(),
 )
 
 /** Una build para elegir en la lista «Elegir build». */

@@ -56,6 +56,10 @@ interface ControlUi {
     /** Poner o cambiar la llave de GitHub (un diálogo). */
     fun llaveDeGitHub(): String?
 
+    // ── Seguridad (v1.267) ────────────────────────────────────────────────────────────────────
+    /** Borra la lista de lo que el juego dijo de tus cuentas (ya la viste). */
+    fun borrarAlertas(): String? = null
+
     /** El borrador del bot del juego de [clave] (lo que se ve en su ficha › Bot del juego). */
     fun editarBotJuego(clave: String, cambio: CambioBot): String?
     fun guardarBotJuego(clave: String): String?

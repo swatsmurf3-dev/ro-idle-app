@@ -75,14 +75,15 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest
           retention-days: 7
 
+      # La compilación final (v1.267): la de prueba se podía depurar con un cable y así leer los datos de la app, las cuentas incluidas.
       - name: Compilar el APK
-        run: gradle :app:assembleDebug --console=plain
+        run: gradle :app:assembleRelease --console=plain
 
       - name: Huella de la firma (si el APK no instala encima, mirar esto primero)
         run: keytool -list -v -keystore app/debug.keystore -storepass android | grep SHA256
 
       - name: Ponerle nombre al APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "ro-idle-v${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "ro-idle-v${{ github.run_number }}.apk"
 
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2

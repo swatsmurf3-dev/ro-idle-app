@@ -307,6 +307,14 @@ object Leer {
     /** AC_REFUSE_LOGIN (0x006a, 23 bytes) y AC_REFUSE_LOGIN3 (0x09a5, 7 bytes): el código va primero. */
     fun loginRechazado(p: Fragmento.Paquete): Int = p.lector(variable = false).u8()
 
+    /**
+     * v1.267: la fecha que AC_REFUSE_LOGIN (0x006a) trae después del código (20 bytes): hasta cuándo dura la suspensión (código 6). ""
+     * si no la trae (AC_REFUSE_LOGIN3 no la tiene).
+     */
+    fun fechaDeBloqueo(p: Fragmento.Paquete): String = try {
+        if (p.datos.size < 23) "" else p.lector(variable = false).run { u8(); cadena(20) }.trim()
+    } catch (e: Exception) { "" }
+
     data class Fila(val posicion: Long, val total: Long, val estimadoSeg: Long)
 
     fun fila(p: Fragmento.Paquete): Fila {

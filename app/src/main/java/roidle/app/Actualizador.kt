@@ -99,6 +99,7 @@ object Actualizador {
     /** Guarda la llave y busca enseguida (el resultado sale en Ajustes › App › Actualizaciones). */
     fun guardarLlave(c: Context, llave: String) {
         Credenciales.guardarLlaveGitHub(c, llave)
+        Seguridad.olvidarLlave()
         hayLlave = llave.isNotBlank()
         estado = ""
         buscar(c, aMano = true)
@@ -154,6 +155,8 @@ object Actualizador {
                 estado = porQue(r.code, r.header("x-ratelimit-remaining"), min)
                 return
             }
+            // Qué puede la llave y cuándo vence (v1.267), para Ajustes › Seguridad: lo dice GitHub en cada respuesta.
+            Seguridad.llaveRevisada(c, llave, r.header("X-OAuth-Scopes"), r.header("github-authentication-token-expiration"))
             r.body?.string().orEmpty()
         }
         fallosSeguidos = 0
