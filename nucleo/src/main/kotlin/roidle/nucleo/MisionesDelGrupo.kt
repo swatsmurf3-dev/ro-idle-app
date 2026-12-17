@@ -46,11 +46,15 @@ object MisionesDelGrupo {
     fun insertar(cola: MutableList<String>, id: String) {
         if (id in cola) return
         val suyo = suya(id)
-        var i = if (suyo == null) -1 else cola.indexOf(suyo)
-        if (i < 0) { cola.add(id); return }
-        i++
-        while (i < cola.size && suya(cola[i]) == suyo) i++
-        cola.add(i, id)
+        // Sobre una copia: la pantalla puede cambiar la cola en el medio (vaciarla con «Detener»); si ya no cabe ahí, va al final.
+        val l = cola.toList()
+        var i = if (suyo == null) -1 else l.indexOf(suyo)
+        if (i >= 0) {
+            i++
+            while (i < l.size && suya(l[i]) == suyo) i++
+            try { cola.add(i, id); return } catch (_: IndexOutOfBoundsException) {}
+        }
+        cola.add(id)
     }
 
     /**
@@ -59,12 +63,14 @@ object MisionesDelGrupo {
      * de paso: por turnos, un paso cada uno. true si cambió el orden.
      */
     fun turnoDeLaHistoria(cola: MutableList<String>): Boolean {
-        val i = cola.indexOf(PilotoDeMisiones.HISTORIA)
+        val l = cola.toList()
+        val i = l.indexOf(PilotoDeMisiones.HISTORIA)
         if (i < 0) return false
-        val ultima = cola.indexOfLast { suya(it) == PilotoDeMisiones.HISTORIA }
+        val ultima = l.indexOfLast { suya(it) == PilotoDeMisiones.HISTORIA }
         if (ultima < i) return false
-        cola.removeAt(i)
-        cola.add(ultima, PilotoDeMisiones.HISTORIA)
+        // La pantalla puede cambiar la cola en el medio: si ya no está (la vaciaste), nada; si ya no cabe ahí, al final (no se pierde).
+        if (!cola.remove(PilotoDeMisiones.HISTORIA)) return false
+        try { cola.add(ultima, PilotoDeMisiones.HISTORIA) } catch (_: IndexOutOfBoundsException) { cola.add(PilotoDeMisiones.HISTORIA) }
         return true
     }
 
