@@ -8843,3 +8843,81 @@ La hoja de cuentas de la pantalla de conectar sigue igual, hecha con las mismas 
 - `AppRealTest` (con la app de verdad): cada lente, la ficha con todas sus partes abiertas, Mapas, Actividad, Ajustes, el bot del juego
   en la ficha y lo que espera tu OK en Grupo.
 - La app: 6 archivos de prueba, 87 pruebas, todas bien. El núcleo: 210 archivos de prueba, 1.228 pruebas, todas bien.
+
+## La EXP del grupo, la misma para todos (v1.266, 17-dic-2026)
+
+**Pregunta** (Angel), con una captura de Grupo y el diagnóstico: «Porque no están ganando la misma exp?». En la captura, Kasiion
+(Cazador 54) salía con 115 k EXP/h, Zorroion (Bailarina 54) con 379 k, y Fenion (Bardo 54) y Kaeveel (Acólito 51) con «sin EXP».
+
+### Lo que pasaba
+
+- **En el juego sí ganaban lo mismo.** El juego confirmaba «EXP en partes iguales», con 3 de 4 en el reparto y el bono de +40 %:
+  Kasiion, Zorroion y Kaeveel, juntos en la Mazmorra de Moscovia (F3). Fenion estaba sola en la Plaza de EXP. En la ventana del grupo el
+  juego lo dice así: «Todos no grupo recebem a mesma parte da XP», y la guía del grupo, «seja qual for o nível de cada um».
+- **La cifra de la app no era lo que ganaban.** La captura era de 4 min después de conectar. Con menos de 10 min cazando, la EXP/h de cada
+  uno no era lo ganado sino lo que calcula el motor para ese personaje *cazando solo*, con su propio daño: 115 k para Kasiion, 379 k para
+  Zorroion. «EXP del grupo/h» sumaba esas dos cifras (494 k).
+- **Dos «sin EXP» que sí ganaban.** Kaeveel solo apoya, y el cálculo de caza no dice cuánto gana quien no pega. Fenion estaba en la Plaza
+  de EXP, que no tiene datos de caza.
+- **El cálculo del grupo tampoco daba lo mismo a todos.** Es el que usa el autopiloto para elegir el mapa. Con la EXP repartida, le
+  contaba a cada uno su propio nivel contra el de los monstruos (la tabla de la diferencia de nivel del servidor), así que el de menos
+  nivel salía con otra cifra.
+
+### Qué cambia
+
+**1. El cálculo del grupo** (`CazaEnGrupo.rendimiento`). Con la EXP repartida, todos reciben la misma parte:
+- la EXP de cada monstruo es la de quien lo mata (la de cada atacante, por su parte del daño);
+- se divide entre los que reparten y lleva el bono del grupo, también para el que solo apoya.
+
+Sin repartir, sigue como antes: cada uno según su daño, y el que solo apoya no gana nada.
+
+**2. El autopiloto guarda lo de cada uno** (`Autopiloto.grupoAqui`). Cada vez que elige el mapa guarda el cálculo del grupo en el mapa
+donde cazan, con cualquier riesgo. `Autopiloto.expEnGrupo(nombre, mapa)` da la parte de uno si está en ese mapa y el cálculo tiene
+menos de 15 min.
+
+**3. La EXP/h de cada uno** (`Personaje.expHora`) sale, en este orden:
+- lo ganado de verdad, con 10 min o más cazando;
+- si no, cazando con el grupo, su parte;
+- si no, lo calculado cazando solo.
+
+La EXP de clase y «sube en …» siguen a esa misma cifra. La usan el tablero, la ficha, «EXP del grupo/h», «De un vistazo» y Mapas ›
+Ahora. Mapas › Ahora ahora suma también la parte del que solo apoya.
+
+**4. En la pantalla:**
+- La EXP calculada lleva «≈» en el tablero, la ficha y «EXP del grupo/h», y «(calculada)» en «De un vistazo». El pie de la lente
+  Estado explica la «≈».
+- Quien todavía no tiene cifra pero caza hace menos de 10 min dice «midiendo», no «sin EXP». «Sin EXP» queda para quien de verdad
+  no gana.
+
+**5. El diagnóstico** («Copiar informe») suma una línea: «EXP del grupo calculada (mapa): cada uno …/h · repartida: la misma parte
+para todos».
+
+### Lo que queda
+
+- El cálculo del grupo se rehace cuando el autopiloto vuelve a elegir el mapa (cada pocos minutos, o antes si algo cambia). Si uno se va un
+  rato (a la Plaza o a la tienda), los demás siguen con la parte de antes hasta esa vuelta.
+- Desde los 10 min, la cifra es lo ganado de verdad desde que conectó, con la tienda, los viajes y la Plaza. Entre los que cazan juntos
+  puede variar un poco si uno entró más tarde, murió o se fue un rato.
+- Con el autopiloto apagado y la progresión de equipo apagada, el autopiloto no calcula solo: hasta los 10 min queda lo calculado
+  cazando solo, como antes.
+- La etapa de EXP de cada nivel («Os estágios de EXP») no cambia la parte: el cálculo da lo mismo a todos, como dice el juego. Solo
+  importaría con niveles en dos etapas distintas (por ejemplo 49 y 50); en este grupo, del 51 al 54, todos están en la misma.
+
+### Comprobar en vivo
+
+- Al conectar, los que cazan juntos con la EXP repartida muestran la misma cifra con «≈», también el que solo apoya. Quien está en la
+  Plaza de EXP dice «midiendo».
+- A los 10 min la cifra pierde la «≈» (es lo ganado) y queda parecida entre los que cazan juntos.
+- En «Copiar informe», la línea «EXP del grupo calculada».
+
+### Comprobado
+
+- `RepartoIgualV266Test` (núcleo):
+  - con la tabla de nivel del servidor, el Sacerdote de 51 cazando solo gana más por monstruo que el Cazador de 54;
+  - en el grupo, los tres reciben la misma parte;
+  - sin repartir, el que solo apoya no gana.
+
+  Con el cálculo de antes, la primera prueba falla.
+- `CapturasTest` · `00g-grupo-exp-calculada`: tres cazando juntos con «≈165 k», una en la Plaza con «midiendo», y «≈495 k» en «EXP del
+  grupo/h».
+- La app: 6 archivos de prueba, 88 pruebas, todas bien. El núcleo: 211 archivos de prueba, 1.230 pruebas, todas bien.

@@ -128,8 +128,9 @@ private fun CabeceraDeFicha(p: VistaPersonaje, pausado: Boolean, color: Color, m
             }
             val exp = p.expHora.takeIf { it.isNotBlank() && it != "—" && !pausado && p.conectado }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Texto(exp ?: "—", cifra(18f, c.tinta, cifras = true), lineas = 1)
-                Texto(when { pausado -> "en pausa"; exp == null -> "sin EXP"; else -> "EXP/h" }, letra(11.5f, 500, c.tinta3), lineas = 1)
+                Texto(exp?.let { if (p.expCalculada) "≈$it" else it } ?: "—", cifra(18f, c.tinta, cifras = true), lineas = 1)
+                Texto(when { pausado -> "en pausa"; exp == null -> if (p.expMidiendo && p.conectado) "midiendo" else "sin EXP"; else -> "EXP/h" },
+                    letra(11.5f, 500, c.tinta3), lineas = 1)
             }
         }
         val frase = when {

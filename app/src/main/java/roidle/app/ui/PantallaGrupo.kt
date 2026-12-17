@@ -305,8 +305,9 @@ private fun filaDeEstado(p: VistaPersonaje, pausado: Boolean, color: Color, c: E
         sub = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, p.nivelBase?.toString()).joinToString(" · "),
         linea2 = linea, tinta2 = color,
         barras = listOf(fraccion(p.hp, p.hpMax) to c.vida, fraccion(p.sp, p.spMax) to c.azul),
-        valor = if (pausado || !p.conectado) "—" else exp ?: "—",
-        unidad = when { pausado -> "en pausa"; !p.conectado -> "sin conectar"; exp == null -> "sin EXP"; else -> "EXP/h" },
+        // Con «≈» la calculada (v1.266: los primeros 10 min; en grupo, la parte de cada uno, la misma para todos con la EXP repartida).
+        valor = if (pausado || !p.conectado) "—" else exp?.let { if (p.expCalculada) "≈$it" else it } ?: "—",
+        unidad = when { pausado -> "en pausa"; !p.conectado -> "sin conectar"; exp == null -> if (p.expMidiendo) "midiendo" else "sin EXP"; else -> "EXP/h" },
         tintaValor = c.tinta, borde = color)
 }
 
@@ -506,7 +507,9 @@ fun notaDeMision(m: MisionVista, parada: Boolean = false): String {
 
 /** Lo que dice debajo del tablero, según la lente. */
 private fun pieDeLente(l: Lente, v: VistaApp): String = when (l) {
-    Lente.ESTADO -> "Barras: HP (rojo) y SP (azul). Toca a uno para ver su ficha."
+    Lente.ESTADO -> "Barras: HP (rojo) y SP (azul)." +
+        (if (v.personajes.any { it.conectado && it.expCalculada }) " Con ≈, la EXP calculada hasta que lleve 10 min cazando (en grupo, lo que le toca a cada uno)." else "") +
+        " Toca a uno para ver su ficha."
     Lente.MISIONES -> "Todas las misiones de cada uno y lo que llevan. Toca una para ver cada objetivo y entregarla."
     Lente.DANO -> {
         val medidos = v.personajes.mapNotNull { it.combate?.takeIf { k -> k.medido } }
@@ -548,10 +551,11 @@ private fun TarjetaAhora(v: VistaApp) {
             Separador()
         }
         val exp = v.personajes.mapNotNull { it.expHoraValor }.takeIf { it.isNotEmpty() && !v.pausados }?.sum()
+        val expAprox = v.personajes.any { it.expHoraValor != null && it.expCalculada }
         val dps = v.personajes.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() && !v.pausados }?.sum()
         val botin = v.personajes.mapNotNull { it.resumen.botinHoy }.takeIf { it.isNotEmpty() }?.sum()
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Total(exp?.let { cifraCorta(it) } ?: "—", if (v.personajes.size > 1) "EXP del grupo/h" else "EXP/h", c.tinta, Modifier.weight(1f))
+            Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", if (v.personajes.size > 1) "EXP del grupo/h" else "EXP/h", c.tinta, Modifier.weight(1f))
             Total(dps?.let { cifraCorta(it.toDouble()) } ?: "—", "daño/s", c.tinta, Modifier.weight(1f))
             Total(botin?.let { cifraCorta(it.toDouble()) + " z" } ?: "—", "botín de hoy", c.oro, Modifier.weight(1f))
         }

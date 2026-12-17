@@ -283,6 +283,12 @@ sealed interface CambioBot {
     val expHoraValor: Double? = null,
     /** Lo de hoy (v1.265): para ver quién se quedó parado. */
     val hoy: HoyVista? = null,
+    /**
+     * [expHora] es calculada (v1.266: los primeros 10 min cazando; en grupo, la parte que le toca), no lo ganado de verdad: sale con «≈».
+     */
+    val expCalculada: Boolean = false,
+    /** Sin EXP por hora todavía pero cazando hace menos de 10 min (v1.266): «midiendo», no «sin EXP». */
+    val expMidiendo: Boolean = false,
 )
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────

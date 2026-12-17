@@ -52,6 +52,15 @@ class CapturasTest {
     @Test fun grupoDano() = capturar("00d-grupo-dano") { it.lente = Lente.DANO }
     @Test fun grupoEquipo() = capturar("00e-grupo-equipo") { it.lente = Lente.EQUIPO }
     @Test fun grupoAtencionEntera() = capturar("00f-grupo-atencion-entera") { it.verTodaAtencion = true }
+    // v1.266: los primeros 10 min cazando, la EXP calculada (≈): en grupo, la parte de cada uno (la misma con la EXP repartida, también la
+    // del que solo apoya); quien está sola en la Plaza de EXP, «midiendo» (antes «sin EXP»).
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoExpCalculada() = capturar("00g-grupo-exp-calculada", ControlDemo().apply {
+        vista = vista.copy(personajes = vista.personajes.map { p ->
+            if (p.clave == "a1") p.copy(estado = EstadoPj.CAZANDO, frase = "En la Plaza de EXP", aviso = null, expHora = "—", expHoraValor = null,
+                expMidiendo = true)
+            else p.copy(expHora = "165 k", expHoraValor = 165_000.0, expCalculada = true)
+        })
+    })
     // La ficha de cada uno: arriba lo de siempre (niveles, vida, maná, lo que hace ahora y lo de hoy); abajo, las partes plegables.
     @Test fun personajeResumen() = capturar("01-personaje-resumen") { it.pestana = Pestana.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h2400dp-xhdpi") fun personajeEntero() = capturar("01a-personaje-entero") { it.pestana = Pestana.PERSONAJE }

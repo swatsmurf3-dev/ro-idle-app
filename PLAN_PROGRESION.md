@@ -594,6 +594,10 @@ fases 1 a 4 estén hechas.
   - El tema, lila con la letra Inter.
 
   Detalle en `ESPECIFICACION.md`, sección v1.265.
+- ✓ v1.266 · **La EXP del grupo, la misma para todos** (pregunta del 17-dic: «¿por qué no están ganando la misma EXP?»). Sí ganaban lo
+  mismo (el juego reparte en partes iguales); la app, los primeros 10 min, mostraba lo que ganaría cada uno cazando solo y «sin EXP» al
+  que solo apoya. Ahora, cazando con el grupo, la parte de cada uno (la misma con la EXP repartida, con «≈» mientras es calculada) y
+  «midiendo» a quien aún no tiene cifra. Detalle en `ESPECIFICACION.md`, sección v1.266.
 
 ---
 

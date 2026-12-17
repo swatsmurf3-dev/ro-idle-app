@@ -1502,6 +1502,11 @@ object Registro {
             val n = g.elegibles
             appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
         }
+        // Lo que le toca a cada uno cazando juntos (v1.266): lo que muestra la pantalla hasta que hay 10 min de lo ganado de verdad.
+        Autopiloto.grupoAqui?.let { gr ->
+            appendLine("EXP del grupo calculada (${gr.mapa}): " + gr.expHora.entries.joinToString(" · ") { "${it.key} %,.0f/h".format(it.value) } +
+                if (gr.repartida) " · repartida: la misma parte para todos" else " · según el daño de cada uno")
+        }
         // Los tuyos que no están en el grupo y por qué, según el líder (v1.210).
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")

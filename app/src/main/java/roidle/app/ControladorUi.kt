@@ -218,13 +218,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val hp = (if (a != null) a.hp else x.parametro("HP")) ?: 0L
         val hpMax = (if (a != null) a.hpMax else x.parametro("HP máximo")) ?: 0L
         val spMax = parte("el SP$de", 0L) { (if (a != null) a.spMax() else Registro.spMax()).toLong() }.takeIf { it > 0 } ?: (x.parametro("SP máximo") ?: 0L)
+        // Una vez por personaje (v1.266): lo ganado de verdad o, mientras tanto, lo calculado (en grupo, su parte).
+        val expH = parte("la EXP por hora$de", null) { x.expHora() }
         return VistaPersonaje(
             clave = x.clave, ranura = x.ranura, nombre = x.quien,
             claseNombre = parte("la clase$de", "") { x.claseNombre ?: "" }, icono = iconoDeClase(x.claseId),
             nivelBase = x.nivel?.toInt(), nivelClase = x.nivelClase?.toInt(),
             estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, aMano, sinMunicion) },
             hp = hp, hpMax = hpMax, sp = x.parametro("SP") ?: 0L, spMax = spMax,
-            expHora = parte("la EXP por hora$de", "—") { x.expHora()?.first?.let { compacto(it) } ?: "—" },
+            expHora = expH?.first?.takeIf { it > 0 && it.isFinite() }?.let { compacto(it) } ?: "—",
             subeEn = parte("cuándo sube$de", "—") { x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—" },
             basePct = parte("la EXP$de", null) { porcentajeExp(x, true) }, clasePct = parte("la EXP de clase$de", null) { porcentajeExp(x, false) },
             resumen = parte("el resumen$de", resumenMinimo(x)) { resumenDe(x, sinMunicion) },
@@ -238,8 +240,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             conectado = x.paso != Paso.DETENIDO && !aMano,
             aMano = aMano,
             combate = if (aMano) null else parte("el combate$de", null) { combateDe(x) },
-            expHoraValor = parte("la EXP por hora$de", null) { x.expHora()?.first?.takeIf { it > 0 && it.isFinite() } },
+            expHoraValor = expH?.first?.takeIf { it > 0 && it.isFinite() },
             hoy = parte("lo de hoy$de", null) { hoyDe(x) },
+            expCalculada = expH?.second == false,
+            // Sin cifra todavía, cazando hace menos de 10 min: «midiendo» (v1.266; «sin EXP» queda para quien de verdad no gana).
+            expMidiendo = expH == null && x.cazando && x.horasConectado() < 10 / 60.0,
         )
     }
 
@@ -1193,7 +1198,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val vida = if (p.hpMax > 0) "HP ${p.hp * 100 / p.hpMax} %" else null
                 val hoy = p.hoy?.let { h -> "hoy ${h.minutos} min cazando, ${h.monstruos} monstruos, ${h.muertes} muertes" }
                 appendLine(listOfNotNull(p.nombre, p.claseNombre.ifBlank { null }, nv.ifBlank { null }?.let { "Nv $it" }, p.frase,
-                    p.resumen.mapa, vida, p.expHora.takeIf { it != "—" }?.let { "$it EXP/h" }, hoy, p.aviso?.texto?.let { "aviso: $it" })
+                    p.resumen.mapa, vida, p.expHora.takeIf { it != "—" }?.let { if (p.expCalculada) "≈$it EXP/h (calculada)" else "$it EXP/h" }, hoy, p.aviso?.texto?.let { "aviso: $it" })
                     .joinToString(" · "))
             }
         }
@@ -1450,7 +1455,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val nombre = nombreMapa(aqui) ?: aqui
         val principal = x.ranura == null
         val lista = if (principal && ServicioCaza.ranurasIndividuales == null) personajes().filter { it.cazando } else listOf(x)
-        val exps = lista.filter { !it.esApoyoPuro() || it.expHora()?.second == true }.mapNotNull { it.expHora() }
+        // Con la parte de cada uno cuando cazan juntos (v1.266), también la del que solo apoya: el juego se la da igual.
+        val exps = lista.mapNotNull { it.expHora() }
         val exp = exps.sumOf { it.first }.takeIf { it > 0 && it.isFinite() }
         val combate = combateDe(x)
         val abates = combate?.abatesHora?.takeIf { it > 0 }

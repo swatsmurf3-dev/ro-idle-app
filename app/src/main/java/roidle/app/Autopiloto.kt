@@ -489,6 +489,25 @@ object Autopiloto {
     @Volatile var porQueExp: String? = null
 
     /**
+     * El grupo cazando junto en el mapa de la principal (v1.266): la EXP por hora de cada uno como la reparte el juego (con la EXP repartida,
+     * la misma parte para todos, también para el que solo apoya; sin ella, según el daño). La calcula la elección de mapa; null sin
+     * acompañantes cazando con la principal.
+     */
+    @Volatile var grupoAqui: roidle.nucleo.CazaEnGrupo.Resultado? = null
+    @Volatile var grupoAquiEn = 0L
+
+    /**
+     * La EXP por hora de [nombre] cazando con el grupo en [mapa] (v1.266; [grupoAqui]): null si no está en ese cálculo, si está en otro mapa
+     * o si el cálculo tiene más de 15 min. Es lo que muestra la pantalla mientras no hay lo ganado de verdad: antes, lo que ganaría cada uno
+     * cazando solo (cada uno con otra cifra, aunque el juego les da lo mismo) y el que solo apoya, «sin EXP».
+     */
+    fun expEnGrupo(nombre: String, mapa: String, ahora: Long = System.currentTimeMillis()): Double? {
+        val g = grupoAqui ?: return null
+        if (nombre.isBlank() || ahora - grupoAquiEn > 15 * 60_000L || roidle.nucleo.Lugar.base(mapa) != roidle.nucleo.Lugar.base(g.mapa)) return null
+        return g.expHora.entries.firstOrNull { it.key.trim().equals(nombre.trim(), ignoreCase = true) }?.value?.takeIf { it > 0 && it.isFinite() }
+    }
+
+    /**
      * Quién tiene un bono de EXP puesto que todavía suma, o un objeto de EXP para usar (v1.264, [roidle.nucleo.BonoDeExp.quiereMasExp]): la
      * principal o uno de [comps] (los que cazan con el grupo). En palabras («bonos de EXP de Ana»), o null si nadie.
      */
@@ -805,6 +824,12 @@ object Autopiloto {
         notasBuffsGrupo = miembrosGrupo?.mapNotNull { m ->
             m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
         }?.joinToString(" · ").orEmpty()
+        // Lo que le toca a cada uno cazando juntos aquí (v1.266), para la pantalla: con cualquier riesgo (la lista de abajo deja fuera los
+        // arriesgados).
+        grupoAqui = miembrosGrupo?.takeIf { mapa.isNotBlank() }?.let {
+            roidle.nucleo.CazaEnGrupo.rendimiento(roidle.nucleo.Lugar.base(mapa), it, d, cat, Preferencias.expRepartidaCache, cal, evitar)
+        }
+        grupoAquiEn = System.currentTimeMillis()
         // Los objetos de EXP (v1.264, [roidle.nucleo.BonoDeExp]): si alguien del grupo tiene un bono de EXP puesto que todavía suma o un objeto
         // de EXP para usar, el mapa se elige por la EXP (la de todos, con la Jornada; el zeny solo desempata) y ahí se usan.
         val quiereExp = quienQuiereExp(if (miembrosGrupo != null) comps.map { it.first } else emptyList())

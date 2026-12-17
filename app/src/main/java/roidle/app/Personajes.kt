@@ -111,22 +111,31 @@ abstract class Personaje {
 
     /**
      * EXP base por hora y si es real: la ganada de verdad desde que entró (con 10 min o más, con lo que pasa en la tienda, las
-     * praças y los viajes), si no la que calcula el motor en su mapa (null si no hay ninguna).
+     * praças y los viajes); si no, cazando con el grupo, la parte que le toca (v1.266, [Autopiloto.expEnGrupo]: con la EXP repartida, la
+     * misma para todos, también para el que solo apoya); si no, la que calcula el motor cazando solo en su mapa (null si no hay ninguna).
      */
     fun expHora(): Pair<Double, Boolean>? {
         val h = horasConectado()
         if (h >= 10 / 60.0 && expGanada > 0) return expGanada / h to true
+        expDelGrupo()?.let { return it to false }
         val r = if (esApoyoPuro()) null else rendimiento()
         return r?.expHora?.takeIf { it > 0 }?.let { it to false }
     }
 
-    /** EXP de clase por hora: la calculada, ajustada con lo real de la base cuando lo hay (un apoyo puro, solo con lo real). */
+    /** Su parte de la EXP del grupo cazando juntos en su mapa (v1.266; null si no caza con el grupo). */
+    private fun expDelGrupo(): Double? = if (cazando) Autopiloto.expEnGrupo(nombre, mapa) else null
+
+    /**
+     * EXP de clase por hora: la calculada, ajustada con lo real de la base cuando lo hay o con su parte del grupo (v1.266); un apoyo puro, solo
+     * con una de esas dos.
+     */
     fun expClaseHora(): Double? {
         val r = rendimiento() ?: return null
         val base = expHora()
-        // Quien solo apoya no pelea: el cálculo de caza no dice cuánta EXP gana (sin lo real, no se adivina).
-        if (esApoyoPuro() && base?.second != true) return null
-        val f = if (base != null && base.second && r.expHora > 0) base.first / r.expHora else 1.0
+        val ajustada = base != null && (base.second || expDelGrupo() != null)
+        // Quien solo apoya no pelea: el cálculo de caza no dice cuánta EXP gana (sin lo real o su parte del grupo, no se adivina).
+        if (esApoyoPuro() && !ajustada) return null
+        val f = if (ajustada && r.expHora > 0) base!!.first / r.expHora else 1.0
         return (r.expClaseHora * f).takeIf { it > 0 }
     }
 

@@ -247,11 +247,17 @@ object CazaEnGrupo {
             val deArea = solos.indices.count { j -> dps[j] > 0 && dps[j] / suma >= 0.05 && solos[j].second.abatesPorPelea > 1.0001 }
             val bonoExtra = 1 + BONO_POR_ATACANTE * max(0, deArea - 1)
             val bonoPromedio = (bonoAtacantes + extra * bonoExtra) / porPelea
+            // Con la EXP repartida, la misma parte para todos (v1.266; el juego: «Todos no grupo recebem a mesma parte da XP», sea cual sea
+            // el nivel de cada uno): la EXP del monstruo según quién lo mata (la de cada atacante por su parte del daño). Antes cada uno la
+            // contaba con su nivel, y el de menos nivel salía con otra cifra.
+            val expDelMonstruo = ps.indices.sumOf { j -> (ps[j].second?.exp ?: 0.0) * dps[j] / suma }
+                .takeIf { it > 0 } ?: ps.firstNotNullOf { it.second }.exp
             ps.forEachIndexed { j, (m, p) ->
                 p ?: return@forEachIndexed
                 // Reparto igual del juego: el fondo entre los elegibles y luego el bono de grupo sobre esa parte.
                 val parte = if (repartida) (1.0 / miembros.size) * (1 + bonoDe(miembros.size) / 100.0) else dps[j] / suma
-                expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + p.exp * parte * w * bonoPromedio * MotorDeCaza.ELITE_PROMEDIO
+                val exp = if (repartida) expDelMonstruo else p.exp
+                expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + exp * parte * w * bonoPromedio * MotorDeCaza.ELITE_PROMEDIO
             }
             zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w * MotorDeCaza.ELITE_PROMEDIO
             val pt = porId.first { it.first == tanque }.second[id]
