@@ -8,27 +8,42 @@ enum class Semaforo { BIEN, ATENCION, DETENIDO }
 
 data class AvisoDePersonaje(val nivel: Semaforo, val texto: String)
 
+/** Qué caza el grupo de un acompañante (v1.264: también su Historia y sus misiones), en palabras. */
+enum class DelGrupo(val suyo: String, val mayusculas: String) {
+    EDEN("su curso del Eden", "EL CURSO"), PRUEBA("su prueba de clase", "LA PRUEBA DE CLASE"), HISTORIA("su Historia", "LA HISTORIA"),
+    MISION("una misión suya", "LA MISIÓN"),
+}
+
 /**
- * Lo que caza el piloto de la principal para un acompañante («grupo:ranura:misión»): su ranura y si es su prueba de clase (una
- * misión del Marco de Classe); si no, es su curso del Eden. null si el piloto caza otra cosa.
+ * Lo que caza el piloto de la principal para un acompañante («grupo:ranura:misión»): su ranura y qué es (su prueba de clase, una misión del
+ * Marco de Classe; su curso del Eden; desde v1.264, un paso de su Historia o una de sus misiones). null si el piloto caza otra cosa.
  */
-fun delGrupoEnElPiloto(actual: String?): Pair<Int, Boolean>? {
+fun delGrupoEnElPiloto(actual: String?): Pair<Int, DelGrupo>? {
     if (actual == null || !actual.startsWith("grupo:")) return null
     val partes = actual.split(':', limit = 3)
     val ranura = partes.getOrNull(1)?.toIntOrNull() ?: return null
     val id = partes.getOrNull(2)
-    return ranura to (Acompanantes.de(ranura)?.misiones?.misiones?.firstOrNull { it.id == id }?.origen == "marco")
+    if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return ranura to DelGrupo.HISTORIA
+    val a = Acompanantes.de(ranura)
+    val origen = a?.misiones?.misiones?.firstOrNull { it.id == id }?.origen
+    return ranura to when {
+        origen == "marco" -> DelGrupo.PRUEBA
+        origen == "eden" -> DelGrupo.EDEN
+        a?.cazasDelGrupo?.any { it.id == actual } == true -> DelGrupo.MISION
+        else -> DelGrupo.EDEN
+    }
 }
 
 /**
- * La misión de un acompañante que el piloto de la principal tiene en su cola («grupo:ranura:misión»: su curso del Eden o su prueba de
- * clase): de quién es y la misión (null si ya no está en su lista). null si [id] no es del grupo o ese acompañante no está.
+ * La misión de un acompañante que el piloto de la principal tiene en su cola («grupo:ranura:misión»: su curso del Eden, su prueba de clase
+ * o, desde v1.264, lo que su piloto tiene para cazar: su misión o el paso de su Historia): de quién es y la misión (null si ya no está).
+ * null si [id] no es del grupo o ese acompañante no está.
  */
 fun misionDelGrupo(id: String?): Pair<Acompanante, roidle.nucleo.Mision?>? {
     if (id == null || !id.startsWith("grupo:")) return null
     val partes = id.split(':', limit = 3)
     val a = partes.getOrNull(1)?.toIntOrNull()?.let { Acompanantes.de(it) } ?: return null
-    return a to a.misiones?.misiones?.firstOrNull { it.id == partes.getOrNull(2) }
+    return a to (a.misiones?.misiones?.firstOrNull { it.id == partes.getOrNull(2) } ?: a.cazasDelGrupo.firstOrNull { it.id == id })
 }
 
 /**
@@ -159,14 +174,16 @@ abstract class Personaje {
         else -> "Cazando" + (mapa.ifBlank { null }?.let { " · " + (Registro.datos.mapas[roidle.nucleo.Lugar.base(it)]?.nombre ?: it) } ?: "") + paraQue() to Semaforo.BIEN
     }
 
-    /** Si caza para un curso del Eden, su prueba de clase o una misión (lo que lleva el piloto de la principal): « · su curso del Eden». */
+    /**
+     * Si caza para un curso del Eden, su prueba de clase, su Historia o una misión (lo que lleva el piloto de la principal): « · su curso
+     * del Eden».
+     */
     private fun paraQue(): String {
         // Sin la principal cazando en la app (desconectada, a mano o líder en el navegador) el piloto no lleva a nadie.
         if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return ""
         val actual = Registro.pilotoMision ?: return ""
         return when {
-            actual.startsWith("grupo:") -> delGrupoEnElPiloto(actual)?.takeIf { it.first == ranura }
-                ?.let { if (it.second) " · su prueba de clase" else " · su curso del Eden" } ?: ""
+            actual.startsWith("grupo:") -> delGrupoEnElPiloto(actual)?.takeIf { it.first == ranura }?.let { " · ${it.second.suyo}" } ?: ""
             ranura == null -> if (misiones?.misiones?.firstOrNull { it.id == actual }?.origen == "eden") " · su curso del Eden" else " · una misión"
             else -> ""
         }

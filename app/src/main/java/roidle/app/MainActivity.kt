@@ -205,21 +205,23 @@ class MainActivity : ComponentActivity() {
     private fun bloqueObjetivos(col: LinearLayout, x: Personaje) {
         val lineas = ArrayList<Triple<String, String, Int>>()
         // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: lo de un acompañante es «grupo:ranura:misión»
-        // (su curso del Eden o su prueba de clase).
+        // (su curso del Eden, su prueba de clase y, desde v1.264, su Historia y sus misiones).
         val actual = Registro.pilotoMision?.takeIf { Registro.paso == Paso.CAZANDO && ServicioCaza.ranurasIndividuales == null }
         val delGrupo = delGrupoEnElPiloto(actual)
         val deRanura = delGrupo?.first
-        val esPrueba = delGrupo?.second == true
+        val que = delGrupo?.second ?: DelGrupo.EDEN
         val queCaza = Registro.pilotoTexto
         val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
         when {
             x.ranura == null && deRanura != null && queCaza.isNotBlank() ->
-                lineas += Triple("EL GRUPO CAZA ${if (esPrueba) "LA PRUEBA DE CLASE" else "EL CURSO"} DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
+                lineas += Triple("EL GRUPO CAZA ${que.mayusculas} DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
             x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() ->
-                lineas += Triple(if (esPrueba) "EL GRUPO CAZA SU PRUEBA DE CLASE AHORA" else "EL GRUPO CAZA SU CURSO AHORA", queCaza, Hud.CIAN)
+                lineas += Triple("EL GRUPO CAZA ${que.suyo.uppercase()} AHORA", queCaza, Hud.CIAN)
             x.ranura != null && x.eden().first.isNotEmpty() && actual != null ->
                 lineas += Triple("SU CURSO ESPERA TURNO", "Ahora el grupo hace " + (nombreActual?.let { "«$it»" } ?: "otra misión") + "; después sigue el suyo.", Hud.TENUE)
         }
+        // Su piloto de misiones (v1.264): su Historia y lo que hace igual que la principal.
+        (x as? PersonajeAcompanante)?.a?.pilotoTexto?.takeIf { it.isNotBlank() }?.let { lineas += Triple("SU PILOTO DE MISIONES", it, Hud.TINTA) }
         x.textoClase().takeIf { it.isNotBlank() }?.let { t ->
             lineas += Triple("CAMBIO DE CLASE", t, if ("elige su build" in t || "confirma su build" in t) Hud.AMBAR else if (t.startsWith("Ya es")) Hud.CIAN else Hud.TINTA)
         }
@@ -1116,7 +1118,10 @@ class MainActivity : ComponentActivity() {
             piloto.pausado = !piloto.pausado; ServicioCaza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(acc, k.botonLinea("Detener", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE, 44) {
-            piloto.limpiar(); Registro.pilotoTexto = ""; ServicioCaza.pilotear(); repintar()
+            piloto.limpiar(); Registro.pilotoTexto = ""
+            // También el de cada acompañante (v1.264): si no, lo que ya aceptó igual que la principal volvía a la cola de ella.
+            Acompanantes.lista.forEach { a -> a.piloto.limpiar(); a.cazasDelGrupo = emptyList(); a.pilotoTexto = ""; a.pilotoTextos = emptyMap() }
+            ServicioCaza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(p, acc)
         k.poner(col, p)

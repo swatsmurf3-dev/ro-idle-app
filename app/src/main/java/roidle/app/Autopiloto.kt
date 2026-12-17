@@ -480,6 +480,31 @@ object Autopiloto {
     @Volatile var mapaFijado: String? = null
     /** Por qué no cambia de mapa ahora (null si hay un cambio en la lista). */
     @Volatile var estadoMapa: String? = null
+    /**
+     * El mapa que más EXP le da al grupo (v1.264), elegido por la EXP porque alguien tiene un bono de EXP para aprovechar ([porQueExp]: de
+     * quién); null = el mapa no se eligió por la EXP. Cazando ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP
+     * ([roidle.nucleo.Sesion.mapaDeMasExp], lo pone el servicio).
+     */
+    @Volatile var mapaMasExp: String? = null
+    @Volatile var porQueExp: String? = null
+
+    /**
+     * Quién tiene un bono de EXP puesto que todavía suma, o un objeto de EXP para usar (v1.264, [roidle.nucleo.BonoDeExp.quiereMasExp]): la
+     * principal o uno de [comps] (los que cazan con el grupo). En palabras («bonos de EXP de Ana»), o null si nadie.
+     */
+    private fun quienQuiereExp(comps: List<Acompanante>): String? {
+        val yo = roidle.nucleo.BonoDeExp.quiereMasExp(Registro.mochila, Registro.estados.keys,
+            roidle.nucleo.BonoDeExp.baseSirve(Registro.parametro("EXP base siguiente"), Registro.parametro("Nivel base")?.toInt()),
+            roidle.nucleo.BonoDeExp.claseSirve(Registro.parametro("EXP de clase siguiente")))
+        val ellos = comps.filter { a ->
+            roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys,
+                roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), a.nivel?.toInt()),
+                roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente")))
+        }.map { it.quien() }
+        val quienes = (if (yo) listOf(nombrePrincipal().ifBlank { "tu principal" }) else emptyList()) + ellos
+        if (quienes.isEmpty()) return null
+        return "bonos de EXP de " + quienes.joinToString(", ")
+    }
 
     /** El cambio de mapa en una frase: qué conviene, si lo hace solo y cuándo (lo lee la pantalla y el diagnóstico). */
     fun textoMapa(): String {
@@ -763,9 +788,9 @@ object Autopiloto {
             }
         }
         fun farmeoHora(m: String, abates: Double, expHora: Double) = minOf(piezasPorHora(m, abates).sumOf { it.second }, 2.0) * 0.5 * expHora
-        val rends = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
+        val seguros = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-            .sortedByDescending { it.zenyHora + (it.expHora + jornadaHora(it.mapa, it.abatesHora) + farmeoHora(it.mapa, it.abatesHora, it.expHora)) * 0.1 }.take(12)
+        val rends = seguros.sortedByDescending { it.zenyHora + (it.expHora + jornadaHora(it.mapa, it.abatesHora) + farmeoHora(it.mapa, it.abatesHora, it.expHora)) * 0.1 }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).
         // Con todos los que cazan con el grupo aunque en este momento no estén en tu mapa (v1.200: como los roles; antes, con uno en la
@@ -780,6 +805,10 @@ object Autopiloto {
         notasBuffsGrupo = miembrosGrupo?.mapNotNull { m ->
             m.yo.notasHabilidades.filter { "del grupo" in it }.takeIf { it.isNotEmpty() }?.let { "${m.nombre}: " + it.joinToString(", ") }
         }?.joinToString(" · ").orEmpty()
+        // Los objetos de EXP (v1.264, [roidle.nucleo.BonoDeExp]): si alguien del grupo tiene un bono de EXP puesto que todavía suma o un objeto
+        // de EXP para usar, el mapa se elige por la EXP (la de todos, con la Jornada; el zeny solo desempata) y ahí se usan.
+        val quiereExp = quienQuiereExp(if (miembrosGrupo != null) comps.map { it.first } else emptyList())
+        val porExp = quiereExp != null
         val opciones = if (miembrosGrupo != null) {
             // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
             val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
@@ -789,9 +818,11 @@ object Autopiloto {
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
                 .filter { m -> roidle.nucleo.AccesoDelGrupo.entran(m, minOf(acceso, niveles.min()), d, cat) }
             val perfilMedido = Registro.perfilGrupoHistorial()
+            fun valor(g: roidle.nucleo.CazaEnGrupo.Resultado) =
+                roidle.nucleo.BonoDeExp.valorDelMapa(g.zenyHoraGrupo, g.expHora.values.sum(), jornadaGrupo(g.mapa, g.abatesHora), 0.0, porExp)
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-                .sortedByDescending { it.zenyHoraGrupo + (it.expHora.values.sum() + jornadaGrupo(it.mapa, it.abatesHora)) * 0.1 }.take(12)
+                .sortedByDescending { valor(it) }.take(12)
                 .map { g ->
                     // Sin un perfil de grupo medible (alguien en otro mapa, reconectando…) no hay con qué comparar: sin la
                     // duda de «sin medir», que hacía explorar otro mapa en cada vuelta.
@@ -799,23 +830,30 @@ object Autopiloto {
                     // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora.
                     val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
                         else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora,corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
-                    EleccionDeMapa.Opcion(g.mapa, (g.zenyHoraGrupo + (g.expHora.values.sum() + jornadaGrupo(g.mapa, g.abatesHora)) * 0.1) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesParaElegir(g.mapa, 0.0))
+                    EleccionDeMapa.Opcion(g.mapa, valor(g) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesParaElegir(g.mapa, 0.0))
                 }
         } else {
             // Sin acompañantes cazando contigo pero con alguien más en línea en el grupo del juego, el ritmo no se mide
             // (Registro.medir): como en grupo sin perfil medible, sin la duda de «sin medir». Antes dos mapas que nunca se iban a
             // medir se exploraban uno al otro cada 30 min. Lo ya aprendido de cada mapa vale igual.
             val sinMedir = Registro.sinMedidaSolo()
-            rends.map { r ->
+            // Por la EXP (v1.264), los mejores por la EXP (sin el farmeo de la build).
+            val porValor = if (!porExp) rends else seguros.sortedByDescending {
+                roidle.nucleo.BonoDeExp.valorDelMapa(it.zenyHora, it.expHora, jornadaHora(it.mapa, it.abatesHora), 0.0, true) }.take(12)
+            porValor.map { r ->
                 // Con el mismo cálculo del mapa (tus habilidades y tu calibración); antes se volvía a calcular sin ellas.
                 val sim = SimuladorDeRiesgo.simular(r, yo, d, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0
                 val creencia = memoria.creencia(r.mapa, jugadores(r.mapa), cal).let { c -> if (sinMedir) roidle.nucleo.MemoriaDeMapas.Creencia(c.ratio, 0.0, 2) else c }
-                EleccionDeMapa.Opcion(r.mapa, r.zenyHora + (r.expHora + jornadaHora(r.mapa, r.abatesHora) + farmeoHora(r.mapa, r.abatesHora, r.expHora)) * 0.1,
-                    creencia, jugadores(r.mapa), memoria.muertesParaElegir(r.mapa, sim))
+                EleccionDeMapa.Opcion(r.mapa, roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),
+                    if (porExp) 0.0 else farmeoHora(r.mapa, r.abatesHora, r.expHora), porExp), creencia, jugadores(r.mapa), memoria.muertesParaElegir(r.mapa, sim))
             }
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
         decisionMapa = dm
+        // Donde se usan los objetos de EXP (v1.264): el mapa que eligió la EXP (no uno que solo se está probando). La sesión los usa al cazar ahí.
+        porQueExp = quiereExp
+        mapaMasExp = dm?.takeIf { porExp && !it.explorar }?.mapa
+        val notaExp = quiereExp?.let { " · por la EXP ($it)" } ?: ""
         val enPiloto = Registro.piloto.activo
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
         // En grupo como miembro, el mapa lo decide el líder.
@@ -824,7 +862,7 @@ object Autopiloto {
         val cerradoParaAlguien = mapa.isNotBlank() && !roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)
         if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
-                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon +
+                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon + notaExp +
                 (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
                 // El farmeo de la build solo entra en la cuenta cazando solo (v1.200: en grupo salía en el texto sin haber contado).
                 (rends.takeIf { miembrosGrupo == null }?.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
@@ -834,7 +872,7 @@ object Autopiloto {
         val conviene = dm?.let { d.mapas[it.mapa]?.nombre ?: it.mapa }
         estadoMapa = when {
             dm == null -> "Mapa: no encontré un mapa seguro que convenga con tus números de ahora; sigues donde estás."
-            dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}."
+            dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}$notaExp."
             enPiloto -> "Mapa: convendría $conviene, pero el piloto de misiones decide el mapa mientras está activo."
             FarmeoDeEquipo.salida != null -> "Mapa: convendría $conviene, pero «Farmear el equipo» está en una salida (${FarmeoDeEquipo.texto.substringBefore(" · ")})."
             Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero " + (if (Registro.objetivoDeCarta) "el farmeo de cartas está cazando una carta del álbum." else "el pase de batalla está cazando una misión.")

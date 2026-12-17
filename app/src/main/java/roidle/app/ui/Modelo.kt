@@ -115,8 +115,11 @@ enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), 
     val fraccion: Float get() = if (actual != null && total != null && total > 0) (actual.toFloat() / total).coerceIn(0f, 1f) else if (completo) 1f else 0f
 }
 
-/** Si el piloto de misiones la lleva (v1.250): la está haciendo ahora, la tiene en su cola o no. */
-enum class PilotoMision { HACIENDO, EN_COLA, NO }
+/**
+ * Si el piloto de misiones la lleva (v1.250): la está haciendo ahora, la tiene en su cola o no. [SU_PILOTO] (v1.264): la de un acompañante
+ * que lleva su propio piloto (la acepta, la entrega y abre sus escenas él; lo de cazar, cuando lo caza el grupo, pasa a la cola de la principal).
+ */
+enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 
 @Immutable data class MisionVista(
     val id: String, val nombre: String, val tipo: String, val progreso: Int, val meta: Int, val lista: Boolean,

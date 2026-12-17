@@ -99,7 +99,7 @@ data class ListaDeMisiones(
         /** Las misiones del Prólogo: ocupan la vaga de la Historia (como `localDoCartao` del juego). */
         val PROLOGO = setOf("primeiros-passos", "geleia-para-a-academia", "tecido-de-emergencia", "chapeu-de-palha", "casco-para-o-braco", "presilha-da-kafra")
         /** Las que no ocupan vaga (y las del grupo, que acepta su dueño). */
-        private val SIN_VAGA = setOf("marco", "jornada", "taekwon", "arma", "evento", "album", "eden-grupo", "prueba-grupo")
+        private val SIN_VAGA = setOf("marco", "jornada", "taekwon", "arma", "evento", "album", "eden-grupo", "prueba-grupo", MisionesDelGrupo.HISTORIA, MisionesDelGrupo.MISION)
 
         /**
          * La vaga que ocupa [m]: «historia», «quadro» o «degrau»; «» si no se sabe (una tarjeta del juego que no es del Prólogo: la troca

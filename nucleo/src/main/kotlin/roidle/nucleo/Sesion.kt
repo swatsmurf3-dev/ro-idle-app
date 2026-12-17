@@ -289,6 +289,21 @@ class Sesion(
      */
     @Volatile var quiereBonoDeDrop = false
     private val goma = BonoDeDrop.Uso()
+    /**
+     * El nombre del mapa que más EXP le da, mientras caza ahí con el autopiloto (v1.264; lo pone el servicio); null = no está ahí. Ahí (y
+     * adentro de la Plaza de EXP, que lo sabe la sesión) usa sus objetos de EXP ([BonoDeExp]).
+     */
+    @Volatile var mapaDeMasExp: String? = null
+    private val bonoExp = BonoDeExp.Uso()
+    /** «EXP base siguiente» y «EXP de clase siguiente» del servidor (0 = en el tope: el bono no sumaría nada); null = no llegó. */
+    @Volatile var expBaseSiguiente: Long? = null
+        private set
+    @Volatile var expClaseSiguiente: Long? = null
+        private set
+    /** La EXP de base todavía sube (no está en el nivel tope). */
+    val expBaseSirve: Boolean get() = BonoDeExp.baseSirve(expBaseSiguiente, nivelBase)
+    /** La EXP de clase todavía sube (no está en el nivel de clase máximo, esperando el cambio de clase). Sin el dato, no. */
+    val expClaseSirve: Boolean get() = BonoDeExp.claseSirve(expClaseSiguiente)
     /** Lo que comió y cocinó en esta sesión (v1.209, para el panel). */
     val cocina = EstadoDeCocina()
 
@@ -1642,6 +1657,27 @@ class Sesion(
         if (goma.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
     }
 
+    /**
+     * Los objetos de EXP (v1.264), en cada tic de caza: adentro de la Plaza de EXP o cazando en el mapa que más EXP le da ([mapaDeMasExp]),
+     * con el bot cazando y fuera de otros mandados. Comparte con la Cocina y la Goma los 3 s de espera entre un uso y otro. Fuera de esos
+     * lugares no usa nada, pero sigue mirando si el último quedó puesto.
+     */
+    private fun ticBonoDeExp() {
+        if (!protocoloEstable || ahora - cocina.ultimoUso < 3_000) return
+        val enPlaza = pracaActiva?.let { !it.terminado && it.fase == MandadoDePraca.Fase.DENTRO && it.praca.id == "exp" } == true
+        val puede = botLigado == true && !pausadoPorTi && !muerto && !viajando && (!enMandado || enPlaza)
+        val mapa = mapaDeMasExp
+        val lugar = when {
+            !puede -> null
+            enPlaza -> BonoDeExp.Lugar.PLAZA
+            mapa != null -> BonoDeExp.Lugar.MAPA
+            else -> null
+        }
+        val donde = if (lugar == BonoDeExp.Lugar.PLAZA) "en la Plaza de EXP" else "en ${mapa ?: "este mapa"}, el que más EXP da"
+        if (bonoExp.tic(ahora, lugar, donde, expBaseSirve, expClaseSirve, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) })
+            cocina.ultimoUso = ahora
+    }
+
     /** Llegó la lista de la cocina: se elige la receta del plan; si no está, se cancela (el kit ya se gastó) y no cocina en 1 h. */
     private fun listaDeCocina(ids: List<Int>) {
         val p = cocina.cocinando?.takeIf { it.elegidaEn == 0L } ?: return
@@ -1979,6 +2015,7 @@ class Sesion(
                     medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir"))
                 }
                 ticBonoDeDrop()
+                ticBonoDeExp()
                 ticCocina()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
@@ -2228,6 +2265,8 @@ class Sesion(
                     }
                     11 -> nivelBase = par.valor.toInt()
                     55 -> nivelClase = par.valor.toInt()
+                    22 -> expBaseSiguiente = par.valor
+                    23 -> expClaseSiguiente = par.valor
                     20 -> zeny = par.valor
                     24 -> pesoActual = par.valor
                     25 -> pesoMaximo = par.valor

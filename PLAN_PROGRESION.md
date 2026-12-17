@@ -17,14 +17,14 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 
 | Área | Qué hace solo | Desde |
 |---|---|---|
-| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto | v1.17x |
+| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP | v1.17x, v1.264 |
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel | v1.177–178, v1.244 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo | —, v1.213, v1.214, v1.215, v1.216 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando | —, v1.213, v1.214, v1.215, v1.216, v1.264 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -389,6 +389,17 @@ Con el próximo diagnóstico confirmar:
       líder va a su Plaza de EXP. Los que farmean solos en su zona van por su cuenta, como antes.
     - *Comprobar:* «Equipo: … en la salida arriesgada va todo el grupo a la tienda y vuelve junto…», «Grupo: … va también a la tienda
       (vuelven juntos).» y «Tienda: espero a … para volver juntos a cazar.». Detalle en `ESPECIFICACION.md`, sección v1.255.
+38. ✓ v1.264 · **Las misiones de los acompañantes, con todo el grupo.** Angel: «Necesito que te asegures que al hacer las misiones etc
+    también se hagan las misiones de los compañeros, que se ayuden entre si para que no las hagan solos».
+    - *Lo que pasaba:* el piloto de misiones solo llevaba lo de la principal. La Historia de los acompañantes no avanzaba nunca y sus
+      misiones había que hacerlas a mano; solo sus cursos del Eden y sus pruebas de clase se cazaban con el grupo.
+    - *Cómo:* cada acompañante tiene su piloto, que hace lo mismo que la principal: su Historia y, de lo que elegiste para ella, lo que
+      él también tiene. Acepta, entrega, abre sus escenas, elige el arma y compra él. Lo que hay que cazar entra a la cola de la principal
+      detrás de lo mismo de ella, y el grupo lo caza junto (lo que matan cuenta para todos). La Historia, por turnos: un paso cada uno.
+      Lo que ya aceptó sigue hasta entregarlo. Además, el motor del contenido 276 (la 1.1.18: los MVP con 1 millón de vida como mínimo).
+    - *Comprobar:* en los eventos, «[Ana] Piloto de misiones: sigo mi Historia con el grupo, como la principal.» y «Piloto: el grupo caza
+      «Historia: … (de Ana)» cuando le toque.»; en Misiones de Ana, «En su piloto de misiones». Detalle en `ESPECIFICACION.md`, sección
+      v1.264.
 
 ---
 
@@ -482,6 +493,15 @@ Con el próximo diagnóstico confirmar:
 2. ✓ v1.185 · **Monstruos Elite:** (en la tasa de cartas; en la EXP por hora se compensa con su HP) triple de EXP y de drop en 1 de cada 100 monstruos. Sumarlo a los cálculos; sube un poco todo.
 3. **Praça de MVP** (Base 70, con VIP 1 h al día o con ticket). Ver si las cuentas tienen VIP o tickets. Si los tienen, ir con el
    grupo. Ahí morir no quita EXP y caen cartas de MVP. Va en la Fase 6.
+4. ✓ v1.264 · **Los objetos de EXP donde más EXP dan.** Angel: «si tienen ítems o artefactos que dan bonificación de exp etc que se usen
+   en el mapa que más les da exp».
+   - *Lo que pasaba:* la app no los usaba; quedaban en la mochila hasta que los usaras tú, en cualquier mapa.
+   - *Cómo:* si alguien del grupo tiene un bono de EXP puesto o un objeto de EXP para usar, el autopiloto elige el mapa por la EXP (con
+     la Jornada; el zeny solo desempata). Ahí, y en la Plaza de EXP, cada uno usa los suyos: los manuales de experiencia (de base y de
+     clase, 6 h), la Bonificación de EXP y la de Daño (1 h), las comidas de Halloween y los paquetes con los manuales. Nunca dos del
+     mismo efecto, ni la EXP que ya no sube (nivel tope o nivel de clase máximo).
+   - *Comprobar:* «Mapa: … · por la EXP (bonos de EXP de …)» y «Manual de experiencia: lo uso en …, el que más EXP da (…)». Detalle en
+     `ESPECIFICACION.md`, sección v1.264.
 
 ---
 

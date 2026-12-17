@@ -8569,3 +8569,150 @@ informes (`bardo-bailarina.md`, `odalisca.md`, `tambor.md`) y `GUIA_SACERDOTE_BA
 - `BuildsClasesTest`, `BuildTest`, `PercepcionMentalV254Test` y `TamborEnsordecedorV262Test`, sin las del Ensemble (54 builds; 6 de
   Bardo y 6 de Bailarina; el dúo después de su requisito, en las de Tambor Ensordecedor).
 - El núcleo: 207 archivos de prueba, 1.203 pruebas, todas bien. La app, en «Pruebas».
+
+## Las misiones de los acompañantes con todo el grupo y los objetos de EXP donde más EXP dan (v1.264, 17-dic-2026)
+
+**Pedido** (Angel): «Necesito que te asegures que al hacer las misiones etc también se hagan las misiones de los compañeros, que se
+ayuden entre si para que no las hagan solos. También si tienen ítems o artefactos que dan bonificación de exp etc que se usen en el
+mapa que más les da exp».
+
+### Lo que pasaba
+
+- El piloto de misiones solo llevaba lo de la principal. De los acompañantes, solo sus cursos del Eden y sus pruebas de clase se
+  cazaban con el grupo. Su Historia no avanzaba nunca: nadie aceptaba ni entregaba sus pasos ni abría sus escenas. Sus misiones había
+  que hacerlas a mano, cada uno por su cuenta.
+- La app no usaba los manuales de experiencia ni los demás objetos de EXP. Quedaban en la mochila hasta que los usaras tú, y usados en
+  cualquier mapa el bono corría donde rendía menos.
+- Faltaba el motor del contenido 276 (la 1.1.18 del juego, 16-dic).
+
+### Qué cambia
+
+**1. Cada acompañante con su piloto de misiones** (`MisionesDelGrupo`, `Acompanante.piloto`, `ServicioCaza.misionesAcompanante`):
+- Hace lo mismo que la principal:
+  - su Historia, mientras ella hace la suya;
+  - de lo que elegiste para ella, lo que él también tiene para hacer (lo que puede aceptar o ya aceptó; no lo bloqueado);
+  - no lo que la app pone sola en la cola de ella (sus cursos del Eden, su prueba de clase): cada uno tiene lo suyo.
+- Lo que no es cazar lo hace él, una cosa a la vez:
+  - aceptar y entregar, y los pasos de su Historia;
+  - abrir y cerrar sus escenas (a la tercera se dan por vistas) y elegir en ellas la primera opción;
+  - pasar sus misiones a «Aventura completa» si estaban en «Só itens»;
+  - elegir el arma del premio del tipo de su build (si ninguna lo es, te avisa);
+  - comprar lo que piden sus misiones, con su zeny (el mandado de tienda de siempre).
+- Lo que hay que cazar lo caza el grupo:
+  - entra en la cola del piloto de la principal como una misión suya («Historia: Limpe o campo (de Ana)»; en la cola,
+    «grupo:ranura:historia» o «grupo:ranura:misión»), con el mapa que su piloto eligió para el de menor nivel del grupo;
+  - el piloto de la principal lleva al grupo a ese mapa, y lo que matan en el mismo mapa cuenta para todos (wiki «Jogar em grupo»);
+  - nadie caza lo suyo solo.
+- En la cola, cada una va detrás de la misma de la principal: su Historia detrás de la de ella, la misma misión detrás de la de ella.
+  Así lo que cazan juntos cuenta para los dos. Lo que solo tiene él va al final.
+- La Historia va por turnos, un paso cada uno:
+  - cuando la principal entrega un paso de su Historia (también si es una misión de la lista), la de ella pasa detrás de las de
+    ellos y el grupo caza el paso de cada acompañante;
+  - cuando él cambia de paso, el suyo vuelve detrás del de ella;
+  - antes de esto, la de la principal, que siempre tiene un paso más, no les dejaba turno.
+- Lo que ya aceptó sigue hasta entregarlo, aunque la principal termine antes la misma misión: el grupo la sigue cazando para él. Lo que
+  no aceptó sale de su piloto cuando ella lo deja. Si ella llega al fin de las Crónicas, la Historia de él sigue.
+- Con las mismas condiciones que su prueba de clase con el grupo:
+  - el grupo de la app cazando, el piloto de la principal sin pausa y la principal presente y fuera de su Plaza;
+  - y él con el grupo.
+  Si falta algo, su piloto espera y lo suyo sale enseguida de la cola de la principal. «Detener» en el piloto vacía también el de cada
+  acompañante.
+- En la principal no piden vaga (como sus cursos del Eden): las acepta él.
+
+**2. En la pantalla**:
+- En Misiones de cada acompañante:
+  - su Historia, como la de la principal;
+  - lo que lleva su piloto, con «En su piloto de misiones» y lo que hace ahora («Acepta «…».», «Historia: abre la escena.»…);
+  - lo que caza el grupo, como siempre: «La está haciendo el piloto» o «En la cola del piloto».
+- En su tarjeta, «SU PILOTO DE MISIONES» con lo que hace. Arriba, «EL GRUPO CAZA LA HISTORIA DE …» o «EL GRUPO CAZA LA MISIÓN DE …»
+  (antes solo el curso o la prueba). En «Ahora», el paso de su Historia como Historia.
+- En su línea de estado, « · su Historia» o « · una misión suya».
+
+**3. Los objetos de EXP donde más EXP dan** (`BonoDeExp`, `Sesion.ticBonoDeExp`):
+- Cuáles:
+  - el Manual de experiencia (+50 % de EXP de base, 6 h) y el de clase (+50 % de EXP de clase, 6 h);
+  - la Bonificación de EXP (1 hora): el mismo bono de los dos manuales, que no se suma sino que lo alarga;
+  - las comidas de Halloween (Pay de Calabaza, Pastel de Calabaza, Dulce de calabaza y Galleta de Murciélago): +20 % de EXP de base,
+    30 min;
+  - la Bonificación de Daño (1 hora): +5 % de daño a los monstruos, o sea más derrotas y más EXP;
+  - los paquetes que traen los dos manuales (de entrenamiento, de subida de nivel y completo de farmeo): se abren solo cuando toca un
+    manual y no hay ninguno suelto.
+- Dónde:
+  - adentro de la Plaza de EXP, primero la Bonificación de 1 hora (dura lo que la visita);
+  - cazando en el mapa que más EXP da, primero el manual de 6 h;
+  - en otro mapa no usa nada.
+- Cuándo:
+  - con el bot cazando, sin pausa, vivo, sin viajar y fuera de otros mandados;
+  - uno cada vez, con 3 s entre uno y otro (como la Cocina y la Goma);
+  - nunca uno de un efecto que ya tiene puesto;
+  - la EXP de base no se pide en el nivel tope («EXP base siguiente» en 0), ni la de clase en el nivel de clase máximo (esperando el
+    cambio de clase): ahí el bono no sumaría nada.
+- Si a los 15 s de usarlo no aparece su bono, ese objeto se deja 30 min; la segunda vez seguida, 6 h (p. ej. una comida fuera de su
+  evento).
+- Los bonos que se suman con estos no frenan nada: el evento de EXP del servidor, el de votos, el de Twitch y el del Cofre de la ciudad.
+  Lo de la tienda de votos no se usa.
+
+**4. El mapa que más EXP da** (`Autopiloto`, `BonoDeExp.valorDelMapa`):
+- El autopiloto elige el mapa por la EXP si alguien del grupo tiene un bono de EXP puesto que todavía suma, o un objeto de EXP para
+  usar. Cuenta la principal y los acompañantes que cazan con el grupo.
+  - Cuenta la EXP de todos, con la Jornada; el zeny solo desempata (1 %).
+  - Sin eso, como siempre: el zeny más la décima parte de la EXP.
+- La línea del mapa lo dice: «… · por la EXP (bonos de EXP de Ana, Luis)».
+- Ahí cada uno usa sus objetos. Cuenta el mapa que el autopiloto eligió por la EXP en su última vuelta, de hace 10 min o menos, y no
+  uno que solo está probando. Con el autopiloto apagado no hay mapa: solo la Plaza de EXP. El apoyo atrasado que caza aparte para
+  subir los usa en su mapa para subir.
+- Si el piloto de misiones, el pase o el farmeo de cartas eligen el mapa, el grupo caza donde ellos digan, y ahí no se usan (salvo que
+  sea el mismo mapa).
+
+**5. El motor del contenido 276** (la 1.1.18 del juego), con las tres herramientas de siempre:
+- Los MVP de los mapas de caza tienen 1 millón de vida como mínimo, y los que ya pasaban, un 20 % más. Osiris pasa de 623.100 a
+  1.000.000; Baphomet, de 1.002.000 a 1.202.400; Ifrit, de 11.550.000 a 13.860.000.
+- El Heirozoist, nuevo, vive en Skellington (Niflheim) (`nif_fild01`).
+- El Peixe Podre (624, nuevo en los datos; el juego todavía no le da nombre en español) cae del Megalodon y de la Wild Rose, y la Lupa
+  (611), del Mimic y del Alarm. Con eso cambian el zeny de 15 mapas y «Dónde cae».
+- Las balas de elemento (Bala de Fuego, Relámpago, de hielo, Venenosa y cegadora) ya no dependen del arma en el motor.
+- La traducción del juego, al día; los casos de `CatalogoOficialV242Test`, armados de nuevo.
+
+### Lo que queda
+
+- Un acompañante hace lo que hace la principal (su Historia y lo que elegiste para ella que él también tiene). Una misión que tiene solo
+  él todavía no se puede poner en su piloto desde la pantalla.
+- Lo que pide hablar con un NPC, como en la principal: te avisa.
+- Con el autopiloto apagado, los objetos de EXP solo se usan en la Plaza de EXP. La app no los compra.
+- La Torre sin Fin vuelve a ir por semana desde la 1.1.18, con 2 entradas gratis. La app sigue lo que dice la ventana: si la da por día,
+  sube cada día mientras quede una gratis; si la da por semana, sube una vez por semana y la segunda gratis queda para ti. Falta ver en
+  vivo qué manda el servidor.
+- Los MVP vuelven en hasta 4 h (Lord of the Dead y Memory of Thanatos, en 6 h): la app no caza MVP.
+
+### Comprobar en vivo
+
+- Con la Historia en el piloto de la principal, en los eventos:
+  - «[Ana] Piloto de misiones: sigo mi Historia con el grupo, como la principal.»;
+  - «Piloto: el grupo caza «Historia: … (de Ana)» cuando le toque.»;
+  - al entregar ella un paso, «Historia: ahora el grupo caza el paso de la Historia de tus acompañantes; después sigue el tuyo.».
+- En Misiones de Ana, su Historia con «En su piloto de misiones» o «La está haciendo el piloto».
+- Con un Manual de experiencia en la mochila:
+  - la línea del mapa termina en «… · por la EXP (bonos de EXP de …)»;
+  - al llegar, «Manual de experiencia: lo uso en <mapa>, el que más EXP da (+50 % de EXP de base por 6 h; …)» y «Manual de
+    experiencia: bono puesto (…)».
+- En la Plaza de EXP, «Bonificación de EXP (1 hora): lo uso en la Plaza de EXP (…)».
+
+### Comprobado
+
+- `MisionesDelGrupoV264Test` (núcleo, 9 pruebas):
+  - el paso de cazar de su Historia es una misión de la principal que caza el grupo; uno que es una misión de la lista también va como
+    su Historia;
+  - lo que pide juntar no lo compra la principal ni cuenta su mochila;
+  - su piloto hace a la vez lo que no es cazar;
+  - al terminar su paso, la misión del grupo sale enseguida de la cola de la principal;
+  - su cola sigue a la de la principal: lo aceptado sigue, y su Historia sigue si ella terminó las Crónicas;
+  - no piden vaga; cada una va detrás de la misma de la principal; la Historia, por turnos.
+- `BonoDeExpV264Test` (núcleo, 13 pruebas):
+  - solo donde más EXP da y sin el bono puesto;
+  - en la plaza primero la de 1 hora, en el mapa el manual;
+  - el de clase solo si la clase todavía sube; la comida y el de daño después de los manuales; el paquete, solo sin manual suelto;
+  - espera su bono y no gasta otro si no lo ve; la segunda vez, 6 h; si no se pudo mandar, no cuenta;
+  - con un bono de EXP el mapa se elige por la EXP; la EXP sirve mientras no está en el tope.
+- `Motor276V264Test` (núcleo, 3 pruebas): la vida de los MVP, el Heirozoist en Niflheim y los drops nuevos. `BalanceV206Test`, con
+  el contenido 276. `CatalogoOficialV242Test`, con los casos nuevos.
+- El núcleo: 210 archivos de prueba, 1.228 pruebas, todas bien. La app, en «Pruebas».

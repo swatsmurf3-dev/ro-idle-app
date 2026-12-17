@@ -331,6 +331,7 @@ fun TarjetaMision(clave: String, m: MisionVista, control: ControlUi, nav: Estado
         when (m.piloto) {
             PilotoMision.HACIENDO -> EstadoDelPiloto("bot", "La está haciendo el piloto", c.verde)
             PilotoMision.EN_COLA -> EstadoDelPiloto("list", if (m.enCola <= 2) "Es la siguiente del piloto" else "En la cola del piloto: ${m.enCola - 1} antes", c.tinta2)
+            PilotoMision.SU_PILOTO -> EstadoDelPiloto("list", "En su piloto de misiones", c.tinta2)
             PilotoMision.NO -> Unit
         }
         if (m.objetivos.isNotEmpty()) {

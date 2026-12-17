@@ -521,17 +521,24 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val haciendo = Registro.pilotoMision ?: Registro.piloto.actual
         // Las de un acompañante van en la cola del piloto como «grupo:ranura:misión».
         fun enPiloto(id: String) = x.ranura?.let { "grupo:$it:$id" } ?: id
-        fun estado(pid: String): Pair<PilotoMision, Int> {
+        // Su propio piloto de misiones (v1.264): lo que hace él (aceptar, entregar, sus escenas) mientras el grupo caza lo suyo.
+        val a = (x as? PersonajeAcompanante)?.a
+        val suCola = a?.piloto?.cola?.toList().orEmpty()
+        fun estado(pid: String, suyo: String): Pair<PilotoMision, Int> {
             val pos = cola.indexOf(pid)
             return when {
-                pos < 0 -> PilotoMision.NO to 0
-                pid == haciendo || (pos == 0 && (haciendo == null || haciendo !in cola)) -> PilotoMision.HACIENDO to pos + 1
-                else -> PilotoMision.EN_COLA to pos + 1
+                pos >= 0 && (pid == haciendo || (pos == 0 && (haciendo == null || haciendo !in cola))) -> PilotoMision.HACIENDO to pos + 1
+                pos >= 0 -> PilotoMision.EN_COLA to pos + 1
+                suyo in suCola -> PilotoMision.SU_PILOTO to 0
+                else -> PilotoMision.NO to 0
             }
         }
+        /** Lo que dice su piloto de esa misión, si no la está cazando el grupo (eso ya lo dicen los objetivos). */
+        fun deSuPiloto(id: String, piloto: PilotoMision) = a?.pilotoTextos?.get(id)?.takeIf { it.isNotBlank() && piloto == PilotoMision.SU_PILOTO }
         val l = ArrayList<MisionVista>()
-        if (x.ranura == null) Registro.historia?.let { h ->
-            val (piloto, pos) = estado(roidle.nucleo.PilotoDeMisiones.HISTORIA)
+        val historia = if (x.ranura == null) Registro.historia else a?.historia
+        historia?.let { h ->
+            val (piloto, pos) = estado(enPiloto(roidle.nucleo.PilotoDeMisiones.HISTORIA), roidle.nucleo.PilotoDeMisiones.HISTORIA)
             val paso = h.actual
             // Sin paso: solo si el piloto la tiene en su cola, con lo que espera (el capítulo que sigue, el nivel).
             if (paso == null) {
@@ -542,20 +549,26 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val objetivos = objetivosDePaso(x.clave, paso, midiendo)
             l += MisionVista("historia", h.capitulo.ifBlank { "Historia" }, "Historia", objetivos.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }.toInt(),
                 objetivos.sumOf { it.total ?: 0L }.toInt().coerceAtLeast(1), false, objetivos, piloto = piloto, enCola = pos,
-                nota = listOfNotNull(paso.recusa, paso.recusaViaje).firstOrNull()?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
+                nota = listOfNotNull(paso.recusa, paso.recusaViaje).firstOrNull()?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." }
+                    ?: deSuPiloto(roidle.nucleo.PilotoDeMisiones.HISTORIA, piloto),
                 entregable = false)
         }
-        x.misiones?.misiones.orEmpty().filter { it.aceptada || enPiloto(it.id) in cola }.forEach { m ->
-            val (piloto, pos) = estado(enPiloto(m.id))
+        x.misiones?.misiones.orEmpty().filter { it.aceptada || enPiloto(it.id) in cola || it.id in suCola }.forEach { m ->
+            val (piloto, pos) = estado(enPiloto(m.id), m.id)
             val conMeta = m.objetivos.filter { (it.total ?: 0L) > 0L }
             val meta = conMeta.sumOf { it.total ?: 0L }
             val hecho = conMeta.sumOf { minOf(it.actual ?: 0L, it.total ?: 0L) }
             l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista,
                 objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, midiendo) },
                 recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
-                piloto = piloto, enCola = pos, nota = notaDeMision(m), entregable = m.lista)
+                piloto = piloto, enCola = pos, nota = deSuPiloto(m.id, piloto) ?: notaDeMision(m), entregable = m.lista)
         }
-        return l.sortedWith(compareBy({ if (it.piloto == PilotoMision.HACIENDO) 0 else if (it.lista) 1 else if (it.piloto == PilotoMision.EN_COLA) 2 else 3 }, { it.enCola }))
+        return l.sortedWith(compareBy({ when {
+            it.piloto == PilotoMision.HACIENDO -> 0
+            it.lista -> 1
+            it.piloto == PilotoMision.EN_COLA || it.piloto == PilotoMision.SU_PILOTO -> 2
+            else -> 3
+        } }, { it.enCola }))
     }
 
     /** La cola del piloto de misiones (vacía si la principal no va con la app: sin ella el piloto no lleva a nadie). */
@@ -710,9 +723,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val quien = delGrupo?.first?.let { a -> lista.firstOrNull { it.ranura == a.ranura }?.quien ?: a.quien() } ?: principal.quien
             val m = if (delGrupo != null) delGrupo.second else datos?.misiones?.firstOrNull { it.id == id }
             val clave = delGrupo?.let { "a${it.first.ranura}" } ?: principal.clave
+            // El paso de la Historia de un acompañante (v1.264): como la Historia, con el título del paso.
+            val suHistoria = roidle.nucleo.MisionesDelGrupo.suya(id) == roidle.nucleo.PilotoDeMisiones.HISTORIA
             // «Misión»: Cazar 50 Wolf 34/50 · Bosque de Payon: eso ya va en sus objetivos.
-            val repite = m != null && detalle != null && detalle.startsWith("«${m.nombre}»: ") && m.objetivos.any { detalle.contains(it.texto) }
-            return AhoraVista(FuenteCaza.MISION, m?.nombre ?: datos?.let { nombreEnElPiloto(id, it) } ?: "Misión", detalle.takeIf { !repite }, quien,
+            val repite = m != null && detalle != null && detalle.startsWith("«${m.nombre}") && m.objetivos.any { detalle.contains(it.texto) }
+            return AhoraVista(if (suHistoria) FuenteCaza.HISTORIA else FuenteCaza.MISION,
+                (if (suHistoria) m?.nombre?.removePrefix("Historia: ") else m?.nombre) ?: datos?.let { nombreEnElPiloto(id, it) } ?: "Misión", detalle.takeIf { !repite }, quien,
                 m?.destino?.let { it.mapaNombre ?: it.mapa?.let { x -> nombreMapa(x) } } ?: mapa, riesgo,
                 m?.let { mi -> mi.objetivos.map { objetivoVista("$clave|${mi.id}|${it.id}", it) } }.orEmpty(), piloto.pausado)
         }

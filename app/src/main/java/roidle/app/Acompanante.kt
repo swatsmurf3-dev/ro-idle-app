@@ -86,6 +86,7 @@ class Acompanante(val ranura: Int) {
         bot = null; abatesSesion = null; abatesPropiosHistorial = 0; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
         pocionesMax = 0; cacheRend = null
+        historia = null; escena = null; pilotoTexto = ""; pilotoTextos = emptyMap(); cazasDelGrupo = emptyList()
     }
 
     @Volatile var estados: Map<Int, Int> = emptyMap()
@@ -212,6 +213,21 @@ class Acompanante(val ranura: Int) {
 
     /** Sus misiones (lo que piden las aceptadas no se vende hasta entregarlas). */
     @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
+    /** Su Historia y la escena abierta, ya traducidas (v1.264: su piloto de misiones la sigue con el grupo). */
+    @Volatile var historia: roidle.nucleo.Historia? = null
+    @Volatile var escena: roidle.nucleo.Escena? = null
+    /**
+     * Su piloto de misiones (v1.264): lo que hace la principal, él también (su Historia mientras ella hace la suya y, de lo que elegiste
+     * para ella, lo que él también tiene). Acepta, entrega, abre sus escenas y compra él; lo de cazar lo caza el grupo con la principal
+     * ([roidle.nucleo.MisionesDelGrupo]).
+     */
+    val piloto = roidle.nucleo.PilotoDeMisiones()
+    /** Lo que hace su piloto ahora, en palabras (para la pantalla); «» = nada. */
+    @Volatile var pilotoTexto = ""
+    /** Lo de cada misión de su piloto, en palabras (id → «acepto…», «lo caza el grupo…»), para la pantalla. */
+    @Volatile var pilotoTextos: Map<String, String> = emptyMap()
+    /** Lo suyo que hay que cazar ahora (cada una, una misión del piloto de la principal: «grupo:ranura:id»), sin el «de quién». */
+    @Volatile var cazasDelGrupo: List<roidle.nucleo.Mision> = emptyList()
 
     /** ¿Se vende este objeto suyo? Con su config, sus misiones, su álbum y su clase. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = Registro.sePuedeVender(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochila, build,
@@ -242,6 +258,7 @@ class Acompanante(val ranura: Int) {
             }
             is Evento.Pase -> pase = e.estado
             is Evento.Misiones -> if (!e.nuevas) roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = Registro.tr.misiones(it) }
+            is Evento.Historia -> { historia = Registro.historiaEs(e.historia); escena = Registro.escenaEs(e.escena) }
             is Evento.Parametro -> {
                 if (e.nombre == "EXP base") {
                     val antes = ultimaExp; ultimaExp = e.valor

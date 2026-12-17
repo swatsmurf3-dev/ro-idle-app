@@ -130,6 +130,17 @@ object Registro {
     /** La Historia del juego y la escena abierta, ya traducidas. */
     @Volatile var historia: roidle.nucleo.Historia? = null
     @Volatile var escena: roidle.nucleo.Escena? = null
+
+    /** La Historia del servidor con sus textos en español (la de la principal y, desde v1.264, la de cada acompañante). */
+    fun historiaEs(h: roidle.nucleo.Historia?): roidle.nucleo.Historia? = h?.let { x -> x.copy(capitulo = tr.texto(x.capitulo), pasos = x.pasos.map {
+        it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) },
+            recusaViaje = it.recusaViaje?.let { r -> tr.texto(r) }, partes = it.partes.map { pt -> pt.copy(rotulo = tr.texto(pt.rotulo)) })
+    }) }
+
+    /** La escena abierta de la Historia con sus textos en español. */
+    fun escenaEs(e: roidle.nucleo.Escena?): roidle.nucleo.Escena? = e?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) },
+        pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
+
     /** Lo que lleva el personaje (puesto y en la mochila), según el servidor. */
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     val botin = roidle.nucleo.Botin()
@@ -1309,10 +1320,7 @@ object Registro {
                 if (paso == Paso.CAZANDO) anotarPieza(e.itemId, e.runas, nombrePersonaje, clase, mapaActual)
             }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
-            is Evento.Historia -> {
-                historia = e.historia?.let { h -> h.copy(capitulo = tr.texto(h.capitulo), pasos = h.pasos.map { it.copy(titulo = tr.texto(it.titulo), mapaNombre = it.mapa?.let { m -> tr.mapa(m, it.mapaNombre) }, recusa = it.recusa?.let { r -> tr.texto(r) }, recusaViaje = it.recusaViaje?.let { r -> tr.texto(r) }, partes = it.partes.map { pt -> pt.copy(rotulo = tr.texto(pt.rotulo)) }) }) }
-                escena = e.escena?.let { x -> x.copy(npc = tr.texto(x.npc), falas = x.falas.map { tr.texto(it) }, pregunta = x.pregunta?.let { tr.texto(it) }, opciones = x.opciones.map { it.first to tr.texto(it.second) }) }
-            }
+            is Evento.Historia -> { historia = historiaEs(e.historia); escena = escenaEs(e.escena) }
             is Evento.Puntos -> { atributos = e.atributos; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.MisionRechazada -> Unit
             // Solo la sesión de «Crear personaje» (v1.256), que no pasa por aquí.
