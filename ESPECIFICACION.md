@@ -10682,3 +10682,6 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
   `11b-ajustes-enteros` (juntos, con el nombre y uno por su cuenta) y `11d-ajustes-tu-grupo-cada-uno`.
 - «Pruebas» en la rama: núcleo, app, capturas y el APK, todo bien (el primer intento falló al compilar el núcleo por falta de memoria en
   la máquina de GitHub, en un archivo que no cambió; al repetirlo, pasó).
+- Con la v1.280 y la v1.281 de `main` adentro, el núcleo ya no compilaba en GitHub («Not enough memory to run compilation», dos veces
+  seguidas). Las pruebas del núcleo corren con `gradle -p nucleo`, que no lee el `gradle.properties` de la raíz: compilaba con la
+  memoria mínima de Gradle. `nucleo/gradle.properties` le da la misma que a la app (2 GB, también al compilador de Kotlin).
