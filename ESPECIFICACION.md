@@ -9673,6 +9673,10 @@ pruebas y 1 si algo no se pudo.
     30 min (6 h la segunda vez): el rechazo no gasta nada.
   - **«Marcar todo» de la venta ya no marca lo que usa el Bot.** La app arma su propia lista de venta.
 
+**4. Si el plan de un personaje no se puede calcular** (`Autopiloto.planDe`): ese personaje sigue con la tasa de antes (1 zeny =
+10 EXP) y el registro lo dice una vez por error. En la v1.272 un error ahí cancelaba la vuelta entera del autopiloto (sin mapa
+elegido).
+
 ### Lo que queda
 
 - **La Costurera** (nueva en la 1.1.19, en Prontera): disfraces a cambio de Hilos de Seda (1 por día, al matar 500 monstruos de tu

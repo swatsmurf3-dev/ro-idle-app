@@ -1197,13 +1197,15 @@ object Autopiloto {
     private class BaseDelPlan(val firma: String, val en: Long, val tramos: List<roidle.nucleo.PlanALargoPlazo.Tramo>,
                               val inversiones: List<roidle.nucleo.PlanALargoPlazo.Inversion>, val expRef: Double, val zenyRef: Double)
     private val basesDelPlan = java.util.concurrent.ConcurrentHashMap<String, BaseDelPlan>()
+    /** Lo último que no dejó calcular el plan de cada uno (v1.273): se anota una vez por error, no en cada vuelta. */
+    private val erroresDelPlan = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /**
      * El plan a largo plazo de [nombre] (v1.272; [roidle.nucleo.PlanALargoPlazo]): su ruta al 99 sin compras ([rutaHecha], la de la
      * principal ya calculada; si no, una nueva), lo que falta pagar con lo que sube su EXP por hora en el mejor mapa seguro de su nivel y, con
      * su zeny de ahora, lo que vale el zeny. Lo pesado se rehace al cambiar su nivel, atributos, equipo puesto, clase, build, calibración,
      * poción, habilidades o la progresión de equipo, o cada 30 min; lo que vale el zeny, en cada vuelta. null para el que solo apoya, en el 99
-     * o sin ruta.
+     * o sin ruta. Si algo falla al calcularlo (v1.273), null también: ese personaje sigue con la tasa de antes y la vuelta no se pierde.
      */
     private fun planDe(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, build: roidle.nucleo.Build?, mochila: List<roidle.nucleo.EnMochila>,
                        zeny: Long, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double, hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int,
@@ -1211,6 +1213,23 @@ object Autopiloto {
                        ahora: Long): roidle.nucleo.PlanALargoPlazo.Precio? {
         val clave = nombre.lowercase()
         if (apoyo || yo.nivel >= 99) { basesDelPlan.remove(clave); return null }
+        return try {
+            planDeSinCuidar(clave, nombre, yo, clase, build, mochila, zeny, evitar, pocion, cal, hab, spMax, expAhora, trans, recs, rutaHecha, ahora)
+                .also { erroresDelPlan.remove(clave) }
+        } catch (e: Exception) {
+            basesDelPlan.remove(clave)
+            val error = "${e.javaClass.simpleName}: ${e.message}"
+            if (erroresDelPlan.put(clave, error) != error)
+                Registro.anotar("Plan a largo plazo de $nombre: no lo pude calcular ($error); su zeny vale como antes (1 zeny = 10 EXP).")
+            null
+        }
+    }
+
+    private fun planDeSinCuidar(clave: String, nombre: String, yo: roidle.nucleo.Luchador, clase: String?, build: roidle.nucleo.Build?,
+                                mochila: List<roidle.nucleo.EnMochila>, zeny: Long, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double,
+                                hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int, expAhora: Long, trans: Boolean,
+                                recs: List<AsesorDeEquipo.Recomendacion>, rutaHecha: PlanificadorDeRuta.Ruta?,
+                                ahora: Long): roidle.nucleo.PlanALargoPlazo.Precio? {
         val d = Registro.datos; val cat = Registro.catalogo
         val firma = listOf(yo.nivel, yo.atributos, clase, build?.id, "%.2f".format(cal), pocion.id, evitar.sorted(), spMax, hab?.map { "${it.id}:${it.nivel}" }?.sorted(),
             progresionEquipo, rutaHecha?.let { System.identityHashCode(it) },
