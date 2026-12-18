@@ -43,6 +43,11 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
   `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.
+- `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
+  desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
+  del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos
+  del catálogo, con el resumen de `juego.json`), `--pruebas` (el núcleo) e `--informe ARCHIVO`. Al terminar una adaptación,
+  `--marcar` (deja la copia en `herramientas/adaptacion/`; `AdaptacionV273Test` falla si los datos son de otra copia).
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
@@ -76,3 +81,28 @@ terminar un punto, marcarlo ahí con su versión.
   la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK.
 - La app no se prueba en esta sesión (no hay SDK de Android): el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo
   y app, sin publicar nada). Mirarlo antes de pasar a `main`: los teléfonos se actualizan solos desde Releases.
+
+## La sesión automática
+
+Desde la v1.273 una tarea programada de Claude («RO Idle · la app al día con el juego», cada 6 h, a las :47 de 1, 7, 13 y 19 UTC:
+1 h y media después de la copia del cliente) abre una sesión que adapta la app cuando cambia el juego y deja un PR para Angel. Se
+cambia o se para desde la app de Claude (tareas programadas), o pidiéndolo en una sesión. Lo que hace esa sesión:
+
+1. `python3 -I herramientas/adaptar.py --bajar`. Si sale con 0 («Nada que adaptar») y no hay un PR de adaptación abierto con algo
+   pendiente, termina ahí: sin commits, sin PR, sin issues.
+2. Una adaptación abierta a la vez: si hay un PR abierto desde una rama `claude/adaptar-…`, sigue en esa rama con `main` adentro
+   (`git merge origin/main`; si su versión ya la usó `main`, la pasa a la siguiente). Si no, la rama nueva sale de `main`:
+   `claude/adaptar-AAAA-MM-DD` (la fecha de la copia).
+3. `python3 -I herramientas/adaptar.py --aplicar --pruebas --informe /tmp/informe.md`, y corrige las pruebas que fijan números del
+   juego con los datos nuevos (las de «La información nueva del juego»).
+4. Lee entero lo nuevo (notas de parche, historial, protocolo, mecánicas del motor) y adapta la app a las reglas que imita: precios,
+   tiempos, límites, cómo se le pide algo al servidor, lo que el bot del juego ya hace solo. Primero lo que rompe: un paquete con otro
+   número, una acción o un tipo que ya no está y la app usa. Un sistema nuevo que la app podría aprovechar no lo hace sola: va en el
+   PR como propuesta. Cada cambio con su prueba, los nombres como en «Los nombres del juego».
+5. `python3 -I herramientas/adaptar.py --marcar`, la sección en `ESPECIFICACION.md` (la versión que dice la herramienta; qué cambió
+   en el juego, qué cambió en la app, lo que queda para Angel), `PLAN_PROGRESION.md` si toca, commit `v1.NNN: …`, push a su rama y
+   esperar «Pruebas» (núcleo y app).
+6. El PR a `main`: título `v1.NNN: …`, cuerpo con lo que cambió en el juego y en la app, lo que propone, el informe de la herramienta
+   y el resultado de «Pruebas». Si «Pruebas» falla y no lo puede arreglar, lo deja como borrador diciendo qué falla.
+7. Nunca: push a `main` ni a `version-1`, merge, aprobar, cerrar PRs o issues de otros, tocar los workflows ni la clave de GitHub de
+   la app, pedir más permisos. Cuando Angel mergea, la sesión siguiente que entregue sube `main` a `version-1`.

@@ -754,8 +754,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - se compran primero las piezas que más suben la EXP por zeny;
   - el Pase de Batalla mide si una misión compensa.
   La ruta al 99 muestra lo que se compra por el camino y las horas con eso.
-- **10.2 La app se adapta sola cuando cambia el juego** (pendiente, v1.273): una sesión automática lee la copia nueva del cliente,
-  aplica lo que se pasa con las herramientas, corre las pruebas y deja un PR para que lo apruebes. Nunca publica sola.
+- ✓ v1.273 · **10.2 La app se adapta sola cuando cambia el juego** (`herramientas/adaptar.py`, `CLAUDE.md` «La sesión
+  automática»). Cada 6 h una sesión de Claude mira la copia nueva del cliente. Si cambió algo, pasa los datos, corrige las pruebas,
+  adapta la app a las reglas nuevas y deja un PR para que lo apruebes. Nunca publica sola. La primera adaptación: el motor 278 y la
+  1.1.19 (la Costurera y el Fragmento de Catalizador de Runa quedan como propuesta).
 - **10.3 Lo aprendido de un mapa, a los parecidos sin medir** (propuesto, no pedido): hoy un mapa sin medir parte de la calibración
   general. Queda para cuando lo pidas.
 

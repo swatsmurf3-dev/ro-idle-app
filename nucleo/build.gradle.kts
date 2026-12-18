@@ -26,6 +26,8 @@ dependencies {
 
 tasks.test {
     useJUnit()
+    // La copia con la que se adaptó la app (v1.273, herramientas/adaptar.py --marcar): AdaptacionV273Test la compara con juego.json.
+    inputs.dir("../herramientas/adaptacion").withPropertyName("adaptacion").optional()
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

@@ -9596,6 +9596,7 @@ la build y su zeny a ese precio.
 ### Comprobado
 
 - El núcleo entero, junto con la v1.271 de `main`: 216 archivos de prueba, 1.273 pruebas, todas bien.
+- La app, en «Pruebas»: compila, sus pruebas y las capturas bien, y el APK final se arma.
 - `PlanALargoPlazoV272Test`, 9 pruebas:
   - sin nada por pagar, el zeny no vale y manda la EXP;
   - con una compra que espera zeny, su precio exacto y que gana el mapa de más zeny;
@@ -9607,3 +9608,103 @@ la build y su zeny a ese precio.
   - con los datos del juego: lo que falta pagar del Espadachín (las piezas, la Flamígera, los refinos con y sin material, sin
     progresión, el que apoya);
   - el orden de compra con poco zeny.
+
+## La app se adapta sola cuando cambia el juego (v1.273, 18-dic-2026)
+
+**Pedido** (Angel): «Haz la 1 y 3, quiero que sea lo más inteligente posible no solo en decisiones, si no en todo lo demas». La 3: que
+cuando cambia el juego, una sesión de Claude prepare la adaptación de la app, corra las pruebas y deje un PR para aprobar. La 1 fue la
+v1.272.
+
+### Lo que pasaba
+
+- La copia del cliente (rama `cliente-del-juego`) se actualiza sola cada 6 h, y un issue avisa si el motor cambió. Pero la app se ponía
+  al día solo cuando alguien lo pedía en una sesión. Al hacerlo, había que sacar a mano qué cambió desde la última vez y qué toca de la
+  app.
+- Ejemplo de ahora: la app seguía con el motor 276 (la 1.1.18). El juego iba por el 278 (la 1.1.19, 17-dic): la Costurera, la nota de
+  parche de la muerte en la Torre sin Fin y el issue «El motor del juego cambió…» abierto.
+
+### Qué cambia
+
+**1. `herramientas/adaptar.py`: lo mecánico de cada adaptación.** Compara la copia con la última adaptación
+(`herramientas/adaptacion/estado.json`) y con lo que la app tiene de verdad. Dice:
+- lo nuevo de `HISTORIAL.md` desde esa copia. No cuentan «sin cambios», las notas viejas corregidas, lo que no se pudo bajar ni los
+  archivos extra que la app no usa (fichas de ítems, inglés…);
+- las notas de parche nuevas, enteras (el HTML pasado a texto);
+- el motor de la copia contra el de `juego.json`, la revisión de la wiki y si la traducción del juego es otra;
+- los paquetes propios del juego (`RAGIDLE_*`) de `Paquetes.kt` contra los de la copia: uno con otro número o que ya no está rompe la
+  conexión, y sale primero;
+- de las acciones, los tipos de mensaje y los paquetes nuevos o quitados, en qué archivos de la app se usan;
+- si cambió el código del motor (`wiki/motor.js`), las mecánicas que entraron y salieron. Son sus textos en prosa: la descripción de
+  cada una y su archivo del juego, sin números de línea. La rama de la copia guarda un solo commit, así que los de la última adaptación
+  quedan en `herramientas/adaptacion/motor-textos.json`.
+
+Con `--bajar` baja la copia. Con `--aplicar` corre las tres herramientas de siempre y, si cambió la traducción, los casos del catálogo;
+resume lo que cambió en `juego.json`, con los nombres. Con `--pruebas` corre el núcleo y lista las que fallan. Con `--informe` deja todo
+en Markdown, para el PR. Con `--marcar` deja la copia como adaptada. Sale con 0 si no hay nada que adaptar, 3 si hay, 4 si fallan
+pruebas y 1 si algo no se pudo.
+
+**2. La sesión automática** (`CLAUDE.md`, «La sesión automática»).
+- Una tarea programada de Claude abre cada 6 h una sesión, a las :47 de 1, 7, 13 y 19 UTC (1 h y media después de la copia).
+- Corre la herramienta. Si no hay nada, termina sin tocar nada.
+- Si hay algo:
+  - en una rama `claude/adaptar-…` (o en la del PR que siga abierto), pasa los datos y corrige las pruebas que fijan números;
+  - lee lo nuevo y adapta la app a las reglas que imita;
+  - marca la copia, escribe su sección aquí, espera «Pruebas» y abre un PR a `main`.
+- Un sistema nuevo que la app podría usar lo propone en el PR. Nunca hace push a `main` ni a `version-1` ni mergea: lo publica Angel al
+  aprobarlo.
+
+**3. La primera adaptación, hecha con la herramienta: el motor 278 y la 1.1.19.**
+- `juego.json`:
+  - el motor del contenido 278 (rev e20410f98f);
+  - las cinco balas de elemento (de Fuego, Relámpago, de hielo, Venenosa y cegadora) vuelven a depender del arma en el motor, como
+    antes del 276: su efecto no se suma.
+
+  Monstruos, mapas, botín, habilidades, pesos y tiendas, sin cambios.
+- La traducción del juego (`catalogo-es.json`): 165 textos y 26 modelos nuevos. La Costurera y sus Hilos de Seda, los disfraces de la
+  Edición Navidad 2026, el Fragmento de Catalizador de Runa (20 y zeny por un Catalizador), las estrellas del Álbum, el aviso de la
+  venta («incluye 3 consumibles que usa tu Bot») y el del efecto que todavía dura. Los casos de `CatalogoOficialV242Test`, armados de
+  nuevo.
+- La 1.1.19 no cambia nada que la app decida.
+  - **Morir en la Torre sin Fin ya no cuesta EXP.** La app no decidía subir por eso: sube con las entradas gratis que da la ventana.
+  - **Salir a mitad de la subida saca de la corrida.** La app solo sale al terminar o si el grupo se traba (30 min sin pasar el piso).
+  - **La comida, las latas y las pociones de buff siguen después de morir, y el juego rechaza un objeto si su efecto ya está.** La
+    comida la come el bot del juego. La app usa sus objetos de EXP solo si no ve su bono puesto, y si el juego no los usa, espera
+    30 min (6 h la segunda vez): el rechazo no gasta nada.
+  - **«Marcar todo» de la venta ya no marca lo que usa el Bot.** La app arma su propia lista de venta.
+
+### Lo que queda
+
+- **La Costurera** (nueva en la 1.1.19, en Prontera): disfraces a cambio de Hilos de Seda (1 por día, al matar 500 monstruos de tu
+  nivel y juntar 300 materiales; el bot cuenta), Retazos y zeny. Los Hilos se recogen hablando con ella. La app no la usa: el Álbum de
+  Fantasias no da atributos (solo puntos de colección), así que queda como propuesta.
+- **El Fragmento de Catalizador de Runa**: cae cazando, y 20 más zeny se cambian por un Catalizador de Runa. La app no lo cambia sola.
+  Las runas las decide Angel (Fase 3 del plan).
+- **El aviso «el efecto todavía dura N min»**: con él, la app podría esperar justo lo que falta en vez de 30 min o 6 h. Falta ver en
+  vivo cómo lo manda el servidor (no está en el cliente).
+- La sesión automática es una tarea programada de la cuenta, no del repositorio. Se cambia o se para desde la app de Claude o
+  pidiéndolo en una sesión.
+
+### Comprobar en vivo
+
+- En Actividad o en el registro, la próxima vez que se use un objeto de EXP con el bono ya puesto, el texto del juego: «El efecto de …
+  todavía dura … Úsalo de nuevo cuando termine.».
+- En GitHub, cuando el juego saque la próxima nota de parche: un PR `v1.NNN: …` desde una rama `claude/adaptar-…`, con el informe y
+  «Pruebas» en verde. Si no hubo cambios, ningún PR.
+
+### Comprobado
+
+- `python3 -I herramientas/adaptar.py` con la copia del 18-dic:
+  - antes de adaptar: lo nuevo del 17-dic (la Costurera, sus acciones y tipos que la app no usa), la nota 1.1.19 entera, el motor 278 y
+    el código del motor;
+  - después de `--marcar`: «Nada que adaptar» (sale con 0).
+- Con una copia falsa, los avisos de la herramienta:
+  - un paquete con otro número y uno quitado (los dos usados por la app);
+  - acciones quitadas que la app usa;
+  - una nota nueva;
+  - una mecánica del motor que entra y otra que sale.
+- `AdaptacionV273Test` (núcleo, 3 pruebas):
+  - la copia marcada es la de los datos de la app (motor y textos del motor);
+  - las balas del 278;
+  - lo nuevo que manda el servidor, como en el juego en español.
+- `BalanceV206Test`, con el contenido 278.
+- El núcleo entero: 217 archivos de prueba, 1.276 pruebas, todas bien. La app, en «Pruebas».
