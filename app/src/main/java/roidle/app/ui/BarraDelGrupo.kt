@@ -118,16 +118,18 @@ private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, m
     // Juntos en grupo, el que juega por su cuenta lleva su marca (con «Cada uno por su cuenta» son todos: no hace falta).
     val porSuCuenta = p.porSuCuenta?.independiente == true && v.juego?.elegido != 1
     val estado = listOfNotNull(textoDeEstado(p, pausado), if (porSuCuenta) "por su cuenta" else null, if (punto != null) "espera tu atención" else null)
+    // El aro del punto y de la marca, del fondo del marco: en el elegido, violeta (con el de la barra quedaba un aro oscuro).
+    val aro = if (elegido) c.acentoFondo else c.fondo
     MarcoBase(elegido, "${p.nombre}: ${estado.joinToString(", ")}", modifier, alTocar) {
         Box {
             Retrato(p.icono, color, 32f)
             if (punto != null) {
-                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(11.dp).background(c.fondo, CircleShape).padding(2.dp)
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(11.dp).background(aro, CircleShape).padding(2.dp)
                     .background(punto, CircleShape))
             }
             if (porSuCuenta) {
-                Box(Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp).size(16.dp).background(c.fondo, CircleShape).padding(1.5.dp)
-                    .background(c.acentoFondo, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp).size(16.dp).background(aro, CircleShape).padding(1.5.dp)
+                    .background(if (elegido) c.acento.al(0.3f) else c.acentoFondo, CircleShape), contentAlignment = Alignment.Center) {
                     Icono("user", c.acentoTinta, 9.5f, trazo = 2.8f)
                 }
             }

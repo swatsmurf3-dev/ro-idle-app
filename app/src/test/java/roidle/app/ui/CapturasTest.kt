@@ -67,8 +67,9 @@ class CapturasTest {
     private fun seis() = ControlDemo().apply {
         val ps = vista.personajes
         val nyx = ps[1].copy(clave = "a3", ranura = 3, nombre = "Nyx", claseNombre = "Mago", icono = "wand-sparkles", hp = 1900, hpMax = 2400)
+        // Con lo de Lumen (un acompañante con el grupo), pero cazando como Arkan y con su piloto andando: un Arquero no cura.
         val selwyn = ps[3].copy(clave = "a4", ranura = 4, nombre = "Selwyn", claseNombre = "Arquero", icono = "crosshair", estado = EstadoPj.CAZANDO,
-            frase = "Cazando en Bosque de Payon", hp = 2600, hpMax = 3100)
+            frase = "Cazando en Bosque de Payon", hp = 2600, hpMax = 3100, combate = ps[0].combate, piloto = PilotoVista(enCola = 1))
         vista = vista.copy(personajes = ps + nyx + selwyn)
     }
 
