@@ -13,8 +13,8 @@ class TorreNatalV276Test {
     @Test fun `la subida dura hasta 1 h 30 min y la entrada cierra a las 07 30 de Brasilia`() {
         assertEquals(5_400_000L, Torre.DURACION_MAXIMA_MS)
         assertEquals("10:30" to "12:00", Torre.SERVER_SAVE)
-        assertEquals("1 h 30 min", Torre.duracion(Torre.DURACION_MAXIMA_MS))
-        assertEquals("1 h", Torre.duracion(3_600_000L)); assertEquals("20 min", Torre.duracion(1_200_000L))
+        assertEquals("1 h 30 min", Torre.horasYMinutos(Torre.DURACION_MAXIMA_MS))
+        assertEquals("1 h", Torre.horasYMinutos(3_600_000L)); assertEquals("20 min", Torre.horasYMinutos(1_200_000L))
     }
 
     @Test fun `no empieza desde 1 h 30 min antes del cierre hasta que termina el Server Save`() {

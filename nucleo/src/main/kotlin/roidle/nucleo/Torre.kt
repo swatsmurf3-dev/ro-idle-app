@@ -134,11 +134,11 @@ object Torre {
         if (!dentro) return null
         val brasilia = -180
         return "de ${hora(desde + brasilia)} a ${hora(fin + brasilia)} (Brasilia) no empiezo la Torre: a las ${hora(ini + brasilia)} se cierra " +
-            "la entrada por el Server Save y una subida dura hasta ${duracion(DURACION_MAXIMA_MS)}"
+            "la entrada por el Server Save y una subida dura hasta ${horasYMinutos(DURACION_MAXIMA_MS)}"
     }
 
     /** «1 h», «1 h 30 min» o «45 min». */
-    fun duracion(ms: Long): String {
+    fun horasYMinutos(ms: Long): String {
         val min = ms / 60_000L; val h = min / 60; val m = min % 60
         return when { h == 0L -> "$m min"; m == 0L -> "$h h"; else -> "$h h $m min" }
     }

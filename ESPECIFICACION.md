@@ -9987,7 +9987,7 @@ motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido 
 
 - `Torre.DURACION_MAXIMA_MS` pasa a 1 h 30 min y `Torre.SERVER_SAVE`, si el servidor no manda la suya, a 10:30–12:00 UTC: la app no
   empieza la subida de 06:00 a 09:00 de Brasilia (antes, de 07:00 a 09:00), para no quedarse sin tiempo antes del cierre.
-- El aviso dice «una subida dura hasta 1 h 30 min» (`Torre.duracion`), y la explicación de Ajustes (`LoQueHaceLaApp.EXPLICA_TORRE`)
+- El aviso dice «una subida dura hasta 1 h 30 min» (`Torre.horasYMinutos`), y la explicación de Ajustes (`LoQueHaceLaApp.EXPLICA_TORRE`)
   da las horas nuevas.
 - `juego.json` con el motor 279; `catalogo-es.json` con la traducción del juego de esta copia; los casos de `CatalogoOficialV242Test`
   rehechos.
