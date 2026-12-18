@@ -62,11 +62,11 @@ const builds = [];
 { // ── Lorde ──
   const o = orden([['NV_BASIC', 9], ['SM_SWORD', 10], ['SM_BASH', 5], ['SM_RECOVERY', 10], ['SM_BASH', 10], ['SM_MAGNUM', 5], ['SM_TWOHAND', 4],
     ['KN_SPEARMASTERY', 1], ['KN_PIERCE', 10], ['KN_SPEARMASTERY', 10], ['SM_TWOHAND', 5], ['LK_AURABLADE', 5],
-    // v1.277: el Peco Peco (Montar Peco Peco pide Aguante 1, y Aguante, Provocar 5) en vez de Mandoble Acelerado 10, que con lanza no sale.
+    // v1.278: el Peco Peco (Montar Peco Peco pide Aguante 1, y Aguante, Provocar 5) en vez de Mandoble Acelerado 10, que con lanza no sale.
     ['SM_PROVOKE', 5], ['SM_ENDURE', 1], ['KN_RIDING', 1], ['KN_CAVALIERMASTERY', 5],
     ['SM_MAGNUM', 10], ['SM_PROVOKE', 8], ['KN_SPEARBOOMERANG', 5], ['KN_AUTOCOUNTER', 5], ['KN_SPEARSTAB', 10], ['KN_BRANDISHSPEAR', 3]], oficial);
   const V = N.lorde, t99 = N.base.lorde[99].t, esp = V[99].espiral;
-  // Montado contra la misma a pie (v1.277): por nivel y por monstruo.
+  // Montado contra la misma a pie (v1.278): por nivel y por monstruo.
   const T = L => N.base.lorde[L].t, monta = L => pct(T(L).total, V[L].aPie.total);
   const montaEn = (L, i) => `${pct(T(L).por[i].abatesHora, V[L].aPie.por[i].abatesHora)} contra ${T(L).por[i].nombre}`;
   const mejor = ['masSTR', 'masDEX', 'masVIT', 'masINT'].map(k => V[99][k]).reduce((a, c) => (c.total > a.total ? c : a));

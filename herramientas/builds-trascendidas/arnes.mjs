@@ -28,7 +28,7 @@ export function costoBuff(status, nivel) {
 export const mantenimiento = (status = []) => status.reduce((s, x) => s + (x.gratis ? 0 : costoBuff(x.status, x.nivel)), 0);
 
 /** Mide una configuración contra [alvo]: abates por hora (régimen sin SP corregido por el costo de los buffs), daño por uso, pociones. */
-// montado (v1.277): en el Peco Peco (el bit «Riding» del personaje, `CharacterSnapshot.montado` del motor).
+// montado (v1.278): en el Peco Peco (el bit «Riding» del personaje, `CharacterSnapshot.montado` del motor).
 export function medir({ job, nivel, jobNivel, atr, equipo, skills, status = [], skill = null, nv = null, alvo, municion = null, pocion = 'White_Potion', montado = false }) {
   // Las cartas solo donde hay ranuras (si no, el motor rechaza la montaje).
   const eq = equipo.map(e => { const it = B.ITEM.get(e.id); const n = it?.slots ?? 0; return { ...e, cartas: (e.cartas ?? []).slice(0, n) }; });

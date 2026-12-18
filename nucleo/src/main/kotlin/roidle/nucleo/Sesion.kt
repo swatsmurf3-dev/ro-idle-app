@@ -447,7 +447,7 @@ class Sesion(
      */
     fun desmontar() { if (paso == Paso.CAZANDO) enviar(Escritor(2).u16(0x012a).bytes()) }
 
-    // ── El Peco Peco (v1.277) ───────────────────────────────────────────────────────────────────
+    // ── El Peco Peco (v1.278) ───────────────────────────────────────────────────────────────────
 
     /** Lo pone la app: las habilidades que lanza su bot (de su config). Blandir Lanza solo sale montado ([Montura.porQue]). */
     @Volatile var habilidadesDelBot: Set<Int> = emptySet()
@@ -2402,7 +2402,7 @@ class Sesion(
                 val aid = r.u32(); val idx = r.u16(); r.u32(); if (p.id == 2436) r.u32()
                 estado(aid, idx, true, r.i32())
             }
-            // El estado del personaje (ZC_STATE_CHANGE, 553: AID, bodyState, healthState, effectState, PK): el bit de la montura (v1.277),
+            // El estado del personaje (ZC_STATE_CHANGE, 553: AID, bodyState, healthState, effectState, PK): el bit de la montura (v1.278),
             // el que mira el botón «Montar/Desmontar» del juego. Va como el ícono «Riding» (27), por si ese no llega.
             553 -> p.lector(variable = false).let { r ->
                 val aid = r.u32(); r.u16(); r.u16()

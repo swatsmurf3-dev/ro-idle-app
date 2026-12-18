@@ -95,6 +95,10 @@ class PilotoDeMisiones {
         const val FALTA_MAX = 60_000L
         /** Cazando en otro mapa porque el de la misión no abre para todos: si el objetivo no sube en esto, vuelve al de la misión. */
         const val SIN_AVANCE_EN_OTRO_MS = 10 * 60_000L
+        /** Un mapa donde se murió haciendo lo de relleno (v1.276, [vetarRelleno]): lo de relleno no vuelve ahí en este rato. */
+        const val RELLENO_VETO_MS = 6 * 60 * 60_000L
+        /** Lo de relleno cazando en su mapa sin que avance nada (v1.276): pasado esto, ese mapa se deja [RELLENO_VETO_MS]. */
+        const val RELLENO_SIN_AVANCE_MS = 30 * 60_000L
 
         /**
          * Abates que en promedio pide juntar lo que falta de un objeto en su mapa (con la probabilidad del botín): desde aquí, si una
@@ -163,6 +167,38 @@ class PilotoDeMisiones {
     /** Lo que quitaste tú de la cola («Quitar», «Detener»): [PlanDeMisiones] no lo vuelve a poner (hasta que lo pidas con «Hacer»). */
     val quitadasPorTi: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /**
+     * Lo de relleno (v1.276, [PlanDeMisiones]): la Jornada de Midgard y los contratos del Tablón que el juego deja aceptar de nuevo. Lo hace
+     * solo cuando lo demás de la cola no tiene nada que hacer (o solo espera) y nada lo frena ([cedeA]); lo demás, que puede entrar después,
+     * va siempre primero. Antes la Jornada se hacía de a una con «Hacer» y el piloto no repetía ningún contrato.
+     */
+    val relleno: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * A qué cede lo de relleno (v1.276): «el Pase de Batalla», «el farmeo del equipo»; null = a nada. Lo pone el servicio con lo que esos
+     * cazan ahora. Mientras cede, lo de relleno espera y no frena a nadie ([activo]). A las cartas no les cede (v1.277: van aparte, después de
+     * las misiones; [CazaPorSuCuenta.Tipo.antesQueElRelleno]).
+     */
+    @Volatile var cedeA: String? = null
+
+    /** Lo que no es relleno solo espera (más de [ESPERA_MAX]) desde la última decisión; lo de relleno, igual (v1.276). */
+    @Volatile private var firmeEspera = false
+    @Volatile private var rellenoEspera = false
+
+    /** La última decisión fue de relleno (v1.276): una muerte ahí deja ese mapa ([vetarRelleno]) en vez de pausar al piloto. */
+    @Volatile var enRelleno = false
+        private set
+
+    /** Los mapas que lo de relleno deja un rato ([vetarRelleno]): hasta cuándo. */
+    private val rellenoVetadoHasta = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Lo de relleno cazando en un mapa (v1.276): lo que lleva hecho ahí, desde cuándo no cambia y la última vez que se miró. */
+    private class CazaDeRelleno(val mapa: String, val hecho: Long, val desde: Long, var visto: Long)
+    @Volatile private var cazaDeRelleno: CazaDeRelleno? = null
+
+    /** Lo que el piloto decidió por su cuenta y conviene anotar (v1.276: un mapa de relleno que deja porque no avanza): el servicio lo saca. */
+    val avisos: java.util.concurrent.ConcurrentLinkedQueue<String> = java.util.concurrent.ConcurrentLinkedQueue()
+
     /** Misiones que el piloto aceptó o empezó a cazar: cuando salen como terminadas, se quitan. */
     private val tocadas = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Desde cuándo cada misión de la cola solo espera (NPC, bloqueada, elegir, rechazada…). */
@@ -177,10 +213,9 @@ class PilotoDeMisiones {
 
     /**
      * Todo lo que queda en la cola solo espera hace más de 2 min (una misión de NPC, una que el servidor rechaza, elegir
-     * algo): el piloto no frena al pase, al autopiloto ni al equipo mientras tanto.
+     * algo) o es relleno que cede (v1.276): el piloto no frena al pase, al autopiloto ni al equipo mientras tanto.
      */
-    @Volatile var soloEspera = false
-        private set
+    val soloEspera: Boolean get() = cola.isNotEmpty() && !pausado && !activo
 
     /** Nivel del personaje (lo pone el servicio) para no mandar a juntar objetos a un mapa que todavía no abre. */
     @Volatile var nivelPersonaje = 0
@@ -368,41 +403,76 @@ class PilotoDeMisiones {
         return alt
     }
 
-    fun agregar(id: String) { if (id !in cola) cola += id }
+    /**
+     * [id] entra al final de lo que no es relleno (v1.276: lo de relleno queda detrás; antes de él, una misión que entra después, como el
+     * paso siguiente de la Historia, esperaba a que se terminara la Jornada).
+     */
+    fun agregar(id: String) {
+        if (id in cola) return
+        cola.add(cola.indexOfLast { it !in relleno } + 1, id)
+        firmeEspera = false
+    }
 
     /**
-     * [PlanDeMisiones] pone [id] al final de la cola, salvo que ya esté, que lo hayas quitado tú o que el servidor no lo haya dejado aceptar
-     * por el estilo «Só itens» hace menos de [RECHAZOS_MS] (si no, entraba y salía de la cola cada vez). true si entró.
+     * [PlanDeMisiones] pone [id] en la cola (lo de [relleno], al final), salvo que ya esté, que lo hayas quitado tú o que el servidor no lo
+     * haya dejado aceptar por el estilo «Só itens» hace menos de [RECHAZOS_MS] (si no, entraba y salía de la cola cada vez). true si entró.
      */
-    fun agregarSola(id: String, ahora: Long = System.currentTimeMillis()): Boolean {
+    fun agregarSola(id: String, ahora: Long = System.currentTimeMillis(), relleno: Boolean = false): Boolean {
         if (id in cola || id in quitadasPorTi) return false
         if (porElEstilo(motivoRechazo[id])) {
             if (rechazos[id]?.let { (_, ultimo) -> ahora - ultimo <= RECHAZOS_MS } == true) return false
             // Un rechazo por el estilo de hace rato: la tarjeta ya deja aceptarla (volviste a «Aventura completa»).
             rechazos -= id; motivoRechazo -= id
         }
-        cola += id; solas += id
+        if (relleno) { this.relleno += id; cola += id; rellenoEspera = false } else agregar(id)
+        solas += id
         return true
     }
 
-    /** Lo pides tú («Hacer»): entra a la cola (si ya estaba porque lo tomó solo, ahora es tuyo). */
-    fun agregarPorTi(id: String) { quitadasPorTi -= id; solas -= id; agregar(id) }
+    /** Lo pides tú («Hacer»): entra a la cola (si ya estaba porque lo tomó solo, ahora es tuyo; si era relleno, pasa delante de él). */
+    fun agregarPorTi(id: String) {
+        quitadasPorTi -= id; solas -= id
+        if (relleno.remove(id)) cola.remove(id)
+        agregar(id)
+    }
 
     /** Lo quitas tú («Quitar»): sale de la cola y [PlanDeMisiones] no lo vuelve a tomar. */
     fun quitarPorTi(id: String) { quitar(id); quitadasPorTi += id }
 
     fun quitar(id: String) {
-        cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id; solas -= id
+        cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id; solas -= id; relleno -= id
         compraPedida.keys.removeIf { it.startsWith("$id:") }; comprasFallidas.keys.removeIf { it.startsWith("$id:") }
         retiroPedido.keys.removeIf { it.startsWith("$id:") }; retirosFallidos.keys.removeIf { it.startsWith("$id:") }
     }
     fun limpiar() {
         // «Detener» (v1.275): lo que había en la cola no lo vuelve a tomar solo.
-        quitadasPorTi.addAll(cola); solas.clear()
+        quitadasPorTi.addAll(cola); solas.clear(); relleno.clear()
         cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
         compraPedida.clear(); comprasFallidas.clear(); retiroPedido.clear(); retirosFallidos.clear(); escogidas.clear()
         // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
-        alternativos.clear(); alternativoNoCuenta.clear(); soloEspera = false
+        alternativos.clear(); alternativoNoCuenta.clear(); firmeEspera = false; rellenoEspera = false; enRelleno = false; cazaDeRelleno = null
+    }
+
+    /**
+     * Se murió en [mapa] haciendo lo de relleno (v1.276): lo de relleno de ese mapa sale de la cola y no vuelve a él en [RELLENO_VETO_MS]
+     * ([PlanDeMisiones] elige otro). Antes, como lo demás, a la tercera muerte se pausaba el piloto entero (también la Historia).
+     */
+    fun vetarRelleno(mapa: String, ahora: Long, lista: ListaDeMisiones?) {
+        val base = mapa.substringBefore('@')
+        rellenoVetadoHasta[base] = ahora + RELLENO_VETO_MS
+        for (id in relleno.toList()) {
+            val m = lista?.misiones?.firstOrNull { it.id == id } ?: continue
+            if (m.aceptada && m.origen == "tablero") continue
+            if (m.objetivos.any { !it.completo && it.mapa?.substringBefore('@') == base }) quitar(id)
+        }
+    }
+
+    /** Si lo de relleno deja [mapa] por ahora ([vetarRelleno]). */
+    fun rellenoVetado(mapa: String, ahora: Long): Boolean {
+        val base = mapa.substringBefore('@')
+        val hasta = rellenoVetadoHasta[base] ?: return false
+        if (ahora < hasta) return true
+        rellenoVetadoHasta.remove(base); return false
     }
     /** Si lo último que dio [id] fue esperar (un NPC, que el servidor la marque lista, un rechazo…). */
     fun esperando(id: String): Boolean = esperaDesde.containsKey(id)
@@ -413,8 +483,19 @@ class PilotoDeMisiones {
      * avanzar.
      */
     fun alFrente(id: String) { if (cola.remove(id)) { cola.add(0, id); esperaDesde -= id } }
-    private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id; solas -= id }
-    val activo: Boolean get() = cola.isNotEmpty() && !pausado && !soloEspera
+    private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id; solas -= id; relleno -= id }
+
+    /**
+     * Lo que no es relleno tiene algo que hacer (v1.276): el pase, las cartas y el farmeo del equipo lo esperan. Lo de relleno no los
+     * frena: les cede ([cedeA]).
+     */
+    val ocupado: Boolean get() = !pausado && !firmeEspera && cola.any { it !in relleno }
+
+    /**
+     * El piloto decide el mapa: lo que no es relleno tiene algo que hacer o, si nada lo frena ([cedeA]), lo de relleno. Mientras tanto el
+     * autopiloto no cambia de mapa.
+     */
+    val activo: Boolean get() = ocupado || (!pausado && cedeA == null && !rellenoEspera && cola.any { it in relleno })
     val actual: String? get() = cola.firstOrNull()
 
     /** El servidor rechazó aceptar o entregar [id] (con [motivo]): tras [RECHAZOS_MAX], el piloto deja de insistir un rato. */
@@ -443,37 +524,128 @@ class PilotoDeMisiones {
     fun decidirCada(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
                     ahora: Long = System.currentTimeMillis()): List<Pair<String, PasoPiloto>> {
         if (pausado) return emptyList()
+        // Lo de relleno (v1.276) es de quien elige su mapa: con el grupo lo decide la principal (y la Jornada de cada uno avanza con lo que
+        // caza el grupo en su mapa). Lo que quedó de cuando jugaba por su cuenta sale de la cola.
+        relleno.toList().forEach { if (it in cola) olvidar(it) else relleno -= it }
         val r = cola.toList().mapNotNull { id -> pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora)?.let { id to it } }
-        soloEspera = r.isNotEmpty() && r.all { esEspera(it.second) }
+        firmeEspera = r.isNotEmpty() && r.all { esEspera(it.second) }
+        enRelleno = false
         return r
     }
 
+    /**
+     * Lo que toca ahora: lo primero de la cola que tiene algo que hacer (lo que solo espera más de [ESPERA_MAX] deja pasar al siguiente y
+     * vuelve al final). Desde la v1.276, en dos partes: primero lo que no es relleno y, si eso solo espera (o no hay), lo de [relleno],
+     * salvo que ceda ([cedeA]).
+     */
     fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
                 ahora: Long = System.currentTimeMillis()): PasoPiloto {
         if (pausado) return PasoPiloto.Esperar("En pausa.")
+        val firme = decidirEntre(false, lista, catalogo, mapaActual, historia, escena, ahora)
+        firmeEspera = firme?.second != false
+        if (firme != null && !firme.second) { enRelleno = false; return firme.first }
+        val cede = cedeA
+        var rel: Pair<PasoPiloto, Boolean>? = null
+        if (cede == null) {
+            rel = decidirEntre(true, lista, catalogo, mapaActual, historia, escena, ahora)
+            // Sin avanzar nada en su mapa en [RELLENO_SIN_AVANCE_MS]: ese mapa se deja y sigue con lo demás de relleno.
+            if (rel != null && !rel.second && sinAvance(rel.first, lista, catalogo, mapaActual, ahora))
+                rel = decidirEntre(true, lista, catalogo, mapaActual, historia, escena, ahora)
+            rellenoEspera = rel?.second != false
+            if (rel != null && !rel.second) { enRelleno = true; return rel.first }
+        }
+        enRelleno = false
+        if (cola.isEmpty()) { esperaDesde.clear(); return PasoPiloto.Listo }
+        firme?.let { return it.first }
+        rel?.let { return it.first }
+        // Solo queda relleno y cede: espera sin frenar a nadie.
+        return PasoPiloto.Esperar(textoDeLoQueCede(lista, cede ?: "lo demás"))
+    }
+
+    /**
+     * Lo que toca en una parte de la cola: lo de [relleno] o lo demás ([deRelleno]). El primero de esa parte; si solo espera hace más de
+     * [ESPERA_MAX], le toca al siguiente de la misma parte (y él vuelve al final de ella). null si no hay nada de esa parte; el segundo, true
+     * si todo lo de esa parte solo espera.
+     */
+    private fun decidirEntre(deRelleno: Boolean, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia?,
+                             escena: Escena?, ahora: Long): Pair<PasoPiloto, Boolean>? {
         var primeraEspera: PasoPiloto? = null
         var revisadas = 0
-        while (revisadas < cola.size) {
-            val id = cola.firstOrNull() ?: break
-            val r = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: continue
-            if (!esEspera(r)) { esperaDesde -= id; soloEspera = false; return r }
+        while (true) {
+            val parte = cola.filter { (it in relleno) == deRelleno }
+            if (parte.isEmpty()) return primeraEspera?.let { it to true }
+            if (revisadas >= parte.size) return (primeraEspera ?: PasoPiloto.Esperar("Esperando.")) to true
+            val id = parte.first()
+            val r0 = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: continue
+            // Lo de relleno en un mapa que se deja por ahora ([vetarRelleno]; un contrato ya aceptado sigue en la cola): espera su turno.
+            val r = if (deRelleno && r0 is PasoPiloto.Cazar && rellenoVetado(r0.mapa, ahora)) {
+                val n = lista.misiones.firstOrNull { it.id == id }?.nombre ?: id
+                val donde = r0.objetivo.mapaNombre ?: catalogo?.mapa(r0.mapa)?.nombre ?: r0.mapa
+                val texto = PasoPiloto.Esperar("«$n»: $donde queda para más tarde (ahí no avanzaba o moriste).")
+                if (primeraEspera == null) primeraEspera = texto
+                if (parte.size > 1) alFinalDeSuParte(id)
+                revisadas++
+                continue
+            } else r0
+            if (!esEspera(r)) { esperaDesde -= id; return r to false }
             val desde = esperaDesde.getOrPut(id) { ahora }
-            if (ahora - desde < ESPERA_MAX) { soloEspera = false; return r }
-            // Lleva 2 min sin poder avanzar: la siguiente de la cola tiene su turno (esta vuelve al final).
+            if (ahora - desde < ESPERA_MAX) return r to false
+            // Lleva 2 min sin poder avanzar: la siguiente de su parte tiene su turno (esta vuelve al final de su parte).
             if (primeraEspera == null) primeraEspera = r
-            if (cola.size > 1 && cola.remove(id)) cola.add(id)
+            if (parte.size > 1) alFinalDeSuParte(id)
             revisadas++
         }
-        if (cola.isEmpty()) { soloEspera = false; esperaDesde.clear(); return PasoPiloto.Listo }
-        soloEspera = true
-        return primeraEspera ?: PasoPiloto.Esperar("Esperando.")
+    }
+
+    /**
+     * Lo de relleno lleva [RELLENO_SIN_AVANCE_MS] cazando en su mapa sin que avance nada (v1.276: un monstruo que no aparece, uno que el bot
+     * no ataca): ese mapa se deja [RELLENO_VETO_MS] ([vetarRelleno]) y [PlanDeMisiones] elige otro. Solo cuenta el tiempo en el mapa (de
+     * viaje, cediendo al pase o haciendo otra cosa, no). true si lo dejó.
+     */
+    private fun sinAvance(paso: PasoPiloto, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): Boolean {
+        val c = paso as? PasoPiloto.Cazar
+        val mapa = c?.mapa?.substringBefore('@')
+        if (c == null || mapa == null || mapaActual?.substringBefore('@') != mapa) { cazaDeRelleno = null; return false }
+        val hecho = relleno.sumOf { id ->
+            lista.misiones.firstOrNull { it.id == id }?.objetivos?.filter { it.mapa?.substringBefore('@') == mapa }?.sumOf { it.actual ?: 0L } ?: 0L
+        }
+        val antes = cazaDeRelleno
+        if (antes == null || antes.mapa != mapa || antes.hecho != hecho || ahora - antes.visto > 3 * 60_000L) {
+            cazaDeRelleno = CazaDeRelleno(mapa, hecho, ahora, ahora); return false
+        }
+        antes.visto = ahora
+        if (ahora - antes.desde < RELLENO_SIN_AVANCE_MS) return false
+        cazaDeRelleno = null
+        vetarRelleno(mapa, ahora, lista)
+        avisos += "${RELLENO_SIN_AVANCE_MS / 60_000} min cazando en ${c.objetivo.mapaNombre ?: catalogo?.mapa(mapa)?.nombre ?: mapa} sin que avance; dejo ese mapa " +
+            "${RELLENO_VETO_MS / 3_600_000} h y sigo con lo demás."
+        return true
+    }
+
+    /** [id] al final de su parte de la cola: lo de relleno, al final de todo; lo demás, detrás de lo último que no es relleno. */
+    private fun alFinalDeSuParte(id: String) {
+        val esRelleno = id in relleno
+        if (!cola.remove(id)) return
+        if (esRelleno) cola.add(id) else cola.add(cola.indexOfLast { it !in relleno } + 1, id)
+    }
+
+    /** «3 misiones de la Jornada y 1 contrato del Tablón esperan: primero el Pase de Batalla.» */
+    private fun textoDeLoQueCede(lista: ListaDeMisiones, a: String): String {
+        val de = cola.filter { it in relleno }.map { id -> lista.misiones.firstOrNull { it.id == id }?.origen }
+        val j = de.count { it == "jornada" }
+        val t = de.count { it == "tablero" }
+        val que = listOfNotNull(
+            j.takeIf { it > 0 }?.let { if (it == 1) "1 misión de la Jornada" else "$it misiones de la Jornada" },
+            t.takeIf { it > 0 }?.let { if (it == 1) "1 contrato del Tablón" else "$it contratos del Tablón" },
+        ).joinToString(" y ").ifBlank { "Lo de relleno" }
+        return "$que espera${if (j + t > 1) "n" else ""}: primero $a."
     }
 
     /** Lo que toca con [id], o null si ya no está (se quitó de la cola: terminada, desaparecida o sin más historia). */
     private fun pasoDe(id: String, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia?, escena: Escena?, ahora: Long): PasoPiloto? {
         if (id == HISTORIA) {
             val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual, ahora)
-            if (r == null) { cola.remove(id); esperaDesde -= id; solas -= id }
+            if (r == null) { cola.remove(id); esperaDesde -= id; solas -= id; relleno -= id }
             return protegido(r)
         }
         val m = lista.misiones.firstOrNull { it.id == id }
@@ -492,9 +664,10 @@ class PilotoDeMisiones {
         // La Jornada completa (v1.275): la paga el juego solo (no hay «receber»); ya no queda nada que hacer.
         if (m.origen == "jornada" && m.lista) { olvidar(id); return null }
         // Un contrato del Tablón que el piloto entregó vuelve como «Entregado» (o en recarga), v1.275: ya está hecho y sale de la cola (antes
-        // lo aceptaba otra vez, sin fin). Lo que tomó solo y ya entregaste (tú, en el juego) también: como «Subir con el Tablón», no lo repite
-        // solo hasta la renovación de las 04:00. Con «Hacer», se acepta de nuevo.
-        if (m.origen == "tablero" && !m.aceptada && !m.lista && (id in entregando || (id in solas && (m.entregada || m.estado == "recarga")))) {
+        // lo aceptaba otra vez en la misma vuelta, sin fin). Lo que tomó solo y ya entregaste (tú, en el juego) también. Repetirlo lo decide
+        // [PlanDeMisiones] (v1.276: como relleno, si el juego lo deja aceptar de nuevo); con «Hacer», se acepta de nuevo.
+        if (m.origen == "tablero" && !m.aceptada && !m.lista &&
+            (id in entregando || m.estado == "recarga" && id in solas || (m.entregada && id in solas && id !in relleno))) {
             olvidar(id); return null
         }
         // Lo que tomó solo y el estilo «Só itens» no deja aceptar: sale de la cola (el estilo lo elegiste tú; no se cambia por esto).
@@ -642,6 +815,13 @@ class PilotoDeMisiones {
             if (jornada) catalogo?.mapa(mapa)?.nivelQueAbre?.takeIf { nivelPersonaje in 1 until it }?.let { abre ->
                 return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: mapa} abre en el nivel $abre; solo cuentan los que caces ahí.")
             }
+            // La Jornada (v1.276): todos los de la Jornada que faltan en ese mapa, no solo el de esta misión (cada abate cuenta para la suya;
+            // antes las demás del mapa esperaban su turno ignoradas).
+            if (jornada) catalogo?.mapa(mapa)?.takeIf { it.monstruos.isNotEmpty() }?.let { mp ->
+                val faltan = jornadaQueFalta(lista, mapa) + listOfNotNull(obj.monstruo)
+                if (mp.monstruos.any { it.id in faltan })
+                    return PasoPiloto.Cazar(m.id, obj, mapa, mp.monstruos.filter { it.id !in faltan }.map { it.id }, null)
+            }
             // Su mapa no abre para el de menor nivel del grupo: se caza en otro donde vive el mismo monstruo (o cae el objeto) que sí abre.
             if (!jornada) mapaParaTodos(m.id, obj, mapa, catalogo, mapaActual, ahora)?.let { alt ->
                 val ignorar = alt.monstruos.filter { mo -> if (obj.monstruo != null) mo.id != obj.monstruo else obj.itemId !in mo.drops }.map { it.id }
@@ -692,6 +872,13 @@ class PilotoDeMisiones {
     private fun esDeClase(m: Mision): Boolean = m.tipo == "marco" || m.tipo == "prueba-grupo" ||
         Regex("""\b(troca de classe|segunda profiss|renasc|transcend|prova de (voca|especializa))""")
             .containsMatchIn(sinAcentos("${m.id.replace('-', ' ')} ${m.nombre} ${m.descripcion}"))
+
+    /** Los monstruos con una misión de la Jornada sin completar en [mapa] (v1.276). */
+    private fun jornadaQueFalta(lista: ListaDeMisiones, mapa: String): Set<Int> =
+        lista.misiones.asSequence().filter { it.origen == "jornada" && !it.lista && it.estado != "bloqueada" && it.estado != "concluida" }
+            .flatMap { it.objetivos.asSequence() }
+            .filter { !it.completo && it.mapa?.substringBefore('@') == mapa }
+            .mapNotNull { it.monstruo }.toSet()
 
     /** El mapa abierto para su nivel (y con nivel conocido) donde juntar [item] ([mapaParaJuntar]); null si no hay. */
     private fun mapaDondeCae(item: Int, catalogo: Catalogo?): MapaDelCatalogo? =

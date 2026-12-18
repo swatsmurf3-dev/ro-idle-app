@@ -68,7 +68,7 @@ const SK_BARDO = { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 
 export const CASOS = {
   lorde: {
     objetivos: { 55: [1213, 1276], 70: [1213, 1072], 85: [1668, 1670], 99: [1979, 1668] },
-    // v1.277: en el Peco Peco con Maestría de Caballería 5 (el golpe igual de rápido que a pie). El Lord Caballero la tiene hacia el job
+    // v1.278: en el Peco Peco con Maestría de Caballería 5 (el golpe igual de rápido que a pie). El Lord Caballero la tiene hacia el job
     // 38 (después de Aura de Espada): al 55 (job 30) todavía caza a pie. El Caballero, hacia el job 27: al 55 (job 28) ya montado.
     trans: L => ({ job: 'Lord_Knight', equipo: EQ_LANZA(L >= 85 ? 4035 : 4092), skill: 'KN_PIERCE', nv: 10, montado: L >= 70,
       skills: { SM_SWORD: 10, SM_BASH: 10, SM_RECOVERY: 10, SM_MAGNUM: 5, SM_TWOHAND: 5, KN_SPEARMASTERY: 10, KN_PIERCE: 10, LK_AURABLADE: 5,

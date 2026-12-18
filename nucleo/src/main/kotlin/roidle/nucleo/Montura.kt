@@ -1,7 +1,7 @@
 package roidle.nucleo
 
 /**
- * El Peco Peco (v1.277): la app se sube sola cuando le conviene.
+ * El Peco Peco (v1.278): la app se sube sola cuando le conviene.
  *
  * En este juego el Peco Peco no se alquila: viene con la habilidad Montar Peco Peco (Montaria, KN_RIDING, [Maestrias.MONTARIA]) del
  * Caballero, el Cruzado, el Lord Caballero y el Paladín, que pide Aguante (Vigor) 1. El juego se sube con el botón «Montar» de la mochila,

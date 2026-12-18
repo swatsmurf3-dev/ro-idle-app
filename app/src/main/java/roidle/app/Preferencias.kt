@@ -134,7 +134,10 @@ object Preferencias {
     /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
     fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
-    /** Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase y antes que el pase (por omisión, no). */
+    /**
+     * Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase (por omisión, no). Desde la v1.277, aparte de las
+     * misiones: después del pase y de lo que caza el piloto de misiones.
+     */
     fun farmearCartas(c: Context): Boolean = p(c).getBoolean("farmear_cartas", false)
     fun guardarFarmearCartas(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
     /**
@@ -409,7 +412,7 @@ object Preferencias {
     /** La Culinária: comer las comidas de atributo de su build y cocinarlas con lo que lleva (v1.209; encendido de entrada). */
     fun culinariaAutomatica(c: Context): Boolean = p(c).getBoolean("culinaria_automatica", true)
     fun guardarCulinariaAutomatica(c: Context, v: Boolean) { p(c).edit().putBoolean("culinaria_automatica", v).apply() }
-    /** Subirse solo al Peco Peco cuando conviene (v1.277; encendido de entrada). */
+    /** Subirse solo al Peco Peco cuando conviene (v1.278; encendido de entrada). */
     fun montarSolo(c: Context): Boolean = p(c).getBoolean("montar_solo", true)
     fun guardarMontarSolo(c: Context, v: Boolean) { p(c).edit().putBoolean("montar_solo", v).apply() }
     /** Gastar solos los puntos del Codex en los atributos que sirven al papel de cada personaje (v1.182; por omisión, sí). */

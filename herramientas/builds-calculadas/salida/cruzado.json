@@ -1578,13 +1578,13 @@
   {
    "id": "templario-lanca",
    "reemplaza": true,
-   "nombre": "Cruzado — Lanza de dos manos (Rapidez con Lanza y Crux Divinum)",
+   "nombre": "Cruzado — Lanza de dos manos en Peco Peco (Rapidez con Lanza y Crux Divinum)",
    "camino": [
     "Novice",
     "Swordman",
     "Crusader"
    ],
-   "resumen": "Cruzado de Lanza de dos manos desde el 60: Rapidez con Lanza 10 sube la velocidad de ataque y Crux Divinum 10 remata mientras hay SP; cuando se acaba, el golpe normal sigue rápido. STR, AGI, DEX e INT y la VIT que queda; espada y escudo hasta el 59.",
+   "resumen": "Cruzado de Lanza de dos manos desde el 60: Rapidez con Lanza 10 sube la velocidad de ataque y Crux Divinum 10 remata mientras hay SP; cuando se acaba, el golpe normal sigue rápido. STR, AGI, DEX e INT y la VIT que queda; espada y escudo hasta el 59. Desde Maestría de Caballería 5 (nivel de clase 48 de Cruzado) la app la sube al Peco Peco: mata lo mismo de media (hasta un 7 % más contra el Necromante), carga 1.000 más y camina más rápido.",
    "fases": [
     [
      1,
@@ -1725,6 +1725,18 @@
      "CR_SPEARQUICKEN"
     ],
     [
+     63,
+     1,
+     "Montar Peco Peco",
+     "KN_RIDING"
+    ],
+    [
+     64,
+     5,
+     "Maestría de Caballería",
+     "KN_CAVALIERMASTERY"
+    ],
+    [
      35,
      1,
      "Medicar",
@@ -1732,15 +1744,9 @@
     ],
     [
      22,
-     3,
+     2,
      "Protección Divina",
      "AL_DP"
-    ],
-    [
-     23,
-     5,
-     "Flagelo del Mal",
-     "AL_DEMONBANE"
     ]
    ],
    "etapas": [
@@ -1801,12 +1807,16 @@
      1
     ],
     [
-     22,
-     3
+     63,
+     1
     ],
     [
-     23,
+     64,
      5
+    ],
+    [
+     22,
+     2
     ]
    ],
    "equipo": [
@@ -2344,6 +2354,7 @@
    "cuidados": [
     "Sin escudo no hay Bloqueo: al 77–80, Massacre (Abadía Maldita 2, abre al 77) la tumba en 3 de 4 corridas; desde el 85 ya no cae. Con VIT 0,55 × nivel no caería al 78, pero mataría un 7–9 % menos al 85 y un 11–12 % menos al 99: mejor que la app espere al 82 para la Abadía.",
     "Hasta el 59 usa espada y escudo (Flamberge + Escudo); la Lanza entra en el 60, cuando empieza Pericia con Lanza. Rapidez con Lanza llega tarde: nivel 1 al ~69 y 10 al ~78 (nivel de clase 38); pide lanza de dos manos y la app la mantiene sola.",
+    "En el Peco Peco desde Maestría de Caballería 5 (nivel de clase 48 de Cruzado; hasta ahí caza a pie): la app la sube sola, gratis, como el botón «Montar» de la mochila. Montada y sin la Maestría de Caballería 5 el golpe tardaría un 50 % más: por eso no se sube antes. Para renacer se baja (lo pide el juego). Aguante ya lo tenía: Montar Peco Peco lo pide. Si apagas «Subirse al Peco Peco», caza a pie y, sin Flagelo del Demonio, contra no-muertos y demonios mata algo menos que antes (−4 % contra el Necromante al 99).",
     "Crux Divinum gasta 20 SP: en pelea seguida el SP se acaba a los 9–14 s; en horas casi todo es golpe normal (1,5 golpes/s al 70 y 2 al 99 con Rapidez con Lanza).",
     "Sin Curar ni Bloqueo depende de las pociones: al 85 bebe 20 Pociones Blancas/min de media contra Massacre, Kavach Icarus y Duque Búho (34 solo contra Massacre).",
     "Las cartas las pone el jugador: la Lanza no tiene ranura; la Alabarda [1] con Minorous es la mejora (+5 %)."
@@ -2353,7 +2364,8 @@
     "Reparto STR 0,9 × nivel, AGI 0,6, DEX 0,45, INT 0,45 y la VIT que queda (89/59/45/45/45/1 al 99): en la cuadrícula del motor (55, 70, 85 y 99) los repartos con INT 0,4–0,45 dan 605–641 abates/hora, +4–11 % sobre el de la app (580, STR/AGI sin INT) y +6–12 % sobre STR/AGI sin INT (573): el SP extra son más Crux Divinum.",
     "Orden: Crux Divinum 10 antes que la lanza. Del 55 al 66 mata un 35–60 % más (135 contra 100 al 55; 198 contra 135 al 66) que poner primero Pericia y Rapidez con Lanza; al 70 el otro orden gana un 12 % por unos niveles y desde el ~78 los dos tienen lo mismo.",
     "Lanzas (sumando 70, 85 y 99): Lanza +5 de la plaza 538; Alabarda +5 sin carta 518 (−4 %), con Minorous 565 (+5 %); Tridente +5 con dos Andre 564.",
-    "Fe 10 al final: con la lanza ya no hay Bloqueo ni Curar, y Fe solo da HP (+600 de 7 a 10); Flagelo del Mal 5 cierra los puntos con daño contra no-muertos y demonios."
+    "Fe 10 después de Rapidez con Lanza: con la lanza ya no hay Bloqueo ni Curar, y Fe solo da HP (+600 de 7 a 10) justo antes de la Abadía Maldita. Después Medicar 1, Montar Peco Peco 1, Maestría de Caballería 5 y Protección Divina 2, que no pide nada más.",
+    "En el Peco Peco (Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Flagelo del Demonio 5 y un nivel de Protección Divina; Fe 10 se queda, así no pierde HP): el golpe va igual de rápido, la Maestría de Lanza da 5 por nivel en vez de 4 y al Mediano le pega como al Grande. Con el motor, contra la de antes con todo aprendido: al 99, +7 % de abates por hora contra el Necromante, +2 % contra el Hell Apocalypse, +0 % contra el Zakudam y +6 % contra el Archdam; contra los Demonios pierde lo del Flagelo (−6,5 % contra el Duque Coruja). Sumando los seis monstruos de los cálculos del 85 y el 99, lo mismo (+0,3 %). Además carga 1.000 más y camina más rápido."
    ],
    "calculos": [
     {
@@ -2414,7 +2426,7 @@
      "abatesPorMinuto": 6,
      "abatesPorHora": 90.27,
      "spAcabaAlos": 11.5,
-     "notas": "atributos 77/51/38/38/38/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 205,1 × 1,86/s; HP 9432, SP 641, FLEE 180 (95 % de esquiva pide 227), HIT 168 (100 % pide 105); con el monstruo pegando: 33,6 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Massacre, Kavach Icarus, Duque Coruja: 223,2 abates/hora (213,2 con el monstruo pegando, 20,2 pociones/min, 0 caídas en 12 corridas)"
+     "notas": "atributos 77/51/38/38/38/1 (STR/AGI/VIT/INT/DEX/LUK), job 45 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 205,1 × 1,86/s; HP 9432, SP 641, FLEE 180 (95 % de esquiva pide 227), HIT 168 (100 % pide 105); con el monstruo pegando: 33,6 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Massacre, Kavach Icarus, Duque Coruja: 223,2 abates/hora (213,2 con el monstruo pegando, 20,2 pociones/min, 0 caídas en 12 corridas); con el orden del Peco Peco, al 85 (nivel de clase 45) aún va a pie (Maestría de Caballería 2, sin Protección Divina): mata lo mismo y bebe 0,7 Pociones Blancas/min más contra Massacre (motor de hoy)"
     },
     {
      "nivel": 99,
@@ -2429,7 +2441,7 @@
      "abatesPorMinuto": 9.25,
      "abatesPorHora": 148.19,
      "spAcabaAlos": 13.5,
-     "notas": "atributos 89/59/45/45/45/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 386,7 × 1,96/s; HP 12414, SP 781, FLEE 209 (95 % de esquiva pide 329), HIT 196 (100 % pide 130); con el monstruo pegando: 8,5 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Zakudam, Hell Apocalypse, Necromante: 143 abates/hora (105,5 con el monstruo pegando, 5,9 pociones/min, 0 caídas en 12 corridas)"
+     "notas": "atributos 89/59/45/45/45/1 (STR/AGI/VIT/INT/DEX/LUK), job 50 (Cruzado); equipo Lanza +5, Yelmo, Gafas Ultra-Violeta, Armadura Metálica +4, Manteau, Botas de Vidar, Cinturón, Cinturón; status que mantiene la app: Rapidez con Lanza 10; golpe normal 386,7 × 1,96/s; HP 12414, SP 781, FLEE 209 (95 % de esquiva pide 329), HIT 196 (100 % pide 130); con el monstruo pegando: 8,5 Pociones Blancas/min, no cae en 4 corridas de 60 s; media contra Zakudam, Hell Apocalypse, Necromante: 143 abates/hora (105,5 con el monstruo pegando, 5,9 pociones/min, 0 caídas en 12 corridas); montada en el Peco Peco (Maestría de Caballería 5, Protección Divina 2, sin Flagelo del Demonio; motor de hoy): Crux Divinum +9 % por uso y +7 % de abates contra el Necromante; +2 % contra el Hell Apocalypse y +0 % contra el Zakudam"
     }
    ]
   }

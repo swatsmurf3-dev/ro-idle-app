@@ -9,10 +9,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.277, el Peco Peco: la app se sube sola con el botón «Montar» de la mochila del juego (`CZ_RAGIDLE_MONTAR_PECO`, 4003) si sabe Montar
+ * v1.278, el Peco Peco: la app se sube sola con el botón «Montar» de la mochila del juego (`CZ_RAGIDLE_MONTAR_PECO`, 4003) si sabe Montar
  * Peco Peco y le conviene: con Maestría de Caballería 5 (pega igual que a pie) o si su bot usa Blandir Lanza (solo sale montado).
  */
-class MonturaV277Test {
+class MonturaV278Test {
     private val montar = Maestrias.MONTARIA
     private val caballeria = Maestrias.MAESTRIA_CABALLERIA
     private val blandir = Maestrias.BRANDIR_LANZA
@@ -67,6 +67,28 @@ class MonturaV277Test {
         for ((id, nv) in listOf(6 to 5, aguante to 1, montar to 1, caballeria to 5)) {
             assertEquals(id, SeguirBuild.siguienteHabilidad(lk, t)?.id); t[id] = nv
         }
+    }
+
+    @Test fun `la build de lanza del Cruzado aprende el Peco Peco sin perder HP`() {
+        // Angel: «Si» (al Cruzado de lanza, sin Flagelo del Demonio). Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Flagelo del
+        // Demonio 5 y un nivel de Protección Divina; Fe 10 se queda (con Fe 9 perdería HP). Aguante ya lo tenía.
+        val cruzado = DatosDelJuego.delRecurso().builds.first { it.id == "templario-lanca" }
+        val aguante = 8; val fe = 248; val medicar = 35; val proteccionDivina = 22; val flagelo = 23
+        val niveles = cruzado.habilidades.associate { it.id to it.nivel }
+        assertEquals(4, niveles[aguante]); assertEquals(1, niveles[montar]); assertEquals(5, niveles[caballeria])
+        assertEquals(10, niveles[fe]); assertEquals(2, niveles[proteccionDivina]); assertNull(niveles[flagelo])
+        assertTrue("en Peco Peco" in cruzado.nombre, cruzado.nombre)
+        assertNotNull(Montura.porQue(niveles, emptySet()))
+        // Con Aceleración de Lanza 10: Fe 10, Medicar 1, Montar Peco Peco 1, la Maestría de Caballería y al final Protección Divina 2.
+        val c = cruzado.habilidades.associate { it.id to (if (it.id in 1..8) it.nivel else 0) }.toMutableMap()
+        c.putAll(mapOf(fe to 7, 253 to 10, 55 to 10, 258 to 10))
+        for ((id, nv) in listOf(fe to 10, medicar to 1, montar to 1, caballeria to 5, proteccionDivina to 2)) {
+            assertEquals(id, SeguirBuild.siguienteHabilidad(cruzado, c)?.id); c[id] = nv
+        }
+        assertNull(SeguirBuild.siguienteHabilidad(cruzado, c))
+        // Uno de antes con Protección Divina 3 y puntos libres: sigue por Montar Peco Peco.
+        val deAntes = HashMap(c).apply { put(proteccionDivina, 3); put(montar, 0); put(caballeria, 0) }
+        assertEquals(montar, SeguirBuild.siguienteHabilidad(cruzado, deAntes)?.id)
     }
 
     @Test fun `el pedido es el del boton Montar del juego y los reintentos se espacian`() {
