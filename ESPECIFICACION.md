@@ -10006,7 +10006,9 @@ Se revisó todo lo que hace la app sola, personaje por personaje, en cada caso:
   - con la principal en su plaza, los del grupo sin bolsa común seguían dejando el botín «para que lo recoja tu principal», que no
     estaba;
   - el piloto de misiones de cada acompañante (su cola, su pausa, lo que quitaste) se perdía al cambiar de modo, soltarlo a mano y
-    volver, o detener y volver a conectar.
+    volver, o detener y volver a conectar;
+  - con la app arrancada sin la principal (a mano), no se leía el límite de refino que elegiste para cada pieza ni lo medido de cada uno,
+    y el piloto de misiones de los acompañantes no sabía dónde cae más cada objeto: eso se ponía solo al arrancar la principal.
 - **La pantalla:**
   - lo que pedías en la ficha de un acompañante que se acababa de desconectar le caía a la principal: su build, su límite, «a mano»;
   - los botones de la ficha de un acompañante (build, piloto, misión, tienda, munición, «Ir») decían que sí aunque no estuviera
@@ -10064,6 +10066,8 @@ principal sale con ella. Lo que tomó él no.
 - Con la principal en su plaza, los del grupo sin bolsa común recogen lo suyo.
 - El piloto de misiones de cada acompañante sigue al reconectarse la misma cuenta y personaje en su ranura (su cola, su pausa, lo que
   quitaste), como el de la principal.
+- El límite de refino de cada pieza, lo medido de cada personaje y dónde cae más cada objeto se cargan al arrancar el servicio, con o sin
+  la principal.
 
 **7. La pantalla.**
 - Lo que pides para un personaje que ya no está («No lo encuentro.») no le cae a otro.

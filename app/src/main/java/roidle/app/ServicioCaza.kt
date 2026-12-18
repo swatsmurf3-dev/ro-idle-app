@@ -320,6 +320,16 @@ class ServicioCaza : Service() {
                 casillas = CasillasDelJuego(this, r)
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
+                // Lo que el autopiloto guarda y lee de cada personaje, también sin la principal en la app (v1.276: antes solo al arrancarla, y
+                // el plan de equipo de los acompañantes sin ella no veía el límite de refino que elegiste para cada pieza).
+                Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
+                Autopiloto.alGuardarMedidor = { nombre, m -> Preferencias.guardarMedidor(this, nombre, m.aTexto()) }
+                Autopiloto.alCargarMedidor = { nombre -> Preferencias.medidor(this, nombre) }
+                Autopiloto.limiteDeRefino = { nombre, itemId -> Preferencias.limiteRefino(this, nombre, itemId) }
+                Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
+                // El piloto de misiones de cada uno junta cada objeto donde cae más (v1.200), con el botín del Codex si llegó (si no, el de la
+                // wiki); también el de los acompañantes sin la principal en la app (v1.276).
+                roidle.nucleo.PilotoDeMisiones.probabilidadDeDrop = { mob, item -> (Registro.datos.monstruos[mob]?.drops?.filter { it.first == item }?.maxOfOrNull { it.second } ?: 0) / 10_000.0 }
                 Registro.historial.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("datos",null))
                 Registro.runasCaidas.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("runas",null))
                 Registro.progreso.cargar(getSharedPreferences("historial-combate",Context.MODE_PRIVATE).getString("progreso",null))
@@ -395,13 +405,6 @@ class ServicioCaza : Service() {
         }
         Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
         s.iniciar(cuenta, config, System.currentTimeMillis())
-        Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
-        Autopiloto.alGuardarMedidor = { nombre, m -> Preferencias.guardarMedidor(this, nombre, m.aTexto()) }
-        Autopiloto.alCargarMedidor = { nombre -> Preferencias.medidor(this, nombre) }
-        Autopiloto.limiteDeRefino = { nombre, itemId -> Preferencias.limiteRefino(this, nombre, itemId) }
-        Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
-        // El piloto de misiones junta cada objeto donde cae más (v1.200), con el botín del Codex si llegó (si no, el de la wiki).
-        roidle.nucleo.PilotoDeMisiones.probabilidadDeDrop = { mob, item -> (Registro.datos.monstruos[mob]?.drops?.filter { it.first == item }?.maxOfOrNull { it.second } ?: 0) / 10_000.0 }
         // Con el piloto de misiones o el pase decidiendo el mapa, ellos eligen (si no, se peleaban: el autopiloto lo sacaba
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
         // El pase solo manda mientras tiene mapa: si al morir lo dejó (2 muertes ahí), el autopiloto elige uno más seguro en vez
