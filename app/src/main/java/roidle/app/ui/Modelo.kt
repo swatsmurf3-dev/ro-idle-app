@@ -193,6 +193,39 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val textos: List<String>,
     val explicacion: String,
     val porLider: Boolean = false,
+    /** Tu grupo (v1.280): el nombre, quién va en el grupo y quién por su cuenta, y las reglas. */
+    val grupo: TuGrupoVista? = null,
+)
+
+/**
+ * Tu grupo (v1.280, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
+ * seleccionar el nombre del grupo»). [nombre]: el que elegiste (vacío = el del líder, [lider]); [nombreAhora]: cómo se llama el grupo armado
+ * ahora (null sin grupo); [filas]: cada cuenta con su lugar; [resumen]: «3 en el grupo · 1 por su cuenta»; [expRepartida] y [botinComun]: las
+ * reglas que el líder le pide al juego.
+ */
+@Immutable data class TuGrupoVista(
+    val nombre: String,
+    val lider: String,
+    val filas: List<FilaTuGrupo>,
+    val resumen: String,
+    val expRepartida: Boolean,
+    val botinComun: Boolean,
+    val nombreAhora: String? = null,
+)
+
+/**
+ * Una cuenta en Tu grupo: [ranura] null es la principal; [detalle], su clase y nivel (o «sin conectar»); [lugar], «Líder», «En el grupo», «Por su
+ * cuenta» o «No se conecta»; [enGrupo], su interruptor; [sePuedeCambiar], si el interruptor se ve.
+ */
+@Immutable data class FilaTuGrupo(
+    val ranura: Int?,
+    val nombre: String,
+    val detalle: String,
+    val icono: String,
+    val lugar: String,
+    val enGrupo: Boolean,
+    val lider: Boolean = false,
+    val sePuedeCambiar: Boolean = false,
 )
 
 /**

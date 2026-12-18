@@ -1491,7 +1491,7 @@ class Sesion(
         // y tiraba esa config (las pociones compradas nunca llegaban a las listas del bot). Primero llega y la guarda; después el
         // grupo lo lleva con el líder.
         val ocupado = enMandado || canalPedido != null || muerteMapa != null || turnoDePraca != null || viajeConConfig
-        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado, seguirAlLider = !noSeguirAlLider)) {
+        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado, seguirAlLider = !noSeguirAlLider, trabado = torreActiva?.terminado == false)) {
             // Yendo a la Torre o adentro (v1.222) los 4 van juntos y el grupo queda trabado: nada de seguir, llamar, invitar, sacar, salir
             // ni pasar la corona (un grupo que cambia no puede entrar); solo pedir el estado.
             if (torreActiva?.terminado == false && a != CoordinadorDeGrupo.Accion.PedirEstado) continue

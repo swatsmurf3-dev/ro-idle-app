@@ -16,10 +16,11 @@ object Perfiles {
 
     /**
      * El grupo de un equipo, como lo guarda la app (Preferencias.Grupo). [independientes] (v1.269): con el grupo apagado, los acompañantes igual
-     * se conectan y cada uno juega por su cuenta ([ModoDeJuego.CADA_UNO]).
+     * se conectan y cada uno juega por su cuenta ([ModoDeJuego.CADA_UNO]). [nombre] (v1.280): el nombre del grupo que elegiste (vacío = el del
+     * líder; [NombreDelGrupo]).
      */
     data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean,
-                     val diferenciaEntrada: Int?, val independientes: Boolean = false)
+                     val diferenciaEntrada: Int?, val independientes: Boolean = false, val nombre: String = "")
 
     /**
      * Un equipo guardado. [acompanantes], [soloApoyo] y [porSuCuenta] (v1.269: con el grupo, el que juega por su cuenta) van por ranura (la 1
@@ -90,7 +91,8 @@ object Perfiles {
             .apply {
                 p.grupo?.let { g ->
                     put("g", JSONObject().put("activo", g.activo).put("lider", g.lider).put("otros", g.otros).put("exp", g.expRepartida)
-                        .put("botin", g.botinComun).put("dif", g.diferenciaEntrada ?: 0).apply { if (g.independientes) put("cada", true) })
+                        .put("botin", g.botinComun).put("dif", g.diferenciaEntrada ?: 0).apply { if (g.independientes) put("cada", true) }
+                        .apply { if (g.nombre.isNotBlank()) put("nombre", g.nombre) })
                 }
             })
     }.toString()
@@ -111,7 +113,7 @@ object Perfiles {
             val suya = (0 until acs.length()).map { acs.optJSONObject(it)?.optBoolean("suya", false) == true }.takeIf { l -> l.any { it } } ?: emptyList()
             val g = o.optJSONObject("g")?.let { x ->
                 Grupo(x.optBoolean("activo", false), x.optString("lider"), x.optString("otros"), x.optBoolean("exp", true), x.optBoolean("botin", true),
-                    x.optInt("dif", 0).takeIf { it > 0 }, x.optBoolean("cada", false))
+                    x.optInt("dif", 0).takeIf { it > 0 }, x.optBoolean("cada", false), NombreDelGrupo.limpio(x.optString("nombre")))
             }
             out += Perfil(nombre, cuenta(o.optJSONObject("p")), cuentas, apoyo, g, suya)
             if (out.size >= MAX_PERFILES) break

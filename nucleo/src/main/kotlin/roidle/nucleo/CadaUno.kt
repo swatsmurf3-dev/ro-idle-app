@@ -29,6 +29,64 @@ object CadaUno {
 }
 
 /**
+ * Tu grupo (v1.280, Ajustes › Tu grupo; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes»): cada cuenta
+ * en una fila con su lugar. Con «Juntos en grupo», la principal lo lidera (es la que elige el mapa) y cada acompañante va con el grupo o por su
+ * cuenta (su interruptor, el mismo «Por su cuenta» de su ficha). Con «Cada uno por su cuenta», poner a uno en el grupo pasa a «Juntos» con los
+ * demás por su cuenta: así se arma un grupo con algunos y el resto sigue solo. Con «Solo la principal» los acompañantes no se conectan.
+ */
+object TuGrupo {
+    enum class Lugar(val texto: String) {
+        LIDER("Líder"), EN_EL_GRUPO("En el grupo"), POR_SU_CUENTA("Por su cuenta"), NO_SE_CONECTA("No se conecta"),
+    }
+
+    /** Un acompañante guardado: su nombre (vacío si todavía no se sabe), su ranura y si lo marcaste «Por su cuenta». */
+    data class Acompanante(val nombre: String, val ranura: Int, val marcado: Boolean)
+
+    /** Una fila: [ranura] null es la principal; [sePuedeCambiar], si su interruptor cambia algo. */
+    data class Fila(val nombre: String, val ranura: Int?, val lugar: Lugar, val sePuedeCambiar: Boolean)
+
+    fun filas(modo: ModoDeJuego, principal: String, acompanantes: List<Acompanante>): List<Fila> {
+        val arriba = Fila(principal, null, when (modo) {
+            ModoDeJuego.JUNTOS -> Lugar.LIDER
+            ModoDeJuego.CADA_UNO -> Lugar.POR_SU_CUENTA
+            ModoDeJuego.SOLO_PRINCIPAL -> Lugar.POR_SU_CUENTA
+        }, false)
+        return listOf(arriba) + acompanantes.sortedBy { it.ranura }.map { a ->
+            when (modo) {
+                ModoDeJuego.JUNTOS -> Fila(a.nombre, a.ranura, if (a.marcado) Lugar.POR_SU_CUENTA else Lugar.EN_EL_GRUPO, true)
+                ModoDeJuego.CADA_UNO -> Fila(a.nombre, a.ranura, Lugar.POR_SU_CUENTA, true)
+                ModoDeJuego.SOLO_PRINCIPAL -> Fila(a.nombre, a.ranura, Lugar.NO_SE_CONECTA, false)
+            }
+        }
+    }
+
+    /** Cuántos van en el grupo (el líder incluido). */
+    fun enElGrupo(filas: List<Fila>): Int = filas.count { it.lugar == Lugar.LIDER || it.lugar == Lugar.EN_EL_GRUPO }
+
+    /** «3 en el grupo · 1 por su cuenta», «Cada uno por su cuenta», «Solo tu principal». */
+    fun resumen(filas: List<Fila>): String {
+        val grupo = enElGrupo(filas)
+        val solos = filas.count { it.lugar == Lugar.POR_SU_CUENTA }
+        if (grupo == 0) return if (filas.any { it.lugar == Lugar.NO_SE_CONECTA }) "Solo tu principal" else "Cada uno por su cuenta"
+        return listOfNotNull("$grupo en el grupo", if (solos > 0) "$solos por su cuenta" else null).joinToString(" · ")
+    }
+
+    /** Lo que queda al tocar un interruptor: el modo y las ranuras marcadas «Por su cuenta». */
+    data class Cambio(val modo: ModoDeJuego, val marcados: Set<Int>)
+
+    /**
+     * El interruptor de [ranura] ([enGrupo]: lo pusiste en el grupo). [marcados]: las ranuras marcadas «Por su cuenta»; [todas], las de tus
+     * acompañantes guardados. Con «Cada uno por su cuenta», ponerlo en el grupo pasa a «Juntos» con todos los demás marcados (siguen solos);
+     * con «Solo la principal» no cambia nada (no se conectan).
+     */
+    fun alCambiar(modo: ModoDeJuego, marcados: Set<Int>, todas: Set<Int>, ranura: Int, enGrupo: Boolean): Cambio = when (modo) {
+        ModoDeJuego.JUNTOS -> Cambio(modo, if (enGrupo) marcados - ranura else marcados + ranura)
+        ModoDeJuego.CADA_UNO -> if (enGrupo) Cambio(ModoDeJuego.JUNTOS, todas - ranura) else Cambio(modo, marcados)
+        ModoDeJuego.SOLO_PRINCIPAL -> Cambio(modo, marcados)
+    }
+}
+
+/**
  * El mapa de un personaje que juega por su cuenta (v1.269): lo mismo que el autopiloto con la principal sola (lo que rinde según el motor:
  * el zeny más la décima parte de la EXP, o la EXP si tiene un bono de EXP para aprovechar; sin los mapas de riesgo ni los que matan más de lo
  * que se tolera) y no cambia por menos del 15 % (si no, iría y vendría). Sin las medidas de la principal (son de ella): lo calculado. Y con

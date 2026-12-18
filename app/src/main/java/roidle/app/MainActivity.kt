@@ -889,7 +889,7 @@ class MainActivity : ComponentActivity() {
             if (textoDiferencia.isNotEmpty() && rango == null) { toast("Escribe una diferencia de 1 a 99 o déjala vacía."); return@boton }
             campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
             val antes = Preferencias.grupo(this)
-            Preferencias.guardarGrupo(this, Preferencias.Grupo(antes.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin, rango, antes.independientes))
+            Preferencias.guardarGrupo(this, Preferencias.Grupo(antes.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin, rango, antes.independientes, antes.nombre))
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             repintar()
         })

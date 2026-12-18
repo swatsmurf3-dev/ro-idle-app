@@ -10498,3 +10498,81 @@ Crux Divinum)»). Le faltaban 6 puntos de Cruzado para Montar Peco Peco 1 y Maes
   Caballero a pie salen iguales a los que tenía el repositorio.
 - Es la v1.279: la v1.276, la v1.277 y la v1.278 ya están en `main` (las misiones solas, las cartas aparte y lo de cada uno para
   todos); la adaptación abierta (PR #16, la Torre sin Fin de la 1.2.0 y la Navidad de Lutie) también dice v1.276.
+
+## Tu grupo: quién va en el grupo, quién por su cuenta y cómo se llama (v1.280, 18-dic-2026)
+
+**Pedido** (Angel): «Necesito mejorar más la aplicación, actualmente solo es en grupo o solos, pero no puedo seleccionar quiénes pueden hacer
+grupo y quiénes serían independientes, también quisiera poder seleccionar el nombre del grupo etc».
+
+### Lo que había
+
+- En Ajustes › Cómo juegan tus cuentas solo estaban «Juntos», «Cada uno» y «Solo principal»: todos en el grupo o todos solos.
+- Dejar a uno «Por su cuenta» con «Juntos» ya se podía desde la v1.269, pero solo desde la ficha de cada acompañante (el mando «Juega»),
+  de a uno y con el acompañante conectado. No se veía de un vistazo quién iba con quién.
+- El grupo siempre se llamaba como el personaje del líder (v1.268). Las reglas (EXP en partes iguales, botín en bolsa común) solo estaban en
+  «Más ajustes», la pantalla vieja.
+
+### Lo que dice el juego
+
+- La ventana «Criar grupo» tiene «Nome do grupo»: hasta 23 letras (`maxlength="23"`) y «Vazio usa o nome do seu personagem». La app ya lo
+  creaba con la misma acción (`criar`, con `nome`).
+- No hay forma de cambiarle el nombre a un grupo armado: entre las acciones del cliente no hay ninguna para eso (sí `trocar-nome-da-guilda`,
+  que es del clan).
+- El estado del grupo (`ZC_RAGIDLE_GRUPO`) trae `grupo.nome`: es el título de la ventana Grupo del juego.
+
+### Qué cambia
+
+**1. Ajustes › Tu grupo** (debajo de «Cómo juegan tus cuentas», con acompañantes guardados y sin «Solo principal»):
+- **Nombre del grupo**: un campo de hasta 23 letras con «Guardar». Vacío, el grupo se llama como el líder (lo de antes). Debajo dice cómo se
+  llama ahora el grupo armado.
+- **Cada cuenta en una fila** (las guardadas, aunque no estén conectadas), con su clase y nivel y su lugar:
+  - la principal, «Líder · elige el mapa» (la corona): siempre va en el grupo, porque es la que elige el mapa;
+  - cada acompañante, con un interruptor: encendido va en el grupo y sigue al líder; apagado juega por su cuenta (su mapa, sus misiones, su
+    tienda). Es el mismo «Por su cuenta» de su ficha: se cambia en los dos lados.
+  - debajo, «3 en el grupo · 1 por su cuenta».
+- **Con «Cada uno por su cuenta»**, poner a uno en el grupo pasa a «Juntos» con los demás marcados «Por su cuenta»: se arma un grupo de tu
+  principal con él y el resto sigue solo. Así se elige un grupo con algunos sin ir uno por uno.
+- **Las reglas** (con «Juntos»): «EXP en partes iguales» y «Botín en bolsa común», los mismos de «Más ajustes».
+- El texto de «Juntos» y de «Cada uno» dice que esto está en «Tu grupo».
+- Jugando juntos, el nombre elegido es el título de la pestaña Grupo (antes, el perfil en uso o «Tu grupo», que siguen si no hay nombre).
+- Si el líder es otro personaje escrito en «Más ajustes» (no la principal), su fila dice «Líder» y la principal, «En el grupo».
+
+**2. El grupo con el nombre que elegiste** (`NombreDelGrupo`, `ConfigDeGrupo.nombre`, `EstadoDeGrupo.nombre`):
+- El líder lo crea con ese nombre (sin espacios de más y cortado a 23 letras, como el juego).
+- Los tuyos aceptan la invitación de un grupo con ese nombre (además de la del líder, que la app reconoce siempre). Un grupo de otro jugador
+  con otro nombre, no.
+- **El grupo ya armado con otro nombre se rehace:** el juego no deja cambiarle el nombre, así que el líder sale («el grupo se llama «Arkan» y
+  elegiste «Los de Payon»; el juego no deja cambiarle el nombre, así que lo vuelvo a crear»), lo crea enseguida con el nombre nuevo y los
+  demás salen solos del viejo (ya lo hacían en un grupo sin su líder) y entran al nuevo. Como mucho dos veces por nombre y cada 5 minutos
+  (si el juego lo guardara de otra manera, no queda saliendo y entrando); no en medio de un mandado ni en la Torre sin Fin (ahí el grupo
+  está trabado: espera sin gastar un intento). Sin nombre
+  elegido no rehace nada: el grupo con el nombre del líder, o el de antes de la v1.268, sigue sirviendo.
+- Se guarda con el grupo (`g_nombre`) y en los perfiles de equipo (su grupo lleva el nombre; los perfiles de antes quedan sin nombre).
+
+### Lo que queda (para Angel)
+
+- **Elegir otro líder** desde Tu grupo no está. La principal es la que elige el mapa (el autopiloto); con un acompañante de líder, la
+  principal pasa a ser «del grupo de otro» y nadie elegiría el mapa. Se puede seguir escribiendo en «Más ajustes» (para el líder en el
+  navegador). Si lo quieres, habría que llevar el autopiloto al líder elegido.
+- **Que la principal juegue por su cuenta** mientras algunos acompañantes van juntos (un grupo sin la principal): por lo mismo, no está.
+- **Dos grupos a la vez** (por ejemplo dos y dos): el juego deja un grupo por personaje, pero la app arma uno solo (el de tu líder).
+
+### Comprobar en vivo
+
+- Ajustes › Tu grupo: escribir un nombre y «Guardar». Con el grupo armado, en Actividad «Grupo: salgo del grupo (el grupo se llama «…» y
+  elegiste «…»…)» y después «Grupo: creo el grupo privado «…»»; en el juego, la ventana Grupo con ese nombre y los demás adentro en un
+  minuto.
+- Apagar a uno: sale del grupo y en su ficha dice «Por su cuenta». Con «Cada uno», encender a uno: «Ahora juegan juntos…» y «Juntos» arriba.
+
+### Comprobado
+
+- `TuGrupoV280Test` (núcleo, 10 pruebas): el nombre limpio y cortado como el juego; el estado del grupo trae su nombre; el líder lo crea
+  con el elegido; los tuyos lo aceptan (y no otro nombre); el grupo con otro nombre se rehace dos veces como mucho y cada 5 min, y con otro
+  nombre elegido vuelve a contar; no se rehace con el nombre ya puesto, sin nombre elegido, sin saber el nombre, en un mandado, en la Torre
+  ni siendo miembro; el perfil guarda el nombre; las filas de Tu grupo en cada modo, el resumen y el interruptor de cada uno (con «Cada uno», pasa a
+  «Juntos» con los demás por su cuenta).
+- `GrupoV268Test`, `RevisionV212Test`, `CadaUnoV269Test`, `PerfilesTest` y las demás del grupo, igual. El núcleo entero: 225 archivos de
+  prueba, 1.337 pruebas, todas bien.
+- La app: `AppRealTest.tuGrupoEnAjustes` (la app de verdad: las filas aunque no estén conectadas, el nombre limpio y guardado, sacar a uno
+  del grupo, armar uno desde «Cada uno», «Solo principal» no cambia nada, las reglas, el título de Grupo, y la captura `24-real-tu-grupo`) y la captura
+  `11d-ajustes-tu-grupo-cada-uno`. En «Pruebas».

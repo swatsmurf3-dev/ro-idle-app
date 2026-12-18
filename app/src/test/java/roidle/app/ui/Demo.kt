@@ -291,10 +291,29 @@ object Demo {
     /** Cómo juegan tus cuentas (v1.269): [elegido] 0 juntos · 1 cada uno por su cuenta · 2 solo la principal. */
     fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
         0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
-            "de todos. En la ficha de cada uno puedes dejar a alguno «Por su cuenta»."
-        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda."
+            "de todos. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
+        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda. " +
+            "Para que algunos jueguen juntos, ponlos en el grupo abajo, en «Tu grupo»."
         else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
-    })
+    }, grupo = tuGrupo(elegido))
+
+    /**
+     * Tu grupo (v1.280): juntos, Arkan lidera, Bruma y Lumen van con él y Vesper juega por su cuenta; el grupo se llama «Los de Payon» y todavía
+     * está armado como «Arkan» (el líder lo vuelve a crear). Cada uno por su cuenta, todos así.
+     */
+    fun tuGrupo(elegido: Int): TuGrupoVista? {
+        if (elegido == 2) return null
+        val juntos = elegido == 0
+        fun suya(nombre: String, ranura: Int, detalle: String, icono: String, enGrupo: Boolean) =
+            FilaTuGrupo(ranura, nombre, detalle, icono, if (enGrupo && juntos) "En el grupo" else "Por su cuenta", enGrupo && juntos, sePuedeCambiar = true)
+        return TuGrupoVista(if (juntos) "Los de Payon" else "", "Arkan", listOf(
+            if (juntos) FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Líder · elige el mapa", true, lider = true)
+            else FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Por su cuenta", false),
+            suya("Bruma", 0, "Espadachín · Nv. 55", "sword", true),
+            suya("Vesper", 1, "Pistolero · Nv. 61", "crosshair", false),
+            suya("Lumen", 2, "Sacerdote · Nv. 71", "cross", true),
+        ), if (juntos) "3 en el grupo · 1 por su cuenta" else "Cada uno por su cuenta", true, true, nombreAhora = if (juntos) "Arkan" else null)
+    }
 
     /**
      * Bruma por su cuenta (v1.270): caza en su mapa, con su piloto y lo que le conviene. [propuesto]: el mapa que le conviene (con «Ir»);

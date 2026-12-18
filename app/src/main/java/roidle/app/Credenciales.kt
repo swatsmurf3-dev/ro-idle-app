@@ -198,7 +198,7 @@ object Credenciales {
         val g = Preferencias.grupo(contexto)
         return roidle.nucleo.Perfiles.Perfil(nombre, cuenta(""), (0 until Acompanantes.MAX).map { cuenta(pre(it)) },
             (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "soloApoyo", false) },
-            roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes),
+            roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre),
             (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "porSuCuenta", false) })
     }
 
@@ -226,7 +226,7 @@ object Credenciales {
         }
         e.putString("perfil_activo", perfil.nombre).apply()
         activoLeido = perfil.nombre
-        perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes)) }
+        perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre)) }
     }
 
     /** Borra el perfil [nombre]. */

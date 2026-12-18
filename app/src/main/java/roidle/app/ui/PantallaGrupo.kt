@@ -64,7 +64,10 @@ fun PantallaGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
 
 // ── Cabecera ─────────────────────────────────────────────────────────────────────────────────
 
-/** El nombre del grupo (el perfil en uso; tocarlo abre Ajustes, donde se cambia), cómo están y «Pausar». */
+/**
+ * El nombre del grupo (v1.280: el que elegiste en Ajustes › Tu grupo, jugando juntos; si no, el perfil en uso; tocarlo abre Ajustes, donde se
+ * cambia), cómo están y «Pausar».
+ */
 @Composable
 private fun CabeceraDeGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     val c = ro
@@ -73,7 +76,7 @@ private fun CabeceraDeGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             // Todo el ancho que deja «Pausar» (con un Spacer de peso al lado, el nombre se cortaba a la mitad: «Gremio …»).
             Row(Modifier.weight(1f).heightIn(min = 44.dp).clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.AJUSTES) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Texto(v.perfiles.firstOrNull { it.enUso }?.nombre ?: "Tu grupo", cifra(21f, c.tinta, peso = 700), Modifier.weight(1f, fill = false), lineas = 1)
+                Texto(tituloDelGrupo(v), cifra(21f, c.tinta, peso = 700), Modifier.weight(1f, fill = false), lineas = 1)
                 Icono("chevron-down", c.tinta2, 18f, trazo = 2.2f)
             }
             Row(Modifier.heightIn(min = 40.dp).presionable { nav.aviso.mostrar(control.pausarTodo(!v.pausados)) }.background(c.superficie, Pildora)
@@ -85,6 +88,10 @@ private fun CabeceraDeGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         Texto(resumenDelGrupo(v), letra(12.5f, 500, c.tinta2), lineas = 1)
     }
 }
+
+/** El título de Grupo: el nombre que elegiste para el grupo (jugando juntos; v1.280), el perfil en uso o «Tu grupo». */
+fun tituloDelGrupo(v: VistaApp): String =
+    v.juego?.takeIf { it.elegido == 0 }?.grupo?.nombre?.takeIf { it.isNotBlank() } ?: v.perfiles.firstOrNull { it.enUso }?.nombre ?: "Tu grupo"
 
 /**
  * «4 cuentas · 3 cazando · 1 detenido» (o «en pausa»); con «Cada uno por su cuenta», «cada uno por su cuenta» y, juntos, cuántos van

@@ -62,6 +62,8 @@ import roidle.app.ui.MejorOpcionVista
 import roidle.app.ui.MetaMapa
 import roidle.app.ui.MisionVista
 import roidle.app.ui.ModoDeJuegoVista
+import roidle.app.ui.TuGrupoVista
+import roidle.app.ui.FilaTuGrupo
 import roidle.app.ui.PilotoVista
 import roidle.app.ui.PorSuCuentaVista
 import roidle.app.ui.MonstruoEvitable
@@ -739,16 +741,122 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val elegido = Preferencias.grupo(act).modo
         val ahora = ServicioCaza.modoDeJuegoAhora()
         return ModoDeJuegoVista(elegido.ordinal, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, explicacionDeModo(elegido),
-            porLider = ahora != null && ahora != elegido)
+            porLider = ahora != null && ahora != elegido, grupo = parte("tu grupo", null) { tuGrupoVista(Preferencias.grupo(act), elegido) })
+    }
+
+    // ── Tu grupo (v1.280) ────────────────────────────────────────────────────────────────────────
+
+    /** El nombre de la principal: el que dio el juego o el escrito (no una ranura); si no se sabe, «Tu principal». */
+    private fun nombreDeLaPrincipal(): String =
+        (if (Registro.activo) Registro.nombrePersonaje.trim() else "").ifBlank { Credenciales.leer(act).personaje.trim().takeIf { it.toIntOrNull() == null }.orEmpty() }
+            .ifBlank { "Tu principal" }
+
+    /**
+     * Tu grupo (v1.280, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
+     * seleccionar el nombre del grupo»): cada cuenta guardada con su lugar ([roidle.nucleo.TuGrupo]), aunque no esté conectada; el nombre del grupo
+     * y las reglas. Con un líder escrito en «Más ajustes» que no es la principal, ese es el líder.
+     */
+    private fun tuGrupoVista(g: Preferencias.Grupo, modo: roidle.nucleo.ModoDeJuego): TuGrupoVista {
+        val principal = nombreDeLaPrincipal()
+        val pjs = personajes()
+        val acs = Credenciales.acompanantes(act).map { (r, cu) ->
+            val nombre = Acompanantes.de(r)?.nombre?.trim()?.takeIf { it.isNotBlank() } ?: cu.personaje.trim().takeIf { it.toIntOrNull() == null }.orEmpty()
+            roidle.nucleo.TuGrupo.Acompanante(nombre, r, Credenciales.porSuCuenta(act, r))
+        }
+        val filas = roidle.nucleo.TuGrupo.filas(modo, principal, acs)
+        val otroLider = g.lider.trim().takeIf { it.isNotBlank() && !it.equals(principal, true) && modo == roidle.nucleo.ModoDeJuego.JUNTOS }
+        val lider = otroLider ?: principal
+        return TuGrupoVista(
+            nombre = g.nombre,
+            lider = lider,
+            filas = filas.map { f ->
+                val x = pjs.firstOrNull { it.ranura == f.ranura }
+                val esLider = if (otroLider == null) f.lugar == roidle.nucleo.TuGrupo.Lugar.LIDER else f.nombre.equals(otroLider, true)
+                val detalle = x?.let { p -> try { listOfNotNull(p.claseNombre?.takeIf { it.isNotBlank() }, p.nivel?.let { "Nv. $it" }).joinToString(" · ") } catch (e: Exception) { "" } }
+                    .orEmpty().ifBlank { if (x == null) "sin conectar" else "conectando" }
+                val lugar = when {
+                    esLider -> roidle.nucleo.TuGrupo.Lugar.LIDER.texto + (if (f.ranura == null) " · elige el mapa" else "")
+                    f.ranura == null && otroLider != null -> roidle.nucleo.TuGrupo.Lugar.EN_EL_GRUPO.texto
+                    else -> f.lugar.texto
+                }
+                FilaTuGrupo(f.ranura, f.nombre.ifBlank { "Cuenta ${(f.ranura ?: 0) + 1}" }, detalle, iconoDeClase(x?.claseId), lugar,
+                    enGrupo = esLider || f.lugar == roidle.nucleo.TuGrupo.Lugar.EN_EL_GRUPO || (f.ranura == null && otroLider != null),
+                    lider = esLider, sePuedeCambiar = f.sePuedeCambiar && !esLider)
+            },
+            resumen = roidle.nucleo.TuGrupo.resumen(filas),
+            expRepartida = g.expRepartida,
+            botinComun = g.botinComun,
+            nombreAhora = Registro.grupo?.takeIf { it.enGrupo && modo == roidle.nucleo.ModoDeJuego.JUNTOS }?.nombre?.trim()?.ifBlank { null },
+        )
+    }
+
+    override fun nombreDelGrupo(nombre: String): String? {
+        val g = Preferencias.grupo(act)
+        val nuevo = roidle.nucleo.NombreDelGrupo.limpio(nombre)
+        if (nuevo == g.nombre) return null
+        Preferencias.guardarGrupo(act, g.copy(nombre = nuevo))
+        val conectada = ServicioCaza.aplicarGrupoYa()
+        pulso++
+        Registro.avisarPantalla()
+        Registro.anotar("Grupo: " + (if (nuevo.isEmpty()) "el grupo vuelve a llamarse como el líder." else "el grupo se va a llamar «$nuevo»."))
+        val como = nuevo.ifEmpty { "como el líder" }.let { if (nuevo.isEmpty()) it else "«$it»" }
+        val armado = Registro.grupo?.takeIf { it.enGrupo }?.nombre?.trim().orEmpty()
+        return when {
+            g.modo != roidle.nucleo.ModoDeJuego.JUNTOS -> "Guardado: el grupo se va a llamar $como cuando jueguen juntos."
+            !conectada -> "Guardado: el grupo se va a llamar $como al conectar."
+            nuevo.isNotEmpty() && armado.isNotEmpty() && armado != nuevo ->
+                "El grupo se va a llamar $como. El juego no deja cambiarle el nombre a un grupo armado: el líder lo vuelve a crear (los demás entran solos en un minuto)."
+            else -> "El grupo se va a llamar $como."
+        }
+    }
+
+    override fun enElGrupo(ranura: Int, si: Boolean): String? {
+        val g = Preferencias.grupo(act)
+        val todas = Credenciales.acompanantes(act).map { it.first }.toSet()
+        if (ranura !in todas) return "Esa cuenta ya no está guardada."
+        if (g.modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) return "Con «Solo la principal» tus acompañantes no se conectan: elige «Juntos» arriba."
+        val marcados = todas.filter { Credenciales.porSuCuenta(act, it) }.toSet()
+        val c = roidle.nucleo.TuGrupo.alCambiar(g.modo, marcados, todas, ranura, si)
+        val nombre = Acompanantes.de(ranura)?.quien() ?: Credenciales.leerAcompanante(act, ranura).personaje.trim().takeIf { it.isNotBlank() && it.toIntOrNull() == null }
+            ?: "La cuenta ${ranura + 1}"
+        if (g.lider.isNotBlank() && Acompanantes.de(ranura)?.nombre?.equals(g.lider.trim(), true) == true) return "$nombre es el líder: siempre va en el grupo."
+        if (c.modo == g.modo && c.marcados == marcados) return null
+        todas.forEach { r -> Credenciales.guardarPorSuCuenta(act, r, r in c.marcados) }
+        Acompanantes.lista.forEach { a -> a.marcadoPorSuCuenta = a.ranura in c.marcados }
+        val pasoAJuntos = c.modo != g.modo
+        if (pasoAJuntos) Preferencias.guardarGrupo(act, g.conModo(c.modo))
+        ServicioCaza.aplicarGrupoYa()
+        pulso++
+        Registro.avisarPantalla()
+        return when {
+            pasoAJuntos -> "Ahora juegan juntos: $nombre va en el grupo de tu principal y los demás siguen por su cuenta."
+            si -> "$nombre va en el grupo: entra y sigue al líder."
+            else -> "$nombre juega por su cuenta: sale del grupo, elige su mapa y hace sus misiones, su pase, sus cartas y su equipo."
+        }
+    }
+
+    override fun reglaDelGrupo(regla: Int, si: Boolean): String? {
+        val g = Preferencias.grupo(act)
+        val nuevo = when (regla) { 0 -> g.copy(expRepartida = si); 1 -> g.copy(botinComun = si); else -> return null }
+        if (nuevo == g) return null
+        Preferencias.guardarGrupo(act, nuevo)
+        ServicioCaza.aplicarGrupoYa()
+        pulso++
+        Registro.avisarPantalla()
+        return when (regla) {
+            0 -> if (si) "EXP en partes iguales: el líder se lo pide al juego." else "EXP para quien mata: el líder se lo pide al juego."
+            else -> if (si) "Botín en bolsa común: el líder se lo pide al juego." else "Sin bolsa común: cada uno se queda con lo que suelta el monstruo que mata."
+        }
     }
 
     private fun explicacionDeModo(m: roidle.nucleo.ModoDeJuego): String = when (m) {
         roidle.nucleo.ModoDeJuego.JUNTOS -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo " +
-            "caza lo de las misiones de todos. En la ficha de cada uno puedes dejar a alguno «Por su cuenta»."
+            "caza lo de las misiones de todos. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
         roidle.nucleo.ModoDeJuego.CADA_UNO -> "Cada cuenta juega sola, sin grupo: elige su mapa (si se puede, uno distinto del de tus otras cuentas), " +
             "hace sus misiones con su propio piloto, su prueba de clase y sus cursos del Eden, mejora su equipo y va sola a la tienda. Con sus " +
             "interruptores encendidos, también busca las piezas de su build, las cartas que le faltan a su cuenta y su Pase de Batalla, él solo " +
-            "y con sus números. Su mapa, su piloto y sus misiones se ven y se cambian en su ficha. La Torre sin Fin necesita el grupo de 4: así no sube."
+            "y con sus números. Su mapa, su piloto y sus misiones se ven y se cambian en su ficha. La Torre sin Fin necesita el grupo de 4: así no sube. " +
+            "Para que algunos jueguen juntos, ponlos en el grupo abajo, en «Tu grupo»."
         roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
     }
 

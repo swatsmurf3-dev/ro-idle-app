@@ -42,6 +42,14 @@ interface ControlUi {
     fun modoDeJuego(modo: Int): String? = null
     /** El interruptor «Por su cuenta» de un acompañante (con «Juntos en grupo»). */
     fun porSuCuenta(clave: String, si: Boolean): String? = null
+
+    // ── Tu grupo (v1.280) ─────────────────────────────────────────────────────────────────────
+    /** El nombre del grupo (vacío = el del líder). */
+    fun nombreDelGrupo(nombre: String): String? = null
+    /** El acompañante de [ranura] va en el grupo ([si]) o por su cuenta (con «Cada uno por su cuenta», ponerlo en el grupo pasa a «Juntos»). */
+    fun enElGrupo(ranura: Int, si: Boolean): String? = null
+    /** Las reglas del grupo: 0 EXP en partes iguales · 1 botín en bolsa común. */
+    fun reglaDelGrupo(regla: Int, si: Boolean): String? = null
     /** «Ir»: el acompañante que juega por su cuenta va ya al mapa que le conviene. */
     fun irAlMapaPropuesto(clave: String): String? = null
     /** Pausa o reanuda el piloto de misiones de [clave]. */

@@ -960,6 +960,95 @@ class AppRealTest {
      * las creadas y sin el borrador. Lo copiado vuelve igual. «Pegar» en «Agregar cuenta» pone, una tras otra, las de lo copiado que
      * todavía no están en la app.
      */
+    /**
+     * Tu grupo (v1.280, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
+     * seleccionar el nombre del grupo»), con la app de verdad y sin el servicio: cada cuenta guardada con su lugar (aunque no esté conectada),
+     * el nombre del grupo (limpio y guardado), sacar a uno del grupo, armar un grupo con algunos desde «Cada uno por su cuenta» y las reglas.
+     */
+    @Test
+    fun tuGrupoEnAjustes() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val antes = Preferencias.grupo(ctx)
+        try {
+            Credenciales.guardar(ctx, Cuenta("arkan_pay", "x1", "Arkan"))
+            Credenciales.guardarAcompanante(ctx, 0, Cuenta("bruma_pay", "x2", "Bruma"))
+            Credenciales.guardarAcompanante(ctx, 1, Cuenta("vesper_pay", "x3", "Vesper"))
+            (0 until Acompanantes.MAX).forEach { Credenciales.guardarPorSuCuenta(ctx, it, false) }
+            Preferencias.guardarGrupo(ctx, Preferencias.Grupo(true, "", "", true, true))
+
+            val (act, nav) = abrir()
+            val c = act.controlador
+            fun grupo() = c.also { it.refrescarYa() }.vista.juego!!.grupo!!
+
+            val g = grupo()
+            assertEquals(listOf("Arkan", "Bruma", "Vesper"), g.filas.map { it.nombre })
+            assertEquals(listOf("Líder · elige el mapa", "En el grupo", "En el grupo"), g.filas.map { it.lugar })
+            assertEquals(listOf(false, true, true), g.filas.map { it.sePuedeCambiar })
+            assertTrue(g.filas[0].lider && g.filas.all { it.enGrupo })
+            assertEquals("sin conectar", g.filas[1].detalle)
+            assertEquals("3 en el grupo", g.resumen)
+            assertEquals("", g.nombre)
+            assertEquals("Arkan", g.lider)
+            assertTrue("Tu grupo" in c.vista.juego!!.explicacion)
+
+            // El nombre: limpio, cortado como el juego y guardado; el mismo otra vez no hace nada.
+            assertEquals("Guardado: el grupo se va a llamar «Los de Payon» al conectar.", c.nombreDelGrupo("  Los   de Payon "))
+            assertEquals("Los de Payon", Preferencias.grupo(ctx).nombre)
+            assertNull(c.nombreDelGrupo("Los de Payon"))
+            assertEquals("Los de Payon", grupo().nombre)
+            // El título de la pestaña Grupo.
+            assertEquals("Los de Payon", roidle.app.ui.tituloDelGrupo(c.vista))
+            c.nombreDelGrupo("x".repeat(40))
+            assertEquals(23, Preferencias.grupo(ctx).nombre.length)
+            c.nombreDelGrupo("Los de Payon")
+
+            // Vesper, por su cuenta (el mismo interruptor que el de su ficha).
+            assertTrue(c.enElGrupo(1, false)!!.startsWith("Vesper juega por su cuenta"))
+            assertTrue(Credenciales.porSuCuenta(ctx, 1))
+            assertEquals("Por su cuenta", grupo().filas[2].lugar)
+            assertEquals("2 en el grupo · 1 por su cuenta", grupo().resumen)
+            assertNull(c.enElGrupo(1, false))
+
+            nav.pestana = Pestana.AJUSTES
+            esperar()
+            capturar(act, "24-real-tu-grupo")
+
+            // Cada uno por su cuenta: poner a Bruma en el grupo arma uno con Arkan y Vesper sigue sola.
+            c.modoDeJuego(1)
+            assertTrue(grupo().filas.all { it.lugar == "Por su cuenta" })
+            // Cada uno por su cuenta no hay grupo: el título no es el del grupo.
+            assertNotEquals("Los de Payon", roidle.app.ui.tituloDelGrupo(c.vista))
+            assertEquals("Ahora juegan juntos: Bruma va en el grupo de tu principal y los demás siguen por su cuenta.", c.enElGrupo(0, true))
+            assertEquals(roidle.nucleo.ModoDeJuego.JUNTOS, Preferencias.grupo(ctx).modo)
+            assertFalse(Credenciales.porSuCuenta(ctx, 0))
+            assertTrue(Credenciales.porSuCuenta(ctx, 1))
+            assertEquals("Los de Payon", Preferencias.grupo(ctx).nombre)
+
+            // Solo la principal: no se conectan, no hay nada que cambiar.
+            c.modoDeJuego(2)
+            assertEquals("Con «Solo la principal» tus acompañantes no se conectan: elige «Juntos» arriba.", c.enElGrupo(0, false))
+            assertFalse(Credenciales.porSuCuenta(ctx, 0))
+            c.modoDeJuego(0)
+
+            // Las reglas.
+            assertEquals("EXP para quien mata: el líder se lo pide al juego.", c.reglaDelGrupo(0, false))
+            assertFalse(Preferencias.grupo(ctx).expRepartida)
+            assertEquals("Sin bolsa común: cada uno se queda con lo que suelta el monstruo que mata.", c.reglaDelGrupo(1, false))
+            assertFalse(Preferencias.grupo(ctx).botinComun)
+            assertNull(c.reglaDelGrupo(1, false))
+
+            // Vacío: vuelve a llamarse como el líder.
+            assertEquals("Guardado: el grupo se va a llamar como el líder al conectar.", c.nombreDelGrupo("   "))
+            assertEquals("", Preferencias.grupo(ctx).nombre)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            (0 until Acompanantes.MAX).forEach { Credenciales.guardarPorSuCuenta(ctx, it, false) }
+            Preferencias.guardarGrupo(ctx, antes)
+            limpiarCuentas()
+        }
+    }
+
     @Test
     fun copiarYPegarLasCuentas() {
         limpiarCuentas()

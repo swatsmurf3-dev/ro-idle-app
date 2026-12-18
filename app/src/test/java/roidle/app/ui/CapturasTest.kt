@@ -164,6 +164,8 @@ class CapturasTest {
     // v1.265: Ajustes junta el autopiloto, lo que hace solo, el bot del juego de cada uno, las cuentas, los perfiles y la app.
     @Test fun ajustes() = capturar("11-ajustes") { it.pestana = Pestana.AJUSTES }
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
+    // v1.280: Tu grupo, con «Cada uno por su cuenta» (poner a uno en el grupo arma uno con la principal).
+    @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesTuGrupoCadaUno() = capturar("11d-ajustes-tu-grupo-cada-uno", cadaUno()) { it.pestana = Pestana.AJUSTES }
     // v1.267: Ajustes › Seguridad con lo que el juego dijo de las cuentas, las cuentas sin cifrar (el almacén de llaves falla) y una llave
     // clásica de GitHub.
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesSeguridad() = capturar("11c-ajustes-seguridad", ControlDemo().apply {
