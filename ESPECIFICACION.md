@@ -9962,5 +9962,5 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
   - la Jornada se caza en su mapa sin aceptarla, completa sale de la cola y ya no se recibe; bloqueada o con su mapa cerrado, espera.
 - `TodasLasMisionesTest`: lo que se hace solo ya no recibe la Jornada; los textos del Tablón.
 - El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
-- La app (pantallas y Robolectric), con el workflow «Pruebas» de la rama. `AppRealTest`: el interruptor nuevo, de qué interruptor es
-  cada línea del registro y la etiqueta «Tablón».
+- La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
+  arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
