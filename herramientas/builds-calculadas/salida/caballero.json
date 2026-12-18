@@ -1248,13 +1248,13 @@
   {
    "id": "cavaleiro-lanca",
    "reemplaza": true,
-   "nombre": "Caballero — Lanza y Perforar con INT (a pie)",
+   "nombre": "Caballero — Lanza y Perforar con INT (en Peco Peco)",
    "camino": [
     "Novice",
     "Swordman",
     "Knight"
    ],
-   "resumen": "Caballero de lanza de dos manos que caza con Perforar (7 SP, 3 golpes contra Grandes) y sube INT hasta 90 para usarlo sin parar: cada punto de SP en Perforar hace casi el doble de daño que en Impacto de Tyr. A pie, porque la app no alquila el Peco Peco.",
+   "resumen": "Caballero de lanza de dos manos que caza con Perforar (7 SP, 3 golpes contra Grandes) y sube INT hasta 90 para usarlo sin parar: cada punto de SP en Perforar hace casi el doble de daño que en Impacto de Tyr. Con Maestría de Caballería 5 la app la sube al Peco Peco: el golpe va igual de rápido, contra Medianos mata un 11–14 % más y carga 1.000 más.",
    "fases": [
     [
      1,
@@ -1321,13 +1321,13 @@
     [
      1,
      9,
-     "Habilidades Básicas",
+     "Habilidad Básica",
      "NV_BASIC"
     ],
     [
      2,
      10,
-     "Pericia con Espada",
+     "Maestría de Espada",
      "SM_SWORD"
     ],
     [
@@ -1351,19 +1351,25 @@
     [
      3,
      1,
-     "Pericia con Espada de Dos Manos",
+     "Maestría de Mandoble",
      "SM_TWOHAND"
     ],
     [
      6,
-     8,
+     7,
      "Provocar",
      "SM_PROVOKE"
     ],
     [
+     8,
+     1,
+     "Aguante",
+     "SM_ENDURE"
+    ],
+    [
      55,
      10,
-     "Pericia con Lanza",
+     "Maestría de Lanza",
      "KN_SPEARMASTERY"
     ],
     [
@@ -1371,6 +1377,18 @@
      10,
      "Perforar",
      "KN_PIERCE"
+    ],
+    [
+     63,
+     1,
+     "Montar Peco Peco",
+     "KN_RIDING"
+    ],
+    [
+     64,
+     5,
+     "Maestría de Caballería",
+     "KN_CAVALIERMASTERY"
     ],
     [
      59,
@@ -1385,16 +1403,16 @@
      "KN_AUTOCOUNTER"
     ],
     [
-     60,
+     58,
      10,
-     "Rapidez con Dos Manos",
-     "KN_TWOHANDQUICKEN"
+     "Puñalada de Lanza",
+     "KN_SPEARSTAB"
     ],
     [
-     58,
-     9,
-     "Estocada",
-     "KN_SPEARSTAB"
+     57,
+     3,
+     "Blandir Lanza",
+     "KN_BRANDISHSPEAR"
     ]
    ],
    "etapas": [
@@ -1428,7 +1446,11 @@
     ],
     [
      6,
-     8
+     7
+    ],
+    [
+     8,
+     1
     ],
     [
      55,
@@ -1443,6 +1465,14 @@
      10
     ],
     [
+     63,
+     1
+    ],
+    [
+     64,
+     5
+    ],
+    [
      59,
      5
     ],
@@ -1451,12 +1481,12 @@
      5
     ],
     [
-     60,
+     58,
      10
     ],
     [
-     58,
-     9
+     57,
+     3
     ]
    ],
    "equipo": [
@@ -1833,17 +1863,18 @@
    ],
    "cuidados": [
     "Todo depende del SP: Perforar sale lo que regenera la INT, 15,5 usos/min al 70 (INT 60, 105 SP/min) y 23,7 al 99 (INT 90). Sin INT es un Caballero de golpe normal flojo: la oficial (INT 1) mata entre el 43 % (al 99) y el 59 % (al 55) de lo que mata esta. Con Pociones Azules (la app compra hasta 200 cada 1,5 h si el SP no alcanza) el motor estima +140 % de abates con ese tope.",
-    "A pie: la app no alquila el Peco Peco, y Montura pide Vigor 1, que la app mantiene si el personaje es tanque (60 SP/min a nivel 1). Montado, Perforar haría +16 % contra Medianos (1265 → 1465 contra el Raydric Arquero al 70) y +2 % contra Grandes; no compensa ese riesgo.",
+    "En el Peco Peco desde Maestría de Caballería 5 (nivel de clase 27 de Caballero): la app la sube sola, gratis, como el botón «Montar» de la mochila; antes caza a pie. Montada y sin la Maestría de Caballería 5 el golpe tardaría un 50 % más: por eso la app no se sube antes. Para renacer se baja (lo pide el juego). Aguante 1 está solo porque Montar Peco Peco lo pide: la app no lo usa (es para los tanques). Si apagas «Subirse al Peco Peco», caza a pie como antes.",
     "Perforar pega 3 veces contra Grandes y la lanza hace 75 % a Pequeños y Medianos: rinde más en mapas de Grandes (Grand Orc, Archdam, Zakudam, Hell Apocalypse). Contra Pequeños casi no gana al golpe normal.",
     "Con AGI 1 hasta el 70 casi no esquiva (FLEE 107 al 70; el 95 % contra el Grand Orc pide 209): gasta 5,8 Pociones Blancas/min contra el Grand Orc al 70 y 7,1 contra el Archdam al 85. Raydric en la capa baja un 20 %. El Laboratorio Biológico 2 la castiga más que a las otras dos.",
-    "Estocada (9) y Lanza Bumerán son relleno con ataque: la app elige Perforar porque rinde más por SP, pero no pongas Estocada a mano (empuja al monstruo y el bot tiene que caminar). Contraataque y Rapidez con Dos Manos también son relleno (la Rapidez no sale con lanza). Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
+    "Puñalada de Lanza (10), Lanza Bumerán y Blandir Lanza (3, solo sale montada) son relleno con ataque: la app elige Perforar porque rinde más por SP, pero no pongas Puñalada de Lanza a mano (empuja al monstruo y el bot tiene que caminar). Contraataque también es relleno. Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],
    "porque": [
     "Perforar (el juego lo multiplica ×1,9 para el Caballero) pega 2260 por uso contra el Grand Orc al 70, 2626 contra el Archdam al 85 y 2619 contra Zakudam al 99, por 7 SP: unos 323 de daño por SP contra 172 del Impacto de Tyr. Por eso aquí la INT vale todavía más que en Tyr.",
     "En la rejilla del 70, INT 60 gana (100 %) a INT 45 (96 %), 75 (91 %) y 30–1 (menos); al 85 el máximo está en INT 80–90 y al 99 en 90–99. La STR va detrás (cada punto sube el daño por uso) y DEX 35 basta para acertar.",
     "Contra la oficial de lanza (mismo equipo y objetivos): 571 contra 494 abates/hora al 40, 464 contra 273 (59 %) al 55, 723 contra 393 (54 %) al 70, 611 contra 299 (49 %) al 85 y 710 contra 303 (43 %) al 99. La que tenía la app hace 365 al 99 (51 %).",
     "Al 99, 74/45/30/90/35/1 rinde el 96 % del mejor con DEX 35 (72/30/30/99/35/1) y el 93 % del máximo de la rejilla (72/15/30/99/45/1), con 7,8 Pociones Blancas/min en vez de 12,6 y 16,7: con la AGI 45 el Archdam casi no le pega (0,6 pociones/min contra 2,8).",
-    "Fase de Espadachín con espada de una mano y escudo (la Pericia en Espada da +31 % de abates al 15 frente a Golpe Fulminante primero) y la lanza al cambiar de clase; INT 20 desde el 40 no cuesta nada (100 % de la rejilla del 40) y prepara la de Perforar."
+    "Fase de Espadachín con espada de una mano y escudo (la Pericia en Espada da +31 % de abates al 15 frente a Golpe Fulminante primero) y la lanza al cambiar de clase; INT 20 desde el 40 no cuesta nada (100 % de la rejilla del 40) y prepara la de Perforar.",
+    "En el Peco Peco (Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Mandoble Acelerado 10, que con lanza no sale): el golpe va igual de rápido que a pie, la Maestría de Lanza da 5 por nivel en vez de 4 y al Mediano le pega como al Grande. Con el motor, contra la misma build a pie: +13 % de abates por hora contra el Kaho al 70, +14 % contra el Dimik al 85 y +12 % contra la Penomena al 99 (Medianos); +0 a +4 % contra Grandes (Grand Orc, Archdam, Zakudam) y lo mismo contra el Choco (Pequeño). Además carga 1.000 más y camina más rápido."
    ],
    "calculos": [
     {
@@ -1872,7 +1903,7 @@
      "abatesPorMinuto": 22.2,
      "abatesPorHora": 457,
      "spAcabaAlos": 35.1,
-     "notas": "atributos 58/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 30; golpe normal 206 × 1/s; HP 5696, SP 352 (recupera 105/min), FLEE 107 (95 % de esquiva pide 209), HIT 142 (100 % pide 98); 15,5 usos/min en la hora; con el monstruo pegando: 3 % del HP por golpe, 5,8 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+     "notas": "atributos 58/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 30; golpe normal 206 × 1/s; HP 5696, SP 352 (recupera 105/min), FLEE 107 (95 % de esquiva pide 209), HIT 142 (100 % pide 98); 15,5 usos/min en la hora; con el monstruo pegando: 3 % del HP por golpe, 5,8 Pociones Blancas/min en régimen estable, no cae en 4 corridas; montada en el Peco Peco (Maestría de Caballería 5, motor de hoy): Perforar +2 % por uso y los mismos abates; contra el Kaho (Mediano), +13 %"
     },
     {
      "nivel": 85,
@@ -1886,7 +1917,7 @@
      "abatesPorMinuto": 20.3,
      "abatesPorHora": 365,
      "spAcabaAlos": 45.7,
-     "notas": "atributos 65/20/30/80/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 45; golpe normal 243,4 × 1,1/s; HP 8346, SP 477 (recupera 135/min), FLEE 149 (95 % de esquiva pide 229), HIT 166 (100 % pide 135); 20,1 usos/min en la hora; con el monstruo pegando: 1,1 % del HP por golpe, 7,1 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+     "notas": "atributos 65/20/30/80/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 45; golpe normal 243,4 × 1,1/s; HP 8346, SP 477 (recupera 135/min), FLEE 149 (95 % de esquiva pide 229), HIT 166 (100 % pide 135); 20,1 usos/min en la hora; con el monstruo pegando: 1,1 % del HP por golpe, 7,1 Pociones Blancas/min en régimen estable, no cae en 4 corridas; montada en el Peco Peco (Maestría de Caballería 5, motor de hoy): Perforar +2 % por uso y +4 % de abates; contra el Dimik (Mediano), +14 %"
     },
     {
      "nivel": 99,
@@ -1900,7 +1931,7 @@
      "abatesPorMinuto": 14.6,
      "abatesPorHora": 243.7,
      "spAcabaAlos": 51.6,
-     "notas": "atributos 74/45/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 50; golpe normal 243,7 × 1,2/s; HP 11169, SP 583 (recupera 157,5/min), FLEE 195 (95 % de esquiva pide 237), HIT 189 (100 % pide 137); 23,7 usos/min en la hora; con el monstruo pegando: 1,4 % del HP por golpe, 7,2 Pociones Blancas/min en régimen estable, no cae en 4 corridas"
+     "notas": "atributos 74/45/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Caballero job 50; golpe normal 243,7 × 1,2/s; HP 11169, SP 583 (recupera 157,5/min), FLEE 195 (95 % de esquiva pide 237), HIT 189 (100 % pide 137); 23,7 usos/min en la hora; con el monstruo pegando: 1,4 % del HP por golpe, 7,2 Pociones Blancas/min en régimen estable, no cae en 4 corridas; montada en el Peco Peco (Maestría de Caballería 5, motor de hoy): Perforar +2 % por uso y +3 % de abates; contra la Penomena (Mediano), +12 %"
     }
    ]
   }

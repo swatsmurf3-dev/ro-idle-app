@@ -28,11 +28,12 @@ export function costoBuff(status, nivel) {
 export const mantenimiento = (status = []) => status.reduce((s, x) => s + (x.gratis ? 0 : costoBuff(x.status, x.nivel)), 0);
 
 /** Mide una configuración contra [alvo]: abates por hora (régimen sin SP corregido por el costo de los buffs), daño por uso, pociones. */
-export function medir({ job, nivel, jobNivel, atr, equipo, skills, status = [], skill = null, nv = null, alvo, municion = null, pocion = 'White_Potion' }) {
+// montado (v1.277): en el Peco Peco (el bit «Riding» del personaje, `CharacterSnapshot.montado` del motor).
+export function medir({ job, nivel, jobNivel, atr, equipo, skills, status = [], skill = null, nv = null, alvo, municion = null, pocion = 'White_Potion', montado = false }) {
   // Las cartas solo donde hay ranuras (si no, el motor rechaza la montaje).
   const eq = equipo.map(e => { const it = B.ITEM.get(e.id); const n = it?.slots ?? 0; return { ...e, cartas: (e.cartas ?? []).slice(0, n) }; });
   const sk = Object.fromEntries(Object.entries(skills).filter(([, v]) => v > 0));
-  const p = B.personaje({ job, nivel, jobNivel, atr, equipo: eq, skills: sk, municion });
+  const p = B.personaje({ job, nivel, jobNivel, atr, equipo: eq, skills: sk, municion, extra: montado ? { montado: true } : {} });
   const st = status.map(({ status, nivel }) => ({ status, nivel }));
   const r = B.motor.simularSustentado({ snapshot: p, alvo, status: st, ...(skill ? { skill, nivel: nv } : {}), monstroAtaca: true, pocaoDeHp: pocion, limiarDeHp: 50 });
   if (!r.ok) return { ok: false, error: r.erro ?? r.mensagem ?? JSON.stringify(r).slice(0, 200) };

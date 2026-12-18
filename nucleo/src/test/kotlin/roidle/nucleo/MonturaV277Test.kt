@@ -36,6 +36,39 @@ class MonturaV277Test {
         assertTrue(Montura.conviene(mapOf(montar to 1, caballeria to 5), emptySet()))
     }
 
+    @Test fun `la build de lanza del Caballero aprende el Peco Peco, y su Lord Caballero tambien`() {
+        // Angel: «Sí, cambia la build del Caballero». Aguante 1 (lo pide Montar Peco Peco), Montar Peco Peco 1 y Maestría de Caballería 5 en vez de
+        // Mandoble Acelerado 10, que con lanza no sale.
+        val lanza = DatosDelJuego.delRecurso().builds.first { it.id == "cavaleiro-lanca" }
+        val aguante = 8; val mandobleAcelerado = 60
+        for (b in listOf(lanza, lanza.trascendida!!)) {
+            val niveles = b.habilidades.associate { it.id to it.nivel }
+            assertEquals(1, niveles[aguante], b.nombre); assertEquals(1, niveles[montar], b.nombre); assertEquals(5, niveles[caballeria], b.nombre)
+            assertNull(niveles[mandobleAcelerado], b.nombre)
+            assertTrue("(en Peco Peco)" in b.nombre, b.nombre)
+            // Con lo que aprende, la app se sube sola aunque su bot no use Blandir Lanza.
+            assertNotNull(Montura.porQue(niveles, emptySet()), b.nombre)
+        }
+        // El Caballero: con Maestría de Lanza 10 y Perforar 10, sigue por Montar Peco Peco y la Maestría de Caballería, antes que el relleno.
+        val caballero = lanza.habilidades.associate { it.id to (if (it.id in 1..8) it.nivel else 0) }.toMutableMap()
+        caballero[55] = 10; caballero[56] = 10
+        assertEquals(montar, SeguirBuild.siguienteHabilidad(lanza, caballero)?.id)
+        caballero[montar] = 1
+        assertEquals(caballeria, SeguirBuild.siguienteHabilidad(lanza, caballero)?.id)
+        caballero[caballeria] = 5
+        assertEquals(59, SeguirBuild.siguienteHabilidad(lanza, caballero)?.id)
+        // Uno de antes (Provocar 8, sin Aguante) con puntos libres: lo primero, Aguante.
+        val deAntes = HashMap(caballero).apply { put(6, 8); put(aguante, 0); put(montar, 0); put(caballeria, 0) }
+        assertEquals(aguante, SeguirBuild.siguienteHabilidad(lanza, deAntes)?.id)
+        // El Lord Caballero: después de Aura de Espada 5, Provocar 5, Aguante 1, Montar Peco Peco 1 y la Maestría de Caballería.
+        val lk = lanza.trascendida!!
+        val t = lk.habilidades.associate { it.id to 0 }.toMutableMap()
+        t.putAll(mapOf(1 to 9, 2 to 10, 5 to 10, 4 to 10, 7 to 5, 3 to 5, 55 to 10, 56 to 10, 355 to 5))
+        for ((id, nv) in listOf(6 to 5, aguante to 1, montar to 1, caballeria to 5)) {
+            assertEquals(id, SeguirBuild.siguienteHabilidad(lk, t)?.id); t[id] = nv
+        }
+    }
+
     @Test fun `el pedido es el del boton Montar del juego y los reintentos se espacian`() {
         val b = Montura.pedido()
         assertEquals(2, b.size)

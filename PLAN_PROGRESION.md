@@ -433,8 +433,10 @@ Con el próximo diagnóstico confirmar:
     - *Cómo:* se sube sola si sabe Montar Peco Peco y montado no pega más lento (Maestría de Caballería 5) o su bot usa Blandir Lanza;
       con el bot cazando, fuera de mandados y sin ir a renacer; se apaga en Ajustes › Lo que hace solo («Subirse al Peco Peco»). Con el
       motor: con Caballería 5 nunca mata menos, con lanza hasta +15 %.
-    - *Falta:* ninguna build la aprende (decisión 10). *Comprobar:* en Actividad, «Peco Peco: me subo (…)». Detalle en
-      `ESPECIFICACION.md`, sección v1.277.
+    - *Conseguirla* (Angel: «Sí, cambia la build del Caballero y mide la del Cruzado»): la build de lanza del Caballero aprende Aguante 1,
+      Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Mandoble Acelerado 10 (+0 a +4 % contra Grandes, +12 a +14 % contra
+      Medianos), y su Lord Caballero también (+1 a +3 %). El Cruzado de lanza, medido y sin cambiar (decisión 10).
+    - *Comprobar:* en Actividad, «Peco Peco: me subo (…)». Detalle en `ESPECIFICACION.md`, sección v1.277.
 
 ---
 
@@ -835,7 +837,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
    11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
    ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.
-10. **El Peco Peco en las builds de lanza** (v1.277). La app ya se sube sola, pero ninguna build aprende Montar Peco Peco. Para el
-   Caballero de lanza: Aguante 1 (Provocar 8 → 7) y, en vez de Mandoble Acelerado 10 (no sirve con lanza), Montar Peco Peco 1,
-   Maestría de Caballería 5, Puñalada de Lanza 10 y Blandir Lanza 3: +3 a +11 % de monstruos por hora con el motor y 1.000 más de peso.
-   El Cruzado de lanza necesita medir qué deja por los 6 puntos. ¿Lo cambio? Con el reset gratis (decisión 9), también los que ya van a pie.
+10. **El Peco Peco en el Cruzado de lanza** (v1.277). El Caballero de lanza ya lo aprende (Angel lo pidió). El Cruzado, medido: para
+   Montar Peco Peco y Maestría de Caballería 5 tendría que dejar Flagelo del Demonio 5 y Fe 10 → 9 (−218 de HP) o Fe 7 y Flagelo 2 (−654).
+   Montado gana poco: +2 a +3 % de media (hasta +8 % contra Necromante y Archdam), y lo pagaría con HP donde se cae (Massacre). Propuesta:
+   la primera, o dejarlo a pie. ¿Lo cambio? KnightSkuner (Mandoble Acelerado 6) necesita el reset (decisión 9) para aprender el Peco Peco.

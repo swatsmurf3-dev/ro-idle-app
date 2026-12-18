@@ -9965,9 +9965,10 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
 
-## El Peco Peco: subirse solo cuando conviene (v1.277, 18-dic-2026)
+## El Peco Peco: la build de lanza lo aprende y la app se sube sola (v1.277, 18-dic-2026)
 
 **Pedido** (Angel): «He visto que algunos traen una montura, ¿puedes investigar si se puede implementar el conseguirla y usarla?».
+Y después: «Sí, cambia la build del Caballero y mide la del Cruzado».
 
 ### Lo que dice el juego
 
@@ -9999,13 +10000,11 @@ Montado, con Montar Peco Peco y la Maestría de Caballería que se indica:
 | Caballero de lanza, 99, Zakudam (grande) | −5 % | −3 % | +3 % |
 | Caballero de lanza, 99, Penomena (mediano) | −7 % | +6 % | +11 % |
 | Caballero de lanza, 85, Choco (pequeño) | −17 % | −9 % | 0 % |
-| Cruzado de lanza (Cruz Sagrada), 85, Massacre (mediano) | −13 % | +3 % | +10 % |
-| Cruzado de lanza, 99, Necromante (mediano) | −2 % | +3 % | +15 % |
 | Caballero de Golpe Expansivo (mandoble), 99, Zakudam | −27 % | −21 % | 0 % |
 | Caballero de Golpe Expansivo, 99, Penomena | −34 % | −34 % | 0 % |
 
-Con la Maestría de Caballería 5 nunca mata menos que a pie, y con lanza mata hasta un 15 % más (además del peso). Sin ella, casi siempre
-mata menos.
+Con la Maestría de Caballería 5 nunca mata menos que a pie, y con lanza mata hasta un 14 % más (además del peso). Sin ella, casi siempre
+mata menos. El Cruzado de lanza, con sus cuentas de puntos, está más abajo («Lo que queda»).
 
 ### Lo que pasaba
 
@@ -10036,13 +10035,60 @@ la bajada que pide el juego. Si la build termina en esa clase, se queda montado.
 **3. El bit de la montura.** El estado del personaje (`ZC_STATE_CHANGE`, `effectState` con `RIDING`, el que mira el botón del juego)
 también dice si va montado, como el ícono «Riding» (27). Así lo sabe aunque ese ícono no llegue.
 
+**4. La build de lanza del Caballero lo aprende** (`cavaleiro-lanca`, ahora «Caballero — Lanza y Perforar con INT (en Peco Peco)»):
+- Espadachín: Provocar 7 (antes 8) y Aguante 1, que pide Montar Peco Peco. La app no usa Aguante: es para los tanques.
+- Caballero: Maestría de Lanza 1 → Perforar 10 → Maestría de Lanza 10 → **Montar Peco Peco 1 → Maestría de Caballería 5** → Lanza
+  Bumerán 5 → Contraataque 5 → Puñalada de Lanza 10 → Blandir Lanza 3. Sale Mandoble Acelerado 10, que con lanza no sale.
+- Llega a la Maestría de Caballería 5 en el nivel de clase 27 de Caballero; desde ahí la app la sube sola (punto 1).
+- Medido con el motor (`simularSustentado`, monstruo pegando, Poción Blanca al 50 %, el equipo de la fase con sus cartas; Caballero job
+  30 al 70, 45 al 85 y 50 al 99), abates por hora:
+
+| nivel | monstruo (tamaño) | a pie | en el Peco Peco | |
+|---|---|---|---|---|
+| 70 | Grand Orc (grande) | 457 | 457 | +0 % |
+| 70 | Kaho (mediano) | 312 | 352 | +13 % |
+| 85 | Archdam (grande) | 437 | 454 | +4 % |
+| 85 | Dimik (mediano) | 250 | 286 | +14 % |
+| 85 | Choco (pequeño) | 459 | 461 | +1 % |
+| 99 | Zakudam (grande) | 294 | 304 | +3 % |
+| 99 | Archdam (grande) | 523 | 537 | +3 % |
+| 99 | Penomena (mediano) | 560 | 624 | +12 % |
+
+  A pie mata igual que la de antes (Mandoble Acelerado no salía con lanza). Además carga 1.000 más y camina más rápido. Los textos de la
+  guía (resumen, por qué, cuidados y una nota en cada cálculo del 70, 85 y 99) lo cuentan; el informe, `builds-calculadas/salida/caballero.md`.
+
+**5. El Lord Caballero también** (la parte de después del renacimiento de la misma build, «Lord Caballero — Lanza, Perforar y Aura de
+Espada (en Peco Peco)»). Sin esto, al renacer volvía a ir a pie. Después de Aura de Espada 5: Provocar 5, Aguante 1, Montar Peco Peco 1 y
+Maestría de Caballería 5 (Lord Caballero job 38, hacia el 62); al final Blandir Lanza 3 en vez de Mandoble Acelerado 10. Medido con
+`builds-trascendidas` (`montado` en el arnés y la variante «a pie»): +3 % al 70, +3 % al 85 y +1 % al 99, sumando sus dos monstruos;
+gana menos que el Caballero porque Aura de Espada ya le hace matar a cada monstruo con los mismos Perforar. Contra el Caballero (los dos
+en el Peco Peco): +20 % al 55, +18 % al 70, +30 % al 85 y +23 % al 99 (antes, a pie los dos: +20–35 %). Los números del Lord a pie son
+los mismos que tenía el repositorio.
+
 ### Lo que queda (para Angel)
 
-- **Conseguirla con la build.** Hoy ninguna build la aprende, así que la app solo se sube si Montar Peco Peco ya está aprendida. Propuesta
-  para el Caballero de lanza: Aguante 1 (de Provocar 8 a 7), y en el Caballero, en vez de Mandoble Acelerado 10 (no sirve con lanza):
-  Montar Peco Peco 1, Maestría de Caballería 5, Puñalada de Lanza 10 y Blandir Lanza 3. Con el motor: +3 a +11 % de monstruos por hora
-  y 1.000 más de peso. El reset de habilidades gratis hasta el 10/01/2027 (decisión 9 del plan) permite rehacerlo a quien ya va a pie.
-  El Cruzado de lanza ya tiene Aguante, pero le faltan 6 puntos: habría que medir qué deja (Aceleración de Lanza, Protección Divina…).
+- **El Cruzado de lanza (medido, sin cambiar).** Ya tiene Aguante, pero le faltan 6 puntos para Montar Peco Peco 1 y Maestría de
+  Caballería 5, y sus 49 del Cruzado están todos usados. Lo que puede dejar sin romper nada: Flagelo del Demonio 5 (pide Protección
+  Divina 3, que pide Medicar 1) y Fe 10 (Crux Divinum pide Fe 7). Medido igual que el Caballero (Aceleración de Lanza 10 puesta; Cruzado
+  job 45 al 85 y 50 al 99), abates por hora contra la de hoy a pie:
+
+| monstruo (tamaño) | A: sin Flagelo, Fe 9, a pie | A, en el Peco Peco | B: Fe 7, Flagelo 2, en el Peco Peco |
+|---|---|---|---|
+| 85 · Massacre (mediano) | −10 % | +1 % | +5 % |
+| 85 · Flame Skull (pequeño) | 0 % | 0 % | 0 % |
+| 85 · Choco (pequeño) | 0 % | 0 % | 0 % |
+| 99 · Necromante (mediano) | −4 % | +7 % | +8 % |
+| 99 · Archdam (grande) | 0 % | +6 % | +6 % |
+| 99 · Penomena (mediano) | 0 % | +2 % | +2 % |
+| 99 · Zakudam (grande) | 0 % | +0 % | +0 % |
+| HP al 99 | −218 | −218 | −654 |
+
+  Gana poco (+2 a +3 % de media, hasta +8 %) y lo pagaría con HP justo donde se cae (Massacre al 77–80, ver sus cuidados): con A,
+  −218; con B, −654. Llegaría a la Maestría de Caballería 5 después de Aceleración de Lanza 10, hacia el nivel de clase 43 (base ~85). A
+  favor: 1.000 más de peso y camina más rápido. Propuesta: A, o dejarla a pie. Decide Angel (decisión 10 del plan).
+- **Quien ya es Caballero con los puntos gastados** (KnightSkuner, con Mandoble Acelerado 6) no tiene de dónde sacar los 7 puntos: la
+  app no reinicia habilidades. Con el reset gratis hasta el 10/01/2027 (decisión 9 del plan), la app los vuelve a gastar con el orden
+  nuevo. Un Caballero con puntos libres aprende Aguante 1 y sigue por Montar Peco Peco.
 - **Cuándo bajarse.** Montado sin la Maestría de Caballería 5 (lo subiste tú) pega más lento; la app no te baja. Lo dice la nota del
   cálculo: «montado: golpe un 50% más lento (Maestría de Caballería Nv 0)».
 
@@ -10051,18 +10097,28 @@ también dice si va montado, como el ícono «Riding» (27). Así lo sabe aunque
 - Con un Caballero o Cruzado con Montar Peco Peco y Maestría de Caballería 5: en Actividad, «Peco Peco: me subo (…)», y en el juego el
   personaje sobre el Peco Peco. El peso máximo sube 1.000.
 - Si sale «Peco Peco: lo pido otra vez…», el juego no lo dejó: mirar el mensaje del juego en el chat.
+- Un Caballero de la build de lanza: en Espadachín aprende Provocar 7 y Aguante 1; en Caballero, después de Maestría de Lanza 10, Montar
+  Peco Peco y Maestría de Caballería 5. En Builds, el nombre dice «(en Peco Peco)».
 
 ### Comprobado
 
-- `MonturaV277Test` (núcleo, 10 pruebas):
+- `MonturaV277Test` (núcleo, 11 pruebas):
   - cuándo conviene: sin Montar Peco Peco nunca; con Maestría de Caballería 5 sí; con menos, solo si el bot usa Blandir Lanza;
   - el pedido es el del botón del juego (4003, 2 bytes) y los reintentos van a 10, 20, 40 y 60 min;
   - la sesión se sube una vez tras el minuto de red estable, no lo vuelve a pedir montada y se sube otra vez si la bajan;
   - si no sube, lo pide a los 10, 20 y 40 min;
   - sin la Maestría de Caballería 5 no se sube, y con Blandir Lanza en el bot sí;
   - sin Montar Peco Peco, con el renacimiento cerca, con el interruptor apagado o con el bot apagado, no;
-  - el bit de la montura del estado del personaje cuenta como el ícono «Riding» (solo el suyo).
+  - el bit de la montura del estado del personaje cuenta como el ícono «Riding» (solo el suyo);
+  - la build de lanza del Caballero y su Lord Caballero aprenden Aguante 1, Montar Peco Peco 1 y Maestría de Caballería 5 (sin Mandoble
+    Acelerado), con ellas la app se sube, y el orden: Montar Peco Peco y la Maestría de Caballería después de Maestría de Lanza 10 (el
+    Lord, después de Aura de Espada 5); uno de antes con puntos libres aprende primero Aguante.
 - La app: la lista de interruptores lleva «montura» después de la Cocina (`AppRealTest`), y la línea «Peco Peco: me subo (…)» de
   Actividad es de ese interruptor (`Registro.automatismoDe`). En «Pruebas».
-- El núcleo entero: 221 archivos de prueba, 1.305 pruebas, todas bien.
+- El núcleo entero: 221 archivos de prueba, 1.306 pruebas, todas bien.
+- Las builds: `node validar.mjs salida/caballero.json`, 0 errores (los 3 avisos de siempre, el arma del nivel 1); `node validar.mjs
+  salida/trascendidas.json` (la carpeta de `preparar.py` con la build del Caballero nueva), 0 errores y 0 avisos. En `juego.json` solo
+  cambia `cavaleiro-lanca` (en `buildsCalculadas` y en `buildsTrascendidas`).
+- Las medidas son con el motor de la copia de hoy (contenido 279, el de la adaptación abierta); `main` tiene el 278. Los números del Lord
+  Caballero a pie salen iguales a los que tenía el repositorio.
 - Es la v1.277: la v1.276 es la de la adaptación abierta (la Torre sin Fin de la 1.2.0 y la Navidad de Lutie, PR #16).

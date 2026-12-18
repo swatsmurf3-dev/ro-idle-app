@@ -62,28 +62,35 @@ const builds = [];
 { // ── Lorde ──
   const o = orden([['NV_BASIC', 9], ['SM_SWORD', 10], ['SM_BASH', 5], ['SM_RECOVERY', 10], ['SM_BASH', 10], ['SM_MAGNUM', 5], ['SM_TWOHAND', 4],
     ['KN_SPEARMASTERY', 1], ['KN_PIERCE', 10], ['KN_SPEARMASTERY', 10], ['SM_TWOHAND', 5], ['LK_AURABLADE', 5],
-    ['SM_MAGNUM', 10], ['SM_PROVOKE', 8], ['KN_SPEARBOOMERANG', 5], ['KN_AUTOCOUNTER', 5], ['KN_TWOHANDQUICKEN', 10], ['KN_SPEARSTAB', 10]]);
+    // v1.277: el Peco Peco (Montar Peco Peco pide Aguante 1, y Aguante, Provocar 5) en vez de Mandoble Acelerado 10, que con lanza no sale.
+    ['SM_PROVOKE', 5], ['SM_ENDURE', 1], ['KN_RIDING', 1], ['KN_CAVALIERMASTERY', 5],
+    ['SM_MAGNUM', 10], ['SM_PROVOKE', 8], ['KN_SPEARBOOMERANG', 5], ['KN_AUTOCOUNTER', 5], ['KN_SPEARSTAB', 10], ['KN_BRANDISHSPEAR', 3]], oficial);
   const V = N.lorde, t99 = N.base.lorde[99].t, esp = V[99].espiral;
+  // Montado contra la misma a pie (v1.277): por nivel y por monstruo.
+  const T = L => N.base.lorde[L].t, monta = L => pct(T(L).total, V[L].aPie.total);
+  const montaEn = (L, i) => `${pct(T(L).por[i].abatesHora, V[L].aPie.por[i].abatesHora)} contra ${T(L).por[i].nombre}`;
   const mejor = ['masSTR', 'masDEX', 'masVIT', 'masINT'].map(k => V[99][k]).reduce((a, c) => (c.total > a.total ? c : a));
   builds.push({ id: 'cavaleiro-lanca', clase: 'Lord_Knight', camino: ['Novice_High', 'Swordman_High', 'Lord_Knight'],
-    nombre: 'Lord Caballero — Lanza, Perforar y Aura de Espada (a pie)',
-    resumen: `Lo que sigue al renacer de «Caballero — Lanza y Perforar con INT (a pie)»: el mismo Perforar sostenido con INT, más Aura de Espada 5, los 52 puntos de atributo de más y los 69 puntos de habilidad del Lord Caballero (20 más que el Caballero). Mata un ${rango('lorde')} más que el Caballero al mismo nivel.`,
+    nombre: 'Lord Caballero — Lanza, Perforar y Aura de Espada (en Peco Peco)',
+    resumen: `Lo que sigue al renacer de «Caballero — Lanza y Perforar con INT (en Peco Peco)»: el mismo Perforar sostenido con INT, más Aura de Espada 5, los 52 puntos de atributo de más y los 69 puntos de habilidad del Lord Caballero (20 más que el Caballero), y otra vez en el Peco Peco desde la Maestría de Caballería 5. Mata un ${rango('lorde')} más que el Caballero al mismo nivel.`,
     fases: FASES.lorde, ...o,
     porque: [
-      `Perforar sigue siendo el ataque: 7 SP y 3 golpes contra Grandes. Perforar en Espiral 5 (pide además Montar Peco Peco) cuesta 30 SP y contra Grandes no pega más (${es(esp.por[0].danoUso)} por uso contra Zakudam al 99; Perforar, ${es(t99.por[0].danoUso)}): con el SP que regenera, el Lord Caballero mata con ella menos de la mitad (${es(esp.total)} contra ${es(t99.total)} abates/hora al 99, sumando Zakudam y Archdam).`,
+      `Perforar sigue siendo el ataque: 7 SP y 3 golpes contra Grandes. Perforar en Espiral 5 cuesta 30 SP y contra Grandes no pega más (${es(esp.por[0].danoUso)} por uso contra Zakudam al 99; Perforar, ${es(t99.por[0].danoUso)}): con el SP que regenera, el Lord Caballero mata con ella menos de la mitad (${es(esp.total)} contra ${es(t99.total)} abates/hora al 99, sumando Zakudam y Archdam).`,
       `Aura de Espada 5 cuesta 25 SP por minuto y suma 100 de daño a cada golpe: contra el Grand Orc al 70, Perforar pasa de ${es(V[70].sinAura.por[0].danoUso)} a ${es(N.base.lorde[70].t.por[0].danoUso)} por uso. Abates: ${pct(N.base.lorde[70].t.total, V[70].sinAura.total)} al 70, ${pct(N.base.lorde[85].t.total, V[85].sinAura.total)} al 85 y ${pct(t99.total, V[99].sinAura.total)} al 99. Lanza Dínamo no compensa: sus 40 SP por minuto salen de Perforar y baja la DEF (${pct(V[70].dedicacion.total, N.base.lorde[70].t.total)} al 70, ${pct(V[85].dedicacion.total, N.base.lorde[85].t.total)} al 85, ${pct(V[99].dedicacion.total, t99.total)} al 99).`,
       `Los 52 puntos de más: DEX 30 hasta el 20 (rinde un 4 % más que STR 40), STR 45 y DEX 35 al 40, INT 49 al 55 y STR después. Al 99, AGI 54 (el Caballero, 45) rinde el ${Math.round(t99.total / mejor.total * 100)} % del mejor reparto probado (${mejor.atr.join('/')}) con un ${Math.round((1 - pot(t99) / pot(mejor)) * 100)} % menos de Pociones Blancas (${es(pot(t99), 1)} contra ${es(pot(mejor), 1)} por minuto).`,
-      `Contra el Caballero de la misma build (misma lanza y objetivos, abates por hora): ${comp('lorde')}.`,
-      'Habilidades: Espadachín T con los 39 puntos de antes del cambio (Pericia con Espada, Golpe Fulminante, Aumentar Recuperación de HP, Impacto Explosivo 5 y Pericia con Espada de Dos Manos 4, que con Golpe Fulminante 5 son lo que pide Aura de Espada). Del Lord Caballero: Pericia con Lanza 1 y Perforar 10 primero (job 1–11), Pericia con Lanza 10, Aura de Espada 5 y después relleno que el bot no usa mal.',
+      `En el Peco Peco (Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Mandoble Acelerado 10, que con lanza no sale): el golpe va igual de rápido que a pie, la Maestría de Lanza da 5 por nivel en vez de 4 y al Mediano le pega como al Grande. Contra la misma build a pie (abates por hora): ${monta(70)} al 70 (${montaEn(70, 1)}), ${monta(85)} al 85 (${montaEn(85, 1)}) y ${monta(99)} al 99 (${montaEn(99, 0)} y ${montaEn(99, 1)}). Además carga 1.000 más.`,
+      `Contra el Caballero de la misma build (misma lanza y objetivos, los dos en el Peco Peco desde la Maestría de Caballería 5; abates por hora): ${comp('lorde')}.`,
+      'Habilidades: Espadachín T con los 39 puntos de antes del cambio (Pericia con Espada, Golpe Fulminante, Aumentar Recuperación de HP, Impacto Explosivo 5 y Pericia con Espada de Dos Manos 4, que con Golpe Fulminante 5 son lo que pide Aura de Espada). Del Lord Caballero: Pericia con Lanza 1 y Perforar 10 primero (job 1–11), Pericia con Lanza 10, Aura de Espada 5, Provocar 5, Aguante 1, Montar Peco Peco 1 y Maestría de Caballería 5 (hacia el job 38) y después relleno que el bot no usa mal.',
     ],
     cuidados: [
-      'No aprende Perforar en Espiral, Lanza Dínamo ni Berserk, a propósito: las dos primeras gastan el SP de Perforar, y Berserk no deja beber pociones y deja el HP al mínimo al terminar (la app no la pone en el bot). Tampoco Montar Peco Peco: la app no alquila el Peco Peco.',
+      'No aprende Perforar en Espiral, Lanza Dínamo ni Berserk, a propósito: las dos primeras gastan el SP de Perforar, y Berserk no deja beber pociones y deja el HP al mínimo al terminar (la app no la pone en el bot).',
+      'En el Peco Peco desde la Maestría de Caballería 5 (Lord Caballero job 38, hacia el 62): la app la sube sola, gratis, como el botón «Montar» de la mochila; antes caza a pie. Aguante 1 está solo porque Montar Peco Peco lo pide: la app no lo usa (es para los tanques).',
       'Aura de Espada la mantiene el bot puesta como apoyo propio (25 SP por minuto).',
       'Perforar llega a 10 hacia el 52 (Lord Caballero job 11); antes caza con Golpe Fulminante o con Perforar a medias.',
       'Al renacer el equipo queda en la mochila: la Alabarda pide nivel 33 y la Armadura Metálica el 40. El plan de equipo y cartas por nivel es el de la build del Caballero.',
       'Calculada con el motor de combate del juego: monstruo pegando y Pociones Blancas al 50 % del HP, y el SP de Aura de Espada descontado. ' + NOTA_JOB('Espadachín'),
     ],
-    calculos: calculos('lorde', 'Lord Caballero', 'El Caballero', () => 'Perforar 10 con Aura de Espada 5', L => `Alabarda +5 con ${L >= 85 ? 'Hidra' : 'Esqueleto Obrero'}`) });
+    calculos: calculos('lorde', 'Lord Caballero', 'El Caballero', L => L >= 70 ? 'Perforar 10 con Aura de Espada 5, en el Peco Peco' : 'Perforar 10 con Aura de Espada 5', L => `Alabarda +5 con ${L >= 85 ? 'Hidra' : 'Esqueleto Obrero'}`) });
 }
 { // ── Paladino ──
   const o = orden([['NV_BASIC', 9], ['SM_BASH', 5], ['SM_SWORD', 10], ['SM_BASH', 10], ['SM_RECOVERY', 10], ['SM_MAGNUM', 9],
