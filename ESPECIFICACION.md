@@ -10003,5 +10003,7 @@ motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido 
 ### Comprobado
 
 - `TorreNatalV276Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
-- `TorreTest`: las horas y los textos nuevos.
-- En la sesión el núcleo no se pudo compilar (Maven Central contestó 429 a la descarga de `org.json` y `junit`): lo comprueba «Pruebas».
+- `TorreTest`: las horas y los textos nuevos, y la ventana `regras.serverSave` de 10:30 a 12:00 UTC.
+- `BalanceV206Test` y `AdaptacionV273Test`: el motor 279.
+- En la sesión el núcleo no se pudo compilar (Maven Central contestó 429 a la descarga de `org.json` y `junit`). En «Pruebas»
+  (corrida 50310820095): el núcleo, las pruebas de la app (pantallas y Robolectric), las capturas y el APK final, todo bien.
