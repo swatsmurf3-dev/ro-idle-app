@@ -10081,3 +10081,4 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - `MisionesSolasV275Test`, al día: todas las misiones de habilidad, el contrato entregado vuelve de relleno, la Jornada de relleno.
 - El núcleo entero: 221 clases de prueba, 1.305 pruebas, todas bien.
 - La demo de la ficha (capturas) con la línea de la Jornada debajo del piloto.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
