@@ -131,7 +131,7 @@ class MisionesSolasV276Test {
     }
 
     @Test
-    fun `lo de relleno cede al pase, a las cartas y al farmeo del equipo`() {
+    fun `lo de relleno cede al pase y al farmeo del equipo`() {
         val l = lista(jornada, quadro(entregado))
         val p = PilotoDeMisiones().also { it.nivelPersonaje = 30 }
         listOf("j-p1", "j-p2", "quadro-2").forEach { assertTrue(p.agregarSola(it, t0, relleno = true)) }
@@ -146,7 +146,7 @@ class MisionesSolasV276Test {
         assertEquals("j-p1", (p.decidir(l, cat, "prt_fild08", ahora = t0 + 1_000) as PasoPiloto.Cazar).mision)
         assertTrue(p.enRelleno); assertFalse(p.soloEspera)
         // Lo que no es relleno no cede: el pase lo espera.
-        val q = PilotoDeMisiones().also { it.agregarSola("quadro-2", t0); it.cedeA = "las cartas del álbum" }
+        val q = PilotoDeMisiones().also { it.agregarSola("quadro-2", t0); it.cedeA = "el farmeo del equipo" }
         assertEquals(PasoPiloto.Aceptar("quadro-2"), q.decidir(lista(quadro = quadro(contratoNuevo)), cat, "prt_fild08", ahora = t0))
         assertTrue(q.ocupado)
     }

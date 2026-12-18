@@ -72,9 +72,11 @@ class CazaPorSuCuentaV274Test {
         assertTrue(o.rinde >= PlanDeFarmeo.MINIMO_PIEZAS_HORA)
         assertTrue(o.texto.startsWith("Equipo: busca "), o.texto)
         assertTrue(o.mob !in o.mapa.ignorar, "no ignora al de su pieza")
-        // Con su tope de hoy usado, sigue con las cartas (y lo dice).
+        // Con su tope de hoy usado, sigue con su pase (v1.277: antes que las cartas) y, sin pase, con las cartas.
         val sinTope = CazaPorSuCuenta.elegir("Redingo", 70, d, null, equipoKnight.copy(quedaMs = 0L), todasLasCartas, pase, simular = ::simularKnight)
-        assertEquals(CazaPorSuCuenta.Tipo.CARTAS, sinTope.objetivo?.tipo)
+        assertEquals(CazaPorSuCuenta.Tipo.PASE, sinTope.objetivo?.tipo, sinTope.motivo)
+        val sinTopeNiPase = CazaPorSuCuenta.elegir("Redingo", 70, d, null, equipoKnight.copy(quedaMs = 0L), todasLasCartas, null, simular = ::simularKnight)
+        assertEquals(CazaPorSuCuenta.Tipo.CARTAS, sinTopeNiPase.objetivo?.tipo, sinTopeNiPase.motivo)
         // Con las Sandálias ya en la mochila no tiene piezas por farmear: tampoco.
         val conSandalias = equipoKnight.copy(integrante = equipoKnight.integrante.copy(mochila = eqKnight + pieza(9, 2402, 0L)))
         val sinPiezas = CazaPorSuCuenta.elegir("Redingo", 70, d, null, conSandalias, null, null, simular = ::simularKnight)
@@ -196,15 +198,16 @@ class CazaPorSuCuentaV274Test {
         assertFalse(CazaPorSuCuenta.sigue(eq, null, null, 0L))
     }
 
-    @Test fun `el orden es su equipo, sus cartas y su pase, cada uno con su motivo cuando no hay`() {
+    @Test fun `el orden es su equipo, su pase y sus cartas, cada uno con su motivo cuando no hay`() {
         val pase = estado(mision("a", 1002, 20, 15))
         val todo = CazaPorSuCuenta.elegir("Redingo", 70, d, null, equipoKnight.copy(quedaMs = 0L), emptySet(), pase, simular = ::simularKnight)
         // Sin tope de equipo y sin cartas por buscar: el pase.
         assertEquals(CazaPorSuCuenta.Tipo.PASE, todo.objetivo?.tipo, todo.motivo)
+        // v1.277: las cartas, al final (antes iban antes que el pase).
         val nada = CazaPorSuCuenta.elegir("Redingo", 70, d, null, equipoKnight.copy(quedaMs = 0L), emptySet(), estado()) { _, _ -> null }
         assertNull(nada.objetivo)
-        assertEquals("Equipo: hoy ya usó su tope; mañana sigue. Cartas: ya no le falta ninguna carta común. " +
-            "Pase: no le quedan misiones de cazar que sumen XP.", nada.motivo)
+        assertEquals("Equipo: hoy ya usó su tope; mañana sigue. Pase: no le quedan misiones de cazar que sumen XP. " +
+            "Cartas: ya no le falta ninguna carta común.", nada.motivo)
     }
 
     @Test fun `el pase sin avance en 20 minutos en su mapa se deja`() {

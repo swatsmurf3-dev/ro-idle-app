@@ -1039,6 +1039,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val piloto = Registro.piloto
         val id = Registro.pilotoMision ?: piloto.actual
         val quieto = Registro.pilotoMision == null && Registro.pilotoTexto.isBlank() && !piloto.pausado
+        // Lo de relleno que espera o cede (v1.276: la Jornada, un contrato que se repite) no manda en el mapa: «Ahora» dice lo que se caza (el
+        // pase, el equipo, las cartas, el autopiloto) y lo que espera lo dice la tarjeta del piloto en la ficha (v1.277; antes decía «Por una
+        // misión» con el pase cazando).
+        if (id != null && id in piloto.relleno && !piloto.activo) return null
         return id?.takeIf { piloto.cola.isNotEmpty() && !quieto }
     }
 

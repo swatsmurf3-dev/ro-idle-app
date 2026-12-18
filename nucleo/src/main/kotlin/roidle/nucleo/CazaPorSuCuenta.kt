@@ -8,7 +8,8 @@ package roidle.nucleo
  * no también individual, revisa todo»).
  *
  * Como la principal, pero él solo y con sus números:
- * - el orden: primero sus piezas (con su tope por día), después la carta que más cartas útiles le da por hora y después su pase;
+ * - el orden: primero sus piezas (con su tope por día), después su pase y al final, aparte de las misiones, la carta que más cartas útiles
+ *   le da por hora (v1.277; hasta la v1.276, la carta antes que el pase);
  * - el mapa: el de su nivel donde él solo mata más de ese monstruo sin riesgo, sin los que se dejaron, con los agresivos que vence
  *   protegidos ([Ignorados.proteger]);
  * - la carta se cambia solo por otra que rinda [CAMBIO_CARTA] veces más (las cartas caen sin memoria: insistir no acerca la siguiente);
@@ -16,7 +17,12 @@ package roidle.nucleo
  *   lo que vale en su plan, [BonoDeExp.valorDelMapa]), y si en [MIN_SIN_AVANCE] min ahí no avanza ([Avance]).
  */
 object CazaPorSuCuenta {
-    enum class Tipo(val etiqueta: String) { EQUIPO("Equipo"), CARTAS("Cartas"), PASE("Pase") }
+    /**
+     * Lo que caza por su cuenta. [antesQueElRelleno]: si va antes que lo de relleno de su piloto de misiones (la Jornada, los contratos que se
+     * repiten, [PilotoDeMisiones.cedeA]): sus piezas (con su tope por día) y su pase, sí; sus cartas, no (v1.277, Angel: «Las cartas deben ser
+     * aparte, no en misiones»: van después de las misiones). Lo mismo para la principal con su grupo.
+     */
+    enum class Tipo(val etiqueta: String, val antesQueElRelleno: Boolean) { EQUIPO("Equipo", true), CARTAS("Cartas", false), PASE("Pase", true) }
 
     /**
      * Lo que caza: [mob] en [mapa] (con lo que ignora ahí) por [tipo]. [texto]: lo que dicen su ficha y el registro («Pase: caza Poring en
@@ -100,26 +106,9 @@ object CazaPorSuCuenta {
             }
         }
 
-        // 2. La carta que más cartas útiles le da por hora (la de ahora mientras le falte y otra no rinda 1,5 veces más).
-        if (cartas != null) {
-            if (cartas.isEmpty()) motivos += "Cartas: ya no le falta ninguna carta común."
-            else {
-                val evaluadas = PilotoDeCartas.candidatos(mapOf(quien to cartas), nivel, datos, catalogo, descartados).mapNotNull { o ->
-                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.rinde(o, m.abatesHora, 1)) }
-                }
-                val mejor = evaluadas.maxByOrNull { it.third }
-                if (mejor != null) {
-                    val sigue = actual?.takeIf { it.tipo == Tipo.CARTAS }?.let { a -> evaluadas.firstOrNull { it.first.carta == a.carta } }
-                    val (o, m, r) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
-                    val texto = "Cartas: busca ${datos.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${mob(o.mobId)} en ${mapa(m.mapa)}" +
-                        " (una cada ${PlanDeFarmeo.cada(r)})"
-                    return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes)
-                }
-                motivos += "Cartas: ninguna de las que le faltan tiene un mapa de su nivel donde la cace solo sin riesgo."
-            }
-        }
-
-        // 3. Su pase: el mismo monstruo mientras le falte; si no hay mapa seguro o no compensa, se deja y sigue con otro.
+        // 2. Su pase: el mismo monstruo mientras le falte; si no hay mapa seguro o no compensa, se deja y sigue con otro. Antes que sus cartas
+        // (v1.277, Angel: «Las cartas deben ser aparte, no en misiones»): hasta la v1.276 iban las cartas primero y, como casi siempre le falta
+        // alguna, su pase no tenía turno.
         if (pase != null) {
             val fuera = HashSet(descartados)
             var obj = PilotoDelPase.elegir(mapOf(quien to pase), actual?.takeIf { it.tipo == Tipo.PASE }?.mob, fuera, datos)
@@ -144,6 +133,25 @@ object CazaPorSuCuenta {
             }
             motivos += "Pase: " + if (descartes.isEmpty()) "no le quedan misiones de cazar que sumen XP."
                 else "no le quedan misiones de cazar que le convengan (" + descartes.joinToString("; ") { it.motivo } + ")."
+        }
+
+        // 3. La carta que más cartas útiles le da por hora (la de ahora mientras le falte y otra no rinda 1,5 veces más): aparte, al final.
+        if (cartas != null) {
+            if (cartas.isEmpty()) motivos += "Cartas: ya no le falta ninguna carta común."
+            else {
+                val evaluadas = PilotoDeCartas.candidatos(mapOf(quien to cartas), nivel, datos, catalogo, descartados).mapNotNull { o ->
+                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.rinde(o, m.abatesHora, 1)) }
+                }
+                val mejor = evaluadas.maxByOrNull { it.third }
+                if (mejor != null) {
+                    val sigue = actual?.takeIf { it.tipo == Tipo.CARTAS }?.let { a -> evaluadas.firstOrNull { it.first.carta == a.carta } }
+                    val (o, m, r) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
+                    val texto = "Cartas: busca ${datos.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${mob(o.mobId)} en ${mapa(m.mapa)}" +
+                        " (una cada ${PlanDeFarmeo.cada(r)})"
+                    return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes)
+                }
+                motivos += "Cartas: ninguna de las que le faltan tiene un mapa de su nivel donde la cace solo sin riesgo."
+            }
         }
         return Eleccion(null, motivos.joinToString(" "), descartes)
     }
