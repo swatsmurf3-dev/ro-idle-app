@@ -9964,3 +9964,44 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
+
+## La Torre sin Fin de la 1.2.0 y la copia de Navidad (v1.276, 18-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki 858f562d4e,
+motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»).
+
+### Qué cambió en el juego
+
+- **Torre sin Fin**: 20 min por piso (eran 12), la subida entera hasta 1 h 30 min (era 1 h) y la entrada (y la cola) cierra a las 07:30
+  de Brasilia (antes, 08:00) hasta el Server Save de las 09:00. El cliente: `MCe=12e5` y «Sem entradas das 07:30 às 09:00».
+- **El Natal Perdido de Lutie** (del 18-dic a las 18:00 de Brasilia al 03-ene): cazando (con Dormir no cuenta) y con el contrato del
+  día se ganan Sinos de Lutie, que se cambian por 12 objetos de la Colección (hasta el 10-ene). En el protocolo, las acciones
+  `ir-cacar` y `resgatar-tudo` (botones de la ventana del evento), `especial-cash` (la tienda con RO Cash) y los tipos `aba`, `bloco`,
+  `data` y `natal-pacotes-anuncio`. Nada de lo que la app usa cambió de número ni se fue.
+- **Susurros**: `/ex`, `/in`, `/exall` e `/inall` para ignorar a alguien.
+- **Correcciones del motor**: Muro de Piedra (vuelve a atacar en cuanto se acaba) y Bomba Ácida (los dos frascos); el contenido 279
+  trae los objetos de Navidad (Gorro, Bufanda, Cuernos de Reno…). En los datos de la app no cambió ningún número: solo la versión del
+  motor y la traducción del juego (201 modelos nuevos, los textos del evento).
+
+### Qué cambia en la app
+
+- `Torre.DURACION_MAXIMA_MS` pasa a 1 h 30 min y `Torre.SERVER_SAVE`, si el servidor no manda la suya, a 10:30–12:00 UTC: la app no
+  empieza la subida de 06:00 a 09:00 de Brasilia (antes, de 07:00 a 09:00), para no quedarse sin tiempo antes del cierre.
+- El aviso dice «una subida dura hasta 1 h 30 min» (`Torre.duracion`), y la explicación de Ajustes (`LoQueHaceLaApp.EXPLICA_TORRE`)
+  da las horas nuevas.
+- `juego.json` con el motor 279; `catalogo-es.json` con la traducción del juego de esta copia; los casos de `CatalogoOficialV242Test`
+  rehechos.
+
+### Lo que queda para Angel
+
+- **Propuesta: el evento de Navidad.** La caza del bot ya junta los Sinos (no se caza con Dormir). Lo que la app podría hacer sola:
+  aceptar el contrato del día del evento y reclamar los Sinos (`resgatar` / `resgatar-tudo`), y cambiarlos por los objetos de la
+  Colección antes del 10-ene. No lo hace todavía: hay que ver en vivo cómo se piden (la ventana del evento no tiene paquete propio en
+  `protocolo.json`).
+- La app nunca usa `especial-cash` (RO Cash).
+
+### Comprobado
+
+- `TorreNatalV276Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
+- `TorreTest`: las horas y los textos nuevos.
+- En la sesión el núcleo no se pudo compilar (Maven Central contestó 429 a la descarga de `org.json` y `junit`): lo comprueba «Pruebas».
