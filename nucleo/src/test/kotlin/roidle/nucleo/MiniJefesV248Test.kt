@@ -19,6 +19,11 @@ import org.junit.Test
  * - La compra de lo que vende una tienda es la de la wiki: la Poción Blanca a 200 z (el volcado traía el clásico, 1.200).
  * - «Farmear el equipo» sale también contra un mini jefe «arriesgado» solo por las pociones, si se reponen a tiempo, nadie murió ahí hace
  *   poco y el que más toma puede pagarlas ([PlanDeFarmeo.noSale]); sin salida, cada pieza dice por qué.
+ *
+ * v1.270: en el Santuario de Odín (3) viven 32 Skeggiold, agresivos. Ignorados se le juntan al grupo ([Ignorados.pila]: más de 3.000 Blancas
+ * por hora y el tanque no aguanta cada pelea); el grupo los vence y los mata ([Ignorados.juzgar]), pero así la Diadema de Fricca sale cada
+ * ~26 h y el grupo ya no va. Las reglas de la v1.248 (lo que se repone de pociones, el zeny, las muertes) se prueban con los Skeggiold
+ * pasivos ([odinPasivo]): ahí ignorarlos no cuesta nada, como contaba la app antes con los agresivos.
  */
 class MiniJefesV248Test {
     private val d = datos
@@ -162,9 +167,9 @@ class MiniJefesV248Test {
     }
 
     @Test fun `el grupo sale al Santuario de Odin por la Diadema de Fricca con lo que se repone de pociones`() {
-        val e = evaluar()
+        val e = evaluar(odinPasivo)
         val s = e.salida
-        assertNotNull(PlanDeFarmeo.porQueNo(e, grupo.integrantes, d), s)
+        assertNotNull(PlanDeFarmeo.porQueNo(e, grupo.integrantes, odinPasivo), s)
         s!!
         assertEquals("odin_tem03", s.mapa)
         assertEquals(PlanDeFarmeo.Modo.GRUPO, s.modo)
@@ -177,27 +182,48 @@ class MiniJefesV248Test {
         assertEquals("Poción Blanca", g.pocion)
         assertTrue("${g.porHora}", g.porHora > 400 && g.porHora <= PlanDeFarmeo.TOPE_POCIONES_HORA)
         assertEquals(g.porHora * 200, g.zenyHora, 1e-6)
-        val t = s.texto(d)
+        val t = s.texto(odinPasivo)
         println(t)
         assertTrue(t, t.startsWith("Santuario de Odín (3) · en grupo · ") && t.endsWith(" · ${g.texto()}"))
-        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, 60, d).contains("arriesgado solo por las pociones: Redingo toma ~"))
+        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, 60, odinPasivo).contains("arriesgado solo por las pociones: Redingo toma ~"))
+    }
+
+    @Test fun `con los Skeggiold agresivos el grupo ya no va al Santuario de Odin por la Diadema de Fricca`() {
+        val skeggiold = setOf(1754, 1755)
+        val todos = d.mapas.getValue("odin_tem03").spawn.map { it.first }.toSet()
+        // Ignorando a todos menos al Hydrolancer, los Skeggiold se le juntan: el tanque no aguanta cada pelea y gasta más de lo que se repone.
+        val ignorandolos = CazaEnGrupo.rendimiento("odin_tem03", grupo.miembros, d, null, true, 1.0, todos - 1720)!!
+        assertEquals(Riesgo.ARRIESGADO, ignorandolos.riesgo)
+        assertFalse(ignorandolos.arriesgadoPorPociones)
+        assertTrue("${ignorandolos.pocionesHora}", ignorandolos.pocionesHora > PlanDeFarmeo.TOPE_POCIONES_HORA)
+        // El grupo los vence: se defiende de ellos (no se ignoran) y gasta lo de cazar a todos.
+        val j = Ignorados.juzgar(todos - 1720, "odin_tem03", grupo.miembros, d)
+        assertEquals(skeggiold, j.defender.map { it.id }.toSet())
+        val defendiendose = CazaEnGrupo.rendimiento("odin_tem03", grupo.miembros, d, null, true, 1.0, j.ignorar.toSet())!!
+        assertTrue(defendiendose.arriesgadoPorPociones)
+        assertTrue("${defendiendose.pocionesHora}", defendiendose.pocionesHora < ignorandolos.pocionesHora / 2)
+        // Pero así la Diadema tarda demasiado: no sale ahí, y lo dice.
+        val e = evaluar()
+        assertTrue(e.salida?.mapa != "odin_tem03")
+        val t = PlanDeFarmeo.porQueNo(e, grupo.integrantes, d)
+        assertTrue(t, "Diadema de Fricca (lo más, una cada " in t && " h: Santuario de Odín (3), en grupo)" in t)
     }
 
     @Test fun `sin el zeny para las pociones no sale y lo dice`() {
         val pobres = grupo.integrantes.map { if (it.nombre == "Redingo") it.copy(zeny = 10_000) else it }
-        val e = PlanDeFarmeo.evaluar(pobres, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, d, null, true)
+        val e = PlanDeFarmeo.evaluar(pobres, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, odinPasivo, null, true)
         assertTrue(e.salida?.mapa != "odin_tem03")
-        assertTrue(e.descartes.toString(), e.descartes["odin_tem03"]!!.startsWith("a Redingo no le alcanza el zeny para una hora de pociones (~2"))
-        val t = PlanDeFarmeo.porQueNo(e, pobres, d)
+        assertTrue(e.descartes.toString(), e.descartes["odin_tem03"]!!.startsWith("a Redingo no le alcanza el zeny para una hora de pociones (~"))
+        val t = PlanDeFarmeo.porQueNo(e, pobres, odinPasivo)
         assertTrue(t, "Diadema de Fricca (en Santuario de Odín (3): a Redingo no le alcanza el zeny" in t)
         // Con el zeny que alcanza, sale.
         val ricos = grupo.integrantes.map { if (it.nombre == "Redingo") it.copy(zeny = 1_000_000) else it }
-        assertEquals("odin_tem03", PlanDeFarmeo.evaluar(ricos, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, d, null, true).salida?.mapa)
+        assertEquals("odin_tem03", PlanDeFarmeo.evaluar(ricos, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, odinPasivo, null, true).salida?.mapa)
     }
 
     @Test fun `donde murio alguien hace poco no vuelve`() {
         MotorDeCaza.correccion = MemoriaDeMapas().apply { murio("odin_tem03") }
-        val e = evaluar()
+        val e = evaluar(odinPasivo)
         assertTrue(e.salida?.mapa != "odin_tem03")
         assertEquals("ahí murió alguien hace poco y es arriesgado", e.descartes["odin_tem03"])
     }
@@ -220,14 +246,24 @@ class MiniJefesV248Test {
     }
 
     @Test fun `contra los comunes sigue hasta con pociones`() {
-        // La Bufanda de halcón cae en la Fábrica de Robots (2), de comunes: con más de 400 pociones por hora no se sale.
+        // Los Principios de Magia [2] caen en el Sótano de la Torre del Reloj (3), de comunes: con más de 400 pociones por hora no se sale.
         val e = evaluar()
-        assertTrue(e.opciones.none { it.mapa == "kh_dun02" })
-        val r = e.descartes["kh_dun02"]!!
+        assertTrue(e.opciones.none { it.mapa == "alde_dun03" })
+        val r = e.descartes["alde_dun03"]!!
         assertTrue(r, r.startsWith("Redingo tomaría ~") && r.endsWith(" Poción Blanca por hora, más de 400"))
+        // La Bufanda de halcón, en la Fábrica de Robots (2), entre 55 Aliot y Alicel agresivos (v1.270): ignorados se le juntan y matándolos
+        // tampoco aguanta. Antes salía «solo» por las pociones.
+        assertEquals("el grupo no aguanta, te puede matar", e.descartes["kh_dun02"])
     }
 
-    private fun evaluar() = PlanDeFarmeo.evaluar(grupo.integrantes, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, d, null, true)
+    private fun evaluar(datos: DatosDelJuego = d) = PlanDeFarmeo.evaluar(grupo.integrantes, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, datos, null, true)
+
+    /** Los datos con los Skeggiold del Santuario de Odín (3) pasivos (v1.270): ignorarlos no cuesta nada. */
+    private val odinPasivo: DatosDelJuego by lazy {
+        DatosDelJuego(d.mapas, d.objetos, d.builds, d.refino, d.monstruos.mapValues { (id, m) -> if (id == 1754 || id == 1755) m.copy(agresivo = false) else m },
+            d.combate, d.traductor, d.habilidadesWiki, d.tiendas, d.materialesMejora, d.paraMisiones, d.expBase, d.puntosPorNivel, d.pasivas, d.clases,
+            d.expBaseTrans, d.recetas, d.conjuntos)
+    }
 
     /** El grupo de Angel a nivel 90 con lo de la plaza +4 (armas +4, lo demás +5… como lo deja el bot): líder, tanque, Sacerdote y Cazador. */
     class Grupo(val miembros: List<CazaEnGrupo.Miembro>, val integrantes: List<PlanDeFarmeo.Integrante>, val pesos: Map<String, Map<String, Double>>) {

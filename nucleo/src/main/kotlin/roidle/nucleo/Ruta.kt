@@ -274,6 +274,13 @@ object CazaEnGrupo {
                 golpeTanque[i] = Aguante.golpeMax(tanque.yo, pt.monstruo)
             }
         }
+        // Los agresivos ignorados que el tanque tiene encima (v1.270, [Rendimiento.ignoradosEncima]) también le pegan mientras se busca al
+        // siguiente (en la pelea ya van en lo que recibe).
+        val pilaTanque = solos.first { it.first == tanque }.second.ignoradosEncima.dps
+        if (pilaTanque > 0) {
+            brutoTanque += pilaTanque * busqueda
+            pierdeAbate += max(0.0, pilaTanque - tanque.yo.curaExtraSeg) * busqueda
+        }
         // En la Guarida de los Jefes no se matan más de los que vuelven (v1.238; [MotorDeCaza.conReaparicion]), y en la espera también se regenera.
         // Con otros jugadores en el canal, al grupo le toca su parte de los que vuelven (v1.240).
         val abates = MotorDeCaza.conReaparicion(3600.0 / ciclo, datos.mapas[mapa]?.reaparicionSeg ?: 0, total, MotorDeCaza.otrosEnElCanal(mapa, catalogo))

@@ -1208,7 +1208,8 @@ class MainActivity : ComponentActivity() {
                 if (destino != null) {
                     val (_, ignorar) = roidle.nucleo.LectorDeMisiones.aQuienAtacar(destino, Registro.catalogo)
                     k.poner(acc, k.boton("Ir a cazar · ${destino.mapaNombre ?: destino.mapa}") {
-                        val config = Registro.config?.let { EditarConfig.evitar(it, ignorar.map { x -> x.id }) }
+                        // Sin los agresivos que hacen daño y el grupo vence (v1.270): el bot también los mata, para que no se junten.
+                        val config = Registro.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnorados(destino.mapa!!, ignorar.map { x -> x.id })) }
                         Registro.objetoBuscado = destino.itemId
                         orden("Ir a cazar para «${m.nombre}»") { Autopiloto.marcarViajeManual(); it.viajarYCazar(destino.mapa!!, config) }
                         repintar()

@@ -602,6 +602,65 @@ object Autopiloto {
 
     fun murio(mapa: String) { memoria.murio(mapa); alGuardarMemoria?.invoke() }
 
+    /**
+     * Quiénes cazan con la lista de ignorados de la principal (v1.270): su grupo, que la copia ([miembrosDelGrupo]), o ella sola. Su nombre,
+     * el mismo de las muertes ([murioIgnorando]).
+     */
+    private fun conLaPrincipal(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro> =
+        miembrosDelGrupo(yo) ?: listOf(roidle.nucleo.CazaEnGrupo.Miembro(nombrePrincipal().ifBlank { "principal" }, yo,
+            habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion()))
+
+    /**
+     * Lo que de verdad ignora el bot de la principal (y el de su grupo, que copia la lista) al cazar a uno solo en [mapa] (v1.270,
+     * [roidle.nucleo.Ignorados.proteger]): [ignorar] sin los agresivos que hacen daño y el grupo vence; el bot también los mata para que no se
+     * le junten. Sin sus números, la lista tal cual. [anotar]: lo decidido va al registro (una vez por cambio); no al probar mapas.
+     */
+    fun juicioIgnorados(mapa: String, ignorar: Collection<Int>, anotar: Boolean = true): roidle.nucleo.Ignorados.Juicio {
+        val yo = Registro.luchador() ?: return roidle.nucleo.Ignorados.Juicio(ignorar.distinct())
+        val j = roidle.nucleo.Ignorados.proteger(ignorar, mapa, conLaPrincipal(yo), Registro.datos)
+        if (anotar) anotarIgnorados(null, mapa, j)
+        return j
+    }
+
+    fun protegerIgnorados(mapa: String, ignorar: Collection<Int>): List<Int> = juicioIgnorados(mapa, ignorar).ignorar
+
+    /** Lo mismo para [a] cuando caza solo (su prueba de clase, o por su cuenta), con sus números. */
+    fun protegerIgnoradosDe(a: Acompanante, mapa: String, ignorar: Collection<Int>): List<Int> {
+        val d = Registro.datos
+        val yo = a.luchador(d) ?: return ignorar.distinct()
+        val j = roidle.nucleo.Ignorados.proteger(ignorar, mapa, listOf(roidle.nucleo.CazaEnGrupo.Miembro(a.quien(), yo,
+            habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocionDe(a, d))), d)
+        anotarIgnorados(a.quien(), mapa, j)
+        return j.ignorar
+    }
+
+    /** Lo último anotado de cada uno en cada mapa ([anotarIgnorados]): la firma de lo decidido. */
+    private val ignoradosAnotados = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Lo decidido que hay que contar, por «quién|mapa» (para el diagnóstico): «Campo de Geffen (02): el bot también mata a…». */
+    val ignoradosDecididos = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Anota lo decidido con los ignorados de [quien] (null = la principal) en [mapa], solo si cambió. */
+    fun anotarIgnorados(quien: String?, mapa: String, j: roidle.nucleo.Ignorados.Juicio) {
+        val clave = (quien ?: nombrePrincipal().ifBlank { "Principal" }) + "|" + roidle.nucleo.Lugar.base(mapa)
+        if (ignoradosAnotados.put(clave, j.firma) == j.firma) return
+        val donde = Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.nombre ?: mapa
+        val texto = j.texto() ?: run { ignoradosDecididos.remove(clave); return }
+        ignoradosDecididos[clave] = "$donde: $texto"
+        Registro.anotar((quien?.let { "[$it] " } ?: "") + "Ignorados en $donde: $texto.")
+    }
+
+    /**
+     * [quien] murió en [mapa] con [config] en su bot (v1.270): si ignoraba agresivos de ese mapa, durante 6 h ahí se cuida de más
+     * ([roidle.nucleo.Ignorados.murio]) y se anota.
+     */
+    fun murioIgnorando(quien: String, mapa: String, config: org.json.JSONObject?) {
+        val c = config ?: return
+        if (!roidle.nucleo.Ignorados.murio(quien, mapa, roidle.nucleo.EditarConfig.evitadosDe(c), Registro.datos)) return
+        val donde = Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.nombre ?: mapa
+        Registro.anotar("[$quien] Murió en $donde ignorando monstruos agresivos: ahí el bot se defiende de más durante 6 h (también de los que pegan poco).")
+    }
+
     @Volatile var alGuardarMemoria: (() -> Unit)? = null
 
     /**

@@ -322,6 +322,8 @@ class Acompanante(val ranura: Int) {
                 // solo se anotaba y las muertes de los acompañantes nunca llegaban a la elección de mapa del grupo. El que juega por su
                 // cuenta (v1.269) no: no caza con el grupo (lo suyo lo cuenta su propia elección de mapa).
                 if (!independiente && e.mapa.isNotBlank() && Registro.paso == Paso.CAZANDO && e.mapa == Registro.mapaActual) Autopiloto.murio(e.mapa)
+                // Si ignoraba agresivos de ese mapa, ahí él (y el grupo con él) se cuida de más (v1.270).
+                if (e.mapa.isNotBlank()) Autopiloto.murioIgnorando(quien(), e.mapa, config)
             }
             is Evento.Estados -> estados = e.activos
             is Evento.Cupon -> Registro.cupones[quien()] = (if (e.ok) "✓ " else "✕ ") + e.texto

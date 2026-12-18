@@ -1329,7 +1329,11 @@ object Registro {
                 mapaActual = e.mapa
             }
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total)
-            is Evento.Muerte -> { muertesSesion++; Autopiloto.murio(e.mapa) }
+            is Evento.Muerte -> {
+                muertesSesion++; Autopiloto.murio(e.mapa)
+                // Si ignoraba agresivos de ese mapa, ahí se cuida de más (v1.270).
+                Autopiloto.murioIgnorando(Autopiloto.nombrePrincipal().ifBlank { "principal" }, e.mapa, config)
+            }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
             is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
@@ -1482,6 +1486,8 @@ object Registro {
         ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         ServicioCaza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
+        // Lo que se decidió con los agresivos ignorados (v1.270): a quién mata además el bot y de quién cuidarse.
+        Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
