@@ -14,8 +14,11 @@ import android.content.Context
  * (Apagado · Me pregunta · Automático) decide solo el mapa, las pociones y las habilidades.
  */
 object LoQueHaceLaApp {
-    /** Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP). */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas")
+    /**
+     * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
+     * «Hacer las misiones solas»).
+     */
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
@@ -25,6 +28,7 @@ object LoQueHaceLaApp {
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
         "torre" -> Preferencias.usarTorre(c)
+        "misiones" -> Preferencias.misionesSolas(c)
         "pase" -> Preferencias.paseActivo(c)
         "cartas" -> Preferencias.farmearCartas(c)
         "farmeo" -> Preferencias.farmearEquipo(c)
@@ -61,6 +65,7 @@ object LoQueHaceLaApp {
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
             "torre" -> Preferencias.guardarUsarTorre(c, encender)
+            "misiones" -> Preferencias.guardarMisionesSolas(c, encender)
             "pase" -> Preferencias.guardarPaseActivo(c, encender)
             "cartas" -> Preferencias.guardarFarmearCartas(c, encender)
             "farmeo" -> Preferencias.guardarFarmearEquipo(c, encender)
@@ -76,6 +81,8 @@ object LoQueHaceLaApp {
             "farmeo" -> ServicioCaza.aplicarEquipoYa()
             // Apagada, quien va de camino a la Torre vuelve a cazar ya; quien está adentro termina la subida.
             "torre" -> ServicioCaza.aplicarTorre(encender)
+            // Apagado, lo que el piloto tomó solo sale de su cola (lo que elegiste tú sigue); encendido, vuelve a tomar en la próxima vuelta.
+            "misiones" -> ServicioCaza.aplicarMisionesSolas(encender)
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
@@ -148,6 +155,16 @@ object LoQueHaceLaApp {
         "reclama los premios de los hitos y el Cofre de la Cumbre y vuelve a su mapa. La subida dura hasta 1 h: no empieza de 07:00 a 09:00 " +
         "(Brasilia), porque la entrada cierra a las 08:00 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
         "ya está adentro termina la subida."
+
+    const val EXPLICA_MISIONES = "El piloto de misiones toma solo lo que puede hacer, detrás de lo que elijas tú: el paso de la Historia " +
+        "(y el del Prólogo), los contratos del Tablón hasta llenar sus cupos (los que se entregan ya y los del mapa donde caza, primero; " +
+        "también los que aceptaste en el juego) y una misión de habilidad de su clase a la vez. Solo los que puede hacer: el mapa abre para " +
+        "su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo vende una tienda o cae en " +
+        "un mapa abierto. Nunca un contrato que abandonaste ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones están en " +
+        "el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura completa»). La " +
+        "Jornada de Midgard no hace falta: anda sola con lo que cazas en cada mapa y el juego la paga al completarla (el autopiloto ya elige " +
+        "el mapa sumando lo que paga). Mientras el piloto caza una misión, él elige el mapa: el pase y las cartas esperan. Apagado, lo que " +
+        "tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la prueba de clase siguen."
 
     const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
         "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +

@@ -104,6 +104,8 @@ class ServicioCaza : Service() {
         var subeConPelea: Boolean? = null
         /** Los cursos del Eden: cuándo se revisaron y a cuál ya se le avisó que elijas el arma. */
         var edenRevisadoEn = 0L
+        /** Lo que su piloto toma solo (v1.275, por su cuenta): cuándo se revisó. */
+        var planRevisadoEn = 0L
         var edenAviso = ""
         /** La última acción del Eden (entregar o aceptar, con el curso) y cuándo: no se repite mientras la lista no se actualiza. */
         var edenAccion = ""
@@ -433,6 +435,8 @@ class ServicioCaza : Service() {
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 // Jugando por su cuenta (v1.269), sus cursos del Eden y sus misiones los hace su piloto, él solo (también lo de cazar).
                 paso("el Eden") { if (c.a.independiente) edenPorSuCuenta(c) else edenAcompanante(c) }
+                // Por su cuenta, lo que su piloto toma solo (v1.275); con el grupo, lo de la principal ([misionesAcompanante]).
+                paso("sus misiones solas") { if (c.a.independiente) planDeMisionesPorSuCuenta(c) }
                 paso("sus misiones") { if (c.a.independiente) misionesPorSuCuenta(c) else misionesAcompanante(c) }
                 paso("lo que se hace solo") { misionesSolas(c.sesion, c.a.misiones, c.a.paso, "[${c.a.quien()}] ", c.a.piloto.cola) }
                 paso("seguir al líder") {
@@ -495,6 +499,7 @@ class ServicioCaza : Service() {
             sesion?.let { s ->
                 paso("el cambio de clase") { cambioDeClasePrincipal(s) }
                 paso("el Eden") { edenPrincipal(s) }
+                paso("las misiones solas") { planDeMisionesPrincipal(s) }
                 paso("lo que se hace solo") { misionesSolas(s, Registro.misiones, Registro.paso, "", Registro.piloto.cola) }
                 paso("la munición") { municionPrincipal(s) }
                 paso("los ensayos del pase") { quitarEnsayosDelPase(s) }
@@ -4290,10 +4295,10 @@ class ServicioCaza : Service() {
     }
 
     /**
-     * Lo que se hace solo, sin pasar por el piloto de misiones ([roidle.nucleo.MisionesSolas]): recibir la Jornada lista (la EXP de base y
-     * de clase; anda sola y no ocupa vaga), los contratos del tablero listos (siguen ocupando su vaga hasta recibirlos; con «Upar com o
-     * Quadro» el juego acepta el siguiente) y las páginas del Álbum de Memorias (aceptarlas en cuanto caen y finalizarlas). Lo que está en la
-     * cola del piloto lo hace el piloto. Si el servidor paga al completarla, no llega nada listo y esto no hace nada.
+     * Lo que se hace solo, sin pasar por el piloto de misiones ([roidle.nucleo.MisionesSolas]): recibir los contratos del tablero listos
+     * (siguen ocupando su vaga hasta recibirlos; con «Upar com o Quadro» el juego acepta el siguiente) y las páginas del Álbum de Memorias
+     * (aceptarlas en cuanto caen y finalizarlas). Lo que está en la cola del piloto lo hace el piloto. La Jornada ya no (v1.275): la paga el
+     * juego al completarla y el servidor rechazaba «receber».
      */
     private fun misionesSolas(s: Sesion, lista: roidle.nucleo.ListaDeMisiones?, paso: Paso, prefijo: String, cola: Collection<String>) {
         if (paso != Paso.CAZANDO || s.enMandado) return
@@ -4327,6 +4332,91 @@ class ServicioCaza : Service() {
         }
         // Después, el de cada acompañante (en orden): la principal lleva al grupo a cazarlo; nadie lo hace solo.
         for (m in edenDelGrupo()) if (m.id !in p.cola) { p.agregar(m.id); Registro.anotar("Eden: el grupo caza «${m.nombre}».") }
+    }
+
+    // ── Las misiones que el piloto toma solo (v1.275) ──────────────────────────────────────────
+
+    private var planRevisadoEn = 0L
+
+    /** «la Historia» o «Geleia para a Academia» entre comillas, para el registro. */
+    private fun nombreParaElPlan(id: String, lista: roidle.nucleo.ListaDeMisiones) =
+        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) "la Historia" else "«${lista.misiones.firstOrNull { it.id == id }?.nombre ?: id}»"
+
+    /** Por qué suelta lo que había tomado solo: el estilo «Só itens» (la Historia) o que ya no se puede aceptar. */
+    private fun porQueSuelta(id: String) =
+        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) "tus misiones están en el estilo «Só itens» (así lo elegiste)" else "ya no se puede aceptar"
+
+    /**
+     * La principal (v1.275): lo que el piloto de misiones toma solo ([roidle.nucleo.PlanDeMisiones]): el Prólogo, la Historia, los contratos
+     * del tablero que puede hacer (hasta llenar sus vagas) y una misión de habilidad, detrás de lo que elegiste tú; y lo que tomó solo y ya
+     * no se puede aceptar sale de la cola. Cada 15 s, como el Eden. En el grupo de otro líder (él decide el mapa), solo el Prólogo y la
+     * Historia. Con «Hacer las misiones solas» apagado, nada. Antes el piloto solo hacía lo que le ponías (y la Historia con «Hacer la Historia»).
+     */
+    private fun planDeMisionesPrincipal(s: Sesion) {
+        val ahora = System.currentTimeMillis()
+        if (s.paso != Paso.CAZANDO || ahora - planRevisadoEn < 15_000) return
+        planRevisadoEn = ahora
+        if (!Preferencias.misionesSolas(this)) return
+        val lista = Registro.misiones ?: return
+        val p = Registro.piloto
+        val historia = Registro.historia
+        for (id in roidle.nucleo.PlanDeMisiones.soltar(lista, historia, p)) {
+            p.quitar(id)
+            Registro.anotar("Misiones solas: dejo ${nombreParaElPlan(id, lista)} (${porQueSuelta(id)}).")
+        }
+        // Con el grupo, el nivel del de menor nivel (el mapa tiene que abrirles a todos), como el piloto.
+        val nivel = Registro.luchador()?.nivel?.let { yo -> if (Preferencias.grupo(this).activo && ranurasExternas == null) Autopiloto.nivelDeAcceso(yo) else yo } ?: 0
+        val armazem: Map<Int, Int> = if (Registro.grupoMiembro || ranurasExternas != null) emptyMap()
+            else contenidoArmazem(getSharedPreferences("armazem", Context.MODE_PRIVATE), Registro.nombrePersonaje)
+        val quien = roidle.nucleo.PlanDeMisiones.Quien(nivel, Registro.catalogo, Registro.datos.tiendas,
+            enMochila = { id -> Registro.mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } },
+            enArmazem = armazem.takeIf { it.isNotEmpty() }?.let { c -> { id: Int -> c[id] ?: 0 } },
+            mapaActual = Registro.mapaActual)
+        for (t in roidle.nucleo.PlanDeMisiones.tomar(lista, historia, p, quien)) {
+            // En el grupo de otro líder lo que se caza no: el mapa lo decide él (lo que no se caza de la Historia y el Prólogo, sí).
+            if (Registro.grupoMiembro && t.id != roidle.nucleo.PilotoDeMisiones.HISTORIA && t.id !in roidle.nucleo.ListaDeMisiones.PROLOGO) continue
+            if (p.agregarSola(t.id, ahora)) Registro.anotar("Misiones solas: ${t.texto} va al piloto de misiones.")
+        }
+    }
+
+    /**
+     * Quien juega por su cuenta (v1.275): lo que su piloto toma solo, como el de la principal ([planDeMisionesPrincipal]), con su nivel, su
+     * mochila y su mapa (el almacén no: lo abre la principal). Con su prueba de clase pendiente no toma nada nuevo (la prueba va primero).
+     */
+    private fun planDeMisionesPorSuCuenta(c: Companero) {
+        val a = c.a
+        val ahora = System.currentTimeMillis()
+        if (a.paso != Paso.CAZANDO || ahora - c.planRevisadoEn < 15_000) return
+        c.planRevisadoEn = ahora
+        if (!Preferencias.misionesSolas(this)) return
+        val lista = a.misiones ?: return
+        val p = a.piloto
+        val prefijo = "[${a.quien()}] "
+        for (id in roidle.nucleo.PlanDeMisiones.soltar(lista, a.historia, p)) {
+            p.quitar(id); c.edenEnSuPiloto -= id
+            Registro.anotar(prefijo + "Misiones solas: dejo ${nombreParaElPlan(id, lista)} (${porQueSuelta(id)}).")
+        }
+        if (c.pruebaDeClase != null || c.pruebaPendiente != null) return
+        val quien = roidle.nucleo.PlanDeMisiones.Quien(a.nivel?.toInt() ?: c.sesion.nivelBaseActual, Registro.catalogo, Registro.datos.tiendas,
+            enMochila = { id -> a.mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }, mapaActual = a.mapa)
+        for (t in roidle.nucleo.PlanDeMisiones.tomar(lista, a.historia, p, quien))
+            if (p.agregarSola(t.id, ahora)) Registro.anotar(prefijo + "Misiones solas: ${t.texto} va a su piloto de misiones.")
+    }
+
+    /** «Hacer las misiones solas» apagado (v1.275): lo que tomó solo sale de cada piloto, una vez; encendido, olvida lo que habías quitado. */
+    private fun aplicarPlanDeMisiones(encender: Boolean) {
+        val pilotos = ArrayList<Pair<Companero?, roidle.nucleo.PilotoDeMisiones>>()
+        pilotos += Pair(null, Registro.piloto)
+        companeros.forEach { pilotos += Pair(it, it.a.piloto) }
+        for ((c, p) in pilotos) {
+            if (encender) { p.quitadasPorTi.clear(); c?.planRevisadoEn = 0L; continue }
+            val solas = p.solas.filter { it in p.cola }
+            if (solas.isEmpty()) continue
+            solas.forEach { p.quitar(it); c?.edenEnSuPiloto?.remove(it) }
+            Registro.anotar((c?.let { "[${it.a.quien()}] " } ?: "") + "Misiones solas: apagado; saco de " +
+                (if (c == null) "la cola del piloto" else "su piloto") + " lo que había tomado solo (${solas.size}).")
+        }
+        if (encender) planRevisadoEn = 0L
     }
 
     /**
@@ -4724,7 +4814,14 @@ class ServicioCaza : Service() {
         val cambio = roidle.nucleo.MisionesDelGrupo.sincronizar(Registro.piloto.cola.toList(), lista, p.cola.toList(), c.espejadas,
             Registro.historia?.terminada == true) { id -> if (deElla != null) esAutomatica(id, deElla) else id in automaticasEnCola || id.startsWith("grupo:") }
         for (id in cambio.agregar) {
-            p.agregar(id); c.espejadas += id
+            // Lo que le quitaste a su piloto no vuelve (v1.275: antes volvía a los 5 s). Lo que la principal tomó sola es solo también para él:
+            // con su Historia en el estilo «Só itens», no la sigue (no se cambia su estilo por eso).
+            if (id in p.quitadasPorTi) continue
+            if (id in Registro.piloto.solas) {
+                if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA && a.historia?.pausada == true) continue
+                if (!p.agregarSola(id, ahora)) continue
+            } else p.agregar(id)
+            c.espejadas += id
             Registro.anotar("[${a.quien()}] Piloto de misiones: " + (if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) "sigo mi Historia"
                 else "hago «${lista.misiones.firstOrNull { it.id == id }?.nombre ?: id}»") + " con el grupo, como la principal.")
         }
@@ -5224,15 +5321,17 @@ class ServicioCaza : Service() {
         // En el grupo de otro líder (uno de tus personajes, que el grupo sigue): los cursos del Eden no la sacan del grupo, el líder
         // decide el mapa; su prueba de clase y lo que elegiste tú, sí: va sola y vuelve con el líder al terminar (v1.212: el piloto la
         // mandaba al mapa de la misión cada 90 s y el grupo la traía de vuelta con el líder a los 25 s de llegar, sin fin).
-        val esDelEden = { id: String -> lista.misiones.firstOrNull { it.id == id }?.origen == "eden" }
-        val edenConLider = Registro.grupoMiembro && paso is roidle.nucleo.PasoPiloto.Cazar && esDelEden(paso.mision)
-        principalSola(s, p.actual?.takeIf { Registro.grupoMiembro && p.activo && paso !is roidle.nucleo.PasoPiloto.Listo && !esDelEden(it) }?.let { nombre(it) })
+        // Lo que tomó solo (v1.275), como los cursos: tampoco la saca del grupo; el líder decide el mapa.
+        val conElLider = { id: String -> lista.misiones.firstOrNull { it.id == id }?.origen == "eden" || id in p.solas }
+        val edenConLider = Registro.grupoMiembro && paso is roidle.nucleo.PasoPiloto.Cazar && conElLider(paso.mision)
+        principalSola(s, p.actual?.takeIf { Registro.grupoMiembro && p.activo && paso !is roidle.nucleo.PasoPiloto.Listo && !conElLider(it) }?.let { nombre(it) })
         // ¿Queda en la cola algo que elegiste tú? Los cursos del Eden y las pruebas de clase los pone la app: al terminarlos no
         // hay aviso de «Misiones terminadas», aunque queden cursos en la cola. Se cuenta después de decidir (lo entregado ya
         // salió de la cola) y con lo que puso la app recordado aparte: una misión que faltaba un momento de la lista contaba
         // como tuya y avisaba «Misiones terminadas» sin que hubieras elegido ninguna.
         automaticasEnCola.retainAll(p.cola.toSet())
-        val elegidasAhora = p.cola.count { id -> !esAutomatica(id, lista) }
+        // Lo que toma solo (v1.275) tampoco: el aviso es de lo que elegiste tú.
+        val elegidasAhora = p.cola.count { id -> !esAutomatica(id, lista) && id !in p.solas }
         if (elegidasEnCola > 0 && elegidasAhora == 0) avisar(AVISO_MISION, "Misiones terminadas", "El piloto entregó las misiones que elegiste. El bot sigue con lo suyo (cursos del Eden, si hay).")
         elegidasEnCola = elegidasAhora
         // Sin nada que hacer (terminó, pausado o solo espera): lo que ignorabas vuelve a como estaba.
@@ -5892,13 +5991,15 @@ class ServicioCaza : Service() {
             val nombre = if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) "mi Historia"
                 else "«${a.misiones?.misiones?.firstOrNull { it.id == id }?.nombre ?: id}»"
             if (hacer) {
-                if (id in p.cola) return@enServicio
-                p.agregar(id)
+                if (id in p.cola && id !in p.solas) return@enServicio
+                // v1.275: lo pides tú (si lo había tomado solo, ahora es tuyo; si lo habías quitado, vuelve).
+                p.agregarPorTi(id)
                 // Como con la principal: lo que le pones lo hace ya (si su piloto estaba en pausa, sigue).
                 if (p.pausado) { p.pausado = false; c.muertesMision.clear() }
             } else {
                 if (id !in p.cola) return@enServicio
-                p.quitar(id); c.edenEnSuPiloto -= id
+                // v1.275: lo quitas tú: no lo vuelve a tomar solo ni a copiar de la principal.
+                p.quitarPorTi(id); c.edenEnSuPiloto -= id
             }
             c.espejadas -= id
             c.misionesRevisadasEn = 0L
@@ -5962,6 +6063,8 @@ class ServicioCaza : Service() {
             i.sesion?.albumAutomatico = activo
             i.companeros.forEach { it.sesion.albumAutomatico = activo }
         }
+        /** Desde la pantalla (v1.275): «Hacer las misiones solas» encendido o apagado. */
+        fun aplicarMisionesSolas(activo: Boolean): Boolean = enServicio { i -> i.aplicarPlanDeMisiones(activo) }
         /** Desde la pantalla: subir sola (o no) la Torre sem Fim cada semana (v1.222). Apagada, quien va de camino vuelve a cazar. */
         fun aplicarTorre(activo: Boolean): Boolean = enServicio { i ->
             i.sesion?.torreAutomatica = activo

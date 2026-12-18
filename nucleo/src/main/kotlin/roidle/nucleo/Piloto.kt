@@ -111,6 +111,13 @@ class PilotoDeMisiones {
         const val COMPRAS_FALLIDAS_MAX = 2
         const val COMPRAS_FALLIDAS_MS = 30 * 60_000L
 
+        /** El motivo dice que lo para el estilo «Só itens» del juego (la recusa «pausada» o el texto del servidor). */
+        fun porElEstilo(motivo: String?): Boolean =
+            motivo != null && ("(pausada)" in motivo || Regex("""(?i)\bs[oó] itens\b|solo objetos""").containsMatchIn(motivo))
+
+        /** «Chegue ao nível 20», «Alcance o nível de classe 10»: un objetivo que se cumple subiendo de nivel (cazando), no hablando con nadie. */
+        fun esDeNivel(texto: String): Boolean = Regex("""(?i)(^|[^a-z])(n[ií]vel|level|lv)([^a-z]|$)""").containsMatchIn(sinAcentos(texto))
+
         /** La ranura del acompañante de una misión del grupo («grupo:ranura:curso»); null si no es del grupo. */
         fun ranuraDelGrupo(id: String): Int? = if (id.startsWith("grupo:")) id.split(':', limit = 3).getOrNull(1)?.toIntOrNull() else null
 
@@ -146,6 +153,15 @@ class PilotoDeMisiones {
     // La pantalla la cambia desde su hilo y el servicio desde el suyo: listas seguras entre hilos.
     val cola = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile var pausado = false
+
+    /**
+     * Lo que puso en la cola [PlanDeMisiones] (v1.275: la Historia, el Prólogo, los contratos del tablero y las misiones de habilidad que el
+     * piloto toma solo), no tú. No avisa «Misiones terminadas» y, si tus misiones están en el estilo «Só itens», sale de la cola en vez de
+     * pasarlas a «Aventura completa»: eso solo lo hace lo que elegiste tú.
+     */
+    val solas: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Lo que quitaste tú de la cola («Quitar», «Detener»): [PlanDeMisiones] no lo vuelve a poner (hasta que lo pidas con «Hacer»). */
+    val quitadasPorTi: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Misiones que el piloto aceptó o empezó a cazar: cuando salen como terminadas, se quitan. */
     private val tocadas = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -218,10 +234,6 @@ class PilotoDeMisiones {
         val (n, ultima) = escogidas[cena] ?: (0 to 0L)
         escogidas[cena] = (if (ahora - ultima > ESCOGER_VENTANA) 1 else n + 1) to ahora
     }
-
-    /** El motivo dice que lo para el estilo «Só itens» del juego (la recusa «pausada» o el texto del servidor). */
-    private fun porElEstilo(motivo: String?): Boolean =
-        motivo != null && ("(pausada)" in motivo || Regex("""(?i)\bs[oó] itens\b|solo objetos""").containsMatchIn(motivo))
 
     /**
      * Pasar las misiones a «Aventura completa» ([que] la necesita), salvo si se acaba de pedir (se espera al servidor) o si ya se pidió
@@ -357,12 +369,36 @@ class PilotoDeMisiones {
     }
 
     fun agregar(id: String) { if (id !in cola) cola += id }
+
+    /**
+     * [PlanDeMisiones] pone [id] al final de la cola, salvo que ya esté, que lo hayas quitado tú o que el servidor no lo haya dejado aceptar
+     * por el estilo «Só itens» hace menos de [RECHAZOS_MS] (si no, entraba y salía de la cola cada vez). true si entró.
+     */
+    fun agregarSola(id: String, ahora: Long = System.currentTimeMillis()): Boolean {
+        if (id in cola || id in quitadasPorTi) return false
+        if (porElEstilo(motivoRechazo[id])) {
+            if (rechazos[id]?.let { (_, ultimo) -> ahora - ultimo <= RECHAZOS_MS } == true) return false
+            // Un rechazo por el estilo de hace rato: la tarjeta ya deja aceptarla (volviste a «Aventura completa»).
+            rechazos -= id; motivoRechazo -= id
+        }
+        cola += id; solas += id
+        return true
+    }
+
+    /** Lo pides tú («Hacer»): entra a la cola (si ya estaba porque lo tomó solo, ahora es tuyo). */
+    fun agregarPorTi(id: String) { quitadasPorTi -= id; solas -= id; agregar(id) }
+
+    /** Lo quitas tú («Quitar»): sale de la cola y [PlanDeMisiones] no lo vuelve a tomar. */
+    fun quitarPorTi(id: String) { quitar(id); quitadasPorTi += id }
+
     fun quitar(id: String) {
-        cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id
+        cola -= id; tocadas -= id; esperaDesde -= id; rechazos -= id; faltaDesde -= id; entregando -= id; solas -= id
         compraPedida.keys.removeIf { it.startsWith("$id:") }; comprasFallidas.keys.removeIf { it.startsWith("$id:") }
         retiroPedido.keys.removeIf { it.startsWith("$id:") }; retirosFallidos.keys.removeIf { it.startsWith("$id:") }
     }
     fun limpiar() {
+        // «Detener» (v1.275): lo que había en la cola no lo vuelve a tomar solo.
+        quitadasPorTi.addAll(cola); solas.clear()
         cola.clear(); tocadas.clear(); esperaDesde.clear(); rechazos.clear(); motivoRechazo.clear(); faltaDesde.clear(); entregando.clear()
         compraPedida.clear(); comprasFallidas.clear(); retiroPedido.clear(); retirosFallidos.clear(); escogidas.clear()
         // Al vaciar la cola también se olvida qué mapa alternativo no sirvió: si no, esa misión no volvía a probar otro mapa nunca.
@@ -377,7 +413,7 @@ class PilotoDeMisiones {
      * avanzar.
      */
     fun alFrente(id: String) { if (cola.remove(id)) { cola.add(0, id); esperaDesde -= id } }
-    private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id }
+    private fun olvidar(id: String) { cola.remove(id); tocadas -= id; esperaDesde -= id; faltaDesde -= id; entregando -= id; solas -= id }
     val activo: Boolean get() = cola.isNotEmpty() && !pausado && !soloEspera
     val actual: String? get() = cola.firstOrNull()
 
@@ -437,7 +473,7 @@ class PilotoDeMisiones {
     private fun pasoDe(id: String, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia?, escena: Escena?, ahora: Long): PasoPiloto? {
         if (id == HISTORIA) {
             val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual, ahora)
-            if (r == null) { cola.remove(id); esperaDesde -= id }
+            if (r == null) { cola.remove(id); esperaDesde -= id; solas -= id }
             return protegido(r)
         }
         val m = lista.misiones.firstOrNull { it.id == id }
@@ -453,7 +489,11 @@ class PilotoDeMisiones {
         if (faltaDesde.remove(id) != null) esperaDesde -= id
         val terminada = m.estado == "concluida" && !m.aceptada && !m.lista
         if (terminada && (id in tocadas || !m.repetible)) { olvidar(id); return null }
-        return protegido(decidirUna(m, lista, catalogo, mapaActual, ahora))
+        // La Jornada completa (v1.275): la paga el juego solo (no hay «receber»); ya no queda nada que hacer.
+        if (m.origen == "jornada" && m.lista) { olvidar(id); return null }
+        // Lo que tomó solo y el estilo «Só itens» no deja aceptar: sale de la cola (el estilo lo elegiste tú; no se cambia por esto).
+        if (id in solas && !m.aceptada && !m.lista && (porElEstilo(m.rechazo) || porElEstilo(motivoRechazo[id]))) { olvidar(id); return null }
+        return protegido(decidirUna(m, lista, catalogo, mapaActual, ahora, cambiaElEstilo = id !in solas))
     }
 
     /** Un paso de cazar con la lista de ignorados que de verdad va al bot ([protegerIgnorados], v1.271). */
@@ -472,13 +512,15 @@ class PilotoDeMisiones {
     private fun decidirHistoria(h: Historia?, esc: Escena?, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long): PasoPiloto? {
         h ?: return PasoPiloto.Esperar("Esperando la historia del servidor…")
         if (h.terminada) return null
-        // Parada por el estilo «Só itens»: se pasa a «Aventura completa» (v1.215; antes esperaba a que lo cambiaras tú).
-        if (h.pausada) return aAventura("Historia", ahora)
+        // Parada por el estilo «Só itens»: se pasa a «Aventura completa» (v1.215; antes esperaba a que lo cambiaras tú). Si la tomó solo
+        // (v1.275), sale de la cola: el estilo lo elegiste tú.
+        val tuya = HISTORIA !in solas
+        if (h.pausada) return if (tuya) aAventura("Historia", ahora) else null
         val p = h.actual ?: return PasoPiloto.Esperar(when {
             h.proximoNivel != null && nivelPersonaje in 1 until h.proximoNivel -> "Historia: el capítulo ${h.proximoCapitulo ?: "siguiente"} abre en el nivel ${h.proximoNivel}; sigo cuando llegues."
             else -> "Historia: capítulo terminado; espero que el servidor abra el siguiente."
         })
-        p.recusa?.let { return if (porElEstilo(it)) aAventura("Historia", ahora) else PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") }
+        p.recusa?.let { return if (!porElEstilo(it)) PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}.") else if (tuya) aAventura("Historia", ahora) else null }
         val cena = p.cenaId
         if (cena != null && (p.tipo == "cena" || p.acao == "ver-cena")) {
             if (esc != null && esc.id == cena) {
@@ -497,7 +539,7 @@ class PilotoDeMisiones {
             return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
         }
         // Un paso de «achar item» (obter) cuenta lo que cae después de aceptarlo: ahí comprar no sirve ni la mochila dice cuántos van.
-        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora, cuentaLaMochila = p.tipo != "obter") }
+        lista.misiones.firstOrNull { it.id == p.id }?.let { return decidirUna(it, lista, catalogo, mapaActual, ahora, cuentaLaMochila = p.tipo != "obter", cambiaElEstilo = tuya) }
         if (p.mapa != null) {
             // El mapa del paso no abre para su nivel (recusaDaViagem): el viaje no sale; se espera a tener el nivel.
             p.recusaViaje?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}; sigo cuando llegues.") }
@@ -531,23 +573,31 @@ class PilotoDeMisiones {
     private fun escogidasDeMas(cena: String, ahora: Long): Int =
         escogidas[cena]?.takeIf { (n, ultima) -> n >= ESCOGER_MAX && ahora - ultima <= ESCOGER_VENTANA }?.first ?: 0
 
-    /** «Chegue ao nível 20», «Alcance o nível de classe 10»: un objetivo que se cumple subiendo de nivel (cazando), no hablando con nadie. */
-    private fun esDeNivel(texto: String): Boolean = Regex("""(?i)(^|[^a-z])(n[ií]vel|level|lv)([^a-z]|$)""").containsMatchIn(sinAcentos(texto))
-
     /**
      * [cuentaLaMochila]: lo que la misión pide entregar se cuenta en la mochila (casi todas; no un paso de «achar item» de la
      * historia, que cuenta lo que cae después de aceptarlo): entonces se puede comprar, y lo que ya hay en la mochila cuenta.
+     * [cambiaElEstilo]: si el estilo «Só itens» no la deja, se pasan las misiones a «Aventura completa» (lo que elegiste tú); si no (lo
+     * que tomó solo, v1.275), se espera.
      */
-    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long, cuentaLaMochila: Boolean = true): PasoPiloto {
-        if ((m.lista || !m.aceptada) && rechazadaHace(m.id, ahora)) {
+    private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long, cuentaLaMochila: Boolean = true,
+                           cambiaElEstilo: Boolean = true): PasoPiloto {
+        val estilo = { que: String -> if (cambiaElEstilo) aAventura(que, ahora)
+            else PasoPiloto.Esperar("$que: tus misiones están en el estilo «Só itens» del juego y así no anda; vuelve a «Aventura completa» para seguirla.") }
+        // La Jornada de Midgard (v1.275): no se acepta ni se entrega (el juego no tiene cómo); empieza con el primer monstruo que cazas
+        // en su mapa y la paga el juego al completarla. Se caza directo.
+        val jornada = m.origen == "jornada"
+        if (jornada && m.estado == "bloqueada")
+            return PasoPiloto.Esperar("«${m.nombre}»: la Jornada de Midgard se abre cuando eliges una profesión (el primer cambio de clase)" +
+                (m.rechazo?.let { "; ${it.trimEnd('.')}" } ?: "") + ".")
+        if (!jornada && (m.lista || !m.aceptada) && rechazadaHace(m.id, ahora)) {
             // El Prólogo y las del Aprendiz no andan en el estilo «Só itens»: se pasa a «Aventura completa» (v1.215).
-            if (porElEstilo(motivoRechazo[m.id])) return aAventura("«${m.nombre}»", ahora)
+            if (porElEstilo(motivoRechazo[m.id])) return estilo("«${m.nombre}»")
             return PasoPiloto.Esperar("El servidor no deja ${if (m.lista) "entregar" else "aceptar"} «${m.nombre}» (${motivoRechazo[m.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
         }
         if (m.lista) { entregando += m.id; return if (m.armas.size > 1) PasoPiloto.ElegirArma(m.id, m.armas) else PasoPiloto.Entregar(m.id) }
-        if (!m.aceptada) {
+        if (!m.aceptada && !jornada) {
             return when {
-                porElEstilo(m.rechazo) -> aAventura("«${m.nombre}»", ahora)
+                porElEstilo(m.rechazo) -> estilo("«${m.nombre}»")
                 m.estado == "bloqueada" -> PasoPiloto.Esperar("«${m.nombre}» está bloqueada todavía" + (m.rechazo?.let { ": ${it.trimEnd('.')}" } ?: "") + ".")
                 // El servidor dice por qué no deja aceptarla (sin vaga, nivel, recarga, uno a la vez): se espera, no es cosa de un NPC (v1.214).
                 m.rechazo != null -> PasoPiloto.Esperar("«${m.nombre}»: ${m.rechazo.trimEnd('.')}; lo vuelvo a mirar cuando cambie.")
@@ -582,8 +632,12 @@ class PilotoDeMisiones {
         val obj = m.objetivos.firstOrNull { !cumplido(it) && !it.mapa.isNullOrBlank() && !esDeTienda(it) }
         if (obj != null) {
             val mapa = obj.mapa!!.substringBefore('@')
+            // La Jornada solo cuenta el abate en su mapa (v1.275): si no abre para su nivel (o para el de menor nivel del grupo), se espera.
+            if (jornada) catalogo?.mapa(mapa)?.nivelQueAbre?.takeIf { nivelPersonaje in 1 until it }?.let { abre ->
+                return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: mapa} abre en el nivel $abre; solo cuentan los que caces ahí.")
+            }
             // Su mapa no abre para el de menor nivel del grupo: se caza en otro donde vive el mismo monstruo (o cae el objeto) que sí abre.
-            mapaParaTodos(m.id, obj, mapa, catalogo, mapaActual, ahora)?.let { alt ->
+            if (!jornada) mapaParaTodos(m.id, obj, mapa, catalogo, mapaActual, ahora)?.let { alt ->
                 val ignorar = alt.monstruos.filter { mo -> if (obj.monstruo != null) mo.id != obj.monstruo else obj.itemId !in mo.drops }.map { it.id }
                 return PasoPiloto.Cazar(m.id, obj.copy(mapa = alt.id, mapaNombre = alt.nombre), alt.id, ignorar, obj.itemId)
             }
@@ -591,6 +645,9 @@ class PilotoDeMisiones {
             // Sin el mapa en el catálogo no se sabe quién hay: null = no se toca lo que ignoras.
             return PasoPiloto.Cazar(m.id, obj, mapa, if (atacar.isEmpty() && ignorar.isEmpty()) null else ignorar.map { it.id }, obj.itemId)
         }
+        // La Jornada sin mapa no se caza en otro (no contaría); completa, la paga el juego.
+        if (jornada) return PasoPiloto.Esperar("«${m.nombre}»: " +
+            if (m.objetivos.all { cumplido(it) }) "completa; el juego la paga solo." else "no sé en qué mapa cuenta (solo cuentan los de su mapa).")
         // Un monstruo sin mapa (los cursos del Eden y las pruebas suelen traer solo `mob`): el mapa más tranquilo del catálogo
         // donde vive y que abre para su nivel. Antes eso salía como «hazlo dentro del juego» y el curso se quedaba esperando. Los
         // del grupo («eden-grupo») ya traen el mapa que abre para todos: no se cambia por uno que solo abre para la principal.

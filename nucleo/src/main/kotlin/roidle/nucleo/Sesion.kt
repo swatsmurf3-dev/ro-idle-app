@@ -4112,10 +4112,10 @@ object Textos {
         "anterior" -> "primero termina el paso anterior (anterior)"
         "pausada" -> "la Historia está en pausa porque tus misiones están en estilo «Solo objetos» (pausada)"
         "recarga" -> "aún no se puede repetir (recarga)"
-        // Los del tablero (v1.214, `recusaEmTexto` del juego).
-        "vagas" -> "ya tienes el máximo de contratos del tablero en curso; recibe o abandona uno (vagas)"
+        // Los del Tablón (v1.214, `recusaEmTexto` del juego; v1.275, con su nombre en español: antes «tablero» y «faixa»).
+        "vagas" -> "ya tienes el máximo de contratos del Tablón en curso; recibe o abandona uno (vagas)"
         "ja-aceita" -> "ya está en curso (ja-aceita)"
-        "uma-por-vez" -> "esta faixa del tablero acepta un contrato a la vez; termina el que está en curso (uma-por-vez)"
+        "uma-por-vez" -> "este rango del Tablón acepta un contrato a la vez; termina el que está en curso (uma-por-vez)"
         else -> LectorDeMisiones.recargaSeg(motivo)?.let { "aún no se puede repetir: vuelve en ${(it + 59) / 60} min (recarga)" } ?: motivo.ifBlank { "sin motivo" }
     }
 

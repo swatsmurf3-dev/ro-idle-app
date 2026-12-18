@@ -53,6 +53,11 @@ data class Mision(
      * NPC» y avisaba en el teléfono que faltaba algo dentro del juego.
      */
     val rechazo: String? = null,
+    /**
+     * Un contrato del tablero que abandonaste (`abandonado`, o con el progreso guardado: `guardado`), v1.275: el juego solo lo vuelve a
+     * dar con «Retomar» («Upar com o Quadro» no lo toma) y el piloto tampoco lo toma solo ([PlanDeMisiones]).
+     */
+    val abandonada: Boolean = false,
 ) {
     /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
     val origen: String get() = tipo
@@ -219,6 +224,7 @@ object LectorDeMisiones {
             sugerido = o.optBoolean("sugerido"),
             // Lo que ya está en curso o lista no se acepta: su `recusa` no importa.
             rechazo = rechazo.takeIf { !o.optBoolean("aceita") && !o.optBoolean("pronta") },
+            abandonada = o.optBoolean("abandonada"),
         )
     }
 
@@ -482,6 +488,9 @@ class EstadoMisionesV2 {
         }
         sobrepor("quadro", quadro?.optJSONObject("vagas"))
         sobrepor("degrau", edenJson?.optJSONObject("vagas"))
+        // Las faixas de un contrato a la vez (`simultaneidade: "uma"`, como `vagaDaFaixa` del juego; v1.275): una sola vaga, aunque el
+        // tablero diga 3. Si no, el piloto ponía tres en su cola y el servidor rechazaba los otros dos («uno a la vez»).
+        if (quadro?.optString("simultaneidade") == "uma") ex.optJSONObject("limites")?.let { l -> if (l.optInt("quadro", 0) > 1) l.put("quadro", 1) }
         return ex
     }
 
@@ -625,7 +634,7 @@ class EstadoMisionesV2 {
             entrega == "toque" -> "Llevar el encargo"
             itens.size == 1 -> "Entregar ${itens[0].optLong("quantidade")}× ${nombreDe(itens[0])}"
             itens.isNotEmpty() -> "Entregar los objetos"
-            else -> "Tablero $n"
+            else -> "Tablón $n"
         }
         val c = JSONObject().put("id", id).put("tipo", "tablero").put("titulo", titulo).put("descricao", m.optString("descricao"))
         val acao = m.optJSONObject("acao")?.optString("acao") ?: m.optString("acao")
@@ -635,6 +644,8 @@ class EstadoMisionesV2 {
         c.put("pronta", est == "pronta")
         c.put("executavel", est != "oferecida" || acao == "aceitar")
         c.put("repetivel", true)
+        // Lo abandonaste (v1.275, como `historiaDaOferta` del juego: «Abandonado» y el botón «Retomar»): el piloto no lo toma solo.
+        if (est == "oferecida" && (m.optBoolean("abandonado") || m.optInt("guardado", 0) > 0)) c.put("abandonada", true)
         // Por qué no se puede aceptar: la `recusa` del contrato; en recarga, cuánto falta; «em-breve», que todavía no llega.
         if (!tomada && acao != "aceitar") {
             val r = m.opt("recusa").takeIf { !m.isNull("recusa") }

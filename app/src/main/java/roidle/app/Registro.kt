@@ -1277,6 +1277,8 @@ object Registro {
             // La plaza va con su nombre («Plaza de EXP: adentro …»): son dos (o tres) y la línea sola no dice cuál.
             ?: (if (t.startsWith("Plaza de ")) Triple("pracas", quien, t) else null)
             ?: sin("Torre sin Fin:", "torre") ?: sin("Torre:", "torre")
+            // Lo que el piloto toma solo (v1.275): «Misiones solas: el contrato «…» va al piloto de misiones.».
+            ?: sin("Misiones solas:", "misiones")
             ?: sin("Pase:", "pase")
             ?: sin("Cartas: farmeo", "cartas")?.let { Triple(it.first, it.second, "Farmeo " + it.third) }
             ?: conNombre("Compra", "equipo") ?: conNombre("Forja", "equipo") ?: conNombre("Progresión", "equipo")

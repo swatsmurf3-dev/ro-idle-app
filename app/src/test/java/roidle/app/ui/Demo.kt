@@ -89,10 +89,10 @@ object Demo {
                 moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su arma"), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
             // v1.250: cada misión con sus objetivos, el piloto y el premio (en el orden de la app: la del piloto, las listas, su cola, el resto).
             listOf(
-                MisionVista("m1", "Contrato del tablero: Wolf", "Tablero", 34, 50, false,
+                MisionVista("m1", "Contrato del Tablón: Wolf", "Tablón", 34, 50, false,
                     listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min")),
                     recompensa = "4.500 z · 1.800 EXP base", piloto = PilotoMision.HACIENDO, enCola = 1),
-                MisionVista("m3", "Entregar 20 Jellopy", "Tablero", 20, 20, true, listOf(ObjetivoVista("Juntar 20 Jellopy", TipoObjetivo.JUNTAR, 20, 20)),
+                MisionVista("m3", "Entregar 20 Jellopy", "Tablón", 20, 20, true, listOf(ObjetivoVista("Juntar 20 Jellopy", TipoObjetivo.JUNTAR, 20, 20)),
                     recompensa = "2.000 z"),
                 MisionVista("historia", "Capítulo 3 · El bosque de Payon", "Historia", 6, 20, false,
                     listOf(ObjetivoVista("Willow", TipoObjetivo.CAZAR, 6, 15, "Bosque de Payon"), ObjetivoVista("Smokie", TipoObjetivo.CAZAR, 0, 5, "Bosque de Payon")),
@@ -110,9 +110,9 @@ object Demo {
             combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
                 muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 1_240_000.0, hoy = HoyVista(190, 3_910_000, 962, 0),
-            piloto = PilotoVista("Caza 34 de 50 Wolf en Bosque de Payon para «Contrato del tablero: Wolf».", enCola = 2, historia = true, hayHistoria = true),
+            piloto = PilotoVista("Caza 34 de 50 Wolf en Bosque de Payon para «Contrato del Tablón: Wolf».", enCola = 2, historia = true, hayHistoria = true),
             paraEmpezar = listOf(
-                MisionVista("m5", "Contrato del tablero: Spore", "Tablero", 0, 40, false,
+                MisionVista("m5", "Contrato del Tablón: Spore", "Tablón", 0, 40, false,
                     listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 0, 40, "Bosque de Payon")), recompensa = "3.200 z · 1.100 EXP base",
                     hacer = true),
                 MisionVista("m6", "Armas III", "Eden", 0, 1, false, nota = "Se acepta en el nivel 60.", hacer = true)))
@@ -141,7 +141,7 @@ object Demo {
             listOf(
                 MisionVista("m2", "Defensa I", "Eden", 10, 10, true, listOf(ObjetivoVista("Juntar 10 Trébol", TipoObjetivo.JUNTAR, 10, 10)),
                     recompensa = "Broquel [1]"),
-                MisionVista("m1", "Contrato del tablero: Spore", "Tablero", 12, 40, false,
+                MisionVista("m1", "Contrato del Tablón: Spore", "Tablón", 12, 40, false,
                     listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 12, 40, "Bosque de Payon", falta = "≈ 24 min")),
                     recompensa = "3.200 z · 1.100 EXP base", piloto = PilotoMision.EN_COLA, enCola = 3),
             ),
@@ -177,7 +177,7 @@ object Demo {
                 "Acción Triple Nv 5 · tiene 3", 0),
             vesperHab,
             listOf(moch("Elunium", 1, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"), moch("Pólvora", 30, "guardar", motivo = "hace sus balas"), moch("Jellopy", 40, "400 z"), moch("Pluma", 12, "240 z")),
-            listOf(MisionVista("m1", "Contrato del tablero: Smokie", "Tablero", 9, 25, false,
+            listOf(MisionVista("m1", "Contrato del Tablón: Smokie", "Tablón", 9, 25, false,
                 listOf(ObjetivoVista("Cazar 25 Smokie", TipoObjetivo.CAZAR, 9, 25, "Bosque de Payon")), recompensa = "2.800 z")),
             PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
@@ -206,7 +206,7 @@ object Demo {
             listOf(moch("Elunium", 3, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"), moch("Gema azul", 40, "guardar", motivo = "la gastan sus habilidades"), moch("Jellopy", 90, "900 z"),
                 moch("Carta de Fabre", 1, "—", EtiquetaObjeto.CARTA)),
             listOf(
-                MisionVista("m1", "Ofrenda a la iglesia", "Tablero", 5, 5, true, listOf(ObjetivoVista("Entregar 5 Gema azul", TipoObjetivo.JUNTAR, 5, 5)),
+                MisionVista("m1", "Ofrenda a la iglesia", "Tablón", 5, 5, true, listOf(ObjetivoVista("Entregar 5 Gema azul", TipoObjetivo.JUNTAR, 5, 5)),
                     recompensa = "3.000 z"),
                 MisionVista("m2", "Magia II", "Eden", 1, 5, false, listOf(ObjetivoVista("Cazar 5 Willow", TipoObjetivo.CAZAR, 1, 5, "Bosque de Payon"))),
                 MisionVista("m3", "Curso de sanación", "Eden", 0, 1, false, piloto = PilotoMision.EN_COLA, enCola = 4, nota = "Se acepta en el nivel 75."),
@@ -251,6 +251,8 @@ object Demo {
         ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
+        ParteAutomatica("misiones", "Hacer las misiones solas", true, roidle.app.LoQueHaceLaApp.EXPLICA_MISIONES,
+            ultimo = "Hace 6 min · Arkan: El contrato «Cazar 30× Zangão» va al piloto de misiones."),
         ParteAutomatica("pase", "Pase de Batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
@@ -273,7 +275,7 @@ object Demo {
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",
-            ahora = AhoraVista(FuenteCaza.MISION, "Contrato del tablero: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
+            ahora = AhoraVista(FuenteCaza.MISION, "Contrato del Tablón: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
                 listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min"))),
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true),
             juego = modoDeJuego(0))
@@ -298,8 +300,8 @@ object Demo {
             propuesto != null -> "Le conviene $propuesto: ≈ 1,02 M EXP y 45 k z por hora. Llévala con «Ir»."
             else -> "Caza lo de su misión en $aqui; después vuelve a su mapa."
         }
-        val delPiloto = "Caza 12 de 30 Zombie en $aqui para «Contrato del tablero: Zombie»."
-        val mision = MisionVista("m7", "Contrato del tablero: Zombie", "Tablero", 12, 30, false,
+        val delPiloto = "Caza 12 de 30 Zombie en $aqui para «Contrato del Tablón: Zombie»."
+        val mision = MisionVista("m7", "Contrato del Tablón: Zombie", "Tablón", 12, 30, false,
             listOf(ObjetivoVista("Cazar 30 Zombie", TipoObjetivo.CAZAR, 12, 30, aqui, falta = "≈ 14 min")), recompensa = "2.600 z · 900 EXP base",
             piloto = PilotoMision.HACIENDO, enCola = 1, nota = delPiloto, quitar = true)
         return p.copy(frase = "Por su cuenta en $aqui", resumen = p.resumen.copy(mapa = aqui), expHora = "1,18 M", expHoraValor = 1_180_000.0,
@@ -307,7 +309,7 @@ object Demo {
             porSuCuenta = PorSuCuentaVista(marcado = true, sePuedeMarcar = true, independiente = true, mapa = mapa, propuesto = propuesto, fijado = fijado),
             piloto = PilotoVista(delPiloto, enCola = 2, historia = true, hayHistoria = true),
             misiones = listOf(mision) + p.misiones.map { if (it.piloto == PilotoMision.EN_COLA) it.copy(piloto = PilotoMision.SU_PILOTO, enCola = 0) else it },
-            paraEmpezar = listOf(MisionVista("m8", "Contrato del tablero: Skeleton", "Tablero", 0, 25, false,
+            paraEmpezar = listOf(MisionVista("m8", "Contrato del Tablón: Skeleton", "Tablón", 0, 25, false,
                 listOf(ObjetivoVista("Cazar 25 Skeleton", TipoObjetivo.CAZAR, 0, 25, "Cueva de Payon 1")), recompensa = "2.400 z", hacer = true)))
     }
 

@@ -24,7 +24,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él) | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer (la Jornada avanza sola cazando) | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -410,6 +410,19 @@ Con el próximo diagnóstico confirmar:
       Al ignorar tú un agresivo en BOT, avisa.
     - *Comprobar:* en Actividad, «Ignorados en …: el bot también mata a …»; en Mapas, la nota «Agresivos: el bot ignora a …». Detalle en
       `ESPECIFICACION.md`, sección v1.271.
+40. ✓ v1.275 · **Las misiones que el piloto toma solo.** Angel: «En las misiones automáticas, solo hace la historia, faltan las de la
+    jornada, tablero entre otras...».
+    - *Lo que pasaba:* el piloto solo hacía lo que le ponías y la Historia con «Hacer la Historia». Del Tablón solo recibía los contratos
+      listos, nunca aceptaba uno. La Jornada no se acepta ni se recibe (el juego la paga sola), pero la app la «recibía» igual, el
+      servidor lo rechazaba y lo volvía a pedir cada vez más espaciado.
+    - *Cómo:* cada 15 s el piloto toma solo lo que puede hacer: el paso del Prólogo o de la Historia, los contratos del Tablón en sus
+      cupos (primero los que se entregan ya y los del mapa donde caza) y una misión de habilidad a la vez. «Puede hacer»: sus mapas abren
+      para su nivel y lo que se entrega lo tiene, lo vende una tienda o cae. Lo que eliges tú manda: no toma lo que abandonaste ni lo que
+      le quitas, ni la Historia con tus misiones en «Só itens». Interruptor «Hacer las misiones solas» en Lo que hace solo; los acompañantes
+      por su cuenta toman lo suyo. La Jornada avanza sola cazando; con «Hacer», el piloto la caza en su mapa sin aceptarla. El Quadro
+      se llama como en el juego: «Tablón».
+    - *Comprobar:* en Actividad, «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»»; ya no
+      «Jornada de Midgard: recibo …». Detalle en `ESPECIFICACION.md`, sección v1.275.
 
 ---
 
@@ -788,9 +801,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
    ¿automático o con aviso? Recomiendo con aviso y tu OK.
 5. ✓ v1.207 · **Almacén de la Kafra:** resuelto sin el bot del servidor (lo pediste con «Haz todos los arreglos»): la app guarda en
    lote en la Kafra lo que no se vende ni se usa. Se apaga en Bot › Lo que hace la app › «Guardar en el almacén de la Kafra».
-6. **Misiones que el piloto toma solo** (pregunta de v1.214; en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su
-   cola sin que se lo pidas? Hoy hace lo que pones en su cola o en «Hacer la historia». Para los contratos, el juego tiene «Upar com o
-   Quadro» (los acepta solo, sin cambiar de mapa), y la app ya los recibe (v1.214).
+6. ✓ v1.275, sí (Angel: «faltan las de la jornada, tablero entre otras») · **Misiones que el piloto toma solo** (pregunta de v1.214;
+   en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su cola sin que se lo pidas? Toma solo el Prólogo, la Historia,
+   los contratos del Tablón que puede hacer (en sus cupos) y una misión de habilidad a la vez; se apaga en Lo que hace solo › «Hacer las
+   misiones solas». La Jornada no se toma: avanza sola cazando y el juego la paga.
 7. **La quest de la Culinária** (Charles Orleans, Madeleine Chu y Chulsoo): para hacerla sola, la app necesita dónde está cada uno
    (mapa y coordenadas) y qué se contesta en cada diálogo. No viene en nada que la app pueda leer (v1.215).
 8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el

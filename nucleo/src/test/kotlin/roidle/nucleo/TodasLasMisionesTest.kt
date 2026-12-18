@@ -182,7 +182,7 @@ class TarjetasDelCanalNuevoTest {
 
     @Test
     fun `los motivos del servidor en palabras`() {
-        assertTrue("contratos del tablero" in Textos.rechazo("vagas"))
+        assertTrue("contratos del Tablón" in Textos.rechazo("vagas"))
         assertTrue("ya está en curso" in Textos.rechazo("ja-aceita"))
         assertTrue("a la vez" in Textos.rechazo("uma-por-vez"))
         assertTrue("vuelve en 2 min" in Textos.rechazo("Em recarga: 90 s"))
@@ -305,11 +305,12 @@ class AlbumDeMemoriasTest {
             "objetivos":[{"descricao":"Cace 50","progresso":50,"alvo":50}]}]},"armas":[]}""")
         val l = LectorDeMisiones.leer(e.comoLista())!!
         val solas = MisionesSolas.pendientes(l)
-        assertEquals(listOf("receber" to "pagina-rasgada-1132", "receber" to "quadro-5", "receber" to "jornada-poring", "aceitar" to "pagina-rasgada-1052").sortedBy { it.second },
+        // La Jornada lista no (v1.275): la paga el juego solo; el servidor rechazaba «receber».
+        assertEquals(listOf("receber" to "pagina-rasgada-1132", "receber" to "quadro-5", "aceitar" to "pagina-rasgada-1052").sortedBy { it.second },
             solas.map { it.first to it.second.id }.sortedBy { it.second })
-        assertTrue(solas.takeWhile { it.first == "receber" }.size == 3) // primero lo que paga
+        assertTrue(solas.takeWhile { it.first == "receber" }.size == 2) // primero lo que paga
         // Lo que está en la cola del piloto lo hace el piloto.
         assertFalse(MisionesSolas.pendientes(l, listOf("quadro-5")).any { it.second.id == "quadro-5" })
-        assertEquals("Tablero: recibo el contrato «Cazar 20× Rocker».", MisionesSolas.texto("receber", l.misiones.first { it.id == "quadro-5" }))
+        assertEquals("Tablón: recibo el contrato «Cazar 20× Rocker».", MisionesSolas.texto("receber", l.misiones.first { it.id == "quadro-5" }))
     }
 }

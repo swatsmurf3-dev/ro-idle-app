@@ -635,7 +635,8 @@ fun nombreEn(texto: String, nombre: String): Int {
 
 fun colorDeTipoDeMision(tipo: String, c: EsquemaRo): Color = when (tipo) {
     "Historia" -> c.oro
-    "Tablero" -> c.azul
+    // El Quadro del juego en español (v1.275: antes «Tablero»).
+    "Tablón", "Tablero" -> c.azul
     "Eden", "Álbum" -> c.lila
     "Jornada" -> c.verde
     "Clase", "Arma", "Taekwon", "Evento" -> c.ambar

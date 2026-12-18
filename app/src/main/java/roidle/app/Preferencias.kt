@@ -355,6 +355,13 @@ object Preferencias {
     /** La Torre sem Fim (v1.222): subir sola la subida gratis de cada día (v1.249; antes, de cada semana) con los 4 (por omisión, sí; nunca paga). */
     fun usarTorre(c: Context): Boolean = p(c).getBoolean("usar_torre", true)
     fun guardarUsarTorre(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_torre", v).apply() }
+
+    /**
+     * Las misiones que el piloto toma solo (v1.275, [roidle.nucleo.PlanDeMisiones]): la Historia, el Prólogo, los contratos del tablero y las
+     * misiones de habilidad que puede hacer (por omisión, sí). Apagado, solo lo que eliges tú (y los cursos del Eden y la prueba de clase).
+     */
+    fun misionesSolas(c: Context): Boolean = p(c).getBoolean("misiones_solas", true)
+    fun guardarMisionesSolas(c: Context, v: Boolean) { p(c).edit().putBoolean("misiones_solas", v).apply() }
     /**
      * El día (o la semana) de la Torre ya hecho (`Torre.periodo`): tras reiniciarse, la app no vuelve a Alberta hasta el día siguiente. La
      * clave sigue siendo la de la semana (v1.222): el número del día y el de la semana no se confunden.

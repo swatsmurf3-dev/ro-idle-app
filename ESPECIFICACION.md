@@ -9718,3 +9718,121 @@ elegido).
   bien, y el APK final se arma.
 - La primera corrida de la sesión automática (18-dic, 06:35 UTC): se puso al día con `main`, «Nada que adaptar» y terminó sin tocar
   nada; `gh` le responde.
+
+## Las misiones que el piloto toma solo (v1.275, 18-dic-2026)
+
+**Pedido** (Angel): «En las misiones automáticas, solo hace la historia, faltan las de la jornada, tablero entre otras...» y «Al terminar
+haz merge». Es la decisión 6 del plan («Misiones que el piloto toma solo», pendiente desde la v1.214).
+
+### Lo que pasaba
+
+- El piloto de misiones solo hacía lo que tenía en su cola: lo que le ponías con «Hacer», una por una, y la Historia con «Hacer la
+  Historia». Solos iban únicamente los cursos del Eden y la prueba de clase.
+- Del Tablón (el Quadro del juego) la app solo recibía los contratos listos; nunca aceptaba uno nuevo. «Subir con el Tablón», en el
+  juego, acepta solo el contrato siguiente que coincide con el mapa del Bot.
+- La Jornada de Midgard no tiene «aceptar» ni «recibir»: el juego la paga al completarla («… completado: la Jornada pagó la
+  recompensa.»). La app la «recibía» igual; el servidor lo rechazaba y la app volvía a pedirlo a los 30 min, 1 h… hasta cada 6 h. Con
+  «Hacer» en una tarjeta de la Jornada, el piloto la quería aceptar y se quedaba esperando.
+
+### Qué cambia
+
+**1. El piloto toma solo lo que puede hacer** (`PlanDeMisiones`, cada 15 s, detrás de lo que elegiste tú):
+- el paso del Prólogo, en su orden, y el de la Historia (comparten un cupo);
+- los contratos del Tablón:
+  - los que ya están en curso (los aceptaste en el juego o los tomó «Subir con el Tablón»);
+  - en los cupos libres (3; 1 en los rangos de un contrato a la vez), los que puede hacer. Primero los que se entregan ya (el encargo, o
+    con lo que piden en la mochila) y después los del mapa donde caza;
+- una misión de habilidad de su clase a la vez, y las que ya tengas en curso.
+
+«Puede hacer» quiere decir:
+- cada objetivo se caza en un mapa que abre para su nivel (con el grupo, para el de menor nivel), o se cumple subiendo de nivel;
+- lo que piden entregar ya lo tiene en la mochila o en el almacén, lo vende una tienda o cae en un mapa abierto.
+
+Lo que pide hablar con alguien no lo toma, ni una misión sin objetivos (salvo el encargo del Tablón).
+
+En el registro: «Misiones solas: el contrato «Cazar 30× Zangão» va al piloto de misiones.». De quien juega por su cuenta: «[Ana]
+Misiones solas: … va a su piloto de misiones.».
+
+**2. Lo que eliges tú manda.**
+- Nunca toma un contrato que abandonaste. El juego tampoco: «Subir con el Tablón no toma este contrato. Usa el botón Retomar…».
+- Lo que quitas de su cola («Quitar del piloto», «Detener») no lo vuelve a tomar. Vuelve con «Hacer», o apagando y encendiendo el
+  interruptor.
+- Si tus misiones están en el estilo «Só itens», no toma la Historia ni el Prólogo. Lo que ya había tomado solo sale de la cola, sin
+  cambiar el estilo. Lo que pones tú con «Hacer la Historia» sí pasa a «Aventura completa», como antes (v1.215).
+- Si el servidor rechaza algo que tomó solo por el estilo, no lo vuelve a tomar en 10 min. Así no entra y sale de la cola.
+- Lo que tomó solo y ya no se puede aceptar sale de la cola: otro contrato llenó el cupo, o llegó un rechazo. En el registro:
+  «Misiones solas: dejo «…» (ya no se puede aceptar).». Lo aceptado sigue hasta entregarlo.
+- «Misiones terminadas» avisa solo de lo que elegiste tú.
+
+**3. El interruptor «Hacer las misiones solas»** (Ajustes › Lo que hace solo). Viene encendido y va con «Todo automático».
+- Apagado, lo que tomó solo sale de cada piloto: «Misiones solas: apagado; saco de la cola del piloto lo que había tomado solo (N).».
+- Lo que elegiste tú, los cursos del Eden y la prueba de clase siguen.
+
+**4. Los acompañantes.**
+- **Con el grupo:** como antes, hacen lo mismo que la principal, de lo que ellos también tienen. Lo que la principal tomó sola también
+  cuenta como tomado solo para ellos: con su Historia en «Só itens», no la siguen. Lo que les quitas de su piloto ya no vuelve a los
+  5 s.
+- **Por su cuenta:** su piloto toma lo suyo, con su nivel, su mochila y su mapa (el almacén no). Con su prueba de clase pendiente, no
+  toma nada nuevo.
+- **La principal en el grupo de otro líder** (él decide el mapa): solo toma el Prólogo y la Historia. Lo que tomó sola no la saca del
+  grupo, como los cursos del Eden.
+
+**5. La Jornada de Midgard, como en el juego.**
+- No se acepta ni se recibe: avanza sola con cada monstruo que cazas en su mapa, y el juego la paga al completarla. La app ya no la
+  recibe, así que no hay más pedidos rechazados.
+- El piloto no la toma solo. Hay una por monstruo de cada mapa, y no dejaría turno al pase, a las cartas ni al autopiloto. El
+  autopiloto ya elige el mapa sumando lo que paga la Jornada (v1.185).
+- Con «Hacer» en una de la Jornada, el piloto va a cazarla a su mapa sin aceptarla. Solo cuenta ahí, así que no busca otro mapa donde
+  viva el monstruo.
+  - Si su mapa no abre para su nivel, espera.
+  - Si está bloqueada, dice que «se abre cuando eliges una profesión».
+  - Completa, sale de la cola sin entregarla.
+- En la ficha:
+  - en curso, la nota «Avanza sola: cuenta cada monstruo que caces en …»;
+  - completa, «Completa: el juego la paga solo.», sin botón «Entregar»;
+  - en «Para empezar» va al final, porque son muchas.
+
+**6. El Quadro con su nombre del juego en español: «Tablón».** Antes era «Tablero» y «faixa». Cambian:
+- la etiqueta de las misiones;
+- el registro: «Tablón: recibo el contrato «…».»;
+- los motivos de rechazo: «ya tienes el máximo de contratos del Tablón en curso» y «este rango del Tablón acepta un contrato a la vez».
+
+**7. Los rangos de un contrato a la vez** (`simultaneidade: "uma"` del Tablón) tienen un cupo, aunque el Tablón diga 3. Si no, el piloto
+ponía tres contratos en su cola y el servidor rechazaba dos.
+
+### Lo que queda
+
+- Los acompañantes que van con el grupo solo toman las misiones de habilidad que también tiene la principal.
+- Las misiones de arma, las de Taekwon y los eventos no los toma solo. Las de arma no se aceptan desde la ventana, y los eventos los
+  recoge la app.
+- Con «Subir con el Tablón» encendido en el juego, el juego y la app aceptan contratos a la vez y comparten los cupos.
+- Lo que quitaste se olvida al reiniciar la app. La cola del piloto también vive en memoria.
+
+### Comprobar en vivo
+
+- En Actividad:
+  - «Misiones solas: la Historia: «…» va al piloto de misiones.»;
+  - «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»».
+- En el juego, el Tablón con los contratos que aceptó la app («Contratos en uso»).
+- La Jornada: el registro ya no dice «Jornada de Midgard: recibo …» ni su rechazo, y el juego avisa «… completado: la Jornada pagó la
+  recompensa.».
+- En Ajustes › Lo que hace solo, «Hacer las misiones solas» con lo último que hizo.
+
+### Comprobado
+
+- `MisionesSolasV275Test` (núcleo, 10 pruebas):
+  - el plan toma el Prólogo, la Historia, el contrato en curso, los de los cupos libres (el encargo y el del mapa primero) y una misión
+    de habilidad;
+  - no toma el contrato abandonado, el de un mapa cerrado ni el que ya no cabe;
+  - con «Só itens» no toma la Historia ni el Prólogo; la que tomó solo sale sin pedir «Aventura completa», y la tuya sí lo pide;
+  - un rechazo por el estilo no la hace entrar y salir de la cola;
+  - lo que quitas no vuelve, lo que pides deja de ser de las tomadas solas, y «Detener» vacía la cola;
+  - suelta lo que ya no se puede aceptar y sigue con lo aceptado;
+  - una misión de habilidad a la vez, y las que ya están en curso;
+  - el rango de un contrato a la vez;
+  - qué puede hacer: con la mochila, el almacén, una tienda, un mapa abierto, subiendo de nivel; sin objetivos, solo el encargo;
+  - la Jornada se caza en su mapa sin aceptarla, completa sale de la cola y ya no se recibe; bloqueada o con su mapa cerrado, espera.
+- `TodasLasMisionesTest`: lo que se hace solo ya no recibe la Jornada; los textos del Tablón.
+- El núcleo entero: 220 archivos de prueba, 1.295 pruebas, todas bien.
+- La app (pantallas y Robolectric), con el workflow «Pruebas» de la rama. `AppRealTest`: el interruptor nuevo, de qué interruptor es
+  cada línea del registro y la etiqueta «Tablón».

@@ -1067,7 +1067,9 @@ class MainActivity : ComponentActivity() {
             k.poner(p, k.texto(h.espera ?: "Capítulo terminado. Espera el siguiente.", Hud.TENUE, 13f))
             if (!h.terminada) {
                 // v1.215: parada por el estilo, el piloto pasa las misiones a «Aventura completa» y la sigue.
-                if (PilotoDeMisionesId in Registro.piloto.cola) k.poner(p, k.rotulo(if (h.pausada) "EL PILOTO PASA TUS MISIONES A «AVENTURA COMPLETA» Y SIGUE LA HISTORIA"
+                // v1.275: la que tomó solo no cambia el estilo (sale de la cola); para eso, «Hacer la historia».
+                val tomadaSola = PilotoDeMisionesId in Registro.piloto.solas
+                if (PilotoDeMisionesId in Registro.piloto.cola && !(h.pausada && tomadaSola)) k.poner(p, k.rotulo(if (h.pausada) "EL PILOTO PASA TUS MISIONES A «AVENTURA COMPLETA» Y SIGUE LA HISTORIA"
                     else "EL PILOTO SIGUE LA HISTORIA: HACE EL CAPÍTULO SIGUIENTE CUANDO ABRA", Hud.CIAN, 10.5f))
                 else {
                     // v1.216: qué hace el botón con la Historia parada por el estilo (antes no se decía).
@@ -1147,7 +1149,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun hacer(id: String) {
-        Registro.piloto.agregar(id)
+        // Lo pides tú (v1.275): si lo había tomado solo, ahora es tuyo; si lo habías quitado, vuelve.
+        Registro.piloto.agregarPorTi(id)
         Registro.piloto.pausado = false
         if (!ServicioCaza.pilotear()) aviso("Conéctate primero: el piloto trabaja mientras la app está conectada.")
         repintar()
@@ -1192,7 +1195,7 @@ class MainActivity : ComponentActivity() {
         if (enCola >= 0) {
             val l = k.fila(6)
             k.poner(l, k.rotulo(if (enCola == 0) "EL PILOTO LA ESTÁ HACIENDO" else "EN LA COLA DEL PILOTO · #${enCola + 1}", Hud.CIAN, 10.5f), peso = 1f)
-            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitar(m.id); ServicioCaza.pilotear(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitarPorTi(m.id); ServicioCaza.pilotear(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, l)
         } else if (sePuedeHacer) {
             k.poner(p, k.boton("Hacer: aceptar, cazar y entregar sola", alto = 46) { hacer(m.id) })

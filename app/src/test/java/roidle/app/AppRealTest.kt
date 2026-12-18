@@ -150,9 +150,9 @@ class AppRealTest {
         val v = act.controlador.vista
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
-        // Diez interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre; v1.223, el de farmear el
-        // equipo): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
+        // Once interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre; v1.223, el de farmear el
+        // equipo; v1.275, el de las misiones solas): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -549,7 +549,7 @@ class AppRealTest {
         // La del piloto primero, con lo que caza, cuánto lleva, dónde y el premio; después la lista para entregar.
         val m = p.misiones.first()
         assertEquals("contrato-lobo", m.id)
-        assertEquals("Tablero", m.tipo)
+        assertEquals("Tablón", m.tipo) // v1.275: el nombre del juego en español
         assertEquals(PilotoMision.HACIENDO, m.piloto)
         val o = m.objetivos.single()
         assertEquals(TipoObjetivo.CAZAR, o.tipo)
@@ -778,6 +778,11 @@ class AppRealTest {
         assertEquals(Autopiloto.Modo.CONFIRMAR, Autopiloto.modo)
         assertNotNull(ctl.parteAutomatica("pracas", false))
         assertFalse(Preferencias.usarPracas(act))
+        // Las misiones solas (v1.275): encendidas de entrada; se apagan y se guarda.
+        assertTrue(parte("misiones"))
+        assertTrue(ctl.parteAutomatica("misiones", false)!!.contains("lo que elegiste tú sigue"))
+        assertFalse(Preferencias.misionesSolas(act))
+        assertFalse(parte("misiones"))
         // La Torre (v1.222): encendida de entrada; se apaga y se guarda.
         assertTrue(parte("torre"))
         assertNotNull(ctl.parteAutomatica("torre", false))
@@ -871,6 +876,8 @@ class AppRealTest {
         assertEquals("codex", Registro.automatismoDe("Codex: subo FUE a Nv 3.")?.first)
         assertEquals("pase", Registro.automatismoDe("Pase: hago las misiones de cazar del pase de batalla con el grupo.")?.first)
         assertEquals("album", Registro.automatismoDe("[Lumen] Álbum de Cartas: registré Carta Poring.")?.first)
+        assertEquals(Triple("misiones", "Bruma", "El contrato «Cazar 30× Zangão» va a su piloto de misiones."),
+            Registro.automatismoDe("[Bruma] Misiones solas: el contrato «Cazar 30× Zangão» va a su piloto de misiones."))
         // Lo que no es de ningún interruptor (el diagnóstico del pase, el botín del Codex, el autopiloto) no cuenta.
         listOf("Pase canal: ensayo voluntario con Bruma", "Pase verificación [Bruma]: nada", "Codex del servidor: botín de 3 monstruos.",
             "Autopiloto: no pude calcular.", "[Bruma] Su bot avisa: sin flechas.", "Cocina:").forEach { assertNull(it, Registro.automatismoDe(it)) }
