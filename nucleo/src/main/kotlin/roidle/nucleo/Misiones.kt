@@ -64,7 +64,21 @@ data class Mision(
      * «Hacer», sí.
      */
     val entregada: Boolean = false,
+    /**
+     * El motivo del rechazo tal como lo manda el servidor (v1.276, `recusa.motivo`: «vagas», «uma-por-vez», «nivel», «recarga»…); null sin
+     * rechazo o si no lo dice. Con él se sabe que un contrato solo espera una vaga ([esperaVaga]).
+     */
+    val motivo: String? = null,
 ) {
+    /** Solo falta una vaga para aceptarla (v1.276): el servidor dice que no hay o la lista lo sabe por las vagas. */
+    fun esperaVaga(l: ListaDeMisiones): Boolean = !aceptada && !lista && estado == "disponivel" &&
+        (motivo in MOTIVOS_DE_VAGA || (sePuedeAceptar && l.sinVagaPara(this)))
+
+    companion object {
+        /** Los motivos del servidor que solo dicen que falta una vaga (v1.276). */
+        val MOTIVOS_DE_VAGA = setOf("vagas", "vaga", "limiteAceitas", "uma-por-vez")
+    }
+
     /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
     val origen: String get() = tipo
     val grupo: String get() = when {
@@ -232,7 +246,15 @@ object LectorDeMisiones {
             rechazo = rechazo.takeIf { !o.optBoolean("aceita") && !o.optBoolean("pronta") },
             abandonada = o.optBoolean("abandonada"),
             entregada = o.optBoolean("entregada"),
+            motivo = if (aceptable || o.optBoolean("aceita") || o.optBoolean("pronta")) null else motivoDe(o.opt("recusa")),
         )
+    }
+
+    /** El motivo del rechazo como lo manda el servidor (v1.276): `recusa.motivo`, o la recusa misma si es una palabra («vagas»). */
+    private fun motivoDe(r: Any?): String? = when (r) {
+        is JSONObject -> r.optString("motivo").takeIf { !r.isNull("motivo") && it.isNotBlank() }
+        is String -> r.trim().takeIf { Regex("""^[A-Za-z-]+$""").matches(it) }
+        else -> null
     }
 
     /**

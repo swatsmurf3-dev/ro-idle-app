@@ -24,7 +24,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer (la Jornada avanza sola cazando) | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
@@ -424,6 +424,16 @@ Con el próximo diagnóstico confirmar:
       se llama como en el juego: «Tablón».
     - *Comprobar:* en Actividad, «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»»; ya no
       «Jornada de Midgard: recibo …». Detalle en `ESPECIFICACION.md`, sección v1.275.
+41. ✓ v1.276 · **Todas las misiones que puede hacer, solas.** Angel: «Sigue sin hacerlas, debo seleccionar una por una...».
+    - *Lo que pasaba:* la Jornada, los contratos ya entregados, las demás misiones de habilidad y las páginas del Álbum seguían con
+      «Hacer», de a una; «Para empezar» las mostraba todas.
+    - *Cómo:* el piloto tiene dos niveles. Primero lo de antes más todas las misiones de habilidad y las páginas del Álbum. Después, de
+      relleno, la Jornada (un mapa a la vez: el que hace, el de donde caza o el de más nivel sin riesgo, sin los MVP) y, sin Jornada, los
+      contratos de cazar que el juego deja aceptar de nuevo. Lo de relleno cede al pase, a las cartas y al farmeo del equipo, y deja 6 h
+      un mapa donde se muere 2 veces en una hora o no avanza en 30 min. «Para empezar» muestra solo lo que necesita algo tuyo, y la
+      Jornada queda en una línea debajo del piloto.
+    - *Comprobar:* en Actividad, «Misiones solas: la Jornada en … (N misiones) va al piloto de misiones…»; en la ficha, «La Jornada de
+      Midgard: faltan …». Detalle en `ESPECIFICACION.md`, sección v1.276.
 
 ---
 
@@ -815,7 +825,8 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 6. ✓ v1.275, sí (Angel: «faltan las de la jornada, tablero entre otras») · **Misiones que el piloto toma solo** (pregunta de v1.214;
    en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su cola sin que se lo pidas? Toma solo el Prólogo, la Historia,
    los contratos del Tablón que puede hacer (en sus cupos) y una misión de habilidad a la vez; se apaga en Lo que hace solo › «Hacer las
-   misiones solas». La Jornada no se toma: avanza sola cazando y el juego la paga.
+   misiones solas». La Jornada no se toma: avanza sola cazando y el juego la paga. v1.276 (Angel: «Sigue sin hacerlas»): también todas
+   las de habilidad, las páginas del Álbum y, de relleno (cuando no hay otra cosa que cazar), la Jornada y los contratos que se repiten.
 7. **La quest de la Culinária** (Charles Orleans, Madeleine Chu y Chulsoo): para hacerla sola, la app necesita dónde está cada uno
    (mapa y coordenadas) y qué se contesta en cada diálogo. No viene en nada que la app pueda leer (v1.215).
 8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el

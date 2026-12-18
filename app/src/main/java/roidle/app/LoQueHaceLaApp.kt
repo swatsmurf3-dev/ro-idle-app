@@ -160,15 +160,17 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_MISIONES = "El piloto de misiones toma solo lo que puede hacer, detrás de lo que elijas tú: el paso de la Historia " +
         "(y el del Prólogo), los contratos del Tablón hasta llenar sus cupos (los que se entregan ya y los del mapa donde caza, primero; " +
-        "también los que aceptaste en el juego) y una misión de habilidad de su clase a la vez. Solo los que puede hacer: el mapa abre para " +
-        "su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo vende una tienda o cae en " +
-        "un mapa abierto. Nunca un contrato que abandonaste, ni uno que ya entregaste hasta la renovación de las 04:00 (hora de Brasilia), " +
-        "como «Subir con el Tablón», ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones están en " +
-        "el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura completa»). La " +
-        "Jornada de Midgard no hace falta: anda sola con lo que cazas en cada mapa y el juego la paga al completarla (el autopiloto ya elige " +
-        "el mapa sumando lo que paga). Mientras el piloto caza una misión, él elige el mapa: el farmeo del equipo, las cartas y el pase " +
-        "esperan (también los de quien juega por su cuenta). Apagado, lo que " +
-        "tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la prueba de clase siguen."
+        "también los que aceptaste en el juego), las misiones de habilidad de su clase y las páginas del Álbum de Memorias. Solo lo que puede " +
+        "hacer: el mapa abre para su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo " +
+        "vende una tienda o cae en un mapa abierto. Cuando no le queda otra cosa que cazar, hace de relleno la Jornada de Midgard, un mapa a la " +
+        "vez (primero el mapa donde caza; si no, el de más nivel que abre para su nivel y se caza sin riesgo; nunca contra un MVP) y, sin " +
+        "Jornada que hacer, repite los contratos de cazar que ya entregaste y el juego deja aceptar de nuevo. Lo de relleno cede al pase, a " +
+        "las cartas y al farmeo del equipo (van antes); si muere dos veces en una hora en ese mapa, o en media hora no avanza nada, deja ese " +
+        "mapa 6 h y sigue con otro. Nunca un contrato que abandonaste ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones " +
+        "están en el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura " +
+        "completa»). Mientras el piloto caza lo que no es de relleno, él elige el mapa: el farmeo del equipo, las cartas y el pase esperan " +
+        "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
+        "prueba de clase siguen."
 
     const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
         "todos los que van juntos y las hace una por una: primero el monstruo que más personajes necesitan; el grupo va al mapa donde " +

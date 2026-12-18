@@ -661,16 +661,22 @@ private fun PilotoDeLaFicha(p: VistaPersonaje, pv: PilotoVista, control: Control
     val botonHistoria = pv.hayHistoria && !pv.historia && !historiaAbajo
     // Lo que hace, si no lo dice ya la misión que está haciendo (por su cuenta, su nota es el mismo texto).
     val repetido = !pv.pausado && pv.texto != null && p.misiones.any { it.piloto == PilotoMision.HACIENDO && it.nota == pv.texto }
-    if ((pv.enCola == 0 || repetido) && !botonHistoria) return
+    // Lo que falta de la Jornada, que hace solo (v1.276): una línea, en vez de una fila con «Hacer» por cada misión.
+    val jornada = pv.jornada
+    if ((pv.enCola == 0 || repetido) && !botonHistoria && jornada == null) return
     val suyo = if (p.ranura == null) "El piloto" else "Su piloto"
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!repetido) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!repetido && (pv.enCola > 0 || botonHistoria)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icono(if (pv.pausado) "pause" else "bot", if (pv.pausado) c.ambar else c.enlace, 15f)
             Texto(when {
                 pv.enCola == 0 -> "$suyo de misiones no lleva ninguna."
                 pv.pausado -> "$suyo de misiones está en pausa (${pv.enCola} en su cola)."
                 else -> pv.texto ?: "$suyo de misiones lleva ${pv.enCola}."
             }, letra(12.5f, 500, if (pv.pausado) c.ambar else c.tinta2, alto = 1.35f), Modifier.weight(1f))
+        }
+        if (jornada != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono("map-pin", c.tinta3, 15f)
+            Texto(jornada, letra(12.5f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
         }
         if (botonHistoria) BotonSecundario(if (p.ranura == null) "Hacer la Historia" else "Hacer su Historia", Modifier.fillMaxWidth(), alto = 40f,
             icono = "book-open") {

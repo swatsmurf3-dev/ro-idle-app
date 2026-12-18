@@ -623,7 +623,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 entregable = false, hacer = roidle.nucleo.PilotoDeMisiones.HISTORIA !in propia && !h.terminada,
                 quitar = roidle.nucleo.PilotoDeMisiones.HISTORIA in propia)
         }
-        x.misiones?.misiones.orEmpty().filter { it.aceptada || enPiloto(it.id) in cola || it.id in suCola }.forEach { m ->
+        // La Jornada que el piloto hace solo (v1.276): solo la del mapa que caza ahora (las demás, en una línea arriba: [pilotoDe]). Antes salían
+        // todas las empezadas, cada una con «Hacer».
+        val jornadaSola = tomaSolo(x)
+        x.misiones?.misiones.orEmpty().filter { it.aceptada || enPiloto(it.id) in cola || it.id in suCola }
+            .filter { m -> !(jornadaSola && m.origen == "jornada" && !m.lista && enPiloto(m.id) !in cola && m.id !in suCola) }.forEach { m ->
             val (piloto, pos) = estado(enPiloto(m.id), m.id)
             val conMeta = m.objetivos.filter { (it.total ?: 0L) > 0L }
             val meta = conMeta.sumOf { it.total ?: 0L }
@@ -631,7 +635,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista,
                 objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, midiendo) },
                 recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
-                piloto = piloto, enCola = pos, nota = deSuPiloto(m.id, piloto) ?: notaDeMision(m, m.id in propia), entregable = m.lista && m.origen != "jornada",
+                piloto = piloto, enCola = pos, nota = deSuPiloto(m.id, piloto) ?: notaDeMision(m, m.id in propia, jornadaSola), entregable = m.lista && m.origen != "jornada",
                 hacer = m.id !in propia && !m.lista, quitar = m.id in propia)
         }
         return l.sortedWith(compareBy({ when {
@@ -665,26 +669,55 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         )
     }
 
-    /** El piloto de misiones de [x] (el suyo o, de la principal, el de ella): qué hace, si está en pausa, cuántas lleva y su Historia. */
+    /**
+     * El piloto de misiones de [x] (el suyo o, de la principal, el de ella): qué hace, si está en pausa, cuántas lleva, su Historia y (v1.276) lo
+     * que falta de la Jornada, que hace solo.
+     */
     private fun pilotoDe(x: Personaje): PilotoVista {
         val a = (x as? PersonajeAcompanante)?.a
         val p = a?.piloto ?: Registro.piloto
         val cola = p.cola.toList()
         val historia = if (a != null) a.historia else Registro.historia
         val texto = (if (a != null) a.pilotoTexto else Registro.pilotoTexto).ifBlank { null }
-        return PilotoVista(texto, p.pausado, cola.size, roidle.nucleo.PilotoDeMisiones.HISTORIA in cola, historia != null && !historia.terminada)
+        val jornada = x.misiones?.takeIf { tomaSolo(x) }?.let { l ->
+            val (n, mapas) = roidle.nucleo.PlanDeMisiones.jornadaPendiente(l, p, quienEnPantalla(x))
+            if (n == 0) null else "La Jornada de Midgard: faltan $n misi${if (n == 1) "ón" else "ones"} en $mapas mapa${if (mapas == 1) "" else "s"}. " +
+                (if (a == null) "El piloto las hace" else "Su piloto las hace") + " solo, un mapa a la vez, cuando no hay otra cosa que cazar."
+        }
+        return PilotoVista(texto, p.pausado, cola.size, roidle.nucleo.PilotoDeMisiones.HISTORIA in cola, historia != null && !historia.terminada, jornada)
     }
+
+    /**
+     * Si el piloto de [x] toma misiones solo (v1.276): «Hacer las misiones solas» encendido y su plan corre: la principal (fuera del grupo de
+     * otro líder, que decide el mapa) o quien juega por su cuenta. Los que van con el grupo hacen lo que hace la principal.
+     */
+    private fun tomaSolo(x: Personaje): Boolean {
+        if (!Preferencias.misionesSolas(act)) return false
+        val a = (x as? PersonajeAcompanante)?.a ?: return !Registro.grupoMiembro
+        return a.independiente
+    }
+
+    /** Lo que el plan de misiones sabe de [x], para la pantalla (v1.276): su nivel, su mochila, su mapa, el catálogo, las tiendas y los MVP. */
+    private fun quienEnPantalla(x: Personaje) = roidle.nucleo.PlanDeMisiones.Quien((x.nivel ?: 0L).toInt(), Registro.catalogo, Registro.datos.tiendas,
+        enMochila = { id -> x.mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }, mapaActual = x.mapa,
+        esMvp = { Registro.datos.monstruos[it]?.jefe == true })
 
     /**
      * Las misiones que [x] puede empezar (v1.269): las que todavía no aceptó y el juego deja aceptar (o espera: sin vaga, la recarga; el piloto
      * las acepta cuando se pueda), sin las bloqueadas ni las que ya están en su piloto. Con «Hacer», su piloto la acepta, la caza y la entrega.
+     * Desde la v1.276, si su piloto las toma solo ([tomaSolo]), sin lo que va a hacer por su cuenta ([roidle.nucleo.PlanDeMisiones.loHaceSolo]):
+     * quedan las que necesitan algo tuyo (un NPC, un contrato abandonado, lo que no puede hacer todavía) o que quitaste de su cola.
      */
     private fun paraEmpezarDe(x: Personaje): List<MisionVista> {
-        val lista = x.misiones?.misiones ?: return emptyList()
+        val l = x.misiones ?: return emptyList()
+        val lista = l.misiones
         val a = (x as? PersonajeAcompanante)?.a
-        val cola = (a?.piloto ?: Registro.piloto).cola.toList()
+        val piloto = a?.piloto ?: Registro.piloto
+        val cola = piloto.cola.toList()
+        val quien = if (tomaSolo(x)) quienEnPantalla(x) else null
         return lista.filter { m -> !m.aceptada && !m.lista && m.id !in cola && m.grupo != "Bloqueadas" &&
-                (m.sePuedeAceptar || ((!m.ejecutable || m.rechazo != null) && m.estado == "disponivel")) }
+                (m.sePuedeAceptar || ((!m.ejecutable || m.rechazo != null) && m.estado == "disponivel")) &&
+                (quien == null || !roidle.nucleo.PlanDeMisiones.loHaceSolo(m, l, piloto, quien)) }
             // La Jornada al final (v1.275): no hace falta empezarla (anda sola con lo que cazas) y son muchas.
             .sortedBy { if (it.origen == "jornada") 1 else 0 }
             .take(20)
@@ -692,7 +725,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 MisionVista(m.id, m.nombre, tipoDeMision(m.origen), 0, 1, false,
                     objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, false) },
                     recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
-                    nota = notaDeJornada(m) ?: notaDeEntregado(m) ?: m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
+                    nota = notaDeJornada(m, solas = quien != null) ?: notaDeEntregado(m, quien != null) ?: m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
                     entregable = false, hacer = true)
             }
     }
@@ -784,29 +817,34 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * La Jornada de Midgard (v1.275): no se acepta ni se entrega; cuenta lo que cazas en su mapa y el juego la paga al completarla. Antes decía
-     * «El piloto la acepta en cuanto el juego lo deje» y el piloto la quería aceptar y recibir (el servidor no lo hace).
+     * «El piloto la acepta en cuanto el juego lo deje» y el piloto la quería aceptar y recibir (el servidor no lo hace). Desde la v1.276 el
+     * piloto la hace solo ([solas]), un mapa a la vez; con «Hacer», va primero.
      */
-    private fun notaDeJornada(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false): String? {
+    private fun notaDeJornada(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false, solas: Boolean = false): String? {
         if (m.origen != "jornada") return null
         if (m.lista) return "Completa: el juego la paga solo."
         val o = m.objetivos.firstOrNull { !it.completo && !it.mapa.isNullOrBlank() }
         val donde = o?.let { it.mapaNombre ?: nombreMapa(it.mapa!!.substringBefore('@')) ?: it.mapa }
-        return "Avanza sola: cuenta cada monstruo que caces" + (donde?.let { " en $it" } ?: " en su mapa") +
-            if (enSuPiloto) "; el piloto va a cazarla ahí." else "; con «Hacer», el piloto va a cazarla ahí."
+        return "Avanza sola: cuenta cada monstruo que caces" + (donde?.let { " en $it" } ?: " en su mapa") + when {
+            enSuPiloto -> "; el piloto va a cazarla ahí."
+            solas -> "; el piloto la hace solo cuando le toque a ese mapa (con «Hacer», ya)."
+            else -> "; con «Hacer», el piloto va a cazarla ahí."
+        }
     }
 
     /**
-     * Un contrato del Tablón que ya entregaste (v1.275, «Entregado» en el juego): se puede repetir con «Hacer»; solo, el piloto no lo repite
-     * hasta la renovación de las 04:00, como «Subir con el Tablón».
+     * Un contrato del Tablón que ya entregaste (v1.275, «Entregado» en el juego): se puede repetir con «Hacer». Desde la v1.276 el piloto repite
+     * solo los de cazar ([solas]) cuando no le queda Jornada que hacer; los de entregar objetos, no (gastarían lo tuyo).
      */
-    private fun notaDeEntregado(m: roidle.nucleo.Mision): String? = if (!m.entregada || m.aceptada) null
-        else "Ya lo entregaste: con «Hacer», el piloto lo acepta de nuevo; solo no lo repite hasta la renovación de las 04:00 (hora de " +
-            "Brasilia), como Subir con el Tablón."
+    private fun notaDeEntregado(m: roidle.nucleo.Mision, solas: Boolean = false): String? = if (!m.entregada || m.aceptada) null
+        else if (solas && m.objetivos.any { it.monstruo != null }) "Ya lo entregaste: el piloto lo repite solo cuando no le queda Jornada que hacer; " +
+            "con «Hacer», lo acepta de nuevo ya."
+        else "Ya lo entregaste: con «Hacer», el piloto lo acepta de nuevo" + (if (solas) " (solo no repite los de entregar objetos: gastarían lo tuyo)." else ".")
 
     /** Una línea más de una misión: por qué no se acepta todavía o qué falta para entregarla. */
-    private fun notaDeMision(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false): String? = when {
-        m.origen == "jornada" -> notaDeJornada(m, enSuPiloto)
-        m.entregada && !m.aceptada -> notaDeEntregado(m)
+    private fun notaDeMision(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false, solas: Boolean = false): String? = when {
+        m.origen == "jornada" -> notaDeJornada(m, enSuPiloto, solas)
+        m.entregada && !m.aceptada -> notaDeEntregado(m, solas)
         m.lista && m.armas.size > 1 -> "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
         !m.aceptada -> m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." } ?: "El piloto la acepta en cuanto el juego lo deje."
         else -> null

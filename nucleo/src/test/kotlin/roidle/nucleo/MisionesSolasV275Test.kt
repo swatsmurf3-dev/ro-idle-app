@@ -51,7 +51,7 @@ class PlanDeMisionesV275Test {
     private val quien = PlanDeMisiones.Quien(nivel = 30, catalogo = cat, enMochila = { if (it == 909) 10 else 0 }, mapaActual = "mjolnir_06")
 
     @Test
-    fun `toma el Prologo, la Historia, los contratos que puede hacer y una mision de habilidad`() {
+    fun `toma el Prologo, la Historia, los contratos que puede hacer y las misiones de habilidad`() {
         val (l, h) = estado("$prologo,$habilidades", quadro(*contratos.toTypedArray()), historia())
         val p = PilotoDeMisiones()
         val t = PlanDeMisiones.tomar(l, h, p, quien)
@@ -69,7 +69,7 @@ class PlanDeMisionesV275Test {
         assertFalse(l.misiones.first { it.id == "quadro-2" }.abandonada)
         t.forEach { assertTrue(p.agregarSola(it.id)) }
         assertEquals(t.map { it.id }.toSet(), p.solas.toSet())
-        // Con todo en la cola no toma nada más: las vagas libres ya las ocupan los dos que va a aceptar, y una misión de habilidad a la vez.
+        // Con todo en la cola no toma nada más: las vagas libres ya las ocupan los dos que va a aceptar, y la del Raydric no se puede hacer.
         assertEquals(emptyList(), PlanDeMisiones.tomar(l, h, p, quien))
         // Sin los Jellopy (ni tienda ni mapa donde caigan) el Prólogo queda para ti.
         assertTrue(PlanDeMisiones.tomar(l, h, PilotoDeMisiones(), PlanDeMisiones.Quien(30, cat, mapaActual = "mjolnir_06")).none { it.id == "geleia-para-a-academia" })
@@ -144,17 +144,19 @@ class PlanDeMisionesV275Test {
     }
 
     @Test
-    fun `un contrato entregado no se repite solo hasta la renovacion de las 04`() {
-        // El juego lo devuelve «Entregado» («Aceptar de nuevo»): Subir con el Tablón no lo toma hasta la renovación de las 04:00.
+    fun `un contrato entregado sale de la cola y vuelve de relleno`() {
+        // El juego lo devuelve «Entregado» («Aceptar de nuevo»). En la v1.275 no se repetía solo (había que ponerlo con «Hacer»); desde la
+        // v1.276 vuelve de relleno: detrás de todo lo demás, sin contratos nuevos ni Jornada que hacer y con su mapa sin riesgo.
         val entregado = """{"id":2,"estado":"oferecida","acao":"aceitar","alvoNome":"Rocker","mobId":1052,"total":20,"mapa":"mjolnir_06","entregue":true}"""
         val libres = """{"usadas":0,"max":3}"""
         val (l, _) = estado("", quadro(entregado, vagas = libres))
         val m = l.misiones.single()
         assertTrue(m.entregada); assertTrue(m.sePuedeAceptar); assertFalse(m.abandonada)
-        assertEquals(emptyList(), PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), quien))
+        assertEquals(listOf(PlanDeMisiones.Toma("quadro-2", "el contrato «Cazar 20× Rocker» otra vez", relleno = true)),
+            PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), quien))
         // Abandonado y entregado: cuenta como abandonado (el juego muestra «Retomar»).
         assertTrue(estado("", quadro(entregado.replace("}", ",\"abandonado\":true}"), vagas = libres)).first.misiones.single().let { it.abandonada && !it.entregada })
-        // Lo tomó solo, lo aceptó, lo cazó y lo entregó: vuelve «Entregado» y sale de la cola (antes lo aceptaba otra vez, sin fin).
+        // Lo tomó solo, lo aceptó, lo cazó y lo entregó: vuelve «Entregado» y sale de la cola (antes lo aceptaba otra vez en la misma vuelta).
         val (oferta, _) = estado("", quadro(contratos[1], vagas = libres))
         val pronto = estado("", quadro("""{"id":2,"estado":"pronta","acao":"receber","alvoNome":"Rocker","mobId":1052,"atual":20,"total":20,"mapa":"mjolnir_06"}""")).first
         val p = PilotoDeMisiones()
@@ -165,35 +167,45 @@ class PlanDeMisionesV275Test {
         assertEquals(emptyList(), PlanDeMisiones.soltar(l, null, p))
         assertEquals(PasoPiloto.Listo, p.decidir(l, cat, "mjolnir_06", ahora = 3_000L))
         assertFalse("quadro-2" in p.cola)
-        assertEquals(emptyList(), PlanDeMisiones.tomar(l, null, p, quien))
-        // El que elegiste tú también se hace una vez: «Hacer» es aceptar, cazar y entregar.
+        // Y el plan lo vuelve a poner, de relleno: lo acepta, lo caza, lo entrega y sale otra vez, mientras el juego lo deje aceptar.
+        val t = PlanDeMisiones.tomar(l, null, p, quien).single()
+        assertTrue(t.relleno)
+        assertTrue(p.agregarSola(t.id, 4_000L, t.relleno))
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), p.decidir(l, cat, "mjolnir_06", ahora = 5_000L))
+        assertEquals(PasoPiloto.Entregar("quadro-2"), p.decidir(pronto, cat, "mjolnir_06", ahora = 6_000L))
+        assertEquals(PasoPiloto.Listo, p.decidir(l, cat, "mjolnir_06", ahora = 7_000L))
+        assertFalse("quadro-2" in p.cola); assertFalse("quadro-2" in p.relleno)
+        // El que elegiste tú se hace una vez: «Hacer» es aceptar, cazar y entregar.
         val q = PilotoDeMisiones().also { it.agregarPorTi("quadro-2") }
-        assertEquals(PasoPiloto.Aceptar("quadro-2"), q.decidir(oferta, cat, "mjolnir_06", ahora = 4_000L))
-        assertEquals(PasoPiloto.Entregar("quadro-2"), q.decidir(pronto, cat, "mjolnir_06", ahora = 5_000L))
-        assertEquals(PasoPiloto.Listo, q.decidir(l, cat, "mjolnir_06", ahora = 6_000L))
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), q.decidir(oferta, cat, "mjolnir_06", ahora = 8_000L))
+        assertEquals(PasoPiloto.Entregar("quadro-2"), q.decidir(pronto, cat, "mjolnir_06", ahora = 9_000L))
+        assertEquals(PasoPiloto.Listo, q.decidir(l, cat, "mjolnir_06", ahora = 10_000L))
         // Con «Hacer» en el ya entregado, como «Aceptar de nuevo» del juego: lo acepta.
         val r = PilotoDeMisiones().also { it.agregarPorTi("quadro-2") }
-        assertEquals(PasoPiloto.Aceptar("quadro-2"), r.decidir(l, cat, "mjolnir_06", ahora = 7_000L))
-        // Lo tomó solo y lo entregaste tú en el juego antes de que lo aceptara: sale también.
-        val t = PilotoDeMisiones().also { it.agregarSola("quadro-2") }
-        assertEquals(PasoPiloto.Listo, t.decidir(l, cat, "mjolnir_06", ahora = 8_000L))
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), r.decidir(l, cat, "mjolnir_06", ahora = 11_000L))
+        // Lo tomó solo como contrato nuevo y lo entregaste tú en el juego antes de que lo aceptara: sale (el plan lo vuelve a poner de relleno).
+        val u = PilotoDeMisiones().also { it.agregarSola("quadro-2") }
+        assertEquals(PasoPiloto.Listo, u.decidir(l, cat, "mjolnir_06", ahora = 12_000L))
+        // En un mapa con riesgo para su nivel (el nivel medio pasa el suyo), no.
+        assertEquals(emptyList(), PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), PlanDeMisiones.Quien(20, cat, mapaActual = "mjolnir_06")))
     }
 
     @Test
-    fun `una mision de habilidad a la vez`() {
+    fun `las misiones de habilidad que puede hacer, todas`() {
+        // v1.276: todas las que puede hacer (no ocupan vaga) y el piloto las hace de a una, en orden; en la v1.275 se tomaba una sola.
         val (l, _) = estado(habilidades)
         val p = PilotoDeMisiones()
         PlanDeMisiones.tomar(l, null, p, quien).forEach { p.agregarSola(it.id) }
+        // Con nivel 30, la del Raydric no: Glast Heim abre en el 60.
         assertEquals(listOf("habilidade-zangao"), p.cola.toList())
-        // Ya aceptada y sin terminar: no toma otra (si no, las aceptaba todas una tras otra), aunque con nivel 60 la del Raydric se pueda.
+        // Con nivel 60, las dos: primero la que está en curso (la aceptaste en el juego).
         val aceptada = l.copy(misiones = l.misiones.map { if (it.id == "habilidade-zangao") it.copy(aceptada = true, estado = "em-andamento") else it })
-        assertEquals(emptyList(), PlanDeMisiones.tomar(aceptada, null, p, PlanDeMisiones.Quien(60, cat)))
-        // Entregada (ya no está en la cola ni en la lista): la siguiente que se puede hacer.
-        val entregada = l.copy(misiones = l.misiones.filter { it.id != "habilidade-zangao" })
-        assertEquals(listOf("habilidade-raydric"), PlanDeMisiones.tomar(entregada, null, PilotoDeMisiones(), PlanDeMisiones.Quien(60, cat)).map { it.id })
-        // La que aceptaste en el juego, en curso, la toma aunque haya otra por hacer.
-        assertEquals(listOf("habilidade-zangao" to "la misión de habilidad en curso «Lição do Zangão»"),
-            PlanDeMisiones.tomar(aceptada, null, PilotoDeMisiones(), quien).map { it.id to it.texto })
+        assertEquals(listOf("habilidade-zangao" to "la misión de habilidad en curso «Lição do Zangão»", "habilidade-raydric" to "la misión de habilidad «Lição do Raydric»"),
+            PlanDeMisiones.tomar(aceptada, null, PilotoDeMisiones(), PlanDeMisiones.Quien(60, cat)).map { it.id to it.texto })
+        // La del Raydric entra detrás de la del Zangão, y el piloto sigue con la del Zangão hasta entregarla.
+        PlanDeMisiones.tomar(aceptada, null, p, PlanDeMisiones.Quien(60, cat)).forEach { p.agregarSola(it.id) }
+        assertEquals(listOf("habilidade-zangao", "habilidade-raydric"), p.cola.toList())
+        assertEquals("habilidade-zangao", (p.decidir(aceptada, cat, "mjolnir_06", ahora = 1_000L) as PasoPiloto.Cazar).mision)
     }
 
     @Test
@@ -256,8 +268,9 @@ class JornadaSinAceptarV275Test {
         assertEquals(listOf("j1"), p.cola.toList())
         // Lo que se hace solo ya no la recibe.
         assertTrue(MisionesSolas.pendientes(l).none { it.second.origen == "jornada" })
-        // Y el piloto no la toma solo.
-        assertTrue(PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), PlanDeMisiones.Quien(20, cat)).isEmpty())
+        // Y el piloto la toma solo, de relleno (v1.276; en la v1.275 se ponía con «Hacer»): la completa no.
+        assertEquals(listOf(PlanDeMisiones.Toma("j1", "la Jornada en Campo de Prontera 08: «Caçar 60»", relleno = true, mapa = "Campo de Prontera 08")),
+            PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), PlanDeMisiones.Quien(20, cat)))
     }
 
     @Test

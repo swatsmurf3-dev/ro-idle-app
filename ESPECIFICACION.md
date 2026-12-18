@@ -9964,3 +9964,120 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
+
+## Todas las misiones que puede hacer, solas (v1.276, 18-dic-2026)
+
+**Pedido** (Angel), después de la v1.275: «Sigue sin hacerlas, debo seleccionar una por una...».
+
+### Lo que pasaba
+
+- La v1.275 tomaba solos el Prólogo, la Historia, los contratos nuevos del Tablón y una misión de habilidad. Lo demás seguía con «Hacer»,
+  de a una:
+  - la Jornada de Midgard: decenas de misiones, una por monstruo de cada mapa, cada tarjeta con su «Hacer» (arriba las empezadas, y en
+    «Para empezar» las demás);
+  - los contratos que ya entregaste: en el rango 26–40 el juego deja aceptarlos de nuevo enseguida, pero el piloto esperaba a la
+    renovación de las 04:00;
+  - las demás misiones de habilidad y las páginas del Álbum de Memorias aceptadas.
+- La Jornada no podía entrar a la cola como lo demás: siempre hay Jornada que hacer, y el Pase de Batalla, las cartas y el farmeo del
+  equipo, que esperan al piloto, no tendrían turno nunca.
+
+### Qué cambia
+
+**1. El piloto de misiones tiene dos niveles** (`PilotoDeMisiones.relleno`, `PlanDeMisiones`).
+- Primero, lo de siempre:
+  - lo que eliges con «Hacer», el Prólogo y la Historia;
+  - los contratos del Tablón que nunca entregaste y los que están en curso;
+  - los cursos del Eden y la prueba de clase.
+- Ahora también va en ese primer nivel:
+  - todas las misiones de habilidad que puede hacer (las que están en curso primero; el piloto las hace de a una, en orden);
+  - las páginas del Álbum de Memorias que ya aceptó (la app las acepta cuando caen y las entrega; el piloto caza lo que piden).
+- Después, «de relleno», cuando ya no le queda nada de lo anterior que cazar:
+  - la Jornada de Midgard, un mapa a la vez: todas las de ese mapa juntas (el bot caza a la vez a todos los monstruos que faltan ahí);
+  - sin Jornada que hacer, los contratos de cazar que ya entregaste y el juego deja aceptar de nuevo, hasta llenar las vagas. Solo si
+    no queda un contrato nuevo por tomar: esos van primero.
+- Lo de relleno cede: mientras el Pase de Batalla, las cartas del álbum o el farmeo del equipo cazan, espera. La tarjeta del piloto dice
+  por qué: «2 misiones de la Jornada y 1 contrato del Tablón esperan: primero el Pase de Batalla.».
+  - El primer nivel sigue mandando como antes: el pase, las cartas y el farmeo lo esperan.
+  - El autopiloto espera a los dos: mientras el piloto caza algo, no cambia el mapa.
+- Los contratos de entregar objetos ya entregados no se repiten solos: gastarían lo tuyo. Tampoco los encargos («Llevar el encargo»).
+
+**2. La Jornada: qué mapa.**
+- Sigue con el mapa que ya está haciendo. Si no, el mapa donde caza, si le falta algo ahí. Si no, el de más nivel de los que abren para
+  su nivel y se cazan sin riesgo: más EXP cazando y un premio mayor (600, 3.000 o 9.000 de EXP de base según el nivel del mapa).
+- «Sin riesgo» lo dice el motor de caza, con el grupo si va con ella, como el pase: «con pociones» como mucho.
+- No toma:
+  - las de los MVP (el bot no los ataca);
+  - las de un mapa o un monstruo que el catálogo no tiene: esas siguen en «Para empezar» con «Hacer»;
+  - las bloqueadas (antes de elegir profesión); si una se bloquea, sale de la cola.
+- En su mapa caza a todos los monstruos de la Jornada que faltan ahí. Antes cazaba solo el de la misión que tocaba.
+- En Actividad, una línea por mapa: «Misiones solas: la Jornada en Mjolnir 06 (2 misiones) va al piloto de misiones; la hace cuando no hay
+  otra cosa que cazar (el pase, las cartas y el farmeo del equipo van antes).».
+
+**3. Si un mapa de relleno no va, lo deja 6 h** y sigue con otro (`vetarRelleno`).
+- 2 muertes en una hora haciendo lo de relleno, tuyas o del grupo: «Piloto: moriste 2 veces en una hora en … haciendo lo de relleno (la
+  Jornada, un contrato repetido); dejo ese mapa 6 h y sigo en otro.».
+  - Con lo demás, a la tercera muerte se pausa el piloto, como antes.
+- 30 min en su mapa sin que avance nada (un monstruo que no aparece, uno que el bot no ataca): «Piloto: 30 min cazando en … sin que
+  avance; dejo ese mapa 6 h y sigo con lo demás.».
+- Un contrato repetido ya aceptado en ese mapa sigue en la cola, esperando: «… queda para más tarde (ahí no avanzaba o moriste).».
+
+**4. Lo que eliges tú manda.**
+- «Hacer» en algo de relleno lo pasa adelante, como lo demás que eliges.
+- Lo que quitas de su cola no vuelve, y «Detener» vacía la cola, también lo de relleno (como en la v1.275).
+
+**5. En la ficha, Misiones.**
+- «Para empezar» muestra solo lo que necesita algo tuyo:
+  - hablar con un NPC, un contrato abandonado, los de entregar objetos que ya entregaste;
+  - lo que todavía no puede hacer, lo que quitaste, la Jornada de los MVP.
+- Lo que el piloto hace solo ya no sale ahí con «Hacer».
+- La Jornada empezada que no está en su cola ya no sale arriba, una tarjeta por misión. En su lugar, una línea debajo del piloto: «La
+  Jornada de Midgard: faltan 12 misiones en 5 mapas. El piloto las hace solo, un mapa a la vez, cuando no hay otra cosa que cazar.».
+- Notas nuevas:
+  - la Jornada: «Avanza sola: cuenta cada monstruo que caces en …; el piloto la hace solo cuando le toque a ese mapa (con «Hacer», ya).»;
+  - el contrato entregado: «Ya lo entregaste: el piloto lo repite solo cuando no le queda Jornada que hacer; con «Hacer», lo acepta de
+    nuevo ya.».
+- Con «Hacer las misiones solas» apagado, o con la principal en el grupo de otro líder, todo queda como en la v1.275.
+
+**6. Los acompañantes.**
+- **Por su cuenta:** su piloto hace lo mismo con lo suyo: su nivel, su mochila, su mapa, y el riesgo con el motor de caza para él.
+  - Cede a su farmeo del equipo, sus cartas y su pase.
+  - A 2 muertes en una hora haciendo lo de relleno, deja ese mapa 6 h; no se pausa.
+- **Con el grupo:** siguen el primer nivel de la principal, como antes; su relleno no. El grupo va con ella a su mapa de la Jornada, y
+  ahí avanza la de todos: en el juego, lo que mata el grupo en ese mapa cuenta para cada uno.
+
+### Lo que queda (para Angel)
+
+- Los acompañantes con el grupo avanzan su Jornada solo en los mapas de la Jornada de la principal.
+- Si las cartas del álbum siempre tienen algo que cazar, lo de relleno espera siempre; la tarjeta del piloto dice por qué. Si prefieres que
+  la Jornada vaya antes que las cartas, se cambia.
+- Lo que quitaste y los mapas dejados 6 h se olvidan al reiniciar la app.
+
+### Comprobar en vivo
+
+- En Actividad:
+  - «Misiones solas: la misión de habilidad «…» va al piloto de misiones.»;
+  - «Misiones solas: la Jornada en … (N misiones) va al piloto de misiones; la hace cuando no hay otra cosa que cazar…»;
+  - con todo lo demás hecho, el piloto en el mapa de la Jornada.
+- En la ficha:
+  - «Para empezar» corto, sin la Jornada ni los contratos que hace solo;
+  - debajo del piloto, «La Jornada de Midgard: faltan …».
+- Con el pase cazando: la tarjeta del piloto dice «… esperan: primero el Pase de Batalla.».
+
+### Comprobado
+
+- `MisionesSolasV276Test` (núcleo, 10 pruebas):
+  - la Jornada de un mapa a la vez: donde caza; en la ciudad, el de más nivel que abre; con riesgo, otro; sin el MVP; sigue con el mapa
+    que tiene; sin nivel, nada; lo que quitaste no vuelve; cuántas faltan;
+  - caza en su mapa a todos los que faltan;
+  - los dos niveles: lo de relleno va detrás, «Hacer» lo pasa adelante, espera de un NPC, `decidirCada` sin relleno;
+  - cede al pase con su texto, y los estados del piloto (`ocupado`, `activo`, `soloEspera`, `enRelleno`);
+  - la muerte deja el mapa 6 h y el contrato repetido aceptado espera con su texto;
+  - 30 min sin avanzar deja el mapa y avisa;
+  - los contratos repetidos: solo sin Jornada ni contrato nuevo, los de cazar, en las vagas libres; sueltos si el juego ya no los deja
+    aceptar;
+  - las páginas del Álbum aceptadas;
+  - lo que hace solo no sale para empezar (y la Jornada de un mapa o un monstruo que el catálogo no tiene, sí);
+  - la Jornada bloqueada sale de la cola y «Detener» la vacía.
+- `MisionesSolasV275Test`, al día: todas las misiones de habilidad, el contrato entregado vuelve de relleno, la Jornada de relleno.
+- El núcleo entero: 221 clases de prueba, 1.305 pruebas, todas bien.
+- La demo de la ficha (capturas) con la línea de la Jornada debajo del piloto.
