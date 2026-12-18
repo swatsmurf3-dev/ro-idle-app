@@ -280,8 +280,10 @@ class Sesion(
     private val presencia = Presencia()
     /** Las misiones y baúles de los eventos con fecha (v1.211). */
     private val eventosDelJuego = RecogidaDeEventos()
+    /** La Navidad Perdida de Lutie (v1.276): reclamar las Campanas y canjearlas por la Colección. */
+    private val navidad = CampanasDeLutie()
     /** Lo último del correo, de la Presença y de los eventos, en palabras (para el diagnóstico). */
-    val recogidas: List<String> get() = listOfNotNull(buzon.ultimo?.let { "Correo: $it" }, presencia.ultimo, eventosDelJuego.ultimo)
+    val recogidas: List<String> get() = listOfNotNull(buzon.ultimo?.let { "Correo: $it" }, presencia.ultimo, eventosDelJuego.ultimo, navidad.ultimo)
     /** Cuándo se pidió por última vez recoger los premios del pase (v1.211), si ya contestó y cuánto esperar para el siguiente. */
     private var paseRecogidoEn = Long.MIN_VALUE / 2
     private var paseContestado = true
@@ -2063,6 +2065,7 @@ class Sesion(
                 if (estableHace >= 60_000 && !enMandado && conLugar && buzon.toca(ahora)) { buzon.pedido(ahora); enviar(Recogidas.retirarElCorreo()) }
                 if (estableHace >= 90_000 && presencia.tocaPedir(ahora)) { presencia.pedida(ahora); enviar(Recogidas.pedirPresenca()) }
                 if (estableHace >= 120_000 && eventosDelJuego.tocaPedir(ahora)) { eventosDelJuego.pedido(ahora); enviar(EventoDelJuego.pedirEstado()) }
+                if (estableHace >= 150_000 && navidad.tocaPedir(ahora)) { navidad.pedido(ahora); enviar(NatalDeLutie.pedirEstado()) }
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
@@ -2411,9 +2414,21 @@ class Sesion(
                 buzon.alRetirar(r, ahora)
                 if (r.cartas > 0 || r.zeny > 0 || r.quedaron.isNotEmpty()) linea("Correo: ${r.texto()}")
             }
-            EventoDelJuego.ZC -> EventoDelJuego.leer(Leer.json(p))?.let { e ->
-                val recoger = eventosDelJuego.alEstado(e, ahora)
-                if (recoger.isNotEmpty()) { eventosDelJuego.ultimo?.let { linea(it) }; recoger.forEach { enviar(it.pedido) } }
+            EventoDelJuego.ZC -> {
+                val t = Leer.json(p)
+                val natal = try { org.json.JSONObject(t).let { if (NatalDeLutie.esDelNatal(it)) it else null } } catch (e: Exception) { null }
+                if (natal != null) {
+                    // La Navidad de Lutie (v1.276): lo listo se reclama y, con Campanas, se canjea la Colección.
+                    val paso = when (val m = NatalDeLutie.leer(natal)) {
+                        is NatalDeLutie.Estado -> navidad.alEstado(m, ahora)
+                        is NatalDeLutie.Coleccion -> navidad.alColeccion(m, ahora)
+                        null -> null
+                    }
+                    paso?.let { it.lineas.forEach { l -> linea(l) }; it.pedidos.forEach { b -> enviar(b) } }
+                } else EventoDelJuego.leer(t)?.let { e ->
+                    val recoger = eventosDelJuego.alEstado(e, ahora)
+                    if (recoger.isNotEmpty()) { eventosDelJuego.ultimo?.let { linea(it) }; recoger.forEach { enviar(it.pedido) } }
+                }
             }
             Recogidas.ZC_PRESENCA -> Recogidas.leerPresenca(Leer.json(p))?.let { pr ->
                 val antes = presencia.ultimo

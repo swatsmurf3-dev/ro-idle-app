@@ -9965,7 +9965,7 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
 
-## La Torre sin Fin de la 1.2.0 y la copia de Navidad (v1.276, 18-dic-2026)
+## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.276, 18-dic-2026)
 
 Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki 858f562d4e,
 motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»).
@@ -9992,17 +9992,37 @@ motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido 
 - `juego.json` con el motor 279; `catalogo-es.json` con la traducción del juego de esta copia; los casos de `CatalogoOficialV242Test`
   rehechos.
 
+### La Navidad Perdida de Lutie (Angel: «Ok hazlo»)
+
+El Contrato del día del evento no se acepta: avanza solo con la caza (con Dormir no cuenta). La app hace sola lo que el jugador tocaría
+en la ventana del evento (`NatalDeLutie`, `CampanasDeLutie`):
+
+- **Pide el estado** cada 30 min, desde los 150 s de conexión estable, por RAGIDLE_EVENTO (CZ 4096) con `{v: 1, evento: "natal-2026",
+  acao: "estado"}`. Lo que llega con `evento: "natal-2026"` va a la Navidad; lo demás, a los otros eventos como antes.
+- **Reclama todo lo listo**, como «Reclamar todo»: el Contrato del día, el de la semana, el extra (si estaba comprado) y los días
+  pasados sin reclamar (`resgatar` con `alvo` y, para otro día, `dia`). No repite un premio en 2 min.
+- **Canjea la Colección** mientras haya Campanas, hasta el 10-ene (medianoche de Brasilia, como el cliente): pide la Colección
+  (`blocos: ["colecao"]`) cada 30 min o cuando cambia el saldo, y canjea (`trocar`) el objeto disponible más barato que alcanza, de a
+  uno, esperando la respuesta (llega en `r` del estado siguiente) o 10 s. Lo canjeado llega por el correo, que la app ya retira.
+- **Lo rechazado se deja**: el que ya es suyo o no se canjea, para siempre; el trabado, 6 h; sin Campanas, hasta otro saldo; lo demás
+  (el correo lleno), 30 min.
+- **Nunca paga**: ni el día perdido ni el contrato extra (`comprar-*`), ni la tienda con RO Cash (`especial-cash`), ni las copias
+  (`retirar`). Tampoco la Tienda de Campanas (consumibles con límite por día): solo la Colección.
+- En Actividad: «Navidad: reclamo …», «Navidad: canjeo … por N Campanas (tengo M).», «Navidad: … es tuyo; llega por el correo.» y, si
+  el servidor no quiere, «Navidad: no pude …». Lo último también sale en el diagnóstico, con lo del correo y los eventos.
+
 ### Lo que queda para Angel
 
-- **Propuesta: el evento de Navidad.** La caza del bot ya junta los Sinos (no se caza con Dormir). Lo que la app podría hacer sola:
-  aceptar el contrato del día del evento y reclamar los Sinos (`resgatar` / `resgatar-tudo`), y cambiarlos por los objetos de la
-  Colección antes del 10-ene. No lo hace todavía: hay que ver en vivo cómo se piden (la ventana del evento no tiene paquete propio en
-  `protocolo.json`).
-- La app nunca usa `especial-cash` (RO Cash).
+- Comprobar en vivo, desde las 18:00 de Brasilia del 18-dic: que el estado llega, que reclama y que el canje llega por el correo.
+- Si prefieres otro orden para la Colección (por ejemplo, primero un objeto en particular), se cambia en `CampanasDeLutie.alColeccion`.
 
 ### Comprobado
 
 - `TorreNatalV276Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
+- `NatalDeLutieV276Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
+  inválidos), y que los otros eventos siguen aparte; reclamar una vez; el canje del más barato que alcanza, de a uno; lo rechazado; el
+  canje hecho; sin Campanas, con el evento cerrado o pasado el 10-ene, nada.
+- El núcleo entero en la sesión: 222 clases de prueba, 1.303 pruebas, todas bien.
 - `TorreTest`: las horas y los textos nuevos, y la ventana `regras.serverSave` de 10:30 a 12:00 UTC.
 - `BalanceV206Test` y `AdaptacionV273Test`: el motor 279.
 - En la sesión el núcleo no se pudo compilar (Maven Central contestó 429 a la descarga de `org.json` y `junit`). En «Pruebas»
