@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha | v1.177–178, v1.244, v1.269 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo | v1.177–178, v1.244, v1.269, v1.274 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -28,7 +28,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
-| Cartas | Farmear las del álbum que faltan | v1.179 |
+| Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta) | v1.179, v1.274 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
 | App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
@@ -773,6 +773,16 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   1.1.19 (la Costurera y el Fragmento de Catalizador de Runa quedan como propuesta).
 - **10.3 Lo aprendido de un mapa, a los parecidos sin medir** (propuesto, no pedido): hoy un mapa sin medir parte de la calibración
   general. Queda para cuando lo pidas.
+- ✓ v1.274 · **10.4 Lo del grupo, también por su cuenta** (pedido del 18-dic: «hay muchas opciones para el grupo y ahora ya no solo es
+  grupo si no también individual, revisa todo»):
+  - quien juega por su cuenta hace su Pase de Batalla y busca las cartas que le faltan a su cuenta y las piezas de su build, él solo y
+    con sus números, en el mismo orden que la principal con su grupo (`CazaPorSuCuenta`);
+  - el mapa fijado se recuerda al cerrar la app;
+  - el plan a largo plazo de cada uno, en su ficha;
+  - los textos, para los dos modos (la Torre dice por qué no sube sin el grupo de 4).
+
+  Quedan como propuesta: la Torre sin Fin con «Cada uno por su cuenta» (un grupo solo para subir) y un modo del autopiloto por
+  personaje. Detalle en `ESPECIFICACION.md`, sección v1.274.
 
 ---
 

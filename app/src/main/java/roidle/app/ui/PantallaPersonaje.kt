@@ -383,6 +383,10 @@ private fun TarjetaDelMapa(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
                 }
             }
         }
+        // Con el pase, las cartas o el equipo encendidos y nada de eso que cazar (v1.274): por qué, en pequeño.
+        s?.loSuyo?.let { t ->
+            Texto(t, letra(12f, 500, c.tinta3, alto = 1.35f), Modifier.fillMaxWidth().padding(start = 54.dp, end = 10.dp, bottom = 10.dp), lineas = 4)
+        }
     }
 }
 
@@ -808,6 +812,16 @@ private fun ContenidoBuild(p: VistaPersonaje, nav: EstadoNav) {
             }
             if (b.libres > 0) Texto("${b.libres} punto${if (b.libres == 1) "" else "s"} libre${if (b.libres == 1) "" else "s"} · se reparten solos",
                 letra(13f, 600, c.ambar))
+        }
+        // Su plan a largo plazo (v1.274): cada uno el suyo, juegue con el grupo o por su cuenta.
+        p.plan?.let { pl ->
+            Separador()
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Texto("Su plan al 99", letra(12.5f, 500, c.tinta3))
+                Texto(pl.vale, letra(13.5f, 600, c.tinta))
+                pl.al99?.let { Texto(it, letra(12.5f, 500, c.tinta2)) }
+                pl.esperan?.let { Texto(it, letra(12.5f, 500, c.tinta2)) }
+            }
         }
     }
 }

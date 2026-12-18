@@ -1281,6 +1281,9 @@ object Registro {
             ?: sin("Misiones solas:", "misiones")
             ?: sin("Pase:", "pase")
             ?: sin("Cartas: farmeo", "cartas")?.let { Triple(it.first, it.second, "Farmeo " + it.third) }
+            // Quien juega por su cuenta (v1.274): «[Ana] Cartas: busca Carta Poring de Poring en …», «[Ana] Cartas: dejo Poring: ya tiene …».
+            ?: sin("Cartas: busca", "cartas")?.let { Triple(it.first, it.second, "Busca " + it.third) }
+            ?: sin("Cartas: dejo", "cartas")?.let { Triple(it.first, it.second, "Dejo " + it.third) }
             ?: conNombre("Compra", "equipo") ?: conNombre("Forja", "equipo") ?: conNombre("Progresión", "equipo")
             ?: sin("Cartas: encaj", "equipo")?.let { Triple(it.first, it.second, "Encaj" + it.third) }
             ?: sin("Cartas: no encaj", "equipo")?.let { Triple(it.first, it.second, "No encaj" + it.third) }

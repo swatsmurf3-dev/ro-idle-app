@@ -1,0 +1,185 @@
+package roidle.nucleo
+
+/**
+ * Lo que caza quien juega por su cuenta (v1.274): las piezas de su build, las cartas del Álbum que le faltan a su cuenta y las misiones de
+ * matar de su Pase de Batalla. Hasta la v1.273 eso lo hacía solo la principal con los que iban con ella ([PilotoDelPase], [PilotoDeCartas],
+ * [PlanDeFarmeo]): un acompañante por su cuenta (o todos, con «Cada uno por su cuenta») nunca hacía su pase ni buscaba sus cartas ni sus
+ * piezas, aunque los interruptores estuvieran encendidos (Angel, 18-dic: «hay muchas opciones para el grupo y ahora ya no solo es grupo si
+ * no también individual, revisa todo»).
+ *
+ * Como la principal, pero él solo y con sus números:
+ * - el orden: primero sus piezas (con su tope por día), después la carta que más cartas útiles le da por hora y después su pase;
+ * - el mapa: el de su nivel donde él solo mata más de ese monstruo sin riesgo, sin los que se dejaron, con los agresivos que vence
+ *   protegidos ([Ignorados.proteger]);
+ * - la carta se cambia solo por otra que rinda [CAMBIO_CARTA] veces más (las cartas caen sin memoria: insistir no acerca la siguiente);
+ * - el pase se deja [HORAS_NO_COMPENSA] h si una hora cazándolo vale menos del [PASE_MINIMO] de una en su mejor mapa (la EXP y el zeny a
+ *   lo que vale en su plan, [BonoDeExp.valorDelMapa]), y si en [MIN_SIN_AVANCE] min ahí no avanza ([Avance]).
+ */
+object CazaPorSuCuenta {
+    enum class Tipo(val etiqueta: String) { EQUIPO("Equipo"), CARTAS("Cartas"), PASE("Pase") }
+
+    /**
+     * Lo que caza: [mob] en [mapa] (con lo que ignora ahí) por [tipo]. [texto]: lo que dicen su ficha y el registro («Pase: caza Poring en
+     * …»). [carta]: la que busca; [piezas]: cada cuánto le cae cada pieza; [rinde]: cartas o piezas por hora; [faltan]: lo que le faltaba del
+     * pase al elegirlo.
+     */
+    data class Objetivo(
+        val tipo: Tipo, val mob: Int, val mapa: PilotoDelPase.Mapa, val texto: String,
+        val carta: Int? = null, val piezas: List<PlanDeFarmeo.Aporte> = emptyList(), val rinde: Double = 0.0, val faltan: Int = 0,
+    ) {
+        /** El mismo objetivo (para no repetir el viaje ni el registro): el tipo, el monstruo y el mapa. */
+        val clave: String get() = "${tipo.name}:$mob:${mapa.mapa}"
+    }
+
+    /** Un monstruo que se deja [horas] h, con [motivo] (sin mapa seguro para él, no compensa, no avanza). */
+    data class Descarte(val mob: Int, val motivo: String, val horas: Double)
+
+    /** Lo elegido ([objetivo]; null = nada que cazar ahora, con [motivo]) y lo que se dejó al elegir ([descartes]). */
+    data class Eleccion(val objetivo: Objetivo?, val motivo: String = "", val descartes: List<Descarte> = emptyList())
+
+    /**
+     * Para buscar sus piezas ([PlanDeFarmeo], como un grupo de uno): él como [integrante] (su build, su mochila) y como [miembro] (lo que rinde
+     * cazando), y lo que le queda de su tope de hoy ([quedaMs]).
+     */
+    data class Equipo(val integrante: PlanDeFarmeo.Integrante, val miembro: CazaEnGrupo.Miembro, val quedaMs: Long)
+
+    /** El pase se deja si una hora cazándolo vale menos que esto de una en su mejor mapa (como el de la principal, v1.192). */
+    const val PASE_MINIMO = 0.4
+    /** Una carta se cambia por otra solo si rinde esto más (como la de la principal, v1.179). */
+    const val CAMBIO_CARTA = 1.5
+    /** Cuánto se deja un monstruo del pase que no compensa. */
+    const val HORAS_NO_COMPENSA = 1.0
+    /** Cuánto se deja un monstruo sin mapa seguro para él, que no avanza o al que no llega (al subir de nivel se vuelve a probar). */
+    const val HORAS_SIN_MAPA = 6.0
+    /** Cazando lo de su pase en su mapa, sin que baje lo que falta en estos minutos, se deja (el servidor no lo cuenta, o casi no sale). */
+    const val MIN_SIN_AVANCE = 20
+
+    /**
+     * Lo que caza ahora [quien] (nivel [nivel]) por su cuenta. [equipo]: «Farmear el equipo» encendido (null, apagado o sin sus datos);
+     * [cartas]: las comunes que le faltan a su cuenta con «Farmear cartas» encendido (null, apagado o sin el estado de su Álbum); [pase]: su
+     * pase con el piloto del pase encendido (null, apagado o sin su estado). [actual]: lo que caza ahora (se sigue con la misma carta, el
+     * mismo monstruo del pase o el mismo mapa del equipo mientras convenga). [descartados]: los monstruos dejados; [mapasDescartados]: donde
+     * murió dos veces en una hora o no llegó. [simular]: lo que mata por hora y el riesgo cazando en un mapa con lo que ignora, él solo;
+     * [proteger]: lo que de verdad ignora (sin los agresivos que vence); [valor]: lo que vale una hora cazando en un mapa con lo que ignora y
+     * [valorMejor], una en su mejor mapa (sin los dos, el pase no se compara).
+     */
+    fun elegir(
+        quien: String, nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?,
+        equipo: Equipo?, cartas: Set<Int>?, pase: EstadoDelPase?,
+        actual: Objetivo? = null, descartados: Set<Int> = emptySet(), mapasDescartados: Set<String> = emptySet(),
+        calibracion: Double = 1.0,
+        proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
+        valor: ((mapa: String, ignorar: Set<Int>) -> Double?)? = null, valorMejor: Double? = null,
+        simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
+    ): Eleccion {
+        val motivos = ArrayList<String>()
+        val descartes = ArrayList<Descarte>()
+        fun mob(id: Int) = datos.monstruos[id]?.nombre ?: "monstruo $id"
+        fun mapa(m: String) = datos.mapas[m]?.nombre ?: m
+        val sim: (String, Set<Int>) -> Pair<Double, Riesgo>? = { m, i -> if (m in mapasDescartados) null else simular(m, i) }
+
+        // 1. Sus piezas (como un grupo de uno: caza solo a los monstruos que las sueltan, y lo que cae es suyo).
+        if (equipo != null) {
+            if (equipo.quedaMs <= 0L) motivos += "Equipo: hoy ya usó su tope; mañana sigue."
+            else {
+                val e = PlanDeFarmeo.evaluar(listOf(equipo.integrante), listOf(equipo.miembro), PlanDeFarmeo.Modo.GRUPO, botinComun = false,
+                    nivelMin = nivel, datos = datos, catalogo = catalogo, expRepartida = false, calibracion = calibracion,
+                    actual = actual?.takeIf { it.tipo == Tipo.EQUIPO }?.mapa?.mapa, descartados = mapasDescartados)
+                val s = e.salida
+                if (s != null) {
+                    val piezas = s.aportes.sortedByDescending { it.porHora }
+                    val texto = "Equipo: busca " + piezas.joinToString(", ") { "${it.pieza.nombre} (una cada ${PlanDeFarmeo.cada(it.porHora)})" } +
+                        " en ${mapa(s.mapa)}"
+                    return Eleccion(Objetivo(Tipo.EQUIPO, s.objetivo, PilotoDelPase.Mapa(s.mapa, s.abatesHora, s.ignorar, s.riesgo), texto,
+                        piezas = piezas, rinde = s.piezasHora), "", descartes)
+                }
+                // Sin piezas por farmear, corto (el texto del grupo habla de «nadie» y de la plaza); con piezas, cuánto le caería y dónde.
+                motivos += "Equipo: " + if (e.listas.values.all { it.isEmpty() })
+                    "no le falta ninguna pieza de su build que caiga de monstruos y rinda más que lo que lleva."
+                    else PlanDeFarmeo.porQueNo(e, listOf(equipo.integrante), datos)
+            }
+        }
+
+        // 2. La carta que más cartas útiles le da por hora (la de ahora mientras le falte y otra no rinda 1,5 veces más).
+        if (cartas != null) {
+            if (cartas.isEmpty()) motivos += "Cartas: ya no le falta ninguna carta común."
+            else {
+                val evaluadas = PilotoDeCartas.candidatos(mapOf(quien to cartas), nivel, datos, catalogo, descartados).mapNotNull { o ->
+                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.rinde(o, m.abatesHora, 1)) }
+                }
+                val mejor = evaluadas.maxByOrNull { it.third }
+                if (mejor != null) {
+                    val sigue = actual?.takeIf { it.tipo == Tipo.CARTAS }?.let { a -> evaluadas.firstOrNull { it.first.carta == a.carta } }
+                    val (o, m, r) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
+                    val texto = "Cartas: busca ${datos.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${mob(o.mobId)} en ${mapa(m.mapa)}" +
+                        " (una cada ${PlanDeFarmeo.cada(r)})"
+                    return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes)
+                }
+                motivos += "Cartas: ninguna de las que le faltan tiene un mapa de su nivel donde la cace solo sin riesgo."
+            }
+        }
+
+        // 3. Su pase: el mismo monstruo mientras le falte; si no hay mapa seguro o no compensa, se deja y sigue con otro.
+        if (pase != null) {
+            val fuera = HashSet(descartados)
+            var obj = PilotoDelPase.elegir(mapOf(quien to pase), actual?.takeIf { it.tipo == Tipo.PASE }?.mob, fuera, datos)
+            while (obj != null) {
+                val id = obj.mobId
+                val m = PilotoDelPase.mapaPara(id, nivel, datos, catalogo, proteger, sim)
+                val motivo = if (m == null) "ningún mapa de su nivel donde lo cace solo sin riesgo" else {
+                    val v = valor?.invoke(m.mapa, m.ignorar.toSet())
+                    if (v != null && valorMejor != null && valorMejor > 0 && v < valorMejor * PASE_MINIMO)
+                        "cazarlo en ${mapa(m.mapa)} vale ${PlanDeFarmeo.miles(v)} por hora y su mejor mapa ${PlanDeFarmeo.miles(valorMejor)} " +
+                            "(menos del ${(PASE_MINIMO * 100).toInt()} %)"
+                    else null
+                }
+                if (m != null && motivo == null) {
+                    val falta = obj.pendientes.joinToString(" · ") { "${it.mision.progreso}/${it.mision.alvo}" }
+                    return Eleccion(Objetivo(Tipo.PASE, id, m, "Pase: caza ${mob(id)} en ${mapa(m.mapa)} · $falta", rinde = m.abatesHora,
+                        faltan = obj.faltan), "", descartes)
+                }
+                descartes += Descarte(id, "${mob(id)}: $motivo", if (m == null) HORAS_SIN_MAPA else HORAS_NO_COMPENSA)
+                fuera += id
+                obj = PilotoDelPase.elegir(mapOf(quien to pase), null, fuera, datos)
+            }
+            motivos += "Pase: " + if (descartes.isEmpty()) "no le quedan misiones de cazar que sumen XP."
+                else "no le quedan misiones de cazar que le convengan (" + descartes.joinToString("; ") { it.motivo } + ")."
+        }
+        return Eleccion(null, motivos.joinToString(" "), descartes)
+    }
+
+    /** Lo que le falta del pase de [mob] (todas sus misiones de matar que suman XP); 0 si ya no le falta nada. */
+    fun faltanDe(pase: EstadoDelPase?, mob: Int): Int =
+        pase?.misiones.orEmpty().filter { it.pendiente && it.paga && it.mobId == mob }.sumOf { it.faltan }
+
+    /**
+     * Si [o] sigue teniendo sentido con lo que se sabe ahora: del pase, que le falte algo de ese monstruo; de las cartas, que le siga faltando
+     * esa carta (y no la tenga en la mochila: [cartas]); del equipo, que le quede tope hoy ([quedaEquipoMs]). Null en lo que no se sabe = sigue.
+     */
+    fun sigue(o: Objetivo, pase: EstadoDelPase?, cartas: Set<Int>?, quedaEquipoMs: Long?): Boolean = when (o.tipo) {
+        Tipo.PASE -> pase == null || faltanDe(pase, o.mob) > 0
+        Tipo.CARTAS -> cartas == null || o.carta in cartas
+        Tipo.EQUIPO -> quedaEquipoMs == null || quedaEquipoMs > 0L
+    }
+
+    /**
+     * Si cazando lo de su pase no baja lo que falta (como la principal, v1.192): cuenta el tiempo en el mapa del objetivo (un salto, como un
+     * reinicio, no cuenta más de 2 min) y vuelve a empezar cada vez que cambia lo que falta (si baja avanzó; si sube, empezó otra misión).
+     */
+    class Avance {
+        private var mob = -1
+        private var faltan = -1
+        private var sinAvanceMs = 0L
+        private var ultimoTic = 0L
+
+        /** True cuando lleva [MIN_SIN_AVANCE] min en el mapa de [mob] sin que cambie lo que falta ([faltan]). */
+        fun tic(mob: Int, faltan: Int, enSuMapa: Boolean, ahora: Long): Boolean {
+            if (mob != this.mob || faltan != this.faltan) { this.mob = mob; this.faltan = faltan; sinAvanceMs = 0L }
+            if (enSuMapa && ultimoTic > 0L) sinAvanceMs += minOf(ahora - ultimoTic, 120_000L).coerceAtLeast(0L)
+            ultimoTic = if (enSuMapa) ahora else 0L
+            return sinAvanceMs > MIN_SIN_AVANCE * 60_000L
+        }
+
+        fun reiniciar() { mob = -1; faltan = -1; sinAvanceMs = 0L; ultimoTic = 0L }
+    }
+}

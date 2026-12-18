@@ -9719,6 +9719,121 @@ elegido).
 - La primera corrida de la sesión automática (18-dic, 06:35 UTC): se puso al día con `main`, «Nada que adaptar» y terminó sin tocar
   nada; `gh` le responde.
 
+## Lo del grupo, también por su cuenta (v1.274, 18-dic-2026)
+
+**Pedido** (Angel): «También adapta toda la aplicación, hay muchas opciones para el grupo y ahora ya no solo es grupo si no también
+individual, revisa todo».
+
+### Lo que pasaba
+
+Desde la v1.269, quien juega por su cuenta (todos con «Cada uno por su cuenta», o el acompañante marcado «Por su cuenta») elige su mapa,
+hace sus misiones con su piloto, su prueba de clase y sus cursos del Eden, mejora su equipo y va solo a la tienda. Lo demás seguía siendo
+solo del grupo:
+- **El Pase de Batalla, «Farmear cartas del álbum» y «Farmear el equipo»** eran del piloto de la principal y tomaban solo a los que van
+  con ella. Quien juega por su cuenta no hacía su pase, no buscaba las cartas que le faltan a su cuenta ni las piezas de su build. Con
+  «Cada uno por su cuenta», solo la principal hacía lo suyo.
+- En la ficha de quien juega por su cuenta, el pase decía «El grupo caza X para el pase»: lo que cazaba el grupo de la principal, sin él.
+- Los textos de Ajustes hablaban solo del grupo: «Pase de Batalla en grupo», «de todos tus personajes conectados».
+- **La Torre sin Fin** necesita a los 4 en un grupo. Con «Cada uno por su cuenta» no subía, y debajo del interruptor decía «todavía nada
+  en esta sesión», como si fuera a subir.
+- El panel «Grupo» de Más ajustes decía «● APAGADO» con «Cada uno por su cuenta», como si no se conectaran.
+- **El mapa que fijas** (a la principal, o a quien juega por su cuenta) vivía en memoria: se perdía al cerrar la app.
+- **El plan a largo plazo** de cada uno (v1.272) solo salía en el informe.
+
+### Qué cambia
+
+**1. Lo suyo, para quien juega por su cuenta** (`CazaPorSuCuenta`, nuevo en el núcleo). Con los mismos interruptores que el grupo y en
+el mismo orden que la principal con su grupo: primero sus piezas, después sus cartas, después su pase. Él solo y con sus números: su
+luchador, sus habilidades, sus pociones, su zeny y el peso que le queda.
+- **Su equipo** («Farmear el equipo»): las piezas de su build que caen de monstruos (con «Lo que rinda más», también lo de fuera de la
+  build que rinde claramente más). Usa `PlanDeFarmeo` con él solo, como un grupo de uno que ataca: el mapa de su nivel donde más le caen
+  sin riesgo, al menos una cada 5 h.
+  - Tiene su propio tope por día (el mismo de «Farmear el equipo», cada uno el suyo). Cuenta el tiempo en ese mapa.
+  - Usa su Goma de Mascar solo buscando sus piezas en ese mapa: lo que cae es suyo.
+- **Sus cartas** («Farmear cartas del álbum»): las comunes del Álbum que le faltan a su cuenta (ni registradas ni en su mochila). Busca la
+  que más le cae por hora a él solo, en un mapa de su nivel sin riesgo. No cambia de carta salvo que otra le caiga al menos 1,5 veces
+  más rápido.
+- **Su pase** («Misiones del Pase de Batalla»): sus misiones de cazar que suman XP. Sigue con el mismo monstruo mientras le falte, en el
+  mapa de su nivel donde más rápido lo mata sin riesgo, si le conviene.
+  - Si cazarlo ahí vale menos del 40 % de su mejor mapa (la EXP y el zeny, a lo que vale el zeny en su plan), lo deja 1 h.
+  - Sin un mapa donde lo cace solo sin riesgo, lo deja 6 h.
+  - Con 20 min en ese mapa sin que avance su misión, lo deja 6 h.
+- **Cómo lo caza:** como lo de su piloto de misiones. Va al mapa con la config de quien caza solo, ignorando a los demás monstruos (los
+  agresivos que vence, no: v1.271). Al terminar vuelve a su mapa y a lo que ignoraba. Si pide el viaje 3 veces y no llega, deja ese
+  mapa 6 h. Si muere 2 veces en una hora ahí, igual que en su mapa.
+- **Qué va antes:** su prueba de clase, la misión de su piloto y la tienda. Mientras tanto lo suyo espera, sin gastar la Goma ni contar
+  el tope. El mapa que le fijas también va antes: lo suyo espera hasta que lo sueltes. Lo suyo va antes que su mapa.
+- **Cuándo se elige:** aparte, en el hilo de su elección de mapa. Cada 15 min, al subir de nivel, al terminar lo de antes, al cambiar un
+  interruptor y con misiones nuevas en su pase. Cada segundo se mira si lo de ahora sigue: terminó la misión, le cayó la carta, se acabó
+  el tope, apagaste el interruptor.
+- **Lo dice:**
+  - en su ficha, «AHORA · POR SU EQUIPO», «POR UNA CARTA» o «POR SU PASE», con qué busca y cada cuánto le cae;
+  - en la lista, «Por su pase en …», «Por una carta en …» o «Por su equipo en …»;
+  - con los interruptores encendidos y nada que cazar, por qué: «Cartas: ya no le falta ninguna carta común. Pase: no le quedan
+    misiones de cazar que sumen XP.»;
+  - en el registro, con su nombre y la etiqueta de cada interruptor («[Ana] Pase: caza Poring en … (por su cuenta)»). En Ajustes, lo
+    último de cada interruptor dice quién.
+
+**2. El pase en la ficha.** Quien juega por su cuenta: «Caza X para su pase», con lo suyo. La principal sin nadie en su grupo, también
+«Caza X para su pase».
+
+**3. El mapa fijado se recuerda al cerrar la app.**
+- **La principal:** se guarda al fijarlo o soltarlo, con su nombre y el objeto que buscaba ahí. Al conectar con la misma principal sigue
+  fijado y, si no está ahí, va. El registro lo dice: «Mapa: sigue fijado … (lo fijaste antes de cerrar la app)».
+- **Quien juega por su cuenta:** se guarda en su ranura. Se olvida al cambiar la cuenta o el personaje de la ranura.
+
+**4. El plan a largo plazo de cada uno, en su ficha** (Build › «Su plan al 99»; `PlanALargoPlazo.ficha`). Lo que vale su zeny en EXP, lo
+que tarda al 99 y lo que espera zeny:
+- con «Comprar y refinar equipo», las horas con lo que la app compra y refina por el camino;
+- sin eso, las horas a su ritmo de ahora.
+
+Sale para la principal, los del grupo y los que juegan por su cuenta.
+
+**5. Los textos, para los dos modos.**
+- «Pase de Batalla en grupo» pasa a «Misiones del Pase de Batalla».
+- La ayuda del modo, del pase, de las cartas, de «Farmear el equipo» y de la Torre explican el grupo y a quien juega por su cuenta.
+- «Cómo juegan tus cuentas» › «Cada uno por su cuenta» y el control «Por su cuenta» dicen que también hace su pase, sus cartas y su
+  equipo, y que así la Torre no sube.
+- Debajo de «Subir la Torre sin Fin», por qué no sube sin el grupo de 4: cada uno juega por su cuenta, solo se conecta la principal, o
+  quién juega por su cuenta.
+- El panel «Grupo» de Más ajustes dice el modo: «● JUNTOS EN GRUPO», «● CADA UNO POR SU CUENTA» o «● SOLO LA PRINCIPAL».
+
+### Lo que queda
+
+- **La Torre sin Fin con «Cada uno por su cuenta»:** necesita el grupo de 4. Se podría juntar a los 4 en un grupo solo para subir y
+  después volver cada uno a lo suyo. Queda como propuesta.
+- **El modo del autopiloto es uno para todos:** quien juega por su cuenta usa el mismo («Automático», «Me pregunta» o apagado). Un modo
+  por personaje, como propuesta.
+- Lo suyo (equipo, cartas, pase) no depende del modo, como el pase y las cartas de la principal: con «Me pregunta» también lo hace.
+- El pase de la principal sigue mandando sobre su mapa fijado, como antes. El de quien juega por su cuenta, no: su mapa fijado manda.
+- Quien juega por su cuenta no usa «Cada uno en su zona» (es del grupo): busca sus piezas siempre solo.
+
+### Comprobar en vivo
+
+- Con «Cada uno por su cuenta» y «Misiones del Pase de Batalla»: cada acompañante va a cazar lo de su pase («AHORA · POR SU PASE»), el
+  registro dice «[…] Pase: caza … (por su cuenta)» y al terminar vuelve a su mapa.
+- Con «Farmear cartas del álbum»: la carta que le falta a su cuenta. Con «Farmear el equipo»: sus piezas, la Goma de Mascar al llegar y
+  el tope del día de cada uno.
+- Fijar un mapa a la principal y a uno por su cuenta, cerrar la app y volver a abrirla: siguen fijados.
+- Ajustes › Lo que hace solo: «Misiones del Pase de Batalla», la ayuda nueva, y debajo de la Torre por qué no sube.
+- La ficha de cada uno: «Su plan al 99» en Build.
+
+### Comprobado
+
+- `CazaPorSuCuentaV274Test` (núcleo, 8 pruebas):
+  - con todo apagado no caza nada;
+  - sus piezas van primero (las Sandalias [1] del Caballero de nivel 70, una cada 19 min en Monte Mjolnir); sin tope, sus cartas; con
+    las Sandalias en la mochila, por qué no;
+  - la carta que más le cae, y que no cambia salvo 1,5 veces más rápido;
+  - el pase: el que más compensa, el que no compensa (1 h), el que no tiene mapa seguro (6 h), el borde del 40 % y los mapas dejados;
+  - sigue con el mismo monstruo mientras le falte;
+  - el orden y el motivo de los tres juntos;
+  - 20 min sin avance en su mapa;
+  - el plan de cada uno en su ficha.
+- `AppRealTest`: las líneas nuevas del registro caen en su interruptor.
+- El núcleo entero: 218 archivos de prueba, 1.284 pruebas, todas bien.
+- La app, en «Pruebas»: compila, sus pruebas y las capturas bien, y el APK final se arma.
+
 ## Las misiones que el piloto toma solo (v1.275, 18-dic-2026)
 
 **Pedido** (Angel): «En las misiones automáticas, solo hace la historia, faltan las de la jornada, tablero entre otras...» y «Al terminar

@@ -780,7 +780,7 @@ fun ContenidoPase(pase: PaseVista, maxObjetivos: Int = Int.MAX_VALUE) {
         pase.cazando?.let {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icono("crosshair", c.verde, 14f)
-                Texto("El grupo caza $it para el pase", letra(12.5f, 600, c.verde), lineas = 1)
+                Texto(if (pase.solo) "Caza $it para su pase" else "El grupo caza $it para el pase", letra(12.5f, 600, c.verde), lineas = 1)
             }
         }
         val pendientes = pase.objetivos.filter { !it.completo }

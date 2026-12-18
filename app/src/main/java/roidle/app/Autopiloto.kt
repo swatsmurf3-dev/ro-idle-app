@@ -495,6 +495,12 @@ object Autopiloto {
      * todo en automático. Mientras tanto el autopiloto no cambia de mapa (salvo un cambio urgente, que lo suelta).
      */
     @Volatile var mapaFijado: String? = null
+        set(v) { field = v; alCambiarFijado?.invoke() }
+    /**
+     * Quien guarda [mapaFijado] (v1.274: con el nombre de la principal y el objeto que buscaba ahí, [Preferencias.guardarMapaFijadoPrincipal]):
+     * lo ponen la pantalla y el servicio al empezar. Antes vivía solo en memoria y se perdía al cerrar la app.
+     */
+    @Volatile var alCambiarFijado: (() -> Unit)? = null
     /** Por qué no cambia de mapa ahora (null si hay un cambio en la lista). */
     @Volatile var estadoMapa: String? = null
     /**

@@ -32,7 +32,10 @@ class Acompanante(val ranura: Int) {
      * ([piloto]) y va sola a la tienda.
      */
     @Volatile var independiente = false
-    /** El mapa que le fijaste mientras juega por su cuenta (v1.269; en memoria, como el de la principal): se queda ahí hasta soltarlo. */
+    /**
+     * El mapa que le fijaste mientras juega por su cuenta (v1.269): se queda ahí hasta soltarlo (también su pase, sus cartas y su equipo
+     * esperan). Desde la v1.274 se guarda en su ranura ([Credenciales.mapaFijado]) y sigue al volver a abrir la app.
+     */
     @Volatile var mapaFijado: String? = null
     /** Su mapa mientras juega por su cuenta, en palabras: dónde caza y por qué, o qué propone (v1.269); «» = nada todavía. */
     @Volatile var mapaPropioTexto = ""
@@ -40,6 +43,15 @@ class Acompanante(val ranura: Int) {
     @Volatile var mapaPropuesto: String? = null
     /** El mapa donde caza lo de su piloto de misiones mientras juega por su cuenta (v1.269; null = ninguno): ahí manda su misión. */
     @Volatile var mapaDeSuMision: String? = null
+    /**
+     * Lo que caza por su cuenta antes que su mapa (v1.274, [roidle.nucleo.CazaPorSuCuenta]): el mapa ([mapaDeSuObjetivo]; null = nada), por
+     * qué ([tipoDeSuObjetivo]: «EQUIPO», «CARTAS» o «PASE») y el monstruo ([mobDeSuObjetivo]). Con los interruptores encendidos y nada que
+     * cazar, por qué ([objetivoMotivo]).
+     */
+    @Volatile var mapaDeSuObjetivo: String? = null
+    @Volatile var tipoDeSuObjetivo = ""
+    @Volatile var mobDeSuObjetivo: Int? = null
+    @Volatile var objetivoMotivo = ""
     /** Por qué aún no se configuró su bot (para mostrarlo). */
     @Volatile var falta: String = ""
     @Volatile var paso: Paso = Paso.DETENIDO
@@ -104,6 +116,7 @@ class Acompanante(val ranura: Int) {
         pocionesMax = 0; cacheRend = null
         historia = null; escena = null; pilotoTexto = ""; pilotoTextos = emptyMap(); cazasDelGrupo = emptyList()
         mapaPropioTexto = ""; mapaPropuesto = null
+        mapaDeSuObjetivo = null; tipoDeSuObjetivo = ""; mobDeSuObjetivo = null; objetivoMotivo = ""
     }
 
     @Volatile var estados: Map<Int, Int> = emptyMap()

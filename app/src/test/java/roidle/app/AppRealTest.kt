@@ -873,6 +873,14 @@ class AppRealTest {
         assertEquals(Triple("equipo", null, "Encajé Carta Poring en Espada."), Registro.automatismoDe("Cartas: encajé Carta Poring en Espada."))
         assertEquals(Triple("cartas", "Vesper", "Farmeo Carta Poring de Poring."), Registro.automatismoDe("[Vesper] Cartas: farmeo Carta Poring de Poring."))
         assertEquals(Triple("farmeo", "Bruma", "Salgo a Monte Mjolnir."), Registro.automatismoDe("[Bruma] Equipo: salgo a Monte Mjolnir."))
+        // Quien juega por su cuenta (v1.274): lo suyo cae en el interruptor de cada cosa.
+        assertEquals(Triple("cartas", "Ana", "Busca Carta Drops de Drops en Campo de Rachel (12) (una cada 17.3 h) (por su cuenta)."),
+            Registro.automatismoDe("[Ana] Cartas: busca Carta Drops de Drops en Campo de Rachel (12) (una cada 17.3 h) (por su cuenta)."))
+        assertEquals(Triple("cartas", "Ana", "Dejo Drops: ya tiene Carta Drops."), Registro.automatismoDe("[Ana] Cartas: dejo Drops: ya tiene Carta Drops."))
+        assertEquals(Triple("farmeo", "Ana", "Busca Sandalias [1] (una cada 19 min) en Monte Mjolnir (01) (por su cuenta)."),
+            Registro.automatismoDe("[Ana] Equipo: busca Sandalias [1] (una cada 19 min) en Monte Mjolnir (01) (por su cuenta)."))
+        assertEquals(Triple("pase", "Ana", "Caza Poring en Prado de Prontera · 3/10 (por su cuenta)."),
+            Registro.automatismoDe("[Ana] Pase: caza Poring en Prado de Prontera · 3/10 (por su cuenta)."))
         assertEquals("codex", Registro.automatismoDe("Codex: subo FUE a Nv 3.")?.first)
         assertEquals("pase", Registro.automatismoDe("Pase: hago las misiones de cazar del pase de batalla con el grupo.")?.first)
         assertEquals("album", Registro.automatismoDe("[Lumen] Álbum de Cartas: registré Carta Poring.")?.first)

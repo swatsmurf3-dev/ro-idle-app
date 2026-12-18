@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
         // Lo guardado del autopiloto (reserva de zeny, horas, mejora mínima…) antes de la primera conexión: si no, un toque en Bot
         // (como «Todo automático») guardaba los valores de fábrica encima de los tuyos.
         if (!Autopiloto.cargado) try { Preferencias.cargarAutopiloto(this) } catch (e: Exception) { }
+        // El mapa fijado de la principal se guarda al cambiar (v1.274): sigue fijado al volver a abrir la app.
+        val app = applicationContext
+        Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         roidle.nucleo.CatalogoOficial.precargar()
         BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
@@ -585,7 +588,7 @@ class MainActivity : ComponentActivity() {
             // La app los recoge sola (v1.211, como «Coletar todos» de la Temporada), cazando y no más de una vez cada 10 min.
             if (e.premiosListos > 0) k.poner(p, k.texto("${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} del pase listo${if (e.premiosListos == 1) "" else "s"}: la app los recoge sola mientras caza (como «Recoger todos» de la Temporada).", Hud.AMBAR, 11.5f))
         }
-        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Pase de Batalla en grupo» en Ajustes › Lo que hace solo para que el grupo haga sus misiones." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
+        if (personajes.all { it.second == null }) k.poner(p, k.texto(if (!activo) "Enciende «Misiones del Pase de Batalla» en Ajustes › Lo que hace solo para que hagan sus misiones de cazar." else if (Registro.paso == Paso.CAZANDO) "Pidiendo las misiones al servidor…" else "Conéctate para leer las misiones.", Hud.TENUE, 12f))
         k.poner(col, p)
     }
 
@@ -806,13 +809,15 @@ class MainActivity : ComponentActivity() {
             ServicioCaza.aplicarGrupoYa()
         }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, f)
-        k.poner(p, k.texto("Activado: no entra al grupo ni sigue al líder; elige su mapa, hace sus misiones y va a la tienda solo.", Hud.TENUE, 12f))
+        k.poner(p, k.texto("Activado: no entra al grupo ni sigue al líder; elige su mapa, hace sus misiones, su pase, sus cartas y su equipo, y va a la tienda solo.", Hud.TENUE, 12f))
     }
 
     /** Grupo entre tus cuentas: las cuentas acompañantes (hasta 5), quién lidera y el estado del grupo. */
     private fun armarGrupo(col: LinearLayout) {
         val g = Preferencias.grupo(this)
-        cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo(if (g.activo) "● ACTIVO" else "● APAGADO", if (g.activo) Hud.CIAN else Hud.APAGADO, 11f))
+        // Cómo juegan (v1.274): con «Cada uno por su cuenta» decía «● APAGADO», como si no se conectaran.
+        val modo = g.modo
+        cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo("● " + modo.texto.uppercase(), if (modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Hud.APAGADO else Hud.CIAN, 11f))
         val p = k.panel(gap = 10)
         val f = k.fila(10)
         k.poner(f, k.texto("Hacer grupo entre mis cuentas", Hud.TINTA, 14f), 0, peso = 1f)
@@ -821,6 +826,8 @@ class MainActivity : ComponentActivity() {
         k.poner(p, f)
         k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
             "Los demás aceptan solo invitaciones y llamadas de tus personajes y van con el líder. Hasta ${Acompanantes.MAX} cuentas acompañantes, cada una con su build, su rol y su bot.", Hud.TENUE, 12f))
+        if (modo == roidle.nucleo.ModoDeJuego.CADA_UNO) k.poner(p, k.texto("Ahora juegan cada uno por su cuenta (Ajustes › Cómo juegan tus cuentas): sin grupo, cada uno con su mapa, " +
+            "sus misiones, su pase, sus cartas y su equipo. Encender esto los vuelve a juntar.", Hud.CIAN, 12f))
         // Las cuentas acompañantes.
         val guardadas = (0 until Acompanantes.MAX).map { Credenciales.leerAcompanante(this, it) }
         val ultimaUsada = guardadas.indexOfLast { it.usuario.isNotBlank() }

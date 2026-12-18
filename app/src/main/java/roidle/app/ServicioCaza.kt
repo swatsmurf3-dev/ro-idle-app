@@ -190,6 +190,24 @@ class ServicioCaza : Service() {
         val edenEnSuPiloto = HashSet<String>()
         /** La propuesta de mapa de la que ya se avisó (un aviso por mapa). */
         var propuestaAvisada = ""
+        // ── Su equipo, sus cartas y su pase por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta]) ──
+        /** Lo que caza por su cuenta antes que su mapa (null = nada) y cuándo y con qué nivel se eligió; si hay un cálculo en marcha. */
+        @Volatile var objetivo: roidle.nucleo.CazaPorSuCuenta.Objetivo? = null
+        var objetivoEn = 0L
+        var objetivoNivel = 0
+        @Volatile var calculandoObjetivo = false
+        /** Los monstruos que deja hasta cuándo (sin mapa seguro para él, no compensa, no avanza o no llegó al mapa). */
+        val objetivosDejados = HashMap<Int, Long>()
+        /** Si cazando lo de su pase no baja lo que falta (20 min en su mapa sin avance: se deja). */
+        val avanceDelPase = roidle.nucleo.CazaPorSuCuenta.Avance()
+        /** El viaje a su mapa: qué objetivo, cuándo se pidió y cuántos terminaron sin llegar (a los 3, ese mapa se deja 6 h). */
+        var claveObjetivo = ""
+        var viajeObjetivoEn = 0L
+        var viajesObjetivo = 0
+        /** El último tic en el mapa de su equipo (para su tope del día). */
+        var equipoUltimoTic = 0L
+        /** El último motivo anotado de por qué no caza nada de lo suyo (se anota una vez por cambio). */
+        var objetivoMotivoAnotado = ""
     }
     /** Lo que se recuerda de la munición de cada personaje (para no repetir órdenes ni avisos). */
     private class EstadoMunicion {
@@ -270,6 +288,10 @@ class ServicioCaza : Service() {
         val h = Executors.newSingleThreadScheduledExecutor()
         hilo = h
         instancia = this
+        // El mapa fijado de la principal se guarda al cambiar (v1.274) y vuelve al conectar con ella ([recuperarMapaFijado]).
+        val app = applicationContext
+        Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
+        fijadoMiradoDe = ""
         Registro.activo = true
         Registro.nuevaSesion()
         candado = (getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -509,10 +531,39 @@ class ServicioCaza : Service() {
                 paso("los objetos de EXP") { s.mapaDeMasExp = mapaParaLaExp(null) }
                 paso("el baúl") { abrirBaul(s, Registro.mochila, Registro.nombrePersonaje, "") }
                 paso("vigilar el bot") { vigilarBotPrincipal(s) }
+                paso("el mapa fijado guardado") { recuperarMapaFijado(s) }
                 paso("soltar la pausa") { soltarPausaSiCaza(s, Registro.nombrePersonaje, Registro.bot?.ligado == true) }
                 if (!paseEnCurso) paso("devolver lo evitado por el pase") { devolverEvitadosDelPase(s) }
             }
         }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    /** La principal con que ya se miró el mapa fijado guardado (v1.274; una vez por principal y conexión). */
+    private var fijadoMiradoDe = ""
+
+    /**
+     * El mapa que fijaste a la principal antes de cerrar la app (v1.274): al conectar con la misma principal, sigue fijado (y, si buscaba un
+     * objeto ahí, lo sigue buscando: lo que ignoraba para eso lo guarda el servidor en su config). Si no está ahí (murió, fue a la tienda), va.
+     * Si ya fijaste otro, manda ese. Antes se perdía al cerrar la app y el autopiloto volvía a elegir.
+     */
+    private fun recuperarMapaFijado(s: Sesion) {
+        val nombre = Registro.nombrePersonaje.trim()
+        if (nombre.isEmpty() || Registro.paso != Paso.CAZANDO || nombre.equals(fijadoMiradoDe, ignoreCase = true)) return
+        if (s.enMandado || s.viajando || s.muerto) return
+        fijadoMiradoDe = nombre
+        if (Autopiloto.mapaFijado != null) return
+        val (de, mapa, objeto) = Preferencias.mapaFijadoPrincipal(this) ?: return
+        if (!de.equals(nombre, ignoreCase = true)) return
+        val d = Registro.datos
+        // Un mapa que ya no está en los datos del juego no se fija (se olvida).
+        if (d.mapas[mapa] == null) { Preferencias.guardarMapaFijadoPrincipal(this); return }
+        Registro.objetoBuscado = objeto
+        Autopiloto.mapaFijado = mapa
+        val ahi = roidle.nucleo.Lugar.base(s.mapaConCanal) == mapa
+        Registro.anotar("Mapa: sigue fijado ${d.mapas[mapa]?.nombre ?: mapa}" + (objeto?.let { " buscando ${d.objeto(it)?.nombre ?: "el objeto $it"}" } ?: "") +
+            " (lo fijaste antes de cerrar la app)" + (if (ahi) "" else "; voy para allá") + ". Se suelta en Mapas.")
+        if (!ahi) { Autopiloto.marcarViajeManual(); s.viajarYCazar(mapa, null) }
+        Registro.avisarPantalla()
     }
 
     /** Hay ventanas del historial de combate que todavía no se guardaron, y cuándo se guardó (elapsedRealtime). */
@@ -684,8 +735,8 @@ class ServicioCaza : Service() {
         val a = Acompanante(ranura).apply {
             soloApoyo = Credenciales.soloApoyo(this@ServicioCaza, ranura)
             marcadoPorSuCuenta = Credenciales.porSuCuenta(this@ServicioCaza, ranura)
-            // El mapa que le fijaste sigue al reconectarse (v1.269).
-            mapaFijado = mapasFijados[ranura]
+            // El mapa que le fijaste sigue al reconectarse (v1.269) y, desde la v1.274, al volver a abrir la app.
+            mapaFijado = mapasFijados[ranura] ?: Credenciales.mapaFijado(this@ServicioCaza, ranura)?.also { mapasFijados[ranura] = it }
         }
         Acompanantes.lista.removeAll { it.ranura == ranura }; Acompanantes.lista += a
         Acompanantes.lista.sortBy { it.ranura }
@@ -732,7 +783,13 @@ class ServicioCaza : Service() {
                     }
                 }
                 is Evento.Abate -> c?.let { verificarEventoPase(a.nombre,it.sesion,e) }
-                is Evento.Pase -> { c?.let { verificarEventoPase(a.nombre,it.sesion,e) }; sesion?.let { pasear(it) } }
+                is Evento.Pase -> {
+                    c?.let { verificarEventoPase(a.nombre,it.sesion,e) }
+                    // Quien juega por su cuenta sin nada que cazar (v1.274): con misiones nuevas en su pase (las del día), lo suyo se vuelve a
+                    // elegir; como mucho cada minuto (el pase llega con cada avance).
+                    c?.takeIf { it.a.independiente && it.objetivo == null && System.currentTimeMillis() - it.objetivoEn >= 60_000L }?.let { it.objetivoEn = 0L }
+                    sesion?.let { pasear(it) }
+                }
                 // Su curso del Eden avanzó o cambió: el piloto de la principal (que lleva al grupo) lo ve enseguida, sin esperar a
                 // que le llegue su propia lista (hasta 30 s o 2 min).
                 is Evento.Misiones -> if (!e.nuevas) { c?.misionesRevisadasEn = 0L; sesion?.let { pilotear(it) } }
@@ -1073,6 +1130,8 @@ class ServicioCaza : Service() {
         c.mapaPropioEn = 0L; c.mapaPropioNivel = 0; c.moverA = null; c.destinoPropio = null; c.opcionesPropias = emptyList(); c.mapaPorExp = null
         a.mapaPropuesto = null; a.mapaPropioTexto = ""; c.propuestaAvisada = ""
         c.mapaDelPiloto = null; c.cazaPiloto = ""
+        // Lo suyo (v1.274: su equipo, sus cartas, su pase) se vuelve a elegir; con el grupo, lo caza el piloto de la principal.
+        olvidarObjetivo(c)
         c.ultimoSeguir = 0L; c.intentosSeguir = 0; c.destinoSeguido = ""
         c.configurarPronto = true; c.firmaPreferencia = ""
         if (indep) {
@@ -1099,23 +1158,31 @@ class ServicioCaza : Service() {
      * Quien juega por su cuenta (v1.269) caza en su mapa: el que le fijaste, el de su misión (lo mueve su piloto) o el que elige la app para
      * él ([elegirMapaPropio]): cada 10 min, al subir de nivel y en seguida si está en una ciudad, en un mapa que no le abre o donde murió dos
      * veces en una hora. Con el autopiloto en «Automático» se cambia sola (no antes de media hora en un mapa, salvo esas urgencias); en «Me
-     * pregunta» o apagado lo propone en su ficha («Ir»), y sola solo sale de una urgencia. Antes de cazar, repone sola en la tienda.
+     * pregunta» o apagado lo propone en su ficha («Ir»), y sola solo sale de una urgencia. Antes de cazar, repone sola en la tienda. Desde la
+     * v1.274, antes que su mapa caza lo suyo ([cazarSuObjetivo]): las piezas de su build, las cartas que le faltan y su pase.
      */
     private fun cazarPorSuCuenta(c: Companero) {
         val a = c.a; val s2 = c.sesion
+        // Su Goma de Mascar (v1.274) solo buscando sus piezas en su mapa: fuera de ahí (de viaje, en la tienda, muerto), no.
+        c.objetivo?.let { o -> if (o.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO || a.paso != Paso.CAZANDO ||
+            roidle.nucleo.Lugar.base(s2.mapaConCanal) != o.mapa.mapa) { s2.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L } }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.turnoDePraca != null) return
         if (s2.pracaActiva?.terminado == false || s2.claseActiva?.terminado == false) return
-        if (irATiendaSiHaceFalta(c)) return
+        if (irATiendaSiHaceFalta(c)) { pausarObjetivo(c); return }
         val d = Registro.datos
         fun nombre(m: String) = d.mapas[m]?.nombre ?: m
-        // Su prueba de clase (la hace solo) y lo que caza su piloto de misiones mandan sobre su mapa.
-        if (enSuPruebaSolo(c)) { a.mapaPropioTexto = "Hace su prueba de clase; después vuelve a su mapa."; return }
-        c.mapaDelPiloto?.let { m -> a.mapaPropioTexto = "Caza lo de su misión en ${nombre(m)}; después vuelve a su mapa."; return }
+        // Su prueba de clase (la hace solo) y lo que caza su piloto de misiones mandan sobre su mapa (y sobre lo suyo, que espera).
+        if (enSuPruebaSolo(c)) { pausarObjetivo(c); a.mapaPropioTexto = "Hace su prueba de clase; después vuelve a su mapa."; return }
+        c.mapaDelPiloto?.let { m -> pausarObjetivo(c); a.mapaPropioTexto = "Caza lo de su misión en ${nombre(m)}; después vuelve a su mapa."; return }
         val ahora = System.currentTimeMillis()
         val aqui = roidle.nucleo.Lugar.base(s2.mapaConCanal)
         a.mapaFijado?.let { f ->
+            // Lo fijaste: tampoco lo mueven su equipo, sus cartas ni su pase (v1.274).
+            if (c.objetivo != null) soltarObjetivo(c, "le fijaste ${nombre(f)}")
             a.mapaPropuesto = null; c.moverA = null; c.destinoPropio = f
-            a.mapaPropioTexto = "Lo fijaste: se queda en ${nombre(f)} hasta que lo sueltes."
+            val esperan = if (Preferencias.paseActivo(this) || Preferencias.farmearCartas(this) || Preferencias.farmearEquipo(this))
+                " Lo suyo (su pase, sus cartas, su equipo) espera." else ""
+            a.mapaPropioTexto = "Lo fijaste: se queda en ${nombre(f)} hasta que lo sueltes.$esperan"
             if (aqui != f && ahora - c.ultimoSeguir >= 90_000) {
                 c.ultimoSeguir = ahora
                 Registro.anotar("[${a.quien()}] Voy a ${nombre(f)}, el mapa que le fijaste.")
@@ -1123,6 +1190,10 @@ class ServicioCaza : Service() {
             }
             return
         }
+        // Su equipo, sus cartas y su pase (v1.274), como la principal con su grupo: antes que su mapa.
+        if (cazarSuObjetivo(c, aqui, ahora)) return
+        // Sin nada de eso ni una misión que cazar, lo que ignoraba vuelve a como estaba (si lo cambió lo suyo).
+        if (!a.piloto.activo) devolverEvitadosAcompanante(c)
         c.moverA?.let { (m, razon) ->
             c.moverA = null
             if (m != aqui) { irAMapaPropio(c, m, razon); return }
@@ -1237,6 +1308,8 @@ class ServicioCaza : Service() {
         if (!a.independiente || a.mapaFijado != null || c.mapaDelPiloto != null || enSuPruebaSolo(c)) return
         val nombre = { m: String -> Registro.datos.mapas[m]?.nombre ?: m }
         c.opcionesPropias = r.ranking
+        // Cazando lo suyo (v1.274: su equipo, una carta, su pase), su mapa espera; el ranking queda para comparar lo del pase.
+        if (c.objetivo != null) return
         c.mapaPorExp = r.mapa?.takeIf { r.porExp }
         val aqui = roidle.nucleo.Lugar.base(c.sesion.mapaConCanal)
         val m = r.mapa
@@ -1279,6 +1352,282 @@ class ServicioCaza : Service() {
         c.a.mapaFijado?.let { return it.takeIf { f -> f != base } }
         if (!vetado(c, base)) return null
         return c.opcionesPropias.firstOrNull { it != base && !vetado(c, it) } ?: c.destinoPropio?.takeIf { it != base && !vetado(c, it) }
+    }
+
+    // ── Su equipo, sus cartas y su pase por su cuenta (v1.274) ──────────────────────────────────
+
+    /**
+     * Lo suyo, para quien juega por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta]): con «Farmear el equipo», las piezas de su build (con su
+     * tope por día); con «Farmear cartas», la carta común del Álbum que le falta a su cuenta y más le cae por hora; con el piloto del pase, las
+     * misiones de cazar de su pase. Lo mismo que la principal con su grupo, en el mismo orden, él solo y con sus números: antes solo lo hacían
+     * la principal y los que iban con ella. Cada segundo se mira si lo de ahora sigue (terminó lo del pase, le cayó la carta, se acabó el tope,
+     * apagaste el interruptor, murió dos veces ahí); la elección corre aparte ([pedirObjetivo]) cada 15 min, al subir de nivel y al terminar
+     * lo de antes. Lo caza como lo de su piloto de misiones: va al mapa con la config de quien caza solo, ignorando a los demás monstruos, y al
+     * terminar vuelve a su mapa y a lo que ignoraba. True mientras manda (su mapa propio espera).
+     */
+    private fun cazarSuObjetivo(c: Companero, aqui: String, ahora: Long): Boolean {
+        val a = c.a
+        val d = Registro.datos
+        val conEquipo = Preferencias.farmearEquipo(this)
+        val conCartas = Preferencias.farmearCartas(this)
+        val conPase = Preferencias.paseActivo(this)
+        fun nombreMapa(m: String) = d.mapas[m]?.nombre ?: m
+        c.objetivo?.let { o ->
+            val queda = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) quedaEquipoDe(a.nombre, ahora) else null
+            val cartas = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) cartasQueLeFaltan(a) else null
+            val motivo = when {
+                o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && !conEquipo -> "apagaste «Farmear el equipo»"
+                o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS && !conCartas -> "apagaste «Farmear cartas del álbum»"
+                o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE && !conPase -> "apagaste «Misiones del Pase de Batalla»"
+                vetado(c, o.mapa.mapa) -> "murió 2 veces en una hora en ${nombreMapa(o.mapa.mapa)}"
+                !roidle.nucleo.CazaPorSuCuenta.sigue(o, a.pase, cartas, queda) -> when (o.tipo) {
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.PASE -> "ya no le falta nada de ${d.monstruos[o.mob]?.nombre ?: "ese monstruo"} en su pase"
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> "ya tiene ${o.carta?.let { d.objeto(it)?.nombre } ?: "esa carta"}"
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO -> "se acabó su tope de hoy (${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(this))})"
+                }
+                else -> null
+            }
+            if (motivo != null) soltarObjetivo(c, motivo)
+        }
+        val nivel = a.nivel?.toInt() ?: 0
+        if (!conEquipo && !conCartas && !conPase) { a.objetivoMotivo = ""; return false }
+        if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L))
+            pedirObjetivo(c, nivel, ahora)
+        val o = c.objetivo
+        if (o == null) {
+            // Eligiendo lo primero (o lo siguiente al terminar lo de antes) con su mapa por elegir: se queda donde está, sin ir a su mapa
+            // para después volver.
+            if (!c.calculandoObjetivo || c.mapaPropioEn != 0L) return false
+            a.mapaPropioTexto = "Mira qué le toca cazar ahora (su equipo, sus cartas, su pase)."
+            return true
+        }
+        // Lo que ignora cazándolo (todos menos el suyo): lo suyo de siempre se guarda para devolverlo al terminar (lo mismo que su piloto).
+        if (a.nombre.isNotBlank() && Preferencias.evitarAntesDelPiloto(this, a.nombre) == null)
+            a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, EditarConfig.evitadosDe(cfg)) }
+        if (o.mapa.ignorar != c.ignorarMision) { c.ignorarMision = o.mapa.ignorar; c.configurarPronto = true }
+        a.mapaPropuesto = null; c.moverA = null; c.destinoPropio = o.mapa.mapa
+        a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob; a.objetivoMotivo = ""
+        val ahi = aqui == o.mapa.mapa
+        a.mapaPropioTexto = o.texto + (if (ahi) "." else " (va para allá).")
+        // Lo del pase sin avance en 20 min en su mapa (el servidor no lo cuenta, o casi no sale): se deja 6 h y sigue con otra cosa.
+        if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE &&
+            c.avanceDelPase.tic(o.mob, roidle.nucleo.CazaPorSuCuenta.faltanDe(a.pase, o.mob), ahi, ahora)) {
+            dejarMonstruo(c, o.mob, roidle.nucleo.CazaPorSuCuenta.HORAS_SIN_MAPA)
+            soltarObjetivo(c, "${roidle.nucleo.CazaPorSuCuenta.MIN_SIN_AVANCE} min en ${nombreMapa(o.mapa.mapa)} sin que avance su misión; lo dejo 6 h")
+            return true
+        }
+        // Su tope de piezas por día: cuenta el tiempo en el mapa (un salto, como un reinicio, no más de 2 min).
+        if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) {
+            if (ahi && c.equipoUltimoTic > 0L && a.nombre.isNotBlank()) {
+                val hoy = diaDe(ahora)
+                val (dia, usado) = Preferencias.farmeoUsadoDe(this, a.nombre)
+                Preferencias.guardarFarmeoUsadoDe(this, a.nombre, hoy, (if (dia == hoy) usado else 0L) + minOf(ahora - c.equipoUltimoTic, 120_000L).coerceAtLeast(0L))
+            }
+            c.equipoUltimoTic = if (ahi) ahora else 0L
+        }
+        // Buscando sus piezas en su mapa usa su Goma de Mascar (v1.232, como la salida del grupo): lo que cae es suyo.
+        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO
+        if (ahi) { c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; return true }
+        // Al mapa una vez (y otra si a los 90 s no llegó); a la cuarta sin llegar, ese mapa se deja 6 h y se elige otra cosa.
+        if (o.clave != c.claveObjetivo) { c.claveObjetivo = o.clave; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L }
+        if (ahora - c.viajeObjetivoEn < 90_000L) return true
+        c.viajesObjetivo++
+        if (c.viajesObjetivo > 3) {
+            c.mapasVetados[o.mapa.mapa] = ahora + 6 * 60 * 60_000L
+            soltarObjetivo(c, "pedí 3 veces el viaje a ${nombreMapa(o.mapa.mapa)} y no llegó; dejo ese mapa 6 h")
+            return true
+        }
+        c.viajeObjetivoEn = ahora
+        // Con una config que caza (la de quien caza solo, ignorando a los demás); si no se puede armar, la suya con eso ignorado.
+        val config = try { Autopiloto.calcularAcompanante(a, enPrueba = true, ignorarPrueba = o.mapa.ignorar)?.config } catch (e: Exception) { null }
+            ?: a.config?.let { EditarConfig.evitar(it, o.mapa.ignorar) }
+        val ritmo = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE) " (~${o.mapa.abatesHora.toInt()} por hora)" else ""
+        Registro.anotar("[${a.quien()}] ${o.texto}$ritmo: voy para allá; después vuelve a su mapa.")
+        c.sesion.viajarYCazar(o.mapa.mapa, config)
+        return true
+    }
+
+    /**
+     * Lo suyo espera (v1.274: su prueba de clase, una misión de su piloto o la tienda van antes): sin su Goma de Mascar y sin contar ese tiempo
+     * en su tope del día; al volver, sigue con lo mismo.
+     */
+    private fun pausarObjetivo(c: Companero) {
+        if (c.objetivo == null) return
+        c.sesion.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L
+        // Los viajes que no llegaron por eso no cuentan para dejar su mapa.
+        c.viajeObjetivoEn = 0L; c.viajesObjetivo = 0
+    }
+
+    /** El día de [ahora] (aaaa-mm-dd), como el tope de «Farmear el equipo». */
+    private fun diaDe(ahora: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ahora))
+
+    /** Lo que le queda hoy del tope de «Farmear el equipo» a [nombre] (v1.274: cada uno el suyo). */
+    private fun quedaEquipoDe(nombre: String, ahora: Long): Long {
+        val (dia, usado) = Preferencias.farmeoUsadoDe(this, nombre)
+        return roidle.nucleo.PlanDeFarmeo.quedaMs(Preferencias.farmeoMinutos(this), diaDe(ahora), dia, usado)
+    }
+
+    /**
+     * Las cartas comunes del Álbum que le faltan a la cuenta de [a] (ni registradas ni en su mochila); null sin el estado de su Álbum (si no,
+     * parecería que le faltan todas). El catálogo es el mismo para todas las cuentas: el suyo o el de otra que ya lo tenga.
+     */
+    private fun cartasQueLeFaltan(a: Acompanante): Set<Int>? {
+        val album = a.album?.takeIf { it.disponible && it.conEstado } ?: return null
+        val catalogo = album.catalogo.takeIf { it.isNotEmpty() } ?: Registro.albumPrincipal?.catalogo?.takeIf { it.isNotEmpty() }
+            ?: companeros.firstNotNullOfOrNull { o -> o.a.album?.catalogo?.takeIf { it.isNotEmpty() } } ?: return null
+        return roidle.nucleo.PilotoDeCartas.faltan(catalogo, album.registradas, a.mochila)
+    }
+
+    /** [mob] se deja [horas] h para [c] (lo suyo no lo vuelve a elegir mientras tanto). */
+    private fun dejarMonstruo(c: Companero, mob: Int, horas: Double) {
+        c.objetivosDejados[mob] = System.currentTimeMillis() + (horas * 3_600_000L).toLong()
+    }
+
+    /**
+     * Deja lo que cazaba (v1.274) y, con [motivo], lo anota: su mapa propio se vuelve a elegir y, si su piloto no caza lo de una misión, lo que
+     * ignoraba vuelve a como estaba. Lo siguiente se elige enseguida.
+     */
+    private fun soltarObjetivo(c: Companero, motivo: String?) {
+        val a = c.a
+        val o = c.objetivo ?: return
+        olvidarObjetivo(c)
+        c.mapaPropioEn = 0L
+        if (motivo != null) Registro.anotar("[${a.quien()}] ${o.tipo.etiqueta}: dejo ${Registro.datos.monstruos[o.mob]?.nombre ?: "monstruo ${o.mob}"}: $motivo.")
+        if (c.mapaDelPiloto == null) devolverEvitadosAcompanante(c)
+    }
+
+    /** Lo suyo, sin nada elegido (se vuelve a elegir en la vuelta siguiente). */
+    private fun olvidarObjetivo(c: Companero) {
+        val a = c.a
+        c.objetivo = null; c.objetivoEn = 0L; c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; c.equipoUltimoTic = 0L
+        c.avanceDelPase.reiniciar()
+        c.sesion.quiereBonoDeDrop = false
+        a.mapaDeSuObjetivo = null; a.tipoDeSuObjetivo = ""; a.mobDeSuObjetivo = null
+    }
+
+    /** Lo que eligió [elegirObjetivo]: la elección y, del mapa elegido, lo decidido con los monstruos que ignora (para el registro). */
+    private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null)
+
+    /**
+     * Pide la elección de lo suyo para [c] ([elegirObjetivo]): lo de él se lee aquí, en el hilo de las sesiones; la simulación corre aparte, en
+     * el mismo hilo que su elección de mapa, y lo elegido vuelve a este hilo ([aplicarObjetivo]).
+     */
+    private fun pedirObjetivo(c: Companero, nivel: Int, ahora: Long) {
+        val a = c.a
+        val d = Registro.datos
+        c.objetivoEn = ahora; c.objetivoNivel = nivel
+        val yo = a.luchador(d) ?: run { c.objetivoEn = ahora - 14 * 60_000L; return }
+        val conEquipo = Preferencias.farmearEquipo(this)
+        val cfg = a.config
+        val evitar = (a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: cfg?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()
+        val pocion = roidle.nucleo.Pociones.de(cfg?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+        val hab = a.habilidades(d)
+        val sp = a.spMax()
+        val quien = a.quien()
+        val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // Él solo, como un grupo de uno que ataca: lo que cae es suyo (su build, su mochila, sus pociones, su zeny y el peso que le queda).
+        val equipo = if (!conEquipo) null else roidle.nucleo.CazaPorSuCuenta.Equipo(
+            roidle.nucleo.PlanDeFarmeo.Integrante(quien, yo, clase, a.build, a.mochila, lider = true,
+                apoyo = a.esApoyoPuro() || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), habilidades = hab, spMax = sp, pocion = pocion,
+                evitar = evitar, fueraDeLaBuild = Autopiloto.fueraDeLaBuild, zeny = a.parametro("Zeny"),
+                pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
+                    { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) }),
+            roidle.nucleo.CazaEnGrupo.Miembro(quien, yo, ataca = true, habilidades = hab, spMax = sp, pocion = pocion),
+            quedaEquipoDe(a.nombre, ahora))
+        val cartas = if (Preferencias.farmearCartas(this)) cartasQueLeFaltan(a) else null
+        val pase = if (Preferencias.paseActivo(this)) a.pase else null
+        if (equipo == null && cartas == null && pase == null) {
+            // Encendido, pero todavía sin el estado de su Álbum o de su pase: se vuelve a mirar al minuto.
+            a.objetivoMotivo = "Esperando el estado de su Álbum y de su pase."
+            c.objetivoEn = ahora - 14 * 60_000L
+            return
+        }
+        c.objetivosDejados.entries.removeIf { it.value <= ahora }
+        val dejados = c.objetivosDejados.keys.toSet()
+        val vetados = c.mapasVetados.filterValues { it > ahora }.keys.toSet()
+        val actual = c.objetivo
+        val mejores = c.opcionesPropias.take(3)
+        val nombre = a.nombre
+        val h = hilo ?: return
+        c.calculandoObjetivo = true
+        val pedido = Runnable {
+            val r = try { elegirObjetivo(quien, nombre, nivel, yo, evitar, pocion, hab, sp, equipo, cartas, pase, actual, dejados, vetados, mejores) }
+                catch (e: Throwable) { ObjetivoElegido(roidle.nucleo.CazaPorSuCuenta.Eleccion(null, "No pude elegir qué cazar (${e.javaClass.simpleName}).")) }
+            if (!alHilo(h) { c.calculandoObjetivo = false; if (c in companeros) aplicarObjetivo(c, r) }) c.calculandoObjetivo = false
+        }
+        try { calculoPropio.execute(pedido) } catch (e: java.util.concurrent.RejectedExecutionException) { c.calculandoObjetivo = false }
+    }
+
+    /**
+     * Lo suyo para quien juega por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta.elegir]), con lo que rinde él solo (sus números, sus
+     * habilidades, sus pociones) en los mapas de su nivel, sin los que dejó ([vetados]: murió dos veces en una hora o no llegó), con los
+     * agresivos que vence protegidos. Lo del pase se compara con su mejor mapa ([mejores], los de su última elección de mapa) con la EXP y el
+     * zeny a lo que valen en su plan (v1.272), como el pase de la principal. Corre fuera del hilo de las sesiones: no toca la sesión.
+     */
+    private fun elegirObjetivo(quien: String, nombre: String, nivel: Int, yo: roidle.nucleo.Luchador, evitar: Set<Int>, pocion: roidle.nucleo.Pocion,
+                               hab: List<roidle.nucleo.HabilidadOfensiva>, sp: Int, equipo: roidle.nucleo.CazaPorSuCuenta.Equipo?, cartas: Set<Int>?,
+                               pase: roidle.nucleo.EstadoDelPase?, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>,
+                               vetados: Set<String>, mejores: List<String>): ObjetivoElegido {
+        val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
+        val solo = listOf(roidle.nucleo.CazaEnGrupo.Miembro(quien, yo, habilidades = hab, spMax = sp, pocion = pocion))
+        fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat, ignorar, pocion, cal, null, hab, sp)
+        val epz = Autopiloto.precioZenyDe(nombre)
+        fun valor(m: String, ignorar: Set<Int>): Double? = rend(m, ignorar)?.takeIf { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
+            ?.let { roidle.nucleo.BonoDeExp.valorDelMapa(it.zenyHora, it.expHora, 0.0, 0.0, false, epz) }
+        // Su mejor mapa: los de su última elección de mapa o, si todavía no eligió (recién conectado), los de su nivel.
+        val dondeComparar = mejores.ifEmpty {
+            roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat).filter { Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) }
+        }
+        val valorMejor = dondeComparar.filter { it !in vetados }.mapNotNull { valor(it, evitar) }.maxOrNull()
+        val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
+        val e = roidle.nucleo.CazaPorSuCuenta.elegir(quien, nivel, d, cat, equipo, cartas, pase, actual, dejados, vetados, cal,
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
+            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor) { m, ignorar -> rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
+        val o = e.objetivo
+        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
+        return ObjetivoElegido(e, juicio)
+    }
+
+    /**
+     * Lo elegido por [elegirObjetivo] para [c] (en el hilo de las sesiones): lo que se dejó (al registro, una vez por monstruo mientras dure),
+     * lo nuevo que caza (al registro, con lo decidido con los ignorados) o, sin nada, por qué (en su ficha y una vez por cambio al registro).
+     */
+    private fun aplicarObjetivo(c: Companero, r: ObjetivoElegido) {
+        val a = c.a
+        if (!a.independiente || a.mapaFijado != null) return
+        val ahora = System.currentTimeMillis()
+        for (x in r.e.descartes) {
+            val nuevo = (c.objetivosDejados[x.mob] ?: 0L) <= ahora
+            dejarMonstruo(c, x.mob, x.horas)
+            if (nuevo) Registro.anotar("[${a.quien()}] Pase: dejo ${x.motivo} (${if (x.horas >= 2) "${x.horas.toInt()} h" else "1 h"}); sigo con otra cosa.")
+        }
+        val o = r.e.objetivo
+        val antes = c.objetivo
+        if (o == null) {
+            a.objetivoMotivo = r.e.motivo
+            if (r.e.motivo.isNotBlank() && r.e.motivo != c.objetivoMotivoAnotado) {
+                c.objetivoMotivoAnotado = r.e.motivo
+                Registro.anotar("[${a.quien()}] Lo suyo (equipo, cartas, pase): nada que cazar ahora. ${r.e.motivo}")
+            }
+            if (antes != null) {
+                val objetivoEn = c.objetivoEn
+                soltarObjetivo(c, "ya no le conviene")
+                c.objetivoEn = objetivoEn
+            }
+            return
+        }
+        a.objetivoMotivo = ""; c.objetivoMotivoAnotado = ""
+        if (antes?.clave != o.clave) {
+            // Con su etiqueta delante («Pase: …», «Cartas: busca …», «Equipo: busca …»): en Ajustes, lo último de cada interruptor dice quién.
+            val deAntes = antes?.let { x -> "; antes: ${x.tipo.etiqueta.lowercase()}, ${Registro.datos.monstruos[x.mob]?.nombre ?: "monstruo ${x.mob}"}" } ?: ""
+            Registro.anotar("[${a.quien()}] ${o.texto} (por su cuenta$deAntes).")
+            r.juicio?.let { Autopiloto.anotarIgnorados(a.quien(), o.mapa.mapa, it) }
+            c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L
+            if (antes == null || antes.tipo != o.tipo || antes.mob != o.mob) c.avanceDelPase.reiniciar()
+            if (o.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) c.equipoUltimoTic = 0L
+        }
+        c.objetivo = o
+        a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob
     }
 
     /**
@@ -2852,9 +3201,16 @@ class ServicioCaza : Service() {
         if (clave != paseUltimaOrden || ahora - paseUltimaOrdenEn > espera) { paseUltimaOrden = clave; paseUltimaOrdenEn = ahora; f() }
     }
 
+    /**
+     * Cambió un interruptor de lo suyo (el pase, las cartas, el equipo o su tope): quien juega por su cuenta (v1.274) vuelve a elegir qué cazar
+     * enseguida (lo que ya no está encendido lo deja en la vuelta siguiente: [cazarSuObjetivo]).
+     */
+    private fun reelegirLoSuyo() { companeros.forEach { if (it.a.independiente) { it.objetivoEn = 0L; it.objetivoMotivoAnotado = "" } } }
+
     /** Encender o apagar el farmeo de cartas (desde la pantalla): se vuelve a elegir la carta y el piloto se mueve ya. */
     private fun aplicarCartas(s: Sesion) {
         cartaActual = null; cartaEvaluadaEn = 0L; cartaMotivo = ""
+        reelegirLoSuyo()
         if (Preferencias.farmearCartas(this)) Registro.anotar("Cartas: farmeo con el grupo las comunes del Álbum que le faltan a alguno (antes que el pase).")
         else { paseMob = null; paseMapa = null; paseMapaDe = null; if (!Preferencias.paseActivo(this)) terminarPase(s, null) }
         pasear(s)
@@ -2864,6 +3220,7 @@ class ServicioCaza : Service() {
     /** Encender o apagar el piloto del pase (desde la pantalla): todas las sesiones piden (o dejan de pedir) su pase. */
     private fun aplicarPase(s: Sesion) {
         val si = Preferencias.paseActivo(this)
+        reelegirLoSuyo()
         (listOf(s) + companeros.map { it.sesion }).forEach { x -> x.quierePase = si; if (si) x.pedirPase() }
         paseDescartados.clear()
         if (si) { if (!Registro.objetivoDeCarta) Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.anotar("Pase: hago las misiones de cazar del pase de batalla con el grupo.") }
@@ -3085,6 +3442,7 @@ class ServicioCaza : Service() {
     /** Encender, apagar o cambiar las opciones de «Farmear el equipo» (desde la pantalla): se vuelve a elegir ya. */
     private fun aplicarEquipo(s: Sesion) {
         farmeoEvaluadoEn = 0L
+        reelegirLoSuyo()
         farmeoMapasDescartados.clear()
         if (Preferencias.farmearEquipo(this)) Registro.anotar("Equipo: farmeo las piezas de la build que le faltan a cada uno, " +
             (if (Preferencias.farmeoSolo(this)) "cada uno en su zona donde aguante solo (el Sacerdote, con el líder)" else "con el grupo junto") +
@@ -3180,7 +3538,8 @@ class ServicioCaza : Service() {
         val usan = FarmeoDeEquipo.usanBonoDeDrop
         fun usa(nombre: String) = en && nombre.trim().lowercase() in usan
         s.quiereBonoDeDrop = usa(Autopiloto.nombrePrincipal().ifBlank { "principal" })
-        companeros.forEach { it.sesion.quiereBonoDeDrop = conElGrupo(it) && usa(it.a.quien()) }
+        // Quien juega por su cuenta (v1.274) la usa buscando sus piezas, en su mapa ([cazarSuObjetivo]).
+        companeros.forEach { if (!it.a.independiente) it.sesion.quiereBonoDeDrop = conElGrupo(it) && usa(it.a.quien()) }
     }
 
     /**
@@ -5098,6 +5457,8 @@ class ServicioCaza : Service() {
      */
     private fun devolverEvitadosAcompanante(c: Companero) {
         val a = c.a
+        // Cazando lo suyo (v1.274: su equipo, una carta, su pase), lo que ignora es lo de eso; al dejarlo, vuelve ([soltarObjetivo]).
+        if (c.objetivo != null) return
         val antes = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) }
         if (antes == null) { c.ignorarMision = null; return }
         val cfg = a.config ?: return
@@ -5922,7 +6283,10 @@ class ServicioCaza : Service() {
         /** Cómo juegan tus cuentas ahora (v1.269): lo que elegiste o, con el «líder en navegador» que pediste al conectar, juntos; null sin conectar. */
         fun modoDeJuegoAhora(): roidle.nucleo.ModoDeJuego? = try { instancia?.modoDeJuego() } catch (e: Exception) { null }
 
-        /** Los mapas que fijaste a quien juega por su cuenta, por ranura: siguen al reconectarse (como el de la principal, mientras la app vive). */
+        /**
+         * Los mapas que fijaste a quien juega por su cuenta, por ranura: siguen al reconectarse; desde la v1.274 también al volver a abrir la
+         * app (los guarda la pantalla en su ranura, [Credenciales.guardarMapaFijado], y vuelven al conectar).
+         */
         private val mapasFijados = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
         /** El mapa que le fijaste al acompañante de [ranura] (v1.269); null = ninguno. */

@@ -85,6 +85,12 @@ enum class EstadoFila { OK, MEJORA, VACIO }
     val libres: Int,
 )
 
+/**
+ * Su plan a largo plazo (v1.272, en su ficha desde la v1.274; [roidle.nucleo.PlanALargoPlazo.ficha]): lo que vale su zeny en EXP, lo que tarda
+ * al 99 y lo que espera zeny. Antes solo salía en el informe (y el de la principal, en Ajustes).
+ */
+@Immutable data class PlanVista(val vale: String, val al99: String?, val esperan: String?)
+
 enum class UsoHabilidad(val texto: String) { ATAQUE("Ataque"), APOYO("Apoyo"), PASIVA("Pasiva"), SIN_USO("Sin uso") }
 @Immutable data class HabilidadVista(val nombre: String, val nivel: Int, val uso: UsoHabilidad)
 
@@ -172,6 +178,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val mapa: String? = null,
     val propuesto: String? = null,
     val fijado: String? = null,
+    /** Lo suyo (v1.274): con el pase, las cartas o el equipo encendidos y nada de eso que cazar, por qué (null = caza algo o están apagados). */
+    val loSuyo: String? = null,
 )
 
 /**
@@ -195,6 +203,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     /** «Diarias 2/5 · semanales 1/3». */
     val cuenta: String? = null,
     val cazando: String? = null,
+    /** Lo caza él solo (v1.274: juega por su cuenta, o la principal sin nadie en el grupo): «Caza X para su pase», no «El grupo caza…». */
+    val solo: Boolean = false,
 )
 
 /**
@@ -337,6 +347,8 @@ sealed interface CambioBot {
     val piloto: PilotoVista? = null,
     /** Las misiones que puede empezar (v1.269): todavía sin aceptar, con «Hacer» para su piloto. */
     val paraEmpezar: List<MisionVista> = emptyList(),
+    /** Su plan a largo plazo (v1.274; null sin plan: nivel 99, sin ruta o el que solo apoya). */
+    val plan: PlanVista? = null,
 )
 
 /**
