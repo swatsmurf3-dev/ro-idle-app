@@ -35,7 +35,7 @@ class TorreTest {
         .put("andaresDePartida", JSONArray(listOf(1))).put("precoDoPulo", JSONObject().put("ateOAndar24", 5_000_000).put("doAndar25EmDiante", 10_000_000))
         .put("regras", (if (diaria) JSONObject().put("gratisPorDia", 1).put("ticketsPorDia", 2).put("zenyPorDia", 1).put("precoDaEntradaEmZeny", 35_000_000)
             else JSONObject().put("gratisPorSemana", 1).put("ticketsPorSemana", 2)).put("nivelMinimo", 50).put("grupoMaximo", 4)
-            .put("serverSave", JSONObject().put("inicio", "11:00").put("fim", "12:00")))
+            .put("serverSave", JSONObject().put("inicio", "10:30").put("fim", "12:00")))
         .apply { vagas?.let { put("vagas", it) }; trilha?.let { put("trilha", it) }
             repetidas?.let { put("umaClassePorGrupo", true).put("classesRepetidas", it) } }
         .toString()
@@ -68,7 +68,7 @@ class TorreTest {
         assertTrue(j.miembros[0].lider); assertFalse(j.miembros[1].lider)
         assertTrue(j.miembros.all { it.gratis && it.motivos == listOf("fora-do-mapa") && it.nivel == 60 })
         assertEquals(listOf(7, 8, 18, 12), j.miembros.map { it.claseId })
-        assertEquals("11:00" to "12:00", j.serverSave)
+        assertEquals("10:30" to "12:00", j.serverSave)
         // Por día (1.1.16: `gratisPorDia`) o por semana (`gratisPorSemana`); sin reglas, no se sabe.
         assertEquals(true, j.diaria)
         assertEquals(false, (Torre.leer(janela(diaria = false)) as Torre.Janela).diaria)
