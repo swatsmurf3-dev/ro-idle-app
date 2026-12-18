@@ -88,8 +88,9 @@ object LoQueHaceLaApp {
     const val EXPLICA_MODO = "Automático cambia de mapa cuando conviene (como mucho cada 30 min; antes si alguien del grupo no puede " +
         "entrar o si ahí se muere seguido), elige la poción y el umbral más baratos que lo mantienen a salvo y reparte papeles y " +
         "habilidades según el monstruo. «Me pregunta» calcula lo mismo cada 3 min y te deja cada cambio con «Hazlo». Apagado no cambia " +
-        "nada de eso. Mientras el pase, el farmeo de cartas o el piloto de misiones cazan algo, ellos eligen el mapa. Los interruptores " +
-        "de abajo no dependen del modo."
+        "nada de eso. Quien juega por su cuenta elige su mapa con el mismo modo, para él solo (con «Me pregunta» o apagado, te lo " +
+        "propone en su ficha con «Ir»). Mientras el farmeo del equipo, el de cartas, el pase o el piloto de misiones cazan algo, ellos " +
+        "eligen el mapa (también el de quien juega por su cuenta, salvo que le fijes uno). Los interruptores de abajo no dependen del modo."
 
     const val EXPLICA_EQUIPO = "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos " +
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
@@ -140,7 +141,8 @@ object LoQueHaceLaApp {
     const val EXPLICA_TORRE = "Una vez por día sube la Torre sin Fin con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
         "Brasilia; si el juego vuelve a darla por semana, una vez por semana). Tienen que estar " +
         "los 4 cazando en la app, en un grupo de exactamente 4 con uno de ellos de líder, con nivel 50 o más y de 4 líneas de clase " +
-        "distintas (Caballero y Lord Caballero cuentan como la misma). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
+        "distintas (Caballero y Lord Caballero cuentan como la misma): con «Cada uno por su cuenta», o con alguno de los 4 jugando por su " +
+        "cuenta, no hay grupo de 4 y no sube (debajo lo dice). El líder lo revisa cada hora; si se puede, los 4 pausan el bot, viajan con " +
         "el Guardián de la Torre a Alberta y el líder la inicia con nivel de amenaza 0 desde el piso 1. Cada uno acepta solo si la " +
         "confirmación dice gratis y 0 zeny, y entra con la gratis: nunca usa tickets ni la entrada por zeny, ni paga niveles de amenaza " +
         "ni saltos de piso. Adentro caza el bot (sin " +
@@ -149,17 +151,21 @@ object LoQueHaceLaApp {
         "(Brasilia), porque la entrada cierra a las 08:00 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
         "ya está adentro termina la subida."
 
-    const val EXPLICA_PASE = "Junta las misiones de matar monstruos del pase de batalla de todos tus personajes conectados y las hace una " +
-        "por una: primero el monstruo que más personajes necesitan. El grupo va al mapa donde más rápido lo matan sin riesgo y el bot " +
-        "caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Al terminar o al apagarlo, los monstruos ignorados " +
-        "vuelven a como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras " +
-        "caza (como «Recoger todos»), esté encendido o no."
+    const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
+        "todos los que van juntos y las hace una por una: primero el monstruo que más personajes necesitan; el grupo va al mapa donde " +
+        "más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Quien juega " +
+        "por su cuenta hace las suyas él solo, en el mapa de su nivel donde más rápido lo mata sin riesgo, si le conviene: si ahí gana " +
+        "menos del 40 % de lo que le da su mejor mapa (la EXP y el zeny, a lo que valen en su plan), ese monstruo espera 1 h; sin un mapa " +
+        "donde lo cace solo sin riesgo, o si en 20 min ahí no avanza, 6 h. Al terminar o al apagarlo, los monstruos ignorados vuelven a " +
+        "como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras caza (como " +
+        "«Recoger todos»), esté encendido o no."
 
-    const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que le faltan a alguno de tus personajes conectados y elige la que " +
-        "más cartas útiles da por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo mata el grupo por hora en el " +
-        "mapa más rápido y seguro, y cuántos la necesitan). El grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la " +
-        "necesite. Las de jefes no las busca. Va antes que el pase: con los dos encendidos, el pase sigue cuando no queda carta (para " +
-        "que el grupo deje de cazar un solo monstruo, apaga los dos)."
+    const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que les faltan a tus personajes y elige la que más cartas útiles da " +
+        "por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo se matan por hora en el mapa más rápido y seguro, " +
+        "y cuántos la necesitan). Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite. " +
+        "Quien juega por su cuenta busca él solo las que le faltan a su cuenta, en el mapa de su nivel donde más le caen sin riesgo, y " +
+        "no cambia de carta salvo que otra le caiga al menos 1,5 veces más rápido. Las de jefes no las busca. Va antes que el pase: con " +
+        "los dos encendidos, el pase sigue cuando no queda carta (para dejar de cazar un solo monstruo, apaga los dos)."
 
     const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: " +
         "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
@@ -170,7 +176,9 @@ object LoQueHaceLaApp {
         "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +
-        "dura, las cartas y el pase esperan. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
+        "dura, las cartas y el pase esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
+        "caen sin riesgo (al menos una cada 5 h), con su Goma de Mascar si la tiene (lo que cae es suyo) y con su propio tope por día; " +
+        "también antes que sus cartas y su pase. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
         "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
         "menos una pieza cada 5 h entre todos; si no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
         "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +

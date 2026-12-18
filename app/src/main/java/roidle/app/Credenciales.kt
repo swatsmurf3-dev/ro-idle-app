@@ -108,7 +108,7 @@ object Credenciales {
         val x = pre(ranura)
         val p = prefs(contexto)
         val cambio = cuenta.usuario != p.getString(x + "usuario", "") || cuenta.personaje != p.getString(x + "personaje", "")
-        p.edit().apply { if (cambio) { remove(x + "soloApoyo"); remove(x + "porSuCuenta") } }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
+        p.edit().apply { if (cambio) { remove(x + "soloApoyo"); remove(x + "porSuCuenta"); remove(x + "mapaFijado") } }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
     }
 
     fun soloApoyo(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "soloApoyo", false)
@@ -125,6 +125,16 @@ object Credenciales {
 
     fun guardarPorSuCuenta(contexto: Context, ranura: Int, valor: Boolean) {
         prefs(contexto).edit().putBoolean(pre(ranura) + "porSuCuenta", valor).apply()
+    }
+
+    /**
+     * El mapa que le fijaste mientras juega por su cuenta (v1.274; null = ninguno): sigue al volver a abrir la app. Como «Por su cuenta», se
+     * olvida al cambiar la cuenta o el personaje de la ranura.
+     */
+    fun mapaFijado(contexto: Context, ranura: Int): String? = prefs(contexto).getString(pre(ranura) + "mapaFijado", null)?.takeIf { it.isNotBlank() }
+
+    fun guardarMapaFijado(contexto: Context, ranura: Int, mapa: String?) {
+        prefs(contexto).edit().apply { if (mapa == null) remove(pre(ranura) + "mapaFijado") else putString(pre(ranura) + "mapaFijado", mapa) }.apply()
     }
 
     /** Las ranuras con usuario y contraseña guardados. */

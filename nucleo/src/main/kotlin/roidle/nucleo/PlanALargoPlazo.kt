@@ -190,6 +190,31 @@ object PlanALargoPlazo {
             inversiones.filter { it.costo > 0 }, base.horas, tramos.filter { it.horas > 0 && it.horas.isFinite() }.sumOf { it.horas })
     }
 
+    /**
+     * El plan en la ficha de cada personaje (v1.274; antes solo en el informe): lo que vale su zeny ([vale]), lo que tarda al 99 ([al99]; null
+     * sin ruta) y lo que espera zeny ([esperan]; null si nada). Para todos: la principal, los del grupo y los que juegan por su cuenta.
+     */
+    data class Ficha(val vale: String, val al99: String?, val esperan: String?)
+
+    /** [p] en la ficha; [conCompras]: la app compra y refina por el camino («Comprar y refinar equipo» encendido). */
+    fun ficha(p: Precio, conCompras: Boolean): Ficha {
+        fun horas(x: Double) = if (x >= 48) "%.0f h (%.1f días de caza)".format(x, x / 24) else "%.0f h".format(x)
+        val vale = if (p.expPorZeny < CASI_NADA) "Su zeny casi no adelanta su ruta: manda la EXP"
+            else "1 zeny vale ≈ ${if (p.expPorZeny >= 10) "%.0f".format(p.expPorZeny) else "%.2f".format(p.expPorZeny)} EXP en su ruta (antes, 10 siempre)"
+        val ahorro = p.horasSinCompras - p.horas
+        val al99 = when {
+            conCompras && p.compras.isNotEmpty() && p.horas > 0 && p.horasSinCompras > 0 ->
+                "Al 99: ~${horas(p.horas)} con lo que la app compra y refina por el camino" + (if (ahorro >= 1) " (${horas(ahorro)} menos que sin comprar nada)" else "")
+            p.horasSinCompras > 0 -> "Al 99: ~${horas(p.horasSinCompras)} a su ritmo de ahora"
+            else -> null
+        }
+        val utiles = p.esperanZeny.filter { it.ganancia >= GANANCIA_MIN }
+        val esperan = utiles.takeIf { it.isNotEmpty() && p.expPorZeny >= CASI_NADA && conCompras }?.let { l ->
+            "Esperan zeny: " + l.take(3).joinToString(", ") { "${it.nombre} (≈${"%,d".format(it.costo)} z)" } + (if (l.size > 3) " y ${l.size - 3} más" else "")
+        }
+        return Ficha(vale, al99, esperan)
+    }
+
     /** Lo que vale el zeny en una frase corta (la razón del mapa). */
     fun textoCorto(expPorZeny: Double): String =
         if (expPorZeny < CASI_NADA) "el zeny casi no adelanta tu ruta: manda la EXP"

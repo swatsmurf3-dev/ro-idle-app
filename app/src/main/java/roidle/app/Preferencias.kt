@@ -152,6 +152,36 @@ object Preferencias {
     /** Lo usado del tope: el día (aaaa-mm-dd) y los ms en el mapa de la salida. */
     fun farmeoUsado(c: Context): Pair<String, Long> = (p(c).getString("farmeo_dia", "") ?: "") to p(c).getLong("farmeo_usado_ms", 0L)
     fun guardarFarmeoUsado(c: Context, dia: String, ms: Long) { p(c).edit().putString("farmeo_dia", dia).putLong("farmeo_usado_ms", ms).apply() }
+    /**
+     * El mapa que fijaste a la principal (v1.274), con su nombre y el objeto que buscaba ahí («Cazar aquí»; null = solo fijado): al volver a
+     * abrir la app con la misma principal, sigue fijado. Null = ninguno.
+     */
+    fun mapaFijadoPrincipal(c: Context): Triple<String, String, Int?>? {
+        val t = p(c).getString("mapa_fijado_principal", null)?.split('|') ?: return null
+        val mapa = t.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+        return Triple(t[0], mapa, t.getOrNull(2)?.toIntOrNull())
+    }
+    /** Guarda el mapa fijado de la principal como está ahora ([Autopiloto.mapaFijado], [Registro.objetoBuscado]). */
+    fun guardarMapaFijadoPrincipal(c: Context) {
+        val mapa = Autopiloto.mapaFijado
+        p(c).edit().apply {
+            if (mapa == null) remove("mapa_fijado_principal")
+            else putString("mapa_fijado_principal", "${Registro.nombrePersonaje.trim()}|$mapa|${Registro.objetoBuscado ?: ""}")
+        }.apply()
+    }
+
+    /**
+     * Lo que ya buscó hoy sus piezas [personaje], que juega por su cuenta (v1.274): el día y los ms en el mapa de su equipo. Cada uno tiene
+     * su tope por día ([farmeoMinutos]), como el grupo de la principal el suyo.
+     */
+    fun farmeoUsadoDe(c: Context, personaje: String): Pair<String, Long> {
+        val k = personaje.trim().lowercase()
+        return (p(c).getString("farmeo_dia:$k", "") ?: "") to p(c).getLong("farmeo_usado_ms:$k", 0L)
+    }
+    fun guardarFarmeoUsadoDe(c: Context, personaje: String, dia: String, ms: Long) {
+        val k = personaje.trim().lowercase().takeIf { it.isNotEmpty() } ?: return
+        p(c).edit().putString("farmeo_dia:$k", dia).putLong("farmeo_usado_ms:$k", ms).apply()
+    }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
     fun pruebaCanalPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_canal",false)

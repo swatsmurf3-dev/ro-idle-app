@@ -115,7 +115,11 @@ object Demo {
                 MisionVista("m5", "Contrato del tablero: Spore", "Tablero", 0, 40, false,
                     listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 0, 40, "Bosque de Payon")), recompensa = "3.200 z · 1.100 EXP base",
                     hacer = true),
-                MisionVista("m6", "Armas III", "Eden", 0, 1, false, nota = "Se acepta en el nivel 60.", hacer = true)))
+                MisionVista("m6", "Armas III", "Eden", 0, 1, false, nota = "Se acepta en el nivel 60.", hacer = true)),
+            // v1.274: su plan a largo plazo, en su ficha.
+            plan = PlanVista("1 zeny vale ≈ 3,20 EXP en su ruta (antes, 10 siempre)",
+                "Al 99: ~310 h (12,9 días de caza) con lo que la app compra y refina por el camino (28 h menos que sin comprar nada)",
+                "Esperan zeny: Manto de Muffler (≈32.000 z), Mandoble +8 (≈48.000 z)"))
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
         val brumaHab = listOf(hab("Golpe Fulminante", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
@@ -251,7 +255,7 @@ object Demo {
         ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
-        ParteAutomatica("pase", "Pase de Batalla en grupo", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
+        ParteAutomatica("pase", "Misiones del Pase de Batalla", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
         // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
@@ -283,7 +287,7 @@ object Demo {
     fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
         0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
             "de todos. En la ficha de cada uno puedes dejar a alguno «Por su cuenta»."
-        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo y va sola a la tienda."
+        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda."
         else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
     })
 
