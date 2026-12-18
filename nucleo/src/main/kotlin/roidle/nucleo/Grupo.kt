@@ -517,8 +517,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /** El líder acaba de llegar a un mapa: la próxima revisión llama al grupo sin esperar. */
     fun forzarLlamada() { ultimaLlamada = Long.MIN_VALUE / 2; mapaLlamado = null; ultimoPedido = 0 }
 
-    /** Nombre con el que el líder crea el grupo: lleva su nombre, así los miembros reconocen la invitación. */
-    fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
+    /**
+     * Nombre con el que el líder crea el grupo: el de su personaje, así los miembros reconocen la invitación (v1.268: antes
+     * «RO Idle Nombre», que los demás jugadores ven en la lista de grupos; esos se siguen reconociendo, [nombreViejo]).
+     */
+    fun nombreDelGrupo(miNombre: String) = miNombre.trim().take(23)
+
+    /** Cómo se llamaba el grupo de la app hasta la v1.267, cortado como lo corta el juego: el que ya está armado sigue sirviendo. */
+    private fun nombreViejo(nombre: String) = "RO Idle $nombre".take(23)
 
     /**
      * Por su cuenta (v1.269, [ConfigDeGrupo.independiente]): pide el estado del grupo cada minuto y, si está en un grupo con otro de tus
@@ -829,14 +835,15 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     }
 
     /**
-     * ¿El grupo [n] es de [quien]? El que crea la app («RO Idle Nombre», cortado como lo corta el juego), el que se llama como él o uno
-     * que lo nombra entero (v1.212: antes bastaba con que el nombre lo contuviera: «Ana» estaba en «Banana PT», y se entraba al grupo de
-     * un desconocido hasta que el coordinador lo hacía salir; y con un nombre de más de 15 letras el de la app, cortado, no se reconocía).
+     * ¿El grupo [n] es de [quien]? El que crea la app (se llama como él; hasta la v1.267, «RO Idle Nombre», cortado como lo corta el
+     * juego), el que se llama como él o uno que lo nombra entero (v1.212: antes bastaba con que el nombre lo contuviera: «Ana» estaba en
+     * «Banana PT», y se entraba al grupo de un desconocido hasta que el coordinador lo hacía salir; y con un nombre de más de 15 letras el
+     * de la app, cortado, no se reconocía).
      */
     private fun nombraA(n: String, quien: String): Boolean {
         val q = quien.trim()
         if (q.isEmpty()) return false
-        if (n.equals(nombreDelGrupo(q), true) || n.equals(q, true)) return true
+        if (n.equals(nombreDelGrupo(q), true) || n.equals(nombreViejo(q), true) || n.equals(q, true)) return true
         return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(q) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(n)
     }
 
