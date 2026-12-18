@@ -180,7 +180,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return l
     }
 
-    // Con una clave que ya no está (se desconectó con su ficha abierta, cambió el modo), ninguno (v1.277): antes caía en el primero de la
+    // Con una clave que ya no está (se desconectó con su ficha abierta, cambió el modo), ninguno (v1.278): antes caía en el primero de la
     // lista, casi siempre la principal, y lo que pedías para ese acompañante (su build, su límite, su misión, «a mano») se le hacía a ella.
     private fun personaje(clave: String?): Personaje? = personajes().let { l -> l.firstOrNull { it.clave == clave } ?: if (clave == null) l.firstOrNull() else null }
 
@@ -691,7 +691,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Si el piloto de [x] toma misiones solo (v1.276): «Hacer las misiones solas» encendido y su plan corre: la principal (fuera del grupo de
-     * otro líder, que decide el mapa) o quien juega por su cuenta. Los que van con el grupo hacen lo que hace la principal y, desde la v1.277,
+     * otro líder, que decide el mapa) o quien juega por su cuenta. Los que van con el grupo hacen lo que hace la principal y, desde la v1.278,
      * toman solo lo suyo que no es de relleno (su Jornada no: avanza con lo que caza el grupo), así que aquí no cuentan.
      */
     private fun tomaSolo(x: Personaje): Boolean {
@@ -854,7 +854,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Dónde se elige el arma de premio: la de la principal, en Más ajustes; la de un acompañante (v1.277: ese panel es solo de ella), la elige su
+     * Dónde se elige el arma de premio: la de la principal, en Más ajustes; la de un acompañante (v1.278: ese panel es solo de ella), la elige su
      * piloto si una es del tipo de su build y, si no, tú en el juego.
      */
     private fun eligeElArma(acompanante: Boolean): String =
@@ -1050,6 +1050,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val piloto = Registro.piloto
         val id = Registro.pilotoMision ?: piloto.actual
         val quieto = Registro.pilotoMision == null && Registro.pilotoTexto.isBlank() && !piloto.pausado
+        // Lo de relleno que espera o cede (v1.276: la Jornada, un contrato que se repite) no manda en el mapa: «Ahora» dice lo que se caza (el
+        // pase, el equipo, las cartas, el autopiloto) y lo que espera lo dice la tarjeta del piloto en la ficha (v1.277; antes decía «Por una
+        // misión» con el pase cazando).
+        if (id != null && id in piloto.relleno && !piloto.activo) return null
         return id?.takeIf { piloto.cola.isNotEmpty() && !quieto }
     }
 
@@ -2193,14 +2197,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val a = (x as PersonajeAcompanante).a
         noLoMueves(a)?.let { return it }
         val cfg = a.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnoradosDe(a, mapa.mapa, ignorar)) }
-        // Como «Ir a cazar aquí» (v1.277): su elección de mapa no lo saca de ahí antes de media hora (antes lo movía enseguida).
+        // Como «Ir a cazar aquí» (v1.278): su elección de mapa no lo saca de ahí antes de media hora (antes lo movía enseguida).
         if (a.independiente) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.mapa)
         if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
         return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}." + (if (a.independiente) " La app no le cambia el mapa antes de media hora." else "")
     }
 
     /**
-     * Por qué no se puede mandar a [a] a otro mapa desde aquí (v1.277; null = se puede): si sigue al líder de su grupo, el grupo lo vuelve a
+     * Por qué no se puede mandar a [a] a otro mapa desde aquí (v1.278; null = se puede): si sigue al líder de su grupo, el grupo lo vuelve a
      * llevar con él (antes decía «viaja a…» y al rato volvía).
      */
     private fun noLoMueves(a: Acompanante): String? = ServicioCaza.liderQueLoMueve(a.ranura)?.let { lider ->

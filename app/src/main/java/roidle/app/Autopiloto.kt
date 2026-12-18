@@ -761,7 +761,7 @@ object Autopiloto {
                 calcularYa()
                 valido = ultimoError.isBlank() && firma == contextoDecision()
                 if (valido) firmaDecision = firma
-                // Lo de la principal vale solo con su contexto; el plan de cada acompañante se queda para su ficha (v1.277).
+                // Lo de la principal vale solo con su contexto; el plan de cada acompañante se queda para su ficha (v1.278).
                 else { acciones = emptyList(); planesEquipo = planesEquipo.filterKeys { !it.equals(Registro.nombrePersonaje, true) } }
             } catch (e: Exception) {
                 firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap()
@@ -776,7 +776,7 @@ object Autopiloto {
     }
 
     /**
-     * Sin la principal cazando en la app (a mano, el líder en el navegador, reconectando o detenida: v1.277): el plan de equipo y lo que vale
+     * Sin la principal cazando en la app (a mano, el líder en el navegador, reconectando o detenida: v1.278): el plan de equipo y lo que vale
      * el zeny de cada acompañante que caza, como quien caza solo. Lo de la principal (el mapa, su config, sus compras) no se toca. Antes no
      * se calculaba nada mientras tanto: ninguno compraba, refinaba con su plan ni se ponía lo que rinde más en su mapa.
      * [listo] corre después, en el hilo del cálculo; si ya se está calculando, espera a la vuelta siguiente (3 min).
@@ -816,7 +816,7 @@ object Autopiloto {
         planesEquipo = planes
     }
 
-    /** Lo que vale el zeny de [a] con su plan a largo plazo, si aún no está en [precios] (quien caza solo: v1.269, v1.277). */
+    /** Lo que vale el zeny de [a] con su plan a largo plazo, si aún no está en [precios] (quien caza solo: v1.269, v1.278). */
     private fun precioSolo(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, precios: MutableMap<String, roidle.nucleo.PlanALargoPlazo.Precio>, ahora: Long) {
         if (a.nombre.isBlank() || a.nombre.lowercase() in precios) return
         val la = a.luchador(d) ?: return
@@ -830,7 +830,7 @@ object Autopiloto {
 
     /**
      * El plan de equipo de [a] y su equipo del mapa como quien caza solo (recibe los golpes y mata solo), si tiene su config y su bot: quien
-     * juega por su cuenta (v1.269), el que caza aparte del grupo y, sin la principal en la app o sin el grupo formado, todos (v1.277).
+     * juega por su cuenta (v1.269), el que caza aparte del grupo y, sin la principal en la app o sin el grupo formado, todos (v1.278).
      */
     private fun planSolo(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, refinoAhora: Boolean,
                          planes: MutableMap<String, roidle.nucleo.DirectorDeEquipo.Informe>) {
@@ -1104,7 +1104,7 @@ object Autopiloto {
             else -> null
         }
 
-        // Los que no entraron con el grupo (por su cuenta, aparte de él o sin grupo formado: v1.277), con su plan solo.
+        // Los que no entraron con el grupo (por su cuenta, aparte de él o sin grupo formado: v1.278), con su plan solo.
         for (a in Acompanantes.cazando()) precioSolo(a, d, cal, precios, ahoraRuta)
         preciosZeny = precios
         // Lo de quien ya no está se suelta.
@@ -1163,7 +1163,7 @@ object Autopiloto {
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
             }
             // Quien juega por su cuenta (v1.269), el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de clase) y todos sin el
-            // grupo formado (v1.277): su plan de equipo y su equipo del mapa, como quien caza solo. Antes solo los que juegan por su cuenta.
+            // grupo formado (v1.278): su plan de equipo y su equipo del mapa, como quien caza solo. Antes solo los que juegan por su cuenta.
             for (a in Acompanantes.cazando()) if (a.nombre !in planes) planSolo(a, d, cal, refinoAhora, planes)
         } else equipoDelMapa.clear()
         planesEquipo = planes

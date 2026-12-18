@@ -10083,7 +10083,96 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - La demo de la ficha (capturas) con la línea de la Jornada debajo del piloto.
 - La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
 
-## Lo de cada uno, para todos (v1.277, 18-dic-2026)
+## Las cartas, aparte de las misiones (v1.277, 18-dic-2026)
+
+**Pedido** (Angel), a la pregunta de la v1.276 («Si prefieres que la Jornada vaya antes que las cartas, se cambia»): «Las cartas deben ser
+aparte, no en misiones».
+
+### Lo que pasaba
+
+- La caza de la principal con su grupo iba en este orden:
+  1. el farmeo del equipo, con su tope por día;
+  2. las cartas del álbum;
+  3. el Pase de Batalla;
+  4. cuando nada de eso cazaba, lo de relleno del piloto de misiones (la Jornada de Midgard, los contratos que se repiten).
+- Casi siempre falta alguna carta común del Álbum. Con «Farmear cartas del álbum» encendido, las cartas cazaban casi siempre:
+  - el pase y la Jornada no tenían turno;
+  - la tarjeta del piloto decía «… esperan: primero las cartas del álbum.».
+- Los acompañantes por su cuenta, igual: su equipo, sus cartas y su pase, y lo de relleno de su piloto cedía a los tres.
+
+### Qué cambia
+
+**1. El orden nuevo** (`ServicioCaza.pasear`, `CazaPorSuCuenta.Tipo.antesQueElRelleno`):
+1. lo que el piloto de misiones caza de su primer nivel: lo que eliges con «Hacer», el Prólogo y la Historia, los contratos nuevos, las
+   misiones de habilidad, las páginas del Álbum. Lo demás lo espera, como antes;
+2. el farmeo del equipo, con su tope por día;
+3. el Pase de Batalla;
+4. lo de relleno del piloto de misiones: la Jornada y los contratos que se repiten;
+5. las cartas del álbum, aparte de las misiones: cuando ni el pase ni el piloto de misiones tienen nada que cazar;
+6. el autopiloto.
+
+**2. Las cartas esperan al piloto de misiones** (`cartasEsperanAlPiloto`).
+- Mientras el piloto caza algo, también lo de relleno, las cartas no buscan.
+  - En el panel del Pase de Batalla: «Ahora, cartas del álbum: Las misiones van antes: sigo cuando el piloto de misiones no tenga nada
+    que cazar.».
+- Si cazaban una carta cuando al piloto le toca lo de relleno, la dejan: el piloto se queda con el mapa y con lo que ignorabas.
+  - En Actividad, una vez: «Cartas: dejo Carta … por ahora: las misiones van antes (el piloto de misiones caza la Jornada o un contrato
+    que se repite); sigo cuando no tenga nada que cazar.».
+  - Si no cazaban ninguna: «Cartas: espero: …».
+- Lo de relleno ya no les cede el mapa. Al pase y al farmeo del equipo sí, como en la v1.276. La tarjeta del piloto ya no dice «primero
+  las cartas del álbum».
+
+**3. Al entrar, las cartas esperan al pase.**
+- El estado del pase llega unos segundos después de entrar. Hasta entonces sale «Pidiendo las misiones del pase…».
+- Las cartas lo esperan hasta 2 min: sin esa espera, el grupo iría al mapa de una carta y enseguida al del pase.
+
+**4. «Ahora» y Mapas** (`ControladorUi.misionDelPiloto`).
+- Con lo de relleno esperando (cazan el pase o el farmeo del equipo), dicen lo que se caza: «POR EL PASE», «FARMEANDO EQUIPO».
+- Antes decían «POR UNA MISIÓN». Lo que espera lo dice la tarjeta del piloto en la ficha.
+
+**5. Los acompañantes por su cuenta** (`CazaPorSuCuenta.elegir`, `ServicioCaza.cazarPorSuCuenta`).
+- El mismo orden con lo suyo: su equipo, su pase, lo de relleno de su piloto y, al final, sus cartas.
+- Lo de relleno de su piloto cede a su equipo y a su pase. Sus cartas lo esperan.
+- Lo suyo se sigue revisando cada 15 min: si le aparece algo del pase, va antes que lo de relleno.
+- Sin nada que cazar, el porqué va en ese orden: «Equipo: … Pase: … Cartas: …».
+
+**6. Los textos.**
+- «Lo que hace la app» con el orden nuevo: «Farmear cartas del álbum», «Hacer las misiones solas» y «Farmear el equipo».
+- Al encender las cartas, en Actividad: «Cartas: farmeo con el grupo las comunes del Álbum que le faltan a alguno, aparte de las misiones:
+  cuando ni el pase ni el piloto de misiones tienen nada que cazar.».
+- La línea «Cartas: espero …» va con su interruptor en Actividad, como las demás de las cartas.
+
+### Lo que queda (para Angel)
+
+- Mientras al piloto le quede algo de relleno, las cartas esperan, y puede ser mucho tiempo:
+  - la Jornada tiene decenas de misiones;
+  - en el rango 26–40, los contratos de cazar se pueden aceptar de nuevo enseguida, así que casi siempre hay uno que repetir.
+- Si prefieres que las cartas tengan su rato, se cambia. Por ejemplo: los contratos repetidos después de las cartas (la Jornada antes),
+  o una hora de cartas cada tanto.
+
+### Comprobar en vivo
+
+- Con el pase y las cartas encendidos: primero el pase («POR EL PASE» en «Ahora»). Las cartas, cuando no queda misión del pase que cazar.
+- Con Jornada que hacer:
+  - en Actividad, «Cartas: dejo … por ahora: las misiones van antes…» o «Cartas: espero: …»;
+  - el piloto en el mapa de la Jornada;
+  - en el panel del pase, «Ahora, cartas del álbum: Las misiones van antes…».
+- La tarjeta del piloto ya no dice «primero las cartas del álbum». Con el pase cazando:
+  - dice «… esperan: primero el Pase de Batalla.»;
+  - «Ahora» dice «POR EL PASE», no «POR UNA MISIÓN».
+- Un acompañante por su cuenta: su pase antes que sus cartas, y sus cartas esperan a su Jornada.
+
+### Comprobado
+
+- `CartasAparteV277Test` (núcleo, 3 pruebas):
+  - qué va antes que lo de relleno: el equipo y el pase sí, las cartas no;
+  - por su cuenta: el pase antes que las cartas, las cartas con el pase completo, y el porqué en ese orden;
+  - lo de relleno cede al pase y al farmeo del equipo y no a las cartas (`activo`).
+- `CazaPorSuCuentaV274Test` y `MisionesSolasV276Test`, al día con el orden nuevo.
+- El núcleo entero: 222 clases de prueba, 1.308 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Lo de cada uno, para todos (v1.278, 18-dic-2026)
 
 **Pedido** (Angel): «Sigue teniendo demasiadas fallas el bot, si activo algunas opciones solo las está aplicando a la principal… Y ahora
 también es individual, no solo en grupo, revisa todo el código a detalle».
@@ -10226,7 +10315,7 @@ principal sale con ella. Lo que tomó él no.
 
 ### Comprobado
 
-- `LoDeCadaUnoV277Test` (núcleo, 7 pruebas):
+- `LoDeCadaUnoV278Test` (núcleo, 7 pruebas):
   - quien caza aparte compra con la principal de viaje, en otro grupo o fuera de la app, y espera solo por lo suyo;
   - el del grupo sin la principal en la app sale solo y con ella espera a que esté libre, a estar con ella y al grupo;
   - la principal en el grupo de otro líder se frena ella sola;
@@ -10234,6 +10323,4 @@ principal sale con ella. Lo que tomó él no.
   - «en el grupo de otro líder» solo con la principal conocida y otro nombre;
   - «de a uno a la plaza» solo cuenta a los del grupo;
   - lo que el acompañante tomó solo no sale cuando la principal deja lo suyo.
-- El núcleo entero, con la v1.276 de `main` mezclada: 222 clases de prueba, 1.312 pruebas, todas bien.
-- La app, en «Pruebas» (con la v1.276 de `main` mezclada): compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK
-  final se arma.
+- El núcleo entero, con la v1.277 de `main` mezclada (las cartas, aparte de las misiones): 223 clases de prueba, 1.315 pruebas, todas bien.

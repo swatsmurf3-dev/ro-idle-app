@@ -1,7 +1,7 @@
 package roidle.nucleo
 
 /**
- * Lo de cada uno, para todos (v1.277). Angel: «si activo algunas opciones solo las está aplicando a la principal… y ahora también es
+ * Lo de cada uno, para todos (v1.278). Angel: «si activo algunas opciones solo las está aplicando a la principal… y ahora también es
  * individual, no solo en grupo». Lo que la app hace sola con el equipo de cada personaje (comprar, ponerse, refinar) se frenaba entero por
  * lo que hacía la principal: si ella estaba de viaje, muerta, en la tienda, en el grupo de otro líder o jugándose a mano, nadie compraba
  * nada, aunque los acompañantes que juegan por su cuenta no tengan nada que ver con ella. Aquí, cada uno espera solo por lo suyo.
@@ -56,7 +56,7 @@ object EquipoDeCadaUno {
 }
 
 /**
- * Las reglas de quién espera a quién (v1.277), sin el teléfono: antes cada una miraba solo a la principal y frenaba a todos.
+ * Las reglas de quién espera a quién (v1.278), sin el teléfono: antes cada una miraba solo a la principal y frenaba a todos.
  */
 object LoDeCadaUno {
     /**

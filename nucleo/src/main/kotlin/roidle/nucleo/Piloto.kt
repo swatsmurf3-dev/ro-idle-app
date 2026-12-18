@@ -175,8 +175,9 @@ class PilotoDeMisiones {
     val relleno: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /**
-     * A qué cede lo de relleno (v1.276): «el Pase de Batalla», «las cartas del álbum», «el farmeo del equipo»; null = a nada. Lo pone el
-     * servicio con lo que esas cazan ahora. Mientras cede, lo de relleno espera y no frena a nadie ([activo]).
+     * A qué cede lo de relleno (v1.276): «el Pase de Batalla», «el farmeo del equipo»; null = a nada. Lo pone el servicio con lo que esos
+     * cazan ahora. Mientras cede, lo de relleno espera y no frena a nadie ([activo]). A las cartas no les cede (v1.277: van aparte, después de
+     * las misiones; [CazaPorSuCuenta.Tipo.antesQueElRelleno]).
      */
     @Volatile var cedeA: String? = null
 
