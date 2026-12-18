@@ -249,7 +249,7 @@ class Acompanante(val ranura: Int) {
     /**
      * Su piloto de misiones (v1.264): lo que hace la principal, él también (su Historia mientras ella hace la suya y, de lo que elegiste
      * para ella, lo que él también tiene). Acepta, entrega, abre sus escenas y compra él; lo de cazar lo caza el grupo con la principal
-     * ([roidle.nucleo.MisionesDelGrupo]). Sigue al reconectarse la misma cuenta y personaje en su ranura (v1.276: su cola, su pausa y lo que
+     * ([roidle.nucleo.MisionesDelGrupo]). Sigue al reconectarse la misma cuenta y personaje en su ranura (v1.277: su cola, su pausa y lo que
      * quitaste; antes se perdía al cambiar de modo, soltarlo a mano y volver, o detener y volver a conectar).
      */
     @Volatile var piloto = roidle.nucleo.PilotoDeMisiones()

@@ -8,12 +8,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.276: lo de cada uno, para todos (Angel: «si activo algunas opciones solo las está aplicando a la principal… y ahora también es individual,
+ * v1.277: lo de cada uno, para todos (Angel: «si activo algunas opciones solo las está aplicando a la principal… y ahora también es individual,
  * no solo en grupo»). El equipo de cada personaje espera solo por lo suyo ([EquipoDeCadaUno]); la principal en el grupo de otro líder la frena
  * solo a ella ([LoDeCadaUno.enGrupoDeOtroLider]); el «de a uno a la plaza» con el pase cuenta solo a los que cazan con el grupo
  * ([LoDeCadaUno.cuentaParaLaPlazaDelPase]); y lo que el piloto de un acompañante del grupo toma solo no sale cuando la principal deja lo suyo.
  */
-class LoDeCadaUnoV276Test {
+class LoDeCadaUnoV277Test {
     private val libre = EquipoDeCadaUno.Estado(cazando = true)
     private val deViaje = EquipoDeCadaUno.Estado(cazando = true, ocupado = true)
     private val conConfigPendiente = EquipoDeCadaUno.Estado(cazando = true, configPendiente = true)
