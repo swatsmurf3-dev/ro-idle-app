@@ -130,7 +130,7 @@ object BonoDeExp {
         if (porExp) expHora + jornada + zenyHora * 0.01 else zenyHora + (expHora + jornada + farmeo) * 0.1
 
     /**
-     * Con el plan a largo plazo (v1.271; [PlanALargoPlazo]): el zeny vale [expPorZeny] EXP, lo que adelanta la ruta al 99 lo que se compra
+     * Con el plan a largo plazo (v1.272; [PlanALargoPlazo]): el zeny vale [expPorZeny] EXP, lo que adelanta la ruta al 99 lo que se compra
      * con él ([PlanALargoPlazo.Precio.expPorZeny]), y nunca menos que para desempatar. En EXP: la del mapa, la Jornada, el farmeo de la build
      * y el zeny a ese precio. Sin plan (null: nivel 99, sin ruta o sin datos) o con [porExp], lo de siempre.
      */

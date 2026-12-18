@@ -768,12 +768,12 @@ class MainActivity : ComponentActivity() {
             k.poner(pru, k.rotulo("RUTA MÁS RÁPIDA AL 99"))
             k.poner(pru, k.texto(Autopiloto.texto(r), Hud.CIAN, 15f, Hud.monoNegrita()))
             r.tramos.take(8).forEach { t ->
-                // Lo que se compra y refina en el tramo (v1.271): el del plan a largo plazo, con la progresión de equipo; sin ella, lo del asesor.
+                // Lo que se compra y refina en el tramo (v1.272): el del plan a largo plazo, con la progresión de equipo; sin ella, lo del asesor.
                 val compras = t.compras + Autopiloto.comprasDelPlan(t).let { l -> if (l.size > 4) l.take(4) + "${l.size - 4} más" else l }
                 k.poner(pru, k.texto("Nv ${t.desde}–${t.hasta + 1}: ${t.nombreMapa} · ${if (t.horas >= 1) "%.0f h".format(t.horas) else "%.0f min".format(t.horas * 60)} · %,.0f EXP/h".format(t.expHora) +
                     (if (compras.isNotEmpty()) " · comprar " + compras.joinToString(", ") else ""), Hud.TINTA, 12f))
             }
-            // Lo que vale el zeny en su plan (v1.271): con eso se elige el mapa.
+            // Lo que vale el zeny en su plan (v1.272): con eso se elige el mapa.
             Autopiloto.precioZeny?.let { k.poner(pru, k.texto("Plan: " + it.texto().replaceFirstChar { c -> c.uppercase() } + ".", Hud.TENUE, 11.5f)) }
             if (r.tramos.size > 8) k.poner(pru, k.texto("… y ${r.tramos.size - 8} tramos más.", Hud.TENUE, 11.5f))
             r.notas.forEach { k.poner(pru, k.texto(it, Hud.APAGADO, 11f)) }
@@ -1212,7 +1212,8 @@ class MainActivity : ComponentActivity() {
                 if (destino != null) {
                     val (_, ignorar) = roidle.nucleo.LectorDeMisiones.aQuienAtacar(destino, Registro.catalogo)
                     k.poner(acc, k.boton("Ir a cazar · ${destino.mapaNombre ?: destino.mapa}") {
-                        val config = Registro.config?.let { EditarConfig.evitar(it, ignorar.map { x -> x.id }) }
+                        // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata, para que no se junten.
+                        val config = Registro.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnorados(destino.mapa!!, ignorar.map { x -> x.id })) }
                         Registro.objetoBuscado = destino.itemId
                         orden("Ir a cazar para «${m.nombre}»") { Autopiloto.marcarViajeManual(); it.viajarYCazar(destino.mapa!!, config) }
                         repintar()

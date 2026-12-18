@@ -55,6 +55,10 @@ object SimuladorDeRiesgo {
         val agresivos = ag.lista
         val pSuma = ag.pSuma
         val cuantosAg = ag.cuantos
+        // Los que el bot ignora no se suman a una pelea y se van: se quedan encima todo el rato (v1.271, [Rendimiento.ignoradosEncima]; el
+        // mismo modelo del motor). El que se suma es uno de los que mata.
+        val atacados = peleas.mapTo(HashSet()) { it.monstruo.id }
+        val pila = r.ignoradosEncima.dps
         // Lo que no es pelea en cada abate (las peleas de [r] son las de un monstruo normal; el ciclo trae el 2 % de los Elite).
         // El ciclo es el de una pelea: con una de área cada pelea da varios abates (v1.188).
         val busqueda = max(0.5, r.segPorAbate * r.abatesPorPelea - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
@@ -112,7 +116,9 @@ object SimuladorDeRiesgo {
                 var x = rnd.nextDouble() * cuantosAg
                 var j = agresivos.indices.firstOrNull { x -= agresivos[it].second; x <= 0 } ?: agresivos.lastIndex
                 if (j < 0) j = 0
-                atacante[n] = agresivos[j].first; acierto[n] = aciertoAg[j]; intervalo[n] = agresivos[j].first.intervaloMs / 1000.0; n++
+                if (agresivos[j].first.id in atacados) {
+                    atacante[n] = agresivos[j].first; acierto[n] = aciertoAg[j]; intervalo[n] = agresivos[j].first.intervaloMs / 1000.0; n++
+                }
             }
             // Se pelea en pasos de 0,5 s: golpes recibidos, regeneración y poción.
             var s = 0.0
@@ -128,14 +134,28 @@ object SimuladorDeRiesgo {
                         proximo[k] += intervalo[k]
                     }
                 }
-                hp = min(hpMax, hp + regenSeg * paso)
+                hp = min(hpMax, hp + (regenSeg - pila) * paso)
                 if (hp <= 0) break
                 if (hp < limite) { hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
             }
             t += s
             if (hp <= 0) { muertes++; hp = hpMax; t += 60; continue }
-            hp = min(hpMax, hp + regenSeg * busqueda)
-            t += busqueda
+            if (pila <= 0) {
+                hp = min(hpMax, hp + regenSeg * busqueda)
+                t += busqueda
+                continue
+            }
+            // Con ignorados encima, también entre pelea y pelea: la vida baja y el ayudante toma pociones.
+            var b = 0.0
+            while (b < busqueda) {
+                val paso = min(0.5, busqueda - b)
+                b += paso
+                hp = min(hpMax, hp + (regenSeg - pila) * paso)
+                if (hp <= 0) break
+                if (hp < limite) { hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
+            }
+            t += b
+            if (hp <= 0) { muertes++; hp = hpMax; t += 60 }
         }
         val h = t / 3600
         return Resultado(pocion, umbral, muertes / h, pociones / h, pociones / h * pocion.precio)

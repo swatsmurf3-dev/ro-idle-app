@@ -19,10 +19,12 @@ class CazaCanalRiesgoTest {
 
     @After fun limpiar() { MotorDeCaza.jugadoresDe = null; MotorDeCaza.viajes = null }
 
-    /** Un mapa de prueba con [objetivo] (el que se caza) y [otro] (que el bot evita), cada uno con su agresividad. */
-    private fun mapaDePrueba(otroAgresivo: Boolean): Pair<DatosDelJuego, Set<Int>> {
+    /**
+     * Un mapa de prueba con [objetivo] (el que se caza) y [otro] (que el bot evita; por omisión uno fuerte), cada uno con su agresividad.
+     */
+    private fun mapaDePrueba(otroAgresivo: Boolean, elOtro: MonstruoInfo? = null): Pair<DatosDelJuego, Set<Int>> {
         val base = datos.monstruos.getValue(1002) // Poring: el que se caza
-        val fuerte = datos.monstruos.values.filter { it.ataca && !it.jefe && it.nivel in 40..60 && it.atkMax in 150..400 }.maxBy { it.atkMax }
+        val fuerte = elOtro ?: datos.monstruos.values.filter { it.ataca && !it.jefe && it.nivel in 40..60 && it.atkMax in 150..400 }.maxBy { it.atkMax }
         val otro = fuerte.copy(id = 990001, agresivo = otroAgresivo)
         val m = mapOf(base.id to base.copy(agresivo = false), otro.id to otro)
         val info = DatosDelJuego.InfoMapa("Prueba", 100, 100, 1, listOf(base.id to 60, otro.id to 40))
@@ -142,13 +144,22 @@ class CazaCanalRiesgoTest {
     fun `el simulador de riesgo usa la misma cuenta de agresivos y de peso`() {
         // Con 1.500 de HP (con 700 muere cada minuto y medio y la regeneración no se nota entre muerte y muerte: v1.186).
         val yo = espadachin(hp = 1500, vit = 1)
-        val (d, evitar) = mapaDePrueba(otroAgresivo = true)
+        // v1.271: el agresivo que el bot ignora se queda encima ([Ignorados.pila]); con el fuerte, 3 encima lo matan cada minuto, con peso o
+        // sin él. Uno que entre 3 quita más de lo que se recupera solo y menos de lo que curan las Rojas: ahí la regeneración se nota.
+        val medio = datos.monstruos.values.filter { it.ataca && !it.jefe }.map { it to MotorDeCaza.dpsContra(yo, it) }
+            .filter { (_, dps) -> dps * Ignorados.JUNTOS in 4.0..20.0 }.minBy { it.second }.first
+        val (d, evitar) = mapaDePrueba(otroAgresivo = true, elOtro = medio)
+        val (pasivo, _) = mapaDePrueba(otroAgresivo = false, elOtro = medio)
         val roja = Pociones.de(listOf(501), datos)
         MotorDeCaza.viajes = Viajes(0.0, 150.0)
         val ligero = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
+        val sinAgresivo = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, pasivo, null, evitar, roja, 50, horas = 4.0))
         MotorDeCaza.viajes = Viajes(0.0, 150.0, pesoMax = 10000.0)
         val pesado = assertNotNull(SimuladorDeRiesgo.simular("prueba", yo, d, null, evitar, roja, 50, horas = 4.0))
-        println("simulador · ligero: ${ligero.pocionesHora} pociones/h, ${ligero.muertesPorHora} muertes/h · pesado: ${pesado.pocionesHora}, ${pesado.muertesPorHora}")
+        println("simulador · ${medio.nombre} · ligero: ${ligero.pocionesHora} pociones/h, ${ligero.muertesPorHora} muertes/h · pesado: ${pesado.pocionesHora}, " +
+            "${pesado.muertesPorHora} · sin el agresivo: ${sinAgresivo.pocionesHora}")
+        // Los ignorados encima gastan pociones (la misma cuenta del motor).
+        assertTrue(ligero.pocionesHora > sinAgresivo.pocionesHora + 10, "con ${ligero.pocionesHora} sin ${sinAgresivo.pocionesHora}")
         // Sin regenerar se gasta más o se muere más (cada muerte corta la pelea y no gasta pociones).
         assertTrue(pesado.muertesPorHora > ligero.muertesPorHora || pesado.pocionesHora > ligero.pocionesHora,
             "pesado ${pesado.pocionesHora}/${pesado.muertesPorHora} ligero ${ligero.pocionesHora}/${ligero.muertesPorHora}")

@@ -340,7 +340,8 @@ object PlanDeFarmeo {
         val enMapa = monstruos(mapa, datos, catalogo)
         val objetivos = enMapa.filter { mob -> todas.any { chance(mob, it.itemId, datos) > 0 } }.toSet()
         if (objetivos.isEmpty()) return null
-        val ignorar = (enMapa - objetivos).sorted()
+        // Los agresivos que hacen daño y el grupo vence no se ignoran (v1.271, [Ignorados]): también los mata, para que no se junten.
+        val ignorar = Ignorados.juzgar(enMapa - objetivos, mapa, grupo, datos, grupo.any { Ignorados.enCautela(it.nombre, mapa) }).ignorar.sorted()
         val r = CazaEnGrupo.rendimiento(mapa, grupo, datos, catalogo, expRepartida, calibracion, ignorar.toSet()) ?: return null
         if (r.abatesHora <= 0) return null
         // Las pociones las toma el tanque: la de su bot o, sin ella, la Roja (como en [CazaEnGrupo.rendimiento]).
@@ -397,7 +398,9 @@ object PlanDeFarmeo {
             if (suyas.isEmpty()) continue
             // Solo los monstruos que sueltan sus piezas (v1.228): el resto del mapa, ignorado.
             val objetivos = enMapa.filter { mob -> comun(mob) && suyas.any { chance(mob, it.itemId, datos) > 0 } }.toSet()
-            val ignora = enMapa - objetivos
+            // Sin los agresivos que le hacen daño y vence (v1.271, [Ignorados]): solo en su zona, nadie más los mata.
+            val ignora = Ignorados.juzgar(enMapa - objetivos, mapa, listOf(CazaEnGrupo.Miembro(c.nombre, c.yo, habilidades = c.habilidades, spMax = c.spMax,
+                pocion = c.pocion)), datos, Ignorados.enCautela(c.nombre, mapa)).ignorar.toSet()
             val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
             val r = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
             if (r.abatesHora <= 0) continue

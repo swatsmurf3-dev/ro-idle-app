@@ -460,7 +460,7 @@ object Autopiloto {
     @Volatile var recomendaciones: List<AsesorDeEquipo.Recomendacion> = emptyList()
     @Volatile var ruta: PlanificadorDeRuta.Ruta? = null
     /**
-     * El plan a largo plazo de cada personaje (v1.271; [roidle.nucleo.PlanALargoPlazo]): lo que vale su zeny en EXP (lo que adelanta su
+     * El plan a largo plazo de cada personaje (v1.272; [roidle.nucleo.PlanALargoPlazo]): lo que vale su zeny en EXP (lo que adelanta su
      * ruta al 99 lo que la app compra y refina con él), lo que espera zeny y cuándo se compra cada cosa. Por nombre (en minúsculas): la
      * principal, los del grupo y los que juegan por su cuenta (su elección de mapa lo lee con [precioZenyDe]). Sin plan (nivel 99, sin
      * ruta, el que solo apoya), no está, y el mapa se valora como siempre.
@@ -614,6 +614,65 @@ object Autopiloto {
         memoria.medirReparto(mapa, abatesReales, capacidad, oferta, otros, minutos)?.also { alGuardarMemoria?.invoke() }
 
     fun murio(mapa: String) { memoria.murio(mapa); alGuardarMemoria?.invoke() }
+
+    /**
+     * Quiénes cazan con la lista de ignorados de la principal (v1.271): su grupo, que la copia ([miembrosDelGrupo]), o ella sola. Su nombre,
+     * el mismo de las muertes ([murioIgnorando]).
+     */
+    private fun conLaPrincipal(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro> =
+        miembrosDelGrupo(yo) ?: listOf(roidle.nucleo.CazaEnGrupo.Miembro(nombrePrincipal().ifBlank { "principal" }, yo,
+            habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion()))
+
+    /**
+     * Lo que de verdad ignora el bot de la principal (y el de su grupo, que copia la lista) al cazar a uno solo en [mapa] (v1.271,
+     * [roidle.nucleo.Ignorados.proteger]): [ignorar] sin los agresivos que hacen daño y el grupo vence; el bot también los mata para que no se
+     * le junten. Sin sus números, la lista tal cual. [anotar]: lo decidido va al registro (una vez por cambio); no al probar mapas.
+     */
+    fun juicioIgnorados(mapa: String, ignorar: Collection<Int>, anotar: Boolean = true): roidle.nucleo.Ignorados.Juicio {
+        val yo = Registro.luchador() ?: return roidle.nucleo.Ignorados.Juicio(ignorar.distinct())
+        val j = roidle.nucleo.Ignorados.proteger(ignorar, mapa, conLaPrincipal(yo), Registro.datos)
+        if (anotar) anotarIgnorados(null, mapa, j)
+        return j
+    }
+
+    fun protegerIgnorados(mapa: String, ignorar: Collection<Int>): List<Int> = juicioIgnorados(mapa, ignorar).ignorar
+
+    /** Lo mismo para [a] cuando caza solo (su prueba de clase, o por su cuenta), con sus números. */
+    fun protegerIgnoradosDe(a: Acompanante, mapa: String, ignorar: Collection<Int>): List<Int> {
+        val d = Registro.datos
+        val yo = a.luchador(d) ?: return ignorar.distinct()
+        val j = roidle.nucleo.Ignorados.proteger(ignorar, mapa, listOf(roidle.nucleo.CazaEnGrupo.Miembro(a.quien(), yo,
+            habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocionDe(a, d))), d)
+        anotarIgnorados(a.quien(), mapa, j)
+        return j.ignorar
+    }
+
+    /** Lo último anotado de cada uno en cada mapa ([anotarIgnorados]): la firma de lo decidido. */
+    private val ignoradosAnotados = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Lo decidido que hay que contar, por «quién|mapa» (para el diagnóstico): «Campo de Geffen (02): el bot también mata a…». */
+    val ignoradosDecididos = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Anota lo decidido con los ignorados de [quien] (null = la principal) en [mapa], solo si cambió. */
+    fun anotarIgnorados(quien: String?, mapa: String, j: roidle.nucleo.Ignorados.Juicio) {
+        val clave = (quien ?: nombrePrincipal().ifBlank { "Principal" }) + "|" + roidle.nucleo.Lugar.base(mapa)
+        if (ignoradosAnotados.put(clave, j.firma) == j.firma) return
+        val donde = Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.nombre ?: mapa
+        val texto = j.texto() ?: run { ignoradosDecididos.remove(clave); return }
+        ignoradosDecididos[clave] = "$donde: $texto"
+        Registro.anotar((quien?.let { "[$it] " } ?: "") + "Ignorados en $donde: $texto.")
+    }
+
+    /**
+     * [quien] murió en [mapa] con [config] en su bot (v1.271): si ignoraba agresivos de ese mapa, durante 6 h ahí se cuida de más
+     * ([roidle.nucleo.Ignorados.murio]) y se anota.
+     */
+    fun murioIgnorando(quien: String, mapa: String, config: org.json.JSONObject?) {
+        val c = config ?: return
+        if (!roidle.nucleo.Ignorados.murio(quien, mapa, roidle.nucleo.EditarConfig.evitadosDe(c), Registro.datos)) return
+        val donde = Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.nombre ?: mapa
+        Registro.anotar("[$quien] Murió en $donde ignorando monstruos agresivos: ahí el bot se defiende de más durante 6 h (también de los que pegan poco).")
+    }
 
     @Volatile var alGuardarMemoria: (() -> Unit)? = null
 
@@ -796,7 +855,7 @@ object Autopiloto {
         }
 
         // 1c) La ruta al 99, con tus números de hoy: se rehace al cambiar tu nivel, atributos, equipo, clase, build, calibración o poción, o
-        // cada 30 min (v1.186; antes en cada vuelta, y era lo que más tardaba). Con la progresión de equipo (v1.271), sin las compras del asesor:
+        // cada 30 min (v1.186; antes en cada vuelta, y era lo que más tardaba). Con la progresión de equipo (v1.272), sin las compras del asesor:
         // lo que se compra por el camino es lo del plan a largo plazo (las piezas de la build y el refino, lo que la app hace de verdad), y con
         // ella se valora el zeny al elegir el mapa.
         val ahoraRuta = System.currentTimeMillis()
@@ -814,7 +873,7 @@ object Autopiloto {
                 trans = Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true)
             firmaRuta = firmaR; rutaEn = ahoraRuta
         }
-        // 1d) El plan a largo plazo de la principal (v1.271): lo que vale su zeny en EXP, con su ruta y lo que falta pagar.
+        // 1d) El plan a largo plazo de la principal (v1.272): lo que vale su zeny en EXP, con su ruta y lo que falta pagar.
         val nombreP = Registro.nombrePersonaje
         val precios = HashMap<String, roidle.nucleo.PlanALargoPlazo.Precio>()
         val planP = planDe(nombreP, yo, clase, build, Registro.mochila, zeny, evitar, pocion0, cal, habRuta, Registro.spMax(), Registro.parametro("EXP base") ?: 0,
@@ -853,7 +912,7 @@ object Autopiloto {
         fun farmeoHora(m: String, abates: Double, expHora: Double) = minOf(piezasPorHora(m, abates).sumOf { it.second }, 2.0) * 0.5 * expHora
         val seguros = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-        // El zeny a lo que vale en su plan a largo plazo (v1.271; sin plan, 1 zeny = 10 EXP como siempre).
+        // El zeny a lo que vale en su plan a largo plazo (v1.272; sin plan, 1 zeny = 10 EXP como siempre).
         val expPorZenyP = planP?.expPorZeny
         fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),
             if (porExp) 0.0 else farmeoHora(r.mapa, r.abatesHora, r.expHora), porExp, expPorZenyP)
@@ -882,7 +941,7 @@ object Autopiloto {
         // de EXP para usar, el mapa se elige por la EXP (la de todos, con la Jornada; el zeny solo desempata) y ahí se usan.
         val quiereExp = quienQuiereExp(if (miembrosGrupo != null) comps.map { it.first } else emptyList())
         val porExp = quiereExp != null
-        // El plan de cada uno del grupo (v1.271): en grupo, el zeny vale el promedio de lo que vale para cada uno de los que pegan.
+        // El plan de cada uno del grupo (v1.272): en grupo, el zeny vale el promedio de lo que vale para cada uno de los que pegan.
         for ((a, pa, la) in comps) {
             val cfgA = a.config
             val hab = a.habilidades(d).let { todas -> cfgA?.let { c -> todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(c) } } ?: todas }
@@ -1134,13 +1193,13 @@ object Autopiloto {
     /** Lo pone el servicio: el refino máximo que elegiste para una pieza de un personaje (v1.201; null = hasta el tope). */
     @Volatile var limiteDeRefino: ((String, Int) -> Int?)? = null
 
-    /** Lo pesado del plan de cada uno (v1.271): la ruta sin compras, lo que falta pagar y lo que rinde ahora, de qué y cuándo se calculó. */
+    /** Lo pesado del plan de cada uno (v1.272): la ruta sin compras, lo que falta pagar y lo que rinde ahora, de qué y cuándo se calculó. */
     private class BaseDelPlan(val firma: String, val en: Long, val tramos: List<roidle.nucleo.PlanALargoPlazo.Tramo>,
                               val inversiones: List<roidle.nucleo.PlanALargoPlazo.Inversion>, val expRef: Double, val zenyRef: Double)
     private val basesDelPlan = java.util.concurrent.ConcurrentHashMap<String, BaseDelPlan>()
 
     /**
-     * El plan a largo plazo de [nombre] (v1.271; [roidle.nucleo.PlanALargoPlazo]): su ruta al 99 sin compras ([rutaHecha], la de la
+     * El plan a largo plazo de [nombre] (v1.272; [roidle.nucleo.PlanALargoPlazo]): su ruta al 99 sin compras ([rutaHecha], la de la
      * principal ya calculada; si no, una nueva), lo que falta pagar con lo que sube su EXP por hora en el mejor mapa seguro de su nivel y, con
      * su zeny de ahora, lo que vale el zeny. Lo pesado se rehace al cambiar su nivel, atributos, equipo puesto, clase, build, calibración,
      * poción, habilidades o la progresión de equipo, o cada 30 min; lo que vale el zeny, en cada vuelta. null para el que solo apoya, en el 99
@@ -1172,11 +1231,11 @@ object Autopiloto {
         return roidle.nucleo.PlanALargoPlazo.precio(base.tramos, zeny, reserva, base.inversiones, base.expRef, base.zenyRef)
     }
 
-    /** Lo que sube la EXP por hora cada pieza por comprar de [nombre], según su plan (v1.271): el orden en que se compra. */
+    /** Lo que sube la EXP por hora cada pieza por comprar de [nombre], según su plan (v1.272): el orden en que se compra. */
     private fun gananciasDelPlan(nombre: String): Map<Int, Double> =
         basesDelPlan[nombre.lowercase()]?.let { roidle.nucleo.PlanALargoPlazo.ganancias(it.inversiones) }.orEmpty()
 
-    /** Lo que se compra por el camino en el tramo [t] de la ruta de la principal, según su plan (v1.271). */
+    /** Lo que se compra por el camino en el tramo [t] de la ruta de la principal, según su plan (v1.272). */
     fun comprasDelPlan(t: PlanificadorDeRuta.Tramo): List<String> =
         precioZeny?.takeIf { progresionEquipo }?.compras?.filter { it.nivel.toInt() in t.desde..t.hasta }?.map { it.inversion.nombre }.orEmpty()
 
@@ -1360,13 +1419,13 @@ object Autopiloto {
         r ?: return "Calculando la ruta…"
         if (r.tramos.isEmpty()) return r.notas.joinToString(" ")
         fun h(x: Double) = if (x >= 48) "%.0f h (%.1f días de caza)".format(x, x / 24) else "%.0f h".format(x)
-        // Con la progresión de equipo (v1.271), las horas con lo que la app compra y refina por el camino (las del plan a largo plazo).
+        // Con la progresión de equipo (v1.272), las horas con lo que la app compra y refina por el camino (las del plan a largo plazo).
         val plan = precioZeny?.takeIf { progresionEquipo && it.compras.isNotEmpty() && it.horas > 0 }
         return if (plan != null) "Al 99: ~${h(plan.horas)} con tu clase actual y lo que se compra y refina por el camino (sin comprar nada, ~${h(r.horasTotal)})"
             else "Al 99: ~${h(r.horasTotal)} con tu clase actual"
     }
 
-    /** Las horas al 99 de la principal sola: con lo que compra por el camino si hay plan (v1.271). */
+    /** Las horas al 99 de la principal sola: con lo que compra por el camino si hay plan (v1.272). */
     fun horasAl99(r: PlanificadorDeRuta.Ruta): Double =
         precioZeny?.takeIf { progresionEquipo && it.compras.isNotEmpty() && it.horas > 0 }?.horas ?: r.horasTotal
 }

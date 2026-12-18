@@ -9384,12 +9384,117 @@ El workflow «Pruebas» las sube como artefacto (`capturas`, 7 días) para verla
   - «Cada uno por su cuenta» y seis personajes.
 - El núcleo no cambia en esta versión.
 
-## El plan a largo plazo decide (v1.271, 18-dic-2026)
+## Los agresivos que el bot ignora (v1.271, 18-dic-2026)
+
+**Pedido** (Angel): «Debes hacer mucho más inteligente el bot.... Entiendo que ignore mounstros y se centre en el indicado o en lo que
+depende de misión o drop, Pero a veces por ignorar a muchos otros se juntan y termina muriendo el personaje».
+
+### Lo que pasaba
+
+- Para cazar a uno solo, la app ponía en «ignorar» a todas las demás especies del mapa. Pasa con una misión, el Pase de Batalla, una carta,
+  «Farmear el equipo», el «Ir a cazar» de una misión y «Cazar» un objeto.
+- El bot del juego no ataca a una especie ignorada, aunque le pegue. Con una ignorada en el área tampoco usa la habilidad de área.
+- Un agresivo ignorado ataca igual: nadie lo mata y no se va. Se van juntando y pegan todo el rato, en la pelea y entre una y otra, hasta
+  que las pociones no alcanzan.
+- La app lo contaba como uno que a veces se suma a una pelea y se va. El mapa salía más seguro de lo que era y se elegía igual.
+
+### Qué cambia
+
+**1. Al cazar a uno solo, el bot también mata a los agresivos que te harían daño y vences** (`Ignorados.proteger`). Se mira cada agresivo
+de la lista que vive en ese mapa:
+
+| Cómo es | Qué hace el bot |
+| --- | --- |
+| No hace daño aunque se junten 3: entre los 3 no te quitan más de lo que recuperas solo | Lo sigue ignorando |
+| Hace daño y lo vences | Lo mata como a uno más (deja de ignorarlo). El objetivo sigue siendo el mismo |
+| Hace daño y no lo vences | Lo sigue ignorando (pelear sería peor) y cuenta en el riesgo del mapa (punto 2) |
+
+- «Lo vences» (`Ignorados.vencen`): tú o, en grupo, los que pegan juntos lo matan en menos de 10 min, y el que recibe los golpes (el tanque
+  o, sin tanque, el que pega con más vida) no cae con su poción, como la toma el ayudante del juego. Cada uno pega con el golpe normal o
+  con la habilidad más rápida que le alcanza el SP. Se pelea aunque tarde: ignorado, te pega igual y todo el rato.
+- Quedan como estaban los pasivos, los que nunca atacan y los MVP (el bot no los ataca). Lo que ignoras tú en BOT no se toca.
+- En grupo la lista es la del líder (los demás la copian) y se juzga con todo el grupo. Quien caza solo (su prueba de clase, o por su
+  cuenta) se juzga con lo suyo.
+- Dónde se aplica:
+  - el piloto de misiones: el de la principal, el de cada acompañante por su cuenta y su prueba de clase;
+  - el Pase de Batalla y las cartas;
+  - «Farmear el equipo», en grupo y cada uno en su zona;
+  - «Cazar» un objeto y el «Ir a cazar» de una misión.
+- Lo juzgado vale 1 h para los mismos personajes (por nombre, nivel y clase), en el mismo mapa y con la misma lista. Así los buffs que
+  van y vienen no cambian la config del bot a cada rato. Subir de nivel o cambiar de clase cuenta enseguida.
+- El registro lo dice una vez, y otra solo si cambia: «Ignorados en Campo de Geffen (02): el bot también mata a Orc Warrior (es agresivo:
+  te ataca aunque no lo busque, se te juntarían, y lo vences).». Con uno que no vences: «…; ojo con … (te ataca y no lo vences: sigue
+  ignorado).». El diagnóstico lo repite: «Ignorados · Ana: …».
+
+**2. Los que siguen ignorados cuentan en el riesgo** (`Ignorados.pila`, `Rendimiento.ignoradosEncima`):
+- Se te juntan hasta 3, los que más te quitan, y nunca más de los que hay en el mapa. Son los 3 del sello de peligro del juego: «até 3
+  deles batendo juntos».
+- Te pegan en cada pelea y entre una y otra. Suben las pociones por hora y el riesgo. Si quitan más de lo que curan las pociones: «Te
+  puede matar».
+- Igual en el simulador de riesgo. En grupo, al tanque, también mientras se busca al siguiente.
+- La nota del mapa: «Agresivos: el bot ignora a X, que te ataca igual y no se va: se te juntan (3 X) y te quitan ~N HP por segundo todo
+  el rato (recuperas ~R solo); lo peor: una pelea con Y y ellos encima, ~M HP.».
+- Con eso, el Pase de Batalla, las cartas y «Farmear el equipo» eligen otro mapa si lo hay.
+- Defenderse lleva tiempo. En el Pase y en las cartas cuentan solo los del objetivo, su parte de lo que se mata (`PilotoDelPase.parteDe`).
+  En «Farmear el equipo» ya se contaba así.
+- Los agresivos que el bot sí mata siguen como antes: a veces se suman a una pelea.
+
+**3. Donde se murió ignorando agresivos, se cuida de más** (`Ignorados.murio`). Durante 6 h, en ese mapa se cuentan 8 juntos en vez de
+3: también se defiende de los que pegan poco. El registro: «[Ana] Murió en … ignorando monstruos agresivos: ahí el bot se defiende de más
+durante 6 h (también de los que pegan poco).». Al cambiar la lista, la misión manda otra vez la config del bot.
+
+**4. Al ignorar tú un agresivo en BOT**, avisa (`Ignorados.avisoAlIgnorar`): «Ojo: Orc Warrior es agresivo: ignorado, te ataca igual y no
+se va; con 3 encima te quitan ~N HP por segundo (recuperas ~R solo).». Se ignora igual: lo decides tú.
+
+### Lo que cambia en lo que ya elegía
+
+- **El Santuario de Odín (3) por la Diadema de Fricca** (v1.248). Con el grupo de prueba de nivel 90:
+  - Ignorando a los 32 Skeggiold, gastaría más de 3.000 Poción Blanca por hora y el tanque no aguantaría cada pelea.
+  - El grupo los vence y se defiende (~940 por hora). Pero así la Diadema cae cada ~26 h, y no se va.
+- **La Fábrica de Robots (2) por la Bufanda de halcón.** Entre 55 Aliot y Alicel, el grupo no aguanta ni ignorándolos ni matándolos.
+  Antes se descartaba «solo» por las pociones.
+- **Cazando para subir, sin ignorar a nadie,** nada cambia. Si ignoras tú algún agresivo en BOT, ahora cuenta en el riesgo de cada mapa
+  donde vive.
+
+### Lo que queda
+
+- El juego no tiene «defenderse»: al agresivo que no ignora, el bot también lo busca.
+- Cuántos se juntan es una estimación (hasta 3, como el sello del juego). No se mide.
+- La cautela de después de una muerte vive en memoria: al cerrar la app se olvida.
+
+### Comprobar en vivo
+
+- Una misión de cazar en un mapa con agresivos, como el Campo de Geffen (02) con los Orc Warrior. En Actividad: «Ignorados en …: el bot
+  también mata a …». En BOT del juego, esa especie ya no está entre las ignoradas mientras dura la misión. Al terminar, vuelve lo de antes.
+- En Mapas, un mapa donde ignoras a un agresivo que pega: la nota «Agresivos: el bot ignora a …».
+- En BOT, marcar ignorar a un agresivo que pega: sale «Ojo: … es agresivo…».
+
+### Comprobado
+
+- `IgnoradosV271Test` (núcleo, 11 pruebas):
+  - el bot mata al agresivo que hace daño y vence, y en el mapa ya no se le junta ninguno;
+  - el que no hace daño aunque se junten sigue ignorado;
+  - el que no vence sigue ignorado: se juntan 3 y el mapa sale «Te puede matar», con su nota;
+  - en grupo lo vencen entre los que pegan; el que solo apoya no pega;
+  - la pila: hasta 3, de los que más pegan y no más de los que hay;
+  - el simulador de riesgo cuenta la pila entre pelea y pelea;
+  - donde ya murió ignorando agresivos se defiende también de los que pegan menos, 6 h;
+  - lo juzgado se recuerda una hora, con el orden de la lista;
+  - el piloto de misiones caza con la lista protegida;
+  - el Pase cuenta solo los del objetivo;
+  - el aviso al ignorar a mano.
+- `MiniJefesV248Test`: lo de la v1.248 con los Skeggiold pasivos; con los de verdad, el grupo se defiende y ya no va por la Diadema; el
+  descarte «solo por las pociones» contra comunes, en el Sótano de la Torre del Reloj (3).
+- `CazaCanalRiesgoTest`: el simulador con un agresivo ignorado que desgasta sin matar (con el fuerte, 3 encima matan con peso o sin él).
+- El núcleo entero: 215 archivos de prueba, 1.263 pruebas, todas bien.
+- La app (pantallas y Robolectric): con el workflow «Pruebas» de la rama.
+
+## El plan a largo plazo decide (v1.272, 18-dic-2026)
 
 **Pedido** (Angel): «Es posible llevar el motor o su inteligencia al nivel de una inteligencia artificial?» y, de las tres mejoras
 propuestas, «Haz la 1 y 3, quiero que sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 - La 1 es esta versión: que el plan a largo plazo decida.
-- La 3 (que la app se adapte sola cuando cambia el juego) va en la v1.272.
+- La 3 (que la app se adapte sola cuando cambia el juego) va en la v1.273.
 
 ### Lo que pasaba
 
@@ -9452,7 +9557,7 @@ la build y su zeny a ese precio.
 - la ruta se calcula sin las compras del asesor;
 - cada tramo dice qué se compra o refina ahí según el plan;
 - arriba: «Al 99: ~1713 h (71,4 días de caza) con tu clase actual y lo que se compra y refina por el camino (sin comprar nada, ~3549 h…)»;
-- debajo, «Plan: 1 zeny vale ≈ 1,03 EXP (hasta la v1.270, 10 siempre): esperan zeny … cada 10.000 z de más adelantan la ruta ≈ 9 min».
+- debajo, «Plan: 1 zeny vale ≈ 1,03 EXP (hasta la v1.271, 10 siempre): esperan zeny … cada 10.000 z de más adelantan la ruta ≈ 9 min».
 - En la ruta del grupo, «Solo, tu personaje principal» usa las horas con las compras.
 
 **4. Las piezas, primero lo que más adelanta la ruta por zeny** (`DirectorDeEquipo.planDeLaBuild` con `ganancias`).
@@ -9490,8 +9595,8 @@ la build y su zeny a ese precio.
 
 ### Comprobado
 
-- El núcleo entero: 215 archivos de prueba, 1.261 pruebas, todas bien.
-- `PlanALargoPlazoV271Test`, 9 pruebas:
+- El núcleo entero, junto con la v1.271 de `main`: 216 archivos de prueba, 1.273 pruebas, todas bien.
+- `PlanALargoPlazoV272Test`, 9 pruebas:
   - sin nada por pagar, el zeny no vale y manda la EXP;
   - con una compra que espera zeny, su precio exacto y que gana el mapa de más zeny;
   - lo que espera nivel no cuenta, y la reserva no se toca;

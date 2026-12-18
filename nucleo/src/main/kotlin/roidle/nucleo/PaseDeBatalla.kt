@@ -174,23 +174,40 @@ object PilotoDelPase {
         return Objetivo(mob, l)
     }
 
+    /** [abatesHora]: los de ese monstruo por hora (sin los demás que el bot mata para defenderse, v1.271). */
     data class Mapa(val mapa: String, val abatesHora: Double, val ignorar: List<Int>, val riesgo: Riesgo)
 
     /**
      * El mapa para cazar [mob]: donde aparece (catálogo del servidor y wiki), que el de menor nivel ya abre ([nivelMin]),
      * con el riesgo dentro de lo que cubren las pociones; el que más de ese monstruo mata por hora ([simular]: abates por
      * hora y riesgo cazando solo a ese monstruo, ignorando a los demás). Null si no hay ninguno seguro.
+     *
+     * [proteger] (v1.271, [Ignorados.proteger]): de los que se ignorarían, quita los agresivos que hacen daño y se vencen (el bot también
+     * los mata para que no se junten); de lo que se mata por hora, a [mob] le toca su parte ([parteDe]).
      */
     fun mapaPara(mob: Int, nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?,
+                 proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
                  simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?): Mapa? {
         val candidatos = (datos.mapas.filter { (_, i) -> i.spawn.any { it.first == mob } }.keys +
             catalogo?.mapas?.filter { m -> m.monstruos.any { it.id == mob } }?.map { it.id }.orEmpty()).distinct()
             .filter { m -> datos.mapas[m]?.spawn?.isNotEmpty() == true }
             .filter { m -> (catalogo?.mapa(m)?.nivelQueAbre ?: datos.mapas[m]?.abre ?: 1) <= nivelMin }
         val opciones = candidatos.mapNotNull { m ->
-            val ignorar = (datos.mapas[m]?.spawn.orEmpty().map { it.first } + catalogo?.mapa(m)?.monstruos.orEmpty().map { it.id }).toSet() - mob
-            simular(m, ignorar)?.let { (abates, riesgo) -> Mapa(m, abates, ignorar.sorted(), riesgo) }
+            val todos = (datos.mapas[m]?.spawn.orEmpty().map { it.first } + catalogo?.mapa(m)?.monstruos.orEmpty().map { it.id }).toSet() - mob
+            val ignorar = proteger?.invoke(m, todos)?.minus(mob) ?: todos
+            simular(m, ignorar)?.let { (abates, riesgo) -> Mapa(m, abates * parteDe(mob, m, ignorar, datos), ignorar.sorted(), riesgo) }
         }.filter { it.abatesHora > 0 }
         return opciones.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxByOrNull { it.abatesHora }
+    }
+
+    /**
+     * La parte de [mob] en lo que se mata en [mapa] ignorando a [ignorar] (v1.271): por cuántos hay de cada uno, sin los MVP (como
+     * [MotorDeCaza.rendimiento]). 1 si solo se lo mata a él.
+     */
+    fun parteDe(mob: Int, mapa: String, ignorar: Set<Int>, datos: DatosDelJuego): Double {
+        val atacados = datos.mapas[mapa]?.spawn.orEmpty().filter { (id, _) -> id !in ignorar && datos.monstruo(id, mapa)?.jefe != true }
+        val total = atacados.sumOf { it.second }
+        val suyo = atacados.filter { it.first == mob }.sumOf { it.second }
+        return if (total <= 0 || suyo <= 0) 1.0 else suyo.toDouble() / total
     }
 }

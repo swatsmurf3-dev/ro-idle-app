@@ -639,7 +639,8 @@ data class Pelea(
     val zeny: Double,
     /**
      * Lo que en promedio te hacen además los agresivos que se suman a esta pelea (HP por pelea). [danoRecibido] es solo lo del
-     * monstruo que matas; esto lo pone [MotorDeCaza.rendimiento] con la probabilidad de que se sume uno.
+     * monstruo que matas; esto lo pone [MotorDeCaza.rendimiento] con la probabilidad de que se sume uno y, desde la v1.271, lo que te
+     * quitan mientras tanto los agresivos ignorados que tienes encima ([Rendimiento.ignoradosEncima]).
      */
     val extraAgresivos: Double = 0.0,
 )
@@ -689,6 +690,11 @@ data class Rendimiento(
      * por lo que gastas ([pocionesHora] de más de 400), no porque una pelea te pueda dejar sin vida.
      */
     val aguanta: Boolean = true,
+    /**
+     * Los agresivos que el bot ignora y se te juntan (v1.271, [Ignorados.pila]): te pegan todo el rato, en la pelea y entre una y otra.
+     * Vacía si no ignoras a ninguno que te ataque.
+     */
+    val ignoradosEncima: Ignorados.Pila = Ignorados.Pila.VACIA,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 
@@ -1179,19 +1185,26 @@ object MotorDeCaza {
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
         // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
-        // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea.
+        // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea. Solo los que el bot mata (v1.271): uno que ignora no se
+        // suma a una pelea y se va, se queda encima (abajo, la pila).
         val nAg = ag.cuantos.coerceAtLeast(1)
-        val dpsAg = ag.lista.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
+        val dpsAg = ag.lista.filter { it.first.id !in evitar }.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
         val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
         fun expuesto(p: Pelea) = if (yo.aDistancia) max(0.0, p.segundos - yo.intervaloSeg) else p.segundos
+        // Los agresivos que el bot ignora (v1.271, [Ignorados.pila]): nadie los mata, así que no se van; se te juntan (hasta 3, los que más
+        // pegan) y te pegan todo el rato, en la pelea y entre una y otra. Antes contaban como uno que a veces se suma a una pelea y se va, y
+        // donde se ignoraba a muchos agresivos (una misión, el pase, una carta) el mapa salía más seguro de lo que es.
+        val pila = Ignorados.pila(spawn, evitar, yo)
         // Cada pelea queda como la de un monstruo normal (la usan el plan de habilidades, la munición, el grupo y la simulación); los Elite
         // van solo en los totales (el ciclo arriba; la EXP, el botín, el peso y el HP abajo).
-        peleas = peleas.map { p -> p.copy(extraAgresivos = ag.pSuma * dpsAgProm * expuesto(p)) }
+        val extraSuma = peleas.map { p -> ag.pSuma * dpsAgProm * expuesto(p) }
+        peleas = peleas.mapIndexed { i, p -> p.copy(extraAgresivos = extraSuma[i] + pila.dps * p.segundos) }
 
-        // HP: lo que pierdes por abate (el monstruo y los agresivos que se suman) contra lo que regeneras (1 + HPmáx/200 + VIT/5
-        // cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
+        // HP: lo que pierdes por abate (el monstruo, los agresivos que se suman y los ignorados que tienes encima todo el rato) contra lo que
+        // regeneras (1 + HPmáx/200 + VIT/5 cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
-        val pierde = prom { it.danoRecibido + it.extraAgresivos } * ELITE_PROMEDIO - regen * segPorAbate
+        val extraProm = peleas.indices.sumOf { extraSuma[it] * pesos[it] } / total
+        val pierde = (prom { it.danoRecibido } + extraProm) * ELITE_PROMEDIO + (pila.dps - regen) * segPorAbate
         // Lo que cura cada poción con su VIT y sus habilidades (v1.217: Aumentar Recuperação de HP y Aprender Poções también suman).
         val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
@@ -1208,15 +1221,17 @@ object MotorDeCaza {
         val empiezaLlena = pierde <= 0
         fun aguanta(dps: Double, seg: Double, golpe: Double) = Aguante.pelea(hpMaxD, dps, seg, golpe, regen, cura, Aguante.UMBRAL, empiezaLlena)
         fun peorQue(a: Aguante.Resultado, b: Aguante.Resultado?) = b == null || a.nivel > b.nivel || (a.nivel == b.nivel && a.vidaMinima < b.vidaMinima)
-        val dpsDe = peleas.map { dpsContra(yo, it.monstruo) * atacantes }
+        // Con los ignorados encima en cada pelea (v1.271): lo suyo se suma a lo del monstruo.
+        val dpsDe = peleas.map { dpsContra(yo, it.monstruo) * atacantes + pila.dps }
         // El peor golpe es uno solo, el del que más pega: lo que llegan a sumar los demás en el mismo rato ya va en lo que te quitan por
         // segundo (la vida más baja es la del límite menos lo que entra entre trago y trago).
-        val golpeDe = peleas.map { Aguante.golpeMax(yo, it.monstruo) }
+        val golpeDe = peleas.map { max(Aguante.golpeMax(yo, it.monstruo), pila.golpe) }
+        fun quienGolpea(i: Int) = if (pila.golpe > Aguante.golpeMax(yo, peleas[i].monstruo)) pila.quienPegaMas?.nombre ?: peleas[i].monstruo.nombre else peleas[i].monstruo.nombre
         var peorAguante: Aguante.Resultado? = null
         var peorDe: Pelea? = null
         var golpeQuien: String? = null
         for (i in peleas.indices) aguanta(dpsDe[i], expuesto(peleas[i]), golpeDe[i]).let { a ->
-            if (peorQue(a, peorAguante)) { peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre }
+            if (peorQue(a, peorAguante)) { peorAguante = a; peorDe = peleas[i]; golpeQuien = quienGolpea(i) }
         }
         val sinAgregados = peorAguante
         var peor = peleas.maxOf { it.danoRecibido } * atacantes
@@ -1228,7 +1243,7 @@ object MotorDeCaza {
             val a = aguanta(dpsDe[i] + dps, expuesto(peleas[i]), max(golpeDe[i], golpeAg))
             if (peorQue(a, peorAguante) && (sinAgregados == null || a.nivel > sinAgregados.nivel)) {
                 peorAguante = a; peorDe = peleas[i]
-                golpeQuien = if (golpeAg > golpeDe[i]) m.nombre else peleas[i].monstruo.nombre
+                golpeQuien = if (golpeAg > golpeDe[i]) m.nombre else quienGolpea(i)
                 peor = (dpsDe[i] + dps) * expuesto(peleas[i]); peorConQuien = "${peleas[i].monstruo.nombre} + ${m.nombre}"
             }
         }
@@ -1239,9 +1254,17 @@ object MotorDeCaza {
             if (abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
             val a = aguanta(dpsDe[i], expuesto(peleas[i]) * VIDA_ELITE, golpeDe[i])
             if (peorQue(a, peorAguante) && (conAgresivos == null || a.nivel > conAgresivos.nivel)) {
-                peorAguante = a; peorDe = peleas[i]; golpeQuien = peleas[i].monstruo.nombre
+                peorAguante = a; peorDe = peleas[i]; golpeQuien = quienGolpea(i)
                 peorElite = dpsDe[i] * expuesto(peleas[i]) * VIDA_ELITE; eliteDe = peleas[i].monstruo.nombre
             }
+        }
+        // Los ignorados también pegan entre pelea y pelea (v1.271): una hora solo con ellos encima, desde el límite. Si lo que quitan pasa
+        // de lo que curan las pociones, te matan aunque cada pelea sea corta.
+        var pilaSola = false
+        if (!pila.vacia) {
+            val a = Aguante.pelea(hpMaxD, pila.dps, 3600.0, pila.golpe, regen, cura, Aguante.UMBRAL, false)
+            val antes = peorAguante
+            if (antes == null || a.nivel > antes.nivel) { peorAguante = a; pilaSola = true; golpeQuien = pila.quienPegaMas?.nombre }
         }
         val aguante = peorAguante
         val riesgoCalculado = when {
@@ -1251,7 +1274,6 @@ object MotorDeCaza {
             else -> Riesgo.SEGURO
         }
         val eliteSube = eliteDe != null
-        val extraProm = prom { it.extraAgresivos }
 
         // Lo aprendido de este mapa (y de todos): ritmo, EXP, botín y pociones reales contra el cálculo.
         var fAbates = 1.0; var fExp = 1.0; var fBotin = 1.0; var fPociones = 1.0
@@ -1299,6 +1321,8 @@ object MotorDeCaza {
         val sinEspera = 3600.0 / ciclo
         val conEspera = abatesHora
         val repartoNota = reparto
+        val pilaNota = pila
+        val pilaSolaNota = pilaSola
         val notas = NotasPerezosas {
             val notas = ArrayList<String>()
             if (conEspera < sinEspera * 0.99)
@@ -1314,8 +1338,15 @@ object MotorDeCaza {
             peleasNotas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
                 notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
             }
-            val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }
-            if (agresivosEvitados.isNotEmpty()) notas += "Ojo: " + agresivosEvitados.joinToString(", ") { it.first.nombre } + " son agresivos y te atacan aunque el bot no los busque."
+            // Los que ignora y te atacan igual (v1.271): cuántos se te juntan, lo que te quitan todo el rato y la peor pelea con ellos encima.
+            val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }.map { it.first }
+            if (agresivosEvitados.isNotEmpty() && !pilaNota.vacia) {
+                val uno = agresivosEvitados.distinctBy { it.nombre }.size == 1
+                val peorConPila = peleasNotas.maxByOrNull { (dpsContra(yo, it.monstruo) * atacantes + pilaNota.dps) * expuesto(it) }
+                notas += "Agresivos: el bot ignora a ${Ignorados.nombres(agresivosEvitados)}, que te ${if (uno) "ataca" else "atacan"} igual y no se " +
+                    "${if (uno) "va" else "van"}: se te juntan (${pilaNota.texto()}) y te quitan ~%,.1f HP por segundo todo el rato (recuperas ~%,.1f solo)".format(pilaNota.dps, regen) +
+                    (peorConPila?.let { p -> "; lo peor: una pelea con ${p.monstruo.nombre} y ellos encima, ~%,.0f HP".format((dpsContra(yo, p.monstruo) * atacantes + pilaNota.dps) * expuesto(p)) } ?: "") + "."
+            }
             if (ag.pSuma >= 0.03 && extraProm >= yo.hpMax * 0.01)
                 notas += "Agresivos: en ~%.0f%% de las peleas se te suma otro; cuenta ~%,.0f HP más por pelea en promedio".format(ag.pSuma * 100, extraProm) +
                     (peorConQuienNota?.let { " (lo peor: $it, ~%,.0f HP)".format(peorNota) } ?: "") + "."
@@ -1325,8 +1356,15 @@ object MotorDeCaza {
             if (eliteSube) notas += "Elite: 1 de cada 100 ${eliteDe} tiene el triple de vida; esa pelea te puede quitar ~%,.0f HP y sube el riesgo.".format(peorEliteNota)
             // Por qué te puede matar (o es arriesgado), con las pociones del ayudante del juego (v1.247).
             val a = aguanteNota; val p = aguanteDe
-            if (a != null && p != null && a.nivel != Aguante.Nivel.AGUANTA) {
-                val quien = peorConQuienNota ?: p.monstruo.nombre
+            if (a != null && pilaSolaNota && a.nivel != Aguante.Nivel.AGUANTA) {
+                val quienes = pilaNota.texto() + " que ignoras"
+                notas += (if (a.nivel != Aguante.Nivel.CAE) "Arriesgado: " else if (riesgo != riesgoCalculado) "Según el cálculo te puede matar: " else "Te puede matar: ") + when (a.motivo) {
+                    Aguante.Motivo.GOLPE -> "${golpeQuienNota ?: quienes} pega hasta ~%,.0f de un golpe y, con $quienes encima, te quedan ~%,.0f HP en lo más bajo.".format(a.golpe, a.vidaMinima)
+                    else -> "con $quienes encima te quitan ~%,.0f HP por segundo y ${pocion.nombre} (un trago cada 0,8 s bajo el %d %% de vida) cura ~%,.0f por segundo".format(
+                        a.dps, Aguante.UMBRAL, a.curaPociones) + (if (a.nivel == Aguante.Nivel.CAE) ": no alcanza." else ": alcanza apenas.")
+                }
+            } else if (a != null && p != null && a.nivel != Aguante.Nivel.AGUANTA) {
+                val quien = peorConQuienNota ?: (if (pilaNota.vacia) p.monstruo.nombre else "${p.monstruo.nombre} con ${pilaNota.texto()} encima")
                 notas += (if (a.nivel != Aguante.Nivel.CAE) "Arriesgado: " else if (riesgo != riesgoCalculado) "Según el cálculo te puede matar: " else "Te puede matar: ") + when (a.motivo) {
                     Aguante.Motivo.GOLPE -> "${golpeQuienNota ?: quien} pega hasta ~%,.0f de un golpe y en lo más bajo de la pelea${if (peorConQuienNota != null) " (con $peorConQuienNota)" else ""} te quedan ~%,.0f HP.".format(
                         a.golpe, a.vidaMinima)
@@ -1375,6 +1413,7 @@ object MotorDeCaza {
             abatesSinEspera = sinEspera, ofertaSolo = if (info.reaparicionSeg > 0) conReaparicion(sinEspera, info.reaparicionSeg, total, 0) else 0.0,
             otrosEnElCanal = gente,
             aguanta = aguante == null || aguante.nivel == Aguante.Nivel.AGUANTA || horasSinMorir >= MemoriaDeMapas.HORAS_SIN_MORIR,
+            ignoradosEncima = pila,
         )
     }
 

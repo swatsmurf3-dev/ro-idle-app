@@ -10,10 +10,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.271: el plan a largo plazo decide. El zeny vale lo que adelanta la ruta al 99 lo que se compra con él (antes, 1 zeny = 10 EXP
+ * v1.272: el plan a largo plazo decide. El zeny vale lo que adelanta la ruta al 99 lo que se compra con él (antes, 1 zeny = 10 EXP
  * siempre): con algo por pagar que espera zeny, el mapa de más zeny gana; sin nada que lo espere, manda la EXP.
  */
-class PlanALargoPlazoV271Test {
+class PlanALargoPlazoV272Test {
     private val P = PlanALargoPlazo
 
     /** 10 tramos de 10 h (niveles 10 a 39) a 10.000 z/h: 100 h y 1.000.000 z sin compras. */

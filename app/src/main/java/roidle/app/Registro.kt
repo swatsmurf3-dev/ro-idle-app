@@ -1329,7 +1329,11 @@ object Registro {
                 mapaActual = e.mapa
             }
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total)
-            is Evento.Muerte -> { muertesSesion++; Autopiloto.murio(e.mapa) }
+            is Evento.Muerte -> {
+                muertesSesion++; Autopiloto.murio(e.mapa)
+                // Si ignoraba agresivos de ese mapa, ahí se cuida de más (v1.271).
+                Autopiloto.murioIgnorando(Autopiloto.nombrePrincipal().ifBlank { "principal" }, e.mapa, config)
+            }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
             is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
@@ -1462,7 +1466,7 @@ object Registro {
             appendLine("Zeny: ${"%,d".format(z)} · reserva ${"%,d".format(res)} (la mayor entre tu mínimo de ${"%,d".format(Autopiloto.reserva)} y el 25 %): no la toca nada · " +
                 "cada refino usa lo que sobra, hasta ${"%,d".format(minOf((z - res).coerceAtLeast(0), z / 4))} · una compra, hasta el 60 % del saldo sin bajar de la reserva · " +
                 "runas y removedor de cartas: nunca") }
-        // El plan a largo plazo (v1.271): lo que vale el zeny de cada uno al elegir el mapa y por qué.
+        // El plan a largo plazo (v1.272): lo que vale el zeny de cada uno al elegir el mapa y por qué.
         Autopiloto.precioZeny?.let { p -> appendLine("Plan: " + p.texto() + (p.textoRuta().takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) }
         Autopiloto.preciosZeny.filterKeys { it != nombrePersonaje.lowercase() }.forEach { (n, p) ->
             val nombre = Acompanantes.cazando().firstOrNull { it.nombre.equals(n, true) }?.nombre ?: n
@@ -1491,6 +1495,8 @@ object Registro {
         ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         ServicioCaza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
+        // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.
+        Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()

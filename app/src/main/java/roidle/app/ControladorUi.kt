@@ -1022,7 +1022,19 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         borradores[x.clave] = base to nueva
         refrescarYa()
+        // Al ignorar a un agresivo que hace daño, el aviso (v1.271): se ignora igual, lo decides tú.
+        if (cambio is CambioBot.Evitar) cambio.especie.toIntOrNull()?.takeIf { it in EditarConfig.evitadosDe(nueva) }?.let { return avisoAlIgnorar(x, it) }
         return null
+    }
+
+    /**
+     * Lo que dice al ignorar a mano a [id] con [x] (v1.271, [roidle.nucleo.Ignorados.avisoAlIgnorar]): si es un agresivo que se le junta y le
+     * hace daño. Null si no hay nada que decir.
+     */
+    private fun avisoAlIgnorar(x: Personaje, id: Int): String? {
+        val d = Registro.datos
+        val yo = (if (x is PersonajeAcompanante) x.a.luchador(d) else Registro.luchador()) ?: return null
+        return roidle.nucleo.Ignorados.avisoAlIgnorar(id, x.mapa, yo, d)
     }
 
     override fun guardarBotJuego(clave: String): String? {
@@ -2029,7 +2041,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val s = sugerencias["${objeto.id}@${mapa.mapa}"]
         if (x.ranura == null) {
             if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
-            val cfg = Registro.configPara(Registro.config, ignorar, s?.rendimiento?.estrategia)
+            // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata, para que no se junten.
+            val cfg = Registro.configPara(Registro.config, Autopiloto.protegerIgnorados(mapa.mapa, ignorar), s?.rendimiento?.estrategia)
             Registro.objetoBuscado = objeto.id
             // El grupo se queda ahí hasta que elijas otro mapa (el autopiloto no lo mueve).
             Autopiloto.mapaFijado = mapa.mapa
@@ -2037,7 +2050,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             return "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
         }
         val a = (x as PersonajeAcompanante).a
-        val cfg = a.config?.let { EditarConfig.evitar(it, ignorar) }
+        val cfg = a.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnoradosDe(a, mapa.mapa, ignorar)) }
         if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
         return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}."
     }

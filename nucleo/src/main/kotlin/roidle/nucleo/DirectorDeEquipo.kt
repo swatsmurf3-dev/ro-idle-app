@@ -45,7 +45,7 @@ object DirectorDeEquipo {
     fun planDeLaBuild(nombre: String, firma: String, r: EquipoDeBuild.Revision, zeny: Long, reserva: Long, datos: DatosDelJuego,
                       intentadas: Set<String> = emptySet(), conMochila: Boolean = true,
                       /**
-                       * Lo que sube la EXP por hora cada pieza (v1.271; [PlanALargoPlazo.ganancias], medido con el motor en el mejor mapa
+                       * Lo que sube la EXP por hora cada pieza (v1.272; [PlanALargoPlazo.ganancias], medido con el motor en el mejor mapa
                        * seguro de su nivel): lo que más sube por zeny va primero, antes que llenar una ranura vacía o lo más barato.
                        */
                       ganancias: Map<Int, Double> = emptyMap()): Plan? {
@@ -68,7 +68,7 @@ object DirectorDeEquipo {
         val tienda = deAhora.ifEmpty { antes }.groupBy { it.tienda!!.id }.maxByOrNull { it.value.size }!!.value.first().tienda!!
         val lote = ArrayList<EquipoDeBuild.Linea>()
         var total = 0L
-        // Lo que más adelanta la ruta por zeny primero (v1.271; sin medir, 0): con poco zeny, lo que sube la EXP antes que lo que solo llena.
+        // Lo que más adelanta la ruta por zeny primero (v1.272; sin medir, 0): con poco zeny, lo que sube la EXP antes que lo que solo llena.
         fun porZeny(l: EquipoDeBuild.Linea) = (ganancias[l.objeto] ?: 0.0).takeIf { it >= PlanALargoPlazo.GANANCIA_MIN }?.let { it / l.precio } ?: 0.0
         for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ it in antes }, { -porZeny(it) }, { !it.vacia }, { it.precio }))) {
             // Dos iguales en ranuras distintas (dos Cinturones) van juntos; la misma pieza dos veces, no.
@@ -412,7 +412,7 @@ object DirectorDeEquipo {
          * arma y lo definitivo de su build primero ([EquipoDeBuild.refinoPrimero]).
          */
         refinoPorIgual: Boolean = false,
-        /** Lo que sube la EXP por hora cada pieza por comprar (v1.271; [PlanALargoPlazo.ganancias]): lo que más adelanta por zeny, primero. */
+        /** Lo que sube la EXP por hora cada pieza por comprar (v1.272; [PlanALargoPlazo.ganancias]): lo que más adelanta por zeny, primero. */
         ganancias: Map<Int, Double> = emptyMap()): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)

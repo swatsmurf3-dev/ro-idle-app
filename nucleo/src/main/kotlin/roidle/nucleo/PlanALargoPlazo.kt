@@ -4,8 +4,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * El plan a largo plazo (v1.271; PLAN_PROGRESION.md, fase 10.1): una sola meta, llegar antes al 99 con lo que la app compra y refina por
- * el camino. Hasta la v1.270 el mapa valía el zeny más la décima parte de la EXP: una tasa fija (1 zeny = 10 EXP), la misma a nivel 10 que
+ * El plan a largo plazo (v1.272; PLAN_PROGRESION.md, fase 10.1): una sola meta, llegar antes al 99 con lo que la app compra y refina por
+ * el camino. Hasta la v1.271 el mapa valía el zeny más la décima parte de la EXP: una tasa fija (1 zeny = 10 EXP), la misma a nivel 10 que
  * a nivel 90, con equipo por comprar o sin nada en qué gastarlo; y la ruta al 99 solo se mostraba. Ahora el zeny vale las horas que
  * adelanta lo que se compra con él:
  *
@@ -33,7 +33,7 @@ object PlanALargoPlazo {
     const val FASES_ADELANTE = 3
     /** Lo que tiene que subir la EXP por hora para nombrarlo entre lo que espera zeny (0,2 %). */
     const val GANANCIA_MIN = 0.002
-    /** Lo que valía 1 zeny en EXP hasta la v1.270 (el mapa valía el zeny más la décima parte de la EXP). */
+    /** Lo que valía 1 zeny en EXP hasta la v1.271 (el mapa valía el zeny más la décima parte de la EXP). */
     const val EXP_POR_ZENY_ANTES = 10.0
     /** Lo menos que vale 1 zeny en EXP aunque nada lo espere: lo justo para desempatar (como con un bono de EXP puesto). */
     const val EXP_POR_ZENY_MIN = 0.01
@@ -66,7 +66,7 @@ object PlanALargoPlazo {
     data class Simulacion(val horas: Double, val compras: List<Compra>)
 
     /**
-     * Lo que vale el zeny para un personaje. [expPorZeny]: un zeny en EXP (hasta la v1.270, 10 siempre); [horasPorZeny]: las horas de
+     * Lo que vale el zeny para un personaje. [expPorZeny]: un zeny en EXP (hasta la v1.271, 10 siempre); [horasPorZeny]: las horas de
      * ruta que ahorra un zeny de más ahora; [expRef] y [zenyRef]: la EXP y el zeny por hora del mapa de la ruta para su nivel; [parteZeny]:
      * lo que pesa el zeny en una hora de caza ahí (0 a [PARTE_MAX]); [esperanZeny]: lo que se compraría antes con zeny de más, en orden;
      * [compras]: lo que se compra por el camino y cuándo; [horas] y [horasSinCompras]: la ruta al 99 con esas compras y sin ninguna.
@@ -90,8 +90,8 @@ object PlanALargoPlazo {
         fun texto(): String {
             val utiles = esperanZeny.filter { it.ganancia >= GANANCIA_MIN }
             if (utiles.isEmpty() || expPorZeny < CASI_NADA)
-                return "el zeny casi no adelanta la ruta: nada de lo que falta pagar espera zeny (ya alcanza, o espera nivel o material); manda la EXP (hasta la v1.270, 1 zeny = 10 EXP siempre)"
-            val vale = "1 zeny vale ≈ ${numero(expPorZeny)} EXP (hasta la v1.270, 10 siempre)"
+                return "el zeny casi no adelanta la ruta: nada de lo que falta pagar espera zeny (ya alcanza, o espera nivel o material); manda la EXP (hasta la v1.271, 1 zeny = 10 EXP siempre)"
+            val vale = "1 zeny vale ≈ ${numero(expPorZeny)} EXP (hasta la v1.271, 10 siempre)"
             val lista = utiles.take(3).joinToString(", ") { "${it.nombre} (≈${"%,d".format(it.costo)} z, +${"%.1f".format(it.ganancia * 100)} % EXP/h)" } +
                 (if (utiles.size > 3) " y ${utiles.size - 3} más" else "")
             val min = minutosPor(10_000)
