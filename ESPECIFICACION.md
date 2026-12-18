@@ -10170,3 +10170,4 @@ aparte, no en misiones».
   - lo de relleno cede al pase y al farmeo del equipo y no a las cartas (`activo`).
 - `CazaPorSuCuentaV274Test` y `MisionesSolasV276Test`, al día con el orden nuevo.
 - El núcleo entero: 222 clases de prueba, 1.308 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
