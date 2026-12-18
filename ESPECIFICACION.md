@@ -10537,3 +10537,4 @@ repetidos) ya no la frenaba, pero lo demás sí.
   - su prueba de cambio de clase o la de uno del grupo va primero;
   - una prueba en la cola con el piloto en pausa no la frena.
 - El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
