@@ -76,4 +76,17 @@ object LoDeCadaUno {
      */
     fun cuentaParaLaPlazaDelPase(independiente: Boolean, atrasado: Boolean, mapaCerrado: Boolean, pruebaSolo: Boolean): Boolean =
         !independiente && !atrasado && !mapaCerrado && !pruebaSolo
+
+    /**
+     * Por qué el piloto de misiones no deja ir a la principal a su plaza (v1.280; null = va). Angel: «Sí, deja que la principal vaya a sus
+     * plazas». Va como los acompañantes: el tiempo de la plaza es del día y se pierde; la misión sigue al volver (mientras está adentro, el
+     * piloto espera). Antes, con el piloto [activo] no entraba nunca y, con «Hacer las misiones solas», casi siempre tenía algo.
+     * Solo una prueba de cambio de clase va primero, como con los acompañantes: [prueba] es de quién es la que caza ahora el piloto ("" =
+     * la suya; el nombre del acompañante, si el grupo caza la de él; null = ninguna).
+     */
+    fun pilotoYLaPlaza(activo: Boolean, prueba: String?): String? = when {
+        !activo || prueba == null -> null
+        prueba.isBlank() -> "el piloto de misiones caza tu prueba de cambio de clase (va primero)"
+        else -> "el piloto de misiones caza con el grupo la prueba de cambio de clase de $prueba (va primero)"
+    }
 }
