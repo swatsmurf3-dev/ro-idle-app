@@ -16,14 +16,15 @@ import android.content.Context
 object LoQueHaceLaApp {
     /**
      * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
-     * «Hacer las misiones solas»).
+     * «Hacer las misiones solas»; v1.277, «Subirse al Peco Peco»).
      */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
         "armazem" -> Preferencias.armazemAutomatico(c)
         "culinaria" -> Preferencias.culinariaAutomatica(c)
+        "montura" -> Preferencias.montarSolo(c)
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
@@ -61,6 +62,7 @@ object LoQueHaceLaApp {
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
             "armazem" -> Preferencias.guardarArmazemAutomatico(c, encender)
             "culinaria" -> Preferencias.guardarCulinariaAutomatica(c, encender)
+            "montura" -> Preferencias.guardarMontarSolo(c, encender)
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
@@ -86,7 +88,7 @@ object LoQueHaceLaApp {
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
-            // El equipo, el armazém y las praças se leen en vivo en cada revisión.
+            // El equipo, el armazém, las praças y el Peco Peco se leen en vivo en cada revisión.
         }
     }
 
@@ -129,6 +131,14 @@ object LoQueHaceLaApp {
         "ingredientes de lo que tiene completo; las de 20.000 z o más se venden como siempre. Una comida que no pone su efecto la deja " +
         "30 min; tras 3 quemadas seguidas, 1 h sin cocinar. No hace la quest del chef Charles Orleans (los kits y los libros los " +
         "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
+
+    const val EXPLICA_MONTURA = "Para el Caballero, el Cruzado, el Lord Caballero y el Paladín. El Peco Peco no se alquila: viene con " +
+        "la habilidad Montar Peco Peco (pide Aguante 1) y se sube gratis, como con el botón «Montar» de la mochila del juego. Montado carga " +
+        "1.000 más y camina más rápido; con lanza, la Maestría de Lanza da 5 por nivel y al mediano le pega como al grande; Blandir Lanza " +
+        "solo sale así. Pero el golpe tarda un 50 % más, 10 % menos por nivel de Maestría de Caballería. Por eso se sube solo con la " +
+        "Maestría de Caballería 5 (pega igual que a pie) o si su bot usa Blandir Lanza; con el bot cazando, fuera de la plaza, la Torre y " +
+        "los demás viajes, y nunca cuando va a renacer (el juego pide bajarse). Si no sube, lo pide otra vez a los 10, 20 y 40 min y luego " +
+        "cada hora. Apagado, no se sube; si ya va montado, sigue montado."
 
     const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
         "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +

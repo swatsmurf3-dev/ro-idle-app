@@ -447,6 +447,34 @@ class Sesion(
      */
     fun desmontar() { if (paso == Paso.CAZANDO) enviar(Escritor(2).u16(0x012a).bytes()) }
 
+    // ── El Peco Peco (v1.277) ───────────────────────────────────────────────────────────────────
+
+    /** Lo pone la app: las habilidades que lanza su bot (de su config). Blandir Lanza solo sale montado ([Montura.porQue]). */
+    @Volatile var habilidadesDelBot: Set<Int> = emptySet()
+    /** Lo pone la app: va a renacer (el juego pide bajarse del Peco Peco antes); mientras tanto no se sube. */
+    @Volatile var noMontar = false
+    /** Lo pone la app: el interruptor «Subirse al Peco Peco» de Ajustes › Lo que hace solo (encendido de entrada). */
+    @Volatile var montarSolo = true
+    /** Montado en el Peco Peco: el ícono de estado «Riding» (27) o el bit de la montura en el estado del personaje (ZC_STATE_CHANGE). */
+    internal val montado: Boolean get() = Maestrias.EFST_MONTADO in estadosActivos
+    private var montarPedidoEn = 0L
+    private var montarIntentos = 0
+
+    /**
+     * Se sube al Peco Peco si sabe Montar Peco Peco y le conviene ([Montura.porQue]), con el mismo pedido que el botón «Montar» de la
+     * mochila del juego (`CZ_RAGIDLE_MONTAR_PECO`, gratis). Como la Cocina: con el bot cazando y la conexión estable, fuera de mandados
+     * (la praça, la Torre, el Maestro, la tienda…). Si no sube, lo pide otra vez a los 10, 20, 40 y luego cada 60 min.
+     */
+    private fun ticMontura() {
+        if (!montarSolo || !protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || noMontar) return
+        if (montado) { montarIntentos = 0; return }
+        val porQue = Montura.porQue(nivelesHab, habilidadesDelBot) ?: return
+        if (montarIntentos > 0 && ahora - montarPedidoEn < Montura.espera(montarIntentos)) return
+        enviar(Montura.pedido())
+        linea(if (montarIntentos == 0) "Peco Peco: me subo ($porQue)." else "Peco Peco: lo pido otra vez (la vez anterior no subí; quizá el juego no dejaba).")
+        montarPedidoEn = ahora; montarIntentos++
+    }
+
     // ── Praças (EXP y Zeny) ──────────────────────────────────────────────────────────────────────
 
     /** La visita a una praça en curso (o la última, para la pantalla). */
@@ -2029,6 +2057,7 @@ class Sesion(
                 ticBonoDeDrop()
                 ticBonoDeExp()
                 ticCocina()
+                ticMontura()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
                 torreActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, muerto, pausadoPorTi)
@@ -2372,6 +2401,13 @@ class Sesion(
             2303, 2436 -> p.lector(variable = false).let { r ->
                 val aid = r.u32(); val idx = r.u16(); r.u32(); if (p.id == 2436) r.u32()
                 estado(aid, idx, true, r.i32())
+            }
+            // El estado del personaje (ZC_STATE_CHANGE, 553: AID, bodyState, healthState, effectState, PK): el bit de la montura (v1.277),
+            // el que mira el botón «Montar/Desmontar» del juego. Va como el ícono «Riding» (27), por si ese no llega.
+            553 -> p.lector(variable = false).let { r ->
+                val aid = r.u32(); r.u16(); r.u16()
+                val montadoAhora = (r.i32() and Montura.OPCION_MONTADO) != 0
+                if (aid == login?.aid && montadoAhora != montado) estado(aid, Maestrias.EFST_MONTADO, montadoAhora, 0)
             }
             GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
                 val antes = estadoGrupo; estadoGrupo = e

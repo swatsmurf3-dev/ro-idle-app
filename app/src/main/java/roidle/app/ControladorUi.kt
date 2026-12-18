@@ -1135,6 +1135,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)"))),
         ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
+        // v1.277: el Caballero y el Cruzado con Montar Peco Peco, cuando montado no pega más lento.
+        ParteAutomatica("montura", "Subirse al Peco Peco", Preferencias.montarSolo(act), LoQueHaceLaApp.EXPLICA_MONTURA),
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
         ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
@@ -1275,6 +1277,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "equipo" -> if (encender) "Compra, se pone, encaja y refina lo de la build solo, con cualquier modo." else "Ya no compra, no refina, no encaja ni se pone nada solo."
             "armazem" -> if (encender) "Guarda en el almacén de la Kafra el refino que sobra y lo que guardas sin usar cuando la mochila pesa." else "Ya no va al almacén: lo que guardas se queda en la mochila."
             "culinaria" -> if (encender) "Come las comidas de los atributos de su build y cocina con el kit, el libro y los ingredientes que lleve." else "Ya no come ni cocina: los kits, los libros y las comidas se venden según tus reglas."
+            "montura" -> if (encender) "Quien sabe Montar Peco Peco se sube solo cuando montado no pega más lento (Maestría de Caballería 5) o su bot usa Blandir Lanza."
+                else "Ya no se sube al Peco Peco solo; quien ya va montado sigue montado."
             "pracas" -> if (encender) null else "Plazas apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
             "torre" -> if (encender) "Sube sola la Torre sin Fin una vez por día con la entrada gratis de los 4 (nunca paga)."
                 else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."

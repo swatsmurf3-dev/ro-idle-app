@@ -1272,6 +1272,8 @@ object Registro {
         // Los comienzos con el nombre del juego en español (v1.252): «Almacén», «Cocina», «Plaza de …», «Torre sin Fin».
         return (conNombre("Almacén", "armazem") ?: sin("Almacén:", "armazem")
             ?: sin("Cocina:", "culinaria")
+            // El Peco Peco (v1.277): «Peco Peco: me subo (…).».
+            ?: sin("Peco Peco:", "montura")
             ?: sin("Álbum de Cartas:", "album")
             ?: sin("Codex:", "codex")
             // La plaza va con su nombre («Plaza de EXP: adentro …»): son dos (o tres) y la línea sola no dice cuál.

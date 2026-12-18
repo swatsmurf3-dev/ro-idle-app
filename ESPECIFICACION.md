@@ -9964,3 +9964,105 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
+
+## El Peco Peco: subirse solo cuando conviene (v1.277, 18-dic-2026)
+
+**Pedido** (Angel): «He visto que algunos traen una montura, ¿puedes investigar si se puede implementar el conseguirla y usarla?».
+
+### Lo que dice el juego
+
+- La única montura es el **Peco Peco**: «no existe la montura universal (SC_ALL_RIDING): el único animal de montura es el Peco Peco»
+  (texto del juego). La montan el Caballero, el Cruzado, el Lord Caballero y el Paladín.
+- **Conseguirla:** no se alquila ni se compra. Viene con la habilidad **Montar Peco Peco** (Montaria, `KN_RIDING`, nivel máximo 1), que
+  pide Aguante 1. El glosario de la wiki: «Ela vem com a habilidade de montaria da classe». Los NPC de alquiler («Alquiler de Peco
+  Peco») siguen en Prontera, pero no hacen falta.
+- **Usarla:** en la mochila del juego hay un botón «Montar / Desmontar» que sale solo con Montar Peco Peco aprendida (`estadoDoBotao`
+  del cliente). «Montar» manda `CZ_RAGIDLE_MONTAR_PECO` (4003, solo el opcode, desde el 01-nov), gratis. «Desmontar» manda
+  `CZ_REQ_CARTOFF`, el que ya usaba la app para renacer (v1.200).
+- El servidor lo rechaza si no la aprendiste («Necesitas aprender la habilidad Montar Peco Peco…»), si ya vas montado, con una fantasía
+  puesta («no se puede montar estando disfrazado») o cuando no deja («No puedes montar ahora»).
+- **Lo que hace montado** (motor del juego, `pc_isriding`; ya lo contaba la app desde las v1.240 y v1.243):
+  - +1.000 de peso máximo y camina más rápido, como con Aumentar AGI;
+  - con lanza, la Maestría de Lanza da 5 por nivel en vez de 4, y al mediano le pega como al grande;
+  - Blandir Lanza solo sale montado;
+  - pero el golpe tarda un 50 % más. Cada nivel de Maestría de Caballería quita un 10 %: con el 5, igual que a pie.
+- Para renacer hay que bajarse (eso ya lo hacía la app sola, v1.200).
+
+### Medido con el motor del juego
+
+Los monstruos por hora con la build de la app, a pie y montado (`simularSustentado`, con el monstruo pegando y Poción Blanca al 50 %).
+Montado, con Montar Peco Peco y la Maestría de Caballería que se indica:
+
+| Build y monstruo | Caballería 0 | Caballería 3 | Caballería 5 |
+|---|---|---|---|
+| Caballero de lanza (Perforar), 85, Archdam (grande) | −8 % | −6 % | +4 % |
+| Caballero de lanza, 99, Zakudam (grande) | −5 % | −3 % | +3 % |
+| Caballero de lanza, 99, Penomena (mediano) | −7 % | +6 % | +11 % |
+| Caballero de lanza, 85, Choco (pequeño) | −17 % | −9 % | 0 % |
+| Cruzado de lanza (Cruz Sagrada), 85, Massacre (mediano) | −13 % | +3 % | +10 % |
+| Cruzado de lanza, 99, Necromante (mediano) | −2 % | +3 % | +15 % |
+| Caballero de Golpe Expansivo (mandoble), 99, Zakudam | −27 % | −21 % | 0 % |
+| Caballero de Golpe Expansivo, 99, Penomena | −34 % | −34 % | 0 % |
+
+Con la Maestría de Caballería 5 nunca mata menos que a pie, y con lanza mata hasta un 15 % más (además del peso). Sin ella, casi siempre
+mata menos.
+
+### Lo que pasaba
+
+- La app sabía si ibas montado (el ícono «Riding») y lo contaba en el combate, y se bajaba sola para renacer. Pero nunca se subía.
+- Ninguna build de la app aprende Montar Peco Peco. La de lanza del Caballero va «a pie» (v1.156: «la app no alquila el Peco Peco»): sin
+  Aguante, no puede aprenderla.
+
+### Qué cambia
+
+**1. Se sube sola cuando conviene** (`Montura`, `Sesion.ticMontura`). Con el mismo pedido que el botón «Montar» de la mochila, si:
+- sabe Montar Peco Peco;
+- y montado no pega más lento (Maestría de Caballería 5), o su bot usa Blandir Lanza, que solo sale montado;
+- y el bot está cazando con la conexión estable, fuera de mandados (praça, Torre, Maestro, tienda, refino…) y sin morir ni viajar.
+
+En Actividad: «Peco Peco: me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido).» o «Peco
+Peco: me subo (su bot usa Blandir Lanza, que solo sale montado; el golpe tarda un 30% más).». Si no sube (el juego no deja), lo pide
+otra vez a los 10, 20 y 40 min, y luego cada hora: «Peco Peco: lo pido otra vez…». Si te bajas (en el juego), se vuelve a subir.
+
+Sin la Maestría de Caballería 5 ni Blandir Lanza en su bot no se sube. Si ya vas montado (lo hiciste tú), no te baja.
+
+En Ajustes › Lo que hace solo hay un interruptor nuevo, «Subirse al Peco Peco» (encendido de fábrica; «Todo automático» lo enciende y lo
+apaga con los demás). Apagado, no se sube; si ya va montado, sigue montado. En Actividad, sus líneas salen con la etiqueta de esa parte,
+como las de la Cocina.
+
+**2. Para renacer no se sube.** Con el renacimiento disponible y la build que elegiste siguiendo por él, no se sube. Así no se pelea con
+la bajada que pide el juego. Si la build termina en esa clase, se queda montado.
+
+**3. El bit de la montura.** El estado del personaje (`ZC_STATE_CHANGE`, `effectState` con `RIDING`, el que mira el botón del juego)
+también dice si va montado, como el ícono «Riding» (27). Así lo sabe aunque ese ícono no llegue.
+
+### Lo que queda (para Angel)
+
+- **Conseguirla con la build.** Hoy ninguna build la aprende, así que la app solo se sube si Montar Peco Peco ya está aprendida. Propuesta
+  para el Caballero de lanza: Aguante 1 (de Provocar 8 a 7), y en el Caballero, en vez de Mandoble Acelerado 10 (no sirve con lanza):
+  Montar Peco Peco 1, Maestría de Caballería 5, Puñalada de Lanza 10 y Blandir Lanza 3. Con el motor: +3 a +11 % de monstruos por hora
+  y 1.000 más de peso. El reset de habilidades gratis hasta el 10/01/2027 (decisión 9 del plan) permite rehacerlo a quien ya va a pie.
+  El Cruzado de lanza ya tiene Aguante, pero le faltan 6 puntos: habría que medir qué deja (Aceleración de Lanza, Protección Divina…).
+- **Cuándo bajarse.** Montado sin la Maestría de Caballería 5 (lo subiste tú) pega más lento; la app no te baja. Lo dice la nota del
+  cálculo: «montado: golpe un 50% más lento (Maestría de Caballería Nv 0)».
+
+### Comprobar en vivo
+
+- Con un Caballero o Cruzado con Montar Peco Peco y Maestría de Caballería 5: en Actividad, «Peco Peco: me subo (…)», y en el juego el
+  personaje sobre el Peco Peco. El peso máximo sube 1.000.
+- Si sale «Peco Peco: lo pido otra vez…», el juego no lo dejó: mirar el mensaje del juego en el chat.
+
+### Comprobado
+
+- `MonturaV277Test` (núcleo, 10 pruebas):
+  - cuándo conviene: sin Montar Peco Peco nunca; con Maestría de Caballería 5 sí; con menos, solo si el bot usa Blandir Lanza;
+  - el pedido es el del botón del juego (4003, 2 bytes) y los reintentos van a 10, 20, 40 y 60 min;
+  - la sesión se sube una vez tras el minuto de red estable, no lo vuelve a pedir montada y se sube otra vez si la bajan;
+  - si no sube, lo pide a los 10, 20 y 40 min;
+  - sin la Maestría de Caballería 5 no se sube, y con Blandir Lanza en el bot sí;
+  - sin Montar Peco Peco, con el renacimiento cerca, con el interruptor apagado o con el bot apagado, no;
+  - el bit de la montura del estado del personaje cuenta como el ícono «Riding» (solo el suyo).
+- La app: la lista de interruptores lleva «montura» después de la Cocina (`AppRealTest`), y la línea «Peco Peco: me subo (…)» de
+  Actividad es de ese interruptor (`Registro.automatismoDe`). En «Pruebas».
+- El núcleo entero: 221 archivos de prueba, 1.305 pruebas, todas bien.
+- Es la v1.277: la v1.276 es la de la adaptación abierta (la Torre sin Fin de la 1.2.0 y la Navidad de Lutie, PR #16).

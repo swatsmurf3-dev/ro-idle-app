@@ -507,6 +507,10 @@ class ServicioCaza : Service() {
                 paso("la plaza") { pracaAcompanante(c) }
                 paso("ponerse lo de la mochila") { ponerseDeLaMochila(c.sesion, c.a) }
                 paso("los objetos de EXP") { c.sesion.mapaDeMasExp = mapaParaLaExp(c) }
+                paso("el Peco Peco") {
+                    c.sesion.habilidadesDelBot = roidle.nucleo.Maestrias.queUsaElBot(c.a.config)
+                    c.sesion.montarSolo = Preferencias.montarSolo(this)
+                }
                 paso("el baúl") { abrirBaul(c.sesion, c.a.mochila, c.a.nombre, "[${c.a.quien()}] ") }
                 paso("soltar la pausa") { soltarPausaSiCaza(c.sesion, c.a.nombre, c.a.botLigado == true) }
             }
@@ -529,6 +533,10 @@ class ServicioCaza : Service() {
                 paso("la plaza") { pracaPrincipal(s) }
                 paso("ponerse lo de la mochila") { ponerseDeLaMochila(s, null) }
                 paso("los objetos de EXP") { s.mapaDeMasExp = mapaParaLaExp(null) }
+                paso("el Peco Peco") {
+                    s.habilidadesDelBot = roidle.nucleo.Maestrias.queUsaElBot(Registro.config)
+                    s.montarSolo = Preferencias.montarSolo(this)
+                }
                 paso("el baúl") { abrirBaul(s, Registro.mochila, Registro.nombrePersonaje, "") }
                 paso("vigilar el bot") { vigilarBotPrincipal(s) }
                 paso("el mapa fijado guardado") { recuperarMapaFijado(s) }
@@ -4575,6 +4583,10 @@ class ServicioCaza : Service() {
         if (paso is roidle.nucleo.PasoDeClase.FaltaBuild && avisosDeClase[clave] != paso.texto) {
             avisosDeClase[clave] = paso.texto; avisar(AVISO_CLASE, "$nombre: elige su build", paso.texto)
         }
+        // Va a renacer (v1.277): mientras tanto no se sube al Peco Peco (el juego pide bajarse antes). Solo si el renacimiento ya está
+        // disponible y la build que elegiste sigue por él (si no, se queda montada en su última clase).
+        s.noMontar = tuya && paso !is roidle.nucleo.PasoDeClase.Nada && paso !is roidle.nucleo.PasoDeClase.FaltaBuild &&
+            s.marcoDeClase()?.troca?.let { it.renacer && it.estado == "disponivel" } == true
         // Para renacer el servidor pide bajarse del Peco (v1.200): se baja sola, como con el botón «Desmontar» del juego (cada 2 min
         // como mucho). El carro y el halcón no: quitarlos obliga a volver a alquilarlos; eso lo dice la espera y lo decides tú.
         if (paso is roidle.nucleo.PasoDeClase.Esperar && tuya) s.marcoDeClase()?.troca?.takeIf { t -> t.renacer && t.faltas.any { f -> pideDesmontar(f) } }?.let {

@@ -151,8 +151,9 @@ class AppRealTest {
         assertFalse(v.activa)
         assertTrue(v.personajes.isEmpty())
         // Once interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre; v1.223, el de farmear el
-        // equipo; v1.275, el de las misiones solas): el mapa y las pociones van con el modo, ya no con un interruptor que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
+        // equipo; v1.275, el de las misiones solas; v1.277, el del Peco Peco): el mapa y las pociones van con el modo, ya no con un interruptor
+        // que era el mismo modo.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -886,6 +887,9 @@ class AppRealTest {
         assertEquals("album", Registro.automatismoDe("[Lumen] Álbum de Cartas: registré Carta Poring.")?.first)
         assertEquals(Triple("misiones", "Bruma", "El contrato «Cazar 30× Zangão» va a su piloto de misiones."),
             Registro.automatismoDe("[Bruma] Misiones solas: el contrato «Cazar 30× Zangão» va a su piloto de misiones."))
+        // El Peco Peco (v1.277).
+        assertEquals(Triple("montura", "Arkan", "Me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido)."),
+            Registro.automatismoDe("[Arkan] Peco Peco: me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido)."))
         // Lo que no es de ningún interruptor (el diagnóstico del pase, el botín del Codex, el autopiloto) no cuenta.
         listOf("Pase canal: ensayo voluntario con Bruma", "Pase verificación [Bruma]: nada", "Codex del servidor: botín de 3 monstruos.",
             "Autopiloto: no pude calcular.", "[Bruma] Su bot avisa: sin flechas.", "Cocina:").forEach { assertNull(it, Registro.automatismoDe(it)) }

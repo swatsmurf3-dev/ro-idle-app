@@ -424,6 +424,17 @@ Con el próximo diagnóstico confirmar:
       se llama como en el juego: «Tablón».
     - *Comprobar:* en Actividad, «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»»; ya no
       «Jornada de Midgard: recibo …». Detalle en `ESPECIFICACION.md`, sección v1.275.
+41. ✓ v1.277 · **El Peco Peco: subirse solo cuando conviene.** Angel: «He visto que algunos traen una montura, ¿puedes investigar si se
+    puede implementar el conseguirla y usarla?».
+    - *Lo que dice el juego:* la única montura es el Peco Peco (Caballero, Cruzado, Lord Caballero, Paladín). No se alquila: viene con
+      Montar Peco Peco (pide Aguante 1) y se sube gratis con el botón «Montar» de la mochila (`CZ_RAGIDLE_MONTAR_PECO`, 4003). Montado:
+      +1.000 de peso, camina más rápido, con lanza pega más, Blandir Lanza sale; pero el golpe tarda un 50 % más, menos un 10 % por nivel
+      de Maestría de Caballería.
+    - *Cómo:* se sube sola si sabe Montar Peco Peco y montado no pega más lento (Maestría de Caballería 5) o su bot usa Blandir Lanza;
+      con el bot cazando, fuera de mandados y sin ir a renacer; se apaga en Ajustes › Lo que hace solo («Subirse al Peco Peco»). Con el
+      motor: con Caballería 5 nunca mata menos, con lanza hasta +15 %.
+    - *Falta:* ninguna build la aprende (decisión 10). *Comprobar:* en Actividad, «Peco Peco: me subo (…)». Detalle en
+      `ESPECIFICACION.md`, sección v1.277.
 
 ---
 
@@ -824,3 +835,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
    11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
    ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.
+10. **El Peco Peco en las builds de lanza** (v1.277). La app ya se sube sola, pero ninguna build aprende Montar Peco Peco. Para el
+   Caballero de lanza: Aguante 1 (Provocar 8 → 7) y, en vez de Mandoble Acelerado 10 (no sirve con lanza), Montar Peco Peco 1,
+   Maestría de Caballería 5, Puñalada de Lanza 10 y Blandir Lanza 3: +3 a +11 % de monstruos por hora con el motor y 1.000 más de peso.
+   El Cruzado de lanza necesita medir qué deja por los 6 puntos. ¿Lo cambio? Con el reset gratis (decisión 9), también los que ya van a pie.
