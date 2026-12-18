@@ -412,7 +412,7 @@ object Preferencias {
     /** La Culinária: comer las comidas de atributo de su build y cocinarlas con lo que lleva (v1.209; encendido de entrada). */
     fun culinariaAutomatica(c: Context): Boolean = p(c).getBoolean("culinaria_automatica", true)
     fun guardarCulinariaAutomatica(c: Context, v: Boolean) { p(c).edit().putBoolean("culinaria_automatica", v).apply() }
-    /** Subirse solo al Peco Peco cuando conviene (v1.278; encendido de entrada). */
+    /** Subirse solo al Peco Peco cuando conviene (v1.279; encendido de entrada). */
     fun montarSolo(c: Context): Boolean = p(c).getBoolean("montar_solo", true)
     fun guardarMontarSolo(c: Context, v: Boolean) { p(c).edit().putBoolean("montar_solo", v).apply() }
     /** Gastar solos los puntos del Codex en los atributos que sirven al papel de cada personaje (v1.182; por omisión, sí). */

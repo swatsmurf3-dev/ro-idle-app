@@ -16,7 +16,7 @@ import android.content.Context
 object LoQueHaceLaApp {
     /**
      * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
-     * «Hacer las misiones solas»; v1.278, «Subirse al Peco Peco»).
+     * «Hacer las misiones solas»; v1.279, «Subirse al Peco Peco»).
      */
     val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
 

@@ -1272,7 +1272,7 @@ object Registro {
         // Los comienzos con el nombre del juego en español (v1.252): «Almacén», «Cocina», «Plaza de …», «Torre sin Fin».
         return (conNombre("Almacén", "armazem") ?: sin("Almacén:", "armazem")
             ?: sin("Cocina:", "culinaria")
-            // El Peco Peco (v1.278): «Peco Peco: me subo (…).».
+            // El Peco Peco (v1.279): «Peco Peco: me subo (…).».
             ?: sin("Peco Peco:", "montura")
             ?: sin("Álbum de Cartas:", "album")
             ?: sin("Codex:", "codex")

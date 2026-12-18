@@ -235,7 +235,7 @@ Los scripts están en `BUILDS/trabajo-cruzado/`. Cada comparación tiene su `.mj
 
 - **Contra templario-crux** (mismos objetivos al 70, 85 y 99): mata un 35 % más por hora (538 contra 397) y un 40 % más con el monstruo pegando (485 contra 347). A cambio no tiene Bloqueo ni Curar.
 
-- **En el Peco Peco (v1.278).** Para Montar Peco Peco 1 y Maestría de Caballería 5 (6 puntos) deja Flagelo del Demonio 5 y un nivel
+- **En el Peco Peco (v1.279).** Para Montar Peco Peco 1 y Maestría de Caballería 5 (6 puntos) deja Flagelo del Demonio 5 y un nivel
   de Protección Divina (3 → 2); Fe 10 se queda, así no pierde HP (con Fe 9 perdería 218 al 99). Aguante ya lo tenía (4). Orden del
   Cruzado desde Rapidez con Lanza 10: Fe 10, Medicar 1, Montar Peco Peco 1, Maestría de Caballería 5 (nivel de clase 48) y Protección
   Divina 2. Medido con el motor de hoy (`simularSustentado`, monstruo pegando, Poción Blanca al 50 %, Rapidez con Lanza 10 puesta),

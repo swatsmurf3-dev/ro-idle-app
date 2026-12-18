@@ -9,10 +9,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.278, el Peco Peco: la app se sube sola con el botón «Montar» de la mochila del juego (`CZ_RAGIDLE_MONTAR_PECO`, 4003) si sabe Montar
+ * v1.279, el Peco Peco: la app se sube sola con el botón «Montar» de la mochila del juego (`CZ_RAGIDLE_MONTAR_PECO`, 4003) si sabe Montar
  * Peco Peco y le conviene: con Maestría de Caballería 5 (pega igual que a pie) o si su bot usa Blandir Lanza (solo sale montado).
  */
-class MonturaV278Test {
+class MonturaV279Test {
     private val montar = Maestrias.MONTARIA
     private val caballeria = Maestrias.MAESTRIA_CABALLERIA
     private val blandir = Maestrias.BRANDIR_LANZA
