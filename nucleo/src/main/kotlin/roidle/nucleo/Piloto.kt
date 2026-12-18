@@ -491,6 +491,12 @@ class PilotoDeMisiones {
         if (terminada && (id in tocadas || !m.repetible)) { olvidar(id); return null }
         // La Jornada completa (v1.275): la paga el juego solo (no hay «receber»); ya no queda nada que hacer.
         if (m.origen == "jornada" && m.lista) { olvidar(id); return null }
+        // Un contrato del Tablón que el piloto entregó vuelve como «Entregado» (o en recarga), v1.275: ya está hecho y sale de la cola (antes
+        // lo aceptaba otra vez, sin fin). Lo que tomó solo y ya entregaste (tú, en el juego) también: como «Subir con el Tablón», no lo repite
+        // solo hasta la renovación de las 04:00. Con «Hacer», se acepta de nuevo.
+        if (m.origen == "tablero" && !m.aceptada && !m.lista && (id in entregando || (id in solas && (m.entregada || m.estado == "recarga")))) {
+            olvidar(id); return null
+        }
         // Lo que tomó solo y el estilo «Só itens» no deja aceptar: sale de la cola (el estilo lo elegiste tú; no se cambia por esto).
         if (id in solas && !m.aceptada && !m.lista && (porElEstilo(m.rechazo) || porElEstilo(motivoRechazo[id]))) { olvidar(id); return null }
         return protegido(decidirUna(m, lista, catalogo, mapaActual, ahora, cambiaElEstilo = id !in solas))

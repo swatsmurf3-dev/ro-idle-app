@@ -58,6 +58,12 @@ data class Mision(
      * dar con «Retomar» («Upar com o Quadro» no lo toma) y el piloto tampoco lo toma solo ([PlanDeMisiones]).
      */
     val abandonada: Boolean = false,
+    /**
+     * Un contrato del Tablón que ya entregaste (`entregue`: «Entregado», con el botón «Aceptar de nuevo»), v1.275: «Subir con el Tablón»
+     * no lo vuelve a tomar hasta la renovación de las 04:00 (hora de Brasilia) y el piloto tampoco lo toma solo ([PlanDeMisiones]); con
+     * «Hacer», sí.
+     */
+    val entregada: Boolean = false,
 ) {
     /** De dónde viene: tablero, eden, jornada, arma, taekwon o «» (misiones normales). */
     val origen: String get() = tipo
@@ -225,6 +231,7 @@ object LectorDeMisiones {
             // Lo que ya está en curso o lista no se acepta: su `recusa` no importa.
             rechazo = rechazo.takeIf { !o.optBoolean("aceita") && !o.optBoolean("pronta") },
             abandonada = o.optBoolean("abandonada"),
+            entregada = o.optBoolean("entregada"),
         )
     }
 
@@ -645,7 +652,11 @@ class EstadoMisionesV2 {
         c.put("executavel", est != "oferecida" || acao == "aceitar")
         c.put("repetivel", true)
         // Lo abandonaste (v1.275, como `historiaDaOferta` del juego: «Abandonado» y el botón «Retomar»): el piloto no lo toma solo.
-        if (est == "oferecida" && (m.optBoolean("abandonado") || m.optInt("guardado", 0) > 0)) c.put("abandonada", true)
+        val abandonado = est == "oferecida" && (m.optBoolean("abandonado") || m.optInt("guardado", 0) > 0)
+        if (abandonado) c.put("abandonada", true)
+        // Ya lo entregaste (v1.275, «Entregado» del juego): se puede aceptar de nuevo ahora, pero «Subir con el Tablón» no lo toma hasta la
+        // renovación de las 04:00 y el piloto tampoco solo (si no, repetía el mismo contrato sin fin y el pase o las cartas no tenían turno).
+        if (est == "oferecida" && !abandonado && m.optBoolean("entregue")) c.put("entregada", true)
         // Por qué no se puede aceptar: la `recusa` del contrato; en recarga, cuánto falta; «em-breve», que todavía no llega.
         if (!tomada && acao != "aceitar") {
             val r = m.opt("recusa").takeIf { !m.isNull("recusa") }

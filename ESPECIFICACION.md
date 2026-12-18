@@ -9848,6 +9848,8 @@ haz merge». Es la decisión 6 del plan («Misiones que el piloto toma solo», p
 - La Jornada de Midgard no tiene «aceptar» ni «recibir»: el juego la paga al completarla («… completado: la Jornada pagó la
   recompensa.»). La app la «recibía» igual; el servidor lo rechazaba y la app volvía a pedirlo a los 30 min, 1 h… hasta cada 6 h. Con
   «Hacer» en una tarjeta de la Jornada, el piloto la quería aceptar y se quedaba esperando.
+- Un contrato entregado vuelve en el juego como «Entregado», con «Aceptar de nuevo». El piloto lo aceptaba otra vez, sin fin: el que
+  elegías con «Hacer» no salía nunca de su cola.
 
 ### Qué cambia
 
@@ -9868,8 +9870,17 @@ Lo que pide hablar con alguien no lo toma, ni una misión sin objetivos (salvo e
 En el registro: «Misiones solas: el contrato «Cazar 30× Zangão» va al piloto de misiones.». De quien juega por su cuenta: «[Ana]
 Misiones solas: … va a su piloto de misiones.».
 
+Mientras el piloto caza una misión, él elige el mapa: el farmeo del equipo, las cartas y el pase esperan, como antes con lo que elegías
+tú. Con la v1.274, también los de quien juega por su cuenta.
+
 **2. Lo que eliges tú manda.**
 - Nunca toma un contrato que abandonaste. El juego tampoco: «Subir con el Tablón no toma este contrato. Usa el botón Retomar…».
+- Un contrato que ya entregaste no lo vuelve a tomar hasta la renovación de las 04:00 (hora de Brasilia), como el juego: «Ya entregaste
+  este contrato. Puedes aceptarlo de nuevo ahora; Subir con el Tablón vuelve a aceptarlo solo desde la renovación de las 04:00…».
+  - Con «Hacer», sí, como «Aceptar de nuevo».
+  - Si lo repitiera, el farmeo del equipo, las cartas y el pase, que esperan al piloto, no tendrían turno.
+  - Lo que entrega el piloto sale de su cola, también lo que elegiste tú: «Hacer» es aceptar, cazar y entregar una vez.
+  - En la ficha, la nota «Ya lo entregaste: con «Hacer», el piloto lo acepta de nuevo; solo no lo repite hasta la renovación…».
 - Lo que quitas de su cola («Quitar del piloto», «Detener») no lo vuelve a tomar. Vuelve con «Hacer», o apagando y encendiendo el
   interruptor.
 - Si tus misiones están en el estilo «Só itens», no toma la Historia ni el Prólogo. Lo que ya había tomado solo sale de la cola, sin
@@ -9935,10 +9946,12 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 
 ### Comprobado
 
-- `MisionesSolasV275Test` (núcleo, 10 pruebas):
+- `MisionesSolasV275Test` (núcleo, 11 pruebas):
   - el plan toma el Prólogo, la Historia, el contrato en curso, los de los cupos libres (el encargo y el del mapa primero) y una misión
     de habilidad;
   - no toma el contrato abandonado, el de un mapa cerrado ni el que ya no cabe;
+  - el contrato entregado: no lo toma solo; el que entrega el piloto sale de la cola (el tuyo también, una vez); con «Hacer», lo acepta
+    de nuevo;
   - con «Só itens» no toma la Historia ni el Prólogo; la que tomó solo sale sin pedir «Aventura completa», y la tuya sí lo pide;
   - un rechazo por el estilo no la hace entrar y salir de la cola;
   - lo que quitas no vuelve, lo que pides deja de ser de las tomadas solas, y «Detener» vacía la cola;
@@ -9948,6 +9961,6 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
   - qué puede hacer: con la mochila, el almacén, una tienda, un mapa abierto, subiendo de nivel; sin objetivos, solo el encargo;
   - la Jornada se caza en su mapa sin aceptarla, completa sale de la cola y ya no se recibe; bloqueada o con su mapa cerrado, espera.
 - `TodasLasMisionesTest`: lo que se hace solo ya no recibe la Jornada; los textos del Tablón.
-- El núcleo entero: 220 archivos de prueba, 1.295 pruebas, todas bien.
+- El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
 - La app (pantallas y Robolectric), con el workflow «Pruebas» de la rama. `AppRealTest`: el interruptor nuevo, de qué interruptor es
   cada línea del registro y la etiqueta «Tablón».

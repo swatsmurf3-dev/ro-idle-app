@@ -144,6 +144,42 @@ class PlanDeMisionesV275Test {
     }
 
     @Test
+    fun `un contrato entregado no se repite solo hasta la renovacion de las 04`() {
+        // El juego lo devuelve «Entregado» («Aceptar de nuevo»): Subir con el Tablón no lo toma hasta la renovación de las 04:00.
+        val entregado = """{"id":2,"estado":"oferecida","acao":"aceitar","alvoNome":"Rocker","mobId":1052,"total":20,"mapa":"mjolnir_06","entregue":true}"""
+        val libres = """{"usadas":0,"max":3}"""
+        val (l, _) = estado("", quadro(entregado, vagas = libres))
+        val m = l.misiones.single()
+        assertTrue(m.entregada); assertTrue(m.sePuedeAceptar); assertFalse(m.abandonada)
+        assertEquals(emptyList(), PlanDeMisiones.tomar(l, null, PilotoDeMisiones(), quien))
+        // Abandonado y entregado: cuenta como abandonado (el juego muestra «Retomar»).
+        assertTrue(estado("", quadro(entregado.replace("}", ",\"abandonado\":true}"), vagas = libres)).first.misiones.single().let { it.abandonada && !it.entregada })
+        // Lo tomó solo, lo aceptó, lo cazó y lo entregó: vuelve «Entregado» y sale de la cola (antes lo aceptaba otra vez, sin fin).
+        val (oferta, _) = estado("", quadro(contratos[1], vagas = libres))
+        val pronto = estado("", quadro("""{"id":2,"estado":"pronta","acao":"receber","alvoNome":"Rocker","mobId":1052,"atual":20,"total":20,"mapa":"mjolnir_06"}""")).first
+        val p = PilotoDeMisiones()
+        assertTrue(p.agregarSola("quadro-2"))
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), p.decidir(oferta, cat, "mjolnir_06", ahora = 1_000L))
+        assertEquals(PasoPiloto.Entregar("quadro-2"), p.decidir(pronto, cat, "mjolnir_06", ahora = 2_000L))
+        // El plan no lo suelta (diría «ya no se puede aceptar»): lo saca el piloto, que sabe que lo entregó.
+        assertEquals(emptyList(), PlanDeMisiones.soltar(l, null, p))
+        assertEquals(PasoPiloto.Listo, p.decidir(l, cat, "mjolnir_06", ahora = 3_000L))
+        assertFalse("quadro-2" in p.cola)
+        assertEquals(emptyList(), PlanDeMisiones.tomar(l, null, p, quien))
+        // El que elegiste tú también se hace una vez: «Hacer» es aceptar, cazar y entregar.
+        val q = PilotoDeMisiones().also { it.agregarPorTi("quadro-2") }
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), q.decidir(oferta, cat, "mjolnir_06", ahora = 4_000L))
+        assertEquals(PasoPiloto.Entregar("quadro-2"), q.decidir(pronto, cat, "mjolnir_06", ahora = 5_000L))
+        assertEquals(PasoPiloto.Listo, q.decidir(l, cat, "mjolnir_06", ahora = 6_000L))
+        // Con «Hacer» en el ya entregado, como «Aceptar de nuevo» del juego: lo acepta.
+        val r = PilotoDeMisiones().also { it.agregarPorTi("quadro-2") }
+        assertEquals(PasoPiloto.Aceptar("quadro-2"), r.decidir(l, cat, "mjolnir_06", ahora = 7_000L))
+        // Lo tomó solo y lo entregaste tú en el juego antes de que lo aceptara: sale también.
+        val t = PilotoDeMisiones().also { it.agregarSola("quadro-2") }
+        assertEquals(PasoPiloto.Listo, t.decidir(l, cat, "mjolnir_06", ahora = 8_000L))
+    }
+
+    @Test
     fun `una mision de habilidad a la vez`() {
         val (l, _) = estado(habilidades)
         val p = PilotoDeMisiones()

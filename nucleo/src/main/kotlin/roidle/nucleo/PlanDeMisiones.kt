@@ -9,7 +9,9 @@ package roidle.nucleo
  * - **Los contratos del Quadro do Éden**, hasta llenar sus vagas (3, o 1 en las faixas de un contrato a la vez): los que el piloto puede hacer
  *   (su mapa abre para su nivel; lo que piden entregar ya lo tiene, está en el almacén, lo vende una tienda o cae en un mapa abierto), primero
  *   los que se entregan ya (un encargo, o con lo que piden en la mochila) y los del mapa donde caza. También los que ya están en curso (los
- *   aceptaste en el juego o los tomó «Upar com o Quadro»). Nunca uno que abandonaste (el juego tampoco lo retoma solo).
+ *   aceptaste en el juego o los tomó «Upar com o Quadro»). Nunca uno que abandonaste (el juego tampoco lo retoma solo) ni uno que ya
+ *   entregaste: como «Subir con el Tablón», no lo repite hasta la renovación de las 04:00 (hora de Brasilia). Si no, repetía los mismos
+ *   contratos sin fin y el pase, las cartas y el farmeo del equipo, que esperan al piloto, no tenían turno.
  * - **Las misiones de habilidad de su clase** (Habilidades de quest), una a la vez, si se pueden hacer.
  *
  * Nunca lo que quitaste tú de la cola ([PilotoDeMisiones.quitadasPorTi]). Lo que toma va al final de la cola, detrás de lo que elegiste.
@@ -62,7 +64,7 @@ object PlanDeMisiones {
     /**
      * Lo que tomó solo y ya no puede hacer (los ids a quitar de la cola): la Historia si pasaste al estilo «Só itens» (si no, el piloto la
      * pasaba a «Aventura completa»), y lo que todavía no aceptó y ya no se acepta (otro contrato llenó la vaga, «uno a la vez», un rechazo, lo
-     * abandonaste). Lo aceptado sigue hasta entregarlo.
+     * abandonaste). Lo aceptado sigue hasta entregarlo; lo ya entregado lo saca el piloto.
      */
     fun soltar(lista: ListaDeMisiones?, historia: Historia?, piloto: PilotoDeMisiones): List<String> {
         val r = ArrayList<String>()
@@ -72,6 +74,8 @@ object PlanDeMisiones {
             // Si falta de la lista (entregada, o la lista llega por partes), lo resuelve el piloto.
             val m = lista?.misiones?.firstOrNull { it.id == id } ?: continue
             if (m.aceptada || m.lista) continue
+            // Ya entregado (v1.275): lo saca el piloto, que sabe que lo entregó; aquí diría «ya no se puede aceptar».
+            if (m.entregada || m.estado == "recarga") continue
             if (!m.sePuedeAceptar || m.abandonada || lista.sinVagaPara(m)) r += id
         }
         return r
@@ -84,7 +88,10 @@ object PlanDeMisiones {
             ?: pasos.firstOrNull { it.sePuedeAceptar && !lista.sinVagaPara(it) }
     }
 
-    /** Los contratos del tablero: los que ya están en curso y, en las vagas libres, los que se pueden hacer (los más rápidos primero). */
+    /**
+     * Los contratos del tablero: los que ya están en curso y, en las vagas libres, los que se pueden hacer (los más rápidos primero); no los
+     * abandonados ni los ya entregados hoy (vuelven con la renovación de las 04:00).
+     */
     private fun contratos(lista: ListaDeMisiones, piloto: PilotoDeMisiones, quien: Quien): List<Toma> {
         val cola = piloto.cola.toList()
         val tablero = lista.misiones.filter { it.origen == "tablero" }
@@ -97,7 +104,7 @@ object PlanDeMisiones {
         var libres = max - usadas - tablero.count { !it.aceptada && !it.lista && it.id in cola }
         if (libres <= 0) return r
         val candidatos = tablero.withIndex().filter { (_, m) ->
-            !m.aceptada && !m.lista && m.sePuedeAceptar && !m.abandonada && m.id !in cola && m.id !in piloto.quitadasPorTi &&
+            !m.aceptada && !m.lista && m.sePuedeAceptar && !m.abandonada && !m.entregada && m.id !in cola && m.id !in piloto.quitadasPorTi &&
                 !lista.sinVagaPara(m) && factible(m, quien)
         }
         for ((_, m) in candidatos.sortedWith(compareBy({ prioridad(it.value, quien) }, { it.index }))) {

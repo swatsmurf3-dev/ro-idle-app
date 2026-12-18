@@ -692,7 +692,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 MisionVista(m.id, m.nombre, tipoDeMision(m.origen), 0, 1, false,
                     objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, false) },
                     recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
-                    nota = notaDeJornada(m) ?: m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
+                    nota = notaDeJornada(m) ?: notaDeEntregado(m) ?: m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." },
                     entregable = false, hacer = true)
             }
     }
@@ -795,9 +795,18 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             if (enSuPiloto) "; el piloto va a cazarla ahí." else "; con «Hacer», el piloto va a cazarla ahí."
     }
 
+    /**
+     * Un contrato del Tablón que ya entregaste (v1.275, «Entregado» en el juego): se puede repetir con «Hacer»; solo, el piloto no lo repite
+     * hasta la renovación de las 04:00, como «Subir con el Tablón».
+     */
+    private fun notaDeEntregado(m: roidle.nucleo.Mision): String? = if (!m.entregada || m.aceptada) null
+        else "Ya lo entregaste: con «Hacer», el piloto lo acepta de nuevo; solo no lo repite hasta la renovación de las 04:00 (hora de " +
+            "Brasilia), como Subir con el Tablón."
+
     /** Una línea más de una misión: por qué no se acepta todavía o qué falta para entregarla. */
     private fun notaDeMision(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false): String? = when {
         m.origen == "jornada" -> notaDeJornada(m, enSuPiloto)
+        m.entregada && !m.aceptada -> notaDeEntregado(m)
         m.lista && m.armas.size > 1 -> "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
         !m.aceptada -> m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." } ?: "El piloto la acepta en cuanto el juego lo deje."
         else -> null

@@ -418,7 +418,8 @@ Con el próximo diagnóstico confirmar:
     - *Cómo:* cada 15 s el piloto toma solo lo que puede hacer: el paso del Prólogo o de la Historia, los contratos del Tablón en sus
       cupos (primero los que se entregan ya y los del mapa donde caza) y una misión de habilidad a la vez. «Puede hacer»: sus mapas abren
       para su nivel y lo que se entrega lo tiene, lo vende una tienda o cae. Lo que eliges tú manda: no toma lo que abandonaste ni lo que
-      le quitas, ni la Historia con tus misiones en «Só itens». Interruptor «Hacer las misiones solas» en Lo que hace solo; los acompañantes
+      le quitas, ni la Historia con tus misiones en «Só itens»; un contrato entregado no lo repite solo hasta la renovación de las 04:00,
+      como «Subir con el Tablón». Interruptor «Hacer las misiones solas» en Lo que hace solo; los acompañantes
       por su cuenta toman lo suyo. La Jornada avanza sola cazando; con «Hacer», el piloto la caza en su mapa sin aceptarla. El Quadro
       se llama como en el juego: «Tablón».
     - *Comprobar:* en Actividad, «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»»; ya no

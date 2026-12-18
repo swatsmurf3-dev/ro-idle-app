@@ -162,10 +162,12 @@ object LoQueHaceLaApp {
         "(y el del Prólogo), los contratos del Tablón hasta llenar sus cupos (los que se entregan ya y los del mapa donde caza, primero; " +
         "también los que aceptaste en el juego) y una misión de habilidad de su clase a la vez. Solo los que puede hacer: el mapa abre para " +
         "su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo vende una tienda o cae en " +
-        "un mapa abierto. Nunca un contrato que abandonaste ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones están en " +
+        "un mapa abierto. Nunca un contrato que abandonaste, ni uno que ya entregaste hasta la renovación de las 04:00 (hora de Brasilia), " +
+        "como «Subir con el Tablón», ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones están en " +
         "el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura completa»). La " +
         "Jornada de Midgard no hace falta: anda sola con lo que cazas en cada mapa y el juego la paga al completarla (el autopiloto ya elige " +
-        "el mapa sumando lo que paga). Mientras el piloto caza una misión, él elige el mapa: el pase y las cartas esperan. Apagado, lo que " +
+        "el mapa sumando lo que paga). Mientras el piloto caza una misión, él elige el mapa: el farmeo del equipo, las cartas y el pase " +
+        "esperan (también los de quien juega por su cuenta). Apagado, lo que " +
         "tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la prueba de clase siguen."
 
     const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
