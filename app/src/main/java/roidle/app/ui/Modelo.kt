@@ -163,6 +163,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val enCola: Int = 0,
     val historia: Boolean = false,
     val hayHistoria: Boolean = false,
+    /** Lo que falta de la Jornada de Midgard, que el piloto hace solo (v1.276; null si no falta nada o no la hace solo). */
+    val jornada: String? = null,
 )
 
 /**

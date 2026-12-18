@@ -20,6 +20,8 @@ if (que.includes('lorde')) for (const L of [70, 85, 99]) {
   out.lorde[L] = {
     espiral: solo(variante('lorde', L, c => ({ ...c, skill: 'LK_SPIRALPIERCE', nv: 5, skills: { ...c.skills, LK_SPIRALPIERCE: 5, LK_CONCENTRATION: 1, LK_PARRYING: 1 } }))),
     sinAura: solo(variante('lorde', L, c => ({ ...c, status: [] }))),
+    // v1.279: la misma, a pie (sin Montar Peco Peco ni Maestría de Caballería).
+    aPie: solo(variante('lorde', L, c => ({ ...c, montado: false, skills: Object.fromEntries(Object.entries(c.skills).filter(([k]) => !['KN_RIDING', 'KN_CAVALIERMASTERY', 'SM_ENDURE'].includes(k))) }))),
     dedicacion: solo(variante('lorde', L, c => ({ ...c, skills: { ...c.skills, LK_CONCENTRATION: 5 }, status: [...c.status, { status: 'Concentration', nivel: 5 }] }))),
   };
   if (L === 99) for (const [k, f] of [['STR', [86, 99, 99, 45, 30, 90, 35, 1]], ['DEX', [86, 99, 74, 45, 30, 90, 60, 1]], ['VIT', [86, 99, 74, 45, 60, 90, 35, 1]], ['INT', [86, 99, 74, 45, 30, 99, 45, 1]]])

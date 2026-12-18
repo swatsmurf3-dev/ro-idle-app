@@ -110,7 +110,8 @@ object Demo {
             combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
                 muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 1_240_000.0, hoy = HoyVista(190, 3_910_000, 962, 0),
-            piloto = PilotoVista("Caza 34 de 50 Wolf en Bosque de Payon para «Contrato del Tablón: Wolf».", enCola = 2, historia = true, hayHistoria = true),
+            piloto = PilotoVista("Caza 34 de 50 Wolf en Bosque de Payon para «Contrato del Tablón: Wolf».", enCola = 2, historia = true, hayHistoria = true,
+                jornada = "La Jornada de Midgard: faltan 12 misiones en 5 mapas. El piloto las hace solo, un mapa a la vez, cuando no hay otra cosa que cazar."),
             paraEmpezar = listOf(
                 MisionVista("m5", "Contrato del Tablón: Spore", "Tablón", 0, 40, false,
                     listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 0, 40, "Bosque de Payon")), recompensa = "3.200 z · 1.100 EXP base",
@@ -248,6 +249,8 @@ object Demo {
             ultimo = "Hace 40 min · Bruma: Guardé 14 objetos (la mochila quedó al 38 %)."),
         ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA,
             ultimo = "Hace 12 min · Arkan: Como Ensalada de Fuerza (FUE +1 por 20 min)."),
+        ParteAutomatica("montura", "Subirse al Peco Peco", true, roidle.app.LoQueHaceLaApp.EXPLICA_MONTURA,
+            ultimo = "Hace 2 h · Arkan: Me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido)."),
         ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM,
             ultimo = "Hace 2 h · Lumen: Registré Carta Poring y Carta Fabre."),
         ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX,

@@ -6,8 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 
-/** v1.276 (nota de parche 1.2.0, 18-dic-2026): la Torre sin Fin da 20 min por piso, 1 h 30 min por subida y cierra la entrada a las 07:30. */
-class TorreNatalV276Test {
+/** v1.281 (nota de parche 1.2.0, 18-dic-2026): la Torre sin Fin da 20 min por piso, 1 h 30 min por subida y cierra la entrada a las 07:30. */
+class TorreNatalV281Test {
     private fun utc(hhmm: String) = Instant.parse("2026-12-18T$hhmm:00Z").toEpochMilli()
 
     @Test fun `la subida dura hasta 1 h 30 min y la entrada cierra a las 07 30 de Brasilia`() {

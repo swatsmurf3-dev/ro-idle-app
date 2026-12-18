@@ -6,7 +6,7 @@ Entrego las tres builds del Cruzado, todas con `"reemplaza": true` y el mismo id
 |---|---|
 | `templario-crux` | Cruzado — Crux Divinum (espada y escudo) |
 | `templario-gc` | Cruzado — Crux Magnum (INT/VIT) |
-| `templario-lanca` | Cruzado — Lanza de dos manos (Rapidez con Lanza y Crux Divinum) |
+| `templario-lanca` | Cruzado — Lanza de dos manos en Peco Peco (Rapidez con Lanza y Crux Divinum) |
 
 Validador: `node validar.mjs salida/cruzado.json` da **0 errores y 0 avisos**.
 
@@ -234,6 +234,27 @@ Los scripts están en `BUILDS/trabajo-cruzado/`. Cada comparación tiene su `.mj
   | Alabarda +5 con Andre | 547,6 | 491,4 |
 
 - **Contra templario-crux** (mismos objetivos al 70, 85 y 99): mata un 35 % más por hora (538 contra 397) y un 40 % más con el monstruo pegando (485 contra 347). A cambio no tiene Bloqueo ni Curar.
+
+- **En el Peco Peco (v1.279).** Para Montar Peco Peco 1 y Maestría de Caballería 5 (6 puntos) deja Flagelo del Demonio 5 y un nivel
+  de Protección Divina (3 → 2); Fe 10 se queda, así no pierde HP (con Fe 9 perdería 218 al 99). Aguante ya lo tenía (4). Orden del
+  Cruzado desde Rapidez con Lanza 10: Fe 10, Medicar 1, Montar Peco Peco 1, Maestría de Caballería 5 (nivel de clase 48) y Protección
+  Divina 2. Medido con el motor de hoy (`simularSustentado`, monstruo pegando, Poción Blanca al 50 %, Rapidez con Lanza 10 puesta),
+  abates por hora contra la de antes con todo aprendido:
+
+  | nivel | monstruo (tamaño, raza) | antes, a pie | en el Peco Peco | |
+  |---|---|---|---|---|
+  | 85 | Massacre (mediano, no-muerto) | 85 | 85 | +0,5 % |
+  | 85 | Kavach Icarus (mediano) | 451 | 448 | −0,7 % |
+  | 85 | Duque Coruja (grande, demonio) | 155 | 145 | −6,5 % |
+  | 99 | Zakudam (grande) | 205 | 206 | +0,4 % |
+  | 99 | Hell Apocalypse (grande) | 83 | 85 | +1,6 % |
+  | 99 | Necromante (mediano, no-muerto) | 54 | 57 | +6,8 % |
+
+  Sumando los seis, lo mismo (+0,3 %); contra el Archdam al 99, +6 %. Contra no-muertos y demonios a pie mataría menos que antes (sin
+  Flagelo: −10 % contra Massacre y el Duque Coruja al 85, −4 % contra el Necromante al 99); montada lo recupera, salvo contra los
+  demonios. Al 85 de verdad (nivel de clase 45) la de antes aún no tenía Flagelo y la nueva aún va a pie: matan lo mismo y la nueva
+  bebe 0,7 Pociones Blancas/min más contra Massacre (le falta Protección Divina). A favor: carga 1.000 más y camina más rápido. Los
+  números de la tabla de abajo son los de antes (a pie).
 
 ## Cálculos del JSON (motor, media de 3 objetivos por nivel)
 

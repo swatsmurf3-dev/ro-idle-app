@@ -68,11 +68,14 @@ const SK_BARDO = { AC_OWL: 10, AC_VULTURE: 10, AC_CONCENTRATION: 10, AC_DOUBLE: 
 export const CASOS = {
   lorde: {
     objetivos: { 55: [1213, 1276], 70: [1213, 1072], 85: [1668, 1670], 99: [1979, 1668] },
-    trans: L => ({ job: 'Lord_Knight', equipo: EQ_LANZA(L >= 85 ? 4035 : 4092), skill: 'KN_PIERCE', nv: 10,
-      skills: { SM_SWORD: 10, SM_BASH: 10, SM_RECOVERY: 10, SM_MAGNUM: L >= 70 ? 10 : 5, SM_TWOHAND: 5, KN_SPEARMASTERY: 10, KN_PIERCE: 10, LK_AURABLADE: 5 },
+    // v1.279: en el Peco Peco con Maestría de Caballería 5 (el golpe igual de rápido que a pie). El Lord Caballero la tiene hacia el job
+    // 38 (después de Aura de Espada): al 55 (job 30) todavía caza a pie. El Caballero, hacia el job 27: al 55 (job 28) ya montado.
+    trans: L => ({ job: 'Lord_Knight', equipo: EQ_LANZA(L >= 85 ? 4035 : 4092), skill: 'KN_PIERCE', nv: 10, montado: L >= 70,
+      skills: { SM_SWORD: 10, SM_BASH: 10, SM_RECOVERY: 10, SM_MAGNUM: 5, SM_TWOHAND: 5, KN_SPEARMASTERY: 10, KN_PIERCE: 10, LK_AURABLADE: 5,
+        ...(L >= 70 ? { SM_PROVOKE: 5, SM_ENDURE: 1, KN_RIDING: 1, KN_CAVALIERMASTERY: 5, SM_MAGNUM: 10 } : {}) },
       status: [{ status: 'Aurablade', nivel: 5 }] }),
-    base: L => ({ job: 'Knight', equipo: EQ_LANZA(L >= 85 ? 4035 : 4092), skill: 'KN_PIERCE', nv: 10,
-      skills: { SM_SWORD: 10, SM_BASH: 10, SM_RECOVERY: 10, SM_MAGNUM: 10, SM_TWOHAND: 1, KN_SPEARMASTERY: 10, KN_PIERCE: 10 }, status: [] }),
+    base: L => ({ job: 'Knight', equipo: EQ_LANZA(L >= 85 ? 4035 : 4092), skill: 'KN_PIERCE', nv: 10, montado: true,
+      skills: { SM_SWORD: 10, SM_BASH: 10, SM_RECOVERY: 10, SM_MAGNUM: 10, SM_TWOHAND: 1, SM_PROVOKE: 7, SM_ENDURE: 1, KN_SPEARMASTERY: 10, KN_PIERCE: 10, KN_RIDING: 1, KN_CAVALIERMASTERY: 5 }, status: [] }),
   },
   paladino: {
     objetivos: { 55: [1196, 1117], 70: [1117, 1213], 85: [1864, 1668], 99: [1870, 1668] },
@@ -121,7 +124,7 @@ export function medirCaso(nombre, L, cual) {
   const jobNivel = (trans ? JOB_T : JOB_N)[L];
   const por = c.objetivos[L].map(alvo => {
     const municion = typeof cfg.municion === 'function' ? cfg.municion(alvo) : (cfg.municion ?? null);
-    const m = (skill, status) => medir({ job: cfg.job, nivel: L, jobNivel, atr, equipo: cfg.equipo, skills: cfg.skills, status, ...(skill ? { skill, nv: cfg.nv } : {}), alvo, municion });
+    const m = (skill, status) => medir({ job: cfg.job, nivel: L, jobNivel, atr, equipo: cfg.equipo, skills: cfg.skills, status, ...(skill ? { skill, nv: cfg.nv } : {}), alvo, municion, montado: !!cfg.montado });
     let con = m(cfg.skill, cfg.status), sin = m(null, cfg.status);
     // Buffs que el SP no alcanza a mantener (Visión Real del Atirador): arriba solo una parte del tiempo.
     const caros = cfg.status.filter(s => s.status === 'Truesight');

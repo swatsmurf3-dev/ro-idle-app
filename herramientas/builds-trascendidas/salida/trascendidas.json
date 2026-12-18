@@ -9,8 +9,8 @@
     "Swordman_High",
     "Lord_Knight"
    ],
-   "nombre": "Lord Caballero — Lanza, Perforar y Aura de Espada (a pie)",
-   "resumen": "Lo que sigue al renacer de «Caballero — Lanza y Perforar con INT (a pie)»: el mismo Perforar sostenido con INT, más Aura de Espada 5, los 52 puntos de atributo de más y los 69 puntos de habilidad del Lord Caballero (20 más que el Caballero). Mata un 20–35 % más que el Caballero al mismo nivel.",
+   "nombre": "Lord Caballero — Lanza, Perforar y Aura de Espada (en Peco Peco)",
+   "resumen": "Lo que sigue al renacer de «Caballero — Lanza y Perforar con INT (en Peco Peco)»: el mismo Perforar sostenido con INT, más Aura de Espada 5, los 52 puntos de atributo de más y los 69 puntos de habilidad del Lord Caballero (20 más que el Caballero), y otra vez en el Peco Peco desde la Maestría de Caballería 5. Mata un 18–30 % más que el Caballero al mismo nivel.",
    "fases": [
     [
      1,
@@ -123,6 +123,22 @@
      5
     ],
     [
+     6,
+     5
+    ],
+    [
+     8,
+     1
+    ],
+    [
+     63,
+     1
+    ],
+    [
+     64,
+     5
+    ],
+    [
      7,
      10
     ],
@@ -139,25 +155,25 @@
      5
     ],
     [
-     60,
+     58,
      10
     ],
     [
-     58,
-     10
+     57,
+     3
     ]
    ],
    "habilidades": [
     [
      1,
      9,
-     "Habilidades Básicas",
+     "Habilidad Básica",
      "NV_BASIC"
     ],
     [
      2,
      10,
-     "Pericia con Espada",
+     "Maestría de Espada",
      "SM_SWORD"
     ],
     [
@@ -181,13 +197,13 @@
     [
      55,
      10,
-     "Pericia con Lanza",
+     "Maestría de Lanza",
      "KN_SPEARMASTERY"
     ],
     [
      3,
      5,
-     "Pericia con Espada de Dos Manos",
+     "Maestría de Mandoble",
      "SM_TWOHAND"
     ],
     [
@@ -195,6 +211,24 @@
      5,
      "Aura de Espada",
      "LK_AURABLADE"
+    ],
+    [
+     8,
+     1,
+     "Aguante",
+     "SM_ENDURE"
+    ],
+    [
+     63,
+     1,
+     "Montar Peco Peco",
+     "KN_RIDING"
+    ],
+    [
+     64,
+     5,
+     "Maestría de Caballería",
+     "KN_CAVALIERMASTERY"
     ],
     [
      7,
@@ -221,41 +255,43 @@
      "KN_AUTOCOUNTER"
     ],
     [
-     60,
-     10,
-     "Rapidez con Dos Manos",
-     "KN_TWOHANDQUICKEN"
-    ],
-    [
      58,
      10,
      "Puñalada de Lanza",
      "KN_SPEARSTAB"
+    ],
+    [
+     57,
+     3,
+     "Blandir Lanza",
+     "KN_BRANDISHSPEAR"
     ]
    ],
    "porque": [
-    "Perforar sigue siendo el ataque: 7 SP y 3 golpes contra Grandes. Perforar en Espiral 5 (pide además Montar Peco Peco) cuesta 30 SP y contra Grandes no pega más (3.585 por uso contra Zakudam al 99; Perforar, 3.986): con el SP que regenera, el Lord Caballero mata con ella menos de la mitad (467 contra 1.031 abates/hora al 99, sumando Zakudam y Archdam).",
-    "Aura de Espada 5 cuesta 25 SP por minuto y suma 100 de daño a cada golpe: contra el Grand Orc al 70, Perforar pasa de 2.675 a 3.245 por uso. Abates: +7 % al 70, +14 % al 85 y +7 % al 99. Lanza Dínamo no compensa: sus 40 SP por minuto salen de Perforar y baja la DEF (−19 % al 70, −12 % al 85, −5 % al 99).",
-    "Los 52 puntos de más: DEX 30 hasta el 20 (rinde un 4 % más que STR 40), STR 45 y DEX 35 al 40, INT 49 al 55 y STR después. Al 99, AGI 54 (el Caballero, 45) rinde el 96 % del mejor reparto probado (89/42/30/83/35/1) con un 44 % menos de Pociones Blancas (7,3 contra 13,0 por minuto).",
-    "Contra el Caballero de la misma build (misma lanza y objetivos, abates por hora): 774 contra 581 al 55 (+33 %), 935 contra 777 al 70 (+20 %), 953 contra 707 al 85 (+35 %) y 1.031 contra 817 al 99 (+26 %).",
-    "Habilidades: Espadachín T con los 39 puntos de antes del cambio (Pericia con Espada, Golpe Fulminante, Aumentar Recuperación de HP, Impacto Explosivo 5 y Pericia con Espada de Dos Manos 4, que con Golpe Fulminante 5 son lo que pide Aura de Espada). Del Lord Caballero: Pericia con Lanza 1 y Perforar 10 primero (job 1–11), Pericia con Lanza 10, Aura de Espada 5 y después relleno que el bot no usa mal."
+    "Perforar sigue siendo el ataque: 7 SP y 3 golpes contra Grandes. Perforar en Espiral 5 cuesta 30 SP y contra Grandes no pega más (3.585 por uso contra Zakudam al 99; Perforar, 4.054): con el SP que regenera, el Lord Caballero mata con ella menos de la mitad (472 contra 1.038 abates/hora al 99, sumando Zakudam y Archdam).",
+    "Aura de Espada 5 cuesta 25 SP por minuto y suma 100 de daño a cada golpe: contra el Grand Orc al 70, Perforar pasa de 2.732 a 3.302 por uso. Abates: +1 % al 70, +10 % al 85 y +6 % al 99. Lanza Dínamo no compensa: sus 40 SP por minuto salen de Perforar y baja la DEF (−16 % al 70, −10 % al 85, −3 % al 99).",
+    "Los 52 puntos de más: DEX 30 hasta el 20 (rinde un 4 % más que STR 40), STR 45 y DEX 35 al 40, INT 49 al 55 y STR después. Al 99, AGI 54 (el Caballero, 45) rinde el 95 % del mejor reparto probado (89/42/30/83/35/1) con un 44 % menos de Pociones Blancas (7,3 contra 13,0 por minuto).",
+    "En el Peco Peco (Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Mandoble Acelerado 10, que con lanza no sale): el golpe va igual de rápido que a pie, la Maestría de Lanza da 5 por nivel en vez de 4 y al Mediano le pega como al Grande. Contra la misma build a pie (abates por hora): +3 % al 70 (+1 % contra Kaho), +3 % al 85 (+4 % contra Dimik (Vento)) y +1 % al 99 (+2 % contra Zakudam y +0 % contra Archdam). Además carga 1.000 más.",
+    "Contra el Caballero de la misma build (misma lanza y objetivos, los dos en el Peco Peco desde la Maestría de Caballería 5; abates por hora): 774 contra 643 al 55 (+20 %), 967 contra 821 al 70 (+18 %), 978 contra 750 al 85 (+30 %) y 1.038 contra 841 al 99 (+23 %).",
+    "Habilidades: Espadachín T con los 39 puntos de antes del cambio (Pericia con Espada, Golpe Fulminante, Aumentar Recuperación de HP, Impacto Explosivo 5 y Pericia con Espada de Dos Manos 4, que con Golpe Fulminante 5 son lo que pide Aura de Espada). Del Lord Caballero: Pericia con Lanza 1 y Perforar 10 primero (job 1–11), Pericia con Lanza 10, Aura de Espada 5, Provocar 5, Aguante 1, Montar Peco Peco 1 y Maestría de Caballería 5 (hacia el job 38) y después relleno que el bot no usa mal."
    ],
    "cuidados": [
-    "No aprende Perforar en Espiral, Lanza Dínamo ni Berserk, a propósito: las dos primeras gastan el SP de Perforar, y Berserk no deja beber pociones y deja el HP al mínimo al terminar (la app no la pone en el bot). Tampoco Montar Peco Peco: la app no alquila el Peco Peco.",
+    "No aprende Perforar en Espiral, Lanza Dínamo ni Berserk, a propósito: las dos primeras gastan el SP de Perforar, y Berserk no deja beber pociones y deja el HP al mínimo al terminar (la app no la pone en el bot).",
+    "En el Peco Peco desde la Maestría de Caballería 5 (Lord Caballero job 38, hacia el 62): la app la sube sola, gratis, como el botón «Montar» de la mochila; antes caza a pie. Aguante 1 está solo porque Montar Peco Peco lo pide: la app no lo usa (es para los tanques).",
     "Aura de Espada la mantiene el bot puesta como apoyo propio (25 SP por minuto).",
     "Perforar llega a 10 hacia el 52 (Lord Caballero job 11); antes caza con Golpe Fulminante o con Perforar a medias.",
     "Al renacer el equipo queda en la mochila: la Alabarda pide nivel 33 y la Armadura Metálica el 40. El plan de equipo y cartas por nivel es el de la build del Caballero.",
     "Calculada con el motor de combate del juego: monstruo pegando y Pociones Blancas al 50 % del HP, y el SP de Aura de Espada descontado. Nivel de clase simulado con la ruta de caza: Espadachín T job 40 hacia el 51; la 2ª trascendida job 30 al 55, 47 al 70, 62 al 85 y 70 hacia el 95."
    ],
    "calculos": [
-    "Nv 55 · Grand Orc (1213) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 2.768 por uso · 6,3 abates por minuto · 381 abates por hora; atributos 49/1/21/49/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 30; HP 4.112, SP 328; 8,6 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 28, 49/1/21/40/35/1): 294 abates por hora, 8,2 pociones/min",
-    "Nv 55 · Raydric Arqueiro (1276) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 1.839 por uso · 6,6 abates por minuto · 394 abates por hora; atributos 49/1/21/49/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 30; HP 4.112, SP 328; 11,6 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 28, 49/1/21/40/35/1): 286 abates por hora, 11,4 pociones/min",
-    "Nv 70 · Grand Orc (1213) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 3.245 por uso · 8,5 abates por minuto · 511 abates por hora; atributos 65/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 47; HP 7.017, SP 442; 7,0 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 45, 58/2/30/60/35/1): 458 abates por hora, 6,7 pociones/min",
-    "Nv 70 · Kaho (1072) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 2.424 por uso · 7,1 abates por minuto · 425 abates por hora; atributos 65/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 47; HP 7.017, SP 442; 5,0 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 45, 58/2/30/60/35/1): 319 abates por hora, 5,0 pociones/min",
-    "Nv 85 · Archdam (1668) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Hidra · 4.269 por uso · 9,6 abates por minuto · 573 abates por hora; atributos 68/21/30/83/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 62; HP 10.209, SP 609; 8,9 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 65/21/30/80/35/1): 453 abates por hora, 9,6 pociones/min",
-    "Nv 85 · Dimik (Vento) (1670) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Hidra · 1.857 por uso · 6,3 abates por minuto · 380 abates por hora; atributos 68/21/30/83/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 62; HP 10.209, SP 609; 7,3 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 65/21/30/80/35/1): 254 abates por hora, 7,5 pociones/min",
-    "Nv 99 · Zakudam (1979) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Hidra · 3.986 por uso · 6,1 abates por minuto · 368 abates por hora; atributos 74/54/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 70; HP 13.762, SP 736; 7,1 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 74/45/30/90/35/1): 294 abates por hora, 10,9 pociones/min",
-    "Nv 99 · Archdam (1668) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Hidra · 4.369 por uso · 11,1 abates por minuto · 663 abates por hora; atributos 74/54/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 70; HP 13.762, SP 736; 0,3 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 74/45/30/90/35/1): 523 abates por hora, 4,2 pociones/min"
+    "Nv 55 · Grand Orc (1213) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 2.768 por uso · 6,3 abates por minuto · 381 abates por hora; atributos 49/1/21/49/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 30; HP 4.112, SP 328; 8,6 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 28, 49/1/21/40/35/1): 304 abates por hora, 8,2 pociones/min",
+    "Nv 55 · Raydric Arqueiro (1276) · Perforar 10 con Aura de Espada 5 · Alabarda +5 con Esqueleto Obrero · 1.839 por uso · 6,6 abates por minuto · 394 abates por hora; atributos 49/1/21/49/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 30; HP 4.112, SP 328; 11,6 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 28, 49/1/21/40/35/1): 339 abates por hora, 11,4 pociones/min",
+    "Nv 70 · Grand Orc (1213) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Esqueleto Obrero · 3.302 por uso · 9,0 abates por minuto · 538 abates por hora; atributos 65/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 47; HP 7.017, SP 442; 7,0 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 45, 58/2/30/60/35/1): 458 abates por hora, 6,7 pociones/min",
+    "Nv 70 · Kaho (1072) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Esqueleto Obrero · 2.715 por uso · 7,2 abates por minuto · 430 abates por hora; atributos 65/1/30/60/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 47; HP 7.017, SP 442; 5,0 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 45, 58/2/30/60/35/1): 364 abates por hora, 5,0 pociones/min",
+    "Nv 85 · Archdam (1668) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Hidra · 4.338 por uso · 9,7 abates por minuto · 585 abates por hora; atributos 68/21/30/83/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 62; HP 10.209, SP 609; 8,9 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 65/21/30/80/35/1): 458 abates por hora, 9,6 pociones/min",
+    "Nv 85 · Dimik (Vento) (1670) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Hidra · 2.055 por uso · 6,6 abates por minuto · 394 abates por hora; atributos 68/21/30/83/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 62; HP 10.209, SP 609; 7,3 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 65/21/30/80/35/1): 292 abates por hora, 7,5 pociones/min",
+    "Nv 99 · Zakudam (1979) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Hidra · 4.054 por uso · 6,2 abates por minuto · 374 abates por hora; atributos 74/54/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 70; HP 13.762, SP 736; 7,1 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 74/45/30/90/35/1): 304 abates por hora, 10,9 pociones/min",
+    "Nv 99 · Archdam (1668) · Perforar 10 con Aura de Espada 5, en el Peco Peco · Alabarda +5 con Hidra · 4.437 por uso · 11,1 abates por minuto · 664 abates por hora; atributos 74/54/30/90/35/1 (STR/AGI/VIT/INT/DEX/LUK), Lord Caballero job 70; HP 13.762, SP 736; 0,3 Pociones Blancas/min con el monstruo pegando. El Caballero de la misma build (job 50, 74/45/30/90/35/1): 537 abates por hora, 4,2 pociones/min"
    ]
   },
   {

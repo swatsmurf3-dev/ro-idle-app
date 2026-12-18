@@ -17,7 +17,7 @@ class BalanceV206Test {
 
     @Test fun losDatosSonDelMotorDelContenido279() {
         val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
-        // v1.276: el contenido 279 (278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
+        // v1.281: el contenido 279 (278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
         // v1.210).
         assertEquals(279, j.getJSONObject("motor").getInt("contenido"))
     }

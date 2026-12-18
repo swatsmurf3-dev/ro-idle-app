@@ -6,7 +6,7 @@ Se entregan las tres builds con `"reemplaza": true` y el mismo id de la app:
 |---|---|
 | `cavaleiro-tyr` | Caballero — Impacto de Tyr (espada de dos manos) |
 | `cavaleiro-agi` | Caballero — AGI y golpe normal con Rapidez (sin gastar SP) |
-| `cavaleiro-lanca` | Caballero — Lanza y Perforar con INT (a pie) |
+| `cavaleiro-lanca` | Caballero — Lanza y Perforar con INT (en Peco Peco desde la v1.279) |
 
 Validador: `node validar.mjs salida/caballero.json` da **0 errores y 3 avisos**, uno por build y del mismo tipo. Dicen que la Hoja (el arma de la fase «Inicio») pide nivel 2 y la fase empieza en el 1. Se quedan así: ninguna espada se puede usar al nivel 1 (todas piden nivel 2, y la Hoja también la usa el Aprendiz). Poner antes una daga solo serviría para un nivel que dura minutos.
 
@@ -22,7 +22,7 @@ Scripts y resultados: `BUILDS/trabajo-caballero/`. `generar.mjs` arma el JSON. `
   - Vigor solo se mantiene en el TANQUE y, a nivel 1, cuesta 60 SP/min;
   - no se reserva SP para un buff propio como la Rapidez;
   - compra Poción Azul (50 z) hasta 200 por 1,5 h si el SP no alcanza;
-  - no alquila el Peco Peco.
+  - no alquila el Peco Peco (desde la v1.279 se sube sola con Montar Peco Peco y Maestría de Caballería 5: no hace falta alquilarlo).
 
 ## Hallazgos que deciden las tres builds
 1. **El SP manda en las dos builds de habilidad.** Con INT 1, un Caballero al 70 regenera 22,5 SP/min: Impacto de Tyr sale 1 vez por minuto y la Rapidez se come 10 de esos 22,5. Cada 6 de INT suma +7,5 SP/min (INT 35 = 60/min, INT 60 = 105/min, INT 90 = 150/min).
@@ -146,10 +146,31 @@ Rejilla (`grid-lanca.txt`, `cand-lanca.txt`):
 Habilidades:
 - **Espadachín:** Pericia con Espada 10 → Golpe Fulminante 5 → Recuperación 10 → Golpe Fulminante 10 → Impacto Explosivo 10 → Pericia en Dos Manos 1 → Provocar 8.
 - **Caballero:** Pericia con Lanza 1 → Perforar 10 → Pericia con Lanza 10 → Bumerán 5 → Contraataque 5 → Rapidez 10 → Estocada 9.
+- **Desde la v1.279:** Espadachín con Provocar 7 y Aguante 1; Caballero: Maestría de Lanza 1 → Perforar 10 → Maestría de Lanza 10 → Montar Peco Peco 1 → Maestría de Caballería 5 → Lanza Bumerán 5 → Contraataque 5 → Puñalada de Lanza 10 → Blandir Lanza 3 (sin Mandoble Acelerado).
 
 Perforar va antes que la maestría porque es el ataque. Pericia en Dos Manos 1 solo abre Contraataque y Rapidez, que son relleno sin costo. Sin Montura (pide Vigor), los 49 puntos del Caballero no se pueden gastar solo en lanza más Estocada.
 
 **A pie.** Montado, Perforar haría +16 % contra Medianos (1.265 → 1.465 contra el Raydric Arquero al 70) y +2 % contra Grandes. Pero la app no alquila el Peco y Montura pide Vigor 1.
+
+**En el Peco Peco (v1.279).** En este juego el Peco Peco no se alquila: viene con Montar Peco Peco (pide Aguante 1) y se sube gratis con el
+botón «Montar» de la mochila, que la app ya usa. Montada, el golpe tarda un 50 % más, 10 % menos por nivel de Maestría de Caballería: con
+la 5, igual que a pie. Los 10 puntos de Mandoble Acelerado (con lanza no sale) pasan a Montar Peco Peco 1, Maestría de Caballería 5,
+Puñalada de Lanza 10 y Blandir Lanza 3; el de Aguante sale de Provocar (8 → 7). Medido con el motor de hoy (`simularSustentado`, monstruo
+pegando, Poción Blanca al 50 %, el equipo de la fase con sus cartas; Caballero job 30 al 70, 45 al 85 y 50 al 99), abates por hora:
+
+| nivel | monstruo (tamaño) | a pie | montada | |
+|---|---|---|---|---|
+| 70 | Grand Orc (Grande) | 457 | 457 | +0 % |
+| 70 | Kaho (Mediano) | 312 | 352 | +13 % |
+| 85 | Archdam (Grande) | 437 | 454 | +4 % |
+| 85 | Dimik (Mediano) | 250 | 286 | +14 % |
+| 85 | Choco (Pequeño) | 459 | 461 | +1 % |
+| 99 | Zakudam (Grande) | 294 | 304 | +3 % |
+| 99 | Archdam (Grande) | 523 | 537 | +3 % |
+| 99 | Penomena (Mediano) | 560 | 624 | +12 % |
+
+Perforar sube un 2 % por uso contra Grandes (la Maestría de Lanza da 5 por nivel en vez de 4) y un 15 % contra Medianos (les pega como a
+Grandes). La misma build a pie mata igual que la de antes: Mandoble Acelerado no salía con lanza. Además carga 1.000 más.
 
 Equipo y cartas (`equipo-lanca.txt`, porcentajes sobre la Alabarda +5 al 70/85/99):
 

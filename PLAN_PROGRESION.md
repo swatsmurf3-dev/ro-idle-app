@@ -24,11 +24,11 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer (la Jornada avanza sola cazando) | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275 |
-| Praças | EXP y Zeny de a uno | v1.13x |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278 |
+| Praças | EXP y Zeny de a uno; la principal entra también con el piloto de misiones cazando (menos en una prueba de cambio de clase) | v1.13x, v1.280 |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
-| Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta) | v1.179, v1.274 |
+| Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
 | App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
@@ -424,6 +424,39 @@ Con el próximo diagnóstico confirmar:
       se llama como en el juego: «Tablón».
     - *Comprobar:* en Actividad, «Misiones solas: el contrato «Cazar …» va al piloto de misiones.» y después «Aceptando «Cazar …»»; ya no
       «Jornada de Midgard: recibo …». Detalle en `ESPECIFICACION.md`, sección v1.275.
+41. ✓ v1.276 · **Todas las misiones que puede hacer, solas.** Angel: «Sigue sin hacerlas, debo seleccionar una por una...».
+    - *Lo que pasaba:* la Jornada, los contratos ya entregados, las demás misiones de habilidad y las páginas del Álbum seguían con
+      «Hacer», de a una; «Para empezar» las mostraba todas.
+    - *Cómo:* el piloto tiene dos niveles. Primero lo de antes más todas las misiones de habilidad y las páginas del Álbum. Después, de
+      relleno, la Jornada (un mapa a la vez: el que hace, el de donde caza o el de más nivel sin riesgo, sin los MVP) y, sin Jornada, los
+      contratos de cazar que el juego deja aceptar de nuevo. Lo de relleno cede al pase, a las cartas y al farmeo del equipo, y deja 6 h
+      un mapa donde se muere 2 veces en una hora o no avanza en 30 min. «Para empezar» muestra solo lo que necesita algo tuyo, y la
+      Jornada queda en una línea debajo del piloto.
+    - *Comprobar:* en Actividad, «Misiones solas: la Jornada en … (N misiones) va al piloto de misiones…»; en la ficha, «La Jornada de
+      Midgard: faltan …». Detalle en `ESPECIFICACION.md`, sección v1.276.
+42. ✓ v1.277 · **Las cartas, aparte de las misiones.** Angel: «Las cartas deben ser aparte, no en misiones».
+    - *Lo que pasaba:* las cartas del álbum iban antes que el pase, y lo de relleno del piloto (la Jornada, los contratos que se repiten)
+      les cedía el mapa. Como casi siempre falta alguna carta, ni el pase ni la Jornada tenían turno.
+    - *Cómo:* el orden es el primer nivel del piloto, el farmeo del equipo, el pase, lo de relleno y, al final, las cartas: solo cuando ni
+      el pase ni el piloto de misiones tienen nada que cazar. Si cazaban una carta cuando le toca a lo de relleno, la dejan y el piloto se
+      queda con el mapa. Al entrar, las cartas esperan hasta 2 min el estado del pase. «Ahora» ya no dice «POR UNA MISIÓN» con el pase
+      cazando. Los acompañantes por su cuenta, igual con lo suyo.
+    - *Comprobar:* en Actividad, «Cartas: dejo … por ahora: las misiones van antes…» o «Cartas: espero: …»; la tarjeta del piloto ya no
+      dice «primero las cartas del álbum». Detalle en `ESPECIFICACION.md`, sección v1.277.
+43. ✓ v1.279 · **El Peco Peco: subirse solo cuando conviene.** Angel: «He visto que algunos traen una montura, ¿puedes investigar si se
+    puede implementar el conseguirla y usarla?».
+    - *Lo que dice el juego:* la única montura es el Peco Peco (Caballero, Cruzado, Lord Caballero, Paladín). No se alquila: viene con
+      Montar Peco Peco (pide Aguante 1) y se sube gratis con el botón «Montar» de la mochila (`CZ_RAGIDLE_MONTAR_PECO`, 4003). Montado:
+      +1.000 de peso, camina más rápido, con lanza pega más, Blandir Lanza sale; pero el golpe tarda un 50 % más, menos un 10 % por nivel
+      de Maestría de Caballería.
+    - *Cómo:* se sube sola si sabe Montar Peco Peco y montado no pega más lento (Maestría de Caballería 5) o su bot usa Blandir Lanza;
+      con el bot cazando, fuera de mandados y sin ir a renacer; se apaga en Ajustes › Lo que hace solo («Subirse al Peco Peco»). Con el
+      motor: con Caballería 5 nunca mata menos, con lanza hasta +15 %.
+    - *Conseguirla* (Angel: «Sí, cambia la build del Caballero y mide la del Cruzado»): la build de lanza del Caballero aprende Aguante 1,
+      Montar Peco Peco 1 y Maestría de Caballería 5 en vez de Mandoble Acelerado 10 (+0 a +4 % contra Grandes, +12 a +14 % contra
+      Medianos), y su Lord Caballero también (+1 a +3 %). El Cruzado de lanza (Angel: «Si»), sin Flagelo del Demonio y con Protección
+      Divina 2 (Fe 10 se queda): mata lo mismo de media (+7 % contra el Necromante, −6,5 % contra el Duque Coruja) y carga 1.000 más.
+    - *Comprobar:* en Actividad, «Peco Peco: me subo (…)». Detalle en `ESPECIFICACION.md`, sección v1.279.
 
 ---
 
@@ -784,6 +817,21 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 
   Quedan como propuesta: la Torre sin Fin con «Cada uno por su cuenta» (un grupo solo para subir) y un modo del autopiloto por
   personaje. Detalle en `ESPECIFICACION.md`, sección v1.274.
+- ✓ v1.278 · **10.5 Lo de cada uno, para todos** (pedido del 18-dic: «si activo algunas opciones solo las está aplicando a la
+  principal… y ahora también es individual»):
+  - los interruptores (Pase, Cartas, Farmear el equipo, «Recalcular ahora») llegan a los acompañantes sin la principal en la app;
+  - el equipo de cada uno espera solo por lo suyo, y sin la principal en la app se calcula el de cada acompañante
+    (`EquipoDeCadaUno`);
+  - «en el grupo de otro líder» frena solo a la principal;
+  - los acompañantes del grupo toman sus misiones solos;
+  - las plazas «de a uno» cuentan solo a los del grupo;
+  - lo que pides en la ficha de uno ya no le cae a otro.
+
+  Quedan para decidir: la principal y sus plazas con las misiones solas (sí: v1.280, 10.6), y los del grupo con el líder en el
+  navegador. Detalle en `ESPECIFICACION.md`, sección v1.278.
+- ✓ v1.280 · **10.6 La principal, a sus plazas con el piloto de misiones** (Angel: «Sí, deja que la principal vaya a sus plazas»): entra
+  aunque el piloto tenga algo, como los acompañantes, y la misión sigue al volver; solo una prueba de cambio de clase va primero
+  (`LoDeCadaUno.pilotoYLaPlaza`). Detalle en `ESPECIFICACION.md`, sección v1.280.
 
 ---
 
@@ -815,12 +863,19 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 6. ✓ v1.275, sí (Angel: «faltan las de la jornada, tablero entre otras») · **Misiones que el piloto toma solo** (pregunta de v1.214;
    en v1.215 no se tomó): ¿pone la Historia y los contratos del tablero en su cola sin que se lo pidas? Toma solo el Prólogo, la Historia,
    los contratos del Tablón que puede hacer (en sus cupos) y una misión de habilidad a la vez; se apaga en Lo que hace solo › «Hacer las
-   misiones solas». La Jornada no se toma: avanza sola cazando y el juego la paga.
+   misiones solas». La Jornada no se toma: avanza sola cazando y el juego la paga. v1.276 (Angel: «Sigue sin hacerlas»): también todas
+   las de habilidad, las páginas del Álbum y, de relleno (cuando no hay otra cosa que cazar), la Jornada y los contratos que se repiten.
+   v1.277 (Angel: «Las cartas deben ser aparte, no en misiones»): lo de relleno ya no espera a las cartas; ellas van después de las misiones.
 7. **La quest de la Culinária** (Charles Orleans, Madeleine Chu y Chulsoo): para hacerla sola, la app necesita dónde está cada uno
    (mapa y coordenadas) y qué se contesta en cada diálogo. No viene en nada que la app pueda leer (v1.215).
 8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el
    Consertar Arma de un Ferreiro del grupo) y pague? Recomiendo que sí, cuando se vea en vivo la primera pieza rota, para conocer el
    diálogo y el precio.
-9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
-   11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
-   ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.
+9. ✗ no (Angel, 18-dic: «No») · **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo
+   personaje que ya existía el 11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con
+   Dos Manos Nv 6 y lanza). La app no lo hace sola (como dice la fase 3.2: nunca resetear sola). Si lo haces tú en el Hipnotizador, la
+   app vuelve a gastar los puntos con el orden de su build. Después de esa fecha vuelve a costar 1.000.000 de zeny.
+10. ✓ v1.279, sí (Angel: «Si») · **El Peco Peco en el Cruzado de lanza.** El Caballero de lanza ya lo aprende (Angel lo pidió). El
+   Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
+   (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
+   carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).

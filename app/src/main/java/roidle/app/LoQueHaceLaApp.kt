@@ -16,14 +16,15 @@ import android.content.Context
 object LoQueHaceLaApp {
     /**
      * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
-     * «Hacer las misiones solas»).
+     * «Hacer las misiones solas»; v1.279, «Subirse al Peco Peco»).
      */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
 
     fun encendida(c: Context, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
         "armazem" -> Preferencias.armazemAutomatico(c)
         "culinaria" -> Preferencias.culinariaAutomatica(c)
+        "montura" -> Preferencias.montarSolo(c)
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
@@ -61,6 +62,7 @@ object LoQueHaceLaApp {
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
             "armazem" -> Preferencias.guardarArmazemAutomatico(c, encender)
             "culinaria" -> Preferencias.guardarCulinariaAutomatica(c, encender)
+            "montura" -> Preferencias.guardarMontarSolo(c, encender)
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
@@ -86,7 +88,7 @@ object LoQueHaceLaApp {
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
-            // El equipo, el armazém y las praças se leen en vivo en cada revisión.
+            // El equipo, el armazém, las praças y el Peco Peco se leen en vivo en cada revisión.
         }
     }
 
@@ -130,6 +132,14 @@ object LoQueHaceLaApp {
         "30 min; tras 3 quemadas seguidas, 1 h sin cocinar. No hace la quest del chef Charles Orleans (los kits y los libros los " +
         "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
 
+    const val EXPLICA_MONTURA = "Para el Caballero, el Cruzado, el Lord Caballero y el Paladín. El Peco Peco no se alquila: viene con " +
+        "la habilidad Montar Peco Peco (pide Aguante 1) y se sube gratis, como con el botón «Montar» de la mochila del juego. Montado carga " +
+        "1.000 más y camina más rápido; con lanza, la Maestría de Lanza da 5 por nivel y al mediano le pega como al grande; Blandir Lanza " +
+        "solo sale así. Pero el golpe tarda un 50 % más, 10 % menos por nivel de Maestría de Caballería. Por eso se sube solo con la " +
+        "Maestría de Caballería 5 (pega igual que a pie) o si su bot usa Blandir Lanza; con el bot cazando, fuera de la plaza, la Torre y " +
+        "los demás viajes, y nunca cuando va a renacer (el juego pide bajarse). Si no sube, lo pide otra vez a los 10, 20 y 40 min y luego " +
+        "cada hora. Apagado, no se sube; si ya va montado, sigue montado."
+
     const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
         "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +
         "la build las guarda para encajarlas. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú."
@@ -142,7 +152,8 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Plaza de EXP (primero) o en la de Zeny, va solo (cada " +
         "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
-        "siguen cazando. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de no muertos, curando como " +
+        "siguen cazando. Con el piloto de misiones cazando, va igual y la misión sigue al volver; solo una prueba de cambio de clase va " +
+        "primero. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de no muertos, curando como " +
         "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
 
     const val EXPLICA_TORRE = "Una vez por día sube la Torre sin Fin con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
@@ -160,15 +171,18 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_MISIONES = "El piloto de misiones toma solo lo que puede hacer, detrás de lo que elijas tú: el paso de la Historia " +
         "(y el del Prólogo), los contratos del Tablón hasta llenar sus cupos (los que se entregan ya y los del mapa donde caza, primero; " +
-        "también los que aceptaste en el juego) y una misión de habilidad de su clase a la vez. Solo los que puede hacer: el mapa abre para " +
-        "su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo vende una tienda o cae en " +
-        "un mapa abierto. Nunca un contrato que abandonaste, ni uno que ya entregaste hasta la renovación de las 04:00 (hora de Brasilia), " +
-        "como «Subir con el Tablón», ni lo que quitas de su cola (vuelve si le das «Hacer»). Si tus misiones están en " +
-        "el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura completa»). La " +
-        "Jornada de Midgard no hace falta: anda sola con lo que cazas en cada mapa y el juego la paga al completarla (el autopiloto ya elige " +
-        "el mapa sumando lo que paga). Mientras el piloto caza una misión, él elige el mapa: el farmeo del equipo, las cartas y el pase " +
-        "esperan (también los de quien juega por su cuenta). Apagado, lo que " +
-        "tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la prueba de clase siguen."
+        "también los que aceptaste en el juego), las misiones de habilidad de su clase y las páginas del Álbum de Memorias. Solo lo que puede " +
+        "hacer: el mapa abre para su nivel (con el grupo, para el de menor nivel) y lo que piden entregar ya lo tiene, está en el almacén, lo " +
+        "vende una tienda o cae en un mapa abierto. Cuando no le queda otra cosa que cazar, hace de relleno la Jornada de Midgard, un mapa a la " +
+        "vez (primero el mapa donde caza; si no, el de más nivel que abre para su nivel y se caza sin riesgo; nunca contra un MVP) y, sin " +
+        "Jornada que hacer, repite los contratos de cazar que ya entregaste y el juego deja aceptar de nuevo. Lo de relleno cede al pase y " +
+        "al farmeo del equipo (van antes); las cartas van aparte, después de las misiones. Si muere dos veces en una hora en ese mapa, o " +
+        "en media hora no avanza nada, deja ese mapa 6 h y sigue con otro. Nunca un contrato que abandonaste ni lo que quitas de su cola " +
+        "(vuelve si le das «Hacer»). Si tus misiones " +
+        "están en el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura " +
+        "completa»). Mientras el piloto caza lo que no es de relleno, él elige el mapa: el farmeo del equipo, el pase y las cartas esperan " +
+        "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
+        "prueba de clase siguen."
 
     const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
         "todos los que van juntos y las hace una por una: primero el monstruo que más personajes necesitan; el grupo va al mapa donde " +
@@ -183,8 +197,9 @@ object LoQueHaceLaApp {
         "por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo se matan por hora en el mapa más rápido y seguro, " +
         "y cuántos la necesitan). Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite. " +
         "Quien juega por su cuenta busca él solo las que le faltan a su cuenta, en el mapa de su nivel donde más le caen sin riesgo, y " +
-        "no cambia de carta salvo que otra le caiga al menos 1,5 veces más rápido. Las de jefes no las busca. Va antes que el pase: con " +
-        "los dos encendidos, el pase sigue cuando no queda carta (para dejar de cazar un solo monstruo, apaga los dos)."
+        "no cambia de carta salvo que otra le caiga al menos 1,5 veces más rápido. Las de jefes no las busca. Va aparte de las misiones: " +
+        "busca cartas cuando no hay misiones que cazar, ni las del pase ni las del piloto de misiones (tampoco la Jornada de Midgard); " +
+        "mientras tanto espera."
 
     const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: " +
         "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
@@ -195,9 +210,9 @@ object LoQueHaceLaApp {
         "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +
-        "dura, las cartas y el pase esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
+        "dura, el pase y las cartas esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
         "caen sin riesgo (al menos una cada 5 h), con su Goma de Mascar si la tiene (lo que cae es suyo) y con su propio tope por día; " +
-        "también antes que sus cartas y su pase. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
+        "también antes que su pase y sus cartas. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
         "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
         "menos una pieza cada 5 h entre todos; si no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
         "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +

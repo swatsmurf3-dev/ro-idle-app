@@ -9965,10 +9965,585 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
 
-## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.276, 18-dic-2026)
+## Todas las misiones que puede hacer, solas (v1.276, 18-dic-2026)
 
-Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki 858f562d4e,
-motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»).
+**Pedido** (Angel), después de la v1.275: «Sigue sin hacerlas, debo seleccionar una por una...».
+
+### Lo que pasaba
+
+- La v1.275 tomaba solos el Prólogo, la Historia, los contratos nuevos del Tablón y una misión de habilidad. Lo demás seguía con «Hacer»,
+  de a una:
+  - la Jornada de Midgard: decenas de misiones, una por monstruo de cada mapa, cada tarjeta con su «Hacer» (arriba las empezadas, y en
+    «Para empezar» las demás);
+  - los contratos que ya entregaste: en el rango 26–40 el juego deja aceptarlos de nuevo enseguida, pero el piloto esperaba a la
+    renovación de las 04:00;
+  - las demás misiones de habilidad y las páginas del Álbum de Memorias aceptadas.
+- La Jornada no podía entrar a la cola como lo demás: siempre hay Jornada que hacer, y el Pase de Batalla, las cartas y el farmeo del
+  equipo, que esperan al piloto, no tendrían turno nunca.
+
+### Qué cambia
+
+**1. El piloto de misiones tiene dos niveles** (`PilotoDeMisiones.relleno`, `PlanDeMisiones`).
+- Primero, lo de siempre:
+  - lo que eliges con «Hacer», el Prólogo y la Historia;
+  - los contratos del Tablón que nunca entregaste y los que están en curso;
+  - los cursos del Eden y la prueba de clase.
+- Ahora también va en ese primer nivel:
+  - todas las misiones de habilidad que puede hacer (las que están en curso primero; el piloto las hace de a una, en orden);
+  - las páginas del Álbum de Memorias que ya aceptó (la app las acepta cuando caen y las entrega; el piloto caza lo que piden).
+- Después, «de relleno», cuando ya no le queda nada de lo anterior que cazar:
+  - la Jornada de Midgard, un mapa a la vez: todas las de ese mapa juntas (el bot caza a la vez a todos los monstruos que faltan ahí);
+  - sin Jornada que hacer, los contratos de cazar que ya entregaste y el juego deja aceptar de nuevo, hasta llenar las vagas. Solo si
+    no queda un contrato nuevo por tomar: esos van primero.
+- Lo de relleno cede: mientras el Pase de Batalla, las cartas del álbum o el farmeo del equipo cazan, espera. La tarjeta del piloto dice
+  por qué: «2 misiones de la Jornada y 1 contrato del Tablón esperan: primero el Pase de Batalla.».
+  - El primer nivel sigue mandando como antes: el pase, las cartas y el farmeo lo esperan.
+  - El autopiloto espera a los dos: mientras el piloto caza algo, no cambia el mapa.
+- Los contratos de entregar objetos ya entregados no se repiten solos: gastarían lo tuyo. Tampoco los encargos («Llevar el encargo»).
+
+**2. La Jornada: qué mapa.**
+- Sigue con el mapa que ya está haciendo. Si no, el mapa donde caza, si le falta algo ahí. Si no, el de más nivel de los que abren para
+  su nivel y se cazan sin riesgo: más EXP cazando y un premio mayor (600, 3.000 o 9.000 de EXP de base según el nivel del mapa).
+- «Sin riesgo» lo dice el motor de caza, con el grupo si va con ella, como el pase: «con pociones» como mucho.
+- No toma:
+  - las de los MVP (el bot no los ataca);
+  - las de un mapa o un monstruo que el catálogo no tiene: esas siguen en «Para empezar» con «Hacer»;
+  - las bloqueadas (antes de elegir profesión); si una se bloquea, sale de la cola.
+- En su mapa caza a todos los monstruos de la Jornada que faltan ahí. Antes cazaba solo el de la misión que tocaba.
+- En Actividad, una línea por mapa: «Misiones solas: la Jornada en Mjolnir 06 (2 misiones) va al piloto de misiones; la hace cuando no hay
+  otra cosa que cazar (el pase, las cartas y el farmeo del equipo van antes).».
+
+**3. Si un mapa de relleno no va, lo deja 6 h** y sigue con otro (`vetarRelleno`).
+- 2 muertes en una hora haciendo lo de relleno, tuyas o del grupo: «Piloto: moriste 2 veces en una hora en … haciendo lo de relleno (la
+  Jornada, un contrato repetido); dejo ese mapa 6 h y sigo en otro.».
+  - Con lo demás, a la tercera muerte se pausa el piloto, como antes.
+- 30 min en su mapa sin que avance nada (un monstruo que no aparece, uno que el bot no ataca): «Piloto: 30 min cazando en … sin que
+  avance; dejo ese mapa 6 h y sigo con lo demás.».
+- Un contrato repetido ya aceptado en ese mapa sigue en la cola, esperando: «… queda para más tarde (ahí no avanzaba o moriste).».
+
+**4. Lo que eliges tú manda.**
+- «Hacer» en algo de relleno lo pasa adelante, como lo demás que eliges.
+- Lo que quitas de su cola no vuelve, y «Detener» vacía la cola, también lo de relleno (como en la v1.275).
+
+**5. En la ficha, Misiones.**
+- «Para empezar» muestra solo lo que necesita algo tuyo:
+  - hablar con un NPC, un contrato abandonado, los de entregar objetos que ya entregaste;
+  - lo que todavía no puede hacer, lo que quitaste, la Jornada de los MVP.
+- Lo que el piloto hace solo ya no sale ahí con «Hacer».
+- La Jornada empezada que no está en su cola ya no sale arriba, una tarjeta por misión. En su lugar, una línea debajo del piloto: «La
+  Jornada de Midgard: faltan 12 misiones en 5 mapas. El piloto las hace solo, un mapa a la vez, cuando no hay otra cosa que cazar.».
+- Notas nuevas:
+  - la Jornada: «Avanza sola: cuenta cada monstruo que caces en …; el piloto la hace solo cuando le toque a ese mapa (con «Hacer», ya).»;
+  - el contrato entregado: «Ya lo entregaste: el piloto lo repite solo cuando no le queda Jornada que hacer; con «Hacer», lo acepta de
+    nuevo ya.».
+- Con «Hacer las misiones solas» apagado, o con la principal en el grupo de otro líder, todo queda como en la v1.275.
+
+**6. Los acompañantes.**
+- **Por su cuenta:** su piloto hace lo mismo con lo suyo: su nivel, su mochila, su mapa, y el riesgo con el motor de caza para él.
+  - Cede a su farmeo del equipo, sus cartas y su pase.
+  - A 2 muertes en una hora haciendo lo de relleno, deja ese mapa 6 h; no se pausa.
+- **Con el grupo:** siguen el primer nivel de la principal, como antes; su relleno no. El grupo va con ella a su mapa de la Jornada, y
+  ahí avanza la de todos: en el juego, lo que mata el grupo en ese mapa cuenta para cada uno.
+
+### Lo que queda (para Angel)
+
+- Los acompañantes con el grupo avanzan su Jornada solo en los mapas de la Jornada de la principal.
+- Si las cartas del álbum siempre tienen algo que cazar, lo de relleno espera siempre; la tarjeta del piloto dice por qué. Si prefieres que
+  la Jornada vaya antes que las cartas, se cambia.
+- Lo que quitaste y los mapas dejados 6 h se olvidan al reiniciar la app.
+
+### Comprobar en vivo
+
+- En Actividad:
+  - «Misiones solas: la misión de habilidad «…» va al piloto de misiones.»;
+  - «Misiones solas: la Jornada en … (N misiones) va al piloto de misiones; la hace cuando no hay otra cosa que cazar…»;
+  - con todo lo demás hecho, el piloto en el mapa de la Jornada.
+- En la ficha:
+  - «Para empezar» corto, sin la Jornada ni los contratos que hace solo;
+  - debajo del piloto, «La Jornada de Midgard: faltan …».
+- Con el pase cazando: la tarjeta del piloto dice «… esperan: primero el Pase de Batalla.».
+
+### Comprobado
+
+- `MisionesSolasV276Test` (núcleo, 10 pruebas):
+  - la Jornada de un mapa a la vez: donde caza; en la ciudad, el de más nivel que abre; con riesgo, otro; sin el MVP; sigue con el mapa
+    que tiene; sin nivel, nada; lo que quitaste no vuelve; cuántas faltan;
+  - caza en su mapa a todos los que faltan;
+  - los dos niveles: lo de relleno va detrás, «Hacer» lo pasa adelante, espera de un NPC, `decidirCada` sin relleno;
+  - cede al pase con su texto, y los estados del piloto (`ocupado`, `activo`, `soloEspera`, `enRelleno`);
+  - la muerte deja el mapa 6 h y el contrato repetido aceptado espera con su texto;
+  - 30 min sin avanzar deja el mapa y avisa;
+  - los contratos repetidos: solo sin Jornada ni contrato nuevo, los de cazar, en las vagas libres; sueltos si el juego ya no los deja
+    aceptar;
+  - las páginas del Álbum aceptadas;
+  - lo que hace solo no sale para empezar (y la Jornada de un mapa o un monstruo que el catálogo no tiene, sí);
+  - la Jornada bloqueada sale de la cola y «Detener» la vacía.
+- `MisionesSolasV275Test`, al día: todas las misiones de habilidad, el contrato entregado vuelve de relleno, la Jornada de relleno.
+- El núcleo entero: 221 clases de prueba, 1.305 pruebas, todas bien.
+- La demo de la ficha (capturas) con la línea de la Jornada debajo del piloto.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Las cartas, aparte de las misiones (v1.277, 18-dic-2026)
+
+**Pedido** (Angel), a la pregunta de la v1.276 («Si prefieres que la Jornada vaya antes que las cartas, se cambia»): «Las cartas deben ser
+aparte, no en misiones».
+
+### Lo que pasaba
+
+- La caza de la principal con su grupo iba en este orden:
+  1. el farmeo del equipo, con su tope por día;
+  2. las cartas del álbum;
+  3. el Pase de Batalla;
+  4. cuando nada de eso cazaba, lo de relleno del piloto de misiones (la Jornada de Midgard, los contratos que se repiten).
+- Casi siempre falta alguna carta común del Álbum. Con «Farmear cartas del álbum» encendido, las cartas cazaban casi siempre:
+  - el pase y la Jornada no tenían turno;
+  - la tarjeta del piloto decía «… esperan: primero las cartas del álbum.».
+- Los acompañantes por su cuenta, igual: su equipo, sus cartas y su pase, y lo de relleno de su piloto cedía a los tres.
+
+### Qué cambia
+
+**1. El orden nuevo** (`ServicioCaza.pasear`, `CazaPorSuCuenta.Tipo.antesQueElRelleno`):
+1. lo que el piloto de misiones caza de su primer nivel: lo que eliges con «Hacer», el Prólogo y la Historia, los contratos nuevos, las
+   misiones de habilidad, las páginas del Álbum. Lo demás lo espera, como antes;
+2. el farmeo del equipo, con su tope por día;
+3. el Pase de Batalla;
+4. lo de relleno del piloto de misiones: la Jornada y los contratos que se repiten;
+5. las cartas del álbum, aparte de las misiones: cuando ni el pase ni el piloto de misiones tienen nada que cazar;
+6. el autopiloto.
+
+**2. Las cartas esperan al piloto de misiones** (`cartasEsperanAlPiloto`).
+- Mientras el piloto caza algo, también lo de relleno, las cartas no buscan.
+  - En el panel del Pase de Batalla: «Ahora, cartas del álbum: Las misiones van antes: sigo cuando el piloto de misiones no tenga nada
+    que cazar.».
+- Si cazaban una carta cuando al piloto le toca lo de relleno, la dejan: el piloto se queda con el mapa y con lo que ignorabas.
+  - En Actividad, una vez: «Cartas: dejo Carta … por ahora: las misiones van antes (el piloto de misiones caza la Jornada o un contrato
+    que se repite); sigo cuando no tenga nada que cazar.».
+  - Si no cazaban ninguna: «Cartas: espero: …».
+- Lo de relleno ya no les cede el mapa. Al pase y al farmeo del equipo sí, como en la v1.276. La tarjeta del piloto ya no dice «primero
+  las cartas del álbum».
+
+**3. Al entrar, las cartas esperan al pase.**
+- El estado del pase llega unos segundos después de entrar. Hasta entonces sale «Pidiendo las misiones del pase…».
+- Las cartas lo esperan hasta 2 min: sin esa espera, el grupo iría al mapa de una carta y enseguida al del pase.
+
+**4. «Ahora» y Mapas** (`ControladorUi.misionDelPiloto`).
+- Con lo de relleno esperando (cazan el pase o el farmeo del equipo), dicen lo que se caza: «POR EL PASE», «FARMEANDO EQUIPO».
+- Antes decían «POR UNA MISIÓN». Lo que espera lo dice la tarjeta del piloto en la ficha.
+
+**5. Los acompañantes por su cuenta** (`CazaPorSuCuenta.elegir`, `ServicioCaza.cazarPorSuCuenta`).
+- El mismo orden con lo suyo: su equipo, su pase, lo de relleno de su piloto y, al final, sus cartas.
+- Lo de relleno de su piloto cede a su equipo y a su pase. Sus cartas lo esperan.
+- Lo suyo se sigue revisando cada 15 min: si le aparece algo del pase, va antes que lo de relleno.
+- Sin nada que cazar, el porqué va en ese orden: «Equipo: … Pase: … Cartas: …».
+
+**6. Los textos.**
+- «Lo que hace la app» con el orden nuevo: «Farmear cartas del álbum», «Hacer las misiones solas» y «Farmear el equipo».
+- Al encender las cartas, en Actividad: «Cartas: farmeo con el grupo las comunes del Álbum que le faltan a alguno, aparte de las misiones:
+  cuando ni el pase ni el piloto de misiones tienen nada que cazar.».
+- La línea «Cartas: espero …» va con su interruptor en Actividad, como las demás de las cartas.
+
+### Lo que queda (para Angel)
+
+- Mientras al piloto le quede algo de relleno, las cartas esperan, y puede ser mucho tiempo:
+  - la Jornada tiene decenas de misiones;
+  - en el rango 26–40, los contratos de cazar se pueden aceptar de nuevo enseguida, así que casi siempre hay uno que repetir.
+- Si prefieres que las cartas tengan su rato, se cambia. Por ejemplo: los contratos repetidos después de las cartas (la Jornada antes),
+  o una hora de cartas cada tanto.
+
+### Comprobar en vivo
+
+- Con el pase y las cartas encendidos: primero el pase («POR EL PASE» en «Ahora»). Las cartas, cuando no queda misión del pase que cazar.
+- Con Jornada que hacer:
+  - en Actividad, «Cartas: dejo … por ahora: las misiones van antes…» o «Cartas: espero: …»;
+  - el piloto en el mapa de la Jornada;
+  - en el panel del pase, «Ahora, cartas del álbum: Las misiones van antes…».
+- La tarjeta del piloto ya no dice «primero las cartas del álbum». Con el pase cazando:
+  - dice «… esperan: primero el Pase de Batalla.»;
+  - «Ahora» dice «POR EL PASE», no «POR UNA MISIÓN».
+- Un acompañante por su cuenta: su pase antes que sus cartas, y sus cartas esperan a su Jornada.
+
+### Comprobado
+
+- `CartasAparteV277Test` (núcleo, 3 pruebas):
+  - qué va antes que lo de relleno: el equipo y el pase sí, las cartas no;
+  - por su cuenta: el pase antes que las cartas, las cartas con el pase completo, y el porqué en ese orden;
+  - lo de relleno cede al pase y al farmeo del equipo y no a las cartas (`activo`).
+- `CazaPorSuCuentaV274Test` y `MisionesSolasV276Test`, al día con el orden nuevo.
+- El núcleo entero: 222 clases de prueba, 1.308 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Lo de cada uno, para todos (v1.278, 18-dic-2026)
+
+**Pedido** (Angel): «Sigue teniendo demasiadas fallas el bot, si activo algunas opciones solo las está aplicando a la principal… Y ahora
+también es individual, no solo en grupo, revisa todo el código a detalle».
+
+Se revisó todo lo que hace la app sola, personaje por personaje, en cada caso:
+- la principal en la app, a mano o en el navegador;
+- los acompañantes con el grupo, por su cuenta, o cazando aparte (su nivel, el mapa cerrado, su prueba de clase).
+
+### Lo que pasaba
+
+- **Los interruptores Pase, Cartas y Farmear el equipo** pasaban solo por la principal. Con ella a mano o en el navegador, encenderlos no
+  llegaba a nadie:
+  - los acompañantes seguían pidiendo su pase cada 30 min (y no cada minuto);
+  - quien juega por su cuenta no volvía a elegir lo suyo hasta su revisión de 15 min.
+  «Recalcular ahora» tampoco hacía nada sin ella.
+- **El equipo (comprar, el arma, el refino con el plan)** dependía entero de la principal:
+  - sin ella cazando en la app, no se calculaba el plan de nadie: ninguno compraba ni se ponía nada;
+  - con ella de viaje, muerta, en la tienda, con la config pendiente o probando un canal, esperaban todos, también los que juegan por su
+    cuenta en otro mapa;
+  - el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba) no tenía plan, y nadie lo tenía mientras el grupo del juego no se
+    formaba;
+  - la ficha de cada uno decía «Por su cuenta: su equipo», pero no era así.
+- **«En el grupo de otro líder»** frenaba el almacén, la forja y las compras de todos, no solo de la principal. Y sin la principal
+  conectada en la app, cualquier líder escrito, aunque fuera ella misma, la dejaba así.
+- **«Hacer las misiones solas»** (v1.275, v1.276): los acompañantes del grupo solo copiaban lo de la principal. Su Historia más atrás,
+  sus contratos del Tablón, sus misiones de habilidad y sus páginas del Álbum no se hacían.
+- **Las plazas:**
+  - el «de a uno» durante el pase contaba también a los que juegan por su cuenta y a los que cazan aparte: uno en su plaza en otro mapa
+    dejaba a la principal sin la suya;
+  - el que va muy por encima de la principal renacida no entraba nunca a la de EXP («voy N niveles arriba») y, si estaba adentro, lo
+    sacaban.
+- **Lo demás de cada uno:**
+  - el bot de un acompañante que quedó apagado se encendía aunque su config no estuviera guardada (la de adentro de la plaza, sin sus
+    ignorados). A la principal no le pasaba;
+  - con el mapa fijado, quien juega por su cuenta no usaba sus objetos de EXP;
+  - en el grupo de otro líder, los del grupo usaban el «mapa por la EXP» de la última vuelta;
+  - el viaje de la principal a la tienda arrastraba a los que cazan aparte;
+  - con la principal en su plaza, los del grupo sin bolsa común seguían dejando el botín «para que lo recoja tu principal», que no
+    estaba;
+  - el piloto de misiones de cada acompañante (su cola, su pausa, lo que quitaste) se perdía al cambiar de modo, soltarlo a mano y
+    volver, o detener y volver a conectar;
+  - con la app arrancada sin la principal (a mano), no se leía el límite de refino que elegiste para cada pieza ni lo medido de cada uno,
+    y el piloto de misiones de los acompañantes no sabía dónde cae más cada objeto: eso se ponía solo al arrancar la principal.
+- **La pantalla:**
+  - lo que pedías en la ficha de un acompañante que se acababa de desconectar le caía a la principal: su build, su límite, «a mano»;
+  - los botones de la ficha de un acompañante (build, piloto, misión, tienda, munición, «Ir») decían que sí aunque no estuviera
+    conectado;
+  - «Ir a cazar aquí» y «Cazar este objeto» con un acompañante que sigue al líder decían «viaja a…» y al rato volvía con el grupo;
+  - con quien juega por su cuenta, «Cazar este objeto» lo dejaba moverse enseguida a otro mapa;
+  - el arma de premio de un acompañante mandaba a un panel que es solo de la principal.
+
+### Qué cambia
+
+**1. Los interruptores llegan a todos.** Pase, Cartas, Farmear el equipo y «Recalcular ahora» se aplican aunque la principal no esté en
+la app:
+- los acompañantes piden su pase enseguida (cada minuto mientras está encendido);
+- quien juega por su cuenta vuelve a elegir lo suyo;
+- todos rehacen su config.
+
+Lo de la principal (terminar su pase o su salida) va solo con ella.
+
+**2. El equipo de cada uno espera solo por lo suyo** (`EquipoDeCadaUno`):
+- **Sin la principal cazando en la app** (a mano, el líder en el navegador, reconectando o detenida): cada 3 min se calcula el plan de
+  equipo de cada acompañante que caza, como quien caza solo, y lo que vale su zeny. Cada uno sale solo a comprar y vuelve a su mapa. Lo
+  de la principal (el mapa, su config, sus compras) no se toca.
+- **Quien caza aparte** (por su cuenta, su nivel, el mapa cerrado, su prueba) sale aunque la principal o el grupo estén ocupados. Le basta
+  estar libre, con su config confirmada y su bot encendido.
+- **Los que van con la principal** esperan a que ella y el grupo estén libres y a estar en su mapa y canal, como antes. En «Progresión»:
+  «Ana: espera a que tu principal esté libre (en un mandado, de viaje, muerta o con la config pendiente)».
+- **Ponerse algo de la mochila** no espera a nadie (no se mueve).
+- **Con la principal ocupada**, en «Automático» el mapa y la config esperan a la vuelta siguiente. El equipo de cada uno, no.
+- **Plan para todos los que cazan aparte:** el que se separa del grupo y todos mientras el grupo del juego no se forma tienen su plan (antes
+  ninguno). Si el cálculo de la principal no vale porque cambió su contexto, el plan de los acompañantes se queda en su ficha.
+
+**3. En el grupo de otro líder, solo la principal espera.** El almacén y la forja de los acompañantes siguen («Forja: Redingo: estás en el
+grupo de otro líder» solo de ella). Sin la principal conectada en la app, no se la cuenta en el grupo de otro (`LoDeCadaUno`).
+
+**4. «Hacer las misiones solas», también con el grupo.** El piloto de cada acompañante del grupo toma lo suyo como el de la principal:
+- su paso del Prólogo y de la Historia, sus contratos del Tablón, sus misiones de habilidad y sus páginas del Álbum;
+- con el nivel del de menor nivel del grupo (el mapa tiene que abrirles a todos), su mochila y el mapa del grupo;
+- lo de cazar lo caza el grupo con el piloto de la principal, como su Historia desde la v1.264;
+- lo de relleno (v1.276: la Jornada, los contratos que se repiten) no: su Jornada avanza con lo que caza el grupo y, en su piloto, frenaría
+  al pase de la principal como algo del grupo (lo mismo que no se le copia de ella).
+
+En el registro: «[Ana] Misiones solas: el contrato «Cazar 30× Zangão» va a su piloto de misiones (lo caza el grupo).». Lo copiado de la
+principal sale con ella. Lo que tomó él no.
+
+**5. Las plazas.**
+- Durante el pase, «de a uno» cuenta solo a los que cazan con el grupo. Uno por su cuenta, atrasado, con el mapa cerrado o en su prueba
+  sola ni espera ni hace esperar.
+- El que va muy por encima de la principal renacida (fuera de los niveles del grupo) entra a la de EXP sin esperar a nadie.
+
+**6. Lo demás de cada uno.**
+- El bot de un acompañante que quedó apagado se enciende solo con su config guardada, sin config pendiente y sin probar un canal, como el
+  de la principal.
+- Los objetos de EXP:
+  - de quien juega por su cuenta, en el mapa que le fijaste si tiene un bono que aprovechar;
+  - en el grupo de otro líder o sin la principal en la app, los del grupo no usan el «mapa por la EXP» de la última vuelta.
+- El viaje de la principal a la tienda no arrastra a los que cazan aparte, salvo el que pides para todos.
+- Con la principal en su plaza, los del grupo sin bolsa común recogen lo suyo.
+- El piloto de misiones de cada acompañante sigue al reconectarse la misma cuenta y personaje en su ranura (su cola, su pausa, lo que
+  quitaste), como el de la principal.
+- El límite de refino de cada pieza, lo medido de cada personaje y dónde cae más cada objeto se cargan al arrancar el servicio, con o sin
+  la principal.
+
+**7. La pantalla.**
+- Lo que pides para un personaje que ya no está («No lo encuentro.») no le cae a otro.
+- Los botones de la ficha de un acompañante dicen «No está conectado.» si no está.
+- «Ir a cazar aquí» y «Cazar este objeto» con un acompañante que sigue al líder: «Ana va con el grupo de Redingo: lo sigue a su mapa. Para
+  mandarlo solo a otro mapa, ponlo «Por su cuenta» en su ficha.».
+- Con quien juega por su cuenta, «Cazar este objeto» lo deja ahí media hora, como «Ir a cazar aquí».
+- El arma de premio de un acompañante: «Elige el arma de premio en el juego: su piloto la elige solo si una es del tipo de su build.».
+- El piloto de un acompañante del grupo con la principal fuera de la app dice por qué espera: «tu principal no se juega en la app y al
+  grupo lo lleva el líder; para que haga lo suyo, ponlo «Por su cuenta»».
+
+### Lo que queda (para Angel)
+
+- **La principal y sus plazas con las misiones solas.** Desde la v1.276 lo de relleno (la Jornada, los contratos repetidos) ya no la
+  frena, pero con «Hacer las misiones solas» el piloto de la principal casi siempre tiene algo más (la Historia, los contratos nuevos) y,
+  mientras tanto, ella no entra a sus plazas: «el piloto de misiones decide el mapa». Los acompañantes sí entran. Propuesta: que vaya como
+  con el pase (el tiempo de la plaza es del día; la misión sigue después). ¿La dejo ir?
+- **Con el líder en el navegador**, los acompañantes del grupo siguen al líder: no hacen su pase, sus cartas, su farmeo ni sus misiones
+  (ahora lo dicen). Propuesta: que, mientras la principal no esté en la app, cada uno haga lo suyo como «Por su cuenta» sin marcarlo.
+- **El arma de premio de un acompañante**, desde su ficha (hoy, en el juego, si ninguna es del tipo de su build).
+- **El plan de equipo sin la principal** trata a todos como si cazaran solos (reciben los golpes y matan solos): con el grupo del
+  navegador, la app no sabe el papel de cada uno.
+- **Más trabajo para el piloto de la principal:** lo que el piloto de cada acompañante toma solo lo caza el grupo, así que con varios
+  acompañantes el piloto tiene más trabajo y el pase, las cartas y el farmeo esperan más.
+
+### Comprobar en vivo
+
+- **Con la principal a mano o en el navegador** y un acompañante cazando:
+  - en Ajustes › Lo que hace solo › Comprar y refinar equipo, «Revisado: …» con sus motivos, o «Última acción: comprar para Ana — …»;
+  - en Actividad, «Progresión [Ana]: …».
+- **Encender el Pase con la principal a mano:** quien juega por su cuenta pasa a cazar su misión del pase.
+- **En el grupo de otro líder:** los acompañantes van al almacén y a la forja; «Forja:» solo dice de la principal «estás en el grupo de
+  otro líder».
+- **Misiones de los del grupo:** en Actividad, «[Ana] Misiones solas: … va a su piloto de misiones (lo caza el grupo).».
+- **Las plazas con el pase:** uno por su cuenta en su plaza ya no deja a la principal sin la suya.
+
+### Comprobado
+
+- `LoDeCadaUnoV278Test` (núcleo, 7 pruebas):
+  - quien caza aparte compra con la principal de viaje, en otro grupo o fuera de la app, y espera solo por lo suyo;
+  - el del grupo sin la principal en la app sale solo y con ella espera a que esté libre, a estar con ella y al grupo;
+  - la principal en el grupo de otro líder se frena ella sola;
+  - ponerse algo de la mochila no espera al grupo ni a su bot;
+  - «en el grupo de otro líder» solo con la principal conocida y otro nombre;
+  - «de a uno a la plaza» solo cuenta a los del grupo;
+  - lo que el acompañante tomó solo no sale cuando la principal deja lo suyo.
+- El núcleo entero, con la v1.277 de `main` mezclada (las cartas, aparte de las misiones): 223 clases de prueba, 1.315 pruebas, todas bien.
+- La app, en «Pruebas» (con la v1.277 de `main` mezclada): compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK
+  final se arma.
+
+## El Peco Peco: las builds de lanza lo aprenden y la app se sube sola (v1.279, 18-dic-2026)
+
+**Pedido** (Angel): «He visto que algunos traen una montura, ¿puedes investigar si se puede implementar el conseguirla y usarla?».
+Y después: «Sí, cambia la build del Caballero y mide la del Cruzado». Al Cruzado medido (sin Flagelo del Demonio, o dejarlo a pie) y a
+entregarla: «Si».
+
+### Lo que dice el juego
+
+- La única montura es el **Peco Peco**: «no existe la montura universal (SC_ALL_RIDING): el único animal de montura es el Peco Peco»
+  (texto del juego). La montan el Caballero, el Cruzado, el Lord Caballero y el Paladín.
+- **Conseguirla:** no se alquila ni se compra. Viene con la habilidad **Montar Peco Peco** (Montaria, `KN_RIDING`, nivel máximo 1), que
+  pide Aguante 1. El glosario de la wiki: «Ela vem com a habilidade de montaria da classe». Los NPC de alquiler («Alquiler de Peco
+  Peco») siguen en Prontera, pero no hacen falta.
+- **Usarla:** en la mochila del juego hay un botón «Montar / Desmontar» que sale solo con Montar Peco Peco aprendida (`estadoDoBotao`
+  del cliente). «Montar» manda `CZ_RAGIDLE_MONTAR_PECO` (4003, solo el opcode, desde el 01-nov), gratis. «Desmontar» manda
+  `CZ_REQ_CARTOFF`, el que ya usaba la app para renacer (v1.200).
+- El servidor lo rechaza si no la aprendiste («Necesitas aprender la habilidad Montar Peco Peco…»), si ya vas montado, con una fantasía
+  puesta («no se puede montar estando disfrazado») o cuando no deja («No puedes montar ahora»).
+- **Lo que hace montado** (motor del juego, `pc_isriding`; ya lo contaba la app desde las v1.240 y v1.243):
+  - +1.000 de peso máximo y camina más rápido, como con Aumentar AGI;
+  - con lanza, la Maestría de Lanza da 5 por nivel en vez de 4, y al mediano le pega como al grande;
+  - Blandir Lanza solo sale montado;
+  - pero el golpe tarda un 50 % más. Cada nivel de Maestría de Caballería quita un 10 %: con el 5, igual que a pie.
+- Para renacer hay que bajarse (eso ya lo hacía la app sola, v1.200).
+
+### Medido con el motor del juego
+
+Los monstruos por hora con la build de la app, a pie y montado (`simularSustentado`, con el monstruo pegando y Poción Blanca al 50 %).
+Montado, con Montar Peco Peco y la Maestría de Caballería que se indica:
+
+| Build y monstruo | Caballería 0 | Caballería 3 | Caballería 5 |
+|---|---|---|---|
+| Caballero de lanza (Perforar), 85, Archdam (grande) | −8 % | −6 % | +4 % |
+| Caballero de lanza, 99, Zakudam (grande) | −5 % | −3 % | +3 % |
+| Caballero de lanza, 99, Penomena (mediano) | −7 % | +6 % | +11 % |
+| Caballero de lanza, 85, Choco (pequeño) | −17 % | −9 % | 0 % |
+| Caballero de Golpe Expansivo (mandoble), 99, Zakudam | −27 % | −21 % | 0 % |
+| Caballero de Golpe Expansivo, 99, Penomena | −34 % | −34 % | 0 % |
+
+Con la Maestría de Caballería 5 nunca mata menos que a pie, y con lanza mata hasta un 14 % más (además del peso). Sin ella, casi siempre
+mata menos. El Cruzado de lanza, con sus cuentas de puntos, está en el punto 6.
+
+### Lo que pasaba
+
+- La app sabía si ibas montado (el ícono «Riding») y lo contaba en el combate, y se bajaba sola para renacer. Pero nunca se subía.
+- Ninguna build de la app aprende Montar Peco Peco. La de lanza del Caballero va «a pie» (v1.156: «la app no alquila el Peco Peco»): sin
+  Aguante, no puede aprenderla. La del Cruzado tiene Aguante, pero sus 49 puntos de Cruzado ya están gastados.
+
+### Qué cambia
+
+**1. Se sube sola cuando conviene** (`Montura`, `Sesion.ticMontura`). Con el mismo pedido que el botón «Montar» de la mochila, si:
+- sabe Montar Peco Peco;
+- y montado no pega más lento (Maestría de Caballería 5), o su bot usa Blandir Lanza, que solo sale montado;
+- y el bot está cazando con la conexión estable, fuera de mandados (praça, Torre, Maestro, tienda, refino…) y sin morir ni viajar.
+
+En Actividad: «Peco Peco: me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido).» o «Peco
+Peco: me subo (su bot usa Blandir Lanza, que solo sale montado; el golpe tarda un 30% más).». Si no sube (el juego no deja), lo pide
+otra vez a los 10, 20 y 40 min, y luego cada hora: «Peco Peco: lo pido otra vez…». Si te bajas (en el juego), se vuelve a subir.
+
+Sin la Maestría de Caballería 5 ni Blandir Lanza en su bot no se sube. Si ya vas montado (lo hiciste tú), no te baja.
+
+En Ajustes › Lo que hace solo hay un interruptor nuevo, «Subirse al Peco Peco» (encendido de fábrica; «Todo automático» lo enciende y lo
+apaga con los demás). Apagado, no se sube; si ya va montado, sigue montado. En Actividad, sus líneas salen con la etiqueta de esa parte,
+como las de la Cocina.
+
+**2. Para renacer no se sube.** Con el renacimiento disponible y la build que elegiste siguiendo por él, no se sube. Así no se pelea con
+la bajada que pide el juego. Si la build termina en esa clase, se queda montado.
+
+**3. El bit de la montura.** El estado del personaje (`ZC_STATE_CHANGE`, `effectState` con `RIDING`, el que mira el botón del juego)
+también dice si va montado, como el ícono «Riding» (27). Así lo sabe aunque ese ícono no llegue.
+
+**4. La build de lanza del Caballero lo aprende** (`cavaleiro-lanca`, ahora «Caballero — Lanza y Perforar con INT (en Peco Peco)»):
+- Espadachín: Provocar 7 (antes 8) y Aguante 1, que pide Montar Peco Peco. La app no usa Aguante: es para los tanques.
+- Caballero: Maestría de Lanza 1 → Perforar 10 → Maestría de Lanza 10 → **Montar Peco Peco 1 → Maestría de Caballería 5** → Lanza
+  Bumerán 5 → Contraataque 5 → Puñalada de Lanza 10 → Blandir Lanza 3. Sale Mandoble Acelerado 10, que con lanza no sale.
+- Llega a la Maestría de Caballería 5 en el nivel de clase 27 de Caballero; desde ahí la app la sube sola (punto 1).
+- Medido con el motor (`simularSustentado`, monstruo pegando, Poción Blanca al 50 %, el equipo de la fase con sus cartas; Caballero job
+  30 al 70, 45 al 85 y 50 al 99), abates por hora:
+
+| nivel | monstruo (tamaño) | a pie | en el Peco Peco | |
+|---|---|---|---|---|
+| 70 | Grand Orc (grande) | 457 | 457 | +0 % |
+| 70 | Kaho (mediano) | 312 | 352 | +13 % |
+| 85 | Archdam (grande) | 437 | 454 | +4 % |
+| 85 | Dimik (mediano) | 250 | 286 | +14 % |
+| 85 | Choco (pequeño) | 459 | 461 | +1 % |
+| 99 | Zakudam (grande) | 294 | 304 | +3 % |
+| 99 | Archdam (grande) | 523 | 537 | +3 % |
+| 99 | Penomena (mediano) | 560 | 624 | +12 % |
+
+  A pie mata igual que la de antes (Mandoble Acelerado no salía con lanza). Además carga 1.000 más y camina más rápido. Los textos de la
+  guía (resumen, por qué, cuidados y una nota en cada cálculo del 70, 85 y 99) lo cuentan; el informe, `builds-calculadas/salida/caballero.md`.
+
+**5. El Lord Caballero también** (la parte de después del renacimiento de la misma build, «Lord Caballero — Lanza, Perforar y Aura de
+Espada (en Peco Peco)»). Sin esto, al renacer volvía a ir a pie. Después de Aura de Espada 5: Provocar 5, Aguante 1, Montar Peco Peco 1 y
+Maestría de Caballería 5 (Lord Caballero job 38, hacia el 62); al final Blandir Lanza 3 en vez de Mandoble Acelerado 10. Medido con
+`builds-trascendidas` (`montado` en el arnés y la variante «a pie»): +3 % al 70, +3 % al 85 y +1 % al 99, sumando sus dos monstruos;
+gana menos que el Caballero porque Aura de Espada ya le hace matar a cada monstruo con los mismos Perforar. Contra el Caballero (los dos
+en el Peco Peco): +20 % al 55, +18 % al 70, +30 % al 85 y +23 % al 99 (antes, a pie los dos: +20–35 %). Los números del Lord a pie son
+los mismos que tenía el repositorio.
+
+**6. La build de lanza del Cruzado también** (`templario-lanca`, ahora «Cruzado — Lanza de dos manos en Peco Peco (Rapidez con Lanza y
+Crux Divinum)»). Le faltaban 6 puntos de Cruzado para Montar Peco Peco 1 y Maestría de Caballería 5 (Aguante ya lo tenía, 4):
+- Deja Flagelo del Demonio 5 y un nivel de Protección Divina (3 → 2). Fe 10 se queda. Es la opción A que se propuso (sin Flagelo del
+  Demonio), mejor: allí Fe bajaba a 9 (−218 de HP al 99) y Protección Divina se quedaba en 3; medido, el nivel de Protección Divina no
+  cambia los monstruos por hora y da casi las mismas pociones (+0,3 Pociones Blancas/min contra Massacre), así que no pierde HP.
+- Orden del Cruzado desde Aceleración de Lanza 10: Fe 10, Medicar 1 (como antes), **Montar Peco Peco 1, Maestría de Caballería 5**
+  (nivel de clase 48 de Cruzado) y Protección Divina 2. Hasta ahí caza a pie.
+- Medido igual que el Caballero (Aceleración de Lanza 10 puesta; Cruzado job 45 al 85 y 50 al 99), contra los monstruos de sus cálculos,
+  abates por hora contra la de antes con todo aprendido:
+
+| nivel | monstruo (tamaño, raza) | antes, a pie | en el Peco Peco | |
+|---|---|---|---|---|
+| 85 | Massacre (mediano, no-muerto) | 85 | 85 | +0,5 % |
+| 85 | Kavach Icarus (mediano) | 451 | 448 | −0,7 % |
+| 85 | Duque Coruja (grande, demonio) | 155 | 145 | −6,5 % |
+| 99 | Zakudam (grande) | 205 | 206 | +0,4 % |
+| 99 | Hell Apocalypse (grande) | 83 | 85 | +1,6 % |
+| 99 | Necromante (mediano, no-muerto) | 54 | 57 | +6,8 % |
+
+  Sumando los seis, lo mismo (+0,3 %); contra el Archdam al 99, +6 %. Contra los demonios pierde lo del Flagelo. Al 85 de verdad (nivel
+  de clase 45) la de antes aún no tenía Flagelo y la nueva aún va a pie: matan lo mismo y la nueva bebe 0,7 Pociones Blancas/min más
+  contra Massacre (le falta Protección Divina). Lo que gana es el peso (+1.000) y caminar más rápido; HP, el mismo. Los textos de la guía
+  (resumen, por qué, cuidados, las notas del 85 y el 99) lo cuentan; el informe, `builds-calculadas/salida/cruzado.md`. Si apagas
+  «Subirse al Peco Peco», a pie mata un 4 % menos que antes contra el Necromante (sin Flagelo).
+
+### Lo que queda (para Angel)
+- **Quien ya es Caballero con los puntos gastados** (KnightSkuner, con Mandoble Acelerado 6) no tiene de dónde sacar los 7 puntos: la
+  app no reinicia habilidades. Con el reset gratis hasta el 10/01/2027 (decisión 9 del plan), la app los vuelve a gastar con el orden
+  nuevo. Un Caballero con puntos libres aprende Aguante 1 y sigue por Montar Peco Peco. Lo mismo un Cruzado de lanza que ya aprendió
+  Flagelo del Demonio: sin el reset se queda a pie.
+- **Cuándo bajarse.** Montado sin la Maestría de Caballería 5 (lo subiste tú) pega más lento; la app no te baja. Lo dice la nota del
+  cálculo: «montado: golpe un 50% más lento (Maestría de Caballería Nv 0)».
+
+### Comprobar en vivo
+
+- Con un Caballero o Cruzado con Montar Peco Peco y Maestría de Caballería 5: en Actividad, «Peco Peco: me subo (…)», y en el juego el
+  personaje sobre el Peco Peco. El peso máximo sube 1.000.
+- Si sale «Peco Peco: lo pido otra vez…», el juego no lo dejó: mirar el mensaje del juego en el chat.
+- Un Caballero de la build de lanza: en Espadachín aprende Provocar 7 y Aguante 1; en Caballero, después de Maestría de Lanza 10, Montar
+  Peco Peco y Maestría de Caballería 5. En Builds, el nombre dice «(en Peco Peco)».
+- Un Cruzado de la build de lanza: después de Aceleración de Lanza 10, Fe 10, Medicar 1, Montar Peco Peco y Maestría de Caballería 5;
+  no aprende Flagelo del Demonio. En Builds, «Cruzado — Lanza de dos manos en Peco Peco…».
+
+### Comprobado
+
+- `MonturaV279Test` (núcleo, 12 pruebas):
+  - cuándo conviene: sin Montar Peco Peco nunca; con Maestría de Caballería 5 sí; con menos, solo si el bot usa Blandir Lanza;
+  - el pedido es el del botón del juego (4003, 2 bytes) y los reintentos van a 10, 20, 40 y 60 min;
+  - la sesión se sube una vez tras el minuto de red estable, no lo vuelve a pedir montada y se sube otra vez si la bajan;
+  - si no sube, lo pide a los 10, 20 y 40 min;
+  - sin la Maestría de Caballería 5 no se sube, y con Blandir Lanza en el bot sí;
+  - sin Montar Peco Peco, con el renacimiento cerca, con el interruptor apagado o con el bot apagado, no;
+  - el bit de la montura del estado del personaje cuenta como el ícono «Riding» (solo el suyo);
+  - la build de lanza del Caballero y su Lord Caballero aprenden Aguante 1, Montar Peco Peco 1 y Maestría de Caballería 5 (sin Mandoble
+    Acelerado), con ellas la app se sube, y el orden: Montar Peco Peco y la Maestría de Caballería después de Maestría de Lanza 10 (el
+    Lord, después de Aura de Espada 5); uno de antes con puntos libres aprende primero Aguante;
+  - la build de lanza del Cruzado aprende Montar Peco Peco 1 y Maestría de Caballería 5, con Fe 10, Protección Divina 2 y sin Flagelo
+    del Demonio; con ellas la app se sube; el orden desde Aceleración de Lanza 10 (Fe, Medicar, Montar, Caballería, Protección Divina), y
+    uno de antes con Protección Divina 3 sigue por Montar Peco Peco.
+- La app: la lista de interruptores lleva «montura» después de la Cocina (`AppRealTest`), y la línea «Peco Peco: me subo (…)» de
+  Actividad es de ese interruptor (`Registro.automatismoDe`). En «Pruebas».
+- El núcleo entero, con lo de `main` (v1.276 a v1.278) adentro: 224 archivos de prueba, 1.327 pruebas, todas bien.
+- Las builds: `node validar.mjs salida/caballero.json`, 0 errores (los 3 avisos de siempre, el arma del nivel 1); `node validar.mjs
+  salida/cruzado.json`, 0 errores y 0 avisos; `node validar.mjs salida/trascendidas.json` (la carpeta de `preparar.py` con la build del
+  Caballero nueva), 0 errores y 0 avisos. En `juego.json` solo cambian `cavaleiro-lanca` (en `buildsCalculadas` y en
+  `buildsTrascendidas`) y `templario-lanca` (en `buildsCalculadas`).
+- Las medidas son con el motor de la copia de hoy (contenido 279, el de la adaptación abierta); `main` tiene el 278. Los números del Lord
+  Caballero a pie salen iguales a los que tenía el repositorio.
+- Es la v1.279: la v1.276, la v1.277 y la v1.278 ya están en `main` (las misiones solas, las cartas aparte y lo de cada uno para
+  todos); la adaptación abierta (PR #16, la Torre sin Fin de la 1.2.0 y la Navidad de Lutie) también dice v1.276.
+
+## La principal, a sus plazas con el piloto de misiones (v1.280, 18-dic-2026)
+
+**Pedido** (Angel), a la propuesta de la v1.278: «Sí, deja que la principal vaya a sus plazas».
+
+### Lo que pasaba
+
+Con el piloto de misiones activo, la principal no entraba a sus plazas: «el piloto de misiones decide el mapa». Con «Hacer las misiones
+solas», el piloto casi siempre tiene algo (la Historia, los contratos nuevos, las misiones de habilidad), así que su tiempo libre de cada
+día en la Plaza de EXP y la de Zeny se perdía. Los acompañantes sí entraban. Desde la v1.276, lo de relleno (la Jornada, los contratos
+repetidos) ya no la frenaba, pero lo demás sí.
+
+### Qué cambia
+
+- **La principal va a su plaza aunque el piloto de misiones tenga algo**, como los acompañantes. El tiempo de la plaza es del día y se
+  pierde; la misión sigue al volver.
+- Mientras está adentro, el piloto espera: no la saca ni la manda a otro mapa. Al terminar, vuelve al mapa donde cazaba (con la config de
+  antes) y el piloto sigue.
+- **Solo una prueba de cambio de clase va primero**, como con los acompañantes, sea la suya o la de uno del grupo que caza con ella. Si le
+  toca el turno en la fila, lo suelta: «Plaza de EXP: me tocó en la fila, pero el piloto de misiones caza tu prueba de cambio de clase
+  (va primero); suelto el lugar.».
+- Lo demás sigue igual:
+  - con el pase o las cartas, de a uno con los del grupo;
+  - en una salida arriesgada no se va.
+- En Ajustes › Lo que hace solo › «Usar las plazas de EXP y Zeny»: «Con el piloto de misiones cazando, va igual y la misión sigue al
+  volver; solo una prueba de cambio de clase va primero.».
+
+### Comprobar en vivo
+
+- Con «Hacer las misiones solas» y tiempo libre hoy en su plaza, la principal entra a la fila y, con el turno, a la plaza. En Actividad, lo
+  de siempre de la plaza; el piloto dice lo que hace al volver.
+
+### Comprobado
+
+- `PlazaConElPilotoV280Test` (núcleo, 4 pruebas):
+  - con el piloto cazando una misión, o sin piloto, va;
+  - su prueba de cambio de clase o la de uno del grupo va primero;
+  - una prueba en la cola con el piloto en pausa no la frena.
+- El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.281, 18-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki
+858f562d4e, motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»). Empezó como v1.276; `main` usó
+ese número y los siguientes, y esta trae adentro hasta la v1.280.
 
 ### Qué cambió en el juego
 
@@ -10018,12 +10593,12 @@ en la ventana del evento (`NatalDeLutie`, `CampanasDeLutie`):
 
 ### Comprobado
 
-- `TorreNatalV276Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
-- `NatalDeLutieV276Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
+- `TorreNatalV281Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
+- `NatalDeLutieV281Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
   inválidos), y que los otros eventos siguen aparte; reclamar una vez; el canje del más barato que alcanza, de a uno; lo rechazado; el
   canje hecho; sin Campanas, con el evento cerrado o pasado el 10-ene, nada.
 - El núcleo entero en la sesión: 222 clases de prueba, 1.303 pruebas, todas bien.
 - `TorreTest`: las horas y los textos nuevos, y la ventana `regras.serverSave` de 10:30 a 12:00 UTC.
 - `BalanceV206Test` y `AdaptacionV273Test`: el motor 279.
-- En la sesión el núcleo no se pudo compilar (Maven Central contestó 429 a la descarga de `org.json` y `junit`). En «Pruebas»
-  (corrida 50310820095): el núcleo, las pruebas de la app (pantallas y Robolectric), las capturas y el APK final, todo bien.
+- En «Pruebas» (corrida 50340042394, antes de mezclar la v1.280 de `main`): el núcleo, las pruebas de la app (pantallas y
+  Robolectric), las capturas y el APK final, todo bien.

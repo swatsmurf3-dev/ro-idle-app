@@ -34,12 +34,13 @@ node validar.mjs salida/trascendidas.json   # 0 errores para entregar
 ```
 
 - `arnes.mjs`: puntos con los 52 de más, la medida «hora» del motor (monstruo pegando, Poción Blanca al 50 % del HP) y el SP de los
-  buffs propios cobrado aparte.
+  buffs propios cobrado aparte. Con `montado` (v1.279), en el Peco Peco: el Lord Caballero desde el 70 y su base, el Caballero, en
+  todos los niveles (los dos con Montar Peco Peco y Maestría de Caballería 5).
 - `numeros.mjs`: las fases de cada build y de su base, cómo reparte la app los puntos nivel por nivel (`atributosAl`), el nivel de
   clase supuesto (`JOB_T`, `JOB_N`) y los casos (monstruos, equipo, habilidades por nivel).
 - `variantes.mjs`: todos los números que citan los textos (la build contra su base, y las variantes probadas: Perforar en Espiral,
-  Lanza Dínamo, Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento, DEX o AGI primero en el Ministril y la
-  Gitana, la LUK de la Gitana para Beso de Diosa…).
+  Lanza Dínamo, el Lord Caballero a pie (v1.279), Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento, DEX o
+  AGI primero en el Ministril y la Gitana, la LUK de la Gitana para Beso de Diosa…).
   `verificar.mjs` los imprime para revisar.
 - `nivel-de-clase.mjs`: el nivel de clase por nivel base con la ruta de caza del juego, normal y trascendido.
 - `validar.mjs`: lo que el juego no permite o la app no puede seguir (árbol y requisitos del camino trascendido, los 39 puntos de
