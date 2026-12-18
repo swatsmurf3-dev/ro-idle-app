@@ -10538,3 +10538,66 @@ repetidos) ya no la frenaba, pero lo demás sí.
   - una prueba en la cola con el piloto en pausa no la frena.
 - El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.
 - La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Lo que hace solo, elegido para cada uno (v1.281, 18-dic-2026)
+
+**Pedido** (Angel): «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que haga automáticamente».
+
+### Lo que pasaba
+
+Cada interruptor de Ajustes › Lo que hace solo era para todos o para nadie. Con el pase encendido, lo pedían todos; con «Hacer las
+misiones solas», todos tomaban las suyas; con las plazas, todos hacían fila. No había forma de dejar, por ejemplo, a la principal sin
+plazas y a los acompañantes con ellas, o a un acompañante sin almacén.
+
+### Qué cambia
+
+- **En la ficha de cada uno, una parte nueva: «Hace solo».** Tiene cada interruptor de Ajustes › Lo que hace solo, con el suyo:
+  - Comprar y refinar equipo, Farmear el equipo, Misiones del Pase de Batalla y Farmear cartas del álbum;
+  - Hacer las misiones solas, Usar las plazas de EXP y Zeny y Guardar en el almacén de la Kafra;
+  - Comer y cocinar, Subirse al Peco Peco, Registrar cartas del álbum y Gastar puntos del Codex.
+
+  La Torre sin Fin no está: sube con los 4 o no sube.
+- **El de Ajustes manda.** Apagado ahí, no lo hace nadie, y la ficha lo dice debajo («Apagado en Ajustes: no lo hace nadie»). Encendido
+  ahí, cada uno lo hace salvo que se lo apagues en su ficha («Apagado solo aquí: los demás lo hacen»).
+- Debajo de cada interruptor de Ajustes, a quiénes se lo apagaste: «… · Apagado en la ficha de Bruma».
+- Se guarda por el nombre del personaje: vale para la principal y para cada acompañante, en el grupo o por su cuenta, y sigue al volver a
+  abrir la app.
+- Lo que hace cada uno apagado en su ficha:
+  - **Comprar y refinar equipo**: no compra, no refina, no encaja cartas ni se pone nada de la mochila. La forja tampoco saca del almacén
+    sus materiales.
+  - **Farmear el equipo**: sus piezas no se buscan al elegir la salida; va con el grupo igual. Si nadie del grupo lo tiene, el grupo no
+    sale («nadie del grupo farmea su equipo»). Por su cuenta, no sale a buscar las suyas.
+  - **Misiones del Pase de Batalla**: no pide su pase seguido y sus misiones no cuentan al elegir qué cazar; va con el grupo igual. Si
+    nadie del grupo lo tiene: «Nadie del grupo hace las misiones del pase (apagadas en su ficha).».
+  - **Farmear cartas del álbum**: sus cartas no cuentan al elegir qué farmear; va con el grupo igual.
+  - **Hacer las misiones solas**: su piloto no toma nada por su cuenta y lo que había tomado sale de su cola; lo que elegiste tú sigue. En
+    el grupo, lo que la principal tomó sola no se le copia.
+  - **Usar las plazas**: no hace fila. Si estaba en la fila, la deja («le apagaste las plazas en su ficha»); si ya está adentro, termina su
+    tiempo.
+  - **Guardar en el almacén**, **Comer y cocinar**, **Subirse al Peco Peco**, **Registrar cartas del álbum** y **Gastar puntos del
+    Codex**: él no lo hace; los demás, sí.
+- Se aplica en el momento: lo de su sesión (álbum, Codex, Peco Peco, pedir el pase) cada segundo; el pase, las cartas y el farmeo se
+  vuelven a elegir; las misiones salen de su piloto; la Cocina se revisa. En Actividad: «Bruma: «Usar las plazas de EXP y Zeny» apagado
+  en su ficha.».
+
+### Comprobar en vivo
+
+- En la ficha de la principal, «Hace solo» › apagar «Usar las plazas de EXP y Zeny». La principal deja la fila (o no entra); los
+  acompañantes siguen yendo. En Ajustes, debajo de las plazas: «Apagado en la ficha de …».
+- En la ficha de un acompañante del grupo, apagar «Misiones del Pase de Batalla»: deja de pedir su pase y el grupo caza lo que les falta
+  a los demás.
+
+### Comprobado
+
+- `LoQueHaceCadaUnoV281Test` (núcleo, 7 pruebas):
+  - lo hace con el de Ajustes y el suyo encendidos;
+  - se guarda por nombre, sin mayúsculas ni espacios de más; sin nombre o con la Torre no cambia;
+  - se guarda y se lee (lo roto, nada);
+  - los interruptores son los de Ajustes menos la Torre, con sus nombres;
+  - a quiénes se les apagó, para decirlo en Ajustes;
+  - con el farmeo apagado en su ficha, sus piezas no cuentan (`PlanDeFarmeo.Integrante.buscaPiezas`).
+- `AppRealTest.loQueHaceSoloSeEligePorPersonaje` (la app de verdad, Robolectric): la parte «Hace solo» en la ficha; apagar las plazas se
+  guarda por su nombre, se ve en su ficha y en Ajustes; con el de Ajustes apagado lo dice; la Torre y una ficha que ya no está no cambian
+  nada; encenderlo lo devuelve.
+- Capturas: `12b-hace-solo` y `12c-hace-solo-apagado` (`CapturasTest`), `21-real-hace-solo` y `21-real-hace-solo-apagado`.
+- El núcleo entero: 226 clases de prueba, 1.338 pruebas, todas bien.

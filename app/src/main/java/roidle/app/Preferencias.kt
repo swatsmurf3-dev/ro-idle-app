@@ -298,6 +298,7 @@ object Preferencias {
         Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
         Autopiloto.progresionEquipo = x.getBoolean("ap_progresion_equipo",true)
+        apagadasCache = roidle.nucleo.LoQueHaceCadaUno.leer(x.getString("lo_de_cada_uno", null))
         Autopiloto.fueraDeLaBuild = x.getBoolean("ap_fuera_de_la_build", true)
         Autopiloto.refinoPorIgual = x.getBoolean("ap_refino_por_igual", false)
         Autopiloto.mejoraEquipoPct = x.getInt("ap_equipo_mejora",5).coerceIn(2,30)
@@ -418,6 +419,36 @@ object Preferencias {
     /** Gastar solos los puntos del Codex en los atributos que sirven al papel de cada personaje (v1.182; por omisión, sí). */
     fun codexAutomatico(c: Context): Boolean = p(c).getBoolean("codex_automatico", true)
     fun guardarCodexAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }
+
+    // ── Lo que hace solo cada uno (v1.281) ───────────────────────────────────────────────────────────
+
+    /**
+     * Lo que apagaste a cada personaje en su ficha (v1.281, [roidle.nucleo.LoQueHaceCadaUno]): nombre → interruptores. Se lee una vez y queda
+     * aquí (el servicio lo mira cada segundo y el autopiloto no tiene un Context).
+     */
+    @Volatile var apagadasCache: Map<String, Set<String>>? = null
+        private set
+    private fun apagadas(c: Context?): Map<String, Set<String>> = apagadasCache
+        ?: c?.let { roidle.nucleo.LoQueHaceCadaUno.leer(p(it).getString("lo_de_cada_uno", null)).also { m -> apagadasCache = m } }.orEmpty()
+    /** Lo que apagaste a [nombre] en su ficha (vacío = hace todo lo que está encendido en Ajustes). */
+    fun apagadasDe(c: Context?, nombre: String): Set<String> = apagadas(c)[roidle.nucleo.LoQueHaceCadaUno.clave(nombre)].orEmpty()
+    /** Todo lo apagado por personaje (para decir debajo de cada interruptor de Ajustes a quién se le apagó). */
+    fun apagadasDeTodos(c: Context?): Map<String, Set<String>> = apagadas(c)
+    /** Enciende ([hacer]) o apaga [parte] solo para [nombre]. */
+    @Synchronized fun guardarDeCadaUno(c: Context, nombre: String, parte: String, hacer: Boolean) {
+        val m = roidle.nucleo.LoQueHaceCadaUno.cambiar(apagadas(c), nombre, parte, hacer)
+        p(c).edit().putString("lo_de_cada_uno", roidle.nucleo.LoQueHaceCadaUno.escribir(m)).apply()
+        apagadasCache = m
+    }
+
+    /** El interruptor [parte] de Ajustes › Lo que hace solo, el de todos ([LoQueHaceLaApp.encendida]). */
+    fun general(c: Context, parte: String): Boolean = LoQueHaceLaApp.encendida(c, parte)
+
+    /**
+     * Si [nombre] hace solo [parte] (v1.281): encendido en Ajustes y no apagado en su ficha. Sin nombre todavía (no conectó), lo de Ajustes.
+     */
+    fun haceSolo(c: Context, parte: String, nombre: String): Boolean =
+        roidle.nucleo.LoQueHaceCadaUno.hace(general(c, parte), apagadasDe(c, nombre), parte)
 
     // ── Actualizaciones de la app (v1.204) ───────────────────────────────────────────────────────────
 

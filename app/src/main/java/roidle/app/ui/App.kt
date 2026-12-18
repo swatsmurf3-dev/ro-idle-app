@@ -74,7 +74,9 @@ enum class Pestana(val texto: String, val icono: String) {
 enum class Seccion(val texto: String, val corto: String, val icono: String) {
     HOY("Hoy", "Hoy", "hourglass"), MISIONES("Misiones", "Misiones", "scroll-text"), EQUIPO("Equipo", "Equipo", "shield"),
     PASE("Pase de Batalla", "Pase", "ticket"), BUILD("Build", "Build", "trophy"), HABILIDADES("Habilidades", "Habilidades", "zap"),
-    MOCHILA("Mochila", "Mochila", "backpack"), COMBATE("Daño", "Daño", "activity"), BOT("Bot del juego", "Bot", "bot")
+    MOCHILA("Mochila", "Mochila", "backpack"), COMBATE("Daño", "Daño", "activity"), BOT("Bot del juego", "Bot", "bot"),
+    /** Lo que hace solo, elegido para cada uno (v1.281). */
+    SOLO("Lo que hace solo", "Hace solo", "sliders-horizontal")
 }
 
 /** Cómo se mira el tablero de Grupo (v1.265): una fila por personaje con lo de esa lente. */

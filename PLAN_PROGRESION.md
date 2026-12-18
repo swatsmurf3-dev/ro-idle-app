@@ -31,7 +31,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
-| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
+| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app), y en la ficha de cada uno lo suyo (se apaga para él solo); el APK sale solo si pasan sus pruebas | v1.204, v1.206, v1.281 |
 
 ---
 
@@ -832,6 +832,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 - ✓ v1.280 · **10.6 La principal, a sus plazas con el piloto de misiones** (Angel: «Sí, deja que la principal vaya a sus plazas»): entra
   aunque el piloto tenga algo, como los acompañantes, y la misión sigue al volver; solo una prueba de cambio de clase va primero
   (`LoDeCadaUno.pilotoYLaPlaza`). Detalle en `ESPECIFICACION.md`, sección v1.280.
+- ✓ v1.281 · **10.7 Lo que hace solo, elegido para cada uno** (Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
+  cada uno que haga automáticamente»): en la ficha de cada uno, «Hace solo» con cada interruptor de Ajustes menos la Torre. El de Ajustes
+  manda (apagado ahí, nadie); encendido, cada uno lo hace salvo que se lo apagues en su ficha. Se guarda por nombre
+  (`LoQueHaceCadaUno`). Detalle en `ESPECIFICACION.md`, sección v1.281.
 
 ---
 

@@ -1239,6 +1239,57 @@ class AppRealTest {
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 
+    /**
+     * Lo que hace solo, elegido para cada uno (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que
+     * haga automáticamente»): en la ficha de la principal, «Hace solo» con cada interruptor de Ajustes menos la Torre; apagar uno se guarda por
+     * su nombre, se ve en su ficha y debajo del interruptor de Ajustes («Apagado en la ficha de Prueba»); encenderlo lo devuelve.
+     */
+    @Test
+    fun loQueHaceSoloSeEligePorPersonaje() {
+        simularPrincipal()
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        try {
+            ctl.refrescarYa()
+            val p = ctl.vista.personajes.first()
+            assertEquals(roidle.nucleo.LoQueHaceCadaUno.PARTES.map { it.clave }, p.haceSolo.map { it.clave })
+            assertTrue(p.haceSolo.none { it.clave == "torre" })
+            assertTrue(p.haceSolo.all { it.propio })
+            nav.verPersonaje(p.clave, Seccion.SOLO); esperar(800)
+            capturar(act, "21-real-hace-solo")
+
+            val aviso = ctl.haceSoloDe(p.clave, "pracas", false)
+            assertEquals("Prueba: no hace fila en las plazas; si ya está adentro, termina su tiempo. Los demás siguen igual.", aviso)
+            assertEquals(setOf("pracas"), Preferencias.apagadasDe(act, "prueba"))
+            assertFalse(Preferencias.haceSolo(act, "pracas", "Prueba"))
+            assertTrue(Preferencias.haceSolo(act, "pracas", "Bruma"))
+            ctl.refrescarYa()
+            val v = ctl.vista
+            assertFalse(v.personajes.first().haceSolo.first { it.clave == "pracas" }.propio)
+            assertTrue(v.botApp.partes.first { it.clave == "pracas" }.ultimo.endsWith(" · Apagado en la ficha de Prueba"))
+            assertFalse(" · Apagado en la ficha" in v.botApp.partes.first { it.clave == "armazem" }.ultimo)
+            esperar(600)
+            capturar(act, "21-real-hace-solo-apagado")
+
+            // Lo de Ajustes manda: apagado ahí, encenderlo en su ficha no basta (y lo dice).
+            ctl.parteAutomatica("album", false)
+            ctl.refrescarYa()
+            assertFalse(ctl.vista.personajes.first().haceSolo.first { it.clave == "album" }.general)
+            assertTrue(ctl.haceSoloDe(p.clave, "album", true)!!.contains("En Ajustes › Lo que hace solo sigue apagado"))
+            ctl.parteAutomatica("album", true)
+
+            // La Torre no se elige por personaje; una clave que ya no está, tampoco.
+            assertNull(ctl.haceSoloDe(p.clave, "torre", false))
+            assertEquals("Ya no está en la lista: vuelve a abrir su ficha.", ctl.haceSoloDe("a9", "pase", false))
+
+            assertEquals("Prueba vuelve a «Usar las plazas de EXP y Zeny».", ctl.haceSoloDe(p.clave, "pracas", true))
+            assertEquals(emptySet<String>(), Preferencias.apagadasDe(act, "Prueba"))
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            roidle.nucleo.LoQueHaceCadaUno.PARTES.forEach { Preferencias.guardarDeCadaUno(act, "Prueba", it.clave, true) }
+        }
+    }
+
     @Test
     fun ordenesSinServicioSoloContestan() {
         simularPrincipal()

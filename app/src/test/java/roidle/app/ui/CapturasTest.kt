@@ -145,6 +145,15 @@ class CapturasTest {
     // Entero (el bajar solo hasta la parte pedida espera con delay, que en Robolectric no avanza con el reloj de la prueba).
     @Test @Config(qualifiers = "w396dp-h3300dp-xhdpi") fun botDelJuego() =
         capturar("12-bot-del-juego-alto") { it.verPersonaje("p", Seccion.BOT) }
+    // v1.281: lo que hace solo, elegido para cada uno (Arkan con las plazas apagadas en su ficha y el Codex apagado en Ajustes).
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun haceSolo() =
+        capturar("12b-hace-solo") { it.verPersonaje("p", Seccion.SOLO) }
+    // Y al apagar uno en la ficha de Bruma (el aviso y el interruptor).
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun haceSoloApagar() {
+        val control = ControlDemo()
+        capturar("12c-hace-solo-apagado", control, despues = { control.haceSoloDe("a0", "cartas", false) }) { it.verPersonaje("a0", Seccion.SOLO) }
+        org.junit.Assert.assertFalse(control.vista.personajes.first { it.clave == "a0" }.haceSolo.first { it.clave == "cartas" }.propio)
+    }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
     // v1.257: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
     @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
