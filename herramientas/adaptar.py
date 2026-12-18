@@ -8,8 +8,8 @@ Compara la copia del cliente del juego (la rama cliente-del-juego, en CARPETA; p
 app se adaptó por última vez (herramientas/adaptacion/estado.json) y con lo que la app tiene de verdad, y dice qué hay que ver:
   · lo nuevo de HISTORIAL.md desde esa copia (paquetes, acciones, tipos de mensaje, sistemas, guías, conteos, motor, notas);
   · las notas de parche nuevas, enteras: de ahí salen las reglas que la app imita;
-  · el motor de la copia contra el de juego.json, la revisión de la wiki y si la traducción del juego (i18n/es) es otra que la de
-    la app; si cambió el código del motor (wiki/motor.js), los textos que entraron y salieron (las descripciones de cada mecánica,
+  · el motor de la copia contra el de juego.json y si la traducción del juego (i18n/es) es otra que la de la app (la revisión de
+    la wiki, que cambia casi a diario, solo se dice: --aplicar muestra si cambió algún dato); si cambió el código del motor (wiki/motor.js), los textos que entraron y salieron (las descripciones de cada mecánica,
     contra las de herramientas/adaptacion/motor-textos.json);
   · los paquetes propios del juego (RAGIDLE_*) de Paquetes.kt contra los de la copia: uno que cambió de número o ya no está
     rompe la conexión;
@@ -479,7 +479,8 @@ def main():
         if (motor.get("contenido"), motor.get("rev")) != app_motor:
             hay.append("motor")
         if antes and versao.get("wiki") != antes.get("wiki"):
-            hay.append("wiki")
+            # Cambia casi a diario (también los textos de las guías): sola no pide adaptar; con --aplicar se ve si cambió algún dato.
+            decir(f"- La wiki es otra (rev {antes.get('wiki')} → {versao.get('wiki')}): con `--aplicar` se ve si cambió algún dato.")
         if catalogo_al_dia(copia) is False:
             hay.append("traducción del juego")
         secs = nuevas(copia, antes.get("copiadoEn"))
@@ -566,8 +567,6 @@ def main():
             if "motor" in hay:
                 pendientes.append(f"el motor de la app es el contenido {app_motor[0]} (rev {app_motor[1]}); el de la copia, el "
                                   f"{motor.get('contenido')} (rev {motor.get('rev')})")
-            if "wiki" in hay:
-                pendientes.append(f"la wiki pasó de {antes.get('wiki')} a {versao.get('wiki')} (monstruos, mapas, objetos, botín)")
             if "traducción del juego" in hay:
                 pendientes.append("la traducción del juego (i18n/es/catalogo.json) no es la de la app")
             if pendientes:

@@ -9630,7 +9630,8 @@ v1.272.
 - lo nuevo de `HISTORIAL.md` desde esa copia. No cuentan «sin cambios», las notas viejas corregidas, lo que no se pudo bajar ni los
   archivos extra que la app no usa (fichas de ítems, inglés…);
 - las notas de parche nuevas, enteras (el HTML pasado a texto);
-- el motor de la copia contra el de `juego.json`, la revisión de la wiki y si la traducción del juego es otra;
+- el motor de la copia contra el de `juego.json` y si la traducción del juego es otra. La revisión de la wiki solo se dice: cambia
+  casi a diario (también por los textos de las guías), y `--aplicar` muestra si cambió algún dato;
 - los paquetes propios del juego (`RAGIDLE_*`) de `Paquetes.kt` contra los de la copia: uno con otro número o que ya no está rompe la
   conexión, y sale primero;
 - de las acciones, los tipos de mensaje y los paquetes nuevos o quitados, en qué archivos de la app se usan;
