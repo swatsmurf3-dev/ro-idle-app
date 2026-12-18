@@ -10235,3 +10235,5 @@ principal sale con ella. Lo que tomó él no.
   - «de a uno a la plaza» solo cuenta a los del grupo;
   - lo que el acompañante tomó solo no sale cuando la principal deja lo suyo.
 - El núcleo entero, con la v1.276 de `main` mezclada: 222 clases de prueba, 1.312 pruebas, todas bien.
+- La app, en «Pruebas» (con la v1.276 de `main` mezclada): compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK
+  final se arma.
