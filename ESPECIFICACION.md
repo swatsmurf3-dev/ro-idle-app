@@ -9645,7 +9645,9 @@ en Markdown, para el PR. Con `--marcar` deja la copia como adaptada. Sale con 0 
 pruebas y 1 si algo no se pudo.
 
 **2. La sesión automática** (`CLAUDE.md`, «La sesión automática»).
-- Una tarea programada de Claude abre cada 6 h una sesión, a las :47 de 1, 7, 13 y 19 UTC (1 h y media después de la copia).
+- Una tarea programada de Claude despierta cada 6 h, a las :47 de 1, 7, 13 y 19 UTC (1 h y media después de la copia), la sesión
+  «RO Idle · la app al día con el juego». Es una sesión de Claude Code con este repositorio, y siempre la misma. Una sesión nueva en
+  cada corrida no servía: la que abre la tarea no trae el repositorio (probado el 18-dic: sin clon, y `gh` le responde 403).
 - Corre la herramienta. Si no hay nada, termina sin tocar nada.
 - Si hay algo:
   - en una rama `claude/adaptar-…` (o en la del PR que siga abierto), pasa los datos y corrige las pruebas que fijan números;
@@ -9686,8 +9688,8 @@ elegido).
   Las runas las decide Angel (Fase 3 del plan).
 - **El aviso «el efecto todavía dura N min»**: con él, la app podría esperar justo lo que falta en vez de 30 min o 6 h. Falta ver en
   vivo cómo lo manda el servidor (no está en el cliente).
-- La sesión automática es una tarea programada de la cuenta, no del repositorio. Se cambia o se para desde la app de Claude o
-  pidiéndolo en una sesión.
+- La sesión automática es una tarea programada de la cuenta, no del repositorio. Cada corrida le llega a la misma sesión: no hay que
+  archivarla ni borrarla. Se cambia o se para desde la app de Claude o pidiéndolo en una sesión.
 
 ### Comprobar en vivo
 
@@ -9714,3 +9716,5 @@ elegido).
 - `BalanceV206Test`, con el contenido 278.
 - El núcleo entero: 217 archivos de prueba, 1.276 pruebas, todas bien. La app, en «Pruebas»: compila, sus pruebas y las capturas
   bien, y el APK final se arma.
+- La primera corrida de la sesión automática (18-dic, 06:35 UTC): se puso al día con `main`, «Nada que adaptar» y terminó sin tocar
+  nada; `gh` le responde.

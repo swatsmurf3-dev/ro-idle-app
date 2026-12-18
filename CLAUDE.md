@@ -85,8 +85,10 @@ terminar un punto, marcarlo ahí con su versión.
 ## La sesión automática
 
 Desde la v1.273 una tarea programada de Claude («RO Idle · la app al día con el juego», cada 6 h, a las :47 de 1, 7, 13 y 19 UTC:
-1 h y media después de la copia del cliente) abre una sesión que adapta la app cuando cambia el juego y deja un PR para Angel. Se
-cambia o se para desde la app de Claude (tareas programadas), o pidiéndolo en una sesión. Lo que hace esa sesión:
+1 h y media después de la copia del cliente) despierta la sesión de Claude Code del mismo nombre, que tiene este repositorio. Esa
+sesión adapta la app cuando cambia el juego y deja un PR para Angel. Es siempre la misma sesión: no archivarla ni borrarla. Una
+sesión nueva en cada corrida no sirve: la que abre la tarea no trae el repositorio. Se cambia o se para desde la app de Claude
+(tareas programadas), o pidiéndolo en una sesión. Lo que hace esa sesión:
 
 1. `python3 -I herramientas/adaptar.py --bajar`. Si sale con 0 («Nada que adaptar») y no hay un PR de adaptación abierto con algo
    pendiente, termina ahí: sin commits, sin PR, sin issues.
