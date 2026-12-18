@@ -15,14 +15,14 @@ object Perfiles {
     const val MAX_NOMBRE = 30
 
     /**
-     * El grupo de un equipo, como lo guarda la app (Preferencias.Grupo). [independientes] (v1.268): con el grupo apagado, los acompañantes igual
+     * El grupo de un equipo, como lo guarda la app (Preferencias.Grupo). [independientes] (v1.269): con el grupo apagado, los acompañantes igual
      * se conectan y cada uno juega por su cuenta ([ModoDeJuego.CADA_UNO]).
      */
     data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean,
                      val diferenciaEntrada: Int?, val independientes: Boolean = false)
 
     /**
-     * Un equipo guardado. [acompanantes], [soloApoyo] y [porSuCuenta] (v1.268: con el grupo, el que juega por su cuenta) van por ranura (la 1
+     * Un equipo guardado. [acompanantes], [soloApoyo] y [porSuCuenta] (v1.269: con el grupo, el que juega por su cuenta) van por ranura (la 1
      * es el índice 0); una ranura vacía es una cuenta en blanco.
      */
     data class Perfil(val nombre: String, val principal: Cuenta, val acompanantes: List<Cuenta>, val soloApoyo: List<Boolean>, val grupo: Grupo?,
@@ -107,7 +107,7 @@ object Perfiles {
             val acs = o.optJSONArray("a") ?: JSONArray()
             val cuentas = (0 until acs.length()).map { cuenta(acs.optJSONObject(it)) }
             val apoyo = (0 until acs.length()).map { acs.optJSONObject(it)?.optBoolean("apoyo", false) == true }
-            // Los guardados antes de la v1.268 no lo traen: con el grupo, como siempre. Sin ninguno marcado, vacía (como se arma un perfil).
+            // Los guardados antes de la v1.269 no lo traen: con el grupo, como siempre. Sin ninguno marcado, vacía (como se arma un perfil).
             val suya = (0 until acs.length()).map { acs.optJSONObject(it)?.optBoolean("suya", false) == true }.takeIf { l -> l.any { it } } ?: emptyList()
             val g = o.optJSONObject("g")?.let { x ->
                 Grupo(x.optBoolean("activo", false), x.optString("lider"), x.optString("otros"), x.optBoolean("exp", true), x.optBoolean("botin", true),

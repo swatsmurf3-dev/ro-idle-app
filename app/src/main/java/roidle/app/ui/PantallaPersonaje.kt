@@ -191,7 +191,7 @@ private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolea
     val r = p.resumen
     val activo = p.conectado && !pausado && p.estado != EstadoPj.DETENIDO
     val suya = p.misiones.firstOrNull { it.piloto == PilotoMision.HACIENDO }?.takeIf { activo }
-    // Lo del grupo no es de quien juega por su cuenta (v1.268).
+    // Lo del grupo no es de quien juega por su cuenta (v1.269).
     val grupo = v.ahora?.takeIf { activo && suya == null && !it.pausado && p.porSuCuenta?.independiente != true }
     Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
         Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,7 +248,7 @@ private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolea
 }
 
 /**
- * Cómo juega un acompañante (v1.268): con el grupo o por su cuenta (con «Juntos en grupo», su interruptor «Por su cuenta»). Por su cuenta,
+ * Cómo juega un acompañante (v1.269): con el grupo o por su cuenta (con «Juntos en grupo», su interruptor «Por su cuenta»). Por su cuenta,
  * su mapa (dónde caza y por qué, o el que le conviene, con «Ir»), el que le fijaste (con «Soltar») y «Elegir su mapa» (Mapas, con sus
  * números). La principal no la tiene.
  */
@@ -293,7 +293,7 @@ private fun TarjetaComoJuega(p: VistaPersonaje, control: ControlUi, nav: EstadoN
 }
 
 /**
- * El piloto de misiones de [p] (v1.268), arriba de sus misiones: qué hace, «Pausar» o «Reanudar» y, si tiene un capítulo por hacer, «Hacer
+ * El piloto de misiones de [p] (v1.269), arriba de sus misiones: qué hace, «Pausar» o «Reanudar» y, si tiene un capítulo por hacer, «Hacer
  * su Historia».
  */
 @Composable
@@ -324,7 +324,7 @@ private fun PilotoDeLaFicha(p: VistaPersonaje, pv: PilotoVista, control: Control
     if (p.misiones.isNotEmpty()) Separador()
 }
 
-/** Las misiones que [p] puede empezar (v1.268), plegadas: cada una con «Hacer» (su piloto la acepta, la caza y la entrega). */
+/** Las misiones que [p] puede empezar (v1.269), plegadas: cada una con «Hacer» (su piloto la acepta, la caza y la entrega). */
 @Composable
 private fun ParaEmpezar(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
     val c = ro
@@ -365,7 +365,7 @@ private fun PartesDeLaFicha(p: VistaPersonaje, pausado: Boolean, control: Contro
     ).joinToString(" · ").ifBlank { if (p.misiones.isEmpty()) "Sin misiones por ahora" else "En curso" }
     Plegable(Seccion.MISIONES, if (p.misiones.isEmpty()) "Misiones" else "Misiones · ${p.misiones.size}", resMisiones.replaceFirstChar { it.uppercase() },
         nav, "scroll-text") {
-        // Su piloto (v1.268): qué hace, «Pausar» y «Hacer su Historia».
+        // Su piloto (v1.269): qué hace, «Pausar» y «Hacer su Historia».
         p.piloto?.let { PilotoDeLaFicha(p, it, control, nav) }
         // Vacía, sin repetir lo que ya dice la línea de arriba («Sin misiones por ahora»).
         if (p.misiones.isEmpty()) Texto(if (p.conectado) "Las que acepte salen aquí, con lo que llevan y su premio."
@@ -374,7 +374,7 @@ private fun PartesDeLaFicha(p: VistaPersonaje, pausado: Boolean, control: Contro
             if (i > 0) Separador()
             FilaMision(p.clave, m, parada && !m.lista, control, nav)
         }
-        // Las que puede empezar (v1.268), con «Hacer».
+        // Las que puede empezar (v1.269), con «Hacer».
         if (p.paraEmpezar.isNotEmpty()) ParaEmpezar(p, control, nav)
     }
     // Equipo (abierto de entrada).

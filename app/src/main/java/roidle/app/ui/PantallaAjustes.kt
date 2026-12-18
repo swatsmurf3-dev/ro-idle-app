@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Ajustes (v1.265): todo lo que se configura, en un solo lugar y en este orden. El autopiloto (el modo, dónde cazan, los límites), cómo
- * juegan tus cuentas (v1.268: juntas en grupo, cada una por su cuenta o solo la principal), lo que la app hace sola (cada interruptor con lo último que hizo), el bot del juego de cada uno (lleva a su ficha), las cuentas y los perfiles,
+ * juegan tus cuentas (v1.269: juntas en grupo, cada una por su cuenta o solo la principal), lo que la app hace sola (cada interruptor con lo último que hizo), el bot del juego de cada uno (lleva a su ficha), las cuentas y los perfiles,
  * la seguridad (v1.267), el cupón, los ajustes de antes, la app (actualizaciones, el informe para Claude) y desconectar. Antes, repartido entre Bot y la rueda
  * de Cuentas.
  */
@@ -27,7 +27,7 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         RotuloDeSeccion("Autopiloto")
         TarjetaAutopiloto(a, v.personajes.size, control, nav)
 
-        // v1.268: juntos en grupo, cada uno por su cuenta o solo la principal (con acompañantes guardados).
+        // v1.269: juntos en grupo, cada uno por su cuenta o solo la principal (con acompañantes guardados).
         v.juego?.let { j ->
             Espacio()
             RotuloDeSeccion("Cómo juegan tus cuentas")
@@ -89,7 +89,7 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
 }
 
 /**
- * Cómo juegan tus cuentas (v1.268): juntas en un grupo del juego, cada una por su cuenta (sin grupo: su mapa, su piloto de misiones, su
+ * Cómo juegan tus cuentas (v1.269): juntas en un grupo del juego, cada una por su cuenta (sin grupo: su mapa, su piloto de misiones, su
  * tienda) o solo la principal; debajo, lo que hace la elegida. Con el líder en el navegador van juntas con él mientras tanto: se dice.
  */
 @Composable

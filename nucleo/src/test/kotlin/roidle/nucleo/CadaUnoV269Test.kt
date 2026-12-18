@@ -7,11 +7,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.268 (Angel: «quiero que jueguen independientemente: 2 o 3 cuentas con el bot sin que estén en un grupo y ellos haciendo sus propias
+ * v1.269 (Angel: «quiero que jueguen independientemente: 2 o 3 cuentas con el bot sin que estén en un grupo y ellos haciendo sus propias
  * cosas»): cómo juegan tus cuentas (juntos, cada uno por su cuenta o solo la principal), el que juega por su cuenta sale del grupo que tenga
  * con tus otros personajes (y no se mete con un grupo de otros), y el mapa de cada uno: lo que rinde para él, sin ir y venir, y repartidos.
  */
-class CadaUnoV268Test {
+class CadaUnoV269Test {
     @Test fun `cómo juegan tus cuentas con lo guardado`() {
         assertEquals(ModoDeJuego.JUNTOS, CadaUno.modo(grupoActivo = true, independientes = false))
         // El grupo encendido manda aunque haya quedado guardado «cada uno».
@@ -129,7 +129,7 @@ class CadaUnoV268Test {
         assertEquals(p, vuelta)
         assertTrue(vuelta.grupo!!.independientes)
         assertTrue(Perfiles.igual(p, vuelta))
-        // Lo guardado antes de la v1.268 (sin «suya» ni «cada»): juntos, como siempre.
+        // Lo guardado antes de la v1.269 (sin «suya» ni «cada»): juntos, como siempre.
         val viejo = Perfiles.leer("""[{"n":"Viejo","p":{"u":"ana123","c":"s","pj":"Ana"},"a":[{"u":"beto","c":"c","pj":"Beto","apoyo":false}],""" +
             """"g":{"activo":true,"lider":"","otros":"","exp":true,"botin":true,"dif":0}}]""").single()
         assertEquals(emptyList<Boolean>(), viejo.porSuCuenta)

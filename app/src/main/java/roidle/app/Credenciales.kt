@@ -118,7 +118,7 @@ object Credenciales {
     }
 
     /**
-     * Con el grupo, este acompañante juega por su cuenta (v1.268): no entra al grupo ni sigue al líder; elige su mapa y hace sus misiones. Como
+     * Con el grupo, este acompañante juega por su cuenta (v1.269): no entra al grupo ni sigue al líder; elige su mapa y hace sus misiones. Como
      * «solo apoyo», se olvida al cambiar la cuenta o el personaje de la ranura.
      */
     fun porSuCuenta(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "porSuCuenta", false)

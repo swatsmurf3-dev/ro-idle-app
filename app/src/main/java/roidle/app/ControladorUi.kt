@@ -240,7 +240,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             build = parte("la build$de", null) { buildDe(x) },
             habilidades = parte("las habilidades$de", emptyList()) { habilidadesDe(x) },
             mochila = parte("la mochila$de", emptyList()) { mochilaDe(x) },
-            // «Hacer» y «Quitar» del piloto solo con la app jugándolo (v1.268).
+            // «Hacer» y «Quitar» del piloto solo con la app jugándolo (v1.269).
             misiones = parte("las misiones$de", emptyList()) { misionesDe(x) }
                 .let { l -> if (aMano || x.paso == Paso.DETENIDO) l.map { it.copy(hacer = false, quitar = false) } else l },
             pase = parte("el pase$de", null) { paseDe(x) },
@@ -274,7 +274,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
         x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
         sinMunicion != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
-        // Por su cuenta (v1.268): caza sola aunque en el grupo solo apoye.
+        // Por su cuenta (v1.269): caza sola aunque en el grupo solo apoye.
         (x as? PersonajeAcompanante)?.a?.independiente == true -> EstadoPj.CAZANDO to ("Por su cuenta" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
         x.esApoyoPuro() || (x as? PersonajeAcompanante)?.a?.soloApoyo == true -> EstadoPj.APOYANDO to "Apoyando al grupo"
         else -> EstadoPj.CAZANDO to ("Cazando" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
@@ -554,9 +554,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Su propio piloto de misiones (v1.264): lo que hace él (aceptar, entregar, sus escenas) mientras el grupo caza lo suyo.
         val a = (x as? PersonajeAcompanante)?.a
         val suCola = a?.piloto?.cola?.toList().orEmpty()
-        // Su piloto (v1.268: «Hacer» y «Quitar» en cada misión): el de él o, de la principal, el suyo.
+        // Su piloto (v1.269: «Hacer» y «Quitar» en cada misión): el de él o, de la principal, el suyo.
         val propia = if (a != null) suCola else Registro.piloto.cola.toList()
-        // Por su cuenta (v1.268): la que su piloto hace ahora, él solo (la caza, la acepta o la entrega).
+        // Por su cuenta (v1.269): la que su piloto hace ahora, él solo (la caza, la acepta o la entrega).
         val suyaAhora = a?.takeIf { it.independiente && it.piloto.activo }?.pilotoTextos?.keys?.firstOrNull()
         fun estado(pid: String, suyo: String): Pair<PilotoMision, Int> {
             val pos = cola.indexOf(pid)
@@ -614,7 +614,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun colaDelPiloto(): List<String> =
         if (ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) Registro.piloto.cola.toList() else emptyList()
 
-    // ── Cada uno por su cuenta (v1.268) ──────────────────────────────────────────────────────────
+    // ── Cada uno por su cuenta (v1.269) ──────────────────────────────────────────────────────────
 
     /** Cómo juega el acompañante [a] (su ficha): el interruptor «Por su cuenta» y, si juega así, su mapa. */
     private fun porSuCuentaDe(a: Acompanante): PorSuCuentaVista {
@@ -642,7 +642,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Las misiones que [x] puede empezar (v1.268): las que todavía no aceptó y el juego deja aceptar (o espera: sin vaga, la recarga; el piloto
+     * Las misiones que [x] puede empezar (v1.269): las que todavía no aceptó y el juego deja aceptar (o espera: sin vaga, la recarga; el piloto
      * las acepta cuando se pueda), sin las bloqueadas ni las que ya están en su piloto. Con «Hacer», su piloto la acepta, la caza y la entrega.
      */
     private fun paraEmpezarDe(x: Personaje): List<MisionVista> {
@@ -1417,7 +1417,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Con los números de quién se calcula: «g» = la principal y su grupo; si el líder va en el navegador, el acompañante elegido; el que
-     * juega por su cuenta (v1.268), él.
+     * juega por su cuenta (v1.269), él.
      */
     private fun quienCalcula(clave: String?): Personaje? {
         val l = personajes()
@@ -1496,7 +1496,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val cat = Registro.catalogo ?: return VistaMapas("", unidad(meta), emptyList(), vacio = "El catálogo de mapas llega al entrar al juego. Espera un momento.")
         val d = Registro.datos
         val cal = Registro.calibracion
-        // Fijar es de la principal (y su grupo) y, v1.268, del que juega por su cuenta: el autopiloto no mueve a las cuentas que cazan cada una
+        // Fijar es de la principal (y su grupo) y, v1.269, del que juega por su cuenta: el autopiloto no mueve a las cuentas que cazan cada una
         // por su lado con el líder en el navegador.
         val fijable = sePuedeFijar(x)
         val m = when (meta) { MetaMapa.EXP -> Recomendador.Meta.EXP; MetaMapa.ZENY -> Recomendador.Meta.ZENY; MetaMapa.MEJORA -> Recomendador.Meta.MEJORA; MetaMapa.OBJETO -> Recomendador.Meta.EXP }
@@ -1519,11 +1519,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             ?: VistaMapas(e.paraQuien, unidad(meta), emptyList(), calculando = true, grupo = e.grupo != null, sePuedeFijar = fijable)
     }
 
-    /** Si en Mapas se le puede fijar el mapa a [x]: la principal o, v1.268, un acompañante que juega por su cuenta. */
+    /** Si en Mapas se le puede fijar el mapa a [x]: la principal o, v1.269, un acompañante que juega por su cuenta. */
     private fun sePuedeFijar(x: Personaje): Boolean = x.ranura == null || (x as? PersonajeAcompanante)?.a?.independiente == true
 
     private fun conAqui(v: VistaMapas, aqui: String, x: Personaje): VistaMapas {
-        // El que juega por su cuenta (v1.268), con su mapa fijado; la principal, con el del grupo. Se mira cada vez: pudo cambiar de manera.
+        // El que juega por su cuenta (v1.269), con su mapa fijado; la principal, con el del grupo. Se mira cada vez: pudo cambiar de manera.
         val a = (x as? PersonajeAcompanante)?.a?.takeIf { it.independiente }
         val fijable = sePuedeFijar(x)
         val fijado = (if (a != null) a.mapaFijado else Autopiloto.mapaFijado)?.takeIf { fijable }
@@ -1624,7 +1624,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val nombre = nombreMapa(aqui) ?: aqui
         val principal = x.ranura == null
         // Los que cazan en este mapa ahora (v1.266): quien está en otro (la Plaza de EXP, la tienda) no suma su EXP a la de aquí.
-        // Sin los que juegan por su cuenta (v1.268): aunque estén en el mismo mapa, no cazan con ella.
+        // Sin los que juegan por su cuenta (v1.269): aunque estén en el mismo mapa, no cazan con ella.
         val lista = if (principal && ServicioCaza.ranurasIndividuales == null)
             personajes().filter { it.cazando && roidle.nucleo.Lugar.base(it.mapa) == aqui && (it as? PersonajeAcompanante)?.a?.independiente != true }
         else listOf(x)
@@ -1639,7 +1639,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val cifras = listOfNotNull(exp?.let { compacto(it) to "EXP/h" }, zeny?.let { zenyCorto(it) to "zeny/h" }, abates?.let { miles(it) to "monstruos/h" })
         val medido = exps.isNotEmpty() && exps.all { it.second }
         val riesgo = riesgoUi(s?.grupo?.takeIf { lista.size > 1 }?.riesgo ?: x.rendimiento()?.riesgo)
-        // El que juega por su cuenta (v1.268): por qué está ahí (su misión, lo fijaste o lo eligió la app) y qué hará con su mapa.
+        // El que juega por su cuenta (v1.269): por qué está ahí (su misión, lo fijaste o lo eligió la app) y qué hará con su mapa.
         (x as? PersonajeAcompanante)?.a?.takeIf { it.independiente }?.let { a ->
             val porQue = when {
                 a.mapaDeSuMision == aqui -> "POR UNA MISIÓN"
@@ -1947,7 +1947,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         val a = (x as PersonajeAcompanante).a
         val cfg = a.config?.let { b -> if (EditarConfig.evitadosDe(b).isNotEmpty()) EditarConfig.evitar(b, emptyList()) else b }
-        // El que juega por su cuenta (v1.268): su elección de mapa no lo saca de ahí antes de media hora (como un viaje a mano de la principal).
+        // El que juega por su cuenta (v1.269): su elección de mapa no lo saca de ahí antes de media hora (como un viaje a mano de la principal).
         if (a.independiente) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.id)
         if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.id, cfg) }) return "No está conectado."
         return "${x.quien} viaja a ${mapa.nombre}." + (if (a.independiente) " La app no le cambia el mapa antes de media hora." else "")
@@ -1955,7 +1955,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun fijarMapa(clave: String?, mapa: FilaMapa): String? {
         val x = quienCalcula(clave) ?: return "Primero conéctate."
-        // El que juega por su cuenta (v1.268): va y se queda ahí hasta que lo sueltes (su elección de mapa no lo mueve).
+        // El que juega por su cuenta (v1.269): va y se queda ahí hasta que lo sueltes (su elección de mapa no lo mueve).
         (x as? PersonajeAcompanante)?.a?.takeIf { it.independiente }?.let { a ->
             if (!ServicioCaza.fijarMapaAcompanante(a.ranura, mapa.id)) return "No está conectado."
             pulso++
@@ -1984,11 +1984,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             " y se queda ahí hasta que lo sueltes."
     }
 
-    /** Si algún acompañante caza con el grupo de la principal (no por su cuenta, v1.268): «El grupo viaja…». */
+    /** Si algún acompañante caza con el grupo de la principal (no por su cuenta, v1.269): «El grupo viaja…». */
     private fun conElGrupoAhora(): Boolean = Acompanantes.cazando().any { !it.independiente }
 
     override fun soltarMapa(clave: String?): String? {
-        // El que juega por su cuenta (v1.268): su mapa fijado; si no, el de la principal y su grupo.
+        // El que juega por su cuenta (v1.269): su mapa fijado; si no, el de la principal y su grupo.
         val a = (quienCalcula(clave) as? PersonajeAcompanante)?.a?.takeIf { it.independiente } ?: return soltarMapa()
         val f = a.mapaFijado ?: ServicioCaza.mapaFijadoDe(a.ranura) ?: return null
         if (!ServicioCaza.fijarMapaAcompanante(a.ranura, null)) return "No está conectado."

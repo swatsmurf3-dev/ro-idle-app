@@ -265,7 +265,7 @@ object Autopiloto {
 
     /** Quién es el de menor nivel (para decirlo en pantalla); null si eres tú o no hay grupo. */
     fun elMenorDelGrupo(propio: Int): Pair<String, Int>? {
-        // Sin los que cazan por su cuenta (el apoyo atrasado y, v1.268, los que juegan por su cuenta), como [nivelDeAcceso].
+        // Sin los que cazan por su cuenta (el apoyo atrasado y, v1.269, los que juegan por su cuenta), como [nivelDeAcceso].
         val aparte = Acompanantes.conectados().filter { it.porSuCuenta }.map { it.nombre.lowercase() }.filter { it.isNotBlank() }.toSet()
         return (Acompanantes.conectados().filter { !it.porSuCuenta }.mapNotNull { a -> a.nivel?.toInt()?.let { a.quien() to it } } +
             (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online && it.nivel > 0 && it.nombre.lowercase() !in aparte }
@@ -961,7 +961,7 @@ object Autopiloto {
                 elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
             }
-            // Quien juega por su cuenta (v1.268): su plan de equipo y su equipo del mapa, como quien caza solo (recibe los golpes y mata solo).
+            // Quien juega por su cuenta (v1.269): su plan de equipo y su equipo del mapa, como quien caza solo (recibe los golpes y mata solo).
             // Fuera del grupo nadie le miraba el equipo.
             for (a in Acompanantes.cazando().filter { it.independiente }) {
                 val cfgPropia = a.config

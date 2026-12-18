@@ -2046,7 +2046,7 @@ class Sesion(
                 revisarMuerte()
                 // Adentro de una praça (solo suya) no hay grupo: ni seguir, ni llamar, ni invitar.
                 if (configDeGrupo.activo && pracaActiva?.terminado != false) { ticGrupo(); guardarDistancia() }
-                // Por su cuenta (v1.268): solo mira si quedó en un grupo con otro de tus personajes, para salir.
+                // Por su cuenta (v1.269): solo mira si quedó en un grupo con otro de tus personajes, para salir.
                 else if (configDeGrupo.independiente && pracaActiva?.terminado != false) ticGrupo()
                 invitacionPendiente?.takeIf { ahora - it.desde > 5_000 }?.let {
                     contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")

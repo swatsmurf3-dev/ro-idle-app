@@ -93,7 +93,7 @@ fun medidoAqui(v: VistaApp, p: VistaPersonaje?, grupo: Boolean): String? {
 // ── Ahora ───────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor, lo medido y qué hará el autopiloto (v1.268: de quien juega por su
+ * Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor, lo medido y qué hará el autopiloto (v1.269: de quien juega por su
  * cuenta, [clave], su mapa: lo elige la app para él).
  */
 @Composable
@@ -306,7 +306,7 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, medido: String?, p: VistaP
     }
     if (m.sePuedeFijar && !f.fijado) {
         Texto(when {
-            // Quien juega por su cuenta (v1.268): su mapa lo elige la app para él.
+            // Quien juega por su cuenta (v1.269): su mapa lo elige la app para él.
             m.propio && f.aqui -> "«Fijar»: se queda aquí hasta que lo sueltes; mientras, la app no le cambia el mapa."
             m.propio -> "«Ir»: la app lo puede cambiar si encuentra uno mejor (no antes de media hora). «Fijar»: se queda aquí hasta que lo sueltes."
             f.aqui -> "«Fijar»: se quedan aquí hasta que lo sueltes; mientras, el autopiloto no los mueve."

@@ -21,24 +21,24 @@ class Acompanante(val ranura: Int) {
     @Volatile var soloApoyo = false
     /**
      * Caza por su cuenta, fuera del grupo: el apoyo atrasado que quedó fuera del reparto de EXP (vuelve cuando queda a 14 niveles o menos del
-     * más alto; v1.244) o el que juega por su cuenta ([independiente], v1.268). Mientras tanto no limita los mapas del grupo (no va con él).
+     * más alto; v1.244) o el que juega por su cuenta ([independiente], v1.269). Mientras tanto no limita los mapas del grupo (no va con él).
      */
     @Volatile var porSuCuenta = false
-    /** Lo marcaste «Por su cuenta» (v1.268; lo guardado en su ranura): con «Juntos en grupo», él juega aparte. */
+    /** Lo marcaste «Por su cuenta» (v1.269; lo guardado en su ranura): con «Juntos en grupo», él juega aparte. */
     @Volatile var marcadoPorSuCuenta = false
     /**
-     * Juega por su cuenta (v1.268, [roidle.nucleo.CadaUno]): con «Cada uno por su cuenta», o marcado [marcadoPorSuCuenta] con el grupo. Lo
+     * Juega por su cuenta (v1.269, [roidle.nucleo.CadaUno]): con «Cada uno por su cuenta», o marcado [marcadoPorSuCuenta] con el grupo. Lo
      * pone el servicio cada segundo. No entra al grupo de tus personajes ni sigue al líder: elige su mapa, hace sus misiones con su piloto
      * ([piloto]) y va sola a la tienda.
      */
     @Volatile var independiente = false
-    /** El mapa que le fijaste mientras juega por su cuenta (v1.268; en memoria, como el de la principal): se queda ahí hasta soltarlo. */
+    /** El mapa que le fijaste mientras juega por su cuenta (v1.269; en memoria, como el de la principal): se queda ahí hasta soltarlo. */
     @Volatile var mapaFijado: String? = null
-    /** Su mapa mientras juega por su cuenta, en palabras: dónde caza y por qué, o qué propone (v1.268); «» = nada todavía. */
+    /** Su mapa mientras juega por su cuenta, en palabras: dónde caza y por qué, o qué propone (v1.269); «» = nada todavía. */
     @Volatile var mapaPropioTexto = ""
     /** El mapa que propone su elección de mapa (con el autopiloto en «Me pregunta» o apagado): «Ir» lo lleva. */
     @Volatile var mapaPropuesto: String? = null
-    /** El mapa donde caza lo de su piloto de misiones mientras juega por su cuenta (v1.268; null = ninguno): ahí manda su misión. */
+    /** El mapa donde caza lo de su piloto de misiones mientras juega por su cuenta (v1.269; null = ninguno): ahí manda su misión. */
     @Volatile var mapaDeSuMision: String? = null
     /** Por qué aún no se configuró su bot (para mostrarlo). */
     @Volatile var falta: String = ""
@@ -320,7 +320,7 @@ class Acompanante(val ranura: Int) {
                 Registro.anotar("[${quien()}] murió en ${e.mapa}.")
                 // Murió en el mapa donde caza tu principal (con el grupo): cuenta como muerte de ese mapa al elegir mapa. Antes
                 // solo se anotaba y las muertes de los acompañantes nunca llegaban a la elección de mapa del grupo. El que juega por su
-                // cuenta (v1.268) no: no caza con el grupo (lo suyo lo cuenta su propia elección de mapa).
+                // cuenta (v1.269) no: no caza con el grupo (lo suyo lo cuenta su propia elección de mapa).
                 if (!independiente && e.mapa.isNotBlank() && Registro.paso == Paso.CAZANDO && e.mapa == Registro.mapaActual) Autopiloto.murio(e.mapa)
             }
             is Evento.Estados -> estados = e.activos

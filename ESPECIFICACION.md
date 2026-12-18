@@ -9071,7 +9071,7 @@ acompañante que se conecta.
 - El APK final, armado en esta sesión: sin `debuggable`, con las reglas de copia y la misma firma que el de prueba (SHA-256
   `0d00a246…`, esquema v2).
 
-## Cada uno por su cuenta (v1.268, 18-dic-2026)
+## Cada uno por su cuenta (v1.269, 18-dic-2026)
 
 **Pedido** (Angel): «Actualmente el bot se centra en un grupo, pero también quiero que jueguen independientemente, es decir poder tener 2 o 3
 cuentas con el bot sin que estén en un grupo y ellos haciendo sus propias cosas, tener control de sus bots de cada uno independientes, sus
@@ -9207,7 +9207,7 @@ Mientras caza:
 
 ### Comprobado
 
-- `CadaUnoV268Test` (núcleo, 7 pruebas):
+- `CadaUnoV269Test` (núcleo, 7 pruebas):
   - el modo con lo guardado, quién se conecta y quién juega por su cuenta;
   - sale del grupo cuando está con otros personajes tuyos, una vez por minuto y no en un mandado;
   - con un grupo de otros jugadores, o sin grupo, solo mira el estado cada minuto;

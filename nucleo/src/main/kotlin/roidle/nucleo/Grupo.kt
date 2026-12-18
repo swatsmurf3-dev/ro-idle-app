@@ -293,7 +293,7 @@ data class ConfigDeGrupo(
      */
     val aparte: Set<String> = emptySet(),
     /**
-     * Juega por su cuenta (v1.268, «Cada uno por su cuenta» o el acompañante marcado «Por su cuenta»): no sigue a nadie, no invita ni
+     * Juega por su cuenta (v1.269, «Cada uno por su cuenta» o el acompañante marcado «Por su cuenta»): no sigue a nadie, no invita ni
      * acepta invitaciones, y sale del grupo del juego si está en uno con otro de tus personajes (el de cuando jugaban juntos: en grupo, el
      * bot del juego se va con el líder). Con un grupo de otros jugadores no se mete. Va con [activo] en false.
      */
@@ -344,7 +344,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class AvisoNivel(val texto: String) : Accion()
         /**
          * Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. [alDelLider] = false: no es
-         * para entrar al de tu líder (caza aparte por el nivel, crea el suyo o juega por su cuenta; v1.268).
+         * para entrar al de tu líder (caza aparte por el nivel, crea el suyo o juega por su cuenta; v1.269).
          */
         data class SalirDelGrupo(val porque: String, val alDelLider: Boolean = true) : Accion()
         /** El líder le pone contraseña a su grupo para que los tuyos entren directo (sin depender de la invitación). */
@@ -521,7 +521,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
 
     /**
-     * Por su cuenta (v1.268, [ConfigDeGrupo.independiente]): pide el estado del grupo cada minuto y, si está en un grupo con otro de tus
+     * Por su cuenta (v1.269, [ConfigDeGrupo.independiente]): pide el estado del grupo cada minuto y, si está en un grupo con otro de tus
      * personajes, sale (como mucho una vez por minuto, y no en medio de un mandado). Antes, al dejar de jugar juntos, seguían en el grupo del
      * juego y el bot de cada uno se iba con el líder.
      */

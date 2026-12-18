@@ -793,7 +793,7 @@ class MainActivity : ComponentActivity() {
         k.poner(p, k.texto("Activado: usa habilidades de apoyo y mantiene distancia. Apagado: rol automático.", Hud.TENUE, 12f))
     }
 
-    /** Con el grupo, este acompañante juega por su cuenta (v1.268): fuera del grupo, con su mapa, sus misiones y su tienda. */
+    /** Con el grupo, este acompañante juega por su cuenta (v1.269): fuera del grupo, con su mapa, sus misiones y su tienda. */
     private fun controlPorSuCuenta(p: LinearLayout, i: Int) {
         val f = k.fila(10)
         k.poner(f, k.texto("Por su cuenta", Hud.TINTA, 14f), 0, peso = 1f)
@@ -812,7 +812,7 @@ class MainActivity : ComponentActivity() {
         val p = k.panel(gap = 10)
         val f = k.fila(10)
         k.poner(f, k.texto("Hacer grupo entre mis cuentas", Hud.TINTA, 14f), 0, peso = 1f)
-        // Encendido: juntos; apagado, solo la principal (v1.268: «Cada uno por su cuenta» se elige en Ajustes › Cómo juegan tus cuentas).
+        // Encendido: juntos; apagado, solo la principal (v1.269: «Cada uno por su cuenta» se elige en Ajustes › Cómo juegan tus cuentas).
         k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.conModo(if (si) roidle.nucleo.ModoDeJuego.JUNTOS else roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL)); ServicioCaza.aplicarGrupoYa(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, f)
         k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
@@ -1365,7 +1365,7 @@ class MainActivity : ComponentActivity() {
                     dialogo.dismiss()
                     Credenciales.guardarAcompanante(this, libre, Cuenta(usuario, contrasena, pj.text.toString().trim()))
                     val g = Preferencias.grupo(this)
-                    // Con «Cada uno por su cuenta» (v1.268) se queda así; con «solo la principal», el grupo.
+                    // Con «Cada uno por su cuenta» (v1.269) se queda así; con «solo la principal», el grupo.
                     if (g.modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Preferencias.guardarGrupo(this, g.conModo(roidle.nucleo.ModoDeJuego.JUNTOS))
                     aviso(if (ServicioCaza.aplicarGrupoYa()) "Cuenta agregada: se está conectando." else "Cuenta agregada: se conecta con las demás al conectar.")
                     repintar()

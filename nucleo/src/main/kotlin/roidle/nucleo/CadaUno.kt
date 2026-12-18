@@ -1,7 +1,7 @@
 package roidle.nucleo
 
 /**
- * Cómo juegan tus cuentas (v1.268). [JUNTOS]: en el grupo del juego, siguiendo al líder (lo de siempre; un acompañante marcado «Por su
+ * Cómo juegan tus cuentas (v1.269). [JUNTOS]: en el grupo del juego, siguiendo al líder (lo de siempre; un acompañante marcado «Por su
  * cuenta» juega solo). [CADA_UNO]: se conectan todas y cada una juega por su cuenta, sin grupo: su mapa, sus misiones, su tienda. [SOLO_PRINCIPAL]:
  * solo la principal (los acompañantes no se conectan).
  */
@@ -11,7 +11,7 @@ enum class ModoDeJuego(val texto: String) {
     SOLO_PRINCIPAL("Solo la principal"),
 }
 
-/** Quién juega por su cuenta (v1.268). */
+/** Quién juega por su cuenta (v1.269). */
 object CadaUno {
     /** El modo con lo guardado: el grupo encendido manda; apagado, [independientes] dice si igual se conectan los acompañantes. */
     fun modo(grupoActivo: Boolean, independientes: Boolean): ModoDeJuego = when {
@@ -29,7 +29,7 @@ object CadaUno {
 }
 
 /**
- * El mapa de un personaje que juega por su cuenta (v1.268): lo mismo que el autopiloto con la principal sola (lo que rinde según el motor:
+ * El mapa de un personaje que juega por su cuenta (v1.269): lo mismo que el autopiloto con la principal sola (lo que rinde según el motor:
  * el zeny más la décima parte de la EXP, o la EXP si tiene un bono de EXP para aprovechar; sin los mapas de riesgo ni los que matan más de lo
  * que se tolera) y no cambia por menos del 15 % (si no, iría y vendría). Sin las medidas de la principal (son de ella): lo calculado. Y con
  * tus otros personajes: un mapa donde ya caza otro de los tuyos cuenta un 20 % menos por cada uno (se reparten los monstruos del canal), así

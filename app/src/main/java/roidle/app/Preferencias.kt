@@ -440,13 +440,13 @@ object Preferencias {
     }
 
     /**
-     * [independientes] (v1.268): con el grupo apagado, los acompañantes igual se conectan y cada uno juega por su cuenta («Cada uno por su
+     * [independientes] (v1.269): con el grupo apagado, los acompañantes igual se conectan y cada uno juega por su cuenta («Cada uno por su
      * cuenta»); con el grupo encendido no cuenta.
      */
     data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean = true, val diferenciaEntrada: Int? = null,
                      val independientes: Boolean = false) {
         val otrosNombres: Set<String> get() = otros.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        /** Cómo juegan tus cuentas (v1.268). */
+        /** Cómo juegan tus cuentas (v1.269). */
         val modo: roidle.nucleo.ModoDeJuego get() = roidle.nucleo.CadaUno.modo(activo, independientes)
         /** Lo mismo con otro modo (el líder, los otros y el reparto quedan). */
         fun conModo(m: roidle.nucleo.ModoDeJuego) = copy(activo = m == roidle.nucleo.ModoDeJuego.JUNTOS, independientes = m == roidle.nucleo.ModoDeJuego.CADA_UNO)

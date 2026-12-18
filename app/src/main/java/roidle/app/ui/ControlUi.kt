@@ -32,12 +32,12 @@ interface ControlUi {
     fun fijarMapa(clave: String?, mapa: FilaMapa): String? = null
     /** Suelta el mapa fijado (v1.257): el autopiloto vuelve a elegir. */
     fun soltarMapa(): String? = null
-    /** Suelta el mapa fijado de [clave] (v1.268: el de un acompañante que juega por su cuenta; si no, el de la principal y su grupo). */
+    /** Suelta el mapa fijado de [clave] (v1.269: el de un acompañante que juega por su cuenta; si no, el de la principal y su grupo). */
     fun soltarMapa(clave: String?): String? = soltarMapa()
     fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String?
     fun entregarMision(clave: String, mision: MisionVista): String?
 
-    // ── Cada uno por su cuenta (v1.268) ───────────────────────────────────────────────────────
+    // ── Cada uno por su cuenta (v1.269) ───────────────────────────────────────────────────────
     /** Cómo juegan tus cuentas: 0 juntos en grupo · 1 cada uno por su cuenta · 2 solo la principal. */
     fun modoDeJuego(modo: Int): String? = null
     /** El interruptor «Por su cuenta» de un acompañante (con «Juntos en grupo»). */

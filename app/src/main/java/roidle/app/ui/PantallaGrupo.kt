@@ -693,7 +693,7 @@ fun FilaMision(clave: String, m: MisionVista, parada: Boolean, control: ControlU
                 if (m.lista && m.entregable) BotonPrincipal("Entregar", alto = 40f, radio = 10f, tam = 13f) { nav.aviso.mostrar(control.entregarMision(clave, m)) }
             }
         }
-        // Su piloto de misiones (v1.268): «Hacer» la deja en sus manos (aceptar, cazar y entregar); «Quitar», la saca.
+        // Su piloto de misiones (v1.269): «Hacer» la deja en sus manos (aceptar, cazar y entregar); «Quitar», la saca.
         if (m.hacer || m.quitar) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (m.hacer) BotonSecundario(if (m.id == "historia") "Hacer la Historia" else "Hacer con el piloto", Modifier.weight(1f), alto = 40f, icono = "bot") {
