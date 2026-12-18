@@ -80,10 +80,11 @@ class RevisionV212Test {
         assertTrue(c.aceptarInvitacion("Grupo de Ana", "CuraV212", 1_000_000))
         assertTrue(c.aceptarInvitacion("Ana's party", "CuraV212", 1_000_000))
         assertTrue(c.aceptarInvitacion("PT [Leo]", "CuraV212", 1_000_000))
-        // Un nombre largo: el grupo de la app sale cortado («RO Idle » + 15 letras) y antes no se reconocía.
+        // Un nombre largo: el grupo que armaba la app hasta la v1.267 sale cortado («RO Idle » + 15 letras) y antes no se reconocía.
+        // Desde la v1.268 el grupo se llama como el líder (GrupoV268Test).
         val largo = "Caballerodelalba"
         val c2 = CoordinadorDeGrupo(ConfigDeGrupo(true, largo, setOf(largo, "CuraV212")))
-        assertEquals("RO Idle Caballerodelalb", c2.nombreDelGrupo(largo))
+        assertEquals(largo, c2.nombreDelGrupo(largo))
         assertTrue(c2.aceptarInvitacion("RO Idle Caballerodelalb", "CuraV212", 1_000_000))
     }
 }

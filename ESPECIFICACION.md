@@ -319,7 +319,7 @@ BOT › Grupo. Una **cuenta acompañante** se conecta junto con la principal (se
 | CZ_RAGIDLE_LFG_ACAO | 4074 | `{acao:"teleportar"}` lleva al líder |
 | CZ_MAKE_GROUP2 / ZC_PARTY_JOIN_REQ / CZ_PARTY_JOIN_REQ_ACK | 0x01e8 / 0x02c6 / 0x02c7 | crear, invitación (GRID + nombre del grupo), aceptar |
 
-`CoordinadorDeGrupo` (lógica pura): el líder crea «RO Idle <nombre>», invita a tus personajes que falten, pone el reparto de EXP y llama al grupo al cambiar de mapa; un miembro acepta solo invitaciones cuyo nombre lleva al líder o a tus personajes y llamadas de tus personajes, y se teletransporta al líder si caza en otro mapa (cada 3 min como mucho). Como miembro, el autopiloto no cambia de mapa.
+`CoordinadorDeGrupo` (lógica pura): el líder crea el grupo con el nombre de su personaje (hasta la v1.267, «RO Idle <nombre>»), invita a tus personajes que falten, pone el reparto de EXP y llama al grupo al cambiar de mapa; un miembro acepta solo invitaciones cuyo nombre lleva al líder o a tus personajes y llamadas de tus personajes, y se teletransporta al líder si caza en otro mapa (cada 3 min como mucho). Como miembro, el autopiloto no cambia de mapa.
 
 ## Roles y habilidades según la situación (v39)
 
@@ -9070,3 +9070,27 @@ acompañante que se conecta.
 - `CapturasTest` · `11c-ajustes-seguridad`.
 - El APK final, armado en esta sesión: sin `debuggable`, con las reglas de copia y la misma firma que el de prueba (SHA-256
   `0d00a246…`, esquema v2).
+
+## El grupo con el nombre del líder (v1.268, 18-dic-2026)
+
+**Pedido** (Angel): «Almenos al hacer el grupo, que el nombre no sea así de obvio».
+
+El líder creaba el grupo como «RO Idle Nombre», y ese nombre lo ven todos en la lista de grupos del juego. Ahora el grupo se llama como el
+personaje líder. Ante el juego la app se presenta igual que antes: cada conexión lleva `User-Agent: RoIdleApp/…` y el `Origin` de la
+página, así que el juego puede seguir sabiendo que es la app. Este cambio no la esconde: solo deja de poner su nombre en el de tu grupo.
+
+### Qué cambia
+
+- `CoordinadorDeGrupo.nombreDelGrupo`: el nombre del personaje líder, cortado a 23 como lo corta el juego. Antes, «RO Idle Nombre».
+- Los miembros siguen aceptando el grupo «RO Idle Nombre» (`nombreViejo`, también cortado a 23): el que ya está armado sigue sirviendo, y
+  un teléfono que todavía no se actualizó funciona con uno que sí.
+- El grupo que ya existe conserva su nombre: el cliente del juego no trae cómo cambiárselo (sus acciones de grupo son `criar`, `entrar`,
+  `privacidade` y las de la lista y la fila). El próximo que cree la app sale con el nombre nuevo. Si el líder sale del grupo, la app lo
+  vuelve a crear y los demás se pasan solos: un miembro en un grupo sin su líder sale, y entra con la invitación.
+
+### Comprobado
+
+- `GrupoV268Test` (núcleo, 2 pruebas): el líder crea el grupo con el nombre de su personaje; los miembros aceptan el grupo nuevo, el viejo
+  (también el de un nombre largo, cortado) y no el de un desconocido.
+- `RevisionV212Test`: el nombre largo ya no sale cortado; el viejo, cortado, se sigue aceptando.
+- El núcleo: 213 archivos de prueba, 1.245 pruebas, todas bien.
