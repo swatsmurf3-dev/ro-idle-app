@@ -10601,3 +10601,4 @@ plazas y a los acompañantes con ellas, o a un acompañante sin almacén.
   nada; encenderlo lo devuelve.
 - Capturas: `12b-hace-solo` y `12c-hace-solo-apagado` (`CapturasTest`), `21-real-hace-solo` y `21-real-hace-solo-apagado`.
 - El núcleo entero: 226 clases de prueba, 1.338 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
