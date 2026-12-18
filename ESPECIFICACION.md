@@ -9979,7 +9979,7 @@ motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido 
   `ir-cacar` y `resgatar-tudo` (botones de la ventana del evento), `especial-cash` (la tienda con RO Cash) y los tipos `aba`, `bloco`,
   `data` y `natal-pacotes-anuncio`. Nada de lo que la app usa cambió de número ni se fue.
 - **Susurros**: `/ex`, `/in`, `/exall` e `/inall` para ignorar a alguien.
-- **Correcciones del motor**: Muro de Piedra (vuelve a atacar en cuanto se acaba) y Bomba Ácida (los dos frascos); el contenido 279
+- **Correcciones del motor**: la petrificación (al terminar antes de tiempo, el personaje vuelve a atacar enseguida) y Bomba Ácida (los dos frascos); el contenido 279
   trae los objetos de Navidad (Gorro, Bufanda, Cuernos de Reno…). En los datos de la app no cambió ningún número: solo la versión del
   motor y la traducción del juego (201 modelos nuevos, los textos del evento).
 
