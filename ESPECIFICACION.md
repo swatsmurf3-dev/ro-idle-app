@@ -9712,4 +9712,5 @@ elegido).
   - las balas del 278;
   - lo nuevo que manda el servidor, como en el juego en español.
 - `BalanceV206Test`, con el contenido 278.
-- El núcleo entero: 217 archivos de prueba, 1.276 pruebas, todas bien. La app, en «Pruebas».
+- El núcleo entero: 217 archivos de prueba, 1.276 pruebas, todas bien. La app, en «Pruebas»: compila, sus pruebas y las capturas
+  bien, y el APK final se arma.
