@@ -1462,6 +1462,15 @@ object Registro {
             appendLine("Zeny: ${"%,d".format(z)} · reserva ${"%,d".format(res)} (la mayor entre tu mínimo de ${"%,d".format(Autopiloto.reserva)} y el 25 %): no la toca nada · " +
                 "cada refino usa lo que sobra, hasta ${"%,d".format(minOf((z - res).coerceAtLeast(0), z / 4))} · una compra, hasta el 60 % del saldo sin bajar de la reserva · " +
                 "runas y removedor de cartas: nunca") }
+        // El plan a largo plazo (v1.271): lo que vale el zeny de cada uno al elegir el mapa y por qué.
+        Autopiloto.precioZeny?.let { p -> appendLine("Plan: " + p.texto() + (p.textoRuta().takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) }
+        Autopiloto.preciosZeny.filterKeys { it != nombrePersonaje.lowercase() }.forEach { (n, p) ->
+            val nombre = Acompanantes.cazando().firstOrNull { it.nombre.equals(n, true) }?.nombre ?: n
+            appendLine("Plan · $nombre: " + p.texto())
+        }
+        if (detallado) Autopiloto.precioZeny?.compras?.takeIf { it.isNotEmpty() }?.let { l ->
+            appendLine("Plan · por el camino: " + l.take(12).joinToString(", ") { "${it.inversion.nombre} (Nv %.0f)".format(it.nivel) } + (if (l.size > 12) " y ${l.size - 12} más" else ""))
+        }
         textoRunas(mochila) { sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
         run {
             val p = parametro("Peso"); val pm = parametro("Peso máximo")

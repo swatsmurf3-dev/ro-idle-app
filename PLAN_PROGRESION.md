@@ -733,6 +733,22 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
     grupo, menos él, tienen ATQ de arma +150.
   - un personaje que seguía el Ensemble sigue la de Tambor Ensordecedor y, al entrar, el registro lo dice una vez.
 
+## Fase 10 · Inteligencia (pedido del 18-dic)
+
+Angel: «Es posible llevar el motor o su inteligencia al nivel de una inteligencia artificial?» y, de lo propuesto, «Haz la 1 y 3, quiero que
+sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
+
+- ✓ v1.271 · **10.1 El plan a largo plazo decide** (`PlanALargoPlazo`). El zeny vale las horas de ruta al 99 que adelanta lo que la app
+  compra y refina con él (antes, 1 zeny = 10 EXP siempre). Con ese precio:
+  - se elige el mapa: solo, en grupo (el promedio de los que pegan) y quien juega por su cuenta;
+  - se compran primero las piezas que más suben la EXP por zeny;
+  - el Pase de Batalla mide si una misión compensa.
+  La ruta al 99 muestra lo que se compra por el camino y las horas con eso.
+- **10.2 La app se adapta sola cuando cambia el juego** (pendiente, v1.272): una sesión automática lee la copia nueva del cliente,
+  aplica lo que se pasa con las herramientas, corre las pruebas y deja un PR para que lo apruebes. Nunca publica sola.
+- **10.3 Lo aprendido de un mapa, a los parecidos sin medir** (propuesto, no pedido): hoy un mapa sin medir parte de la calibración
+  general. Queda para cuando lo pidas.
+
 ---
 
 ## Orden recomendado

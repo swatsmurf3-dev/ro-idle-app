@@ -43,7 +43,12 @@ object DirectorDeEquipo {
      * nada ni cambiaba de arma (lo que esté en la mochila no pasa por [progresarEquipo] desde la v1.167).
      */
     fun planDeLaBuild(nombre: String, firma: String, r: EquipoDeBuild.Revision, zeny: Long, reserva: Long, datos: DatosDelJuego,
-                      intentadas: Set<String> = emptySet(), conMochila: Boolean = true): Plan? {
+                      intentadas: Set<String> = emptySet(), conMochila: Boolean = true,
+                      /**
+                       * Lo que sube la EXP por hora cada pieza (v1.271; [PlanALargoPlazo.ganancias], medido con el motor en el mejor mapa
+                       * seguro de su nivel): lo que más sube por zeny va primero, antes que llenar una ranura vacía o lo más barato.
+                       */
+                      ganancias: Map<Int, Double> = emptyMap()): Plan? {
         fun intentada(l: EquipoDeBuild.Linea) = claveDeIntento(l.objeto, l.ponerEn) in intentadas
         if (conMochila) r.lineas.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !intentada(it) }?.let { l ->
             val o = datos.objeto(l.objeto) ?: return@let
@@ -63,7 +68,9 @@ object DirectorDeEquipo {
         val tienda = deAhora.ifEmpty { antes }.groupBy { it.tienda!!.id }.maxByOrNull { it.value.size }!!.value.first().tienda!!
         val lote = ArrayList<EquipoDeBuild.Linea>()
         var total = 0L
-        for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ it in antes }, { !it.vacia }, { it.precio }))) {
+        // Lo que más adelanta la ruta por zeny primero (v1.271; sin medir, 0): con poco zeny, lo que sube la EXP antes que lo que solo llena.
+        fun porZeny(l: EquipoDeBuild.Linea) = (ganancias[l.objeto] ?: 0.0).takeIf { it >= PlanALargoPlazo.GANANCIA_MIN }?.let { it / l.precio } ?: 0.0
+        for (l in compras.filter { it.tienda!!.id == tienda.id }.sortedWith(compareBy({ it in antes }, { -porZeny(it) }, { !it.vacia }, { it.precio }))) {
             // Dos iguales en ranuras distintas (dos Cinturones) van juntos; la misma pieza dos veces, no.
             if (lote.any { it.objeto == l.objeto && it.ponerEn == l.ponerEn } || total + l.precio > tope) continue
             lote += l; total += l.precio
@@ -77,6 +84,7 @@ object DirectorDeEquipo {
         val deAntemano = lote.filter { it in antes }.map { it.objeto }.toSet()
         return Plan(nombre, firma, primera.objeto, null, tienda, primera.precio, 0.0, reserva, null,
             "build ${r.build.nombre}, fase ${r.fase.nombre}: " + piezas.joinToString(", ") { "${it.objeto.nombre} (${"%,d".format(it.precio)} z" +
+                ((ganancias[it.objeto.id] ?: 0.0).takeIf { g -> g >= PlanALargoPlazo.GANANCIA_MIN }?.let { g -> ", +${"%.1f".format(g * 100)} % EXP/h" } ?: "") +
                 (if (it.objeto.id in fuera) ", fuera de la build: rinde más" else "") +
                 (if (it.objeto.id in deAntemano) ", de antemano para la fase siguiente" else "") + ")" } +
                 " en ${tienda.nombre} · ${"%,d".format(total)} z en total, sin tocar la reserva",
@@ -403,7 +411,9 @@ object DirectorDeEquipo {
          * «Todo por igual» (v1.233; la opción del refino de «Comprar y refinar equipo»): el refino arriesgado sin turno, como antes. false = el
          * arma y lo definitivo de su build primero ([EquipoDeBuild.refinoPrimero]).
          */
-        refinoPorIgual: Boolean = false): Informe {
+        refinoPorIgual: Boolean = false,
+        /** Lo que sube la EXP por hora cada pieza por comprar (v1.271; [PlanALargoPlazo.ganancias]): lo que más adelanta por zeny, primero. */
+        ganancias: Map<Int, Double> = emptyMap()): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -442,7 +452,7 @@ object DirectorDeEquipo {
         }
         val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora, perfilGuia,
             fueraDeLaBuild = fueraDeLaBuild, probarFuera = probarFuera)
-        val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false) }
+        val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false, ganancias = ganancias) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
         if (pesos != null && !apoyo) PesosDeRunas.texto(pesos).takeIf { it.isNotBlank() }?.let {

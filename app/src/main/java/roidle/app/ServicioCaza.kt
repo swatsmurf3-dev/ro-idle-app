@@ -374,6 +374,7 @@ class ServicioCaza : Service() {
         Autopiloto.alGuardarMemoria = { Preferencias.guardarMemoria(this) }
         Autopiloto.alGuardarMedidor = { nombre, m -> Preferencias.guardarMedidor(this, nombre, m.aTexto()) }
         Autopiloto.alCargarMedidor = { nombre -> Preferencias.medidor(this, nombre) }
+        Autopiloto.limiteDeRefino = { nombre, itemId -> Preferencias.limiteRefino(this, nombre, itemId) }
         Registro.alGuardarAutopiloto = { Preferencias.guardarAutopiloto(this) }
         // El piloto de misiones junta cada objeto donde cae más (v1.200), con el botín del Codex si llegó (si no, el de la wiki).
         roidle.nucleo.PilotoDeMisiones.probabilidadDeDrop = { mob, item -> (Registro.datos.monstruos[mob]?.drops?.filter { it.first == item }?.maxOfOrNull { it.second } ?: 0) / 10_000.0 }
@@ -1185,7 +1186,9 @@ class ServicioCaza : Service() {
             val spawn = d.mapas[r.mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruo(id, r.mapa)?.let { it to n } }
             return roidle.nucleo.Jornada.expHora(jornada[r.mapa], r.abatesHora, roidle.nucleo.Jornada.partes(spawn, evitar))
         }
-        val valorados = rends.map { r -> r to roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r), 0.0, porExp) }
+        // El zeny, a lo que vale en su plan a largo plazo (v1.271; sin plan, lo de siempre).
+        val expPorZeny = Autopiloto.precioZenyDe(c.a.nombre)
+        val valorados = rends.map { r -> r to roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r), 0.0, porExp, expPorZeny) }
             .sortedByDescending { it.second }.take(12)
         val candidatos = valorados.map { (r, v) ->
             roidle.nucleo.MapaPropio.Candidato(r.mapa, v, roidle.nucleo.SimuladorDeRiesgo.simular(r, yo, d, pocion, 50, horas = 6.0)?.muertesPorHora ?: 0.0)
@@ -2978,16 +2981,20 @@ class ServicioCaza : Service() {
             paseCostoRevisado = ahoraP
             val grupoC = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
             val evitarFuera = (evitadosAntesDelPase() ?: emptyList()).toSet()
-            // El valor de una hora, como lo mide el autopiloto (v1.193): zeny + EXP × 0,1 (antes solo la EXP).
+            // El valor de una hora, como lo mide el autopiloto (v1.193; antes solo la EXP): desde la v1.271, la EXP y el zeny a lo que vale en
+            // el plan a largo plazo con que se eligió el mapa (sin plan, zeny + EXP × 0,1).
+            val epz = Autopiloto.expPorZenyElegido
+            fun valor(z: Double, e: Double) = roidle.nucleo.BonoDeExp.valorDelMapa(z, e, 0.0, 0.0, false, epz)
             fun expHora(mapa: String, ignorar: Set<Int>): Double? =
-                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.zenyHoraGrupo + it.expHora.values.sum() * 0.1 }
-                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.zenyHora + it.expHora * 0.1 }
+                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { valor(it.zenyHoraGrupo, it.expHora.values.sum()) }
+                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { valor(it.zenyHora, it.expHora) }
             val enPase = expHora(m.mapa, m.ignorar.toSet())
             val fuera = expHora(mejorMapa, evitarFuera)
             if (enPase != null && fuera != null && fuera > 0 && enPase < fuera * PASE_EXP_MINIMA) {
                 val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
                 paseCaros[obj.mobId] = ahoraP + 60 * 60_000L
-                Registro.anotar("Pase: cazar $nombreMob rinde %,.0f por hora (zeny + EXP × 0,1) y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
+                val como = epz?.let { "EXP + zeny × ${"%.2f".format(maxOf(it, roidle.nucleo.PlanALargoPlazo.EXP_POR_ZENY_MIN))}, lo que vale el zeny en tu plan" } ?: "zeny + EXP × 0,1"
+                Registro.anotar("Pase: cazar $nombreMob rinde %,.0f por hora ($como) y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
                 paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
                 return
             }

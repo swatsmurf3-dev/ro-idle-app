@@ -9383,3 +9383,122 @@ El workflow «Pruebas» las sube como artefacto (`capturas`, 7 días) para verla
   - Vesper sin poder comprar balas (rojo, con el motivo) y yendo a comprarlas (ámbar, sin aviso: «Necesita tu atención» baja de 4 a 3);
   - «Cada uno por su cuenta» y seis personajes.
 - El núcleo no cambia en esta versión.
+
+## El plan a largo plazo decide (v1.271, 18-dic-2026)
+
+**Pedido** (Angel): «Es posible llevar el motor o su inteligencia al nivel de una inteligencia artificial?» y, de las tres mejoras
+propuestas, «Haz la 1 y 3, quiero que sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
+- La 1 es esta versión: que el plan a largo plazo decida.
+- La 3 (que la app se adapte sola cuando cambia el juego) va en la v1.272.
+
+### Lo que pasaba
+
+- **El zeny valía siempre lo mismo.** Cada mapa valía su zeny por hora más la décima parte de su EXP: 1 zeny = 10 EXP. Valía igual a nivel
+  10 y a nivel 90, con todo por comprar o sin nada en qué gastarlo. Ejemplo: un Espadachín de nivel 20 de la build del Cruzado, con 0 de
+  zeny.
+  - La Cueva de Payon (0) (28.111 EXP y 33.996 z por hora) le ganaba al Bosque de Payon (43.962 EXP y 27.255 z).
+  - El Bosque de Payon (04), con 8.469 EXP por hora, quedaba cuarto.
+- **La ruta al 99 solo se mostraba.** Sus compras eran las del asesor de equipo cada 10 niveles. Con la progresión de equipo, la app
+  compra otra cosa: las piezas de la build por fase y el refino.
+- **Las piezas de la build se compraban en un orden fijo:** primero la ranura vacía y la más barata, aunque otra subiera mucho más la
+  EXP.
+- **El Pase de Batalla** medía si una misión compensa con la misma tasa fija.
+
+### Qué cambia
+
+**1. Lo que vale el zeny, para cada personaje** (`PlanALargoPlazo`, nuevo en el núcleo).
+- **Lo que falta pagar** (`inversiones`), con lo que sube la EXP por hora cada cosa. Se mide con el motor en el mejor mapa seguro de su
+  nivel, como elige la ruta, así que también cuenta la armadura que deja cazar en un mapa mejor.
+  - Las piezas de su build por comprar: las de la fase de ahora y las de las 3 que vienen, cada una frente a lo que tendría puesto
+    para entonces.
+  - El arma que elige el cálculo de armas (la de la build), si la vende un NPC.
+  - Los refinos del arma que se pagan con zeny, en orden. El costo es lo que se espera gastar contando los intentos que fallan y lo que
+    baja al fallar. Ningún NPC vende los materiales: solo cuentan los refinos con el material que tiene en la mochila (5 brutos por 1).
+  - Sin equipo de build, lo mejor del asesor por ranura. Sin la progresión de equipo, solo lo que el asesor compra solo.
+- **La ruta con las compras** (`simular`). Parte de la ruta al 99 sin compras: lo que tarda cada tramo y el zeny que deja. Por el
+  camino compra cada cosa en cuanto llega a su nivel y le alcanza el zeny, con las reglas de la app:
+  - una compra, hasta el 60 % del saldo, sin bajar de la reserva;
+  - un intento de refino, hasta un cuarto del saldo.
+
+  Primero va lo que más sube la EXP por zeny, y cada compra acelera lo que queda.
+- **Lo que vale el zeny** (`precio`). Lo mismo con un poco más de zeny ahora (2 h del zeny del mejor mapa):
+  - lo que esperaba zeny se compra antes (lo que espera nivel, no);
+  - la diferencia son las horas de ruta que ahorra cada zeny;
+  - en EXP, el precio es `EXP de ese mapa × horas por zeny ÷ (1 − parte)`.
+  - La «parte» es lo que pesa el zeny en una hora de ese mapa (hasta el 75 %): su EXP ya trae su zeny, que la ruta cuenta.
+  - Lo menos que vale 1 zeny es 0,01 EXP, para desempatar.
+  - Cada vuelta del autopiloto se recalcula con el zeny de ese momento. La ruta y lo que falta pagar se rehacen al cambiar el nivel,
+    los atributos, lo puesto, la clase, la build o las habilidades, o cada 30 min.
+
+  Mismo Espadachín, con 0 de zeny:
+  - Con 30 Emveretarcon en la mochila, 1 zeny ≈ 1,03 EXP. Esperan zeny el refino +6 → +7 (2.932 z, +8,9 % EXP/h), el Calzado (7.000 z,
+    +8,8 %) y el +7 → +8 (12.594 z, +28,9 %). Con lo que compra y refina por el camino llega al 99 en ~1.713 h; sin comprar nada, en
+    ~3.549 h.
+  - Sin material, 1 zeny ≈ 0,36 EXP. Esperan zeny el Calzado, la Cota de malla (130.000 z, +16,2 %) y la Flamígera del Cruzado
+    (120.000 z, +15,9 %).
+  - Con 300.000 z ya le alcanza para todo cuando llega su nivel: el zeny casi no adelanta nada y manda la EXP.
+
+**2. El mapa se elige con ese precio** (`BonoDeExp.valorDelMapa` con `expPorZeny`). Un mapa vale su EXP, la de la Jornada, el farmeo de
+la build y su zeny a ese precio.
+- Cazando solo, con el de la principal.
+- En grupo, con el promedio de los que tienen plan (el que solo apoya no cuenta).
+- Quien juega por su cuenta, con el suyo.
+- Sin plan (nivel 99, el que solo apoya, sin ruta) o con un bono de EXP para aprovechar, como siempre.
+- En el ejemplo, el primero pasa a ser el Bosque de Payon y la Cueva de Payon (0) queda tercera.
+- La razón del cambio de mapa y «te quedas aquí» lo dicen: «· 1 zeny ≈ 0,36 EXP según tu plan (antes, 10)» o «· el zeny casi no
+  adelanta tu ruta: manda la EXP».
+
+**3. La ruta al 99, con lo que de verdad se compra.** Con la progresión de equipo:
+- la ruta se calcula sin las compras del asesor;
+- cada tramo dice qué se compra o refina ahí según el plan;
+- arriba: «Al 99: ~1713 h (71,4 días de caza) con tu clase actual y lo que se compra y refina por el camino (sin comprar nada, ~3549 h…)»;
+- debajo, «Plan: 1 zeny vale ≈ 1,03 EXP (hasta la v1.270, 10 siempre): esperan zeny … cada 10.000 z de más adelantan la ruta ≈ 9 min».
+- En la ruta del grupo, «Solo, tu personaje principal» usa las horas con las compras.
+
+**4. Las piezas, primero lo que más adelanta la ruta por zeny** (`DirectorDeEquipo.planDeLaBuild` con `ganancias`).
+- Lo de la fase de ahora sigue antes que lo de la fase siguiente.
+- Dentro de cada una, lo que más sube la EXP por zeny va antes que llenar una ranura vacía o lo más barato.
+- Lo que sube menos del 0,2 % no cambia el orden.
+- El plan del equipo lo dice: «Bufanda (10.000 z, +5,0 % EXP/h)».
+
+**5. El diagnóstico:**
+- «Plan: …», el de la principal con sus horas al 99;
+- «Plan · acompañante: …», el de cada uno;
+- en el detallado, «Plan · por el camino: …», qué compra y en qué nivel.
+
+**6. El Pase de Batalla** mide si una misión compensa con lo que valió el zeny al elegir el mapa. El registro lo dice: «(EXP + zeny ×
+0,36, lo que vale el zeny en tu plan)».
+
+### Lo que queda
+
+- El plan supone la clase de ahora, como la ruta. Cada pieza se mide en el mejor mapa seguro de hoy, no en el de su nivel.
+- No cuenta:
+  - lo que la armadura ahorra en pociones o en muertes sin abrir un mapa mejor;
+  - las cartas, los consumibles ni lo que pasa de las 3 fases siguientes.
+- Los refinos que esperan Oridecon o Elunium no los apura el zeny: no se venden.
+- En grupo, el plan de cada uno es el de cazar solo (su ruta y sus mapas seguros); el promedio lo suaviza.
+- Con mucho zeny, la app caza donde más EXP da y el zeny crece más despacio. Si después falta, el precio sube solo en la vuelta
+  siguiente.
+
+### Comprobar en vivo
+
+- Mapas › «Ruta más rápida al 99»: las horas con lo que se compra por el camino, las compras por tramo y la línea «Plan».
+- La razón del mapa con «1 zeny ≈ … EXP según tu plan». Un personaje sin zeny y con algo que lo espera prefiere mapas con más zeny que
+  uno al que ya le alcanza.
+- El diagnóstico con «Plan:» y «Plan · …» de cada acompañante.
+- Con poco zeny y varias piezas por comprar, la que sube la EXP va primero, con su «+x % EXP/h».
+
+### Comprobado
+
+- El núcleo entero: 215 archivos de prueba, 1.261 pruebas, todas bien.
+- `PlanALargoPlazoV271Test`, 9 pruebas:
+  - sin nada por pagar, el zeny no vale y manda la EXP;
+  - con una compra que espera zeny, su precio exacto y que gana el mapa de más zeny;
+  - lo que espera nivel no cuenta, y la reserva no se toca;
+  - el tope del 75 %;
+  - los refinos en orden;
+  - sin ruta, lo de siempre;
+  - el promedio del grupo;
+  - con los datos del juego: lo que falta pagar del Espadachín (las piezas, la Flamígera, los refinos con y sin material, sin
+    progresión, el que apoya);
+  - el orden de compra con poco zeny.
