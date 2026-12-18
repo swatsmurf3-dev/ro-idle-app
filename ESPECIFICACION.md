@@ -10499,7 +10499,111 @@ Crux Divinum)»). Le faltaban 6 puntos de Cruzado para Montar Peco Peco 1 y Maes
 - Es la v1.279: la v1.276, la v1.277 y la v1.278 ya están en `main` (las misiones solas, las cartas aparte y lo de cada uno para
   todos); la adaptación abierta (PR #16, la Torre sin Fin de la 1.2.0 y la Navidad de Lutie) también dice v1.276.
 
-## Tu grupo: quién va en el grupo, quién por su cuenta y cómo se llama (v1.280, 18-dic-2026)
+## La principal, a sus plazas con el piloto de misiones (v1.280, 18-dic-2026)
+
+**Pedido** (Angel), a la propuesta de la v1.278: «Sí, deja que la principal vaya a sus plazas».
+
+### Lo que pasaba
+
+Con el piloto de misiones activo, la principal no entraba a sus plazas: «el piloto de misiones decide el mapa». Con «Hacer las misiones
+solas», el piloto casi siempre tiene algo (la Historia, los contratos nuevos, las misiones de habilidad), así que su tiempo libre de cada
+día en la Plaza de EXP y la de Zeny se perdía. Los acompañantes sí entraban. Desde la v1.276, lo de relleno (la Jornada, los contratos
+repetidos) ya no la frenaba, pero lo demás sí.
+
+### Qué cambia
+
+- **La principal va a su plaza aunque el piloto de misiones tenga algo**, como los acompañantes. El tiempo de la plaza es del día y se
+  pierde; la misión sigue al volver.
+- Mientras está adentro, el piloto espera: no la saca ni la manda a otro mapa. Al terminar, vuelve al mapa donde cazaba (con la config de
+  antes) y el piloto sigue.
+- **Solo una prueba de cambio de clase va primero**, como con los acompañantes, sea la suya o la de uno del grupo que caza con ella. Si le
+  toca el turno en la fila, lo suelta: «Plaza de EXP: me tocó en la fila, pero el piloto de misiones caza tu prueba de cambio de clase
+  (va primero); suelto el lugar.».
+- Lo demás sigue igual:
+  - con el pase o las cartas, de a uno con los del grupo;
+  - en una salida arriesgada no se va.
+- En Ajustes › Lo que hace solo › «Usar las plazas de EXP y Zeny»: «Con el piloto de misiones cazando, va igual y la misión sigue al
+  volver; solo una prueba de cambio de clase va primero.».
+
+### Comprobar en vivo
+
+- Con «Hacer las misiones solas» y tiempo libre hoy en su plaza, la principal entra a la fila y, con el turno, a la plaza. En Actividad, lo
+  de siempre de la plaza; el piloto dice lo que hace al volver.
+
+### Comprobado
+
+- `PlazaConElPilotoV280Test` (núcleo, 4 pruebas):
+  - con el piloto cazando una misión, o sin piloto, va;
+  - su prueba de cambio de clase o la de uno del grupo va primero;
+  - una prueba en la cola con el piloto en pausa no la frena.
+- El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Lo que hace solo, elegido para cada uno (v1.281, 18-dic-2026)
+
+**Pedido** (Angel): «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que haga automáticamente».
+
+### Lo que pasaba
+
+Cada interruptor de Ajustes › Lo que hace solo era para todos o para nadie. Con el pase encendido, lo pedían todos; con «Hacer las
+misiones solas», todos tomaban las suyas; con las plazas, todos hacían fila. No había forma de dejar, por ejemplo, a la principal sin
+plazas y a los acompañantes con ellas, o a un acompañante sin almacén.
+
+### Qué cambia
+
+- **En la ficha de cada uno, una parte nueva: «Hace solo».** Tiene cada interruptor de Ajustes › Lo que hace solo, con el suyo:
+  - Comprar y refinar equipo, Farmear el equipo, Misiones del Pase de Batalla y Farmear cartas del álbum;
+  - Hacer las misiones solas, Usar las plazas de EXP y Zeny y Guardar en el almacén de la Kafra;
+  - Comer y cocinar, Subirse al Peco Peco, Registrar cartas del álbum y Gastar puntos del Codex.
+
+  La Torre sin Fin no está: sube con los 4 o no sube.
+- **El de Ajustes manda.** Apagado ahí, no lo hace nadie, y la ficha lo dice debajo («Apagado en Ajustes: no lo hace nadie»). Encendido
+  ahí, cada uno lo hace salvo que se lo apagues en su ficha («Apagado solo aquí: los demás lo hacen»).
+- Debajo de cada interruptor de Ajustes, a quiénes se lo apagaste: «… · Apagado en la ficha de Bruma».
+- Se guarda por el nombre del personaje: vale para la principal y para cada acompañante, en el grupo o por su cuenta, y sigue al volver a
+  abrir la app.
+- Lo que hace cada uno apagado en su ficha:
+  - **Comprar y refinar equipo**: no compra, no refina, no encaja cartas ni se pone nada de la mochila. La forja tampoco saca del almacén
+    sus materiales.
+  - **Farmear el equipo**: sus piezas no se buscan al elegir la salida; va con el grupo igual. Si nadie del grupo lo tiene, el grupo no
+    sale («nadie del grupo farmea su equipo»). Por su cuenta, no sale a buscar las suyas.
+  - **Misiones del Pase de Batalla**: no pide su pase seguido y sus misiones no cuentan al elegir qué cazar; va con el grupo igual. Si
+    nadie del grupo lo tiene: «Nadie del grupo hace las misiones del pase (apagadas en su ficha).».
+  - **Farmear cartas del álbum**: sus cartas no cuentan al elegir qué farmear; va con el grupo igual.
+  - **Hacer las misiones solas**: su piloto no toma nada por su cuenta y lo que había tomado sale de su cola; lo que elegiste tú sigue. En
+    el grupo, lo que la principal tomó sola no se le copia.
+  - **Usar las plazas**: no hace fila. Si estaba en la fila, la deja («le apagaste las plazas en su ficha»); si ya está adentro, termina su
+    tiempo.
+  - **Guardar en el almacén**, **Comer y cocinar**, **Subirse al Peco Peco**, **Registrar cartas del álbum** y **Gastar puntos del
+    Codex**: él no lo hace; los demás, sí.
+- Se aplica en el momento: lo de su sesión (álbum, Codex, Peco Peco, pedir el pase) cada segundo; el pase, las cartas y el farmeo se
+  vuelven a elegir; las misiones salen de su piloto; la Cocina se revisa. En Actividad: «Bruma: «Usar las plazas de EXP y Zeny» apagado
+  en su ficha.».
+
+### Comprobar en vivo
+
+- En la ficha de la principal, «Hace solo» › apagar «Usar las plazas de EXP y Zeny». La principal deja la fila (o no entra); los
+  acompañantes siguen yendo. En Ajustes, debajo de las plazas: «Apagado en la ficha de …».
+- En la ficha de un acompañante del grupo, apagar «Misiones del Pase de Batalla»: deja de pedir su pase y el grupo caza lo que les falta
+  a los demás.
+
+### Comprobado
+
+- `LoQueHaceCadaUnoV281Test` (núcleo, 7 pruebas):
+  - lo hace con el de Ajustes y el suyo encendidos;
+  - se guarda por nombre, sin mayúsculas ni espacios de más; sin nombre o con la Torre no cambia;
+  - se guarda y se lee (lo roto, nada);
+  - los interruptores son los de Ajustes menos la Torre, con sus nombres;
+  - a quiénes se les apagó, para decirlo en Ajustes;
+  - con el farmeo apagado en su ficha, sus piezas no cuentan (`PlanDeFarmeo.Integrante.buscaPiezas`).
+- `AppRealTest.loQueHaceSoloSeEligePorPersonaje` (la app de verdad, Robolectric): la parte «Hace solo» en la ficha; apagar las plazas se
+  guarda por su nombre, se ve en su ficha y en Ajustes; con el de Ajustes apagado lo dice; la Torre y una ficha que ya no está no cambian
+  nada; encenderlo lo devuelve.
+- Capturas: `12b-hace-solo` y `12c-hace-solo-apagado` (`CapturasTest`), `21-real-hace-solo` y `21-real-hace-solo-apagado`.
+- El núcleo entero: 226 clases de prueba, 1.338 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Tu grupo: quién va en el grupo, quién por su cuenta y cómo se llama (v1.282, 18-dic-2026)
 
 **Pedido** (Angel): «Necesito mejorar más la aplicación, actualmente solo es en grupo o solos, pero no puedo seleccionar quiénes pueden hacer
 grupo y quiénes serían independientes, también quisiera poder seleccionar el nombre del grupo etc».
@@ -10566,13 +10670,13 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
 
 ### Comprobado
 
-- `TuGrupoV280Test` (núcleo, 10 pruebas): el nombre limpio y cortado como el juego; el estado del grupo trae su nombre; el líder lo crea
+- `TuGrupoV282Test` (núcleo, 10 pruebas): el nombre limpio y cortado como el juego; el estado del grupo trae su nombre; el líder lo crea
   con el elegido; los tuyos lo aceptan (y no otro nombre); el grupo con otro nombre se rehace dos veces como mucho y cada 5 min, y con otro
   nombre elegido vuelve a contar; no se rehace con el nombre ya puesto, sin nombre elegido, sin saber el nombre, en un mandado, en la Torre
   ni siendo miembro; el perfil guarda el nombre; las filas de Tu grupo en cada modo, el resumen y el interruptor de cada uno (con «Cada uno», pasa a
   «Juntos» con los demás por su cuenta).
-- `GrupoV268Test`, `RevisionV212Test`, `CadaUnoV269Test`, `PerfilesTest` y las demás del grupo, igual. El núcleo entero: 225 archivos de
-  prueba, 1.337 pruebas, todas bien.
+- `GrupoV268Test`, `RevisionV212Test`, `CadaUnoV269Test`, `PerfilesTest` y las demás del grupo, igual. El núcleo entero (con la v1.280 y la v1.281 de
+  `main` adentro): 227 archivos de prueba, 1.348 pruebas, todas bien.
 - La app: `AppRealTest.tuGrupoEnAjustes` (la app de verdad: las filas aunque no estén conectadas, el nombre limpio y guardado, sacar a uno
   del grupo, armar uno desde «Cada uno», «Solo principal» no cambia nada, las reglas y el título de Grupo) y las capturas
   `11b-ajustes-enteros` (juntos, con el nombre y uno por su cuenta) y `11d-ajustes-tu-grupo-cada-uno`.

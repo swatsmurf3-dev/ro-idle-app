@@ -193,12 +193,12 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val textos: List<String>,
     val explicacion: String,
     val porLider: Boolean = false,
-    /** Tu grupo (v1.280): el nombre, quién va en el grupo y quién por su cuenta, y las reglas. */
+    /** Tu grupo (v1.282): el nombre, quién va en el grupo y quién por su cuenta, y las reglas. */
     val grupo: TuGrupoVista? = null,
 )
 
 /**
- * Tu grupo (v1.280, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
+ * Tu grupo (v1.282, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
  * seleccionar el nombre del grupo»). [nombre]: el que elegiste (vacío = el del líder, [lider]); [nombreAhora]: cómo se llama el grupo armado
  * ahora (null sin grupo); [filas]: cada cuenta con su lugar; [resumen]: «3 en el grupo · 1 por su cuenta»; [expRepartida] y [botinComun]: las
  * reglas que el líder le pide al juego.
@@ -384,7 +384,18 @@ sealed interface CambioBot {
     val paraEmpezar: List<MisionVista> = emptyList(),
     /** Su plan a largo plazo (v1.274; null sin plan: nivel 99, sin ruta o el que solo apoya). */
     val plan: PlanVista? = null,
+    /** Lo que hace solo (v1.281): cada interruptor de Ajustes que se elige por personaje, con el suyo. Vacío sin su nombre todavía. */
+    val haceSolo: List<InterruptorPropio> = emptyList(),
 )
+
+/**
+ * Un interruptor de lo que hace solo, en la ficha de uno (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
+ * cada uno que haga automáticamente»). [propio]: el suyo; [general]: el de Ajustes › Lo que hace solo (apagado ahí, no lo hace nadie).
+ */
+@Immutable data class InterruptorPropio(val clave: String, val texto: String, val propio: Boolean, val general: Boolean) {
+    /** Si lo hace: los dos encendidos. */
+    val hace: Boolean get() = propio && general
+}
 
 /**
  * Sin munición y trabado (v1.270). La app compra la munición sola, así que «sin munición» solo es rojo cuando no puede comprarla (no le alcanza

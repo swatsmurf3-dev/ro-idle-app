@@ -29,7 +29,7 @@ object CadaUno {
 }
 
 /**
- * Tu grupo (v1.280, Ajustes › Tu grupo; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes»): cada cuenta
+ * Tu grupo (v1.282, Ajustes › Tu grupo; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes»): cada cuenta
  * en una fila con su lugar. Con «Juntos en grupo», la principal lo lidera (es la que elige el mapa) y cada acompañante va con el grupo o por su
  * cuenta (su interruptor, el mismo «Por su cuenta» de su ficha). Con «Cada uno por su cuenta», poner a uno en el grupo pasa a «Juntos» con los
  * demás por su cuenta: así se arma un grupo con algunos y el resto sigue solo. Con «Solo la principal» los acompañantes no se conectan.

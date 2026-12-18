@@ -7,11 +7,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.280 (Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder seleccionar el
+ * v1.282 (Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder seleccionar el
  * nombre del grupo»): Ajustes › Tu grupo. Quién va en el grupo y quién por su cuenta ([TuGrupo]) y el nombre del grupo ([NombreDelGrupo]):
  * el líder lo crea con ese nombre, los tuyos lo reconocen y, como el juego no deja cambiárselo a un grupo armado, el líder lo rehace.
  */
-class TuGrupoV280Test {
+class TuGrupoV282Test {
     private fun m(n: String, lider: Boolean = false, yo: Boolean = false) = MiembroDeGrupo(n, "pay_fild04", true, true, lider, yo, 1, 30)
     private val sinGrupo = EstadoDeGrupo(false, false, emptyList(), null, null)
     private fun armado(nombre: String) = EstadoDeGrupo(true, true, listOf(m("Redingo", lider = true, yo = true), m("Stravline")), 1, 1, nombre = nombre)

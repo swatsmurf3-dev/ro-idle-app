@@ -492,6 +492,9 @@ private fun datoDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean, c: Esqu
             else -> DatoDeParte(if (b.skills.size == 1) "1 habilidad" else "${b.skills.size} habilidades")
         }
     } ?: DatoDeParte(if (p.conectado) "—" else "sin conectar")
+    // Lo que hace de lo que se elige por personaje (v1.281); con algo apagado en su ficha, un punto ámbar.
+    Seccion.SOLO -> if (p.haceSolo.isEmpty()) DatoDeParte("—") else
+        DatoDeParte("${p.haceSolo.count { it.hace }} de ${p.haceSolo.size}", punto = if (p.haceSolo.any { !it.propio }) c.ambar else null)
 }
 
 /**
@@ -554,7 +557,36 @@ private fun ParteAbierta(s: Seccion, v: VistaApp, p: VistaPersonaje, pausado: Bo
                     else Box(Modifier.padding(top = 6.dp)) { ContenidoCombate(k, pausado) }
                 }
                 Seccion.BOT -> EditorBotDelJuego(p, control, nav)
+                Seccion.SOLO -> ContenidoHaceSolo(p, control, nav)
             }
+        }
+    }
+}
+
+/**
+ * Lo que hace solo, elegido para cada uno (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que haga
+ * automáticamente»): cada interruptor de Ajustes › Lo que hace solo, con el suyo. El de Ajustes manda: apagado ahí, no lo hace nadie (y se dice
+ * debajo). La Torre sin Fin no está: sube con los 4 o no sube.
+ */
+@Composable
+private fun ContenidoHaceSolo(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    if (p.haceSolo.isEmpty()) {
+        Texto("Todavía no sé su nombre: sus interruptores salen al entrar.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
+        return
+    }
+    Texto("Cada interruptor de Ajustes › Lo que hace solo, aquí solo para ${p.nombre}. Apagado en Ajustes, no lo hace nadie.",
+        letra(12.5f, 500, c.tinta2, alto = 1.4f), Modifier.padding(top = 6.dp, bottom = 2.dp))
+    p.haceSolo.forEachIndexed { i, t ->
+        if (i > 0) Separador()
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Texto(t.texto, letra(14.5f, 600, if (t.hace) c.tinta else c.tintaSuave), lineas = 2)
+                if (!t.general) Texto("Apagado en Ajustes: no lo hace nadie", letra(12f, 500, c.tinta3), lineas = 2)
+                else if (!t.propio) Texto("Apagado solo aquí: los demás lo hacen", letra(12f, 500, c.ambar), lineas = 2)
+            }
+            Interruptor(t.propio) { nav.aviso.mostrar(control.haceSoloDe(p.clave, t.clave, it)) }
         }
     }
 }
@@ -592,6 +624,11 @@ private fun cabeceraDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean): Pa
     }
     Seccion.COMBATE -> "Daño" to resumenDeCombate(p.combate, pausado)
     Seccion.BOT -> "Bot del juego" to resumenDelBot(p.botJuego, p.conectado)
+    Seccion.SOLO -> "Lo que hace solo" to when {
+        p.haceSolo.isEmpty() -> "Se elige cuando sepa su nombre"
+        p.haceSolo.none { !it.propio } -> "Todo lo encendido en Ajustes"
+        else -> p.haceSolo.count { !it.propio }.let { n -> if (n == 1) "1 apagado en su ficha" else "$n apagados en su ficha" }
+    }
 }
 
 /**

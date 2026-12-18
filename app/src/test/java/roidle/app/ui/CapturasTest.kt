@@ -145,6 +145,15 @@ class CapturasTest {
     // Entero (el bajar solo hasta la parte pedida espera con delay, que en Robolectric no avanza con el reloj de la prueba).
     @Test @Config(qualifiers = "w396dp-h3300dp-xhdpi") fun botDelJuego() =
         capturar("12-bot-del-juego-alto") { it.verPersonaje("p", Seccion.BOT) }
+    // v1.281: lo que hace solo, elegido para cada uno (Arkan con las plazas apagadas en su ficha y el Codex apagado en Ajustes).
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun haceSolo() =
+        capturar("12b-hace-solo") { it.verPersonaje("p", Seccion.SOLO) }
+    // Y al apagar uno en la ficha de Bruma (el aviso y el interruptor).
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun haceSoloApagar() {
+        val control = ControlDemo()
+        capturar("12c-hace-solo-apagado", control, despues = { control.haceSoloDe("a0", "cartas", false) }) { it.verPersonaje("a0", Seccion.SOLO) }
+        org.junit.Assert.assertFalse(control.vista.personajes.first { it.clave == "a0" }.haceSolo.first { it.clave == "cartas" }.propio)
+    }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
     // v1.257: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
     @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
@@ -164,7 +173,7 @@ class CapturasTest {
     // v1.265: Ajustes junta el autopiloto, lo que hace solo, el bot del juego de cada uno, las cuentas, los perfiles y la app.
     @Test fun ajustes() = capturar("11-ajustes") { it.pestana = Pestana.AJUSTES }
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
-    // v1.280: Tu grupo, con «Cada uno por su cuenta» (poner a uno en el grupo arma uno con la principal).
+    // v1.282: Tu grupo, con «Cada uno por su cuenta» (poner a uno en el grupo arma uno con la principal).
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesTuGrupoCadaUno() = capturar("11d-ajustes-tu-grupo-cada-uno", cadaUno()) { it.pestana = Pestana.AJUSTES }
     // v1.267: Ajustes › Seguridad con lo que el juego dijo de las cuentas, las cuentas sin cifrar (el almacén de llaves falla) y una llave
     // clásica de GitHub.

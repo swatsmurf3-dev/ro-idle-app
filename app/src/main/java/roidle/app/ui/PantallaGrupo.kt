@@ -65,7 +65,7 @@ fun PantallaGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
 // ── Cabecera ─────────────────────────────────────────────────────────────────────────────────
 
 /**
- * El nombre del grupo (v1.280: el que elegiste en Ajustes › Tu grupo, jugando juntos; si no, el perfil en uso; tocarlo abre Ajustes, donde se
+ * El nombre del grupo (v1.282: el que elegiste en Ajustes › Tu grupo, jugando juntos; si no, el perfil en uso; tocarlo abre Ajustes, donde se
  * cambia), cómo están y «Pausar».
  */
 @Composable
@@ -89,7 +89,7 @@ private fun CabeceraDeGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     }
 }
 
-/** El título de Grupo: el nombre que elegiste para el grupo (jugando juntos; v1.280), el perfil en uso o «Tu grupo». */
+/** El título de Grupo: el nombre que elegiste para el grupo (jugando juntos; v1.282), el perfil en uso o «Tu grupo». */
 fun tituloDelGrupo(v: VistaApp): String =
     v.juego?.takeIf { it.elegido == 0 }?.grupo?.nombre?.takeIf { it.isNotBlank() } ?: v.perfiles.firstOrNull { it.enUso }?.nombre ?: "Tu grupo"
 

@@ -71,6 +71,7 @@ import roidle.app.ui.ObjetoBuscable
 import roidle.app.ui.OpcionBuild
 import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.ParteAutomatica
+import roidle.app.ui.InterruptorPropio
 import roidle.app.ui.PaseVista
 import roidle.app.ui.PlanVista
 import roidle.app.ui.PropuestaVista
@@ -264,7 +265,35 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             piloto = if (aMano || x.paso == Paso.DETENIDO) null else parte("su piloto$de", null) { pilotoDe(x) },
             paraEmpezar = if (aMano || x.paso == Paso.DETENIDO) emptyList() else parte("las misiones para empezar$de", emptyList()) { paraEmpezarDe(x) },
             plan = parte("su plan$de", null) { planDe(x) },
+            haceSolo = parte("lo que hace solo$de", emptyList()) { interruptoresDe(x) },
         )
+    }
+
+    /**
+     * Lo que hace solo [x] (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que haga
+     * automáticamente»): cada interruptor de Ajustes que se elige por personaje, con el suyo. Sin su nombre todavía, nada (se guarda por nombre).
+     */
+    private fun interruptoresDe(x: Personaje): List<InterruptorPropio> {
+        val nombre = x.nombre.trim()
+        if (nombre.isEmpty()) return emptyList()
+        val apagadas = Preferencias.apagadasDe(act, nombre)
+        return roidle.nucleo.LoQueHaceCadaUno.PARTES.map { p -> InterruptorPropio(p.clave, p.texto, p.clave !in apagadas, Preferencias.general(act, p.clave)) }
+    }
+
+    /** Lo que cambia al apagar [parte] para uno solo (v1.281), para el aviso. */
+    private fun alApagarParaUno(parte: String): String = when (parte) {
+        "equipo" -> "no compra, no refina, no encaja ni se pone nada de su build"
+        "farmeo" -> "sus piezas no se buscan al farmear el equipo (con el grupo sigue yendo)"
+        "pase" -> "sus misiones del pase no cuentan al elegir qué cazar (con el grupo sigue yendo)"
+        "cartas" -> "sus cartas del álbum no cuentan al elegir qué farmear (con el grupo sigue yendo)"
+        "misiones" -> "su piloto ya no toma misiones por su cuenta: lo que tomó sale de su cola; lo que elegiste tú sigue"
+        "pracas" -> "no hace fila en las plazas; si ya está adentro, termina su tiempo"
+        "armazem" -> "no va al almacén de la Kafra"
+        "culinaria" -> "no come ni cocina"
+        "montura" -> "no se sube al Peco Peco (si ya va montado, sigue así)"
+        "album" -> "no registra sus cartas en el álbum"
+        "codex" -> "no gasta sus puntos del Codex"
+        else -> "no lo hace"
     }
 
     /**
@@ -697,7 +726,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * toman solo lo suyo que no es de relleno (su Jornada no: avanza con lo que caza el grupo), así que aquí no cuentan.
      */
     private fun tomaSolo(x: Personaje): Boolean {
-        if (!Preferencias.misionesSolas(act)) return false
+        // Con el interruptor de Ajustes y el suyo (v1.281: se apaga para uno en su ficha).
+        if (!Preferencias.haceSolo(act, "misiones", x.nombre)) return false
         val a = (x as? PersonajeAcompanante)?.a ?: return !Registro.grupoMiembro
         return a.independiente
     }
@@ -744,7 +774,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             porLider = ahora != null && ahora != elegido, grupo = parte("tu grupo", null) { tuGrupoVista(Preferencias.grupo(act), elegido) })
     }
 
-    // ── Tu grupo (v1.280) ────────────────────────────────────────────────────────────────────────
+    // ── Tu grupo (v1.282) ────────────────────────────────────────────────────────────────────────
 
     /** El nombre de la principal: el que dio el juego o el escrito (no una ranura); si no se sabe, «Tu principal». */
     private fun nombreDeLaPrincipal(): String =
@@ -752,7 +782,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             .ifBlank { "Tu principal" }
 
     /**
-     * Tu grupo (v1.280, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
+     * Tu grupo (v1.282, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
      * seleccionar el nombre del grupo»): cada cuenta guardada con su lugar ([roidle.nucleo.TuGrupo]), aunque no esté conectada; el nombre del grupo
      * y las reglas. Con un líder escrito en «Más ajustes» que no es la principal, ese es el líder.
      */
@@ -1315,7 +1345,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) },
                     FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0), "Tope por día")),
             enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
-    ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida)) },
+    ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida) + apagadoEnFichas(it.clave, it.encendida)) },
         Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot())
 
     /**
@@ -1327,6 +1357,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (clave == "torre") torreSinGrupo()?.let { return it }
         val u = Registro.ultimaDe(clave) ?: return if (Registro.activo) "Encendido · todavía nada en esta sesión" else "Encendido · empieza al conectar"
         return hace(ahora - u.en) + " · " + (u.quien.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + u.texto
+    }
+
+    /** Debajo del interruptor de Ajustes encendido (v1.281): a quiénes se lo apagaste en su ficha (« · Apagado en la ficha de Bruma»). */
+    private fun apagadoEnFichas(clave: String, encendida: Boolean): String {
+        if (!encendida || !roidle.nucleo.LoQueHaceCadaUno.esDeCadaUno(clave)) return ""
+        val nombres = (listOf(Registro.nombrePersonaje) + Acompanantes.lista.map { it.nombre }).filter { it.isNotBlank() }
+        val sin = roidle.nucleo.LoQueHaceCadaUno.sinEsto(Preferencias.apagadasDeTodos(act), clave, nombres)
+        return if (sin.isEmpty()) "" else " · Apagado en la ficha de ${sin.joinToString(", ")}"
     }
 
     /**
@@ -1430,6 +1468,23 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         LoQueHaceLaApp.todo(act, encender)
         refrescarYa()
         return if (encender) "Todo automático encendido." else "Todo apagado: el mapa, las pociones y las habilidades te los propongo con «Hazlo»."
+    }
+
+    /** Un interruptor de lo que hace solo, en la ficha de uno (v1.281): se guarda por su nombre y se aplica ya. */
+    override fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? {
+        if (!roidle.nucleo.LoQueHaceCadaUno.esDeCadaUno(parte)) return null
+        val x = personaje(clave) ?: return "Ya no está en la lista: vuelve a abrir su ficha."
+        val nombre = x.nombre.trim()
+        if (nombre.isEmpty()) return "Todavía no sé su nombre: espera a que entre."
+        Preferencias.guardarDeCadaUno(act, nombre, parte, hacer)
+        ServicioCaza.aplicarDeCadaUno(nombre, parte, hacer)
+        refrescarYa()
+        val texto = roidle.nucleo.LoQueHaceCadaUno.texto(parte)
+        return when {
+            !Preferencias.general(act, parte) -> "$nombre: «$texto» ${if (hacer) "encendido" else "apagado"}. En Ajustes › Lo que hace solo sigue apagado: no lo hace nadie hasta que lo enciendas ahí."
+            hacer -> "$nombre vuelve a «$texto»."
+            else -> "$nombre: ${alApagarParaUno(parte)}. Los demás siguen igual."
+        }
     }
 
     override fun parteAutomatica(clave: String, encender: Boolean): String? {

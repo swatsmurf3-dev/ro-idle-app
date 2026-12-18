@@ -184,7 +184,9 @@ object Autopiloto {
             habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config),
             fueraDeLaBuild = fueraDeLaBuild, zeny = Registro.parametro("Zeny"),
             pesoLibre = Registro.pesoParaPociones(Registro.parametro("Peso"), Registro.parametro("Peso máximo"), Registro.mochila,
-                { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) })) +
+                { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) },
+            // «Farmear el equipo» apagado en su ficha (v1.281): caza con el grupo, pero sus piezas no se buscan.
+            buscaPiezas = buscaSusPiezas(principal.nombre))) +
             comps.mapNotNull { (a, pa, la) ->
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
                 val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
@@ -194,10 +196,14 @@ object Autopiloto {
                     habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
                     fueraDeLaBuild = fueraDeLaBuild, zeny = a.parametro("Zeny"),
                     pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
-                        { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) })
+                        { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) },
+                    buscaPiezas = buscaSusPiezas(pa.nombre))
             }
         return grupo to lista
     }
+
+    /** Si se buscan las piezas de [nombre] al farmear el equipo (v1.281): no, con «Farmear el equipo» apagado en su ficha. */
+    private fun buscaSusPiezas(nombre: String) = roidle.nucleo.LoQueHaceCadaUno.hace(true, Preferencias.apagadasDe(null, nombre), "farmeo")
 
     /**
      * Cómo está cada uno ahora (v1.226), con los nombres de [grupoParaFarmear] (los de las piezas que buscan): su EXP base ganada desde que

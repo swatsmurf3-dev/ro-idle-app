@@ -232,7 +232,7 @@ data class EstadoDeGrupo(
     val diferenciaEntrada: Int? = null,
     /** «Convites» de este personaje en la ventana Grupo del juego: false = nadie lo puede invitar por nombre; null = el juego no lo dijo. */
     val aceptaInvitaciones: Boolean? = null,
-    /** Cómo se llama el grupo (`grupo.nome`, el título de la ventana Grupo del juego; v1.280). Vacío = el juego no lo dijo. */
+    /** Cómo se llama el grupo (`grupo.nome`, el título de la ventana Grupo del juego; v1.282). Vacío = el juego no lo dijo. */
     val nombre: String = "",
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
@@ -274,7 +274,7 @@ data class EstadoDeGrupo(
 }
 
 /**
- * El nombre del grupo (v1.280, Angel: «quisiera poder seleccionar el nombre del grupo»). Como la ventana «Criar grupo» del juego: «Nome do
+ * El nombre del grupo (v1.282, Angel: «quisiera poder seleccionar el nombre del grupo»). Como la ventana «Criar grupo» del juego: «Nome do
  * grupo», hasta [MAX] letras, y vacío usa el nombre del personaje que lo crea. El juego no deja cambiarle el nombre a un grupo ya armado (no
  * hay acción para eso): el líder lo rehace ([CoordinadorDeGrupo]).
  */
@@ -318,7 +318,7 @@ data class ConfigDeGrupo(
      */
     val independiente: Boolean = false,
     /**
-     * El nombre del grupo que elegiste en la app (v1.280, Ajustes › Tu grupo); vacío = el del líder, como la ventana «Criar grupo» del juego
+     * El nombre del grupo que elegiste en la app (v1.282, Ajustes › Tu grupo); vacío = el del líder, como la ventana «Criar grupo» del juego
      * («Vazio usa o nome do seu personagem»). Ver [NombreDelGrupo].
      */
     val nombre: String = "",
@@ -530,7 +530,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimaSalida = Long.MIN_VALUE / 2
     private var fallosIr = 0
     private var esperarIrHasta = 0L
-    /** El nombre que elegiste con que ya se intentó rehacer el grupo, cuántas veces y cuándo la última (v1.280). */
+    /** El nombre que elegiste con que ya se intentó rehacer el grupo, cuántas veces y cuándo la última (v1.282). */
     private var rehacerCon = ""
     private var rehechos = 0
     private var ultimoRehacer = Long.MIN_VALUE / 2
@@ -546,7 +546,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun forzarLlamada() { ultimaLlamada = Long.MIN_VALUE / 2; mapaLlamado = null; ultimoPedido = 0 }
 
     /**
-     * Nombre con el que el líder crea el grupo: el que elegiste en la app (v1.280, [ConfigDeGrupo.nombre]) o, sin elegir, el de su personaje,
+     * Nombre con el que el líder crea el grupo: el que elegiste en la app (v1.282, [ConfigDeGrupo.nombre]) o, sin elegir, el de su personaje,
      * así los miembros reconocen la invitación (v1.268: antes «RO Idle Nombre», que los demás jugadores ven en la lista de grupos; esos se
      * siguen reconociendo, [nombreViejo]).
      */
@@ -556,7 +556,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private fun nombreDe(quien: String) = NombreDelGrupo.limpio(quien)
 
     /**
-     * El grupo armado se llama distinto del nombre que elegiste ([ConfigDeGrupo.nombre]; v1.280): el juego no deja cambiárselo, así que el líder
+     * El grupo armado se llama distinto del nombre que elegiste ([ConfigDeGrupo.nombre]; v1.282): el juego no deja cambiárselo, así que el líder
      * sale (los tuyos salen solos de un grupo sin él), lo crea con ese nombre y los vuelve a invitar. Dos veces como mucho por nombre y cada
      * 5 min (si el juego lo guarda de otra manera, no queda saliendo y entrando); no en medio de un mandado ni con el grupo trabado (yendo a la
      * Torre sin Fin o adentro: [tic] con `trabado`). Sin nombre elegido, nada: el de siempre (el del líder o el de antes de la v1.268) sirve igual.
@@ -594,7 +594,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /**
      * [seguirAlLider] = false: no se va con el líder (ni con el teletransporte ni viajando), p. ej. mientras hace sola su prueba
      * de clase; lo demás del grupo sigue igual. Así sus cuentas (intentos, esperas) no cambian y al volver lo sigue enseguida.
-     * [trabado] (v1.280): el grupo no puede cambiar (la Torre sin Fin): no se rehace por el nombre.
+     * [trabado] (v1.282): el grupo no puede cambiar (la Torre sin Fin): no se rehace por el nombre.
      */
     fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean, seguirAlLider: Boolean = true,
             trabado: Boolean = false): List<Accion> {
@@ -676,7 +676,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío", alDelLider = false)
                 return out
             }
-            // Se llama distinto del nombre que elegiste (v1.280): rehacerlo con ese nombre.
+            // Se llama distinto del nombre que elegiste (v1.282): rehacerlo con ese nombre.
             rehacerPorElNombre(ahora, estado, ocupado || trabado)?.let { out += it; return out }
             // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.
             val rango = c.diferenciaEntrada
@@ -883,7 +883,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (meInvitoTuLider(miNombre, ahora)) return true
         // Tu líder juega en el navegador: su grupo se reconoce por la lista de grupos del juego (su nombre puede ser cualquiera).
         if (c.liderExterno && grupoDelLider?.let { g -> g.nombre.isNotBlank() && g.nombre.trim().equals(n, true) } == true) return true
-        // El nombre que elegiste para el grupo (v1.280).
+        // El nombre que elegiste para el grupo (v1.282).
         if (!c.liderExterno && NombreDelGrupo.limpio(c.nombre).let { it.isNotEmpty() && it.equals(NombreDelGrupo.limpio(n), true) }) return true
         return nombraA(n, c.lider) || c.misPersonajes.any { !it.equals(miNombre, true) && nombraA(n, it) }
     }

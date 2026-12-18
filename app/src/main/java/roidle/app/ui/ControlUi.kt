@@ -43,7 +43,7 @@ interface ControlUi {
     /** El interruptor «Por su cuenta» de un acompañante (con «Juntos en grupo»). */
     fun porSuCuenta(clave: String, si: Boolean): String? = null
 
-    // ── Tu grupo (v1.280) ─────────────────────────────────────────────────────────────────────
+    // ── Tu grupo (v1.282) ─────────────────────────────────────────────────────────────────────
     /** El nombre del grupo (vacío = el del líder). */
     fun nombreDelGrupo(nombre: String): String? = null
     /** El acompañante de [ranura] va en el grupo ([si]) o por su cuenta (con «Cada uno por su cuenta», ponerlo en el grupo pasa a «Juntos»). */
@@ -62,6 +62,8 @@ interface ControlUi {
     fun parteAutomatica(clave: String, encender: Boolean): String?
     /** La opción [opcion] de la fila [fila] del interruptor [clave] ([ParteAutomatica.opciones]; v1.223). */
     fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? = null
+    /** Desde la ficha de [clave] (v1.281): un interruptor de lo que hace solo ([parte]) encendido ([hacer]) o apagado solo para él. */
+    fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
     /** «Hazlo» en una propuesta del autopiloto ([PropuestaVista.clave]; v1.258). */

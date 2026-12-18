@@ -42,7 +42,7 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             Espacio()
             RotuloDeSeccion("Cómo juegan tus cuentas")
             TarjetaModoDeJuego(j, control, nav)
-            // v1.280: el nombre del grupo, quién va en el grupo y quién por su cuenta, y las reglas (con «Solo la principal» no se conectan).
+            // v1.282: el nombre del grupo, quién va en el grupo y quién por su cuenta, y las reglas (con «Solo la principal» no se conectan).
             j.grupo?.takeIf { j.elegido != 2 }?.let { g ->
                 Espacio()
                 RotuloDeSeccion("Tu grupo")
@@ -124,7 +124,7 @@ private fun TarjetaModoDeJuego(j: ModoDeJuegoVista, control: ControlUi, nav: Est
 }
 
 /**
- * Tu grupo (v1.280; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder seleccionar
+ * Tu grupo (v1.282; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder seleccionar
  * el nombre del grupo»). Arriba el nombre del grupo (vacío = el del líder, como «Criar grupo» del juego, hasta 23 letras); debajo cada cuenta con
  * su interruptor (encendido va en el grupo, apagado juega por su cuenta; el líder siempre va) y, juntos, las reglas que el líder le pide al juego.
  */

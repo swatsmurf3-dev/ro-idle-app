@@ -18,20 +18,20 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas | v1.177–178, v1.244, v1.269, v1.274, v1.280 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas | v1.177–178, v1.244, v1.269, v1.274, v1.282 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
 | Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278 |
-| Praças | EXP y Zeny de a uno | v1.13x |
+| Praças | EXP y Zeny de a uno; la principal entra también con el piloto de misiones cazando (menos en una prueba de cambio de clase) | v1.13x, v1.280 |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
-| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
+| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app), y en la ficha de cada uno lo suyo (se apaga para él solo); el APK sale solo si pasan sus pruebas | v1.204, v1.206, v1.281 |
 
 ---
 
@@ -827,8 +827,15 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - las plazas «de a uno» cuentan solo a los del grupo;
   - lo que pides en la ficha de uno ya no le cae a otro.
 
-  Quedan para decidir: la principal y sus plazas con las misiones solas, y los del grupo con el líder en el navegador. Detalle en
-  `ESPECIFICACION.md`, sección v1.278.
+  Quedan para decidir: la principal y sus plazas con las misiones solas (sí: v1.280, 10.6), y los del grupo con el líder en el
+  navegador. Detalle en `ESPECIFICACION.md`, sección v1.278.
+- ✓ v1.280 · **10.6 La principal, a sus plazas con el piloto de misiones** (Angel: «Sí, deja que la principal vaya a sus plazas»): entra
+  aunque el piloto tenga algo, como los acompañantes, y la misión sigue al volver; solo una prueba de cambio de clase va primero
+  (`LoDeCadaUno.pilotoYLaPlaza`). Detalle en `ESPECIFICACION.md`, sección v1.280.
+- ✓ v1.281 · **10.7 Lo que hace solo, elegido para cada uno** (Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
+  cada uno que haga automáticamente»): en la ficha de cada uno, «Hace solo» con cada interruptor de Ajustes menos la Torre. El de Ajustes
+  manda (apagado ahí, nadie); encendido, cada uno lo hace salvo que se lo apagues en su ficha. Se guarda por nombre
+  (`LoQueHaceCadaUno`). Detalle en `ESPECIFICACION.md`, sección v1.281.
 
 ---
 
@@ -868,10 +875,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el
    Consertar Arma de un Ferreiro del grupo) y pague? Recomiendo que sí, cuando se vea en vivo la primera pieza rota, para conocer el
    diálogo y el precio.
-9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
-   11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
-   ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.
+9. ✗ no (Angel, 18-dic: «No») · **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo
+   personaje que ya existía el 11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con
+   Dos Manos Nv 6 y lanza). La app no lo hace sola (como dice la fase 3.2: nunca resetear sola). Si lo haces tú en el Hipnotizador, la
+   app vuelve a gastar los puntos con el orden de su build. Después de esa fecha vuelve a costar 1.000.000 de zeny.
 10. ✓ v1.279, sí (Angel: «Si») · **El Peco Peco en el Cruzado de lanza.** El Caballero de lanza ya lo aprende (Angel lo pidió). El
    Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
    (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
-   carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset (decisión 9).
+   carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).

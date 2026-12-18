@@ -16,7 +16,7 @@ object Perfiles {
 
     /**
      * El grupo de un equipo, como lo guarda la app (Preferencias.Grupo). [independientes] (v1.269): con el grupo apagado, los acompañantes igual
-     * se conectan y cada uno juega por su cuenta ([ModoDeJuego.CADA_UNO]). [nombre] (v1.280): el nombre del grupo que elegiste (vacío = el del
+     * se conectan y cada uno juega por su cuenta ([ModoDeJuego.CADA_UNO]). [nombre] (v1.282): el nombre del grupo que elegiste (vacío = el del
      * líder; [NombreDelGrupo]).
      */
     data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean,
