@@ -9832,3 +9832,4 @@ Sale para la principal, los del grupo y los que juegan por su cuenta.
   - el plan de cada uno en su ficha.
 - `AppRealTest`: las líneas nuevas del registro caen en su interruptor.
 - El núcleo entero: 218 archivos de prueba, 1.284 pruebas, todas bien.
+- La app, en «Pruebas»: compila, sus pruebas y las capturas bien, y el APK final se arma.
