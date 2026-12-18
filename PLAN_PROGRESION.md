@@ -868,10 +868,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 8. **Reparar sola la pieza rota** (v1.218). Hoy la app la detecta, no se la pone y avisa. ¿Que vaya sola al NPC Conserto (o use el
    Consertar Arma de un Ferreiro del grupo) y pague? Recomiendo que sí, cuando se vea en vivo la primera pieza rota, para conocer el
    diálogo y el precio.
-9. **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo personaje que ya existía el
-   11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con Dos Manos Nv 6 y lanza).
-   ¿Lo hace la app sola, una vez por personaje, o lo haces tú? Después de esa fecha vuelve a costar 1.000.000 de zeny.
+9. ✗ no (Angel, 18-dic: «No») · **El reset de habilidades gratis hasta el 10/01/2027** (juego 1.1.12, en el Hipnotizador, para todo
+   personaje que ya existía el 11-dic). Sirve para rehacer las habilidades que no sirven con su arma (fase 3.2: KnightSkuner, Rapidez con
+   Dos Manos Nv 6 y lanza). La app no lo hace sola (como dice la fase 3.2: nunca resetear sola). Si lo haces tú en el Hipnotizador, la
+   app vuelve a gastar los puntos con el orden de su build. Después de esa fecha vuelve a costar 1.000.000 de zeny.
 10. ✓ v1.279, sí (Angel: «Si») · **El Peco Peco en el Cruzado de lanza.** El Caballero de lanza ya lo aprende (Angel lo pidió). El
    Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
    (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
-   carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset (decisión 9).
+   carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).
