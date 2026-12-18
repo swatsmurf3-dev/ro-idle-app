@@ -720,10 +720,10 @@ class AppRealTest {
         assertEquals(Pestana.PERSONAJE, nav.pestana)
         capturar(act, "21-real-personaje")
 
-        // Cada parte de la ficha abierta (v1.265: se pliegan, todas en la misma pantalla) y cada pestaña.
-        nav.abiertas = Seccion.entries.toSet(); esperar(800)
+        // Cada parte de la ficha (v1.270: una abierta a la vez, elegida en su cuadrícula) y cada pestaña.
+        Seccion.entries.forEach { s -> nav.seccion = s; esperar(500) }
         capturar(act, "21-real-ficha-abierta")
-        nav.abiertas = setOf(Seccion.EQUIPO); esperar(500)
+        nav.seccion = Seccion.EQUIPO; esperar(500)
         capturar(act, "21-real-equipo")
         nav.detalle = equipo["Arma"]?.clave; esperar()
         capturar(act, "21-real-detalle-arma")

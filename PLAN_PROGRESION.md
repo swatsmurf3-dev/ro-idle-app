@@ -609,6 +609,15 @@ fases 1 a 4 estén hechas.
   - las cuentas no pasan a otro teléfono.
 
   Nada de esto busca que el juego no detecte la app. Detalle en `ESPECIFICACION.md`, sección v1.267.
+- ✓ v1.270 · **El foco en cada personaje** (pedido del 18-dic: «un mejor control y enfoque de cada personaje con todo lo nuevo… algo
+  compacto»):
+  - la barra del grupo, fija arriba: un toque pasa a otro personaje en la misma parte de la ficha;
+  - la ficha en una pantalla: la cabecera con la misión que lleva, el control (cómo juega, su piloto, quién lo juega), su mapa y las
+    partes en una cuadrícula, una abierta a la vez;
+  - los avisos, solo por lo que la app no puede hacer sola: sin balas y yendo a comprarlas ya no pide tu atención (solo si le falta zeny
+    o peso, o no hay tienda que las venda); «Pocas pociones» tampoco.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.270.
 
 ---
 

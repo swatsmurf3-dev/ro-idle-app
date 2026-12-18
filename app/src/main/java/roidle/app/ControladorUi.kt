@@ -218,8 +218,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Cada parte por separado (v1.202): si una falla, esa queda vacía y lo demás (la vida, el zeny, el peso) se sigue viendo.
         val de = " de ${x.quien}"
         val sinMunicion = parte("la munición$de", null) { sinMunicion(x, l) }
+        // Sin munición, la compra sola (v1.270): solo si no puede (sin zeny, sin tienda que venda una que sirva) te pide algo.
+        val municionBloqueada = if (sinMunicion != null) ServicioCaza.municionBloqueada(x.ranura) else null
         val (est, frase) = parte("lo que hace$de", (if (x.paso == Paso.CAZANDO) EstadoPj.CAZANDO else EstadoPj.PAUSA) to x.paso.texto) {
-            estadoDe(x, aMano, sinMunicion)
+            estadoDe(x, aMano, sinMunicion, municionBloqueada)
         }
         val hp = (if (a != null) a.hp else x.parametro("HP")) ?: 0L
         val hpMax = (if (a != null) a.hpMax else x.parametro("HP máximo")) ?: 0L
@@ -230,7 +232,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             clave = x.clave, ranura = x.ranura, nombre = x.quien,
             claseNombre = parte("la clase$de", "") { x.claseNombre ?: "" }, icono = iconoDeClase(x.claseId),
             nivelBase = x.nivel?.toInt(), nivelClase = x.nivelClase?.toInt(),
-            estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, aMano, sinMunicion) },
+            estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, aMano, sinMunicion, municionBloqueada) },
             hp = hp, hpMax = hpMax, sp = x.parametro("SP") ?: 0L, spMax = spMax,
             expHora = expH?.first?.takeIf { it > 0 && it.isFinite() }?.let { compacto(it) } ?: "—",
             subeEn = parte("cuándo sube$de", "—") { x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—" },
@@ -266,34 +268,40 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return HoyVista((s.segundos / 60).toInt(), s.exp.toLong().coerceAtLeast(0), s.abates.coerceAtLeast(0), s.muertes.coerceAtLeast(0))
     }
 
-    private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): Pair<EstadoPj, String> = when {
+    private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): Pair<EstadoPj, String> = when {
         aMano -> EstadoPj.PAUSA to "Lo juegas a mano"
         x.paso == Paso.DETENIDO -> EstadoPj.DETENIDO to (x.motivo.ifBlank { null }?.let { "Detenido: $it" } ?: "Sin conectar")
         x.paso != Paso.CAZANDO -> EstadoPj.PAUSA to x.paso.texto
         x.ocupacion == "muerta" -> EstadoPj.DETENIDO to "Murió · espera revivir"
         x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
         x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
-        sinMunicion != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
+        sinMunicion != null && municionBloqueada != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
+        // La va a comprar sola (v1.270): no está parada por algo que tengas que hacer tú.
+        sinMunicion != null -> EstadoPj.PAUSA to "Sin $sinMunicion: va a comprar"
         // Por su cuenta (v1.269): caza sola aunque en el grupo solo apoye.
         (x as? PersonajeAcompanante)?.a?.independiente == true -> EstadoPj.CAZANDO to ("Por su cuenta" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
         x.esApoyoPuro() || (x as? PersonajeAcompanante)?.a?.soloApoyo == true -> EstadoPj.APOYANDO to "Apoyando al grupo"
         else -> EstadoPj.CAZANDO to ("Cazando" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
     }
 
-    /** El aviso de arriba: lo más grave que necesita algo de ti, con el botón que lo resuelve. */
-    private fun avisoDe(x: Personaje, aMano: Boolean, sinMunicion: String?): AvisoPj? {
+    /**
+     * El aviso de arriba: lo más grave que necesita algo de ti, con el botón que lo resuelve. Lo que la app hace sola no (v1.270): la munición,
+     * solo si no puede comprarla ([municionBloqueada]: por qué); las pociones, solo sin ninguna (con pocas va sola a reponer, en ese mismo
+     * punto). Antes «Se quedó sin balas» y «Le quedan pocas pociones» pedían tu atención aunque ya fueran a la tienda.
+     */
+    private fun avisoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): AvisoPj? {
         if (aMano) return AvisoPj("Lo juegas a mano. La app no lo toca hasta que vuelvas.", "Volver al automático", AccionAviso.VOLVER_AL_AUTOMATICO)
         if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("${x.quien} se detuvo: $it.", "Ver actividad", AccionAviso.VER_REGISTRO) }
         if (x.paso != Paso.CAZANDO) return null
-        if (sinMunicion != null) return AvisoPj("${x.quien} se quedó sin $sinMunicion.", "Comprar $sinMunicion", AccionAviso.COMPRAR_MUNICION)
-        val t = x.avisos(act).firstOrNull()?.texto ?: return null
+        if (sinMunicion != null && municionBloqueada != null)
+            return AvisoPj("${x.quien} se quedó sin $sinMunicion: $municionBloqueada.", "Probar de nuevo", AccionAviso.COMPRAR_MUNICION)
+        val t = x.avisos(act).firstOrNull { !it.texto.startsWith("Pocas pociones") }?.texto ?: return null
         return when {
             t.startsWith("Bot apagado") ->
                 AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de ${x.quien}." else "El bot de ${x.quien} está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
             t.startsWith("Sin build") || t.contains("su build") || t.startsWith("Puntos sin repartir") ->
                 AvisoPj("${x.quien} no tiene build: elige una para que reparta sus puntos.", "Elegir build", AccionAviso.ELEGIR_BUILD)
             t.startsWith("Sin pociones") -> AvisoPj("${x.quien} se quedó sin pociones de HP.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
-            t.startsWith("Pocas pociones") -> AvisoPj("A ${x.quien} le quedan pocas pociones: ${t.substringAfter(": ")}.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
             t.startsWith("Peso") -> AvisoPj("${x.quien} carga mucho peso (${t.substringAfter("Peso ").substringBefore(":")}): casi no recoge.", "Ir a vender", AccionAviso.IR_A_LA_TIENDA)
             t.startsWith("Le falta: ") -> AvisoPj("A ${x.quien} le falta ${t.removePrefix("Le falta: ")}.")
             else -> AvisoPj(t)
@@ -1818,7 +1826,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun resolverAviso(clave: String, accion: AccionAviso): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
         return when (accion) {
-            AccionAviso.COMPRAR_MUNICION -> if (ServicioCaza.comprarMunicionYa(x.ranura)) "${x.quien} va a la tienda de munición." else "No está conectado."
+            AccionAviso.COMPRAR_MUNICION -> if (ServicioCaza.comprarMunicionYa(x.ranura)) "Miro ya la munición de ${x.quien}: si puede comprarla, va a la tienda." else "No está conectado."
             AccionAviso.IR_A_LA_TIENDA -> {
                 val ok = x.ranura?.let { ServicioCaza.tiendaAcompananteYa(it) } ?: (Registro.paso == Paso.CAZANDO && ServicioCaza.irDeCompras())
                 if (ok) "${x.quien} va a la tienda y vuelve a cazar." else "No está conectado."

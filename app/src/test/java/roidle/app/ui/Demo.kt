@@ -109,7 +109,13 @@ object Demo {
             bot(arkanHab.filter { it.nombre != "Impacto Explosivo" }, cambiado = true, disponibles = listOf(SkillVista(7, "Impacto Explosivo", 8))),
             combate = CombateVista(true, danoSeg = 1_240, dano = 1_860_000, magicoPct = 0, recibido = 210_400, cura = 0, abates = 128, abatesHora = 307,
                 muertes = 0, minutos = 25, ahora = "Atacando Wolf"),
-            expHoraValor = 1_240_000.0, hoy = HoyVista(190, 3_910_000, 962, 0))
+            expHoraValor = 1_240_000.0, hoy = HoyVista(190, 3_910_000, 962, 0),
+            piloto = PilotoVista("Caza 34 de 50 Wolf en Bosque de Payon para «Contrato del tablero: Wolf».", enCola = 2, historia = true, hayHistoria = true),
+            paraEmpezar = listOf(
+                MisionVista("m5", "Contrato del tablero: Spore", "Tablero", 0, 40, false,
+                    listOf(ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 0, 40, "Bosque de Payon")), recompensa = "3.200 z · 1.100 EXP base",
+                    hacer = true),
+                MisionVista("m6", "Armas III", "Eden", 0, 1, false, nota = "Se acepta en el nivel 60.", hacer = true)))
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
         val brumaHab = listOf(hab("Golpe Fulminante", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
@@ -147,15 +153,17 @@ object Demo {
             bot(brumaHab, hp = 70, sp = 30),
             combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
                 minutos = 25, ahora = "Atacando Wolf"),
-            expHoraValor = 980_000.0, hoy = HoyVista(190, 3_080_000, 640, 1))
+            expHoraValor = 980_000.0, hoy = HoyVista(190, 3_080_000, 640, 1),
+            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(enCola = 1, hayHistoria = true))
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
         val vesperHab = listOf(hab("Seguimiento", 10, UsoHabilidad.ATAQUE), hab("Acción Triple", 3, UsoHabilidad.ATAQUE), hab("Aumentar Precisión", 10, UsoHabilidad.PASIVA),
             hab("Desperado", 3, UsoHabilidad.SIN_USO), hab("Cara o Cruz", 1, UsoHabilidad.SIN_USO))
         val vesper = VistaPersonaje("a1", 1, "Vesper", "Pistolero", "crosshair", 61, 45, EstadoPj.DETENIDO, "Se quedó sin balas",
-            AvisoPj("Vesper se quedó sin balas y espera en Prontera.", "Comprar balas", AccionAviso.COMPRAR_MUNICION),
+            AvisoPj("Vesper se quedó sin balas: le falta zeny o peso para comprar Bala de plata.", "Probar de nuevo",
+                AccionAviso.COMPRAR_MUNICION),
             2100, 2600, 90, 310, "—", "en pausa", 77, 30,
-            ResumenVista(PocionVista("Poción naranja", 38, "~2 h"), 71, 2_410_800, 12_300, "Balas de plata ×0", "Prontera", null),
+            ResumenVista(PocionVista("Poción naranja", 38, "~2 h"), 71, 1_250, 12_300, "Balas de plata ×0", "Prontera", null),
             listOf(
                 Pieza("Cabeza", "Sombrero de vaquero", 4, "DEF 3", 4, "Elunium", 2000),
                 Pieza("Cuerpo", "Chaqueta de cuero", 5, "DEF 4", 4, "Elunium", 2000),
@@ -173,7 +181,8 @@ object Demo {
                 listOf(ObjetivoVista("Cazar 25 Smokie", TipoObjetivo.CAZAR, 9, 25, "Bosque de Payon")), recompensa = "2.800 z")),
             PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
-            bot(vesperHab, modo = 0, hp = 45, sp = 20), hoy = HoyVista(95, 1_420_000, 318, 0))
+            bot(vesperHab, modo = 0, hp = 45, sp = 20), hoy = HoyVista(95, 1_420_000, 318, 0),
+            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista())
 
         val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
         val lumenHab = listOf(hab("Curar", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar AGI", 10, UsoHabilidad.APOYO),
@@ -207,12 +216,13 @@ object Demo {
             bot(emptyList(), hp = 40, sp = 20),
             combate = CombateVista(true, danoSeg = 60, dano = 90_000, magicoPct = 100, recibido = 38_200, cura = 412_000, curaSeg = 275, abates = 6,
                 abatesHora = 14, muertes = 0, minutos = 25, ahora = "Curando Bruma"),
-            expHoraValor = 1_050_000.0, hoy = HoyVista(190, 3_330_000, 41, 0))
+            expHoraValor = 1_050_000.0, hoy = HoyVista(190, 3_330_000, 41, 0),
+            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(pausado = true, enCola = 1))
         return listOf(arkan, bruma, vesper, lumen)
     }
 
     val registro = listOf(
-        LineaVista("21:47", TipoLinea.ALERTA, "Vesper se quedó sin balas. Espera en Prontera.", "Vesper"),
+        LineaVista("21:47", TipoLinea.ALERTA, "Vesper se quedó sin balas y no le alcanza el zeny para comprarlas.", "Vesper"),
         LineaVista("21:44", TipoLinea.BOTIN, "¡Cayó una Carta de Poring! Arkan la guardó.", "Arkan"),
         LineaVista("21:32", TipoLinea.NIVEL, "Lumen subió a nivel 71.", "Lumen"),
         LineaVista("21:15", TipoLinea.MAPA, "El grupo llegó a Bosque de Payon."),
@@ -265,7 +275,40 @@ object Demo {
             version = "1.204",
             ahora = AhoraVista(FuenteCaza.MISION, "Contrato del tablero: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
                 listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min"))),
-            actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true))
+            actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true),
+            juego = modoDeJuego(0))
+    }
+
+    /** Cómo juegan tus cuentas (v1.269): [elegido] 0 juntos · 1 cada uno por su cuenta · 2 solo la principal. */
+    fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
+        0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
+            "de todos. En la ficha de cada uno puedes dejar a alguno «Por su cuenta»."
+        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo y va sola a la tienda."
+        else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
+    })
+
+    /**
+     * Bruma por su cuenta (v1.270): caza en su mapa, con su piloto y lo que le conviene. [propuesto]: el mapa que le conviene (con «Ir»);
+     * [fijado]: el que le fijaste (con «Soltar»).
+     */
+    fun brumaPorSuCuenta(p: VistaPersonaje, propuesto: String? = null, fijado: String? = null): VistaPersonaje {
+        val aqui = fijado ?: "Cueva de Payon 1"
+        val mapa = when {
+            fijado != null -> "Lo fijaste: se queda en $fijado hasta que lo sueltes."
+            propuesto != null -> "Le conviene $propuesto: ≈ 1,02 M EXP y 45 k z por hora. Llévala con «Ir»."
+            else -> "Caza lo de su misión en $aqui; después vuelve a su mapa."
+        }
+        val delPiloto = "Caza 12 de 30 Zombie en $aqui para «Contrato del tablero: Zombie»."
+        val mision = MisionVista("m7", "Contrato del tablero: Zombie", "Tablero", 12, 30, false,
+            listOf(ObjetivoVista("Cazar 30 Zombie", TipoObjetivo.CAZAR, 12, 30, aqui, falta = "≈ 14 min")), recompensa = "2.600 z · 900 EXP base",
+            piloto = PilotoMision.HACIENDO, enCola = 1, nota = delPiloto, quitar = true)
+        return p.copy(frase = "Por su cuenta en $aqui", resumen = p.resumen.copy(mapa = aqui), expHora = "1,18 M", expHoraValor = 1_180_000.0,
+            combate = p.combate?.copy(ahora = "Atacando Zombie"),
+            porSuCuenta = PorSuCuentaVista(marcado = true, sePuedeMarcar = true, independiente = true, mapa = mapa, propuesto = propuesto, fijado = fijado),
+            piloto = PilotoVista(delPiloto, enCola = 2, historia = true, hayHistoria = true),
+            misiones = listOf(mision) + p.misiones.map { if (it.piloto == PilotoMision.EN_COLA) it.copy(piloto = PilotoMision.SU_PILOTO, enCola = 0) else it },
+            paraEmpezar = listOf(MisionVista("m8", "Contrato del tablero: Skeleton", "Tablero", 0, 25, false,
+                listOf(ObjetivoVista("Cazar 25 Skeleton", TipoObjetivo.CAZAR, 0, 25, "Cueva de Payon 1")), recompensa = "2.400 z", hacer = true)))
     }
 
     private data class MapaDemo(val n: String, val exp: Int, val zeny: Int, val riesgo: Riesgo, val ab: Int, val aqui: Boolean = false,
@@ -383,7 +426,7 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun datosDeConexion() = DatosDeConexion("arkan@gremio", "secreto", "", true)
 
     override fun pausarTodo(pausar: Boolean): String? { vista = vista.copy(pausados = pausar); return if (pausar) "Pausé a los 4. Siguen conectados." else "¡De vuelta a cazar!" }
-    override fun resolverAviso(clave: String, accion: AccionAviso) = "${nombre(clave)} va a la tienda por balas."
+    override fun resolverAviso(clave: String, accion: AccionAviso) = "Miro ya la munición de ${nombre(clave)}: si puede comprarla, va a la tienda."
     override fun intentarRefino(clave: String, fila: FilaEquipo, listo: (ResultadoRefino) -> Unit): String? = null
     override fun cambiarLimite(clave: String, fila: FilaEquipo, limite: Int) {}
     override fun comprarYPoner(clave: String, fila: FilaEquipo) = "${nombre(clave)} compra y se pone ${fila.mejor?.nombre}."

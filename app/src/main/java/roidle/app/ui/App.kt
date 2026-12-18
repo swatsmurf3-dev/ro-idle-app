@@ -58,20 +58,23 @@ import kotlinx.coroutines.delay
 
 /**
  * Las pestañas (v1.265, «Tablero»): cuatro abajo (Grupo, Mapas, Actividad y Ajustes). GRUPO es la de inicio: todos de un vistazo. PERSONAJE
- * es la ficha de uno (se abre tocándolo en Grupo) y en la barra de abajo va bajo «Grupo». Antes eran cinco (Bot y Registro aparte) y las
- * cuentas se abrían con la rueda de arriba: lo de Bot y las cuentas están ahora en Ajustes, y el bot del juego de cada uno, en su ficha.
+ * es la ficha de uno (se abre tocándolo en Grupo o en la barra del grupo, v1.270) y en la barra de abajo va bajo «Grupo». Antes eran cinco
+ * (Bot y Registro aparte) y las cuentas se abrían con la rueda de arriba: lo de Bot y las cuentas están ahora en Ajustes, y el bot del
+ * juego de cada uno, en su ficha.
  */
 enum class Pestana(val texto: String, val icono: String) {
     GRUPO("Grupo", "users"), PERSONAJE("Ficha", "user"), MAPAS("Mapas", "map"), ACTIVIDAD("Actividad", "list"), AJUSTES("Ajustes", "sliders-horizontal")
 }
 
 /**
- * Las partes de la ficha de un personaje (v1.265): todas en la misma página, una debajo de otra; las que se abren y se cierran guardan si
- * están abiertas ([EstadoNav.abiertas]). RESUMEN es «Ahora» (lo que hace, el mapa, las pociones, el peso y lo de hoy).
+ * Las partes de la ficha de un personaje (v1.270, «Foco»): en una cuadrícula, cada una con su dato, y la elegida abierta debajo
+ * ([EstadoNav.seccion]; sigue elegida al pasar a otro personaje, para comparar lo mismo). [corto]: su nombre en la cuadrícula. HOY es lo
+ * que hace ahora con lo de hoy (antes «Ahora»). En la v1.265 iban todas una debajo de otra, plegables, y la ficha se hacía muy larga.
  */
-enum class Seccion(val texto: String) {
-    RESUMEN("Ahora"), MISIONES("Misiones"), EQUIPO("Equipo"), PASE("Pase de Batalla"), BUILD("Build"), HABILIDADES("Habilidades"),
-    MOCHILA("Mochila"), COMBATE("Daño"), BOT("Bot del juego")
+enum class Seccion(val texto: String, val corto: String, val icono: String) {
+    HOY("Hoy", "Hoy", "hourglass"), MISIONES("Misiones", "Misiones", "scroll-text"), EQUIPO("Equipo", "Equipo", "shield"),
+    PASE("Pase de Batalla", "Pase", "ticket"), BUILD("Build", "Build", "trophy"), HABILIDADES("Habilidades", "Habilidades", "zap"),
+    MOCHILA("Mochila", "Mochila", "backpack"), COMBATE("Daño", "Daño", "activity"), BOT("Bot del juego", "Bot", "bot")
 }
 
 /** Cómo se mira el tablero de Grupo (v1.265): una fila por personaje con lo de esa lente. */
@@ -88,7 +91,7 @@ class EstadoAviso {
     fun ocultar() { texto = null }
 }
 
-/** Dónde está el usuario: personaje elegido, pestaña, lente, partes abiertas de la ficha, mapas y hojas abiertas. */
+/** Dónde está el usuario: personaje elegido, pestaña, lente, la parte abierta de la ficha, mapas y hojas abiertas. */
 @Stable
 class EstadoNav {
     var elegido by mutableStateOf<String?>(null)
@@ -99,8 +102,8 @@ class EstadoNav {
     var verTodaAtencion by mutableStateOf(false)
     /** Lo de «Necesita tu atención» que ya miraste en esta sesión (v1.265: la diferencia de niveles; vuelve si cambia). */
     var vistos by mutableStateOf<Set<String>>(emptySet())
-    /** Las partes abiertas de la ficha (v1.265; Misiones y Equipo, de entrada). */
-    var abiertas by mutableStateOf(setOf(Seccion.MISIONES, Seccion.EQUIPO))
+    /** La parte abierta de la ficha (v1.270: una a la vez, Misiones de entrada; sigue al pasar a otro personaje). */
+    var seccion by mutableStateOf(Seccion.MISIONES)
     /** La parte de la ficha a la que hay que bajar al abrirla (desde Ajustes › Bot del juego o un aviso). */
     var enfocar by mutableStateOf<Seccion?>(null)
     /** Actividad (v1.265): de quién (su nombre; null = de todos) y de qué tipo (0 = todo). */
@@ -132,14 +135,12 @@ class EstadoNav {
     val scroll = androidx.compose.foundation.ScrollState(0)
 
     fun ir(p: Pestana) { pestana = p }
-    /** La ficha de [clave] (desde Grupo, Ajustes o un aviso); con [s], esa parte abierta y a la vista. */
+    /** La ficha de [clave] (desde Grupo, la barra del grupo, Ajustes o un aviso); con [s], esa parte abierta y a la vista. */
     fun verPersonaje(clave: String, s: Seccion? = null) {
         elegido = clave; detalle = null
-        if (s != null) { abiertas = abiertas + s; enfocar = s }
+        if (s != null) { seccion = s; enfocar = s }
         pestana = Pestana.PERSONAJE
     }
-    fun abierta(s: Seccion) = s in abiertas
-    fun alternar(s: Seccion) { abiertas = if (s in abiertas) abiertas - s else abiertas + s }
     /** Mapas › Buscar con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
 }
@@ -172,25 +173,30 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         }
     }
     val atencion = cosasDeAtencion(v, nav.vistos).size
+    // La barra del grupo (v1.270): fija arriba en Grupo y en la ficha, con más de un personaje.
+    val barraDelGrupo = v.personajes.size > 1 && (nav.pestana == Pestana.GRUPO || nav.pestana == Pestana.PERSONAJE)
     Box(Modifier.fillMaxSize().background(c.fondo)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            // En Grupo la banda va debajo del nombre del grupo (la dibuja Grupo); en las demás, arriba de todo.
-            AnimatedVisibility(v.pausados && nav.pestana != Pestana.GRUPO, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 },
-                exit = fadeOut(tween(200))) {
-                BandaPausa(v.personajes.size, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { nav.aviso.mostrar(control.pausarTodo(false)) }
-            }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)) {
-                Entrada(nav.pestana) {
-                    when (nav.pestana) {
-                        Pestana.GRUPO -> if (v.personajes.isNotEmpty()) PantallaGrupo(v, control, nav) else SinPersonajes()
-                        Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(v, elegido, control, nav) else SinPersonajes()
-                        Pestana.MAPAS -> PantallaMapas(v, elegido, control, nav)
-                        Pestana.ACTIVIDAD -> PantallaActividad(v, control, nav)
-                        Pestana.AJUSTES -> PantallaAjustes(v, control, nav)
+        Column(Modifier.fillMaxSize()) {
+            if (barraDelGrupo) BarraDelGrupo(v, nav)
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)) {
+                // En Grupo la banda va debajo del nombre del grupo (la dibuja Grupo); en las demás, arriba de todo.
+                AnimatedVisibility(v.pausados && nav.pestana != Pestana.GRUPO, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 },
+                    exit = fadeOut(tween(200))) {
+                    BandaPausa(v.personajes.size, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { nav.aviso.mostrar(control.pausarTodo(false)) }
+                }
+                Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)) {
+                    Entrada(nav.pestana) {
+                        when (nav.pestana) {
+                            Pestana.GRUPO -> if (v.personajes.isNotEmpty()) PantallaGrupo(v, control, nav) else SinPersonajes()
+                            Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(v, elegido, control, nav) else SinPersonajes()
+                            Pestana.MAPAS -> PantallaMapas(v, elegido, control, nav)
+                            Pestana.ACTIVIDAD -> PantallaActividad(v, control, nav)
+                            Pestana.AJUSTES -> PantallaAjustes(v, control, nav)
+                        }
                     }
                 }
+                Spacer(Modifier.height(72.dp))
             }
-            Spacer(Modifier.height(72.dp))
         }
         BarraInferior(nav.pestana, atencion, Modifier.align(Alignment.BottomCenter)) { nav.ir(it) }
         // La hoja de detalle del objeto (tapa la barra de abajo).

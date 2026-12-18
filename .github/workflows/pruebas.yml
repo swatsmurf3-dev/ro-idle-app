@@ -60,6 +60,18 @@ jobs:
             exit 1
           fi
 
+      # Las capturas de las pantallas (CapturasTest y las de AppRealTest), para mirarlas sin compilar la app (v1.270). Siempre, también si
+      # algo falló después.
+      - name: Capturas de las pantallas
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: app/build/capturas
+          if-no-files-found: ignore
+          retention-days: 7
+
       # La compilación que publica main (v1.267: la final, que no se puede depurar), sin publicarla.
       - name: Compilar el APK final (sin publicarlo)
         run: gradle :app:assembleRelease --console=plain

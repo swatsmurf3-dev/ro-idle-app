@@ -196,6 +196,11 @@ class ServicioCaza : Service() {
         val consumo = roidle.nucleo.Municion.Consumo()
         /** Cómo va su munición, en una frase (el diagnóstico la muestra). */
         @Volatile var estado = ""
+        /**
+         * Por qué no puede comprarla sola (v1.270: sin tienda que la venda, sin una que hiera aquí, sin zeny o sin peso); null = puede (o ya
+         * va). Solo entonces la pantalla pide tu atención: antes «Se quedó sin balas» salía apenas llegaba a 0, aunque ya fuera a comprarlas.
+         */
+        @Volatile var bloqueo: String? = null
         /** La familia de munición de la última revisión (al cambiar de arma, lo medido no vale). */
         var familia = ""
         /** Minutos de praça para los que pidió munición la revisión de praças (0 = ninguno) y cuándo lo pidió. */
@@ -1838,7 +1843,7 @@ class ServicioCaza : Service() {
         val l = Registro.luchador() ?: return
         // Con instrumento o látigo el golpe normal no gasta flecha: solo si alguna habilidad suya la usa (como el acompañante).
         if (l.armaTipo in setOf("Musical", "Whip") && (Autopiloto.roles[Registro.nombrePersonaje]?.rol == roidle.nucleo.Rol.APOYO ||
-                roidle.nucleo.LecturaCombate.ataques(Registro.config, true).none { it in roidle.nucleo.Municion.HABILIDADES_CON_FLECHA })) { municionPrincipal.estado = ""; return }
+                roidle.nucleo.LecturaCombate.ataques(Registro.config, true).none { it in roidle.nucleo.Municion.HABILIDADES_CON_FLECHA })) { municionPrincipal.estado = ""; municionPrincipal.bloqueo = null; return }
         val evitar = Registro.config?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val peso = Registro.parametro("Peso"); val pm = Registro.parametro("Peso máximo")
         revisarMunicion(s, municionPrincipal, "", l, Registro.mochila, Registro.mapaActual, { Registro.rendimientoActual() },
@@ -1858,7 +1863,7 @@ class ServicioCaza : Service() {
         val l = a.luchador(Registro.datos) ?: return
         val cfg = a.config
         if(l.armaTipo in setOf("Musical","Whip") &&
-            (a.esApoyoPuro() || roidle.nucleo.LecturaCombate.ataques(cfg,true).none{it in roidle.nucleo.Municion.HABILIDADES_CON_FLECHA})) { c.municion.estado = ""; return }
+            (a.esApoyoPuro() || roidle.nucleo.LecturaCombate.ataques(cfg,true).none{it in roidle.nucleo.Municion.HABILIDADES_CON_FLECHA})) { c.municion.estado = ""; c.municion.bloqueo = null; return }
         val evitar = cfg?.let { EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val peso = a.parametro("Peso"); val pm = a.parametro("Peso máximo")
         // Vuelve sola a su mapa (con su canal): sin líder en la app que la traiga (principal en el navegador, desconectada o
@@ -1879,7 +1884,7 @@ class ServicioCaza : Service() {
         cuanto: (roidle.nucleo.EnMochila) -> Int = { it.cantidad },
     ) {
         val ahora = System.currentTimeMillis()
-        val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: run { st.estado = ""; return }
+        val fam = roidle.nucleo.Municion.familia(l.armaTipo) ?: run { st.estado = ""; st.bloqueo = null; return }
         if (ahora - st.ultimaRevision < 30_000) return
         val que = roidle.nucleo.Municion.nombreFamilia(l.armaTipo)
         val ids = fam.keys
@@ -1934,6 +1939,7 @@ class ServicioCaza : Service() {
         }
         val tienda = Registro.tiendaDeMunicion(l.armaTipo) ?: run {
             st.estado = "$total $que · no conozco una tienda que venda $que"
+            st.bloqueo = "no conozco una tienda que venda $que"
             if (st.ultimoAviso != "sin-tienda") { st.ultimoAviso = "sin-tienda"; Registro.anotar("${quien}Munición: no conozco una tienda que venda $que.") }
             return
         }
@@ -1962,6 +1968,7 @@ class ServicioCaza : Service() {
         val objetivo = maxOf(100.0, tiros * 2, tiros * (paraPraca + 10) / 60.0).toInt()
         val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar, gastoMax, objetivo) ?: run {
             st.estado = "$total $que · ${tienda.nombre} no vende $que que hieran a los monstruos de aquí"
+            st.bloqueo = "${tienda.nombre} no vende $que que hieran aquí"
             if (st.ultimoAviso != "no-hiere") { st.ultimoAviso = "no-hiere"; Registro.anotar("${quien}Munición: ${tienda.nombre} no vende $que que hieran a los monstruos de $mapa.") }
             return
         }
@@ -1972,7 +1979,7 @@ class ServicioCaza : Service() {
         val pocas = utiles < necesita
         val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * 0.8
         if (!pocas && !malas) {
-            st.ultimoAviso = ""; st.paraPraca = 0L
+            st.ultimoAviso = ""; st.paraPraca = 0L; st.bloqueo = null
             st.estado = "$total $que" + (puesta?.let { " (${nombre(it.itemId)} puesta)" } ?: "") +
                 " · alcanza para ≈ ${roidle.nucleo.Textos.duracion((utiles / tiros * 3600).toLong())} · $ritmo"
             return
@@ -1988,10 +1995,11 @@ class ServicioCaza : Service() {
             partePeso = if (sinNada || paraPraca > 0) 1 else 4)
         if (n < (if (sinNada) 10 else 30)) {
             st.estado = "$total $que · no alcanza el zeny ($zeny z y ≈ $zenyVenta z de lo que vendería) o el peso para ${nombre(e.tipo.id)}"
+            st.bloqueo = "le falta zeny o peso para comprar ${nombre(e.tipo.id)}"
             if (st.ultimoAviso != "sin-zeny") { st.ultimoAviso = "sin-zeny"; Registro.anotar("${quien}Munición: quedan $total $que y no alcanza el zeny ($zeny z y ≈ $zenyVenta z de lo que vendería) o el peso para comprar ${nombre(e.tipo.id)}.") }
             return
         }
-        st.ultimaCompra = ahora
+        st.ultimaCompra = ahora; st.bloqueo = null
         st.estado = "$total $que · voy a comprar $n ${nombre(e.tipo.id)} · $ritmo"
         Registro.anotar("${quien}Munición: " + (if (pocas) "quedan $total $que" else "lo que llevo casi no hiere aquí") +
             "; voy a comprar $n ${nombre(e.tipo.id)} a ${e.precio} z (${e.razon}; $ritmo) en ${tienda.nombre}.")
@@ -5986,6 +5994,19 @@ class ServicioCaza : Service() {
                     i.companeros.toList().map { c -> c.a.quien() to c.sesion.recogidas })
                     .flatMap { (n, l) -> l.map { n to it } }
         } catch (e: Exception) { emptyList() }
+
+        /**
+         * Por qué la principal ([ranura] null) o el acompañante de [ranura] no puede comprar su munición sola (v1.270); null = puede, ya va o
+         * no se sabe (sin conectar).
+         */
+        fun municionBloqueada(ranura: Int?): String? = try {
+            val i = instancia
+            when {
+                i == null -> null
+                ranura == null -> i.municionPrincipal.bloqueo
+                else -> i.companeros.toList().firstOrNull { it.a.ranura == ranura }?.municion?.bloqueo
+            }
+        } catch (e: Exception) { null }
 
         /** La munición de quien la usa (principal y acompañantes), en una frase cada uno. */
         fun estadoMunicion(): List<Pair<String, String>> = try {
