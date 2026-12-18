@@ -9243,7 +9243,7 @@ Mientras caza:
 - El núcleo entero, junto con la v1.268: 214 archivos de prueba, 1.252 pruebas, todas bien.
 - La app (pantallas y Robolectric): con el workflow «Pruebas» de la rama.
 
-## Los agresivos que el bot ignora (v1.270, 18-dic-2026)
+## Los agresivos que el bot ignora (v1.271, 18-dic-2026)
 
 **Pedido** (Angel): «Debes hacer mucho más inteligente el bot.... Entiendo que ignore mounstros y se centre en el indicado o en lo que
 depende de misión o drop, Pero a veces por ignorar a muchos otros se juntan y termina muriendo el personaje».
@@ -9330,7 +9330,7 @@ se va; con 3 encima te quitan ~N HP por segundo (recuperas ~R solo).». Se ignor
 
 ### Comprobado
 
-- `IgnoradosV270Test` (núcleo, 11 pruebas):
+- `IgnoradosV271Test` (núcleo, 11 pruebas):
   - el bot mata al agresivo que hace daño y vence, y en el mapa ya no se le junta ninguno;
   - el que no hace daño aunque se junten sigue ignorado;
   - el que no vence sigue ignorado: se juntan 3 y el mapa sale «Te puede matar», con su nota;

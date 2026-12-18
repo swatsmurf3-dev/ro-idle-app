@@ -55,7 +55,7 @@ object SimuladorDeRiesgo {
         val agresivos = ag.lista
         val pSuma = ag.pSuma
         val cuantosAg = ag.cuantos
-        // Los que el bot ignora no se suman a una pelea y se van: se quedan encima todo el rato (v1.270, [Rendimiento.ignoradosEncima]; el
+        // Los que el bot ignora no se suman a una pelea y se van: se quedan encima todo el rato (v1.271, [Rendimiento.ignoradosEncima]; el
         // mismo modelo del motor). El que se suma es uno de los que mata.
         val atacados = peleas.mapTo(HashSet()) { it.monstruo.id }
         val pila = r.ignoradosEncima.dps

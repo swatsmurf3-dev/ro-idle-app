@@ -9,12 +9,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * v1.270 · Los agresivos que el bot ignora (Angel: «a veces por ignorar a muchos otros se juntan y termina muriendo el personaje»). El bot
+ * v1.271 · Los agresivos que el bot ignora (Angel: «a veces por ignorar a muchos otros se juntan y termina muriendo el personaje»). El bot
  * del juego no ataca a una especie desmarcada aunque te pegue: un agresivo ignorado no se va y se juntan. Al cazar a uno solo, la app saca
  * de la lista a los agresivos que hacen daño y se vencen (el bot también los mata); los que no hacen daño y los que no se vencen siguen
  * ignorados, y estos últimos cuentan en el riesgo del mapa (se te juntan, hasta 3).
  */
-class IgnoradosV270Test {
+class IgnoradosV271Test {
     private val datos = DatosDelJuego.delRecurso()
     private val espada = EnMochila(1, 1101, 4, 1, 0x02, 0)
     private val camisa = EnMochila(2, 2301, 4, 1, 0x10, 0)

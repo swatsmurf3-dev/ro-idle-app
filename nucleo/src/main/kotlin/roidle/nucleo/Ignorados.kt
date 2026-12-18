@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Los agresivos que el bot ignora (v1.270). Angel: «Entiendo que ignore monstruos y se centre en el indicado o en lo que depende de misión
+ * Los agresivos que el bot ignora (v1.271). Angel: «Entiendo que ignore monstruos y se centre en el indicado o en lo que depende de misión
  * o drop, pero a veces por ignorar a muchos otros se juntan y termina muriendo el personaje».
  *
  * El bot del juego no ataca a una especie que le desmarcas («Desmarque um para o Bot ignorá-lo»), ni siquiera si te pega (no tiene con qué
@@ -237,7 +237,7 @@ object Ignorados {
     fun olvidar() { juicios.clear(); muertes.clear() }
 
     /**
-     * Los agresivos ignorados que se te juntan (v1.270; [MotorDeCaza]): de los de [spawn] (cada monstruo con cuántos hay) que están en
+     * Los agresivos ignorados que se te juntan (v1.271; [MotorDeCaza]): de los de [spawn] (cada monstruo con cuántos hay) que están en
      * [evitar], son agresivos, atacan y no son MVP, hasta [juntos], los que más le quitan a [yo] (de cada uno, no más de los que hay).
      */
     fun pila(spawn: List<Pair<MonstruoInfo, Int>>, evitar: Set<Int>, yo: Luchador, juntos: Int = JUNTOS): Pila {

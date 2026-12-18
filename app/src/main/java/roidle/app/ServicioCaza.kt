@@ -2929,7 +2929,7 @@ class ServicioCaza : Service() {
             if (obj.mobId != paseMob) { paseMob = obj.mobId; paseMapa = null }
             if (paseMapa != null && paseMapaDe == Triple(obj.mobId, nivelMin, firmaGrupo)) break
             val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
-            // Sin los agresivos que hacen daño y el grupo vence (v1.270): el bot también los mata para que no se junten.
+            // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata para que no se junten.
             val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
             val m = roidle.nucleo.PilotoDelPase.mapaPara(obj.mobId, nivelMin, d, Registro.catalogo,
                 proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false).also { juicios[mapa] = it }.ignorar.toSet() }) { mapa, ignorar ->
@@ -3311,7 +3311,7 @@ class ServicioCaza : Service() {
         val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
         // Todas: las cartas comunes caen casi todas con la misma probabilidad (0,01 %), así que lo que decide es cuántos de su monstruo
         // mata el grupo por hora, y eso solo lo dice la simulación (todas juntas tardan menos de 0,1 s en la PC; se hace cada 15 min).
-        // Sin los agresivos que hacen daño y el grupo vence (v1.270): el bot también los mata; de lo que mata, al de la carta le toca su parte.
+        // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata; de lo que mata, al de la carta le toca su parte.
         val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
         val evaluadas = roidle.nucleo.PilotoDeCartas.candidatos(porPersonaje, nivelMin, d, Registro.catalogo, paseDescartados.keys).mapNotNull { o ->
             roidle.nucleo.PilotoDelPase.mapaPara(o.mobId, nivelMin, d, Registro.catalogo,
@@ -4575,7 +4575,7 @@ class ServicioCaza : Service() {
         c.pruebaUltimo = ahora
         val lista = a.misiones ?: run { s.pedirMisiones(); return }
         p.nivelPersonaje = s.nivelBaseActual
-        // Caza sola: los agresivos que le hacen daño y vence no se ignoran (v1.270).
+        // Caza sola: los agresivos que le hacen daño y vence no se ignoran (v1.271).
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnoradosDe(a, m, l) }
         fun una(clave: String, espera: Long, f: () -> Unit) { if (clave != c.pruebaAccion || ahora - c.pruebaAccionEn > espera) { c.pruebaAccion = clave; c.pruebaAccionEn = ahora; f() } }
         val clave = a.nombre.lowercase()
@@ -4718,7 +4718,7 @@ class ServicioCaza : Service() {
         if (p.cola.isEmpty()) { a.pilotoTexto = ""; a.pilotoTextos = emptyMap(); soltarCazas(); return }
         // El mapa de lo que caza tiene que abrir para todo el grupo (como el piloto de la principal).
         p.nivelPersonaje = nivelMinimoDelGrupo()
-        // Lo caza el grupo con la lista del piloto de la principal (que se protege con todo el grupo, v1.270): aquí no se toca.
+        // Lo caza el grupo con la lista del piloto de la principal (que se protege con todo el grupo, v1.271): aquí no se toca.
         p.protegerIgnorados = null
         prepararCompras(p, a)
         val pasos = p.decidirCada(lista, Registro.catalogo, a.mapa, a.historia, a.escena, ahora)
@@ -4850,7 +4850,7 @@ class ServicioCaza : Service() {
         val lista = a.misiones ?: run { s.pedirMisiones(); return }
         // El mapa de lo que caza tiene que abrirle a él (no al grupo).
         p.nivelPersonaje = a.nivel?.toInt() ?: s.nivelBaseActual
-        // Caza solo: los agresivos que le hacen daño y vence no se ignoran (v1.270).
+        // Caza solo: los agresivos que le hacen daño y vence no se ignoran (v1.271).
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnoradosDe(a, m, l) }
         prepararCompras(p, a)
         val paso = p.decidir(lista, Registro.catalogo, a.mapa, a.historia, a.escena, ahora)
@@ -5202,7 +5202,7 @@ class ServicioCaza : Service() {
         p.nivelPersonaje = Registro.luchador()?.nivel?.let { yo ->
             if (Preferencias.grupo(this).activo && ranurasExternas == null) Autopiloto.nivelDeAcceso(yo) else yo
         } ?: 0
-        // Los agresivos que hacen daño y el grupo vence no se ignoran (v1.270): el bot también los mata, para que no se junten.
+        // Los agresivos que hacen daño y el grupo vence no se ignoran (v1.271): el bot también los mata, para que no se junten.
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnorados(m, l) }
         prepararCompras(p, null)
         val paso = p.decidir(lista, Registro.catalogo, Registro.mapaActual, Registro.historia, Registro.escena, ahora)
@@ -5282,7 +5282,7 @@ class ServicioCaza : Service() {
                     if (ahi) "lo caza con el grupo en $donde" else "lo caza si el líder de tu grupo va a $donde (él decide el mapa)"
             } else {
                 val ahi = Registro.mapaActual == paso.mapa
-                // Con la lista de ignorados (v1.270): si cambia (murió ahí y se cuida de más, subió de nivel), se manda la config otra vez.
+                // Con la lista de ignorados (v1.271): si cambia (murió ahí y se cuida de más, subió de nivel), se manda la config otra vez.
                 una("c:${paso.mision}:${paso.objetivo.id}:${paso.mapa}:${paso.ignorar?.sorted()?.hashCode() ?: 0}", if (ahi) Long.MAX_VALUE else 90_000) {
                     Registro.objetoBuscado = paso.itemId
                     // Lo que ignorabas, para devolverlo al terminar (como el pase).

@@ -17,7 +17,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 
 | Área | Qué hace solo | Desde |
 |---|---|---|
-| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.270 |
+| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha | v1.177–178, v1.244, v1.269 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
@@ -400,7 +400,7 @@ Con el próximo diagnóstico confirmar:
     - *Comprobar:* en los eventos, «[Ana] Piloto de misiones: sigo mi Historia con el grupo, como la principal.» y «Piloto: el grupo caza
       «Historia: … (de Ana)» cuando le toque.»; en Misiones de Ana, «En su piloto de misiones». Detalle en `ESPECIFICACION.md`, sección
       v1.264.
-39. ✓ v1.270 · **Los agresivos que el bot ignora ya no se juntan hasta matarte.** Angel: «Entiendo que ignore mounstros y se centre en el
+39. ✓ v1.271 · **Los agresivos que el bot ignora ya no se juntan hasta matarte.** Angel: «Entiendo que ignore mounstros y se centre en el
     indicado o en lo que depende de misión o drop, Pero a veces por ignorar a muchos otros se juntan y termina muriendo el personaje».
     - *Lo que pasaba:* para cazar a uno solo (misión, Pase, carta, equipo, un objeto) el bot ignoraba a todas las demás especies. Un
       agresivo ignorado ataca igual y nadie lo mata: se juntaban y pegaban todo el rato. La app lo contaba como uno que a veces se suma.
@@ -409,7 +409,7 @@ Con el próximo diagnóstico confirmar:
       las cartas y el equipo eligen otro mapa si lo hay. Donde se murió ignorando agresivos, 6 h se defiende también de los que pegan poco.
       Al ignorar tú un agresivo en BOT, avisa.
     - *Comprobar:* en Actividad, «Ignorados en …: el bot también mata a …»; en Mapas, la nota «Agresivos: el bot ignora a …». Detalle en
-      `ESPECIFICACION.md`, sección v1.270.
+      `ESPECIFICACION.md`, sección v1.271.
 
 ---
 

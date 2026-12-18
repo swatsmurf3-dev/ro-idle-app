@@ -20,7 +20,7 @@ import org.junit.Test
  * - «Farmear el equipo» sale también contra un mini jefe «arriesgado» solo por las pociones, si se reponen a tiempo, nadie murió ahí hace
  *   poco y el que más toma puede pagarlas ([PlanDeFarmeo.noSale]); sin salida, cada pieza dice por qué.
  *
- * v1.270: en el Santuario de Odín (3) viven 32 Skeggiold, agresivos. Ignorados se le juntan al grupo ([Ignorados.pila]: más de 3.000 Blancas
+ * v1.271: en el Santuario de Odín (3) viven 32 Skeggiold, agresivos. Ignorados se le juntan al grupo ([Ignorados.pila]: más de 3.000 Blancas
  * por hora y el tanque no aguanta cada pelea); el grupo los vence y los mata ([Ignorados.juzgar]), pero así la Diadema de Fricca sale cada
  * ~26 h y el grupo ya no va. Las reglas de la v1.248 (lo que se repone de pociones, el zeny, las muertes) se prueban con los Skeggiold
  * pasivos ([odinPasivo]): ahí ignorarlos no cuesta nada, como contaba la app antes con los agresivos.
@@ -251,14 +251,14 @@ class MiniJefesV248Test {
         assertTrue(e.opciones.none { it.mapa == "alde_dun03" })
         val r = e.descartes["alde_dun03"]!!
         assertTrue(r, r.startsWith("Redingo tomaría ~") && r.endsWith(" Poción Blanca por hora, más de 400"))
-        // La Bufanda de halcón, en la Fábrica de Robots (2), entre 55 Aliot y Alicel agresivos (v1.270): ignorados se le juntan y matándolos
+        // La Bufanda de halcón, en la Fábrica de Robots (2), entre 55 Aliot y Alicel agresivos (v1.271): ignorados se le juntan y matándolos
         // tampoco aguanta. Antes salía «solo» por las pociones.
         assertEquals("el grupo no aguanta, te puede matar", e.descartes["kh_dun02"])
     }
 
     private fun evaluar(datos: DatosDelJuego = d) = PlanDeFarmeo.evaluar(grupo.integrantes, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, datos, null, true)
 
-    /** Los datos con los Skeggiold del Santuario de Odín (3) pasivos (v1.270): ignorarlos no cuesta nada. */
+    /** Los datos con los Skeggiold del Santuario de Odín (3) pasivos (v1.271): ignorarlos no cuesta nada. */
     private val odinPasivo: DatosDelJuego by lazy {
         DatosDelJuego(d.mapas, d.objetos, d.builds, d.refino, d.monstruos.mapValues { (id, m) -> if (id == 1754 || id == 1755) m.copy(agresivo = false) else m },
             d.combate, d.traductor, d.habilidadesWiki, d.tiendas, d.materialesMejora, d.paraMisiones, d.expBase, d.puntosPorNivel, d.pasivas, d.clases,

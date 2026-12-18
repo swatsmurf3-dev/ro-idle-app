@@ -170,7 +170,7 @@ class PilotoDeMisiones {
     @Volatile var nivelPersonaje = 0
 
     /**
-     * Lo que de verdad ignora el bot al cazar para una misión (v1.270, [Ignorados.proteger]; lo pone el servicio con quién caza): recibe el
+     * Lo que de verdad ignora el bot al cazar para una misión (v1.271, [Ignorados.proteger]; lo pone el servicio con quién caza): recibe el
      * mapa y los que el paso ignoraría (todos menos el de la misión) y devuelve la lista sin los agresivos que hacen daño y se vencen. Null =
      * la lista tal cual. Antes el bot ignoraba a todos los demás y los agresivos se juntaban hasta matar al personaje.
      */
@@ -456,7 +456,7 @@ class PilotoDeMisiones {
         return protegido(decidirUna(m, lista, catalogo, mapaActual, ahora))
     }
 
-    /** Un paso de cazar con la lista de ignorados que de verdad va al bot ([protegerIgnorados], v1.270). */
+    /** Un paso de cazar con la lista de ignorados que de verdad va al bot ([protegerIgnorados], v1.271). */
     private fun protegido(p: PasoPiloto?): PasoPiloto? {
         if (p !is PasoPiloto.Cazar || p.ignorar.isNullOrEmpty()) return p
         val f = protegerIgnorados ?: return p

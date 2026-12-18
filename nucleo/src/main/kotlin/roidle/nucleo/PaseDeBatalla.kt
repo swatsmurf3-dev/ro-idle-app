@@ -174,7 +174,7 @@ object PilotoDelPase {
         return Objetivo(mob, l)
     }
 
-    /** [abatesHora]: los de ese monstruo por hora (sin los demás que el bot mata para defenderse, v1.270). */
+    /** [abatesHora]: los de ese monstruo por hora (sin los demás que el bot mata para defenderse, v1.271). */
     data class Mapa(val mapa: String, val abatesHora: Double, val ignorar: List<Int>, val riesgo: Riesgo)
 
     /**
@@ -182,7 +182,7 @@ object PilotoDelPase {
      * con el riesgo dentro de lo que cubren las pociones; el que más de ese monstruo mata por hora ([simular]: abates por
      * hora y riesgo cazando solo a ese monstruo, ignorando a los demás). Null si no hay ninguno seguro.
      *
-     * [proteger] (v1.270, [Ignorados.proteger]): de los que se ignorarían, quita los agresivos que hacen daño y se vencen (el bot también
+     * [proteger] (v1.271, [Ignorados.proteger]): de los que se ignorarían, quita los agresivos que hacen daño y se vencen (el bot también
      * los mata para que no se junten); de lo que se mata por hora, a [mob] le toca su parte ([parteDe]).
      */
     fun mapaPara(mob: Int, nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?,
@@ -201,7 +201,7 @@ object PilotoDelPase {
     }
 
     /**
-     * La parte de [mob] en lo que se mata en [mapa] ignorando a [ignorar] (v1.270): por cuántos hay de cada uno, sin los MVP (como
+     * La parte de [mob] en lo que se mata en [mapa] ignorando a [ignorar] (v1.271): por cuántos hay de cada uno, sin los MVP (como
      * [MotorDeCaza.rendimiento]). 1 si solo se lo mata a él.
      */
     fun parteDe(mob: Int, mapa: String, ignorar: Set<Int>, datos: DatosDelJuego): Double {

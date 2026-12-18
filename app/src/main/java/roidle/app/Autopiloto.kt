@@ -603,7 +603,7 @@ object Autopiloto {
     fun murio(mapa: String) { memoria.murio(mapa); alGuardarMemoria?.invoke() }
 
     /**
-     * Quiénes cazan con la lista de ignorados de la principal (v1.270): su grupo, que la copia ([miembrosDelGrupo]), o ella sola. Su nombre,
+     * Quiénes cazan con la lista de ignorados de la principal (v1.271): su grupo, que la copia ([miembrosDelGrupo]), o ella sola. Su nombre,
      * el mismo de las muertes ([murioIgnorando]).
      */
     private fun conLaPrincipal(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro> =
@@ -611,7 +611,7 @@ object Autopiloto {
             habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion()))
 
     /**
-     * Lo que de verdad ignora el bot de la principal (y el de su grupo, que copia la lista) al cazar a uno solo en [mapa] (v1.270,
+     * Lo que de verdad ignora el bot de la principal (y el de su grupo, que copia la lista) al cazar a uno solo en [mapa] (v1.271,
      * [roidle.nucleo.Ignorados.proteger]): [ignorar] sin los agresivos que hacen daño y el grupo vence; el bot también los mata para que no se
      * le junten. Sin sus números, la lista tal cual. [anotar]: lo decidido va al registro (una vez por cambio); no al probar mapas.
      */
@@ -651,7 +651,7 @@ object Autopiloto {
     }
 
     /**
-     * [quien] murió en [mapa] con [config] en su bot (v1.270): si ignoraba agresivos de ese mapa, durante 6 h ahí se cuida de más
+     * [quien] murió en [mapa] con [config] en su bot (v1.271): si ignoraba agresivos de ese mapa, durante 6 h ahí se cuida de más
      * ([roidle.nucleo.Ignorados.murio]) y se anota.
      */
     fun murioIgnorando(quien: String, mapa: String, config: org.json.JSONObject?) {

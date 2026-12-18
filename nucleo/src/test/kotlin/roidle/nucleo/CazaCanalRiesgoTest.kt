@@ -144,7 +144,7 @@ class CazaCanalRiesgoTest {
     fun `el simulador de riesgo usa la misma cuenta de agresivos y de peso`() {
         // Con 1.500 de HP (con 700 muere cada minuto y medio y la regeneración no se nota entre muerte y muerte: v1.186).
         val yo = espadachin(hp = 1500, vit = 1)
-        // v1.270: el agresivo que el bot ignora se queda encima ([Ignorados.pila]); con el fuerte, 3 encima lo matan cada minuto, con peso o
+        // v1.271: el agresivo que el bot ignora se queda encima ([Ignorados.pila]); con el fuerte, 3 encima lo matan cada minuto, con peso o
         // sin él. Uno que entre 3 quita más de lo que se recupera solo y menos de lo que curan las Rojas: ahí la regeneración se nota.
         val medio = datos.monstruos.values.filter { it.ataca && !it.jefe }.map { it to MotorDeCaza.dpsContra(yo, it) }
             .filter { (_, dps) -> dps * Ignorados.JUNTOS in 4.0..20.0 }.minBy { it.second }.first

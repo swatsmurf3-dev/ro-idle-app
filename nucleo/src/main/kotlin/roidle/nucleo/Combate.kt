@@ -639,7 +639,7 @@ data class Pelea(
     val zeny: Double,
     /**
      * Lo que en promedio te hacen además los agresivos que se suman a esta pelea (HP por pelea). [danoRecibido] es solo lo del
-     * monstruo que matas; esto lo pone [MotorDeCaza.rendimiento] con la probabilidad de que se sume uno y, desde la v1.270, lo que te
+     * monstruo que matas; esto lo pone [MotorDeCaza.rendimiento] con la probabilidad de que se sume uno y, desde la v1.271, lo que te
      * quitan mientras tanto los agresivos ignorados que tienes encima ([Rendimiento.ignoradosEncima]).
      */
     val extraAgresivos: Double = 0.0,
@@ -691,7 +691,7 @@ data class Rendimiento(
      */
     val aguanta: Boolean = true,
     /**
-     * Los agresivos que el bot ignora y se te juntan (v1.270, [Ignorados.pila]): te pegan todo el rato, en la pelea y entre una y otra.
+     * Los agresivos que el bot ignora y se te juntan (v1.271, [Ignorados.pila]): te pegan todo el rato, en la pelea y entre una y otra.
      * Vacía si no ignoras a ninguno que te ataque.
      */
     val ignoradosEncima: Ignorados.Pila = Ignorados.Pila.VACIA,
@@ -1185,13 +1185,13 @@ object MotorDeCaza {
         fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
 
         // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
-        // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea. Solo los que el bot mata (v1.270): uno que ignora no se
+        // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea. Solo los que el bot mata (v1.271): uno que ignora no se
         // suma a una pelea y se va, se queda encima (abajo, la pila).
         val nAg = ag.cuantos.coerceAtLeast(1)
         val dpsAg = ag.lista.filter { it.first.id !in evitar }.map { (m, n) -> Triple(m, n, dpsContra(yo, m)) }
         val dpsAgProm = dpsAg.sumOf { it.third * it.second } / nAg
         fun expuesto(p: Pelea) = if (yo.aDistancia) max(0.0, p.segundos - yo.intervaloSeg) else p.segundos
-        // Los agresivos que el bot ignora (v1.270, [Ignorados.pila]): nadie los mata, así que no se van; se te juntan (hasta 3, los que más
+        // Los agresivos que el bot ignora (v1.271, [Ignorados.pila]): nadie los mata, así que no se van; se te juntan (hasta 3, los que más
         // pegan) y te pegan todo el rato, en la pelea y entre una y otra. Antes contaban como uno que a veces se suma a una pelea y se va, y
         // donde se ignoraba a muchos agresivos (una misión, el pase, una carta) el mapa salía más seguro de lo que es.
         val pila = Ignorados.pila(spawn, evitar, yo)
@@ -1221,7 +1221,7 @@ object MotorDeCaza {
         val empiezaLlena = pierde <= 0
         fun aguanta(dps: Double, seg: Double, golpe: Double) = Aguante.pelea(hpMaxD, dps, seg, golpe, regen, cura, Aguante.UMBRAL, empiezaLlena)
         fun peorQue(a: Aguante.Resultado, b: Aguante.Resultado?) = b == null || a.nivel > b.nivel || (a.nivel == b.nivel && a.vidaMinima < b.vidaMinima)
-        // Con los ignorados encima en cada pelea (v1.270): lo suyo se suma a lo del monstruo.
+        // Con los ignorados encima en cada pelea (v1.271): lo suyo se suma a lo del monstruo.
         val dpsDe = peleas.map { dpsContra(yo, it.monstruo) * atacantes + pila.dps }
         // El peor golpe es uno solo, el del que más pega: lo que llegan a sumar los demás en el mismo rato ya va en lo que te quitan por
         // segundo (la vida más baja es la del límite menos lo que entra entre trago y trago).
@@ -1258,7 +1258,7 @@ object MotorDeCaza {
                 peorElite = dpsDe[i] * expuesto(peleas[i]) * VIDA_ELITE; eliteDe = peleas[i].monstruo.nombre
             }
         }
-        // Los ignorados también pegan entre pelea y pelea (v1.270): una hora solo con ellos encima, desde el límite. Si lo que quitan pasa
+        // Los ignorados también pegan entre pelea y pelea (v1.271): una hora solo con ellos encima, desde el límite. Si lo que quitan pasa
         // de lo que curan las pociones, te matan aunque cada pelea sea corta.
         var pilaSola = false
         if (!pila.vacia) {
@@ -1338,7 +1338,7 @@ object MotorDeCaza {
             peleasNotas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
                 notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
             }
-            // Los que ignora y te atacan igual (v1.270): cuántos se te juntan, lo que te quitan todo el rato y la peor pelea con ellos encima.
+            // Los que ignora y te atacan igual (v1.271): cuántos se te juntan, lo que te quitan todo el rato y la peor pelea con ellos encima.
             val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }.map { it.first }
             if (agresivosEvitados.isNotEmpty() && !pilaNota.vacia) {
                 val uno = agresivosEvitados.distinctBy { it.nombre }.size == 1

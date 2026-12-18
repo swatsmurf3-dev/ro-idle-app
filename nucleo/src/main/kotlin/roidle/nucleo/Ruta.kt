@@ -274,7 +274,7 @@ object CazaEnGrupo {
                 golpeTanque[i] = Aguante.golpeMax(tanque.yo, pt.monstruo)
             }
         }
-        // Los agresivos ignorados que el tanque tiene encima (v1.270, [Rendimiento.ignoradosEncima]) también le pegan mientras se busca al
+        // Los agresivos ignorados que el tanque tiene encima (v1.271, [Rendimiento.ignoradosEncima]) también le pegan mientras se busca al
         // siguiente (en la pelea ya van en lo que recibe).
         val pilaTanque = solos.first { it.first == tanque }.second.ignoradosEncima.dps
         if (pilaTanque > 0) {
