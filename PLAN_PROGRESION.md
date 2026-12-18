@@ -25,7 +25,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
 | Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278 |
-| Praças | EXP y Zeny de a uno | v1.13x |
+| Praças | EXP y Zeny de a uno; la principal entra también con el piloto de misiones cazando (menos en una prueba de cambio de clase) | v1.13x, v1.280 |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
@@ -827,8 +827,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - las plazas «de a uno» cuentan solo a los del grupo;
   - lo que pides en la ficha de uno ya no le cae a otro.
 
-  Quedan para decidir: la principal y sus plazas con las misiones solas, y los del grupo con el líder en el navegador. Detalle en
-  `ESPECIFICACION.md`, sección v1.278.
+  Quedan para decidir: la principal y sus plazas con las misiones solas (sí: v1.280, 10.6), y los del grupo con el líder en el
+  navegador. Detalle en `ESPECIFICACION.md`, sección v1.278.
+- ✓ v1.280 · **10.6 La principal, a sus plazas con el piloto de misiones** (Angel: «Sí, deja que la principal vaya a sus plazas»): entra
+  aunque el piloto tenga algo, como los acompañantes, y la misión sigue al volver; solo una prueba de cambio de clase va primero
+  (`LoDeCadaUno.pilotoYLaPlaza`). Detalle en `ESPECIFICACION.md`, sección v1.280.
 
 ---
 

@@ -10498,3 +10498,42 @@ Crux Divinum)»). Le faltaban 6 puntos de Cruzado para Montar Peco Peco 1 y Maes
   Caballero a pie salen iguales a los que tenía el repositorio.
 - Es la v1.279: la v1.276, la v1.277 y la v1.278 ya están en `main` (las misiones solas, las cartas aparte y lo de cada uno para
   todos); la adaptación abierta (PR #16, la Torre sin Fin de la 1.2.0 y la Navidad de Lutie) también dice v1.276.
+
+## La principal, a sus plazas con el piloto de misiones (v1.280, 18-dic-2026)
+
+**Pedido** (Angel), a la propuesta de la v1.278: «Sí, deja que la principal vaya a sus plazas».
+
+### Lo que pasaba
+
+Con el piloto de misiones activo, la principal no entraba a sus plazas: «el piloto de misiones decide el mapa». Con «Hacer las misiones
+solas», el piloto casi siempre tiene algo (la Historia, los contratos nuevos, las misiones de habilidad), así que su tiempo libre de cada
+día en la Plaza de EXP y la de Zeny se perdía. Los acompañantes sí entraban. Desde la v1.276, lo de relleno (la Jornada, los contratos
+repetidos) ya no la frenaba, pero lo demás sí.
+
+### Qué cambia
+
+- **La principal va a su plaza aunque el piloto de misiones tenga algo**, como los acompañantes. El tiempo de la plaza es del día y se
+  pierde; la misión sigue al volver.
+- Mientras está adentro, el piloto espera: no la saca ni la manda a otro mapa. Al terminar, vuelve al mapa donde cazaba (con la config de
+  antes) y el piloto sigue.
+- **Solo una prueba de cambio de clase va primero**, como con los acompañantes, sea la suya o la de uno del grupo que caza con ella. Si le
+  toca el turno en la fila, lo suelta: «Plaza de EXP: me tocó en la fila, pero el piloto de misiones caza tu prueba de cambio de clase
+  (va primero); suelto el lugar.».
+- Lo demás sigue igual:
+  - con el pase o las cartas, de a uno con los del grupo;
+  - en una salida arriesgada no se va.
+- En Ajustes › Lo que hace solo › «Usar las plazas de EXP y Zeny»: «Con el piloto de misiones cazando, va igual y la misión sigue al
+  volver; solo una prueba de cambio de clase va primero.».
+
+### Comprobar en vivo
+
+- Con «Hacer las misiones solas» y tiempo libre hoy en su plaza, la principal entra a la fila y, con el turno, a la plaza. En Actividad, lo
+  de siempre de la plaza; el piloto dice lo que hace al volver.
+
+### Comprobado
+
+- `PlazaConElPilotoV280Test` (núcleo, 4 pruebas):
+  - con el piloto cazando una misión, o sin piloto, va;
+  - su prueba de cambio de clase o la de uno del grupo va primero;
+  - una prueba en la cola con el piloto en pausa no la frena.
+- El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.

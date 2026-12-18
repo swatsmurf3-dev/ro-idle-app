@@ -1796,14 +1796,17 @@ class ServicioCaza : Service() {
         // La principal de apoyo puro de la línea del Acólito (v1.244): con el grupo, su espacio de apoyo; a su praça entra con el de pelea.
         val apoyoPuro = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
         elegirVaga(s, Registro.clase, apoyoPuro, sola = false)
-        // La principal: sin el piloto de misiones decidiendo el mapa. Con el pase o el farmeo de cartas sí va, de a uno (v1.190): el
-        // tiempo de la praça es del día y se pierde, la misión del pase sigue mañana. Antes, como el pase casi nunca para, la principal no
+        // La principal: con el pase o el farmeo de cartas también va, de a uno (v1.190): el tiempo de la praça es del día y se pierde, la
+        // misión del pase sigue mañana. Antes, como el pase casi nunca para, la principal no
         // entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con sus 30 + 30 min libres al final del día).
         // Con cualquier modo del autopiloto, como los acompañantes (v1.204: antes solo en «Automático», aunque el interruptor de las
         // praças estuviera encendido).
+        // Con el piloto de misiones activo también va (v1.280), como los acompañantes: la misión sigue al volver. Solo una prueba de cambio de
+        // clase (la suya o la de uno del grupo que caza con ella) va primero. Antes no entraba nunca mientras el piloto tenía algo.
         val otroEnSuPraca = companeros.any { o -> cuentaParaPracaDelPase(o) && enSuPraca(o) }
+        val delPiloto = roidle.nucleo.LoDeCadaUno.pilotoYLaPlaza(Registro.piloto.activo, pruebaEnElPiloto())
         val quienDecide = when {
-            Registro.piloto.activo -> "el piloto de misiones decide el mapa"
+            delPiloto != null -> delPiloto
             // La salida arriesgada (v1.255): la principal es el líder; sin ella el grupo se queda en el mapa del mini jefe.
             salidaArriesgada() != null -> roidle.nucleo.PracaDuranteElPase.SALIDA_ARRIESGADA
             Registro.paseObjetivo != null && otroEnSuPraca -> "otro del grupo está en su plaza (durante el pase, de a uno)"
@@ -1816,6 +1819,16 @@ class ServicioCaza : Service() {
         val apoya = apoyoPuro
         revisarPraca(s, nombre, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
             Registro.parametro("HP"), Registro.parametro("HP máximo"), nivel = nivelPropio, pelea = conPelea(s, Registro.clase, apoya)) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
+    }
+
+    /**
+     * De quién es la prueba de cambio de clase que caza ahora el piloto de la principal (v1.280): "" la suya (del Marco de Classe), el nombre
+     * del acompañante si el grupo caza la de él; null si caza otra cosa.
+     */
+    private fun pruebaEnElPiloto(): String? {
+        val actual = Registro.piloto.actual ?: return null
+        delGrupoEnElPiloto(actual)?.let { (ranura, que) -> return if (que == DelGrupo.PRUEBA) Acompanantes.de(ranura)?.quien() ?: "un acompañante" else null }
+        return "".takeIf { Registro.misiones?.misiones?.firstOrNull { it.id == actual }?.origen == "marco" }
     }
 
     private fun pracaAcompanante(c: Companero) {
