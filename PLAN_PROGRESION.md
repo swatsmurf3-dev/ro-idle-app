@@ -784,6 +784,18 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 
   Quedan como propuesta: la Torre sin Fin con «Cada uno por su cuenta» (un grupo solo para subir) y un modo del autopiloto por
   personaje. Detalle en `ESPECIFICACION.md`, sección v1.274.
+- ✓ v1.276 · **10.5 Lo de cada uno, para todos** (pedido del 18-dic: «si activo algunas opciones solo las está aplicando a la
+  principal… y ahora también es individual»):
+  - los interruptores (Pase, Cartas, Farmear el equipo, «Recalcular ahora») llegan a los acompañantes sin la principal en la app;
+  - el equipo de cada uno espera solo por lo suyo, y sin la principal en la app se calcula el de cada acompañante
+    (`EquipoDeCadaUno`);
+  - «en el grupo de otro líder» frena solo a la principal;
+  - los acompañantes del grupo toman sus misiones solos;
+  - las plazas «de a uno» cuentan solo a los del grupo;
+  - lo que pides en la ficha de uno ya no le cae a otro.
+
+  Quedan para decidir: la principal y sus plazas con las misiones solas, y los del grupo con el líder en el navegador. Detalle en
+  `ESPECIFICACION.md`, sección v1.276.
 
 ---
 

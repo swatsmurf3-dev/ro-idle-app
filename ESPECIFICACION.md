@@ -9964,3 +9964,149 @@ ponía tres contratos en su cola y el servidor rechazaba dos.
 - El núcleo entero, con la v1.274 de `main` mezclada: 220 clases de prueba, 1.295 pruebas, todas bien.
 - La app, en «Pruebas» (con la v1.274 mezclada): compila, sus pruebas (pantallas y Robolectric) y las capturas bien, y el APK final se
   arma. `AppRealTest`: el interruptor nuevo, de qué interruptor es cada línea del registro y la etiqueta «Tablón».
+
+## Lo de cada uno, para todos (v1.276, 18-dic-2026)
+
+**Pedido** (Angel): «Sigue teniendo demasiadas fallas el bot, si activo algunas opciones solo las está aplicando a la principal… Y ahora
+también es individual, no solo en grupo, revisa todo el código a detalle».
+
+Se revisó todo lo que hace la app sola, personaje por personaje, en cada caso:
+- la principal en la app, a mano o en el navegador;
+- los acompañantes con el grupo, por su cuenta, o cazando aparte (su nivel, el mapa cerrado, su prueba de clase).
+
+### Lo que pasaba
+
+- **Los interruptores Pase, Cartas y Farmear el equipo** pasaban solo por la principal. Con ella a mano o en el navegador, encenderlos no
+  llegaba a nadie:
+  - los acompañantes seguían pidiendo su pase cada 30 min (y no cada minuto);
+  - quien juega por su cuenta no volvía a elegir lo suyo hasta su revisión de 15 min.
+  «Recalcular ahora» tampoco hacía nada sin ella.
+- **El equipo (comprar, el arma, el refino con el plan)** dependía entero de la principal:
+  - sin ella cazando en la app, no se calculaba el plan de nadie: ninguno compraba ni se ponía nada;
+  - con ella de viaje, muerta, en la tienda, con la config pendiente o probando un canal, esperaban todos, también los que juegan por su
+    cuenta en otro mapa;
+  - el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba) no tenía plan, y nadie lo tenía mientras el grupo del juego no se
+    formaba;
+  - la ficha de cada uno decía «Por su cuenta: su equipo», pero no era así.
+- **«En el grupo de otro líder»** frenaba el almacén, la forja y las compras de todos, no solo de la principal. Y sin la principal
+  conectada en la app, cualquier líder escrito, aunque fuera ella misma, la dejaba así.
+- **«Hacer las misiones solas»** (v1.275): los acompañantes del grupo solo copiaban lo de la principal. Su Historia más atrás, sus
+  contratos del Tablón y la misión de habilidad de su clase no se hacían.
+- **Las plazas:**
+  - el «de a uno» durante el pase contaba también a los que juegan por su cuenta y a los que cazan aparte: uno en su plaza en otro mapa
+    dejaba a la principal sin la suya;
+  - el que va muy por encima de la principal renacida no entraba nunca a la de EXP («voy N niveles arriba») y, si estaba adentro, lo
+    sacaban.
+- **Lo demás de cada uno:**
+  - el bot de un acompañante que quedó apagado se encendía aunque su config no estuviera guardada (la de adentro de la plaza, sin sus
+    ignorados). A la principal no le pasaba;
+  - con el mapa fijado, quien juega por su cuenta no usaba sus objetos de EXP;
+  - en el grupo de otro líder, los del grupo usaban el «mapa por la EXP» de la última vuelta;
+  - el viaje de la principal a la tienda arrastraba a los que cazan aparte;
+  - con la principal en su plaza, los del grupo sin bolsa común seguían dejando el botín «para que lo recoja tu principal», que no
+    estaba;
+  - el piloto de misiones de cada acompañante (su cola, su pausa, lo que quitaste) se perdía al cambiar de modo, soltarlo a mano y
+    volver, o detener y volver a conectar.
+- **La pantalla:**
+  - lo que pedías en la ficha de un acompañante que se acababa de desconectar le caía a la principal: su build, su límite, «a mano»;
+  - los botones de la ficha de un acompañante (build, piloto, misión, tienda, munición, «Ir») decían que sí aunque no estuviera
+    conectado;
+  - «Ir a cazar aquí» y «Cazar este objeto» con un acompañante que sigue al líder decían «viaja a…» y al rato volvía con el grupo;
+  - con quien juega por su cuenta, «Cazar este objeto» lo dejaba moverse enseguida a otro mapa;
+  - el arma de premio de un acompañante mandaba a un panel que es solo de la principal.
+
+### Qué cambia
+
+**1. Los interruptores llegan a todos.** Pase, Cartas, Farmear el equipo y «Recalcular ahora» se aplican aunque la principal no esté en
+la app:
+- los acompañantes piden su pase enseguida (cada minuto mientras está encendido);
+- quien juega por su cuenta vuelve a elegir lo suyo;
+- todos rehacen su config.
+
+Lo de la principal (terminar su pase o su salida) va solo con ella.
+
+**2. El equipo de cada uno espera solo por lo suyo** (`EquipoDeCadaUno`):
+- **Sin la principal cazando en la app** (a mano, el líder en el navegador, reconectando o detenida): cada 3 min se calcula el plan de
+  equipo de cada acompañante que caza, como quien caza solo, y lo que vale su zeny. Cada uno sale solo a comprar y vuelve a su mapa. Lo
+  de la principal (el mapa, su config, sus compras) no se toca.
+- **Quien caza aparte** (por su cuenta, su nivel, el mapa cerrado, su prueba) sale aunque la principal o el grupo estén ocupados. Le basta
+  estar libre, con su config confirmada y su bot encendido.
+- **Los que van con la principal** esperan a que ella y el grupo estén libres y a estar en su mapa y canal, como antes. En «Progresión»:
+  «Ana: espera a que tu principal esté libre (en un mandado, de viaje, muerta o con la config pendiente)».
+- **Ponerse algo de la mochila** no espera a nadie (no se mueve).
+- **Con la principal ocupada**, en «Automático» el mapa y la config esperan a la vuelta siguiente. El equipo de cada uno, no.
+- **Plan para todos los que cazan aparte:** el que se separa del grupo y todos mientras el grupo del juego no se forma tienen su plan (antes
+  ninguno). Si el cálculo de la principal no vale porque cambió su contexto, el plan de los acompañantes se queda en su ficha.
+
+**3. En el grupo de otro líder, solo la principal espera.** El almacén y la forja de los acompañantes siguen («Forja: Redingo: estás en el
+grupo de otro líder» solo de ella). Sin la principal conectada en la app, no se la cuenta en el grupo de otro (`LoDeCadaUno`).
+
+**4. «Hacer las misiones solas», también con el grupo.** El piloto de cada acompañante del grupo toma lo suyo como el de la principal:
+- su paso del Prólogo y de la Historia, sus contratos del Tablón y una misión de habilidad de su clase;
+- con el nivel del de menor nivel del grupo (el mapa tiene que abrirles a todos), su mochila y el mapa del grupo;
+- lo de cazar lo caza el grupo con el piloto de la principal, como su Historia desde la v1.264.
+
+En el registro: «[Ana] Misiones solas: el contrato «Cazar 30× Zangão» va a su piloto de misiones (lo caza el grupo).». Lo copiado de la
+principal sale con ella. Lo que tomó él no.
+
+**5. Las plazas.**
+- Durante el pase, «de a uno» cuenta solo a los que cazan con el grupo. Uno por su cuenta, atrasado, con el mapa cerrado o en su prueba
+  sola ni espera ni hace esperar.
+- El que va muy por encima de la principal renacida (fuera de los niveles del grupo) entra a la de EXP sin esperar a nadie.
+
+**6. Lo demás de cada uno.**
+- El bot de un acompañante que quedó apagado se enciende solo con su config guardada, sin config pendiente y sin probar un canal, como el
+  de la principal.
+- Los objetos de EXP:
+  - de quien juega por su cuenta, en el mapa que le fijaste si tiene un bono que aprovechar;
+  - en el grupo de otro líder o sin la principal en la app, los del grupo no usan el «mapa por la EXP» de la última vuelta.
+- El viaje de la principal a la tienda no arrastra a los que cazan aparte, salvo el que pides para todos.
+- Con la principal en su plaza, los del grupo sin bolsa común recogen lo suyo.
+- El piloto de misiones de cada acompañante sigue al reconectarse la misma cuenta y personaje en su ranura (su cola, su pausa, lo que
+  quitaste), como el de la principal.
+
+**7. La pantalla.**
+- Lo que pides para un personaje que ya no está («No lo encuentro.») no le cae a otro.
+- Los botones de la ficha de un acompañante dicen «No está conectado.» si no está.
+- «Ir a cazar aquí» y «Cazar este objeto» con un acompañante que sigue al líder: «Ana va con el grupo de Redingo: lo sigue a su mapa. Para
+  mandarlo solo a otro mapa, ponlo «Por su cuenta» en su ficha.».
+- Con quien juega por su cuenta, «Cazar este objeto» lo deja ahí media hora, como «Ir a cazar aquí».
+- El arma de premio de un acompañante: «Elige el arma de premio en el juego: su piloto la elige solo si una es del tipo de su build.».
+- El piloto de un acompañante del grupo con la principal fuera de la app dice por qué espera: «tu principal no se juega en la app y al
+  grupo lo lleva el líder; para que haga lo suyo, ponlo «Por su cuenta»».
+
+### Lo que queda (para Angel)
+
+- **La principal y sus plazas con las misiones solas.** Con «Hacer las misiones solas», el piloto de la principal casi siempre tiene algo
+  (la Historia, los contratos) y, mientras tanto, ella no entra a sus plazas: «el piloto de misiones decide el mapa». Los acompañantes sí
+  entran. Propuesta: que vaya como con el pase (el tiempo de la plaza es del día; la misión sigue después). ¿La dejo ir?
+- **Con el líder en el navegador**, los acompañantes del grupo siguen al líder: no hacen su pase, sus cartas, su farmeo ni sus misiones
+  (ahora lo dicen). Propuesta: que, mientras la principal no esté en la app, cada uno haga lo suyo como «Por su cuenta» sin marcarlo.
+- **El arma de premio de un acompañante**, desde su ficha (hoy, en el juego, si ninguna es del tipo de su build).
+- **El plan de equipo sin la principal** trata a todos como si cazaran solos (reciben los golpes y matan solos): con el grupo del
+  navegador, la app no sabe el papel de cada uno.
+- **Más trabajo para el piloto de la principal:** lo que el piloto de cada acompañante toma solo lo caza el grupo, así que con varios
+  acompañantes el piloto tiene más trabajo y el pase, las cartas y el farmeo esperan más.
+
+### Comprobar en vivo
+
+- **Con la principal a mano o en el navegador** y un acompañante cazando:
+  - en Ajustes › Lo que hace solo › Comprar y refinar equipo, «Revisado: …» con sus motivos, o «Última acción: comprar para Ana — …»;
+  - en Actividad, «Progresión [Ana]: …».
+- **Encender el Pase con la principal a mano:** quien juega por su cuenta pasa a cazar su misión del pase.
+- **En el grupo de otro líder:** los acompañantes van al almacén y a la forja; «Forja:» solo dice de la principal «estás en el grupo de
+  otro líder».
+- **Misiones de los del grupo:** en Actividad, «[Ana] Misiones solas: … va a su piloto de misiones (lo caza el grupo).».
+- **Las plazas con el pase:** uno por su cuenta en su plaza ya no deja a la principal sin la suya.
+
+### Comprobado
+
+- `LoDeCadaUnoV276Test` (núcleo, 7 pruebas):
+  - quien caza aparte compra con la principal de viaje, en otro grupo o fuera de la app, y espera solo por lo suyo;
+  - el del grupo sin la principal en la app sale solo y con ella espera a que esté libre, a estar con ella y al grupo;
+  - la principal en el grupo de otro líder se frena ella sola;
+  - ponerse algo de la mochila no espera al grupo ni a su bot;
+  - «en el grupo de otro líder» solo con la principal conocida y otro nombre;
+  - «de a uno a la plaza» solo cuenta a los del grupo;
+  - lo que el acompañante tomó solo no sale cuando la principal deja lo suyo.
+- El núcleo entero: 221 clases de prueba, 1.302 pruebas, todas bien.

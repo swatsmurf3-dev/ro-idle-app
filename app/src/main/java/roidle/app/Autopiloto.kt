@@ -761,7 +761,8 @@ object Autopiloto {
                 calcularYa()
                 valido = ultimoError.isBlank() && firma == contextoDecision()
                 if (valido) firmaDecision = firma
-                else { acciones = emptyList(); planesEquipo = emptyMap() }
+                // Lo de la principal vale solo con su contexto; el plan de cada acompañante se queda para su ficha (v1.276).
+                else { acciones = emptyList(); planesEquipo = planesEquipo.filterKeys { !it.equals(Registro.nombrePersonaje, true) } }
             } catch (e: Exception) {
                 firmaDecision = null; acciones = emptyList(); planesEquipo = emptyMap()
                 ultimoError = "${e.javaClass.simpleName} · ${e.message}"
@@ -772,6 +773,82 @@ object Autopiloto {
             val siguiente = synchronized(this) { otraVuelta.also { otraVuelta = null } }
             siguiente?.let { calcular(it) }
         }
+    }
+
+    /**
+     * Sin la principal cazando en la app (a mano, el líder en el navegador, reconectando o detenida: v1.276): el plan de equipo y lo que vale
+     * el zeny de cada acompañante que caza, como quien caza solo. Lo de la principal (el mapa, su config, sus compras) no se toca. Antes no
+     * se calculaba nada mientras tanto: ninguno compraba, refinaba con su plan ni se ponía lo que rinde más en su mapa.
+     * [listo] corre después, en el hilo del cálculo; si ya se está calculando, espera a la vuelta siguiente (3 min).
+     */
+    @Synchronized fun calcularSinPrincipal(listo: () -> Unit = {}) {
+        if (calculando) return
+        calculando = true
+        hilo.execute {
+            var bien = false
+            try { calcularAcompanantes(); bien = true }
+            catch (e: Exception) { Registro.anotar("Autopiloto: no pude calcular el equipo de los acompañantes (${e.javaClass.simpleName} · ${e.message}).") }
+            finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
+            if (bien) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
+            val siguiente = synchronized(this) { otraVuelta.also { otraVuelta = null } }
+            siguiente?.let { calcular(it) }
+        }
+    }
+
+    private fun calcularAcompanantes() {
+        MotorDeCaza.nuevaVuelta()
+        // Sin la principal, el mapa del grupo no lo elige el autopiloto: el «mapa por la EXP» de la última vuelta ya no vale.
+        mapaMasExp = null
+        val d = Registro.datos
+        medirHabilidades(d, conPrincipal = false)
+        val cal = Registro.calibracion
+        val ahora = System.currentTimeMillis()
+        val cazando = Acompanantes.cazando()
+        val precios = HashMap<String, roidle.nucleo.PlanALargoPlazo.Precio>()
+        for (a in cazando) precioSolo(a, d, cal, precios, ahora)
+        preciosZeny = precios
+        basesDelPlan.keys.retainAll(precios.keys + Registro.nombrePersonaje.lowercase())
+        val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
+        if (progresionEquipo) {
+            val refinoAhora = roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada
+            for (a in cazando) planSolo(a, d, cal, refinoAhora, planes)
+        } else equipoDelMapa.clear()
+        planesEquipo = planes
+    }
+
+    /** Lo que vale el zeny de [a] con su plan a largo plazo, si aún no está en [precios] (quien caza solo: v1.269, v1.276). */
+    private fun precioSolo(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, precios: MutableMap<String, roidle.nucleo.PlanALargoPlazo.Precio>, ahora: Long) {
+        if (a.nombre.isBlank() || a.nombre.lowercase() in precios) return
+        val la = a.luchador(d) ?: return
+        val cfgA = a.config
+        val hab = a.habilidades(d).let { todas -> cfgA?.let { c -> todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(c) } } ?: todas }
+        planDe(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build, a.mochila, a.parametro("Zeny") ?: 0,
+            cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(), pocionDe(a, d), cal, hab, a.spMax(), a.parametro("EXP base") ?: 0,
+            a.claseId?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true, a.esApoyoPuro(), emptyList(), null, ahora)
+            ?.let { precios[a.nombre.lowercase()] = it }
+    }
+
+    /**
+     * El plan de equipo de [a] y su equipo del mapa como quien caza solo (recibe los golpes y mata solo), si tiene su config y su bot: quien
+     * juega por su cuenta (v1.269), el que caza aparte del grupo y, sin la principal en la app o sin el grupo formado, todos (v1.276).
+     */
+    private fun planSolo(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, refinoAhora: Boolean,
+                         planes: MutableMap<String, roidle.nucleo.DirectorDeEquipo.Informe>) {
+        val cfgPropia = a.config
+        if (cfgPropia == null || a.botLigado != true || a.nombre.isBlank() || a.nombre in planes) return
+        val la = a.luchador(d) ?: return
+        val clasePropia = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val evitarPropio = roidle.nucleo.EditarConfig.evitadosDe(cfgPropia).toSet()
+        val pc = Pociones.de(roidle.nucleo.EditarConfig.pocionesDe(cfgPropia,"pocoesHp").first,d)
+        val todas = a.habilidades(d)
+        val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(cfgPropia) }
+        planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,Registro.catalogo,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
+            aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
+            recibeGolpes = true, atacantes = 1, guardarPesos = true,
+            fueraDeLaBuild = fueraDeLaBuild, nivelCurar = a.skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0, necesidadDeCura = null,
+            refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre))
+        if (a.esApoyoPuro()) equipoDelMapa.remove(a.nombre)
+        else elegirPorMapa(a.nombre, la, clasePropia, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
     }
 
     private fun calcularYa() {
@@ -1027,16 +1104,8 @@ object Autopiloto {
             else -> null
         }
 
-        for (a in Acompanantes.cazando().filter { it.independiente }) {
-            if (a.nombre.isBlank() || a.nombre.lowercase() in precios) continue
-            val la = a.luchador(d) ?: continue
-            val cfgA = a.config
-            val hab = a.habilidades(d).let { todas -> cfgA?.let { c -> todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(c) } } ?: todas }
-            planDe(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build, a.mochila, a.parametro("Zeny") ?: 0,
-                cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(), pocionDe(a, d), cal, hab, a.spMax(), a.parametro("EXP base") ?: 0,
-                a.claseId?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true, a.esApoyoPuro(), emptyList(), null, ahoraRuta)
-                ?.let { precios[a.nombre.lowercase()] = it }
-        }
+        // Los que no entraron con el grupo (por su cuenta, aparte de él o sin grupo formado: v1.276), con su plan solo.
+        for (a in Acompanantes.cazando()) precioSolo(a, d, cal, precios, ahoraRuta)
         preciosZeny = precios
         // Lo de quien ya no está se suelta.
         basesDelPlan.keys.retainAll(precios.keys + nombreP.lowercase())
@@ -1093,25 +1162,9 @@ object Autopiloto {
                 elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
             }
-            // Quien juega por su cuenta (v1.269): su plan de equipo y su equipo del mapa, como quien caza solo (recibe los golpes y mata solo).
-            // Fuera del grupo nadie le miraba el equipo.
-            for (a in Acompanantes.cazando().filter { it.independiente }) {
-                val cfgPropia = a.config
-                if (cfgPropia == null || a.botLigado != true || a.nombre.isBlank() || a.nombre in planes) continue
-                val la = a.luchador(d) ?: continue
-                val clasePropia = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-                val evitarPropio = roidle.nucleo.EditarConfig.evitadosDe(cfgPropia).toSet()
-                val pc = Pociones.de(roidle.nucleo.EditarConfig.pocionesDe(cfgPropia,"pocoesHp").first,d)
-                val todas = a.habilidades(d)
-                val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(cfgPropia) }
-                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
-                    aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
-                    recibeGolpes = true, atacantes = 1, guardarPesos = true,
-                    fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = null,
-                    refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre))
-                if (a.esApoyoPuro()) equipoDelMapa.remove(a.nombre)
-                else elegirPorMapa(a.nombre, la, clasePropia, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
-            }
+            // Quien juega por su cuenta (v1.269), el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de clase) y todos sin el
+            // grupo formado (v1.276): su plan de equipo y su equipo del mapa, como quien caza solo. Antes solo los que juegan por su cuenta.
+            for (a in Acompanantes.cazando()) if (a.nombre !in planes) planSolo(a, d, cal, refinoAhora, planes)
         } else equipoDelMapa.clear()
         planesEquipo = planes
         if (!progresionEquipo) recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }
@@ -1154,7 +1207,7 @@ object Autopiloto {
      * El daño de cada habilidad con lo que se ve en el juego (v1.192): en el mapa de ahora, de la principal y de cada acompañante. Lo que
      * se aprendió se queda (se actualiza al haber muestra nueva suficiente) y lo usan todos los cálculos.
      */
-    private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego) {
+    private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego, conPrincipal: Boolean = true) {
         fun nombre(id: Int) = Registro.skills.firstOrNull { it.id == id }?.nombre ?: d.habilidadesWiki[id]?.nombre ?: "#$id"
         // Lo medido en conexiones anteriores, una vez por personaje (y por objeto: al reconectar un acompañante es otro).
         fun cargar(n: String, m: roidle.nucleo.MedidorDeCombate) {
@@ -1162,10 +1215,12 @@ object Autopiloto {
             if (m.factores.isEmpty()) m.desdeTexto(alCargarMedidor?.invoke(n))
         }
         // Otra principal: lo medido de la anterior no le sirve.
-        if (!Registro.nombrePersonaje.equals(Registro.medidorDe, true)) { Registro.medidor = roidle.nucleo.MedidorDeCombate(); Registro.medidorDe = Registro.nombrePersonaje }
-        cargar(Registro.nombrePersonaje, Registro.medidor)
+        if (conPrincipal) {
+            if (!Registro.nombrePersonaje.equals(Registro.medidorDe, true)) { Registro.medidor = roidle.nucleo.MedidorDeCombate(); Registro.medidorDe = Registro.nombrePersonaje }
+            cargar(Registro.nombrePersonaje, Registro.medidor)
+        }
         Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
-        Registro.luchadorSinAjuste()?.let { yo ->
+        if (conPrincipal) Registro.luchadorSinAjuste()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
             if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
                 alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)

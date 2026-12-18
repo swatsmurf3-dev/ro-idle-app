@@ -180,7 +180,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return l
     }
 
-    private fun personaje(clave: String?): Personaje? = personajes().let { l -> l.firstOrNull { it.clave == clave } ?: l.firstOrNull() }
+    // Con una clave que ya no está (se desconectó con su ficha abierta, cambió el modo), ninguno (v1.276): antes caía en el primero de la
+    // lista, casi siempre la principal, y lo que pedías para ese acompañante (su build, su límite, su misión, «a mano») se le hacía a ella.
+    private fun personaje(clave: String?): Personaje? = personajes().let { l -> l.firstOrNull { it.clave == clave } ?: if (clave == null) l.firstOrNull() else null }
 
     // ── La vista ─────────────────────────────────────────────────────────────────────────────────
 
@@ -631,7 +633,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             l += MisionVista(m.id, m.nombre, tipoDeMision(m.origen), if (meta > 0) hecho.toInt() else if (m.lista) 1 else 0, if (meta > 0) meta.toInt() else 1, m.lista,
                 objetivos = m.objetivos.map { objetivoVista("${x.clave}|${m.id}|${it.id}", it, midiendo) },
                 recompensa = m.recompensas.filter { it.isNotBlank() }.take(3).joinToString(" · ").ifBlank { null },
-                piloto = piloto, enCola = pos, nota = deSuPiloto(m.id, piloto) ?: notaDeMision(m, m.id in propia), entregable = m.lista && m.origen != "jornada",
+                piloto = piloto, enCola = pos, nota = deSuPiloto(m.id, piloto) ?: notaDeMision(m, m.id in propia, x.ranura != null), entregable = m.lista && m.origen != "jornada",
                 hacer = m.id !in propia && !m.lista, quitar = m.id in propia)
         }
         return l.sortedWith(compareBy({ when {
@@ -804,13 +806,21 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "Brasilia), como Subir con el Tablón."
 
     /** Una línea más de una misión: por qué no se acepta todavía o qué falta para entregarla. */
-    private fun notaDeMision(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false): String? = when {
+    private fun notaDeMision(m: roidle.nucleo.Mision, enSuPiloto: Boolean = false, acompanante: Boolean = false): String? = when {
         m.origen == "jornada" -> notaDeJornada(m, enSuPiloto)
         m.entregada && !m.aceptada -> notaDeEntregado(m)
-        m.lista && m.armas.size > 1 -> "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
+        m.lista && m.armas.size > 1 -> eligeElArma(acompanante)
         !m.aceptada -> m.rechazo?.let { it.trimEnd('.').replaceFirstChar { c -> c.uppercase() } + "." } ?: "El piloto la acepta en cuanto el juego lo deje."
         else -> null
     }
+
+    /**
+     * Dónde se elige el arma de premio: la de la principal, en Más ajustes; la de un acompañante (v1.276: ese panel es solo de ella), la elige su
+     * piloto si una es del tipo de su build y, si no, tú en el juego.
+     */
+    private fun eligeElArma(acompanante: Boolean): String =
+        if (acompanante) "Elige el arma de premio en el juego: su piloto la elige solo si una es del tipo de su build."
+        else "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
 
     private val PALABRA_DE_CAZAR = Regex("""(?i)^(cazar|caza|derrota|derrotar|mata|matar|elimina|eliminar|caçar|cace|derrote|mate)\b""")
     private val PALABRA_DE_JUNTAR = Regex("""(?i)^(juntar|junta|recoge|recoger|reúne|reunir|trae|traer|entrega|entregar|consigue|conseguir|obtén|obtener|colete|junte|traga|entregue)\b""")
@@ -2054,6 +2064,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             return if (conElGrupoAhora()) "El grupo viaja a ${mapa.nombre}." else "${x.quien} viaja a ${mapa.nombre}."
         }
         val a = (x as PersonajeAcompanante).a
+        noLoMueves(a)?.let { return it }
         val cfg = a.config?.let { b -> if (EditarConfig.evitadosDe(b).isNotEmpty()) EditarConfig.evitar(b, emptyList()) else b }
         // El que juega por su cuenta (v1.269): su elección de mapa no lo saca de ahí antes de media hora (como un viaje a mano de la principal).
         if (a.independiente) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.id)
@@ -2141,16 +2152,27 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             return "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
         }
         val a = (x as PersonajeAcompanante).a
+        noLoMueves(a)?.let { return it }
         val cfg = a.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnoradosDe(a, mapa.mapa, ignorar)) }
+        // Como «Ir a cazar aquí» (v1.276): su elección de mapa no lo saca de ahí antes de media hora (antes lo movía enseguida).
+        if (a.independiente) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.mapa)
         if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
-        return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}."
+        return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}." + (if (a.independiente) " La app no le cambia el mapa antes de media hora." else "")
+    }
+
+    /**
+     * Por qué no se puede mandar a [a] a otro mapa desde aquí (v1.276; null = se puede): si sigue al líder de su grupo, el grupo lo vuelve a
+     * llevar con él (antes decía «viaja a…» y al rato volvía).
+     */
+    private fun noLoMueves(a: Acompanante): String? = ServicioCaza.liderQueLoMueve(a.ranura)?.let { lider ->
+        "${a.quien()} va con el grupo de $lider: lo sigue a su mapa. Para mandarlo solo a otro mapa, ponlo «Por su cuenta» en su ficha."
     }
 
     override fun entregarMision(clave: String, mision: MisionVista): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
         val m = x.misiones?.misiones?.firstOrNull { it.id == mision.id } ?: return "Esa misión ya no está."
         if (!m.lista) return "Todavía no está lista."
-        if (m.armas.size > 1) return "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
+        if (m.armas.size > 1) return eligeElArma(x.ranura != null)
         if (!conSesion(x) { it.mision("finalizar", m.id) }) return "Primero conéctate y espera a entrar al mapa."
         return "${x.quien} entrega «${m.nombre}»."
     }
