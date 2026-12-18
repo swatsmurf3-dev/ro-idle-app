@@ -270,9 +270,14 @@ class FlujoDeCuentaNueva(
                 destino = libre
                 Credenciales.guardarAcompanante(contexto, libre, cuenta)
                 val g = Preferencias.grupo(contexto)
-                if (!g.activo) Preferencias.guardarGrupo(contexto, g.copy(activo = true))
-                texto = "Quedó como tu acompañante ${libre + 1}" +
-                    if (ServicioCaza.aplicarGrupoYa()) " y ya se está conectando con tu grupo." else ": entra con tu grupo al conectar."
+                // Con «Cada uno por su cuenta» (v1.268) se queda así: se conecta y juega por su cuenta; con «solo la principal», el grupo.
+                val cadaUno = g.modo == roidle.nucleo.ModoDeJuego.CADA_UNO
+                if (g.modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Preferencias.guardarGrupo(contexto, g.conModo(roidle.nucleo.ModoDeJuego.JUNTOS))
+                texto = "Quedó como tu acompañante ${libre + 1}" + when {
+                    ServicioCaza.aplicarGrupoYa() -> if (cadaUno) " y ya se está conectando: juega por su cuenta." else " y ya se está conectando con tu grupo."
+                    cadaUno -> ": entra al conectar y juega por su cuenta."
+                    else -> ": entra con tu grupo al conectar."
+                }
             }
             else -> {
                 destino = null

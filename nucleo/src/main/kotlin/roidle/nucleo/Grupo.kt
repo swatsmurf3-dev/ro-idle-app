@@ -292,6 +292,12 @@ data class ConfigDeGrupo(
      * la EXP a nadie («ninguém divide nada»): salen del grupo, el líder no los invita ni los llama, y vuelven al quedar cerca.
      */
     val aparte: Set<String> = emptySet(),
+    /**
+     * Juega por su cuenta (v1.268, «Cada uno por su cuenta» o el acompañante marcado «Por su cuenta»): no sigue a nadie, no invita ni
+     * acepta invitaciones, y sale del grupo del juego si está en uno con otro de tus personajes (el de cuando jugaban juntos: en grupo, el
+     * bot del juego se va con el líder). Con un grupo de otros jugadores no se mete. Va con [activo] en false.
+     */
+    val independiente: Boolean = false,
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -336,8 +342,11 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         data class Aviso(val texto: String) : Accion()
         data class Expulsar(val cuenta: Long, val nombre: String, val porque: String) : Accion()
         data class AvisoNivel(val texto: String) : Accion()
-        /** Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. */
-        data class SalirDelGrupo(val porque: String) : Accion()
+        /**
+         * Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. [alDelLider] = false: no es
+         * para entrar al de tu líder (caza aparte por el nivel, crea el suyo o juega por su cuenta; v1.268).
+         */
+        data class SalirDelGrupo(val porque: String, val alDelLider: Boolean = true) : Accion()
         /** El líder le pone contraseña a su grupo para que los tuyos entren directo (sin depender de la invitación). */
         data class PonerContrasena(val senha: String) : Accion()
         object PedirListaDeGrupos : Accion()
@@ -512,11 +521,29 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun nombreDelGrupo(miNombre: String) = "RO Idle $miNombre".take(23)
 
     /**
+     * Por su cuenta (v1.268, [ConfigDeGrupo.independiente]): pide el estado del grupo cada minuto y, si está en un grupo con otro de tus
+     * personajes, sale (como mucho una vez por minuto, y no en medio de un mandado). Antes, al dejar de jugar juntos, seguían en el grupo del
+     * juego y el bot de cada uno se iba con el líder.
+     */
+    private fun porSuCuenta(ahora: Long, miNombre: String, estado: EstadoDeGrupo?, ocupado: Boolean): List<Accion> {
+        if (miNombre.isBlank()) return emptyList()
+        val out = ArrayList<Accion>()
+        if (ahora - ultimoPedido >= 60_000) { ultimoPedido = ahora; out += Accion.PedirEstado }
+        val mios = estado?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && config.esMio(it.nombre) }.orEmpty()
+        if (mios.isNotEmpty() && !ocupado && ahora - ultimaSalida >= 60_000) {
+            ultimaSalida = ahora
+            out += Accion.SalirDelGrupo("juego por mi cuenta y estoy en un grupo con " + mios.joinToString(", ") { it.nombre }, alDelLider = false)
+        }
+        return out
+    }
+
+    /**
      * [seguirAlLider] = false: no se va con el líder (ni con el teletransporte ni viajando), p. ej. mientras hace sola su prueba
      * de clase; lo demás del grupo sigue igual. Así sus cuentas (intentos, esperas) no cambian y al volver lo sigue enseguida.
      */
     fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean, seguirAlLider: Boolean = true): List<Accion> {
         val c = config
+        if (c.independiente) return porSuCuenta(ahora, miNombre, estado, ocupado)
         if (!c.activo || miNombre.isBlank()) return emptyList()
         val out = ArrayList<Accion>()
         // Más seguido en grupo (para moverse juntos enseguida).
@@ -554,7 +581,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (c.esAparte(miNombre) && !c.soyLider(miNombre)) {
             if (estado.enGrupo && !ocupado && ahora - ultimaSalida >= 60_000) {
                 ultimaSalida = ahora
-                out += Accion.SalirDelGrupo("cazo aparte por el nivel: con más de $DIFERENCIA_MAX niveles de diferencia el juego no reparte la EXP a nadie del grupo")
+                out += Accion.SalirDelGrupo("cazo aparte por el nivel: con más de $DIFERENCIA_MAX niveles de diferencia el juego no reparte la EXP a nadie del grupo", alDelLider = false)
             }
             return out
         }
@@ -590,7 +617,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             val jefe = estado.lider
             if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre)) && !ocupado && ahora - ultimaSalida >= 60_000) {
                 ultimaSalida = ahora; ultimoCrear = 0
-                out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío")
+                out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío", alDelLider = false)
                 return out
             }
             // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.

@@ -27,7 +27,10 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,7 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
                 CabeceraDeFicha(p, pausado, color, v.personajes.mapNotNull { it.nivelBase }.maxOrNull())
                 p.aviso?.takeIf { !pausado }?.let { FranjaAviso(p, it, control, nav) }
                 TarjetaHaciendoAhora(v, p, pausado)
+                TarjetaComoJuega(p, control, nav)
                 PartesDeLaFicha(p, pausado, control, nav)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // «Volver al automático» ya está en su aviso (lo juegas a mano).
@@ -187,12 +191,13 @@ private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolea
     val r = p.resumen
     val activo = p.conectado && !pausado && p.estado != EstadoPj.DETENIDO
     val suya = p.misiones.firstOrNull { it.piloto == PilotoMision.HACIENDO }?.takeIf { activo }
-    val grupo = v.ahora?.takeIf { activo && suya == null && !it.pausado }
+    // Lo del grupo no es de quien juega por su cuenta (v1.268).
+    val grupo = v.ahora?.takeIf { activo && suya == null && !it.pausado && p.porSuCuenta?.independiente != true }
     Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
         Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Texto("HACIENDO AHORA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
             val chip = when {
-                suya != null -> "Lo hace el piloto"
+                suya != null -> if (p.porSuCuenta?.independiente == true) "Lo hace su piloto" else "Lo hace el piloto"
                 grupo != null && grupo.de != null && grupo.de != p.nombre -> "En grupo"
                 grupo != null -> grupo.fuente.texto
                 else -> null
@@ -242,6 +247,98 @@ private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolea
     }
 }
 
+/**
+ * Cómo juega un acompañante (v1.268): con el grupo o por su cuenta (con «Juntos en grupo», su interruptor «Por su cuenta»). Por su cuenta,
+ * su mapa (dónde caza y por qué, o el que le conviene, con «Ir»), el que le fijaste (con «Soltar») y «Elegir su mapa» (Mapas, con sus
+ * números). La principal no la tiene.
+ */
+@Composable
+private fun TarjetaComoJuega(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val s = p.porSuCuenta ?: return
+    if (!p.conectado || (!s.sePuedeMarcar && !s.independiente)) return
+    val c = ro
+    Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
+        Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Texto("CÓMO JUEGA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
+            if (s.independiente) PildoraTexto("Por su cuenta", c.oro)
+            else PildoraTexto("Con el grupo", c.acentoTinta, fondo = c.acentoFondo)
+        }
+        if (s.sePuedeMarcar) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Texto("Por su cuenta", letra(14.5f, 600, c.tinta), lineas = 1)
+                    Texto("No va con el grupo: elige su mapa, hace sus misiones con su piloto y va sola a la tienda.",
+                        letra(12.5f, 500, c.tinta3, alto = 1.35f))
+                }
+                Interruptor(s.marcado) { nav.aviso.mostrar(control.porSuCuenta(p.clave, it)) }
+            }
+        }
+        if (s.independiente) {
+            if (s.sePuedeMarcar) Separador()
+            LineaDeDato(if (s.fijado != null) "map-pin" else "map", s.mapa ?: "Elige su mapa en cuanto lleguen sus números.", c.tinta2,
+                colorIcono = if (s.fijado != null) c.oro else null)
+            s.propuesto?.let { m ->
+                BotonPrincipal("Ir a $m", Modifier.fillMaxWidth(), alto = 44f, radio = 11f, tam = 14f) { nav.aviso.mostrar(control.irAlMapaPropuesto(p.clave)) }
+            }
+            s.fijado?.let { m ->
+                BotonSecundario("Soltar $m: que elija la app", Modifier.fillMaxWidth(), alto = 42f, icono = "map-pin") {
+                    nav.aviso.mostrar(control.soltarMapa(p.clave))
+                }
+            }
+            BotonSecundario("Elegir su mapa en Mapas", Modifier.fillMaxWidth(), alto = 42f, icono = "map") {
+                nav.elegido = p.clave; nav.mapaAbierto = -1; nav.ir(Pestana.MAPAS)
+            }
+        }
+    }
+}
+
+/**
+ * El piloto de misiones de [p] (v1.268), arriba de sus misiones: qué hace, «Pausar» o «Reanudar» y, si tiene un capítulo por hacer, «Hacer
+ * su Historia».
+ */
+@Composable
+private fun PilotoDeLaFicha(p: VistaPersonaje, pv: PilotoVista, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val historiaAbajo = p.misiones.any { it.id == "historia" }
+    val botonHistoria = pv.hayHistoria && !pv.historia && !historiaAbajo
+    if (pv.enCola == 0 && !botonHistoria) return
+    val suyo = if (p.ranura == null) "El piloto" else "Su piloto"
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono("bot", if (pv.pausado) c.ambar else c.enlace, 15f)
+            Texto(when {
+                pv.enCola == 0 -> "$suyo de misiones no lleva ninguna."
+                pv.pausado -> "$suyo de misiones está en pausa (${pv.enCola} en su cola)."
+                else -> pv.texto ?: "$suyo de misiones lleva ${pv.enCola}."
+            }, letra(12.5f, 500, if (pv.pausado) c.ambar else c.tinta2, alto = 1.35f), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (pv.enCola > 0) BotonSecundario(if (pv.pausado) "Reanudar" else "Pausar", Modifier.weight(1f), alto = 40f, icono = if (pv.pausado) "play" else "pause") {
+                nav.aviso.mostrar(control.pausarPiloto(p.clave, !pv.pausado))
+            }
+            if (botonHistoria) BotonSecundario(if (p.ranura == null) "Hacer la Historia" else "Hacer su Historia", Modifier.weight(1f), alto = 40f, icono = "book-open") {
+                nav.aviso.mostrar(control.misionEnPiloto(p.clave, MisionVista("historia", "Historia", "Historia", 0, 1, false), true))
+            }
+        }
+    }
+    if (p.misiones.isNotEmpty()) Separador()
+}
+
+/** Las misiones que [p] puede empezar (v1.268), plegadas: cada una con «Hacer» (su piloto la acepta, la caza y la entrega). */
+@Composable
+private fun ParaEmpezar(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    var abierta by remember(p.clave) { mutableStateOf(false) }
+    if (p.misiones.isNotEmpty()) Separador()
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).filaTocable { abierta = !abierta }, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icono("plus", c.enlace, 15f)
+        Texto("Para empezar · ${p.paraEmpezar.size}", letra(13.5f, 600, c.enlace), Modifier.weight(1f), lineas = 1)
+        Icono(if (abierta) "chevron-up" else "chevron-down", c.tinta3, 16f)
+    }
+    if (abierta) p.paraEmpezar.forEach { m -> Separador(); FilaMision(p.clave, m, false, control, nav) }
+}
+
 /** Un icono y un dato en una línea (con algo a la derecha). */
 @Composable
 private fun LineaDeDato(icono: String, texto: String, color: Color = ro.tinta2, colorIcono: Color? = null, derecha: (@Composable () -> Unit)? = null) {
@@ -268,6 +365,8 @@ private fun PartesDeLaFicha(p: VistaPersonaje, pausado: Boolean, control: Contro
     ).joinToString(" · ").ifBlank { if (p.misiones.isEmpty()) "Sin misiones por ahora" else "En curso" }
     Plegable(Seccion.MISIONES, if (p.misiones.isEmpty()) "Misiones" else "Misiones · ${p.misiones.size}", resMisiones.replaceFirstChar { it.uppercase() },
         nav, "scroll-text") {
+        // Su piloto (v1.268): qué hace, «Pausar» y «Hacer su Historia».
+        p.piloto?.let { PilotoDeLaFicha(p, it, control, nav) }
         // Vacía, sin repetir lo que ya dice la línea de arriba («Sin misiones por ahora»).
         if (p.misiones.isEmpty()) Texto(if (p.conectado) "Las que acepte salen aquí, con lo que llevan y su premio."
             else "Sin conectar: sus misiones aparecen al entrar.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
@@ -275,6 +374,8 @@ private fun PartesDeLaFicha(p: VistaPersonaje, pausado: Boolean, control: Contro
             if (i > 0) Separador()
             FilaMision(p.clave, m, parada && !m.lista, control, nav)
         }
+        // Las que puede empezar (v1.268), con «Hacer».
+        if (p.paraEmpezar.isNotEmpty()) ParaEmpezar(p, control, nav)
     }
     // Equipo (abierto de entrada).
     Plegable(Seccion.EQUIPO, "Equipo", resumenDeEquipo(p), nav, "shield") {

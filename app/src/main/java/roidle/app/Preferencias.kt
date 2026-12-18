@@ -425,7 +425,8 @@ object Preferencias {
 
     /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
     fun grupo(c: Context): Grupo = p(c).let { x ->
-        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true), x.getInt("g_diferencia", 0).takeIf { it > 0 }).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
+        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true), x.getInt("g_diferencia", 0).takeIf { it > 0 },
+            x.getBoolean("g_independientes", false)).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
     }
 
     /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
@@ -434,10 +435,20 @@ object Preferencias {
     @Volatile var botinComunCache = true
 
     fun guardarGrupo(c: Context, g: Grupo) {
-        p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).putInt("g_diferencia", g.diferenciaEntrada ?: 0).apply()
+        p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).putInt("g_diferencia", g.diferenciaEntrada ?: 0)
+            .putBoolean("g_independientes", g.independientes).apply()
     }
 
-    data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean = true, val diferenciaEntrada: Int? = null) {
+    /**
+     * [independientes] (v1.268): con el grupo apagado, los acompañantes igual se conectan y cada uno juega por su cuenta («Cada uno por su
+     * cuenta»); con el grupo encendido no cuenta.
+     */
+    data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean = true, val diferenciaEntrada: Int? = null,
+                     val independientes: Boolean = false) {
         val otrosNombres: Set<String> get() = otros.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        /** Cómo juegan tus cuentas (v1.268). */
+        val modo: roidle.nucleo.ModoDeJuego get() = roidle.nucleo.CadaUno.modo(activo, independientes)
+        /** Lo mismo con otro modo (el líder, los otros y el reparto quedan). */
+        fun conModo(m: roidle.nucleo.ModoDeJuego) = copy(activo = m == roidle.nucleo.ModoDeJuego.JUNTOS, independientes = m == roidle.nucleo.ModoDeJuego.CADA_UNO)
     }
 }

@@ -18,13 +18,13 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP | v1.17x, v1.264 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel | v1.177–178, v1.244 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha | v1.177–178, v1.244, v1.268 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
 | Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando | —, v1.213, v1.214, v1.215, v1.216, v1.264 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (tablero, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él) | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.268 |
 | Praças | EXP y Zeny de a uno | v1.13x |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |

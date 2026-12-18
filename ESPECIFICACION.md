@@ -9070,3 +9070,151 @@ acompañante que se conecta.
 - `CapturasTest` · `11c-ajustes-seguridad`.
 - El APK final, armado en esta sesión: sin `debuggable`, con las reglas de copia y la misma firma que el de prueba (SHA-256
   `0d00a246…`, esquema v2).
+
+## Cada uno por su cuenta (v1.268, 18-dic-2026)
+
+**Pedido** (Angel): «Actualmente el bot se centra en un grupo, pero también quiero que jueguen independientemente, es decir poder tener 2 o 3
+cuentas con el bot sin que estén en un grupo y ellos haciendo sus propias cosas, tener control de sus bots de cada uno independientes, sus
+misiones etc, tener mejor control».
+
+### Lo que pasaba
+
+- **Todas juntas o solo la principal.** Con «Hacer grupo entre mis cuentas» apagado se conectaba solo la principal. Encendido, todos los
+  acompañantes iban con ella en el grupo del juego: seguían al líder, iban juntos a la tienda y a las salidas del Pase de Batalla y de
+  «Farmear el equipo», y el autopiloto elegía un mapa para todo el grupo.
+- **Solo cazaba aparte el que el grupo dejaba fuera:** el apoyo atrasado (más de 15 niveles abajo) o aquel para quien el mapa del líder
+  estaba cerrado. Nadie podía elegirlo.
+- **Las misiones de cada acompañante dependían del grupo.** Su piloto (v1.264) las aceptaba y las entregaba, pero lo de cazar pasaba a la
+  cola de la principal y lo cazaba todo el grupo, una misión tras otra.
+- **Solo la principal y su grupo podían fijar un mapa.** Una cuenta que cazaba por su lado solo se podía mandar con «Ir a cazar aquí».
+
+### Qué cambia
+
+**1. Cómo juegan tus cuentas** (Ajustes, debajo del Autopiloto; `ModoDeJuego`, `CadaUno`):
+
+| Modo | Qué hacen |
+| --- | --- |
+| Juntos en grupo | Lo de siempre. En la ficha de un acompañante se lo puede dejar «Por su cuenta» |
+| Cada uno por su cuenta | Se conectan todas y cada una juega sola, sin grupo |
+| Solo la principal | Lo de antes con el grupo apagado: los acompañantes quedan guardados y no se conectan |
+
+- El modo se guarda con lo del grupo (`g_activo` y `g_independientes`, `Preferencias.Grupo.modo`). Lo guardado antes queda igual: el grupo
+  encendido es «Juntos», apagado es «Solo la principal».
+- «Por su cuenta» se guarda en la ranura de cada acompañante (`Credenciales.porSuCuenta`). Como «Solo apoyo», se olvida al cambiar la cuenta
+  o el personaje.
+- Los perfiles de equipo guardan el modo y quién va por su cuenta («cada» y «suya»). Los perfiles de antes cargan en «Juntos».
+- Con el líder en el navegador, van juntos con él mientras tanto, y Ajustes lo dice.
+- En el panel de antes (Más ajustes › Grupo y acompañantes), el interruptor del grupo pasa de «Juntos» a «Solo la principal» y al revés.
+  Cada acompañante tiene ahí su «Por su cuenta».
+- Al agregar una cuenta con «Solo la principal», el modo pasa a «Juntos» (antes se encendía el grupo). Con «Cada uno», el modo se queda.
+
+**2. Fuera del grupo del juego** (`ConfigDeGrupo.independiente`). Su reloj revisa cada segundo si un acompañante juega por su cuenta
+(`Acompanante.independiente`). El que juega por su cuenta:
+- No sigue a nadie, no invita ni acepta invitaciones.
+- Pide el estado del grupo cada minuto. Si está en uno con otro de tus personajes, sale: «Grupo: salgo del grupo (juego por mi cuenta y
+  estoy en un grupo con …).». Lo hace como mucho una vez por minuto y no en medio de un mandado.
+- No toca un grupo de otros jugadores.
+- El líder no lo invita ni lo llama.
+- El registro dice cuándo pasa a jugar por su cuenta y cuándo vuelve con el grupo.
+
+Tampoco cuenta para lo del grupo:
+- el nivel del menor, que decide los mapas que abren y la espera de la Plaza de EXP;
+- el cálculo del mapa del grupo;
+- la tienda con la principal;
+- las salidas del Pase de Batalla y de «Farmear el equipo»;
+- lo que el grupo caza para cada uno (cursos del Eden, prueba de clase, misiones).
+
+En Mapas › Ahora, la EXP de la principal no suma la de quien juega por su cuenta en el mismo mapa.
+
+**3. Su mapa** (`MapaPropio`; `cazarPorSuCuenta` en el servicio). Cómo lo elige:
+- Como el autopiloto con la principal sola, pero con sus números, sus habilidades, sus pociones y lo que ignora.
+- Entre los mapas de su nivel que le abren, sin los de riesgo ni aquellos donde murió dos veces en la última hora.
+- Cuenta su Jornada y, si tiene un bono de EXP para aprovechar, elige por la EXP.
+- Un mapa donde ya caza (o va) otro de tus personajes vale un 20 % menos por cada uno. Así se reparten cuando hay otro que convenga.
+- No cambia de mapa por menos del 15 %.
+
+Cuándo lo elige:
+- Cada 10 min y al subir de nivel.
+- Enseguida si está en una ciudad, en un mapa que no le abre o donde murió dos veces.
+- El cálculo corre aparte, uno a la vez, no en el hilo de las sesiones.
+
+Cuándo se cambia:
+- Con el autopiloto en «Automático», se cambia sola, no antes de media hora en un mapa (salvo en esas urgencias).
+- En «Me pregunta» o apagado, lo propone en su ficha con «Ir» (en «Me pregunta», con un aviso por mapa). Sola solo sale por una urgencia.
+- «Fijar aquí» (en Mapas, con su chip) la deja en ese mapa hasta que lo sueltes. El mapa fijado se recuerda en memoria, como el de la
+  principal: sigue fijado aunque se reconecte.
+- Con «Ir a cazar aquí», va, y su elección de mapa no la mueve de ahí antes de media hora.
+
+Mientras caza:
+- Antes de cazar, repone sola en la tienda.
+- Su config es la de quien caza solo: el que en el grupo solo apoya también ataca, y su bot se enciende igual.
+- Usa sus objetos de EXP en el mapa que eligió por la EXP, no mientras caza para una misión.
+- Si muere dos veces en una hora en el mismo mapa, ese mapa queda 6 h fuera y elige otro; al revivir ya va al siguiente de su última
+  elección. En el mapa que le fijaste se queda, y el registro dice que lo sueltes para que elija otro.
+
+**4. Sus misiones, con su piloto** (`misionesPorSuCuenta`):
+- Funciona como el de la principal, una cosa a la vez: acepta, caza, entrega (con el arma de su build), compra lo que pide la misión y
+  sigue su Historia (escenas, elecciones, «Aventura completa»).
+- Caza él solo lo de sus misiones. Va al mapa de la misión con una config que caza e ignora a los demás monstruos del mapa. Al terminar
+  vuelve a su mapa, y lo que ignoraba vuelve a como estaba.
+- Si muere tres veces en una hora cazando para una misión, su piloto se pausa (con un aviso; se reanuda en su ficha) y ese mapa queda 6 h
+  fuera.
+- Su prueba de clase va primero, y la hace sola.
+- Sus cursos del Eden entran solos a su piloto; con la prueba de clase pendiente, solo los que ya aceptó. Si vuelve con el grupo, salen
+  de su piloto y los caza el grupo, como antes.
+- Lo que el grupo cazaba para él sale de la cola de la principal.
+- En la Plaza de EXP entra a la suya cuando la tiene libre: no espera al grupo y el grupo no lo espera.
+- Su plan de equipo se arma con lo suyo. Para comprar o refinar le basta tener su bot encendido: va sola y vuelve.
+
+**5. Su ficha:**
+- **Cómo juega** (solo los acompañantes):
+  - Con «Juntos», el interruptor «Por su cuenta».
+  - Si juega por su cuenta: su mapa (dónde caza y por qué, o el que le conviene), «Ir a …», «Soltar …: que elija la app» y «Elegir su mapa
+    en Mapas».
+- **Misiones:**
+  - Arriba, su piloto: qué hace, «Pausar» o «Reanudar», y «Hacer su Historia» si tiene un capítulo por hacer.
+  - Cada misión con «Hacer con el piloto» o «Quitar del piloto». También en la principal.
+  - «Para empezar · N», plegada: las misiones que puede empezar (sin aceptar, sin bloquear, que el juego deja aceptar o dejará más
+    adelante). Cada una con «Hacer»: su piloto la acepta, la caza y la entrega.
+  - Nada de esto se muestra mientras la juegas a mano o está detenida.
+- **Haciendo ahora:** la misión que hace su piloto («Lo hace su piloto»), no la del grupo.
+- **Su estado:** «Por su cuenta en …».
+
+**6. Mapas,** con el chip de quien juega por su cuenta:
+- sus números («Para …»);
+- «Ahora»: por qué está ahí (por una misión, lo fijaste o lo elige la app) y qué hará con su mapa;
+- «Fijar aquí» y «Soltar: que elija la app».
+
+### Lo que queda
+
+- El mapa fijado de cada uno vive en memoria, como el de la principal: al cerrar la app se pierde.
+- Su elección de mapa sigue el modo del autopiloto (Automático, Me pregunta o Apagado). No hay un modo por personaje.
+- Las salidas del Pase de Batalla y de «Farmear el equipo» son solo de la principal y su grupo.
+- Con pocos mapas para su nivel, dos pueden terminar en el mismo: ese mapa vale menos para ellos, pero no se prohíbe.
+- Con el líder en el navegador, «Cada uno por su cuenta» espera: van juntos con él.
+
+### Comprobar en vivo
+
+- Elegir «Cada uno» en Ajustes › Cómo juegan tus cuentas. En Actividad, cada acompañante dice «Juego por mi cuenta…» y «Grupo: salgo del
+  grupo (juego por mi cuenta y estoy en un grupo con …).». En el juego, ninguno queda en el grupo.
+- A los 1 o 2 min, la ficha de cada uno dice «Caza en …: ≈ … EXP y … z por hora…». Si hay dos o tres del mismo nivel, quedan en mapas
+  distintos cuando los hay.
+- En la ficha de un acompañante › Misiones › «Para empezar», tocar «Hacer» en una misión: su piloto la acepta, va a cazarla y la entrega.
+  Mientras tanto, «Haciendo ahora» la muestra con «Lo hace su piloto».
+- Con «Pausar» su piloto, vuelve a su mapa.
+- En Mapas, con su chip: con «Fijar aquí» va y se queda; con «Soltar: que elija la app» vuelve a elegir.
+- De vuelta en «Juntos»: el registro dice «Vuelvo con el grupo…» y el líder los invita.
+
+### Comprobado
+
+- `CadaUnoV268Test` (núcleo, 7 pruebas):
+  - el modo con lo guardado, quién se conecta y quién juega por su cuenta;
+  - sale del grupo cuando está con otros personajes tuyos, una vez por minuto y no en un mandado;
+  - con un grupo de otros jugadores, o sin grupo, solo mira el estado cada minuto;
+  - su sesión sale del grupo del juego y lo dice sin hablar del líder;
+  - el mapa que más rinde para él, sin cambiar por menos del 15 %;
+  - tus personajes se reparten los mapas, salvo que uno rinda mucho más;
+  - el perfil guardado recuerda el modo y quién va por su cuenta; los perfiles de antes cargan en «Juntos».
+- `PerfilesTest`, `InvitacionesDeGrupoTest` y las del grupo: lo de antes sigue igual.
+- El núcleo entero: 1250 pruebas, todas bien.
+- La app (pantallas y Robolectric): con el workflow «Pruebas» de la rama.

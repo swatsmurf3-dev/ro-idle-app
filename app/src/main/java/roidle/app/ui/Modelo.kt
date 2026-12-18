@@ -141,6 +141,48 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val nota: String? = null,
     /** Se entrega desde la app (la Historia no: la entrega el piloto con su paso). */
     val entregable: Boolean = true,
+    /** «Hacer» (v1.268): se le puede poner a su piloto de misiones (la acepta, la caza y la entrega). */
+    val hacer: Boolean = false,
+    /** «Quitar» (v1.268): está en su piloto de misiones y se le puede sacar. */
+    val quitar: Boolean = false,
+)
+
+/**
+ * Su piloto de misiones (v1.268), arriba de sus misiones en la ficha: lo que hace ([texto]), si está en pausa, cuántas lleva y si hace su
+ * Historia ([historia]) o la podría hacer ([hayHistoria]: tiene un capítulo por hacer).
+ */
+@Immutable data class PilotoVista(
+    val texto: String? = null,
+    val pausado: Boolean = false,
+    val enCola: Int = 0,
+    val historia: Boolean = false,
+    val hayHistoria: Boolean = false,
+)
+
+/**
+ * Cómo juega un acompañante (v1.268): con el grupo o por su cuenta. [marcado]: su interruptor «Por su cuenta»; [sePuedeMarcar]: el
+ * interruptor se ve (con «Juntos en grupo»; con «Cada uno por su cuenta» juegan todos así). [independiente]: juega por su cuenta ahora.
+ * [mapa]: lo que dice de su mapa («Caza en …: ≈ … EXP y … z por hora»); [propuesto]: el mapa que le conviene, para «Ir»; [fijado]: el que
+ * le fijaste (se queda ahí hasta que lo sueltes).
+ */
+@Immutable data class PorSuCuentaVista(
+    val marcado: Boolean = false,
+    val sePuedeMarcar: Boolean = false,
+    val independiente: Boolean = false,
+    val mapa: String? = null,
+    val propuesto: String? = null,
+    val fijado: String? = null,
+)
+
+/**
+ * Cómo juegan tus cuentas (v1.268), en Ajustes: [elegido] 0 juntos en grupo · 1 cada uno por su cuenta · 2 solo la principal; [textos], las
+ * tres opciones; [explicacion], lo que hace la elegida; [porLider]: conectaste con «líder en navegador» (van juntos con él mientras tanto).
+ */
+@Immutable data class ModoDeJuegoVista(
+    val elegido: Int,
+    val textos: List<String>,
+    val explicacion: String,
+    val porLider: Boolean = false,
 )
 
 /**
@@ -289,6 +331,12 @@ sealed interface CambioBot {
     val expCalculada: Boolean = false,
     /** Sin EXP por hora todavía pero cazando hace menos de 10 min (v1.266): «midiendo», no «sin EXP». */
     val expMidiendo: Boolean = false,
+    /** Cómo juega (v1.268; null = la principal): con el grupo o por su cuenta, con su mapa. */
+    val porSuCuenta: PorSuCuentaVista? = null,
+    /** Su piloto de misiones (v1.268; null sin conectar). */
+    val piloto: PilotoVista? = null,
+    /** Las misiones que puede empezar (v1.268): todavía sin aceptar, con «Hacer» para su piloto. */
+    val paraEmpezar: List<MisionVista> = emptyList(),
 )
 
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
@@ -425,6 +473,8 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     /** Lo que hará el autopiloto con el mapa: «Se cambia solo a Cueva de Payon 1 en ~18 min.». */
     val siguiente: String? = null,
     val fijado: Boolean = false,
+    /** De un acompañante que juega por su cuenta (v1.268): «Soltar» lo deja elegir a la app. */
+    val propio: Boolean = false,
 )
 
 @Immutable data class VistaMapas(
@@ -435,8 +485,10 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     val vacio: String? = null,
     /** Calculado para el grupo (el icono de varios). */
     val grupo: Boolean = false,
-    /** Se puede fijar el mapa (la principal; no cada cuenta por su lado). */
+    /** Se puede fijar el mapa (la principal o, v1.268, un acompañante que juega por su cuenta; no cada cuenta con el líder en el navegador). */
     val sePuedeFijar: Boolean = false,
+    /** Es el mapa de un acompañante que juega por su cuenta (v1.268): lo elige la app para él, no el autopiloto del grupo. */
+    val propio: Boolean = false,
 )
 
 enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQUIPO("Equipo"), MATERIAL("Material") }
@@ -507,6 +559,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val ahora: AhoraVista? = null,
     /** Ajustes › Seguridad (v1.267). */
     val seguridad: SeguridadVista = SeguridadVista(),
+    /** Cómo juegan tus cuentas (v1.268; null sin acompañantes guardados). */
+    val juego: ModoDeJuegoVista? = null,
 )
 
 /** Una build para elegir en la lista «Elegir build». */

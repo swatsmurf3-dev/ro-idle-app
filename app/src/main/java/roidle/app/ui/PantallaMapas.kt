@@ -68,7 +68,7 @@ fun PantallaMapas(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Esta
                 }
             }
         }
-        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, medidoAqui(v, p, ranking?.grupo ?: paraElGrupo), control, nav)
+        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, medidoAqui(v, p, ranking?.grupo ?: paraElGrupo), p?.clave, control, nav)
         ControlSegmentado(listOf("EXP", "Zeny", "Materiales", "Buscar"), METAS.indexOf(nav.meta).coerceAtLeast(0)) {
             nav.meta = METAS[it]; nav.mapaAbierto = -1
         }
@@ -92,9 +92,12 @@ fun medidoAqui(v: VistaApp, p: VistaPersonaje?, grupo: Boolean): String? {
 
 // ── Ahora ───────────────────────────────────────────────────────────────────────────────────
 
-/** Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor, lo medido y qué hará el autopiloto. */
+/**
+ * Arriba de todo: dónde cazan, por qué, cuánto rinde, si hay uno mejor, lo medido y qué hará el autopiloto (v1.268: de quien juega por su
+ * cuenta, [clave], su mapa: lo elige la app para él).
+ */
 @Composable
-private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, medido: String?, control: ControlUi, nav: EstadoNav) {
+private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, medido: String?, clave: String?, control: ControlUi, nav: EstadoNav) {
     val c = ro
     Tarjeta(relleno = PaddingValues(14.dp), espacio = 8f) {
         Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -120,8 +123,9 @@ private fun TarjetaAhora(a: AhoraMapa, m: VistaMapas?, meta: MetaMapa, medido: S
         }
         medido?.let { LineaAhora("shield", c.verde, it) }
         a.siguiente?.let { LineaAhora("bot", c.tinta3, it) }
-        if (a.fijado) BotonSecundario("Soltar: que elija el autopiloto", Modifier.fillMaxWidth(), alto = 42f, icono = "map-pin") {
-            nav.aviso.mostrar(control.soltarMapa())
+        if (a.fijado) BotonSecundario(if (a.propio) "Soltar: que elija la app" else "Soltar: que elija el autopiloto", Modifier.fillMaxWidth(), alto = 42f,
+            icono = "map-pin") {
+            nav.aviso.mostrar(control.soltarMapa(clave))
         }
     }
 }
@@ -287,9 +291,10 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, medido: String?, p: VistaP
     val fijar = { nav.aviso.mostrar(control.fijarMapa(p?.clave, f)) }
     when {
         // Fijado donde están: se suelta arriba, en «Ahora» (un solo botón).
-        f.fijado && f.aqui -> Texto("Fijado: el autopiloto no los mueve de aquí. Se suelta arriba, en «Ahora».", letra(12.5f, 500, c.tinta3, alto = 1.35f))
+        f.fijado && f.aqui -> Texto(if (m.propio) "Fijado: la app no le cambia el mapa. Se suelta arriba, en «Ahora»."
+            else "Fijado: el autopiloto no los mueve de aquí. Se suelta arriba, en «Ahora».", letra(12.5f, 500, c.tinta3, alto = 1.35f))
         f.fijado -> BotonSecundario("Soltar el mapa", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 44f, icono = "map-pin") {
-            nav.aviso.mostrar(control.soltarMapa())
+            nav.aviso.mostrar(control.soltarMapa(p?.clave))
         }
         f.aqui && m.sePuedeFijar -> BotonSecundario("Fijar aquí", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 44f, icono = "map-pin", alTocar = fijar)
         f.aqui -> Texto("Ya caza aquí.", letra(12.5f, 500, c.tinta3))
@@ -300,9 +305,13 @@ private fun DetalleDeMapa(f: FilaMapa, m: VistaMapas, medido: String?, p: VistaP
         else -> BotonPrincipal("Ir a cazar aquí", Modifier.fillMaxWidth().padding(top = 4.dp), alto = 46f, radio = 12f, tam = 14f, alTocar = ir)
     }
     if (m.sePuedeFijar && !f.fijado) {
-        Texto(if (f.aqui) "«Fijar»: se quedan aquí hasta que lo sueltes; mientras, el autopiloto no los mueve."
-            else "«Ir»: el autopiloto lo puede cambiar si encuentra uno mejor. «Fijar»: se quedan aquí hasta que lo sueltes.",
-            letra(12f, 500, c.tinta3, alto = 1.35f))
+        Texto(when {
+            // Quien juega por su cuenta (v1.268): su mapa lo elige la app para él.
+            m.propio && f.aqui -> "«Fijar»: se queda aquí hasta que lo sueltes; mientras, la app no le cambia el mapa."
+            m.propio -> "«Ir»: la app lo puede cambiar si encuentra uno mejor (no antes de media hora). «Fijar»: se queda aquí hasta que lo sueltes."
+            f.aqui -> "«Fijar»: se quedan aquí hasta que lo sueltes; mientras, el autopiloto no los mueve."
+            else -> "«Ir»: el autopiloto lo puede cambiar si encuentra uno mejor. «Fijar»: se quedan aquí hasta que lo sueltes."
+        }, letra(12f, 500, c.tinta3, alto = 1.35f))
     }
 }
 

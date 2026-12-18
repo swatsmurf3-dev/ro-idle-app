@@ -264,10 +264,14 @@ object Autopiloto {
     }
 
     /** Quién es el de menor nivel (para decirlo en pantalla); null si eres tú o no hay grupo. */
-    fun elMenorDelGrupo(propio: Int): Pair<String, Int>? =
-        (Acompanantes.conectados().mapNotNull { a -> a.nivel?.toInt()?.let { a.quien() to it } } +
-            (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online && it.nivel > 0 }?.map { it.nombre to it.nivel } ?: emptyList()))
+    fun elMenorDelGrupo(propio: Int): Pair<String, Int>? {
+        // Sin los que cazan por su cuenta (el apoyo atrasado y, v1.268, los que juegan por su cuenta), como [nivelDeAcceso].
+        val aparte = Acompanantes.conectados().filter { it.porSuCuenta }.map { it.nombre.lowercase() }.filter { it.isNotBlank() }.toSet()
+        return (Acompanantes.conectados().filter { !it.porSuCuenta }.mapNotNull { a -> a.nivel?.toInt()?.let { a.quien() to it } } +
+            (Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.online && it.nivel > 0 && it.nombre.lowercase() !in aparte }
+                ?.map { it.nombre to it.nivel } ?: emptyList()))
             .minByOrNull { it.second }?.takeIf { it.second < propio }
+    }
 
 
     /** Lo que se decidió para el bot del acompañante. */
@@ -956,6 +960,25 @@ object Autopiloto {
                 val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
+            }
+            // Quien juega por su cuenta (v1.268): su plan de equipo y su equipo del mapa, como quien caza solo (recibe los golpes y mata solo).
+            // Fuera del grupo nadie le miraba el equipo.
+            for (a in Acompanantes.cazando().filter { it.independiente }) {
+                val cfgPropia = a.config
+                if (cfgPropia == null || a.botLigado != true || a.nombre.isBlank() || a.nombre in planes) continue
+                val la = a.luchador(d) ?: continue
+                val clasePropia = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+                val evitarPropio = roidle.nucleo.EditarConfig.evitadosDe(cfgPropia).toSet()
+                val pc = Pociones.de(roidle.nucleo.EditarConfig.pocionesDe(cfgPropia,"pocoesHp").first,d)
+                val todas = a.habilidades(d)
+                val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(cfgPropia) }
+                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
+                    aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
+                    recibeGolpes = true, atacantes = 1, guardarPesos = true,
+                    fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = null,
+                    refinoPorIgual = refinoPorIgual)
+                if (a.esApoyoPuro()) equipoDelMapa.remove(a.nombre)
+                else elegirPorMapa(a.nombre, la, clasePropia, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
             }
         } else equipoDelMapa.clear()
         planesEquipo = planes

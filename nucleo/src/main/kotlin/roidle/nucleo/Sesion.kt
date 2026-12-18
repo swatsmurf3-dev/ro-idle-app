@@ -1458,7 +1458,7 @@ class Sesion(
     private fun ticGrupo() {
         grupo.config = configEfectiva()
         // Cazando y sin viaje pendiente: lista para que el líder la invite, aunque el último viaje no haya llegado a ningún mapa (v1.210).
-        if (!viajando && muerteMapa == null) CoordinadorDeGrupo.anotarQuieto(miNombre, ahora)
+        if (!viajando && muerteMapa == null && !configDeGrupo.independiente) CoordinadorDeGrupo.anotarQuieto(miNombre, ahora)
         // Un viaje que lleva su config (la vuelta de la tienda o de la praça) también ocupa: seguir al líder lo cambiaba de destino
         // y tiraba esa config (las pociones compradas nunca llegaban a las listas del bot). Primero llega y la guarda; después el
         // grupo lo lleva con el líder.
@@ -1488,7 +1488,10 @@ class Sesion(
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
             is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); así vuelve la EXP repartida."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
-            is CoordinadorDeGrupo.Accion.SalirDelGrupo -> { linea("Grupo: salgo del grupo (${a.porque}) para entrar al de tu líder."); enviar(GrupoPaquetes.salir()); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.SalirDelGrupo -> {
+                linea("Grupo: salgo del grupo (${a.porque})" + (if (a.alDelLider) " para entrar al de tu líder." else "."))
+                enviar(GrupoPaquetes.salir()); enviar(GrupoPaquetes.pedirEstado())
+            }
             is CoordinadorDeGrupo.Accion.PonerContrasena -> {
                 linea("Grupo: le pongo contraseña al grupo para que tus personajes entren directo (sin depender de la invitación).")
                 grupo.contrasenaPuesta(a.senha)
@@ -2043,6 +2046,8 @@ class Sesion(
                 revisarMuerte()
                 // Adentro de una praça (solo suya) no hay grupo: ni seguir, ni llamar, ni invitar.
                 if (configDeGrupo.activo && pracaActiva?.terminado != false) { ticGrupo(); guardarDistancia() }
+                // Por su cuenta (v1.268): solo mira si quedó en un grupo con otro de tus personajes, para salir.
+                else if (configDeGrupo.independiente && pracaActiva?.terminado != false) ticGrupo()
                 invitacionPendiente?.takeIf { ahora - it.desde > 5_000 }?.let {
                     contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")
                 }

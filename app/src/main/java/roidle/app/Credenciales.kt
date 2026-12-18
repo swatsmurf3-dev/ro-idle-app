@@ -108,13 +108,23 @@ object Credenciales {
         val x = pre(ranura)
         val p = prefs(contexto)
         val cambio = cuenta.usuario != p.getString(x + "usuario", "") || cuenta.personaje != p.getString(x + "personaje", "")
-        p.edit().apply { if (cambio) remove(x + "soloApoyo") }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
+        p.edit().apply { if (cambio) { remove(x + "soloApoyo"); remove(x + "porSuCuenta") } }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
     }
 
     fun soloApoyo(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "soloApoyo", false)
 
     fun guardarSoloApoyo(contexto: Context, ranura: Int, valor: Boolean) {
         prefs(contexto).edit().putBoolean(pre(ranura) + "soloApoyo", valor).apply()
+    }
+
+    /**
+     * Con el grupo, este acompañante juega por su cuenta (v1.268): no entra al grupo ni sigue al líder; elige su mapa y hace sus misiones. Como
+     * «solo apoyo», se olvida al cambiar la cuenta o el personaje de la ranura.
+     */
+    fun porSuCuenta(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "porSuCuenta", false)
+
+    fun guardarPorSuCuenta(contexto: Context, ranura: Int, valor: Boolean) {
+        prefs(contexto).edit().putBoolean(pre(ranura) + "porSuCuenta", valor).apply()
     }
 
     /** Las ranuras con usuario y contraseña guardados. */
@@ -178,7 +188,8 @@ object Credenciales {
         val g = Preferencias.grupo(contexto)
         return roidle.nucleo.Perfiles.Perfil(nombre, cuenta(""), (0 until Acompanantes.MAX).map { cuenta(pre(it)) },
             (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "soloApoyo", false) },
-            roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada))
+            roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes),
+            (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "porSuCuenta", false) })
     }
 
     /** Guarda el equipo de ahora como [nombre] (reemplaza al del mismo nombre). Null si el nombre está vacío o ya hay demasiados. */
@@ -201,10 +212,11 @@ object Credenciales {
             val x = pre(i)
             e.putString(x + "usuario", c.usuario).putString(x + "contrasena", c.contrasena).putString(x + "personaje", c.personaje)
                 .putBoolean(x + "soloApoyo", c.usuario.isNotBlank() && perfil.soloApoyo.getOrNull(i) == true)
+                .putBoolean(x + "porSuCuenta", c.usuario.isNotBlank() && perfil.porSuCuenta.getOrNull(i) == true)
         }
         e.putString("perfil_activo", perfil.nombre).apply()
         activoLeido = perfil.nombre
-        perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada)) }
+        perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes)) }
     }
 
     /** Borra el perfil [nombre]. */
