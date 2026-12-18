@@ -94,7 +94,7 @@ cambia o se para desde la app de Claude (tareas programadas), o pidiéndolo en u
    (`git merge origin/main`; si su versión ya la usó `main`, la pasa a la siguiente). Si no, la rama nueva sale de `main`:
    `claude/adaptar-AAAA-MM-DD` (la fecha de la copia).
 3. `python3 -I herramientas/adaptar.py --aplicar --pruebas --informe /tmp/informe.md`, y corrige las pruebas que fijan números del
-   juego con los datos nuevos (las de «La información nueva del juego»).
+   juego con los datos nuevos (las de «La información nueva del juego»). `AdaptacionV273Test` falla hasta `--marcar` (paso 5).
 4. Lee entero lo nuevo (notas de parche, historial, protocolo, mecánicas del motor) y adapta la app a las reglas que imita: precios,
    tiempos, límites, cómo se le pide algo al servidor, lo que el bot del juego ya hace solo. Primero lo que rompe: un paquete con otro
    número, una acción o un tipo que ya no está y la app usa. Un sistema nuevo que la app podría aprovechar no lo hace sola: va en el
